@@ -38,9 +38,7 @@ if (CMAKE_CXX_COMPILER_ID MATCHES "GNU")
         message(FATAL_ERROR "Building with a gcc version less than 8.0 is not supported.")
     endif()
 elseif (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    # XXX: Remove -fdelayed-template-parsing
     add_compile_options(
-        -fdelayed-template-parsing
         -Wno-unused-command-line-argument
         -Wno-inconsistent-missing-override
     )
