@@ -1,0 +1,117 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux (ubuntu-latest)
+    runs-on: ubuntu-latest
+    env:
+      CCACHE_MAXSIZE: 2G
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools-rs
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: linux-ccache-${{ hashFiles('CMakePresets.json', 'CMakeLists.txt') }}-${{ github.sha }}
+          restore-keys: |
+            linux-ccache-${{ hashFiles('CMakePresets.json', 'CMakeLists.txt') }}-
+            linux-ccache-
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build clang lld clang-format ccache pkg-config \
+            libsdl2-dev liblzo2-dev libjpeg-dev libopenal-dev \
+            libogg-dev libvorbis-dev libtheora-dev libgl-dev
+
+      - name: Run xr-dev unit tests
+        run: cargo test --manifest-path tools-rs/Cargo.toml
+
+      - name: Build xr-dev CLI
+        run: cargo build --release --manifest-path tools-rs/Cargo.toml
+
+      - name: Run architecture ratchet and format checks
+        run: ./tools-rs/target/release/xr-dev check
+
+      - name: Build C++ baseline (linux-headless-debug)
+        run: ./tools-rs/target/release/xr-dev build linux-headless-debug --jobs 4 --errors-only
+
+      - name: Run CTest suite (headless)
+        run: ./tools-rs/target/release/xr-dev test --headless
+
+  macos:
+    name: macOS arm64 (macos-latest)
+    runs-on: macos-latest
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+      CCACHE_MAXSIZE: 2G
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools-rs
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/ccache
+          key: macos-ccache-${{ hashFiles('CMakePresets.json', 'CMakeLists.txt', 'Brewfile') }}-${{ github.sha }}
+          restore-keys: |
+            macos-ccache-${{ hashFiles('CMakePresets.json', 'CMakeLists.txt', 'Brewfile') }}-
+            macos-ccache-
+
+      - name: Install Homebrew dependencies
+        run: brew bundle --file=Brewfile
+
+      - name: Run xr-dev unit tests
+        run: cargo test --manifest-path tools-rs/Cargo.toml
+
+      - name: Build xr-dev CLI
+        run: cargo build --release --manifest-path tools-rs/Cargo.toml
+
+      - name: Run architecture ratchet and format checks
+        run: ./tools-rs/target/release/xr-dev check
+
+      - name: Build C++ baseline (macos-arm64-debug)
+        run: ./tools-rs/target/release/xr-dev build macos-arm64-debug --jobs 4 --errors-only
+
+      - name: Run CTest suite
+        run: ./tools-rs/target/release/xr-dev test

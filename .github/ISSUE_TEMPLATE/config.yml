@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Architecture Blueprint (PLAN.md)
+    url: https://github.com/blackden/xray-16/blob/main/PLAN.md
+    about: Approved 5-layer modular engine architecture and v1.0->v2.0 roadmap
+  - name: Engineering Workflow (WORKFLOW.md)
+    url: https://github.com/blackden/xray-16/blob/main/WORKFLOW.md
+    about: Task Briefs, Verification Matrix (Levels A/B/C), and PR standards
+  - name: Agent Tooling & xr-dev Spec (TOOLING.md)
+    url: https://github.com/blackden/xray-16/blob/main/TOOLING.md
+    about: Deterministic xr-dev rails and anti-drift guardrails

@@ -1,0 +1,31 @@
+# Module Passports (`docs/modules/`)
+
+Every L0–L4 engine module has one authoritative **Module Passport** (`docs/modules/<module>.md`, strictly `<= 150` lines) created or updated in the **same PR** that isolates or changes its public contract.
+
+See [`_template.md`](./_template.md) for the required structure and [`WORKFLOW.md`](../../WORKFLOW.md) §6 for the documentation budget.
+
+## Target Module Index
+
+### Layer 0 — Foundation (zero upward dependencies)
+- `core` (`src/core/`) — memory, strings/CP1251–UTF-8, logging & rotation, `.ltx` config *(planned M2.2)*
+- `vfs` (`src/vfs/`) — `LocatorAPI`, versioned `.db` archives, `GameDataResolver` *(planned M2.2)*
+- `math` (`src/math/`) — vector/matrix math, `sse2neon` / SSE *(planned M2.1)*
+- `cdb` (`src/cdb/`) — OPCODE spatial queries & raycasts *(planned M2.1)*
+- `materials` (`src/materials/`) — `gamemtl.xr` data reader *(planned M2.1)*
+
+### Layer 1 — Platform Abstraction (L0 + SDL3 only)
+- `platform` (`src/platform/`) — `macos/`, `linux/`, `null/`, SDL3 window/input/lifecycle *(planned M2.4)*
+
+### Layer 2 — Independent Services (L0 only; zero peer includes)
+- `audio` (`src/audio/`) — `IAudio`, OpenAL Soft (`EFX + HRTF`), `audio/null` *(planned M3.2)*
+- `render` (`src/render/`) — `RenderFrontend` + `IRenderBackend` (`opengl`, `null`, future `sdl_gpu`) *(planned M3.3–M3.4)*
+- `physics` (`src/physics/`) — `IPhysics` over `Externals/ode` *(planned M3.5)*
+- `scripting` (`src/scripting/`) — `IScriptEngine` over `LuaJIT`/`luabind` *(planned M3.5)*
+- `ui_core` (`src/ui_core/`) — interface-injected UI widgets & HiDPI scaling *(planned M3.5)*
+- `devtools` (`src/devtools/`) — `DBG_TRACE`, ImGui panels, `Tracy`, `xrUnpack`/`xrCompress` *(planned M3.6)*
+
+### Layer 3 — Engine Orchestration
+- `engine` (`src/engine/`) — main loop, event bus, `EngineContext`, 3-layer shutdown + watchdog *(planned M3.1, M3.7)*
+
+### Layer 4 — Game Logic
+- `game/cop` (`src/game/cop/`) — CoP gameplay, A-Life, quests, UI behind `EngineContext` *(planned M4.1)*

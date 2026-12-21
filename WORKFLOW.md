@@ -77,10 +77,11 @@ Ready (Task Brief + xr-dev graph baseline + DoD)
 | **Milestone closeout (`M0`–`M4`)** | `gate:milestone` | Full Level C verification + ratchet tightening + `CHANGELOG.md` + release tag | **Owner sign-off** |
 
 ### 4.2 Subagent (`claude-worker`) Operating Rules
-1. One `executor` run = **one atomic vertical slice** (1 module or 1 pruning target; never "refactor the whole engine").
-2. Every `executor` brief must explicitly list: target files, out-of-scope files, exact verification commands, and whether a `docs/modules/<module>.md` passport update is required.
-3. The `executor`'s claim of "tests pass" is **never** acceptance. The Tech Lead must inspect `git diff`, verify local build/`CTest`/`arch-ratchet`, and run a fresh-context `reviewer` on every non-trivial code PR.
-4. For parallelizable slices across independent modules (e.g., `M2.1` `math` + `cdb` + `materials`), use isolated worktrees/branches and merge sequentially so `arch-ratchet` ceilings stay monotonic. Because `forge` has **4 vCPU / 7.6 GiB RAM**, cap parallel C++ builds with `--jobs 2` (or serialize heavy linking/`ASan` runs) and share one `CCACHE_DIR` across worktrees to avoid OOM.
+1. **Hybrid delegation rule:** `claude-worker` (`executor` + 1 fresh-context `reviewer`) is **required** for all C++, CMake logic, and Rust (`tools-rs/`) implementation. Pure documentation, formatting config, GitHub templates, and CI workflow scaffolding may be authored directly by the Tech Lead or a docs worker without spawning `claude-worker`.
+2. One `executor` run = **one atomic vertical slice** (1 module or 1 pruning target; never "refactor the whole engine").
+3. Every `executor` brief must explicitly list: target files, out-of-scope files, exact verification commands, and whether a `docs/modules/<module>.md` passport update is required.
+4. The `executor`'s claim of "tests pass" is **never** acceptance. The Tech Lead must inspect `git diff` and verify local build/`CTest`/`arch-ratchet`. Every non-trivial C++/CMake/Rust PR requires 1 fresh-context `reviewer` pass; after trivial fixes (e.g., formatting, typos, minor review nits), no second `reviewer` pass is needed once the Tech Lead has inspected `git diff` and verified local checks pass.
+5. For parallelizable slices across independent modules (e.g., `M2.1` `math` + `cdb` + `materials`), use isolated worktrees/branches and merge sequentially so `arch-ratchet` ceilings stay monotonic. Because `forge` has **4 vCPU / 7.6 GiB RAM**, cap parallel C++ builds with `--jobs 2` (or serialize heavy linking/`ASan` runs) and share one `CCACHE_DIR` across worktrees to avoid OOM.
 
 ---
 
