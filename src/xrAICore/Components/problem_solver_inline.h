@@ -365,9 +365,14 @@ IC void CProblemSolverAbstract::solve()
     m_solution_changed = true;
     m_current_state.clear();
 
+    // graph_engine.h and this header include each other, so CGraphEngine may still be incomplete here.
+    // Make its type dependent to defer member lookup until instantiation.
+    using graph_engine_type = std::conditional_t<_reverse_search, CGraphEngine, CGraphEngine>;
+    graph_engine_type& graph_engine = GEnv.AISpace->graph_engine();
+
     // Call to ai() was replaced with GEnv.AISpace
     // XXX: looks bad!
-    m_failed = !GEnv.AISpace->graph_engine().search(*this, reverse_search ? target_state() : current_state(),
+    m_failed = !graph_engine.search(*this, reverse_search ? target_state() : current_state(),
         reverse_search ? current_state() : target_state(), &m_solution,
         GraphEngineSpace::CSolverBaseParameters(
             GraphEngineSpace::_solver_dist_type(-1), GraphEngineSpace::_solver_condition_type(-1), 8000));

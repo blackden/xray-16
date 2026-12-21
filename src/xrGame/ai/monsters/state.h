@@ -10,6 +10,12 @@
 
 inline TTime xr_current_time() { return Device.dwTimeGlobal; }
 
+#ifdef DEBUG
+class CBaseMonster;
+// CBaseMonster is only forward-declared here; defined in state.cpp to keep CState templates parseable.
+void add_monster_debug_info(CBaseMonster* monster, debug::text_tree& tree);
+#endif
+
 template <typename _Object>
 class CState
 {
