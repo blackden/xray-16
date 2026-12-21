@@ -1,0 +1,15 @@
+[package]
+name = "xr-dev"
+version = "0.1.0"
+description = "OpenXRay developer rails: bounded build and air15 bridge commands"
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "xr-dev"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true

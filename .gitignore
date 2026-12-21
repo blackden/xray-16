@@ -22,3 +22,6 @@
 
 # exclude doxygen output
 doc/doxygen/html/*
+
+# xr-dev (Rust tooling) build output
+tools-rs/target/
