@@ -273,8 +273,7 @@ impl CmakeModel {
 
     /// Defined targets whose `target_include_directories` has the root `src/`.
     pub fn root_src_include_targets(&self) -> Vec<&str> {
-        self.targets
-            .values()
+        self.defined()
             .filter(|t| t.root_src_include)
             .map(|t| t.name.as_str())
             .collect()

@@ -160,7 +160,7 @@ pub fn scope_violations(changed: &[String], allow: &[String]) -> Vec<String> {
                 .find(|p| f.starts_with(&format!("{p}/")))
             {
                 Some(format!("{f} (forbidden: {p}/)"))
-            } else if !allow.is_empty() && !allow.iter().any(|a| f.starts_with(a.as_str())) {
+            } else if !allow.is_empty() && !allow.iter().any(|a| Path::new(f).starts_with(a)) {
                 Some(format!("{f} (outside --allow)"))
             } else {
                 None
@@ -195,7 +195,15 @@ pub fn scope_report(root: &Path, base: &str, allow: &[String], r: &mut Report) {
             .cloned()
             .collect::<Vec<_>>(),
     );
-    r.set("violations", violations.clone());
+    r.set("violations_total", violations.len());
+    r.set(
+        "violations",
+        violations
+            .iter()
+            .take(MAX_LISTED_FILES)
+            .cloned()
+            .collect::<Vec<_>>(),
+    );
     if !violations.is_empty() {
         r.fail(
             EXIT_FAILURE,
@@ -326,6 +334,18 @@ mod tests {
         let allow = vec!["src/audio/".to_string()];
         assert_eq!(scope_violations(&changed, &allow).len(), 3);
         assert!(scope_violations(&changed[2..3], &allow).is_empty());
+
+        // Prefixes match whole path components, with or without a slash.
+        let near: Vec<String> = ["src/audio_old/x.cpp", "src/audio/y.cpp", "src/audio"]
+            .map(String::from)
+            .to_vec();
+        for a in ["src/audio", "src/audio/"] {
+            assert_eq!(
+                scope_violations(&near, &[a.to_string()]),
+                ["src/audio_old/x.cpp (outside --allow)"],
+                "{a}"
+            );
+        }
     }
 
     #[test]

@@ -27,22 +27,35 @@ pub fn git(root: &Path, args: &[&str]) -> Result<String, String> {
 
 /// True when `rev` names a commit.
 pub fn rev_exists(root: &Path, rev: &str) -> bool {
-    !rev.starts_with('-')
-        && git(
-            root,
-            &[
-                "rev-parse",
-                "--verify",
-                "--quiet",
-                &format!("{rev}^{{commit}}"),
-            ],
-        )
-        .is_ok()
+    commit_of(root, rev).is_some()
 }
 
-/// First existing ref of `candidates`.
-pub fn first_existing<'a>(root: &Path, candidates: &[&'a str]) -> Option<&'a str> {
-    candidates.iter().copied().find(|r| rev_exists(root, r))
+/// Commit hash `rev` resolves to, or `None` when it is not a commit.
+pub fn commit_of(root: &Path, rev: &str) -> Option<String> {
+    if rev.starts_with('-') {
+        return None;
+    }
+    git(
+        root,
+        &[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("{rev}^{{commit}}"),
+        ],
+    )
+    .ok()
+}
+
+/// First of `candidates` that names a commit other than HEAD. A base equal
+/// to HEAD (e.g. `origin/main` on a CI push to `main`) diffs nothing, so it
+/// is skipped in favour of the next candidate (`HEAD~1`).
+pub fn diff_base<'a>(root: &Path, candidates: &[&'a str]) -> Option<&'a str> {
+    let head = commit_of(root, "HEAD");
+    candidates
+        .iter()
+        .copied()
+        .find(|r| commit_of(root, r).is_some_and(|c| Some(&c) != head.as_ref()))
 }
 
 fn lines(s: &str) -> impl Iterator<Item = String> + '_ {
@@ -135,10 +148,6 @@ pub(crate) mod tests {
         assert!(rev_exists(&root, "main"));
         assert!(!rev_exists(&root, "origin/main"));
         assert!(!rev_exists(&root, "--all"));
-        assert_eq!(
-            first_existing(&root, &["origin/main", "main"]),
-            Some("main")
-        );
         assert_eq!(current_branch(&root).unwrap(), "m0/01-x");
         assert!(changed_files(&root, "main", None).unwrap().is_empty());
 
@@ -150,6 +159,51 @@ pub(crate) mod tests {
             ["README.md", "notes/a.md"]
         );
         assert!(changed_files(&root, "nope", None).is_err());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn diff_base_skips_candidate_equal_to_head() {
+        let root = repo("diffbase");
+        // Single commit: `main` == HEAD and there is no HEAD~1.
+        assert_eq!(diff_base(&root, &["main", "HEAD~1"]), None);
+
+        // Second commit, then point a fake `origin/main` at HEAD
+        // (what a GitHub Actions push to `main` looks like).
+        fs::write(root.join("README.md"), "y\n").unwrap();
+        let run = |args: &[&str]| {
+            let st = Command::new("git")
+                .arg("-C")
+                .arg(&root)
+                .args(args)
+                .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                .env("GIT_CONFIG_SYSTEM", "/dev/null")
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .unwrap();
+            assert!(st.success(), "git {args:?}");
+        };
+        run(&[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-qam",
+            "second",
+        ]);
+        run(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+        assert_eq!(commit_of(&root, "origin/main"), commit_of(&root, "HEAD"));
+        assert_eq!(diff_base(&root, &["origin/main", "HEAD~1"]), Some("HEAD~1"));
+
+        // Once origin/main lags behind HEAD it is picked first again.
+        run(&["update-ref", "refs/remotes/origin/main", "HEAD~1"]);
+        assert_eq!(
+            diff_base(&root, &["origin/main", "HEAD~1"]),
+            Some("origin/main")
+        );
+        assert_eq!(commit_of(&root, "--all"), None);
         fs::remove_dir_all(&root).unwrap();
     }
 }

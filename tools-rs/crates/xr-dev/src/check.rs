@@ -3,7 +3,8 @@
 //! documentation budget (WORKFLOW.md §6).
 //!
 //! Exit: 0 all pass; 1 ratchet regression, format or doc-budget failure;
-//! 2 baseline missing/invalid, unknown `--base`, or `clang-format` missing.
+//! 2 baseline missing/invalid, unknown `--base`, `clang-format` missing, or
+//! (with `CI` set) no base to diff the format check against.
 
 use std::io;
 use std::path::Path;
@@ -102,17 +103,36 @@ pub fn files_with_format_errors(log: &str, candidates: &[String]) -> Vec<String>
     out
 }
 
-fn format_check(root: &Path, args: &CheckArgs, report: &mut Report) -> Format {
-    if !root.join(".clang-format").is_file() {
+/// Base for the format diff: `--base` as given, else the first of
+/// `DEFAULT_BASES` that differs from HEAD. Without one, local runs skip
+/// the check; under CI (`ci`) it is an error, so a shallow clone or a
+/// missing `origin/main` cannot pass silently.
+fn format_base(root: &Path, args: &CheckArgs, ci: bool) -> Result<String, Format> {
+    match &args.base {
+        Some(b) if git::rev_exists(root, b) => Ok(b.clone()),
+        Some(b) => Err(Format::Error(format!("--base '{b}' is not a commit"))),
+        None => match git::diff_base(root, &DEFAULT_BASES) {
+            Some(b) => Ok(b.to_string()),
+            None if ci => Err(Format::Error(
+                "CI: no base to diff against (origin/main missing or equal to HEAD, \
+                 no HEAD~1; fetch more history or pass --base)"
+                    .into(),
+            )),
+            None => Err(Format::Skipped(
+                "no origin/main or HEAD~1 to diff against".into(),
+            )),
+        },
+    }
+}
+
+fn format_check(root: &Path, args: &CheckArgs, ci: bool, report: &mut Report) -> Format {
+    let style = root.join(".clang-format");
+    if !style.is_file() {
         return Format::Skipped("no .clang-format".into());
     }
-    let base = match &args.base {
-        Some(b) if git::rev_exists(root, b) => b.clone(),
-        Some(b) => return Format::Error(format!("--base '{b}' is not a commit")),
-        None => match git::first_existing(root, &DEFAULT_BASES) {
-            Some(b) => b.to_string(),
-            None => return Format::Skipped("no origin/main or HEAD~1 to diff against".into()),
-        },
+    let base = match format_base(root, args, ci) {
+        Ok(b) => b,
+        Err(f) => return f,
     };
     let changed = match git::changed_files(root, &base, Some("ACMR")) {
         Ok(c) => c,
@@ -127,11 +147,16 @@ fn format_check(root: &Path, args: &CheckArgs, report: &mut Report) -> Format {
         Err(e) => return Format::Error(format!("cannot create log: {e}")),
     };
     report.log_path = Some(log.path.clone());
-    let mut argv: Vec<String> = if args.fix_format {
-        vec!["clang-format".into(), "-i".into()]
+    // Always the root style, even if a subdirectory has its own .clang-format.
+    let mut argv: Vec<String> = vec![
+        "clang-format".into(),
+        format!("--style=file:{}", style.display()),
+    ];
+    if args.fix_format {
+        argv.push("-i".into());
     } else {
-        vec!["clang-format".into(), "--dry-run".into(), "--Werror".into()]
-    };
+        argv.extend(["--dry-run".into(), "--Werror".into()]);
+    }
     argv.extend(files.iter().cloned());
     match log.run(root, &argv, &[]) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
@@ -238,7 +263,8 @@ pub fn run(cwd: &Path, args: &CheckArgs) -> Report {
         },
     );
 
-    match format_check(&root, args, &mut r) {
+    let ci = std::env::var_os("CI").is_some();
+    match format_check(&root, args, ci, &mut r) {
         Format::Skipped(why) => r.set("format_check", format!("skipped ({why})")),
         Format::Passed { base, files } => {
             r.set("format_check", "ok");
@@ -397,7 +423,7 @@ mod tests {
             ..args()
         };
         assert!(matches!(
-            format_check(&root, &bad, &mut r),
+            format_check(&root, &bad, false, &mut r),
             Format::Error(_)
         ));
         // No C/C++ change vs main: passes with 0 files, no clang-format run.
@@ -406,9 +432,48 @@ mod tests {
             ..args()
         };
         assert_eq!(
-            format_check(&root, &ok, &mut r),
+            format_check(&root, &ok, false, &mut r),
             Format::Passed {
                 base: "main".into(),
+                files: 0
+            }
+        );
+        // Single commit, no origin/main, no HEAD~1: local skip, CI error.
+        assert!(matches!(
+            format_check(&root, &args(), false, &mut r),
+            Format::Skipped(_)
+        ));
+        assert!(matches!(
+            format_check(&root, &args(), true, &mut r),
+            Format::Error(e) if e.starts_with("CI: no base")
+        ));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn default_base_skips_origin_main_equal_to_head() {
+        // GitHub Actions push to `main`: origin/main == HEAD, so the
+        // default base must fall through to HEAD~1.
+        let root = crate::git::tests::repo("fmtpush");
+        fs::write(root.join(".clang-format"), "BasedOnStyle: LLVM\n").unwrap();
+        let git = |a: &[&str]| crate::git::git(&root, a).unwrap();
+        git(&["add", ".clang-format"]);
+        git(&[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-qm",
+            "style",
+        ]);
+        git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+        assert_eq!(format_base(&root, &args(), true), Ok("HEAD~1".to_string()));
+        let mut r = Report::new("check");
+        assert_eq!(
+            format_check(&root, &args(), true, &mut r),
+            Format::Passed {
+                base: "HEAD~1".into(),
                 files: 0
             }
         );
