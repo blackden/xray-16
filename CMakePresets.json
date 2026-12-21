@@ -1,0 +1,107 @@
+{
+  "version": 4,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 23,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_CXX_STANDARD": "17"
+      }
+    },
+    {
+      "name": "linux-base",
+      "hidden": true,
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "XRAY_LINKER": "lld",
+        "XRAY_CXX_LIB": "libstdc++"
+      },
+      "environment": {
+        "CCACHE_DIR": "$env{HOME}/.cache/ccache",
+        "CCACHE_SLOPPINESS": "pch_defines,time_macros,include_file_mtime,include_file_ctime"
+      }
+    },
+    {
+      "name": "macos-base",
+      "hidden": true,
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_OSX_ARCHITECTURES": "arm64",
+        "CMAKE_PREFIX_PATH": "/opt/homebrew/opt/openal-soft;/opt/homebrew/opt/jpeg-turbo;/opt/homebrew"
+      }
+    },
+    {
+      "name": "linux-headless-debug",
+      "displayName": "Linux headless Debug (clang + lld + libstdc++)",
+      "description": "forge daily fast loop",
+      "inherits": "linux-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "linux-asan-ubsan",
+      "displayName": "Linux Debug with ASan + UBSan",
+      "description": "forge and CI memory/UB sanitizer run",
+      "inherits": "linux-headless-debug",
+      "cacheVariables": {
+        "XRAY_USE_ASAN": "ON"
+      }
+    },
+    {
+      "name": "linux-release",
+      "displayName": "Linux Release (clang + lld + libstdc++)",
+      "description": "Full Linux client build for cross-platform parity",
+      "inherits": "linux-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "macos-arm64-debug",
+      "displayName": "macOS arm64 Debug",
+      "description": "air15 daily incremental build",
+      "inherits": "macos-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "macos-arm64-release",
+      "displayName": "macOS arm64 Release",
+      "description": "air15 and CI release build (Release keeps exceptions; ReleaseMasterGold disables them)",
+      "inherits": "macos-arm64-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_C_FLAGS_RELEASE": "-O3 -DNDEBUG -fstack-protector-strong",
+        "CMAKE_CXX_FLAGS_RELEASE": "-O3 -DNDEBUG -fstack-protector-strong"
+      }
+    },
+    {
+      "name": "macos-arm64-tracy",
+      "displayName": "macOS arm64 Debug with Tracy",
+      "description": "air15 profiling build",
+      "inherits": "macos-arm64-debug",
+      "cacheVariables": {
+        "XRAY_ENABLE_TRACY": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "linux-headless-debug", "configurePreset": "linux-headless-debug" },
+    { "name": "linux-asan-ubsan", "configurePreset": "linux-asan-ubsan" },
+    { "name": "linux-release", "configurePreset": "linux-release" },
+    { "name": "macos-arm64-debug", "configurePreset": "macos-arm64-debug" },
+    { "name": "macos-arm64-release", "configurePreset": "macos-arm64-release" },
+    { "name": "macos-arm64-tracy", "configurePreset": "macos-arm64-tracy" }
+  ]
+}
