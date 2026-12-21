@@ -1,4 +1,13 @@
 # .git-blame-ignore-revs
+#
+# Bulk formatting commits ignored by `git blame` (configured via
+# `git config blame.ignoreRevsFile .git-blame-ignore-revs`).
+#
+# M0+ reformat commits:
+# Append new bulk `style:` reformat SHAs below (with a brief `# style: ...`
+# comment) so `git blame` continues to point to substantive logic changes.
+
+# --- Upstream OpenXRay legacy entries (22 commits) ---
 
 # Reformat: xrSound
 6852d9d7cfe361217fd614426ff56d8fab031a9b

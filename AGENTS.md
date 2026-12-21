@@ -1,0 +1,45 @@
+# AGENTS.md — Machine Rules for `claude-worker`
+
+Repo: `blackden/xray-16` (`main`, fork of `OpenXRay/xray-16`). Keep all changes inside the assigned Issue corridor.
+
+## 1. Architecture: Strict 5-Layer Unidirectional DAG
+Dependencies may ONLY point downward (`L4 -> L3 -> L2 -> L1 -> L0`). Zero lateral or upward includes.
+
+- **L0 (`core`, `vfs`, `math`, `cdb`, `materials`)**: Zero upward dependencies (`L1..L4`). No `Externals/imgui` or `xrAPI`.
+- **L1 (`platform`: `macos/`, `linux/`, `null/` + `SDL3`)**: Depends only on L0 + `SDL3`. No L2..L4 includes.
+- **L2 (`audio`, `render`, `physics`, `scripting`, `ui_core`, `devtools`)**: Independent peer services. Depend ONLY on L0 (and `L1` interfaces where contracted). **Forbidden:** peer-to-peer includes (`audio <-> render`, `ui_core -> audio`, etc.) or upward includes (`L2 -> L3/L4`).
+- **L3 (`engine`: main loop, event bus, `EngineContext`, 3-layer shutdown + watchdog)**: Orchestrates L0–L2 via interfaces (`EngineContext`). No `L4` includes.
+- **L4 (`game/cop`)**: Outer boundary locked to `EngineContext` + public L0–L3 `include/<module>/` headers. **Forbidden:** `#include` into L0–L3 private `src/`, direct `GEnv`/`Device`/`Engine` bypasses.
+
+### Hard Structural Bans
+- **NEVER** create or commit `notes/`, `.claude/agents/`, `STATUS.md`, raw compiler/IWYU dumps, or temporary session diaries.
+- **NEVER** reintroduce deleted platforms/modules (`Win32`, `DirectX`, `R1..R4`, `Android`, `WebGL2`, `FreeBSD`, `GameSpy`, `xrGameSpy`, `Editors`, `SoC`/`CS` runtime mode branches).
+- **Static single-binary rule:** All internal modules are CMake `STATIC` libraries (`PUBLIC` vs `PRIVATE` header boundaries enforced); do not add `dlopen` plugin loading or `*_API` DLL export macros.
+- **Documentation budget:** `AGENTS.md <= 150` lines; `docs/modules/<module>.md <= 150` lines; `docs/adr/NNNN-*.md <= 1` page. Update `docs/modules/<module>.md` in the same PR when a module's contract changes.
+
+## 2. Mandatory `xr-dev` Rails
+Once `xr-dev` (`tools-rs/`) is built, **ALL** build/test/ratchet/graph operations MUST go through `xr-dev`:
+
+```bash
+xr-dev graph <module>                                   # 1. Inspect CMake links, root src/, #includes, singletons
+# ... edit ONLY files inside your assigned module corridor ...
+xr-dev build linux-headless-debug --jobs 2 --errors-only  # 2. Build (cap --jobs 2 on forge)
+xr-dev test                                             # 3. Run CTest suite
+xr-dev check                                            # 4. Run 4-metric ratchet, .clang-format & doc budget
+xr-dev graph --scope-check origin/main                  # 5. Verify zero out-of-scope file drift
+```
+
+### Forbidden Commands for `claude-worker`
+- **BANNED** once `xr-dev` is active: raw `cmake`, `ctest`, `clang-format` invocations, or ad-hoc `grep`/`python` ratchet/dependency scripts. Use `xr-dev build|test|check|graph`.
+- **STRICTLY FORBIDDEN** for `claude-worker`:
+  - `xr-dev air15` (reserved for Owner & Tech Lead only)
+  - `git push` (any form, especially `--force`)
+  - `sudo`, `rm -rf`, SSH to remote hosts, reading `.env` or secrets
+  - Self-accepting changes without Lead diff inspection + fresh `reviewer`
+
+## 3. Build, Concurrency & Fork Safety (`forge`)
+- **Presets (`CMakePresets.json`):** `linux-headless-debug`, `linux-asan-ubsan`, `linux-release`, `macos-arm64-debug`, `macos-arm64-release`, `macos-arm64-tracy`.
+- **Resource cap on `forge` (4 vCPU / 7.6 GiB RAM):** Always pass `--jobs 2` during concurrent worktree builds and keep the shared `CCACHE_DIR` (`$HOME/.cache/ccache`) so ninja/clang/lld links do not OOM the host.
+- **Per-module hygiene:** Rebuilt L0–L3 modules must compile with `C++20` and `-Wall -Wextra -Werror` and have zero `${XRAY_SOURCE_DIR}/src` / `${CMAKE_SOURCE_DIR}/src` root includes.
+- **Fork-safe PRs & branches:** Branch format `m<milestone>/<issue>-<slug>`. Conventional Commits (`<type>(<module>): <summary> (#NN)`). PRs (created by Lead/Owner only) MUST explicitly target the fork:
+  `gh pr create -R blackden/xray-16 -B main`

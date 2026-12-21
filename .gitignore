@@ -1,9 +1,12 @@
-# exclude all dot files except .git, appveyor and travis files
+# exclude all dot files except .git, appveyor, travis, clang-format, and .agents
 .*
 !.git*
 !.appveyor*
 !.editorconfig
 !.vscode
+!.clang-format
+!.agents
+!.agents/**
 
 # exclude binaries and temporary files
 [Bb]in/
