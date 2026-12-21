@@ -1,6 +1,6 @@
 //! Command-line surface of `xr-dev` (clap derive).
 
-use clap::{Args, Parser, Subcommand, value_parser};
+use clap::{ArgGroup, Args, Parser, Subcommand, value_parser};
 
 /// Preset used by `xr-dev air15 build` when `--preset` is omitted.
 pub const DEFAULT_AIR15_PRESET: &str = "macos-arm64-debug";
@@ -9,8 +9,8 @@ pub const DEFAULT_AIR15_PRESET: &str = "macos-arm64-debug";
 #[command(
     name = "xr-dev",
     version,
-    about = "OpenXRay developer rails: bounded, deterministic build and air15 commands",
-    after_help = "Exit codes: 0 success, 1 build/command failure, 2 usage/preset/policy error.\n\
+    about = "OpenXRay developer rails: bounded, deterministic build, test, check, graph and air15 commands",
+    after_help = "Exit codes: 0 success, 1 build/test/check failure or violation, 2 usage/preset/policy error.\n\
                   Full output is written to .xr-dev-logs/<timestamp>-<cmd>.log in the repo root."
 )]
 pub struct Cli {
@@ -26,6 +26,12 @@ pub struct Cli {
 pub enum Command {
     /// Configure (when needed) and build a CMakePresets.json configure preset
     Build(BuildArgs),
+    /// Run CTest in the preset build directory (compact summary, full log)
+    Test(TestArgs),
+    /// Quality gate: architecture ratchet, .clang-format on changed files, doc budget
+    Check(CheckArgs),
+    /// Module dependency X-ray, CMake link cycles, singleton refs, PR scope check
+    Graph(GraphArgs),
     /// macOS test machine bridge over ssh (Owner & Tech Lead only)
     Air15 {
         #[command(subcommand)]
@@ -59,12 +65,77 @@ pub struct BuildOpts {
     pub errors_only: bool,
 }
 
+#[derive(Debug, Clone, Default, Args)]
+pub struct TestArgs {
+    /// Only tests matching this CTest -R regex (e.g. a module name)
+    #[arg(conflicts_with = "all")]
+    pub module: Option<String>,
+
+    /// Run every registered test
+    #[arg(long)]
+    pub all: bool,
+
+    /// Use the linux-asan-ubsan preset
+    #[arg(long, conflicts_with = "headless")]
+    pub asan: bool,
+
+    /// Use the linux-headless-debug preset (the default on Linux)
+    #[arg(long)]
+    pub headless: bool,
+}
+
+#[derive(Debug, Clone, Default, Args)]
+pub struct CheckArgs {
+    /// Rewrite changed C/C++ files with clang-format -i instead of only checking
+    #[arg(long)]
+    pub fix_format: bool,
+
+    /// Write the current metrics to tools/ratchet_baseline.json and exit 0
+    #[arg(long)]
+    pub update_baseline: bool,
+
+    /// Base ref for "changed files" (default: origin/main, else HEAD~1)
+    #[arg(long, value_name = "REF")]
+    pub base: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Args)]
+#[command(group(
+    ArgGroup::new("mode")
+        .required(true)
+        .args(["module", "cycles", "singletons", "scope_check"])
+))]
+pub struct GraphArgs {
+    /// Module: legacy dir (xrSound), target module (audio), or CMake target
+    pub module: Option<String>,
+
+    /// Report dependency cycles in the CMake target_link_libraries graph
+    #[arg(long)]
+    pub cycles: bool,
+
+    /// Per-module GEnv/Device/Engine/pInput/Console/g_pGameLevel refs in L0–L3
+    #[arg(long)]
+    pub singletons: bool,
+
+    /// Check files changed since BASE (default origin/main) against forbidden paths
+    #[arg(long, value_name = "BASE", num_args = 0..=1, default_missing_value = "origin/main")]
+    pub scope_check: Option<String>,
+
+    /// With --scope-check: allowed path prefix (repeatable); anything else fails
+    #[arg(long, value_name = "PREFIX", requires = "scope_check")]
+    pub allow: Vec<String>,
+}
+
 #[derive(Debug, Subcommand)]
 pub enum Air15Command {
     /// Free disk space, ~/build/openxray size, game data presence, running engine processes
     Status,
-    /// rsync the repo root to air15:~/openxray/ (with --delete)
-    Sync,
+    /// Clone or fast-forward ~/openxray on air15 to a pushed branch (git, no rsync)
+    Sync {
+        /// Branch to check out (default: the current local branch)
+        #[arg(long)]
+        branch: Option<String>,
+    },
     /// Configure + build on air15 in the single build dir ~/build/openxray
     Build(Air15BuildArgs),
     /// Tail the newest OpenXRay runtime log on air15
@@ -162,9 +233,18 @@ mod tests {
         assert!(matches!(
             parse(&["air15", "sync", "--json"]).unwrap().command,
             Command::Air15 {
-                command: Air15Command::Sync
+                command: Air15Command::Sync { branch: None }
             }
         ));
+        let Command::Air15 {
+            command: Air15Command::Sync { branch },
+        } = parse(&["air15", "sync", "--branch", "m0/04-x"])
+            .unwrap()
+            .command
+        else {
+            panic!("expected sync")
+        };
+        assert_eq!(branch.as_deref(), Some("m0/04-x"));
         let Command::Air15 {
             command: Air15Command::Logs { lines },
         } = parse(&["air15", "logs"]).unwrap().command
@@ -182,6 +262,69 @@ mod tests {
         assert!(parse(&["air15", "logs", "--lines", "0"]).is_err());
         assert!(parse(&["air15", "run-save", "1"]).is_err());
         assert!(parse(&["air15"]).is_err());
+    }
+
+    #[test]
+    fn test_args() {
+        let Command::Test(t) = parse(&["test", "xrCore"]).unwrap().command else {
+            panic!("expected test")
+        };
+        assert_eq!(t.module.as_deref(), Some("xrCore"));
+        let Command::Test(t) = parse(&["test", "--asan", "--all"]).unwrap().command else {
+            panic!("expected test")
+        };
+        assert!(t.asan && t.all && t.module.is_none());
+        assert!(parse(&["test", "--asan", "--headless"]).is_err());
+        assert!(parse(&["test", "core", "--all"]).is_err());
+    }
+
+    #[test]
+    fn check_args() {
+        let Command::Check(c) = parse(&["check", "--fix-format", "--base", "main"])
+            .unwrap()
+            .command
+        else {
+            panic!("expected check")
+        };
+        assert!(c.fix_format && !c.update_baseline);
+        assert_eq!(c.base.as_deref(), Some("main"));
+    }
+
+    #[test]
+    fn graph_modes_are_exclusive_and_required() {
+        let g = |a: &[&str]| match parse(a).map(|c| c.command) {
+            Ok(Command::Graph(g)) => Ok(g),
+            Ok(_) => panic!("expected graph"),
+            Err(e) => Err(e),
+        };
+        assert_eq!(
+            g(&["graph", "xrSound"]).unwrap().module.as_deref(),
+            Some("xrSound")
+        );
+        assert!(g(&["graph", "--cycles"]).unwrap().cycles);
+        assert!(g(&["graph", "--singletons", "--json"]).unwrap().singletons);
+        assert_eq!(
+            g(&["graph", "--scope-check"])
+                .unwrap()
+                .scope_check
+                .as_deref(),
+            Some("origin/main")
+        );
+        let s = g(&[
+            "graph",
+            "--scope-check",
+            "dev",
+            "--allow",
+            "src/audio/",
+            "--allow",
+            "docs/",
+        ])
+        .unwrap();
+        assert_eq!(s.scope_check.as_deref(), Some("dev"));
+        assert_eq!(s.allow, ["src/audio/", "docs/"]);
+        assert!(g(&["graph"]).is_err());
+        assert!(g(&["graph", "xrSound", "--cycles"]).is_err());
+        assert!(g(&["graph", "--allow", "src/"]).is_err());
     }
 
     #[test]

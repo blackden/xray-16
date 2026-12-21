@@ -3,7 +3,8 @@
 //! Every remote call uses the same hardened ssh options (no connection sharing,
 //! short connect timeout, keepalives, no password prompts), prepends
 //! `/opt/homebrew/bin` to PATH, and builds in exactly one directory:
-//! `~/build/openxray`.
+//! `~/build/openxray`. Sources reach air15 through git (`sync` clones or
+//! fast-forwards `~/openxray` to a pushed branch), never by copying files.
 
 use std::collections::{HashMap, HashSet};
 use std::io;
@@ -13,33 +14,24 @@ use serde_json::{Map, Value};
 
 use crate::cli::{Air15BuildArgs, Air15Command, BuildOpts};
 use crate::diag::{self, MAX_DIAGNOSTICS};
+use crate::git;
 use crate::presets::{self, ResolvedPreset};
 use crate::report::{EXIT_FAILURE, EXIT_USAGE, Report};
 use crate::runner::{LogSession, child_lines};
-use crate::util::{find_presets_root, find_repo_root, is_safe_name, sh_join, sh_quote};
+use crate::util::{find_presets_root, find_repo_root, is_safe_name, sh_quote};
 
 pub const HOST: &str = "air15";
 pub const REMOTE_SRC: &str = "$HOME/openxray";
 /// The single incremental build directory on air15 (~3–4 GB).
 pub const REMOTE_BUILD_DIR: &str = "$HOME/build/openxray";
-/// rsync destination; a relative remote path is resolved from the login home,
-/// i.e. `~/openxray/`, without relying on remote tilde expansion.
-pub const RSYNC_DEST: &str = "air15:openxray/";
+/// Clone source for `sync` (public fork; HTTPS needs no ssh key on air15).
+pub const REPO_URL: &str = "https://github.com/blackden/xray-16.git";
 pub const SSH_OPTIONS: [&str; 5] = [
     "ControlMaster=no",
     "ControlPath=none",
     "ConnectTimeout=5",
     "ServerAliveInterval=4",
     "BatchMode=yes",
-];
-/// Anchored (`/…`) where only the repo top level is meant.
-pub const SYNC_EXCLUDES: [&str; 6] = [
-    ".git",
-    "/.worktrees/",
-    "/build*/",
-    "/bin/",
-    "/tools-rs/target/",
-    "/.xr-dev-logs/",
 ];
 const PATH_EXPORT: &str = r#"export PATH="/opt/homebrew/bin:$PATH""#;
 /// Remote scripts exit with this code when a prerequisite is missing.
@@ -69,17 +61,37 @@ pub fn ssh_argv(script: &str) -> Vec<String> {
     v
 }
 
-pub fn rsync_argv(root: &Path) -> Vec<String> {
-    let mut v: Vec<String> = ["rsync", "-az", "--delete"].map(String::from).to_vec();
-    v.extend(SYNC_EXCLUDES.iter().map(|e| format!("--exclude={e}")));
-    v.push("-e".to_string());
-    let mut ssh = vec!["ssh".to_string()];
-    ssh.extend(ssh_option_args());
-    v.push(sh_join(&ssh));
-    // Trailing slash: sync the contents of the repo root, not the directory itself.
-    v.push(format!("{}/", root.to_string_lossy().trim_end_matches('/')));
-    v.push(RSYNC_DEST.to_string());
-    v
+/// Git ref names for `sync --branch`: `/`-separated components, each a
+/// [`is_safe_name`], none starting with `.` or ending in `.lock`, no `..`.
+pub fn is_safe_branch(b: &str) -> bool {
+    !b.contains("..")
+        && b.split('/').all(|c| {
+            is_safe_name(c) && !c.starts_with('.') && !c.ends_with(".lock") && !c.ends_with('.')
+        })
+}
+
+/// Clone `~/openxray` on first use, else fetch + checkout + fast-forward the
+/// branch and update submodules. A non-git `~/openxray` (old rsync copy) is a
+/// missing prerequisite: it is never deleted or overwritten.
+pub fn sync_script(branch: &str) -> String {
+    let b = sh_quote(branch);
+    let g = format!(r#"git -C "{REMOTE_SRC}""#);
+    format!(
+        r#"{PATH_EXPORT}
+command -v git >/dev/null 2>&1 || {{ echo 'xr-dev: git not found on air15' >&2; exit {EXIT_PREREQ}; }}
+if [ ! -d "{REMOTE_SRC}/.git" ]; then
+  if [ -e "{REMOTE_SRC}" ] && [ -n "$(ls -A "{REMOTE_SRC}" 2>/dev/null)" ]; then
+    echo 'xr-dev: ~/openxray exists but is not a git clone; move it aside first' >&2; exit {EXIT_PREREQ}
+  fi
+  echo @@action; echo clone
+  git clone --recurse-submodules -b {b} {REPO_URL} "{REMOTE_SRC}" || exit 1
+else
+  echo @@action; echo update
+  {g} fetch origin && {g} checkout {b} && {g} pull --ff-only origin {b} && {g} submodule update --init --recursive || exit 1
+fi
+echo @@head; {g} rev-parse HEAD
+echo @@end"#
+    )
 }
 
 pub fn status_script() -> String {
@@ -254,13 +266,15 @@ pub fn ssh_exit(code: Option<i32>) -> Option<(i32, String)> {
     }
 }
 
-pub fn rsync_exit(code: Option<i32>) -> Option<(i32, String)> {
-    match code {
-        Some(0) => None,
-        Some(255) => ssh_exit(Some(255)),
-        Some(n) => Some((EXIT_FAILURE, format!("rsync failed (exit {n})"))),
-        None => Some((EXIT_FAILURE, "rsync terminated by signal".into())),
-    }
+/// Remote HEAD after `sync` (from the `@@head` section).
+pub fn parse_sync(log: &str) -> (Option<String>, Option<String>) {
+    let s = sections(log);
+    let first = |k: &str| {
+        s.get(k)
+            .and_then(|v| v.first())
+            .map(|l| l.trim().to_string())
+    };
+    (first("action"), first("head"))
 }
 
 /// Policy checks before anything touches air15.
@@ -344,10 +358,44 @@ pub fn run(cwd: &Path, cmd: &Air15Command, env: &dyn Fn(&str) -> Option<String>)
             }
             r
         }
-        Air15Command::Sync => {
-            let (mut r, _) = execute(&root, "air15 sync", &rsync_argv(&root), rsync_exit);
-            r.set("source", root.to_string_lossy().as_ref());
-            r.set("destination", "air15:~/openxray/");
+        Air15Command::Sync { branch } => {
+            let branch = match branch {
+                Some(b) => b.clone(),
+                None => match git::current_branch(&root) {
+                    Ok(b) => b,
+                    Err(e) => return Report::usage("air15 sync", e),
+                },
+            };
+            if !is_safe_branch(&branch) {
+                let mut r = Report::usage("air15 sync", format!("invalid branch name '{branch}'"));
+                r.set("branch", branch);
+                return r;
+            }
+            let (mut r, text) = execute(
+                &root,
+                "air15 sync",
+                &ssh_argv(&sync_script(&branch)),
+                ssh_exit,
+            );
+            r.set("branch", branch.as_str());
+            r.set("repository", REPO_URL);
+            r.set("destination", "air15:~/openxray");
+            if r.ok {
+                let (action, head) = parse_sync(&text);
+                r.set("action", action);
+                // Local commits that were never pushed cannot reach air15.
+                let local = git::git(&root, &["rev-parse", &format!("{branch}^{{commit}}")]).ok();
+                r.set("local_head", local.clone());
+                r.set("remote_head", head.clone());
+                if let (Some(l), Some(h)) = (&local, &head)
+                    && l != h
+                {
+                    r.set(
+                        "warning",
+                        "air15 HEAD differs from the local branch (unpushed or newer commits?)",
+                    );
+                }
+            }
             r
         }
         Air15Command::Build(args) => {
@@ -432,27 +480,137 @@ mod tests {
     }
 
     #[test]
-    fn rsync_command() {
-        let argv = rsync_argv(Path::new("/w/openxray/"));
-        assert_eq!(&argv[..3], ["rsync", "-az", "--delete"]);
-        for e in [
-            "--exclude=.git",
-            "--exclude=/.worktrees/",
-            "--exclude=/build*/",
-            "--exclude=/bin/",
-            "--exclude=/tools-rs/target/",
-            "--exclude=/.xr-dev-logs/",
+    fn sync_script_is_git_based() {
+        let s = sync_script("m0/04-xr-dev-harness");
+        assert!(s.starts_with(PATH_EXPORT));
+        assert!(!s.contains("rsync"));
+        assert!(s.contains(
+            r#"git clone --recurse-submodules -b m0/04-xr-dev-harness https://github.com/blackden/xray-16.git "$HOME/openxray""#
+        ));
+        assert!(s.contains(
+            r#"git -C "$HOME/openxray" fetch origin && git -C "$HOME/openxray" checkout m0/04-xr-dev-harness && git -C "$HOME/openxray" pull --ff-only origin m0/04-xr-dev-harness && git -C "$HOME/openxray" submodule update --init --recursive || exit 1"#
+        ));
+        assert!(s.contains(r#"if [ ! -d "$HOME/openxray/.git" ]; then"#));
+        // Hardened ssh wrapper around it.
+        let argv = ssh_argv(&s);
+        let opts = opt_pairs(&argv);
+        assert!(opts.contains(&"ControlMaster=no") && opts.contains(&"ControlPath=none"));
+        assert_eq!(argv[argv.len() - 2], "air15");
+    }
+
+    #[test]
+    fn branch_names() {
+        for ok in [
+            "main",
+            "m0/04-xr-dev-harness",
+            "feature/a.b+c",
+            "release-1.0",
         ] {
-            assert!(argv.iter().any(|a| a == e), "missing {e}");
+            assert!(is_safe_branch(ok), "{ok}");
         }
-        let e_pos = argv.iter().position(|a| a == "-e").unwrap();
-        assert_eq!(
-            argv[e_pos + 1],
-            "ssh -o ControlMaster=no -o ControlPath=none -o ConnectTimeout=5 \
-             -o ServerAliveInterval=4 -o BatchMode=yes"
-        );
-        assert_eq!(argv[argv.len() - 2], "/w/openxray/");
-        assert_eq!(argv[argv.len() - 1], "air15:openxray/");
+        for bad in [
+            "", "-x", "a//b", "/a", "a/", "a..b", ".hidden", "a/.b", "x.lock", "a;id", "$(id)",
+            "a b", "a.",
+        ] {
+            assert!(!is_safe_branch(bad), "{bad}");
+        }
+    }
+
+    /// Runs the real sync script under local `sh` against a local bare repo
+    /// (URL swapped in), with a temp HOME: clone, then fast-forward update.
+    #[cfg(unix)]
+    #[test]
+    fn sync_script_clones_then_fast_forwards() {
+        let base = std::env::temp_dir().join(format!("xr-dev-air15-sync-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let home = base.join("home");
+        let upstream = base.join("upstream");
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::create_dir_all(&upstream).unwrap();
+        let git_in = |dir: &Path, args: &[&str]| {
+            let st = Command::new("git")
+                .arg("-C")
+                .arg(dir)
+                .args(args)
+                .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                .env("GIT_CONFIG_SYSTEM", "/dev/null")
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .unwrap();
+            assert!(st.success(), "git {args:?}");
+        };
+        let commit = |msg: &str| {
+            std::fs::write(upstream.join("f.txt"), msg).unwrap();
+            git_in(&upstream, &["add", "f.txt"]);
+            git_in(
+                &upstream,
+                &[
+                    "-c",
+                    "user.name=t",
+                    "-c",
+                    "user.email=t@t",
+                    "commit",
+                    "-q",
+                    "-m",
+                    msg,
+                ],
+            );
+        };
+        git_in(&upstream, &["init", "-q", "-b", "main"]);
+        commit("one");
+        git_in(&upstream, &["checkout", "-q", "-b", "m0/01-x"]);
+        commit("two");
+
+        let url = format!("file://{}", upstream.display());
+        let run = || {
+            let script = sync_script("m0/01-x").replace(REPO_URL, &url);
+            let out = Command::new("sh")
+                .args(["-c", &script])
+                .env("HOME", &home)
+                .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                .env("GIT_CONFIG_SYSTEM", "/dev/null")
+                .output()
+                .unwrap();
+            assert!(
+                out.status.success(),
+                "{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            parse_sync(&String::from_utf8_lossy(&out.stdout))
+        };
+        let head = |dir: &Path| {
+            let o = Command::new("git")
+                .arg("-C")
+                .arg(dir)
+                .args(["rev-parse", "HEAD"])
+                .output()
+                .unwrap();
+            String::from_utf8_lossy(&o.stdout).trim().to_string()
+        };
+
+        let (action, remote) = run();
+        assert_eq!(action.as_deref(), Some("clone"));
+        assert_eq!(remote.unwrap(), head(&upstream));
+
+        commit("three");
+        let (action, remote) = run();
+        assert_eq!(action.as_deref(), Some("update"));
+        assert_eq!(remote.unwrap(), head(&upstream));
+
+        // A non-git ~/openxray is never touched: prerequisite error (exit 3).
+        std::fs::remove_dir_all(home.join("openxray")).unwrap();
+        std::fs::create_dir_all(home.join("openxray")).unwrap();
+        std::fs::write(home.join("openxray/keep.txt"), "x").unwrap();
+        let st = Command::new("sh")
+            .args(["-c", &sync_script("m0/01-x").replace(REPO_URL, &url)])
+            .env("HOME", &home)
+            .stderr(std::process::Stdio::null())
+            .status()
+            .unwrap();
+        assert_eq!(st.code(), Some(EXIT_PREREQ));
+        assert!(home.join("openxray/keep.txt").is_file());
+        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -589,6 +747,7 @@ mod tests {
                 &[("CCACHE_SLOPPINESS".into(), "\"a,b\"".into())],
             ),
             logs_script(50),
+            sync_script("m0/04-xr-dev-harness"),
         ];
         for s in &scripts {
             assert!(s.starts_with(PATH_EXPORT));
@@ -669,9 +828,6 @@ present\n\
         assert_eq!(ssh_exit(Some(EXIT_PREREQ)).unwrap().0, EXIT_USAGE);
         assert_eq!(ssh_exit(Some(1)).unwrap().0, EXIT_FAILURE);
         assert_eq!(ssh_exit(None).unwrap().0, EXIT_FAILURE);
-        assert_eq!(rsync_exit(Some(255)).unwrap().0, EXIT_USAGE);
-        assert_eq!(rsync_exit(Some(3)).unwrap().0, EXIT_FAILURE);
-        assert_eq!(rsync_exit(Some(23)).unwrap().0, EXIT_FAILURE);
     }
 
     #[test]

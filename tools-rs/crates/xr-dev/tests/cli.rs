@@ -1,5 +1,6 @@
-//! End-to-end checks of the compiled binary. None of these reach cmake or ssh:
-//! they stop at argument, preset or policy validation (exit 2).
+//! End-to-end checks of the compiled binary. None of these reach cmake, ctest
+//! or ssh: they stop at argument, preset or policy validation (exit 2), or run
+//! `check`/`graph` against a throwaway source tree.
 
 use std::fs;
 use std::path::PathBuf;
@@ -103,5 +104,54 @@ fn air15_build_rejects_linux_preset_before_ssh() {
     let v = json(&out);
     assert!(v["error"].as_str().unwrap().contains("macos-*"));
     assert!(!dir.join(".xr-dev-logs").exists(), "no ssh attempted");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn check_baseline_lifecycle_through_the_binary() {
+    let dir = temp_dir("check");
+    fs::create_dir_all(dir.join("src/xrCore")).unwrap();
+    fs::write(
+        dir.join("src/xrCore/CMakeLists.txt"),
+        "add_library(xrCore)\ntarget_include_directories(xrCore PRIVATE \"${XRAY_SOURCE_DIR}/src\")\n",
+    )
+    .unwrap();
+    fs::write(dir.join("src/xrCore/a.cpp"), "int x = GEnv; // Device\n").unwrap();
+
+    let out = xr_dev(&dir, &["check", "--json"]);
+    assert_eq!(out.status.code(), Some(2), "baseline missing");
+    let v = json(&out);
+    assert_eq!(v["metrics"]["root_src_include_targets"], 1);
+    assert_eq!(v["metrics"]["global_singleton_refs_l0_l3"], 1);
+
+    let out = xr_dev(&dir, &["check", "--update-baseline", "--json"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert!(dir.join("tools/ratchet_baseline.json").is_file());
+    assert_eq!(xr_dev(&dir, &["check"]).status.code(), Some(0));
+
+    fs::write(dir.join("src/xrCore/b.cpp"), "int y = Device;\n").unwrap();
+    let out = xr_dev(&dir, &["check", "--json"]);
+    assert_eq!(out.status.code(), Some(1), "ratchet regression");
+    assert_eq!(
+        json(&out)["regressions"][0],
+        "global_singleton_refs_l0_l3: 2 > baseline 1"
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn graph_needs_exactly_one_mode() {
+    let dir = temp_dir("graphmode");
+    assert_eq!(xr_dev(&dir, &["graph", "--json"]).status.code(), Some(2));
+    assert_eq!(
+        xr_dev(&dir, &["graph", "--cycles", "--singletons"])
+            .status
+            .code(),
+        Some(2)
+    );
+    // Not an OpenXRay checkout: exit 2, JSON error.
+    let out = xr_dev(&dir, &["graph", "--cycles", "--json"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(json(&out)["error"].as_str().unwrap().contains("no src/"));
     fs::remove_dir_all(&dir).unwrap();
 }
