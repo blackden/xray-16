@@ -13,6 +13,9 @@
       "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
         "CMAKE_CXX_STANDARD": "17"
+      },
+      "environment": {
+        "CCACHE_SLOPPINESS": "pch_defines,time_macros,include_file_mtime,include_file_ctime"
       }
     },
     {
@@ -26,8 +29,7 @@
         "XRAY_CXX_LIB": "libstdc++"
       },
       "environment": {
-        "CCACHE_DIR": "$env{HOME}/.cache/ccache",
-        "CCACHE_SLOPPINESS": "pch_defines,time_macros,include_file_mtime,include_file_ctime"
+        "CCACHE_DIR": "$env{HOME}/.cache/ccache"
       }
     },
     {
@@ -36,6 +38,7 @@
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_OSX_ARCHITECTURES": "arm64",
+        "CMAKE_FIND_FRAMEWORK": "LAST",
         "CMAKE_PREFIX_PATH": "/opt/homebrew/opt/openal-soft;/opt/homebrew/opt/jpeg-turbo;/opt/homebrew"
       }
     },
@@ -79,7 +82,7 @@
       "name": "macos-arm64-release",
       "displayName": "macOS arm64 Release",
       "description": "air15 and CI release build (Release keeps exceptions; ReleaseMasterGold disables them)",
-      "inherits": "macos-arm64-debug",
+      "inherits": "macos-base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "CMAKE_C_FLAGS_RELEASE": "-O3 -DNDEBUG -fstack-protector-strong",
