@@ -13,7 +13,7 @@ use serde_json::{Map, Value};
 
 use crate::cli::{Air15BuildArgs, Air15Command, BuildOpts};
 use crate::diag::{self, MAX_DIAGNOSTICS};
-use crate::presets;
+use crate::presets::{self, ResolvedPreset};
 use crate::report::{EXIT_FAILURE, EXIT_USAGE, Report};
 use crate::runner::{LogSession, child_lines};
 use crate::util::{find_presets_root, find_repo_root, is_safe_name, sh_join, sh_quote};
@@ -47,6 +47,10 @@ const EXIT_PREREQ: i32 = 3;
 /// Below this much free space on air15 `status` flags `disk_low`.
 const MIN_FREE_GIB: f64 = 20.0;
 const FAILURE_TAIL: usize = 10;
+/// File in the remote build dir naming the preset it was configured with.
+pub const PRESET_MARKER: &str = ".xr-dev-preset";
+/// `air15 logs` prints at most this many trailing lines; the log file keeps all.
+pub const LOGS_OUTPUT_LINES: usize = 25;
 
 fn ssh_option_args() -> Vec<String> {
     SSH_OPTIONS
@@ -89,8 +93,21 @@ echo @@end"#
     )
 }
 
-pub fn build_script(preset: &str, opts: &BuildOpts) -> String {
-    let mut build = format!(r#"cmake --build "{REMOTE_BUILD_DIR}""#);
+/// Remote configure + build in the single build dir.
+///
+/// `env` holds `(NAME, shell word)` pairs from the preset's `environment`
+/// (see [`presets::ResolvedPreset::sh_environment`]); they are exported before
+/// configure so `cmake --build` (which ignores preset environments) sees them.
+/// `.xr-dev-preset` in the build dir records the last configured preset; on a
+/// preset switch the cache is rebuilt with `--fresh` so no stale cache entry
+/// from the previous preset survives.
+pub fn build_script(preset: &str, opts: &BuildOpts, env: &[(String, String)]) -> String {
+    let preset = sh_quote(preset);
+    let exports: String = env
+        .iter()
+        .map(|(k, w)| format!("export {k}={w}\n"))
+        .collect();
+    let mut build = r#"cmake --build "$B""#.to_string();
     if let Some(t) = &opts.target {
         build += &format!(" --target {}", sh_quote(t));
     }
@@ -101,10 +118,15 @@ pub fn build_script(preset: &str, opts: &BuildOpts) -> String {
         r#"{PATH_EXPORT}
 [ -f "{REMOTE_SRC}/CMakePresets.json" ] || {{ echo 'xr-dev: ~/openxray/CMakePresets.json missing (run: xr-dev air15 sync)' >&2; exit {EXIT_PREREQ}; }}
 command -v cmake >/dev/null 2>&1 || {{ echo 'xr-dev: cmake not found in /opt/homebrew/bin' >&2; exit {EXIT_PREREQ}; }}
-mkdir -p "$HOME/build" && cd "{REMOTE_SRC}" || exit {EXIT_PREREQ}
-cmake -S "{REMOTE_SRC}" -B "{REMOTE_BUILD_DIR}" --preset {preset} || exit 1
-{build} || exit 1"#,
-        preset = sh_quote(preset),
+{exports}B="{REMOTE_BUILD_DIR}"
+mkdir -p "$B" && cd "{REMOTE_SRC}" || exit {EXIT_PREREQ}
+fresh=
+if [ -f "$B/CMakeCache.txt" ] && [ "$(cat "$B/{PRESET_MARKER}" 2>/dev/null)" != {preset} ]; then
+  fresh=--fresh; echo "xr-dev: preset changed, reconfiguring $B with --fresh"
+fi
+cmake -S "{REMOTE_SRC}" -B "$B" $fresh --preset {preset} || exit 1
+printf '%s\n' {preset} > "$B/{PRESET_MARKER}"
+{build} || exit 1"#
     )
 }
 
@@ -214,6 +236,11 @@ pub fn runtime_errors(lines: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// The last `n` lines (all when shorter).
+pub fn last_lines(lines: &[String], n: usize) -> Vec<String> {
+    lines[lines.len().saturating_sub(n)..].to_vec()
+}
+
 pub fn ssh_exit(code: Option<i32>) -> Option<(i32, String)> {
     match code {
         Some(0) => None,
@@ -241,7 +268,7 @@ pub fn validate_build(
     cwd: &Path,
     args: &Air15BuildArgs,
     env: &dyn Fn(&str) -> Option<String>,
-) -> Result<(), String> {
+) -> Result<Option<ResolvedPreset>, String> {
     if !is_safe_name(&args.preset) {
         return Err(format!("invalid preset name '{}'", args.preset));
     }
@@ -256,11 +283,11 @@ pub fn validate_build(
     {
         return Err(format!("invalid target name '{t}'"));
     }
-    // CMakePresets.json may not exist locally yet; the remote script checks again.
-    if let Some(root) = find_presets_root(cwd) {
-        presets::load(&root, &args.preset, env).map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    // Without a local CMakePresets.json the remote script still checks its copy,
+    // but the preset environment cannot be exported for the build step.
+    find_presets_root(cwd)
+        .map(|root| presets::load(&root, &args.preset, env).map_err(|e| e.to_string()))
+        .transpose()
 }
 
 type ExitMap = fn(Option<i32>) -> Option<(i32, String)>;
@@ -324,12 +351,18 @@ pub fn run(cwd: &Path, cmd: &Air15Command, env: &dyn Fn(&str) -> Option<String>)
             r
         }
         Air15Command::Build(args) => {
-            if let Err(msg) = validate_build(cwd, args, env) {
-                let mut r = Report::usage("air15 build", msg);
-                r.set("preset", args.preset.as_str());
-                return r;
-            }
-            let script = build_script(&args.preset, &args.opts);
+            let resolved = match validate_build(cwd, args, env) {
+                Ok(p) => p,
+                Err(msg) => {
+                    let mut r = Report::usage("air15 build", msg);
+                    r.set("preset", args.preset.as_str());
+                    return r;
+                }
+            };
+            let remote_env = resolved
+                .map(|p| p.sh_environment(REMOTE_SRC))
+                .unwrap_or_default();
+            let script = build_script(&args.preset, &args.opts, &remote_env);
             let (mut r, text) = execute(&root, "air15 build", &ssh_argv(&script), ssh_exit);
             r.set("preset", args.preset.as_str());
             r.set("binary_dir", "~/build/openxray");
@@ -339,6 +372,8 @@ pub fn run(cwd: &Path, cmd: &Air15Command, env: &dyn Fn(&str) -> Option<String>)
             if let Some(j) = args.opts.jobs {
                 r.set("jobs", j);
             }
+            let names: Vec<&str> = remote_env.iter().map(|(k, _)| k.as_str()).collect();
+            r.set("environment", names);
             let child: Vec<&str> = child_lines(&text).collect();
             let summary = diag::extract(&child.join("\n"), args.opts.errors_only);
             if summary.error_count > 0 {
@@ -358,7 +393,8 @@ pub fn run(cwd: &Path, cmd: &Air15Command, env: &dyn Fn(&str) -> Option<String>)
                 let (file, tail) = parse_logs(&text);
                 r.set("remote_log", file);
                 r.set("runtime_errors", runtime_errors(&tail));
-                r.output = tail;
+                r.set("lines_in_log", tail.len());
+                r.output = last_lines(&tail, LOGS_OUTPUT_LINES);
             }
             r
         }
@@ -421,13 +457,14 @@ mod tests {
 
     #[test]
     fn build_script_uses_single_build_dir_and_homebrew_path() {
-        let s = build_script("macos-arm64-debug", &BuildOpts::default());
+        let s = build_script("macos-arm64-debug", &BuildOpts::default(), &[]);
         assert!(s.starts_with(r#"export PATH="/opt/homebrew/bin:$PATH""#));
+        assert!(s.contains(r#"B="$HOME/build/openxray""#));
         assert!(s.contains(
-            r#"cmake -S "$HOME/openxray" -B "$HOME/build/openxray" --preset macos-arm64-debug || exit 1"#
+            r#"cmake -S "$HOME/openxray" -B "$B" $fresh --preset macos-arm64-debug || exit 1"#
         ));
-        assert!(s.ends_with(r#"cmake --build "$HOME/build/openxray" || exit 1"#));
-        assert_eq!(s.matches("build/openxray").count(), 2, "only one build dir");
+        assert!(s.ends_with(r#"cmake --build "$B" || exit 1"#));
+        assert_eq!(s.matches("build/openxray").count(), 1, "only one build dir");
         assert_eq!(s.matches(" -B ").count(), 1);
         assert!(!s.contains("--parallel"));
 
@@ -436,17 +473,121 @@ mod tests {
             jobs: Some(6),
             errors_only: false,
         };
-        let s = build_script("macos-arm64-release", &opts);
-        assert!(s.ends_with(
-            r#"cmake --build "$HOME/build/openxray" --target xr_3da --parallel 6 || exit 1"#
+        let s = build_script("macos-arm64-release", &opts, &[]);
+        assert!(s.ends_with(r#"cmake --build "$B" --target xr_3da --parallel 6 || exit 1"#));
+    }
+
+    #[test]
+    fn preset_environment_is_exported_before_configure() {
+        let p = presets::resolve(
+            crate::build::tests::PRESETS_FIXTURE,
+            Path::new("/home/claude/xray"),
+            "linux-headless-debug",
+            &|k: &str| (k == "HOME").then(|| "/home/claude".to_string()),
+        )
+        .unwrap();
+        let s = build_script(
+            "macos-arm64-debug",
+            &BuildOpts::default(),
+            &p.sh_environment(REMOTE_SRC),
+        );
+        assert!(s.contains(
+            "\nexport CCACHE_SLOPPINESS=\"pch_defines,time_macros,include_file_mtime,include_file_ctime\"\n"
         ));
+        // $env{HOME} stays a remote reference, never the local /home/claude.
+        assert!(s.contains("\nexport CCACHE_DIR=\"${HOME}/.cache/ccache\"\n"));
+        assert!(!s.contains("/home/claude"));
+        let export = s.find("export CCACHE_SLOPPINESS").unwrap();
+        assert!(export < s.find("cmake -S").unwrap());
+    }
+
+    /// Runs the real script under local `sh` with a fake `cmake` and a temp
+    /// HOME: checks `--fresh` on preset switch and env reaching `cmake --build`.
+    #[cfg(unix)]
+    #[test]
+    fn preset_switch_reconfigures_fresh_and_env_reaches_build() {
+        use std::os::unix::fs::PermissionsExt;
+        let home = std::env::temp_dir().join(format!("xr-dev-air15-sim-{}", std::process::id()));
+        let bin = home.join("fakebin");
+        std::fs::create_dir_all(home.join("openxray")).unwrap();
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::write(home.join("openxray/CMakePresets.json"), "{}").unwrap();
+        let fake = bin.join("cmake");
+        std::fs::write(
+            &fake,
+            "#!/bin/sh\n\
+             echo \"cmake $* | SLOPPINESS=${CCACHE_SLOPPINESS:-unset}\" >> \"$HOME/calls\"\n\
+             [ \"$1\" = -S ] && : > \"$HOME/build/openxray/CMakeCache.txt\"\n\
+             exit 0\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let env = vec![(
+            "CCACHE_SLOPPINESS".to_string(),
+            "\"pch_defines\"".to_string(),
+        )];
+        let run = |preset: &str| {
+            let script = build_script(preset, &BuildOpts::default(), &env);
+            let st = Command::new("sh")
+                .args(["-c", &script])
+                .env("HOME", &home)
+                .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+                .stdout(std::process::Stdio::null())
+                .status()
+                .unwrap();
+            assert!(st.success());
+            let calls = std::fs::read_to_string(home.join("calls")).unwrap();
+            std::fs::remove_file(home.join("calls")).unwrap();
+            calls
+        };
+        let marker = home.join("build/openxray").join(PRESET_MARKER);
+
+        let first = run("macos-arm64-debug");
+        assert!(!first.contains("--fresh"), "{first}");
+        assert!(first.contains("--build"));
+        assert!(
+            first.lines().all(|l| l.ends_with("SLOPPINESS=pch_defines")),
+            "preset env must reach configure and build:\n{first}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(&marker).unwrap(),
+            "macos-arm64-debug\n"
+        );
+
+        assert!(
+            !run("macos-arm64-debug").contains("--fresh"),
+            "same preset: incremental"
+        );
+
+        let switched = run("macos-arm64-tracy");
+        assert!(
+            switched
+                .lines()
+                .next()
+                .unwrap()
+                .contains(" --fresh --preset macos-arm64-tracy")
+        );
+        assert_eq!(
+            std::fs::read_to_string(&marker).unwrap(),
+            "macos-arm64-tracy\n"
+        );
+
+        // Cache from an older xr-dev (no marker yet) is also rebuilt.
+        std::fs::remove_file(&marker).unwrap();
+        assert!(run("macos-arm64-tracy").contains("--fresh"));
+        std::fs::remove_dir_all(&home).unwrap();
     }
 
     #[test]
     fn scripts_export_homebrew_path_and_parse_as_posix_sh() {
         let scripts = [
             status_script(),
-            build_script("macos-arm64-debug", &BuildOpts::default()),
+            build_script(
+                "macos-arm64-debug",
+                &BuildOpts::default(),
+                &[("CCACHE_SLOPPINESS".into(), "\"a,b\"".into())],
+            ),
             logs_script(50),
         ];
         for s in &scripts {
@@ -513,8 +654,12 @@ present\n\
                 "FATAL ERROR".to_string()
             ]
         );
-        let many: Vec<String> = (0..100).map(|i| format!("! e{i}")).collect();
+        let many: Vec<String> = (0..2000).map(|i| format!("! e{i}")).collect();
         assert_eq!(runtime_errors(&many).len(), MAX_DIAGNOSTICS);
+        let shown = last_lines(&many, LOGS_OUTPUT_LINES);
+        assert_eq!(shown.len(), 25, "stdout stays bounded for --lines 2000");
+        assert_eq!(shown.last().unwrap(), "! e1999");
+        assert_eq!(last_lines(&tail, LOGS_OUTPUT_LINES), tail);
     }
 
     #[test]

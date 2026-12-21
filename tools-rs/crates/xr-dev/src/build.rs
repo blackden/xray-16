@@ -10,13 +10,39 @@ use crate::report::{EXIT_FAILURE, EXIT_USAGE, Report};
 use crate::runner::{LogSession, child_lines};
 use crate::util::find_presets_root;
 
+/// Parallelism for `linux-*` presets when `--jobs` is omitted: forge has
+/// 4 vCPU / 7.6 GiB, and Ninja's default (nproc + 2 = 6) runs out of memory
+/// with parallel worktree builds. Override with `XR_DEV_JOBS` or `--jobs`.
+pub const LINUX_DEFAULT_JOBS: u32 = 2;
+pub const JOBS_ENV: &str = "XR_DEV_JOBS";
+
 /// What will be executed, computed without touching the system (unit-testable).
 #[derive(Debug, PartialEq, Eq)]
 pub struct BuildPlan {
     pub binary_dir: PathBuf,
-    /// Extra environment for every step (e.g. shared `CCACHE_DIR` on Linux).
+    /// Extra environment for every step: the preset's `environment`
+    /// (e.g. `CCACHE_SLOPPINESS`) plus the Linux `CCACHE_DIR` fallback.
     pub env: Vec<(String, String)>,
+    /// Effective `--parallel` value, if any.
+    pub jobs: Option<u32>,
     pub steps: Vec<Vec<String>>,
+}
+
+/// `--jobs` wins; on `linux-*` presets fall back to a valid `XR_DEV_JOBS`
+/// (1..=64), then [`LINUX_DEFAULT_JOBS`]. Other presets keep the CMake default.
+pub fn effective_jobs(
+    preset: &str,
+    explicit: Option<u32>,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Option<u32> {
+    explicit.or_else(|| {
+        preset.starts_with("linux-").then(|| {
+            env(JOBS_ENV)
+                .and_then(|v| v.trim().parse::<u32>().ok())
+                .filter(|j| (1..=64).contains(j))
+                .unwrap_or(LINUX_DEFAULT_JOBS)
+        })
+    })
 }
 
 pub fn plan(
@@ -25,10 +51,19 @@ pub fn plan(
     configure: bool,
     env: &dyn Fn(&str) -> Option<String>,
 ) -> BuildPlan {
-    let mut extra_env = Vec::new();
-    let ccache_unset = env("CCACHE_DIR").is_none_or(|v| v.is_empty());
+    let is_set = |k: &str| env(k).is_some_and(|v| !v.is_empty());
+    // `cmake --build <dir>` does not apply preset environments, so pass them
+    // ourselves. A variable already set in the caller's environment wins.
+    let mut extra_env: Vec<(String, String)> = preset
+        .environment
+        .iter()
+        .filter(|(k, _)| !is_set(k))
+        .cloned()
+        .collect();
+    let ccache_from_preset = preset.environment.iter().any(|(k, _)| k == "CCACHE_DIR");
     if preset.name.starts_with("linux-")
-        && ccache_unset
+        && !is_set("CCACHE_DIR")
+        && !ccache_from_preset
         && let Some(home) = env("HOME").filter(|h| !h.is_empty())
     {
         extra_env.push(("CCACHE_DIR".to_string(), format!("{home}/.cache/ccache")));
@@ -43,13 +78,15 @@ pub fn plan(
     if let Some(t) = &opts.target {
         build.extend(argv(&["--target", t]));
     }
-    if let Some(j) = opts.jobs {
+    let jobs = effective_jobs(&preset.name, opts.jobs, env);
+    if let Some(j) = jobs {
         build.extend(argv(&["--parallel", &j.to_string()]));
     }
     steps.push(build);
     BuildPlan {
         binary_dir: preset.binary_dir.clone(),
         env: extra_env,
+        jobs,
         steps,
     }
 }
@@ -98,12 +135,15 @@ pub fn run(cwd: &Path, args: &BuildArgs, env: &dyn Fn(&str) -> Option<String>) -
     if let Some(t) = &args.opts.target {
         report.set("target", t.as_str());
     }
-    if let Some(j) = args.opts.jobs {
+    if let Some(j) = plan.jobs {
         report.set("jobs", j);
     }
-    for (k, v) in &plan.env {
-        report.set(&k.to_lowercase(), v.as_str());
-    }
+    let env_map: serde_json::Map<String, serde_json::Value> = plan
+        .env
+        .iter()
+        .map(|(k, v)| (k.clone(), v.as_str().into()))
+        .collect();
+    report.set("environment", env_map);
 
     let log = match LogSession::create(&root, &format!("build-{}", preset.name)) {
         Ok(l) => l,
@@ -160,7 +200,7 @@ fn argv(parts: &[&str]) -> Vec<String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::report::EXIT_USAGE;
     use std::fs;
@@ -170,7 +210,104 @@ mod tests {
             name: name.into(),
             binary_dir: PathBuf::from(format!("/src/build/{name}")),
             generator: Some("Ninja".into()),
+            environment: vec![],
+            environment_raw: vec![],
         }
+    }
+
+    /// Same shape as the repo's CMakePresets.json (base -> linux-base -> leaf).
+    pub(crate) const PRESETS_FIXTURE: &str = r#"{
+      "version": 4,
+      "configurePresets": [
+        { "name": "base", "hidden": true, "generator": "Ninja",
+          "binaryDir": "${sourceDir}/build/${presetName}",
+          "environment": { "CCACHE_SLOPPINESS": "pch_defines,time_macros,include_file_mtime,include_file_ctime" } },
+        { "name": "linux-base", "hidden": true, "inherits": "base",
+          "environment": { "CCACHE_DIR": "$env{HOME}/.cache/ccache" } },
+        { "name": "macos-base", "hidden": true, "inherits": "base" },
+        { "name": "linux-headless-debug", "inherits": "linux-base" },
+        { "name": "macos-arm64-debug", "inherits": "macos-base" }
+      ]
+    }"#;
+
+    #[test]
+    fn preset_environment_reaches_build_step() {
+        let p = presets::resolve(
+            PRESETS_FIXTURE,
+            Path::new("/src"),
+            "linux-headless-debug",
+            &env_home,
+        )
+        .unwrap();
+        let plan = plan(&p, &BuildOpts::default(), false, &env_home);
+        assert_eq!(
+            plan.env,
+            vec![
+                (
+                    "CCACHE_DIR".to_string(),
+                    "/home/u/.cache/ccache".to_string()
+                ),
+                (
+                    "CCACHE_SLOPPINESS".to_string(),
+                    "pch_defines,time_macros,include_file_mtime,include_file_ctime".to_string()
+                ),
+            ]
+        );
+        assert_eq!(plan.steps.last().unwrap()[1], "--build");
+
+        // A value the caller already exported is left alone.
+        let env = |k: &str| match k {
+            "HOME" => Some("/home/u".to_string()),
+            "CCACHE_SLOPPINESS" => Some("mine".to_string()),
+            _ => None,
+        };
+        let plan = super::plan(&p, &BuildOpts::default(), false, &env);
+        assert!(plan.env.iter().all(|(k, _)| k != "CCACHE_SLOPPINESS"));
+    }
+
+    #[test]
+    fn linux_jobs_default_to_2_with_env_and_flag_overrides() {
+        let none = |_: &str| None;
+        assert_eq!(effective_jobs("linux-headless-debug", None, &none), Some(2));
+        assert_eq!(effective_jobs("linux-release", Some(8), &none), Some(8));
+        let jobs_env = |v: &'static str| move |k: &str| (k == JOBS_ENV).then(|| v.to_string());
+        assert_eq!(
+            effective_jobs("linux-release", None, &jobs_env("3")),
+            Some(3)
+        );
+        assert_eq!(
+            effective_jobs("linux-release", Some(1), &jobs_env("3")),
+            Some(1)
+        );
+        for bad in ["0", "65", "abc", ""] {
+            assert_eq!(
+                effective_jobs("linux-release", None, &jobs_env(bad)),
+                Some(2),
+                "{bad}"
+            );
+        }
+        assert_eq!(
+            effective_jobs("macos-arm64-debug", None, &jobs_env("3")),
+            None
+        );
+
+        let p = plan(
+            &preset("linux-asan-ubsan"),
+            &BuildOpts::default(),
+            false,
+            &none,
+        );
+        assert_eq!(
+            p.steps,
+            vec![argv(&[
+                "cmake",
+                "--build",
+                "/src/build/linux-asan-ubsan",
+                "--parallel",
+                "2"
+            ])]
+        );
+        assert_eq!(p.jobs, Some(2));
     }
 
     fn env_home(key: &str) -> Option<String> {
