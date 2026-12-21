@@ -96,6 +96,15 @@ impl Report {
                         let _ = writeln!(s, "    {}", plain(item));
                     }
                 }
+                Value::Object(fields) if fields.is_empty() => {
+                    let _ = writeln!(s, "  {k}: (none)");
+                }
+                Value::Object(fields) => {
+                    let _ = writeln!(s, "  {k}:");
+                    for (fk, fv) in fields {
+                        let _ = writeln!(s, "    {fk}: {}", plain(fv));
+                    }
+                }
                 other => {
                     let _ = writeln!(s, "  {k}: {}", plain(other));
                 }
@@ -179,5 +188,11 @@ mod tests {
         assert!(h.starts_with("xr-dev air15 status: ok (exit 0, 0.0s)\n"));
         assert!(h.contains("  processes: (none)\n"));
         assert!(h.contains("  game_present: true\n"));
+        let mut r = Report::new("check");
+        r.set("metrics", serde_json::json!({"a": 1, "b": 2}));
+        r.set("baseline", serde_json::json!({}));
+        let h = r.to_human();
+        assert!(h.contains("  metrics:\n    a: 1\n    b: 2\n"), "{h}");
+        assert!(h.contains("  baseline: (none)\n"), "{h}");
     }
 }

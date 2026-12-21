@@ -13,7 +13,7 @@ pub fn find_presets_root(start: &Path) -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
-/// Repo root for logs and rsync: the presets root, else the nearest `.git`
+/// Repo root for logs and git queries: the presets root, else the nearest `.git`
 /// (directory or worktree file), else `start`.
 pub fn find_repo_root(start: &Path) -> PathBuf {
     find_presets_root(start)

@@ -1,14 +1,24 @@
-//! `xr-dev`: narrow, deterministic rails for building OpenXRay (see TOOLING.md).
+//! `xr-dev`: narrow, deterministic rails for building, testing and checking
+//! OpenXRay (see TOOLING.md).
 //!
-//! Exit codes: 0 success, 1 build/command failure, 2 usage/preset/policy error.
+//! Exit codes: 0 success, 1 build/test/check failure or violation,
+//! 2 usage/preset/policy error.
 
 mod air15;
 mod build;
+mod check;
 mod cli;
+mod cmake;
+mod ctest;
 mod diag;
+mod git;
+mod graph;
+mod layers;
 mod presets;
+mod ratchet;
 mod report;
 mod runner;
+mod scan;
 mod util;
 
 use std::process::ExitCode;
@@ -44,6 +54,9 @@ fn main() -> ExitCode {
         Err(e) => Report::usage("xr-dev", format!("cannot read current directory: {e}")),
         Ok(cwd) => match &cli.command {
             Command::Build(args) => build::run(&cwd, args, &process_env),
+            Command::Test(args) => ctest::run(&cwd, args, &process_env),
+            Command::Check(args) => check::run(&cwd, args),
+            Command::Graph(args) => graph::run(&cwd, args),
             Command::Air15 { command } => air15::run(&cwd, command, &process_env),
         },
     };
