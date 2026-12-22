@@ -33,30 +33,14 @@ u16 INV_STATE_INV_WND = INV_STATE_BLOCK_ALL;
 u16 INV_STATE_BUY_MENU = INV_STATE_BLOCK_ALL;
 int g_auto_ammo_unload = 0;
 
-bool defaultSlotActiveness[] =
-{
-    false, // no slot
-    true, // knife
-    true, // pistol
-    true, // automatic
-    true, // grenades
-    true, // binocular
-    true, // bolt
-    false, // outfit
-    false, // pda
-    false, // detector
-    false, // torch
-    true, // artefact
-    false // helmet
-};
-
 CInventory::CInventory()
 {
     m_fMaxWeight = pSettings->r_float("inventory", "max_weight");
     m_iMaxBelt = pSettings->read_if_exists<s32>("inventory", "max_belt", 5);
 
     u16 slotsCount = SLOTS_COUNT;
-    pSettings->read_if_exists<u16>(slotsCount, "inventory", "slots_count", "slots"); // slots_count in CS/COP, slots in SOC
+    pSettings->read_if_exists<u16>(slotsCount, "inventory", "slots_count",
+                                   "slots"); // slots_count in CS/COP, slots in SOC
 
     // slots_count + 1 because [0] is the inactive slot
     m_slots.reserve(slotsCount + 1u);
@@ -73,7 +57,7 @@ CInventory::CInventory()
         string256 slot_persistent;
         string256 slot_active;
         xr_sprintf(slot_persistent, "slot_persistent_%d", i);
-        xr_sprintf(slot_active,     "slot_active_%d",     i);
+        xr_sprintf(slot_active, "slot_active_%d", i);
 
         if (!pSettings->line_exist("inventory", slot_persistent))
         {
@@ -82,10 +66,9 @@ CInventory::CInventory()
         }
 
         const bool isPersistent = pSettings->r_bool("inventory", slot_persistent);
-        const bool isActive = pSettings->read_if_exists<bool>("inventory", slot_active,
-            ShadowOfChernobylMode ? defaultSlotActiveness[i] : false);
+        const bool isActive = pSettings->read_if_exists<bool>("inventory", slot_active, false);
 
-        m_slots.emplace_back(CInventorySlot{ nullptr, isPersistent, isActive });
+        m_slots.emplace_back(CInventorySlot{nullptr, isPersistent, isActive});
     } while (true);
 
     m_iLastSlot = i;
@@ -177,7 +160,7 @@ void CInventory::Take(CGameObject* pObj, bool bNotActivate, bool strict_placemen
 
     if (pIItem->CurrPlace() == eItemPlaceUndefined)
     {
-        const bool slotFirst = pSettingsOpenXRay->read_if_exists<bool>("compatibility", "default_to_slot", ShadowOfChernobylMode);
+        const bool slotFirst = pSettingsOpenXRay->read_if_exists<bool>("compatibility", "default_to_slot", false);
         const bool defaultToRuck = pIItem->RuckDefault();
 
         if (slotFirst || !defaultToRuck)
@@ -297,7 +280,8 @@ bool CInventory::DropItem(CGameObject* pObj, bool just_before_destroy, bool dont
         pIItem->object().processing_deactivate();
     }
     break;
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     };
     auto it = std::find(m_all.begin(), m_all.end(), pIItem);
     if (it != m_all.end())
@@ -324,7 +308,7 @@ bool CInventory::DropItem(CGameObject* pObj, bool just_before_destroy, bool dont
     return true;
 }
 
-//положить вещь в слот
+// положить вещь в слот
 bool CInventory::Slot(u16 slot_id, PIItem pIItem, bool bNotActivate, bool strict_placement)
 {
     VERIFY(pIItem);
@@ -347,11 +331,11 @@ bool CInventory::Slot(u16 slot_id, PIItem pIItem, bool bNotActivate, bool strict
 
     if (!strict_placement && !CanPutInSlot(pIItem, slot_id))
     {
-//#ifdef _DEBUG
-        //Msg("there is item %s[%d,%x] in slot %d[%d,%x]", ItemFromSlot(pIItem->GetSlot())->object().cName().c_str(),
-        //    ItemFromSlot(pIItem->GetSlot())->object().ID(), ItemFromSlot(pIItem->GetSlot()), pIItem->GetSlot(),
-        //    pIItem->object().ID(), pIItem);
-//#endif
+        // #ifdef _DEBUG
+        // Msg("there is item %s[%d,%x] in slot %d[%d,%x]", ItemFromSlot(pIItem->GetSlot())->object().cName().c_str(),
+        //     ItemFromSlot(pIItem->GetSlot())->object().ID(), ItemFromSlot(pIItem->GetSlot()), pIItem->GetSlot(),
+        //     pIItem->object().ID(), pIItem);
+        // #endif
         //.		if(m_slots[pIItem->GetSlot()].m_pIItem == pIItem && !bNotActivate )
         //.			Activate(pIItem->GetSlot());
 
@@ -360,7 +344,7 @@ bool CInventory::Slot(u16 slot_id, PIItem pIItem, bool bNotActivate, bool strict
 
     m_slots[slot_id].m_pIItem = pIItem;
 
-    //удалить из рюкзака или пояса
+    // удалить из рюкзака или пояса
     auto it_ruck = std::find(m_ruck.begin(), m_ruck.end(), pIItem);
     auto it_belt = std::find(m_belt.begin(), m_belt.end(), pIItem);
     if (!IsGameTypeSingle())
@@ -379,13 +363,13 @@ bool CInventory::Slot(u16 slot_id, PIItem pIItem, bool bNotActivate, bool strict
         {
             u16 real_parent = pIItem->object().H_Parent() ? pIItem->object().H_Parent()->ID() : u16(-1);
             R_ASSERT2(GetOwner()->object_id() == real_parent,
-                make_string("! ERROR: CL: actor [%d] doesn't contain [%d], real parent is [%d]",
-                    GetOwner()->object_id(), pIItem->object_id(), real_parent)
-                    .c_str());
+                      make_string("! ERROR: CL: actor [%d] doesn't contain [%d], real parent is [%d]",
+                                  GetOwner()->object_id(), pIItem->object_id(), real_parent)
+                          .c_str());
         }
 #ifdef MP_LOGGING
         Msg("--- Actor [%d] places to slot item [%d]", GetOwner()->object_id(), pIItem->object_id());
-#endif //#ifdef MP_LOGGING
+#endif // #ifdef MP_LOGGING
     }
     else
     {
@@ -404,7 +388,8 @@ bool CInventory::Slot(u16 slot_id, PIItem pIItem, bool bNotActivate, bool strict
         m_slots[pIItem->CurrSlot()].m_pIItem = NULL;
     }
 
-    if ((m_iActiveSlot == slot_id) || ((m_iActiveSlot == NO_ACTIVE_SLOT) && (m_iNextActiveSlot == NO_ACTIVE_SLOT) && (!bNotActivate)))
+    if ((m_iActiveSlot == slot_id) ||
+        ((m_iActiveSlot == NO_ACTIVE_SLOT) && (m_iNextActiveSlot == NO_ACTIVE_SLOT) && (!bNotActivate)))
     {
 #ifdef DEBUG
         Msg("---To Slot: activating slot [%d], Frame[%d]", slot_id, Device.dwFrame);
@@ -427,7 +412,7 @@ bool CInventory::Belt(PIItem pIItem, bool strict_placement)
     if (!strict_placement && !CanPutInBelt(pIItem))
         return false;
 
-    //вещь была в слоте
+    // вещь была в слоте
     bool in_slot = InSlot(pIItem);
     if (in_slot)
     {
@@ -479,7 +464,7 @@ bool CInventory::Ruck(PIItem pIItem, bool strict_placement)
     }
 
     bool in_slot = InSlot(pIItem);
-    //вещь была в слоте
+    // вещь была в слоте
     if (in_slot)
     {
         if (GetActiveSlot() == pIItem->CurrSlot())
@@ -489,7 +474,7 @@ bool CInventory::Ruck(PIItem pIItem, bool strict_placement)
     }
     else
     {
-        //вещь была на поясе или вообще только поднята с земли
+        // вещь была на поясе или вообще только поднята с земли
         auto it = std::find(m_belt.begin(), m_belt.end(), pIItem);
         if (m_belt.end() != it)
             m_belt.erase(it);
@@ -498,9 +483,10 @@ bool CInventory::Ruck(PIItem pIItem, bool strict_placement)
         {
             u16 item_parent_id = pIItem->object().H_Parent() ? pIItem->object().H_Parent()->ID() : u16(-1);
             u16 inventory_owner_id = GetOwner()->object_id();
-            R_ASSERT2(item_parent_id == inventory_owner_id,
+            R_ASSERT2(
+                item_parent_id == inventory_owner_id,
                 make_string("! ERROR: CL: Actor[%d] tries to place to ruck not own item [%d], real item owner is [%d]",
-                    inventory_owner_id, pIItem->object_id(), item_parent_id)
+                            inventory_owner_id, pIItem->object_id(), item_parent_id)
                     .c_str());
 #ifdef MP_LOGGING
             Msg("--- Actor [%d] place to ruck item [%d]", inventory_owner_id, pIItem->object_id());
@@ -573,7 +559,8 @@ void CInventory::Activate(u16 slot, bool bForce)
         return;
     }
 
-    R_ASSERT2(slot <= LastSlot(), make_string("wrong slot number. Slot = %d, LastSlot() = %d", slot, LastSlot()).c_str());
+    R_ASSERT2(slot <= LastSlot(),
+              make_string("wrong slot number. Slot = %d, LastSlot() = %d", slot, LastSlot()).c_str());
 
     if (slot != NO_ACTIVE_SLOT && !m_slots[slot].CanBeActivated())
         return;
@@ -582,7 +569,7 @@ void CInventory::Activate(u16 slot, bool bForce)
 //	Msg("--- Activating slot [%d], inventory owner: [%s], Frame[%d]", slot, m_pOwner->Name(), Device.dwFrame);
 #endif // #ifdef DEBUG
 
-    //активный слот не выбран
+    // активный слот не выбран
     if (GetActiveSlot() == NO_ACTIVE_SLOT)
     {
         if (tmp_item)
@@ -599,7 +586,7 @@ void CInventory::Activate(u16 slot, bool bForce)
             }
         }
     }
-    //активный слот задействован
+    // активный слот задействован
     else if (slot == NO_ACTIVE_SLOT || tmp_item)
     {
         PIItem active_item = ActiveItem();
@@ -661,10 +648,14 @@ bool CInventory::Action(u16 cmd, u32 flags)
     {
         switch (cmd)
         {
-        case kWPN_FIRE: { pActor->SetShotRndSeed();
+        case kWPN_FIRE:
+        {
+            pActor->SetShotRndSeed();
         }
         break;
-        case kWPN_ZOOM: { pActor->SetZoomRndSeed();
+        case kWPN_ZOOM:
+        {
+            pActor->SetZoomRndSeed();
         }
         break;
         };
@@ -674,7 +665,8 @@ bool CInventory::Action(u16 cmd, u32 flags)
     {
         switch (cmd)
         {
-        case kUSE: break;
+        case kUSE:
+            break;
 
         case kDROP:
         {
@@ -699,7 +691,9 @@ bool CInventory::Action(u16 cmd, u32 flags)
         case kWPN_FIREMODE_PREV:
         case kWPN_ZOOM:
         case kTORCH:
-        case kNIGHT_VISION: { SendActionEvent(cmd, flags);
+        case kNIGHT_VISION:
+        {
+            SendActionEvent(cmd, flags);
         }
         break;
         }
@@ -837,9 +831,7 @@ void CInventory::Update()
 
             m_iActiveSlot = GetNextActiveSlot();
         }
-        if (GetNextActiveSlot() != NO_ACTIVE_SLOT &&
-            ActiveItem() &&
-            ActiveItem()->cast_hud_item() &&
+        if (GetNextActiveSlot() != NO_ACTIVE_SLOT && ActiveItem() && ActiveItem()->cast_hud_item() &&
             ActiveItem()->cast_hud_item()->IsHidden())
         {
             ActiveItem()->ActivateItem();
@@ -850,7 +842,7 @@ void CInventory::Update()
 
 void CInventory::UpdateDropTasks()
 {
-    //проверить слоты
+    // проверить слоты
     for (u16 i = FirstSlot(); i <= LastSlot(); ++i)
     {
         if (PIItem itm = ItemFromSlot(i))
@@ -893,7 +885,7 @@ void CInventory::UpdateDropItem(PIItem pIItem)
     } // dropManual
 }
 
-//ищем на поясе гранату такоже типа
+// ищем на поясе гранату такоже типа
 PIItem CInventory::Same(const PIItem pIItem, bool bSearchRuck) const
 {
     const TIItemContainer& list = bSearchRuck ? m_ruck : m_belt;
@@ -908,7 +900,7 @@ PIItem CInventory::Same(const PIItem pIItem, bool bSearchRuck) const
     return NULL;
 }
 
-//ищем на поясе вещь для слота
+// ищем на поясе вещь для слота
 
 PIItem CInventory::SameSlot(const u16 slot, PIItem pIItem, bool bSearchRuck) const
 {
@@ -927,7 +919,7 @@ PIItem CInventory::SameSlot(const u16 slot, PIItem pIItem, bool bSearchRuck) con
     return NULL;
 }
 
-//найти в инвенторе вещь с указанным именем
+// найти в инвенторе вещь с указанным именем
 PIItem CInventory::Get(LPCSTR name, bool bSearchRuck) const
 {
     const TIItemContainer& list = bSearchRuck ? m_ruck : m_belt;
@@ -1056,13 +1048,13 @@ CInventoryItem* CInventory::get_object_by_id(ALife::_OBJECT_ID tObjectID) const
     return (0);
 }
 
-//скушать предмет
+// скушать предмет
 #include "game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "script_game_object.h"
 bool CInventory::Eat(PIItem pIItem)
 {
-    //устанаовить съедобна ли вещь
+    // устанаовить съедобна ли вещь
     CEatableItem* pItemToEat = smart_cast<CEatableItem*>(pIItem);
     if (!pItemToEat)
         return false;
@@ -1094,7 +1086,8 @@ bool CInventory::Eat(PIItem pIItem)
     luabind::functor<bool> funct;
     if (GEnv.ScriptEngine->functor("_G.CInventory__eat", funct))
     {
-        if (!funct(smart_cast<CGameObject*>(pItemToEat->object().H_Parent())->lua_game_object(), smart_cast<CGameObject*>(pIItem)->lua_game_object()))
+        if (!funct(smart_cast<CGameObject*>(pItemToEat->object().H_Parent())->lua_game_object(),
+                   smart_cast<CGameObject*>(pIItem)->lua_game_object()))
             return false;
     }
 
@@ -1194,8 +1187,8 @@ bool CInventory::CanPutInSlot(PIItem pIItem, u16 slot_id) const
 
     return false;
 }
-//проверяет можем ли поместить вещь на пояс,
-//при этом реально ничего не меняется
+// проверяет можем ли поместить вещь на пояс,
+// при этом реально ничего не меняется
 bool CInventory::CanPutInBelt(PIItem pIItem)
 {
     if (InBelt(pIItem))
@@ -1209,8 +1202,8 @@ bool CInventory::CanPutInBelt(PIItem pIItem)
 
     return FreeRoom_inBelt(m_belt, pIItem, BeltWidth(), 1);
 }
-//проверяет можем ли поместить вещь в рюкзак,
-//при этом реально ничего не меняется
+// проверяет можем ли поместить вещь в рюкзак,
+// при этом реально ничего не меняется
 bool CInventory::CanPutInRuck(PIItem pIItem) const
 {
     if (InRuck(pIItem))
@@ -1218,7 +1211,10 @@ bool CInventory::CanPutInRuck(PIItem pIItem) const
     return true;
 }
 
-u32 CInventory::dwfGetObjectCount() const { return (m_all.size()); }
+u32 CInventory::dwfGetObjectCount() const
+{
+    return (m_all.size());
+}
 
 CInventoryItem* CInventory::tpfGetObjectByIndex(int iIndex) const
 {
@@ -1275,7 +1271,7 @@ bool CInventory::CanTakeItem(CInventoryItem* inventory_item) const
     VERIFY3(it == m_all.cend(), "item already exists in inventory", inventory_item->object().cName().c_str());
 
     CActor* pActor = smart_cast<CActor*>(m_pOwner);
-    //актер всегда может взять вещь
+    // актер всегда может взять вещь
     if (!pActor && (TotalWeight() + inventory_item->Weight() > m_pOwner->MaxCarryWeight()))
         return false;
 
@@ -1284,8 +1280,6 @@ bool CInventory::CanTakeItem(CInventoryItem* inventory_item) const
 
 u32 CInventory::BeltWidth() const
 {
-    if (ShadowOfChernobylMode)
-        return m_iMaxBelt;
     CActor* pActor = smart_cast<CActor*>(m_pOwner);
     if (pActor)
     {
@@ -1315,7 +1309,8 @@ void CInventory::AddAvailableItems(TIItemContainer& items_container, bool for_tr
                 luabind::functor<bool> funct;
                 if (GEnv.ScriptEngine->functor("actor_menu_inventory.CInventory_ItemAvailableToTrade", funct))
                 {
-                    if (!funct(m_pOwner->cast_game_object()->lua_game_object(), pIItem->cast_game_object()->lua_game_object()))
+                    if (!funct(m_pOwner->cast_game_object()->lua_game_object(),
+                               pIItem->cast_game_object()->lua_game_object()))
                         continue;
                 }
             }
@@ -1335,7 +1330,8 @@ void CInventory::AddAvailableItems(TIItemContainer& items_container, bool for_tr
                     luabind::functor<bool> funct;
                     if (GEnv.ScriptEngine->functor("actor_menu_inventory.CInventory_ItemAvailableToTrade", funct))
                     {
-                        if (!funct(m_pOwner->cast_game_object()->lua_game_object(), pIItem->cast_game_object()->lua_game_object()))
+                        if (!funct(m_pOwner->cast_game_object()->lua_game_object(),
+                                   pIItem->cast_game_object()->lua_game_object()))
                             continue;
                     }
                 }
@@ -1360,7 +1356,8 @@ void CInventory::AddAvailableItems(TIItemContainer& items_container, bool for_tr
                         luabind::functor<bool> funct;
                         if (GEnv.ScriptEngine->functor("actor_menu_inventory.CInventory_ItemAvailableToTrade", funct))
                         {
-                            if (!funct(m_pOwner->cast_game_object()->lua_game_object(), item->cast_game_object()->lua_game_object()))
+                            if (!funct(m_pOwner->cast_game_object()->lua_game_object(),
+                                       item->cast_game_object()->lua_game_object()))
                                 continue;
                         }
                     }
@@ -1479,7 +1476,8 @@ void CInventory::TryDeactivateActiveSlot()
 
 void CInventory::BlockSlot(u16 slot_id)
 {
-    VERIFY2(slot_id <= LastSlot(), make_string("wrong slot number. Slot = %d, LastSlot() = %d", slot_id, LastSlot()).c_str());
+    VERIFY2(slot_id <= LastSlot(),
+            make_string("wrong slot number. Slot = %d, LastSlot() = %d", slot_id, LastSlot()).c_str());
 
     ++m_blocked_slots[slot_id];
 
@@ -1488,7 +1486,8 @@ void CInventory::BlockSlot(u16 slot_id)
 
 void CInventory::UnblockSlot(u16 slot_id)
 {
-    VERIFY2(slot_id <= LastSlot(), make_string("wrong slot number. Slot = %d, LastSlot() = %d", slot_id, LastSlot()).c_str());
+    VERIFY2(slot_id <= LastSlot(),
+            make_string("wrong slot number. Slot = %d, LastSlot() = %d", slot_id, LastSlot()).c_str());
     VERIFY2(m_blocked_slots[slot_id] > 0, make_string("blocked slot [%d] underflow").c_str());
 
     --m_blocked_slots[slot_id];
@@ -1496,7 +1495,8 @@ void CInventory::UnblockSlot(u16 slot_id)
 
 bool CInventory::IsSlotBlocked(u16 slot_id) const
 {
-    VERIFY2(slot_id <= LastSlot(), make_string("wrong slot number. Slot = %d, LastSlot() = %d", slot_id, LastSlot()).c_str());
+    VERIFY2(slot_id <= LastSlot(),
+            make_string("wrong slot number. Slot = %d, LastSlot() = %d", slot_id, LastSlot()).c_str());
     return m_blocked_slots[slot_id] > 0;
 }
 

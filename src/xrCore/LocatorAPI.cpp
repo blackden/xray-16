@@ -721,13 +721,7 @@ void CLocatorAPI::setup_fs_path(pcstr fs_name)
             getcwd(full_current_directory, sizeof full_current_directory);
         else
         {
-            char* pref_path;
-            if (strstr(Core.Params, "-shoc") || strstr(Core.Params, "-soc"))
-                pref_path = SDL_GetPrefPath("GSC Game World", "S.T.A.L.K.E.R. - Shadow of Chernobyl");
-            else if (strstr(Core.Params, "-cs"))
-                pref_path = SDL_GetPrefPath("GSC Game World", "S.T.A.L.K.E.R. - Clear Sky");
-            else
-                pref_path = SDL_GetPrefPath("GSC Game World", "S.T.A.L.K.E.R. - Call of Pripyat");
+            char* pref_path = SDL_GetPrefPath("GSC Game World", "S.T.A.L.K.E.R. - Call of Pripyat");
 
             /* A final decision must be made regarding the changed resources. Since only OpenGL shaders remain mandatory
              * for Linux for the entire trilogy, I propose adding shaders from

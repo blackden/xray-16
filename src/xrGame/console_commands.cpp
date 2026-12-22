@@ -670,8 +670,7 @@ public:
 #ifdef DEBUG
         Msg("Game save overhead  : %f milliseconds", timer.GetElapsed_sec() * 1000.f);
 #endif
-        const bool compat = ClearSkyMode || ShadowOfChernobylMode;
-        StaticDrawableWrapper* _s = CurrentGameUI()->AddCustomStatic("game_saved", true, compat ? 3.0f : -1.0f);
+        StaticDrawableWrapper* _s = CurrentGameUI()->AddCustomStatic("game_saved", true);
 
         pstr save_name;
         STRCONCAT(save_name, StringTable().translate("st_game_saved").c_str(), ": ", S);
@@ -690,13 +689,7 @@ public:
 #endif
     } // virtual void Execute
 
-    virtual void fill_tips(vecTips& tips, u32 mode)
-    {
-        if (ShadowOfChernobylMode || ClearSkyMode)
-            get_files_list(tips, "$game_saves$", SAVE_EXTENSION_LEGACY);
-        else
-            get_files_list(tips, "$game_saves$", SAVE_EXTENSION);
-    }
+    virtual void fill_tips(vecTips& tips, u32 mode) { get_files_list(tips, "$game_saves$", SAVE_EXTENSION); }
 }; // CCC_ALifeSave
 
 class CCC_ALifeLoadFrom : public IConsole_Command
@@ -768,13 +761,7 @@ public:
         Level().Send(net_packet, net_flags(TRUE));
     }
 
-    virtual void fill_tips(vecTips& tips, u32 mode)
-    {
-        if (ShadowOfChernobylMode || ClearSkyMode)
-            get_files_list(tips, "$game_saves$", SAVE_EXTENSION_LEGACY);
-        else
-            get_files_list(tips, "$game_saves$", SAVE_EXTENSION);
-    }
+    virtual void fill_tips(vecTips& tips, u32 mode) { get_files_list(tips, "$game_saves$", SAVE_EXTENSION); }
 }; // CCC_ALifeLoadFrom
 
 class CCC_LoadLastSave : public IConsole_Command

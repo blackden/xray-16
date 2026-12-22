@@ -201,14 +201,7 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
 #if defined(XR_PLATFORM_POSIX)
         char* base_path = SDL_GetBasePath();
         if (!base_path)
-        {
-            if (strstr(Core.Params, "-shoc") || strstr(Core.Params, "-soc"))
-                base_path = SDL_GetPrefPath("GSC Game World", "S.T.A.L.K.E.R. - Shadow of Chernobyl");
-            else if (strstr(Core.Params, "-cs"))
-                base_path = SDL_GetPrefPath("GSC Game World", "S.T.A.L.K.E.R. - Clear Sky");
-            else
-                base_path = SDL_GetPrefPath("GSC Game World", "S.T.A.L.K.E.R. - Call of Pripyat");
-        }
+            base_path = SDL_GetPrefPath("GSC Game World", "S.T.A.L.K.E.R. - Call of Pripyat");
         SDL_strlcpy(ApplicationPath, base_path, sizeof(ApplicationPath));
         SDL_free(base_path);
 #else

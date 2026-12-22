@@ -29,14 +29,12 @@ CALifeStorageManager::~CALifeStorageManager() {}
 void CALifeStorageManager::save(LPCSTR save_name_no_check, bool update_name)
 {
     pcstr gameSaveExtension = SAVE_EXTENSION;
-    if (ShadowOfChernobylMode || ClearSkyMode)
-        gameSaveExtension = SAVE_EXTENSION_LEGACY;
 
     LPCSTR game_saves_path = FS.get_path("$game_saves$")->m_Path;
 
     string_path save_name;
     strncpy_s(save_name, sizeof(save_name), save_name_no_check,
-        sizeof(save_name) - 5 - xr_strlen(gameSaveExtension) - xr_strlen(game_saves_path));
+              sizeof(save_name) - 5 - xr_strlen(gameSaveExtension) - xr_strlen(game_saves_path));
 
     xr_strcpy(g_last_saved_game, save_name);
 
@@ -55,11 +53,11 @@ void CALifeStorageManager::save(LPCSTR save_name_no_check, bool update_name)
         }
     }
 
-	//Alundaio: To get the savegame fname to make our own custom save states
+    // Alundaio: To get the savegame fname to make our own custom save states
     luabind::functor<void> funct1;
     if (GEnv.ScriptEngine->functor("alife_storage_manager.CALifeStorageManager_before_save", funct1))
         funct1((pcstr)m_save_name);
-	//-Alundaio
+    //-Alundaio
 
     u32 source_count;
     u32 dest_count;
@@ -102,11 +100,11 @@ void CALifeStorageManager::save(LPCSTR save_name_no_check, bool update_name)
 #ifdef DEBUG
     Msg("* Game %s is successfully saved to file '%s' (%d bytes compressed to %d)", m_save_name, temp, source_count,
         dest_count + 4);
-#else // DEBUG
+#else  // DEBUG
     Msg("* Game %s is successfully saved to file '%s'", m_save_name, temp);
 #endif // DEBUG
 
-	//Alundaio: To get the savegame fname to make our own custom save states
+    // Alundaio: To get the savegame fname to make our own custom save states
     luabind::functor<void> funct2;
     if (GEnv.ScriptEngine->functor("alife_storage_manager.CALifeStorageManager_save", funct2))
         funct2((pcstr)m_save_name);
@@ -127,7 +125,7 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR fil
     xr_strcpy(script_file_name, file_name);
     convert_path_separators(script_file_name);
 
-    //Alundaio: So we can get the fname to make our own custom save states
+    // Alundaio: So we can get the fname to make our own custom save states
     luabind::functor<void> funct;
     if (GEnv.ScriptEngine->functor("alife_storage_manager.CALifeStorageManager_load", funct))
         funct(script_file_name);
@@ -163,7 +161,7 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR fil
 
     Level().autosave_manager().on_game_loaded();
 
-    //Neloreck: For consistency with before/after save callbacks.
+    // Neloreck: For consistency with before/after save callbacks.
     luabind::functor<void> funct2;
     if (GEnv.ScriptEngine->functor("alife_storage_manager.CALifeStorageManager_after_load", funct2))
         funct2(script_file_name);
@@ -173,14 +171,12 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR fil
 bool CALifeStorageManager::load(LPCSTR save_name_no_check)
 {
     pcstr gameSaveExtension = SAVE_EXTENSION;
-    if (ShadowOfChernobylMode || ClearSkyMode)
-        gameSaveExtension = SAVE_EXTENSION_LEGACY;
 
     LPCSTR game_saves_path = FS.get_path("$game_saves$")->m_Path;
 
     string_path save_name;
     strncpy_s(save_name, sizeof(save_name), save_name_no_check,
-        sizeof(save_name) - 5 - xr_strlen(gameSaveExtension) - xr_strlen(game_saves_path));
+              sizeof(save_name) - 5 - xr_strlen(gameSaveExtension) - xr_strlen(game_saves_path));
 
     CTimer timer;
     timer.Start();
@@ -226,8 +222,8 @@ bool CALifeStorageManager::load(LPCSTR save_name_no_check)
     }
 
     string512 temp;
-    strconcat(temp, StringTable().translate("st_loading_saved_game").c_str(),
-        " \"", save_name, gameSaveExtension, "\"");
+    strconcat(temp, StringTable().translate("st_loading_saved_game").c_str(), " \"", save_name, gameSaveExtension,
+              "\"");
 
     g_pGamePersistent->LoadTitle(temp);
 

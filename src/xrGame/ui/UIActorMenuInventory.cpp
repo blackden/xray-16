@@ -253,12 +253,11 @@ bool CUIActorMenu::RemoveItemFromList(CUIDragDropListEx* lst, PIItem pItem)
 
 void CUIActorMenu::OnInventoryAction(PIItem pItem, u16 action_type)
 {
-    CUIDragDropListEx* all_lists[] =
-    {
-        m_pLists[eInventoryBeltList], m_pLists[eInventoryKnifeList], m_pLists[eInventoryPistolList], m_pLists[eInventoryAutomaticList],
-        m_pLists[eInventoryBackpackList], m_pLists[eInventoryOutfitList], m_pLists[eInventoryHelmetList], m_pLists[eInventoryDetectorList],
-        m_pLists[eInventoryBagList], m_pLists[eTradeActorBagList], m_pLists[eTradeActorList]
-    };
+    CUIDragDropListEx* all_lists[] = {
+        m_pLists[eInventoryBeltList],      m_pLists[eInventoryKnifeList],    m_pLists[eInventoryPistolList],
+        m_pLists[eInventoryAutomaticList], m_pLists[eInventoryBackpackList], m_pLists[eInventoryOutfitList],
+        m_pLists[eInventoryHelmetList],    m_pLists[eInventoryDetectorList], m_pLists[eInventoryBagList],
+        m_pLists[eTradeActorBagList],      m_pLists[eTradeActorList]};
 
     switch (action_type)
     {
@@ -400,7 +399,7 @@ void CUIActorMenu::DetachAddon(LPCSTR addon_name, PIItem itm)
 
 void CUIActorMenu::InitCellForSlot(u16 slot_idx)
 {
-    //VERIFY(KNIFE_SLOT <= slot_idx && slot_idx <= LAST_SLOT);
+    // VERIFY(KNIFE_SLOT <= slot_idx && slot_idx <= LAST_SLOT);
     PIItem item = m_pActorInvOwner->inventory().ItemFromSlot(slot_idx);
     if (!item)
     {
@@ -473,7 +472,7 @@ void CUIActorMenu::InitInventoryContents(CUIDragDropListEx* pBagList, bool onlyB
     InitCellForSlot(HELMET_SLOT);
     InitCellForSlot(BACKPACK_SLOT);
 
-    //Alundaio
+    // Alundaio
     if (!m_pActorInvOwner->inventory().SlotIsPersistent(KNIFE_SLOT))
         InitCellForSlot(KNIFE_SLOT);
     if (!m_pActorInvOwner->inventory().SlotIsPersistent(BINOCULAR_SLOT))
@@ -482,10 +481,10 @@ void CUIActorMenu::InitInventoryContents(CUIDragDropListEx* pBagList, bool onlyB
         InitCellForSlot(ARTEFACT_SLOT);
     if (!m_pActorInvOwner->inventory().SlotIsPersistent(PDA_SLOT))
         InitCellForSlot(PDA_SLOT);
-    //if (!m_pActorInvOwner->inventory().SlotIsPersistent(TORCH_SLOT))
-    //    InitCellForSlot(TORCH_SLOT); // Alundaio: TODO find out why this crash when you unequip
+    // if (!m_pActorInvOwner->inventory().SlotIsPersistent(TORCH_SLOT))
+    //     InitCellForSlot(TORCH_SLOT); // Alundaio: TODO find out why this crash when you unequip
 
-    //for custom slots that exist past LAST_SLOT
+    // for custom slots that exist past LAST_SLOT
     for (u16 i = SLOTS_COUNT; i <= m_pActorInvOwner->inventory().LastSlot(); ++i)
     {
         if (!m_pActorInvOwner->inventory().SlotIsPersistent(i))
@@ -571,7 +570,7 @@ bool CUIActorMenu::ToSlot(CUICellItem* itm, bool force_place, u16 slot_id)
     {
         CUIDragDropListEx* new_owner = GetSlotList(slot_id);
 
-        //Alundaio
+        // Alundaio
         if (!new_owner)
             return true;
 
@@ -579,7 +578,8 @@ bool CUIActorMenu::ToSlot(CUICellItem* itm, bool force_place, u16 slot_id)
         {
             return true; // fake, sorry (((
         }
-        else*/ if (slot_id == OUTFIT_SLOT)
+        else*/
+        if (slot_id == OUTFIT_SLOT)
         {
             CCustomOutfit* pOutfit = smart_cast<CCustomOutfit*>(iitem);
             if (pOutfit && !pOutfit->bIsHelmetAvaliable)
@@ -628,10 +628,10 @@ bool CUIActorMenu::ToSlot(CUICellItem* itm, bool force_place, u16 slot_id)
         if (slot_id == KNIFE_SLOT && m_pActorInvOwner->inventory().CanPutInSlot(iitem, KNIFE_SLOT))
             return ToSlot(itm, force_place, KNIFE_SLOT);
 
-        if (slot_id == INV_SLOT_2 && m_pActorInvOwner->inventory().CanPutInSlot(iitem, INV_SLOT_3) && CallOfPripyatMode)
+        if (slot_id == INV_SLOT_2 && m_pActorInvOwner->inventory().CanPutInSlot(iitem, INV_SLOT_3))
             return ToSlot(itm, force_place, INV_SLOT_3);
 
-        if (slot_id == INV_SLOT_3 && m_pActorInvOwner->inventory().CanPutInSlot(iitem, INV_SLOT_2) && CallOfPripyatMode)
+        if (slot_id == INV_SLOT_3 && m_pActorInvOwner->inventory().CanPutInSlot(iitem, INV_SLOT_2))
             return ToSlot(itm, force_place, INV_SLOT_2);
 
         CUIDragDropListEx* slot_list = GetSlotList(slot_id);
@@ -655,7 +655,8 @@ bool CUIActorMenu::ToSlot(CUICellItem* itm, bool force_place, u16 slot_id)
         }
         else
         {
-            //Alundaio: Since the player's inventory is being used as a slot we need to search for cell with matching m_pData
+            // Alundaio: Since the player's inventory is being used as a slot we need to search for cell with matching
+            // m_pData
             auto container = slot_list->GetContainer();
             auto child_list = container->GetChildWndList();
             for (auto& it : child_list)
@@ -819,19 +820,33 @@ CUIDragDropListEx* CUIActorMenu::GetSlotList(u16 slot_idx)
     }
     switch (slot_idx)
     {
-    case KNIFE_SLOT: return m_pLists[eInventoryKnifeList]; break;
+    case KNIFE_SLOT:
+        return m_pLists[eInventoryKnifeList];
+        break;
 
-    case INV_SLOT_2: return m_pLists[eInventoryPistolList]; break;
+    case INV_SLOT_2:
+        return m_pLists[eInventoryPistolList];
+        break;
 
-    case INV_SLOT_3: return m_pLists[eInventoryAutomaticList]; break;
+    case INV_SLOT_3:
+        return m_pLists[eInventoryAutomaticList];
+        break;
 
-    case BACKPACK_SLOT: return m_pLists[eInventoryBackpackList]; break;
+    case BACKPACK_SLOT:
+        return m_pLists[eInventoryBackpackList];
+        break;
 
-    case OUTFIT_SLOT: return m_pLists[eInventoryOutfitList]; break;
+    case OUTFIT_SLOT:
+        return m_pLists[eInventoryOutfitList];
+        break;
 
-    case HELMET_SLOT: return m_pLists[eInventoryHelmetList]; break;
+    case HELMET_SLOT:
+        return m_pLists[eInventoryHelmetList];
+        break;
 
-    case DETECTOR_SLOT: return m_pLists[eInventoryDetectorList]; break;
+    case DETECTOR_SLOT:
+        return m_pLists[eInventoryDetectorList];
+        break;
 
     case PDA_SLOT:
     case TORCH_SLOT:
@@ -871,7 +886,7 @@ bool CUIActorMenu::TryUseItem(CUICellItem* cell_itm)
         return false;
     }
 
-    //cell_itm->UpdateConditionProgressBar(); //Alundaio
+    // cell_itm->UpdateConditionProgressBar(); //Alundaio
 
     u16 recipient = m_pActorInvOwner->object_id();
     if (item->parent_id() != recipient)
@@ -882,7 +897,7 @@ bool CUIActorMenu::TryUseItem(CUICellItem* cell_itm)
 
     SendEvent_Item_Eat(item, recipient);
     PlaySnd(eItemUse);
-    //SetCurrentItem(nullptr);
+    // SetCurrentItem(nullptr);
     return true;
 }
 
@@ -893,11 +908,11 @@ bool CUIActorMenu::ToQuickSlot(CUICellItem* itm)
     if (!eat_item)
         return false;
 
-    //Alundaio: Fix deep recursion if placing icon greater then col/row set in actor_menu.xml
+    // Alundaio: Fix deep recursion if placing icon greater then col/row set in actor_menu.xml
     Ivector2 iWH = iitem->GetInvGridRect().rb;
     if (iWH.x > 1 || iWH.y > 1)
         return false;
-    //Alundaio: END
+    // Alundaio: END
 
     if (m_pQuickSlot)
     {
@@ -940,7 +955,8 @@ void CUIActorMenu::TryHidePropertiesBox()
 void CUIActorMenu::ActivatePropertiesBox()
 {
     TryHidePropertiesBox();
-    if (!(m_currMenuMode == mmInventory || m_currMenuMode == mmDeadBodySearch || m_currMenuMode == mmUpgrade || m_currMenuMode == mmTrade))
+    if (!(m_currMenuMode == mmInventory || m_currMenuMode == mmDeadBodySearch || m_currMenuMode == mmUpgrade ||
+          m_currMenuMode == mmTrade))
     {
         return;
     }
@@ -973,7 +989,7 @@ void CUIActorMenu::ActivatePropertiesBox()
     {
         PropertiesBoxForRepair(item, b_show);
     }
-    //Alundaio: Ability to donate item to npc during trade
+    // Alundaio: Ability to donate item to npc during trade
     else if (m_currMenuMode == mmTrade)
     {
         CUIDragDropListEx* invlist = GetListByType(iActorBag);
@@ -1054,7 +1070,7 @@ void CUIActorMenu::PropertiesBoxForSlots(PIItem item, bool& b_show)
 
 void CUIActorMenu::PropertiesBoxForWeapon(CUICellItem* cell_item, PIItem item, bool& b_show)
 {
-    //отсоединение аддонов от вещи
+    // отсоединение аддонов от вещи
     CWeapon* pWeapon = smart_cast<CWeapon*>(item);
     if (!pWeapon)
     {
@@ -1119,7 +1135,7 @@ void CUIActorMenu::PropertiesBoxForWeapon(CUICellItem* cell_item, PIItem item, b
 
 void CUIActorMenu::PropertiesBoxForAddon(PIItem item, bool& b_show)
 {
-    //присоединение аддонов к активному слоту (2 или 3)
+    // присоединение аддонов к активному слоту (2 или 3)
 
     CScope* pScope = smart_cast<CScope*>(item);
     CSilencer* pSilencer = smart_cast<CSilencer*>(item);
@@ -1186,7 +1202,7 @@ void CUIActorMenu::PropertiesBoxForAddon(PIItem item, bool& b_show)
             xr_sprintf(str, "%s %s", str.c_str(), item_in_slot_2->m_name.c_str());
             m_UIPropertiesBox->AddItem(str.c_str(), (void*)item_in_slot_2, INVENTORY_ATTACH_ADDON);
             //			m_UIPropertiesBox->AddItem( "st_attach_gl_to_pistol",  (void*)item_in_slot_2,
-            //INVENTORY_ATTACH_ADDON
+            // INVENTORY_ATTACH_ADDON
             //);
             b_show = true;
         }
@@ -1196,7 +1212,7 @@ void CUIActorMenu::PropertiesBoxForAddon(PIItem item, bool& b_show)
             xr_sprintf(str, "%s %s", str.c_str(), item_in_slot_3->m_name.c_str());
             m_UIPropertiesBox->AddItem(str.c_str(), (void*)item_in_slot_3, INVENTORY_ATTACH_ADDON);
             //			m_UIPropertiesBox->AddItem( "st_attach_gl_to_rifle",  (void*)item_in_slot_3,
-            //INVENTORY_ATTACH_ADDON
+            // INVENTORY_ATTACH_ADDON
             //);
             b_show = true;
         }
@@ -1209,7 +1225,7 @@ void CUIActorMenu::PropertiesBoxForUsing(PIItem item, bool& b_show)
     CGameObject* GO = smart_cast<CGameObject*>(item);
     shared_str section_name = GO->cNameSect();
 
-    //ability to set eat string from settings
+    // ability to set eat string from settings
     act_str = READ_IF_EXISTS(pSettings, r_string, section_name, "default_use_text", nullptr);
     if (act_str)
     {
@@ -1220,7 +1236,7 @@ void CUIActorMenu::PropertiesBoxForUsing(PIItem item, bool& b_show)
     {
         CMedkit* pMedkit = smart_cast<CMedkit*>(item);
         CAntirad* pAntirad = smart_cast<CAntirad*>(item);
-        CEatableItem * pEatableItem = smart_cast<CEatableItem*>(item);
+        CEatableItem* pEatableItem = smart_cast<CEatableItem*>(item);
         CBottleItem* pBottleItem = smart_cast<CBottleItem*>(item);
 
         if (pMedkit || pAntirad)
@@ -1232,8 +1248,8 @@ void CUIActorMenu::PropertiesBoxForUsing(PIItem item, bool& b_show)
             // XXX: Xottab_DUTY: remove this..
             if (!xr_strcmp(section_name, "vodka") || !xr_strcmp(section_name, "energy_drink"))
                 act_str = "st_drink";
-            else if (!xr_strcmp(section_name, "bread") || !xr_strcmp(section_name, "kolbasa") || !xr_strcmp(
-                section_name, "conserva"))
+            else if (!xr_strcmp(section_name, "bread") || !xr_strcmp(section_name, "kolbasa") ||
+                     !xr_strcmp(section_name, "conserva"))
                 act_str = "st_eat";
             else
                 act_str = "st_use";
@@ -1245,7 +1261,7 @@ void CUIActorMenu::PropertiesBoxForUsing(PIItem item, bool& b_show)
         }
     }
 
-    //1st Custom Use action
+    // 1st Custom Use action
     pcstr functor_name = READ_IF_EXISTS(pSettings, r_string, GO->cNameSect(), "use1_functor", nullptr);
     if (functor_name)
     {
@@ -1348,7 +1364,7 @@ void CUIActorMenu::PropertiesBoxForRepair(PIItem item, bool& b_show)
     }
 }
 
-//Alundaio: Ability to donate item during trade
+// Alundaio: Ability to donate item during trade
 void CUIActorMenu::PropertiesBoxForDonate(PIItem item, bool& b_show)
 {
     if (!item->IsQuestItem())
@@ -1371,11 +1387,21 @@ void CUIActorMenu::ProcessPropertiesBoxClicked(CUIWindow* w, void* d)
 
     switch (m_UIPropertiesBox->GetClickedItem()->GetTAG())
     {
-    case INVENTORY_TO_SLOT_ACTION: ToSlot(cell_item, true, item->BaseSlot()); break;
-    case INVENTORY_TO_BELT_ACTION: ToBelt(cell_item, false); break;
-    case INVENTORY_TO_BAG_ACTION: ToBag(cell_item, false); break;
-    case INVENTORY_DONATE_ACTION: DonateCurrentItem(cell_item); break;
-    case INVENTORY_EAT_ACTION: TryUseItem(cell_item); break;
+    case INVENTORY_TO_SLOT_ACTION:
+        ToSlot(cell_item, true, item->BaseSlot());
+        break;
+    case INVENTORY_TO_BELT_ACTION:
+        ToBelt(cell_item, false);
+        break;
+    case INVENTORY_TO_BAG_ACTION:
+        ToBag(cell_item, false);
+        break;
+    case INVENTORY_DONATE_ACTION:
+        DonateCurrentItem(cell_item);
+        break;
+    case INVENTORY_EAT_ACTION:
+        TryUseItem(cell_item);
+        break;
     case INVENTORY_EAT2_ACTION:
     {
         const CGameObject* GO = smart_cast<CGameObject*>(item);
@@ -1543,7 +1569,7 @@ void CUIActorMenu::ProcessPropertiesBoxClicked(CUIWindow* w, void* d)
     }
     } // switch
 
-    //SetCurrentItem(nullptr);
+    // SetCurrentItem(nullptr);
     UpdateItemsPlace();
 } // ProcessPropertiesBoxClicked
 
@@ -1557,7 +1583,7 @@ void CUIActorMenu::UpdateOutfit()
     if (m_pLists[eInventoryHelmetList])
     {
         if (outfit && !outfit->bIsHelmetAvaliable)
-            m_pLists[eInventoryHelmetList]->SetCellsCapacity({ 0, 0 });
+            m_pLists[eInventoryHelmetList]->SetCellsCapacity({0, 0});
         else
             m_pLists[eInventoryHelmetList]->SetCellsCapacity(m_pLists[eInventoryHelmetList]->MaxCellsCapacity());
     }
@@ -1567,15 +1593,10 @@ void CUIActorMenu::UpdateOutfit()
         m_OutfitInfo->UpdateInfo(outfit, nullptr, true, true);
     }
 
-    if (ShadowOfChernobylMode)
-    {
-        m_pLists[eInventoryBeltList]->ResetCellsCapacity();
-        return;
-    }
     if (!outfit)
     {
         MoveArtefactsToBag();
-        m_pLists[eInventoryBeltList]->SetCellsCapacity({ 0, 0 });
+        m_pLists[eInventoryBeltList]->SetCellsCapacity({0, 0});
         return;
     }
 

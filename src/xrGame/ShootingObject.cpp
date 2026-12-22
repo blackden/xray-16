@@ -28,7 +28,10 @@ CShootingObject::CShootingObject()
     reinit();
 }
 CShootingObject::~CShootingObject(void) {}
-void CShootingObject::reinit() { m_pFlameParticles = NULL; }
+void CShootingObject::reinit()
+{
+    m_pFlameParticles = NULL;
+}
 void CShootingObject::Load(LPCSTR section)
 {
     if (pSettings->line_exist(section, "light_disabled"))
@@ -38,22 +41,22 @@ void CShootingObject::Load(LPCSTR section)
     else
         m_bLightShotEnabled = true;
 
-    //время затрачиваемое на выстрел
+    // время затрачиваемое на выстрел
     fOneShotTime = pSettings->r_float(section, "rpm");
 
-    //Alundaio: Two-shot burst rpm; used for Abakan/AN-94
+    // Alundaio: Two-shot burst rpm; used for Abakan/AN-94
     fModeShotTime = READ_IF_EXISTS(pSettings, r_float, section, "rpm_mode_2", fOneShotTime);
 
     VERIFY(fOneShotTime > 0.f);
     fOneShotTime = 60.f / fOneShotTime;
     fModeShotTime = 60.f / fModeShotTime;
 
-    //Cycle down RPM after first 2 shots; used for Abakan/AN-94
+    // Cycle down RPM after first 2 shots; used for Abakan/AN-94
     if (pSettings->line_exist(section, "cycle_down"))
         bCycleDown = pSettings->r_bool(section, "cycle_down") ? true : false;
     else
         bCycleDown = false;
-    //Alundaio: END
+    // Alundaio: END
 
     LoadFireParams(section);
     LoadLights(section, "");
@@ -73,64 +76,70 @@ void CShootingObject::Light_Create()
         light_render->set_shadow(false);
 }
 
-void CShootingObject::Light_Destroy() { light_render.destroy(); }
+void CShootingObject::Light_Destroy()
+{
+    light_render.destroy();
+}
 void CShootingObject::LoadFireParams(LPCSTR section)
 {
     string32 buffer;
     shared_str s_sHitPower;
     shared_str s_sHitPowerCritical;
 
-    //базовая дисперсия оружия
+    // базовая дисперсия оружия
     fireDispersionBase = deg2rad(pSettings->r_float(section, "fire_dispersion_base"));
 
-    //сила выстрела и его мощьность
-    s_sHitPower = pSettings->r_string_wb(section, "hit_power"); //читаем строку силы хита пули оружия
+    // сила выстрела и его мощьность
+    s_sHitPower = pSettings->r_string_wb(section, "hit_power"); // читаем строку силы хита пули оружия
     s_sHitPowerCritical = READ_IF_EXISTS(pSettings, r_string_wb, section, "hit_power_critical", s_sHitPower);
     fvHitPower[egdMaster] =
-        (float)atof(_GetItem(s_sHitPower.c_str(), 0, buffer)); //первый параметр - это хит для уровня игры мастер
-    fvHitPowerCritical[egdMaster] =
-        (float)atof(_GetItem(s_sHitPowerCritical.c_str(), 0, buffer)); //первый параметр - это хит для уровня игры мастер
+        (float)atof(_GetItem(s_sHitPower.c_str(), 0, buffer)); // первый параметр - это хит для уровня игры мастер
+    fvHitPowerCritical[egdMaster] = (float)atof(
+        _GetItem(s_sHitPowerCritical.c_str(), 0, buffer)); // первый параметр - это хит для уровня игры мастер
 
     fvHitPower[egdNovice] = fvHitPower[egdStalker] = fvHitPower[egdVeteran] =
-        fvHitPower[egdMaster]; //изначально параметры для других уровней сложности такие же
+        fvHitPower[egdMaster]; // изначально параметры для других уровней сложности такие же
     fvHitPowerCritical[egdNovice] = fvHitPowerCritical[egdStalker] = fvHitPowerCritical[egdVeteran] =
-        fvHitPowerCritical[egdMaster]; //изначально параметры для других уровней сложности такие же
+        fvHitPowerCritical[egdMaster]; // изначально параметры для других уровней сложности такие же
 
-    int num_game_diff_param = _GetItemCount(s_sHitPower.c_str()); //узнаём колличество параметров для хитов
-    if (num_game_diff_param > 1) //если задан второй параметр хита
+    int num_game_diff_param = _GetItemCount(s_sHitPower.c_str()); // узнаём колличество параметров для хитов
+    if (num_game_diff_param > 1)                                  // если задан второй параметр хита
     {
-        fvHitPower[egdVeteran] = (float)atof(_GetItem(s_sHitPower.c_str(), 1, buffer)); //то вычитываем его для уровня ветерана
+        fvHitPower[egdVeteran] =
+            (float)atof(_GetItem(s_sHitPower.c_str(), 1, buffer)); // то вычитываем его для уровня ветерана
     }
-    if (num_game_diff_param > 2) //если задан третий параметр хита
+    if (num_game_diff_param > 2) // если задан третий параметр хита
     {
-        fvHitPower[egdStalker] = (float)atof(_GetItem(s_sHitPower.c_str(), 2, buffer)); //то вычитываем его для уровня сталкера
+        fvHitPower[egdStalker] =
+            (float)atof(_GetItem(s_sHitPower.c_str(), 2, buffer)); // то вычитываем его для уровня сталкера
     }
-    if (num_game_diff_param > 3) //если задан четвёртый параметр хита
+    if (num_game_diff_param > 3) // если задан четвёртый параметр хита
     {
-        fvHitPower[egdNovice] = (float)atof(_GetItem(s_sHitPower.c_str(), 3, buffer)); //то вычитываем его для уровня новичка
+        fvHitPower[egdNovice] =
+            (float)atof(_GetItem(s_sHitPower.c_str(), 3, buffer)); // то вычитываем его для уровня новичка
     }
 
-    num_game_diff_param = _GetItemCount(s_sHitPowerCritical.c_str()); //узнаём колличество параметров
-    if (num_game_diff_param > 1) //если задан второй параметр хита
+    num_game_diff_param = _GetItemCount(s_sHitPowerCritical.c_str()); // узнаём колличество параметров
+    if (num_game_diff_param > 1)                                      // если задан второй параметр хита
     {
         fvHitPowerCritical[egdVeteran] =
-            (float)atof(_GetItem(s_sHitPowerCritical.c_str(), 1, buffer)); //то вычитываем его для уровня ветерана
+            (float)atof(_GetItem(s_sHitPowerCritical.c_str(), 1, buffer)); // то вычитываем его для уровня ветерана
     }
-    if (num_game_diff_param > 2) //если задан третий параметр хита
+    if (num_game_diff_param > 2) // если задан третий параметр хита
     {
         fvHitPowerCritical[egdStalker] =
-            (float)atof(_GetItem(s_sHitPowerCritical.c_str(), 2, buffer)); //то вычитываем его для уровня сталкера
+            (float)atof(_GetItem(s_sHitPowerCritical.c_str(), 2, buffer)); // то вычитываем его для уровня сталкера
     }
-    if (num_game_diff_param > 3) //если задан четвёртый параметр хита
+    if (num_game_diff_param > 3) // если задан четвёртый параметр хита
     {
         fvHitPowerCritical[egdNovice] =
-            (float)atof(_GetItem(s_sHitPowerCritical.c_str(), 3, buffer)); //то вычитываем его для уровня новичка
+            (float)atof(_GetItem(s_sHitPowerCritical.c_str(), 3, buffer)); // то вычитываем его для уровня новичка
     }
 
     fHitImpulse = pSettings->r_float(section, "hit_impulse");
-    //максимальное расстояние полета пули
+    // максимальное расстояние полета пули
     fireDistance = pSettings->r_float(section, "fire_distance");
-    //начальная скорость пули
+    // начальная скорость пули
     m_fStartBulletSpeed = pSettings->r_float(section, "bullet_speed");
     m_bUseAimBullet = pSettings->r_bool(section, "use_aim_bullet");
     if (m_bUseAimBullet)
@@ -168,20 +177,21 @@ void CShootingObject::Light_Start()
         light_time = light_lifetime;
 
         light_build_color.set(Random.randFs(light_var_color, light_base_color.r),
-            Random.randFs(light_var_color, light_base_color.g), Random.randFs(light_var_color, light_base_color.b), 1);
+                              Random.randFs(light_var_color, light_base_color.g),
+                              Random.randFs(light_var_color, light_base_color.b), 1);
         light_build_range = Random.randFs(light_var_range, light_base_range);
     }
 }
 
 void CShootingObject::Light_Render(const Fvector& P)
 {
-    ScopeLock lock{ &render_lock };
+    ScopeLock lock{&render_lock};
     float light_scale = light_time / light_lifetime;
     R_ASSERT(light_render);
 
     light_render->set_position(P);
-    light_render->set_color(
-        light_build_color.r * light_scale, light_build_color.g * light_scale, light_build_color.b * light_scale);
+    light_render->set_color(light_build_color.r * light_scale, light_build_color.g * light_scale,
+                            light_build_color.b * light_scale);
     light_render->set_range(light_build_range * light_scale);
 
     if (!light_render->get_active())
@@ -194,8 +204,8 @@ void CShootingObject::Light_Render(const Fvector& P)
 // Particles
 //////////////////////////////////////////////////////////////////////////
 
-void CShootingObject::StartParticles(
-    CParticlesObject*& pParticles, LPCSTR particles_name, const Fvector& pos, const Fvector& vel, bool auto_remove_flag)
+void CShootingObject::StartParticles(CParticlesObject*& pParticles, LPCSTR particles_name, const Fvector& pos,
+                                     const Fvector& vel, bool auto_remove_flag)
 {
     if (!particles_name)
         return;
@@ -212,12 +222,6 @@ void CShootingObject::StartParticles(
     CSpectator* tmp_spectr = smart_cast<CSpectator*>(Level().CurrentControlEntity());
     bool in_hud_mode = IsHudModeNow();
     if (in_hud_mode && tmp_spectr && (tmp_spectr->GetActiveCam() != CSpectator::eacFirstEye))
-    {
-        in_hud_mode = false;
-    }
-    // XXX: Particle positions in Shoc configs were made for disabled hud mode
-    // Need to add checks here to use ShadowOfChernobylMode + CoP hud weapon
-    if (ShadowOfChernobylMode)
     {
         in_hud_mode = false;
     }
@@ -281,7 +285,7 @@ void CShootingObject::LoadFlameParticles(LPCSTR section, LPCSTR prefix)
     if (pSettings->line_exist(section, full_name))
         m_sShotParticles = pSettings->r_string(section, full_name);
 
-    //текущие партиклы
+    // текущие партиклы
     m_sFlameParticlesCurrent = m_sFlameParticles;
     m_sSmokeParticlesCurrent = m_sSmokeParticles;
 }
@@ -306,16 +310,10 @@ void CShootingObject::OnShellDrop(const Fvector& play_pos, const Fvector& parent
     {
         in_hud_mode = false;
     }
-    // XXX: Particle positions in Shoc configs were made for disabled hud mode
-    // Need to add checks here to use ShadowOfChernobylMode + CoP hud weapon
-    if (ShadowOfChernobylMode)
-    {
-        in_hud_mode = false;
-    }
     pShellParticles->Play(in_hud_mode);
 }
 
-//партиклы дыма
+// партиклы дыма
 void CShootingObject::StartSmokeParticles(const Fvector& play_pos, const Fvector& parent_vel)
 {
     CParticlesObject* pSmokeParticles = NULL;
@@ -327,7 +325,7 @@ void CShootingObject::StartFlameParticles()
     if (0 == m_sFlameParticlesCurrent.size())
         return;
 
-    //если партиклы циклические
+    // если партиклы циклические
     if (m_pFlameParticles && m_pFlameParticles->IsLooped() && m_pFlameParticles->IsPlaying())
     {
         UpdateFlameParticles();
@@ -341,12 +339,6 @@ void CShootingObject::StartFlameParticles()
     CSpectator* tmp_spectr = smart_cast<CSpectator*>(Level().CurrentControlEntity());
     bool in_hud_mode = IsHudModeNow();
     if (in_hud_mode && tmp_spectr && (tmp_spectr->GetActiveCam() != CSpectator::eacFirstEye))
-    {
-        in_hud_mode = false;
-    }
-    // XXX: Particle positions in Shoc configs were made for disabled hud mode
-    // Need to add checks here to use ShadowOfChernobylMode + CoP hud weapon
-    if (ShadowOfChernobylMode)
     {
         in_hud_mode = false;
     }
@@ -386,7 +378,7 @@ void CShootingObject::UpdateFlameParticles()
     }
 }
 
-//подсветка от выстрела
+// подсветка от выстрела
 void CShootingObject::UpdateLight()
 {
     if (light_render && light_time > 0)
@@ -445,7 +437,8 @@ bool CShootingObject::SendHitAllowed(IGameObject* pUser)
 extern void random_dir(Fvector& tgt_dir, const Fvector& src_dir, float dispersion);
 
 void CShootingObject::FireBullet(const Fvector& pos, const Fvector& shot_dir, float fire_disp,
-    const CCartridge& cartridge, u16 parent_id, u16 weapon_id, bool send_hit, int iShotNum /*= 0*/)
+                                 const CCartridge& cartridge, u16 parent_id, u16 weapon_id, bool send_hit,
+                                 int iShotNum /*= 0*/)
 {
     Fvector dir;
     random_dir(dir, shot_dir, fire_disp);
@@ -487,7 +480,7 @@ void CShootingObject::FireBullet(const Fvector& pos, const Fvector& shot_dir, fl
     m_fPredBulletTime = Device.fTimeGlobal;
 
     float l_fHitPower = 0.0f;
-    if (ParentIsActor()) //если из оружия стреляет актёр(игрок)
+    if (ParentIsActor()) // если из оружия стреляет актёр(игрок)
     {
         if (GameID() == eGameIDSingle)
         {
@@ -503,12 +496,19 @@ void CShootingObject::FireBullet(const Fvector& pos, const Fvector& shot_dir, fl
         l_fHitPower = fvHitPower[egdMaster];
     }
 
-    Level().BulletManager().AddBullet(pos, dir, m_fStartBulletSpeed * cur_silencer_koef.bullet_speed,
-        l_fHitPower * cur_silencer_koef.hit_power, fHitImpulse * cur_silencer_koef.hit_impulse, parent_id, weapon_id,
-        ALife::eHitTypeFireWound, fireDistance, cartridge, m_air_resistance_factor, send_hit, aim_bullet, iShotNum);
+    Level().BulletManager().AddBullet(
+        pos, dir, m_fStartBulletSpeed * cur_silencer_koef.bullet_speed, l_fHitPower * cur_silencer_koef.hit_power,
+        fHitImpulse * cur_silencer_koef.hit_impulse, parent_id, weapon_id, ALife::eHitTypeFireWound, fireDistance,
+        cartridge, m_air_resistance_factor, send_hit, aim_bullet, iShotNum);
 }
-void CShootingObject::FireStart() { bWorking = true; }
-void CShootingObject::FireEnd() { bWorking = false; }
+void CShootingObject::FireStart()
+{
+    bWorking = true;
+}
+void CShootingObject::FireEnd()
+{
+    bWorking = false;
+}
 void CShootingObject::StartShotParticles()
 {
     CParticlesObject* pSmokeParticles = NULL;

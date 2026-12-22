@@ -34,7 +34,6 @@
 
 u32 g_pda_info_state = 0;
 
-void RearrangeTabButtons(CUITabControl* pTab);
 CDialogHolder* CurrentDialogHolder();
 
 CUIPdaWnd::CUIPdaWnd() : CUIDialogWnd(CUIPdaWnd::GetDebugType())
@@ -146,19 +145,13 @@ void CUIPdaWnd::Init()
     UITabControl = xr_new<CUITabControl>();
     UITabControl->SetAutoDelete(true);
     buttons_background->AttachChild(UITabControl);
-    CUIXmlInit::InitTabControl(uiXml, "tab", 0, UITabControl, true, ShadowOfChernobylMode);
+    CUIXmlInit::InitTabControl(uiXml, "tab", 0, UITabControl, true, false);
     UITabControl->SetMessageTarget(this);
     UITabControl->SetAcceleratorsMode(true);
 
-    constexpr std::tuple<pcstr, pcstr> known_soc_tab_ids[] =
-    {
-        {"0", "eptTasks"},
-        {"1", "eptMap"},
-        {"2", "eptDiary"},
-        {"3", "eptContacts"},
-        {"4", "eptStalkersRanking"},
-        {"5", "eptStatistics"},
-        {"6", "eptEncyclopedia"},
+    constexpr std::tuple<pcstr, pcstr> known_soc_tab_ids[] = {
+        {"0", "eptTasks"},           {"1", "eptMap"},        {"2", "eptDiary"},        {"3", "eptContacts"},
+        {"4", "eptStalkersRanking"}, {"5", "eptStatistics"}, {"6", "eptEncyclopedia"},
     };
 
     for (u32 i = 0; i < UITabControl->GetTabsCount(); i++)
@@ -181,10 +174,6 @@ void CUIPdaWnd::Init()
     UINoice->SetAutoDelete(true);
     if (!CUIXmlInit::InitStatic(uiXml, "noice_static", 0, UINoice, false))
         xr_delete(UINoice);
-
-    // XXX: dynamically determine if we need to rearrange the tabs
-    if (ClearSkyMode)
-        RearrangeTabButtons(UITabControl);
 }
 
 void CUIPdaWnd::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
@@ -239,7 +228,7 @@ void CUIPdaWnd::Show(bool status)
         if (m_pActiveDialog)
         {
             m_pActiveDialog->Show(false);
-            m_pActiveDialog = pUITaskWnd; //hack for script window
+            m_pActiveDialog = pUITaskWnd; // hack for script window
         }
         g_btnHint->Discard();
         g_statHint->Discard();
@@ -269,8 +258,8 @@ void CUIPdaWnd::Update()
 
 void CUIPdaWnd::SetActiveSubdialog(const shared_str& section)
 {
-    //if (m_sActiveSection == section)
-    //    return;
+    // if (m_sActiveSection == section)
+    //     return;
 
     if (m_pActiveDialog)
     {
@@ -280,14 +269,13 @@ void CUIPdaWnd::SetActiveSubdialog(const shared_str& section)
         m_pActiveDialog->Show(false);
     }
 
-    const std::tuple<shared_str, pcstr, CUIWindow*> availableWindowsList[] =
-    {
-        { "eptMap",         nullptr, pUIMapWnd },
-        { "eptTasks",       nullptr, pUITaskWnd },
-        { "eptFractionWar", nullptr, pUIFactionWarWnd },
-        { "eptStatistics",  "ui_pda_actor_info", pUIActorInfo },
-        { "eptRanking",     nullptr, pUIRankingWnd },
-        { "eptLogs",        nullptr, pUILogsWnd },
+    const std::tuple<shared_str, pcstr, CUIWindow*> availableWindowsList[] = {
+        {"eptMap", nullptr, pUIMapWnd},
+        {"eptTasks", nullptr, pUITaskWnd},
+        {"eptFractionWar", nullptr, pUIFactionWarWnd},
+        {"eptStatistics", "ui_pda_actor_info", pUIActorInfo},
+        {"eptRanking", nullptr, pUIRankingWnd},
+        {"eptLogs", nullptr, pUILogsWnd},
     };
 
     pcstr soc_infoportion{};
@@ -406,7 +394,7 @@ void CUIPdaWnd::DrawHint()
 bool CUIPdaWnd::NeedCursor() const
 {
     if (m_pActiveDialog && m_pActiveDialog->IsUsingCursorRightNow())
-       return true;
+        return true;
 
     return CUIDialogWnd::NeedCursor();
 }
@@ -450,28 +438,6 @@ void CUIPdaWnd::SetCaption(pcstr text)
 {
     if (m_caption)
         m_caption->SetText(text);
-}
-
-void RearrangeTabButtons(CUITabControl* pTab)
-{
-    const auto& buttons = *pTab->GetButtonsVector();
-
-    Fvector2 pos;
-    pos.set(buttons.front()->GetWndPos());
-
-    for (const auto& btn : buttons)
-    {
-        btn->SetWndPos(pos);
-        btn->AdjustWidthToText();
-        const float size_x = btn->GetWidth() + 30.0f;
-        btn->SetWidth(size_x);
-        pos.x += size_x - 6.0f;
-    }
-
-    pTab->SetWidth(pos.x + 5.0f);
-    pos.x = pTab->GetWndPos().x - pos.x;
-    pos.y = pTab->GetWndPos().y;
-    pTab->SetWndPos(pos);
 }
 
 bool CUIPdaWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)

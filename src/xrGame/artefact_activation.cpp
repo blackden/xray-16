@@ -185,7 +185,7 @@ void SArtefactActivation::SpawnAnomaly()
     _shape.data.sphere.R = zone_radius;
     _shape.type = CShapeData::cfSphere;
     AlifeZone->assign_shapes(&_shape, 1);
-    if (IsGameTypeSingle() || ShadowOfChernobylMode)
+    if (IsGameTypeSingle())
         AlifeZone->m_maxPower = zone_power;
     AlifeZone->m_owner_id = m_owner_id;
     AlifeZone->m_space_restrictor_type = RestrictionSpace::eRestrictorTypeNone;

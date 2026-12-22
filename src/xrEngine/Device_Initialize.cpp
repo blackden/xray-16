@@ -49,19 +49,8 @@ void CRenderDevice::Initialize()
 
         GEnv.Render->ObtainRequiredWindowFlags(flags);
 
-        int icon = IDI_ICON_COP;
+        constexpr int icon = IDI_ICON_COP;
         pcstr title = "S.T.A.L.K.E.R.: Call of Pripyat";
-
-        if (ShadowOfChernobylMode)
-        {
-            icon = IDI_ICON_SOC;
-            title = "S.T.A.L.K.E.R.: Shadow of Chernobyl";
-        }
-        else if (ClearSkyMode)
-        {
-            icon = IDI_ICON_CS;
-            title = "S.T.A.L.K.E.R.: Clear Sky";
-        }
 
         title = READ_IF_EXISTS(pSettingsOpenXRay, r_string_wb, "window", "title", title).c_str();
 

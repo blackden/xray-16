@@ -27,7 +27,7 @@
 #include "xrEngine/CameraBase.h"
 
 void CBaseMonster::feel_sound_new(IGameObject* who, int eType, const CSound_UserDataPtr& user_data,
-    const Fvector& position, float power)
+                                  const Fvector& position, float power)
 {
     if (!g_Alive())
         return;
@@ -81,8 +81,8 @@ void CBaseMonster::feel_sound_new(IGameObject* who, int eType, const CSound_User
 }
 #define MAX_LOCK_TIME 2.f
 
-void CBaseMonster::HitEntity(
-    const CEntity* pEntity, float fDamage, float impulse, Fvector& dir, ALife::EHitType hit_type, bool draw_hit_marks)
+void CBaseMonster::HitEntity(const CEntity* pEntity, float fDamage, float impulse, Fvector& dir,
+                             ALife::EHitType hit_type, bool draw_hit_marks)
 {
     if (!g_Alive())
         return;
@@ -108,16 +108,16 @@ void CBaseMonster::HitEntity(
         NET_Packet l_P;
         SHit HS;
         HS.GenHeader(GE_HIT, pEntityNC->ID()); //		u_EventGen	(l_P,GE_HIT, pEntityNC->ID());
-        HS.whoID = (ID()); //		l_P.w_u16	(ID());
-        HS.weaponID = (ID()); //		l_P.w_u16	(ID());
-        HS.dir = (hit_dir); //		l_P.w_dir	(hit_dir);
-        HS.power = (fDamage); //		l_P.w_float	(fDamage);
+        HS.whoID = (ID());                     //		l_P.w_u16	(ID());
+        HS.weaponID = (ID());                  //		l_P.w_u16	(ID());
+        HS.dir = (hit_dir);                    //		l_P.w_dir	(hit_dir);
+        HS.power = (fDamage);                  //		l_P.w_float	(fDamage);
         HS.boneID = (smart_cast<IKinematics*>(pEntityNC->Visual())
                          ->LL_GetBoneRoot()); //		l_P.w_s16
                                               //(smart_cast<IKinematics*>(pEntityNC->Visual())->LL_GetBoneRoot());
         HS.p_in_bone_space = (position_in_bone_space); //		l_P.w_vec3	(position_in_bone_space);
-        HS.impulse = (impulse); //		l_P.w_float	(impulse);
-        HS.hit_type = hit_type; //		l_P.w_u16	( u16(ALife::eHitTypeWound) );
+        HS.impulse = (impulse);                        //		l_P.w_float	(impulse);
+        HS.hit_type = hit_type;                        //		l_P.w_u16	( u16(ALife::eHitTypeWound) );
         HS.Write_Packet(l_P);
         u_EventSend(l_P);
 
@@ -125,8 +125,7 @@ void CBaseMonster::HitEntity(
         {
             START_PROFILE("BaseMonster/Animation/HitEntity");
 
-            const bool compat = ClearSkyMode || ShadowOfChernobylMode;
-            StaticDrawableWrapper* s = CurrentGameUI()->AddCustomStatic("monster_claws", false, compat ? 3.0f : -1.0f);
+            StaticDrawableWrapper* s = CurrentGameUI()->AddCustomStatic("monster_claws", false);
 
             float h1, p1;
             Device.vCameraDirection.getHP(h1, p1);
@@ -258,7 +257,8 @@ void CBaseMonster::HitSignal(float amount, Fvector& vLocalDir, IGameObject* who,
 
     if (who)
         feel_sound_new(who, SOUND_TYPE_WEAPON_SHOOTING, 0, who->Position(), 1.f);
-    else // someone got despawned, so feel bullet hit at our position (XXX: not sure if SOUND_TYPE_WEAPON_BULLET_HIT is a good choice)
+    else // someone got despawned, so feel bullet hit at our position (XXX: not sure if SOUND_TYPE_WEAPON_BULLET_HIT is
+         // a good choice)
         feel_sound_new(who, SOUND_TYPE_WEAPON_BULLET_HIT, 0, Position(), 1.f);
 
     sound().play(MonsterSound::eMonsterSoundTakeDamage);
@@ -305,9 +305,10 @@ void CBaseMonster::SetAttackEffector()
     {
         Actor()->Cameras().AddCamEffector(
             xr_new<CMonsterEffectorHit>(db().m_attack_effector.ce_time, db().m_attack_effector.ce_amplitude,
-                db().m_attack_effector.ce_period_number, db().m_attack_effector.ce_power));
-        Actor()->Cameras().AddPPEffector(xr_new<CMonsterEffector>(db().m_attack_effector.ppi, db().m_attack_effector.time,
-            db().m_attack_effector.time_attack, db().m_attack_effector.time_release));
+                                        db().m_attack_effector.ce_period_number, db().m_attack_effector.ce_power));
+        Actor()->Cameras().AddPPEffector(
+            xr_new<CMonsterEffector>(db().m_attack_effector.ppi, db().m_attack_effector.time,
+                                     db().m_attack_effector.time_attack, db().m_attack_effector.time_release));
     }
 }
 
@@ -316,15 +317,15 @@ void CBaseMonster::Hit_Psy(IGameObject* object, float value)
     NET_Packet P;
     SHit HS;
     HS.GenHeader(GE_HIT, object->ID()); //					//	u_EventGen		(P,GE_HIT, object->ID()); //
-    HS.whoID = (ID()); // own		//	P.w_u16			(ID());									// own
-    HS.weaponID = (ID()); // own		//	P.w_u16			(ID());									// own
-    HS.dir = (Fvector().set(
-        0.f, 1.f, 0.f)); // direction	//	P.w_dir			(Fvector().set(0.f,1.f,0.f));			// direction
-    HS.power = (value); // hit value	//	P.w_float		(value);								// hit value
-    HS.boneID = (BI_NONE); // bone		//	P.w_s16			(BI_NONE);								// bone
+    HS.whoID = (ID());                  // own		//	P.w_u16			(ID());									// own
+    HS.weaponID = (ID());               // own		//	P.w_u16			(ID());									// own
+    HS.dir = (Fvector().set(0.f, 1.f,
+                            0.f)); // direction	//	P.w_dir			(Fvector().set(0.f,1.f,0.f));			// direction
+    HS.power = (value);            // hit value	//	P.w_float		(value);								// hit value
+    HS.boneID = (BI_NONE);         // bone		//	P.w_s16			(BI_NONE);								// bone
     HS.p_in_bone_space = (Fvector().set(0.f, 0.f, 0.f)); //	P.w_vec3		(Fvector().set(0.f,0.f,0.f));
-    HS.impulse = (0.f); //	P.w_float		(0.f);
-    HS.hit_type = (ALife::eHitTypeTelepatic); //	P.w_u16			(u16(ALife::eHitTypeTelepatic));
+    HS.impulse = (0.f);                                  //	P.w_float		(0.f);
+    HS.hit_type = (ALife::eHitTypeTelepatic);            //	P.w_u16			(u16(ALife::eHitTypeTelepatic));
     HS.Write_Packet(P);
     u_EventSend(P);
 }
@@ -334,16 +335,16 @@ void CBaseMonster::Hit_Wound(IGameObject* object, float value, const Fvector& di
     NET_Packet P;
     SHit HS;
     HS.GenHeader(GE_HIT, object->ID()); //	u_EventGen	(P,GE_HIT, object->ID());
-    HS.whoID = (ID()); //	P.w_u16		(ID());
-    HS.weaponID = (ID()); //	P.w_u16		(ID());
-    HS.dir = (dir); //	P.w_dir		(dir);
-    HS.power = (value); //	P.w_float	(value);
+    HS.whoID = (ID());                  //	P.w_u16		(ID());
+    HS.weaponID = (ID());               //	P.w_u16		(ID());
+    HS.dir = (dir);                     //	P.w_dir		(dir);
+    HS.power = (value);                 //	P.w_float	(value);
     HS.boneID =
         (smart_cast<IKinematics*>(object->Visual())
-                ->LL_GetBoneRoot()); //	P.w_s16		(smart_cast<IKinematics*>(object->Visual())->LL_GetBoneRoot());
+             ->LL_GetBoneRoot()); //	P.w_s16		(smart_cast<IKinematics*>(object->Visual())->LL_GetBoneRoot());
     HS.p_in_bone_space = (Fvector().set(0.f, 0.f, 0.f)); //	P.w_vec3	(Fvector().set(0.f,0.f,0.f));
-    HS.impulse = (impulse); //	P.w_float	(impulse);
-    HS.hit_type = (ALife::eHitTypeWound); //	P.w_u16		(u16(ALife::eHitTypeWound));
+    HS.impulse = (impulse);                              //	P.w_float	(impulse);
+    HS.hit_type = (ALife::eHitTypeWound);                //	P.w_u16		(u16(ALife::eHitTypeWound));
     HS.Write_Packet(P);
     u_EventSend(P);
 }
@@ -366,9 +367,15 @@ void CBaseMonster::critical_wounded_state_start()
     LPCSTR anim = 0;
     switch (m_critical_wound_type)
     {
-    case critical_wound_type_head: anim = m_critical_wound_anim_head; break;
-    case critical_wound_type_torso: anim = m_critical_wound_anim_torso; break;
-    case critical_wound_type_legs: anim = m_critical_wound_anim_legs; break;
+    case critical_wound_type_head:
+        anim = m_critical_wound_anim_head;
+        break;
+    case critical_wound_type_torso:
+        anim = m_critical_wound_anim_torso;
+        break;
+    case critical_wound_type_legs:
+        anim = m_critical_wound_anim_legs;
+        break;
     }
 
     VERIFY(anim);

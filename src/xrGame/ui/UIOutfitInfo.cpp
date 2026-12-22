@@ -10,22 +10,20 @@
 #include "player_hud.h"
 #include "UIHelper.h"
 
-constexpr std::tuple<ALife::EHitType, cpcstr, cpcstr> immunity_names[] =
-{
+constexpr std::tuple<ALife::EHitType, cpcstr, cpcstr> immunity_names[] = {
     // { hit type,                 "immunity",               "immunity text" }
-    { ALife::eHitTypeBurn,         "burn_immunity",          "ui_inv_outfit_burn_protection" },
-    { ALife::eHitTypeShock,        "shock_immunity",         "ui_inv_outfit_shock_protection" },
-    { ALife::eHitTypeChemicalBurn, "chemical_burn_immunity", "ui_inv_outfit_chemical_burn_protection" },
-    { ALife::eHitTypeRadiation,    "radiation_immunity",     "ui_inv_outfit_radiation_protection" },
-    { ALife::eHitTypeTelepatic,    "telepatic_immunity",     "ui_inv_outfit_telepatic_protection" },
-    { ALife::eHitTypeStrike,       "strike_immunity",        "ui_inv_outfit_strike_protection" },
-    { ALife::eHitTypeWound,        "wound_immunity",         "ui_inv_outfit_wound_protection" },
-    { ALife::eHitTypeExplosion,    "explosion_immunity",     "ui_inv_outfit_explosion_protection" },
-    { ALife::eHitTypeFireWound,    "fire_wound_immunity",    "ui_inv_outfit_fire_wound_protection" },
+    {ALife::eHitTypeBurn, "burn_immunity", "ui_inv_outfit_burn_protection"},
+    {ALife::eHitTypeShock, "shock_immunity", "ui_inv_outfit_shock_protection"},
+    {ALife::eHitTypeChemicalBurn, "chemical_burn_immunity", "ui_inv_outfit_chemical_burn_protection"},
+    {ALife::eHitTypeRadiation, "radiation_immunity", "ui_inv_outfit_radiation_protection"},
+    {ALife::eHitTypeTelepatic, "telepatic_immunity", "ui_inv_outfit_telepatic_protection"},
+    {ALife::eHitTypeStrike, "strike_immunity", "ui_inv_outfit_strike_protection"},
+    {ALife::eHitTypeWound, "wound_immunity", "ui_inv_outfit_wound_protection"},
+    {ALife::eHitTypeExplosion, "explosion_immunity", "ui_inv_outfit_explosion_protection"},
+    {ALife::eHitTypeFireWound, "fire_wound_immunity", "ui_inv_outfit_fire_wound_protection"},
 };
 
-CUIOutfitImmunity::CUIOutfitImmunity(pcstr immunity_name)
-    : CUIStatic(immunity_name), m_value("static_value")
+CUIOutfitImmunity::CUIOutfitImmunity(pcstr immunity_name) : CUIStatic(immunity_name), m_value("static_value")
 {
     AttachChild(&m_progress);
     AttachChild(&m_value);
@@ -55,18 +53,13 @@ bool CUIOutfitImmunity::InitFromXml(CUIXml& xml_doc, pcstr base_str, pcstr immun
     }
 
     strconcat(buf, base_str, ":", immunity, ":static_value");
-    if (xml_doc.NavigateToNode(buf, 0) && !CallOfPripyatMode)
-    {
-        CUIXmlInit::InitStatic(xml_doc, buf, 0, &m_value);
-        m_value.Show(true);
-    }
-    else if (!m_progress.IsShown()) // SOC
+    if (!m_progress.IsShown())
     {
         strconcat(buf, base_str, ":", immunity);
         CUIXmlInit::InitText(xml_doc, buf, 0, m_value.TextItemControl());
 
         const auto font = GetFont();
-        float text_len  = font->SizeOf_(GetText());
+        float text_len = font->SizeOf_(GetText());
         float space_len = font->SizeOf_(" ");
         UI().ClientToScreenScaledWidth(text_len);
         UI().ClientToScreenScaledWidth(space_len);
@@ -108,7 +101,8 @@ void CUIOutfitImmunity::SetProgressValue(float cur, float comp, float add /*= 0.
     {
         const auto sz = xr_sprintf(buf, "%s %+3.0f%%", cur > 0.0f ? "%c[green]" : "%c[red]", cur);
         if (!fis_zero(add))
-            xr_sprintf(buf + sz, sizeof(buf) - sz, "%s %+3.0f%%", add > 0.0f ? "%c[green]" : "%c[red]", add * m_magnitude);
+            xr_sprintf(buf + sz, sizeof(buf) - sz, "%s %+3.0f%%", add > 0.0f ? "%c[green]" : "%c[red]",
+                       add * m_magnitude);
     }
 
     m_value.SetText(buf);
@@ -130,9 +124,9 @@ void CUIOutfitInfo::InitFromXml(CUIXml& xml_doc)
     const auto prop_line = UIHelper::CreateStatic(xml_doc, buf, this, false);
 
     if (prop_line)
-        m_start_pos = { 0.0f, prop_line->GetWndPos().y + prop_line->GetWndSize().y };
+        m_start_pos = {0.0f, prop_line->GetWndPos().y + prop_line->GetWndSize().y};
     else if (caption)
-        m_start_pos = { 0.0f, caption->GetWndSize().y };
+        m_start_pos = {0.0f, caption->GetWndSize().y};
     else // SOC
     {
         strconcat(buf, base_str, ":scroll_view");
@@ -140,7 +134,7 @@ void CUIOutfitInfo::InitFromXml(CUIXml& xml_doc)
         {
             const auto x = xml_doc.ReadAttribFlt(node, "x", 0.0f);
             const auto y = xml_doc.ReadAttribFlt(node, "y", 0.0f);
-            m_start_pos = { x, y };
+            m_start_pos = {x, y};
         }
     }
 
@@ -180,7 +174,7 @@ void CUIOutfitInfo::AdjustElements()
 }
 
 void CUIOutfitInfo::UpdateInfo(CCustomOutfit* cur_outfit, CCustomOutfit* slot_outfit /*= nullptr*/,
-    bool add_artefact_info /*= false*/, bool hide_if_zero_immunity /*= false*/)
+                               bool add_artefact_info /*= false*/, bool hide_if_zero_immunity /*= false*/)
 {
     const CActor* actor = smart_cast<CActor*>(Level().CurrentViewEntity());
     if (!actor || !cur_outfit)
@@ -206,9 +200,9 @@ void CUIOutfitInfo::UpdateInfo(CCustomOutfit* cur_outfit, CCustomOutfit* slot_ou
         if (hit_type == ALife::eHitTypeFireWound && is_cs_cop)
             continue;
 
-        float cur  = cur_outfit->GetDefHitTypeProtection(hit_type);
+        float cur = cur_outfit->GetDefHitTypeProtection(hit_type);
         float slot = slot_outfit ? slot_outfit->GetDefHitTypeProtection(hit_type) : cur;
-        float add  = add_artefact_info ? actor->GetProtection_ArtefactsOnBelt(hit_type) : 0.0f;
+        float add = add_artefact_info ? actor->GetProtection_ArtefactsOnBelt(hit_type) : 0.0f;
 
         if (is_cs_cop)
         {
@@ -224,8 +218,7 @@ void CUIOutfitInfo::UpdateInfo(CCustomOutfit* cur_outfit, CCustomOutfit* slot_ou
             item->SetProgressValue(cur, slot, add);
     }
 
-    if (const auto& fireWoundItem = m_items[ALife::eHitTypeFireWound];
-        fireWoundItem && is_cs_cop)
+    if (const auto& fireWoundItem = m_items[ALife::eHitTypeFireWound]; fireWoundItem && is_cs_cop)
     {
         IKinematics* ikv = smart_cast<IKinematics*>(actor->Visual());
         VERIFY(ikv);
@@ -238,7 +231,6 @@ void CUIOutfitInfo::UpdateInfo(CCustomOutfit* cur_outfit, CCustomOutfit* slot_ou
         {
             spine_bone = ikv->LL_BoneID("bip01_spine");
             slot = slot_outfit->GetBoneArmor(spine_bone) * slot_outfit->GetCondition();
-
         }
         const float max_power = actor->conditions().GetMaxFireWoundProtection();
         cur /= max_power;

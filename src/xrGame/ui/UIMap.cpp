@@ -8,9 +8,9 @@
 #include "xrEngine/xr_input.h" //remove me !!!
 #include "xrCore/_fbox2.h"
 
-//const u32 activeLocalMapColor = 0xffffffff; // 0xffc80000;
-//const u32 inactiveLocalMapColor = 0xffffffff; // 0xff438cd1;
-//const u32 ourLevelMapColor = 0xffffffff;
+// const u32 activeLocalMapColor = 0xffffffff; // 0xffc80000;
+// const u32 inactiveLocalMapColor = 0xffffffff; // 0xff438cd1;
+// const u32 ourLevelMapColor = 0xffffffff;
 
 constexpr cpcstr DEFAULT_MAP_SECTION = "def_map";
 
@@ -27,7 +27,7 @@ void CUICustomMap::Initialize(shared_str name, LPCSTR sh_name)
      * CS/COP:
      * 1. Load level_map section from level.ltx    (g_pGameLevel->pLevel)
      * 2. Fall back to def_map section in game.ltx (pGameIni)
-    */
+     */
 
     const CInifile* levelIni;
     if (name == g_pGameLevel->name())
@@ -63,7 +63,7 @@ void CUICustomMap::Initialize(shared_str name, LPCSTR sh_name)
     // 5. Fall back to hardcoded defaults
     if (!result)
     {
-        InitBoundRectAndTexture({ -10000.0f, -10000.0f, 10000.0f, 10000.0f }, "ui\\ui_nomap2", sh_name);
+        InitBoundRectAndTexture({-10000.0f, -10000.0f, 10000.0f, 10000.0f}, "ui\\ui_nomap2", sh_name);
     }
 
     if (levelIni != g_pGameLevel->pLevel)
@@ -88,7 +88,8 @@ void CUICustomMap::Draw()
     UI().PopScissor();
 }
 
-bool CUICustomMap::Init_internal(const shared_str& name, const CInifile& pLtx, const shared_str& sect_name, pcstr sh_name)
+bool CUICustomMap::Init_internal(const shared_str& name, const CInifile& pLtx, const shared_str& sect_name,
+                                 pcstr sh_name)
 {
     if (!pLtx.section_exist(sect_name))
         return false;
@@ -145,8 +146,8 @@ Fvector2 CUICustomMap::ConvertLocalToReal(const Fvector2& src, Frect const& boun
     return res;
 }
 
-Fvector2 CUICustomMap::ConvertRealToLocal(
-    const Fvector2& src, bool for_drawing) // meters->pixels (relatively own left-top pos)
+Fvector2 CUICustomMap::ConvertRealToLocal(const Fvector2& src,
+                                          bool for_drawing) // meters->pixels (relatively own left-top pos)
 {
     Fvector2 res;
     if (!Heading())
@@ -170,8 +171,9 @@ Fvector2 CUICustomMap::ConvertRealToLocal(
     return res;
 }
 
-Fvector2 CUICustomMap::ConvertRealToLocalNoTransform(
-    const Fvector2& src, Frect const& bound_rect) // meters->pixels (relatively own left-top pos)
+Fvector2
+CUICustomMap::ConvertRealToLocalNoTransform(const Fvector2& src,
+                                            Frect const& bound_rect) // meters->pixels (relatively own left-top pos)
 {
     Fvector2 res;
     res.x = (src.x - bound_rect.lt.x) * GetCurrentZoom().x;
@@ -288,7 +290,10 @@ bool CUICustomMap::NeedShowPointer(Frect r)
     return !map_visible_rect.intersected(r);
 }
 
-void CUICustomMap::SendMessage(CUIWindow* pWnd, s16 msg, void* pData) { CUIWndCallback::OnEvent(pWnd, msg, pData); }
+void CUICustomMap::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
+{
+    CUIWndCallback::OnEvent(pWnd, msg, pData);
+}
 bool CUIGlobalMap::OnMouseAction(float x, float y, EUIMessages mouse_action)
 {
     if (inherited::OnMouseAction(x, y, mouse_action))
@@ -320,7 +325,8 @@ void CUIGlobalMap::Initialize()
     }
 }
 
-bool CUIGlobalMap::Init_internal(const shared_str& name, const CInifile& pLtx, const shared_str& sect_name, pcstr sh_name)
+bool CUIGlobalMap::Init_internal(const shared_str& name, const CInifile& pLtx, const shared_str& sect_name,
+                                 pcstr sh_name)
 {
     if (!inherited::Init_internal(name, pLtx, sect_name, sh_name))
         return false;
@@ -355,8 +361,8 @@ void CUIGlobalMap::ClipByVisRect()
     SetWndPos(r.lt);
 }
 
-Fvector2 CUIGlobalMap::ConvertRealToLocal(
-    const Fvector2& src, bool for_drawing) // pixels->pixels (relatively own left-top pos)
+Fvector2 CUIGlobalMap::ConvertRealToLocal(const Fvector2& src,
+                                          bool for_drawing) // pixels->pixels (relatively own left-top pos)
 {
     Fvector2 res;
     res.x = (src.x - BoundRect().lt.x) * GetCurrentZoom().x;
@@ -438,37 +444,15 @@ void CUILevelMap::Draw()
             if (sp->m_bScale)
             {
                 Fvector2 sz = sp->m_originSize;
-                // XXX: try to remove if-else branches and use common code path
-                if (ShadowOfChernobylMode)
-                {
-                    sz.mul(gmz);
-                    sp->SetWndSize(sz);
-                }
-                else if (ClearSkyMode)
-                {
-                    if (gmz > sp->m_scale_bounds.x && gmz < sp->m_scale_bounds.y)
-                    {
-                        float k = (gmz - sp->m_scale_bounds.x) / (sp->m_scale_bounds.y - sp->m_scale_bounds.x);
-                        sz.mul(k);
-                        sp->SetWndSize(sz);
-                    }
-                    else if (gmz > sp->m_scale_bounds.y)
-                    {
-                        sp->SetWndSize(sz);
-                    }
-                }
-                else // COP
-                {
-                    float k = gmz;
+                float k = gmz;
 
-                    if (gmz > sp->m_scale_bounds.y)
-                        k = sp->m_scale_bounds.y;
-                    else if (gmz < sp->m_scale_bounds.x)
-                        k = sp->m_scale_bounds.x;
+                if (gmz > sp->m_scale_bounds.y)
+                    k = sp->m_scale_bounds.y;
+                else if (gmz < sp->m_scale_bounds.x)
+                    k = sp->m_scale_bounds.x;
 
-                    sz.mul(k);
-                    sp->SetWndSize(sz);
-                }
+                sz.mul(k);
+                sp->SetWndSize(sz);
             }
             else if (sp->m_scale_bounds.x > 0.0f)
                 sp->SetVisible(sp->m_scale_bounds.x < gmz);
@@ -477,7 +461,8 @@ void CUILevelMap::Draw()
     inherited::Draw();
 }
 
-bool CUILevelMap::Init_internal(const shared_str& name, const CInifile& pLtx, const shared_str& sect_name, pcstr sh_name)
+bool CUILevelMap::Init_internal(const shared_str& name, const CInifile& pLtx, const shared_str& sect_name,
+                                pcstr sh_name)
 {
     if (!inherited::Init_internal(name, pLtx, sect_name, sh_name))
         return false;
@@ -535,7 +520,10 @@ Frect CUILevelMap::CalcWndRectOnGlobal()
     return res;
 }
 
-void CUILevelMap::Show(bool status) { inherited::Show(status); }
+void CUILevelMap::Show(bool status)
+{
+    inherited::Show(status);
+}
 void CUILevelMap::Update()
 {
     CUIGlobalMap* w = MapWnd()->GlobalMap();

@@ -14,8 +14,8 @@ constexpr cpcstr NOT_EXISTING_TEXTURE = "ed" DELIMITER "ed_not_existing_texture"
 void fix_texture_name(pstr fn)
 {
     pstr _ext = strext(fn);
-    if (_ext && (!xr_stricmp(_ext, ".tga") || !xr_stricmp(_ext, ".dds") ||
-        !xr_stricmp(_ext, ".bmp") || !xr_stricmp(_ext, ".ogm")))
+    if (_ext && (!xr_stricmp(_ext, ".tga") || !xr_stricmp(_ext, ".dds") || !xr_stricmp(_ext, ".bmp") ||
+                 !xr_stricmp(_ext, ".ogm")))
     {
         *_ext = 0;
     }
@@ -24,7 +24,10 @@ void fix_texture_name(pstr fn)
 #ifndef _EDITOR
 ENGINE_API bool is_enough_address_space_available();
 #else
-bool is_enough_address_space_available() { return true; }
+bool is_enough_address_space_available()
+{
+    return true;
+}
 #endif
 
 int get_texture_load_lod(LPCSTR fn)
@@ -58,10 +61,10 @@ int get_texture_load_lod(LPCSTR fn)
 
     if (psTextureLOD < 2)
     {
-        //if (enough_address_space_available || RImplementation.GenerationIsR1())
+        // if (enough_address_space_available || RImplementation.GenerationIsR1())
         return 0;
-        //else
-        //    return 1;
+        // else
+        //     return 1;
     }
     else if (psTextureLOD < 4)
         return 1;
@@ -106,8 +109,8 @@ IC void Reduce(int& w, int& h, int& l, int& skip)
         h = 1;
 }
 
-ID3DTexture2D* TW_LoadTextureFromTexture(
-    ID3DTexture2D* t_from, D3DFORMAT& t_dest_fmt, int levels_2_skip, u32& w, u32& h)
+ID3DTexture2D* TW_LoadTextureFromTexture(ID3DTexture2D* t_from, D3DFORMAT& t_dest_fmt, int levels_2_skip, u32& w,
+                                         u32& h)
 {
     // Calculate levels & dimensions
     ID3DTexture2D* t_dest = nullptr;
@@ -121,8 +124,7 @@ ID3DTexture2D* TW_LoadTextureFromTexture(
     // Create HW-surface
     if (D3DX_DEFAULT == t_dest_fmt)
         t_dest_fmt = t_from_desc0.Format;
-    R_CHK(D3DXCreateTexture(HW.pDevice, top_width, top_height, levels_exist,
-        0, t_dest_fmt, D3DPOOL_DEFAULT, &t_dest));
+    R_CHK(D3DXCreateTexture(HW.pDevice, top_width, top_height, levels_exist, 0, t_dest_fmt, D3DPOOL_DEFAULT, &t_dest));
 
     // Copy surfaces & destroy temporary
     ID3DTexture2D* T_src = t_from;
@@ -151,8 +153,7 @@ ID3DTexture2D* TW_LoadTextureFromTexture(
     return t_dest;
 }
 
-template <class _It>
-void TW_Iterate_1OP(ID3DTexture2D* t_dst, ID3DTexture2D* t_src, const _It pred)
+template <class _It> void TW_Iterate_1OP(ID3DTexture2D* t_dst, ID3DTexture2D* t_src, const _It pred)
 {
     u32 mips = t_dst->GetLevelCount();
     R_ASSERT(mips == t_src->GetLevelCount());
@@ -220,7 +221,7 @@ void TW_Iterate_2OP(ID3DTexture2D* t_dst, ID3DTexture2D* t_src0, ID3DTexture2D* 
 IC u32 it_gloss_rev(u32 d, u32 s)
 {
     return color_rgba(color_get_A(s), // gloss
-        color_get_B(d), color_get_G(d), color_get_R(d));
+                      color_get_B(d), color_get_G(d), color_get_R(d));
 }
 IC u32 it_gloss_rev_base(u32 d, u32 /*s*/)
 {
@@ -228,28 +229,28 @@ IC u32 it_gloss_rev_base(u32 d, u32 /*s*/)
     u32 def = 8;
     u32 gloss = (occ * 1 + def * 3) / 4;
     return color_rgba(gloss, // gloss
-        color_get_B(d), color_get_G(d), color_get_R(d));
+                      color_get_B(d), color_get_G(d), color_get_R(d));
 }
 IC u32 it_difference(u32 /*d*/, u32 orig, u32 ucomp)
 {
-    return color_rgba(128 + (int(color_get_R(orig)) - int(color_get_R(ucomp))) * 2, // R-error
-        128 + (int(color_get_G(orig)) - int(color_get_G(ucomp))) * 2, // G-error
-        128 + (int(color_get_B(orig)) - int(color_get_B(ucomp))) * 2, // B-error
-        128 + (int(color_get_A(orig)) - int(color_get_A(ucomp))) * 2); // A-error
+    return color_rgba(128 + (int(color_get_R(orig)) - int(color_get_R(ucomp))) * 2,  // R-error
+                      128 + (int(color_get_G(orig)) - int(color_get_G(ucomp))) * 2,  // G-error
+                      128 + (int(color_get_B(orig)) - int(color_get_B(ucomp))) * 2,  // B-error
+                      128 + (int(color_get_A(orig)) - int(color_get_A(ucomp))) * 2); // A-error
 }
 IC u32 it_height_rev(u32 d, u32 s)
 {
-    return color_rgba(color_get_A(d), // diff x
-        color_get_B(d), // diff y
-        color_get_G(d), // diff z
-        color_get_R(s)); // height
+    return color_rgba(color_get_A(d),  // diff x
+                      color_get_B(d),  // diff y
+                      color_get_G(d),  // diff z
+                      color_get_R(s)); // height
 }
 IC u32 it_height_rev_base(u32 d, u32 s)
 {
-    return color_rgba(color_get_A(d), // diff x
-        color_get_B(d), // diff y
-        color_get_G(d), // diff z
-        (color_get_R(s) + color_get_G(s) + color_get_B(s)) / 3); // height
+    return color_rgba(color_get_A(d),                                          // diff x
+                      color_get_B(d),                                          // diff y
+                      color_get_G(d),                                          // diff z
+                      (color_get_R(s) + color_get_G(s) + color_get_B(s)) / 3); // height
 }
 
 ID3DBaseTexture* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
@@ -288,8 +289,7 @@ ID3DBaseTexture* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
 #else
     Msg("! Can't find texture '%s'", fname);
     dummyTextureExist = FS.exist(fn, "$game_textures$", NOT_EXISTING_TEXTURE, ".dds");
-    if (!ShadowOfChernobylMode)
-        R_ASSERT3(dummyTextureExist, "Dummy texture doesn't exist", NOT_EXISTING_TEXTURE);
+    R_ASSERT3(dummyTextureExist, "Dummy texture doesn't exist", NOT_EXISTING_TEXTURE);
     if (!dummyTextureExist)
         return nullptr;
     goto _DDS;
@@ -324,9 +324,9 @@ _DDS:
 
 _DDS_CUBE:
 {
-    result = D3DXCreateCubeTextureFromFileInMemoryEx(HW.pDevice, S->pointer(), S->length(),
-        D3DX_DEFAULT, IMG.MipLevels, 0, IMG.Format, D3DPOOL_DEFAULT,
-        D3DX_DEFAULT, D3DX_DEFAULT, 0, &IMG, nullptr, &pTextureCUBE);
+    result = D3DXCreateCubeTextureFromFileInMemoryEx(HW.pDevice, S->pointer(), S->length(), D3DX_DEFAULT, IMG.MipLevels,
+                                                     0, IMG.Format, D3DPOOL_DEFAULT, D3DX_DEFAULT, D3DX_DEFAULT, 0,
+                                                     &IMG, nullptr, &pTextureCUBE);
     FS.r_close(S);
 
     if (FAILED(result))
@@ -352,9 +352,9 @@ _DDS_2D:
     xr_strlwr(fn);
     // Load   SYS-MEM-surface, bound to device restrictions
     ID3DTexture2D* T_sysmem;
-    HRESULT const result =
-        D3DXCreateTextureFromFileInMemoryEx(HW.pDevice, S->pointer(), S->length(), D3DX_DEFAULT, D3DX_DEFAULT,
-            IMG.MipLevels, 0, IMG.Format, D3DPOOL_SYSTEMMEM, D3DX_DEFAULT, D3DX_DEFAULT, 0, &IMG, nullptr, &T_sysmem);
+    HRESULT const result = D3DXCreateTextureFromFileInMemoryEx(
+        HW.pDevice, S->pointer(), S->length(), D3DX_DEFAULT, D3DX_DEFAULT, IMG.MipLevels, 0, IMG.Format,
+        D3DPOOL_SYSTEMMEM, D3DX_DEFAULT, D3DX_DEFAULT, 0, &IMG, nullptr, &T_sysmem);
     FS.r_close(S);
 
     if (FAILED(result))
@@ -414,15 +414,17 @@ _BUMP_from_base:
     img_size = S->length();
     ID3DTexture2D* T_base;
     R_CHK2(D3DXCreateTextureFromFileInMemoryEx(HW.pDevice, S->pointer(), S->length(), D3DX_DEFAULT, D3DX_DEFAULT,
-        D3DX_DEFAULT, 0, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, D3DX_DEFAULT, D3DX_DEFAULT, 0, &IMG, nullptr, &T_base), fn);
+                                               D3DX_DEFAULT, 0, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, D3DX_DEFAULT,
+                                               D3DX_DEFAULT, 0, &IMG, nullptr, &T_base),
+           fn);
     FS.r_close(S);
 
     // Create HW-surface
     ID3DTexture2D* T_normal_1 = nullptr;
-    R_CHK(D3DXCreateTexture(
-        HW.pDevice, IMG.Width, IMG.Height, D3DX_DEFAULT, 0, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, &T_normal_1));
-    R_CHK(D3DXComputeNormalMap(
-        T_normal_1, T_base, nullptr, D3DX_NORMALMAP_COMPUTE_OCCLUSION, D3DX_CHANNEL_LUMINANCE, _BUMPHEIGH));
+    R_CHK(D3DXCreateTexture(HW.pDevice, IMG.Width, IMG.Height, D3DX_DEFAULT, 0, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM,
+                            &T_normal_1));
+    R_CHK(D3DXComputeNormalMap(T_normal_1, T_base, nullptr, D3DX_NORMALMAP_COMPUTE_OCCLUSION, D3DX_CHANNEL_LUMINANCE,
+                               _BUMPHEIGH));
 
     // Transfer gloss-map
     TW_Iterate_1OP(T_normal_1, T_base, it_gloss_rev_base);
@@ -441,7 +443,7 @@ _BUMP_from_base:
     // Calculate difference
     ID3DTexture2D* T_normal_1D = 0;
     R_CHK(D3DXCreateTexture(HW.pDevice, dwWidth, dwHeight, T_normal_1U->GetLevelCount(), 0, D3DFMT_A8R8G8B8,
-        D3DPOOL_SYSTEMMEM, &T_normal_1D));
+                            D3DPOOL_SYSTEMMEM, &T_normal_1D));
     TW_Iterate_2OP(T_normal_1D, T_normal_1, T_normal_1U, it_difference);
 
     // Reverse channels back + transfer heightmap

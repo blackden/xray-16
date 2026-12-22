@@ -21,7 +21,7 @@ void Group::construct(const shared_str& group_id, UpgradeBase& parent_upgrade, M
     add_parent_upgrade(parent_upgrade);
 
     VERIFY2(pSettings->section_exist(m_id),
-        make_string("Upgrade <%s> : group section [%s] does not exist!", parent_upgrade.id_str(), m_id.c_str()));
+            make_string("Upgrade <%s> : group section [%s] does not exist!", parent_upgrade.id_str(), m_id.c_str()));
 
     LPCSTR upgrades_str = pSettings->r_string(m_id, "elements");
     R_ASSERT2_CURE(upgrades_str, make_string("in upgrade group <%s> elements are empty!", m_id.c_str()), { return; });
@@ -78,23 +78,17 @@ UpgradeStateResult Group::can_install(CInventoryItem& item, UpgradeBase& test_up
         {
             continue;
         }
-        bool cant_install; // XXX Clear Sky upgrades: find a dynamic, universal solution
-        if (ClearSkyMode)
-            cant_install = !item.has_upgrade(parent_upgrade->id());
-        else
-        {
-            Upgrade* U   = smart_cast<Upgrade*>(parent_upgrade);
-            cant_install = !item.has_upgrade_group(U->parent_group_id());
-        }
+        Upgrade* U = smart_cast<Upgrade*>(parent_upgrade);
+        const bool cant_install = !item.has_upgrade_group(U->parent_group_id());
 
         if (cant_install)
         {
             if (loading)
             {
                 FATAL(make_string(
-                    "Loading item: Upgrade <%s> of inventory item [%s] (id = %d) can`t be installed! Error = "
-                    "result_e_parents",
-                    test_upgrade.id_str(), item.m_section_id.c_str(), item.object_id())
+                          "Loading item: Upgrade <%s> of inventory item [%s] (id = %d) can`t be installed! Error = "
+                          "result_e_parents",
+                          test_upgrade.id_str(), item.m_section_id.c_str(), item.object_id())
                           .c_str());
             }
             return result_e_parents;
@@ -112,9 +106,9 @@ UpgradeStateResult Group::can_install(CInventoryItem& item, UpgradeBase& test_up
             if (loading)
             {
                 FATAL(make_string(
-                    "Loading item: Upgrade <%s> of inventory item [%s] (id = %d) can`t be installed! Error = "
-                    "result_e_group",
-                    test_upgrade.id_str(), item.m_section_id.c_str(), item.object_id())
+                          "Loading item: Upgrade <%s> of inventory item [%s] (id = %d) can`t be installed! Error = "
+                          "result_e_group",
+                          test_upgrade.id_str(), item.m_section_id.c_str(), item.object_id())
                           .c_str());
             }
             return result_e_group;
