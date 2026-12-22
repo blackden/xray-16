@@ -7,9 +7,10 @@
 #include "xrCommon/xr_vector.h"
 #include "xrCore/xrstring.h"
 
-struct ip_address;
+// In-memory loopback client for single-player A-Life (see empty/NET_Server.h).
 
-class XRNETSERVER_API INetQueue : Noncopyable {
+class XRNETSERVER_API INetQueue : Noncopyable
+{
     Lock* pcs;
     xr_deque<NET_Packet*> ready;
     xr_vector<NET_Packet*> unused;
@@ -28,10 +29,10 @@ public:
 
 //==============================================================================
 
-class XRNETSERVER_API IPureClient : MultipacketReciever,
-                                    MultipacketSender,
-                                    Noncopyable {
-    enum ConnectionState {
+class XRNETSERVER_API IPureClient : MultipacketReciever, MultipacketSender, Noncopyable
+{
+    enum ConnectionState
+    {
         EnmConnectionFails = 0,
         EnmConnectionWait = -1,
         EnmConnectionCompleted = 1
@@ -40,24 +41,8 @@ class XRNETSERVER_API IPureClient : MultipacketReciever,
     friend void sync_thread(void*);
 
 protected:
-    struct HOST_NODE : Noncopyable // deprecated...
-    {
-        HOST_NODE();
-        HOST_NODE(const HOST_NODE& rhs);
-        HOST_NODE(HOST_NODE&& rhs)
-        noexcept;
-        ~HOST_NODE() noexcept;
-
-        shared_str dpSessionName;
-    };
-
     GameDescriptionData m_game_description;
     CTimer* device_timer;
-
-    Lock* net_csEnumeration;
-    xr_vector<HOST_NODE> net_Hosts;
-
-    NET_Compressor net_Compressor;
 
     ConnectionState net_Connected;
     bool net_Syncronised;
@@ -74,13 +59,8 @@ protected:
     void Sync_Thread();
     void Sync_Average();
 
-    void SetClientID(ClientID const& local_client)
-    {
-        net_ClientID = local_client;
-    }
-    virtual void SendTo_LL(void* data, u32 size,
-        u32 dwFlags = 0x0008 /*DPNSEND_GUARANTEED*/,
-        u32 dwTimeout = 0);
+    void SetClientID(ClientID const& local_client) { net_ClientID = local_client; }
+    virtual void SendTo_LL(void* data, u32 size, u32 dwFlags = 0x0008 /*DPNSEND_GUARANTEED*/, u32 dwTimeout = 0);
 
 public:
     IPureClient(CTimer* tm);
@@ -91,41 +71,28 @@ public:
     void Disconnect();
 
     void net_Syncronize();
-    bool net_isCompleted_Connect() const
-    {
-        return net_Connected == EnmConnectionCompleted;
-    }
-    bool net_isFails_Connect() const
-    {
-        return net_Connected == EnmConnectionFails;
-    }
+    bool net_isCompleted_Connect() const { return net_Connected == EnmConnectionCompleted; }
+    bool net_isFails_Connect() const { return net_Connected == EnmConnectionFails; }
     bool net_isCompleted_Sync() const { return net_Syncronised; }
     bool net_isDisconnected() const;
-    GameDescriptionData const& get_net_DescriptionData() const
-    {
-        return m_game_description;
-    }
-    pcstr net_SessionName() { return net_Hosts.front().dpSessionName.c_str(); }
-    // receive
-    void StartProcessQueue()
+    GameDescriptionData const& get_net_DescriptionData() const { return m_game_description; }
+    // Name of the save session this client is attached to. Loopback has no host enumeration,
+    // so it is always empty (kept for the fsSLS_Description chunk of CLevel::net_Save()).
+    pcstr net_SessionName() const { return ""; }
+    // receive (WARNING: every StartProcessQueue() must be paired with EndProcessQueue())
+    void StartProcessQueue() { net_Queue.LockQ(); }
+    virtual NET_Packet* net_msg_Retreive() { return net_Queue.Retreive(); }
+    void net_msg_Release() { net_Queue.Release(); }
+    void EndProcessQueue() { net_Queue.UnlockQ(); }
+    bool net_msg_Pending()
     {
         net_Queue.LockQ();
-    } // WARNING ! after Start must be End !!! <-
-    virtual NET_Packet* net_msg_Retreive()
-    {
-        return net_Queue.Retreive();
-    } //							|
-    void net_msg_Release()
-    {
-        net_Queue.Release();
-    } //							|
-    void EndProcessQueue()
-    {
+        const bool pending = net_Queue.Retreive() != nullptr;
         net_Queue.UnlockQ();
-    } //							<-
+        return pending;
+    }
     // send
-    virtual void Send(NET_Packet& P, u32 dwFlags = 0x0008 /*DPNSEND_GUARANTEED*/,
-        u32 dwTimeout = 0);
+    virtual void Send(NET_Packet& P, u32 dwFlags = 0x0008 /*DPNSEND_GUARANTEED*/, u32 dwTimeout = 0);
     virtual void Flush_Send_Buffer();
     virtual void OnMessage(void* data, u32 size);
     virtual void OnInvalidHost() {}
@@ -137,17 +104,10 @@ public:
     IClientStatistic& GetStatistic() { return net_Statistic; }
     void UpdateStatistic();
     ClientID const& GetClientID() const { return net_ClientID; }
-    bool GetServerAddress(ip_address& pAddress, u32* pPort);
 
     // time management
-    u32 timeServer() const
-    {
-        return TimeGlobal(device_timer) + net_TimeDelta + net_TimeDelta_User;
-    }
-    u32 timeServer_Async() const
-    {
-        return TimerAsync(device_timer) + net_TimeDelta + net_TimeDelta_User;
-    }
+    u32 timeServer() const { return TimeGlobal(device_timer) + net_TimeDelta + net_TimeDelta_User; }
+    u32 timeServer_Async() const { return TimerAsync(device_timer) + net_TimeDelta + net_TimeDelta_User; }
     u32 timeServer_Delta() const { return net_TimeDelta; }
     void timeServer_UserDelta(s32 d) { net_TimeDelta_User = d; }
     IC void timeServer_Correct(u32 sv_time, u32 cl_time);

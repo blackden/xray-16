@@ -111,9 +111,6 @@ void xrServer::AttachNewClient(IClient* CL)
     if (!NeedToCheckClient_BuildVersion(CL))
         RequestClientDigest(CL);
 
-    // xrClientData * CL_D=(xrClientData*)(CL);
-    // ip_address				ClAddress;
-    // GetClientAddress		(CL->ID, ClAddress);
     CL->m_guid[0] = 0;
 }
 
@@ -132,7 +129,7 @@ void xrServer::RequestClientDigest(IClient* CL)
     P.w_begin(M_SV_DIGEST);
     SendTo(CL->ID, P);
 }
-#define NET_BANNED_STR "Player banned by server!"
+
 void xrServer::ProcessClientDigest(xrClientData* xrCL, NET_Packet* P)
 {
     R_ASSERT(xrCL);

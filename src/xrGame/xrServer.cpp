@@ -90,22 +90,8 @@ IClient* xrServer::client_Create()
 void xrServer::client_Replicate() {}
 IClient* xrServer::client_Find_Get(ClientID ID)
 {
-    DWORD dwPort = 0;
-    ip_address tmp_ip_address;
-
-    if (!psNET_direct_connect)
-        GetClientAddress(ID, tmp_ip_address, &dwPort);
-    else
-        tmp_ip_address.set("127.0.0.1");
-
     IClient* newCL = client_Create();
     newCL->ID = ID;
-    if (!psNET_direct_connect)
-    {
-        newCL->m_cAddress = tmp_ip_address;
-        newCL->m_dwPort = dwPort;
-    }
-
     newCL->server = this;
     net_players.AddNewClient(newCL);
 
@@ -234,10 +220,6 @@ void xrServer::Update()
     PerformCheckClientsForMaxPing();
     Flush_Clients_Buffers();
 
-    if (0 == (Device.dwFrame % 100)) // once per 100 frames
-    {
-        UpdateBannedList();
-    }
     stats.Update.End();
 }
 
@@ -1056,10 +1038,8 @@ LPCSTR GameTypeToString(EGameIDs gt, bool bShort);
 
 void xrServer::GetServerInfo(CServerInfo* si)
 {
-    string32 tmp;
     string256 tmp256;
 
-    si->AddItem("Server port", xr_itoa(GetPort(), tmp, 10), RGB(128, 128, 255));
     LPCSTR time =
         InventoryUtilities::GetTimeAsString(Device.dwTimeGlobal, InventoryUtilities::etpTimeToSecondsAndDay).c_str();
     si->AddItem("Uptime", time, RGB(255, 228, 0));
@@ -1115,7 +1095,7 @@ struct PlayerInfoWriter
             return;
 
         dest->w_clientID(tmp_client->ID);
-        dest->w_stringZ(tmp_client->m_cAddress.to_string().c_str());
+        dest->w_stringZ("127.0.0.1"); // loopback only; field kept for GAME_EVENT_PLAYERS_INFO_REPLY layout
         dest->w_stringZ(tmp_client->m_cdkey_digest);
     }
 }; // struct PlayerInfoWriter

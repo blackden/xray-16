@@ -157,18 +157,6 @@ bool CLevel::net_start3()
 
     ZoneScoped;
 
-    // add server port if don't have one in options
-    if (!strstr(m_caClientOptions.c_str(), "port=") && Server)
-    {
-        string64 PortStr;
-        xr_sprintf(PortStr, "/port=%d", Server->GetPort());
-
-        string4096 tmp;
-        xr_strcpy(tmp, m_caClientOptions.c_str());
-        xr_strcat(tmp, PortStr);
-
-        m_caClientOptions = tmp;
-    }
     // add password string to client, if don't have one
     if (m_caServerOptions.size())
     {

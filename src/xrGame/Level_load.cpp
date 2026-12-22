@@ -16,12 +16,10 @@ bool CLevel::Load_GameSpecific_Before()
     ZoneScoped;
 
     // AI space
+    // In SP A-Life the level graph is loaded by the simulator (ai().get_alife()); the loopback client has no
+    // enumerated host session to load it from, so there is no client-side ai().load() here.
     g_pGamePersistent->LoadTitle("st_loading_ai_objects");
     string_path fn_game;
-
-    if (GamePersistent().GameType() == eGameIDSingle && !ai().get_alife() && FS.exist(fn_game, "$level$", "level.ai") &&
-        !net_Hosts.empty())
-        ai().load(net_SessionName());
 
     if (!ai().get_alife() && ai().get_game_graph() && FS.exist(fn_game, "$level$", "level.game"))
     {

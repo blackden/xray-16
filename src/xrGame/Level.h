@@ -419,6 +419,9 @@ protected:
 public:
     virtual u32 GetRealPing() { return m_dwRealPing; }
 
+private:
+    void pump_object_removal();
+
 public:
     void remove_objects();
     void OnSessionTerminate(pcstr reason) override;

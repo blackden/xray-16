@@ -14,38 +14,8 @@ struct GameDescriptionData
     string512 download_url;
 };
 
-// Port range for the loopback client/server (formerly from xrGameSpy_MainDefs.h)
-#define START_PORT 0
-#define END_PORT 65535
-#define START_PORT_LAN 5445
-#define START_PORT_LAN_SV (START_PORT_LAN + 1)
-#define START_PORT_LAN_CL (START_PORT_LAN + 2)
-#define END_PORT_LAN (START_PORT_LAN + 250)
-
-#define NET_MERGE_PACKETS 1
 #define NET_TAG_MERGED 0xE1
 #define NET_TAG_NONMERGED 0xE0
-
-#define NET_USE_COMPRESSION 1
-#define NET_TAG_COMPRESSED 0xC1
-#define NET_TAG_NONCOMPRESSED 0xC0
-
-#define NET_USE_LZO_COMPRESSION 1
-#define NET_USE_COMPRESSION_CRC 1
-
-#define NET_LOG_PACKETS 0
-#define NET_LOG_COMPRESSION 0
-#define NET_DUMP_COMPRESSION 0
-
-#define NET_GUARANTEEDPACKET_DEFAULT 0
-#define NET_GUARANTEEDPACKET_IGNORE 1
-#define NET_GUARANTEEDPACKET_SEPARATE 2
-
-extern XRNETSERVER_API int psNET_GuaranteedPacketMode;
-
-/*#ifdef DEBUG
-void PrintParsedPacket(const char* message, u16 message_type, const void* packet_data, u32 packet_size);
-#endif*/
 
 //==============================================================================
 

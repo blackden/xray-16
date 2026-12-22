@@ -1,21 +1,10 @@
 add_library(xrNetServer)
 
 target_sources(xrNetServer PRIVATE
-    guids.cpp
-    ip_filter.cpp
-    ip_filter.h
-    #NET_Client.cpp
-    #NET_Client.h
     NET_Common.cpp
     NET_Common.h
-    NET_Compressor.cpp
-    NET_Compressor.h
-    NET_Log.cpp
-    NET_Log.h
     NET_Messages.h
     NET_PlayersMonitor.h
-    #NET_Server.cpp
-    #NET_Server.h
     NET_Shared.h
     stdafx.cpp
     stdafx.h
