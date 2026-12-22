@@ -91,7 +91,7 @@ pub fn parse_ctest(out: &str) -> CtestSummary {
     s
 }
 
-fn set_counts(r: &mut Report, s: &CtestSummary) {
+pub fn set_counts(r: &mut Report, s: &CtestSummary) {
     r.set("tests_total", s.total);
     r.set("passed", s.passed);
     r.set("failed", s.failed);

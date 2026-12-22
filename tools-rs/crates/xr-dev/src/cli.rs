@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use clap::{ArgGroup, Args, Parser, Subcommand, value_parser};
 
 use crate::air15::{DEFAULT_MAC_HOST, HOST as DEFAULT_AIR15_HOST, MAC_HOST_ENV};
+use crate::hal::{DEFAULT_HAL_HOST, DEFAULT_HAL_JOBS, HAL_HOST_ENV};
 use crate::util::is_safe_host;
 use crate::verify::{DEFAULT_GAME_DIR, DEFAULT_GOLDEN_DIR, parse_remote_dir, parse_scene};
 
@@ -42,7 +43,7 @@ fn parse_min_ssim(s: &str) -> Result<f64, String> {
 #[command(
     name = "xr-dev",
     version,
-    about = "OpenXRay developer rails: bounded, deterministic build, test, check, graph and Mac (air15/mac) commands",
+    about = "OpenXRay developer rails: bounded, deterministic build, test, check, graph, Mac (air15/mac) and Linux runner (hal) commands",
     after_help = "Exit codes: 0 success, 1 build/test/check failure or violation, 2 usage/preset/policy error.\n\
                   Full output is written to .xr-dev-logs/<timestamp>-<cmd>.log in the repo root."
 )]
@@ -83,6 +84,17 @@ pub enum Command {
         host: Option<String>,
         #[command(subcommand)]
         command: Air15Command,
+    },
+    /// Remote Linux build & test runner over ssh (hal9000, WSL2; Owner & Tech Lead only)
+    #[command(after_help = format!(
+        "Host: --host, else ${HAL_HOST_ENV}, else {DEFAULT_HAL_HOST}."
+    ))]
+    Hal {
+        /// ssh host alias of the remote Linux runner [default: $XR_DEV_HAL_HOST, else hal]
+        #[arg(long, value_name = "HOST", value_parser = parse_host)]
+        host: Option<String>,
+        #[command(subcommand)]
+        command: HalCommand,
     },
 }
 
@@ -199,6 +211,35 @@ pub enum Air15Command {
 pub struct Air15BuildArgs {
     /// macOS configure preset
     #[arg(long, default_value = DEFAULT_AIR15_PRESET)]
+    pub preset: String,
+
+    #[command(flatten)]
+    pub opts: BuildOpts,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum HalCommand {
+    /// Free disk, nproc, ~/build/openxray-* sizes, ccache size, running build/test processes
+    Status,
+    /// Clone or fast-forward ~/openxray on the runner to a pushed branch (git, no rsync)
+    Sync {
+        /// Branch to check out (default: the current local branch)
+        #[arg(long)]
+        branch: Option<String>,
+    },
+    /// Configure (when needed) + build in the per-preset dir ~/build/openxray-<preset>
+    Build(HalBuildArgs),
+    /// Run CTest in ~/build/openxray-<preset> on the runner
+    Test(TestArgs),
+}
+
+#[derive(Debug, Clone, Args)]
+#[command(after_help = format!(
+    "--jobs defaults to {DEFAULT_HAL_JOBS} on the runner (12 threads)."
+))]
+pub struct HalBuildArgs {
+    /// Linux configure preset
+    #[arg(long, default_value = "linux-headless-debug")]
     pub preset: String,
 
     #[command(flatten)]
@@ -601,5 +642,108 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(msg.contains("unknown golden scene 'x'"), "{msg}");
+    }
+
+    fn hal(a: &[&str]) -> Result<(Option<String>, HalCommand), clap::Error> {
+        match parse(a)?.command {
+            Command::Hal { host, command } => Ok((host, command)),
+            other => panic!("expected hal, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn hal_status_and_sync() {
+        let (host, cmd) = hal(&["hal", "status"]).unwrap();
+        assert_eq!(host, None, "main resolves it via hal::hal_host");
+        assert!(matches!(cmd, HalCommand::Status));
+        let (host, cmd) = hal(&["hal", "--host", "hal9000", "sync", "--json"]).unwrap();
+        assert_eq!(host.as_deref(), Some("hal9000"));
+        assert!(matches!(cmd, HalCommand::Sync { branch: None }));
+        let (_, cmd) = hal(&["hal", "sync", "--branch", "m1/10-x"]).unwrap();
+        let HalCommand::Sync { branch } = cmd else {
+            panic!("expected sync")
+        };
+        assert_eq!(branch.as_deref(), Some("m1/10-x"));
+        assert!(parse(&["hal"]).is_err(), "subcommand required");
+        assert!(parse(&["hal", "logs"]).is_err(), "no logs/verify on hal");
+        assert!(parse(&["hal", "verify"]).is_err());
+    }
+
+    #[test]
+    fn hal_build_defaults_and_overrides() {
+        let (_, cmd) = hal(&["hal", "build"]).unwrap();
+        let HalCommand::Build(b) = cmd else {
+            panic!("expected hal build")
+        };
+        assert_eq!(b.preset, "linux-headless-debug");
+        assert_eq!(b.opts.jobs, None, "hal::run applies DEFAULT_HAL_JOBS");
+        assert_eq!(b.opts.target, None);
+        assert!(!b.opts.errors_only);
+
+        let (_, cmd) = hal(&[
+            "hal",
+            "build",
+            "--preset",
+            "linux-asan-ubsan",
+            "--target",
+            "xrCore",
+            "--jobs",
+            "4",
+            "--errors-only",
+        ])
+        .unwrap();
+        let HalBuildArgs { preset, opts } = match cmd {
+            HalCommand::Build(b) => b,
+            _ => panic!("expected hal build"),
+        };
+        assert_eq!(preset, "linux-asan-ubsan");
+        assert_eq!(opts.target.as_deref(), Some("xrCore"));
+        assert_eq!(opts.jobs, Some(4));
+        assert!(opts.errors_only);
+        assert!(parse(&["hal", "build", "--jobs", "0"]).is_err());
+        assert!(
+            parse(&["hal", "build", "linux-release"]).is_err(),
+            "--preset only"
+        );
+    }
+
+    #[test]
+    fn hal_test_args() {
+        let t = |a: &[&str]| match hal(a) {
+            Ok((host, HalCommand::Test(t))) => Ok((host, t)),
+            Ok((_, other)) => panic!("expected hal test, got {other:?}"),
+            Err(e) => Err(e),
+        };
+        let (host, a) = t(&["hal", "test"]).unwrap();
+        assert_eq!(host, None);
+        assert!(!a.asan && !a.headless && !a.all && a.module.is_none());
+        let (_, a) = t(&["hal", "test", "--asan", "--all"]).unwrap();
+        assert!(a.asan && a.all && a.module.is_none());
+        let (_, a) = t(&["hal", "test", "--headless", "core_utf8"]).unwrap();
+        assert!(a.headless);
+        assert_eq!(a.module.as_deref(), Some("core_utf8"));
+        let (host, a) = t(&["hal", "--host", "hal9000", "test", "xrCore", "--json"]).unwrap();
+        assert_eq!(host.as_deref(), Some("hal9000"));
+        assert_eq!(a.module.as_deref(), Some("xrCore"));
+        assert!(t(&["hal", "test", "--asan", "--headless"]).is_err());
+        assert!(t(&["hal", "test", "core", "--all"]).is_err());
+    }
+
+    #[test]
+    fn hal_invalid_host_is_a_usage_error() {
+        for args in [
+            &["hal", "--host", "-oProxyCommand=x", "status"][..],
+            &["hal", "--host=-p", "build", "--json"],
+            &["hal", "--host", "../bad", "test"],
+            &["hal", "--host", ".hidden", "sync"],
+            &["hal", "--host", "a b", "status"],
+        ] {
+            let err = parse(args).unwrap_err();
+            assert_eq!(err.exit_code(), 2, "{args:?}");
+        }
+        let msg = parse(&["hal", "--host", "../bad", "status"])
+            .unwrap_err()
+            .to_string();
+        assert!(msg.contains("invalid host name '../bad'"), "{msg}");
     }
 }

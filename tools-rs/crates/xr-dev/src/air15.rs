@@ -209,7 +209,7 @@ echo @@file; echo "$newest"; echo @@tail; tail -n {lines} "$newest""#
 }
 
 /// Split remote output into `@@name` sections.
-fn sections(log: &str) -> HashMap<String, Vec<String>> {
+pub(crate) fn sections(log: &str) -> HashMap<String, Vec<String>> {
     let mut out: HashMap<String, Vec<String>> = HashMap::new();
     let mut current: Option<String> = None;
     for line in child_lines(log) {
@@ -226,10 +226,42 @@ fn sections(log: &str) -> HashMap<String, Vec<String>> {
 pub fn parse_status(log: &str) -> Map<String, Value> {
     let s = sections(log);
     let section = |k: &str| s.get(k).cloned().unwrap_or_default();
-    let mut m = Map::new();
+    let mut m = parse_df(&section("disk"));
 
+    let build_dir = section("build_dir").first().cloned().unwrap_or_default();
+    m.insert(
+        "build_dir_size".into(),
+        match build_dir.trim() {
+            "" | "absent" => Value::Null,
+            size => size.into(),
+        },
+    );
+    m.insert(
+        "game_present".into(),
+        section("game")
+            .first()
+            .is_some_and(|l| l.trim() == "present")
+            .into(),
+    );
+    m.insert("processes".into(), process_list(&section("procs")));
+    m
+}
+
+/// Non-empty `pgrep -l` lines as a JSON array.
+pub(crate) fn process_list(lines: &[String]) -> Value {
+    lines
+        .iter()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| Value::from(l.as_str()))
+        .collect::<Vec<_>>()
+        .into()
+}
+
+/// `disk_size_gib`, `disk_avail_gib`, `disk_low`, `disk_capacity` from the
+/// lines of `df -Pk <dir>` (none when the output is unparsable).
+pub(crate) fn parse_df(disk: &[String]) -> Map<String, Value> {
+    let mut m = Map::new();
     // `df -Pk`: Filesystem 1024-blocks Used Available Capacity Mounted-on
-    let disk = section("disk");
     let fields: Vec<&str> = disk
         .iter()
         .rev()
@@ -252,28 +284,6 @@ pub fn parse_status(log: &str) -> Map<String, Value> {
             m.insert("disk_capacity".into(), (*cap).into());
         }
     }
-
-    let build_dir = section("build_dir").first().cloned().unwrap_or_default();
-    m.insert(
-        "build_dir_size".into(),
-        match build_dir.trim() {
-            "" | "absent" => Value::Null,
-            size => size.into(),
-        },
-    );
-    m.insert(
-        "game_present".into(),
-        section("game")
-            .first()
-            .is_some_and(|l| l.trim() == "present")
-            .into(),
-    );
-    let procs: Vec<Value> = section("procs")
-        .into_iter()
-        .filter(|l| !l.trim().is_empty())
-        .map(Value::from)
-        .collect();
-    m.insert("processes".into(), procs.into());
     m
 }
 
@@ -338,16 +348,29 @@ pub fn validate_build(
     args: &Air15BuildArgs,
     env: &dyn Fn(&str) -> Option<String>,
 ) -> Result<Option<ResolvedPreset>, String> {
-    if !is_safe_name(&args.preset) {
-        return Err(format!("invalid preset name '{}'", args.preset));
+    validate_remote_build(cwd, &args.preset, &args.opts, ("macos-", "Mac"), env)
+}
+
+/// Shared policy for remote builds (`air15`/`mac`, `hal`): a safe preset name
+/// with the platform prefix `family.0` (`family.1` names the machine in the
+/// error), a safe target, and the preset resolved from the local
+/// CMakePresets.json when there is one.
+pub(crate) fn validate_remote_build(
+    cwd: &Path,
+    preset: &str,
+    opts: &BuildOpts,
+    (prefix, machine): (&str, &str),
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Result<Option<ResolvedPreset>, String> {
+    if !is_safe_name(preset) {
+        return Err(format!("invalid preset name '{preset}'"));
     }
-    if !args.preset.starts_with("macos-") {
+    if !preset.starts_with(prefix) {
         return Err(format!(
-            "Mac build accepts only macos-* presets, got '{}'",
-            args.preset
+            "{machine} build accepts only {prefix}* presets, got '{preset}'"
         ));
     }
-    if let Some(t) = &args.opts.target
+    if let Some(t) = &opts.target
         && !is_safe_name(t)
     {
         return Err(format!("invalid target name '{t}'"));
@@ -355,13 +378,59 @@ pub fn validate_build(
     // Without a local CMakePresets.json the remote script still checks its copy,
     // but the preset environment cannot be exported for the build step.
     find_presets_root(cwd)
-        .map(|root| presets::load(&root, &args.preset, env).map_err(|e| e.to_string()))
+        .map(|root| presets::load(&root, preset, env).map_err(|e| e.to_string()))
         .transpose()
+}
+
+/// `sync` on any remote host: resolve the branch (flag, else the current local
+/// branch), validate it, run `script(branch)` and compare the remote HEAD with
+/// the local `branch^{commit}`.
+pub(crate) fn run_sync(
+    root: &Path,
+    host: &str,
+    label: &str,
+    branch: Option<&str>,
+    script: &dyn Fn(&str) -> String,
+) -> Report {
+    let branch = match branch {
+        Some(b) => b.to_string(),
+        None => match git::current_branch(root) {
+            Ok(b) => b,
+            Err(e) => return Report::usage(label, e),
+        },
+    };
+    if !is_safe_branch(&branch) {
+        let mut r = Report::usage(label, format!("invalid branch name '{branch}'"));
+        r.set("host", host);
+        r.set("branch", branch);
+        return r;
+    }
+    let (mut r, text) = execute(root, host, label, &script(&branch));
+    r.set("branch", branch.as_str());
+    r.set("repository", REPO_URL);
+    r.set("destination", format!("{host}:~/openxray"));
+    if r.ok {
+        let (action, head) = parse_sync(&text);
+        r.set("action", action);
+        // Local commits that were never pushed cannot reach the remote host.
+        let local = git::git(root, &["rev-parse", &format!("{branch}^{{commit}}")]).ok();
+        r.set("local_head", local.clone());
+        r.set("remote_head", head.clone());
+        if let (Some(l), Some(h)) = (&local, &head)
+            && l != h
+        {
+            r.set(
+                "warning",
+                format!("{host} HEAD differs from the local branch (unpushed or newer commits?)"),
+            );
+        }
+    }
+    r
 }
 
 /// Run one remote command with output in a log; returns the report and log text.
 /// `command` (`"<host> <subcmd>"`) names the report and the log file.
-fn execute(root: &Path, host: &str, command: &str, script: &str) -> (Report, String) {
+pub(crate) fn execute(root: &Path, host: &str, command: &str, script: &str) -> (Report, String) {
     let mut report = Report::new(command);
     report.set("host", host);
     let log = match LogSession::create(root, &command.replace(' ', "-")) {
@@ -441,42 +510,7 @@ pub fn run(
             r
         }
         Air15Command::Sync { branch } => {
-            let branch = match branch {
-                Some(b) => b.clone(),
-                None => match git::current_branch(&root) {
-                    Ok(b) => b,
-                    Err(e) => return Report::usage(label, e),
-                },
-            };
-            if !is_safe_branch(&branch) {
-                let mut r = Report::usage(label, format!("invalid branch name '{branch}'"));
-                r.set("host", host);
-                r.set("branch", branch);
-                return r;
-            }
-            let (mut r, text) = execute(&root, host, &label, &sync_script(&branch));
-            r.set("branch", branch.as_str());
-            r.set("repository", REPO_URL);
-            r.set("destination", format!("{host}:~/openxray"));
-            if r.ok {
-                let (action, head) = parse_sync(&text);
-                r.set("action", action);
-                // Local commits that were never pushed cannot reach the Mac.
-                let local = git::git(&root, &["rev-parse", &format!("{branch}^{{commit}}")]).ok();
-                r.set("local_head", local.clone());
-                r.set("remote_head", head.clone());
-                if let (Some(l), Some(h)) = (&local, &head)
-                    && l != h
-                {
-                    r.set(
-                        "warning",
-                        format!(
-                            "{host} HEAD differs from the local branch (unpushed or newer commits?)"
-                        ),
-                    );
-                }
-            }
-            r
+            run_sync(&root, host, &label, branch.as_deref(), &sync_script)
         }
         Air15Command::Build(args) => {
             let resolved = match validate_build(cwd, args, env) {
