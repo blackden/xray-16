@@ -17,6 +17,24 @@ if (APPLE)
     # Debug configs define _DEBUG; on macOS GameSpy's gsiInterlockedIncrement then hits
     # GS_ASSERT_STR(gsi_false) -> infinite loop in _gsDebugAssert during CMainMenu init.
     target_compile_options(GameSpy-oxr PRIVATE -U_DEBUG)
+
+    # gsThreadMacOSX.c stubs gsiInterlockedIncrement/Decrement (always return 1,
+    # never update *value), so gsCore's refcount stays 0 and scInitialize fails
+    # with SCResult_CORE_NOT_INITIALIZED. Build our wrapper with real atomics
+    # instead of gsPlatformThread.c; the submodule stays untouched.
+    set_property(SOURCE
+        "${CMAKE_CURRENT_SOURCE_DIR}/GameSpy/src/GameSpy/common/gsPlatformThread.c"
+        TARGET_DIRECTORY GameSpy-oxr
+        PROPERTY HEADER_FILE_ONLY TRUE
+    )
+    target_sources(GameSpy-oxr PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/GameSpy_apple_thread.c"
+    )
+    set_property(SOURCE
+        "${CMAKE_CURRENT_SOURCE_DIR}/GameSpy_apple_thread.c"
+        TARGET_DIRECTORY GameSpy-oxr
+        PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/GameSpy/src/GameSpy/common"
+    )
 endif()
 add_subdirectory(imgui-proj)
 
