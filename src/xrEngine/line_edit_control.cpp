@@ -28,7 +28,8 @@ static bool terminate_char(char c, bool check_space = false)
 {
     switch (c)
     {
-    case ' ': return check_space;
+    case ' ':
+        return check_space;
     case '(':
     case ')':
     case '{':
@@ -60,7 +61,8 @@ static bool terminate_char(char c, bool check_space = false)
     case '?':
     case ',':
     case '.':
-    case '_': return true;
+    case '_':
+        return true;
     }
     return false;
 }
@@ -266,13 +268,20 @@ void line_edit_control::remove_callback(int dik)
 void line_edit_control::insert_character(char c)
 {
     VERIFY(m_inserted_pos < (m_buffer_size - 1 /*trailing zero*/));
-    m_inserted[m_inserted_pos    ] = c;
+    m_inserted[m_inserted_pos] = c;
     m_inserted[m_inserted_pos + 1] = 0;
     m_inserted_pos++;
 }
 
-void line_edit_control::clear_inserted() { m_inserted[0] = m_inserted[1] = 0; m_inserted_pos = 0; }
-bool line_edit_control::empty_inserted() const { return m_inserted_pos == 0; }
+void line_edit_control::clear_inserted()
+{
+    m_inserted[0] = m_inserted[1] = 0;
+    m_inserted_pos = 0;
+}
+bool line_edit_control::empty_inserted() const
+{
+    return m_inserted_pos == 0;
+}
 void line_edit_control::set_edit(pcstr str)
 {
     size_t str_size = xr_strlen(str);
@@ -292,10 +301,17 @@ bool line_edit_control::char_is_allowed(char c)
     {
         switch (c)
         {
-        case '7': case '8': case '9':
-        case '4': case '5': case '6':
-        case '1': case '2': case '3':
-        case '-': case '+':
+        case '7':
+        case '8':
+        case '9':
+        case '4':
+        case '5':
+        case '6':
+        case '1':
+        case '2':
+        case '3':
+        case '-':
+        case '+':
             return true;
         default:
             return false;
@@ -303,15 +319,24 @@ bool line_edit_control::char_is_allowed(char c)
     }
     switch (c)
     {
-    case '\'': case '\"': // ' and "
-    case '\\': case '/':  // \ and /
-    case '<': case '>':   // < and >
-    case '?': case '|':   // ? and |
-    case ';': case ':':   // ; and :
-    case '@': case '#':   // @ and #
-    case '$': case '%':   // $ and %
-    case '^': case '&':   // ^ and &
-    case '*': case '=':   // * and =
+    case '\'':
+    case '\"': // ' and "
+    case '\\':
+    case '/': // \ and /
+    case '<':
+    case '>': // < and >
+    case '?':
+    case '|': // ? and |
+    case ';':
+    case ':': // ; and :
+    case '@':
+    case '#': // @ and #
+    case '$':
+    case '%': // $ and %
+    case '^':
+    case '&': // ^ and &
+    case '*':
+    case '=': // * and =
         return m_current_mode != im_file_name_mode;
     }
     return true;
@@ -365,7 +390,7 @@ void line_edit_control::on_key_press(int dik)
 
 // -------------------------------------------------------------------------------------------------
 
-void line_edit_control::on_text_input(const char *text)
+void line_edit_control::on_text_input(const char* text)
 {
     clamp_cur_pos();
     clear_inserted();
@@ -401,7 +426,9 @@ void line_edit_control::on_key_hold(int dik)
     case SDL_SCANCODE_LCTRL:
     case SDL_SCANCODE_RCTRL:
     case SDL_SCANCODE_LALT:
-    case SDL_SCANCODE_RALT: return; break;
+    case SDL_SCANCODE_RALT:
+        return;
+        break;
     }
 
     if (m_repeat_mode && m_last_key_time > 5.0f * g_console_sensitive)
@@ -521,7 +548,7 @@ void line_edit_control::add_inserted_text()
 
     const u8 ds = (m_insert_mode && m_p2 < old_edit_size) ? 1 : 0;
     strncpy_s(buf + m_p1 + new_size, m_buffer_size - (m_p1 + new_size), m_edit_str + m_p2 + ds,
-        _min(old_edit_size - m_p2 - ds, m_buffer_size - m_p1 - new_size)); // part 3
+              _min(old_edit_size - m_p2 - ds, m_buffer_size - m_p1 - new_size)); // part 3
     buf[m_buffer_size] = 0;
 
     const size_t szn = m_p1 + new_size + old_edit_size - m_p2 - ds;
@@ -576,9 +603,18 @@ void line_edit_control::select_all_buf()
     m_mark = false;
 }
 
-void line_edit_control::flip_insert_mode() { m_insert_mode = !m_insert_mode; }
-void line_edit_control::delete_selected_back() { delete_selected(true); }
-void line_edit_control::delete_selected_forward() { delete_selected(false); }
+void line_edit_control::flip_insert_mode()
+{
+    m_insert_mode = !m_insert_mode;
+}
+void line_edit_control::delete_selected_back()
+{
+    delete_selected(true);
+}
+void line_edit_control::delete_selected_forward()
+{
+    delete_selected(false);
+}
 void line_edit_control::delete_selected(bool back)
 {
     clamp_cur_pos();
@@ -627,14 +663,23 @@ void line_edit_control::delete_word_forward()
     set_key_state(ks_Shift, false);
 }
 
-void line_edit_control::move_pos_home() { m_cur_pos = 0; }
-void line_edit_control::move_pos_end() { m_cur_pos = xr_strlen(m_edit_str); }
+void line_edit_control::move_pos_home()
+{
+    m_cur_pos = 0;
+}
+void line_edit_control::move_pos_end()
+{
+    m_cur_pos = xr_strlen(m_edit_str);
+}
 void line_edit_control::move_pos_left()
 {
     if (m_cur_pos > 0)
         --m_cur_pos;
 }
-void line_edit_control::move_pos_right() { ++m_cur_pos; }
+void line_edit_control::move_pos_right()
+{
+    ++m_cur_pos;
+}
 void line_edit_control::move_pos_left_word()
 {
     size_t i = m_cur_pos > 0 ? m_cur_pos - 1 : 0;
@@ -662,8 +707,8 @@ void line_edit_control::move_pos_right_word()
     while (i < edit_len && !terminate_char(m_edit_str[i], true))
         ++i;
 
-    //while (i < edit_len && terminate_char(m_edit_str[i]))
-    //    ++i;
+    // while (i < edit_len && terminate_char(m_edit_str[i]))
+    //     ++i;
 
     while (i < edit_len && m_edit_str[i] == ' ')
         ++i;
@@ -686,17 +731,16 @@ void line_edit_control::compute_positions()
         m_p2 = m_select_start;
 }
 
-void line_edit_control::clamp_cur_pos() { clamp<size_t>(m_cur_pos, 0, xr_strlen(m_edit_str)); }
+void line_edit_control::clamp_cur_pos()
+{
+    clamp<size_t>(m_cur_pos, 0, xr_strlen(m_edit_str));
+}
 void line_edit_control::SwitchKL()
 {
     cpcstr hint = SDL_GetHint(SDL_HINT_GRAB_KEYBOARD);
     // if SDL_HINT_GRAB_KEYBOARD is not set to 1 then return;
     if (!hint || 0 != xr_strcmp("1", hint))
         return; // System will handle it
-#ifdef XR_PLATFORM_WINDOWS
-    if (pInput->IsExclusiveMode())
-        ActivateKeyboardLayout((HKL)HKL_NEXT, 0);
-#endif
 }
 // -------------------------------------------------------------------------------------------------
 

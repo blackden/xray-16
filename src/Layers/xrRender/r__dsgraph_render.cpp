@@ -21,15 +21,13 @@ ICF float calcLOD(float ssa /*fDistSq*/, float /*R*/)
     return _sqrt(clampr((ssa - r_ssaGLOD_end) / (r_ssaGLOD_start - r_ssaGLOD_end), 0.f, 1.f));
 }
 
-template <class T>
-bool cmp_ssa(const T &lhs, const T &rhs)
+template <class T> bool cmp_ssa(const T& lhs, const T& rhs)
 {
     return lhs.ssa > rhs.ssa;
 }
 
 // Sorting by SSA and changes minimizations
-template <typename T>
-bool cmp_pass(const T& left, const T& right)
+template <typename T> bool cmp_pass(const T& left, const T& right)
 {
     if (left->first->equal(*right->first))
         return false;
@@ -69,16 +67,12 @@ void R_dsgraph_structure::render_graph(u32 _priority)
                 for (const auto& item : items)
                 {
                     const float LOD = calcLOD(item.ssa, item.pVisual->vis.sphere.R);
-#ifdef USE_DX11
-                    cmd_list.LOD.set_LOD(LOD);
-#endif
                     // --#SM+#-- Обновляем шейдерные данные модели [update shader values for this model]
                     // RCache.hemi.c_update(item.pVisual);
 
                     item.pVisual->Render(cmd_list, LOD, o.phase == CRender::PHASE_SMAP);
                 }
                 items.clear();
-
             }
             nrmPasses.clear();
             map.clear();
@@ -114,9 +108,6 @@ void R_dsgraph_structure::render_graph(u32 _priority)
                     cmd_list.apply_lmaterial();
 
                     const float LOD = calcLOD(item.ssa, item.pVisual->vis.sphere.R);
-#ifdef USE_DX11
-                    cmd_list.LOD.set_LOD(LOD);
-#endif
                     // --#SM+#-- Обновляем шейдерные данные модели [update shader values for this model]
                     // RCache.hemi.c_update(item.pVisual);
 
@@ -147,11 +138,10 @@ class hud_transform_helper
     CBackend& cmd_list;
 
 public:
-    explicit hud_transform_helper(CBackend& cmd_list_in)
-        : cmd_list(cmd_list_in)
+    explicit hud_transform_helper(CBackend& cmd_list_in) : cmd_list(cmd_list_in)
     {
         // Change projection
-        Pold  = Device.mProject;
+        Pold = Device.mProject;
 
         // XXX: Xottab_DUTY: custom FOV. Implement it someday
         // It should be something like this:
@@ -171,7 +161,7 @@ public:
 
         Fmatrix prj_new;
         prj_new.build_projection(deg2rad(psHUD_FOV * Device.fFOV /* *Device.fASPECT*/), Device.fASPECT,
-            HUD_VIEWPORT_NEAR, g_pGamePersistent->Environment().CurrentEnv.far_plane);
+                                 HUD_VIEWPORT_NEAR, g_pGamePersistent->Environment().CurrentEnv.far_plane);
         cmd_list.set_xform_project(prj_new);
 
         RImplementation.rmNear(cmd_list);
@@ -208,8 +198,7 @@ public:
 u32 hud_transform_helper::cullMode = CULL_NONE;
 bool hud_transform_helper::isActive = false;
 
-template<class T>
-void __fastcall render_item(u32 context_id, const T& item)
+template <class T> void __fastcall render_item(u32 context_id, const T& item)
 {
     auto& dsgraph = RImplementation.get_context(context_id);
 
@@ -221,19 +210,17 @@ void __fastcall render_item(u32 context_id, const T& item)
     dsgraph.cmd_list.apply_lmaterial();
     hud_transform_helper::apply_custom_state(dsgraph.cmd_list);
     //--#SM+#-- Обновляем шейдерные данные модели [update shader values for this model]
-    //RCache.hemi.c_update(V);
+    // RCache.hemi.c_update(V);
     V->Render(dsgraph.cmd_list, calcLOD(item.first, V->vis.sphere.R), dsgraph.o.phase == CRender::PHASE_SMAP);
 }
 
-template<class T>
-ICF void sort_front_to_back_render_and_clean(u32 context_id, T& vec)
+template <class T> ICF void sort_front_to_back_render_and_clean(u32 context_id, T& vec)
 {
     vec.traverse_left_right(context_id, render_item);
     vec.clear();
 }
 
-template<class T>
-ICF void sort_back_to_front_render_and_clean(u32 context_id, T& vec)
+template <class T> ICF void sort_back_to_front_render_and_clean(u32 context_id, T& vec)
 {
     vec.traverse_right_left(context_id, render_item);
     vec.clear();
@@ -248,7 +235,7 @@ void R_dsgraph_structure::render_hud()
 
     if (!mapHUD.empty())
     {
-        hud_transform_helper helper{ cmd_list };
+        hud_transform_helper helper{cmd_list};
         sort_front_to_back_render_and_clean(context_id, mapHUD);
     }
 
@@ -266,7 +253,7 @@ void R_dsgraph_structure::render_hud_ui()
 
     PIX_EVENT_CTX(cmd_list, dsgraph_render_hud_ui);
 
-    hud_transform_helper helper{ cmd_list };
+    hud_transform_helper helper{cmd_list};
 
 #if RENDER != R_R1
     // Targets, use accumulator for temporary storage
@@ -275,14 +262,15 @@ void R_dsgraph_structure::render_hud_ui()
     cmd_list.set_RT(0, 2);
     auto zb = RImplementation.Target->rt_Base_Depth;
 
-#if (RENDER == R_R3) || (RENDER == R_R4) || (RENDER==R_GL)
+#if (RENDER == R_R3) || (RENDER == R_R4) || (RENDER == R_GL)
     if (RImplementation.o.msaa)
         zb = RImplementation.Target->rt_MSAADepth;
 #endif
 
     RImplementation.Target->u_setrt(cmd_list,
-        RImplementation.o.albedo_wo ? RImplementation.Target->rt_Accumulator : RImplementation.Target->rt_Color,
-        rt_null, rt_null, zb);
+                                    RImplementation.o.albedo_wo ? RImplementation.Target->rt_Accumulator
+                                                                : RImplementation.Target->rt_Color,
+                                    rt_null, rt_null, zb);
 #endif // RENDER!=R_R1
 
     levelHud->RenderActiveItemUI();
@@ -299,7 +287,7 @@ void R_dsgraph_structure::render_sorted()
 
     if (!mapHUDSorted.empty())
     {
-        hud_transform_helper helper{ cmd_list };
+        hud_transform_helper helper{cmd_list};
         sort_back_to_front_render_and_clean(context_id, mapHUDSorted);
     }
 }
@@ -316,7 +304,7 @@ void R_dsgraph_structure::render_emissive()
 
     if (!mapHUDEmissive.empty())
     {
-        hud_transform_helper helper{ cmd_list };
+        hud_transform_helper helper{cmd_list};
         sort_front_to_back_render_and_clean(context_id, mapHUDEmissive);
     }
 #endif

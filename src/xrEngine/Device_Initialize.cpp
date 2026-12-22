@@ -8,7 +8,7 @@
 
 #include <SDL.h>
 #ifdef IMGUI_ENABLE_VIEWPORTS
-#   include <SDL_syswm.h>
+#include <SDL_syswm.h>
 #endif
 
 SDL_HitTestResult WindowHitTest(SDL_Window* win, const SDL_Point* area, void* data);
@@ -19,19 +19,19 @@ namespace
 // Keeping that in CRenderDevice::Initialize would harm the readability.
 void SetSDLSettings(pcstr title)
 {
-#ifdef  SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS
+#ifdef SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS
     SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");
 #endif
-#ifdef  SDL_HINT_AUDIO_DEVICE_APP_NAME
+#ifdef SDL_HINT_AUDIO_DEVICE_APP_NAME
     SDL_SetHint(SDL_HINT_AUDIO_DEVICE_APP_NAME, title);
 #endif
-#ifdef  SDL_HINT_APP_NAME
+#ifdef SDL_HINT_APP_NAME
     SDL_SetHint(SDL_HINT_APP_NAME, title);
 #endif
-#ifdef  SDL_HINT_IME_SHOW_UI
+#ifdef SDL_HINT_IME_SHOW_UI
     SDL_SetHint(SDL_HINT_IME_SHOW_UI, "1");
 #endif
-#ifdef  SDL_HINT_MOUSE_AUTO_CAPTURE
+#ifdef SDL_HINT_MOUSE_AUTO_CAPTURE
     SDL_SetHint(SDL_HINT_MOUSE_AUTO_CAPTURE, "0");
 #endif
 }
@@ -45,8 +45,7 @@ void CRenderDevice::Initialize()
     TimerMM.Start();
 
     {
-        Uint32 flags = SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN |
-            SDL_WINDOW_RESIZABLE;
+        Uint32 flags = SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE;
 
         GEnv.Render->ObtainRequiredWindowFlags(flags);
 
@@ -64,8 +63,7 @@ void CRenderDevice::Initialize()
             title = "S.T.A.L.K.E.R.: Clear Sky";
         }
 
-        title = READ_IF_EXISTS(pSettingsOpenXRay, r_string_wb,
-            "window", "title", title).c_str();
+        title = READ_IF_EXISTS(pSettingsOpenXRay, r_string_wb, "window", "title", title).c_str();
 
         xr_strcpy(Core.ApplicationTitle, title);
         SetSDLSettings(title);
@@ -86,7 +84,7 @@ void CRenderDevice::Initialize()
     // This is mostly for consistency, so that our code can use same logic for main and secondary viewports.
     {
         ImGuiViewport* main_viewport = ImGui::GetMainViewport();
-        main_viewport->PlatformUserData = IM_NEW(ImGuiViewportData){ m_sdlWnd };
+        main_viewport->PlatformUserData = IM_NEW(ImGuiViewportData){m_sdlWnd};
         main_viewport->PlatformHandle = m_sdlWnd;
         main_viewport->PlatformHandleRaw = nullptr;
         SDL_SysWMinfo info;
@@ -167,11 +165,5 @@ SDL_HitTestResult WindowHitTest(SDL_Window* /*window*/, const SDL_Point* pArea, 
 
 void* CRenderDevice::GetApplicationWindowHandle() const
 {
-#if defined(XR_PLATFORM_WINDOWS)
-    SDL_SysWMinfo info;
-    SDL_VERSION(&info.version);
-    if (SDL_GetWindowWMInfo(m_sdlWnd, &info))
-        return info.info.win.window;
-#endif
     return nullptr;
 }

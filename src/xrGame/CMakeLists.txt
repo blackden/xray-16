@@ -247,8 +247,6 @@ target_sources(xrGame PRIVATE
     animation_script_callback.h
     animation_utils.cpp
     animation_utils.h
-    #AnselManager.cpp
-    #AnselManager.h
     anticheat_dumpable_object.h
     antirad.cpp
     antirad.h
@@ -2475,7 +2473,6 @@ target_include_directories(xrGame
     "${XRAY_SOURCE_DIR}/src/xrServerEntities"
     "${XRAY_SOURCE_DIR}/Externals/GameSpy/src"
     "${XRAY_SOURCE_DIR}/Externals/ode/include"
-    "${XRAY_SOURCE_DIR}/Externals/OpenAutomate/inc"
     "${XRAY_SOURCE_DIR}/sdk/include"
 )
 

@@ -5,7 +5,7 @@
 #include "Threading/Lock.hpp"
 
 #include <string>
-#if defined(XR_PLATFORM_LINUX) || defined(XR_PLATFORM_BSD) || defined(XR_PLATFORM_APPLE)
+#if defined(XR_PLATFORM_LINUX) || defined(XR_PLATFORM_APPLE)
 #include <cstdio>
 #endif
 
@@ -34,7 +34,7 @@ public:
         Function = function;
     }
 
-    ErrorLocation(const ErrorLocation& rhs) : ErrorLocation(rhs.File, rhs.Line, rhs.Function) { }
+    ErrorLocation(const ErrorLocation& rhs) : ErrorLocation(rhs.File, rhs.Line, rhs.Function) {}
 
     ErrorLocation& operator=(const ErrorLocation& rhs)
     {
@@ -69,7 +69,7 @@ inline IUserConfigHandler::~IUserConfigHandler() = default;
 class XRCORE_API xrDebug
 {
 public:
-    using OutOfMemoryCallbackFunc = void(*)();
+    using OutOfMemoryCallbackFunc = void (*)();
     using UnhandledExceptionFilter = LONG(WINAPI*)(EXCEPTION_POINTERS* exPtrs);
 
 private:
@@ -105,11 +105,12 @@ public:
                            const char* desc, const char* arg1 = nullptr, const char* arg2 = nullptr);
     static void Fatal(const ErrorLocation& loc, const char* format, ...);
     static AssertionResult Fail(bool& ignoreAlways, const ErrorLocation& loc, const char* expr, long hresult,
-                     const char* arg1 = nullptr, const char* arg2 = nullptr);
+                                const char* arg1 = nullptr, const char* arg2 = nullptr);
     static AssertionResult Fail(bool& ignoreAlways, const ErrorLocation& loc, const char* expr,
-                     const char* desc = "assertion failed", const char* arg1 = nullptr, const char* arg2 = nullptr);
+                                const char* desc = "assertion failed", const char* arg1 = nullptr,
+                                const char* arg2 = nullptr);
     static AssertionResult Fail(bool& ignoreAlways, const ErrorLocation& loc, const char* expr, const std::string& desc,
-                     const char* arg1 = nullptr, const char* arg2 = nullptr);
+                                const char* arg1 = nullptr, const char* arg2 = nullptr);
     [[noreturn]]
     static void DoExit(const std::string& message);
 
@@ -131,8 +132,7 @@ private:
 inline int __cdecl xr_sprintf(pstr destination, size_t const buffer_size, pcstr format_string, ...);
 
 // for debug purposes only
-template<typename... Args>
-std::string make_string(cpcstr format, Args... args)
+template <typename... Args> std::string make_string(cpcstr format, Args... args)
 {
     string4096 log;
     xr_sprintf(log, std::size(log), format, std::forward<Args>(args)...);

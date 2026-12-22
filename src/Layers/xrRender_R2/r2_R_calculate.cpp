@@ -18,13 +18,13 @@ extern float r_ssaGLOD_start, r_ssaGLOD_end;
 extern int ps_r2_mt_calculate;
 extern int ps_r2_mt_render;
 
-
 //-----
 void render_main::init()
 {
-    o.mt_calc_enabled = RImplementation.o.mt_calculate && !RImplementation.o.oldshadowcascades && !ps_r2_ls_flags.test(R2FLAG_ZFILL);
+    o.mt_calc_enabled =
+        RImplementation.o.mt_calculate && !RImplementation.o.oldshadowcascades && !ps_r2_ls_flags.test(R2FLAG_ZFILL);
     o.mt_draw_enabled = false; // always on imm context
-    o.active = true; // always active
+    o.active = true;           // always active
 }
 
 void render_main::calculate()
@@ -36,7 +36,8 @@ void render_main::calculate()
     dsgraph_main.o.phase = CRender::PHASE_NORMAL;
     dsgraph_main.r_pmask(true, true, true); // enable priority "0,1",+ capture wmarks
     if (RImplementation.r_sun.o.active && RImplementation.o.oldshadowcascades)
-        dsgraph_main.set_Recorder(&RImplementation.main_coarse_structure); // this is a show-stopper. Can't be paralleled with sun
+        dsgraph_main.set_Recorder(
+            &RImplementation.main_coarse_structure); // this is a show-stopper. Can't be paralleled with sun
     else
         dsgraph_main.set_Recorder(nullptr);
     dsgraph_main.o.use_hom = true;
@@ -80,13 +81,9 @@ void CRender::Calculate()
     r_dtex_range = ps_r2_df_parallax_range * g_fSCREEN / (1024.f * 768.f);
 
     // Configure
-    o.distortion    = o.distortion_enabled;
-    o.mt_calculate  = ps_r2_mt_calculate > 0;
-#ifdef USE_DX11
-    o.mt_render     = ps_r2_mt_render > 0;
-#else
-    o.mt_render     = 0; // OpenGL does not support parallel draw calls
-#endif
+    o.distortion = o.distortion_enabled;
+    o.mt_calculate = ps_r2_mt_calculate > 0;
+    o.mt_render = 0; // OpenGL does not support parallel draw calls
 
     if (m_bFirstFrameAfterReset)
         return;

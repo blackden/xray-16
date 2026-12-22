@@ -15,9 +15,6 @@
 #include "Layers/xrRender/blenders/dx11RainBlender.h"
 
 #include "Layers/xrRender/blenders/dx11MinMaxSMBlender.h"
-#if defined(USE_DX11)
-#    include "Layers/xrRender/blenders/dx11HDAOCSBlender.h"
-#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -25,69 +22,24 @@ void CRenderTarget::u_stencil_optimize(CBackend& cmd_list, eStencilOptimizeMode 
 {
     PIX_EVENT(stencil_optimize);
 
-#if defined(USE_DX11)
-    // TODO: DX11: remove half pixel offset?
-    VERIFY(RImplementation.o.nvstencil);
-    u32 Offset;
-    float _w = float(Device.dwWidth);
-    float _h = float(Device.dwHeight);
-    u32 C = color_rgba(255, 255, 255, 255);
-    FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, g_combine->vb_stride, Offset);
-    float eps = 0;
-    float _dw = 0.5f;
-    float _dh = 0.5f;
-    pv->set(-_dw, _h - _dh, eps, 1.f, C, 0, 0);
-    pv++;
-    pv->set(-_dw, -_dh, eps, 1.f, C, 0, 0);
-    pv++;
-    pv->set(_w - _dw, _h - _dh, eps, 1.f, C, 0, 0);
-    pv++;
-    pv->set(_w - _dw, -_dh, eps, 1.f, C, 0, 0);
-    pv++;
-    RImplementation.Vertex.Unlock(4, g_combine->vb_stride);
-
-    cmd_list.set_Element(s_occq->E[1]);
-
-    switch (eSOM)
-    {
-    case SO_Light: cmd_list.StateManager.SetStencilRef(dwLightMarkerID); break;
-    case SO_Combine: cmd_list.StateManager.SetStencilRef(0x01); break;
-    default: VERIFY(!"CRenderTarget::u_stencil_optimize. switch no default!");
-    }
-
-    cmd_list.set_Geometry(g_combine);
-    cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
     //	TODO: OGL: should we implement stencil optimization?
     VERIFY(RImplementation.o.nvstencil);
     VERIFY(!"CRenderTarget::u_stencil_optimize no implemented");
     UNUSED(eSOM);
 #else
-#   error No graphics API selected or enabled!
-#endif // USE_DX11
+#error No graphics API selected or enabled!
+#endif
 }
 
 // 2D texgen (texture adjustment matrix)
 void CRenderTarget::u_compute_texgen_screen(CBackend& cmd_list, Fmatrix& m_Texgen)
 {
-#if defined(USE_DX11)
-    Fmatrix m_TexelAdjust =
-    {
-        0.5f, 0.0f, 0.0f, 0.0f,
-        0.0f, -0.5f, 0.0f, 0.0f,
-        0.0f, 0.0f, 1.0f, 0.0f,
-        0.5f, 0.5f, 0.0f, 1.0f
-};
-#elif defined(USE_OGL)
-    Fmatrix m_TexelAdjust =
-    {
-        0.5f, 0.0f, 0.0f, 0.0f,
-        0.0f, 0.5f, 0.0f, 0.0f,
-        0.0f, 0.0f, 1.0f, 0.0f,
-        0.5f, 0.5f, 0.0f, 1.0f
-    };
+#if defined(USE_OGL)
+    Fmatrix m_TexelAdjust = {0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f,
+                             0.0f, 0.0f, 1.0f, 0.0f, 0.5f, 0.5f, 0.0f, 1.0f};
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
 
     m_Texgen.mul(m_TexelAdjust, cmd_list.xforms.m_wvp);
@@ -97,19 +49,13 @@ void CRenderTarget::u_compute_texgen_screen(CBackend& cmd_list, Fmatrix& m_Texge
 void CRenderTarget::u_compute_texgen_jitter(CBackend& cmd_list, Fmatrix& m_Texgen_J)
 {
     // place into 0..1 space
-    Fmatrix m_TexelAdjust =
-    {
-        0.5f, 0.0f, 0.0f, 0.0f,
-#if defined(USE_DX11)
-        0.0f, -0.5f, 0.0f, 0.0f,
-#elif defined(USE_OGL)
-        0.0f, 0.5f, 0.0f, 0.0f,
+    Fmatrix m_TexelAdjust = {0.5f, 0.0f, 0.0f, 0.0f,
+#if defined(USE_OGL)
+                             0.0f, 0.5f, 0.0f, 0.0f,
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
-        0.0f, 0.0f, 1.0f, 0.0f,
-        0.5f, 0.5f, 0.0f, 1.0f
-    };
+                             0.0f, 0.0f, 1.0f, 0.0f, 0.5f, 0.5f, 0.0f, 1.0f};
     m_Texgen_J.mul(m_TexelAdjust, cmd_list.xforms.m_wvp);
 
     // rescale - tile it
@@ -201,7 +147,7 @@ CRenderTarget::CRenderTarget()
 {
     ZoneScoped;
 
-    static constexpr pcstr SAMPLE_DEFS[] = { "0", "1", "2", "3", "4", "5", "6", "7" };
+    static constexpr pcstr SAMPLE_DEFS[] = {"0", "1", "2", "3", "4", "5", "6", "7"};
 
     if (!strstr(Core.Params, "-smap"))
         RImplementation.o.smapsize = ps_r2_smapsize;
@@ -211,7 +157,7 @@ CRenderTarget::CRenderTarget()
 
     const auto& options = RImplementation.o;
 
-    const u32 SampleCount  = options.msaa ? options.msaa_samples : 1u;
+    const u32 SampleCount = options.msaa ? options.msaa_samples : 1u;
     const u32 BoundSamples = options.msaa_opt ? 1u : options.msaa_samples;
 
 #ifdef DEBUG
@@ -261,9 +207,9 @@ CRenderTarget::CRenderTarget()
         {
             string32 temp;
             xr_sprintf(temp, "%s%u", r2_RT_base, i);
-            rt_Base[i].create(temp, w, h, HW.Caps.fTarget, 1, { CRT::CreateBase });
+            rt_Base[i].create(temp, w, h, HW.Caps.fTarget, 1, {CRT::CreateBase});
         }
-        rt_Base_Depth.create(r2_RT_base_depth, w, h, HW.Caps.fDepth, 1, { CRT::CreateBase });
+        rt_Base_Depth.create(r2_RT_base_depth, w, h, HW.Caps.fDepth, 1, {CRT::CreateBase});
 
         if (!options.msaa)
             rt_MSAADepth = rt_Base_Depth;
@@ -312,9 +258,6 @@ CRenderTarget::CRenderTarget()
         rt_Generic_0.create(r2_RT_generic0, w, h, D3DFMT_A8R8G8B8, 1);
         rt_Generic_1.create(r2_RT_generic1, w, h, D3DFMT_A8R8G8B8, 1);
         rt_Generic.create(r2_RT_generic, w, h, D3DFMT_A8R8G8B8, 1);
-#ifdef XR_PLATFORM_WEB
-        rt_Forward.create("$user$forward", w, h, D3DFMT_A8R8G8B8, 1);
-#endif
 
         if (!options.msaa)
         {
@@ -410,9 +353,9 @@ CRenderTarget::CRenderTarget()
         {
             for (u32 i = 0; i < BoundSamples; ++i)
             {
-                CBlender_accum_direct_msaa b_accum_direct_msaa{ "ISAMPLE", SAMPLE_DEFS[i] };
+                CBlender_accum_direct_msaa b_accum_direct_msaa{"ISAMPLE", SAMPLE_DEFS[i]};
                 s_accum_direct_msaa[i].create(&b_accum_direct_msaa, "r2" DELIMITER "accum_direct");
-                CBlender_accum_direct_mask_msaa b_accum_mask_msaa{ "ISAMPLE", SAMPLE_DEFS[i] };
+                CBlender_accum_direct_mask_msaa b_accum_mask_msaa{"ISAMPLE", SAMPLE_DEFS[i]};
                 s_accum_mask_msaa[i].create(&b_accum_mask_msaa, "r2" DELIMITER "accum_direct");
             }
         }
@@ -431,18 +374,16 @@ CRenderTarget::CRenderTarget()
 
             if (options.msaa)
             {
-                static constexpr pcstr snames[] =
-                {
-                    "accum_volumetric_sun_msaa0", "accum_volumetric_sun_msaa1",
-                    "accum_volumetric_sun_msaa2", "accum_volumetric_sun_msaa3",
-                    "accum_volumetric_sun_msaa4", "accum_volumetric_sun_msaa5",
-                    "accum_volumetric_sun_msaa6", "accum_volumetric_sun_msaa7"
-                };
+                static constexpr pcstr snames[] = {"accum_volumetric_sun_msaa0", "accum_volumetric_sun_msaa1",
+                                                   "accum_volumetric_sun_msaa2", "accum_volumetric_sun_msaa3",
+                                                   "accum_volumetric_sun_msaa4", "accum_volumetric_sun_msaa5",
+                                                   "accum_volumetric_sun_msaa6", "accum_volumetric_sun_msaa7"};
 
                 for (u32 i = 0; i < BoundSamples; ++i)
                 {
-                    // CBlender_accum_direct_volumetric_sun_msaa b_accum_direct_volumetric_sun_msaa{ "ISAMPLE", SAMPLE_DEFS[i] };
-                    // s_accum_direct_volumetric_msaa[i].create(&b_accum_direct_volumetric_sun_msaa, "r2" DELIMITER "accum_direct");
+                    // CBlender_accum_direct_volumetric_sun_msaa b_accum_direct_volumetric_sun_msaa{ "ISAMPLE",
+                    // SAMPLE_DEFS[i] }; s_accum_direct_volumetric_msaa[i].create(&b_accum_direct_volumetric_sun_msaa,
+                    // "r2" DELIMITER "accum_direct");
                     s_accum_direct_volumetric_msaa[i].create(snames[i]);
                     manually_assign_texture(s_accum_direct_volumetric_msaa[i], "s_smap", smapTarget);
                 }
@@ -461,16 +402,17 @@ CRenderTarget::CRenderTarget()
         {
             for (u32 i = 0; i < BoundSamples; ++i)
             {
-                CBlender_combine_msaa b_combine_msaa{ "ISAMPLE", SAMPLE_DEFS[i] };
+                CBlender_combine_msaa b_combine_msaa{"ISAMPLE", SAMPLE_DEFS[i]};
                 s_combine_msaa[i].create(&b_combine_msaa, "r2" DELIMITER "combine");
 
-                CBlender_rain_msaa b_rain_msaa{ "ISAMPLE", SAMPLE_DEFS[i] };
+                CBlender_rain_msaa b_rain_msaa{"ISAMPLE", SAMPLE_DEFS[i]};
                 s_rain_msaa[i].create(&b_rain_msaa, "null");
 
-                CBlender_accum_point_msaa b_accum_point_msaa{ "ISAMPLE", SAMPLE_DEFS[i] };
+                CBlender_accum_point_msaa b_accum_point_msaa{"ISAMPLE", SAMPLE_DEFS[i]};
                 s_accum_point_msaa[i].create(&b_accum_point_msaa, "r2" DELIMITER "accum_point_s");
 
-                s_accum_spot_msaa[i].create(b_accum_spot_msaa[i], "r2" DELIMITER "accum_spot_s", "lights" DELIMITER "lights_spot01");
+                s_accum_spot_msaa[i].create(b_accum_spot_msaa[i], "r2" DELIMITER "accum_spot_s",
+                                            "lights" DELIMITER "lights_spot01");
 
                 // CBlender_accum_direct_volumetric_msaa b_accum_direct_volumetric_msaa{ "ISAMPLE", SAMPLE_DEFS[i] };
                 // s_accum_volume_msaa[i].create(&b_accum_direct_volumetric_msaa, "lights" DELIMITER "lights_spot01");
@@ -519,7 +461,7 @@ CRenderTarget::CRenderTarget()
         {
             for (u32 i = 0; i < BoundSamples; ++i)
             {
-                CBlender_accum_reflected_msaa b_accum_reflected_msaa{ "ISAMPLE", SAMPLE_DEFS[i] };
+                CBlender_accum_reflected_msaa b_accum_reflected_msaa{"ISAMPLE", SAMPLE_DEFS[i]};
                 s_accum_reflected_msaa[i].create(&b_accum_reflected_msaa, "null");
             }
         }
@@ -530,10 +472,11 @@ CRenderTarget::CRenderTarget()
         D3DFORMAT fmt = D3DFMT_A8R8G8B8; // D3DFMT_X8R8G8B8;
         u32 w = BLOOM_size_X, h = BLOOM_size_Y;
         constexpr u32 fvf_build = D3DFVF_XYZRHW | D3DFVF_TEX4 | D3DFVF_TEXCOORDSIZE2(0) | D3DFVF_TEXCOORDSIZE2(1) |
-            D3DFVF_TEXCOORDSIZE2(2) | D3DFVF_TEXCOORDSIZE2(3);
-        constexpr u32 fvf_filter = (u32)D3DFVF_XYZRHW | D3DFVF_TEX8 | D3DFVF_TEXCOORDSIZE4(0) | D3DFVF_TEXCOORDSIZE4(1) |
-            D3DFVF_TEXCOORDSIZE4(2) | D3DFVF_TEXCOORDSIZE4(3) | D3DFVF_TEXCOORDSIZE4(4) | D3DFVF_TEXCOORDSIZE4(5) |
-            D3DFVF_TEXCOORDSIZE4(6) | D3DFVF_TEXCOORDSIZE4(7);
+                                  D3DFVF_TEXCOORDSIZE2(2) | D3DFVF_TEXCOORDSIZE2(3);
+        constexpr u32 fvf_filter = (u32)D3DFVF_XYZRHW | D3DFVF_TEX8 | D3DFVF_TEXCOORDSIZE4(0) |
+                                   D3DFVF_TEXCOORDSIZE4(1) | D3DFVF_TEXCOORDSIZE4(2) | D3DFVF_TEXCOORDSIZE4(3) |
+                                   D3DFVF_TEXCOORDSIZE4(4) | D3DFVF_TEXCOORDSIZE4(5) | D3DFVF_TEXCOORDSIZE4(6) |
+                                   D3DFVF_TEXCOORDSIZE4(7);
         rt_Bloom_1.create(r2_RT_bloom1, w, h, fmt);
         rt_Bloom_2.create(r2_RT_bloom2, w, h, fmt);
         g_bloom_build.create(fvf_build, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
@@ -590,19 +533,6 @@ CRenderTarget::CRenderTarget()
 
         if (ssao_hdao_ultra)
         {
-#if defined(USE_DX11) // XXX: support compute shaders for OpenGL
-            if (options.msaa)
-            {
-                CBlender_CS_HDAO_MSAA b_hdao_msaa_cs;
-                s_hdao_cs.create(&b_hdao_msaa_cs, "r2" DELIMITER "ssao");
-            }
-            else
-            {
-                CBlender_CS_HDAO b_hdao_cs;
-                s_hdao_cs.create(&b_hdao_cs, "r2" DELIMITER "ssao");
-            }
-            rt_ssao_temp.create(r2_RT_ssao_temp, w, h, D3DFMT_R16F, 1, { CRT::CreateUAV });
-#endif
         }
         else if (ssao_blur_on)
         {
@@ -647,11 +577,9 @@ CRenderTarget::CRenderTarget()
 
     // COMBINE
     {
-        static D3DVERTEXELEMENT9 dwDecl[] =
-        {
-            { 0, 0, D3DDECLTYPE_FLOAT4, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0 }, // pos+uv
-            D3DDECL_END()
-        };
+        static D3DVERTEXELEMENT9 dwDecl[] = {
+            {0, 0, D3DDECLTYPE_FLOAT4, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0}, // pos+uv
+            D3DDECL_END()};
 
         CBlender_combine b_combine;
         s_combine.create(&b_combine, "r2" DELIMITER "combine");
@@ -665,12 +593,12 @@ CRenderTarget::CRenderTarget()
         g_combine_cuboid.create(dwDecl, RImplementation.Vertex.Buffer(), RImplementation.Index.Buffer());
 
         constexpr u32 fvf_aa_blur = D3DFVF_XYZRHW | D3DFVF_TEX4 | D3DFVF_TEXCOORDSIZE2(0) | D3DFVF_TEXCOORDSIZE2(1) |
-            D3DFVF_TEXCOORDSIZE2(2) | D3DFVF_TEXCOORDSIZE2(3);
+                                    D3DFVF_TEXCOORDSIZE2(2) | D3DFVF_TEXCOORDSIZE2(3);
         g_aa_blur.create(fvf_aa_blur, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
 
         constexpr u32 fvf_aa_AA = D3DFVF_XYZRHW | D3DFVF_TEX7 | D3DFVF_TEXCOORDSIZE2(0) | D3DFVF_TEXCOORDSIZE2(1) |
-            D3DFVF_TEXCOORDSIZE2(2) | D3DFVF_TEXCOORDSIZE2(3) | D3DFVF_TEXCOORDSIZE2(4) | D3DFVF_TEXCOORDSIZE4(5) |
-            D3DFVF_TEXCOORDSIZE4(6);
+                                  D3DFVF_TEXCOORDSIZE2(2) | D3DFVF_TEXCOORDSIZE2(3) | D3DFVF_TEXCOORDSIZE2(4) |
+                                  D3DFVF_TEXCOORDSIZE4(5) | D3DFVF_TEXCOORDSIZE4(6);
         g_aa_AA.create(fvf_aa_AA, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
     }
 
@@ -680,7 +608,7 @@ CRenderTarget::CRenderTarget()
     // PP
     s_postprocess.create("postprocess");
     g_postprocess.create(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_SPECULAR | D3DFVF_TEX3,
-        RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
+                         RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
     if (!options.msaa)
         s_postprocess_msaa = s_postprocess;
     else
@@ -708,9 +636,7 @@ CRenderTarget::CRenderTarget()
 
 CRenderTarget::~CRenderTarget()
 {
-#if defined(USE_DX11)
-    _RELEASE(t_ss_async);
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
     // Textures
     t_material->surface_set(GL_TEXTURE_3D, 0);
     glDeleteTextures(1, &t_material_surf);
@@ -731,7 +657,7 @@ CRenderTarget::~CRenderTarget()
     t_noise_mipped->surface_set(GL_TEXTURE_2D, 0);
     glDeleteTextures(1, &t_noise_surf_mipped);
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
     //
     accum_spot_geom_destroy();
@@ -811,8 +737,10 @@ bool CRenderTarget::use_minmax_sm_this_frame()
 {
     switch (RImplementation.o.minmax_sm)
     {
-    case CRender::MMSM_ON: return true;
-    case CRender::MMSM_AUTO: return need_to_render_sunshafts();
+    case CRender::MMSM_ON:
+        return true;
+    case CRender::MMSM_AUTO:
+        return need_to_render_sunshafts();
     case CRender::MMSM_AUTODETECT:
     {
         const auto& [width, height] = HW.GetSurfaceSize();
@@ -823,7 +751,8 @@ bool CRenderTarget::use_minmax_sm_this_frame()
         return false;
     }
 
-    default: return false;
+    default:
+        return false;
     }
 }
 } // namespace xray::render::RENDER_NAMESPACE

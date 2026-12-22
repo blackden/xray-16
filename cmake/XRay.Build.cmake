@@ -33,9 +33,7 @@ if (LTO_IS_SUPPORTED)
 endif()
 
 # Main compiler settings
-if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
-    include(XRay.Compiler.MSVC)
-elseif (CMAKE_CXX_COMPILER_ID MATCHES "GNU|LCC|Clang")
+if (CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     include(XRay.Compiler.GNULike)
 else()
     message(FATAL_ERROR "Unsupported or unknown compiler.")

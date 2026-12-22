@@ -31,7 +31,6 @@
 #include "xrEngine/PerformanceAlert.hpp"
 #include "xrEngine/xr_input.h"
 #include "ui/UILoadingScreen.h"
-#include "AnselManager.h"
 #include "xrCore/Threading/TaskManager.hpp"
 
 #include "xrPhysics/IPHWorld.h"
@@ -110,11 +109,7 @@ void CGamePersistent::OnAppStart()
                   // water became mercury on Windows.
 
     // init game globals
-#ifndef XR_PLATFORM_WINDOWS
     init_game_globals();
-#else
-    const auto& initializeGlobals = TaskScheduler->AddTask(init_game_globals);
-#endif
 
     GEnv.UI = xr_new<UICore>();
     GEnv.UI->Focus().RegisterDebuggable();
@@ -125,16 +120,6 @@ void CGamePersistent::OnAppStart()
         m_pLoadingScreen = xr_new<UILoadingScreen>();
 
     inherited::OnAppStart();
-
-#ifdef XR_PLATFORM_WINDOWS
-    ansel = xr_new<AnselManager>();
-    ansel->Load();
-    ansel->Init();
-#endif
-
-#ifdef XR_PLATFORM_WINDOWS
-    TaskScheduler->Wait(initializeGlobals);
-#endif
 }
 
 void CGamePersistent::OnAppEnd()
@@ -152,10 +137,6 @@ void CGamePersistent::OnAppEnd()
     xr_delete(GEnv.UI);
 
     GMLib.Unload();
-
-#ifdef XR_PLATFORM_WINDOWS
-    xr_delete(ansel);
-#endif
 }
 
 void CGamePersistent::Start(LPCSTR op)

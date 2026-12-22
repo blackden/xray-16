@@ -20,7 +20,7 @@
 
 XRCORE_API void VerifyPath(pcstr path);
 
-//#define FS_DEBUG
+// #define FS_DEBUG
 
 #ifdef FS_DEBUG
 XRCORE_API extern u32 g_file_mapped_memory;
@@ -170,7 +170,7 @@ public:
 //------------------------------------------------------------------------------------
 
 // Uncomment following line to try other implementations in FS_impl.h
-//#define TESTING_IREADER
+// #define TESTING_IREADER
 
 #ifdef TESTING_IREADER
 struct IReaderBase_Test;
@@ -188,7 +188,7 @@ class IReaderBase
 
 #ifdef TESTING_IREADER
     : public IReaderTestPolicy // inheriting
-#endif // TESTING_IREADER
+#endif                         // TESTING_IREADER
 
 {
 public:
@@ -332,10 +332,6 @@ private:
     size_t m_last_pos;
 };
 
-#ifdef XR_PLATFORM_WINDOWS
-#   include "FS_impl.h"
-#endif
-
 class XRCORE_API IReader : public IReaderBase<IReader>
 {
 protected:
@@ -345,9 +341,7 @@ protected:
     size_t iterpos;
 
 public:
-    IC IReader()
-        : data(nullptr), Pos(0),
-          Size(0), iterpos(0) {}
+    IC IReader() : data(nullptr), Pos(0), Size(0), iterpos(0) {}
 
     IC IReader(void* _data, size_t _size, size_t _iterpos = 0)
     {
@@ -425,12 +419,10 @@ template class IReaderBase<IReader>;
 class XRCORE_API CVirtualFileRW final : public IReader
 {
 private:
-#if defined(XR_PLATFORM_WINDOWS)
-    void *hSrcFile, *hSrcMap;
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
     int hSrcFile;
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
 
 public:

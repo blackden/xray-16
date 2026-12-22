@@ -28,10 +28,10 @@ CUICDkey::CUICDkey()
 
 void CUICDkey::assign_callbacks()
 {
-    m_editor_control->assign_callback(
-        SDL_SCANCODE_V, text_editor::ks_Ctrl, Callback(this, &CUICDkey::paste_from_clipboard));
-    m_editor_control->assign_callback(
-        SDL_SCANCODE_INSERT, text_editor::ks_Shift, Callback(this, &CUICDkey::paste_from_clipboard));
+    m_editor_control->assign_callback(SDL_SCANCODE_V, text_editor::ks_Ctrl,
+                                      Callback(this, &CUICDkey::paste_from_clipboard));
+    m_editor_control->assign_callback(SDL_SCANCODE_INSERT, text_editor::ks_Shift,
+                                      Callback(this, &CUICDkey::paste_from_clipboard));
 }
 
 struct inappropriate_characters
@@ -159,7 +159,10 @@ void CUICDkey::Draw()
     TextItemControl()->GetFont()->OnRender();
 }
 
-LPCSTR CUICDkey::GetText() { return AddHyphens(inherited::GetText()); }
+LPCSTR CUICDkey::GetText()
+{
+    return AddHyphens(inherited::GetText());
+}
 void CUICDkey::SetCurrentOptValue()
 {
     CUIOptionsItem::SetCurrentOptValue();
@@ -190,7 +193,10 @@ void CUICDkey::UndoOptValue() // backup->current
     inherited::SetText(m_opt_backup_value);
 }
 
-bool CUICDkey::IsChangedOptValue() const { return 0 != xr_strcmp(m_opt_backup_value, inherited::GetText()); }
+bool CUICDkey::IsChangedOptValue() const
+{
+    return 0 != xr_strcmp(m_opt_backup_value, inherited::GetText());
+}
 void CUICDkey::CreateCDKeyEntry() {}
 //=================================================================
 
@@ -231,10 +237,7 @@ void GetPlayerName_FromRegistry(char* name, u32 const name_size)
 {
     string256 new_name{};
 
-#if defined(XR_PLATFORM_WINDOWS)
-    if (!ReadRegistry_StrValue(REGISTRY_VALUE_USERNAME, name))
-        name[0] = 0;
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
     uid_t uid = geteuid();
     struct passwd* pw = getpwuid(uid);
     if (pw)
@@ -247,7 +250,7 @@ void GetPlayerName_FromRegistry(char* name, u32 const name_size)
             strcpy(name, pw->pw_name);
     }
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
 
     if (!name[0])

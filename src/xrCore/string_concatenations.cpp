@@ -1,12 +1,10 @@
 #include "stdafx.h"
 #include "string_concatenations.h"
 
-#if !defined(XR_PLATFORM_WINDOWS) // XXX: remove or cleanup
 int _cdecl _resetstkoflw(void)
 {
     return 0;
 }
-#endif
 
 namespace xray
 {
@@ -38,12 +36,11 @@ void process(u32 const index, u32 const count, pcstr* strings)
     }
     *k = 0;
 
-    xrDebug::Fatal(
-        DEBUG_INFO, make_string("buffer overflow: cannot concatenate strings(%d):\r\n%s", index, temp).c_str());
+    xrDebug::Fatal(DEBUG_INFO,
+                   make_string("buffer overflow: cannot concatenate strings(%d):\r\n%s", index, temp).c_str());
 }
 
-template <u32 count>
-static inline void process(pstr& i, pcstr e, u32 const index, pcstr (&strings)[count])
+template <u32 count> static inline void process(pstr& i, pcstr e, u32 const index, pcstr (&strings)[count])
 {
     VERIFY(i <= e);
     VERIFY(index < count);
@@ -53,7 +50,7 @@ static inline void process(pstr& i, pcstr e, u32 const index, pcstr (&strings)[c
 
 #ifndef MASTER_GOLD
     process(index, count, strings);
-#else // #ifndef MASTER_GOLD
+#else  // #ifndef MASTER_GOLD
     --i;
 #endif // #ifndef MASTER_GOLD
 }
@@ -74,20 +71,7 @@ int stack_overflow_exception_filter(int exception_code)
         return EXCEPTION_CONTINUE_SEARCH;
 }
 
-void check_stack_overflow(u32 stack_increment)
-{
-#if defined(XR_PLATFORM_WINDOWS)
-    __try
-    {
-        void* p = xr_alloca(stack_increment);
-        p;
-    }
-    __except (xray::core::detail::stack_overflow_exception_filter(GetExceptionCode()))
-    {
-        _resetstkoflw();
-    }
-#endif
-}
+void check_stack_overflow(u32 stack_increment) {}
 
 void string_tupples::error_process() const
 {

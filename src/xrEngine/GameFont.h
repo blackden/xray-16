@@ -9,10 +9,6 @@
 
 namespace xray::render
 {
-namespace render_r4
-{
-class dxFontRender;
-}
 namespace render_gl
 {
 class dxFontRender;
@@ -23,7 +19,6 @@ class IFontRender;
 
 class ENGINE_API CGameFont final : public IGameFont
 {
-    friend class xray::render::render_r4::dxFontRender;
     friend class xray::render::render_gl::dxFontRender;
 
 private:
@@ -49,7 +44,7 @@ protected:
     float fXStep;
     float fYStep;
     float fTCHeight;
-    u32 nNumChars{ 256 };
+    u32 nNumChars{256};
     xr_vector<String> strings;
     Fvector* TCMap{};
     IFontRender* pFontRender;
@@ -79,9 +74,10 @@ public:
     virtual void OutSet(float x, float y) override;
     virtual Fvector2 GetPosition() const override { return {fCurrentX, fCurrentY}; }
     virtual void MasterOut(bool bCheckDevice, bool bUseCoords, bool bScaleCoords, bool bUseSkip, float _x, float _y,
-        float _skip, pcstr fmt, va_list p) override;
+                           float _skip, pcstr fmt, va_list p) override;
     virtual u32 smart_strlen(pcstr S) override;
-    virtual std::pair<u32, u32> get_actions_text_length(pcstr s) override; // returns count of actions plus total text size of all actions
+    virtual std::pair<u32, u32>
+    get_actions_text_length(pcstr s) override; // returns count of actions plus total text size of all actions
     virtual bool IsMultibyte() const override { return (uFlags & fsMultibyte); };
     virtual u16 SplitByWidth(u16* puBuffer, u16 uBufferSize, float fTargetWidth, pcstr pszText) override;
     virtual u16 GetCutLengthPos(float fTargetWidth, pcstr pszText) override;

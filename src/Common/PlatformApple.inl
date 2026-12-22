@@ -44,7 +44,7 @@
 #define __pragma(...) _Pragma(#__VA_ARGS__)
 #define CALLBACK
 
-#define __except(X) catch(X)
+#define __except(X) catch (X)
 
 #define GetCurrentProcessId getpid
 
@@ -54,54 +54,54 @@ inline void Sleep(int ms)
 }
 
 inline void _splitpath(const char* path, // Path Input
-        char* drive, // Drive     : Output
-        char* dir, // Directory : Output
-        char* fname, // Filename  : Output
-        char* ext // Extension : Output
-        )
+                       char* drive,      // Drive     : Output
+                       char* dir,        // Directory : Output
+                       char* fname,      // Filename  : Output
+                       char* ext         // Extension : Output
+)
 {
-    if(!path)
+    if (!path)
         return;
 
     const char *p, *end;
 
-    if(drive)
+    if (drive)
         strcpy(drive, "");
 
     end = NULL;
-    for(p = path; *p; p++)
-        if(*p == '/' || *p == '\\')
+    for (p = path; *p; p++)
+        if (*p == '/' || *p == '\\')
             end = p + 1;
 
-    if(end)
+    if (end)
     {
-        if(dir)
+        if (dir)
         {
             memcpy(dir, path, end - path);
             dir[end - path] = 0;
         }
         path = end;
     }
-    else if(dir)
+    else if (dir)
         dir[0] = 0;
 
     end = strchr(path, '.');
 
-    if(!end)
+    if (!end)
         end = p;
 
-    if(fname)
+    if (fname)
     {
         memcpy(fname, path, end - path);
         fname[end - path] = 0;
     }
 
-    if(ext)
+    if (ext)
         strcpy(ext, end);
 }
 
 #include <iostream>
-inline void OutputDebugString(const char *str) // for linux debugger
+inline void OutputDebugString(const char* str) // for linux debugger
 {
     std::cerr << str;
 }
@@ -116,7 +116,7 @@ inline int GetExceptionCode()
     return 0;
 }
 
-inline void convert_path_separators(char * path);
+inline void convert_path_separators(char* path);
 
 #include <inttypes.h>
 typedef int32_t BOOL;
@@ -137,10 +137,11 @@ typedef unsigned int UINT;
 typedef long long int LARGE_INTEGER;
 typedef unsigned long long int ULARGE_INTEGER;
 
-typedef struct _EXCEPTION_POINTERS {
+typedef struct _EXCEPTION_POINTERS
+{
 } EXCEPTION_POINTERS, *PEXCEPTION_POINTERS;
 
-#if defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_ARM64) || defined(XR_ARCHITECTURE_E2K)
+#if defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_ARM64)
 typedef int64_t INT_PTR;
 typedef uint64_t UINT_PTR;
 typedef int64_t LONG_PTR;
@@ -154,25 +155,23 @@ typedef void* HANDLE;
 typedef void* HMODULE;
 typedef void* PVOID;
 typedef void* LPVOID;
-#if defined(XR_ARCHITECTURE_PPC64)
-typedef LONG_PTR WPARAM;
-#else
 typedef UINT_PTR WPARAM;
-#endif
 typedef LONG_PTR LPARAM;
 typedef long HRESULT;
 typedef long LRESULT;
 typedef void* HWND;
 typedef void* HDC;
 
-typedef struct _RECT {
+typedef struct _RECT
+{
     long left;
     long top;
     long right;
     long bottom;
 } RECT, *PRECT;
 
-typedef struct tagPOINT {
+typedef struct tagPOINT
+{
     long x;
     long y;
 } POINT, *PPOINT, *LPPOINT;
@@ -202,8 +201,16 @@ typedef dirent DirEntryType;
 #define itoa SDL_itoa
 #define _itoa_s SDL_itoa
 #else
-#define itoa(...) do { static_assert(false, "SDL_stdinc.h is missing"); } while (false)
-#define _itoa_s(...) do { static_assert(false, "SDL_stdinc.h is missing"); } while (false)
+#define itoa(...)                                                                                                      \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        static_assert(false, "SDL_stdinc.h is missing");                                                               \
+    } while (false)
+#define _itoa_s(...)                                                                                                   \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        static_assert(false, "SDL_stdinc.h is missing");                                                               \
+    } while (false)
 #endif
 
 #define _stricmp stricmp
@@ -212,42 +219,44 @@ typedef dirent DirEntryType;
 #define stricmp strcasecmp
 #define strupr SDL_strupr
 // error code numbers from original MS strcpy_s return value
-inline int strcpy_s(char *dest, size_t num, const char *source)
+inline int strcpy_s(char* dest, size_t num, const char* source)
 {
-    if(!dest)
+    if (!dest)
         return EINVAL;
 
-    if(0 == num)
+    if (0 == num)
     {
         dest[0] = '\0';
         return ERANGE;
     }
 
-    if(!source)
+    if (!source)
     {
         dest[0] = '\0';
         return EINVAL;
     }
 
     size_t i;
-    for(i = 0; i < num; i++)
+    for (i = 0; i < num; i++)
     {
-        if((dest[i] = source[i]) == '\0')
+        if ((dest[i] = source[i]) == '\0')
             return 0;
     }
     dest[0] = '\0';
     return ERANGE;
 }
 
-template <size_t num>
-inline int strcpy_s(char (&dest)[num], const char *source) { return strcpy_s(dest, num, source); }
+template <size_t num> inline int strcpy_s(char (&dest)[num], const char* source)
+{
+    return strcpy_s(dest, num, source);
+}
 
-inline int strncpy_s(char * dest, size_t dst_size, const char * source, size_t num)
+inline int strncpy_s(char* dest, size_t dst_size, const char* source, size_t num)
 {
     if (!dest || (0 == dst_size))
         return EINVAL;
 
-    if(0 == num)
+    if (0 == num)
     {
         dest[0] = '\0';
         return 0;
@@ -260,15 +269,15 @@ inline int strncpy_s(char * dest, size_t dst_size, const char * source, size_t n
     }
 
     size_t i, end;
-    if(num < dst_size)
+    if (num < dst_size)
         end = num;
     else
         end = dst_size - 1;
 
-    for(i = 0; i < end && source[i]; i++)
+    for (i = 0; i < end && source[i]; i++)
         dest[i] = source[i];
 
-    if(!source[i] || end == num)
+    if (!source[i] || end == num)
     {
         dest[i] = '\0';
         return 0;
@@ -279,28 +288,30 @@ inline int strncpy_s(char * dest, size_t dst_size, const char * source, size_t n
     return EINVAL;
 }
 
-template <size_t dst_sz>
-inline int strncpy_s(char (&dest)[dst_sz], const char * source, size_t num) { return strncpy_s(dest, dst_sz, source, num); }
-
-inline int strcat_s(char * dest, size_t num, const char * source)
+template <size_t dst_sz> inline int strncpy_s(char (&dest)[dst_sz], const char* source, size_t num)
 {
-    if(!dest)
+    return strncpy_s(dest, dst_sz, source, num);
+}
+
+inline int strcat_s(char* dest, size_t num, const char* source)
+{
+    if (!dest)
         return EINVAL;
 
-    if(!source)
+    if (!source)
     {
         dest[0] = '\0';
         return EINVAL;
     }
 
     size_t i, j;
-    for(i = 0; i < num; i++)
+    for (i = 0; i < num; i++)
     {
-        if(dest[i] == '\0')
+        if (dest[i] == '\0')
         {
-            for(j = 0; (j + i) < num; j++)
+            for (j = 0; (j + i) < num; j++)
             {
-                if((dest[j + i] = source[j]) == '\0')
+                if ((dest[j + i] = source[j]) == '\0')
                     return 0;
             }
         }
@@ -310,19 +321,19 @@ inline int strcat_s(char * dest, size_t num, const char * source)
     return ERANGE;
 }
 
-inline int strncat_s(char * dest, size_t num, const char * source, size_t count)
+inline int strncat_s(char* dest, size_t num, const char* source, size_t count)
 {
     if (!dest || !source)
         return EINVAL;
 
     size_t i, j;
-    for(i = 0; i < num; i++)
+    for (i = 0; i < num; i++)
     {
-        if(dest[i] == '\0')
+        if (dest[i] == '\0')
         {
-            for(j = 0; (j + i) < num; j++)
+            for (j = 0; (j + i) < num; j++)
             {
-                if(j == count || (dest[j + i] = source[j]) == '\0')
+                if (j == count || (dest[j + i] = source[j]) == '\0')
                 {
                     dest[j + i] = '\0';
                     return 0;
@@ -337,13 +348,13 @@ inline int strncat_s(char * dest, size_t num, const char * source, size_t count)
 #define _vsnprintf vsnprintf
 inline int vsnprintf_s(char* buffer, size_t size, size_t, const char* format, va_list list)
 {
-    //TODO add bound check
+    // TODO add bound check
     return vsnprintf(buffer, size, format, list);
 }
 #define vsprintf_s(dest, size, format, args) vsprintf(dest, format, args)
 #define _snprintf snprintf
 #define sprintf_s(buffer, buffer_size, stringbuffer, ...) sprintf(buffer, stringbuffer, ##__VA_ARGS__)
-//#define GetProcAddress(handle, name) dlsym(handle, name)
+// #define GetProcAddress(handle, name) dlsym(handle, name)
 #define _chdir chdir
 #define _strnicmp strnicmp
 #define strnicmp strncasecmp
@@ -367,7 +378,7 @@ inline int _filelength(int fd)
     return file_info.st_size;
 }
 #define _fdopen fdopen
-inline int _rmdir(const char *path)
+inline int _rmdir(const char* path)
 {
     char* conv_fn = strdup(path);
     convert_path_separators(conv_fn);
@@ -380,7 +391,10 @@ inline int _rmdir(const char *path)
 #define _read xr_read
 #define _set_new_handler std::set_new_handler
 #define _finite isfinite
-inline int _mkdir(const char *dir) { return mkdir(dir, S_IRWXU); }
+inline int _mkdir(const char* dir)
+{
+    return mkdir(dir, S_IRWXU);
+}
 
 #define _wtoi(arg) wcstol(arg, NULL, 10)
 #define _wtoi64(arg) wcstoll(arg, NULL, 10)
@@ -391,38 +405,41 @@ inline int _mkdir(const char *dir) { return mkdir(dir, S_IRWXU); }
 
 #define _locale_t locale_t
 #define _isalpha_l isalpha_l
-#define _create_locale(category, arg) newlocale(category, arg, (locale_t) 0)
+#define _create_locale(category, arg) newlocale(category, arg, (locale_t)0)
 
 #define ZeroMemory(p, sz) memset((p), 0, (sz))
 #define CopyMemory(d, s, n) memcpy(d, s, n)
 
-#define RGB(r,g,b) ( ((DWORD)(uint8_t)r)|((DWORD)((uint8_t)g)<<8)|((DWORD)((uint8_t)b)<<16) )
+#define RGB(r, g, b) (((DWORD)(uint8_t)r) | ((DWORD)((uint8_t)g) << 8) | ((DWORD)((uint8_t)b) << 16))
 #define SUCCEEDED(hr) (((HRESULT)(hr)) >= 0)
 #define FAILED(hr) (((HRESULT)(hr)) < 0)
 #define S_OK 0x00000000
 #define S_FALSE 0x10000000
 #define E_FAIL 0x80004005
 
-#define _MAX_DRIVE	3
-#define _MAX_DIR	256
-#define _MAX_FNAME	256
-#define _MAX_EXT	256
+#define _MAX_DRIVE 3
+#define _MAX_DIR 256
+#define _MAX_FNAME 256
+#define _MAX_EXT 256
 
-typedef DWORD           FOURCC;
+typedef DWORD FOURCC;
 
-typedef struct _AVIINDEXENTRY {
-    DWORD	ckid;
-    DWORD	dwFlags;
-    DWORD	dwChunkOffset;
-    DWORD	dwChunkLength;
+typedef struct _AVIINDEXENTRY
+{
+    DWORD ckid;
+    DWORD dwFlags;
+    DWORD dwChunkOffset;
+    DWORD dwChunkLength;
 } AVIINDEXENTRY;
 
-typedef void *HIC;
+typedef void* HIC;
 
-inline BOOL SwitchToThread() { return (0 == sched_yield()); }
+inline BOOL SwitchToThread()
+{
+    return (0 == sched_yield());
+}
 
-template <typename T>
-decltype(auto) do_nothing(const T& obj)
+template <typename T> decltype(auto) do_nothing(const T& obj)
 {
     return obj;
 }
@@ -431,17 +448,19 @@ decltype(auto) do_nothing(const T& obj)
 #define xr_fs_nostrlwr(str) xr_strlwr(str)
 
 /// For backward compability of FS, for real filesystem delimiter set to back
-inline void restore_path_separators(char * path)
+inline void restore_path_separators(char* path)
 {
-    while (char* sep = strchr(path, '/')) *sep = '\\'; //
+    while (char* sep = strchr(path, '/'))
+        *sep = '\\'; //
 }
 
-inline void convert_path_separators(char * path)
+inline void convert_path_separators(char* path)
 {
-    while (char* sep = strchr(path, '\\')) *sep = '/';
+    while (char* sep = strchr(path, '\\'))
+        *sep = '/';
 }
 
-inline int xr_unlink(const char *path)
+inline int xr_unlink(const char* path)
 {
     char* conv_fn = strdup(path);
     convert_path_separators(conv_fn);
@@ -450,7 +469,10 @@ inline int xr_unlink(const char *path)
     return result;
 }
 
-inline tm* localtime_safe(const time_t *time, struct tm* result){ return localtime_r(time, result); }
+inline tm* localtime_safe(const time_t* time, struct tm* result)
+{
+    return localtime_r(time, result);
+}
 
 #define xr_strerror(errno, buffer, bufferSize) strerror_r(errno, buffer, sizeof(buffer))
 
@@ -460,7 +482,7 @@ using xrpid_t = pid_t;
 // Linux 'read' function can return less then the requested number of bytes and might need to be called multiple times.
 // Apart from this, it behaves exactly as you would expect and matches the other OSes implementation.
 // See also: https://www.man7.org/linux/man-pages/man2/read.2.html
-inline ssize_t xr_read(int file_handle, void *buffer, size_t count)
+inline ssize_t xr_read(int file_handle, void* buffer, size_t count)
 {
     ssize_t total_r_bytes = 0;
     do

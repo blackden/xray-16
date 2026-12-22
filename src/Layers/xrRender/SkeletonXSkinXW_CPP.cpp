@@ -8,7 +8,6 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-#if !defined(XR_PLATFORM_WINDOWS) || !defined(XR_ARCHITECTURE_X86)
 void Skin1W(vertRender* D, vertBoned1W* S, u32 vCount, CBoneInstance* Bones)
 {
     //	return;
@@ -186,52 +185,52 @@ void Skin3W(vertRender* D, vertBoned3W* S, u32 vCount, CBoneInstance* Bones)
 
 void Skin4W(vertRender* D, vertBoned4W* S, u32 vCount, CBoneInstance* Bones)
 {
-    xr_parallel_for(TaskRange<u32>(0, vCount), [&](const TaskRange<u32>& range)
-    {
-        Fvector P0, N0, P1, N1, P2, N2, P3, N3;
-        for (u32 i = range.begin(); i != range.end(); ++i)
-        {
-            Fmatrix& M0 = Bones[S[i].m[0]].mRenderTransform;
-            Fmatrix& M1 = Bones[S[i].m[1]].mRenderTransform;
-            Fmatrix& M2 = Bones[S[i].m[2]].mRenderTransform;
-            Fmatrix& M3 = Bones[S[i].m[3]].mRenderTransform;
+    xr_parallel_for(TaskRange<u32>(0, vCount),
+                    [&](const TaskRange<u32>& range)
+                    {
+                        Fvector P0, N0, P1, N1, P2, N2, P3, N3;
+                        for (u32 i = range.begin(); i != range.end(); ++i)
+                        {
+                            Fmatrix& M0 = Bones[S[i].m[0]].mRenderTransform;
+                            Fmatrix& M1 = Bones[S[i].m[1]].mRenderTransform;
+                            Fmatrix& M2 = Bones[S[i].m[2]].mRenderTransform;
+                            Fmatrix& M3 = Bones[S[i].m[3]].mRenderTransform;
 
-            M0.transform_tiny(P0, S[i].P);
-            P0.mul(S[i].w[0]);
-            M0.transform_dir(N0, S[i].N);
-            N0.mul(S[i].w[0]);
+                            M0.transform_tiny(P0, S[i].P);
+                            P0.mul(S[i].w[0]);
+                            M0.transform_dir(N0, S[i].N);
+                            N0.mul(S[i].w[0]);
 
-            M1.transform_tiny(P1, S[i].P);
-            P1.mul(S[i].w[1]);
-            M1.transform_dir(N1, S[i].N);
-            N1.mul(S[i].w[1]);
+                            M1.transform_tiny(P1, S[i].P);
+                            P1.mul(S[i].w[1]);
+                            M1.transform_dir(N1, S[i].N);
+                            N1.mul(S[i].w[1]);
 
-            M2.transform_tiny(P2, S[i].P);
-            P2.mul(S[i].w[2]);
-            M2.transform_dir(N2, S[i].N);
-            N2.mul(S[i].w[2]);
+                            M2.transform_tiny(P2, S[i].P);
+                            P2.mul(S[i].w[2]);
+                            M2.transform_dir(N2, S[i].N);
+                            N2.mul(S[i].w[2]);
 
-            M3.transform_tiny(P3, S[i].P);
-            P3.mul(1.0f - S[i].w[0] - S[i].w[1] - S[i].w[2]);
-            M3.transform_dir(N3, S[i].N);
-            N3.mul(1.0f - S[i].w[0] - S[i].w[1] - S[i].w[2]);
+                            M3.transform_tiny(P3, S[i].P);
+                            P3.mul(1.0f - S[i].w[0] - S[i].w[1] - S[i].w[2]);
+                            M3.transform_dir(N3, S[i].N);
+                            N3.mul(1.0f - S[i].w[0] - S[i].w[1] - S[i].w[2]);
 
-            P0.add(P1);
-            P0.add(P2);
-            P0.add(P3);
+                            P0.add(P1);
+                            P0.add(P2);
+                            P0.add(P3);
 
-            D[i].P = P0;
+                            D[i].P = P0;
 
-            N0.add(N1);
-            N0.add(N2);
-            N0.add(N3);
+                            N0.add(N1);
+                            N0.add(N2);
+                            N0.add(N3);
 
-            D[i].N = N0;
+                            D[i].N = N0;
 
-            D[i].u = S[i].u;
-            D[i].v = S[i].v;
-        }
-    });
+                            D[i].u = S[i].u;
+                            D[i].v = S[i].v;
+                        }
+                    });
 }
-#endif
 } // namespace xray::render::RENDER_NAMESPACE

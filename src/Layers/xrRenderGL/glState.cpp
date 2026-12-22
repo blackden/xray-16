@@ -39,13 +39,6 @@ glState* glState::Create()
     return xr_new<glState>();
 }
 
-#ifdef XR_PLATFORM_WEB
-namespace
-{
-GLuint boundSamplers[CTexture::mtMaxCombinedShaderTextures]{};
-}
-#endif
-
 //	TODO: OGL: Does the render cache provide enough state management?
 void glState::Apply()
 {
@@ -54,23 +47,13 @@ void glState::Apply()
     {
         if (m_samplerArray[stage])
         {
-#ifdef XR_PLATFORM_WEB
-            if (boundSamplers[stage] != m_samplerArray[stage])
-            {
-                boundSamplers[stage] = m_samplerArray[stage];
-                glBindSampler(stage, m_samplerArray[stage]);
-            }
-#else
             glBindSampler(stage, m_samplerArray[stage]);
-#endif
 
             if (!fsimilar(m_uiMipLODBias, ps_r__tf_Mipbias))
             {
                 CHK_GL(glSamplerParameterf(m_samplerArray[stage], GL_TEXTURE_MIN_LOD, 0.f));
                 CHK_GL(glSamplerParameterf(m_samplerArray[stage], GL_TEXTURE_MAX_LOD, FLT_MAX));
-#ifndef XR_PLATFORM_WEB
                 CHK_GL(glSamplerParameterf(m_samplerArray[stage], GL_TEXTURE_LOD_BIAS, ps_r__tf_Mipbias));
-#endif
             }
         }
     }
@@ -80,23 +63,11 @@ void glState::Apply()
     RCache.set_CullMode(rasterizerCullMode);
     RCache.set_Z(m_pDepthStencilState.DepthEnable);
     RCache.set_ZFunc(m_pDepthStencilState.DepthFunc);
-    RCache.set_Stencil(
-        m_pDepthStencilState.StencilEnable,
-        m_pDepthStencilState.StencilFunc,
-        m_pDepthStencilState.StencilRef,
-        m_pDepthStencilState.StencilMask,
-        m_pDepthStencilState.StencilWriteMask,
-        m_pDepthStencilState.StencilFailOp,
-        m_pDepthStencilState.StencilPassOp,
-        m_pDepthStencilState.StencilDepthFailOp
-    );
+    RCache.set_Stencil(m_pDepthStencilState.StencilEnable, m_pDepthStencilState.StencilFunc,
+                       m_pDepthStencilState.StencilRef, m_pDepthStencilState.StencilMask,
+                       m_pDepthStencilState.StencilWriteMask, m_pDepthStencilState.StencilFailOp,
+                       m_pDepthStencilState.StencilPassOp, m_pDepthStencilState.StencilDepthFailOp);
 
-#ifdef XR_PLATFORM_WEB
-    RCache.set_DepthWrite(m_pDepthStencilState.DepthWriteMask ? TRUE : FALSE);
-    RCache.set_Blend(m_pBlendState.BlendEnable, m_pBlendState.SrcBlend, m_pBlendState.DestBlend,
-        m_pBlendState.SrcBlendAlpha, m_pBlendState.DestBlendAlpha, m_pBlendState.BlendOp,
-        m_pBlendState.BlendOpAlpha);
-#else
     CHK_GL(glDepthMask(m_pDepthStencilState.DepthWriteMask ? GL_TRUE : GL_FALSE));
 
     if (m_pBlendState.BlendEnable)
@@ -104,17 +75,12 @@ void glState::Apply()
     else
         glDisable(GL_BLEND);
 
-    CHK_GL(glBlendFuncSeparate(
-        glStateUtils::ConvertBlendArg(m_pBlendState.SrcBlend),
-        glStateUtils::ConvertBlendArg(m_pBlendState.DestBlend),
-        glStateUtils::ConvertBlendArg(m_pBlendState.SrcBlendAlpha),
-        glStateUtils::ConvertBlendArg(m_pBlendState.DestBlendAlpha)
-    ));
-    CHK_GL(glBlendEquationSeparate(
-        glStateUtils::ConvertBlendOp(m_pBlendState.BlendOp),
-        glStateUtils::ConvertBlendOp(m_pBlendState.BlendOpAlpha)
-    ));
-#endif
+    CHK_GL(glBlendFuncSeparate(glStateUtils::ConvertBlendArg(m_pBlendState.SrcBlend),
+                               glStateUtils::ConvertBlendArg(m_pBlendState.DestBlend),
+                               glStateUtils::ConvertBlendArg(m_pBlendState.SrcBlendAlpha),
+                               glStateUtils::ConvertBlendArg(m_pBlendState.DestBlendAlpha)));
+    CHK_GL(glBlendEquationSeparate(glStateUtils::ConvertBlendOp(m_pBlendState.BlendOp),
+                                   glStateUtils::ConvertBlendOp(m_pBlendState.BlendOpAlpha)));
 
     RCache.set_ColorWriteEnable(m_pBlendState.ColorMask);
 }
@@ -246,41 +212,37 @@ void glState::UpdateSamplerState(u32 stage, u32 name, u32 value)
     switch (name)
     {
     case D3DSAMP_ADDRESSU: /* D3DTEXTUREADDRESS for U coordinate */
-        CHK_GL(glSamplerParameteri(m_samplerArray[stage], GL_TEXTURE_WRAP_S, glStateUtils::ConvertTextureAddressMode(
-            value)));
+        CHK_GL(glSamplerParameteri(m_samplerArray[stage], GL_TEXTURE_WRAP_S,
+                                   glStateUtils::ConvertTextureAddressMode(value)));
         break;
     case D3DSAMP_ADDRESSV: /* D3DTEXTUREADDRESS for V coordinate */
-        CHK_GL(glSamplerParameteri(m_samplerArray[stage], GL_TEXTURE_WRAP_T, glStateUtils::ConvertTextureAddressMode(
-            value)));
+        CHK_GL(glSamplerParameteri(m_samplerArray[stage], GL_TEXTURE_WRAP_T,
+                                   glStateUtils::ConvertTextureAddressMode(value)));
         break;
     case D3DSAMP_ADDRESSW: /* D3DTEXTUREADDRESS for W coordinate */
-        CHK_GL(glSamplerParameteri(m_samplerArray[stage], GL_TEXTURE_WRAP_R, glStateUtils::ConvertTextureAddressMode(
-            value)));
+        CHK_GL(glSamplerParameteri(m_samplerArray[stage], GL_TEXTURE_WRAP_R,
+                                   glStateUtils::ConvertTextureAddressMode(value)));
         break;
     case D3DSAMP_BORDERCOLOR: /* D3DCOLOR */
     {
-#ifndef XR_PLATFORM_WEB
         GLuint color[] = {color_get_R(value), color_get_G(value), color_get_B(value), color_get_A(value)};
         CHK_GL(glSamplerParameterIuiv(m_samplerArray[stage], GL_TEXTURE_BORDER_COLOR, color));
-#endif
     }
-        break;
+    break;
     case D3DSAMP_MAGFILTER: /* D3DTEXTUREFILTER filter to use for magnification */
-        CHK_GL(glSamplerParameteri(m_samplerArray[stage], GL_TEXTURE_MAG_FILTER, glStateUtils::ConvertTextureFilter(
-            value)));
+        CHK_GL(glSamplerParameteri(m_samplerArray[stage], GL_TEXTURE_MAG_FILTER,
+                                   glStateUtils::ConvertTextureFilter(value)));
         break;
     case D3DSAMP_MINFILTER: /* D3DTEXTUREFILTER filter to use for minification */
-        CHK_GL(glSamplerParameteri(m_samplerArray[stage], GL_TEXTURE_MIN_FILTER, glStateUtils::ConvertTextureFilter(
-            value, currentFilter)));
+        CHK_GL(glSamplerParameteri(m_samplerArray[stage], GL_TEXTURE_MIN_FILTER,
+                                   glStateUtils::ConvertTextureFilter(value, currentFilter)));
         break;
     case D3DSAMP_MIPFILTER: /* D3DTEXTUREFILTER filter to use between mipmaps during minification */
-        CHK_GL(glSamplerParameteri(m_samplerArray[stage], GL_TEXTURE_MIN_FILTER, glStateUtils::ConvertTextureFilter(
-            value, currentFilter, true)));
+        CHK_GL(glSamplerParameteri(m_samplerArray[stage], GL_TEXTURE_MIN_FILTER,
+                                   glStateUtils::ConvertTextureFilter(value, currentFilter, true)));
         break;
     case D3DSAMP_MIPMAPLODBIAS: /* float Mipmap LOD bias */
-#ifndef XR_PLATFORM_WEB
         CHK_GL(glSamplerParameterf(m_samplerArray[stage], GL_TEXTURE_LOD_BIAS, value));
-#endif
         break;
     case D3DSAMP_MAXMIPLEVEL: /* DWORD 0..(n-1) LOD index of largest map to use (0 == largest) */
         CHK_GL(glSamplerParameteri(m_samplerArray[stage], GL_TEXTURE_MAX_LEVEL, value));
@@ -290,8 +252,8 @@ void glState::UpdateSamplerState(u32 stage, u32 name, u32 value)
             CHK_GL(glSamplerParameteri(m_samplerArray[stage], GL_TEXTURE_MAX_ANISOTROPY, value));
         break;
     case XRDX11SAMP_COMPARISONFILTER:
-        CHK_GL(glSamplerParameteri(m_samplerArray[stage], GL_TEXTURE_COMPARE_MODE, value ? (GLint)
-            GL_COMPARE_REF_TO_TEXTURE : (GLint)GL_NONE));
+        CHK_GL(glSamplerParameteri(m_samplerArray[stage], GL_TEXTURE_COMPARE_MODE,
+                                   value ? (GLint)GL_COMPARE_REF_TO_TEXTURE : (GLint)GL_NONE));
         break;
     case XRDX11SAMP_COMPARISONFUNC:
         CHK_GL(glSamplerParameteri(m_samplerArray[stage], GL_TEXTURE_COMPARE_FUNC, value));

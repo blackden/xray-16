@@ -9,9 +9,9 @@ public:
     enum : u32 // extends xr_resource_flagged flags
     {
         /*RF_REGISTERED = xr_resource_flagged::RF_REGISTERED,*/
-        CreateUAV = 1 << 1, // Self descriptive. DX11-specific.
+        CreateUAV = 1 << 1,     // Self descriptive. DX11-specific.
         CreateSurface = 1 << 2, // Creates depth-stencil or offscreen plain surface instead of texture. DX9-specific.
-        CreateBase = 1 << 3, // Creates basic RTV from backbuffer or DSV (depending on format)
+        CreateBase = 1 << 3,    // Creates basic RTV from backbuffer or DSV (depending on format)
     };
 
     CRT() = default;
@@ -26,24 +26,14 @@ public:
     void set_slice_write(u32 context_id, int slice);
 
     void resolve_into(CRT& destination) const; // only RTs with same format supported
-#ifdef XR_PLATFORM_WEB
-    void copy_into(CRT& destination) const; // same format and size
-#endif
 
 public:
-#if defined(USE_DX11)
-    ID3DTexture2D* pSurface{};
-    ID3DRenderTargetView* pRT{};
-    ID3DDepthStencilView* pZRT[R__NUM_CONTEXTS]{};
-    ID3DDepthStencilView* dsv_all{};
-    xr_vector<ID3DDepthStencilView*> dsv_per_slice;
-    ID3D11UnorderedAccessView* pUAView{};
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
     GLuint pRT{};
     GLuint pZRT{};
     GLenum target{};
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
 
     ref_texture pTexture;

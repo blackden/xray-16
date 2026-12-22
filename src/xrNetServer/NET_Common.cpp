@@ -73,44 +73,6 @@ MultipacketSender::~MultipacketSender()
 void MultipacketSender::SendPacket(const void* packet_data, u32 packet_sz, u32 flags, u32 timeout)
 {
     _buf_cs->Enter();
-#if defined(XR_PLATFORM_WINDOWS)
-    //PrintParsedPacket("-- LL Sending:", 1, packet_data, packet_sz);
-
-    Buffer* buf = &_buf;
-
-    switch (psNET_GuaranteedPacketMode)
-    {
-    case NET_GUARANTEEDPACKET_IGNORE:
-    {
-        flags &= ~DPNSEND_GUARANTEED;
-    }
-        break;
-
-    case NET_GUARANTEEDPACKET_SEPARATE:
-    {
-        if (flags & DPNSEND_GUARANTEED)
-            buf = &_gbuf;
-    }
-        break;
-    }
-
-    u32 old_flags = buf->last_flags & ~DPNSEND_IMMEDIATELLY;
-    u32 new_flags = flags & (~DPNSEND_IMMEDIATELLY);
-
-    if ((buf->buffer.B.count + packet_sz + sizeof(u16) >= NET_PacketSizeLimit) || (old_flags != new_flags) ||
-        (flags & DPNSEND_IMMEDIATELLY))
-    {
-        _FlushSendBuffer(timeout, buf);
-    }
-
-    buf->buffer.w_u16((u16)packet_sz);
-    buf->buffer.w(packet_data, packet_sz);
-
-    if (flags & DPNSEND_IMMEDIATELLY)
-        _FlushSendBuffer(timeout, buf);
-
-    buf->last_flags = flags;
-#endif
     _buf_cs->Leave();
 }
 
@@ -144,7 +106,8 @@ void MultipacketSender::_FlushSendBuffer(u32 timeout, Buffer* buf)
         R_ASSERT(comp_sz < 65535);
 
         comp_sz = Compressor.Compress(packet_data + sizeof(MultipacketHeader),
-            sizeof(packet_data) - sizeof(MultipacketHeader), buf->buffer.B.data, buf->buffer.B.count);
+                                      sizeof(packet_data) - sizeof(MultipacketHeader), buf->buffer.B.data,
+                                      buf->buffer.B.count);
 
         header->tag = NET_TAG_MERGED;
         header->unpacked_size = (u16)buf->buffer.B.count;
@@ -191,8 +154,8 @@ void MultipacketReciever::RecievePacket(const void* packet_data, u32 packet_sz, 
     if (header->tag != NET_TAG_MERGED && header->tag != NET_TAG_NONMERGED)
         return;
 
-    Compressor.Decompress(
-        data, sizeof(data), (u8*)packet_data + sizeof(MultipacketHeader), packet_sz - sizeof(MultipacketHeader));
+    Compressor.Decompress(data, sizeof(data), (u8*)packet_data + sizeof(MultipacketHeader),
+                          packet_sz - sizeof(MultipacketHeader));
 
 #if NET_LOG_PACKETS
     Msg("# receive multi-packet %u", packet_sz);
@@ -231,7 +194,7 @@ void MultipacketReciever::RecievePacket(const void* packet_data, u32 packet_sz, 
         Msg("  packet %u", size);
 #endif
 
-        //PrintParsedPacket("-- LL Receiving:", 1, dat, size);
+        // PrintParsedPacket("-- LL Receiving:", 1, dat, size);
 
         _Recieve(dat, size, param);
 
@@ -240,4 +203,7 @@ void MultipacketReciever::RecievePacket(const void* packet_data, u32 packet_sz, 
     }
 }
 
-void XRNETSERVER_API DumpNetCompressorStats(bool brief) { Compressor.DumpStats(brief); }
+void XRNETSERVER_API DumpNetCompressorStats(bool brief)
+{
+    Compressor.DumpStats(brief);
+}

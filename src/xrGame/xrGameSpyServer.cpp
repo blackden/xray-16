@@ -11,7 +11,7 @@
 u32 g_sv_max_suspicious_actions = 5;
 u32 g_sv_suspicious_actions_ban_time = 30; // minutes
 
-//#define DEMO_BUILD
+// #define DEMO_BUILD
 
 xrGameSpyServer::xrGameSpyServer()
 {
@@ -29,10 +29,19 @@ xrGameSpyServer::~xrGameSpyServer()
     QR2_ShutDown();
 }
 
-bool xrGameSpyServer::HasPassword() { return !!ServerFlags.test(server_flag_password); }
-bool xrGameSpyServer::HasProtected() { return !!ServerFlags.test(server_flag_protected); }
+bool xrGameSpyServer::HasPassword()
+{
+    return !!ServerFlags.test(server_flag_password);
+}
+bool xrGameSpyServer::HasProtected()
+{
+    return !!ServerFlags.test(server_flag_protected);
+}
 //----------- xrGameSpyClientData -----------------------
-IClient* xrGameSpyServer::client_Create() { return xr_new<xrGameSpyClientData>(); }
+IClient* xrGameSpyServer::client_Create()
+{
+    return xr_new<xrGameSpyClientData>();
+}
 xrGameSpyClientData::xrGameSpyClientData() : xrClientData()
 {
     m_bCDKeyAuth = false;
@@ -65,12 +74,6 @@ xrGameSpyServer::EConnect xrGameSpyServer::Connect(shared_str& session_name, Gam
 
     if (0 == *(game->get_option_s(session_name.c_str(), "hname", NULL)))
     {
-#ifdef XR_PLATFORM_WINDOWS // XXX: add Linux implementation
-        string1024 CompName;
-        DWORD CompNameSize = 1024;
-        if (GetComputerName(CompName, &CompNameSize))
-            HostName = CompName;
-#endif
     }
     else
         HostName = game->get_option_s(session_name.c_str(), "hname", NULL);
@@ -102,7 +105,7 @@ xrGameSpyServer::EConnect xrGameSpyServer::Connect(shared_str& session_name, Gam
         iGameSpyBasePort = game->get_option_i(session_name.c_str(), "portgs", -1);
         QR2_Init(iGameSpyBasePort);
 
-//------ Init of CDKey SDK -----------
+        //------ Init of CDKey SDK -----------
 
 #ifndef DEBUG
 
@@ -201,8 +204,8 @@ u32 xrGameSpyServer::OnMessage(NET_Packet& P, ClientID sender) // Non-Zero means
             authCb.bind(this, &xrGameSpyServer::OnCDKey_Validation);
             CGameSpy_GCD_Server::ClientReauthCallback reauthCb;
             reauthCb.bind(this, &xrGameSpyServer::OnCDKey_ReValidation);
-            m_GCDServer.AuthUser(
-                int(CL->ID.value()), CL->m_cAddress.m_data.data, CL->m_pChallengeString, ResponseStr, authCb, reauthCb);
+            m_GCDServer.AuthUser(int(CL->ID.value()), CL->m_cAddress.m_data.data, CL->m_pChallengeString, ResponseStr,
+                                 authCb, reauthCb);
             xr_strcpy(CL->m_guid, 128, this->GCD_Server()->GetKeyHash(CL->ID.value()));
         }
         else

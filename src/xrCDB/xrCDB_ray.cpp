@@ -4,12 +4,10 @@
 #include "xrCore/_fbox.h"
 #include "xrCDB.h"
 
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K) || defined(XR_ARCHITECTURE_PPC64)
+#if defined(XR_ARCHITECTURE_X64)
 #include <xmmintrin.h>
-#elif defined(XR_ARCHITECTURE_ARM) || defined(XR_ARCHITECTURE_ARM64)
+#elif defined(XR_ARCHITECTURE_ARM64)
 #include "sse2neon/sse2neon.h"
-#elif defined(XR_ARCHITECTURE_RISCV)
-#include "sse2rvv/sse2rvv.h"
 #else
 #error Add your platform here
 #endif
@@ -37,7 +35,10 @@ struct alignas(16) ray_t
     vec_t fwd_dir;
 };
 
-ICF u32& uf(float& x) { return (u32&)x; }
+ICF u32& uf(float& x)
+{
+    return (u32&)x;
+}
 ICF bool isect_fpu(const Fvector& min, const Fvector& max, const ray_t& ray, Fvector& coord)
 {
     Fvector MaxT;
@@ -152,8 +153,8 @@ ICF bool isect_fpu(const Fvector& min, const Fvector& max, const ray_t& ray, Fve
 #define muxhps(low, high) _mm_movehl_ps((low), (high)) // low{a,b,c,d}|high{e,f,g,h} = {c,d,g,h}
 
 static constexpr float flt_plus_inf = std::numeric_limits<float>::infinity();
-alignas(16) static constexpr float ps_cst_plus_inf[4] = { flt_plus_inf, flt_plus_inf, flt_plus_inf, flt_plus_inf },
-                                   ps_cst_minus_inf[4] = { -flt_plus_inf, -flt_plus_inf, -flt_plus_inf, -flt_plus_inf };
+alignas(16) static constexpr float ps_cst_plus_inf[4] = {flt_plus_inf, flt_plus_inf, flt_plus_inf, flt_plus_inf},
+                                   ps_cst_minus_inf[4] = {-flt_plus_inf, -flt_plus_inf, -flt_plus_inf, -flt_plus_inf};
 
 ICF bool isect_sse(const aabb_t& box, const ray_t& ray, float& dist)
 {
@@ -211,8 +212,7 @@ ICF bool isect_sse(const aabb_t& box, const ray_t& ray, float& dist)
 #undef rotatelps
 #undef muxhps
 
-template <bool bUseSSE, bool bCull, bool bFirst, bool bNearest>
-class alignas(16) ray_collider
+template <bool bUseSSE, bool bCull, bool bFirst, bool bNearest> class alignas(16) ray_collider
 {
 public:
     COLLIDER* dest;
@@ -300,11 +300,11 @@ public:
         {
             if (det < EPS)
                 return false;
-            tvec.sub(ray.pos, p0); // calculate distance from vert0 to ray origin
+            tvec.sub(ray.pos, p0);     // calculate distance from vert0 to ray origin
             u = tvec.dotproduct(pvec); // calculate U parameter and test bounds
             if (u < 0.f || u > det)
                 return false;
-            qvec.crossproduct(tvec, edge1); // prepare to test V parameter
+            qvec.crossproduct(tvec, edge1);   // prepare to test V parameter
             v = ray.fwd_dir.dotproduct(qvec); // calculate V parameter and test bounds
             if (v < 0.f || u + v > det)
                 return false;
@@ -319,11 +319,11 @@ public:
             if (det > -EPS && det < EPS)
                 return false;
             inv_det = 1.0f / det;
-            tvec.sub(ray.pos, p0); // calculate distance from vert0 to ray origin
+            tvec.sub(ray.pos, p0);               // calculate distance from vert0 to ray origin
             u = tvec.dotproduct(pvec) * inv_det; // calculate U parameter and test bounds
             if (u < 0.0f || u > 1.0f)
                 return false;
-            qvec.crossproduct(tvec, edge1); // prepare to test V parameter
+            qvec.crossproduct(tvec, edge1);             // prepare to test V parameter
             v = ray.fwd_dir.dotproduct(qvec) * inv_det; // calculate V parameter and test bounds
             if (v < 0.0f || u + v > 1.0f)
                 return false;

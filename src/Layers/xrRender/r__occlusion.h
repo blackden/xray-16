@@ -2,7 +2,7 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-constexpr u32 occq_size_base = 768; // // queue for occlusion queries
+constexpr u32 occq_size_base = 768;                                      // // queue for occlusion queries
 constexpr u32 occq_size = 2 * occq_size_base * R__NUM_PARALLEL_CONTEXTS; // // queue for occlusion queries
 
 // must conform to following order of allocation/free
@@ -20,31 +20,28 @@ class R_occlusion
 private:
     struct Query
     {
-#if defined(USE_DX11)
-        ID3DQuery* Q;
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
         GLuint Q;
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
         u32 order;
     };
 
     static constexpr u32 iInvalidHandle = 0xFFFFFFFF;
 
-    bool enabled{ true };
+    bool enabled{true};
     xr_vector<Query> pool; // sorted (max ... min), insertions are usually at the end
     xr_vector<Query> used; // id's are generated from this and it is cleared from back only
-    xr_vector<u32> fids; // free id's
+    xr_vector<u32> fids;   // free id's
 
     Lock render_lock{};
+
 public:
-#if defined(USE_DX11)
-    typedef u64 occq_result;
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
     typedef u32 occq_result;
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
 public:
     ~R_occlusion();

@@ -2,19 +2,15 @@
 
 #include "Event.hpp"
 
-Event::Event(std::nullptr_t) noexcept { handle = nullptr; }
-Event::Event(void* event) noexcept { handle = event; }
-#if defined(XR_PLATFORM_WINDOWS)
-Event::Event() noexcept { handle = (void*)CreateEvent(NULL, FALSE, FALSE, NULL); }
-Event::~Event() noexcept { CloseHandle(handle); }
-void Event::Reset() noexcept { ResetEvent(handle); }
-void Event::Set() noexcept { SetEvent(handle); }
-void Event::Wait() noexcept { WaitForSingleObject(handle, INFINITE); }
-bool Event::Wait(u32 millisecondsTimeout) noexcept
+Event::Event(std::nullptr_t) noexcept
 {
-    return WaitForSingleObject(handle, millisecondsTimeout) != WAIT_TIMEOUT;
+    handle = nullptr;
 }
-#elif defined(XR_PLATFORM_POSIX) // XXX: maybe optimize the implementation or even replace with std or SDL
+Event::Event(void* event) noexcept
+{
+    handle = event;
+}
+#if defined(XR_PLATFORM_POSIX) // XXX: maybe optimize the implementation or even replace with std or SDL
 #include <pthread.h>
 Event::Event() noexcept
 {
@@ -50,7 +46,8 @@ void Event::Wait() noexcept
     {
         pthread_cond_wait(&m_id.cond, &m_id.mutex);
     }
-    m_id.signaled = false; // due in WaitForSingleObject() "Before returning, a wait function modifies the state of some types of synchronization"
+    m_id.signaled = false; // due in WaitForSingleObject() "Before returning, a wait function modifies the state of some
+                           // types of synchronization"
 
     pthread_mutex_unlock(&m_id.mutex);
 }
@@ -61,17 +58,17 @@ bool Event::Wait(u32 millisecondsTimeout) noexcept
 
     timespec ts;
     clock_gettime(CLOCK_REALTIME, &ts);
-    ts.tv_nsec += (long) millisecondsTimeout * 1000 * 1000;
-    if(ts.tv_nsec > 1000000000)
+    ts.tv_nsec += (long)millisecondsTimeout * 1000 * 1000;
+    if (ts.tv_nsec > 1000000000)
     {
         ts.tv_nsec -= 1000000000;
         ts.tv_sec += 1;
     }
 
-    while(!m_id.signaled)
+    while (!m_id.signaled)
     {
         int res = pthread_cond_timedwait(&m_id.cond, &m_id.mutex, &ts);
-        if(res == ETIMEDOUT)
+        if (res == ETIMEDOUT)
         {
             result = m_id.signaled;
             break;

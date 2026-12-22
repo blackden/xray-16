@@ -6,10 +6,10 @@ class light;
 
 namespace xray::render::RENDER_NAMESPACE
 {
-//#define DU_SPHERE_NUMVERTEX 92
-//#define DU_SPHERE_NUMFACES	180
-//#define DU_CONE_NUMVERTEX	18
-//#define DU_CONE_NUMFACES	32
+// #define DU_SPHERE_NUMVERTEX 92
+// #define DU_SPHERE_NUMFACES	180
+// #define DU_CONE_NUMVERTEX	18
+// #define DU_CONE_NUMFACES	32
 //	no less than 2
 #define VOLUMETRIC_SLICES 100
 
@@ -23,7 +23,7 @@ public:
     enum eStencilOptimizeMode
     {
         SO_Light = 0, //	Default
-        SO_Combine, //	Default
+        SO_Combine,   //	Default
     };
 
     u32 dwLightMarkerID;
@@ -48,36 +48,34 @@ public:
     ref_rt rt_Base_Depth;
 
     // MRT-path
-    ref_rt rt_Depth; // Z-buffer like - initial depth
-    ref_rt rt_MSAADepth; // z-buffer for MSAA deferred shading. If MSAA is disabled, points to rt_Base_Depth so we can reduce branching
+    ref_rt rt_Depth;       // Z-buffer like - initial depth
+    ref_rt rt_MSAADepth;   // z-buffer for MSAA deferred shading. If MSAA is disabled, points to rt_Base_Depth so we can
+                           // reduce branching
     ref_rt rt_Generic_0_r; // MRT generic 0, if MSAA is disabled, just an alias of rt_Generic_0
     ref_rt rt_Generic_1_r; // MRT generic 1, if MSAA is disabled, just an alias of rt_Generic_1
     ref_rt rt_Generic;
     ref_rt rt_Position; // 64bit,	fat	(x,y,z,?)				(eye-space)
-    ref_rt rt_Normal; // 64bit,	fat	(x,y,z,hemi)			(eye-space)
-    ref_rt rt_Color; // 64/32bit,fat	(r,g,b,specular-gloss)	(or decompressed MET-8-8-8-8)
+    ref_rt rt_Normal;   // 64bit,	fat	(x,y,z,hemi)			(eye-space)
+    ref_rt rt_Color;    // 64/32bit,fat	(r,g,b,specular-gloss)	(or decompressed MET-8-8-8-8)
 
     //
-    ref_rt rt_Accumulator; // 64bit		(r,g,b,specular)
+    ref_rt rt_Accumulator;      // 64bit		(r,g,b,specular)
     ref_rt rt_Accumulator_temp; // only for HW which doesn't feature fp16 blend
-    ref_rt rt_Generic_0; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
-    ref_rt rt_Generic_1; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
-#ifdef XR_PLATFORM_WEB
-    ref_rt rt_Forward; // 32bit		(r,g,b,a)				// scene copy the forward pass draws into
-#endif
+    ref_rt rt_Generic_0;        // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
+    ref_rt rt_Generic_1;        // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
     //	Igor: for volumetric lights
     ref_rt rt_Generic_2; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
-    ref_rt rt_Bloom_1; // 32bit, dim/4	(r,g,b,?)
-    ref_rt rt_Bloom_2; // 32bit, dim/4	(r,g,b,?)
-    ref_rt rt_LUM_64; // 64bit, 64x64,	log-average in all components
-    ref_rt rt_LUM_8; // 64bit, 8x8,		log-average in all components
+    ref_rt rt_Bloom_1;   // 32bit, dim/4	(r,g,b,?)
+    ref_rt rt_Bloom_2;   // 32bit, dim/4	(r,g,b,?)
+    ref_rt rt_LUM_64;    // 64bit, 64x64,	log-average in all components
+    ref_rt rt_LUM_8;     // 64bit, 8x8,		log-average in all components
 
     ref_rt rt_LUM_pool[CHWCaps::MAX_GPUS * 2]; // 1xfp32,1x1,		exp-result -> scaler
-    ref_texture t_LUM_src; // source
-    ref_texture t_LUM_dest; // destination & usage for current frame
+    ref_texture t_LUM_src;                     // source
+    ref_texture t_LUM_dest;                    // destination & usage for current frame
 
     // smap
-    ref_rt rt_smap_surf; // 32bit,		color
+    ref_rt rt_smap_surf;  // 32bit,		color
     ref_rt rt_smap_depth; // 24(32) bit,	depth
     ref_rt rt_smap_rain;
     ref_rt rt_smap_depth_minmax; //	is used for min/max sm
@@ -92,6 +90,7 @@ public:
     ref_texture t_noise_mipped;
 
     ref_texture t_base;
+
 private:
     // OCCq
     ref_shader s_occq;
@@ -313,10 +312,7 @@ public:
     void set_color_add(const Fvector& f) { param_color_add = f; }
     void set_cm_imfluence(float f) { param_color_map_influence = f; }
     void set_cm_interpolate(float f) { param_color_map_interpolate = f; }
-    void set_cm_textures(const shared_str& tex0, const shared_str& tex1)
-    {
-        color_map_manager.SetTextures(tex0, tex1);
-    }
+    void set_cm_textures(const shared_str& tex0, const shared_str& tex1) { color_map_manager.SetTextures(tex0, tex1); }
 
     //	Need to reset stencil only when marker overflows.
     //	Don't clear when render for the first time
@@ -324,10 +320,7 @@ public:
     void increment_light_marker(CBackend& cmd_list);
 
 #ifdef DEBUG
-    void dbg_addline(const Fvector& P0, const Fvector& P1, u32 c)
-    {
-        dbg_lines.emplace_back(dbg_line_t{ P0, P1, c });
-    }
+    void dbg_addline(const Fvector& P0, const Fvector& P1, u32 c) { dbg_lines.emplace_back(dbg_line_t{P0, P1, c}); }
 
     void dbg_addbox(const Fbox& box, const u32& color)
     {

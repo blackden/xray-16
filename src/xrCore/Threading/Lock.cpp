@@ -4,27 +4,19 @@
 
 struct LockImpl
 {
-#ifdef XR_PLATFORM_WINDOWS
-    CRITICAL_SECTION cs;
-
-    LockImpl() { InitializeCriticalSection(&cs); }
-    ~LockImpl() { DeleteCriticalSection(&cs); }
-
-    ICF void Lock() { EnterCriticalSection(&cs); }
-    ICF void Unlock() { LeaveCriticalSection(&cs); }
-    ICF bool TryLock() { return !!TryEnterCriticalSection(&cs); }
-#else
     std::recursive_mutex mutex;
 
     ICF void Lock() { mutex.lock(); }
     ICF void Unlock() { mutex.unlock(); }
     ICF bool TryLock() { return mutex.try_lock(); }
-#endif
 };
 
 #ifdef CONFIG_PROFILE_LOCKS
 static add_profile_portion_callback add_profile_portion = 0;
-void set_add_profile_portion(add_profile_portion_callback callback) { add_profile_portion = callback; }
+void set_add_profile_portion(add_profile_portion_callback callback)
+{
+    add_profile_portion = callback;
+}
 struct profiler
 {
     u64 m_time;
@@ -53,7 +45,7 @@ Lock::Lock(const char* id) : impl(xr_new<LockImpl>()), lockCounter(0), id(id) {}
 
 void Lock::Enter()
 {
-#if 0 // def DEBUG
+#if 0  // def DEBUG
     static bool show_call_stack = false;
     if (show_call_stack)
         OutputDebugStackTrace("----------------------------------------------------");
@@ -65,7 +57,10 @@ void Lock::Enter()
 #else
 Lock::Lock() : impl(xr_new<LockImpl>()), lockCounter(0) {}
 
-Lock::~Lock() { xr_delete(impl); }
+Lock::~Lock()
+{
+    xr_delete(impl);
+}
 
 Lock::Lock(Lock&& other) noexcept(false)
 {

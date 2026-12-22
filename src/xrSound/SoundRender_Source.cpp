@@ -5,7 +5,10 @@
 
 #include <vorbis/vorbisfile.h>
 
-CSoundRender_Source::~CSoundRender_Source() { unload(); }
+CSoundRender_Source::~CSoundRender_Source()
+{
+    unload();
+}
 
 namespace
 {
@@ -24,23 +27,37 @@ bool ov_can_continue_read(long res)
         Msg("The given link exists in the Vorbis data stream, but is not decipherable due to garbage or corruption.");
         return true;
     // error
-    case OV_FALSE: Msg("Not true, or no data available"); return false;
-    case OV_EREAD: Msg("Read error while fetching compressed data for decode"); return false;
-    case OV_EFAULT: Msg("Internal inconsistency in decode state. Continuing is likely not possible."); return false;
-    case OV_EIMPL: Msg("Feature not implemented"); return false;
+    case OV_FALSE:
+        Msg("Not true, or no data available");
+        return false;
+    case OV_EREAD:
+        Msg("Read error while fetching compressed data for decode");
+        return false;
+    case OV_EFAULT:
+        Msg("Internal inconsistency in decode state. Continuing is likely not possible.");
+        return false;
+    case OV_EIMPL:
+        Msg("Feature not implemented");
+        return false;
     case OV_EINVAL:
         Msg("Either an invalid argument, or incompletely initialized argument passed to libvorbisfile call");
         return false;
-    case OV_ENOTVORBIS: Msg("The given file/data was not recognized as Ogg Vorbis data."); return false;
+    case OV_ENOTVORBIS:
+        Msg("The given file/data was not recognized as Ogg Vorbis data.");
+        return false;
     case OV_EBADHEADER:
         Msg("The file/data is apparently an Ogg Vorbis stream, but contains a corrupted or undecipherable header.");
         return false;
-    case OV_EVERSION: Msg("The bitstream format revision of the given stream is not supported."); return false;
-    case OV_ENOSEEK: Msg("The given stream is not seekable"); return false;
+    case OV_EVERSION:
+        Msg("The bitstream format revision of the given stream is not supported.");
+        return false;
+    case OV_ENOSEEK:
+        Msg("The given stream is not seekable");
+        return false;
     }
     return false;
 }
-}
+} // namespace
 
 void CSoundRender_Source::decompress(void* dest, u32 byte_offset, u32 size, OggVorbis_File* ovf) const
 {
@@ -95,8 +112,7 @@ void CSoundRender_Source::i_decompress(OggVorbis_File* ovf, float* _dest, u32 si
     }
 }
 
-constexpr ov_callbacks g_ov_callbacks =
-{
+constexpr ov_callbacks g_ov_callbacks = {
     // read
     [](void* ptr, size_t size, size_t nmemb, void* datasource) -> size_t
     {
@@ -109,14 +125,20 @@ constexpr ov_callbacks g_ov_callbacks =
     // seek
     [](void* datasource, ogg_int64_t offset, int whence) -> int
     {
-        //SEEK_SET 0 File beginning
-        //SEEK_CUR 1 Current file pointer position
-        //SEEK_END 2 End-of-file
+        // SEEK_SET 0 File beginning
+        // SEEK_CUR 1 Current file pointer position
+        // SEEK_END 2 End-of-file
         switch (whence)
         {
-        case SEEK_SET: ((IReader*)datasource)->seek((int)offset); break;
-        case SEEK_CUR: ((IReader*)datasource)->advance((int)offset); break;
-        case SEEK_END: ((IReader*)datasource)->seek((int)offset + ((IReader*)datasource)->length()); break;
+        case SEEK_SET:
+            ((IReader*)datasource)->seek((int)offset);
+            break;
+        case SEEK_CUR:
+            ((IReader*)datasource)->advance((int)offset);
+            break;
+        case SEEK_END:
+            ((IReader*)datasource)->seek((int)offset + ((IReader*)datasource)->length());
+            break;
         }
         return 0;
     },
@@ -171,8 +193,7 @@ bool CSoundRender_Source::LoadWave(pcstr pName)
     const vorbis_info* ovi = ov_info(&ovf, -1);
 
     // verify
-    R_ASSERT3_CURE(ovi, "Invalid source info:", pName,
-    {
+    R_ASSERT3_CURE(ovi, "Invalid source info:", pName, {
         ov_clear(&ovf);
         return false;
     });
@@ -246,8 +267,7 @@ bool CSoundRender_Source::LoadWave(pcstr pName)
 #endif
     }
 
-    R_ASSERT3_CURE(m_info.maxAIDist >= 0.1f && m_info.maxDist >= 0.1f, "Invalid max distance.", pName,
-    {
+    R_ASSERT3_CURE(m_info.maxAIDist >= 0.1f && m_info.maxDist >= 0.1f, "Invalid max distance.", pName, {
         ov_clear(&ovf);
         return false;
     });
@@ -260,9 +280,6 @@ bool CSoundRender_Source::load(pcstr name)
 {
     string_path fn, N;
     xr_strcpy(N, name);
-#ifdef XR_PLATFORM_WINDOWS
-    xr_strlwr(N);
-#endif
 
     if (strext(N))
         *strext(N) = 0;
@@ -277,9 +294,9 @@ bool CSoundRender_Source::load(pcstr name)
     if (!FS.exist(fn))
     {
         Msg("~ %s: Can't find sound '%s'", __FUNCTION__, name);
-#   ifdef _EDITOR
+#ifdef _EDITOR
         FS.update_path(fn, "$game_sounds$", "$no_sound.ogg");
-#   endif
+#endif
     }
 #endif
 

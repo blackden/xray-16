@@ -25,11 +25,6 @@
 
 #include "ui/UICDkey.h"
 
-#ifdef XR_PLATFORM_WINDOWS
-#include <shellapi.h>
-#pragma comment(lib, "shell32.lib")
-#endif
-
 #include "Common/object_broker.h"
 
 #include "account_manager.h"
@@ -40,30 +35,30 @@
 // fwd. decl.
 extern ENGINE_API bool bShowPauseString;
 
-//#define DEMO_BUILD
+// #define DEMO_BUILD
 
-constexpr cpcstr ErrMsgBoxTemplate[] =
-{
-    "message_box_invalid_pass",
-    "message_box_invalid_host",
-    "message_box_session_full",
-    "message_box_server_reject",
-    "message_box_cdkey_in_use",
-    "message_box_cdkey_disabled",
-    "message_box_cdkey_invalid",
-    "message_box_different_version",
-    "message_box_gs_service_not_available",
-    "message_box_sb_master_server_connect_failed",
-    "msg_box_no_new_patch",
-    "msg_box_connect_to_master_server",
-    "msg_box_kicked_by_server",
-    "msg_box_error_loading",
-    "message_box_download_level"
-};
+constexpr cpcstr ErrMsgBoxTemplate[] = {"message_box_invalid_pass",
+                                        "message_box_invalid_host",
+                                        "message_box_session_full",
+                                        "message_box_server_reject",
+                                        "message_box_cdkey_in_use",
+                                        "message_box_cdkey_disabled",
+                                        "message_box_cdkey_invalid",
+                                        "message_box_different_version",
+                                        "message_box_gs_service_not_available",
+                                        "message_box_sb_master_server_connect_failed",
+                                        "msg_box_no_new_patch",
+                                        "msg_box_connect_to_master_server",
+                                        "msg_box_kicked_by_server",
+                                        "msg_box_error_loading",
+                                        "message_box_download_level"};
 
 extern bool b_shniaganeed_pp;
 
-CMainMenu* MainMenu() { return (CMainMenu*)g_pGamePersistent->m_pMainMenu; };
+CMainMenu* MainMenu()
+{
+    return (CMainMenu*)g_pGamePersistent->m_pMainMenu;
+};
 
 CMainMenu::CMainMenu()
 {
@@ -126,9 +121,9 @@ CMainMenu::CMainMenu()
         if (downloadMsg)
         {
             downloadMsg->AddCallbackStr("button_copy", MESSAGE_BOX_COPY_CLICKED,
-                CUIWndCallback::void_function(this, &CMainMenu::OnDownloadMPMap_CopyURL));
-            downloadMsg->AddCallbackStr(
-                "button_yes", MESSAGE_BOX_YES_CLICKED, CUIWndCallback::void_function(this, &CMainMenu::OnDownloadMPMap));
+                                        CUIWndCallback::void_function(this, &CMainMenu::OnDownloadMPMap_CopyURL));
+            downloadMsg->AddCallbackStr("button_yes", MESSAGE_BOX_YES_CLICKED,
+                                        CUIWndCallback::void_function(this, &CMainMenu::OnDownloadMPMap));
         }
 
         m_account_mngr = xr_new<gamespy_gp::account_manager>(m_pGameSpyFull->GetGameSpyGP());
@@ -309,8 +304,14 @@ bool CMainMenu::ReloadUI()
     return true;
 }
 
-bool CMainMenu::IsActive() const { return m_Flags.test(flActive); }
-bool CMainMenu::CanSkipSceneRendering() { return IsActive() && !m_Flags.test(flGameSaveScreenshot); }
+bool CMainMenu::IsActive() const
+{
+    return m_Flags.test(flActive);
+}
+bool CMainMenu::CanSkipSceneRendering()
+{
+    return IsActive() && !m_Flags.test(flGameSaveScreenshot);
+}
 
 void CMainMenu::IR_OnActivate()
 {
@@ -360,8 +361,8 @@ void CMainMenu::IR_OnKeyboardPress(int dik)
     if (!IsActive())
         return;
 
-    if ((pInput->iGetAsyncKeyState(SDL_SCANCODE_LALT) || pInput->iGetAsyncKeyState(SDL_SCANCODE_RALT))
-        && (pInput->iGetAsyncKeyState(SDL_SCANCODE_LGUI) || pInput->iGetAsyncKeyState(SDL_SCANCODE_RGUI)))
+    if ((pInput->iGetAsyncKeyState(SDL_SCANCODE_LALT) || pInput->iGetAsyncKeyState(SDL_SCANCODE_RALT)) &&
+        (pInput->iGetAsyncKeyState(SDL_SCANCODE_LGUI) || pInput->iGetAsyncKeyState(SDL_SCANCODE_RGUI)))
     {
         IWantMyMouseBackScreamed = true;
         pInput->GrabInput(false);
@@ -464,7 +465,10 @@ void CMainMenu::IR_OnControllerHold(int dik, const ControllerAxisState& state)
     CDialogHolder::IR_UIOnControllerHold(dik, state);
 }
 
-bool CMainMenu::OnRenderPPUI_query() { return IsActive() && !m_Flags.test(flGameSaveScreenshot) && b_shniaganeed_pp; }
+bool CMainMenu::OnRenderPPUI_query()
+{
+    return IsActive() && !m_Flags.test(flGameSaveScreenshot) && b_shniaganeed_pp;
+}
 
 void CMainMenu::OnRender()
 {
@@ -561,8 +565,12 @@ void CMainMenu::OnFrame()
         switch (status)
         {
         case GSUpdateStatus::MasterUnreachable:
-        case GSUpdateStatus::Unknown: SetErrorDialog(ErrMasterServerConnectFailed); break;
-        case GSUpdateStatus::OutOfService: SetErrorDialog(ErrGSServiceFailed); break;
+        case GSUpdateStatus::Unknown:
+            SetErrorDialog(ErrMasterServerConnectFailed);
+            break;
+        case GSUpdateStatus::OutOfService:
+            SetErrorDialog(ErrGSServiceFailed);
+            break;
         }
     }
 
@@ -611,7 +619,10 @@ void CMainMenu::UnregisterPPDraw(CUIWindow* w)
     m_pp_draw_wnds.erase(std::remove(m_pp_draw_wnds.begin(), m_pp_draw_wnds.end(), w), m_pp_draw_wnds.end());
 }
 
-void CMainMenu::SetErrorDialog(EErrorDlg ErrDlg) { m_NeedErrDialog = ErrDlg; };
+void CMainMenu::SetErrorDialog(EErrorDlg ErrDlg)
+{
+    m_NeedErrDialog = ErrDlg;
+};
 void CMainMenu::CheckForErrorDlg()
 {
     if (m_NeedErrDialog == ErrNoError)
@@ -648,7 +659,10 @@ bool CMainMenu::FillDebugTree(const CUIDebugState& debugState)
 #endif
 }
 
-void CMainMenu::SwitchToMultiplayerMenu() { m_startDialog->Dispatch(2, 1); };
+void CMainMenu::SwitchToMultiplayerMenu()
+{
+    m_startDialog->Dispatch(2, 1);
+};
 void CMainMenu::DestroyInternal(bool bForce)
 {
     if (m_startDialog && ((m_deactivated_frame < Device.dwFrame + 4) || bForce))
@@ -706,7 +720,10 @@ void CMainMenu::CancelDownload()
     m_sPDProgress.IsInProgress = false;
 }
 
-void CMainMenu::SetNeedVidRestart() { m_Flags.set(flNeedVidRestart, TRUE); }
+void CMainMenu::SetNeedVidRestart()
+{
+    m_Flags.set(flNeedVidRestart, TRUE);
+}
 void CMainMenu::OnDeviceReset()
 {
     if (IsActive() && g_pGameLevel)
@@ -766,28 +783,7 @@ LPCSTR DelHyphens(LPCSTR c)
 
 bool CMainMenu::IsCDKeyIsValid()
 {
-#ifdef XR_PLATFORM_WINDOWS
-    if (!m_pGameSpyFull || !m_pGameSpyFull->GetGameSpyHTTP())
-        return false;
-    string64 CDKey = "";
-    GetCDKey_FromRegistry(CDKey);
-
-#ifndef DEMO_BUILD
-    if (!xr_strlen(CDKey))
-        return true;
-#endif
-
-    int GameID = 0;
-    for (int i = 0; i < 4; i++)
-    {
-        GetGameID(&GameID, i);
-        if (VerifyClientCheck(CDKey, (unsigned short)(GameID)) == 1)
-            return true;
-    };
-    return false;
-#else
     return true;
-#endif
 }
 
 bool CMainMenu::ValidateCDKey()
@@ -843,7 +839,7 @@ LPCSTR CMainMenu::GetPlayerName()
 
 LPCSTR CMainMenu::GetCDKeyFromRegistry()
 {
-    string512 key = { 0 };
+    string512 key = {0};
     GetCDKey_FromRegistry(key);
     m_cdkey._set(key);
     return m_cdkey.c_str();
@@ -875,14 +871,8 @@ void CMainMenu::OnDownloadMPMap_CopyURL(CUIWindow* w, void* d)
 void CMainMenu::OnDownloadMPMap(CUIWindow* w, void* d)
 {
     LPCSTR url = m_downloaded_mp_map_url.c_str();
-#ifdef XR_PLATFORM_WINDOWS
-    LPCSTR params = NULL;
-    STRCONCAT(params, "/C start ", url);
-    ShellExecute(0, "open", "cmd.exe", params, NULL, SW_SHOW);
-#else
     std::string command = "xdg-open " + std::string{url};
     std::ignore = system(command.c_str());
-#endif
 }
 
 demo_info const* CMainMenu::GetDemoInfo(LPCSTR file_name)

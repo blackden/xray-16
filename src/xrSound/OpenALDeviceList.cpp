@@ -49,7 +49,8 @@ void ALDeviceList::IterateAndAddDevicesString(pcstr devices)
                 const bool enumerateAllPresent = alcIsExtensionPresent(device, "ALC_ENUMERATE_ALL_EXT");
 
                 // if new actual device name isn't already in the list, then add it...
-                pcstr actualDeviceName = alcGetString(device, enumerateAllPresent ? ALC_ALL_DEVICES_SPECIFIER : ALC_DEVICE_SPECIFIER);
+                pcstr actualDeviceName =
+                    alcGetString(device, enumerateAllPresent ? ALC_ALL_DEVICES_SPECIFIER : ALC_DEVICE_SPECIFIER);
 
                 if (actualDeviceName != nullptr && xr_strlen(actualDeviceName) > 0)
                 {
@@ -105,30 +106,6 @@ void ALDeviceList::Enumerate()
         xr_strcpy(m_defaultDeviceName, alcGetString(nullptr, ALC_DEFAULT_DEVICE_SPECIFIER));
         Log("SOUND: OpenAL: system default sound device name is", m_defaultDeviceName);
 
-#if defined(XR_PLATFORM_WINDOWS)
-        // Xottab_DUTY
-        // The problem from 2000s described below should not be relevant for Linux,
-        // but still the case on Windows in 2022. And it probably won't be ever fixed...
-
-        // ManowaR
-        // "Generic Hardware" device on software AC'97 codecs introduce
-        // high CPU usage ( up to 30% ) as a consequence - freezes, FPS drop
-        // So if default device is "Generic Hardware" which maps to DirectSound3D interface
-        // We re-assign it to "Generic Software" to get use of old good DirectSound interface
-        // This makes 3D-sound processing unusable on cheap AC'97 codecs
-        // Also we assume that if "Generic Hardware" exists, than "Generic Software" is also exists
-        // Maybe wrong
-
-        constexpr pcstr AL_GENERIC_HARDWARE = "Generic Hardware";
-        constexpr pcstr AL_GENERIC_SOFTWARE = "Generic Software";
-
-        if (0 == xr_stricmp(m_defaultDeviceName, AL_GENERIC_HARDWARE))
-        {
-            xr_strcpy(m_defaultDeviceName, AL_GENERIC_SOFTWARE);
-            Log("SOUND: OpenAL: default sound device name set to", m_defaultDeviceName);
-        }
-#endif
-
         IterateAndAddDevicesString(devices);
     }
     else
@@ -162,9 +139,9 @@ void ALDeviceList::Enumerate()
         for (u32 j = 0; j < GetNumDevices(); j++)
         {
             GetDeviceVersion(j, &majorVersion, &minorVersion);
-            Msg("%d. %s, Spec Version %d.%d %s eax[%d] efx[%s]", j + 1, GetDeviceName(j), majorVersion,
-                minorVersion, xr_stricmp(GetDeviceName(j), m_defaultDeviceName) == 0 ? "(default)" : "",
-                GetDeviceDesc(j).props.eax, GetDeviceDesc(j).props.efx ? "yes" : "no");
+            Msg("%d. %s, Spec Version %d.%d %s eax[%d] efx[%s]", j + 1, GetDeviceName(j), majorVersion, minorVersion,
+                xr_stricmp(GetDeviceName(j), m_defaultDeviceName) == 0 ? "(default)" : "", GetDeviceDesc(j).props.eax,
+                GetDeviceDesc(j).props.efx ? "yes" : "no");
         }
 #endif
     }

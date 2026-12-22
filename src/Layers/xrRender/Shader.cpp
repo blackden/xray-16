@@ -11,13 +11,34 @@
 namespace xray::render::RENDER_NAMESPACE
 {
 // XXX: render scripts should call these destructors before resource manager gets destroyed
-STextureList::~STextureList() { RImplementation.Resources->_DeleteTextureList(this); }
-SMatrixList::~SMatrixList() { RImplementation.Resources->_DeleteMatrixList(this); }
-SConstantList::~SConstantList() { RImplementation.Resources->_DeleteConstantList(this); }
-SPass::~SPass() { RImplementation.Resources->_DeletePass(this); }
-ShaderElement::~ShaderElement() { RImplementation.Resources->_DeleteElement(this); }
-SGeometry::~SGeometry() { RImplementation.Resources->DeleteGeom(this); }
-Shader::~Shader() { RImplementation.Resources->Delete(this); }
+STextureList::~STextureList()
+{
+    RImplementation.Resources->_DeleteTextureList(this);
+}
+SMatrixList::~SMatrixList()
+{
+    RImplementation.Resources->_DeleteMatrixList(this);
+}
+SConstantList::~SConstantList()
+{
+    RImplementation.Resources->_DeleteConstantList(this);
+}
+SPass::~SPass()
+{
+    RImplementation.Resources->_DeletePass(this);
+}
+ShaderElement::~ShaderElement()
+{
+    RImplementation.Resources->_DeleteElement(this);
+}
+SGeometry::~SGeometry()
+{
+    RImplementation.Resources->DeleteGeom(this);
+}
+Shader::~Shader()
+{
+    RImplementation.Resources->Delete(this);
+}
 //////////////////////////////////////////////////////////////////////////
 void resptrcode_shader::create(LPCSTR s_shader, LPCSTR s_textures, LPCSTR s_constants, LPCSTR s_matrices)
 {
@@ -39,7 +60,6 @@ void resptrcode_geom::create(const VertexElement* decl, VertexBufferHandle vb, I
     _set(RImplementation.Resources->CreateGeom(decl, vb, ib));
 }
 
-
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
@@ -53,14 +73,7 @@ bool SPass::equal(const SPass& other) const
         return false;
     if (gs != other.gs)
         return false;
-#ifdef USE_DX11
-    if (hs != other.hs)
-        return false;
-    if (ds != other.ds)
-        return false;
-    if (cs != other.cs)
-        return false;
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
     if (pp != other.pp)
         return false;
 #endif
@@ -110,9 +123,9 @@ BOOL ShaderElement::equal(ShaderElement& S)
 
 BOOL Shader::equal(Shader* S, int index)
 {
-    if(nullptr == E[index] && nullptr == S->E[index])
+    if (nullptr == E[index] && nullptr == S->E[index])
         return TRUE;
-    if(nullptr == E[index] || nullptr == S->E[index])
+    if (nullptr == E[index] || nullptr == S->E[index])
         return FALSE;
 
     return E[index]->equal(*S->E[index]);

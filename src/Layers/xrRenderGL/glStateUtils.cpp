@@ -10,7 +10,7 @@ GLenum ConvertFillMode(u32 Mode)
     switch (Mode)
     {
     case D3DFILL_POINT:
-    	return GL_POINT;
+        return GL_POINT;
     case D3DFILL_WIREFRAME:
         return GL_LINE;
     case D3DFILL_SOLID:
@@ -25,7 +25,7 @@ GLenum ConvertCullMode(u32 Mode)
 {
     switch (Mode)
     {
-        //case D3DCULL_NONE:
+        // case D3DCULL_NONE:
         //	return ;
     case D3DCULL_CW:
         return GL_BACK;
@@ -115,17 +115,17 @@ GLenum ConvertBlendArg(u32 Arg)
         return GL_ONE_MINUS_DST_COLOR;
     case D3DBLEND_SRCALPHASAT:
         return GL_SRC_ALPHA_SATURATE;
-        //case D3DBLEND_BOTHSRCALPHA:
+        // case D3DBLEND_BOTHSRCALPHA:
         //	return ;
-        //case D3DBLEND_BOTHINVSRCALPHA:
+        // case D3DBLEND_BOTHINVSRCALPHA:
         //	return ;
-        //case D3DBLEND_BLENDFACTOR:
+        // case D3DBLEND_BLENDFACTOR:
         //	return ;
-        //case D3DBLEND_INVBLENDFACTOR:
+        // case D3DBLEND_INVBLENDFACTOR:
         //	return ;
-        //case D3DBLEND_SRCCOLOR2:
+        // case D3DBLEND_SRCCOLOR2:
         //	return ;
-        //case D3DBLEND_INVSRCCOLOR2:
+        // case D3DBLEND_INVSRCCOLOR2:
         //	return ;
     default:
         VERIFY(!"ConvertBlendArg can't convert argument!");
@@ -164,12 +164,8 @@ GLint ConvertTextureAddressMode(u32 Mode)
     case D3DTADDRESS_CLAMP:
         return (GLint)GL_CLAMP_TO_EDGE;
     case D3DTADDRESS_BORDER:
-#ifdef XR_PLATFORM_WEB
-        return (GLint)GL_CLAMP_TO_EDGE; // no border mode in GLES 3.0
-#else
         return (GLint)GL_CLAMP_TO_BORDER;
-#endif
-        //case D3DTADDRESS_MIRRORONCE:
+        // case D3DTADDRESS_MIRRORONCE:
         //	return ;
     default:
         VERIFY(!"ConvertTextureAddressMode can't convert argument!");

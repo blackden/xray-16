@@ -4,12 +4,10 @@
 #include "xrCore/Threading/Lock.hpp"
 #include "xrCore/Threading/ScopeLock.hpp"
 
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K) || defined(XR_ARCHITECTURE_PPC64)
+#if defined(XR_ARCHITECTURE_X64)
 #include <xmmintrin.h>
-#elif defined(XR_ARCHITECTURE_ARM) || defined(XR_ARCHITECTURE_ARM64)
+#elif defined(XR_ARCHITECTURE_ARM64)
 #include "sse2neon/sse2neon.h"
-#elif defined(XR_ARCHITECTURE_RISCV)
-#include "sse2rvv/sse2rvv.h"
 #else
 #error Add your platform here
 #endif
@@ -36,7 +34,10 @@ struct alignas(16) ray_t
     vec_t fwd_dir;
 };
 
-ICF u32& uf(float& x) { return (u32&)x; }
+ICF u32& uf(float& x)
+{
+    return (u32&)x;
+}
 ICF bool isect_fpu(const Fvector& min, const Fvector& max, const ray_t& ray, Fvector& coord)
 {
     Fvector MaxT;
@@ -151,8 +152,8 @@ ICF bool isect_fpu(const Fvector& min, const Fvector& max, const ray_t& ray, Fve
 #define muxhps(low, high) _mm_movehl_ps((low), (high)) // low{a,b,c,d}|high{e,f,g,h} = {c,d,g,h}
 
 static constexpr auto flt_plus_inf = std::numeric_limits<float>::infinity();
-alignas(16) static constexpr float ps_cst_plus_inf[4] = { flt_plus_inf, flt_plus_inf, flt_plus_inf, flt_plus_inf },
-                                   ps_cst_minus_inf[4] = { -flt_plus_inf, -flt_plus_inf, -flt_plus_inf, -flt_plus_inf };
+alignas(16) static constexpr float ps_cst_plus_inf[4] = {flt_plus_inf, flt_plus_inf, flt_plus_inf, flt_plus_inf},
+                                   ps_cst_minus_inf[4] = {-flt_plus_inf, -flt_plus_inf, -flt_plus_inf, -flt_plus_inf};
 
 ICF bool isect_sse(const aabb_t& box, const ray_t& ray, float& dist)
 {
@@ -210,8 +211,7 @@ ICF bool isect_sse(const aabb_t& box, const ray_t& ray, float& dist)
 #undef rotatelps
 #undef muxhps
 
-template <bool b_use_sse, bool b_first, bool b_nearest>
-class alignas(16) ray_walker
+template <bool b_use_sse, bool b_first, bool b_nearest> class alignas(16) ray_walker
 {
 public:
     ray_t ray;
@@ -318,8 +318,12 @@ public:
                 {
                     switch (result)
                     {
-                    case Fsphere::rpOriginInside: range = afT[0] < range ? afT[0] : range; break;
-                    case Fsphere::rpOriginOutside: range = afT[0]; break;
+                    case Fsphere::rpOriginInside:
+                        range = afT[0] < range ? afT[0] : range;
+                        break;
+                    case Fsphere::rpOriginOutside:
+                        range = afT[0];
+                        break;
                     }
                     range2 = range * range;
                 }
@@ -348,8 +352,8 @@ public:
 };
 } // namespace Spatial
 
-void ISpatial_DB::q_ray(
-    xr_vector<ISpatial*>& R, u32 _o, u32 _mask_and, const Fvector& _start, const Fvector& _dir, float _range)
+void ISpatial_DB::q_ray(xr_vector<ISpatial*>& R, u32 _o, u32 _mask_and, const Fvector& _start, const Fvector& _dir,
+                        float _range)
 {
     using namespace Spatial;
 

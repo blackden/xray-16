@@ -4,28 +4,22 @@
 #include "xrGame/xrGame.h"
 #include "Include/xrRender/xrRender.h"
 
-#if !defined(XR_PLATFORM_WINDOWS)
 #include <unistd.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <getopt.h>
-#endif
 
 // Always request high performance GPU
 extern "C"
 {
-// https://docs.nvidia.com/gameworks/content/technologies/desktop/optimus.htm
-XR_EXPORT u32 NvOptimusEnablement = 0x00000001; // NVIDIA Optimus
+    // https://docs.nvidia.com/gameworks/content/technologies/desktop/optimus.htm
+    XR_EXPORT u32 NvOptimusEnablement = 0x00000001; // NVIDIA Optimus
 
-// https://gpuopen.com/amdpowerxpressrequesthighperformance/
-XR_EXPORT u32 AmdPowerXpressRequestHighPerformance = 0x00000001; // PowerXpress or Hybrid Graphics
+    // https://gpuopen.com/amdpowerxpressrequesthighperformance/
+    XR_EXPORT u32 AmdPowerXpressRequestHighPerformance = 0x00000001; // PowerXpress or Hybrid Graphics
 }
 
-std::array<RendererModule*, 2> s_render_modules =
-{
-#ifdef XR_PLATFORM_WINDOWS
-    xray::render::render_r4::GetRendererModule(),
-#endif
+std::array<RendererModule*, 1> s_render_modules = {
     xray::render::render_gl::GetRendererModule(),
 };
 
@@ -48,37 +42,12 @@ int entry_point(pcstr commandLine)
     tracy_raii raii;
     auto* game = strstr(commandLine, "-nogame") ? nullptr : &xrGame;
 
-    CApplication app{ commandLine, game, s_render_modules };
+    CApplication app{commandLine, game, s_render_modules};
 
     return app.Run();
 }
 
-#if defined(XR_PLATFORM_WINDOWS)
-int StackoverflowFilter(const int exceptionCode)
-{
-    if (exceptionCode == EXCEPTION_STACK_OVERFLOW)
-        return EXCEPTION_EXECUTE_HANDLER;
-    return EXCEPTION_CONTINUE_SEARCH;
-}
-
-int APIENTRY WinMain(HINSTANCE inst, HINSTANCE prevInst, char* commandLine, int cmdShow)
-{
-    int result = 0;
-    // BugTrap can't handle stack overflow exception, so handle it here
-    __try
-    {
-        result = entry_point(commandLine);
-    }
-    __except (StackoverflowFilter(GetExceptionCode()))
-    {
-        _resetstkoflw();
-        FATAL("stack overflow");
-    }
-
-    return result;
-}
-#else
-int main(int argc, char *argv[])
+int main(int argc, char* argv[])
 {
     int result = EXIT_FAILURE;
 
@@ -86,16 +55,16 @@ int main(int argc, char *argv[])
     {
         char* commandLine = nullptr;
         int i;
-        if(argc > 1)
+        if (argc > 1)
         {
             size_t sum = 1;
-            for(i = 1; i < argc; ++i)
+            for (i = 1; i < argc; ++i)
                 sum += strlen(argv[i]) + 1;
 
             commandLine = (char*)xr_malloc(sum);
             ZeroMemory(commandLine, sum);
 
-            for(i = 1; i < argc; ++i)
+            for (i = 1; i < argc; ++i)
             {
                 strcat(commandLine, argv[i]);
                 strcat(commandLine, " ");
@@ -123,9 +92,8 @@ int main(int argc, char *argv[])
     }
     catch (...)
     {
-    // this executes if f() throws std::string or int or any other unrelated type
+        // this executes if f() throws std::string or int or any other unrelated type
     }
 
     return result;
 }
-#endif

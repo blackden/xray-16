@@ -2,10 +2,6 @@
 #pragma hdrstop
 #include "DetailModel.h"
 
-#if !defined(_EDITOR) && defined(USE_DX11)
-#include "xrstripify.h"
-#endif
-
 namespace xray::render::RENDER_NAMESPACE
 {
 CDetail::~CDetail() {}
@@ -118,37 +114,6 @@ void CDetail::Load(IReader* S)
     for (u32 i = 0; i < number_vertices; i++)
         bv_bb.modify(vertices[i].P);
     bv_bb.getsphere(bv_sphere.P, bv_sphere.R);
-
-#if !defined(_EDITOR) && defined(USE_DX11)
-    Optimize();
-#endif
 }
 
-#if !defined(_EDITOR) && defined(USE_DX11)
-void CDetail::Optimize()
-{
-    xr_vector<u16> vec_indices, vec_permute;
-    const int cache = HW.Caps.geometry.dwVertexCache;
-
-    // Stripify
-    vec_indices.assign(indices, indices + number_indices);
-    vec_permute.resize(number_vertices);
-    int vt_old = xrSimulate(vec_indices, cache);
-    xrStripify(vec_indices, vec_permute, cache, 0);
-    int vt_new = xrSimulate(vec_indices, cache);
-    if (vt_new < vt_old)
-    {
-        // Msg					("* DM: %d verts, %d indices, VT: %d/%d",number_vertices,number_indices,vt_old,vt_new);
-
-        // Copy faces
-        CopyMemory(indices, &*vec_indices.begin(), vec_indices.size() * sizeof(u16));
-
-        // Permute vertices
-        xr_vector<fvfVertexIn> verts;
-        verts.assign(vertices, vertices + number_vertices);
-        for (u32 i = 0; i < verts.size(); i++)
-            vertices[i] = verts[vec_permute[i]];
-    }
-}
-#endif
 } // namespace xray::render::RENDER_NAMESPACE

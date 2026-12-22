@@ -5,17 +5,9 @@
 #include "stdafx.h"
 #pragma hdrstop // huh?
 
-#if defined(XR_PLATFORM_WINDOWS)
-#include <direct.h>
-#include <sys/stat.h>
-#include <sys/utime.h>
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
 #include <SDL.h>
-#if defined(XR_PLATFORM_ANDROID)
-#include <dirent.h>
-#else
 #include <glob.h>
-#endif
 #endif
 
 #include "FS_internal.h"
@@ -36,7 +28,7 @@ static constexpr pcstr FSLTX = "fs.ltx"
 static constexpr pcstr FSLTX = "fsgame.ltx";
 #endif
 
-struct _open_file
+    struct _open_file
 {
     union
     {
@@ -47,19 +39,16 @@ struct _open_file
     u32 _used;
 };
 
-template <typename T>
-struct eq_pointer;
+template <typename T> struct eq_pointer;
 
-template <>
-struct eq_pointer<IReader>
+template <> struct eq_pointer<IReader>
 {
     IReader* _val;
     eq_pointer(IReader* p) : _val(p) {}
     bool operator()(_open_file& itm) const { return _val == itm._reader; }
 };
 
-template <>
-struct eq_pointer<CStreamReader>
+template <> struct eq_pointer<CStreamReader>
 {
     CStreamReader* _val;
     eq_pointer(CStreamReader* p) : _val(p) {}
@@ -103,10 +92,15 @@ _open_file& find_free_item(const shared_str& _fname)
     return *it;
 }
 
-void setup_reader(CStreamReader* _r, _open_file& _of) { _of._stream_reader = _r; }
-void setup_reader(IReader* _r, _open_file& _of) { _of._reader = _r; }
-template <typename T>
-void _register_open_file(T* _r, pcstr _fname)
+void setup_reader(CStreamReader* _r, _open_file& _of)
+{
+    _of._stream_reader = _r;
+}
+void setup_reader(IReader* _r, _open_file& _of)
+{
+    _of._reader = _r;
+}
+template <typename T> void _register_open_file(T* _r, pcstr _fname)
 {
     Lock _lock;
     _lock.Enter();
@@ -121,8 +115,7 @@ void _register_open_file(T* _r, pcstr _fname)
     _lock.Leave();
 }
 
-template <typename T>
-void _unregister_open_file(T* _r)
+template <typename T> void _unregister_open_file(T* _r)
 {
     Lock _lock;
     _lock.Enter();
@@ -157,25 +150,21 @@ XRCORE_API void _dump_open_files(int mode)
     Log("----total count = ", g_open_files.size());
 }
 
-CLocatorAPI::CLocatorAPI() :
+CLocatorAPI::CLocatorAPI()
+    :
 #ifdef CONFIG_PROFILE_LOCKS
-    m_auth_lock(xr_new<Lock>(MUTEX_PROFILE_ID(CLocatorAPI::m_auth_lock)))
+      m_auth_lock(xr_new<Lock>(MUTEX_PROFILE_ID(CLocatorAPI::m_auth_lock)))
 #else
-    m_auth_lock(xr_new<Lock>())
+      m_auth_lock(xr_new<Lock>())
 #endif // CONFIG_PROFILE_LOCKS
 {
     m_Flags.zero();
-#if defined(XR_PLATFORM_WINDOWS)
-    // get page size
-    SYSTEM_INFO sys_inf;
-    GetSystemInfo(&sys_inf);
-    dwAllocGranularity = sys_inf.dwAllocationGranularity;
-#elif defined(XR_PLATFORM_APPLE)
+#if defined(XR_PLATFORM_APPLE)
     dwAllocGranularity = getpagesize();
 #elif defined(XR_PLATFORM_POSIX)
     dwAllocGranularity = sysconf(_SC_PAGE_SIZE);
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
     m_iLockRescan = 0;
 }
@@ -194,8 +183,8 @@ const CLocatorAPI::file* CLocatorAPI::RegisterExternal(pcstr name)
     return Register(name, size_t(-1), 0, 0, buffer.st_size, buffer.st_size, u32(buffer.st_mtime));
 }
 
-const CLocatorAPI::file* CLocatorAPI::Register(
-    pcstr name, size_t vfs, u32 crc, u32 ptr, u32 size_real, u32 size_compressed, u32 modif)
+const CLocatorAPI::file* CLocatorAPI::Register(pcstr name, size_t vfs, u32 crc, u32 ptr, u32 size_real,
+                                               u32 size_compressed, u32 modif)
 {
     ZoneScoped;
 
@@ -204,7 +193,7 @@ const CLocatorAPI::file* CLocatorAPI::Register(
     xr_fs_strlwr(temp_file_name);
 
     restore_path_separators(temp_file_name);
-    //Msg("Register[%d] [%s]",vfs,temp_file_name);
+    // Msg("Register[%d] [%s]",vfs,temp_file_name);
 
     // Register file
     file desc;
@@ -257,8 +246,8 @@ const CLocatorAPI::file* CLocatorAPI::Register(
             std::pair<files_it, bool> I2 = m_files.insert(desc);
 
             cpcstr failureDescription = "Failed to register file in filesystem.\n"
-                "First argument is the file we tried to insert, "
-                "second is the file that prevented the insertion.";
+                                        "First argument is the file we tried to insert, "
+                                        "second is the file that prevented the insertion.";
             R_ASSERT4(I2.second, failureDescription, path, I2.first->name);
         }
         xr_strcpy(temp, sizeof temp, folder);
@@ -268,69 +257,7 @@ const CLocatorAPI::file* CLocatorAPI::Register(
     return &*result;
 }
 
-#if defined(XR_PLATFORM_WINDOWS)
-IReader* open_chunk(void* ptr, u32 ID, pcstr archiveName, size_t archiveSize, bool shouldDecrypt = false)
-{
-    u32 dwType = INVALID_SET_FILE_POINTER;
-    size_t dwSize = 0;
-    DWORD read_byte;
-    u32 pt = SetFilePointer(ptr, 0, nullptr, FILE_BEGIN);
-    VERIFY(pt != INVALID_SET_FILE_POINTER);
-
-    while (true)
-    {
-        bool res = ReadFile(ptr, &dwType, 4, &read_byte, nullptr);
-
-        if (read_byte == 0)
-            return nullptr;
-        //. VERIFY(res&&(read_byte==4));
-
-        u32 tempSize = 0;
-        res = ReadFile(ptr, &tempSize, 4, &read_byte, nullptr);
-        dwSize = tempSize;
-
-        if (read_byte == 0)
-            return nullptr;
-        //. VERIFY(res&&(read_byte==4));
-
-        if ((dwType & ~CFS_CompressMark) == ID)
-        {
-            u8* src_data = xr_alloc<u8>(dwSize);
-            res = ReadFile(ptr, src_data, dwSize, &read_byte, nullptr);
-
-            VERIFY(res && (read_byte == dwSize));
-            if (dwType & CFS_CompressMark)
-            {
-                u8* dest = nullptr;
-                size_t dest_sz = 0;
-
-                if (shouldDecrypt) // Try WW key first
-                    g_trivial_encryptor.decode(src_data, dwSize, src_data);
-
-                bool result = _decompressLZ(&dest, &dest_sz, src_data, dwSize, archiveSize);
-
-                if (!result && shouldDecrypt)
-                {
-                    // Let's try to decode with RU key
-                    g_trivial_encryptor.encode(src_data, dwSize, src_data); // rollback
-                    g_trivial_encryptor.decode(src_data, dwSize, src_data, trivial_encryptor::key_flag::russian);
-                    result = _decompressLZ(&dest, &dest_sz, src_data, dwSize, archiveSize);
-                }
-                R_ASSERT3(result, "Can't decompress archive", archiveName);
-
-                xr_free(src_data);
-                return xr_new<CTempReader>(dest, dest_sz, 0);
-            }
-            return xr_new<CTempReader>(src_data, dwSize, 0);
-        }
-
-        pt = SetFilePointer(ptr, dwSize, nullptr, FILE_CURRENT);
-        if (pt == INVALID_SET_FILE_POINTER)
-            return nullptr;
-    }
-    return nullptr;
-};
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
 IReader* open_chunk(int fd, u32 ID, pcstr archiveName, size_t archiveSize, bool shouldDecrypt = false)
 {
     u32 dwType;
@@ -384,13 +311,13 @@ IReader* open_chunk(int fd, u32 ID, pcstr archiveName, size_t archiveSize, bool 
             return xr_new<CTempReader>(src_data, dwSize, 0);
         }
 
-        if(-1 == ::lseek(fd, dwSize, SEEK_CUR))
+        if (-1 == ::lseek(fd, dwSize, SEEK_CUR))
             return nullptr;
     }
     return nullptr;
 };
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
 
 void CLocatorAPI::LoadArchive(archive& A, pcstr entrypoint)
@@ -461,7 +388,7 @@ void CLocatorAPI::LoadArchive(archive& A, pcstr entrypoint)
 
     while (!hdr->eof())
     {
-        archive_file_header header{ *hdr };
+        archive_file_header header{*hdr};
 
         string_path full;
         strconcat(full, fs_entry_point, header.name);
@@ -473,18 +400,7 @@ void CLocatorAPI::LoadArchive(archive& A, pcstr entrypoint)
 void CLocatorAPI::archive::open()
 {
     struct stat file_info;
-#if defined(XR_PLATFORM_WINDOWS)
-    // Open the file
-    if (hSrcFile && hSrcMap)
-        return;
-
-    hSrcFile = CreateFile(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
-    R_ASSERT(hSrcFile != INVALID_HANDLE_VALUE);
-    hSrcMap = CreateFileMapping(hSrcFile, nullptr, PAGE_READONLY, 0, 0, nullptr);
-    R_ASSERT(hSrcMap != INVALID_HANDLE_VALUE);
-    stat(path.c_str(), &file_info);
-    modif = file_info.st_mtime;
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
     // Open the file
     if (hSrcFile)
         return;
@@ -494,14 +410,14 @@ void CLocatorAPI::archive::open()
     hSrcFile = ::open(conv_path, O_RDONLY, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
     R_ASSERT(hSrcFile != -1);
     stat(conv_path, &file_info);
-#   ifdef XR_PLATFORM_APPLE
+#ifdef XR_PLATFORM_APPLE
     modif = file_info.st_mtimespec.tv_sec;
-#   else
+#else
     modif = file_info.st_mtim.tv_sec;
-#   endif
+#endif
     xr_free(conv_path);
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
     size = file_info.st_size;
     R_ASSERT(size > 0);
@@ -509,16 +425,11 @@ void CLocatorAPI::archive::open()
 
 void CLocatorAPI::archive::close()
 {
-#if defined(XR_PLATFORM_WINDOWS)
-    CloseHandle(hSrcMap);
-    hSrcMap = nullptr;
-    CloseHandle(hSrcFile);
-    hSrcFile = nullptr;
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
     ::close(hSrcFile);
     hSrcFile = -1;
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
 }
 
@@ -609,13 +520,10 @@ void CLocatorAPI::ProcessOne(pcstr path, const _finddata_t& entry)
     ZoneScoped;
 
     string_path N;
-#if defined(XR_PLATFORM_WINDOWS)
-    xr_strcpy(N, sizeof N, path);
-    xr_strcat(N, entry.name);
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
     xr_strcpy(N, sizeof N, entry.name);
 #else
-#   error Specify code path for your platform
+#error Specify code path for your platform
 #endif
     xr_fs_strlwr(N);
 
@@ -655,17 +563,7 @@ void CLocatorAPI::ProcessOne(pcstr path, const _finddata_t& entry)
 
 bool ignore_path(pcstr _path)
 {
-#if defined(XR_PLATFORM_WINDOWS)
-    HANDLE h = CreateFile(_path, 0, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_READONLY | FILE_FLAG_NO_BUFFERING, nullptr);
-
-    if (h != INVALID_HANDLE_VALUE)
-    {
-        CloseHandle(h);
-        return false;
-    }
-    else
-        return true;
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
     pstr conv_path = xr_strdup(_path);
     convert_path_separators(conv_path);
     int h = ::open(conv_path, O_RDONLY | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
@@ -678,7 +576,7 @@ bool ignore_path(pcstr _path)
     else
         return true;
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
 }
 
@@ -686,7 +584,7 @@ bool CLocatorAPI::Recurse(pcstr path)
 {
     ZoneScoped;
 
-    string_path scanPath = { 0 };
+    string_path scanPath = {0};
     xr_strcpy(scanPath, sizeof scanPath, path);
     xr_strcat(scanPath, ".xrignore");
     struct stat buffer;
@@ -696,44 +594,18 @@ bool CLocatorAPI::Recurse(pcstr path)
     xr_strcat(scanPath, "*");
     _finddata_t findData;
     convert_path_separators(scanPath);
-#ifdef XR_PLATFORM_WINDOWS
-    intptr_t handle = _findfirst(scanPath, &findData);
-    if (handle == -1)
-        return false;
-#elif defined(XR_PLATFORM_ANDROID)
-    xr_vector<xr_string> entries;
-    const size_t scanLength = xr_strlen(scanPath);
-    if (scanLength > 0 && scanPath[scanLength - 1] == '*')
-        scanPath[scanLength - 1] = '\0';
-
-    DIR* directory = opendir(scanPath[0] ? scanPath : ".");
-    if (!directory)
-        return false;
-
-    while (const dirent* entry = readdir(directory))
-    {
-        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) continue;
-        xr_string fullPath(scanPath);
-        if (!fullPath.empty() && fullPath.back() != '/')
-            fullPath += '/';
-        fullPath += entry->d_name;
-        entries.emplace_back(std::move(fullPath));
-    }
-    closedir(directory);
-
-    intptr_t handle = static_cast<intptr_t>(entries.size()) - 1;
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
     glob_t globbuf;
 
     globbuf.gl_offs = 256;
     int result = glob(scanPath, GLOB_NOSORT, NULL, &globbuf);
 
-    if(0 != result)
+    if (0 != result)
         return false;
 
     intptr_t handle = globbuf.gl_pathc - 1;
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
 
     rec_files.reserve(256);
@@ -741,64 +613,45 @@ bool CLocatorAPI::Recurse(pcstr path)
     intptr_t done = handle;
     while (done != -1)
     {
-#if defined(XR_PLATFORM_WINDOWS)
-        // do nothing
-#elif defined(XR_PLATFORM_ANDROID)
-        xr_strcpy(findData.name, entries[handle - done].c_str());
-        struct stat fi{};
-        if (stat(findData.name, &fi) != 0)
-        {
-            --done;
-            continue;
-        }
-        findData.size = fi.st_size;
-        findData.time_access = fi.st_atim.tv_sec;
-        findData.time_create = fi.st_ctim.tv_sec;
-        findData.time_write = fi.st_mtim.tv_sec;
-        switch (fi.st_mode & S_IFMT)
-        {
-        case S_IFDIR: findData.attrib = _A_SUBDIR; break;
-        case S_IFREG: findData.attrib = 0;         break; // File
-        default:      findData.attrib = _A_HIDDEN; break; // Skip
-        }
-        restore_path_separators(findData.name);
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
         xr_strcpy(findData.name, globbuf.gl_pathv[handle - done]);
         struct stat fi;
         stat(findData.name, &fi);
         findData.size = fi.st_size;
-#   ifdef XR_PLATFORM_APPLE
+#ifdef XR_PLATFORM_APPLE
         findData.time_access = fi.st_atimespec.tv_sec;
         findData.time_create = fi.st_ctimespec.tv_sec;
         findData.time_write = fi.st_mtimespec.tv_sec;
-#   else
+#else
         findData.time_access = fi.st_atim.tv_sec;
         findData.time_create = fi.st_ctim.tv_sec;
         findData.time_write = fi.st_mtim.tv_sec;
-#   endif
+#endif
         switch (fi.st_mode & S_IFMT)
         {
-        case S_IFDIR: findData.attrib = _A_SUBDIR; break;
-        case S_IFREG: findData.attrib = 0;         break; // File
-        default:      findData.attrib = _A_HIDDEN; break; // Skip
+        case S_IFDIR:
+            findData.attrib = _A_SUBDIR;
+            break;
+        case S_IFREG:
+            findData.attrib = 0;
+            break; // File
+        default:
+            findData.attrib = _A_HIDDEN;
+            break; // Skip
         }
         restore_path_separators(findData.name);
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
         string1024 fullPath;
         bool ignore = false;
         if (m_Flags.test(flNeedCheck))
         {
-#ifdef XR_PLATFORM_WINDOWS
-            xr_strcpy(fullPath, sizeof fullPath, path);
-            xr_strcat(fullPath, findData.name);
-            ignore = ignore_name(findData.name) || ignore_path(fullPath);
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
             xr_strcpy(fullPath, sizeof fullPath, findData.name); // glob return full path to file
             ignore = ignore_name(findData.name);
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
         }
         else
@@ -807,34 +660,24 @@ bool CLocatorAPI::Recurse(pcstr path)
         }
         if (!ignore)
             rec_files.push_back(findData);
-#ifdef XR_PLATFORM_WINDOWS
-        done = _findnext(handle, &findData);
-#elif defined(XR_PLATFORM_ANDROID)
-        done--;
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
         done--;
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
     }
-#ifdef XR_PLATFORM_WINDOWS
-    _findclose(handle);
-#elif defined(XR_PLATFORM_ANDROID)
-    // The directory stream is closed immediately after collecting its entries.
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
     globfree(&globbuf);
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
     size_t newSize = rec_files.size();
     if (newSize > oldSize)
     {
-        std::sort(rec_files.begin() + oldSize, rec_files.end(), [](const _finddata_t& x, const _finddata_t& y)
-        {
-            return xr_strcmp(x.name, y.name) < 0;
-        });
+        std::sort(rec_files.begin() + oldSize, rec_files.end(),
+                  [](const _finddata_t& x, const _finddata_t& y) { return xr_strcmp(x.name, y.name) < 0; });
         for (size_t i = oldSize; i < newSize; i++) // Don't replace this with range-based for!
-            ProcessOne(path, rec_files[i]); // only index-based for can work correctly here
+            ProcessOne(path, rec_files[i]);        // only index-based for can work correctly here
         rec_files.erase(rec_files.begin() + oldSize, rec_files.end());
     }
     // insert self
@@ -869,14 +712,12 @@ void CLocatorAPI::setup_fs_path(pcstr fs_name)
 
     string_path full_current_directory;
 
-#if defined(XR_PLATFORM_WINDOWS)
-    _fullpath(full_current_directory, fs_path, sizeof full_current_directory);
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
     if (SDL_strlen(fs_path) != 0)
     {
-        char *tmp_path = realpath(fs_path, NULL);
+        char* tmp_path = realpath(fs_path, NULL);
         CHECK_OR_EXIT(tmp_path && tmp_path[0],
-            make_string("Cannot get realpath for \"%s\": %s", fs_path, strerror(errno)));
+                      make_string("Cannot get realpath for \"%s\": %s", fs_path, strerror(errno)));
         SDL_strlcpy(full_current_directory, tmp_path, sizeof full_current_directory);
         free(tmp_path);
     }
@@ -895,9 +736,11 @@ void CLocatorAPI::setup_fs_path(pcstr fs_name)
             else
                 pref_path = SDL_GetPrefPath("GSC Game World", "S.T.A.L.K.E.R. - Call of Pripyat");
 
-            /* A final decision must be made regarding the changed resources. Since only OpenGL shaders remain mandatory for Linux for the entire trilogy,
-             * I propose adding shaders from <CMAKE_INSTALL_FULL_DATAROOTDIR>/openxray/gamedata/shaders so that we remove unnecessary questions from users who want to start
-             * the game using resources not from the proposed ~/.local/share/GSC Game World/Game in this case, this section of code can be safely removed */
+            /* A final decision must be made regarding the changed resources. Since only OpenGL shaders remain mandatory
+             * for Linux for the entire trilogy, I propose adding shaders from
+             * <CMAKE_INSTALL_FULL_DATAROOTDIR>/openxray/gamedata/shaders so that we remove unnecessary questions from
+             * users who want to start the game using resources not from the proposed ~/.local/share/GSC Game World/Game
+             * in this case, this section of code can be safely removed */
             chdir(pref_path);
             static constexpr pcstr install_dir = CMAKE_INSTALL_FULL_DATAROOTDIR;
             string_path tmp, tmp_link;
@@ -905,10 +748,12 @@ void CLocatorAPI::setup_fs_path(pcstr fs_name)
             struct stat statbuf;
             ZeroMemory(&statbuf, sizeof(statbuf));
             /* First check if following symlinks returns success.
-             * If it doesn't, additionally check if not following symlinks is successful (catches symlink itself being broken),
+             * If it doesn't, additionally check if not following symlinks is successful (catches symlink itself being
+             * broken),
              * -> delete the symlink if it is broken.
              * Then, make a new symlink to our resources.
-             * TODO This doesn't account for other stat errors (EACCES, ENAMETOOLONG, ENOENT caused by missing path component) */
+             * TODO This doesn't account for other stat errors (EACCES, ENAMETOOLONG, ENOENT caused by missing path
+             * component) */
             int res = stat(tmp, &statbuf);
             if (res != 0)
             {
@@ -942,7 +787,7 @@ void CLocatorAPI::setup_fs_path(pcstr fs_name)
         }
     }
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
 
     FS_Path* path = xr_new<FS_Path>(full_current_directory, "", "", "", 0);
@@ -969,7 +814,7 @@ IReader* CLocatorAPI::setup_fs_ltx(pcstr fs_name)
     int file_handle;
     size_t file_size;
     CHECK_OR_EXIT(file_handle_internal(fs_file_name, file_size, file_handle),
-        make_string("Cannot open file \"%s\".\nCheck your working folder.", fs_file_name));
+                  make_string("Cannot open file \"%s\".\nCheck your working folder.", fs_file_name));
 
     void* buffer = FileDownload(fs_file_name, file_handle, file_size);
     IReader* result = xr_new<CTempReader>(buffer, file_size, 0);
@@ -1063,7 +908,8 @@ void CLocatorAPI::_initialize(u32 flags, pcstr target_folder, pcstr fs_name)
 
             auto p_it = m_paths.find(root);
 
-            FS_Path* P = xr_new<FS_Path>(p_it != m_paths.end() ? p_it->second->m_Path : root, lp_add, lp_def, lp_capt, fl);
+            FS_Path* P =
+                xr_new<FS_Path>(p_it != m_paths.end() ? p_it->second->m_Path : root, lp_add, lp_def, lp_capt, fl);
             bNoRecurse = !(fl & FS_Path::flRecurse);
             Recurse(P->m_Path);
             auto I = m_paths.emplace(xr_strdup(id), P);
@@ -1071,9 +917,8 @@ void CLocatorAPI::_initialize(u32 flags, pcstr target_folder, pcstr fs_name)
             m_Flags.set(flCacheFiles, false);
 #endif // DEBUG
 
-            CHECK_OR_EXIT(I.second,
-                "The file 'fsgame.ltx' is corrupted (it contains duplicated lines).\n"
-                "Please reinstall the game or fix the problem manually.");
+            CHECK_OR_EXIT(I.second, "The file 'fsgame.ltx' is corrupted (it contains duplicated lines).\n"
+                                    "Please reinstall the game or fix the problem manually.");
         }
         r_close(pFSltx);
         R_ASSERT(path_exist("$app_data_root$"));
@@ -1174,8 +1019,7 @@ FileStatus CLocatorAPI::exist(string_path& fn, pcstr path, pcstr name, FSType fs
     return exist(fn, fsType);
 }
 
-FileStatus CLocatorAPI::exist(
-    string_path& fn, pcstr path, pcstr name, pcstr ext, FSType fsType /*= FSType::Virtual*/)
+FileStatus CLocatorAPI::exist(string_path& fn, pcstr path, pcstr name, pcstr ext, FSType fsType /*= FSType::Virtual*/)
 {
     string_path nm;
     strconcat(sizeof nm, nm, name, ext);
@@ -1427,7 +1271,8 @@ void CLocatorAPI::file_from_cache_impl(CStreamReader*& R, pstr fname, const file
     R = r;
 }
 
-template <typename T> void CLocatorAPI::file_from_cache(T*& R, pstr fname, const size_t& fname_size, const file& desc, pcstr& source_name)
+template <typename T>
+void CLocatorAPI::file_from_cache(T*& R, pstr fname, const size_t& fname_size, const file& desc, pcstr& source_name)
 {
 #ifdef DEBUG
     if (m_Flags.is(flCacheFiles))
@@ -1449,14 +1294,11 @@ void CLocatorAPI::file_from_archive(IReader*& R, pcstr fname, const file& desc)
     if (end > A.size)
         end = A.size;
     const size_t sz = end - start;
-#if defined(XR_PLATFORM_WINDOWS)
-    u8* ptr = (u8*)MapViewOfFile(A.hSrcMap, FILE_MAP_READ, 0, start, sz);
-    VERIFY3(ptr, "cannot create file mapping on file", fname);
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
     u8* ptr = (u8*)::mmap(NULL, sz, PROT_READ, MAP_SHARED, A.hSrcFile, start);
     VERIFY3(ptr && ptr != MAP_FAILED, "cannot create file mapping on file", fname);
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
 
     string1024 temp;
@@ -1477,12 +1319,10 @@ void CLocatorAPI::file_from_archive(IReader*& R, pcstr fname, const file& desc)
     u8* dest = xr_alloc<u8>(desc.size_real);
     rtc_decompress(dest, desc.size_real, ptr + ptr_offs, desc.size_compressed);
     R = xr_new<CTempReader>(dest, desc.size_real, 0);
-#if defined(XR_PLATFORM_WINDOWS)
-    UnmapViewOfFile(ptr);
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
     ::munmap(ptr, sz);
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
 
 #ifdef FS_DEBUG
@@ -1493,20 +1333,22 @@ void CLocatorAPI::file_from_archive(IReader*& R, pcstr fname, const file& desc)
 void CLocatorAPI::file_from_archive(CStreamReader*& R, pcstr fname, const file& desc)
 {
     archive& A = m_archives[desc.vfs];
-    R_ASSERT2(desc.size_compressed == desc.size_real,
+    R_ASSERT2(
+        desc.size_compressed == desc.size_real,
         make_string("cannot use stream reading for compressed data %s, do not compress data to be streamed", fname));
 
     R = xr_new<CStreamReader>();
-#if defined(XR_PLATFORM_WINDOWS)
-    R->construct(A.hSrcMap, desc.ptr, desc.size_compressed, A.size, BIG_FILE_READER_WINDOW_SIZE);
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
     R->construct(A.hSrcFile, desc.ptr, desc.size_compressed, A.size, BIG_FILE_READER_WINDOW_SIZE);
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
 }
 
-void CLocatorAPI::copy_file_to_build(IWriter* W, IReader* r) { W->w(r->pointer(), r->length()); }
+void CLocatorAPI::copy_file_to_build(IWriter* W, IReader* r)
+{
+    W->w(r->pointer(), r->length());
+}
 void CLocatorAPI::copy_file_to_build(IWriter* W, CStreamReader* r)
 {
     const size_t buffer_size = r->length();
@@ -1517,8 +1359,7 @@ void CLocatorAPI::copy_file_to_build(IWriter* W, CStreamReader* r)
     r->seek(0);
 }
 
-template <typename T>
-void CLocatorAPI::copy_file_to_build(T*& r, pcstr source_name)
+template <typename T> void CLocatorAPI::copy_file_to_build(T*& r, pcstr source_name)
 {
     string_path cpy_name;
     string_path e_cpy_name;
@@ -1624,8 +1465,7 @@ bool CLocatorAPI::check_for_file(pcstr path, pcstr _fname, string_path& fname, c
     return true;
 }
 
-template <typename T>
-T* CLocatorAPI::r_open_impl(pcstr path, pcstr _fname)
+template <typename T> T* CLocatorAPI::r_open_impl(pcstr path, pcstr _fname)
 {
     T* R = nullptr;
     string_path fname;
@@ -1652,8 +1492,14 @@ T* CLocatorAPI::r_open_impl(pcstr path, pcstr _fname)
     return (R);
 }
 
-CStreamReader* CLocatorAPI::rs_open(pcstr path, pcstr _fname) { return r_open_impl<CStreamReader>(path, _fname); }
-IReader* CLocatorAPI::r_open(pcstr path, pcstr _fname) { return r_open_impl<IReader>(path, _fname); }
+CStreamReader* CLocatorAPI::rs_open(pcstr path, pcstr _fname)
+{
+    return r_open_impl<CStreamReader>(path, _fname);
+}
+IReader* CLocatorAPI::r_open(pcstr path, pcstr _fname)
+{
+    return r_open_impl<IReader>(path, _fname);
+}
 void CLocatorAPI::r_close(IReader*& fs)
 {
     if (m_Flags.test(flDumpFileActivity))
@@ -1714,16 +1560,12 @@ void CLocatorAPI::w_close(IWriter*& S)
 
         if (bReg)
         {
-#if defined(XR_PLATFORM_WINDOWS)
-            struct _stat st;
-            _stat(fname, &st);
-            Register(fname, VFS_STANDARD_FILE, 0, 0, st.st_size, st.st_size, (u32)st.st_mtime);
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
             struct stat st;
             ::stat(fname, &st);
             Register(fname, VFS_STANDARD_FILE, 0, 0, st.st_size, st.st_size, (u32)st.st_mtime);
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
         }
     }
@@ -2011,7 +1853,10 @@ void CLocatorAPI::rescan_pathes()
     }
 }
 
-void CLocatorAPI::lock_rescan() { m_iLockRescan++; }
+void CLocatorAPI::lock_rescan()
+{
+    m_iLockRescan++;
+}
 void CLocatorAPI::unlock_rescan()
 {
     m_iLockRescan--;
@@ -2091,13 +1936,9 @@ CLocatorAPI::archive_file_header::archive_file_header(IReader& reader)
     ptr = reader.r_u32();
 }
 
-CLocatorAPI::archive_file_header::archive_file_header(IWriter& writer,
-    pcstr file_name, u32 real_size, u32 compressed_size, u32 crc_sum, u32 pointer
-)
-    : size_real(real_size),
-      size_compr(compressed_size),
-      crc(crc_sum),
-      ptr(pointer)
+CLocatorAPI::archive_file_header::archive_file_header(IWriter& writer, pcstr file_name, u32 real_size,
+                                                      u32 compressed_size, u32 crc_sum, u32 pointer)
+    : size_real(real_size), size_compr(compressed_size), crc(crc_sum), ptr(pointer)
 {
     const size_t file_name_size = (xr_strlen(file_name) + 0) * sizeof(char);
     const size_t buffer_size = file_name_size + ELEMENTS_SIZE;

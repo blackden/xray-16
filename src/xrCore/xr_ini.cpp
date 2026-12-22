@@ -7,12 +7,11 @@ XRCORE_API CInifile const* pSettings = nullptr;
 XRCORE_API CInifile const* pSettingsAuth = nullptr;
 XRCORE_API CInifile const* pSettingsOpenXRay = nullptr;
 
-#if !defined(XR_PLATFORM_WINDOWS)
 #include <stdint.h>
-#define MSVCRT_EINVAL	22
-#define MSVCRT_ERANGE	34
+#define MSVCRT_EINVAL 22
+#define MSVCRT_ERANGE 34
 
-#define MSVCRT_UI64_MAX   (((uint64_t)0xffffffff << 32) | 0xffffffff)
+#define MSVCRT_UI64_MAX (((uint64_t)0xffffffff << 32) | 0xffffffff)
 
 /**
  * from wine@dlls/msvcrt/string.c
@@ -21,7 +20,7 @@ XRCORE_API CInifile const* pSettingsOpenXRay = nullptr;
  * @param readOnly
  * @return
  */
-int _cdecl _i64toa_s(int64_t value, char *str, size_t size, int radix)
+int _cdecl _i64toa_s(int64_t value, char* str, size_t size, int radix)
 {
     uint64_t val;
     unsigned int digit;
@@ -71,7 +70,7 @@ int _cdecl _i64toa_s(int64_t value, char *str, size_t size, int radix)
     if (len > size)
     {
         size_t i;
-        char *p = str;
+        char* p = str;
 
         /* Copy the temporary buffer backwards up to the available number of
          * characters. Don't copy the negative sign if present. */
@@ -93,7 +92,7 @@ int _cdecl _i64toa_s(int64_t value, char *str, size_t size, int radix)
     return 0;
 }
 
-int _cdecl _ui64toa_s(uint64_t value, char *str, size_t size, int radix)
+int _cdecl _ui64toa_s(uint64_t value, char* str, size_t size, int radix)
 {
     char buffer[65], *pos;
     int digit;
@@ -131,7 +130,7 @@ int _cdecl _ui64toa_s(uint64_t value, char *str, size_t size, int radix)
     return 0;
 }
 
-LARGE_INTEGER _cdecl _atoi64(const char *str)
+LARGE_INTEGER _cdecl _atoi64(const char* str)
 {
     ULARGE_INTEGER RunningTotal = 0;
     char bMinus = 0;
@@ -158,7 +157,7 @@ LARGE_INTEGER _cdecl _atoi64(const char *str)
     return bMinus ? -RunningTotal : RunningTotal;
 }
 
-uint64_t _cdecl _strtoui64_l(const char *nptr, char **endptr, int base, locale_t locale)
+uint64_t _cdecl _strtoui64_l(const char* nptr, char** endptr, int base, locale_t locale)
 {
     BOOL negative = FALSE;
     uint64_t ret = 0;
@@ -222,23 +221,25 @@ uint64_t _cdecl _strtoui64_l(const char *nptr, char **endptr, int base, locale_t
     }
 
     if (endptr)
-        *endptr = (char*) nptr;
+        *endptr = (char*)nptr;
 
     return negative ? -ret : ret;
 }
 
-uint64_t _cdecl _strtoui64(const char *nptr, char **endptr, int base)
+uint64_t _cdecl _strtoui64(const char* nptr, char** endptr, int base)
 {
     return _strtoui64_l(nptr, endptr, base, NULL);
 }
-#endif
 
 CInifile* CInifile::Create(pcstr fileName, bool readOnly)
 {
     return xr_new<CInifile>(fileName, readOnly);
 }
 
-void CInifile::Destroy(CInifile* ini) { xr_delete(ini); }
+void CInifile::Destroy(CInifile* ini)
+{
+    xr_delete(ini);
+}
 
 bool sect_pred(const CInifile::Sect* x, pcstr val)
 {
@@ -335,7 +336,8 @@ CInifile::CInifile(IReader* F, pcstr path, allow_include_func_t allow_include_fu
     Load(F, path, allow_include_func);
 }
 
-CInifile::CInifile(pcstr fileName, bool readOnly, bool loadAtStart, bool saveAtEnd, u32 sect_count, allow_include_func_t allow_include_func)
+CInifile::CInifile(pcstr fileName, bool readOnly, bool loadAtStart, bool saveAtEnd, u32 sect_count,
+                   allow_include_func_t allow_include_func)
 {
     if (fileName && strstr(fileName, "system"))
         Msg("-----loading %s", fileName);
@@ -381,9 +383,9 @@ static void insert_item(CInifile::Sect* tgt, const CInifile::Item& I)
     if (sect_it != tgt->Data.end() && sect_it->first.equal(I.first))
     {
         sect_it->second = I.second;
-        //#ifdef DEBUG
-        // sect_it->comment= I.comment;
-        //#endif
+        // #ifdef DEBUG
+        //  sect_it->comment= I.comment;
+        // #endif
     }
     else
         tgt->Data.insert(sect_it, I);
@@ -465,14 +467,12 @@ void CInifile::Load(IReader* F, pcstr path, allow_include_func_t allow_include_f
                     if (!allow_include_func || allow_include_func(_fn))
                     {
                         IReader* I = FS.r_open(_fn);
-#ifndef XR_PLATFORM_WINDOWS // XXX: replace with runtime check for case-sensitivity
                         if (I == nullptr)
                         {
                             xr_fs_nostrlwr(inc_name);
                             strconcat(fn, path, inc_name);
                             I = FS.r_open(fn);
                         }
-#endif
                         R_ASSERT3(I, "Can't find include file:", name);
                         Load(I, inc_path, allow_include_func);
                         FS.r_close(I);
@@ -578,8 +578,7 @@ void CInifile::Load(IReader* F, pcstr path, allow_include_func_t allow_include_f
                                 }
                             }
 
-                            if (!(xr_strlen(value_raw) + xr_strlen(str_add_raw) < sizeof value_raw)
-                                || incorrectFormat)
+                            if (!(xr_strlen(value_raw) + xr_strlen(str_add_raw) < sizeof value_raw) || incorrectFormat)
                             {
                                 Msg("! Incorrect inifile format: section[%s], variable[%s]. Odd number of quotes "
                                     "(\") found, but "
@@ -610,9 +609,9 @@ void CInifile::Load(IReader* F, pcstr path, allow_include_func_t allow_include_f
                 Item I;
                 I.first = name[0] ? name : NULL;
                 I.second = str2[0] ? str2 : NULL;
-                //#ifdef DEBUG
-                // I.comment = m_flags.test(eReadOnly)?0:comment;
-                //#endif
+                // #ifdef DEBUG
+                //  I.comment = m_flags.test(eReadOnly)?0:comment;
+                // #endif
 
                 if (m_flags.test(eReadOnly))
                 {
@@ -622,10 +621,10 @@ void CInifile::Load(IReader* F, pcstr path, allow_include_func_t allow_include_f
                 else
                 {
                     if (I.first.c_str() || I.second.c_str()
-                        //#ifdef DEBUG
-                        // || *I.comment
-                        //#endif
-                        )
+                        // #ifdef DEBUG
+                        //  || *I.comment
+                        // #endif
+                    )
                         insert_item(Current, I);
                 }
             }
@@ -659,7 +658,7 @@ void CInifile::save_as(IWriter& writer, bool bcheck) const
         if (bcheck)
         {
             xr_sprintf(temp, sizeof temp, "; %d %d %d", (*r_it)->Name._get()->dwCRC, (*r_it)->Name._get()->dwReference,
-                (*r_it)->Name._get()->dwLength);
+                       (*r_it)->Name._get()->dwLength);
             writer.w_string(temp);
         }
 
@@ -735,12 +734,27 @@ u32 CInifile::line_count(pcstr Sname) const
     return C;
 }
 
-u32 CInifile::section_count() const { return DATA.size(); }
+u32 CInifile::section_count() const
+{
+    return DATA.size();
+}
 //--------------------------------------------------------------------------------------
-CInifile::Sect& CInifile::r_section(const shared_str& S) const { return r_section(S.c_str()); }
-bool CInifile::line_exist(const shared_str& S, const shared_str& L)const { return line_exist(S.c_str(), L.c_str()); }
-u32 CInifile::line_count(const shared_str& S) const { return line_count(S.c_str()); }
-bool CInifile::section_exist(const shared_str& S) const { return section_exist(S.c_str()); }
+CInifile::Sect& CInifile::r_section(const shared_str& S) const
+{
+    return r_section(S.c_str());
+}
+bool CInifile::line_exist(const shared_str& S, const shared_str& L) const
+{
+    return line_exist(S.c_str(), L.c_str());
+}
+u32 CInifile::line_count(const shared_str& S) const
+{
+    return line_count(S.c_str());
+}
+bool CInifile::section_exist(const shared_str& S) const
+{
+    return section_exist(S.c_str());
+}
 //--------------------------------------------------------------------------------------
 // Read functions
 //--------------------------------------------------------------------------------------
@@ -765,7 +779,9 @@ CInifile::Sect& CInifile::r_section(pcstr S) const
         // F->w_string ("shared strings:");
         // g_pStringContainer->dump(F);
         // FS.w_close (F);
-        xrDebug::Fatal(DEBUG_INFO, "Can't open section '%s' (only '%s' avail). Please attach [*.ini_log] file to your bug report", section, (*I)->Name.c_str());
+        xrDebug::Fatal(DEBUG_INFO,
+                       "Can't open section '%s' (only '%s' avail). Please attach [*.ini_log] file to your bug report",
+                       section, (*I)->Name.c_str());
     }
     return **I;
 }
@@ -964,7 +980,10 @@ bool CInifile::r_line(pcstr S, int L, pcstr* N, pcstr* V) const
     return false;
 }
 
-bool CInifile::r_line(const shared_str& S, int L, pcstr* N, pcstr* V) const { return r_line(S.c_str(), L, N, V); }
+bool CInifile::r_line(const shared_str& S, int L, pcstr* N, pcstr* V) const
+{
+    return r_line(S.c_str(), L, N, V);
+}
 //--------------------------------------------------------------------------------------------------------
 // Write functions
 //--------------------------------------------------------------------------------------
@@ -1003,9 +1022,9 @@ void CInifile::w_string(pcstr S, pcstr L, pcstr V, pcstr comment)
     I.first = line[0] ? line : 0;
     I.second = value[0] ? value : 0;
 
-    //#ifdef DEBUG
-    // I.comment = (comment?comment:0);
-    //#endif
+    // #ifdef DEBUG
+    //  I.comment = (comment?comment:0);
+    // #endif
     auto it = std::lower_bound(data.Data.begin(), data.Data.end(), I.first.c_str(), item_pred);
 
     if (it != data.Data.end())
@@ -1143,7 +1162,10 @@ void CInifile::w_fvector4(pcstr S, pcstr L, const Fvector4& V, pcstr comment)
     w_string(S, L, temp, comment);
 }
 
-void CInifile::w_bool(pcstr S, pcstr L, bool V, pcstr comment) { w_string(S, L, V ? "on" : "off", comment); }
+void CInifile::w_bool(pcstr S, pcstr L, bool V, pcstr comment)
+{
+    w_string(S, L, V ? "on" : "off", comment);
+}
 
 void CInifile::remove_line(pcstr S, pcstr L)
 {
@@ -1160,126 +1182,105 @@ void CInifile::remove_line(pcstr S, pcstr L)
 
 void CInifile::remove_include(cpcstr include)
 {
-    const auto it = std::find_if(m_includes.begin(), m_includes.end(), [&](const xr_string& incl)
-    {
-        return xr_strcmp(incl.c_str(), include) == 0;
-    });
+    const auto it = std::find_if(m_includes.begin(), m_includes.end(),
+                                 [&](const xr_string& incl) { return xr_strcmp(incl.c_str(), include) == 0; });
     if (it != m_includes.end())
         m_includes.erase(it);
 }
 
-template<>
-XRCORE_API pcstr CInifile::read(pcstr section, pcstr line) const
+template <> XRCORE_API pcstr CInifile::read(pcstr section, pcstr line) const
 {
     return r_string(section, line);
 }
 
-template<>
-XRCORE_API u8 CInifile::read(pcstr section, pcstr line) const
+template <> XRCORE_API u8 CInifile::read(pcstr section, pcstr line) const
 {
     return r_u8(section, line);
 }
 
-template<>
-XRCORE_API u16 CInifile::read(pcstr section, pcstr line) const
+template <> XRCORE_API u16 CInifile::read(pcstr section, pcstr line) const
 {
     return r_u16(section, line);
 }
 
-template<>
-XRCORE_API u32 CInifile::read(pcstr section, pcstr line) const
+template <> XRCORE_API u32 CInifile::read(pcstr section, pcstr line) const
 {
     return r_u32(section, line);
 }
 
-template<>
-XRCORE_API s8 CInifile::read(pcstr section, pcstr line) const
+template <> XRCORE_API s8 CInifile::read(pcstr section, pcstr line) const
 {
     return r_s8(section, line);
 }
 
-template<>
-XRCORE_API s16 CInifile::read(pcstr section, pcstr line) const
+template <> XRCORE_API s16 CInifile::read(pcstr section, pcstr line) const
 {
     return r_s16(section, line);
 }
 
-template<>
-XRCORE_API s32 CInifile::read(pcstr section, pcstr line) const
+template <> XRCORE_API s32 CInifile::read(pcstr section, pcstr line) const
 {
     return r_s32(section, line);
 }
 
-template<>
-XRCORE_API s64 CInifile::read(pcstr section, pcstr line) const
+template <> XRCORE_API s64 CInifile::read(pcstr section, pcstr line) const
 {
     return r_s64(section, line);
 }
 
-template<>
-XRCORE_API float CInifile::read(pcstr section, pcstr line) const
+template <> XRCORE_API float CInifile::read(pcstr section, pcstr line) const
 {
     return r_float(section, line);
 }
 
-template<>
-XRCORE_API Fcolor CInifile::read(pcstr section, pcstr line) const
+template <> XRCORE_API Fcolor CInifile::read(pcstr section, pcstr line) const
 {
     return r_fcolor(section, line);
 }
 
-template<>
-XRCORE_API Ivector2 CInifile::read(pcstr section, pcstr line) const
+template <> XRCORE_API Ivector2 CInifile::read(pcstr section, pcstr line) const
 {
     return r_ivector2(section, line);
 }
 
-template<>
-XRCORE_API Ivector3 CInifile::read(pcstr section, pcstr line) const
+template <> XRCORE_API Ivector3 CInifile::read(pcstr section, pcstr line) const
 {
     return r_ivector3(section, line);
 }
 
-template<>
-XRCORE_API Ivector4 CInifile::read(pcstr section, pcstr line) const
+template <> XRCORE_API Ivector4 CInifile::read(pcstr section, pcstr line) const
 {
     return r_ivector4(section, line);
 }
 
-template<>
-XRCORE_API bool CInifile::try_read(Ivector4& outValue, pcstr section, pcstr line) const
+template <> XRCORE_API bool CInifile::try_read(Ivector4& outValue, pcstr section, pcstr line) const
 {
     pcstr C = r_string(section, line);
     return 4 == sscanf(C, "%d,%d,%d,%d", &outValue.x, &outValue.y, &outValue.z, &outValue.w);
 }
 
-template<>
-XRCORE_API Fvector2 CInifile::read(pcstr section, pcstr line) const
+template <> XRCORE_API Fvector2 CInifile::read(pcstr section, pcstr line) const
 {
     return r_fvector2(section, line);
 }
 
-template<>
-XRCORE_API bool CInifile::try_read(Fvector2& outValue, pcstr section, pcstr line) const
+template <> XRCORE_API bool CInifile::try_read(Fvector2& outValue, pcstr section, pcstr line) const
 {
     pcstr C = r_string(section, line);
     return 2 == sscanf(C, "%f,%f", &outValue.x, &outValue.y);
 }
 
-template<>
-XRCORE_API Fvector3 CInifile::read(pcstr section, pcstr line) const
+template <> XRCORE_API Fvector3 CInifile::read(pcstr section, pcstr line) const
 {
     return r_fvector3(section, line);
 }
 
-template<>
-XRCORE_API Fvector4 CInifile::read(pcstr section, pcstr line) const
+template <> XRCORE_API Fvector4 CInifile::read(pcstr section, pcstr line) const
 {
     return r_fvector4(section, line);
 }
 
-template<>
-XRCORE_API bool CInifile::read(pcstr section, pcstr line) const
+template <> XRCORE_API bool CInifile::read(pcstr section, pcstr line) const
 {
     return r_bool(section, line);
 }

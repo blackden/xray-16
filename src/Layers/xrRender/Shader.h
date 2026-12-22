@@ -88,14 +88,11 @@ typedef resptr_core<SGeometry, resptrcode_geom> ref_geom;
 struct ECORE_API SPass : public xr_resource_flagged
 {
     ref_state state; // Generic state, like Z-Buffering, samplers, etc
-    ref_ps ps; // may be NULL = FFP, in that case "state" must contain TSS setup
-    ref_vs vs; // may be NULL = FFP, in that case "state" must contain RS setup, *and* FVF-compatible declaration must be used
+    ref_ps ps;       // may be NULL = FFP, in that case "state" must contain TSS setup
+    ref_vs vs; // may be NULL = FFP, in that case "state" must contain RS setup, *and* FVF-compatible declaration must
+               // be used
     ref_gs gs; // may be NULL = don't use geometry shader at all
-#ifdef USE_DX11
-    ref_hs hs; // may be NULL = don't use hull shader at all
-    ref_ds ds; // may be NULL = don't use domain shader at all
-    ref_cs cs; // may be NULL = don't use compute shader at all
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
     ref_pp pp; // may be NULL = don't use program pipeline at all
 #endif
     ref_ctable constants; // may be NULL
@@ -145,8 +142,10 @@ struct ECORE_API Shader : public xr_resource_flagged
 
 struct ECORE_API resptrcode_shader : public resptr_base<Shader>
 {
-    void create(LPCSTR s_shader = nullptr, LPCSTR s_textures = nullptr, LPCSTR s_constants = nullptr, LPCSTR s_matrices = nullptr);
-    void create(IBlender* B, LPCSTR s_shader = nullptr, LPCSTR s_textures = nullptr, LPCSTR s_constants = nullptr, LPCSTR s_matrices = nullptr);
+    void create(LPCSTR s_shader = nullptr, LPCSTR s_textures = nullptr, LPCSTR s_constants = nullptr,
+                LPCSTR s_matrices = nullptr);
+    void create(IBlender* B, LPCSTR s_shader = nullptr, LPCSTR s_textures = nullptr, LPCSTR s_constants = nullptr,
+                LPCSTR s_matrices = nullptr);
     void destroy() { _set(nullptr); }
 };
 
@@ -156,18 +155,18 @@ enum SE_R1
 {
     SE_R1_NORMAL_HQ = 0, // high quality/detail
     SE_R1_NORMAL_LQ = 1, // normal or low quality
-    SE_R1_LPOINT = 2, // add: point light
-    SE_R1_LSPOT = 3, // add: spot light
-    SE_R1_LMODELS = 4, // lighting info for models or shadowing from models
+    SE_R1_LPOINT = 2,    // add: point light
+    SE_R1_LSPOT = 3,     // add: spot light
+    SE_R1_LMODELS = 4,   // lighting info for models or shadowing from models
 };
 
-//#define SE_R2_NORMAL_HQ 0 // high quality/detail
-//#define SE_R2_NORMAL_LQ 1 // low quality
-//#define SE_R2_SHADOW 2 // shadow generation
-//  E[3] - can use for night vision but need to extend SE_R1. Will need
-//  Extra shader element.
-//  E[4] - distortion or self illumination(self emission).
-//  E[4] Can use for lightmap capturing.
+// #define SE_R2_NORMAL_HQ 0 // high quality/detail
+// #define SE_R2_NORMAL_LQ 1 // low quality
+// #define SE_R2_SHADOW 2 // shadow generation
+//   E[3] - can use for night vision but need to extend SE_R1. Will need
+//   Extra shader element.
+//   E[4] - distortion or self illumination(self emission).
+//   E[4] Can use for lightmap capturing.
 
 #pragma pack(pop)
 } // namespace xray::render::RENDER_NAMESPACE

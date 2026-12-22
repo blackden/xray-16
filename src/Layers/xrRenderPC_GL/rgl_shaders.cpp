@@ -1,7 +1,4 @@
 #include "stdafx.h"
-#ifdef XR_PLATFORM_WEB
-#include "rgl_essl_web.h"
-#endif
 #include "r2.h"
 
 #include "Layers/xrRender/ShaderResourceTraits.h"
@@ -19,8 +16,7 @@ void CRender::addShaderOption(const char* name, const char* value)
 }
 
 template <typename T>
-static GLuint create_shader(pcstr* buffer, size_t const buffer_size, cpcstr filename,
-    T*& result, const GLenum* format)
+static GLuint create_shader(pcstr* buffer, size_t const buffer_size, cpcstr filename, T*& result, const GLenum* format)
 {
     auto [type, output] = ShaderTypeTraits<T>::CreateHWShader(buffer, buffer_size, result->sh, format, filename);
 
@@ -34,8 +30,8 @@ static GLuint create_shader(pcstr* buffer, size_t const buffer_size, cpcstr file
     return output;
 }
 
-static GLuint create_shader(cpcstr pTarget, pcstr* buffer, size_t const buffer_size,
-    cpcstr filename, void*& result, const GLenum* format)
+static GLuint create_shader(cpcstr pTarget, pcstr* buffer, size_t const buffer_size, cpcstr filename, void*& result,
+                            const GLenum* format)
 {
     switch (pTarget[0])
     {
@@ -79,10 +75,7 @@ public:
         ++pos;
     }
 
-    void finish()
-    {
-        name[pos] = '\0';
-    }
+    void finish() { name[pos] = '\0'; }
 
     pcstr c_str() const { return name; }
 };
@@ -93,10 +86,7 @@ class shader_options_holder
     string512 m_options[128];
 
 public:
-    void add(cpcstr string)
-    {
-        strconcat(m_options[pos++], string, "\n");
-    }
+    void add(cpcstr string) { strconcat(m_options[pos++], string, "\n"); }
 
     void add(cpcstr name, cpcstr value)
     {
@@ -104,10 +94,7 @@ public:
         strconcat(m_options[pos++], "#define ", name, "\t", value, "\n");
     }
 
-    void finish()
-    {
-        m_options[pos][0] = '\0';
-    }
+    void finish() { m_options[pos][0] = '\0'; }
 
     [[nodiscard]] size_t size() const { return pos; }
     string512& operator[](size_t idx) { return m_options[idx]; }
@@ -159,11 +146,11 @@ private:
         while (strstr(str, "#include") != nullptr)
         {
             // Get filename of include directive
-            str = strstr(str, "#include"); // Find the include directive
+            str = strstr(str, "#include");   // Find the include directive
             char* fn = strchr(str, '"') + 1; // Get filename, skip quotation
-            *str = '\0'; // Terminate previous source
-            str = strchr(fn, '"'); // Get end of filename path
-            *str = '\0'; // Terminate filename path
+            *str = '\0';                     // Terminate previous source
+            str = strchr(fn, '"');           // Get end of filename path
+            *str = '\0';                     // Terminate filename path
 
             // Create path to included shader
             strconcat(path, RImplementation.getShaderPath(), fn);
@@ -198,8 +185,7 @@ private:
     }
 };
 
-HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
-    pcstr pTarget, u32 Flags, void*& result)
+HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName, pcstr pTarget, u32 Flags, void*& result)
 {
     shader_options_holder options;
     shader_name_holder sh_name;
@@ -227,12 +213,8 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
         sh_name.append(option);
     };
 
-#ifdef XR_PLATFORM_WEB
-    options.add("#version 300 es");
-#else
     options.add("#version 410");
     options.add("#extension GL_ARB_separate_shader_objects : enable");
-#endif
 
 #ifdef DEBUG
     options.add("#pragma optimize (off)");
@@ -419,7 +401,7 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     appendShaderOption(o.gbuffer_opt, "GBUFFER_OPTIMIZATION", "1");
 
     // Shader Model 4.1
-#if !defined(XR_PLATFORM_APPLE) && !defined(XR_PLATFORM_WEB) // WebGL2 has no textureGatherOffset either
+#if !defined(XR_PLATFORM_APPLE) // WebGL2 has no textureGatherOffset either
     appendShaderOption(o.dx11_sm4_1, "SM_4_1", "1");
     // Despite the fact that glsl 4.1 is claimed to be supported on macOS,
     // the issue is that gatherTextureOffset requires compile-time constant offset argument.
@@ -540,7 +522,8 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
 #ifdef DEBUG
                         Log("* Loading shader:", full_path);
 #endif
-                        program = create_shader(pTarget, (pcstr*)file->pointer(), file->elapsed(), filename, result, &binaryFormat);
+                        program = create_shader(pTarget, (pcstr*)file->pointer(), file->elapsed(), filename, result,
+                                                &binaryFormat);
                     }
                 }
             }
@@ -559,16 +542,7 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
         sources.compile(fs, options);
 
         // Compile the shader from sources
-#ifdef XR_PLATFORM_WEB
-        std::string joined;
-        for (size_t i = 0; i < sources.length(); ++i)
-            joined += sources.get()[i];
-        const std::string essl = essl::rewrite(joined, pTarget[0] == 'v');
-        pcstr esslSource = essl.c_str();
-        program = create_shader(pTarget, &esslSource, 1, filename, result, nullptr);
-#else
         program = create_shader(pTarget, sources.get(), sources.length(), filename, result, nullptr);
-#endif
 
         if (GLAD_GL_ARB_get_program_binary && GLAD_GL_ARB_separate_shader_objects && program)
         {

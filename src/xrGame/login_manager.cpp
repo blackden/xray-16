@@ -11,10 +11,6 @@
 #include "ui/UICDkey.h"
 #include "secure_messaging.h"
 
-#if defined(XR_PLATFORM_WINDOWS)
-#include <shellapi.h>
-#endif
-
 namespace gamespy_gp
 {
 login_manager::login_manager(CGameSpy_Full* fullgs_obj)
@@ -27,7 +23,10 @@ login_manager::login_manager(CGameSpy_Full* fullgs_obj)
     m_current_profile = NULL;
 }
 
-login_manager::~login_manager() { xr_delete(m_current_profile); }
+login_manager::~login_manager()
+{
+    xr_delete(m_current_profile);
+}
 void login_manager::login(char const* email, char const* nick, char const* password, login_operation_cb logincb)
 {
     if (!logincb)
@@ -38,7 +37,10 @@ void login_manager::login(char const* email, char const* nick, char const* passw
     m_login_qam.execute(this, tmp_args, logincb);
 }
 
-void login_manager::stop_login() { m_login_qam.stop(); }
+void login_manager::stop_login()
+{
+    m_login_qam.stop();
+}
 void login_manager::login_raw(login_params_t const& login_args, login_operation_cb logincb)
 {
     VERIFY(!m_login_operation_cb);
@@ -52,8 +54,8 @@ void login_manager::login_raw(login_params_t const& login_args, login_operation_
         return;
     }
 
-    m_last_email = login_args.m_t1; // email;
-    m_last_nick = login_args.m_t2; // nick;
+    m_last_email = login_args.m_t1;    // email;
+    m_last_nick = login_args.m_t2;     // nick;
     m_last_password = login_args.m_t3; // password;
     m_login_operation_cb = logincb;
 
@@ -147,7 +149,10 @@ void login_manager::set_unique_nick(char const* new_unick, login_operation_cb lo
     m_unique_nick_qam.execute(this, tmp_arg, logincb);
 }
 
-void login_manager::stop_setting_unique_nick() { m_unique_nick_qam.stop(); }
+void login_manager::stop_setting_unique_nick()
+{
+    m_unique_nick_qam.stop();
+}
 void login_manager::set_unique_nick_raw(set_unick_params_t const& new_unick, login_operation_cb logincb)
 {
     VERIFY(!m_login_operation_cb);
@@ -220,7 +225,10 @@ void login_manager::reinit_connection_tasks()
     }
 }
 
-void login_manager::delete_profile_obj() { xr_delete(m_current_profile); }
+void login_manager::delete_profile_obj()
+{
+    xr_delete(m_current_profile);
+}
 void login_manager::only_log_login(profile const* res_profile, char const* description)
 {
     if (!res_profile)
@@ -284,8 +292,8 @@ void __cdecl login_manager::login_cb(GPConnection* connection, void* arg, void* 
 
     my_inst->m_current_profile = xr_new<profile>(tmp_res->profile, tmp_res->uniquenick, tmp_ticket_dest, true);
 
-    my_inst->m_gamespy_atlas->WSLoginProfile(
-        my_inst->m_last_email, my_inst->m_last_nick, my_inst->m_last_password, &login_manager::wslogin_cb, my_inst);
+    my_inst->m_gamespy_atlas->WSLoginProfile(my_inst->m_last_email, my_inst->m_last_nick, my_inst->m_last_password,
+                                             &login_manager::wslogin_cb, my_inst);
 }
 
 void __cdecl login_manager::wslogin_cb(GHTTPResult httpResult, WSLoginResponse* response, void* userData)
@@ -402,14 +410,8 @@ bool login_manager::get_remember_me_from_registry()
 
 void login_manager::forgot_password(char const* url)
 {
-#ifdef XR_PLATFORM_WINDOWS
-    LPCSTR params = NULL;
-    STRCONCAT(params, "/C start ", url);
-    ShellExecute(0, "open", "cmd.exe", params, NULL, SW_SHOW);
-#else
     std::string command = "xdg-open " + std::string{url};
     std::ignore = system(command.c_str());
-#endif
 }
 
 } // namespace gamespy_gp

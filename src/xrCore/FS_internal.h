@@ -3,18 +3,7 @@
 #pragma once
 
 #include "lzhuf.h"
-#if defined(XR_PLATFORM_WINDOWS)
-#include <io.h>
-#endif
 #include <fcntl.h>
-#if defined(XR_PLATFORM_WINDOWS)
-#include <sys\stat.h>
-#include <share.h>
-#endif
-
-#if defined(XR_PLATFORM_BSD)
-#define _sys_errlist sys_errlist
-#endif
 
 void* FileDownload(pcstr fn, size_t* pdwSize = nullptr);
 void FileCompress(pcstr fn, pcstr sign, void* data, size_t size);
@@ -65,14 +54,6 @@ public:
         {
             fclose(hf);
             // release RO attrib
-#if defined(XR_PLATFORM_WINDOWS)
-            u32 dwAttr = GetFileAttributes(fName.c_str());
-            if ((dwAttr != u32(-1)) && (dwAttr & FILE_ATTRIBUTE_READONLY))
-            {
-                dwAttr &= ~FILE_ATTRIBUTE_READONLY;
-                SetFileAttributes(fName.c_str(), dwAttr);
-            }
-#endif
         }
     }
     // kernel
@@ -145,12 +126,10 @@ public:
 class CVirtualFileReader final : public IReader
 {
 private:
-#if defined(XR_PLATFORM_WINDOWS)
-    void *hSrcFile, *hSrcMap;
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
     int hSrcFile;
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
 
 public:

@@ -5,13 +5,10 @@
 #include "xrCore/Threading/ParallelFor.hpp"
 
 #ifndef _EDITOR
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K) \
-    || defined(XR_ARCHITECTURE_PPC64) || defined(XR_ARCHITECTURE_WASM64) || defined(XR_ARCHITECTURE_WASM32)
+#if defined(XR_ARCHITECTURE_X64)
 #include <xmmintrin.h>
-#elif defined(XR_ARCHITECTURE_ARM) || defined(XR_ARCHITECTURE_ARM64)
+#elif defined(XR_ARCHITECTURE_ARM64)
 #include "sse2neon/sse2neon.h"
-#elif defined(XR_ARCHITECTURE_RISCV)
-#include "sse2rvv/sse2rvv.h"
 #else
 #error Add your platform here
 #endif
@@ -27,32 +24,15 @@ using namespace PS;
 const u32 PS::uDT_STEP = 33;
 const float PS::fDT_STEP = float(uDT_STEP) / 1000.f;
 
-#ifdef XR_COMPILER_MSVC
-#pragma warning(disable : 4701) // " potentially uninitialized local variable" (magnitude_sse does initialize it)
-#endif
-
 static void ApplyTexgen(CBackend& cmd_list, const Fmatrix& mVP)
 {
     Fmatrix mTexgen;
 
-#if defined(USE_DX11)
-    Fmatrix mTexelAdjust =
-    {
-        0.5f, 0.0f, 0.0f, 0.0f,
-        0.0f, -0.5f, 0.0f, 0.0f,
-        0.0f, 0.0f, 1.0f, 0.0f,
-        0.5f, 0.5f, 0.0f, 1.0f
-    };
-#elif defined(USE_OGL)
-    Fmatrix mTexelAdjust =
-    {
-        0.5f, 0.0f, 0.0f, 0.0f,
-        0.0f, 0.5f, 0.0f, 0.0f,
-        0.0f, 0.0f, 1.0f, 0.0f,
-        0.5f, 0.5f, 0.0f, 1.0f
-    };
+#if defined(USE_OGL)
+    Fmatrix mTexelAdjust = {0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f,
+                            0.0f, 0.0f, 1.0f, 0.0f, 0.5f, 0.5f, 0.0f, 1.0f};
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
 
     mTexgen.mul(mTexelAdjust, mVP);
@@ -244,11 +224,17 @@ void CParticleEffect::SetBirthDeadCB(PAPI::OnBirthParticleCB bc, PAPI::OnDeadPar
     ParticleManager()->SetCallback(m_HandleEffect, bc, dc, owner, p);
 }
 
-u32 CParticleEffect::ParticlesCount() { return ParticleManager()->GetParticlesCount(m_HandleEffect); }
+u32 CParticleEffect::ParticlesCount()
+{
+    return ParticleManager()->GetParticlesCount(m_HandleEffect);
+}
 //------------------------------------------------------------------------------
 // Render
 //------------------------------------------------------------------------------
-void CParticleEffect::Copy(dxRender_Visual*) { FATAL("Can't duplicate particle system - NOT IMPLEMENTED"); }
+void CParticleEffect::Copy(dxRender_Visual*)
+{
+    FATAL("Can't duplicate particle system - NOT IMPLEMENTED");
+}
 void CParticleEffect::OnDeviceCreate()
 {
     if (m_Def)
@@ -275,7 +261,7 @@ void CParticleEffect::OnDeviceDestroy()
 }
 
 IC void FillSprite_fpu(FVF::LIT*& pv, const Fvector& T, const Fvector& R, const Fvector& pos, const Fvector2& lt,
-    const Fvector2& rb, float r1, float r2, u32 clr, float sina, float cosa)
+                       const Fvector2& rb, float r1, float r2, u32 clr, float sina, float cosa)
 {
     ZoneScoped;
 
@@ -308,7 +294,7 @@ IC void FillSprite_fpu(FVF::LIT*& pv, const Fvector& T, const Fvector& R, const 
 }
 
 IC void FillSprite_fpu(FVF::LIT*& pv, const Fvector& pos, const Fvector& dir, const Fvector2& lt, const Fvector2& rb,
-    float r1, float r2, u32 clr, float sina, float cosa)
+                       float r1, float r2, u32 clr, float sina, float cosa)
 {
     ZoneScoped;
 
@@ -349,10 +335,9 @@ IC void FillSprite_fpu(FVF::LIT*& pv, const Fvector& pos, const Fvector& dir, co
 //----------------------------------------------------
 Lock m_sprite_section;
 
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K) \
-    || defined(XR_ARCHITECTURE_PPC64) || defined(XR_ARCHITECTURE_WASM64) || defined(XR_ARCHITECTURE_WASM32)
+#if defined(XR_ARCHITECTURE_X64)
 IC void FillSprite(FVF::LIT*& pv, const Fvector& T, const Fvector& R, const Fvector& pos, const Fvector2& lt,
-    const Fvector2& rb, float r1, float r2, u32 clr, float sina, float cosa)
+                   const Fvector2& rb, float r1, float r2, u32 clr, float sina, float cosa)
 {
     ZoneScoped;
 
@@ -414,7 +399,7 @@ IC void FillSprite(FVF::LIT*& pv, const Fvector& T, const Fvector& R, const Fvec
 }
 
 IC void FillSprite(FVF::LIT*& pv, const Fvector& pos, const Fvector& dir, const Fvector2& lt, const Fvector2& rb,
-    float r1, float r2, u32 clr, float sina, float cosa)
+                   float r1, float r2, u32 clr, float sina, float cosa)
 {
     ZoneScoped;
 
@@ -446,11 +431,11 @@ IC void FillSprite(FVF::LIT*& pv, const Fvector& pos, const Fvector& dir, const 
 
     // normalize_safe
 
-    _t2 = _mm_mul_ps(_t1, _t1); // zz | yy | 00 | xx
-    _r1 = _mm_movehl_ps(_t2, _t2); // zz | yy | zz | yy
-    _t2 = _mm_add_ss(_t2, _r1); // zz | yy | 00 | xx + yy
+    _t2 = _mm_mul_ps(_t1, _t1);                              // zz | yy | 00 | xx
+    _r1 = _mm_movehl_ps(_t2, _t2);                           // zz | yy | zz | yy
+    _t2 = _mm_add_ss(_t2, _r1);                              // zz | yy | 00 | xx + yy
     _r1 = _mm_shuffle_ps(_r1, _r1, _MM_SHUFFLE(1, 1, 1, 1)); // zz | zz | zz | zz
-    _t2 = _mm_add_ss(_t2, _r1); // zz | yy | 00 | xx + yy + zz
+    _t2 = _mm_add_ss(_t2, _r1);                              // zz | yy | 00 | xx + yy + zz
 
     _r1 = _mm_set_ss(std::numeric_limits<float>::min());
 
@@ -466,38 +451,37 @@ IC void FillSprite(FVF::LIT*& pv, const Fvector& pos, const Fvector& dir, const 
 
     FillSprite(pv, T, R, pos, lt, rb, r1, r2, clr, sina, cosa);
 }
-#elif defined(XR_ARCHITECTURE_ARM) || defined(XR_ARCHITECTURE_ARM64)
+#elif defined(XR_ARCHITECTURE_ARM64)
 ICF void FillSprite(FVF::LIT*& pv, const Fvector& T, const Fvector& R, const Fvector& pos, const Fvector2& lt,
-    const Fvector2& rb, float r1, float r2, u32 clr, float sina, float cosa)
+                    const Fvector2& rb, float r1, float r2, u32 clr, float sina, float cosa)
 {
     FillSprite_fpu(pv, T, R, pos, lt, rb, r1, r2, clr, sina, cosa);
 }
 ICF void FillSprite(FVF::LIT*& pv, const Fvector& pos, const Fvector& dir, const Fvector2& lt, const Fvector2& rb,
-    float r1, float r2, u32 clr, float sina, float cosa)
+                    float r1, float r2, u32 clr, float sina, float cosa)
 {
     FillSprite_fpu(pv, pos, dir, lt, rb, r1, r2, clr, sina, cosa);
 }
 #else
 #error Specify your platform explicitly
-#endif // defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K)
+#endif // defined(XR_ARCHITECTURE_X64)
 
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K) \
-    || defined(XR_ARCHITECTURE_PPC64) || defined(XR_ARCHITECTURE_WASM64) || defined(XR_ARCHITECTURE_WASM32)
+#if defined(XR_ARCHITECTURE_X64)
 ICF void magnitude_sse(Fvector& vec, float& res) // XXX: move this to Fvector class
 {
     __m128 tv, tu;
 
-    tv = _mm_load_ss((float*)&vec.x); // tv = 0 | 0 | 0 | x
-    tv = _mm_loadh_pi(tv, (__m64*)&vec.y); // tv = z | y | 0 | x
-    tv = _mm_mul_ps(tv, tv); // tv = zz | yy | 0 | xx
-    tu = _mm_movehl_ps(tv, tv); // tu = zz | yy | zz | yy
-    tv = _mm_add_ss(tv, tu); // tv = zz | yy | 0 | xx + yy
+    tv = _mm_load_ss((float*)&vec.x);                     // tv = 0 | 0 | 0 | x
+    tv = _mm_loadh_pi(tv, (__m64*)&vec.y);                // tv = z | y | 0 | x
+    tv = _mm_mul_ps(tv, tv);                              // tv = zz | yy | 0 | xx
+    tu = _mm_movehl_ps(tv, tv);                           // tu = zz | yy | zz | yy
+    tv = _mm_add_ss(tv, tu);                              // tv = zz | yy | 0 | xx + yy
     tu = _mm_shuffle_ps(tu, tu, _MM_SHUFFLE(1, 1, 1, 1)); // tu = zz | zz | zz | zz
-    tv = _mm_add_ss(tv, tu); // tv = zz | yy | 0 | xx + yy + zz
-    tv = _mm_sqrt_ss(tv); // tv = zz | yy | 0 | sqrt( xx + yy + zz )
+    tv = _mm_add_ss(tv, tu);                              // tv = zz | yy | 0 | xx + yy + zz
+    tv = _mm_sqrt_ss(tv);                                 // tv = zz | yy | 0 | sqrt( xx + yy + zz )
     _mm_store_ss((float*)&res, tv);
 }
-#elif defined(XR_ARCHITECTURE_ARM) || defined(XR_ARCHITECTURE_ARM64)
+#elif defined(XR_ARCHITECTURE_ARM64)
 ICF void magnitude_sse(Fvector& vec, float& res)
 {
     res = vec.magnitude();
@@ -506,7 +490,7 @@ ICF void magnitude_sse(Fvector& vec, float& res)
 #error Specify your platform explicitly
 #endif
 
-void CParticleEffect::ParticleRenderStream(FVF::LIT* pv, u32 count, PAPI::Particle * particles)
+void CParticleEffect::ParticleRenderStream(FVF::LIT* pv, u32 count, PAPI::Particle* particles)
 {
     float sina = 0.0f, cosa = 0.0f;
     // Xottab_DUTY: changed angle to be float instead of DWORD
@@ -624,16 +608,17 @@ void CParticleEffect::ParticleRenderStream(FVF::LIT* pv, u32 count, PAPI::Partic
                 }
                 else
                 {
-                    FillSprite(pv, Device.vCameraTop, Device.vCameraRight, m.pos, lt, rb, r_x, r_y, m.color, sina, cosa);
+                    FillSprite(pv, Device.vCameraTop, Device.vCameraRight, m.pos, lt, rb, r_x, r_y, m.color, sina,
+                               cosa);
                 }
             }
         }
     };
     // XXX: it turned out that singlethreaded code works way faster
     // But on processors with small caches it may work slower, profiling needed
-    //if (count > (TaskScheduler->GetWorkersCount() * 64))
+    // if (count > (TaskScheduler->GetWorkersCount() * 64))
     //    xr_parallel_for(TaskRange<u32>(0, count), renderParticles);
-    //else
+    // else
     {
         renderParticles(TaskRange<u32>(0, count));
     }
@@ -648,7 +633,7 @@ void CParticleEffect::Render(CBackend& cmd_list, float, bool use_fast_geo)
 #ifdef USE_OGL
     // Due to the big impact on performance
     const float distSQ = Device.vCameraPosition.distance_to_sqr(m_InitialPosition) + EPS;
-    if (distSQ > _sqr(100.f*psVisDistance))
+    if (distSQ > _sqr(100.f * psVisDistance))
         return;
 #endif
 
@@ -676,8 +661,9 @@ void CParticleEffect::Render(CBackend& cmd_list, float, bool use_fast_geo)
                 Fmatrix FTold = Device.mFullTransform;
                 if (GetHudMode())
                 {
-                    Device.mProject.build_projection(deg2rad(psHUD_FOV * Device.fFOV), Device.fASPECT, HUD_VIEWPORT_NEAR,
-                        g_pGamePersistent->Environment().CurrentEnv.far_plane);
+                    Device.mProject.build_projection(deg2rad(psHUD_FOV * Device.fFOV), Device.fASPECT,
+                                                     HUD_VIEWPORT_NEAR,
+                                                     g_pGamePersistent->Environment().CurrentEnv.far_plane);
 
                     Device.mFullTransform.mul(Device.mProject, Device.mView);
                     cmd_list.set_xform_project(Device.mProject);
@@ -689,9 +675,9 @@ void CParticleEffect::Render(CBackend& cmd_list, float, bool use_fast_geo)
                 cmd_list.set_xform_world(Fidentity);
                 cmd_list.set_Geometry(geom);
 
-                cmd_list.set_CullMode(m_Def->m_Flags.is(CPEDef::dfCulling) ?
-                        (m_Def->m_Flags.is(CPEDef::dfCullCCW) ? CULL_CCW : CULL_CW) :
-                        CULL_NONE);
+                cmd_list.set_CullMode(m_Def->m_Flags.is(CPEDef::dfCulling)
+                                          ? (m_Def->m_Flags.is(CPEDef::dfCullCCW) ? CULL_CCW : CULL_CW)
+                                          : CULL_NONE);
                 cmd_list.Render(D3DPT_TRIANGLELIST, dwOffset, 0, dwCount, 0, dwCount / 2);
                 cmd_list.set_CullMode(CULL_CCW);
 #ifndef _EDITOR
@@ -713,13 +699,13 @@ void CParticleEffect::Render(CBackend& cmd_list, float, bool use_fast_geo)
 
 //----------------------------------------------------
 IC void FillSprite(FVF::LIT*& pv, const Fvector& T, const Fvector& R, const Fvector& pos, const Fvector2& lt,
-    const Fvector2& rb, float r1, float r2, u32 clr, float angle)
+                   const Fvector2& rb, float r1, float r2, u32 clr, float angle)
 {
     FillSprite_fpu(pv, T, R, pos, lt, rb, r1, r2, clr, _sin(angle), _cos(angle));
 }
 
 IC void FillSprite(FVF::LIT*& pv, const Fvector& pos, const Fvector& dir, const Fvector2& lt, const Fvector2& rb,
-    float r1, float r2, u32 clr, float angle)
+                   float r1, float r2, u32 clr, float angle)
 {
     FillSprite_fpu(pv, pos, dir, lt, rb, r1, r2, clr, _sin(angle), _cos(angle));
 }
@@ -829,8 +815,8 @@ void CParticleEffect::Render(float, bool)
                     }
                     else
                     {
-                        FillSprite(
-                            pv, Device.vCameraTop, Device.vCameraRight, m.pos, lt, rb, r_x, r_y, m.color, m.rot.x);
+                        FillSprite(pv, Device.vCameraTop, Device.vCameraRight, m.pos, lt, rb, r_x, r_y, m.color,
+                                   m.rot.x);
                     }
                 }
             }
@@ -843,8 +829,9 @@ void CParticleEffect::Render(float, bool)
                 Fmatrix FTold = Device.mFullTransform;
                 if (GetHudMode())
                 {
-                    Device.mProject.build_projection(deg2rad(psHUD_FOV * Device.fFOV), Device.fASPECT, HUD_VIEWPORT_NEAR,
-                        g_pGamePersistent->Environment().CurrentEnv.far_plane);
+                    Device.mProject.build_projection(deg2rad(psHUD_FOV * Device.fFOV), Device.fASPECT,
+                                                     HUD_VIEWPORT_NEAR,
+                                                     g_pGamePersistent->Environment().CurrentEnv.far_plane);
 
                     Device.mFullTransform.mul(Device.mProject, Device.mView);
                     RCache.set_xform_project(Device.mProject);
@@ -856,9 +843,9 @@ void CParticleEffect::Render(float, bool)
                 RCache.set_xform_world(Fidentity);
                 RCache.set_Geometry(geom);
 
-                RCache.set_CullMode(m_Def->m_Flags.is(CPEDef::dfCulling) ?
-                        (m_Def->m_Flags.is(CPEDef::dfCullCCW) ? CULL_CCW : CULL_CW) :
-                        CULL_NONE);
+                RCache.set_CullMode(m_Def->m_Flags.is(CPEDef::dfCulling)
+                                        ? (m_Def->m_Flags.is(CPEDef::dfCullCCW) ? CULL_CCW : CULL_CW)
+                                        : CULL_NONE);
                 RCache.Render(D3DPT_TRIANGLELIST, dwOffset, 0, dwCount, 0, dwCount / 2);
                 RCache.set_CullMode(CULL_CCW);
 #ifndef _EDITOR

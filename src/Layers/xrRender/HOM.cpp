@@ -56,7 +56,7 @@ IC float Area(Fvector& v0, Fvector& v1, Fvector& v2)
 
 void CHOM::Load()
 {
-    if (strstr(Core.Params, "-no_hom") )
+    if (strstr(Core.Params, "-no_hom"))
         return;
 
     ZoneScoped;
@@ -85,7 +85,7 @@ void CHOM::Load()
     {
         IReader* S = fs->open_chunk(1);
         const auto begin = static_cast<HOM_poly*>(S->pointer());
-        const auto end   = static_cast<HOM_poly*>(S->end());
+        const auto end = static_cast<HOM_poly*>(S->end());
         for (HOM_poly* poly = begin; poly != end; ++poly)
         {
             CL.add_face_packed_D(poly->v1, poly->v2, poly->v3, poly->flags, 0.01f);
@@ -100,30 +100,35 @@ void CHOM::Load()
     // Create RASTER-triangles
     m_pTris = xr_alloc<occTri>(CL.getTS());
 
-    xr_parallel_for(TaskRange<size_t>(0, CL.getTS()), [&](const TaskRange<size_t>& range)
-    {
-        ZoneScopedN("Process triangles");
-        for (size_t it = range.begin(); it != range.end(); ++it)
-        {
-            const CDB::TRI& clT = CL.getT()[it];
-            occTri& rT = m_pTris[it];
-            Fvector& v0 = CL.getV()[clT.verts[0]];
-            Fvector& v1 = CL.getV()[clT.verts[1]];
-            Fvector& v2 = CL.getV()[clT.verts[2]];
-            rT.adjacent[0] = (0xffffffff == adjacency[3 * it + 0]) ? ((occTri*)(-1)) : (m_pTris + adjacency[3 * it + 0]);
-            rT.adjacent[1] = (0xffffffff == adjacency[3 * it + 1]) ? ((occTri*)(-1)) : (m_pTris + adjacency[3 * it + 1]);
-            rT.adjacent[2] = (0xffffffff == adjacency[3 * it + 2]) ? ((occTri*)(-1)) : (m_pTris + adjacency[3 * it + 2]);
-            rT.flags = clT.dummy;
-            rT.area = Area(v0, v1, v2);
+    xr_parallel_for(TaskRange<size_t>(0, CL.getTS()),
+                    [&](const TaskRange<size_t>& range)
+                    {
+                        ZoneScopedN("Process triangles");
+                        for (size_t it = range.begin(); it != range.end(); ++it)
+                        {
+                            const CDB::TRI& clT = CL.getT()[it];
+                            occTri& rT = m_pTris[it];
+                            Fvector& v0 = CL.getV()[clT.verts[0]];
+                            Fvector& v1 = CL.getV()[clT.verts[1]];
+                            Fvector& v2 = CL.getV()[clT.verts[2]];
+                            rT.adjacent[0] = (0xffffffff == adjacency[3 * it + 0]) ? ((occTri*)(-1))
+                                                                                   : (m_pTris + adjacency[3 * it + 0]);
+                            rT.adjacent[1] = (0xffffffff == adjacency[3 * it + 1]) ? ((occTri*)(-1))
+                                                                                   : (m_pTris + adjacency[3 * it + 1]);
+                            rT.adjacent[2] = (0xffffffff == adjacency[3 * it + 2]) ? ((occTri*)(-1))
+                                                                                   : (m_pTris + adjacency[3 * it + 2]);
+                            rT.flags = clT.dummy;
+                            rT.area = Area(v0, v1, v2);
 
-            if (rT.area < EPS_L)
-                Msg("! Invalid HOM triangle (%f,%f,%f)-(%f,%f,%f)-(%f,%f,%f)", VPUSH(v0), VPUSH(v1), VPUSH(v2));
+                            if (rT.area < EPS_L)
+                                Msg("! Invalid HOM triangle (%f,%f,%f)-(%f,%f,%f)-(%f,%f,%f)", VPUSH(v0), VPUSH(v1),
+                                    VPUSH(v2));
 
-            rT.plane.build(v0, v1, v2);
-            rT.skip = 0;
-            rT.center.add(v0, v1).add(v2).div(3.f);
-        }
-    });
+                            rT.plane.build(v0, v1, v2);
+                            rT.skip = 0;
+                            rT.center.add(v0, v1).add(v2).div(3.f);
+                        }
+                    });
 
     // Create AABB-tree
     static const bool skip_crc32_check = strstr(Core.Params, "-skip_cdb_cache_crc32_check");
@@ -166,18 +171,15 @@ void CHOM::Render_DB(CFrustum& base)
 
     // Update projection matrices on every frame to ensure valid HOM culling
     float view_dim = occ_dim_0;
-#if defined(USE_DX11)
-    Fmatrix m_viewport = {view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f,
-        view_dim / 2.f + 0 + 0, view_dim / 2.f + 0 + 0, 0.0f, 1.0f};
-    Fmatrix m_viewport_01 = {1.f / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, 1.f / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f,
-        1.f / 2.f + 0 + 0, 1.f / 2.f + 0 + 0, 0.0f, 1.0f};
-#elif defined(USE_OGL)
-    Fmatrix m_viewport = {view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, -view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f,
-        view_dim / 2.f + 0 + 0, view_dim / 2.f + 0 + 0, 0.0f, 1.0f};
-    Fmatrix m_viewport_01 = {1.f / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, -1.f / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f,
-        1.f / 2.f + 0 + 0, 1.f / 2.f + 0 + 0, 0.0f, 1.0f};
+#if defined(USE_OGL)
+    Fmatrix m_viewport = {view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, -view_dim / 2.f,        0.0f,
+                          0.0f,           0.0f, 0.0f, 1.0f, 0.0f, view_dim / 2.f + 0 + 0, view_dim / 2.f + 0 + 0,
+                          0.0f,           1.0f};
+    Fmatrix m_viewport_01 = {1.f / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, -1.f / 2.f,        0.0f,
+                             0.0f,      0.0f, 0.0f, 1.0f, 0.0f, 1.f / 2.f + 0 + 0, 1.f / 2.f + 0 + 0,
+                             0.0f,      1.0f};
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
     m_xform.mul(m_viewport, Device.mFullTransform);
     m_xform_01.mul(m_viewport_01, Device.mFullTransform);
@@ -192,17 +194,19 @@ void CHOM::Render_DB(CFrustum& base)
     auto end = xrc.r_get()->end();
 
     Fvector COP = Device.vCameraPosition;
-    end = std::remove_if(it, end, [this](const CDB::RESULT& _1)
-    {
-        const occTri& T = m_pTris[_1.id];
-        return T.skip > Device.dwFrame;
-    });
-    std::sort(it, end, [this, &COP](const CDB::RESULT& _1, const CDB::RESULT& _2)
-    {
-        const occTri& t0 = m_pTris[_1.id];
-        const occTri& t1 = m_pTris[_2.id];
-        return COP.distance_to_sqr(t0.center) < COP.distance_to_sqr(t1.center);
-    });
+    end = std::remove_if(it, end,
+                         [this](const CDB::RESULT& _1)
+                         {
+                             const occTri& T = m_pTris[_1.id];
+                             return T.skip > Device.dwFrame;
+                         });
+    std::sort(it, end,
+              [this, &COP](const CDB::RESULT& _1, const CDB::RESULT& _2)
+              {
+                  const occTri& t0 = m_pTris[_1.id];
+                  const occTri& t1 = m_pTris[_2.id];
+                  return COP.distance_to_sqr(t0.center) < COP.distance_to_sqr(t1.center);
+              });
 
     // Build frustum with near plane only
     CFrustum clip;
@@ -213,7 +217,7 @@ void CHOM::Render_DB(CFrustum& base)
     stats.VisibleTriangleCount = 0;
 
     // Perfrom selection, sorting, culling
-    for (auto &it : *xrc.r_get())
+    for (auto& it : *xrc.r_get())
     {
         // Control skipping
         occTri& T = m_pTris[it.id];
@@ -275,14 +279,15 @@ void CHOM::Render(CFrustum& base)
 
 Task& CHOM::DispatchMTRender()
 {
-    return TaskManager::AddTask([this]
-    {
-        ZoneScoped;
-        CFrustum ViewBase;
-        ViewBase.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
-        Enable();
-        Render(ViewBase);
-    });
+    return TaskManager::AddTask(
+        [this]
+        {
+            ZoneScoped;
+            CFrustum ViewBase;
+            ViewBase.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
+            Enable();
+            Render(ViewBase);
+        });
 }
 
 ICF BOOL xform_b0(Fvector2& min, Fvector2& max, float& minz, const Fmatrix& X, float _x, float _y, float _z)
@@ -411,8 +416,14 @@ BOOL CHOM::visible(const sPoly& P) const
     return Raster.test(min.x, min.y, max.x, max.y, z);
 }
 
-void CHOM::Disable() { bEnabled = FALSE; }
-void CHOM::Enable() { bEnabled = m_pModel ? TRUE : FALSE; }
+void CHOM::Disable()
+{
+    bEnabled = FALSE;
+}
+void CHOM::Enable()
+{
+    bEnabled = m_pModel ? TRUE : FALSE;
+}
 void CHOM::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
 {
     stats.FrameEnd();
@@ -457,8 +468,8 @@ void CHOM::OnRender()
             Device.SetNearer(TRUE);
             RCache.set_Shader(RImplementation.m_SelectionShader);
 #ifndef USE_DX9 // when we don't have FFP support
-            RCache.set_c("tfactor", float(color_get_R(0x80FFFFFF)) / 255.f, float(color_get_G(0x80FFFFFF)) / 255.f, \
-                float(color_get_B(0x80FFFFFF)) / 255.f, float(color_get_A(0x80FFFFFF)) / 255.f);
+            RCache.set_c("tfactor", float(color_get_R(0x80FFFFFF)) / 255.f, float(color_get_G(0x80FFFFFF)) / 255.f,
+                         float(color_get_B(0x80FFFFFF)) / 255.f, float(color_get_A(0x80FFFFFF)) / 255.f);
 #endif
             RCache.dbg_Draw(D3DPT_TRIANGLELIST, &*poly.begin(), poly.size() / 3);
             Device.SetNearer(FALSE);

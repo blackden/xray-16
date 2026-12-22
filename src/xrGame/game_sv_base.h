@@ -7,11 +7,7 @@
 #include "game_sv_base_console_vars.h"
 #include "game_sv_event_queue.h"
 #include "game_sv_item_respawner.h"
-#if defined(XR_PLATFORM_WINDOWS)
-#include "xrNetServer/NET_Server.h"
-#else // XXX: multiplayer on Linux
 #include "xrNetServer/empty/NET_Server.h"
-#endif
 
 #define MAX_PLAYERS_COUNT 32
 
@@ -165,11 +161,11 @@ public:
     void CheckPlayerName(xrClientData* CL);
     virtual void OnPlayerConnect(ClientID id_who) override;
     virtual void OnPlayerDisconnect(ClientID id_who, pstr Name, u16 GameID) override;
-    virtual void OnPlayerReady(ClientID id_who) override{};
-    virtual void OnPlayerEnteredGame(ClientID id_who) override{};
-    virtual void OnPlayerConnectFinished(ClientID id_who) override{};
-    virtual void OnPlayerFire(ClientID id_who, NET_Packet& P) override{};
-    virtual void OnPlayer_Sell_Item(ClientID id_who, NET_Packet& P) override{};
+    virtual void OnPlayerReady(ClientID id_who) override {};
+    virtual void OnPlayerEnteredGame(ClientID id_who) override {};
+    virtual void OnPlayerConnectFinished(ClientID id_who) override {};
+    virtual void OnPlayerFire(ClientID id_who, NET_Packet& P) override {};
+    virtual void OnPlayer_Sell_Item(ClientID id_who, NET_Packet& P) override {};
     void GenerateGameMessage(NET_Packet& P);
 
     virtual void OnRoundStart() override;
@@ -184,9 +180,9 @@ public:
     virtual BOOL IsVotingEnabled() override;
     virtual BOOL IsVotingEnabled(u16 flag) override;
     virtual bool IsVotingActive() override { return false; };
-    virtual void SetVotingActive(bool Active) override{};
-    virtual void OnVoteStart(LPCSTR VoteCommand, ClientID sender) override{};
-    virtual void OnVoteStop() override{};
+    virtual void SetVotingActive(bool Active) override {};
+    virtual void OnVoteStart(LPCSTR VoteCommand, ClientID sender) override {};
+    virtual void OnVoteStop() override {};
     // Main accessors
     virtual game_PlayerState* get_eid(u16 id) override;
     virtual void* get_client(u16 id) override; // if exist
@@ -223,22 +219,22 @@ public:
 
     // Events
     virtual BOOL OnPreCreate(CSE_Abstract* E) { return TRUE; };
-    virtual void OnCreate(u16 id_who){};
-    virtual void OnPostCreate(u16 id_who){};
+    virtual void OnCreate(u16 id_who) {};
+    virtual void OnPostCreate(u16 id_who) {};
     virtual BOOL OnTouch(u16 eid_who, u16 eid_target, BOOL bForced = FALSE) = 0; // TRUE=allow ownership, FALSE=denied
     virtual void OnDetach(u16 eid_who, u16 eid_target) = 0;
     virtual BOOL OnActivate(u16 eid_who, u16 eid_target) { return TRUE; };
     virtual void OnDestroyObject(u16 eid_who);
 
-    virtual void OnHit(u16 id_hitter, u16 id_hitted, NET_Packet& P); //кто-то получил Hit
-    virtual void OnPlayerHitPlayer(u16 id_hitter, u16 id_hitted, NET_Packet& P){}; //игрок получил Hit
+    virtual void OnHit(u16 id_hitter, u16 id_hitted, NET_Packet& P);                // кто-то получил Hit
+    virtual void OnPlayerHitPlayer(u16 id_hitter, u16 id_hitted, NET_Packet& P) {}; // игрок получил Hit
 
     // Main
     virtual void Create(shared_str& options);
     virtual void Update();
     virtual void net_Export_State(NET_Packet& P, ClientID id_to); // full state
-    virtual void net_Export_Update(
-        NET_Packet& P, ClientID id_to, ClientID id); // just incremental update for specific client
+    virtual void net_Export_Update(NET_Packet& P, ClientID id_to,
+                                   ClientID id);     // just incremental update for specific client
     virtual void net_Export_GameTime(NET_Packet& P); // update GameTime only for remote clients
 
     virtual bool change_level(NET_Packet& net_packet, ClientID sender);
@@ -261,7 +257,7 @@ public:
     virtual void remove_restriction(NET_Packet& packet, u16 id);
     virtual void remove_all_restrictions(NET_Packet& packet, u16 id);
     virtual bool custom_sls_default() { return false; };
-    virtual void sls_default(){};
+    virtual void sls_default() {};
     virtual shared_str level_name(const shared_str& server_options) const;
 
     static shared_str parse_level_name(const shared_str& server_options);
@@ -269,7 +265,7 @@ public:
 
     virtual void on_death(CSE_Abstract* e_dest, CSE_Abstract* e_src);
 
-    virtual void DumpOnlineStatistic(){};
+    virtual void DumpOnlineStatistic() {};
 
     bool CheckNewPlayer(xrClientData* CL);
 

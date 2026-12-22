@@ -42,10 +42,12 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         //		RCache.set_ColorWriteEnable			()	;
 
         // texture adjustment matrix
-        // float			fRange				= (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_scale:ps_r2_sun_depth_far_scale;
+        // float			fRange				=
+        // (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_scale:ps_r2_sun_depth_far_scale;
         float fRange = 1;
-        // float			fBias				= (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_bias:ps_r2_sun_depth_far_bias;
-        // float			fBias				= 0.00001;
+        // float			fBias				=
+        // (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_bias:ps_r2_sun_depth_far_bias; float			fBias
+        // = 0.00001;
         float fBias = -0.0001f;
         float smapsize = float(RImplementation.o.rain_smapsize);
         float fTexelOffs = (.5f / smapsize);
@@ -57,24 +59,25 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         float view_dimY = float(RainSetup.X.D[0].maxX - RainSetup.X.D[0].minX) / smapsize;
         float view_sx = float(RainSetup.X.D[0].minX) / smapsize;
         float view_sy = float(RainSetup.X.D[0].minY) / smapsize;
-#if defined(USE_DX11)
-        Fmatrix m_TexelAdjust =
-        {
-            view_dimX / 2.f, 0.0f, 0.0f, 0.0f,
-            0.0f, -view_dimY / 2.f, 0.0f, 0.0f,
-            0.0f, 0.0f, fRange, 0.0f,
-            view_dimX / 2.f + view_sx + fTexelOffs, view_dimY / 2.f + view_sy + fTexelOffs, fBias, 1.0f
-        };
-#elif defined(USE_OGL)
-        Fmatrix m_TexelAdjust =
-        {
-            view_dimX / 2.f, 0.0f, 0.0f, 0.0f,
-            0.0f, view_dimY / 2.f, 0.0f, 0.0f,
-            0.0f, 0.0f, 0.5f * fRange, 0.0f,
-            view_dimX / 2.f + view_sx + fTexelOffs, view_dimY / 2.f + view_sy + fTexelOffs, 0.5f + fBias, 1.0f
-        };
+#if defined(USE_OGL)
+        Fmatrix m_TexelAdjust = {view_dimX / 2.f,
+                                 0.0f,
+                                 0.0f,
+                                 0.0f,
+                                 0.0f,
+                                 view_dimY / 2.f,
+                                 0.0f,
+                                 0.0f,
+                                 0.0f,
+                                 0.0f,
+                                 0.5f * fRange,
+                                 0.0f,
+                                 view_dimX / 2.f + view_sx + fTexelOffs,
+                                 view_dimY / 2.f + view_sy + fTexelOffs,
+                                 0.5f + fBias,
+                                 1.0f};
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
 
         // compute xforms
@@ -89,20 +92,13 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
 
         /*
         // texture adjustment matrix
-        //float			fRange				= (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_scale:ps_r2_sun_depth_far_scale;
-        float			fRange				=  1;
-        //float			fBias				= (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_bias:ps_r2_sun_depth_far_bias;
+        //float			fRange				=
+(SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_scale:ps_r2_sun_depth_far_scale; float			fRange				= 1;
+        //float			fBias				=
+(SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_bias:ps_r2_sun_depth_far_bias;
         //	TODO: DX11: Remove this when fix inverse culling for far region
         float			fBias				= 0;
-#if defined(USE_DX11)
-        Fmatrix			m_TexelAdjust		=
-        {
-            0.5f,				0.0f,				0.0f,			0.0f,
-            0.0f,				-0.5f,				0.0f,			0.0f,
-            0.0f,				0.0f,				fRange,			0.0f,
-            0.5f,				0.5f,				fBias,			1.0f
-        };
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
         Fmatrix			m_TexelAdjust		=
         {
             0.5f,				0.0f,				0.0f,			0.0f,
@@ -131,7 +127,7 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         // clouds xform
         Fmatrix m_clouds_shadow;
         {
-            //static float w_shift = 0.0f;
+            // static float w_shift = 0.0f;
             Fmatrix m_xform;
             // Fvector			direction	= RainSetup.direction	;
             Fvector normal;
@@ -161,22 +157,15 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
 
         // Fill vertex buffer
         FVF::TL2uv* pv = (FVF::TL2uv*)RImplementation.Vertex.Lock(3, g_combine_2UV->vb_stride, Offset);
-#if defined(USE_DX11)
-        pv->set(-1, -1, d_Z, d_W, C, 0, 1, 0, scale_X);
-        pv++;
-        pv->set(-1, 3, d_Z, d_W, C, 0, -1, 0, -scale_X);
-        pv++;
-        pv->set(3, -1, d_Z, d_W, C, 2, 1, 2*scale_X, scale_X);
-        pv++;
-#elif defined(USE_OGL)
-        pv->set(-1, -1, d_Z, d_W, C, 0, 0, 0, 2*scale_X);
+#if defined(USE_OGL)
+        pv->set(-1, -1, d_Z, d_W, C, 0, 0, 0, 2 * scale_X);
         pv++;
         pv->set(-1, 3, d_Z, d_W, C, 0, 2, 0, 0);
         pv++;
-        pv->set(3, -1, d_Z, d_W, C, 2, 0, 2*scale_X, 2*scale_X);
+        pv->set(3, -1, d_Z, d_W, C, 2, 0, 2 * scale_X, 2 * scale_X);
         pv++;
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
         RImplementation.Vertex.Unlock(3, g_combine_2UV->vb_stride);
         RCache.set_Geometry(g_combine_2UV);
@@ -217,7 +206,7 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         // Fetch4 : enable
         //		if (RImplementation.o.HW_smap_FETCH4)	{
         //. we hacked the shader to force smap on S0
-        //#			define FOURCC_GET4  MAKEFOURCC('G','E','T','4')
+        // #			define FOURCC_GET4  MAKEFOURCC('G','E','T','4')
         //			HW.pDevice->SetSamplerState	( 0, D3DSAMP_MIPMAPLODBIAS, FOURCC_GET4 );
         //		}
 
@@ -228,7 +217,7 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         // Fetch4 : disable
         //		if (RImplementation.o.HW_smap_FETCH4)	{
         //. we hacked the shader to force smap on S0
-        //#			define FOURCC_GET1  MAKEFOURCC('G','E','T','1')
+        // #			define FOURCC_GET1  MAKEFOURCC('G','E','T','1')
         //			HW.pDevice->SetSamplerState	( 0, D3DSAMP_MIPMAPLODBIAS, FOURCC_GET1 );
         //		}
 
@@ -273,27 +262,10 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
             }
             else
             {
-#if defined(USE_DX11)
-                for (u32 i = 0; i < RImplementation.o.msaa_samples; ++i)
-                {
-                    cmd_list.set_Element(s_rain_msaa[i]->E[0]);
-                    cmd_list.set_c("Ldynamic_dir", L_dir.x, L_dir.y, L_dir.z, 0.f);
-                    cmd_list.set_c("WorldX", W_dirX.x, W_dirX.y, W_dirX.z, 0.f);
-                    cmd_list.set_c("WorldZ", W_dirZ.x, W_dirZ.y, W_dirZ.z, 0.f);
-                    cmd_list.set_c("m_shadow", m_shadow);
-                    cmd_list.set_c("m_sunmask", m_clouds_shadow);
-                    cmd_list.set_c("RainDensity", fRainFactor, 0.f, 0.f, 0.f);
-                    cmd_list.set_c("RainFallof", ps_r3_dyn_wet_surf_near, ps_r3_dyn_wet_surf_far, 0.f, 0.f);
-                    cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    cmd_list.set_CullMode(CULL_NONE);
-                    cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, 0x81, 0x81, 0);
-                    cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 3, 0, 1);
-                }
-                cmd_list.StateManager.SetSampleMask(0xffffffff);
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
                 VERIFY(!"Only optimized MSAA is supported in OpenGL");
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
             }
         }
@@ -307,7 +279,8 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         if (!RImplementation.o.gbuffer_opt)
         {
             //	Do this in blender!
-            // StateManager.SetColorWriteEnable( D3D_COLOR_WRITE_ENABLE_RED | D3D_COLOR_WRITE_ENABLE_GREEN | D3D_COLOR_WRITE_ENABLE_BLUE );
+            // StateManager.SetColorWriteEnable( D3D_COLOR_WRITE_ENABLE_RED | D3D_COLOR_WRITE_ENABLE_GREEN |
+            // D3D_COLOR_WRITE_ENABLE_BLUE );
             u_setrt(cmd_list, rt_Normal, nullptr, nullptr, rt_MSAADepth);
         }
         else
@@ -337,20 +310,10 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
             }
             else
             {
-#if defined(USE_DX11)
-                for (u32 i = 0; i < RImplementation.o.msaa_samples; ++i)
-                {
-                    cmd_list.set_Element(s_rain_msaa[i]->E[1]);
-                    cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, 0x81, 0x81, 0);
-                    cmd_list.set_CullMode(CULL_NONE);
-                    cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 3, 0, 1);
-                }
-                cmd_list.StateManager.SetSampleMask(0xffffffff);
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
                 VERIFY(!"Only optimized MSAA is supported in OpenGL");
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
             }
         }
@@ -385,19 +348,10 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
             }
             else
             {
-#if defined(USE_DX11)
-                for (u32 i = 0; i < RImplementation.o.msaa_samples; ++i)
-                {
-                    cmd_list.set_Element(s_rain_msaa[i]->E[2]);
-                    cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, 0x81, 0x81, 0);
-                    cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 3, 0, 1);
-                }
-                cmd_list.StateManager.SetSampleMask(0xffffffff);
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
                 VERIFY(!"Only optimized MSAA is supported in OpenGL");
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
             }
         }

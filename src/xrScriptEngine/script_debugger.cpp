@@ -93,8 +93,12 @@ LRESULT CScriptDebugger::DebugMessage(UINT nMsg, WPARAM wParam, LPARAM lParam)
         msg.w_buff((void*)wParam, sizeof(SScriptThread));
         SendMessageToIde(msg);
         break;
-    case DMSG_THREAD_CHANGED: DrawThreadInfo((int)wParam); break;
-    case DMSG_GET_VAR_TABLE: DrawVariableInfo((char*)wParam); break;
+    case DMSG_THREAD_CHANGED:
+        DrawThreadInfo((int)wParam);
+        break;
+    case DMSG_GET_VAR_TABLE:
+        DrawVariableInfo((char*)wParam);
+        break;
     case DMSG_EVAL_WATCH:
     {
         string2048 res;
@@ -110,7 +114,10 @@ LRESULT CScriptDebugger::DebugMessage(UINT nMsg, WPARAM wParam, LPARAM lParam)
     return 0;
 }
 
-BOOL CScriptDebugger::Active() { return m_bIdePresent; }
+BOOL CScriptDebugger::Active()
+{
+    return m_bIdePresent;
+}
 CScriptDebugger::CScriptDebugger(CScriptEngine* scriptEngine)
 {
     this->scriptEngine = scriptEngine;
@@ -121,13 +128,6 @@ CScriptDebugger::CScriptDebugger(CScriptEngine* scriptEngine)
     //	m_pDebugger					= this;
     m_nLevel = 0;
     m_mailSlot = CreateMailSlotByName(DEBUGGER_MAIL_SLOT);
-#if defined(XR_PLATFORM_WINDOWS)
-    if (m_mailSlot == INVALID_HANDLE_VALUE)
-    {
-        m_bIdePresent = false;
-        return;
-    }
-#endif
     Connect(IDE_MAIL_SLOT);
 }
 
@@ -150,9 +150,6 @@ CScriptDebugger::~CScriptDebugger()
 {
     if (Active())
         _SendMessage(DMSG_CLOSE_CONNECTION, 0, 0);
-#if defined(XR_PLATFORM_WINDOWS)
-    CloseHandle(m_mailSlot);
-#endif
     xr_delete(m_threads);
     xr_delete(m_callStack);
     xr_delete(m_lua);
@@ -184,8 +181,14 @@ BOOL CScriptDebugger::PrepareLuaBind()
     return TRUE;
 }
 
-void CScriptDebugger::initiateDebugBreak() { m_nMode = DMOD_BREAK; }
-void CScriptDebugger::Write(const char* szMsg) { _SendMessage(DMSG_WRITE_DEBUG, (WPARAM)szMsg, 0); }
+void CScriptDebugger::initiateDebugBreak()
+{
+    m_nMode = DMOD_BREAK;
+}
+void CScriptDebugger::Write(const char* szMsg)
+{
+    _SendMessage(DMSG_WRITE_DEBUG, (WPARAM)szMsg, 0);
+}
 void CScriptDebugger::LineHook(const char* szFile, int nLine)
 {
     CheckNewMessages();
@@ -251,7 +254,10 @@ void CScriptDebugger::ErrorBreak(const char* szFile, int nLine)
         DebugBreak(szFile, nLine);
 }
 
-void CScriptDebugger::ClearStackTrace() { _SendMessage(DMSG_CLEAR_STACKTRACE, 0, 0); }
+void CScriptDebugger::ClearStackTrace()
+{
+    _SendMessage(DMSG_CLEAR_STACKTRACE, 0, 0);
+}
 void CScriptDebugger::AddStackTrace(const char* szDesc, const char* szFile, int nLine)
 {
     StackTrace st;
@@ -261,12 +267,30 @@ void CScriptDebugger::AddStackTrace(const char* szDesc, const char* szFile, int 
     _SendMessage(DMSG_ADD_STACKTRACE, (WPARAM)&st, 0);
 }
 
-int CScriptDebugger::GetStackTraceLevel() { return m_callStack->GetLevel(); }
-void CScriptDebugger::StackLevelChanged() { m_lua->DrawLocalVariables(); }
-void CScriptDebugger::DrawVariableInfo(char* varName) { m_lua->DrawVariableInfo(varName); }
-void CScriptDebugger::ClearLocalVariables() { _SendMessage(DMSG_CLEAR_LOCALVARIABLES, 0, 0); }
-void CScriptDebugger::AddLocalVariable(const Variable& var) { _SendMessage(DMSG_ADD_LOCALVARIABLE, (WPARAM)&var, 0); }
-void CScriptDebugger::ClearGlobalVariables() { _SendMessage(DMSG_CLEAR_GLOBALVARIABLES, 0, 0); }
+int CScriptDebugger::GetStackTraceLevel()
+{
+    return m_callStack->GetLevel();
+}
+void CScriptDebugger::StackLevelChanged()
+{
+    m_lua->DrawLocalVariables();
+}
+void CScriptDebugger::DrawVariableInfo(char* varName)
+{
+    m_lua->DrawVariableInfo(varName);
+}
+void CScriptDebugger::ClearLocalVariables()
+{
+    _SendMessage(DMSG_CLEAR_LOCALVARIABLES, 0, 0);
+}
+void CScriptDebugger::AddLocalVariable(const Variable& var)
+{
+    _SendMessage(DMSG_ADD_LOCALVARIABLE, (WPARAM)&var, 0);
+}
+void CScriptDebugger::ClearGlobalVariables()
+{
+    _SendMessage(DMSG_CLEAR_GLOBALVARIABLES, 0, 0);
+}
 void CScriptDebugger::AddGlobalVariable(const char* name, const char* type, const char* value)
 {
     Variable var;
@@ -317,9 +341,15 @@ bool CScriptDebugger::TranslateIdeMessage(CMailSlotMsg* msg)
     msg->r_int(nType);
     switch (nType)
     {
-    case DMSG_DEBUG_GO: m_nMode = DMOD_NONE; return true;
-    case DMSG_DEBUG_BREAK: m_nMode = DMOD_BREAK; return true;
-    case DMSG_DEBUG_STEP_INTO: m_nMode = DMOD_STEP_INTO; return true;
+    case DMSG_DEBUG_GO:
+        m_nMode = DMOD_NONE;
+        return true;
+    case DMSG_DEBUG_BREAK:
+        m_nMode = DMOD_BREAK;
+        return true;
+    case DMSG_DEBUG_STEP_INTO:
+        m_nMode = DMOD_STEP_INTO;
+        return true;
     case DMSG_DEBUG_STEP_OVER:
         m_nLevel = 0;
         m_nMode = DMOD_STEP_OVER;
@@ -342,7 +372,9 @@ bool CScriptDebugger::TranslateIdeMessage(CMailSlotMsg* msg)
         _SendMessage(DMSG_GOTO_STACKTRACE_LEVEL, nLevel, 0);
         return false;
     }
-    case DMSG_GET_BREAKPOINTS: FillBreakPointsIn(msg); return false;
+    case DMSG_GET_BREAKPOINTS:
+        FillBreakPointsIn(msg);
+        return false;
     case DMSG_THREAD_CHANGED:
     {
         int nThreadID;
@@ -368,7 +400,8 @@ bool CScriptDebugger::TranslateIdeMessage(CMailSlotMsg* msg)
         _SendMessage(DMSG_EVAL_WATCH, (WPARAM)watch, (LPARAM)iItem);
         return false;
     }
-    default: return false;
+    default:
+        return false;
     }
 }
 
@@ -383,7 +416,8 @@ bool CScriptDebugger::HasBreakPoint(const char* fileName, s32 lineNum)
     for (size_t i = 0; i < m_breakPoints.size(); i++)
     {
         SBreakPoint bp(m_breakPoints[i]);
-        if (bp.nLine == lineNum && xr_strlen(bp.fileName) == filenameLength && !xr_stricmp(bp.fileName.c_str(), sFileName))
+        if (bp.nLine == lineNum && xr_strlen(bp.fileName) == filenameLength &&
+            !xr_stricmp(bp.fileName.c_str(), sFileName))
             return true;
     }
     return false;
@@ -410,5 +444,11 @@ void CScriptDebugger::FillBreakPointsIn(CMailSlotMsg* msg)
     }
 }
 
-void CScriptDebugger::ClearThreads() { _SendMessage(DMSG_CLEAR_THREADS, 0, 0); }
-void CScriptDebugger::AddThread(SScriptThread& th) { _SendMessage(DMSG_ADD_THREAD, (WPARAM)(&th), 0); }
+void CScriptDebugger::ClearThreads()
+{
+    _SendMessage(DMSG_CLEAR_THREADS, 0, 0);
+}
+void CScriptDebugger::AddThread(SScriptThread& th)
+{
+    _SendMessage(DMSG_ADD_THREAD, (WPARAM)(&th), 0);
+}

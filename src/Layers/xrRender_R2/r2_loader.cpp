@@ -7,11 +7,6 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrCore/stream_reader.h"
 
-#if defined(USE_DX11)
-#include "Layers/xrRender/FHierrarhyVisual.h"
-#include "Layers/xrRenderDX11/3DFluid/dx113DFluidVolume.h"
-#endif
-
 namespace xray::render::RENDER_NAMESPACE
 {
 void CRender::level_Load(IReader* fs)
@@ -88,11 +83,6 @@ void CRender::level_Load(IReader* fs)
     // Sectors
     g_pGamePersistent->LoadTitle("st_loading_sectors_portals");
     LoadSectors(fs);
-
-#if defined(USE_DX11)
-    // 3D Fluid
-    Load3DFluid();
-#endif
 
     // HOM
     HOM.Load();
@@ -191,8 +181,8 @@ void CRender::level_Unload()
         Models->ClearPool(true);
         Visuals.clear();
         Resources->Dump(false);
-        //static int unload_counter = 0;
-        //Msg("The Level Unloaded.======================== %d", ++unload_counter);
+        // static int unload_counter = 0;
+        // Msg("The Level Unloaded.======================== %d", ++unload_counter);
     }
 }
 
@@ -392,7 +382,8 @@ void CRender::LoadSectors(IReader* fs)
         {
 #ifndef MASTER_GOLD
             Msg("* Portals cache for '%s' was not loaded. "
-                "Building the model from scratch..", file_name);
+                "Building the model from scratch..",
+                file_name);
 #endif
         }
 
@@ -400,7 +391,7 @@ void CRender::LoadSectors(IReader* fs)
         for (u32 i = 0; i < portals_count; i++)
         {
             ZoneScopedN("Build portal from chunk");
-            auto &P = portals_data[i];
+            auto& P = portals_data[i];
             fs->r(&P, sizeof(P));
 
             if (do_rebuild)
@@ -477,48 +468,4 @@ void CRender::LoadSWIs(CStreamReader* base_fs)
     }
 }
 
-#if defined(USE_DX11)
-void CRender::Load3DFluid()
-{
-    ZoneScoped;
-
-    // if (strstr(Core.Params,"-no_volumetric_fog"))
-    if (!o.volumetricfog)
-        return;
-
-    string_path fn_game;
-    if (FS.exist(fn_game, "$level$", "level.fog_vol"))
-    {
-        IReader* F = FS.r_open(fn_game);
-        u16 version = F->r_u16();
-
-        if (version == 3)
-        {
-            u32 cnt = F->r_u32();
-            for (u32 i = 0; i < cnt; ++i)
-            {
-                dx113DFluidVolume* pVolume = xr_new<dx113DFluidVolume>();
-                pVolume->Load("", F, 0);
-
-                auto& dsgraph = get_imm_context();
-
-                //	Attach to sector's static geometry
-                const auto sector_id = dsgraph.detect_sector(pVolume->getVisData().sphere.P);
-                auto* pSector = static_cast<CSector*>(dsgraph.get_sector(sector_id));
-                //	3DFluid volume must be in render sector
-                VERIFY(pSector);
-
-                dxRender_Visual* pRoot = pSector->root();
-                //	Sector must have root
-                VERIFY(pRoot);
-                VERIFY(pRoot->getType() == MT_HIERRARHY);
-
-                ((FHierrarhyVisual*)pRoot)->children.push_back(pVolume);
-            }
-        }
-
-        FS.r_close(F);
-    }
-}
-#endif
 } // namespace xray::render::RENDER_NAMESPACE

@@ -11,10 +11,6 @@
 #include "Layers/xrRender/dxWallMarkArray.h"
 #include "Layers/xrRender/dxUIShader.h"
 
-#if defined(USE_DX11)
-#include "Layers/xrRenderDX11/3DFluid/dx113DFluidManager.h"
-#endif
-
 namespace xray::render::RENDER_NAMESPACE
 {
 CRender RImplementation;
@@ -69,28 +65,18 @@ static class cl_parallax : public R_constant_setup
     }
 } binder_parallax;
 
-#if defined(USE_DX11)
-static class cl_LOD : public R_constant_setup
-{
-    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.LOD.set_LOD(C); }
-} binder_LOD;
-#endif
-
 static class cl_pos_decompress_params : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-#if defined(USE_DX11)
-        const float VertTan = -1.0f * tanf(deg2rad(Device.fFOV / 2.0f));
-        const float HorzTan = -VertTan / Device.fASPECT;
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
         const float VertTan = tanf(deg2rad(Device.fFOV / 2.0f));
         const float HorzTan = VertTan / Device.fASPECT;
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
-        cmd_list.set_c(
-            C, HorzTan, VertTan, (2.0f * HorzTan) / (float)Device.dwWidth, (2.0f * VertTan) / (float)Device.dwHeight);
+        cmd_list.set_c(C, HorzTan, VertTan, (2.0f * HorzTan) / (float)Device.dwWidth,
+                       (2.0f * VertTan) / (float)Device.dwHeight);
     }
 } binder_pos_decompress_params;
 
@@ -99,7 +85,7 @@ static class cl_pos_decompress_params2 : public R_constant_setup
     void setup(CBackend& cmd_list, R_constant* C) override
     {
         cmd_list.set_c(C, (float)Device.dwWidth, (float)Device.dwHeight, 1.0f / (float)Device.dwWidth,
-            1.0f / (float)Device.dwHeight);
+                       1.0f / (float)Device.dwHeight);
     }
 } binder_pos_decompress_params2;
 
@@ -128,9 +114,6 @@ static class cl_alpha_ref : public R_constant_setup
     void setup(CBackend& cmd_list, R_constant* C) override
     {
         // TODO: OGL: Implement AlphaRef.
-#   if defined(USE_DX11)
-        cmd_list.StateManager.BindAlphaRef(C);
-#   endif
     }
 } binder_alpha_ref;
 
@@ -182,10 +165,10 @@ static bool must_enable_old_cascades()
 // Returns true if compute shaders for HDAO Ultra exist
 [[maybe_unused]] static bool ssao_hdao_cs_shaders_exist()
 {
-    IReader* hdao_cs      = open_shader("ssao_hdao.cs");
+    IReader* hdao_cs = open_shader("ssao_hdao.cs");
     IReader* hdao_cs_msaa = open_shader("ssao_hdao_msaa.cs");
 
-    const bool exist      = hdao_cs && hdao_cs_msaa;
+    const bool exist = hdao_cs && hdao_cs_msaa;
 
     FS.r_close(hdao_cs);
     FS.r_close(hdao_cs_msaa);
@@ -280,12 +263,6 @@ void CRender::create()
 
     if (o.HW_smap)
     {
-#if defined(USE_DX11)
-        //	For ATI it's much faster on DX11 to use D32F format
-        if (HW.Caps.id_vendor == 0x1002)
-            o.HW_smap_FORMAT = D3DFMT_D32F_LOCKABLE;
-        else
-#endif
         {
             o.HW_smap_FORMAT = D3DFMT_D24X8;
         }
@@ -361,9 +338,7 @@ void CRender::create()
     //.	o.sunstatic			= (strstr(Core.Params,"-sunstatic"))?	TRUE	:FALSE	;
     o.sunstatic = ps_r2_sun_static;
     o.advancedpp = ps_r2_advanced_pp;
-#if defined(USE_DX11)
-    o.volumetricfog = ps_r2_ls_flags.test(R3FLAG_VOLUMETRIC_SMOKE);
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
     // TODO: OGL: temporary disabled, need to fix it
     o.volumetricfog = false;
 #endif
@@ -381,16 +356,12 @@ void CRender::create()
     o.ssao_blur_on = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_BLUR) && (ps_r_ssao != 0);
     o.ssao_opt_data = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_OPT_DATA) && (ps_r_ssao != 0);
     o.ssao_half_data = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_HALF_DATA) && o.ssao_opt_data && (ps_r_ssao != 0);
-#if defined(USE_DX11)
-    o.ssao_hdao = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_HDAO) && (ps_r_ssao != 0);
-    o.ssao_ultra = HW.ComputeShadersSupported && ssao_hdao_cs_shaders_exist();
-    o.ssao_hbao = !o.ssao_hdao && ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_HBAO) && (ps_r_ssao != 0);
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
     // TODO: OGL: temporary disabled HBAO/HDAO, need to fix it
     o.ssao_hbao = false;
     o.ssao_hdao = false;
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
 
     //	TODO: fix hbao shader to allow to perform per-subsample effect!
@@ -399,35 +370,21 @@ void CRender::create()
     else
         o.hbao_vectorized = false;
 
-#if defined(USE_DX11)
-    o.dx11_sm4_1 = ps_r2_ls_flags.test((u32)R3FLAG_USE_DX10_1);
-    o.dx11_sm4_1 = o.dx11_sm4_1 && (HW.FeatureLevel >= D3D_FEATURE_LEVEL_10_1);
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
     o.dx11_sm4_1 = true;
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
 
     //	MSAA option dependencies
-#if defined(USE_DX11)
-    o.msaa = !!ps_r3_msaa;
-    o.msaa_samples = (1 << ps_r3_msaa);
-
-    o.msaa_opt = ps_r2_ls_flags.test(R3FLAG_MSAA_OPT);
-    o.msaa_opt = o.msaa_opt && o.msaa && (HW.FeatureLevel >= D3D_FEATURE_LEVEL_10_1) ||
-        o.msaa && (HW.FeatureLevel >= D3D_FEATURE_LEVEL_11_0);
-
-    // o.msaa_hybrid	= ps_r2_ls_flags.test(R3FLAG_MSAA_HYBRID);
-    o.msaa_hybrid = ps_r2_ls_flags.test((u32)R3FLAG_USE_DX10_1);
-    o.msaa_hybrid &= !o.msaa_opt && o.msaa && (HW.FeatureLevel >= D3D_FEATURE_LEVEL_10_1);
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
     // TODO: OGL: temporary disabled, need to fix it
     o.msaa = false;
     o.msaa_samples = 0;
     o.msaa_opt = o.msaa;
     o.msaa_hybrid = false;
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
     //	Allow alpha test MSAA for DX10.0
 
@@ -458,13 +415,7 @@ void CRender::create()
     o.minmax_sm = ps_r3_minmax_sm;
     o.minmax_sm_screenarea_threshold = 1600 * 1200;
 
-#if defined(USE_DX11)
-    o.tessellation =
-        HW.FeatureLevel >= D3D_FEATURE_LEVEL_11_0 && ps_r2_ls_flags_ext.test(R2FLAGEXT_ENABLE_TESSELLATION);
-    o.support_rt_arrays = true;
-#else
     o.support_rt_arrays = false;
-#endif
 
     if (o.minmax_sm == MMSM_AUTODETECT)
     {
@@ -502,9 +453,6 @@ void CRender::create()
     Resources->RegisterConstantSetup("pos_decompression_params", &binder_pos_decompress_params);
     Resources->RegisterConstantSetup("pos_decompression_params2", &binder_pos_decompress_params2);
     Resources->RegisterConstantSetup("m_AlphaRef", &binder_alpha_ref);
-#if defined(USE_DX11)
-    Resources->RegisterConstantSetup("triLOD", &binder_LOD);
-#endif
 
     Target = xr_new<CRenderTarget>(); // Main target
 
@@ -516,18 +464,10 @@ void CRender::create()
     q_sync_point.Create();
 
     //	TODO: OGL: Implement FluidManager.
-#if defined(USE_DX11)
-    FluidManager.Initialize(70, 70, 70);
-    //	FluidManager.Initialize( 100, 100, 100 );
-    FluidManager.SetScreenSize(Device.dwWidth, Device.dwHeight);
-#endif
 }
 
 void CRender::destroy()
 {
-#if defined(USE_DX11)
-    FluidManager.Destroy();
-#endif
     q_sync_point.Destroy();
     HWOCC.occq_destroy();
     xr_delete(Models);
@@ -570,10 +510,9 @@ void CRender::reset_begin()
         Lights_LastFrame.clear();
     }
 
-    //AVO: let's reload details while changed details options on vid_restart
-    if (b_loaded && (dm_current_size != dm_size ||
-        !fsimilar(ps_r__Detail_density, ps_current_detail_density) ||
-        !fsimilar(ps_r__Detail_height, ps_current_detail_height)))
+    // AVO: let's reload details while changed details options on vid_restart
+    if (b_loaded && (dm_current_size != dm_size || !fsimilar(ps_r__Detail_density, ps_current_detail_density) ||
+                     !fsimilar(ps_r__Detail_height, ps_current_detail_height)))
     {
         Details->Unload();
         xr_delete(Details);
@@ -593,19 +532,14 @@ void CRender::reset_end()
 
     Target = xr_new<CRenderTarget>();
 
-    //AVO: let's reload details while changed details options on vid_restart
-    if (b_loaded && (dm_current_size != dm_size ||
-        !fsimilar(ps_r__Detail_density, ps_current_detail_density) ||
-        !fsimilar(ps_r__Detail_height, ps_current_detail_height)))
+    // AVO: let's reload details while changed details options on vid_restart
+    if (b_loaded && (dm_current_size != dm_size || !fsimilar(ps_r__Detail_density, ps_current_detail_density) ||
+                     !fsimilar(ps_r__Detail_height, ps_current_detail_height)))
     {
         Details = xr_new<CDetailManager>();
         Details->Load();
     }
     //-AVO
-
-#if defined(USE_DX11)
-    FluidManager.SetScreenSize(Device.dwWidth, Device.dwHeight);
-#endif
 
     cleanup_contexts();
 
@@ -647,17 +581,31 @@ IRender::RenderContext CRender::GetCurrentContext() const
 
 void CRender::MakeContextCurrent(RenderContext context)
 {
-    R_ASSERT3(HW.MakeContextCurrent(context) == 0,
-        "Failed to switch OpenGL context", SDL_GetError());
+    R_ASSERT3(HW.MakeContextCurrent(context) == 0, "Failed to switch OpenGL context", SDL_GetError());
 }
 #endif
 
 // Implementation
-IRender_ObjectSpecific* CRender::ros_create(IRenderable* parent) { return xr_new<CROS_impl>(); }
-void CRender::ros_destroy(IRender_ObjectSpecific*& p) { xr_delete(p); }
-IRenderVisual* CRender::model_Create(LPCSTR name, IReader* data) { return Models->Create(name, data); }
-IRenderVisual* CRender::model_CreateChild(LPCSTR name, IReader* data) { return Models->CreateChild(name, data); }
-IRenderVisual* CRender::model_Duplicate(IRenderVisual* V) { return Models->Instance_Duplicate((dxRender_Visual*)V); }
+IRender_ObjectSpecific* CRender::ros_create(IRenderable* parent)
+{
+    return xr_new<CROS_impl>();
+}
+void CRender::ros_destroy(IRender_ObjectSpecific*& p)
+{
+    xr_delete(p);
+}
+IRenderVisual* CRender::model_Create(LPCSTR name, IReader* data)
+{
+    return Models->Create(name, data);
+}
+IRenderVisual* CRender::model_CreateChild(LPCSTR name, IReader* data)
+{
+    return Models->CreateChild(name, data);
+}
+IRenderVisual* CRender::model_Duplicate(IRenderVisual* V)
+{
+    return Models->Instance_Duplicate((dxRender_Visual*)V);
+}
 
 void CRender::model_Delete(IRenderVisual*& V, bool bDiscard)
 {
@@ -701,8 +649,14 @@ IRenderVisual* CRender::model_CreateParticles(LPCSTR name)
     R_ASSERT3(SG, "Particle effect or group doesn't exist", name);
     return Models->CreatePG(SG);
 }
-void CRender::models_Prefetch() { Models->Prefetch(); }
-void CRender::models_Clear(bool b_complete) { Models->ClearPool(b_complete); }
+void CRender::models_Prefetch()
+{
+    Models->Prefetch();
+}
+void CRender::models_Clear(bool b_complete)
+{
+    Models->ClearPool(b_complete);
+}
 ref_shader CRender::getShader(int id)
 {
     VERIFY(id < int(Shaders.size()));
@@ -729,7 +683,7 @@ VertexStagingBuffer* CRender::getVB(int id, bool alternative)
 {
     if (alternative)
     {
-        VERIFY(id<int(xVB.size()));
+        VERIFY(id < int(xVB.size()));
         return &xVB[id];
     }
     VERIFY(id < int(nVB.size()));
@@ -753,14 +707,30 @@ FSlideWindowItem* CRender::getSWI(int id)
     return &SWIs[id];
 }
 
-IRender_Light* CRender::light_create() { return Lights.Create(); }
-IRender_Glow* CRender::glow_create() { return xr_new<CGlow>(); }
-bool CRender::occ_visible(vis_data& P) { return HOM.visible(P); }
-bool CRender::occ_visible(sPoly& P) { return HOM.visible(P); }
-bool CRender::occ_visible(Fbox& P) { return HOM.visible(P); }
+IRender_Light* CRender::light_create()
+{
+    return Lights.Create();
+}
+IRender_Glow* CRender::glow_create()
+{
+    return xr_new<CGlow>();
+}
+bool CRender::occ_visible(vis_data& P)
+{
+    return HOM.visible(P);
+}
+bool CRender::occ_visible(sPoly& P)
+{
+    return HOM.visible(P);
+}
+bool CRender::occ_visible(Fbox& P)
+{
+    return HOM.visible(P);
+}
 void CRender::add_Visual(u32 context_id, IRenderable* root, IRenderVisual* V, Fmatrix& m)
 {
-    // TODO: this whole function should be replaced by a list of renderables+xforms returned from `renderable_Render` call
+    // TODO: this whole function should be replaced by a list of renderables+xforms returned from `renderable_Render`
+    // call
     auto& dsgraph = get_context(context_id);
     dsgraph.add_leafs_dynamic(root, (dxRender_Visual*)V, m);
 }
@@ -787,15 +757,21 @@ void CRender::add_StaticWallmark(const wm_shader& S, const Fvector& P, float s, 
     add_StaticWallmark(pShader->hShader, P, s, T, V);
 }
 
-void CRender::clear_static_wallmarks() { Wallmarks->clear(); }
-void CRender::add_SkeletonWallmark(intrusive_ptr<CSkeletonWallmark> wm) { Wallmarks->AddSkeletonWallmark(wm); }
-void CRender::add_SkeletonWallmark(
-    const Fmatrix* xf, CKinematics* obj, ref_shader& sh, const Fvector& start, const Fvector& dir, float size)
+void CRender::clear_static_wallmarks()
+{
+    Wallmarks->clear();
+}
+void CRender::add_SkeletonWallmark(intrusive_ptr<CSkeletonWallmark> wm)
+{
+    Wallmarks->AddSkeletonWallmark(wm);
+}
+void CRender::add_SkeletonWallmark(const Fmatrix* xf, CKinematics* obj, ref_shader& sh, const Fvector& start,
+                                   const Fvector& dir, float size)
 {
     Wallmarks->AddSkeletonWallmark(xf, obj, sh, start, dir, size);
 }
-void CRender::add_SkeletonWallmark(
-    const Fmatrix* xf, IKinematics* obj, IWallMarkArray* pArray, const Fvector& start, const Fvector& dir, float size)
+void CRender::add_SkeletonWallmark(const Fmatrix* xf, IKinematics* obj, IWallMarkArray* pArray, const Fvector& start,
+                                   const Fvector& dir, float size)
 {
     dxWallMarkArray* pWMA = (dxWallMarkArray*)pArray;
     ref_shader* pShader = pWMA->dxGenerateWallmark();
@@ -805,19 +781,19 @@ void CRender::add_SkeletonWallmark(
 
 void CRender::rmNear(CBackend& cmd_list)
 {
-    const D3D_VIEWPORT viewport = { 0, 0, Target->get_width(cmd_list), Target->get_height(cmd_list), 0.f, 0.02f };
+    const D3D_VIEWPORT viewport = {0, 0, Target->get_width(cmd_list), Target->get_height(cmd_list), 0.f, 0.02f};
     cmd_list.SetViewport(viewport);
 }
 
 void CRender::rmFar(CBackend& cmd_list)
 {
-    const D3D_VIEWPORT viewport = { 0, 0, Target->get_width(cmd_list), Target->get_height(cmd_list), 0.99999f, 1.f };
+    const D3D_VIEWPORT viewport = {0, 0, Target->get_width(cmd_list), Target->get_height(cmd_list), 0.99999f, 1.f};
     cmd_list.SetViewport(viewport);
 }
 
 void CRender::rmNormal(CBackend& cmd_list)
 {
-    const D3D_VIEWPORT viewport = { 0, 0, Target->get_width(cmd_list), Target->get_height(cmd_list), 0.f, 1.f };
+    const D3D_VIEWPORT viewport = {0, 0, Target->get_width(cmd_list), Target->get_height(cmd_list), 0.f, 1.f};
     cmd_list.SetViewport(viewport);
 }
 
@@ -845,10 +821,7 @@ void CRender::SetPostProcessParams(const SPPInfo& ppi)
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
-CRender::CRender()
-    : Sectors_xrc("render")
-{
-}
+CRender::CRender() : Sectors_xrc("render") {}
 
 CRender::~CRender() {}
 

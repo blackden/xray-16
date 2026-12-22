@@ -9,7 +9,7 @@
 #include "xrCore/xr_trims.h"
 #include "xrCore/xr_shortcut.h"
 #include "xrCore/xr_token.h"
-//#include "xrCore/xrCore.h"
+// #include "xrCore/xrCore.h"
 
 #ifdef __BORLANDC__
 #include "ElTree.hpp"
@@ -89,14 +89,12 @@ public:
 };
 //------------------------------------------------------------------------------
 
-template <class T>
-void set_value(T& val, const T& _val)
+template <class T> void set_value(T& val, const T& _val)
 {
     val = _val;
 }
 
-template <class T>
-class CustomValue : public PropValue
+template <class T> class CustomValue : public PropValue
 {
 public:
     typedef T TYPE;
@@ -153,9 +151,6 @@ public:
 
 private:
     PropValueVec values;
-#ifdef XR_PLATFORM_WINDOWS
-    TProperties* m_Owner;
-#endif
     // events
 public:
     typedef fastdelegate::FastDelegate1<PropItem*> TOnPropItemFocused;
@@ -182,8 +177,8 @@ public:
 
 public:
     PropItem(EPropType _type)
-        : type(_type), prop_color(0), val_color(0), item(nullptr), key(nullptr), OnClickEvent(nullptr), OnDrawTextEvent(nullptr),
-          OnItemFocused(nullptr)
+        : type(_type), prop_color(0), val_color(0), item(nullptr), key(nullptr), OnClickEvent(nullptr),
+          OnDrawTextEvent(nullptr), OnItemFocused(nullptr)
     {
         m_Flags.zero();
     }
@@ -192,9 +187,6 @@ public:
         for (auto it = values.begin(); values.end() != it; ++it)
             xr_delete(*it);
     }
-#ifdef XR_PLATFORM_WINDOWS
-    TProperties* Owner() { return m_Owner; }
-#endif
     void SetName(const shared_str& name) { key = name; }
 
     void ResetValues()
@@ -236,16 +228,14 @@ public:
         }
     }
 
-    template <class T1, class T2>
-    void BeforeEdit(T2& val)
+    template <class T1, class T2> void BeforeEdit(T2& val)
     {
         T1* CV = smart_cast<T1*>(values.front());
         VERIFY(CV);
         if (!CV->OnBeforeEditEvent.empty())
             CV->OnBeforeEditEvent(CV, val);
     }
-    template <class T1, class T2>
-    bool AfterEdit(T2& val)
+    template <class T1, class T2> bool AfterEdit(T2& val)
     {
         T1* CV = smart_cast<T1*>(values.front());
         VERIFY(CV);
@@ -253,8 +243,7 @@ public:
             return CV->OnAfterEditEvent(CV, val);
         return true;
     }
-    template <class T1, class T2>
-    bool ApplyValue(const T2& val)
+    template <class T1, class T2> bool ApplyValue(const T2& val)
     {
         bool bChanged = false;
         m_Flags.set(flMixed, false);
@@ -338,7 +327,10 @@ public:
     TOnTestEqual OnTestEqual;
     TOnDrawCanvasEvent OnDrawCanvasEvent;
 
-    CanvasValue(const shared_str& val, int h) : OnDrawCanvasEvent(nullptr), OnTestEqual(nullptr), height(h) { value = val; }
+    CanvasValue(const shared_str& val, int h) : OnDrawCanvasEvent(nullptr), OnTestEqual(nullptr), height(h)
+    {
+        value = val;
+    }
     virtual xr_string GetDrawText(TOnDrawTextEvent) { return value.c_str() ? value.c_str() : ""; }
     virtual void ResetValue() {}
     virtual bool Equal(PropValue* val)
@@ -397,7 +389,10 @@ public:
 };
 //------------------------------------------------------------------------------
 
-IC bool operator==(const xr_shortcut& A, const xr_shortcut& B) { return !!A.similar(B); }
+IC bool operator==(const xr_shortcut& A, const xr_shortcut& B)
+{
+    return !!A.similar(B);
+}
 class ShortcutValue : public CustomValue<xr_shortcut>
 {
 public:
@@ -426,7 +421,7 @@ public:
 class RTextValue : public CustomValue<shared_str>
 {
 public:
-    RTextValue(TYPE* val) : CustomValue<shared_str>(val){};
+    RTextValue(TYPE* val) : CustomValue<shared_str>(val) {};
     virtual xr_string GetDrawText(TOnDrawTextEvent OnDrawText)
     {
         xr_string txt = GetValue().c_str() ? GetValue().c_str() : "";
@@ -439,7 +434,7 @@ public:
 class STextValue : public CustomValue<xr_string>
 {
 public:
-    STextValue(TYPE* val) : CustomValue<xr_string>(val){};
+    STextValue(TYPE* val) : CustomValue<xr_string>(val) {};
     virtual xr_string GetDrawText(TOnDrawTextEvent OnDrawText)
     {
         xr_string txt = GetValue();
@@ -514,19 +509,23 @@ public:
     }
 
     ChooseValue(shared_str* val, u32 cid, LPCSTR path, void* param, u32 sub_item_count, u32 choose_flags)
-        : RTextValue(val), m_ChooseID(cid), m_StartPath(path), subitem(sub_item_count), m_Items(nullptr), m_FillParam(param),
-          OnChooseFillEvent(nullptr), OnDrawThumbnailEvent(nullptr), m_ChooseFlags(choose_flags)
-    {}
+        : RTextValue(val), m_ChooseID(cid), m_StartPath(path), subitem(sub_item_count), m_Items(nullptr),
+          m_FillParam(param), OnChooseFillEvent(nullptr), OnDrawThumbnailEvent(nullptr), m_ChooseFlags(choose_flags)
+    {
+    }
 };
 
 typedef CustomValue<BOOL> BOOLValue;
 //------------------------------------------------------------------------------
 
-IC bool operator==(const WaveForm& A, const WaveForm& B) { return !!A.Similar(B); }
+IC bool operator==(const WaveForm& A, const WaveForm& B)
+{
+    return !!A.Similar(B);
+}
 class WaveValue : public CustomValue<WaveForm>
 {
 public:
-    WaveValue(TYPE* val) : CustomValue<WaveForm>(val){};
+    WaveValue(TYPE* val) : CustomValue<WaveForm>(val) {};
     virtual xr_string GetDrawText(TOnDrawTextEvent) { return "[Wave]"; }
 };
 
@@ -537,18 +536,20 @@ IC bool operator==(const GameTypeChooser& A, const GameTypeChooser& B)
 class GameTypeValue : public CustomValue<GameTypeChooser>
 {
 public:
-    GameTypeValue(TYPE* val) : CustomValue<GameTypeChooser>(val){};
+    GameTypeValue(TYPE* val) : CustomValue<GameTypeChooser>(val) {};
     virtual xr_string GetDrawText(TOnDrawTextEvent);
 };
 
 //------------------------------------------------------------------------------
 
-IC bool operator==(const Fcolor& A, const Fcolor& B) { return !!A.similar_rgba(B); }
+IC bool operator==(const Fcolor& A, const Fcolor& B)
+{
+    return !!A.similar_rgba(B);
+}
 typedef CustomValue<Fcolor> ColorValue;
 //------------------------------------------------------------------------------
 
-template <class T>
-class NumericValue : public CustomValue<T>
+template <class T> class NumericValue : public CustomValue<T>
 {
 public:
     T lim_mn;
@@ -588,8 +589,7 @@ public:
 };
 
 //------------------------------------------------------------------------------
-template <class T>
-xr_string draw_sprintf(xr_string& s, const T& V, int tag)
+template <class T> xr_string draw_sprintf(xr_string& s, const T& V, int tag)
 {
     string256 tmp;
     xr_sprintf(tmp, sizeof(tmp), "%d", V);
@@ -607,7 +607,10 @@ IC xr_string draw_sprintf(xr_string& s, const float& V, int dec)
     return s;
 }
 //------------------------------------------------------------------------------
-IC bool operator==(const Fvector& A, const Fvector& B) { return !!A.similar(B); }
+IC bool operator==(const Fvector& A, const Fvector& B)
+{
+    return !!A.similar(B);
+}
 IC void clamp(Fvector& V, const Fvector& mn, const Fvector& mx)
 {
     clamp(V.x, mn.x, mx.x);
@@ -664,8 +667,7 @@ public:
     virtual bool GetValueEx() = 0;
 };
 
-template <class T>
-class FlagValue : public CustomValue<T>, public FlagValueCustom
+template <class T> class FlagValue : public CustomValue<T>, public FlagValueCustom
 {
 public:
     typedef T TYPE;
@@ -675,7 +677,8 @@ public:
 
     FlagValue(T* val, FLAG_TYPE _mask, LPCSTR c0, LPCSTR c1, u32 flags)
         : CustomValue<T>(val), FlagValueCustom(flags, c0, c1), mask(_mask)
-    {}
+    {
+    }
 
     virtual xr_string GetDrawText(TOnDrawTextEvent OnDrawText)
     {
@@ -688,7 +691,7 @@ public:
     }
     virtual bool Equal(PropValue* val) { return !!this->value->equal(*((FlagValue<T>*)val)->value, mask); }
     virtual const T& GetValue() { return *this->value; }
-    virtual void ResetValue() { this->value->set(mask,  this->init_value.is(mask)); }
+    virtual void ResetValue() { this->value->set(mask, this->init_value.is(mask)); }
     virtual bool GetValueEx() { return !!this->value->is(mask); }
 
     bool ApplyValue(const T& val)
@@ -706,8 +709,7 @@ typedef FlagValue<Flags8> Flag8Value;
 typedef FlagValue<Flags16> Flag16Value;
 typedef FlagValue<Flags32> Flag32Value;
 //------------------------------------------------------------------------------
-template <class T>
-bool operator==(_flags<T> const& A, _flags<T> const& B)
+template <class T> bool operator==(_flags<T> const& A, _flags<T> const& B)
 {
     return A.flags == B.flags;
 }
@@ -720,11 +722,10 @@ public:
     TokenValueCustom(xr_token* _token) : token(_token) {}
 };
 
-template <class T>
-class TokenValue : public CustomValue<T>, public TokenValueCustom
+template <class T> class TokenValue : public CustomValue<T>, public TokenValueCustom
 {
 public:
-    TokenValue(T* val, xr_token* _token) : TokenValueCustom(_token), CustomValue<T>(val){}
+    TokenValue(T* val, xr_token* _token) : TokenValueCustom(_token), CustomValue<T>(val) {}
     virtual xr_string GetDrawText(TOnDrawTextEvent OnDrawText)
     {
         xr_string draw_val;
@@ -752,11 +753,10 @@ public:
     RTokenValueCustom(xr_rtoken* _token, u32 _t_cnt) : token(_token), token_count(_t_cnt) {}
 };
 
-template <class T>
-class RTokenValue : public CustomValue<T>, public RTokenValueCustom
+template <class T> class RTokenValue : public CustomValue<T>, public RTokenValueCustom
 {
 public:
-    RTokenValue(T* val, xr_rtoken* _token, u32 _t_cnt) : CustomValue<T>(val), RTokenValueCustom(_token, _t_cnt){};
+    RTokenValue(T* val, xr_rtoken* _token, u32 _t_cnt) : CustomValue<T>(val), RTokenValueCustom(_token, _t_cnt) {};
     virtual xr_string GetDrawText(TOnDrawTextEvent OnDrawText)
     {
         xr_string draw_val;
@@ -787,7 +787,7 @@ public:
     u32 cnt;
     const Item* items;
 
-    TokenValueSH(u32* val, const Item* _items, u32 _cnt) : CustomValue<u32>(val), cnt(_cnt), items(_items){};
+    TokenValueSH(u32* val, const Item* _items, u32 _cnt) : CustomValue<u32>(val), cnt(_cnt), items(_items) {};
     virtual xr_string GetDrawText(TOnDrawTextEvent /*OnDrawText*/)
     {
         u32 draw_val = GetValue();
@@ -805,7 +805,7 @@ public:
     shared_str* items;
     u32 item_count;
 
-    RListValue(shared_str* val, shared_str* _items, u32 cnt) : RTextValue(val), items(_items), item_count(cnt){};
+    RListValue(shared_str* val, shared_str* _items, u32 cnt) : RTextValue(val), items(_items), item_count(cnt) {};
     virtual bool Equal(PropValue* val)
     {
         if (items != ((RListValue*)val)->items)
@@ -822,7 +822,7 @@ public:
     xr_string* items;
     u32 item_count;
 
-    CListValue(pstr val, u32 sz, xr_string* _items, u32 cnt) : CTextValue(val, sz), items(_items), item_count(cnt){};
+    CListValue(pstr val, u32 sz, xr_string* _items, u32 cnt) : CTextValue(val, sz), items(_items), item_count(cnt) {};
     virtual bool Equal(PropValue* val)
     {
         if (items != ((CListValue*)val)->items)

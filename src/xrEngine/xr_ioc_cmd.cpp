@@ -97,7 +97,7 @@ public:
 class CCC_E_Signal : public IConsole_Command
 {
 public:
-    CCC_E_Signal(pcstr N) : IConsole_Command(N){};
+    CCC_E_Signal(pcstr N) : IConsole_Command(N) {};
     virtual void Execute(pcstr args)
     {
         char Event[128], Param[128];
@@ -180,10 +180,6 @@ public:
         xr_strcat(cfg_full_name, ".ltx");
 
         bool b_allow = true;
-#if defined(XR_PLATFORM_WINDOWS)
-        if (FS.exist(cfg_full_name))
-            b_allow = SetFileAttributes(cfg_full_name, FILE_ATTRIBUTE_NORMAL);
-#endif
         if (b_allow)
         {
             IWriter* F = FS.w_open(cfg_full_name);
@@ -196,7 +192,7 @@ public:
             Msg("! Cannot store config file [%s]", cfg_full_name);
     }
 };
-CCC_LoadCFG::CCC_LoadCFG(pcstr N) : IConsole_Command(N){};
+CCC_LoadCFG::CCC_LoadCFG(pcstr N) : IConsole_Command(N) {};
 
 void CCC_LoadCFG::Execute(pcstr args)
 {
@@ -238,8 +234,14 @@ void CCC_LoadCFG::Execute(pcstr args)
     }
 }
 
-CCC_LoadCFG_custom::CCC_LoadCFG_custom(pcstr cmd) : CCC_LoadCFG(cmd) { xr_strcpy(m_cmd, cmd); };
-bool CCC_LoadCFG_custom::allow(pcstr cmd) { return (cmd == strstr(cmd, m_cmd)); };
+CCC_LoadCFG_custom::CCC_LoadCFG_custom(pcstr cmd) : CCC_LoadCFG(cmd)
+{
+    xr_strcpy(m_cmd, cmd);
+};
+bool CCC_LoadCFG_custom::allow(pcstr cmd)
+{
+    return (cmd == strstr(cmd, m_cmd));
+};
 //-----------------------------------------------------------------------
 class CCC_Start : public IConsole_Command
 {
@@ -295,7 +297,7 @@ public:
 
         parse(op_server, args, "server"); // 1. server
         parse(op_client, args, "client"); // 2. client
-        parse(op_demo, args, "demo"); // 3. demo
+        parse(op_demo, args, "demo");     // 3. demo
 
         xr_strlwr(op_server);
         protect_Name_strlwr(op_client);
@@ -317,8 +319,8 @@ public:
         }
         else
         {
-            Engine.Event.Defer(
-                "KERNEL:start", u64(xr_strlen(op_server) ? xr_strdup(op_server) : 0), u64(xr_strdup(op_client)));
+            Engine.Event.Defer("KERNEL:start", u64(xr_strlen(op_server) ? xr_strdup(op_server) : 0),
+                               u64(xr_strdup(op_client)));
         }
     }
 };
@@ -348,10 +350,7 @@ class CCC_VidMonitor : public CCC_Token
 public:
     CCC_VidMonitor(pcstr name) : CCC_Token(name, &psDeviceMode.Monitor, nullptr) {}
 
-    const xr_token* GetToken() noexcept override
-    {
-        return vid_monitor_token.data();
-    }
+    const xr_token* GetToken() noexcept override { return vid_monitor_token.data(); }
 };
 //-----------------------------------------------------------------------
 class CCC_VidMode : public CCC_Token
@@ -382,20 +381,14 @@ public:
         }
     }
 
-    const xr_token* GetToken() noexcept override
-    {
-        return vid_mode_token[psDeviceMode.Monitor].data();
-    }
+    const xr_token* GetToken() noexcept override { return vid_mode_token[psDeviceMode.Monitor].data(); }
 
     void GetStatus(TStatus& S) override
     {
         xr_sprintf(S, "%ux%u (%uHz)", psDeviceMode.Width, psDeviceMode.Height, psDeviceMode.RefreshRate);
     }
 
-    void Info(TInfo& I) override
-    {
-        xr_strcpy(I, sizeof(I), "change screen resolution WxH (RHz)");
-    }
+    void Info(TInfo& I) override { xr_strcpy(I, sizeof(I), "change screen resolution WxH (RHz)"); }
 
     void fill_tips(vecTips& tips, u32 /*mode*/) override
     {
@@ -412,7 +405,10 @@ public:
     }
 
 private:
-    enum { fl_Refresh60hz = 1u << 0u };
+    enum
+    {
+        fl_Refresh60hz = 1u << 0u
+    };
     inline static Flags32 m_Refresh60hz; // for rs_refresh_60hz backwards compatibility
 
 public:
@@ -438,13 +434,12 @@ using CCC_Refresh60hz = CCC_VidMode::CCC_Refresh60hz;
 //-----------------------------------------------------------------------
 class CCC_VidWindowMode final : public CCC_Token
 {
-    inline static xr_token vid_window_mode_token[] =
-    {
-        { "st_opt_windowed",                rsWindowed             },
-        { "st_opt_windowed_borderless",     rsWindowedBorderless   },
-        { "st_opt_fullscreen",              rsFullscreen           },
-        { "st_opt_fullscreen_borderless",   rsFullscreenBorderless },
-        { nullptr,                          -1                     },
+    inline static xr_token vid_window_mode_token[] = {
+        {"st_opt_windowed", rsWindowed},
+        {"st_opt_windowed_borderless", rsWindowedBorderless},
+        {"st_opt_fullscreen", rsFullscreen},
+        {"st_opt_fullscreen_borderless", rsFullscreenBorderless},
+        {nullptr, -1},
     };
 
 public:
@@ -457,7 +452,10 @@ public:
     }
 
 private:
-    enum { fl_fullscreen = 1u << 0u };
+    enum
+    {
+        fl_fullscreen = 1u << 0u
+    };
     inline static Flags32 m_fullscreen; // for rs_fullscreen backwards compatibility
 
 public:
@@ -485,10 +483,7 @@ class CCC_SND_Restart : public IConsole_Command
 {
 public:
     CCC_SND_Restart(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(pcstr args)
-    {
-        GEnv.Sound->_restart();
-    }
+    virtual void Execute(pcstr args) { GEnv.Sound->_restart(); }
 };
 
 //-----------------------------------------------------------------------
@@ -592,7 +587,7 @@ public:
     void Save(IWriter* F) override
     {
         if (renderer_allow_override == false)
-        {   // Do not save forced value
+        { // Do not save forced value
             return;
         }
 
@@ -613,7 +608,7 @@ class CCC_soundDevice : public CCC_Token
     typedef CCC_Token inherited;
 
 public:
-    CCC_soundDevice(pcstr N) : inherited(N, &snd_device_id, NULL){};
+    CCC_soundDevice(pcstr N) : inherited(N, &snd_device_id, NULL) {};
     virtual ~CCC_soundDevice() {}
     virtual void Execute(pcstr args)
     {
@@ -692,10 +687,7 @@ class CCC_Editor : public IConsole_Command
 {
 public:
     CCC_Editor(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
-    void Execute(pcstr args) override
-    {
-        Device.editor().SetState(xray::editor::ide::visible_state::full);
-    }
+    void Execute(pcstr args) override { Device.editor().SetState(xray::editor::ide::visible_state::full); }
 };
 
 ENGINE_API float g_fov = 67.5f;
@@ -836,10 +828,10 @@ void CCC_Register()
     CMD4(CCC_Float, "gamepad_stick_sens_y", &psControllerStickSensY, 0.00001f, 2.0f);
     CMD4(CCC_Float, "gamepad_stick_inner_deadzone", &psControllerStickInnerDeadZone, 0.0f, 1.0f);
     CMD4(CCC_Float, "gamepad_stick_outer_deadzone", &psControllerStickOuterDeadZone, 0.0f, 1.0f);
-    //CMD4(CCC_Float, "gamepad_stick_angular_deadzone", &psControllerStickAngularDeadZone, 0.0f, 1.0f);
+    // CMD4(CCC_Float, "gamepad_stick_angular_deadzone", &psControllerStickAngularDeadZone, 0.0f, 1.0f);
     CMD4(CCC_Float, "gamepad_sensor_sens", &psControllerSensorSens, 0.01f, 3.f);
     CMD4(CCC_Float, "gamepad_sensor_deadzone", &psControllerSensorDeadZone, 0.001f, 1.f);
-    CMD3(CCC_Mask,  "gamepad_sensors_enable", &psControllerFlags, ControllerEnableSensors);
+    CMD3(CCC_Mask, "gamepad_sensors_enable", &psControllerFlags, ControllerEnableSensors);
     CMD4(CCC_Float, "gamepad_cursor_autohide_time", &psControllerCursorAutohideTime, 0.5f, 3.f);
 
     // Camera
@@ -865,10 +857,6 @@ void CCC_Register()
 #endif
 
     CMD1(CCC_ExclusiveMode, "input_exclusive_mode");
-#if defined(XR_PLATFORM_WINDOWS) // XXX: enable (remove ifdef) when text console will be available on Linux
-    extern int g_svTextConsoleUpdateRate;
-    CMD4(CCC_Integer, "sv_console_update_rate", &g_svTextConsoleUpdateRate, 1, 100);
-#endif
     extern int g_svDedicateServerUpdateReate;
     CMD4(CCC_Integer, "sv_dedicated_server_update_rate", &g_svDedicateServerUpdateReate, 1, 1000);
 

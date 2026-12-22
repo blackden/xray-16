@@ -49,8 +49,7 @@ extern const xr_token round_end_result_str[];
 #include "ui/UIBuyWndShared.h"
 
 game_sv_mp::game_sv_mp()
-    : inherited(), m_bRankUp_Allowed(false), m_bVotingReal(false),
-      m_uVoteStartTime(0), m_u8SpectatorModes(0)
+    : inherited(), m_bRankUp_Allowed(false), m_bVotingReal(false), m_uVoteStartTime(0), m_u8SpectatorModes(0)
 {
     m_strWeaponsData = xr_new<CItemMgr>();
     m_bVotingActive = false;
@@ -63,7 +62,10 @@ game_sv_mp::game_sv_mp()
     round_statistics_dump_fn[0] = 0;
 }
 
-game_sv_mp::~game_sv_mp() { xr_delete(m_strWeaponsData); }
+game_sv_mp::~game_sv_mp()
+{
+    xr_delete(m_strWeaponsData);
+}
 void game_sv_mp::Update()
 {
     inherited::Update();
@@ -219,11 +221,7 @@ struct real_sender
     NET_Packet* P;
     u32 flags_to_send;
 
-#ifdef XR_PLATFORM_WINDOWS // XXX: remove this ifdef
-    real_sender(xrServer* server, NET_Packet* Packet, u32 flags = DPNSEND_GUARANTEED)
-#else
     real_sender(xrServer* server, NET_Packet* Packet, u32 flags = 0)
-#endif
     {
         server_for_send = server;
         P = Packet;
@@ -313,7 +311,8 @@ void game_sv_mp::OnEvent(NET_Packet& P, u16 type, u32 time, ClientID sender)
         OnPlayerKilled(P);
     }
     break;
-    case GAME_EVENT_PLAYER_HITTED: {
+    case GAME_EVENT_PLAYER_HITTED:
+    {
 #ifdef DEBUG
         xrClientData* l_pC = m_server->ID_to_client(sender);
         if (l_pC && l_pC->ps)
@@ -370,10 +369,14 @@ void game_sv_mp::OnEvent(NET_Packet& P, u16 type, u32 time, ClientID sender)
         SendActiveVotingTo(sender);
     }
     break;
-    case GAME_EVENT_PLAYER_NAME: { OnPlayerChangeName(P, sender);
+    case GAME_EVENT_PLAYER_NAME:
+    {
+        OnPlayerChangeName(P, sender);
     }
     break;
-    case GAME_EVENT_SPEECH_MESSAGE: { OnPlayerSpeechMessage(P, sender);
+    case GAME_EVENT_SPEECH_MESSAGE:
+    {
+        OnPlayerSpeechMessage(P, sender);
     }
     break;
     case GAME_EVENT_PLAYER_GAME_MENU:
@@ -382,7 +385,8 @@ void game_sv_mp::OnEvent(NET_Packet& P, u16 type, u32 time, ClientID sender)
         //			OnPlayerSelectSpectator(P, sender);
     }
     break;
-    case GAME_EVENT_PLAYER_STARTED: {
+    case GAME_EVENT_PLAYER_STARTED:
+    {
 #ifdef DEBUG
         Msg("--- Player 0x%08x started.", sender.value());
 #endif // #ifdef DEBUG
@@ -403,8 +407,8 @@ void game_sv_mp::OnEvent(NET_Packet& P, u16 type, u32 time, ClientID sender)
         else
         {
             VERIFY2(pClient,
-                make_string("unknown client [0x%08x] sended GAME_EVENT_PLAYER_BUYMENU_OPEN message", sender.value())
-                    .c_str());
+                    make_string("unknown client [0x%08x] sended GAME_EVENT_PLAYER_BUYMENU_OPEN message", sender.value())
+                        .c_str());
 #ifndef MASTER_GOLD
             Msg("! ERROR: unknown client [0x%08x] opens buy menu", sender.value());
 #endif // #ifndef MASTER_GOLD
@@ -421,15 +425,16 @@ void game_sv_mp::OnEvent(NET_Packet& P, u16 type, u32 time, ClientID sender)
         else
         {
             VERIFY2(pClient,
-                make_string("unknown client [0x%08x] sended GAME_EVENT_PLAYER_BUYMENU_OPEN message", sender.value())
-                    .c_str());
+                    make_string("unknown client [0x%08x] sended GAME_EVENT_PLAYER_BUYMENU_OPEN message", sender.value())
+                        .c_str());
 #ifndef MASTER_GOLD
             Msg("! ERROR: unknown client [0x%08x] opens buy menu", sender.value());
 #endif // #ifndef MASTER_GOLD
         }
     }
     break;
-    default: inherited::OnEvent(P, type, time, sender);
+    default:
+        inherited::OnEvent(P, type, time, sender);
     }; // switch
 }
 
@@ -643,7 +648,10 @@ void game_sv_mp::AllowDeadBodyRemove(ClientID id, u16 GameID)
     };
 };
 
-void game_sv_mp::OnPlayerConnect(ClientID id_who) { inherited::OnPlayerConnect(id_who); }
+void game_sv_mp::OnPlayerConnect(ClientID id_who)
+{
+    inherited::OnPlayerConnect(id_who);
+}
 void game_sv_mp::OnPlayerDisconnect(ClientID id_who, pstr Name, u16 GameID)
 {
     //---------------------------------------------------
@@ -675,11 +683,11 @@ void game_sv_mp::SetSkin(CSE_Abstract* E, u16 Team, u16 ID)
     //-------------------------------------------
     string256 SkinName;
     xr_strcpy(SkinName, pSettings->r_string("mp_skins_path", "skin_path"));
-    //загружены ли скины для этой комманды
+    // загружены ли скины для этой комманды
 
     if (!TeamList.empty() && TeamList.size() > Team && !TeamList[Team].aSkins.empty())
     {
-        //загружено ли достаточно скинов для этой комманды
+        // загружено ли достаточно скинов для этой комманды
         if (TeamList[Team].aSkins.size() > ID)
         {
             xr_strcat(SkinName, TeamList[Team].aSkins[ID].c_str());
@@ -750,7 +758,7 @@ isSilencer)
         SpawnWeapon4Actor(actorId, N, addon_flags);
 }*/
 void game_sv_mp::ChargeAmmo(CSE_ALifeItemWeapon* weapon, LPCSTR ammo_string,
-    game_PlayerState::PLAYER_ITEMS_LIST& playerItems, ammo_diff_t& ammo_diff)
+                            game_PlayerState::PLAYER_ITEMS_LIST& playerItems, ammo_diff_t& ammo_diff)
 {
     int ammoc_count = _GetItemCount(ammo_string);
     u16 ammo_magsize = weapon->get_ammo_magsize();
@@ -799,13 +807,13 @@ void game_sv_mp::ChargeAmmo(CSE_ALifeItemWeapon* weapon, LPCSTR ammo_string,
     }
 }
 
-void game_sv_mp::ChargeGrenades(
-    CSE_ALifeItemWeapon* weapon, LPCSTR grenade_string, game_PlayerState::PLAYER_ITEMS_LIST& playerItems)
+void game_sv_mp::ChargeGrenades(CSE_ALifeItemWeapon* weapon, LPCSTR grenade_string,
+                                game_PlayerState::PLAYER_ITEMS_LIST& playerItems)
 {
     int grenades_count = _GetItemCount(grenade_string);
-    R_ASSERT2(grenades_count <= 4,
-        make_string("weapon [%s] has greater than 4 types of grenade [%s]", weapon->s_name.c_str(), grenade_string)
-            .c_str());
+    R_ASSERT2(grenades_count <= 4, make_string("weapon [%s] has greater than 4 types of grenade [%s]",
+                                               weapon->s_name.c_str(), grenade_string)
+                                       .c_str());
     weapon->a_elapsed_grenades.unpack_from_byte(0);
 
     for (int i = 0; i < grenades_count; ++i)
@@ -827,14 +835,14 @@ void game_sv_mp::ChargeGrenades(
     }
 }
 
-void game_sv_mp::SetAmmoForWeapon(
-    CSE_ALifeItemWeapon* weapon, u8 Addons, game_PlayerState::PLAYER_ITEMS_LIST& playerItems, ammo_diff_t& ammo_diff)
+void game_sv_mp::SetAmmoForWeapon(CSE_ALifeItemWeapon* weapon, u8 Addons,
+                                  game_PlayerState::PLAYER_ITEMS_LIST& playerItems, ammo_diff_t& ammo_diff)
 {
     R_ASSERT(weapon);
     R_ASSERT(weapon->s_name.c_str());
     shared_str ammo_classes = pSettings->r_string(weapon->s_name, "ammo_class");
     R_ASSERT2(ammo_classes.size() < 512,
-        make_string("ammo_class parameter of [%s] is too large", weapon->s_name.c_str()).c_str());
+              make_string("ammo_class parameter of [%s] is too large", weapon->s_name.c_str()).c_str());
     VERIFY2(ammo_classes.size(), make_string("ammo_class parameter of [%s] not found", weapon->s_name.c_str()).c_str());
 
     if (!ammo_classes.size())
@@ -854,7 +862,7 @@ void game_sv_mp::SetAmmoForWeapon(
     {
         shared_str grenade_classes = pSettings->r_string(weapon->s_name, "grenade_class");
         R_ASSERT2(grenade_classes.size() < 512,
-            make_string("grenade_class parameter of [%s] is too large", weapon->s_name.c_str()).c_str());
+                  make_string("grenade_class parameter of [%s] is too large", weapon->s_name.c_str()).c_str());
         if (!grenade_classes.size())
         {
 #ifdef DEBUG
@@ -979,17 +987,14 @@ struct _votecommands
     u16 flag;
 };
 
-_votecommands votecommands[] =
-{
-    { "restart",        "g_restart",         flVoteRestart },
-    { "restart_fast",   "g_restart_fast",    flVoteRestartFast },
-    { "kick",           "sv_kick",           flVoteKick },
-    { "ban",            "sv_banplayer",      flVoteBan },
-    { "changemap",      "sv_changelevel",    flVoteMap },
-    { "changeweather",  "sv_setenvtime",     flVoteWeather },
-    { "changegametype", "sv_changegametype", flVoteGameType },
-    { nullptr, nullptr, 0 }
-};
+_votecommands votecommands[] = {{"restart", "g_restart", flVoteRestart},
+                                {"restart_fast", "g_restart_fast", flVoteRestartFast},
+                                {"kick", "sv_kick", flVoteKick},
+                                {"ban", "sv_banplayer", flVoteBan},
+                                {"changemap", "sv_changelevel", flVoteMap},
+                                {"changeweather", "sv_setenvtime", flVoteWeather},
+                                {"changegametype", "sv_changegametype", flVoteGameType},
+                                {nullptr, nullptr, 0}};
 
 s32 game_sv_mp::ExcludeBanTimeFromVoteStr(char const* vote_string, char* new_vote_str, u32 new_vote_str_size)
 {
@@ -1449,7 +1454,7 @@ void game_sv_mp::OnPlayerKilled(NET_Packet P)
     }
     //---------------------------------------------------
     SendPlayerKilledMessage((ps_killed) ? ps_killed->GameID : KilledID, KillType,
-        (ps_killer) ? ps_killer->GameID : KillerID, WeaponID, SpecialKill);
+                            (ps_killer) ? ps_killer->GameID : KillerID, WeaponID, SpecialKill);
 };
 
 void game_sv_mp::OnPlayerHitted(NET_Packet P)
@@ -1472,8 +1477,8 @@ void game_sv_mp::OnPlayerHitted(NET_Packet P)
     };
 };
 
-void game_sv_mp::SendPlayerKilledMessage(
-    u16 KilledID, KILL_TYPE KillType, u16 KillerID, u16 WeaponID, SPECIAL_KILL_TYPE SpecialKill)
+void game_sv_mp::SendPlayerKilledMessage(u16 KilledID, KILL_TYPE KillType, u16 KillerID, u16 WeaponID,
+                                         SPECIAL_KILL_TYPE SpecialKill)
 {
 #ifndef MASTER_GOLD
     Msg("---Server: sending player [%d] killed message...", KillerID);
@@ -1537,13 +1542,19 @@ void game_sv_mp::OnPlayerGameMenu(NET_Packet& P, ClientID sender)
     u8 SubEvent = P.r_u8();
     switch (SubEvent)
     {
-    case PLAYER_SELECT_SPECTATOR: { OnPlayerSelectSpectator(P, sender);
+    case PLAYER_SELECT_SPECTATOR:
+    {
+        OnPlayerSelectSpectator(P, sender);
     }
     break;
-    case PLAYER_CHANGE_TEAM: { OnPlayerSelectTeam(P, sender);
+    case PLAYER_CHANGE_TEAM:
+    {
+        OnPlayerSelectTeam(P, sender);
     }
     break;
-    case PLAYER_CHANGE_SKIN: { OnPlayerSelectSkin(P, sender);
+    case PLAYER_CHANGE_SKIN:
+    {
+        OnPlayerSelectSkin(P, sender);
     }
     break;
     }
@@ -1791,9 +1802,9 @@ void game_sv_mp::ReadOptions(shared_str& options)
     SetGameTimeFactor(StartEnvGameTime, g_fTimeFactor);
 };
 
-void game_sv_mp::ConsoleCommands_Create(){};
+void game_sv_mp::ConsoleCommands_Create() {};
 
-void game_sv_mp::ConsoleCommands_Clear(){};
+void game_sv_mp::ConsoleCommands_Clear() {};
 
 void game_sv_mp::RenewAllActorsHealth()
 {
@@ -1802,7 +1813,8 @@ void game_sv_mp::RenewAllActorsHealth()
         void operator()(IClient* client)
         {
             xrClientData* l_pC = static_cast<xrClientData*>(client);
-            VERIFY2(l_pC && l_pC->ps, make_string("player state of client, ClientID = 0x%08x", l_pC->ID.value()).c_str());
+            VERIFY2(l_pC && l_pC->ps,
+                    make_string("player state of client, ClientID = 0x%08x", l_pC->ID.value()).c_str());
             if (!l_pC || !l_pC->ps)
             {
                 return;
@@ -1827,7 +1839,8 @@ void game_sv_mp::RenewAllActorsHealth()
                 return;
             }
 
-            VERIFY2(pActor,
+            VERIFY2(
+                pActor,
                 make_string("client object on server of actor GameID = 0x%08x, not found", l_pC->ps->GameID).c_str());
             if (pActor)
             {
@@ -1881,7 +1894,7 @@ void game_sv_mp::RejectGameItem(CSE_Abstract* entity)
     //	R_ASSERT2( e_parent, make_string( "RejectGameItem: parent not found. entity_id = [%d], parent_id = [%d]",
     // entity->ID, entity->ID_Parent ).c_str() );
     VERIFY2(e_parent, make_string("RejectGameItem: parent not found. entity_id = [%d], parent_id = [%d]", entity->ID,
-                          entity->ID_Parent)
+                                  entity->ID_Parent)
                           .c_str());
     if (!e_parent)
     {
@@ -2100,7 +2113,10 @@ void game_sv_mp::StopToDumpStatistics()
     FinishToDumpStatistics();
 }
 
-void game_sv_mp::FinishToDumpStatistics() { round_statistics_dump_fn[0] = 0; }
+void game_sv_mp::FinishToDumpStatistics()
+{
+    round_statistics_dump_fn[0] = 0;
+}
 void game_sv_mp::DumpRoundStatistics()
 {
     if (!g_sv_mp_iDumpStatsPeriod)
@@ -2184,7 +2200,8 @@ void game_sv_mp::DestroyAllPlayerItems(ClientID id_who) // except rukzak
     for (TIItemContainer::const_iterator ii = pActor->inventory().m_all.begin(); ii != iie; ++ii)
     {
         //		VERIFY(*ii);
-        R_ASSERT2(*ii,
+        R_ASSERT2(
+            *ii,
             make_string("PIItem in player`s inventory not found. Destroy all items of actor[%d]", ps->GameID).c_str());
 
         u16 object_id = (*ii)->object().ID();
@@ -2193,7 +2210,7 @@ void game_sv_mp::DestroyAllPlayerItems(ClientID id_who) // except rukzak
         //		R_ASSERT2( tempEntity, make_string("entity not found [%d]. Destroy all items of actor[%d]", object_id,
         // ps->GameID).c_str() );
         VERIFY2(tempEntity,
-            make_string("entity not found [%d]. Destroy all items of actor[%d]", object_id, ps->GameID).c_str());
+                make_string("entity not found [%d]. Destroy all items of actor[%d]", object_id, ps->GameID).c_str());
         if (!tempEntity)
         {
             Msg("! ERROR: entity not found [%d]. Destroy all items of actor[%d]", object_id, ps->GameID);
@@ -2262,7 +2279,10 @@ void game_sv_mp::UnBanPlayer(size_t banned_player_index)
     m_cdkey_ban_list.unban_player_by_index(banned_player_index);
 }
 
-void game_sv_mp::PrintBanList(char const* filter = NULL) { m_cdkey_ban_list.print_ban_list(filter); }
+void game_sv_mp::PrintBanList(char const* filter = NULL)
+{
+    m_cdkey_ban_list.print_ban_list(filter);
+}
 void game_sv_mp::SetCanOpenBuyMenu(ClientID id)
 {
     NET_Packet bm_ready;

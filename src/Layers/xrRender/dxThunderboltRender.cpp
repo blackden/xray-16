@@ -10,7 +10,8 @@ namespace xray::render::RENDER_NAMESPACE
 dxThunderboltRender::dxThunderboltRender()
 {
     // geom
-    hGeom_model.create(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, RImplementation.Vertex.Buffer(), RImplementation.Index.Buffer());
+    hGeom_model.create(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, RImplementation.Vertex.Buffer(),
+                       RImplementation.Index.Buffer());
     hGeom_gradient.create(FVF::F_LIT, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
 }
 
@@ -20,7 +21,10 @@ dxThunderboltRender::~dxThunderboltRender()
     hGeom_gradient.destroy();
 }
 
-void dxThunderboltRender::Copy(IThunderboltRender& _in) { *this = *(dxThunderboltRender*)&_in; }
+void dxThunderboltRender::Copy(IThunderboltRender& _in)
+{
+    *this = *(dxThunderboltRender*)&_in;
+}
 void dxThunderboltRender::Render(CEffect_Thunderbolt& owner)
 {
     VERIFY(owner.current);
@@ -61,16 +65,16 @@ void dxThunderboltRender::Render(CEffect_Thunderbolt& owner)
         vecSx.mul(Device.vCameraRight, owner.current->m_GradientTop->fRadius.x * owner.lightning_size);
         vecSy.mul(Device.vCameraTop, -owner.current->m_GradientTop->fRadius.y * owner.lightning_size);
         pv->set(owner.current_xform.c.x + vecSx.x - vecSy.x, owner.current_xform.c.y + vecSx.y - vecSy.y,
-            owner.current_xform.c.z + vecSx.z - vecSy.z, c, 0, 0);
+                owner.current_xform.c.z + vecSx.z - vecSy.z, c, 0, 0);
         pv++;
         pv->set(owner.current_xform.c.x + vecSx.x + vecSy.x, owner.current_xform.c.y + vecSx.y + vecSy.y,
-            owner.current_xform.c.z + vecSx.z + vecSy.z, c, 0, 1);
+                owner.current_xform.c.z + vecSx.z + vecSy.z, c, 0, 1);
         pv++;
         pv->set(owner.current_xform.c.x - vecSx.x - vecSy.x, owner.current_xform.c.y - vecSx.y - vecSy.y,
-            owner.current_xform.c.z - vecSx.z - vecSy.z, c, 1, 0);
+                owner.current_xform.c.z - vecSx.z - vecSy.z, c, 1, 0);
         pv++;
         pv->set(owner.current_xform.c.x - vecSx.x + vecSy.x, owner.current_xform.c.y - vecSx.y + vecSy.y,
-            owner.current_xform.c.z - vecSx.z + vecSy.z, c, 1, 1);
+                owner.current_xform.c.z - vecSx.z + vecSy.z, c, 1, 1);
         pv++;
     }
     // center
@@ -80,35 +84,25 @@ void dxThunderboltRender::Render(CEffect_Thunderbolt& owner)
         vecSx.mul(Device.vCameraRight, owner.current->m_GradientCenter->fRadius.x * owner.lightning_size);
         vecSy.mul(Device.vCameraTop, -owner.current->m_GradientCenter->fRadius.y * owner.lightning_size);
         pv->set(owner.lightning_center.x + vecSx.x - vecSy.x, owner.lightning_center.y + vecSx.y - vecSy.y,
-            owner.lightning_center.z + vecSx.z - vecSy.z, c, 0, 0);
+                owner.lightning_center.z + vecSx.z - vecSy.z, c, 0, 0);
         pv++;
         pv->set(owner.lightning_center.x + vecSx.x + vecSy.x, owner.lightning_center.y + vecSx.y + vecSy.y,
-            owner.lightning_center.z + vecSx.z + vecSy.z, c, 0, 1);
+                owner.lightning_center.z + vecSx.z + vecSy.z, c, 0, 1);
         pv++;
         pv->set(owner.lightning_center.x - vecSx.x - vecSy.x, owner.lightning_center.y - vecSx.y - vecSy.y,
-            owner.lightning_center.z - vecSx.z - vecSy.z, c, 1, 0);
+                owner.lightning_center.z - vecSx.z - vecSy.z, c, 1, 0);
         pv++;
         pv->set(owner.lightning_center.x - vecSx.x + vecSy.x, owner.lightning_center.y - vecSx.y + vecSy.y,
-            owner.lightning_center.z - vecSx.z + vecSy.z, c, 1, 1);
+                owner.lightning_center.z - vecSx.z + vecSy.z, c, 1, 1);
         pv++;
     }
     RImplementation.Vertex.Unlock(8, hGeom_gradient.stride());
     RCache.set_xform_world(Fidentity);
     RCache.set_Geometry(hGeom_gradient);
     RCache.set_Shader(((dxFlareRender*)&*owner.current->m_GradientTop->m_pFlare)->hShader);
-#if defined(USE_DX11) // XXX: check if it's needed on OGL
-    //	Hack. Since lightning gradient uses sun shader override z write settings manually
-    RCache.set_Z(TRUE);
-    RCache.set_ZFunc(D3DCMP_LESSEQUAL);
-#endif
     RCache.Render(D3DPT_TRIANGLELIST, VS_Offset, 0, 4, 0, 2);
 
     RCache.set_Shader(((dxFlareRender*)&*owner.current->m_GradientCenter->m_pFlare)->hShader);
-#if defined(USE_DX11) // XXX: check if it's needed on OGL
-    //	Hack. Since lightning gradient uses sun shader override z write settings manually
-    RCache.set_Z(TRUE);
-    RCache.set_ZFunc(D3DCMP_LESSEQUAL);
-#endif
     RCache.Render(D3DPT_TRIANGLELIST, VS_Offset + 4, 0, 4, 0, 2);
 }
 } // namespace xray::render::RENDER_NAMESPACE

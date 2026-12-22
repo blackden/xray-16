@@ -1,7 +1,10 @@
 #include "stdafx.h"
 #include "xrGameSpy.h"
 
-const char* GetGameVersion() { return GAME_VERSION; }
+const char* GetGameVersion()
+{
+    return GAME_VERSION;
+}
 // WORD: Bit masks for languages
 #define SKU_HAS_E 0x0001 // English
 #define SKU_HAS_F 0x0002 // French
@@ -20,34 +23,12 @@ const char* GetGameVersion() { return GAME_VERSION; }
 #define SKU_PRT_PACK 0x80 // Different DB packing algorithm
 // and subprotection
 #define SKU_SUB_KEYDISK 0x01 // Binding to key-disk
-#define SKU_SUB_ONLINE 0x02 // Binding to hardware with online activation
+#define SKU_SUB_ONLINE 0x02  // Binding to hardware with online activation
 
 int GetGameDistribution()
 {
     int KeyValue = 0;
 
-#ifdef XR_PLATFORM_WINDOWS
-    HKEY KeyCDKey = 0;
-
-    long res = RegOpenKeyEx(REGISTRY_BASE, REGISTRY_PATH, 0, KEY_READ, &KeyCDKey);
-
-    //	char	KeyValue[1024] = "";
-
-    DWORD KeyValueSize = 1024;
-    DWORD KeyValueType = REG_DWORD;
-    if (res == ERROR_SUCCESS && KeyCDKey != 0)
-    {
-        res = RegQueryValueEx(
-            KeyCDKey, REGISTRY_VALUE_INSTALL_PATCH_ID, NULL, &KeyValueType, (LPBYTE)&KeyValue, &KeyValueSize);
-    };
-    if (KeyCDKey != 0)
-        RegCloseKey(KeyCDKey);
-
-    if (res == ERROR_PATH_NOT_FOUND || res == ERROR_FILE_NOT_FOUND || KeyValueSize == 0)
-    {
-        return int(0);
-    };
-#endif
     return KeyValue;
 }
 
@@ -79,10 +60,18 @@ void GetGameID(int* GameID, int verID)
 #ifdef DEMO_BUILD
     switch (verID)
     {
-    case 1: *GameID = int(1067); break;
-    case 2: *GameID = int(1576); break;
-    case 3: *GameID = int(1620); break;
-    default: *GameID = int(GAMESPY_GAMEID); break;
+    case 1:
+        *GameID = int(1067);
+        break;
+    case 2:
+        *GameID = int(1576);
+        break;
+    case 3:
+        *GameID = int(1620);
+        break;
+    default:
+        *GameID = int(GAMESPY_GAMEID);
+        break;
     }
 #endif
 }

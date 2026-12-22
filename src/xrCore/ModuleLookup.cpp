@@ -1,6 +1,6 @@
 #include "stdafx.h"
 
-#if defined(XR_PLATFORM_LINUX) || defined(XR_PLATFORM_BSD)
+#if defined(XR_PLATFORM_LINUX)
 #include <dlfcn.h>
 #else
 #include <SDL_loadso.h>
@@ -32,9 +32,7 @@ void* ModuleHandle::Open(pcstr moduleName)
     Log("Loading module:", moduleName);
 
     xr_string buf(moduleName);
-#ifdef XR_PLATFORM_WINDOWS
-    buf += ".dll";
-#elif defined(XR_PLATFORM_APPLE)
+#if defined(XR_PLATFORM_APPLE)
     buf += ".dylib";
 #elif defined(XR_PLATFORM_POSIX) // assume .so for POSIX platforms
     buf += ".so";
@@ -43,7 +41,7 @@ void* ModuleHandle::Open(pcstr moduleName)
 #endif
 
     pcstr error = nullptr;
-#if defined(XR_PLATFORM_LINUX) || defined(XR_PLATFORM_BSD)
+#if defined(XR_PLATFORM_LINUX)
     // For platforms that use rpath we have to call dlopen() from our own module
     handle = dlopen(buf.c_str(), RTLD_NOW);
     if (!handle)
@@ -71,7 +69,7 @@ void ModuleHandle::Close()
     if (dontUnload || !handle)
         return;
 
-#if defined(XR_PLATFORM_LINUX) || defined(XR_PLATFORM_BSD)
+#if defined(XR_PLATFORM_LINUX)
     dlclose(handle);
 #else
     SDL_UnloadObject(handle);
@@ -92,7 +90,7 @@ void* ModuleHandle::operator()() const
 void* ModuleHandle::GetProcAddress(pcstr procName) const
 {
     pcstr error = nullptr;
-#if defined(XR_PLATFORM_LINUX) || defined(XR_PLATFORM_BSD)
+#if defined(XR_PLATFORM_LINUX)
     const auto proc = dlsym(handle, procName);
     if (!proc)
         error = dlerror();

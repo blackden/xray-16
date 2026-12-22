@@ -5,20 +5,22 @@
 #include <sys/mman.h>
 #endif
 
-#if defined(XR_PLATFORM_WINDOWS)
-IC const HANDLE& CStreamReader::file_mapping_handle() const { return (m_file_mapping_handle); }
-#elif defined(XR_PLATFORM_POSIX)
-IC const int& CStreamReader::file_mapping_handle() const { return (m_file_mapping_handle); }
+#if defined(XR_PLATFORM_POSIX)
+IC const int& CStreamReader::file_mapping_handle() const
+{
+    return (m_file_mapping_handle);
+}
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
 
-#if defined(XR_PLATFORM_WINDOWS)
-IC void CStreamReader::unmap() { UnmapViewOfFile(m_current_map_view_of_file); }
-#elif defined(XR_PLATFORM_POSIX)
-IC void CStreamReader::unmap() { ::munmap(const_cast<u8*>(m_current_map_view_of_file), m_current_window_size); }
+#if defined(XR_PLATFORM_POSIX)
+IC void CStreamReader::unmap()
+{
+    ::munmap(const_cast<u8*>(m_current_map_view_of_file), m_current_window_size);
+}
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
 IC void CStreamReader::remap(const size_t& new_offset)
 {
@@ -33,8 +35,14 @@ IC intptr_t CStreamReader::elapsed() const
     return (m_file_size - offset_from_file_start);
 }
 
-IC const size_t& CStreamReader::length() const { return m_file_size; }
-IC void CStreamReader::seek(const int& offset) { advance(offset - tell()); }
+IC const size_t& CStreamReader::length() const
+{
+    return m_file_size;
+}
+IC void CStreamReader::seek(const int& offset)
+{
+    advance(offset - tell());
+}
 IC size_t CStreamReader::tell() const
 {
     VERIFY(m_current_pointer >= m_start_pointer);

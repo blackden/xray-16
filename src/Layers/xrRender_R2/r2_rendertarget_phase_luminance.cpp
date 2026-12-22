@@ -20,7 +20,7 @@ struct v_filter
     Fvector4 uv[8];
 };
 #pragma pack(pop)
-}
+} // namespace phase_luminance
 
 void CRenderTarget::phase_luminance()
 {
@@ -45,7 +45,7 @@ void CRenderTarget::phase_luminance()
         float ts = 64;
         float _w = float(BLOOM_size_X);
         float _h = float(BLOOM_size_Y);
-        Fvector2 one = {2.f / _w, 2.f / _h}; // two, infact
+        Fvector2 one = {2.f / _w, 2.f / _h};  // two, infact
         Fvector2 half = {1.f / _w, 1.f / _h}; // one, infact
         Fvector2 a_0 = {half.x + 0, half.y + 0};
         Fvector2 a_1 = {half.x + one.x, half.y + 0};
@@ -59,32 +59,7 @@ void CRenderTarget::phase_luminance()
         // Fill vertex buffer
         v_build* pv = (v_build*)RImplementation.Vertex.Lock(4, g_bloom_build->vb_stride, Offset);
 
-#if defined(USE_DX11)
-        pv->p.set(eps, float(ts + eps), eps, 1.f);
-        pv->uv0.set(a_0.x, b_0.y);
-        pv->uv1.set(a_1.x, b_1.y);
-        pv->uv2.set(a_2.x, b_2.y);
-        pv->uv3.set(a_3.x, b_3.y);
-        pv++;
-        pv->p.set(eps, eps, eps, 1.f);
-        pv->uv0.set(a_0.x, a_0.y);
-        pv->uv1.set(a_1.x, a_1.y);
-        pv->uv2.set(a_2.x, a_2.y);
-        pv->uv3.set(a_3.x, a_3.y);
-        pv++;
-        pv->p.set(float(ts + eps), float(ts + eps), eps, 1.f);
-        pv->uv0.set(b_0.x, b_0.y);
-        pv->uv1.set(b_1.x, b_1.y);
-        pv->uv2.set(b_2.x, b_2.y);
-        pv->uv3.set(b_3.x, b_3.y);
-        pv++;
-        pv->p.set(float(ts + eps), eps, eps, 1.f);
-        pv->uv0.set(b_0.x, a_0.y);
-        pv->uv1.set(b_1.x, a_1.y);
-        pv->uv2.set(b_2.x, a_2.y);
-        pv->uv3.set(b_3.x, a_3.y);
-        pv++;
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
         pv->p.set(eps, eps, eps, 1.f);
         pv->uv0.set(a_0.x, a_0.y);
         pv->uv1.set(a_1.x, a_1.y);
@@ -110,7 +85,7 @@ void CRenderTarget::phase_luminance()
         pv->uv3.set(b_3.x, b_3.y);
         pv++;
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
         RImplementation.Vertex.Unlock(4, g_bloom_build->vb_stride);
         RCache.set_Element(s_luminance->E[0]);
@@ -127,7 +102,7 @@ void CRenderTarget::phase_luminance()
         Fvector2 a[16], b[16];
         for (int k = 0; k < 16; k++)
         {
-            int _x = (k * 2 + 1) % 8; // 1,3,5,7
+            int _x = (k * 2 + 1) % 8;   // 1,3,5,7
             int _y = ((k / 4) * 2 + 1); // 1,1,1,1 ~ 3,3,3,3 ~...etc...
             a[k].set(_x, _y).div(_src);
             b[k].set(a[k]).add(1);
@@ -135,24 +110,7 @@ void CRenderTarget::phase_luminance()
 
         // Fill vertex buffer
         v_filter* pv = (v_filter*)RImplementation.Vertex.Lock(4, g_bloom_filter->vb_stride, Offset);
-#if defined(USE_DX11)
-        pv->p.set(eps, float(_ts + eps), eps, 1.f);
-        for (int t = 0; t < 8; t++)
-            pv->uv[t].set(a[t].x, b[t].y, b[t + 8].y, a[t + 8].x); // xy/yx	- left+down
-        pv++;
-        pv->p.set(eps, eps, eps, 1.f);
-        for (int t = 0; t < 8; t++)
-            pv->uv[t].set(a[t].x, a[t].y, a[t + 8].y, a[t + 8].x); // xy/yx	- left+up
-        pv++;
-        pv->p.set(float(_ts + eps), float(_ts + eps), eps, 1.f);
-        for (int t = 0; t < 8; t++)
-            pv->uv[t].set(b[t].x, b[t].y, b[t + 8].y, b[t + 8].x); // xy/yx	- right+down
-        pv++;
-        pv->p.set(float(_ts + eps), eps, eps, 1.f);
-        for (int t = 0; t < 8; t++)
-            pv->uv[t].set(b[t].x, a[t].y, a[t + 8].y, b[t + 8].x); // xy/yx	- right+up
-        pv++;
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
         pv->p.set(eps, eps, eps, 1.f);
         for (int t = 0; t < 8; t++)
             pv->uv[t].set(a[t].x, a[t].y, a[t + 8].y, a[t + 8].x); // xy/yx	- left+up
@@ -170,7 +128,7 @@ void CRenderTarget::phase_luminance()
             pv->uv[t].set(b[t].x, b[t].y, b[t + 8].y, b[t + 8].x); // xy/yx	- right+down
         pv++;
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
         RImplementation.Vertex.Unlock(4, g_bloom_filter->vb_stride);
         RCache.set_Element(s_luminance->E[1]);
@@ -188,7 +146,7 @@ void CRenderTarget::phase_luminance()
         Fvector2 a[16], b[16];
         for (int k = 0; k < 16; k++)
         {
-            int _x = (k * 2 + 1) % 8; // 1,3,5,7
+            int _x = (k * 2 + 1) % 8;   // 1,3,5,7
             int _y = ((k / 4) * 2 + 1); // 1,1,1,1 ~ 3,3,3,3 ~...etc...
             a[k].set(_x, _y).div(_src);
             b[k].set(a[k]).add(1);
@@ -196,24 +154,7 @@ void CRenderTarget::phase_luminance()
 
         // Fill vertex buffer
         v_filter* pv = (v_filter*)RImplementation.Vertex.Lock(4, g_bloom_filter->vb_stride, Offset);
-#if defined(USE_DX11)
-        pv->p.set(eps, float(_ts + eps), eps, 1.f);
-        for (int t = 0; t < 8; t++)
-            pv->uv[t].set(a[t].x, b[t].y, b[t + 8].y, a[t + 8].x); // xy/yx	- left+down
-        pv++;
-        pv->p.set(eps, eps, eps, 1.f);
-        for (int t = 0; t < 8; t++)
-            pv->uv[t].set(a[t].x, a[t].y, a[t + 8].y, a[t + 8].x); // xy/yx	- left+up
-        pv++;
-        pv->p.set(float(_ts + eps), float(_ts + eps), eps, 1.f);
-        for (int t = 0; t < 8; t++)
-            pv->uv[t].set(b[t].x, b[t].y, b[t + 8].y, b[t + 8].x); // xy/yx	- right+down
-        pv++;
-        pv->p.set(float(_ts + eps), eps, eps, 1.f);
-        for (int t = 0; t < 8; t++)
-            pv->uv[t].set(b[t].x, a[t].y, a[t + 8].y, b[t + 8].x); // xy/yx	- right+up
-        pv++;
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
         pv->p.set(eps, eps, eps, 1.f);
         for (int t = 0; t < 8; t++)
             pv->uv[t].set(a[t].x, a[t].y, a[t + 8].y, a[t + 8].x); // xy/yx	- left+up
@@ -231,7 +172,7 @@ void CRenderTarget::phase_luminance()
             pv->uv[t].set(b[t].x, b[t].y, b[t + 8].y, b[t + 8].x); // xy/yx	- right+down
         pv++;
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
         RImplementation.Vertex.Unlock(4, g_bloom_filter->vb_stride);
 

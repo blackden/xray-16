@@ -15,8 +15,8 @@
 
 XRCDB_API float ps_r__sector_update_distance = 1.f;
 
-Fvector c_spatial_offset[8] = {
-    {-1, -1, -1}, {1, -1, -1}, {-1, 1, -1}, {1, 1, -1}, {-1, -1, 1}, {1, -1, 1}, {-1, 1, 1}, {1, 1, 1}};
+Fvector c_spatial_offset[8] = {{-1, -1, -1}, {1, -1, -1}, {-1, 1, -1}, {1, 1, -1},
+                               {-1, -1, 1},  {1, -1, 1},  {-1, 1, 1},  {1, 1, 1}};
 
 //////////////////////////////////////////////////////////////////////////
 SpatialBase::SpatialBase(ISpatial_DB& space)
@@ -29,7 +29,10 @@ SpatialBase::SpatialBase(ISpatial_DB& space)
     spatial.sector_id = IRender_Sector::INVALID_SECTOR_ID;
     spatial.space = &space;
 }
-SpatialBase::~SpatialBase(void) { spatial_unregister(); }
+SpatialBase::~SpatialBase(void)
+{
+    spatial_unregister();
+}
 bool SpatialBase::spatial_inside()
 {
     float dr = -(-spatial.node_radius + spatial.sphere.R);
@@ -239,7 +242,7 @@ void ISpatial_DB::_insert(ISpatial_NODE* N, Fvector& n_C, float n_R)
 
     // we have to check if it can be putted further down
     float s_R = rt_insert_object->GetSpatialData().sphere.R; // spatial bounds
-    float c_R = n_R / 2; // children bounds
+    float c_R = n_R / 2;                                     // children bounds
     if (s_R < c_R)
     {
         // object can be pushed further down - select "octant", calc node position
@@ -286,20 +289,10 @@ void ISpatial_DB::insert(ISpatial* S)
             xrDebug::Fatal(DEBUG_INFO, "Invalid OBJECT position or radius (%s)", O->cName().c_str());
         else
         {
-#ifdef XR_PLATFORM_WINDOWS
-            CPS_Instance* P = dynamic_cast<CPS_Instance*>(S);
-            if (P)
-                xrDebug::Fatal(DEBUG_INFO, "Invalid PS spatial position{%3.2f,%3.2f,%3.2f} or radius{%3.2f}",
-                    VPUSH(spatialData.sphere.P), spatialData.sphere.R);
-            else
-                xrDebug::Fatal(DEBUG_INFO, "Invalid OTHER spatial position{%3.2f,%3.2f,%3.2f} or radius{%3.2f}",
-                    VPUSH(spatialData.sphere.P), spatialData.sphere.R);
-#else
             // In Linux there is a linking issue because `CPS_Instance` belongs to xrEngine
             // and is not available to xrCDB due to source code organization
             xrDebug::Fatal(DEBUG_INFO, "Invalid PS or OTHER spatial position{%3.2f,%3.2f,%3.2f} or radius{%3.2f}",
-                VPUSH(spatialData.sphere.P), spatialData.sphere.R);
-#endif
+                           VPUSH(spatialData.sphere.P), spatialData.sphere.R);
         }
     }
 #endif

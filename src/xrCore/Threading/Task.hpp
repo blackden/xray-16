@@ -17,9 +17,7 @@
 
 #include <new> // for std::hardware_destructive_interference_size
 
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_ARM) || defined(XR_ARCHITECTURE_PPC)
-constexpr size_t RECOMMENDED_TASK_SIZE = 64; // bytes
-#elif defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_ARM64) || defined(XR_ARCHITECTURE_E2K) || defined(XR_ARCHITECTURE_PPC64)
+#if defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_ARM64)
 constexpr size_t RECOMMENDED_TASK_SIZE = 128; // bytes
 #else
 #error Determine your platform requirements
@@ -40,37 +38,33 @@ class XRCORE_API Task final : Noncopyable
     friend class TaskAllocator;
 
 private:
-    using CallFunc  = void(Task&);
+    using CallFunc = void(Task&);
 
     // ordered from biggest to smallest
     struct Data
     {
-        CallFunc*           call;
-        Task*               parent;
+        CallFunc* call;
+        Task* parent;
         std::atomic_int16_t jobs; // at least 1 (task itself), zero means task is done.
-        std::atomic_bool    has_result{};
+        std::atomic_bool has_result{};
 
         Data() = default;
-        Data(CallFunc* call, Task* parent)
-            : call(call), parent(parent), jobs(1) {}
+        Data(CallFunc* call, Task* parent) : call(call), parent(parent), jobs(1) {}
     };
 
     static constexpr size_t USER_DATA_SIZE = TASK_SIZE - sizeof(Data);
 
     std::byte m_user_data[USER_DATA_SIZE];
-    Data      m_data;
+    Data m_data;
 
-    template <typename Invokable,
-        bool TaskAware = std::is_invocable_v<Invokable, Task&>,
-        typename HasResult = void
-    >
+    template <typename Invokable, bool TaskAware = std::is_invocable_v<Invokable, Task&>, typename HasResult = void>
     struct Dispatcher
     {
         static constexpr bool task_unaware = std::is_invocable_v<Invokable>;
 
         static_assert(TaskAware || task_unaware,
-            "Provide callable with type: void() or void(Task&) or T() or T(Task&), "
-            "where T is any result of your function.");
+                      "Provide callable with type: void() or void(Task&) or T() or T(Task&), "
+                      "where T is any result of your function.");
     };
 
     template <typename Invokable>
@@ -101,7 +95,7 @@ private:
     struct Dispatcher<Invokable, true, std::enable_if_t<!std::is_same_v<void, std::invoke_result_t<Invokable, Task&>>>>
     {
         static_assert(sizeof(std::invoke_result_t<Invokable>) <= USER_DATA_SIZE,
-            "Not enough storage to save result of your function. Try to reduce its size.");
+                      "Not enough storage to save result of your function. Try to reduce its size.");
 
         static void Call(Task& task)
         {
@@ -118,7 +112,7 @@ private:
     struct Dispatcher<Invokable, false, std::enable_if_t<!std::is_same_v<void, std::invoke_result_t<Invokable>>>>
     {
         static_assert(sizeof(std::invoke_result_t<Invokable>) <= USER_DATA_SIZE,
-            "Not enough storage to save result of your function. Try to reduce its size.");
+                      "Not enough storage to save result of your function. Try to reduce its size.");
 
         static void Call(Task& task)
         {
@@ -135,11 +129,10 @@ private:
     Task() = default; // used by TaskAllocator as Task initial state
 
     template <typename Invokable>
-    Task(Invokable func, Task* parent = nullptr)
-        : m_data(&Dispatcher<Invokable>::Call, parent)
+    Task(Invokable func, Task* parent = nullptr) : m_data(&Dispatcher<Invokable>::Call, parent)
     {
         static_assert(sizeof(Invokable) <= USER_DATA_SIZE,
-            "Not enough storage to save your functor/lambda. Try to reduce its size.");
+                      "Not enough storage to save your functor/lambda. Try to reduce its size.");
 
         if constexpr (!std::is_empty_v<Invokable> || !std::is_trivially_copyable_v<Invokable>)
         {
@@ -148,7 +141,8 @@ private:
 
         if (parent)
         {
-            VERIFY2(parent->m_data.jobs.load(std::memory_order_relaxed) > 0, "Adding child task to a parent that has already finished.");
+            VERIFY2(parent->m_data.jobs.load(std::memory_order_relaxed) > 0,
+                    "Adding child task to a parent that has already finished.");
             [[maybe_unused]] const auto prev = parent->m_data.jobs.fetch_add(1, std::memory_order_acq_rel);
             VERIFY2(prev != std::numeric_limits<decltype(prev)>::max(), "Max jobs overflow. (too much children)");
         }
@@ -199,9 +193,10 @@ private:
     {
         m_data.call(*this);
 
-        for (Task* it = this; ; it = it->m_data.parent)
+        for (Task* it = this;; it = it->m_data.parent)
         {
-            const auto unfinishedJobs = it->m_data.jobs.fetch_sub(1, std::memory_order_acq_rel) - 1; // fetch_sub returns previous value
+            const auto unfinishedJobs =
+                it->m_data.jobs.fetch_sub(1, std::memory_order_acq_rel) - 1; // fetch_sub returns previous value
             VERIFY2(unfinishedJobs >= 0, "The same task was executed two times.");
             if (unfinishedJobs || !it->m_data.parent)
                 break;

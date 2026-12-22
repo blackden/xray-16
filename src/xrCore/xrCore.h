@@ -18,30 +18,30 @@
 
 #ifndef DEBUG
 #pragma warning(disable : 4189) // local variable is initialized but not referenced
-#endif // frequently in release code due to large amount of VERIFY
+#endif                          // frequently in release code due to large amount of VERIFY
 
 // Our headers
 #ifdef XRAY_STATIC_BUILD
-#   define XRCORE_API
+#define XRCORE_API
 #else
-#   ifdef XRCORE_EXPORTS
-#      define XRCORE_API XR_EXPORT
-#   else
-#      define XRCORE_API XR_IMPORT
-#      define TRACY_IMPORTS
-#   endif
+#ifdef XRCORE_EXPORTS
+#define XRCORE_API XR_EXPORT
+#else
+#define XRCORE_API XR_IMPORT
+#define TRACY_IMPORTS
+#endif
 #endif
 
 #include <tracy/Tracy.hpp>
 
 #include "xrDebug.h"
-//#include "vector.h"
+// #include "vector.h"
 
 #include "clsid.h"
-//#include "Threading/Lock.hpp"
+// #include "Threading/Lock.hpp"
 #include "xrMemory.h"
 
-//#include "_stl_extensions.h"
+// #include "_stl_extensions.h"
 #include "_std_extensions.h"
 #include "_rect.h"
 #include "_matrix.h"
@@ -61,8 +61,7 @@ struct XRCORE_API xr_rtoken
     shared_str name;
     int id;
 
-    xr_rtoken(pcstr _nm, int _id)
-        : name(_nm), id(_id) {}
+    xr_rtoken(pcstr _nm, int _id) : name(_nm), id(_id) {}
 
     void rename(pcstr _nm) { name = _nm; }
     bool equal(pcstr _nm) const { return (0 == xr_strcmp(name.c_str(), _nm)); }
@@ -82,16 +81,12 @@ struct XRCORE_API xr_rtoken
 #include "FileSystem.h"
 #include "FTimer.h"
 #include "fastdelegate.h"
-#ifdef XR_PLATFORM_WINDOWS
-#include "intrusive_ptr.h"
-#endif
 
 #include "net_utils.h"
 #include "Threading/ThreadUtil.h"
 
 // destructor
-template <class T>
-class destructor
+template <class T> class destructor
 {
     T* ptr;
 
@@ -122,8 +117,8 @@ public:
     u32 dwFrame;
     bool PluginMode;
 
-    void Initialize(
-        pcstr ApplicationName, pcstr commandLine = nullptr, bool init_fs = true, pcstr fs_fname = nullptr, bool plugin = false);
+    void Initialize(pcstr ApplicationName, pcstr commandLine = nullptr, bool init_fs = true, pcstr fs_fname = nullptr,
+                    bool plugin = false);
     void _destroy();
 
     u32 GetBuildId() const { return buildId; }

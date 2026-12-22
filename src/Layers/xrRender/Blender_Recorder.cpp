@@ -122,17 +122,14 @@ void CBlender_Compile::_cpp_Compile(ShaderElement* _SH)
 
     bUseSteepParallax =
         RImplementation.Resources->m_textures_description.UseSteepParallax(base) && BT->canUseSteepParallax();
-/*
-    if (DEV->m_textures_description.UseSteepParallax(base))
-    {
-        bool bSteep = BT->canUseSteepParallax();
-        DEV->m_textures_description.UseSteepParallax(base);
-        bUseSteepParallax = true;
-    }
-*/
-#ifdef USE_DX11
-    TessMethod = 0;
-#endif
+    /*
+        if (DEV->m_textures_description.UseSteepParallax(base))
+        {
+            bool bSteep = BT->canUseSteepParallax();
+            DEV->m_textures_description.UseSteepParallax(base);
+            bUseSteepParallax = true;
+        }
+    */
 
     // Compile
     BT->Compile(*this);
@@ -202,7 +199,8 @@ void CBlender_Compile::PassEnd()
     SH->passes.push_back(_pass_);
 }
 
-void CBlender_Compile::PassSET_Shaders(pcstr _vs, pcstr _ps, pcstr _gs /*= nullptr*/, pcstr _hs /*= nullptr*/, pcstr _ds /*= nullptr*/)
+void CBlender_Compile::PassSET_Shaders(pcstr _vs, pcstr _ps, pcstr _gs /*= nullptr*/, pcstr _hs /*= nullptr*/,
+                                       pcstr _ds /*= nullptr*/)
 {
 #if defined(USE_OGL)
     dest.pp = RImplementation.Resources->_CreatePP(_vs, _ps, _gs, _hs, _ds);
@@ -212,21 +210,10 @@ void CBlender_Compile::PassSET_Shaders(pcstr _vs, pcstr _ps, pcstr _gs /*= nullp
         dest.ps = RImplementation.Resources->_CreatePS(_ps);
         ctable.merge(&dest.ps->constants);
         u32 flags = 0;
-#if defined(USE_DX11)
-        if (dest.ps->constants.dx9compatibility)
-            flags |= D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY;
-#endif
         dest.vs = RImplementation.Resources->_CreateVS(_vs, flags);
         ctable.merge(&dest.vs->constants);
         dest.gs = RImplementation.Resources->_CreateGS(_gs);
         ctable.merge(&dest.gs->constants);
-#ifdef USE_DX11
-        dest.hs = RImplementation.Resources->_CreateHS(_hs);
-        dest.ds = RImplementation.Resources->_CreateDS(_ds);
-        ctable.merge(&dest.hs->constants);
-        ctable.merge(&dest.ds->constants);
-        dest.cs = RImplementation.Resources->_CreateCS("null");
-#endif
     }
 #if defined(USE_OGL)
     RImplementation.Resources->_LinkPP(dest);
@@ -295,7 +282,10 @@ void CBlender_Compile::StageBegin()
 {
     StageSET_Address(D3DTADDRESS_WRAP); // Wrapping enabled by default
 }
-void CBlender_Compile::StageEnd() { dwStage++; }
+void CBlender_Compile::StageEnd()
+{
+    dwStage++;
+}
 void CBlender_Compile::StageSET_Address(u32 adr)
 {
     RS.SetSAMP(Stage(), D3DSAMP_ADDRESSU, adr);
@@ -306,9 +296,18 @@ void CBlender_Compile::StageSET_XForm(u32 tf, u32 tc)
     RS.SetTSS(Stage(), D3DTSS_TEXTURETRANSFORMFLAGS, tf);
     RS.SetTSS(Stage(), D3DTSS_TEXCOORDINDEX, tc);
 }
-void CBlender_Compile::StageSET_Color(u32 a1, u32 op, u32 a2) { RS.SetColor(Stage(), a1, op, a2); }
-void CBlender_Compile::StageSET_Color3(u32 a1, u32 op, u32 a2, u32 a3) { RS.SetColor3(Stage(), a1, op, a2, a3); }
-void CBlender_Compile::StageSET_Alpha(u32 a1, u32 op, u32 a2) { RS.SetAlpha(Stage(), a1, op, a2); }
+void CBlender_Compile::StageSET_Color(u32 a1, u32 op, u32 a2)
+{
+    RS.SetColor(Stage(), a1, op, a2);
+}
+void CBlender_Compile::StageSET_Color3(u32 a1, u32 op, u32 a2, u32 a3)
+{
+    RS.SetColor3(Stage(), a1, op, a2, a3);
+}
+void CBlender_Compile::StageSET_Alpha(u32 a1, u32 op, u32 a2)
+{
+    RS.SetAlpha(Stage(), a1, op, a2);
+}
 void CBlender_Compile::StageSET_TMC(LPCSTR T, LPCSTR M, LPCSTR C, int UVW_channel)
 {
     Stage_Texture(T);
@@ -352,11 +351,21 @@ void CBlender_Compile::Stage_Matrix(LPCSTR name, int iChannel)
     {
         switch (M->dwMode)
         {
-        case CMatrix::modeProgrammable: StageSET_XForm(D3DTTFF_COUNT3, D3DTSS_TCI_CAMERASPACEPOSITION | ID); break;
-        case CMatrix::modeTCM: StageSET_XForm(D3DTTFF_COUNT2, D3DTSS_TCI_PASSTHRU | iChannel); break;
-        case CMatrix::modeC_refl: StageSET_XForm(D3DTTFF_COUNT3, D3DTSS_TCI_CAMERASPACEREFLECTIONVECTOR | ID); break;
-        case CMatrix::modeS_refl: StageSET_XForm(D3DTTFF_COUNT2, D3DTSS_TCI_CAMERASPACENORMAL | ID); break;
-        default: StageSET_XForm(D3DTTFF_DISABLE, D3DTSS_TCI_PASSTHRU | iChannel); break;
+        case CMatrix::modeProgrammable:
+            StageSET_XForm(D3DTTFF_COUNT3, D3DTSS_TCI_CAMERASPACEPOSITION | ID);
+            break;
+        case CMatrix::modeTCM:
+            StageSET_XForm(D3DTTFF_COUNT2, D3DTSS_TCI_PASSTHRU | iChannel);
+            break;
+        case CMatrix::modeC_refl:
+            StageSET_XForm(D3DTTFF_COUNT3, D3DTSS_TCI_CAMERASPACEREFLECTIONVECTOR | ID);
+            break;
+        case CMatrix::modeS_refl:
+            StageSET_XForm(D3DTTFF_COUNT2, D3DTSS_TCI_CAMERASPACENORMAL | ID);
+            break;
+        default:
+            StageSET_XForm(D3DTTFF_DISABLE, D3DTSS_TCI_PASSTHRU | iChannel);
+            break;
         }
     }
     else
@@ -376,22 +385,22 @@ void CBlender_Compile::SetupSampler(u32 stage, pcstr sampler)
 {
     VERIFY(stage != InvalidStage);
 
-    u32 minFliter   = D3DTEXF_LINEAR;
-    u32 mipFilter   = D3DTEXF_LINEAR;
-    u32 magFilter   = D3DTEXF_LINEAR;
+    u32 minFliter = D3DTEXF_LINEAR;
+    u32 mipFilter = D3DTEXF_LINEAR;
+    u32 magFilter = D3DTEXF_LINEAR;
     u32 addressMode = D3DTADDRESS_WRAP;
 
     if (xr_strcmp(sampler, "smp_nofilter") == 0)
     {
         addressMode = D3DTADDRESS_CLAMP;
-        minFliter   = D3DTEXF_POINT;
-        mipFilter   = D3DTEXF_NONE;
-        magFilter   = D3DTEXF_POINT;
+        minFliter = D3DTEXF_POINT;
+        mipFilter = D3DTEXF_NONE;
+        magFilter = D3DTEXF_POINT;
     }
     else if (xr_strcmp(sampler, "smp_rtlinear") == 0)
     {
         addressMode = D3DTADDRESS_CLAMP;
-        mipFilter   = D3DTEXF_NONE;
+        mipFilter = D3DTEXF_NONE;
     }
     else if ((xr_strcmp(sampler, "s_detail") == 0) || (xr_strcmp(sampler, "s_base") == 0))
     {
@@ -401,7 +410,7 @@ void CBlender_Compile::SetupSampler(u32 stage, pcstr sampler)
     else if (xr_strcmp(sampler, "smp_material") == 0)
     {
         addressMode = D3DTADDRESS_CLAMP;
-        mipFilter   = D3DTEXF_NONE;
+        mipFilter = D3DTEXF_NONE;
         RS.SetSAMP(stage, D3DSAMP_ADDRESSW, D3DTADDRESS_WRAP);
     }
 

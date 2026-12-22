@@ -43,7 +43,10 @@ int CSoundRender_Scene::pause_emitters(bool pauseState)
     return m_iPauseCounter;
 }
 
-void CSoundRender_Scene::set_handler(sound_event* E) { sound_event_handler = E; }
+void CSoundRender_Scene::set_handler(sound_event* E)
+{
+    sound_event_handler = E;
+}
 
 void CSoundRender_Scene::set_geometry_occ(CDB::MODEL* M, const Fbox& /*aabb*/)
 {
@@ -169,8 +172,8 @@ void CSoundRender_Scene::play(ref_sound& S, IGameObject* O, u32 flags, float del
     S._feedback()->set_ignore_time_factor(flags & sm_IgnoreTimeFactor);
 }
 
-void CSoundRender_Scene::play_no_feedback(
-    ref_sound& S, IGameObject* O, u32 flags, float delay, Fvector* pos, float* vol, float* freq, Fvector2* range)
+void CSoundRender_Scene::play_no_feedback(ref_sound& S, IGameObject* O, u32 flags, float delay, Fvector* pos,
+                                          float* vol, float* freq, Fvector2* range)
 {
     if (!SoundRender->bPresent || !S._handle())
         return;
@@ -374,7 +377,7 @@ CSound_environment* CSoundRender_Scene::get_environment(const Fvector& P)
     }
     if (geom_ENV)
     {
-        constexpr Fvector dir = { 0, -1, 0 };
+        constexpr Fvector dir = {0, -1, 0};
         geom_DB.ray_query(CDB::OPT_ONLYNEAREST, geom_ENV, P, dir, 1000.f);
         if (geom_DB.r_count())
         {
@@ -403,38 +406,10 @@ CSound_environment* CSoundRender_Scene::get_environment(const Fvector& P)
 
 void CSoundRender_Scene::set_environment_size(CSound_environment* src_env, CSound_environment** dst_env)
 {
-    // XXX: old SDK functionality
-    /*if (bEAX)
-    {
-        CSoundRender_Environment* SE = static_cast<CSoundRender_Environment*>(src_env);
-        CSoundRender_Environment* DE = static_cast<CSoundRender_Environment*>(*dst_env);
-#if defined(XR_PLATFORM_WINDOWS)
-        // set environment
-        i_eax_set(&DSPROPSETID_EAX_ListenerProperties,
-            DSPROPERTY_EAXLISTENER_IMMEDIATE | DSPROPERTY_EAXLISTENER_ENVIRONMENTSIZE, &SE->EnvironmentSize,
-            sizeof(SE->EnvironmentSize));
-        i_eax_listener_set(SE);
-        i_eax_commit_setting();
-        i_eax_set(&DSPROPSETID_EAX_ListenerProperties,
-            DSPROPERTY_EAXLISTENER_IMMEDIATE | DSPROPERTY_EAXLISTENER_ENVIRONMENTSIZE, &DE->EnvironmentSize,
-            sizeof(DE->EnvironmentSize));
-        i_eax_listener_get(DE);
-#endif
-    }*/
+    // XXX: old SDK functionality (EAX environment size, removed with the Windows backend)
 }
-
 
 void CSoundRender_Scene::set_environment(u32 id, CSound_environment** dst_env)
 {
-    // XXX: old SDK functionality
-    /*if (bEAX)
-    {
-        CSoundRender_Environment* DE = static_cast<CSoundRender_Environment*>(*dst_env);
-#if defined(XR_PLATFORM_WINDOWS)
-        // set environment
-        i_eax_set(&DSPROPSETID_EAX_ListenerProperties,
-            DSPROPERTY_EAXLISTENER_IMMEDIATE | DSPROPERTY_EAXLISTENER_ENVIRONMENTSIZE, &id, sizeof(id));
-        i_eax_listener_get(DE);
-#endif
-    }*/
+    // XXX: old SDK functionality (EAX environment preset, removed with the Windows backend)
 }

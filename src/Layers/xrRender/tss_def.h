@@ -51,13 +51,5 @@ public:
     BOOL equal(SimulatorStates& S);
     void clear();
     void record(ID3DState*& state);
-#if defined(USE_DX11)
-    void UpdateState(dx11State& state) const;
-    void UpdateDesc(D3D_RASTERIZER_DESC& desc) const;
-    void UpdateDesc(D3D_DEPTH_STENCIL_DESC& desc) const;
-    void UpdateDesc(D3D_BLEND_DESC& desc) const;
-    void UpdateDesc(D3D_SAMPLER_DESC descArray[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT],
-        bool SamplerUsed[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT], int iBaseSamplerIndex) const;
-#endif
 };
 } // namespace xray::render::RENDER_NAMESPACE
