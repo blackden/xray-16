@@ -1,7 +1,5 @@
 #pragma once
 
-#include <cassert>
-
 #include "math/_vector3d.h"
 #include "math/_matrix.h"
 
@@ -50,7 +48,7 @@ public:
     }
     ICF SelfRef build_unit_normal(const Fvector3& _p, const Fvector3& _n)
     {
-        assert(fsimilar(_n.magnitude(), 1, EPS));
+        XR_MATH_ASSERT(fsimilar(_n.magnitude(), 1, EPS));
         d = -n.set(_n).dotproduct(_p);
         return *this;
     }

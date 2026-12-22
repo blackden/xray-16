@@ -1,7 +1,5 @@
 #pragma once
 
-#include <cassert>
-
 #include "math/_vector3d.h"
 
 /***************************************************************************
@@ -199,8 +197,8 @@ public:
      */
     SelfRef mul(SelfCRef q1l, SelfCRef q2l)
     {
-        assert(q1l.isValid());
-        assert(q2l.isValid());
+        XR_MATH_ASSERT(q1l.isValid());
+        XR_MATH_ASSERT(q2l.isValid());
 
         w = ((q1l.w * q2l.w) - (q1l.x * q2l.x) - (q1l.y * q2l.y) - (q1l.z * q2l.z));
 
@@ -362,7 +360,7 @@ public:
     {
         float Scale0, Scale1, sign;
 
-        assert(0.0f <= tm && tm <= 1.0f && "Quaternion::slerp - invalid 'tm' arrived");
+        XR_MATH_ASSERT(0.0f <= tm && tm <= 1.0f && "Quaternion::slerp - invalid 'tm' arrived");
 
         float cosom = (Q0.w * Q1.w) + (Q0.x * Q1.x) + (Q0.y * Q1.y) + (Q0.z * Q1.z);
 

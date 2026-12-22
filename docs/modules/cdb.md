@@ -8,8 +8,9 @@ CMake `STATIC` target `xrCDB` (`src/cdb/`). Knows nothing about game objects,
 rendering, fonts or `GEnv`.
 
 ## Allowed Dependencies
-- Lower layers: L0 `math` (`PUBLIC xrMiscMath`), L0 `core` (`PRIVATE xrCore`:
-  `IReader`, `FS`, `Lock`, `CStatTimer`, `xrPool`, `Msg`, `Core.Params`).
+- Lower layers: L0 `math` (`PUBLIC xrMiscMath`), L0 `core` (`PUBLIC xrCore`:
+  `IReader`, `FS`, `Lock`, `CStatTimer`, `xrPool`, `Msg`, `Core.Params`;
+  `PUBLIC` because `include/cdb/*.h` include `xrCore` headers).
 - External libraries: OPCODE (`PRIVATE xrOPCODE`, via `${XRAY_SOURCE_DIR}/Externals`),
   `sse2neon` on ARM. Tracy `ZoneScoped` arrives through `xrCore`.
 - Forbidden: `xrAPI`/`GEnv`, `Include/xrRender` (L2), `xrEngine` (L3),

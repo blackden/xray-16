@@ -55,9 +55,9 @@ target_include_directories(xrCDB
 target_link_libraries(xrCDB
     PUBLIC
     xrMiscMath
+    xrCore
 
     PRIVATE
-    xrCore
     xrOPCODE
 )
 

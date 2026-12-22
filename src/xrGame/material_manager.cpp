@@ -99,10 +99,8 @@ void CMaterialManager::update(float time_delta, float volume, float step_time, b
         if (m_time_to_step < 0)
         {
             auto& media = GMLibMedia.Get(*mtl_pair);
-            auto& snd_array = media.StepSounds;
-
-            if (m_run_mode && media.BreakingSounds.size() > 0)
-                snd_array = media.BreakingSounds;
+            const auto& snd_array =
+                (m_run_mode && !media.BreakingSounds.empty()) ? media.BreakingSounds : media.StepSounds;
 
             if (snd_array.size() > 0)
             {

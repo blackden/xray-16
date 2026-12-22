@@ -1,8 +1,15 @@
 #include "pch.hpp"
 
+#include "math/_matrix.h"
+#include "math/_random.h"
 #include "math/_vector3d.h"
 
 #include <cmath>
+
+// Global math state owned by L0 `math` so the library links standalone.
+// xrCore `_initialize_cpu()` seeds `Random` and calls `Fidentity.identity()`.
+Fmatrix Fidentity;
+CRandom Random;
 
 bool exact_normalize(float* a)
 {

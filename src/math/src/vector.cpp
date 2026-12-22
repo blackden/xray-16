@@ -2,8 +2,6 @@
 
 #include "math/_vector3d.h"
 
-#include <cassert>
-
 #include <limits>
 
 // normalize angle (0..2PI)
@@ -282,7 +280,7 @@ template <typename T> T _vector3<T>::magnitude() const
 
 template <typename T> T _vector3<T>::normalize_magn()
 {
-    assert(square_magnitude() > std::numeric_limits<T>::min());
+    XR_MATH_ASSERT(square_magnitude() > std::numeric_limits<T>::min());
     const T len = magnitude();
     const T inv_len = T(1) / len;
     x *= inv_len;
@@ -293,7 +291,7 @@ template <typename T> T _vector3<T>::normalize_magn()
 
 template <typename T> _vector3<T>& _vector3<T>::normalize()
 {
-    assert(square_magnitude() > std::numeric_limits<T>::min());
+    XR_MATH_ASSERT(square_magnitude() > std::numeric_limits<T>::min());
     T mag = _sqrt(T(1) / (x * x + y * y + z * z));
     x *= mag;
     y *= mag;
@@ -316,7 +314,7 @@ template <typename T> _vector3<T>& _vector3<T>::normalize_safe()
 
 template <typename T> _vector3<T>& _vector3<T>::normalize(const _vector3<T>& v)
 {
-    assert((v.x * v.x + v.y * v.y + v.z * v.z) > flt_zero);
+    XR_MATH_ASSERT((v.x * v.x + v.y * v.y + v.z * v.z) > flt_zero);
     T mag = _sqrt(1 / (v.x * v.x + v.y * v.y + v.z * v.z));
     x = v.x * mag;
     y = v.y * mag;

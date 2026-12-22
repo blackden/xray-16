@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cassert>
 #include "math/math_types.h"
 #include "math/math_funcs_inline.h" // _valid, _min, _max, _sqr
 #include "math/math_constants.h"
@@ -285,12 +284,12 @@ struct Fcolor
     // Normalize
     Fcolor& normalize_rgb() noexcept
     {
-        assert(magnitude_sqr_rgb() > EPS_S);
+        XR_MATH_ASSERT(magnitude_sqr_rgb() > EPS_S);
         return mul_rgb(1.f / magnitude_rgb());
     }
     Fcolor& normalize_rgb(const Fcolor& c) noexcept
     {
-        assert(c.magnitude_sqr_rgb() > EPS_S);
+        XR_MATH_ASSERT(c.magnitude_sqr_rgb() > EPS_S);
         return mul_rgb(c, 1.f / c.magnitude_rgb());
     }
 

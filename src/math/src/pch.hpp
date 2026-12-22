@@ -1,7 +1,6 @@
 #pragma once
 
 // Private PCH of the L0 `math` module: standard C++ and math/ headers only.
-#include <cassert>
 #include <cmath>
 #include <cstdint>
 #include <limits>

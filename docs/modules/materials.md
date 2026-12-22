@@ -8,8 +8,9 @@ wallmarks. CMake `STATIC` target `xrMaterialSystem` (`src/materials/`).
 It never creates sounds, shaders or other media.
 
 ## Allowed Dependencies
-- Lower layers: L0 `math` (`PUBLIC xrMiscMath`), L0 `core` (`PRIVATE xrCore`:
-  `IReader`, `FS`, `shared_str`, `Flags32`, `_GetItem`, `crc32`, `R_ASSERT`).
+- Lower layers: L0 `math` (`PUBLIC xrMiscMath`), L0 `core` (`PUBLIC xrCore`:
+  `IReader`, `FS`, `shared_str`, `Flags32`, `_GetItem`, `crc32`, `R_ASSERT`;
+  `PUBLIC` because `include/materials/GameMtlLib.h` includes `xrCore` headers).
 - External libraries: none (Tracy `ZoneScoped` arrives through `xrCore`).
 - Forbidden: `xrAPI`/`GEnv`, `xrSound` (L2), `Include/xrRender` (L2),
   `xrEngine` (L3), `xrGame` (L4), `${XRAY_SOURCE_DIR}/src` in its own CMake.

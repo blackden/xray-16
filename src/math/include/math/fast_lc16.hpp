@@ -7,7 +7,6 @@
 ///////////////////////////////////////////////////////////////////////////
 #pragma once
 
-#include <cassert>
 #include <cstdint>
 #include <limits>
 
@@ -56,7 +55,7 @@ public:
     result_type operator()()
     {
         result_type const r = static_cast<result_type>(x >> 16);
-        assert((c & 1) && "c must be odd for big rng period");
+        XR_MATH_ASSERT((c & 1) && "c must be odd for big rng period");
 
         x = x * a + c;
         return r;

@@ -1,6 +1,5 @@
 #ifndef _LOCAL_RAND
 #define _LOCAL_RAND
-#include <cassert>
 #include "math/math_types.h"
 
 /*
@@ -38,7 +37,7 @@ public:
     }
     s32 randI(s32 max)
     {
-        assert(max);
+        XR_MATH_ASSERT(max);
         return randI() % max;
     };
     s32 randI(s32 min, s32 max) { return min + randI(max - min); }

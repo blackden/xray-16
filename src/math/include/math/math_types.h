@@ -4,8 +4,24 @@
 // and the macro block below is token-identical to `Common/Compiler.inl`,
 // so including both in any order produces no redefinition diagnostics.
 
+#include <cassert>
 #include <cstdint>
 #include <limits>
+
+// Debug check for the `math` module. Gated on `DEBUG` (Debug and Mixed
+// configurations), like xrCore `VERIFY`, instead of on `NDEBUG`: a config
+// without `DEBUG` never aborts, whatever `NDEBUG` says. The disabled branch
+// keeps `e` in an unevaluated `sizeof` so variables used only in the check
+// do not trigger -Wunused under -Werror.
+#ifdef DEBUG
+#define XR_MATH_ASSERT(e) assert(e)
+#else
+#define XR_MATH_ASSERT(e)                                                                                              \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        (void)sizeof(e);                                                                                               \
+    } while (0)
+#endif
 
 // Type defs
 using s8 = std::int8_t;

@@ -2,7 +2,6 @@
 
 #include "math/_matrix.h"
 #include "math/_quaternion.h"
-#include <cassert>
 
 #include <limits>
 
@@ -92,7 +91,7 @@ Fmatrix& Fmatrix::identity()
 // Multiply RES = A[4x4]*B[4x4] (WITH projection)
 Fmatrix& Fmatrix::mul(const Fmatrix& A, const Fmatrix& B)
 {
-    assert((this != &A) && (this != &B));
+    XR_MATH_ASSERT((this != &A) && (this != &B));
     m[0][0] = A.m[0][0] * B.m[0][0] + A.m[1][0] * B.m[0][1] + A.m[2][0] * B.m[0][2] + A.m[3][0] * B.m[0][3];
     m[0][1] = A.m[0][1] * B.m[0][0] + A.m[1][1] * B.m[0][1] + A.m[2][1] * B.m[0][2] + A.m[3][1] * B.m[0][3];
     m[0][2] = A.m[0][2] * B.m[0][0] + A.m[1][2] * B.m[0][1] + A.m[2][2] * B.m[0][2] + A.m[3][2] * B.m[0][3];
@@ -118,7 +117,7 @@ Fmatrix& Fmatrix::mul(const Fmatrix& A, const Fmatrix& B)
 // Multiply RES = A[4x3]*B[4x3] (no projection), faster than ordinary multiply
 Fmatrix& Fmatrix::mul_43(const Fmatrix& A, const Fmatrix& B)
 {
-    assert((this != &A) && (this != &B));
+    XR_MATH_ASSERT((this != &A) && (this != &B));
     m[0][0] = A.m[0][0] * B.m[0][0] + A.m[1][0] * B.m[0][1] + A.m[2][0] * B.m[0][2];
     m[0][1] = A.m[0][1] * B.m[0][0] + A.m[1][1] * B.m[0][1] + A.m[2][1] * B.m[0][2];
     m[0][2] = A.m[0][2] * B.m[0][0] + A.m[1][2] * B.m[0][1] + A.m[2][2] * B.m[0][2];
@@ -147,7 +146,7 @@ Fmatrix& Fmatrix::invert(const Fmatrix& a) // important: this is 4x3 invert, not
     float fDetInv = (a._11 * (a._22 * a._33 - a._23 * a._32) - a._12 * (a._21 * a._33 - a._23 * a._31) +
                      a._13 * (a._21 * a._32 - a._22 * a._31));
 
-    assert(_abs(fDetInv) > flt_zero);
+    XR_MATH_ASSERT(_abs(fDetInv) > flt_zero);
     fDetInv = 1.0f / fDetInv;
 
     _11 = fDetInv * (a._22 * a._33 - a._23 * a._32);
@@ -224,7 +223,7 @@ Fmatrix& Fmatrix::invert_44(const Fmatrix& a)
     float A14 = -(a21 * mn3 - a22 * mn5 + a23 * mn6);
 
     float detInv = a11 * A11 + a12 * A12 + a13 * A13 + a14 * A14;
-    assert(_abs(detInv) > flt_zero);
+    XR_MATH_ASSERT(_abs(detInv) > flt_zero);
 
     detInv = 1.f / detInv;
 
@@ -487,13 +486,13 @@ Fmatrix& Fmatrix::mul(float v)
 
 Fmatrix& Fmatrix::div(const Fmatrix& A, float v)
 {
-    assert(_abs(v) > 0.000001f);
+    XR_MATH_ASSERT(_abs(v) > 0.000001f);
     return mul(A, 1.0f / v);
 }
 
 Fmatrix& Fmatrix::div(float v)
 {
-    assert(_abs(v) > 0.000001f);
+    XR_MATH_ASSERT(_abs(v) > 0.000001f);
     return mul(1.0f / v);
 }
 

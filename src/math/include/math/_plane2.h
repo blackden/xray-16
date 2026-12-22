@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cassert>
 #include "math/_vector2.h"
 
 class Fplane2

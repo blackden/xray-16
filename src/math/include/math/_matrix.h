@@ -1,7 +1,6 @@
 #pragma once
 #ifndef __M__
 #define __M__
-#include <cassert>
 #include "math/_vector2.h"
 #include "math/_vector3d.h"
 #include "math/_vector4.h"
@@ -288,8 +287,8 @@ struct Fmatrix
     // half_fov-angle-tangent
     IC SelfRef build_projection_HAT(float HAT, float fAspect, float fNearPlane, float fFarPlane)
     {
-        assert(_abs(fFarPlane - fNearPlane) > EPS_S);
-        assert(_abs(HAT) > EPS_S);
+        XR_MATH_ASSERT(_abs(fFarPlane - fNearPlane) > EPS_S);
+        XR_MATH_ASSERT(_abs(HAT) > EPS_S);
 
         float cot = 1.0f / HAT;
         float w = fAspect * cot;
