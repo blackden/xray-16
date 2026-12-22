@@ -3,7 +3,7 @@
 #include "IRenderable.h"
 #include "Render.h"
 
-#include "xrCDB/ISpatial.h"
+#include "cdb/ISpatial.h"
 
 RenderableBase::RenderableBase()
 {

@@ -844,6 +844,6 @@ void CRender::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     font.OutNext("- culled:     %u", Stats.ic_culled);
     Stats.FrameStart();
     HOM.DumpStatistics(font, alert);
-    Sectors_xrc.DumpStatistics(font, alert);
+    DumpXrcStatistics(font, Sectors_xrc);
 }
 } // namespace xray::render::RENDER_NAMESPACE

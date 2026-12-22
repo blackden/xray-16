@@ -488,6 +488,8 @@ target_sources(xrGame PRIVATE
     game_location_selector_inline.h
     game_news.cpp
     game_news.h
+    GameMtlMedia.cpp
+    GameMtlMedia.h
     GameObject.cpp
     GameObject.h
     game_object_space.h

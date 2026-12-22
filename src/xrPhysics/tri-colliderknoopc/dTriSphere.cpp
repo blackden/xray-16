@@ -4,7 +4,7 @@
 #include "dTriSphere.h"
 #include "dcTriListCollider.h"
 #include "xrPhysics/PHWorld.h"
-#include "xrCDB/xr_area.h"
+#include "cdb/xr_area.h"
 
 IC dReal dcTriListCollider::PointSphereTest(const dReal* center, const dReal radius, const dReal* pt, dReal* norm)
 {
@@ -30,8 +30,8 @@ IC dReal dcTriListCollider::PointSphereTest(const dReal* center, const dReal rad
     return depth;
 }
 
-inline dReal dcTriListCollider::FragmentonSphereTest(
-    const dReal* center, const dReal radius, const dReal* pt1, const dReal* pt2, dReal* norm)
+inline dReal dcTriListCollider::FragmentonSphereTest(const dReal* center, const dReal radius, const dReal* pt1,
+                                                     const dReal* pt2, dReal* norm)
 {
     dVector3 direction = {pt2[0] - pt1[0], pt2[1] - pt1[1], pt2[2] - pt1[2]};
     cast_fv(direction).normalize();
@@ -42,7 +42,8 @@ inline dReal dcTriListCollider::FragmentonSphereTest(
     if (center_prg < pt1_prg || center_prg > pt2_prg)
         return -1;
     dVector3 line_to_center = {-pt1[0] - direction[0] * from1_dist + center[0],
-        -pt1[1] - direction[1] * from1_dist + center[1], -pt1[2] - direction[2] * from1_dist + center[2]};
+                               -pt1[1] - direction[1] * from1_dist + center[1],
+                               -pt1[2] - direction[2] * from1_dist + center[2]};
 
     float mag = dSqrt(dDOT(line_to_center, line_to_center));
     // dNormalize3(norm);
@@ -66,8 +67,8 @@ inline dReal dcTriListCollider::FragmentonSphereTest(
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-IC bool dcTriListCollider::FragmentonSphereTest(
-    const dReal* center, const dReal radius, const dReal* pt1, const dReal* pt2, dReal* norm, dReal& depth)
+IC bool dcTriListCollider::FragmentonSphereTest(const dReal* center, const dReal radius, const dReal* pt1,
+                                                const dReal* pt2, dReal* norm, dReal& depth)
 {
     dVector3 V = {pt2[0] - pt1[0], pt2[1] - pt1[1], pt2[2] - pt1[2]};
     dVector3 L = {pt1[0] - center[0], pt1[1] - center[1], pt1[2] - center[2]};
@@ -101,8 +102,8 @@ IC bool dcTriListCollider::FragmentonSphereTest(
     return true;
 }
 
-IC bool dcTriListCollider::PointSphereTest(
-    const dReal* center, const dReal radius, const dReal* pt, dReal* norm, dReal& depth)
+IC bool dcTriListCollider::PointSphereTest(const dReal* center, const dReal radius, const dReal* pt, dReal* norm,
+                                           dReal& depth)
 {
     norm[0] = center[0] - pt[0];
     norm[1] = center[1] - pt[1];
@@ -129,7 +130,8 @@ IC bool dcTriListCollider::PointSphereTest(
 /////////////////////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////////////////////
 int dcTriListCollider::dSortedTriSphere(const dReal* /**v1**/, const dReal* /**v2**/, const dReal* triAx, CDB::TRI* T,
-    dReal dist, dxGeom* Sphere, dxGeom* Geometry, int Flags, dContactGeom* Contacts, int skip)
+                                        dReal dist, dxGeom* Sphere, dxGeom* Geometry, int Flags, dContactGeom* Contacts,
+                                        int skip)
 {
     // const dReal* v1=(dReal*)T->verts[1];
     // const dReal* v2=(dReal*)T->verts[2];
@@ -139,7 +141,7 @@ int dcTriListCollider::dSortedTriSphere(const dReal* /**v1**/, const dReal* /**v
     //	dNormalize3(triAx);
     const dReal* ContactNormal = triAx; //{triAx[0],triAx[1],triAx[2]};
     dVector3 ContactPos = {SphereCenter[0] - triAx[0] * SphereRadius, SphereCenter[1] - triAx[1] * SphereRadius,
-        SphereCenter[2] - triAx[2] * SphereRadius};
+                           SphereCenter[2] - triAx[2] * SphereRadius};
 
     float ContactDepth = -dist + SphereRadius;
     if (ContactDepth >= 0)
@@ -167,7 +169,7 @@ int dcTriListCollider::dSortedTriSphere(const dReal* /**v1**/, const dReal* /**v
 }
 
 int dcTriListCollider::dTriSphere(const dReal* v0, const dReal* v1, const dReal* v2, Triangle* T, dxGeom* Sphere,
-    dxGeom* Geometry, int Flags, dContactGeom* Contacts, int /**skip**/)
+                                  dxGeom* Geometry, int Flags, dContactGeom* Contacts, int /**skip**/)
 {
     const dVector3& triSideAx0 = T->side0;
     const dVector3& triSideAx1 = T->side1;

@@ -1,5 +1,5 @@
 // Do NOT build this file seperately. It is included in dTriList.cpp automatically.
-#include "xrCDB/Intersect.hpp"
+#include "cdb/Intersect.hpp"
 #include "dTriCollideK.h"
 #include "dSortTriPrimitive.h"
 #include "xrPhysics/dcylinder/dCylinder.h"

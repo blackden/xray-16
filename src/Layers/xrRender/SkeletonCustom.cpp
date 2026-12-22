@@ -5,7 +5,7 @@
 #include "SkeletonCustom.h"
 #include "SkeletonX.h"
 #include "xrCore/FMesh.hpp"
-#include "xrCDB/Intersect.hpp"
+#include "cdb/Intersect.hpp"
 
 #ifndef _EDITOR
 #include "xrServerEntities/smart_cast.h"
@@ -20,17 +20,15 @@ Lock UCalc_Mutex
 #ifdef CONFIG_PROFILE_LOCKS
     (MUTEX_PROFILE_ID(UCalc_Mutex))
 #endif // CONFIG_PROFILE_LOCKS
-    ;
+        ;
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
 u16 CKinematics::LL_BoneID(LPCSTR B)
 {
-    const auto I = std::lower_bound(bone_map_N->begin(), bone_map_N->end(), B, [](const auto& N, pcstr B)
-    {
-        return xr_strcmp(N.first.c_str(), B) < 0;
-    });
+    const auto I = std::lower_bound(bone_map_N->begin(), bone_map_N->end(), B,
+                                    [](const auto& N, pcstr B) { return xr_strcmp(N.first.c_str(), B) < 0; });
     if (I == bone_map_N->end())
         return BI_NONE;
     if (0 != xr_strcmp(I->first.c_str(), B))
@@ -40,10 +38,8 @@ u16 CKinematics::LL_BoneID(LPCSTR B)
 
 u16 CKinematics::LL_BoneID(const shared_str& B)
 {
-    const auto I = std::lower_bound(bone_map_P->begin(), bone_map_P->end(), B, [](const auto& N, const shared_str& B)
-    {
-        return N.first._get() < B._get();
-    });
+    const auto I = std::lower_bound(bone_map_P->begin(), bone_map_P->end(), B,
+                                    [](const auto& N, const shared_str& B) { return N.first._get() < B._get(); });
     if (I == bone_map_P->end())
         return BI_NONE;
     if (I->first._get() != B._get())
@@ -140,7 +136,7 @@ CKinematics::~CKinematics()
 
 void CKinematics::IBoneInstances_Create()
 {
-    //VERIFY2(bones->size()<64, "More than 64 bones is a crazy thing!");
+    // VERIFY2(bones->size()<64, "More than 64 bones is a crazy thing!");
     u32 size = bones->size();
     bone_instances = xr_alloc<CBoneInstance>(size);
     for (u32 i = 0; i < size; i++)
@@ -193,8 +189,8 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
             }
 
             VERIFY3(m_lod, "Cant create LOD model for", N);
-            //VERIFY2(m_lod->Type==MT_HIERRARHY || m_lod->Type==MT_PROGRESSIVE ||
-            //    m_lod->Type==MT_NORMAL,lod_name.c_str());
+            // VERIFY2(m_lod->Type==MT_HIERRARHY || m_lod->Type==MT_PROGRESSIVE ||
+            //     m_lod->Type==MT_NORMAL,lod_name.c_str());
             /*
                 strconcat(name_load, short_name, ":lod:1");
                 m_lod = RImplementation.model_CreateChild(name_load, LD);
@@ -226,9 +222,9 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
 
     visimask.zero();
     int dwCount = data->r_u32();
-    //Msg("!!! %d bones", dwCount);
-    //if (dwCount>=64)
-    //    Msg("!!! More than 64 bones is a crazy thing! (%d), %s", dwCount, N);
+    // Msg("!!! %d bones", dwCount);
+    // if (dwCount>=64)
+    //     Msg("!!! More than 64 bones is a crazy thing! (%d), %s", dwCount, N);
     VERIFY3(dwCount <= 64, "More than 64 bones is a crazy thing!", N);
     for (; dwCount; dwCount--)
     {
@@ -253,14 +249,10 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
         data->r(&pBone->obb, sizeof(Fobb));
         visimask.set(u64(1) << ID, TRUE);
     }
-    std::sort(bone_map_N->begin(), bone_map_N->end(), [](const auto& A, const auto& B)
-    {
-        return xr_strcmp(A.first, B.first) < 0;
-    });
-    std::sort(bone_map_P->begin(), bone_map_P->end(), [](const auto& A, const auto& B)
-    {
-        return A.first._get() < B.first._get();
-    });
+    std::sort(bone_map_N->begin(), bone_map_N->end(),
+              [](const auto& A, const auto& B) { return xr_strcmp(A.first, B.first) < 0; });
+    std::sort(bone_map_P->begin(), bone_map_P->end(),
+              [](const auto& A, const auto& B) { return A.first._get() < B.first._get(); });
 
     // Attach bones to their parents
     iRoot = BI_NONE;
@@ -505,8 +497,8 @@ void CKinematics::LL_SetBoneVisible(u16 bone_id, BOOL val, BOOL bRecursive)
     {
         CalculateBones_Invalidate();
     }
-    bone_instances[bone_id].mRenderTransform.mul_43(
-        bone_instances[bone_id].mTransform, (*bones)[bone_id]->m2b_transform);
+    bone_instances[bone_id].mRenderTransform.mul_43(bone_instances[bone_id].mTransform,
+                                                    (*bones)[bone_id]->m2b_transform);
     if (bRecursive)
     {
         for (xr_vector<CBoneData*>::iterator C = (*bones)[bone_id]->children.begin();
@@ -612,7 +604,7 @@ void CKinematics::EnumBoneVertices(SEnumVerticesCallback& C, u16 bone_id)
 using OBBVec = xr_vector<Fobb>;
 
 bool CKinematics::PickBone(const Fmatrix& parent_xform, IKinematics::pick_result& r, float dist, const Fvector& start,
-    const Fvector& dir, u16 bone_id)
+                           const Fvector& dir, u16 bone_id)
 {
     Fvector S, D; // normal     = {0,0,0}
     // transform ray from world to model
@@ -632,8 +624,8 @@ bool CKinematics::PickBone(const Fmatrix& parent_xform, IKinematics::pick_result
     return false;
 }
 
-void CKinematics::AddWallmark(
-    const Fmatrix* parent_xform, const Fvector3& start, const Fvector3& dir, ref_shader shader, float size)
+void CKinematics::AddWallmark(const Fmatrix* parent_xform, const Fvector3& start, const Fvector3& dir,
+                              ref_shader shader, float size)
 {
     ZoneScoped;
 
@@ -762,10 +754,8 @@ void CKinematics::CalculateWallmarks(bool hud)
         }
         if (need_remove)
         {
-            const auto new_end = std::remove_if(wallmarks.begin(), wallmarks.end(), [](const intrusive_ptr<CSkeletonWallmark> x)
-            {
-                return x == nullptr;
-            });
+            const auto new_end = std::remove_if(wallmarks.begin(), wallmarks.end(),
+                                                [](const intrusive_ptr<CSkeletonWallmark> x) { return x == nullptr; });
             wallmarks.erase(new_end, wallmarks.end());
         }
     }

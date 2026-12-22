@@ -7,7 +7,7 @@
 #include "xrCore/_vector2.h"
 #include "xrCore/_rect.h"
 #include "xrCore/FixedVector.h"
-#include "xrCDB/Frustum.h"
+#include "cdb/Frustum.h"
 
 typedef FactoryPtr<IUIShader> ui_shader;
 

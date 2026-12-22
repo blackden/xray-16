@@ -1,7 +1,7 @@
 #pragma once
 
 #include "xrEngine/Render.h"
-#include "xrCDB/ISpatial.h"
+#include "cdb/ISpatial.h"
 #include "r__dsgraph_types.h"
 #include "r__dsgraph_structure.h"
 #include "r__sector.h"
@@ -13,8 +13,8 @@ namespace xray::render::RENDER_NAMESPACE
 class D3DXRenderBase : public IRender, public pureFrame
 {
 public:
-    //friend class CSkeletonX; // Stats.Skinning
-    //friend class CKinematics; // Stats.Animation
+    // friend class CSkeletonX; // Stats.Skinning
+    // friend class CKinematics; // Stats.Animation
     RenderStatistics BasicStats;
 
 public:
@@ -65,10 +65,7 @@ public:
     RenderContext GetCurrentContext() const override { return IRender::PrimaryContext; }
     void MakeContextCurrent(RenderContext /*context*/) override {}
 
-    CBackend& get_imm_command_list()
-    {
-        return get_imm_context().cmd_list;
-    }
+    CBackend& get_imm_command_list() { return get_imm_context().cmd_list; }
 
 #if RENDER != R_R1
     ICF u32 alloc_context(bool alloc_cmd_list = true)
@@ -139,10 +136,7 @@ public:
         return get_imm_context();
     }
 
-    ICF void cleanup_contexts()
-    {
-        context_imm.reset();
-    }
+    ICF void cleanup_contexts() { context_imm.reset(); }
 #endif
 
     void CreateQuadIB();
@@ -152,7 +146,7 @@ public:
     ref_shader m_WireShader;
     ref_shader m_SelectionShader;
     ref_shader m_PortalFadeShader;
-    ref_geom   m_PortalFadeGeom;
+    ref_geom m_PortalFadeGeom;
 
     // Dynamic geometry streams
     _VertexStream Vertex;

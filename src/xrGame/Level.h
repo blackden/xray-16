@@ -37,6 +37,7 @@ class CStreamReader;
 
 #ifdef DEBUG
 class CDebugRenderer;
+class IObjectSpaceRender;
 #endif
 
 extern float g_fov;
@@ -114,6 +115,8 @@ protected:
 #ifdef DEBUG
     LevelGraphDebugRender* levelGraphDebugRender = nullptr;
     CDebugRenderer* m_debug_renderer = nullptr;
+    // Renderer-side sink for ObjectSpace debug spheres; injected via ObjectSpace.SetDebugRender().
+    FactoryPtr<IObjectSpaceRender>* m_object_space_render = nullptr;
 #endif
     CPHCommander* m_ph_commander = nullptr;
     CPHCommander* m_ph_commander_scripts = nullptr;
@@ -350,6 +353,10 @@ public:
     IC CAutosaveManager& autosave_manager();
 #ifdef DEBUG
     IC CDebugRenderer& debug_renderer();
+    IObjectSpaceRender* object_space_render() const
+    {
+        return m_object_space_render ? &**m_object_space_render : nullptr;
+    }
 #endif
     void script_gc(); // GC-cycle
     IC CPHCommander& ph_commander();

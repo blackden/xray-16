@@ -432,7 +432,18 @@ void CHOM::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     font.OutNext("- frustum:    %u", stats.FrustumTriangleCount);
     font.OutNext("- total:      %d", m_pModel ? m_pModel->get_tris_count() : 0);
     stats.FrameStart();
-    xrc.DumpStatistics(font, alert);
+    DumpXrcStatistics(font, xrc);
+}
+
+void DumpXrcStatistics(IGameFont& font, xrXRC& xrc)
+{
+    auto& s = xrc.Stats;
+    s.FrameEnd();
+    font.OutNext("XRC (%s):", xrc.Name());
+    font.OutNext("- ray:        %2.2fms, %d, %2.0fK", s.RayQuery.result, s.RayQuery.count, s.RayPs);
+    font.OutNext("- box:        %2.2fms, %d, %2.0fK", s.BoxQuery.result, s.BoxQuery.count, s.BoxPs);
+    font.OutNext("- frustum:    %2.2fms, %d", s.FrustumQuery.result, s.FrustumQuery.count);
+    s.FrameStart();
 }
 
 #ifdef DEBUG

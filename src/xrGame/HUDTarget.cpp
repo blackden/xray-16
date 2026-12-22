@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "HUDTarget.h"
-#include "xrMaterialSystem/GameMtlLib.h"
+#include "materials/GameMtlLib.h"
 
 #include "xrEngine/Environment.h"
 #include "xrEngine/CustomHUD.h"

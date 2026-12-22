@@ -10,7 +10,7 @@ See [`_template.md`](./_template.md) for the required structure and [`WORKFLOW.m
 - `core` (`src/core/`) — memory, strings/CP1251–UTF-8, logging & rotation, `.ltx` config *(planned M2.2)*
 - `vfs` (`src/vfs/`) — `LocatorAPI`, versioned `.db` archives, `GameDataResolver` *(planned M2.2)*
 - `math` (`src/math/`) — vector/matrix math, `sse2neon` / SSE *(planned M2.1)*
-- `cdb` (`src/cdb/`) — OPCODE spatial queries & raycasts *(planned M2.1)*
+- [`cdb`](./cdb.md) (`src/cdb/`) — OPCODE spatial queries & raycasts *(isolated M2.1)*
 - `materials` (`src/materials/`) — `gamemtl.xr` data reader *(planned M2.1)*
 
 ### Layer 1 — Platform Abstraction (L0 + SDL3 only)

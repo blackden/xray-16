@@ -7,7 +7,7 @@
 #include "xrEngine/xr_level_controller.h"
 #include "game_cl_base.h"
 #include "Include/xrRender/Kinematics.h"
-#include "xrMaterialSystem/GameMtlLib.h"
+#include "materials/GameMtlLib.h"
 #include "Level_Bullet_Manager.h"
 #include "ai_sounds.h"
 #include "game_cl_single.h"
@@ -23,7 +23,7 @@
 #ifdef DEBUG
 #include "debug_renderer.h"
 extern BOOL g_bDrawBulletHit;
-#endif //#ifdef DEBUG
+#endif // #ifdef DEBUG
 
 CWeaponKnife::CWeaponKnife()
 {
@@ -53,7 +53,9 @@ CWeaponKnife::CWeaponKnife()
 
 enum class FieldTypes
 {
-    t_u32, t_float, t_fvector3
+    t_u32,
+    t_float,
+    t_fvector3
 };
 
 CWeaponKnife::~CWeaponKnife() {}
@@ -70,27 +72,25 @@ void CWeaponKnife::Load(LPCSTR section)
 
     // array of <name, fallbackName, type, variable>
     constexpr u32 elementsCount = 10;
-    const xr_array<std::tuple<pcstr, pcstr, FieldTypes, void*>, elementsCount> fields =
-    {{
-        { "splash1_direction", nullptr, FieldTypes::t_fvector3, &m_Hit1SpashDir },
-        { "splash2_direction", nullptr, FieldTypes::t_fvector3, &m_Hit2SpashDir },
+    const xr_array<std::tuple<pcstr, pcstr, FieldTypes, void*>, elementsCount> fields = {{
+        {"splash1_direction", nullptr, FieldTypes::t_fvector3, &m_Hit1SpashDir},
+        {"splash2_direction", nullptr, FieldTypes::t_fvector3, &m_Hit2SpashDir},
 
-        { "splash1_dist", "spash1_dist", FieldTypes::t_float, &m_Hit1Distance }, // We need those fallback names just because
-        { "splash2_dist", "spash2_dist", FieldTypes::t_float, &m_Hit2Distance }, // GSC was too lazy to fix the typos!!!
+        {"splash1_dist", "spash1_dist", FieldTypes::t_float,
+         &m_Hit1Distance}, // We need those fallback names just because
+        {"splash2_dist", "spash2_dist", FieldTypes::t_float, &m_Hit2Distance}, // GSC was too lazy to fix the typos!!!
 
-        { "splash1_radius", "spash1_radius", FieldTypes::t_float, &m_Hit1SplashRadius },
-        { "splash2_radius", "spash2_radius", FieldTypes::t_float, &m_Hit1SplashRadius },
+        {"splash1_radius", "spash1_radius", FieldTypes::t_float, &m_Hit1SplashRadius},
+        {"splash2_radius", "spash2_radius", FieldTypes::t_float, &m_Hit1SplashRadius},
 
-        { "splash1_hits_count", nullptr, FieldTypes::t_u32, &m_Splash1HitsCount },
-        { "splash1_pervictim_hcount", nullptr, FieldTypes::t_u32, &m_Splash1PerVictimsHCount },
-        { "splash2_hits_count", nullptr, FieldTypes::t_u32, &m_Splash2HitsCount },
-        { "splash_hit_divide_factor", nullptr, FieldTypes::t_float, &m_NextHitDivideFactor },
+        {"splash1_hits_count", nullptr, FieldTypes::t_u32, &m_Splash1HitsCount},
+        {"splash1_pervictim_hcount", nullptr, FieldTypes::t_u32, &m_Splash1PerVictimsHCount},
+        {"splash2_hits_count", nullptr, FieldTypes::t_u32, &m_Splash2HitsCount},
+        {"splash_hit_divide_factor", nullptr, FieldTypes::t_float, &m_NextHitDivideFactor},
     }};
 
     const auto assertField = [&](pcstr name, pcstr /*fallback*/, FieldTypes /*type*/, void* outPtr)
-    {
-        R_ASSERT2(name && outPtr, "Some fields are missing or malformed");
-    };
+    { R_ASSERT2(name && outPtr, "Some fields are missing or malformed"); };
 
     for (const auto& field : fields)
     {
@@ -143,8 +143,8 @@ void CWeaponKnife::Load(LPCSTR section)
     }
 
     R_ASSERT4(successCount == elementsCount || successCount == 0,
-        "You need to provide all knife splash parameters or remove them all.",
-        "Missing fields are:", missingFields);
+              "You need to provide all knife splash parameters or remove them all.",
+              "Missing fields are:", missingFields);
 
     oldStrikeMethod = successCount == 0;
 
@@ -160,15 +160,21 @@ void CWeaponKnife::OnStateSwitch(u32 S, u32 oldState)
     inherited::OnStateSwitch(S, oldState);
     switch (S)
     {
-    case eIdle: switch2_Idle(); break;
-    case eShowing: switch2_Showing(); break;
+    case eIdle:
+        switch2_Idle();
+        break;
+    case eShowing:
+        switch2_Showing();
+        break;
     case eHiding:
     {
         if (oldState != eHiding)
             switch2_Hiding();
         break;
     }
-    case eHidden: switch2_Hidden(); break;
+    case eHidden:
+        switch2_Hidden();
+        break;
     case eFire:
     {
         //-------------------------------------------
@@ -245,7 +251,7 @@ void CWeaponKnife::KnifeStrike(const Fvector& pos, const Fvector& dir)
 #ifdef DEBUG
         m_dbg_data.m_targets_vectors.clear();
         std::copy(dest_hits.begin(), dest_hits.end(),
-            std::back_insert_iterator<dbg_draw_data::targets_t>(m_dbg_data.m_targets_vectors));
+                  std::back_insert_iterator<dbg_draw_data::targets_t>(m_dbg_data.m_targets_vectors));
 #endif
         float tmp_k_hit = 1.0f;
         for (shot_targets_t::const_iterator i = dest_hits.begin(), ie = dest_hits.end(); i != ie; ++i)
@@ -284,13 +290,16 @@ void CWeaponKnife::MakeShot(Fvector const& pos, Fvector const& dir, float const 
     PlaySound("sndShot", pos);
     if (ParentIsActor())
     {
-        const bool left = (IsBinded(kWPN_FIRE, XR_CONTROLLER_AXIS_TRIGGER_LEFT) || IsBinded(kWPN_ZOOM, XR_CONTROLLER_AXIS_TRIGGER_LEFT)) && !g_player_hud->attached_item(1);
-        const bool right = IsBinded(kWPN_FIRE, XR_CONTROLLER_AXIS_TRIGGER_LEFT) || IsBinded(kWPN_ZOOM, XR_CONTROLLER_AXIS_TRIGGER_LEFT);
+        const bool left = (IsBinded(kWPN_FIRE, XR_CONTROLLER_AXIS_TRIGGER_LEFT) ||
+                           IsBinded(kWPN_ZOOM, XR_CONTROLLER_AXIS_TRIGGER_LEFT)) &&
+                          !g_player_hud->attached_item(1);
+        const bool right = IsBinded(kWPN_FIRE, XR_CONTROLLER_AXIS_TRIGGER_LEFT) ||
+                           IsBinded(kWPN_ZOOM, XR_CONTROLLER_AXIS_TRIGGER_LEFT);
         pInput->Feedback(CInput::FeedbackTriggers, left ? k_hit : 0.0f, right ? k_hit : 0.0f, 0.1f);
     }
 
     Level().BulletManager().AddBullet(pos, dir, m_fStartBulletSpeed, fCurrentHit, fHitImpulse_cur, H_Parent()->ID(),
-        ID(), m_eHitType, fireDistance, cartridge, 1.f, SendHit);
+                                      ID(), m_eHitType, fireDistance, cartridge, 1.f, SendHit);
 }
 
 void CWeaponKnife::OnKnifeStrike(u32 state)
@@ -345,7 +354,9 @@ void CWeaponKnife::OnAnimationEnd(u32 state)
 {
     switch (state)
     {
-    case eHiding: SwitchState(eHidden); break;
+    case eHiding:
+        SwitchState(eHidden);
+        break;
 
     case eFire:
     case eFire2:
@@ -370,9 +381,12 @@ void CWeaponKnife::OnAnimationEnd(u32 state)
         break;
     }
     case eShowing:
-    case eIdle: SwitchState(eIdle); break;
+    case eIdle:
+        SwitchState(eIdle);
+        break;
 
-    default: inherited::OnAnimationEnd(state);
+    default:
+        inherited::OnAnimationEnd(state);
     }
 }
 
@@ -426,7 +440,10 @@ void CWeaponKnife::FireStart()
     SwitchState(eFire);
 }
 
-void CWeaponKnife::Fire2Start() { SwitchState(eFire2); }
+void CWeaponKnife::Fire2Start()
+{
+    SwitchState(eFire2);
+}
 bool CWeaponKnife::Action(u16 cmd, u32 flags)
 {
     if (inherited::Action(cmd, flags))
@@ -461,47 +478,47 @@ void CWeaponKnife::LoadFireParams(LPCSTR section)
     s_sHitPowerCritical_2 = READ_IF_EXISTS(pSettings, r_string_wb, section, "hit_power_critical_2", s_sHitPower_2);
 
     fvHitPower_2[egdMaster] =
-        (float)atof(_GetItem(s_sHitPower_2.c_str(), 0, buffer)); //первый параметр - это хит для уровня игры мастер
-    fvHitPowerCritical_2[egdMaster] =
-        (float)atof(_GetItem(s_sHitPowerCritical_2.c_str(), 0, buffer)); //первый параметр - это хит для уровня игры мастер
+        (float)atof(_GetItem(s_sHitPower_2.c_str(), 0, buffer)); // первый параметр - это хит для уровня игры мастер
+    fvHitPowerCritical_2[egdMaster] = (float)atof(
+        _GetItem(s_sHitPowerCritical_2.c_str(), 0, buffer)); // первый параметр - это хит для уровня игры мастер
 
     fvHitPower_2[egdNovice] = fvHitPower_2[egdStalker] = fvHitPower_2[egdVeteran] =
-        fvHitPower_2[egdMaster]; //изначально параметры для других уровней сложности такие же
+        fvHitPower_2[egdMaster]; // изначально параметры для других уровней сложности такие же
     fvHitPowerCritical_2[egdNovice] = fvHitPowerCritical_2[egdStalker] = fvHitPowerCritical_2[egdVeteran] =
-        fvHitPowerCritical_2[egdMaster]; //изначально параметры для других уровней сложности такие же
+        fvHitPowerCritical_2[egdMaster]; // изначально параметры для других уровней сложности такие же
 
-    int num_game_diff_param = _GetItemCount(s_sHitPower_2.c_str()); //узнаём количество параметров для хитов
-    if (num_game_diff_param > 1) //если задан второй параметр хита
+    int num_game_diff_param = _GetItemCount(s_sHitPower_2.c_str()); // узнаём количество параметров для хитов
+    if (num_game_diff_param > 1)                                    // если задан второй параметр хита
     {
         fvHitPower_2[egdVeteran] =
-            (float)atof(_GetItem(s_sHitPower_2.c_str(), 1, buffer)); //то вычитываем его для уровня ветерана
+            (float)atof(_GetItem(s_sHitPower_2.c_str(), 1, buffer)); // то вычитываем его для уровня ветерана
     }
-    if (num_game_diff_param > 2) //если задан третий параметр хита
+    if (num_game_diff_param > 2) // если задан третий параметр хита
     {
         fvHitPower_2[egdStalker] =
-            (float)atof(_GetItem(s_sHitPower_2.c_str(), 2, buffer)); //то вычитываем его для уровня сталкера
+            (float)atof(_GetItem(s_sHitPower_2.c_str(), 2, buffer)); // то вычитываем его для уровня сталкера
     }
-    if (num_game_diff_param > 3) //если задан четвёртый параметр хита
+    if (num_game_diff_param > 3) // если задан четвёртый параметр хита
     {
         fvHitPower_2[egdNovice] =
-            (float)atof(_GetItem(s_sHitPower_2.c_str(), 3, buffer)); //то вычитываем его для уровня новичка
+            (float)atof(_GetItem(s_sHitPower_2.c_str(), 3, buffer)); // то вычитываем его для уровня новичка
     }
 
-    num_game_diff_param = _GetItemCount(s_sHitPowerCritical_2.c_str()); //узнаём количество параметров
-    if (num_game_diff_param > 1) //если задан второй параметр хита
+    num_game_diff_param = _GetItemCount(s_sHitPowerCritical_2.c_str()); // узнаём количество параметров
+    if (num_game_diff_param > 1)                                        // если задан второй параметр хита
     {
         fvHitPowerCritical_2[egdVeteran] =
-            (float)atof(_GetItem(s_sHitPowerCritical_2.c_str(), 1, buffer)); //то вычитываем его для уровня ветерана
+            (float)atof(_GetItem(s_sHitPowerCritical_2.c_str(), 1, buffer)); // то вычитываем его для уровня ветерана
     }
-    if (num_game_diff_param > 2) //если задан третий параметр хита
+    if (num_game_diff_param > 2) // если задан третий параметр хита
     {
         fvHitPowerCritical_2[egdStalker] =
-            (float)atof(_GetItem(s_sHitPowerCritical_2.c_str(), 2, buffer)); //то вычитываем его для уровня сталкера
+            (float)atof(_GetItem(s_sHitPowerCritical_2.c_str(), 2, buffer)); // то вычитываем его для уровня сталкера
     }
-    if (num_game_diff_param > 3) //если задан четвёртый параметр хита
+    if (num_game_diff_param > 3) // если задан четвёртый параметр хита
     {
         fvHitPowerCritical_2[egdNovice] =
-            (float)atof(_GetItem(s_sHitPowerCritical_2.c_str(), 3, buffer)); //то вычитываем его для уровня новичка
+            (float)atof(_GetItem(s_sHitPowerCritical_2.c_str(), 3, buffer)); // то вычитываем его для уровня новичка
     }
 
     fHitImpulse_2 = pSettings->r_float(section, "hit_impulse_2");
@@ -581,7 +598,7 @@ static bool intersect(Fobb bone, Fsphere const& query)
     transform.transform_tiny(new_position, query.P);
 
     return (new_position.x >= -1.f) && (new_position.y >= -1.f) && (new_position.z >= -1.f) &&
-        (new_position.x <= 1.f) && (new_position.y <= 1.f) && (new_position.z <= 1.f);
+           (new_position.x <= 1.f) && (new_position.y <= 1.f) && (new_position.z <= 1.f);
 }
 
 static bool intersect(Fcylinder const& bone, Fsphere const& query)
@@ -675,8 +692,8 @@ u32 CWeaponKnife::get_entity_bones_count(CEntityAlive const* entity)
     return tmp_accel->size();
 };
 
-void CWeaponKnife::fill_shapes_list(
-    CEntityAlive const* entity, Fvector const& camera_endpos, victims_shapes_list_t& dest_shapes)
+void CWeaponKnife::fill_shapes_list(CEntityAlive const* entity, Fvector const& camera_endpos,
+                                    victims_shapes_list_t& dest_shapes)
 {
     VERIFY(entity);
     if (!entity)
@@ -711,8 +728,8 @@ void CWeaponKnife::fill_shapes_list(
     }
 }
 
-void CWeaponKnife::fill_shots_list(
-    victims_shapes_list_t& victims_shapres, Fsphere const& query, shot_targets_t& dest_shots)
+void CWeaponKnife::fill_shots_list(victims_shapes_list_t& victims_shapres, Fsphere const& query,
+                                   shot_targets_t& dest_shots)
 {
     m_victims_hits_count.clear();
     for (victims_shapes_list_t::iterator i = victims_shapres.begin(), ie = victims_shapres.end(); i != ie; ++i)
@@ -828,8 +845,8 @@ u32 CWeaponKnife::SelectHitsToShot(shot_targets_t& dst_dirs, Fvector const& f_po
     if (!SelectBestHitVictim(f_pos, parent_xform, fendpos, query_sphere))
         return 0;
 
-    victims_list_t tmp_victims_list(
-        xr_alloca(m_spartial_query_res.size() * sizeof(CEntityAlive*)), m_spartial_query_res.size());
+    victims_list_t tmp_victims_list(xr_alloca(m_spartial_query_res.size() * sizeof(CEntityAlive*)),
+                                    m_spartial_query_res.size());
 
     create_victims_list(m_spartial_query_res, tmp_victims_list);
 
@@ -838,8 +855,8 @@ u32 CWeaponKnife::SelectHitsToShot(shot_targets_t& dst_dirs, Fvector const& f_po
     {
         summ_shapes_count += get_entity_bones_count(*i);
     }
-    victims_shapes_list_t tmp_shapes_list(
-        xr_alloca(summ_shapes_count * sizeof(victims_shapes_list_t::value_type)), summ_shapes_count);
+    victims_shapes_list_t tmp_shapes_list(xr_alloca(summ_shapes_count * sizeof(victims_shapes_list_t::value_type)),
+                                          summ_shapes_count);
 
     Fvector basis_vector;
     if (m_eHitType == m_eHitType_1)
@@ -864,8 +881,8 @@ u32 CWeaponKnife::SelectHitsToShot(shot_targets_t& dst_dirs, Fvector const& f_po
     return static_cast<u32>(dst_dirs.size());
 }
 
-bool CWeaponKnife::SelectBestHitVictim(
-    Fvector const& f_pos, Fmatrix& parent_xform, Fvector& fendpos_dest, Fsphere& query_sphere)
+bool CWeaponKnife::SelectBestHitVictim(Fvector const& f_pos, Fmatrix& parent_xform, Fvector& fendpos_dest,
+                                       Fsphere& query_sphere)
 {
     CActor* tmp_parent = smart_cast<CActor*>(H_Parent());
     VERIFY(tmp_parent);
@@ -901,7 +918,7 @@ bool CWeaponKnife::SelectBestHitVictim(
     {
         victim_filter tmp_filter(tmp_parent->ID(), fendpos_dest, spartial_prefetch_radius);
         m_spartial_query_res.erase(std::remove_if(m_spartial_query_res.begin(), m_spartial_query_res.end(), tmp_filter),
-            m_spartial_query_res.end());
+                                   m_spartial_query_res.end());
     }
     return !m_spartial_query_res.empty();
 }
@@ -924,8 +941,8 @@ IGameObject* CWeaponKnife::TryPick(Fvector const& start_pos, Fvector const& dir,
     m_last_picked_obj = NULL;
     VERIFY(H_Parent());
     m_except_id = H_Parent()->ID();
-    Level().ObjectSpace.RayQuery(
-        m_ray_query_results, tmp_rdefs, &CWeaponKnife::RayQueryCallback, static_cast<LPVOID>(this), NULL, NULL);
+    Level().ObjectSpace.RayQuery(m_ray_query_results, tmp_rdefs, &CWeaponKnife::RayQueryCallback,
+                                 static_cast<LPVOID>(this), NULL, NULL);
     return m_last_picked_obj;
 }
 
@@ -967,8 +984,8 @@ bool CWeaponKnife::victim_filter::operator()(spartial_base_t::value_type const& 
     return false;
 }
 
-CWeaponKnife::best_victim_selector::best_victim_selector(
-    u16 except_id, Fvector const& pos, float const query_distance, spartial_base_t::value_type& dest_result)
+CWeaponKnife::best_victim_selector::best_victim_selector(u16 except_id, Fvector const& pos, float const query_distance,
+                                                         spartial_base_t::value_type& dest_result)
     : m_start_pos(pos), m_query_distance(query_distance), m_except_id(except_id), m_dest_result(dest_result)
 {
     m_dest_result = nullptr;

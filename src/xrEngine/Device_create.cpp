@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "Include/xrRender/DrawUtils.h"
 #include "Render.h"
-#include "xrCDB/xrXRC.h"
+#include "cdb/xrXRC.h"
 
 void CRenderDevice::SetupStates()
 {

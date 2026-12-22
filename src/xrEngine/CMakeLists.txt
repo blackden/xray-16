@@ -406,10 +406,10 @@ target_include_directories(xrEngine
 target_link_libraries(xrEngine
     PUBLIC
     xrMiscMath
+    xrCDB
 
     PRIVATE
     xrAPI
-    xrCDB
     xrMaterialSystem
     xrCore
     xrSound

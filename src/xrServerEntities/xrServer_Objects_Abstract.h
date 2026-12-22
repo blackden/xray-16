@@ -10,7 +10,7 @@
 #define xrServer_Objects_AbstractH
 
 #include "xrServer_Space.h"
-#include "xrCDB/xrCDB.h"
+#include "cdb/xrCDB.h"
 #include "ShapeData.h"
 #include "gametype_chooser.h"
 
@@ -136,14 +136,15 @@ public:
     // XXX: move to implementation
     Flags32 m_editor_flags;
     void set_editor_flag(u32 mask) { m_editor_flags.set(mask, true); }
+
 public:
     virtual void Spawn_Write(NET_Packet& tNetPacket, BOOL bLocal) = 0;
     virtual BOOL Spawn_Read(NET_Packet& tNetPacket) = 0;
 
 #ifndef MASTER_GOLD
     virtual void FillProp(LPCSTR pref, PropItemVec& items) = 0;
-    virtual void on_render(CDUInterface* du, IServerEntityLEOwner* owner, bool bSelected,
-        const Fmatrix& parent, int priority, bool strictB2F) = 0;
+    virtual void on_render(CDUInterface* du, IServerEntityLEOwner* owner, bool bSelected, const Fmatrix& parent,
+                           int priority, bool strictB2F) = 0;
     virtual visual_data* visual_collection() const = 0;
     virtual u32 visual_collection_size() const = 0;
     virtual void set_additional_info(void* info) = 0;

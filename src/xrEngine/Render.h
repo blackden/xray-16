@@ -1,8 +1,8 @@
 #pragma once
 
 #include "xrEngine/Engine.h"
-#include "xrCDB/Frustum.h"
-#include "xrCDB/ISpatial.h"
+#include "cdb/Frustum.h"
+#include "cdb/ISpatial.h"
 #include "vis_common.h"
 #include "Include/xrRender/FactoryPtr.h"
 #include "xrCore/xr_resource.h"

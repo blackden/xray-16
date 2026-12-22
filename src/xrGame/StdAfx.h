@@ -16,7 +16,7 @@
 #include "Common/LevelStructure.hpp"                       // ~730
 #include "xrCommon/misc_math_types.h"                      // ~770
 #include "xrEngine/ISheduled.h"                            // ~740
-#include "xrCDB/ISpatial.h"                                // ~700
+#include "cdb/ISpatial.h"                                  // ~700
 #include "xrCore/xrPool.h"                                 // ~700
 #include "xrEngine/ICollidable.h"                          // ~700
 #include "xrEngine/IObjectPhysicsCollision.h"              // ~700
@@ -97,7 +97,7 @@
 #include "xrServerEntities/restriction_space.h"  // only ~110, so small it's worth it
 #include "xrAICore/Components/condition_state.h" // only ~100, but it includes more
 // #include "xrCore/dump_string.h" // ~260
-// #include "xrCore/Math/Random32.hpp" // ~220
+// #include "math/Random32.hpp" // ~220
 // #include "xrEngine/LightAnimLibrary.h" // ~200
 #include "xrUICore/Cursor/UICursor.h"
 #include "xrGame/UIDialogHolder.h"        // ~135, somewhat heavy to compile

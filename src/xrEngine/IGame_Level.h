@@ -4,7 +4,7 @@
 
 #include "IInputReceiver.h"
 #include "xr_object_list.h"
-#include "xrCDB/xr_area.h"
+#include "cdb/xr_area.h"
 #include "xrSound/Sound.h"
 #include "xrCore/FixedVector.h"
 #include "EngineAPI.h"

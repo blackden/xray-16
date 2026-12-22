@@ -39,12 +39,21 @@
 #include "raypick.h"
 #include "ui/UIMainIngameWnd.h"
 #include "UIZoneMap.h"
-#include "xrCDB/xr_collide_defs.h"
+#include "cdb/xr_collide_defs.h"
 #include "xrNetServer/NET_Messages.h"
 
-LPCSTR command_line() { return Core.Params; }
-bool IsDynamicMusic() { return !!psActorFlags.test(AF_DYNAMIC_MUSIC); }
-bool IsImportantSave() { return !!psActorFlags.test(AF_IMPORTANT_SAVE); }
+LPCSTR command_line()
+{
+    return Core.Params;
+}
+bool IsDynamicMusic()
+{
+    return !!psActorFlags.test(AF_DYNAMIC_MUSIC);
+}
+bool IsImportantSave()
+{
+    return !!psActorFlags.test(AF_IMPORTANT_SAVE);
+}
 #ifdef DEBUG
 void check_object(CScriptGameObject* object)
 {
@@ -96,7 +105,10 @@ CScriptGameObject* get_object_by_id(u16 id)
     return pGameObject->lua_game_object();
 }
 
-LPCSTR get_weather() { return g_pGamePersistent->Environment().GetWeather().c_str(); }
+LPCSTR get_weather()
+{
+    return g_pGamePersistent->Environment().GetWeather().c_str();
+}
 void set_weather(pcstr const weather_name, const bool forced)
 {
     if (!Device.editor_mode())
@@ -119,9 +131,18 @@ bool start_weather_fx_from_time(pcstr const weather_name, const float time)
     return false;
 }
 
-bool is_wfx_playing() { return (g_pGamePersistent->Environment().IsWFXPlaying()); }
-float get_wfx_time() { return (g_pGamePersistent->Environment().wfx_time); }
-void stop_weather_fx() { g_pGamePersistent->Environment().StopWFX(); }
+bool is_wfx_playing()
+{
+    return (g_pGamePersistent->Environment().IsWFXPlaying());
+}
+float get_wfx_time()
+{
+    return (g_pGamePersistent->Environment().wfx_time);
+}
+void stop_weather_fx()
+{
+    g_pGamePersistent->Environment().StopWFX();
+}
 void set_time_factor(const float time_factor)
 {
     if (!OnServer() || Device.editor_mode())
@@ -130,7 +151,10 @@ void set_time_factor(const float time_factor)
     Level().Server->GetGameState()->SetGameTimeFactor(time_factor);
 }
 
-float get_time_factor() { return (Level().GetGameTimeFactor()); }
+float get_time_factor()
+{
+    return (Level().GetGameTimeFactor());
+}
 void set_game_difficulty(ESingleGameDifficulty dif)
 {
     g_SingleGameDifficulty = dif;
@@ -138,12 +162,15 @@ void set_game_difficulty(ESingleGameDifficulty dif)
     VERIFY(game);
     game->OnDifficultyChanged();
 }
-ESingleGameDifficulty get_game_difficulty() { return g_SingleGameDifficulty; }
+ESingleGameDifficulty get_game_difficulty()
+{
+    return g_SingleGameDifficulty;
+}
 u32 get_time_days()
 {
     u32 year = 0, month = 0, day = 0, hours = 0, mins = 0, secs = 0, milisecs = 0;
     split_time((g_pGameLevel && Level().game) ? Level().GetGameTime() : ai().alife().time_manager().game_time(), year,
-        month, day, hours, mins, secs, milisecs);
+               month, day, hours, mins, secs, milisecs);
     return day;
 }
 
@@ -151,7 +178,7 @@ u32 get_time_hours()
 {
     u32 year = 0, month = 0, day = 0, hours = 0, mins = 0, secs = 0, milisecs = 0;
     split_time((g_pGameLevel && Level().game) ? Level().GetGameTime() : ai().alife().time_manager().game_time(), year,
-        month, day, hours, mins, secs, milisecs);
+               month, day, hours, mins, secs, milisecs);
     return hours;
 }
 
@@ -159,7 +186,7 @@ u32 get_time_minutes()
 {
     u32 year = 0, month = 0, day = 0, hours = 0, mins = 0, secs = 0, milisecs = 0;
     split_time((g_pGameLevel && Level().game) ? Level().GetGameTime() : ai().alife().time_manager().game_time(), year,
-        month, day, hours, mins, secs, milisecs);
+               month, day, hours, mins, secs, milisecs);
     return mins;
 }
 
@@ -190,7 +217,10 @@ float low_cover_in_direction(u32 level_vertex_id, const Fvector& direction)
     return (ai().level_graph().low_cover_in_direction(y, level_vertex_id));
 }
 
-float rain_factor() { return (g_pGamePersistent->Environment().CurrentEnv.rain_density); }
+float rain_factor()
+{
+    return (g_pGamePersistent->Environment().CurrentEnv.rain_density);
+}
 u32 vertex_in_direction(u32 level_vertex_id, Fvector direction, float max_distance)
 {
     direction.normalize_safe();
@@ -202,7 +232,10 @@ u32 vertex_in_direction(u32 level_vertex_id, Fvector direction, float max_distan
     return (ai().level_graph().valid_vertex_id(result) ? result : level_vertex_id);
 }
 
-Fvector vertex_position(u32 level_vertex_id) { return (ai().level_graph().vertex_position(level_vertex_id)); }
+Fvector vertex_position(u32 level_vertex_id)
+{
+    return (ai().level_graph().vertex_position(level_vertex_id));
+}
 void map_add_object_spot(u16 id, LPCSTR spot_type, LPCSTR text)
 {
     CMapLocation* ml = Level().MapManager().AddMapLocation(spot_type, id);
@@ -229,11 +262,26 @@ void map_change_spot_hint(u16 id, LPCSTR spot_type, LPCSTR text)
     ml->SetHint(text);
 }
 
-void map_remove_object_spot(u16 id, LPCSTR spot_type) { Level().MapManager().RemoveMapLocation(spot_type, id); }
-u16 map_has_object_spot(u16 id, LPCSTR spot_type) { return Level().MapManager().HasMapLocation(spot_type, id); }
-bool patrol_path_exists(LPCSTR patrol_path) { return (!!ai().patrol_paths().path(patrol_path, true)); }
-void prefetch_sound(LPCSTR name) { Level().PrefetchSound(name); }
-CClientSpawnManager& get_client_spawn_manager() { return (Level().client_spawn_manager()); }
+void map_remove_object_spot(u16 id, LPCSTR spot_type)
+{
+    Level().MapManager().RemoveMapLocation(spot_type, id);
+}
+u16 map_has_object_spot(u16 id, LPCSTR spot_type)
+{
+    return Level().MapManager().HasMapLocation(spot_type, id);
+}
+bool patrol_path_exists(LPCSTR patrol_path)
+{
+    return (!!ai().patrol_paths().path(patrol_path, true));
+}
+void prefetch_sound(LPCSTR name)
+{
+    Level().PrefetchSound(name);
+}
+CClientSpawnManager& get_client_spawn_manager()
+{
+    return (Level().client_spawn_manager());
+}
 
 void start_stop_menu(CUIDialogWnd* pDialog, bool bDoHideIndicators)
 {
@@ -243,8 +291,14 @@ void start_stop_menu(CUIDialogWnd* pDialog, bool bDoHideIndicators)
         pDialog->ShowDialog(bDoHideIndicators);
 }
 
-void add_dialog_to_render(CUIDialogWnd* pDialog) { CurrentGameUI()->AddDialogToRender(pDialog); }
-void remove_dialog_to_render(CUIDialogWnd* pDialog) { CurrentGameUI()->RemoveDialogToRender(pDialog); }
+void add_dialog_to_render(CUIDialogWnd* pDialog)
+{
+    CurrentGameUI()->AddDialogToRender(pDialog);
+}
+void remove_dialog_to_render(CUIDialogWnd* pDialog)
+{
+    CurrentGameUI()->RemoveDialogToRender(pDialog);
+}
 
 CUIDialogWnd* main_input_receiver()
 {
@@ -291,7 +345,10 @@ void show_weapon(bool b)
 
     psHUD_Flags.set(HUD_WEAPON_RT2, b);
 }
-bool is_level_present() { return (!!g_pGameLevel); }
+bool is_level_present()
+{
+    return (!!g_pGameLevel);
+}
 void add_call(const luabind::functor<bool>& condition, const luabind::functor<void>& action)
 {
     luabind::functor<bool> _condition = condition;
@@ -324,16 +381,16 @@ void remove_call(const luabind::object& lua_object, LPCSTR condition, LPCSTR act
     Level().ph_commander_scripts().remove_call(&c, &a);
 }
 
-void add_call(
-    const luabind::object& lua_object, const luabind::functor<bool>& condition, const luabind::functor<void>& action)
+void add_call(const luabind::object& lua_object, const luabind::functor<bool>& condition,
+              const luabind::functor<void>& action)
 {
     CPHScriptObjectConditionN* c = xr_new<CPHScriptObjectConditionN>(lua_object, condition);
     CPHScriptObjectActionN* a = xr_new<CPHScriptObjectActionN>(lua_object, action);
     Level().ph_commander_scripts().add_call(c, a);
 }
 
-void remove_call(
-    const luabind::object& lua_object, const luabind::functor<bool>& condition, const luabind::functor<void>& action)
+void remove_call(const luabind::object& lua_object, const luabind::functor<bool>& condition,
+                 const luabind::functor<void>& action)
 {
     CPHScriptObjectConditionN c(lua_object, condition);
     CPHScriptObjectActionN a(lua_object, action);
@@ -346,8 +403,14 @@ void remove_calls_for_object(const luabind::object& lua_object)
     Level().ph_commander_scripts().remove_calls(&c);
 }
 
-CEnvironment* environment() { return (g_pGamePersistent->pEnvironment); }
-CEnvDescriptor* current_environment(CEnvironment* self) { return &self->CurrentEnv; }
+CEnvironment* environment()
+{
+    return (g_pGamePersistent->pEnvironment);
+}
+CEnvDescriptor* current_environment(CEnvironment* self)
+{
+    return &self->CurrentEnv;
+}
 extern bool g_bDisableAllInput;
 void disable_input()
 {
@@ -367,8 +430,14 @@ void enable_input()
 #endif // #ifdef DEBUG
 }
 
-void spawn_phantom(const Fvector& position) { Level().spawn_item("m_phantom", position, u32(-1), u16(-1), false); }
-Fbox get_bounding_volume() { return Level().ObjectSpace.GetBoundingVolume(); }
+void spawn_phantom(const Fvector& position)
+{
+    Level().spawn_item("m_phantom", position, u32(-1), u16(-1), false);
+}
+Fbox get_bounding_volume()
+{
+    return Level().ObjectSpace.GetBoundingVolume();
+}
 void iterate_sounds(LPCSTR prefix, u32 max_count, const CScriptCallbackEx<void>& callback)
 {
     for (int j = 0, N = _GetItemCount(prefix); j < N; ++j)
@@ -426,8 +495,14 @@ float add_cam_effector2(LPCSTR fn, int id, bool cyclic, LPCSTR cb_func, float ca
     return e->GetAnimatorLength();
 }
 
-void remove_cam_effector(int id) { Actor()->Cameras().RemoveCamEffector((ECamEffectorType)id); }
-float get_snd_volume() { return psSoundVFactor; }
+void remove_cam_effector(int id)
+{
+    Actor()->Cameras().RemoveCamEffector((ECamEffectorType)id);
+}
+float get_snd_volume()
+{
+    return psSoundVFactor;
+}
 void set_snd_volume(float v)
 {
     psSoundVFactor = v;
@@ -444,10 +519,19 @@ void add_actor_points_str(LPCSTR sect, LPCSTR detail_key, LPCSTR str_value)
     return Actor()->StatisticMgr().AddPoints(sect, detail_key, str_value);
 }
 
-int get_actor_points(LPCSTR sect) { return Actor()->StatisticMgr().GetSectionPoints(sect); }
+int get_actor_points(LPCSTR sect)
+{
+    return Actor()->StatisticMgr().GetSectionPoints(sect);
+}
 #include "ActorEffector.h"
-void add_complex_effector(LPCSTR section, int id) { AddEffector(Actor(), id, section); }
-void remove_complex_effector(int id) { RemoveEffector(Actor(), id); }
+void add_complex_effector(LPCSTR section, int id)
+{
+    AddEffector(Actor(), id, section);
+}
+void remove_complex_effector(int id)
+{
+    RemoveEffector(Actor(), id);
+}
 #include "PostprocessAnimator.h"
 void add_pp_effector(LPCSTR fn, int id, bool cyclic)
 {
@@ -534,7 +618,8 @@ int g_get_general_goodwill_between(u16 from, u16 to)
 
     if (!from_obj || !to_obj)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error,
+        GEnv.ScriptEngine->script_log(
+            LuaMessageType::Error,
             "RELATION_REGISTRY::get_general_goodwill_between  : cannot convert obj to CSE_ALifeTraderAbstract!");
         return (0);
     }
@@ -545,7 +630,10 @@ int g_get_general_goodwill_between(u16 from, u16 to)
     return presonal_goodwill + community_to_obj_goodwill + community_to_community_goodwill;
 }
 
-u32 render_get_dx_level() { return GEnv.Render->get_dx_level(); }
+u32 render_get_dx_level()
+{
+    return GEnv.Render->get_dx_level();
+}
 CUISequencer* g_tutorial = NULL;
 CUISequencer* g_tutorial2 = NULL;
 
@@ -573,23 +661,30 @@ void stop_tutorial()
         g_tutorial->Stop();
 }
 
-LPCSTR translate_string(LPCSTR str) { return StringTable().translate(str).c_str(); }
-bool has_active_tutotial() { return (g_tutorial != NULL); }
+LPCSTR translate_string(LPCSTR str)
+{
+    return StringTable().translate(str).c_str();
+}
+bool has_active_tutotial()
+{
+    return (g_tutorial != NULL);
+}
 
 // Alundaio: namespace level exports extension
 // ability to update level netpacket
-void g_send(NET_Packet& P, bool bReliable = false, bool bSequential = true, bool bHighPriority = false, bool bSendImmediately = false)
+void g_send(NET_Packet& P, bool bReliable = false, bool bSequential = true, bool bHighPriority = false,
+            bool bSendImmediately = false)
 {
     Level().Send(P, net_flags(bReliable, bSequential, bHighPriority, bSendImmediately));
 }
 
-//can spawn entities like bolts, phantoms, ammo, etc. which normally crash when using alife():create()
+// can spawn entities like bolts, phantoms, ammo, etc. which normally crash when using alife():create()
 void spawn_section(pcstr sSection, Fvector3 vPosition, u32 LevelVertexID, u16 ParentID, bool bReturnItem = false)
 {
     Level().spawn_item(sSection, vPosition, LevelVertexID, ParentID, bReturnItem);
 }
 
-//ability to get the target game_object at crosshair
+// ability to get the target game_object at crosshair
 CScriptGameObject* g_get_target_obj()
 {
     collide::rq_result& RQ = HUD().GetCurrentRayQuery();
@@ -610,11 +705,11 @@ float g_get_target_dist()
 
 u32 g_get_target_element()
 {
-	collide::rq_result& RQ = HUD().GetCurrentRayQuery();
-	if (RQ.element)
-		return RQ.element;
+    collide::rq_result& RQ = HUD().GetCurrentRayQuery();
+    if (RQ.element)
+        return RQ.element;
 
-	return 0;
+    return 0;
 }
 
 u8 get_active_cam()
@@ -645,8 +740,7 @@ void iterate_online_objects(luabind::functor<bool> functor)
 }
 
 // KD: raypick
-bool ray_pick(const Fvector& start, const Fvector& dir, float range,
-              collide::rq_target tgt, script_rq_result& script_R,
+bool ray_pick(const Fvector& start, const Fvector& dir, float range, collide::rq_target tgt, script_rq_result& script_R,
               CScriptGameObject* ignore_object)
 {
     collide::rq_result R;
@@ -662,7 +756,8 @@ bool ray_pick(const Fvector& start, const Fvector& dir, float range,
 }
 
 // Graff46
-void jump_to_level(const Fvector& m_position, u32 m_level_vertex_id, GameGraph::_GRAPH_ID m_game_vertex_id, const Fvector& m_angles)
+void jump_to_level(const Fvector& m_position, u32 m_level_vertex_id, GameGraph::_GRAPH_ID m_game_vertex_id,
+                   const Fvector& m_angles)
 {
     NET_Packet p;
     p.w_begin(M_CHANGE_LEVEL);
@@ -674,8 +769,9 @@ void jump_to_level(const Fvector& m_position, u32 m_level_vertex_id, GameGraph::
 }
 
 // XXX nitrocaster: one can export enum like class, without defining dummy type
-template<typename T>
-struct EnumCallbackType {};
+template <typename T> struct EnumCallbackType
+{
+};
 
 void CLevel::script_register(lua_State* luaState)
 {
@@ -686,49 +782,35 @@ void CLevel::script_register(lua_State* luaState)
         .def_readonly("fog_density", &CEnvDescriptor::fog_density)
         .def_readonly("far_plane", &CEnvDescriptor::far_plane),
 
-    class_<CEnvironment>("CEnvironment")
-        .def("current", current_environment);
+        class_<CEnvironment>("CEnvironment").def("current", current_environment);
 
     module(luaState)
-    [
-        class_<CRayPick>("ray_pick")
-            .def(constructor<>())
-            .def(constructor<Fvector&, Fvector&, float, collide::rq_target, CScriptGameObject*>())
-            .def("set_position", &CRayPick::set_position)
-            .def("set_direction", &CRayPick::set_direction)
-            .def("set_range", &CRayPick::set_range)
-            .def("set_flags", &CRayPick::set_flags)
-            .def("set_ignore_object", &CRayPick::set_ignore_object)
-            .def("query", &CRayPick::query)
-            .def("get_result", &CRayPick::get_result)
-            .def("get_object", &CRayPick::get_object)
-            .def("get_distance", &CRayPick::get_distance)
-            .def("get_element", &CRayPick::get_element),
-        class_<script_rq_result>("rq_result")
-            .def_readonly("object", &script_rq_result::O)
-            .def_readonly("range", &script_rq_result::range)
-            .def_readonly("element", &script_rq_result::element)
-            .def(constructor<>()),
-        class_<EnumCallbackType<collide::rq_target>>("rq_target")
-            .enum_("targets")
-            [
-                value("rqtNone", int(collide::rqtNone)),
-                value("rqtObject", int(collide::rqtObject)),
-                value("rqtStatic", int(collide::rqtStatic)),
-                value("rqtShape", int(collide::rqtShape)),
-                value("rqtObstacle", int(collide::rqtObstacle)),
-                value("rqtBoth", int(collide::rqtBoth)),
-                value("rqtDyn", int(collide::rqtDyn))
-            ],
-        class_<ESingleGameDifficulty>("game_difficulty")
-            .enum_("game_difficulty")
-            [
-                value("novice",  int(egdNovice)),
-                value("stalker", int(egdStalker)),
-                value("veteran", int(egdVeteran)),
-                value("master",  int(egdMaster))
-            ]
-    ];
+        [class_<CRayPick>("ray_pick")
+             .def(constructor<>())
+             .def(constructor<Fvector&, Fvector&, float, collide::rq_target, CScriptGameObject*>())
+             .def("set_position", &CRayPick::set_position)
+             .def("set_direction", &CRayPick::set_direction)
+             .def("set_range", &CRayPick::set_range)
+             .def("set_flags", &CRayPick::set_flags)
+             .def("set_ignore_object", &CRayPick::set_ignore_object)
+             .def("query", &CRayPick::query)
+             .def("get_result", &CRayPick::get_result)
+             .def("get_object", &CRayPick::get_object)
+             .def("get_distance", &CRayPick::get_distance)
+             .def("get_element", &CRayPick::get_element),
+         class_<script_rq_result>("rq_result")
+             .def_readonly("object", &script_rq_result::O)
+             .def_readonly("range", &script_rq_result::range)
+             .def_readonly("element", &script_rq_result::element)
+             .def(constructor<>()),
+         class_<EnumCallbackType<collide::rq_target>>("rq_target")
+             .enum_("targets")[value("rqtNone", int(collide::rqtNone)), value("rqtObject", int(collide::rqtObject)),
+                               value("rqtStatic", int(collide::rqtStatic)), value("rqtShape", int(collide::rqtShape)),
+                               value("rqtObstacle", int(collide::rqtObstacle)), value("rqtBoth", int(collide::rqtBoth)),
+                               value("rqtDyn", int(collide::rqtDyn))],
+         class_<ESingleGameDifficulty>("game_difficulty")
+             .enum_("game_difficulty")[value("novice", int(egdNovice)), value("stalker", int(egdStalker)),
+                                       value("veteran", int(egdVeteran)), value("master", int(egdMaster))]];
 
     module(luaState, "level")
     [
@@ -875,110 +957,100 @@ void CLevel::script_register(lua_State* luaState)
         def("ray_pick", &ray_pick)
     ];
 
-    module(luaState, "actor_stats")
-    [
-        def("add_points", &add_actor_points),
-        def("add_points_str", &add_actor_points_str),
-        def("get_points", &get_actor_points)
-    ];
+    module(luaState, "actor_stats")[def("add_points", &add_actor_points), def("add_points_str", &add_actor_points_str),
+                                    def("get_points", &get_actor_points)];
 
-    module(luaState)
-    [
-        def("command_line", &command_line),
-        def("IsGameTypeSingle", (bool (*)())&IsGameTypeSingle),
-        def("IsDynamicMusic", &IsDynamicMusic),
-        def("render_get_dx_level", &render_get_dx_level),
-        def("IsImportantSave", &IsImportantSave)
-    ];
+    module(luaState)[def("command_line", &command_line), def("IsGameTypeSingle", (bool (*)())&IsGameTypeSingle),
+                     def("IsDynamicMusic", &IsDynamicMusic), def("render_get_dx_level", &render_get_dx_level),
+                     def("IsImportantSave", &IsImportantSave)];
 
-    module(luaState, "relation_registry")
-    [
-        def("community_goodwill", &g_community_goodwill),
-        def("set_community_goodwill", &g_set_community_goodwill),
-        def("change_community_goodwill", &g_change_community_goodwill),
+    module(luaState, "relation_registry")[def("community_goodwill", &g_community_goodwill),
+                                          def("set_community_goodwill", &g_set_community_goodwill),
+                                          def("change_community_goodwill", &g_change_community_goodwill),
 
-        def("community_relation", &g_get_community_relation),
-        def("set_community_relation", &g_set_community_relation),
-        def("get_general_goodwill_between", &g_get_general_goodwill_between)
-    ];
+                                          def("community_relation", &g_get_community_relation),
+                                          def("set_community_relation", &g_set_community_relation),
+                                          def("get_general_goodwill_between", &g_get_general_goodwill_between)];
 
-    module(luaState, "game")
-    [
-        class_<xrTime>("CTime")
-            .enum_("date_format")
-            [
-                value("DateToDay", int(InventoryUtilities::edpDateToDay)),
-                value("DateToMonth", int(InventoryUtilities::edpDateToMonth)),
-                value("DateToYear", int(InventoryUtilities::edpDateToYear))
-            ]
-            .enum_("time_format")
-            [
-                value("TimeToHours", int(InventoryUtilities::etpTimeToHours)),
-                value("TimeToMinutes", int(InventoryUtilities::etpTimeToMinutes)),
-                value("TimeToSeconds", int(InventoryUtilities::etpTimeToSeconds)),
-                value("TimeToMilisecs", int(InventoryUtilities::etpTimeToMilisecs))
-            ]
-            .def(constructor<>())
-            .def(constructor<const xrTime&>())
-            .def(const_self < xrTime())
-            .def(const_self <= xrTime())
-            .def(const_self > xrTime())
-            .def(const_self >= xrTime())
-            .def(const_self == xrTime())
-            .def(self + xrTime())
-            .def(self - xrTime())
+    module(luaState,
+           "game")[class_<xrTime>("CTime")
+                       .enum_("date_format")[value("DateToDay", int(InventoryUtilities::edpDateToDay)),
+                                             value("DateToMonth", int(InventoryUtilities::edpDateToMonth)),
+                                             value("DateToYear", int(InventoryUtilities::edpDateToYear))]
+                       .enum_("time_format")[value("TimeToHours", int(InventoryUtilities::etpTimeToHours)),
+                                             value("TimeToMinutes", int(InventoryUtilities::etpTimeToMinutes)),
+                                             value("TimeToSeconds", int(InventoryUtilities::etpTimeToSeconds)),
+                                             value("TimeToMilisecs", int(InventoryUtilities::etpTimeToMilisecs))]
+                       .def(constructor<>())
+                       .def(constructor<const xrTime&>())
+                       .def(const_self < xrTime())
+                       .def(const_self <= xrTime())
+                       .def(const_self > xrTime())
+                       .def(const_self >= xrTime())
+                       .def(const_self == xrTime())
+                       .def(self + xrTime())
+                       .def(self - xrTime())
 
-            .def("diffSec", +[](const xrTime* self, const xrTime* other) -> float
-            {
-                R_ASSERT1_CURE(other, { return 0; });
-                return self->diffSec(*other);
-            })
-            .def("add", +[](xrTime* self, const xrTime* other)
-            {
-                R_ASSERT1_CURE(other, { return; });
-                self->add(*other);
-            })
-            .def("sub", +[](xrTime* self, const xrTime* other)
-            {
-                R_ASSERT1_CURE(other, { return; });
-                self->sub(*other);
-            })
+                       .def(
+                           "diffSec",
+                           +[](const xrTime* self, const xrTime* other) -> float
+                           {
+                               R_ASSERT1_CURE(other, { return 0; });
+                               return self->diffSec(*other);
+                           })
+                       .def(
+                           "add",
+                           +[](xrTime* self, const xrTime* other)
+                           {
+                               R_ASSERT1_CURE(other, { return; });
+                               self->add(*other);
+                           })
+                       .def(
+                           "sub",
+                           +[](xrTime* self, const xrTime* other)
+                           {
+                               R_ASSERT1_CURE(other, { return; });
+                               self->sub(*other);
+                           })
 
-            .def("setHMS", &xrTime::setHMS)
-            .def("setHMSms", &xrTime::setHMSms)
-            .def("set", &xrTime::set)
-            .def("get", &xrTime::get, policy_list<out_value<2>, out_value<3>, out_value<4>,
-                                          out_value<5>, out_value<6>, out_value<7>, out_value<8>>())
-            .def("dateToString", &xrTime::dateToString)
-            .def("timeToString", &xrTime::timeToString),
+                       .def("setHMS", &xrTime::setHMS)
+                       .def("setHMSms", &xrTime::setHMSms)
+                       .def("set", &xrTime::set)
+                       .def("get", &xrTime::get,
+                            policy_list<out_value<2>, out_value<3>, out_value<4>, out_value<5>, out_value<6>,
+                                        out_value<7>, out_value<8>>())
+                       .def("dateToString", &xrTime::dateToString)
+                       .def("timeToString", &xrTime::timeToString),
 
-        // declarations
-        def("time", get_time),
-        def("get_game_time", get_time_struct),
-        // def("get_surge_time",	Game::get_surge_time),
-        // def("get_object_by_name",Game::get_object_by_name),
+                   // declarations
+                   def("time", get_time), def("get_game_time", get_time_struct),
+                   // def("get_surge_time",	Game::get_surge_time),
+                   // def("get_object_by_name",Game::get_object_by_name),
 
-        def("start_tutorial", &start_tutorial),
-        def("stop_tutorial", &stop_tutorial),
-        def("has_active_tutorial", &has_active_tutotial),
-        def("active_tutorial_name", +[](){ return g_tutorial->GetTutorName(); }),
-        def("translate_string", &translate_string),
-        def("reload_language", +[]() { StringTable().ReloadLanguage(); }),
-        def("log_stack_trace", &xrDebug::LogStackTrace),
-        def("jump_to_level", +[](pcstr level_name)
-        {
-            if (!ai().game_graph().header().level_exist(level_name))
-            {
-                GEnv.ScriptEngine->script_log(LuaMessageType::Error,
-                    "game.jump_to_level: cannot jump to level '%s' – it doesn't exist", level_name);
-                return;
-            }
-            ai().alife().jump_to_level(level_name);
-        }),
-        def("jump_to_level", &jump_to_level),
-        def("jump_to_level", +[](const Fvector& m_position, u32 m_level_vertex_id, GameGraph::_GRAPH_ID m_game_vertex_id)
-        {
-            jump_to_level(m_position, m_level_vertex_id, m_game_vertex_id, {});
-        })
-    ];
+                   def("start_tutorial", &start_tutorial), def("stop_tutorial", &stop_tutorial),
+                   def("has_active_tutorial", &has_active_tutotial),
+                   def(
+                       "active_tutorial_name", +[]() { return g_tutorial->GetTutorName(); }),
+                   def("translate_string", &translate_string),
+                   def(
+                       "reload_language", +[]() { StringTable().ReloadLanguage(); }),
+                   def("log_stack_trace", &xrDebug::LogStackTrace),
+                   def(
+                       "jump_to_level",
+                       +[](pcstr level_name)
+                       {
+                           if (!ai().game_graph().header().level_exist(level_name))
+                           {
+                               GEnv.ScriptEngine->script_log(
+                                   LuaMessageType::Error,
+                                   "game.jump_to_level: cannot jump to level '%s' – it doesn't exist", level_name);
+                               return;
+                           }
+                           ai().alife().jump_to_level(level_name);
+                       }),
+                   def("jump_to_level", &jump_to_level),
+                   def(
+                       "jump_to_level",
+                       +[](const Fvector& m_position, u32 m_level_vertex_id, GameGraph::_GRAPH_ID m_game_vertex_id)
+                       { jump_to_level(m_position, m_level_vertex_id, m_game_vertex_id, {}); })];
 }

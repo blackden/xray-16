@@ -6,7 +6,7 @@
 #define RainH
 #pragma once
 
-#include "xrCDB/xr_collide_defs.h"
+#include "cdb/xr_collide_defs.h"
 
 #include "Include/xrRender/FactoryPtr.h"
 #include "Include/xrRender/RainRender.h"

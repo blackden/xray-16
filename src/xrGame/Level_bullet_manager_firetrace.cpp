@@ -6,7 +6,8 @@
 #include "StdAfx.h"
 #include "Level_Bullet_Manager.h"
 #include "Entity.h"
-#include "xrMaterialSystem/GameMtlLib.h"
+#include "materials/GameMtlLib.h"
+#include "GameMtlMedia.h"
 #include "Level.h"
 #include "GamePersistent.h"
 #include "game_cl_base.h"
@@ -16,7 +17,7 @@
 #include "ai/stalker/ai_stalker.h"
 #include "character_info.h"
 #include "game_cl_base_weapon_usage_statistic.h"
-#include "xrCDB/xr_collide_defs.h"
+#include "cdb/xr_collide_defs.h"
 #include "xrEngine/xr_collide_form.h"
 #include "Weapon.h"
 #include "ik/math3d.h"
@@ -165,6 +166,7 @@ void CBulletManager::FireShotmark(SBullet* bullet, const Fvector& vDir, const Fv
                                   u16 target_material, const Fvector& vNormal, bool ShowMark)
 {
     SGameMtlPair* mtl_pair = GMLib.GetMaterialPairByIndices(bullet->bullet_material_idx, target_material);
+    SGameMtlPairMedia* mtl_media = mtl_pair ? &GMLibMedia.Get(*mtl_pair) : nullptr;
     Fvector particle_dir;
 
     if (R.O)
@@ -180,12 +182,12 @@ void CBulletManager::FireShotmark(SBullet* bullet, const Fvector& vDir, const Fv
         if (R.O->renderable_HUD())
             return;
 
-        if (mtl_pair && !mtl_pair->CollideMarks->empty() && ShowMark && ps_r__WallmarksOnSkeleton)
+        if (mtl_media && !mtl_media->CollideMarks->empty() && ShowMark && ps_r__WallmarksOnSkeleton)
         {
             // добавить отметку на материале
             Fvector p;
             p.mad(bullet->bullet_pos, bullet->dir, R.range - 0.01f);
-            GEnv.Render->add_SkeletonWallmark(&R.O->XFORM(), PKinematics(R.O->Visual()), &*mtl_pair->CollideMarks, p,
+            GEnv.Render->add_SkeletonWallmark(&R.O->XFORM(), PKinematics(R.O->Visual()), &*mtl_media->CollideMarks, p,
                                               bullet->dir, bullet->wallmark_size);
         }
     }
@@ -196,16 +198,16 @@ void CBulletManager::FireShotmark(SBullet* bullet, const Fvector& vDir, const Fv
         Fvector* pVerts = Level().ObjectSpace.GetStaticVerts();
         CDB::TRI* pTri = Level().ObjectSpace.GetStaticTris() + R.element;
 
-        if (mtl_pair && !mtl_pair->CollideMarks->empty() && ShowMark)
+        if (mtl_media && !mtl_media->CollideMarks->empty() && ShowMark)
         {
             // добавить отметку на материале
-            GEnv.Render->add_StaticWallmark(&*mtl_pair->CollideMarks, vEnd, bullet->wallmark_size, pTri, pVerts);
+            GEnv.Render->add_StaticWallmark(&*mtl_media->CollideMarks, vEnd, bullet->wallmark_size, pTri, pVerts);
         }
     }
 
-    ref_sound* pSound = (!mtl_pair || mtl_pair->CollideSounds.empty())
+    ref_sound* pSound = (!mtl_media || mtl_media->CollideSounds.empty())
                             ? NULL
-                            : &mtl_pair->CollideSounds[::Random.randI(0, mtl_pair->CollideSounds.size())];
+                            : &mtl_media->CollideSounds[::Random.randI(0, mtl_media->CollideSounds.size())];
 
     // проиграть звук
     if (pSound && ShowMark)

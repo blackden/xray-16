@@ -2,7 +2,7 @@
 
 #include "ModelPool.h"
 
-#include "xrMaterialSystem/GameMtlLib.h"
+#include "materials/GameMtlLib.h"
 
 #ifndef _EDITOR
 #include "xrEngine/IGame_Persistent.h"

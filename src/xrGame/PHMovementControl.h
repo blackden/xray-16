@@ -3,7 +3,7 @@
 #include "xrPhysics/PhysicsExternalCommon.h"
 #include "xrPhysics/MathUtils.h"
 #include "xrPhysics/MovementBoxDynamicActivate.h"
-#include "xrCDB/xr_collide_defs.h"
+#include "cdb/xr_collide_defs.h"
 
 namespace ALife
 {
@@ -62,7 +62,7 @@ public:
     {
         jtStrait, // end point before uppermost point
         jtCurved, // end point after uppermost point
-        jtHigh // end point is uppermost point
+        jtHigh    // end point is uppermost point
     };
     void JumpV(const Fvector& jump_velocity);
     void Jump(const Fvector& start_point, const Fvector& end_point, float time);
@@ -72,7 +72,7 @@ public:
     ///
     bool PhysicsOnlyMode();
     void GetJumpMinVelParam(Fvector& min_vel, float& time, JumpType& type,
-        const Fvector& end_point); // returns vector of velocity of jump with minimal start speed
+                            const Fvector& end_point); // returns vector of velocity of jump with minimal start speed
     // in min_vel and correspondent jump time in time
     float JumpMinVelTime(const Fvector& end_point); // return time of jump with min start speed
     // input: end_point and time; return velocity and type of jump
@@ -94,6 +94,7 @@ public:
     };
     bool isOutBorder() { return in_dead_area_count > 0; }
     void setOutBorder() { in_dead_area_count = 1; }
+
 private:
     void TraceBorder(const Fvector& previous_position);
     void CheckEnvironment(const Fvector& V);
@@ -144,8 +145,8 @@ public:
     bool bExernalImpulse;
     BOOL bSleep;
     bool bNonInteractiveMode;
-    BOOL gcontact_Was; // Приземление
-    float gcontact_Power; // Насколько сильно ударились
+    BOOL gcontact_Was;         // Приземление
+    float gcontact_Power;      // Насколько сильно ударились
     float gcontact_HealthLost; // Скоко здоровья потеряли
 
 public:
@@ -195,8 +196,8 @@ public:
     void SetPhysicsRefObject(CPhysicsShellHolder* ref_object);
     IPhysicsShellHolder* PhysicsRefObject();
     void SetNonInteractive(bool v);
-    void CalcMaximumVelocity(Fvector& /**dest**/, Fvector& /**accel**/, float /**friction**/){};
-    void CalcMaximumVelocity(float& /**dest**/, float /**accel**/, float /**friction**/){};
+    void CalcMaximumVelocity(Fvector& /**dest**/, Fvector& /**accel**/, float /**friction**/) {};
+    void CalcMaximumVelocity(float& /**dest**/, float /**accel**/, float /**friction**/) {};
     void ActivateBox(u32 id, BOOL Check = false);
     bool ActivateBoxDynamic(u32 id, int num_it = 9, int num_steps = 5, float resolve_depth = 0.01f);
     void InterpolateBox(u32 id, float k);
@@ -230,45 +231,45 @@ public:
     void DisableCharacter();
     void Calculate(Fvector& vAccel, const Fvector& camDir, float ang_speed, float jump, float dt, bool bLight);
     void Calculate(const xr_vector<DetailPathManager::STravelPathPoint>& path, // in path
-        float speed, // in speed
-        u32& travel_point, // in- travel start, out - current trev point
-        float& precesition // in- tolerance, out - precesition
-        );
+                   float speed,                                                // in speed
+                   u32& travel_point, // in- travel start, out - current trev point
+                   float& precesition // in- tolerance, out - precesition
+    );
     void AddControlVel(const Fvector& vel);
     void SetVelocityLimit(float val);
     float VelocityLimit();
-    void PathNearestPoint(const xr_vector<DetailPathManager::STravelPathPoint>& path, // in path
-        const Fvector& new_position, // in position
-        int& index, // out nearest
-        bool& type // out type
-        ); // return nearest point
+    void PathNearestPoint(const xr_vector<DetailPathManager::STravelPathPoint>& path,       // in path
+                          const Fvector& new_position,                                      // in position
+                          int& index,                                                       // out nearest
+                          bool& type                                                        // out type
+    );                                                                                      // return nearest point
     void PathNearestPointFindUp(const xr_vector<DetailPathManager::STravelPathPoint>& path, // in path
-        const Fvector& new_position, // in position
-        int& index, // out nearest
-        float radius, // in exit radius
-        bool& near_line // out type
-        );
+                                const Fvector& new_position,                                // in position
+                                int& index,                                                 // out nearest
+                                float radius,                                               // in exit radius
+                                bool& near_line                                             // out type
+    );
     void PathNearestPointFindDown(const xr_vector<DetailPathManager::STravelPathPoint>& path, // in path
-        const Fvector& new_position, // in position
-        int& index, // out nearest
-        float radius, // in exit radius
-        bool& near_line // out type
-        );
+                                  const Fvector& new_position,                                // in position
+                                  int& index,                                                 // out nearest
+                                  float radius,                                               // in exit radius
+                                  bool& near_line                                             // out type
+    );
 
     void PathDIrPoint(const xr_vector<DetailPathManager::STravelPathPoint>& path, // in path
-        int index, // in index
-        float distance, // in distance
-        float precesition, // in precesition
-        Fvector& dir // out dir
-        );
+                      int index,                                                  // in index
+                      float distance,                                             // in distance
+                      float precesition,                                          // in precesition
+                      Fvector& dir                                                // out dir
+    );
     void PathDIrLine(const xr_vector<DetailPathManager::STravelPathPoint>& path, // in path
-        int index, // in point
-        float distance, // in distance
-        float precesition, // in precesition
-        Fvector& dir // out dir
-        );
+                     int index,                                                  // in point
+                     float distance,                                             // in distance
+                     float precesition,                                          // in precesition
+                     Fvector& dir                                                // out dir
+    );
     void CorrectPathDir(const Fvector& real_path_dir, const xr_vector<DetailPathManager::STravelPathPoint>& path,
-        int index, Fvector& corrected_path_dir);
+                        int index, Fvector& corrected_path_dir);
 
     //	void				Move					(Fvector& Dest, Fvector& Motion, BOOL bDynamic=FALSE){};
     void SetApplyGravity(BOOL flag);
@@ -301,6 +302,6 @@ public:
 private:
     void actor_calculate(Fvector& vAccel, const Fvector& camDir, float ang_speed, float jump, float dt, bool bLight);
     void UpdateCollisionDamage();
-    bool MakeJumpPath(
-        xr_vector<DetailPathManager::STravelPathPoint>& out_path, u32& travel_point, Fvector& dist_to_enemy);
+    bool MakeJumpPath(xr_vector<DetailPathManager::STravelPathPoint>& out_path, u32& travel_point,
+                      Fvector& dist_to_enemy);
 };

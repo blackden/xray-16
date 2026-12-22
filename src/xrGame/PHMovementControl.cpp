@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 
 #include "PHMovementControl.h"
-#include "xrCDB/Intersect.hpp"
+#include "cdb/Intersect.hpp"
 #include "xrServerEntities/alife_space.h"
 
 #include "xrPhysics/PHCharacter.h"
@@ -15,7 +15,7 @@
 #include "xrPhysics/IPHWorld.h"
 
 #include "detail_path_manager.h"
-#include "xrMaterialSystem/GameMtlLib.h"
+#include "materials/GameMtlLib.h"
 #include "xrEngine/xr_object.h"
 #include "CaptureBoneCallback.h"
 #include "Level.h"

@@ -23,7 +23,7 @@
 #include <thread>
 #include <SDL_events.h>
 
-#include "Math/fast_lc16.hpp"
+#include "math/fast_lc16.hpp"
 
 #include <random>
 

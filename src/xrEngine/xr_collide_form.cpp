@@ -2,10 +2,10 @@
 #include "IGame_Level.h"
 #include "xr_collide_form.h"
 #include "xr_object.h"
-#include "xrCDB/xr_area.h"
+#include "cdb/xr_area.h"
 #include "Common/LevelStructure.hpp"
 #include "xrCore/FMesh.hpp"
-#include "xrCDB/Frustum.h"
+#include "cdb/Frustum.h"
 
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
@@ -14,7 +14,7 @@
 IC float DET(const Fmatrix& a)
 {
     return ((a._11 * (a._22 * a._33 - a._23 * a._32) - a._12 * (a._21 * a._33 - a._23 * a._31) +
-        a._13 * (a._21 * a._32 - a._22 * a._31)));
+             a._13 * (a._21 * a._32 - a._22 * a._31)));
 }
 #include "ObjectDump.h"
 #endif
@@ -28,18 +28,21 @@ void CCF_Skeleton::SElement::center(Fvector& center) const
     case SBoneShape::stBox:
         center.set(-b_IM.c.dotproduct(b_IM.i), -b_IM.c.dotproduct(b_IM.j), -b_IM.c.dotproduct(b_IM.k));
         break;
-    case SBoneShape::stSphere: center.set(s_sphere.P); break;
-    case SBoneShape::stCylinder: center.set(c_cylinder.m_center); break;
-    default: NODEFAULT;
+    case SBoneShape::stSphere:
+        center.set(s_sphere.P);
+        break;
+    case SBoneShape::stCylinder:
+        center.set(c_cylinder.m_center);
+        break;
+    default:
+        NODEFAULT;
     }
 }
 
 bool CCF_Skeleton::_ElementCenter(u16 elem_id, Fvector& e_center)
 {
-    const auto it = std::lower_bound(elements.begin(), elements.end(), elem_id, [](const SElement& E, u16 elem)
-    {
-        return E.elem_id < elem;
-    });
+    const auto it = std::lower_bound(elements.begin(), elements.end(), elem_id,
+                                     [](const SElement& E, u16 elem) { return E.elem_id < elem; });
     if (it->elem_id == elem_id)
     {
         it->center(e_center);
@@ -131,7 +134,7 @@ void CCF_Skeleton::BuildState()
         const Fmatrix& Mbone = K->LL_GetTransform(I->elem_id);
 
         VERIFY2(DET(Mbone) > EPS,
-            (make_string("0 scale bone matrix, %d \n", I->elem_id) + dbg_object_full_dump_string(owner)).c_str());
+                (make_string("0 scale bone matrix, %d \n", I->elem_id) + dbg_object_full_dump_string(owner)).c_str());
 
         switch (I->type)
         {
@@ -146,7 +149,7 @@ void CCF_Skeleton::BuildState()
             I->b_hsize.set(B.m_halfsize);
             // prepare matrix World to Element
             T.mul_43(Mbone, ME); // model space
-            TW.mul_43(L2W, T); // world space
+            TW.mul_43(L2W, T);   // world space
             bool b = I->b_IM.invert_b(TW);
             // check matrix validity
             if (!b)
@@ -157,7 +160,7 @@ void CCF_Skeleton::BuildState()
                 Msg("object name %s", owner->cName().c_str());
 #ifdef DEBUG
                 Msg(dbg_object_full_dump_string(owner).c_str());
-#endif //#ifdef DEBUG
+#endif                                // #ifdef DEBUG
                 I->elem_id = u16(-1); //. hack - disable invalid bone
             }
         }
@@ -314,7 +317,10 @@ bool CCF_EventBox::Contact(IGameObject* O)
     }
     return true;
 }
-bool CCF_EventBox::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R) { return false; }
+bool CCF_EventBox::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
+{
+    return false;
+}
 /*
 void CCF_EventBox::_BoxQuery(const Fbox& B, const Fmatrix& M, u32 flags)
 { return; }

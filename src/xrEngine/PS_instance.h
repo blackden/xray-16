@@ -2,7 +2,7 @@
 #ifndef _CPS_Instance_H_
 #define _CPS_Instance_H_
 
-#include "xrCDB/ISpatial.h"
+#include "cdb/ISpatial.h"
 #include "ISheduled.h"
 #include "IRenderable.h"
 #include "xrCore/_bitwise.h"

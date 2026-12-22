@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 #include "ParticlesObject.h"
-#include "xrMaterialSystem/GameMtlLib.h"
+#include "materials/GameMtlLib.h"
+#include "GameMtlMedia.h"
 #include "Level.h"
 #include "GamePersistent.h"
 #include "xrPhysics/ExtendedGeom.h"
@@ -17,9 +18,9 @@
 
 #include "Include/xrRender/FactoryPtr.h"
 #include "Include/xrRender/WallMarkArray.h"
-//#ifdef	DEBUG
+// #ifdef	DEBUG
 
-//#endif
+// #endif
 ///////////////////////////////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////////////////////
 static const float PARTICLE_EFFECT_DIST = 70.f;
@@ -77,6 +78,7 @@ public:
         remove_time = Device.dwTimeGlobal + time_to_call_remove;
     }
     const Fvector& position() const { return cast_fv(c.pos); }
+
 private:
     virtual bool compare(const CPHReqComparerV* v) const { return v->compare(this); }
     virtual void run()
@@ -102,6 +104,7 @@ class CPHFindLiquidParticlesComparer : public CPHReqComparerV
 
 public:
     CPHFindLiquidParticlesComparer(const Fvector& position) : m_position(position) {}
+
 private:
     virtual bool compare(const CPHReqComparerV* v) const { return v->compare(this); }
     virtual bool compare(const CPHLiquidParticlesCondition* v) const { return true; }
@@ -111,7 +114,7 @@ private:
 
         Fvector disp = Fvector().sub(m_position, v->position());
         return disp.x * disp.x + disp.z * disp.z <
-            (minimal_plane_distance_between_liquid_particles * minimal_plane_distance_between_liquid_particles);
+               (minimal_plane_distance_between_liquid_particles * minimal_plane_distance_between_liquid_particles);
     }
 };
 
@@ -142,7 +145,7 @@ public:
     }
     virtual void run()
     {
-        //добавить отметку на материале
+        // добавить отметку на материале
         GEnv.Render->add_StaticWallmark(pWallmarkShader, pos, 0.09f, T, Level().ObjectSpace.GetStaticVerts());
     };
     virtual bool obsolete() const { return false; }
@@ -162,8 +165,7 @@ static void play_object(dxGeomUserData* data, SGameMtlPair* mtl_pair, const dCon
         sp->Play(mtl_pair, *(Fvector*)c->pos);
 }
 
-template <class Pars>
-IC bool play_liquid_particle_criteria(dxGeomUserData& data, float vel_cret)
+template <class Pars> IC bool play_liquid_particle_criteria(dxGeomUserData& data, float vel_cret)
 {
     if (vel_cret > Pars::vel_cret_particles)
         return true;
@@ -181,7 +183,7 @@ IC bool play_liquid_particle_criteria(dxGeomUserData& data, float vel_cret)
 
 template <class Pars>
 void play_particles(float vel_cret, dxGeomUserData* data, const dContactGeom* c, bool b_invert_normal,
-    const SGameMtl* static_mtl, LPCSTR ps_name)
+                    const SGameMtl* static_mtl, LPCSTR ps_name)
 {
     VERIFY(c);
     VERIFY(static_mtl);
@@ -191,18 +193,18 @@ void play_particles(float vel_cret, dxGeomUserData* data, const dContactGeom* c,
     bool play_not_liquid = !liquid && vel_cret > Pars::vel_cret_particles;
 
     if (play_not_liquid)
-        Level().ph_commander().add_call(xr_new<CPHOnesCondition>(), xr_new<CPHParticlesPlayCall>(*c, b_invert_normal, ps_name));
+        Level().ph_commander().add_call(xr_new<CPHOnesCondition>(),
+                                        xr_new<CPHParticlesPlayCall>(*c, b_invert_normal, ps_name));
     else if (play_liquid)
     {
         CPHFindLiquidParticlesComparer find(cast_fv(c->pos));
         if (!Level().ph_commander().has_call(&find, &find))
-            Level().ph_commander().add_call(
-                xr_new<CPHLiquidParticlesCondition>(), xr_new<CPHLiquidParticlesPlayCall>(*c, b_invert_normal, ps_name));
+            Level().ph_commander().add_call(xr_new<CPHLiquidParticlesCondition>(),
+                                            xr_new<CPHLiquidParticlesPlayCall>(*c, b_invert_normal, ps_name));
     }
 }
 
-template <class Pars>
-void TContactShotMark(CDB::TRI* T, dContactGeom* c)
+template <class Pars> void TContactShotMark(CDB::TRI* T, dContactGeom* c)
 {
     dxGeomUserData* data = 0;
     float vel_cret = 0;
@@ -217,11 +219,12 @@ void TContactShotMark(CDB::TRI* T, dContactGeom* c)
         SGameMtlPair* mtl_pair = GMLib.GetMaterialPairByIndices(T->material, data->material);
         if (mtl_pair)
         {
-            if (vel_cret > Pars::vel_cret_wallmark && !mtl_pair->CollideMarks->empty())
+            SGameMtlPairMedia& mtl_media = GMLibMedia.Get(*mtl_pair);
+            if (vel_cret > Pars::vel_cret_wallmark && !mtl_media.CollideMarks->empty())
             {
-                wm_shader WallmarkShader = mtl_pair->CollideMarks->GenerateWallmark();
-                Level().ph_commander().add_call(
-                    xr_new<CPHOnesCondition>(), xr_new<CPHWallMarksCall>(*((Fvector*)c->pos), T, WallmarkShader));
+                wm_shader WallmarkShader = mtl_media.CollideMarks->GenerateWallmark();
+                Level().ph_commander().add_call(xr_new<CPHOnesCondition>(),
+                                                xr_new<CPHWallMarksCall>(*((Fvector*)c->pos), T, WallmarkShader));
             }
             if (square_cam_dist < SQUARE_SOUND_EFFECT_DIST)
             {
@@ -231,20 +234,20 @@ void TContactShotMark(CDB::TRI* T, dContactGeom* c)
                 {
                     if (vel_cret > Pars::vel_cret_sound)
                     {
-                        if (!mtl_pair->CollideSounds.empty())
+                        if (!mtl_media.CollideSounds.empty())
                         {
-                            float volume = collide_volume_min +
-                                vel_cret * (collide_volume_max - collide_volume_min) /
-                                    (_sqrt(mass_limit) * default_l_limit - Pars::vel_cret_sound);
+                            float volume =
+                                collide_volume_min + vel_cret * (collide_volume_max - collide_volume_min) /
+                                                         (_sqrt(mass_limit) * default_l_limit - Pars::vel_cret_sound);
                             ref_sound& randSound =
-                                mtl_pair->CollideSounds[Random.randI(mtl_pair->CollideSounds.size())];
+                                mtl_media.CollideSounds[Random.randI(mtl_media.CollideSounds.size())];
                             randSound.play_no_feedback(0, 0, 0, ((Fvector*)c->pos), &volume);
                         }
                     }
                 }
                 else
                 {
-                    if (data->ph_ref_object && !mtl_pair->CollideSounds.empty())
+                    if (data->ph_ref_object && !mtl_media.CollideSounds.empty())
                     {
                         play_object(data, mtl_pair, c);
                     }
@@ -254,7 +257,8 @@ void TContactShotMark(CDB::TRI* T, dContactGeom* c)
             {
                 SGameMtl* static_mtl = GMLib.GetMaterialByIdx(T->material);
                 VERIFY(static_mtl);
-                LPCSTR ps_name = mtl_pair->CollideParticles[::Random.randI(0, mtl_pair->CollideParticles.size())].c_str();
+                LPCSTR ps_name =
+                    mtl_pair->CollideParticles[::Random.randI(0, mtl_pair->CollideParticles.size())].c_str();
                 play_particles<Pars>(vel_cret, data, c, b_invert_normal, static_mtl, ps_name);
             }
         }

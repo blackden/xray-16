@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 #include "step_manager.h"
 #include "entity_alive.h"
+#include "GameMtlMedia.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Level.h"
 #include "GamePersistent.h"
@@ -182,7 +183,8 @@ void CStepManager::update(bool b_hud_view)
             continue;
 
         // вычислить смещённое время шага в соответствии с параметрами анимации ходьбы
-        u32 offset_time = m_time_anim_started +
+        u32 offset_time =
+            m_time_anim_started +
             u32(1000 * (cycle_anim_time * (m_step_info.cur_cycle - 1) + cycle_anim_time * step.step[i].time));
         if (offset_time <= cur_time)
         {
@@ -203,9 +205,10 @@ void CStepManager::update(bool b_hud_view)
             // Играть партиклы
             if (b_play && !mtl_pair->CollideParticles.empty())
             {
-                LPCSTR ps_name = mtl_pair->CollideParticles[::Random.randI(0, mtl_pair->CollideParticles.size())].c_str();
+                LPCSTR ps_name =
+                    mtl_pair->CollideParticles[::Random.randI(0, mtl_pair->CollideParticles.size())].c_str();
 
-                //отыграть партиклы столкновения материалов
+                // отыграть партиклы столкновения материалов
                 CParticlesObject* ps = CParticlesObject::Create(ps_name, TRUE);
 
                 // вычислить позицию и направленность партикла
@@ -310,11 +313,15 @@ void CStepManager::reload_foot_bones()
     VERIFY(count == m_legs_count);
 }
 
-float CStepManager::get_blend_time() { return (m_blend->timeTotal / m_blend->speed); }
-void CStepManager::material_sound::play_next(
-    SGameMtlPair* mtl_pair, CEntityAlive* object, float volume, bool b_hud_mode)
+float CStepManager::get_blend_time()
 {
-    if (mtl_pair->StepSounds.empty())
+    return (m_blend->timeTotal / m_blend->speed);
+}
+void CStepManager::material_sound::play_next(SGameMtlPair* mtl_pair, CEntityAlive* object, float volume,
+                                             bool b_hud_mode)
+{
+    auto& step_sounds = GMLibMedia.Get(*mtl_pair).StepSounds;
+    if (step_sounds.empty())
         return;
 
     Fvector sound_pos = object->Position();
@@ -322,13 +329,12 @@ void CStepManager::material_sound::play_next(
 
     if (last_mtl_pair != mtl_pair || m_last_step_sound_played == u8(-1))
     {
-        m_last_step_sound_played = u8(Random.randI(mtl_pair->StepSounds.size()));
+        m_last_step_sound_played = u8(Random.randI(step_sounds.size()));
         last_mtl_pair = mtl_pair;
     }
     else
     {
-        u8 new_played = u8((m_last_step_sound_played + 1 + Random.randI(mtl_pair->StepSounds.size() - 1)) %
-            mtl_pair->StepSounds.size());
+        u8 new_played = u8((m_last_step_sound_played + 1 + Random.randI(step_sounds.size() - 1)) % step_sounds.size());
 
         m_last_step_sound_played = new_played;
     }
@@ -337,6 +343,5 @@ void CStepManager::material_sound::play_next(
     if (b_hud_mode)
         sound_pos.set(0, 0, 0);
 
-    mtl_pair->StepSounds[m_last_step_sound_played].play_no_feedback(
-        object, b_hud_mode ? sm_2D : 0, 0, &sound_pos, &vol);
+    step_sounds[m_last_step_sound_played].play_no_feedback(object, b_hud_mode ? sm_2D : 0, 0, &sound_pos, &vol);
 }

@@ -3,9 +3,8 @@
 #include <thread>
 #include <SDL.h>
 
-// Initialized on startup
-Fmatrix Fidentity;
-CRandom Random;
+// `Fidentity` and `Random` are defined in math/src/xrMiscMath.cpp;
+// _initialize_cpu() below seeds `Random` and fills `Fidentity`.
 
 namespace CPU
 {

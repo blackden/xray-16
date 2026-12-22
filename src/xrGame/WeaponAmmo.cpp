@@ -7,7 +7,7 @@
 #include "Weapon.h"
 #include "Level_Bullet_Manager.h"
 #include "ai_space.h"
-#include "xrMaterialSystem/GameMtlLib.h"
+#include "materials/GameMtlLib.h"
 #include "Level.h"
 
 #define BULLET_MANAGER_SECTION "bullet_manager"
@@ -26,7 +26,7 @@ void CCartridge::Load(LPCSTR section, u8 LocalAmmoType)
     else
     {
         param_s.kPierce = pSettings->r_float(section, "k_pierce");
-        param_s.kAP     = pSettings->read_if_exists<float>(section, "k_ap", 0.0f);
+        param_s.kAP = pSettings->read_if_exists<float>(section, "k_ap", 0.0f);
     }
 
     param_s.u8ColorID = READ_IF_EXISTS(pSettings, r_u8, section, "tracer_color_ID", 0);
@@ -61,7 +61,7 @@ void CCartridge::Load(LPCSTR section, u8 LocalAmmoType)
     if (pSettings->line_exist(section, "can_be_unlimited"))
         m_flags.set(cfCanBeUnlimited, pSettings->r_bool(section, "can_be_unlimited"));
 
-    m_flags.set(cfExplosive,  READ_IF_EXISTS(pSettings, r_bool, section, "explosive", false));
+    m_flags.set(cfExplosive, READ_IF_EXISTS(pSettings, r_bool, section, "explosive", false));
 
     bullet_material_idx = GMLib.GetMaterialIdx(WEAPON_MATERIAL_NAME);
     VERIFY(u16(-1) != bullet_material_idx);
@@ -98,7 +98,7 @@ void CWeaponAmmo::Load(LPCSTR section)
     else
     {
         cartridge_param.kPierce = pSettings->r_float(section, "k_pierce");
-        cartridge_param.kAP     = pSettings->read_if_exists<float>(section, "k_ap", 0.0f);
+        cartridge_param.kAP = pSettings->read_if_exists<float>(section, "k_ap", 0.0f);
     }
 
     cartridge_param.u8ColorID = READ_IF_EXISTS(pSettings, r_u8, section, "tracer_color_ID", 0);
@@ -110,7 +110,8 @@ void CWeaponAmmo::Load(LPCSTR section)
     m_tracer = !!pSettings->r_bool(section, "tracer");
 
     if (pSettings->line_exist(section, "4to1_tracer"))
-        m_4to1_tracer = pSettings->r_bool(section, "4to1_tracer");;
+        m_4to1_tracer = pSettings->r_bool(section, "4to1_tracer");
+    ;
 
     cartridge_param.buckShot = pSettings->r_s32(section, "buck_shot");
     cartridge_param.impair = pSettings->r_float(section, "impair");
@@ -134,8 +135,14 @@ bool CWeaponAmmo::net_Spawn(CSE_Abstract* DC)
     return bResult;
 }
 
-void CWeaponAmmo::net_Destroy() { inherited::net_Destroy(); }
-void CWeaponAmmo::OnH_B_Chield() { inherited::OnH_B_Chield(); }
+void CWeaponAmmo::net_Destroy()
+{
+    inherited::net_Destroy();
+}
+void CWeaponAmmo::OnH_B_Chield()
+{
+    inherited::OnH_B_Chield();
+}
 void CWeaponAmmo::OnH_B_Independent(bool just_before_destroy)
 {
     if (!Useful())

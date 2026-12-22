@@ -1,7 +1,7 @@
 #pragma once
 
 #include "xrCore/FTimer.h"
-#include "xrCDB/xrCDB.h" // build_callback
+#include "cdb/xrCDB.h" // build_callback
 #include "PhysicsExternalCommon.h"
 
 class CObjectSpace;

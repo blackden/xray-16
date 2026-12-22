@@ -2,7 +2,11 @@
 
 #include "PHSoundPlayer.h"
 #include "PhysicsShellHolder.h"
-CPHSoundPlayer::CPHSoundPlayer(CPhysicsShellHolder* obj) { m_object = obj; }
+#include "GameMtlMedia.h"
+CPHSoundPlayer::CPHSoundPlayer(CPhysicsShellHolder* obj)
+{
+    m_object = obj;
+}
 CPHSoundPlayer::~CPHSoundPlayer()
 {
     m_sound.stop();
@@ -17,8 +21,9 @@ void CPHSoundPlayer::Play(SGameMtlPair* mtl_pair, const Fvector& pos)
         m_object->PHGetLinearVell(vel);
         if (vel.square_magnitude() > 0.01f)
         {
-            VERIFY2(!mtl_pair->CollideSounds.empty(), mtl_pair->dbg_Name());
-            ref_sound& randSound = mtl_pair->CollideSounds[Random.randI(mtl_pair->CollideSounds.size())];
+            auto& collide_sounds = GMLibMedia.Get(*mtl_pair).CollideSounds;
+            VERIFY2(!collide_sounds.empty(), mtl_pair->dbg_Name());
+            ref_sound& randSound = collide_sounds[Random.randI(collide_sounds.size())];
             m_sound.clone(randSound, st_Effect, sg_SourceType);
             m_sound.play_at_pos(smart_cast<CPhysicsShellHolder*>(m_object), pos);
         }

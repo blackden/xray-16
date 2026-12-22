@@ -1,9 +1,10 @@
 #include "StdAfx.h"
 #include "Level.h"
-#include "xrCDB/Frustum.h"
+#include "cdb/Frustum.h"
 
 #ifdef DEBUG
 #include "debug_renderer.h"
+#include "Include/xrRender/ObjectSpaceRender.h"
 #endif
 
 #ifdef DEBUG
@@ -126,7 +127,8 @@ void dbg_draw_frustum(float FOV, float _FAR, float A, Fvector& P, Fvector& D, Fv
     Fmatrix& M = Fidentity;
     // ref_shader				l_tShaderReference = Level().ObjectSpace.dbgGetShader();
     // RCache.set_Shader		(l_tShaderReference);
-    (*Level().ObjectSpace.m_pRender)->SetShader();
+    if (IObjectSpaceRender* objectSpaceRender = Level().object_space_render())
+        objectSpaceRender->SetShader();
     //	RCache.dbg_DrawTRI	(M,COP,_F[0],_F[1],CT);
     //	RCache.dbg_DrawTRI	(M,COP,_F[1],_F[2],CT);
     //	RCache.dbg_DrawTRI	(M,COP,_F[2],_F[3],CT);

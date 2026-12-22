@@ -8,11 +8,9 @@
 
 #pragma once
 
-#include "xrCore/Math/Random32.hpp"
+#include "math/Random32.hpp"
 
-#define TEMPLATE_SPECIALIZATION \
-    template <typename _condition_type, typename _value_type\
->
+#define TEMPLATE_SPECIALIZATION template <typename _condition_type, typename _value_type>
 
 #define CAbstractOperatorCondition COperatorConditionAbstract<_condition_type, _value_type>
 
@@ -28,11 +26,20 @@ IC CAbstractOperatorCondition::COperatorConditionAbstract(const _condition_type 
 }
 
 TEMPLATE_SPECIALIZATION
-IC const _condition_type& CAbstractOperatorCondition::condition() const { return (m_condition); }
+IC const _condition_type& CAbstractOperatorCondition::condition() const
+{
+    return (m_condition);
+}
 TEMPLATE_SPECIALIZATION
-IC const _value_type& CAbstractOperatorCondition::value() const { return (m_value); }
+IC const _value_type& CAbstractOperatorCondition::value() const
+{
+    return (m_value);
+}
 TEMPLATE_SPECIALIZATION
-IC const u32& CAbstractOperatorCondition::hash_value() const { return (m_hash); }
+IC const u32& CAbstractOperatorCondition::hash_value() const
+{
+    return (m_hash);
+}
 TEMPLATE_SPECIALIZATION
 IC bool CAbstractOperatorCondition::operator<(const COperatorCondition& _condition) const
 {

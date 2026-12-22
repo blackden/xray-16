@@ -6,7 +6,7 @@
 #include "character_info.h"
 #include "xrEngine/xr_level_controller.h"
 #include "CustomZone.h"
-#include "xrMaterialSystem/GameMtlLib.h"
+#include "materials/GameMtlLib.h"
 #include "ui/UIMainIngameWnd.h"
 #include "UIGameCustom.h"
 #include "Grenade.h"
@@ -85,7 +85,7 @@ ICF static bool info_trace_callback(collide::rq_result& result, LPVOID params)
     }
     else
     {
-        //получить треугольник и узнать его материал
+        // получить треугольник и узнать его материал
         CDB::TRI* T = Level().ObjectSpace.GetStaticTris() + result.element;
         if (GMLib.GetMaterialByIdx(T->material)->Flags.is(SGameMtl::flPassable))
             return TRUE;
@@ -124,7 +124,7 @@ void CActor::PickupModeUpdate()
     if (!IsGameTypeSingle())
         return;
 
-    //подбирание объекта
+    // подбирание объекта
     if (m_pObjectWeLookingAt && m_pObjectWeLookingAt->cast_inventory_item() &&
         m_pObjectWeLookingAt->cast_inventory_item()->Useful() && m_pUsableObject &&
         m_pUsableObject->nonscript_usable() && !Level().m_feel_deny.is_object_denied(m_pObjectWeLookingAt))
@@ -233,7 +233,7 @@ void CActor::PickupModeUpdate_COD()
         if (pUsableObject && (!m_pUsableObject))
             pUsableObject->use(this);
 
-        //подбирание объекта
+        // подбирание объекта
         Game().SendPickUpEvent(ID(), pNearestItem->object().ID());
 
         if (!psActorFlags.test(AF_MULTI_ITEM_PICKUP))
@@ -326,7 +326,7 @@ void CActor::PickupInfoDraw(IGameObject* object)
 }
 
 void CActor::feel_sound_new(IGameObject* who, int /*type*/, const CSound_UserDataPtr& /*user_data*/,
-    const Fvector& /*position*/, float power)
+                            const Fvector& /*position*/, float power)
 {
     if (who == this)
         m_snd_noise = _max(m_snd_noise, power);

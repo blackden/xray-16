@@ -8,7 +8,7 @@
 #include "SkeletonX.h"
 #include "SkeletonXSkinXW.h"
 #include "xrCore/FMesh.hpp"
-#include "xrCDB/Intersect.hpp"
+#include "cdb/Intersect.hpp"
 
 namespace xray::render::RENDER_NAMESPACE
 {

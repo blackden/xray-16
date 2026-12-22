@@ -5,7 +5,7 @@
 #include "xr_collide_form.h"
 #include "IGame_Level.h"
 #include "IGame_Persistent.h"
-#include "xrCDB/Intersect.hpp"
+#include "cdb/Intersect.hpp"
 
 namespace Feel
 {
@@ -186,7 +186,7 @@ void Vision::o_trace(Fvector& P, float dt, float vis_threshold)
             D.div(f);
             // setup ray defs & feel params
             collide::ray_defs RD(P, D, f, CDB::OPT_CULL,
-                collide::rq_target(collide::rqtStatic | collide::rqtObject | collide::rqtObstacle));
+                                 collide::rq_target(collide::rqtStatic | collide::rqtObject | collide::rqtObstacle));
             SFeelParam feel_params(this, &*I, vis_threshold);
             // check cache
             if (I->Cache.result && I->Cache.similar(P, D, f))
@@ -273,4 +273,4 @@ void Vision::o_trace(Fvector& P, float dt, float vis_threshold)
         }
     }
 }
-};
+}; // namespace Feel

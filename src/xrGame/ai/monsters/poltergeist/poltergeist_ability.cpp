@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "poltergeist.h"
+#include "GameMtlMedia.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "Level.h"
 #include "material_manager.h"
@@ -87,7 +88,7 @@ void CPolterSpecialAbility::on_hit(SHit* pHDS)
     {
         if (BI_NONE != pHDS->bone())
         {
-            //вычислить координаты попадания
+            // вычислить координаты попадания
             IKinematics* V = smart_cast<IKinematics*>(m_object->Visual());
 
             Fvector start_pos = pHDS->bone_space_position();
@@ -157,11 +158,12 @@ void CPoltergeist::StrangeSounds(const Fvector& position)
                     continue;
 
                 // Играть звук
-                if (!mtl_pair->CollideSounds.empty())
+                auto& collide_sounds = GMLibMedia.Get(*mtl_pair).CollideSounds;
+                if (!collide_sounds.empty())
                 {
                     // CLONE_MTL_SOUND(m_strange_sound, mtl_pair, CollideSounds);
-                    VERIFY2(!mtl_pair->CollideSounds.empty(), mtl_pair->dbg_Name());
-                    ref_sound& randSound = mtl_pair->CollideSounds[Random.randI(mtl_pair->CollideSounds.size())];
+                    VERIFY2(!collide_sounds.empty(), mtl_pair->dbg_Name());
+                    ref_sound& randSound = collide_sounds[Random.randI(collide_sounds.size())];
                     m_strange_sound.clone(randSound, st_Effect, sg_SourceType);
                     Fvector pos;
                     pos.mad(position, dir, ((l_rq.range - 0.1f > 0) ? l_rq.range - 0.1f : l_rq.range));

@@ -9,7 +9,7 @@
 #else
 #include "Render.h"
 #include "IGame_Level.h"
-#include "xrCDB/xr_area.h"
+#include "cdb/xr_area.h"
 #include "xr_object.h"
 #endif
 

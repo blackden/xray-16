@@ -4,7 +4,7 @@
 
 #include "xrCore/FixedVector.h"
 
-#include "xrCDB/ISpatial.h"
+#include "cdb/ISpatial.h"
 #include "ISheduled.h"
 
 #include "IRenderable.h"
@@ -61,8 +61,7 @@ class ai_obstacle;
 class animation_movement_controller;
 class CCameraBase; //--#SM+#--
 
-template <typename TResult>
-class CScriptCallbackEx;
+template <typename TResult> class CScriptCallbackEx;
 
 struct GameObjectSavedPosition
 {
@@ -88,15 +87,14 @@ union GameObjectProperties
     u32 storage;
 };
 
-class XR_NOVTABLE IGameObject
-    : public virtual IFactoryObject,
-      public virtual ISpatial,
-      public virtual ISheduled,
-      public virtual IRenderable,
-      public virtual ICollidable
+class XR_NOVTABLE IGameObject : public virtual IFactoryObject,
+                                public virtual ISpatial,
+                                public virtual ISheduled,
+                                public virtual IRenderable,
+                                public virtual ICollidable
 {
 public:
-    using visual_callback = void(*)(IKinematics*);
+    using visual_callback = void (*)(IKinematics*);
     using CALLBACK_VECTOR = svector<visual_callback, 6>;
     using CALLBACK_VECTOR_IT = CALLBACK_VECTOR::iterator;
     using CScriptCallbackExVoid = CScriptCallbackEx<void>;
@@ -199,7 +197,7 @@ public:
     virtual shared_str cNameVisual() const = 0;
     virtual void cNameVisual_set(shared_str N) = 0;
     // Properties
-    virtual void processing_activate() = 0; // request to enable UpdateCL
+    virtual void processing_activate() = 0;   // request to enable UpdateCL
     virtual void processing_deactivate() = 0; // request to disable UpdateCL
     virtual bool processing_enabled() = 0;
     virtual void setVisible(bool _visible) = 0;
@@ -219,8 +217,9 @@ public:
     virtual void PostLoad(pcstr section) = 0; //--#SM+#--
     // Update
     virtual void PreUpdateCL() = 0;
-    virtual void UpdateCL() = 0; // Called each frame, so no need for dt
-    virtual void PostUpdateCL(bool bUpdateCL_disabled) = 0; //--#SM+#-- Вызывается всегда, в отличии от UpdateCL [called always for object regardless of it being active\sleep]
+    virtual void UpdateCL() = 0;                            // Called each frame, so no need for dt
+    virtual void PostUpdateCL(bool bUpdateCL_disabled) = 0; //--#SM+#-- Вызывается всегда, в отличии от UpdateCL [called
+                                                            // always for object regardless of it being active\sleep]
     // Position stack
     virtual u32 ps_Size() const = 0;
     virtual GameObjectSavedPosition ps_Element(u32 id) const = 0;
@@ -228,7 +227,7 @@ public:
     virtual void ForceTransformAndDirection(const Fmatrix& m) = 0;
     // HUD
     virtual void OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root) = 0;
-    virtual void OnRenderHUD(IGameObject* pCurViewEntity) = 0; //--#SM+#--
+    virtual void OnRenderHUD(IGameObject* pCurViewEntity) = 0;                             //--#SM+#--
     virtual void OnOwnedCameraMove(CCameraBase* pCam, float fOldYaw, float fOldPitch) = 0; //--#SM+#--
     // Active/non active
     virtual void OnH_B_Chield() = 0; // before
@@ -314,8 +313,8 @@ public:
     // network
     virtual bool object_removed() const = 0;
     virtual void make_Interpolation() = 0; // interpolation from last visible to corrected position/rotation
-    virtual void PH_B_CrPr() = 0; // actions & operations before physic correction-prediction steps
-    virtual void PH_I_CrPr() = 0; // actions & operations after correction before prediction steps
+    virtual void PH_B_CrPr() = 0;          // actions & operations before physic correction-prediction steps
+    virtual void PH_I_CrPr() = 0;          // actions & operations after correction before prediction steps
 #ifdef DEBUG
     virtual void PH_Ch_CrPr() = 0;
     virtual void dbg_DrawSkeleton() = 0;

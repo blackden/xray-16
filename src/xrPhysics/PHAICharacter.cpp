@@ -3,7 +3,7 @@
 #include "PHDynamicData.h"
 #include "Physics.h"
 #include "ExtendedGeom.h"
-#include "xrCDB/Intersect.hpp"
+#include "cdb/Intersect.hpp"
 #include "tri-colliderknoopc/__aabb_tri.h"
 
 #include "PHAICharacter.h"
@@ -15,7 +15,10 @@
 
 #endif
 
-CPHAICharacter::CPHAICharacter() { m_forced_physics_control = false; }
+CPHAICharacter::CPHAICharacter()
+{
+    m_forced_physics_control = false;
+}
 void CPHAICharacter::Create(dVector3 sizes)
 {
     inherited::Create(sizes);

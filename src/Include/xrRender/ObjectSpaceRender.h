@@ -3,17 +3,14 @@
 #define ObjectSpaceRender_included
 
 #ifdef DEBUG
-struct Fsphere;
+#include "cdb/xr_area.h" // IObjectSpaceDebugRender (L0 sink this renderer object implements)
 
-class IObjectSpaceRender
+class IObjectSpaceRender : public IObjectSpaceDebugRender
 {
 public:
     virtual ~IObjectSpaceRender() { ; }
     virtual void Copy(IObjectSpaceRender& _in) = 0;
 
-    virtual void dbgRender() = 0;
-    virtual void dbgAddSphere(const Fsphere& sphere, u32 colour) = 0;
-    virtual void dbgReserveSphere(size_t count) = 0;
     virtual void SetShader() = 0;
 };
 #endif // DEBUG
