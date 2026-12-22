@@ -1,10 +1,16 @@
-//! `xr-dev air15 …`: the macOS test machine bridge (Owner & Tech Lead only).
+//! `xr-dev air15 …` / `xr-dev mac …`: the macOS test machine bridge (Owner &
+//! Tech Lead only).
+//!
+//! The target is an ssh host alias: `air15` (M4) for `xr-dev air15`, `air13`
+//! (24/7 M1 rig) for `xr-dev mac`, either overridable with `--host`. Reports
+//! and log files are named `<host> <subcmd>` (`air15 status` stays as before).
 //!
 //! Every remote call uses the same hardened ssh options (no connection sharing,
 //! short connect timeout, keepalives, no password prompts), prepends
 //! `/opt/homebrew/bin` to PATH, and builds in exactly one directory:
-//! `~/build/openxray`. Sources reach air15 through git (`sync` clones or
+//! `~/build/openxray`. Sources reach the Mac through git (`sync` clones or
 //! fast-forwards `~/openxray` to a pushed branch), never by copying files.
+//! Both directories carry `.metadata_never_index` so Spotlight skips them.
 
 use std::collections::{HashMap, HashSet};
 use std::io;
@@ -18,13 +24,20 @@ use crate::git;
 use crate::presets::{self, ResolvedPreset};
 use crate::report::{EXIT_FAILURE, EXIT_USAGE, Report};
 use crate::runner::{LogSession, child_lines};
-use crate::util::{find_presets_root, find_repo_root, is_safe_name, sh_quote};
+use crate::util::{find_presets_root, find_repo_root, is_safe_host, is_safe_name, sh_quote};
 
+/// Default host of `xr-dev air15`.
 pub const HOST: &str = "air15";
+/// Default host of `xr-dev mac` (24/7 M1 test rig, 8 GB).
+pub const DEFAULT_MAC_HOST: &str = "air13";
+/// Overrides [`DEFAULT_MAC_HOST`] for `xr-dev mac` when `--host` is absent.
+pub const MAC_HOST_ENV: &str = "XR_DEV_MAC_HOST";
 pub const REMOTE_SRC: &str = "$HOME/openxray";
-/// The single incremental build directory on air15 (~3–4 GB).
+/// The single incremental build directory on the Mac (~3–4 GB).
 pub const REMOTE_BUILD_DIR: &str = "$HOME/build/openxray";
-/// Clone source for `sync` (public fork; HTTPS needs no ssh key on air15).
+/// Spotlight skips a directory holding this file (no indexing of build objects).
+pub const NEVER_INDEX: &str = ".metadata_never_index";
+/// Clone source for `sync` (public fork; HTTPS needs no ssh key on the Mac).
 pub const REPO_URL: &str = "https://github.com/blackden/xray-16.git";
 pub const SSH_OPTIONS: [&str; 5] = [
     "ControlMaster=no",
@@ -36,13 +49,21 @@ pub const SSH_OPTIONS: [&str; 5] = [
 const PATH_EXPORT: &str = r#"export PATH="/opt/homebrew/bin:$PATH""#;
 /// Remote scripts exit with this code when a prerequisite is missing.
 const EXIT_PREREQ: i32 = 3;
-/// Below this much free space on air15 `status` flags `disk_low`.
+/// Below this much free space on the Mac `status` flags `disk_low`.
 const MIN_FREE_GIB: f64 = 20.0;
 const FAILURE_TAIL: usize = 10;
 /// File in the remote build dir naming the preset it was configured with.
 pub const PRESET_MARKER: &str = ".xr-dev-preset";
-/// `air15 logs` prints at most this many trailing lines; the log file keeps all.
+/// `<host> logs` prints at most this many trailing lines; the log file keeps all.
 pub const LOGS_OUTPUT_LINES: usize = 25;
+
+/// Host for `xr-dev mac`: `--host`, else non-empty `$XR_DEV_MAC_HOST`, else air13.
+/// Not validated here: [`run`] rejects unsafe names before any ssh.
+pub fn mac_host(flag: Option<&str>, env: &dyn Fn(&str) -> Option<String>) -> String {
+    flag.map(str::to_string)
+        .or_else(|| env(MAC_HOST_ENV).filter(|h| !h.is_empty()))
+        .unwrap_or_else(|| DEFAULT_MAC_HOST.to_string())
+}
 
 fn ssh_option_args() -> Vec<String> {
     SSH_OPTIONS
@@ -51,12 +72,14 @@ fn ssh_option_args() -> Vec<String> {
         .collect()
 }
 
-/// `ssh <options> air15 "/bin/sh -c '<script>'"` — the script runs under POSIX sh
-/// regardless of the remote login shell.
-pub fn ssh_argv(script: &str) -> Vec<String> {
+/// `ssh <options> <host> "/bin/sh -c '<script>'"` — the script runs under POSIX sh
+/// regardless of the remote login shell. `host` must pass [`is_safe_host`]
+/// (checked in [`run`]) so it can never be read as an ssh option.
+pub fn ssh_argv(host: &str, script: &str) -> Vec<String> {
+    debug_assert!(is_safe_host(host), "unchecked ssh host '{host}'");
     let mut v = vec!["ssh".to_string()];
     v.extend(ssh_option_args());
-    v.push(HOST.to_string());
+    v.push(host.to_string());
     v.push(format!("/bin/sh -c {}", sh_quote(script)));
     v
 }
@@ -72,13 +95,16 @@ pub fn is_safe_branch(b: &str) -> bool {
 
 /// Clone `~/openxray` on first use, else fetch + checkout + fast-forward the
 /// branch and update submodules. A non-git `~/openxray` (old rsync copy) is a
-/// missing prerequisite: it is never deleted or overwritten.
+/// missing prerequisite: it is never deleted or overwritten. Afterwards the
+/// clone gets [`NEVER_INDEX`], listed in `.git/info/exclude` so it never shows
+/// up as an untracked file.
 pub fn sync_script(branch: &str) -> String {
     let b = sh_quote(branch);
     let g = format!(r#"git -C "{REMOTE_SRC}""#);
+    let exclude = format!(r#"{REMOTE_SRC}/.git/info/exclude"#);
     format!(
         r#"{PATH_EXPORT}
-command -v git >/dev/null 2>&1 || {{ echo 'xr-dev: git not found on air15' >&2; exit {EXIT_PREREQ}; }}
+command -v git >/dev/null 2>&1 || {{ echo 'xr-dev: git not found on the Mac' >&2; exit {EXIT_PREREQ}; }}
 if [ ! -d "{REMOTE_SRC}/.git" ]; then
   if [ -e "{REMOTE_SRC}" ] && [ -n "$(ls -A "{REMOTE_SRC}" 2>/dev/null)" ]; then
     echo 'xr-dev: ~/openxray exists but is not a git clone; move it aside first' >&2; exit {EXIT_PREREQ}
@@ -89,6 +115,9 @@ else
   echo @@action; echo update
   {g} fetch origin && {g} checkout {b} && {g} pull --ff-only origin {b} && {g} submodule update --init --recursive || exit 1
 fi
+: > "{REMOTE_SRC}/{NEVER_INDEX}"
+mkdir -p "{REMOTE_SRC}/.git/info"
+grep -qxF '{NEVER_INDEX}' "{exclude}" 2>/dev/null || echo '{NEVER_INDEX}' >> "{exclude}"
 echo @@head; {g} rev-parse HEAD
 echo @@end"#
     )
@@ -112,7 +141,8 @@ echo @@end"#
 /// configure so `cmake --build` (which ignores preset environments) sees them.
 /// `.xr-dev-preset` in the build dir records the last configured preset; on a
 /// preset switch the cache is rebuilt with `--fresh` so no stale cache entry
-/// from the previous preset survives.
+/// from the previous preset survives. Source and build dirs get [`NEVER_INDEX`]
+/// (Spotlight on the 8 GB air13 would otherwise index every object file).
 pub fn build_script(preset: &str, opts: &BuildOpts, env: &[(String, String)]) -> String {
     let preset = sh_quote(preset);
     let exports: String = env
@@ -128,10 +158,12 @@ pub fn build_script(preset: &str, opts: &BuildOpts, env: &[(String, String)]) ->
     }
     format!(
         r#"{PATH_EXPORT}
-[ -f "{REMOTE_SRC}/CMakePresets.json" ] || {{ echo 'xr-dev: ~/openxray/CMakePresets.json missing (run: xr-dev air15 sync)' >&2; exit {EXIT_PREREQ}; }}
+[ -f "{REMOTE_SRC}/CMakePresets.json" ] || {{ echo 'xr-dev: ~/openxray/CMakePresets.json missing (run the xr-dev sync subcommand for this host first)' >&2; exit {EXIT_PREREQ}; }}
 command -v cmake >/dev/null 2>&1 || {{ echo 'xr-dev: cmake not found in /opt/homebrew/bin' >&2; exit {EXIT_PREREQ}; }}
 {exports}B="{REMOTE_BUILD_DIR}"
 mkdir -p "$B" && cd "{REMOTE_SRC}" || exit {EXIT_PREREQ}
+: > "{REMOTE_SRC}/{NEVER_INDEX}"
+: > "$B/{NEVER_INDEX}"
 fresh=
 if [ -f "$B/CMakeCache.txt" ] && [ "$(cat "$B/{PRESET_MARKER}" 2>/dev/null)" != {preset} ]; then
   fresh=--fresh; echo "xr-dev: preset changed, reconfiguring $B with --fresh"
@@ -253,14 +285,17 @@ pub fn last_lines(lines: &[String], n: usize) -> Vec<String> {
     lines[lines.len().saturating_sub(n)..].to_vec()
 }
 
-pub fn ssh_exit(code: Option<i32>) -> Option<(i32, String)> {
+pub fn ssh_exit(host: &str, code: Option<i32>) -> Option<(i32, String)> {
     match code {
         Some(0) => None,
         Some(255) => Some((
             EXIT_USAGE,
-            "ssh to air15 failed (exit 255): host unreachable or reverse tunnel down".into(),
+            format!("ssh to {host} failed (exit 255): host unreachable or reverse tunnel down"),
         )),
-        Some(EXIT_PREREQ) => Some((EXIT_USAGE, "missing prerequisite on air15 (see log)".into())),
+        Some(EXIT_PREREQ) => Some((
+            EXIT_USAGE,
+            format!("missing prerequisite on {host} (see log)"),
+        )),
         Some(n) => Some((EXIT_FAILURE, format!("remote command failed (exit {n})"))),
         None => Some((EXIT_FAILURE, "ssh terminated by signal".into())),
     }
@@ -277,7 +312,7 @@ pub fn parse_sync(log: &str) -> (Option<String>, Option<String>) {
     (first("action"), first("head"))
 }
 
-/// Policy checks before anything touches air15.
+/// Policy checks before anything touches the Mac.
 pub fn validate_build(
     cwd: &Path,
     args: &Air15BuildArgs,
@@ -288,7 +323,7 @@ pub fn validate_build(
     }
     if !args.preset.starts_with("macos-") {
         return Err(format!(
-            "air15 build accepts only macos-* presets, got '{}'",
+            "Mac build accepts only macos-* presets, got '{}'",
             args.preset
         ));
     }
@@ -304,12 +339,11 @@ pub fn validate_build(
         .transpose()
 }
 
-type ExitMap = fn(Option<i32>) -> Option<(i32, String)>;
-
 /// Run one remote command with output in a log; returns the report and log text.
-fn execute(root: &Path, command: &str, argv: &[String], map_exit: ExitMap) -> (Report, String) {
+/// `command` (`"<host> <subcmd>"`) names the report and the log file.
+fn execute(root: &Path, host: &str, command: &str, script: &str) -> (Report, String) {
     let mut report = Report::new(command);
-    report.set("host", HOST);
+    report.set("host", host);
     let log = match LogSession::create(root, &command.replace(' ', "-")) {
         Ok(l) => l,
         Err(e) => {
@@ -321,9 +355,10 @@ fn execute(root: &Path, command: &str, argv: &[String], map_exit: ExitMap) -> (R
         }
     };
     report.log_path = Some(log.path.clone());
-    match log.run(root, argv, &[]) {
+    let argv = ssh_argv(host, script);
+    match log.run(root, &argv, &[]) {
         Ok(status) => {
-            if let Some((code, msg)) = map_exit(status.code()) {
+            if let Some((code, msg)) = ssh_exit(host, status.code()) {
                 report.fail(code, msg);
             }
         }
@@ -347,12 +382,38 @@ fn tail(log: &str, n: usize) -> Vec<String> {
         .collect()
 }
 
-pub fn run(cwd: &Path, cmd: &Air15Command, env: &dyn Fn(&str) -> Option<String>) -> Report {
+fn subcommand_name(cmd: &Air15Command) -> &'static str {
+    match cmd {
+        Air15Command::Status => "status",
+        Air15Command::Sync { .. } => "sync",
+        Air15Command::Build(_) => "build",
+        Air15Command::Logs { .. } => "logs",
+    }
+}
+
+/// Run `cmd` on the Mac `host`. The host is validated here as well as in clap:
+/// `xr-dev mac` may take it from `$XR_DEV_MAC_HOST`, which clap never sees.
+pub fn run(
+    cwd: &Path,
+    host: &str,
+    cmd: &Air15Command,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Report {
+    let sub = subcommand_name(cmd);
+    if !is_safe_host(host) {
+        // The bad name stays out of the command label (and any log file name).
+        let mut r = Report::usage(
+            sub,
+            format!("invalid host name '{host}' (an ssh alias such as air13 or air15)"),
+        );
+        r.set("host", host);
+        return r;
+    }
+    let label = format!("{host} {sub}");
     let root = find_repo_root(cwd);
     match cmd {
         Air15Command::Status => {
-            let (mut r, text) =
-                execute(&root, "air15 status", &ssh_argv(&status_script()), ssh_exit);
+            let (mut r, text) = execute(&root, host, &label, &status_script());
             if r.ok {
                 r.details.extend(parse_status(&text));
             }
@@ -363,27 +424,23 @@ pub fn run(cwd: &Path, cmd: &Air15Command, env: &dyn Fn(&str) -> Option<String>)
                 Some(b) => b.clone(),
                 None => match git::current_branch(&root) {
                     Ok(b) => b,
-                    Err(e) => return Report::usage("air15 sync", e),
+                    Err(e) => return Report::usage(label, e),
                 },
             };
             if !is_safe_branch(&branch) {
-                let mut r = Report::usage("air15 sync", format!("invalid branch name '{branch}'"));
+                let mut r = Report::usage(label, format!("invalid branch name '{branch}'"));
+                r.set("host", host);
                 r.set("branch", branch);
                 return r;
             }
-            let (mut r, text) = execute(
-                &root,
-                "air15 sync",
-                &ssh_argv(&sync_script(&branch)),
-                ssh_exit,
-            );
+            let (mut r, text) = execute(&root, host, &label, &sync_script(&branch));
             r.set("branch", branch.as_str());
             r.set("repository", REPO_URL);
-            r.set("destination", "air15:~/openxray");
+            r.set("destination", format!("{host}:~/openxray"));
             if r.ok {
                 let (action, head) = parse_sync(&text);
                 r.set("action", action);
-                // Local commits that were never pushed cannot reach air15.
+                // Local commits that were never pushed cannot reach the Mac.
                 let local = git::git(&root, &["rev-parse", &format!("{branch}^{{commit}}")]).ok();
                 r.set("local_head", local.clone());
                 r.set("remote_head", head.clone());
@@ -392,7 +449,9 @@ pub fn run(cwd: &Path, cmd: &Air15Command, env: &dyn Fn(&str) -> Option<String>)
                 {
                     r.set(
                         "warning",
-                        "air15 HEAD differs from the local branch (unpushed or newer commits?)",
+                        format!(
+                            "{host} HEAD differs from the local branch (unpushed or newer commits?)"
+                        ),
                     );
                 }
             }
@@ -402,7 +461,8 @@ pub fn run(cwd: &Path, cmd: &Air15Command, env: &dyn Fn(&str) -> Option<String>)
             let resolved = match validate_build(cwd, args, env) {
                 Ok(p) => p,
                 Err(msg) => {
-                    let mut r = Report::usage("air15 build", msg);
+                    let mut r = Report::usage(label, msg);
+                    r.set("host", host);
                     r.set("preset", args.preset.as_str());
                     return r;
                 }
@@ -411,7 +471,7 @@ pub fn run(cwd: &Path, cmd: &Air15Command, env: &dyn Fn(&str) -> Option<String>)
                 .map(|p| p.sh_environment(REMOTE_SRC))
                 .unwrap_or_default();
             let script = build_script(&args.preset, &args.opts, &remote_env);
-            let (mut r, text) = execute(&root, "air15 build", &ssh_argv(&script), ssh_exit);
+            let (mut r, text) = execute(&root, host, &label, &script);
             r.set("preset", args.preset.as_str());
             r.set("binary_dir", "~/build/openxray");
             if let Some(t) = &args.opts.target {
@@ -431,12 +491,7 @@ pub fn run(cwd: &Path, cmd: &Air15Command, env: &dyn Fn(&str) -> Option<String>)
             r
         }
         Air15Command::Logs { lines } => {
-            let (mut r, text) = execute(
-                &root,
-                "air15 logs",
-                &ssh_argv(&logs_script(*lines)),
-                ssh_exit,
-            );
+            let (mut r, text) = execute(&root, host, &label, &logs_script(*lines));
             if r.ok {
                 let (file, tail) = parse_logs(&text);
                 r.set("remote_log", file);
@@ -473,7 +528,7 @@ mod tests {
 
     #[test]
     fn ssh_command_is_hardened() {
-        let argv = ssh_argv("echo hi");
+        let argv = ssh_argv(HOST, "echo hi");
         assert_eq!(argv[0], "ssh");
         let opts = opt_pairs(&argv);
         for o in [
@@ -502,10 +557,60 @@ mod tests {
         ));
         assert!(s.contains(r#"if [ ! -d "$HOME/openxray/.git" ]; then"#));
         // Hardened ssh wrapper around it.
-        let argv = ssh_argv(&s);
+        let argv = ssh_argv(HOST, &s);
         let opts = opt_pairs(&argv);
         assert!(opts.contains(&"ControlMaster=no") && opts.contains(&"ControlPath=none"));
         assert_eq!(argv[argv.len() - 2], "air15");
+    }
+
+    #[test]
+    fn ssh_argv_targets_the_given_host() {
+        for host in [DEFAULT_MAC_HOST, HOST] {
+            let argv = ssh_argv(host, "true");
+            assert_eq!(argv[argv.len() - 2], host);
+            assert_eq!(argv.iter().filter(|a| *a == host).count(), 1);
+            assert_eq!(opt_pairs(&argv).len(), SSH_OPTIONS.len());
+        }
+    }
+
+    #[test]
+    fn mac_host_resolution() {
+        let none = |_: &str| None;
+        let set = |v: &'static str| move |k: &str| (k == MAC_HOST_ENV).then(|| v.to_string());
+        // `xr-dev mac status` with no flag and no env: air13.
+        assert_eq!(mac_host(None, &none), "air13");
+        assert_eq!(mac_host(None, &set("air15")), "air15");
+        assert_eq!(mac_host(None, &set("")), "air13", "empty env is unset");
+        // `xr-dev mac --host air15 build`: the flag beats the env.
+        assert_eq!(mac_host(Some("air15"), &set("air13")), "air15");
+    }
+
+    #[test]
+    fn invalid_host_is_rejected_before_ssh() {
+        let cwd = std::env::temp_dir().join(format!("xr-dev-air15-host-{}", std::process::id()));
+        std::fs::create_dir_all(&cwd).unwrap();
+        let env = |_: &str| None;
+        for bad in ["-oProxyCommand=x", "../bad", "", ".x", "a b"] {
+            for cmd in [
+                Air15Command::Status,
+                Air15Command::Logs { lines: 5 },
+                Air15Command::Sync {
+                    branch: Some("main".into()),
+                },
+            ] {
+                let r = run(&cwd, bad, &cmd, &env);
+                assert_eq!(r.exit_code, EXIT_USAGE, "{bad:?}");
+                assert!(r.error.as_deref().unwrap().contains("invalid host name"));
+                assert_eq!(
+                    r.command,
+                    subcommand_name(&cmd),
+                    "bad host kept out of label"
+                );
+                assert_eq!(r.details["host"], bad);
+            }
+        }
+        assert!(!cwd.join(crate::runner::LOG_DIR).exists(), "no log, no ssh");
+        std::fs::remove_dir_all(&cwd).unwrap();
     }
 
     #[test]
@@ -599,14 +704,30 @@ mod tests {
             String::from_utf8_lossy(&o.stdout).trim().to_string()
         };
 
+        // Spotlight marker present, excluded from git exactly once, tree clean.
+        let never_index_ok = || {
+            assert!(home.join("openxray").join(NEVER_INDEX).is_file());
+            let exclude = std::fs::read_to_string(home.join("openxray/.git/info/exclude")).unwrap();
+            assert_eq!(exclude.lines().filter(|l| *l == NEVER_INDEX).count(), 1);
+            let st = Command::new("git")
+                .arg("-C")
+                .arg(home.join("openxray"))
+                .args(["status", "--porcelain"])
+                .output()
+                .unwrap();
+            assert_eq!(String::from_utf8_lossy(&st.stdout), "", "untracked marker");
+        };
+
         let (action, remote) = run();
         assert_eq!(action.as_deref(), Some("clone"));
         assert_eq!(remote.unwrap(), head(&upstream));
+        never_index_ok();
 
         commit("three");
         let (action, remote) = run();
         assert_eq!(action.as_deref(), Some("update"));
         assert_eq!(remote.unwrap(), head(&upstream));
+        never_index_ok();
 
         // A non-git ~/openxray is never touched: prerequisite error (exit 3).
         std::fs::remove_dir_all(home.join("openxray")).unwrap();
@@ -621,6 +742,10 @@ mod tests {
             .unwrap();
         assert_eq!(st.code(), Some(EXIT_PREREQ));
         assert!(home.join("openxray/keep.txt").is_file());
+        assert!(
+            !home.join("openxray").join(NEVER_INDEX).exists(),
+            "untouched"
+        );
         std::fs::remove_dir_all(&base).unwrap();
     }
 
@@ -644,6 +769,25 @@ mod tests {
         };
         let s = build_script("macos-arm64-release", &opts, &[]);
         assert!(s.ends_with(r#"cmake --build "$B" --target xr_3da --parallel 6 || exit 1"#));
+    }
+
+    #[test]
+    fn scripts_keep_spotlight_out_of_source_and_build_dirs() {
+        let b = build_script("macos-arm64-debug", &BuildOpts::default(), &[]);
+        assert!(b.contains("\n: > \"$B/.metadata_never_index\"\n"));
+        assert!(b.contains("\n: > \"$HOME/openxray/.metadata_never_index\"\n"));
+        // After mkdir of the build dir, before configure.
+        let marker = b.find("$B/.metadata_never_index").unwrap();
+        assert!(b.find("mkdir -p \"$B\"").unwrap() < marker);
+        assert!(marker < b.find("cmake -S").unwrap());
+
+        let s = sync_script("main");
+        assert!(s.contains("\n: > \"$HOME/openxray/.metadata_never_index\"\n"));
+        assert!(
+            s.contains(r#"grep -qxF '.metadata_never_index' "$HOME/openxray/.git/info/exclude""#)
+        );
+        // Only after clone/update succeeded (the non-git guard exits first).
+        assert!(s.find("fi\n: > ").unwrap() > s.find("git clone").unwrap());
     }
 
     #[test]
@@ -714,6 +858,8 @@ mod tests {
 
         let first = run("macos-arm64-debug");
         assert!(!first.contains("--fresh"), "{first}");
+        assert!(home.join("build/openxray").join(NEVER_INDEX).is_file());
+        assert!(home.join("openxray").join(NEVER_INDEX).is_file());
         assert!(first.contains("--build"));
         assert!(
             first.lines().all(|l| l.ends_with("SLOPPINESS=pch_defines")),
@@ -834,11 +980,15 @@ present\n\
 
     #[test]
     fn exit_mapping() {
-        assert_eq!(ssh_exit(Some(0)), None);
-        assert_eq!(ssh_exit(Some(255)).unwrap().0, EXIT_USAGE);
-        assert_eq!(ssh_exit(Some(EXIT_PREREQ)).unwrap().0, EXIT_USAGE);
-        assert_eq!(ssh_exit(Some(1)).unwrap().0, EXIT_FAILURE);
-        assert_eq!(ssh_exit(None).unwrap().0, EXIT_FAILURE);
+        assert_eq!(ssh_exit(HOST, Some(0)), None);
+        let (code, msg) = ssh_exit(HOST, Some(255)).unwrap();
+        assert_eq!(code, EXIT_USAGE);
+        assert!(msg.starts_with("ssh to air15 failed"), "{msg}");
+        let (code, msg) = ssh_exit(DEFAULT_MAC_HOST, Some(EXIT_PREREQ)).unwrap();
+        assert_eq!(code, EXIT_USAGE);
+        assert_eq!(msg, "missing prerequisite on air13 (see log)");
+        assert_eq!(ssh_exit(HOST, Some(1)).unwrap().0, EXIT_FAILURE);
+        assert_eq!(ssh_exit(HOST, None).unwrap().0, EXIT_FAILURE);
     }
 
     #[test]

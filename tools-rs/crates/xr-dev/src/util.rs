@@ -82,6 +82,13 @@ pub fn is_safe_name(s: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || "_-.+".contains(c))
 }
 
+/// ssh host aliases for the Mac bridge (`air13`, `air15`, `mac-mini.lan`):
+/// a [`is_safe_name`] that also cannot start with `.`. A leading `-` would
+/// reach ssh as an option (`-oProxyCommand=…`), `/` or `..` as a path.
+pub fn is_safe_host(s: &str) -> bool {
+    is_safe_name(s) && !s.starts_with('.')
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -117,6 +124,28 @@ mod tests {
         assert!(!is_safe_name("$(id)"));
         assert!(!is_safe_name("--fresh"));
         assert!(!is_safe_name(""));
+    }
+
+    #[test]
+    fn safe_hosts() {
+        for ok in ["air13", "air15", "mac-mini.lan", "m1_rig"] {
+            assert!(is_safe_host(ok), "{ok}");
+        }
+        for bad in [
+            "",
+            "-oProxyCommand=x",
+            "-p",
+            "../bad",
+            "..",
+            ".hidden",
+            "user@air13",
+            "air13:22",
+            "a b",
+            "$(id)",
+            "air13;id",
+        ] {
+            assert!(!is_safe_host(bad), "{bad}");
+        }
     }
 
     #[test]
