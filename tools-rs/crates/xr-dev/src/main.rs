@@ -13,6 +13,7 @@ mod ctest;
 mod diag;
 mod git;
 mod graph;
+mod hal;
 mod layers;
 mod presets;
 mod ratchet;
@@ -62,6 +63,10 @@ fn main() -> ExitCode {
             Command::Mac { host, command } => {
                 let host = air15::mac_host(host.as_deref(), &process_env);
                 air15::run(&cwd, &host, command, &process_env)
+            }
+            Command::Hal { host, command } => {
+                let host = hal::hal_host(host.as_deref(), &process_env);
+                hal::run(&cwd, &host, command, &process_env)
             }
         },
     };
