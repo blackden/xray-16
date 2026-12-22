@@ -20,6 +20,7 @@ mod report;
 mod runner;
 mod scan;
 mod util;
+mod verify;
 
 use std::process::ExitCode;
 use std::time::Instant;
