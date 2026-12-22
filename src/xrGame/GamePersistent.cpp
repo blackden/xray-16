@@ -106,7 +106,8 @@ void CGamePersistent::OnAppStart()
     ZoneScoped;
 
     // load game materials
-    GMLib.Load(); // XXX: not ready to be loaded in parallel. Crashes on Linux, rare crashes on Windows and bugs with water became mercury on Windows.
+    GMLib.Load(); // XXX: not ready to be loaded in parallel. Crashes on Linux, rare crashes on Windows and bugs with
+                  // water became mercury on Windows.
 
     // init game globals
 #ifndef XR_PLATFORM_WINDOWS
@@ -157,7 +158,10 @@ void CGamePersistent::OnAppEnd()
 #endif
 }
 
-void CGamePersistent::Start(LPCSTR op) { inherited::Start(op); }
+void CGamePersistent::Start(LPCSTR op)
+{
+    inherited::Start(op);
+}
 void CGamePersistent::Disconnect()
 {
     ZoneScoped;
@@ -181,14 +185,22 @@ LPCSTR GameTypeToString(EGameIDs gt, bool bShort)
 {
     switch (gt)
     {
-    case eGameIDSingle:             return "single";
-    case eGameIDDeathmatch:         return (bShort) ? "dm"  : "deathmatch";
-    case eGameIDTeamDeathmatch:     return (bShort) ? "tdm" : "teamdeathmatch";
-    case eGameIDArtefactHunt:       return (bShort) ? "ah"  : "artefacthunt";
-    case eGameIDCaptureTheArtefact: return (bShort) ? "cta" : "capturetheartefact";
-    case eGameIDDominationZone:     return (bShort) ? "dz"  : "dominationzone";
-    case eGameIDTeamDominationZone: return (bShort) ? "tdz" : "teamdominationzone";
-    default: return "---";
+    case eGameIDSingle:
+        return "single";
+    case eGameIDDeathmatch:
+        return (bShort) ? "dm" : "deathmatch";
+    case eGameIDTeamDeathmatch:
+        return (bShort) ? "tdm" : "teamdeathmatch";
+    case eGameIDArtefactHunt:
+        return (bShort) ? "ah" : "artefacthunt";
+    case eGameIDCaptureTheArtefact:
+        return (bShort) ? "cta" : "capturetheartefact";
+    case eGameIDDominationZone:
+        return (bShort) ? "dz" : "dominationzone";
+    case eGameIDTeamDominationZone:
+        return (bShort) ? "tdz" : "teamdominationzone";
+    default:
+        return "---";
     }
 }
 
@@ -196,8 +208,12 @@ LPCSTR GameTypeToStringEx(u32 gt, bool bShort)
 {
     switch (gt)
     {
-    case eGameIDTeamDeathmatch_SoC: gt = eGameIDTeamDeathmatch; break;
-    case eGameIDArtefactHunt_SoC: gt = eGameIDArtefactHunt; break;
+    case eGameIDTeamDeathmatch_SoC:
+        gt = eGameIDTeamDeathmatch;
+        break;
+    case eGameIDArtefactHunt_SoC:
+        gt = eGameIDArtefactHunt;
+        break;
     }
     return GameTypeToString(static_cast<EGameIDs>(gt), bShort);
 }
@@ -269,7 +285,8 @@ void CGamePersistent::WeathersUpdate()
                     VERIFY(snd._handle());
                     const u32 _length_ms = iFloor(snd.get_length_sec() * 1000.0f);
                     ambient_sound_next_time[idx] = Device.dwTimeGlobal + _length_ms + ch.get_rnd_sound_time();
-                    //Msg("- Playing ambient sound channel [%s] file[%s]", ch.m_load_section.c_str(), snd._handle()->file_name());
+                    // Msg("- Playing ambient sound channel [%s] file[%s]", ch.m_load_section.c_str(),
+                    // snd._handle()->file_name());
                 }
             }
 
@@ -306,10 +323,11 @@ void CGamePersistent::WeathersUpdate()
                     else
                     {
                         Environment().wind_blast_start_time.set(0.f, Environment().wind_blast_direction.x,
-                            Environment().wind_blast_direction.y, Environment().wind_blast_direction.z);
+                                                                Environment().wind_blast_direction.y,
+                                                                Environment().wind_blast_direction.z);
                     }
-                    Environment().wind_blast_stop_time.set(
-                        0.f, eff->wind_blast_direction.x, eff->wind_blast_direction.y, eff->wind_blast_direction.z);
+                    Environment().wind_blast_stop_time.set(0.f, eff->wind_blast_direction.x,
+                                                           eff->wind_blast_direction.y, eff->wind_blast_direction.z);
                 }
             }
         }
@@ -327,12 +345,14 @@ void CGamePersistent::WeathersUpdate()
             {
                 t = 0.f;
             }
-            Environment().wind_blast_current.slerp(
-                Environment().wind_blast_start_time, Environment().wind_blast_stop_time, t);
+            Environment().wind_blast_current.slerp(Environment().wind_blast_start_time,
+                                                   Environment().wind_blast_stop_time, t);
 
             Environment().wind_blast_direction.set(Environment().wind_blast_current.x,
-                Environment().wind_blast_current.y, Environment().wind_blast_current.z);
-            Environment().wind_strength_factor = Environment().wind_blast_strength_start_value +
+                                                   Environment().wind_blast_current.y,
+                                                   Environment().wind_blast_current.z);
+            Environment().wind_strength_factor =
+                Environment().wind_blast_strength_start_value +
                 t * (Environment().wind_blast_strength_stop_value - Environment().wind_blast_strength_start_value);
         }
 
@@ -366,7 +386,8 @@ void CGamePersistent::WeathersUpdate()
             {
                 t = 0.f;
             }
-            Environment().wind_strength_factor = Environment().wind_blast_strength_start_value +
+            Environment().wind_strength_factor =
+                Environment().wind_blast_strength_start_value +
                 t * (Environment().wind_blast_strength_stop_value - Environment().wind_blast_strength_start_value);
         }
         if (Device.fTimeGlobal > ambient_effect_wind_out_time && ambient_effect_wind_out_time != 0.f)
@@ -390,7 +411,8 @@ bool allow_intro()
 
 bool allow_game_intro()
 {
-    return !strstr(Core.Params, "-nogameintro");
+    // `-nogameintro` also matches the `-nogame` check in xr_3da, so autotests pass `-nointro` instead.
+    return !strstr(Core.Params, "-nogameintro") && !strstr(Core.Params, "-nointro");
 }
 
 void CGamePersistent::start_logo_intro()
@@ -429,8 +451,8 @@ void CGamePersistent::game_loaded()
     if (Device.dwPrecacheFrame <= 2)
     {
         m_intro_event = nullptr;
-        if (g_pGameLevel && g_pGameLevel->bReady && g_keypress_on_start &&
-            load_screen_renderer.NeedsUserInput() && m_game_params.m_e_game_type == eGameIDSingle)
+        if (g_pGameLevel && g_pGameLevel->bReady && g_keypress_on_start && load_screen_renderer.NeedsUserInput() &&
+            m_game_params.m_e_game_type == eGameIDSingle)
         {
             VERIFY(NULL == m_intro);
             m_intro = xr_new<CUISequencer>();
@@ -595,7 +617,7 @@ void CGamePersistent::OnFrame()
                 }
             }
         }
-#else // MASTER_GOLD
+#else  // MASTER_GOLD
         if (g_actor && IsGameTypeSingle())
         {
             CCameraBase* C = NULL;
@@ -769,9 +791,15 @@ void CGamePersistent::OnRenderPPUI_main()
     MainMenu()->OnRenderPPUI_main();
 }
 
-void CGamePersistent::OnRenderPPUI_PP() { MainMenu()->OnRenderPPUI_PP(); }
+void CGamePersistent::OnRenderPPUI_PP()
+{
+    MainMenu()->OnRenderPPUI_PP();
+}
 
-bool CGamePersistent::CanBePaused() { return IsGameTypeSingle() || (g_pGameLevel && Level().IsDemoPlay()); }
+bool CGamePersistent::CanBePaused()
+{
+    return IsGameTypeSingle() || (g_pGameLevel && Level().IsDemoPlay());
+}
 void CGamePersistent::SetPickableEffectorDOF(bool bSet)
 {
     m_bPickableDOF = bSet;
@@ -779,8 +807,14 @@ void CGamePersistent::SetPickableEffectorDOF(bool bSet)
         RestoreEffectorDOF();
 }
 
-void CGamePersistent::GetCurrentDof(Fvector3& dof) { dof = m_dof[1]; }
-void CGamePersistent::SetBaseDof(const Fvector3& dof) { m_dof[0] = m_dof[1] = m_dof[2] = m_dof[3] = dof; }
+void CGamePersistent::GetCurrentDof(Fvector3& dof)
+{
+    dof = m_dof[1];
+}
+void CGamePersistent::SetBaseDof(const Fvector3& dof)
+{
+    m_dof[0] = m_dof[1] = m_dof[2] = m_dof[3] = dof;
+}
 void CGamePersistent::SetEffectorDOF(const Fvector& needed_dof)
 {
     if (m_bPickableDOF)
@@ -789,7 +823,10 @@ void CGamePersistent::SetEffectorDOF(const Fvector& needed_dof)
     m_dof[2] = m_dof[1]; // current
 }
 
-void CGamePersistent::RestoreEffectorDOF() { SetEffectorDOF(m_dof[3]); }
+void CGamePersistent::RestoreEffectorDOF()
+{
+    SetEffectorDOF(m_dof[3]);
+}
 #include "HUDManager.h"
 
 //	m_dof		[4];	// 0-dest 1-current 2-from 3-original

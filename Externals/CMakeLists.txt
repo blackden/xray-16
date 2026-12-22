@@ -13,6 +13,11 @@ add_subdirectory(ode)
 add_compile_options(${XRAY_DISABLE_WARNINGS})
 
 add_subdirectory(GameSpy)
+if (APPLE)
+    # Debug configs define _DEBUG; on macOS GameSpy's gsiInterlockedIncrement then hits
+    # GS_ASSERT_STR(gsi_false) -> infinite loop in _gsDebugAssert during CMainMenu init.
+    target_compile_options(GameSpy-oxr PRIVATE -U_DEBUG)
+endif()
 add_subdirectory(imgui-proj)
 
 if (NOT TARGET xrLuabind)

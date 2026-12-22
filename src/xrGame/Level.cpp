@@ -110,6 +110,72 @@ CLevel::CLevel()
     pHUD = xr_new<CHUDManager>();
     g_player_hud = xr_new<player_hud>();
     g_player_hud->load_default();
+    GoldenAutotestParse();
+}
+
+void CLevel::GoldenAutotestParse()
+{
+    pcstr arg = strstr(Core.Params, "-golden ");
+    if (!arg)
+        return;
+
+    // `-golden <mode>:<scene_id>`; both parts are plain identifiers.
+    string16 mode{};
+    string128 scene_id{};
+    if (sscanf(arg + xr_strlen("-golden "), "%15[a-z]:%127[A-Za-z0-9_]", mode, scene_id) != 2)
+    {
+        Msg("! [GOLDEN] ERROR - malformed -golden argument, expected -golden <mode>:<scene_id>");
+        return;
+    }
+
+    xr_strcpy(m_golden.mode, mode);
+    xr_strcpy(m_golden.scene_id, scene_id);
+    m_golden.requested = true;
+    Msg("* [GOLDEN] requested mode=%s scene=%s", m_golden.mode, m_golden.scene_id);
+}
+
+void CLevel::GoldenAutotestUpdate()
+{
+    // g_actor check first: Actor() asserts on a null actor.
+    if (!IsGameTypeSingle() || g_actor == nullptr || !bReady || Device.Paused() || Device.dwPrecacheFrame != 0 ||
+        load_screen_renderer.IsActive())
+    {
+        return;
+    }
+
+    pcstr function = m_golden.started ? "xr_golden.on_frame" : "xr_golden.init";
+    try
+    {
+        if (!m_golden.started)
+        {
+            m_golden.started = true;
+            luabind::functor<void> init;
+            if (!GEnv.ScriptEngine->functor(function, init))
+                throw std::runtime_error("functor not found");
+            init(static_cast<pcstr>(m_golden.mode), static_cast<pcstr>(m_golden.scene_id));
+        }
+        else
+        {
+            luabind::functor<void> on_frame;
+            if (!GEnv.ScriptEngine->functor(function, on_frame))
+                throw std::runtime_error("functor not found");
+            on_frame(Device.fTimeDeltaReal);
+        }
+    }
+    catch (const std::exception& e)
+    {
+        Msg("[GOLDEN] ERROR %s %s: %s", m_golden.scene_id, function, e.what());
+        m_golden.requested = false;
+        Console->Execute("flush");
+        Console->Execute("quit");
+    }
+    catch (...)
+    {
+        Msg("[GOLDEN] ERROR %s %s: unknown exception", m_golden.scene_id, function);
+        m_golden.requested = false;
+        Console->Execute("flush");
+        Console->Execute("quit");
+    }
 }
 
 CLevel::~CLevel()
@@ -196,7 +262,10 @@ CLevel::~CLevel()
     deinit_compression();
 }
 
-shared_str CLevel::name() const { return map_data.m_name; }
+shared_str CLevel::name() const
+{
+    return map_data.m_name;
+}
 void CLevel::GetLevelInfo(CServerInfo* si)
 {
     if (Server && game)
@@ -450,8 +519,7 @@ void CLevel::OnFrame()
         if (g_mt_config.test(mtMap))
         {
             R_ASSERT(m_map_manager);
-            Device.seqParallel.push_back(
-                fastdelegate::FastDelegate0<>(m_map_manager, &CMapManager::Update));
+            Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(m_map_manager, &CMapManager::Update));
         }
         else
             MapManager().Update();
@@ -482,9 +550,9 @@ void CLevel::OnFrame()
                 F->OutSetI(0.0f, 0.5f);
                 F->SetColor(color_xrgb(0, 255, 0));
                 F->OutNext("IN:  %4d/%4d (%2.1f%%)", S->bytes_in_real, S->bytes_in,
-                    100.f * float(S->bytes_in_real) / float(S->bytes_in));
+                           100.f * float(S->bytes_in_real) / float(S->bytes_in));
                 F->OutNext("OUT: %4d/%4d (%2.1f%%)", S->bytes_out_real, S->bytes_out,
-                    100.f * float(S->bytes_out_real) / float(S->bytes_out));
+                           100.f * float(S->bytes_out_real) / float(S->bytes_out));
                 F->OutNext("client_2_sever ping: %d", net_Statistic.getPing());
                 F->OutNext("SPS/Sended : %4d/%4d", S->dwBytesPerSec, S->dwBytesSended);
                 F->OutNext("sv_urate/cl_urate : %4d/%4d", psNET_ServerUpdate, psNET_ClientUpdate);
@@ -497,11 +565,11 @@ void CLevel::OnFrame()
                     {
                         m_server->UpdateClientStatistic(C);
                         F->OutNext("0x%08x: P(%d), BPS(%2.1fK), MRR(%2d), MSR(%2d), Retried(%2d), Blocked(%2d)",
-                            // Server->game->get_option_s(*C->Name,"name",*C->Name),
-                            C->ID.value(), C->stats.getPing(),
-                            float(C->stats.getBPS()), // /1024,
-                            C->stats.getMPS_Receive(), C->stats.getMPS_Send(), C->stats.getRetriedCount(),
-                            C->stats.dwTimesBlocked);
+                                   // Server->game->get_option_s(*C->Name,"name",*C->Name),
+                                   C->ID.value(), C->stats.getPing(),
+                                   float(C->stats.getBPS()), // /1024,
+                                   C->stats.getMPS_Receive(), C->stats.getMPS_Send(), C->stats.getRetriedCount(),
+                                   C->stats.dwTimesBlocked);
                     }
                 };
                 net_stats_functor tmp_functor;
@@ -519,8 +587,8 @@ void CLevel::OnFrame()
                 F->OutNext("sv_urate/cl_urate : %4d/%4d", psNET_ServerUpdate, psNET_ClientUpdate);
                 F->SetColor(color_xrgb(255, 255, 255));
                 F->OutNext("BReceivedPs(%2d), BSendedPs(%2d), Retried(%2d), Blocked(%2d)",
-                    net_Statistic.getReceivedPerSec(), net_Statistic.getSendedPerSec(), net_Statistic.getRetriedCount(),
-                    net_Statistic.dwTimesBlocked);
+                           net_Statistic.getReceivedPerSec(), net_Statistic.getSendedPerSec(),
+                           net_Statistic.getRetriedCount(), net_Statistic.dwTimesBlocked);
 #ifdef DEBUG
                 if (!pStatGraphR)
                 {
@@ -548,6 +616,8 @@ void CLevel::OnFrame()
     g_pGamePersistent->Environment().SetGameTime(GetEnvironmentGameDayTimeSec(), game->GetEnvironmentGameTimeFactor());
     if (!GEnv.isDedicatedServer)
         GEnv.ScriptEngine->script_process(ScriptProcessor::Level)->update();
+    if (m_golden.requested)
+        GoldenAutotestUpdate();
     m_ph_commander->update();
     m_ph_commander_scripts->update();
     stats.BulletManagerCommit.Begin();
@@ -626,7 +696,7 @@ void CLevel::OnRender()
 {
     ZoneScoped;
 
-    GEnv.Render->BeforeWorldRender();	//--#SM+#-- +SecondVP+
+    GEnv.Render->BeforeWorldRender(); //--#SM+#-- +SecondVP+
 
 #ifdef DEBUG
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(Level().CurrentEntity());
@@ -814,7 +884,8 @@ void CLevel::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     font.OutNext("AI vision:    %2.2fms, %d", AIStats.Vis.result, AIStats.Vis.count);
     font.OutNext("- query:      %2.2fms", AIStats.VisQuery.result);
     font.OutNext("- rayCast:    %2.2fms", AIStats.VisRayTests.result);
-    font.OutNext("LUA GC:       %d Kb, %2.2fms", lua_gc(GEnv.ScriptEngine->lua(), LUA_GCCOUNT, 0), AIStats.LuaGC.result);
+    font.OutNext("LUA GC:       %d Kb, %2.2fms", lua_gc(GEnv.ScriptEngine->lua(), LUA_GCCOUNT, 0),
+                 AIStats.LuaGC.result);
     AIStats.FrameStart();
 }
 
@@ -920,7 +991,10 @@ void CLevel::make_NetCorrectionPrediction()
     pActors4CrPr.clear();
 }
 
-u32 CLevel::GetInterpolationSteps() { return lvInterpSteps; }
+u32 CLevel::GetInterpolationSteps()
+{
+    return lvInterpSteps;
+}
 void CLevel::UpdateDeltaUpd(u32 LastTime)
 {
     u32 CurrentDelta = LastTime - m_dwLastNetUpdateTime;
@@ -945,15 +1019,18 @@ void CLevel::ReculcInterpolationSteps()
         lvInterpSteps = 3;
 }
 
-bool CLevel::InterpolationDisabled() { return g_cl_lvInterp < 0; }
+bool CLevel::InterpolationDisabled()
+{
+    return g_cl_lvInterp < 0;
+}
 void CLevel::PhisStepsCallback(u32 Time0, u32 Time1)
 {
     if (!Level().game)
         return;
     if (GameID() == eGameIDSingle)
         return;
-    //#pragma todo("Oles to all: highly inefficient and slow!!!")
-    // fixed (Andy)
+    // #pragma todo("Oles to all: highly inefficient and slow!!!")
+    //  fixed (Andy)
     /*
     for (xr_vector<IGameObject*>::iterator O=Level().Objects.objects.begin(); O!=Level().Objects.objects.end(); ++O)
     {
@@ -978,9 +1055,15 @@ void CLevel::SetNumCrSteps(u32 NumSteps)
     }
 }
 
-ALife::_TIME_ID CLevel::GetStartGameTime() { return (game->GetStartGameTime()); }
+ALife::_TIME_ID CLevel::GetStartGameTime()
+{
+    return (game->GetStartGameTime());
+}
 
-ALife::_TIME_ID CLevel::GetGameTime() { return (game->GetGameTime()); }
+ALife::_TIME_ID CLevel::GetGameTime()
+{
+    return (game->GetGameTime());
+}
 
 ALife::_TIME_ID CLevel::GetEnvironmentGameTime() const
 {
@@ -997,9 +1080,15 @@ u8 CLevel::GetDayTime()
     return u8(hours);
 }
 
-float CLevel::GetGameDayTimeSec() { return (float(s64(GetGameTime() % (24 * 60 * 60 * 1000))) / 1000.f); }
+float CLevel::GetGameDayTimeSec()
+{
+    return (float(s64(GetGameTime() % (24 * 60 * 60 * 1000))) / 1000.f);
+}
 
-u32 CLevel::GetGameDayTimeMS() { return (u32(s64(GetGameTime() % (24 * 60 * 60 * 1000)))); }
+u32 CLevel::GetGameDayTimeMS()
+{
+    return (u32(s64(GetGameTime() % (24 * 60 * 60 * 1000))));
+}
 
 float CLevel::GetEnvironmentGameDayTimeSec() const
 {
@@ -1075,5 +1164,11 @@ void CLevel::OnAlifeSimulatorLoaded()
     GameTaskManager().ResetStorage();
 }
 
-void CLevel::OnSessionTerminate(pcstr reason) { MainMenu()->OnSessionTerminate(reason); }
-u32 GameID() { return Game().Type(); }
+void CLevel::OnSessionTerminate(pcstr reason)
+{
+    MainMenu()->OnSessionTerminate(reason);
+}
+u32 GameID()
+{
+    return Game().Type();
+}
