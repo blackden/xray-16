@@ -57,7 +57,11 @@ fn main() -> ExitCode {
             Command::Test(args) => ctest::run(&cwd, args, &process_env),
             Command::Check(args) => check::run(&cwd, args),
             Command::Graph(args) => graph::run(&cwd, args),
-            Command::Air15 { command } => air15::run(&cwd, command, &process_env),
+            Command::Air15 { host, command } => air15::run(&cwd, host, command, &process_env),
+            Command::Mac { host, command } => {
+                let host = air15::mac_host(host.as_deref(), &process_env);
+                air15::run(&cwd, &host, command, &process_env)
+            }
         },
     };
     report.duration_ms = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);

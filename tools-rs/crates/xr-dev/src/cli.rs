@@ -2,14 +2,28 @@
 
 use clap::{ArgGroup, Args, Parser, Subcommand, value_parser};
 
-/// Preset used by `xr-dev air15 build` when `--preset` is omitted.
+use crate::air15::{DEFAULT_MAC_HOST, HOST as DEFAULT_AIR15_HOST, MAC_HOST_ENV};
+use crate::util::is_safe_host;
+
+/// Preset used by `xr-dev air15 build` / `xr-dev mac build` when `--preset` is omitted.
 pub const DEFAULT_AIR15_PRESET: &str = "macos-arm64-debug";
+
+/// `--host` value parser: an ssh alias, never an ssh option or a path.
+fn parse_host(s: &str) -> Result<String, String> {
+    if is_safe_host(s) {
+        Ok(s.to_string())
+    } else {
+        Err(format!(
+            "invalid host name '{s}' (letters, digits, '_', '-', '.', '+'; no leading '-' or '.')"
+        ))
+    }
+}
 
 #[derive(Debug, Parser)]
 #[command(
     name = "xr-dev",
     version,
-    about = "OpenXRay developer rails: bounded, deterministic build, test, check, graph and air15 commands",
+    about = "OpenXRay developer rails: bounded, deterministic build, test, check, graph and Mac (air15/mac) commands",
     after_help = "Exit codes: 0 success, 1 build/test/check failure or violation, 2 usage/preset/policy error.\n\
                   Full output is written to .xr-dev-logs/<timestamp>-<cmd>.log in the repo root."
 )]
@@ -32,8 +46,22 @@ pub enum Command {
     Check(CheckArgs),
     /// Module dependency X-ray, CMake link cycles, singleton refs, PR scope check
     Graph(GraphArgs),
-    /// macOS test machine bridge over ssh (Owner & Tech Lead only)
+    /// macOS test machine bridge over ssh, host air15 (Owner & Tech Lead only)
     Air15 {
+        /// ssh host alias of the Mac
+        #[arg(long, value_name = "HOST", default_value = DEFAULT_AIR15_HOST, value_parser = parse_host)]
+        host: String,
+        #[command(subcommand)]
+        command: Air15Command,
+    },
+    /// macOS test machine bridge over ssh, host air13 (24/7 M1 rig) by default
+    #[command(after_help = format!(
+        "Host: --host, else ${MAC_HOST_ENV}, else {DEFAULT_MAC_HOST}."
+    ))]
+    Mac {
+        /// ssh host alias of the Mac [default: $XR_DEV_MAC_HOST, else air13]
+        #[arg(long, value_name = "HOST", value_parser = parse_host)]
+        host: Option<String>,
         #[command(subcommand)]
         command: Air15Command,
     },
@@ -130,15 +158,15 @@ pub struct GraphArgs {
 pub enum Air15Command {
     /// Free disk space, ~/build/openxray size, game data presence, running engine processes
     Status,
-    /// Clone or fast-forward ~/openxray on air15 to a pushed branch (git, no rsync)
+    /// Clone or fast-forward ~/openxray on the Mac to a pushed branch (git, no rsync)
     Sync {
         /// Branch to check out (default: the current local branch)
         #[arg(long)]
         branch: Option<String>,
     },
-    /// Configure + build on air15 in the single build dir ~/build/openxray
+    /// Configure + build on the Mac in the single build dir ~/build/openxray
     Build(Air15BuildArgs),
-    /// Tail the newest OpenXRay runtime log on air15
+    /// Tail the newest OpenXRay runtime log on the Mac
     Logs {
         /// Number of trailing log lines to return
         #[arg(long, default_value_t = 80, value_parser = value_parser!(u32).range(1..=2000))]
@@ -224,20 +252,24 @@ mod tests {
 
     #[test]
     fn air15_subcommands() {
-        assert!(matches!(
-            parse(&["air15", "status"]).unwrap().command,
-            Command::Air15 {
-                command: Air15Command::Status
-            }
-        ));
+        let Command::Air15 {
+            host,
+            command: Air15Command::Status,
+        } = parse(&["air15", "status"]).unwrap().command
+        else {
+            panic!("expected air15 status")
+        };
+        assert_eq!(host, "air15", "air15 keeps its own default host");
         assert!(matches!(
             parse(&["air15", "sync", "--json"]).unwrap().command,
             Command::Air15 {
-                command: Air15Command::Sync { branch: None }
+                command: Air15Command::Sync { branch: None },
+                ..
             }
         ));
         let Command::Air15 {
             command: Air15Command::Sync { branch },
+            ..
         } = parse(&["air15", "sync", "--branch", "m0/04-x"])
             .unwrap()
             .command
@@ -247,6 +279,7 @@ mod tests {
         assert_eq!(branch.as_deref(), Some("m0/04-x"));
         let Command::Air15 {
             command: Air15Command::Logs { lines },
+            ..
         } = parse(&["air15", "logs"]).unwrap().command
         else {
             panic!("expected logs")
@@ -254,6 +287,7 @@ mod tests {
         assert_eq!(lines, 80);
         let Command::Air15 {
             command: Air15Command::Logs { lines },
+            ..
         } = parse(&["air15", "logs", "--lines", "200"]).unwrap().command
         else {
             panic!("expected logs")
@@ -331,6 +365,7 @@ mod tests {
     fn air15_build_defaults_to_macos_debug() {
         let Command::Air15 {
             command: Air15Command::Build(b),
+            ..
         } = parse(&["air15", "build"]).unwrap().command
         else {
             panic!("expected air15 build")
@@ -340,6 +375,7 @@ mod tests {
 
         let Command::Air15 {
             command: Air15Command::Build(b),
+            ..
         } = parse(&[
             "air15",
             "build",
@@ -360,5 +396,59 @@ mod tests {
         assert_eq!(b.opts.target.as_deref(), Some("xr_3da"));
         assert_eq!(b.opts.jobs, Some(6));
         assert!(b.opts.errors_only);
+    }
+
+    #[test]
+    fn mac_status_leaves_host_to_env_or_air13() {
+        // `None` here: main resolves it via air15::mac_host (env, else air13).
+        let Command::Mac {
+            host,
+            command: Air15Command::Status,
+        } = parse(&["mac", "status"]).unwrap().command
+        else {
+            panic!("expected mac status")
+        };
+        assert_eq!(host, None);
+        assert!(parse(&["mac"]).is_err(), "subcommand required");
+    }
+
+    #[test]
+    fn mac_host_flag_targets_air15() {
+        let Command::Mac {
+            host,
+            command: Air15Command::Build(b),
+        } = parse(&["mac", "--host", "air15", "build"]).unwrap().command
+        else {
+            panic!("expected mac build")
+        };
+        assert_eq!(host.as_deref(), Some("air15"));
+        assert_eq!(b.preset, DEFAULT_AIR15_PRESET);
+
+        let Command::Air15 { host, .. } = parse(&["air15", "--host", "air13", "status"])
+            .unwrap()
+            .command
+        else {
+            panic!("expected air15 status")
+        };
+        assert_eq!(host, "air13", "explicit --host overrides the air15 default");
+    }
+
+    #[test]
+    fn invalid_host_is_a_usage_error() {
+        for args in [
+            ["mac", "--host", "-oProxyCommand=x", "status"],
+            ["mac", "--host=-oProxyCommand=x", "status", "--json"],
+            ["mac", "--host", "../bad", "status"],
+            ["air15", "--host", "../bad", "build"],
+            ["air15", "--host=-p", "status", "--json"],
+            ["mac", "--host", ".hidden", "logs"],
+        ] {
+            let err = parse(&args).unwrap_err();
+            assert_eq!(err.exit_code(), 2, "{args:?}");
+        }
+        let msg = parse(&["mac", "--host", "../bad", "status"])
+            .unwrap_err()
+            .to_string();
+        assert!(msg.contains("invalid host name '../bad'"), "{msg}");
     }
 }
