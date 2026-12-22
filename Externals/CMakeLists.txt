@@ -22,8 +22,12 @@ if (APPLE)
     # never update *value), so gsCore's refcount stays 0 and scInitialize fails
     # with SCResult_CORE_NOT_INITIALIZED. Build our wrapper with real atomics
     # instead of gsPlatformThread.c; the submodule stays untouched.
+    # nonport.c is a legacy wrapper that #includes all common/gsPlatform*.c files
+    # (incl. gsPlatformThread.c) which are already compiled individually; left in,
+    # its stub interlocked ops win at link time over our wrapper.
     set_property(SOURCE
         "${CMAKE_CURRENT_SOURCE_DIR}/GameSpy/src/GameSpy/common/gsPlatformThread.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/GameSpy/src/GameSpy/nonport.c"
         TARGET_DIRECTORY GameSpy-oxr
         PROPERTY HEADER_FILE_ONLY TRUE
     )
