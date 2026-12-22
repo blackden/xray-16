@@ -854,7 +854,27 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
     R_ASSERT2(m_Motions.size(), make_string("section '%s'\nmodel '%s'", current_player_hud_sect.c_str(), N).c_str());
 
     m_Partition = m_Motions[0].motions.partition();
-    m_Partition->load(this, N);
+    {
+        // Partition description `<model>.ltx` next to the model (ini parsing stays out of `core`).
+        string_path fn, fn_full;
+        xr_strcpy(fn, sizeof(fn), N);
+        if (strext(fn))
+            *strext(fn) = 0;
+        xr_strcat(fn, sizeof(fn), ".ltx");
+        FS.update_path(fn_full, "$game_meshes$", fn);
+
+        CInifile ini(fn_full, TRUE, TRUE, FALSE);
+        if (!ini.sections().empty())
+        {
+            m_Partition->load([this](pcstr bone) { return LL_BoneID(bone); },
+                              [&ini](pcstr section, const CPartition::SectionVisitor& visit)
+                              {
+                                  const CInifile::Sect& S = ini.r_section(section);
+                                  for (const CInifile::Item& I : S.Data)
+                                      visit(I.first, I.second);
+                              });
+        }
+    }
 
     // initialize motions
     for (auto& m_it : m_Motions)

@@ -28,6 +28,7 @@ target_link_libraries(xrMaterialSystem
     PUBLIC
     xrMiscMath
     xrCore
+    xrVfs
 )
 
 target_compile_features(xrMaterialSystem PUBLIC cxx_std_20)

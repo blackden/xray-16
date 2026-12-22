@@ -27,6 +27,7 @@ target_include_directories(xr_3da
 target_link_libraries(xr_3da
     PRIVATE
     xrCore
+    xrVfs
     xrAPI
     xrEngine
     xrRender_GL

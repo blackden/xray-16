@@ -7,8 +7,8 @@ See [`_template.md`](./_template.md) for the required structure and [`WORKFLOW.m
 ## Target Module Index
 
 ### Layer 0 — Foundation (zero upward dependencies)
-- `core` (`src/core/`) — memory, strings/CP1251–UTF-8, logging & rotation, `.ltx` config *(planned M2.2)*
-- `vfs` (`src/vfs/`) — `LocatorAPI`, versioned `.db` archives, `GameDataResolver` *(planned M2.2)*
+- [`core`](./core.md) (`src/core/`) — memory, strings/CP1251–UTF-8, logging & rotation *(isolated M2.2)*
+- [`vfs`](./vfs.md) (`src/vfs/`) — `LocatorAPI`, `.db` archives, `.ltx` config, `GameDataResolver` *(isolated M2.2)*
 - `math` (`src/math/`) — vector/matrix math, `sse2neon` / SSE *(planned M2.1)*
 - [`cdb`](./cdb.md) (`src/cdb/`) — OPCODE spatial queries & raycasts *(isolated M2.1)*
 - `materials` (`src/materials/`) — `gamemtl.xr` data reader *(planned M2.1)*

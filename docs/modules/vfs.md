@@ -1,0 +1,71 @@
+# Module: vfs (Layer L0)
+
+## Purpose
+Virtual file system: path aliases from `fsgame.ltx` (`CLocatorAPI`, global `FS`),
+`.db` archive mounting, OS-backed streams, LTX ini (`CInifile`), XML, editor file
+helpers (`EFS_Utils`, `EFS`). Decides where game data lives (`GameDataResolver`)
+and saves console config safely (`ConfigSave`). CMake `STATIC` target `xrVfs`
+(`src/vfs/`); plugs into `core` through `core::VfsHooks`.
+
+## Allowed Dependencies
+- Lower layers: L0 `core` (`PUBLIC xrCore`), L0 `math` (`PUBLIC xrMiscMath`).
+- External libraries: `LZO` (`PRIVATE`), `SDL2` via `xrCore`
+  (`SDL_GetPrefPath`, `TODO(M2.4 #26)`).
+- Forbidden: `xrAPI`/`GEnv`, L1–L4 headers, `Externals/imgui`,
+  `${XRAY_SOURCE_DIR}/src` root includes.
+
+## Public Contract (`include/vfs/`, umbrella `vfs/vfs.h`)
+- `vfs.h`: `xray::vfs::RegisterCoreHooks()` — fills `core::VfsHooks`; call once
+  before `Core.Initialize`.
+- `LocatorAPI.h`: `CLocatorAPI` / `FS` — `_initialize(flags, target, fs_name)`,
+  `r_open`/`w_open`, `exist`, `update_path`, `get_path`, `rescan_path`, archives.
+- `GameDataResolver.hpp`: `GameDataQuery` → `ResolveGameData()` →
+  `GameDataPaths {fsgame_ltx, game_root, shader_overlay_dir, appdata_root, source}`.
+  Pure: environment comes in via the query (`exists` probe injected).
+  `fsgame.ltx` precedence:
+  1. `-fsltx <path>` (no probe; a miss is reported by `setup_fs_ltx`);
+  2. `$OPENXRAY_FSGAME_LTX`;
+  3. `<cwd>/fsgame.ltx`;
+  4. `<dir of X.app>/STALKER-CoP/fsgame.ltx` (exe in `X.app/Contents/MacOS`);
+  5. `<home>/Games/STALKER-CoP/fsgame.ltx`;
+  6. `/Applications/STALKER-CoP/…`, then `<home>/Applications/STALKER-CoP/…`;
+  7. `<SDL pref dir>/fsgame.ltx` — legacy fallback: `chdir`, symlinks to
+     `<datarootdir>/openxray/{fsgame.ltx,gamedata/shaders/gl}`.
+  Shader overlay: first of `X.app/Contents/Resources/gamedata`,
+  `<exe_dir>/gamedata`, `<cwd>/res/gamedata`, `<datarootdir>/openxray/gamedata`
+  that contains `shaders/gl`.
+- `ConfigSave.hpp` (#47): `ResolveConfigSavePath(args, default, out)` — trims,
+  falls back to the default, forces `.ltx` on the last path component, returns
+  false for empty/whitespace/extension-only names (never `.ltx`);
+  `AtomicWriteFile(path, data, size)` — `<path>.tmp` + fflush + fsync + rename,
+  `.tmp` removed on failure. Used by `cfg_save` (`xrEngine/xr_ioc_cmd.cpp`).
+- `xr_ini.h` (`CInifile`), `FileSystem.h` (`EFS_Utils`), `FS_internal.h`
+  (`CFileWriter`, `VerifyPath`), `stream_reader.h`, `XML/*`.
+- `include/xrCore/*.h`: legacy forwarders to `vfs/*` (transitional).
+
+## Invariants & Ownership
+- `$fs_root$` = directory of the resolved `fsgame.ltx` (realpath), or the CWD
+  for a bare file name; the resolution source is logged (`* FS: fsgame.ltx source #N`).
+- Shader overlay (`mount_shader_overlay`) re-roots `$game_shaders$` only when
+  fsgame.ltx keeps it under `$game_data$` and `$game_shaders$/gl` does not exist
+  yet — `-fsltx` golden runs with a symlinked `gamedata/` keep their shaders.
+- `-overlaypath <dir>` (`apply_overlay_path`): moves `$logs$` and
+  `$app_data_root$`, then rebases every alias whose `m_Root` starts with the old
+  `$app_data_root$` path (`$game_saves$`, `$screenshots$`, `$downloads$`, …).
+- `FS_Path` keeps paths in backslash form internally; convert with
+  `convert_path_separators` before any libc call.
+- Files written outside `CLocatorAPI` (atomic `cfg_save`) are re-indexed with
+  `FS.rescan_path(dir, false)`.
+- `FS`/`EFS` are created by the `init_fs` hook and destroyed by `destroy_fs` on
+  the last `Core` reference. Not thread-safe for path mutation; reads are.
+- Build hygiene: `cxx_std_20` (`PUBLIC`), `-Wall -Wextra -Werror` (`PRIVATE`).
+
+## Verification
+- Build: `xr-dev build linux-headless-debug --target xrVfs --jobs 2 --errors-only`
+- Graph: `xr-dev graph vfs` → `cmake_links: xrCore, xrMiscMath`,
+  `forbidden_includes_total: 0`, `has_root_src_include: false`, no singletons.
+- Unit tests: none in CTest yet; planned `ctest -R vfs`: `ResolveGameData`
+  precedence table (fake `exists`), overlay order, `ResolveConfigSavePath`
+  edge cases, `AtomicWriteFile` (replace, missing dir, no `.tmp` left).
+- Live oracle: `-fsltx` golden verify; `cfg_save` with empty name logs
+  `! Cannot store config file: empty config file name` and keeps `user.ltx`.

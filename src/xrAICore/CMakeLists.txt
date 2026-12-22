@@ -293,6 +293,7 @@ target_include_directories(xrAICore
 target_link_libraries(xrAICore
     PRIVATE
     xrCore
+    xrVfs
     xrEngine
     xrMiscMath
     xrAPI

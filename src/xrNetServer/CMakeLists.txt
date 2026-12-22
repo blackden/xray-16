@@ -23,6 +23,7 @@ target_include_directories(xrNetServer
 target_link_libraries(xrNetServer
     PRIVATE
     xrCore
+    xrVfs
 )
 
 set_target_properties(xrNetServer PROPERTIES

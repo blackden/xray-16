@@ -409,6 +409,7 @@ target_link_libraries(xrPhysics
     xrODE
     PRIVATE
     xrCore
+    xrVfs
     xrEngine
     xrMaterialSystem
     xrMiscMath

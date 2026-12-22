@@ -136,6 +136,7 @@ target_link_libraries(xrUICore
     xrMiscMath
     xrImGui
     xrCore
+    xrVfs
     xrSound
 )
 

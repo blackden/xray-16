@@ -11,6 +11,11 @@ target_include_directories(xrAPI
     "${XRAY_SOURCE_DIR}/src"
 )
 
+target_link_libraries(xrAPI
+    PRIVATE
+    xrCore
+)
+
 set_target_properties(xrAPI PROPERTIES
     PREFIX ""
 )
