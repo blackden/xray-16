@@ -132,8 +132,11 @@ struct dxGeomUserData
     //	};
 };
 
-IC dxGeomUserData* dGeomGetUserData(dxGeom* geom) { return (dxGeomUserData*)dGeomGetData(geom); }
-// XRPHYSICS_API dxGeomUserData* PHGeomGetUserData( dxGeom* geom );
+IC dxGeomUserData* dGeomGetUserData(dxGeom* geom)
+{
+    return (dxGeomUserData*)dGeomGetData(geom);
+}
+// dxGeomUserData* PHGeomGetUserData( dxGeom* geom );
 
 IC dGeomID retrieveGeom(dGeomID geom)
 {
@@ -142,7 +145,7 @@ IC dGeomID retrieveGeom(dGeomID geom)
     else
         return geom;
 }
-XRPHYSICS_API dxGeomUserData* PHRetrieveGeomUserData(dGeomID geom);
+dxGeomUserData* PHRetrieveGeomUserData(dGeomID geom);
 IC dxGeomUserData* retrieveGeomUserData(dGeomID geom)
 {
     return dGeomGetUserData(retrieveGeom(geom));
@@ -152,7 +155,7 @@ IC dxGeomUserData* retrieveGeomUserData(dGeomID geom)
     //	return dGeomGetUserData(geom);
 }
 
-XRPHYSICS_API void get_user_data(dxGeomUserData*& gd1, dxGeomUserData*& gd2, bool bo1, const dContactGeom& geom);
+void get_user_data(dxGeomUserData*& gd1, dxGeomUserData*& gd2, bool bo1, const dContactGeom& geom);
 
 IC IPhysicsShellHolder* retrieveRefObject(dGeomID geom)
 {
@@ -210,8 +213,14 @@ IC void dGeomDestroyUserData(dxGeom* geom)
     dGeomSetData(geom, 0);
 }
 
-IC void dGeomUserDataSetCallbackData(dxGeom* geom, void* cd) { (dGeomGetUserData(geom))->callback_data = cd; }
-IC void dGeomUserDataSetPhObject(dxGeom* geom, CPHObject* phObject) { (dGeomGetUserData(geom))->ph_object = phObject; }
+IC void dGeomUserDataSetCallbackData(dxGeom* geom, void* cd)
+{
+    (dGeomGetUserData(geom))->callback_data = cd;
+}
+IC void dGeomUserDataSetPhObject(dxGeom* geom, CPHObject* phObject)
+{
+    (dGeomGetUserData(geom))->ph_object = phObject;
+}
 IC void dGeomUserDataSetPhysicsRefObject(dxGeom* geom, IPhysicsShellHolder* phRefObject)
 {
     (dGeomGetUserData(geom))->ph_ref_object = phRefObject;
@@ -244,10 +253,16 @@ IC void dGeomUserDataRemoveObjectContactCallback(dxGeom* geom, ObjectContactCall
     CObjectContactCallback::RemoveCallback((dGeomGetUserData(geom))->object_callbacks, (obj_callback));
 }
 
-// XRPHYSICS_API bool dGeomUserDataHasCallback(dxGeom* geom,ObjectContactCallbackFun	*obj_callback);
+// bool dGeomUserDataHasCallback(dxGeom* geom,ObjectContactCallbackFun	*obj_callback);
 
-IC void dGeomUserDataSetElementPosition(dxGeom* geom, u16 e_pos) { (dGeomGetUserData(geom))->element_position = e_pos; }
-IC void dGeomUserDataSetBoneId(dxGeom* geom, u16 bone_id) { (dGeomGetUserData(geom))->bone_id = bone_id; }
+IC void dGeomUserDataSetElementPosition(dxGeom* geom, u16 e_pos)
+{
+    (dGeomGetUserData(geom))->element_position = e_pos;
+}
+IC void dGeomUserDataSetBoneId(dxGeom* geom, u16 bone_id)
+{
+    (dGeomGetUserData(geom))->bone_id = bone_id;
+}
 IC void dGeomUserDataResetLastPos(dxGeom* geom)
 {
     (dGeomGetUserData(geom))->last_pos[0] = -dInfinity;
@@ -270,5 +285,5 @@ IC void dGeomUserDataClearCashedTries(dxGeom* geom)
     P->last_aabb_size.set(0.f, 0.f, 0.f);
 }
 #ifdef DEBUG
-XRPHYSICS_API bool IsCyliderContact(const dContact& c);
+bool IsCyliderContact(const dContact& c);
 #endif

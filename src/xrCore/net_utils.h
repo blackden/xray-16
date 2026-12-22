@@ -13,12 +13,11 @@ template <class T> struct _vector4;
 typedef _vector4<float> Fvector4;
 class shared_str;
 
-
 #pragma pack(push, 1)
 
 const u32 NET_PacketSizeLimit = 16 * 1024;
 
-struct XRCORE_API IIniFileStream
+struct IIniFileStream
 {
     virtual void __stdcall move_begin() = 0;
 
@@ -53,22 +52,20 @@ struct XRCORE_API IIniFileStream
     virtual void __stdcall skip_stringZ() = 0;
 };
 
-#define INI_W(what_to_do)      \
-    \
-if(inistream)                  \
-    \
-{                       \
-        inistream->what_to_do; \
-    \
-}
+#define INI_W(what_to_do)                                                                                              \
+                                                                                                                       \
+    if (inistream)                                                                                                     \
+                                                                                                                       \
+    {                                                                                                                  \
+        inistream->what_to_do;                                                                                         \
+    }
 
-#define INI_ASSERT(what_to_do)                              \
-    \
-{                                                    \
-        \
-if(inistream) R_ASSERT3(0, #what_to_do, "not implemented"); \
-    \
-}
+#define INI_ASSERT(what_to_do)                                                                                         \
+                                                                                                                       \
+    {                                                                                                                  \
+        if (inistream)                                                                                                 \
+            R_ASSERT3(0, #what_to_do, "not implemented");                                                              \
+    }
 
 struct NET_Buffer
 {
@@ -76,7 +73,7 @@ struct NET_Buffer
     u32 count;
 };
 
-class XRCORE_API NET_Packet
+class NET_Packet
 {
 public:
     IIniFileStream* inistream{};
@@ -90,7 +87,7 @@ public:
     NET_Buffer B{};
     u32 r_pos{};
     u32 timeReceive{};
-    bool w_allow{ true };
+    bool w_allow{true};
 
 public:
     // writing - main
@@ -111,7 +108,7 @@ public:
         W_guard(bool* b) noexcept : guarded(b) { *b = true; }
         ~W_guard() { *guarded = false; }
     };
-	void w(const void* p, u32 count);
+    void w(const void* p, u32 count);
     void w_seek(u32 pos, const void* p, u32 count);
     IC u32 w_tell() { return B.count; }
     // writing - utilities
@@ -200,10 +197,10 @@ public:
     void w_clientID(ClientID& C) { w_u32(C.value()); }
 
     void w_chunk_open8(u32& position);
-	void w_chunk_close8(u32 position);
+    void w_chunk_close8(u32 position);
 
-	void w_chunk_open16(u32& position);
-	void w_chunk_close16(u32 position);
+    void w_chunk_open16(u32& position);
+    void w_chunk_close16(u32 position);
 
     // reading
     void read_start();
@@ -259,11 +256,7 @@ public:
 
     void r_stringZ_s(pstr string, u32 size);
 
-    template <u32 size>
-    inline void r_stringZ_s(char (&string)[size])
-    {
-        r_stringZ_s(string, size);
-    }
+    template <u32 size> inline void r_stringZ_s(char (&string)[size]) { r_stringZ_s(string, size); }
 
     void r_matrix(Fmatrix& M);
     void r_clientID(ClientID& C);

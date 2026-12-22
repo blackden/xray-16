@@ -8,7 +8,7 @@
 #include "FS_impl.h"
 #include <SDL.h>
 
-XRCORE_API str_container* g_pStringContainer = nullptr;
+str_container* g_pStringContainer = nullptr;
 
 #if 1
 
@@ -82,9 +82,9 @@ struct str_container_impl
                 const auto crc = crc32(value->value, value->dwLength);
                 string32 crc_str;
                 R_ASSERT3(crc == value->dwCRC, "CorePanic: read-only memory corruption (shared_strings)",
-                    xr_itoa(value->dwCRC, crc_str, 16));
+                          xr_itoa(value->dwCRC, crc_str, 16));
                 R_ASSERT3(value->dwLength == xr_strlen(value->value),
-                    "CorePanic: read-only memory corruption (shared_strings, internal structures)", value->value);
+                          "CorePanic: read-only memory corruption (shared_strings, internal structures)", value->value);
                 value = value->next;
             }
         }
@@ -99,7 +99,7 @@ struct str_container_impl
             while (value)
             {
                 fprintf(f, "ref[%4u]-len[%3u]-crc[%8X] : %s\n", value->dwReference, value->dwLength, value->dwCRC,
-                    value->value);
+                        value->value);
                 value = value->next;
             }
         }
@@ -114,7 +114,7 @@ struct str_container_impl
             while (value)
             {
                 xr_sprintf(temp, sizeof(temp), "ref[%4u]-len[%3u]-crc[%8X] : %s\n", value->dwReference, value->dwLength,
-                    value->dwCRC, value->value);
+                           value->dwCRC, value->value);
                 f->w_string(temp);
                 value = value->next;
             }
@@ -134,16 +134,18 @@ struct str_container_impl
                 value = value->next;
             }
         }
-        return { bytes, count };
+        return {bytes, count};
     }
 };
 
-str_container::str_container() :
-    impl(xr_new<str_container_impl>())
+str_container::str_container()
+    : impl(xr_new<str_container_impl>())
 #ifdef CONFIG_PROFILE_LOCKS
-    , cs(MUTEX_PROFILE_ID(str_container))
+      ,
+      cs(MUTEX_PROFILE_ID(str_container))
 #endif
-{}
+{
+}
 
 str_value* str_container::dock(pcstr value) const
 {
@@ -177,7 +179,7 @@ str_value* str_container::dock(pcstr value) const
 #ifdef DEBUG
         || is_leaked_string
 #endif // DEBUG
-        )
+    )
     {
         result = static_cast<str_value*>(xr_malloc(sizeof(str_value) + s_len_with_zero));
 
@@ -237,7 +239,7 @@ std::pair<size_t, size_t> str_container::stat_economy() const
     impl->cs.Enter();
     const auto [bytes, count] = impl->stat_economy();
     impl->cs.Leave();
-    return { bytes, count };
+    return {bytes, count};
 }
 
 str_container::~str_container()
@@ -257,12 +259,14 @@ struct str_container_impl
     cdb container;
 };
 
-str_container::str_container() :
-    impl(xr_new<str_container_impl>())
+str_container::str_container()
+    : impl(xr_new<str_container_impl>())
 #ifdef CONFIG_PROFILE_LOCKS
-    , cs(MUTEX_PROFILE_ID(str_container))
+      ,
+      cs(MUTEX_PROFILE_ID(str_container))
 #endif
-{}
+{
+}
 
 str_value* str_container::dock(str_c value)
 {
@@ -271,16 +275,16 @@ str_value* str_container::dock(str_c value)
 
     impl->cs.Enter();
 
-// ++impl->num_docs;
-// if ( impl->num_docs == 10000000 )
-// {
-// Msg("shared_strings");
-// g_find_chunk_counter.flush();
-// }
-//
-// //#ifdef FIND_CHUNK_BENCHMARK_ENABLE
-// find_chunk_auto_timer timer;
-// //#endif // FIND_CHUNK_BENCHMARK_ENABLE
+    // ++impl->num_docs;
+    // if ( impl->num_docs == 10000000 )
+    // {
+    // Msg("shared_strings");
+    // g_find_chunk_counter.flush();
+    // }
+    //
+    // //#ifdef FIND_CHUNK_BENCHMARK_ENABLE
+    // find_chunk_auto_timer timer;
+    // //#endif // FIND_CHUNK_BENCHMARK_ENABLE
 
     str_value* result = 0;
 
@@ -324,10 +328,10 @@ str_value* str_container::dock(str_c value)
 
         result = (str_value*)xr_malloc(sizeof(str_value) + s_len_with_zero
 #ifdef DEBUG_MEMORY_NAME
-            ,
-            "storage: sstring"
+                                       ,
+                                       "storage: sstring"
 #endif // DEBUG_MEMORY_NAME
-            );
+        );
 
         static int num11 = 0;
 
@@ -388,10 +392,10 @@ void str_container::verify()
         str_value* sv = *it;
         u32 crc = crc32(sv->value, sv->dwLength);
         string32 crc_str;
-        R_ASSERT3(crc == sv->dwCRC,
-            "CorePanic: read-only memory corruption (shared_strings)", xr_itoa(sv->dwCRC, crc_str, 16));
+        R_ASSERT3(crc == sv->dwCRC, "CorePanic: read-only memory corruption (shared_strings)",
+                  xr_itoa(sv->dwCRC, crc_str, 16));
         R_ASSERT3(sv->dwLength == xr_strlen(sv->value),
-            "CorePanic: read-only memory corruption (shared_strings, internal structures)", sv->value);
+                  "CorePanic: read-only memory corruption (shared_strings, internal structures)", sv->value);
     }
     impl->cs.Leave();
 }
@@ -403,8 +407,8 @@ void str_container::dump()
     str_container_impl::cdb::iterator end = impl->container.end();
     FILE* F = fopen("d:\\$str_dump$.txt", "w");
     for (; it != end; it++)
-        fprintf(
-            F, "ref[%4d]-len[%3d]-crc[%8X] : %s\n", (*it)->dwReference, (*it)->dwLength, (*it)->dwCRC, (*it)->value);
+        fprintf(F, "ref[%4d]-len[%3d]-crc[%8X] : %s\n", (*it)->dwReference, (*it)->dwLength, (*it)->dwCRC,
+                (*it)->value);
     fclose(F);
     impl->cs.Leave();
 }

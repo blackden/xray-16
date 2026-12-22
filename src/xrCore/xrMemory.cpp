@@ -92,7 +92,7 @@ void xrMemory::_destroy()
     xr_delete(g_pStringContainer);
 }
 
-XRCORE_API void vminfo(size_t* _free, size_t* reserved, size_t* committed)
+void vminfo(size_t* _free, size_t* reserved, size_t* committed)
 {
 #if defined(XR_PLATFORM_LINUX)
     struct sysinfo si;
@@ -103,7 +103,7 @@ XRCORE_API void vminfo(size_t* _free, size_t* reserved, size_t* committed)
 #endif
 }
 
-XRCORE_API void log_vminfo()
+void log_vminfo()
 {
     size_t w_free, w_reserved, w_committed;
     vminfo(&w_free, &w_reserved, &w_committed);
@@ -207,7 +207,7 @@ void xrMemory::mem_free(void* ptr, size_t alignment)
 }
 
 // xr_strdup
-XRCORE_API pstr xr_strdup(pcstr string)
+pstr xr_strdup(pcstr string)
 {
 #ifdef USE_MIMALLOC
     return mi_strdup(string);
@@ -300,12 +300,12 @@ void operator delete[](void* ptr, size_t, std::align_val_t alignment) noexcept
     Memory.mem_free(ptr, static_cast<size_t>(alignment));
 }
 
-XRCORE_API void* xr_malloc(size_t size)
+void* xr_malloc(size_t size)
 {
     return Memory.mem_alloc(size);
 }
 
-XRCORE_API void* xr_realloc(void* ptr, size_t size)
+void* xr_realloc(void* ptr, size_t size)
 {
     return Memory.mem_realloc(ptr, size);
 }

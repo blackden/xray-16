@@ -4,7 +4,6 @@
 #include "xr_input.h"
 #include "GameFont.h"
 #include "PerformanceAlert.hpp"
-#include "xrCore/ModuleLookup.hpp"
 
 #include <SDL.h>
 #ifdef IMGUI_ENABLE_VIEWPORTS

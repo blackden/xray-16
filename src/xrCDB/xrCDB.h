@@ -6,23 +6,13 @@
 #include "xrCore/_vector3d.h"
 #include "xrCommon/xr_vector.h"
 
-#ifdef XRAY_STATIC_BUILD
-#   define XRCDB_API
-#else
-#   ifdef XRCDB_EXPORTS
-#      define XRCDB_API XR_EXPORT
-#   else
-#      define XRCDB_API XR_IMPORT
-#   endif
-#endif
-
 // forward declarations
 class CFrustum;
 namespace Opcode
 {
 class OPCODE_Model;
 class AABBNoLeafNode;
-};
+}; // namespace Opcode
 
 struct Fbox3;
 using Fbox = Fbox3;
@@ -41,16 +31,19 @@ public:
         u32 dummy; // 4b
         struct
         {
-            u32 material : 14; //
+            u32 material : 14;        //
             u32 suppress_shadows : 1; //
-            u32 suppress_wm : 1; //
-            u32 sector : 16; //
+            u32 suppress_wm : 1;      //
+            u32 sector : 16;          //
         };
     };
 
 public:
     [[nodiscard]]
-    auto IDvert(const size_t ID) const { return verts[ID]; }
+    auto IDvert(const size_t ID) const
+    {
+        return verts[ID];
+    }
 };
 
 static_assert(std::is_trivial_v<TRI> && std::is_standard_layout_v<TRI>);
@@ -63,7 +56,7 @@ using deserialize_callback = bool(IReader& reader);
 using remapping_materials_callback = void(TRI* T, u32 Tcnt, xr_map<u16, shared_str>& gameMtls);
 
 // Model definition
-class XRCDB_API MODEL : Noncopyable
+class MODEL : Noncopyable
 {
     friend class COLLIDER;
 
@@ -77,7 +70,7 @@ class XRCDB_API MODEL : Noncopyable
 private:
     Lock* pcs;
     Opcode::OPCODE_Model* tree{};
-    volatile u32 status{ S_INIT }; // 0=ready, 1=init, 2=building
+    volatile u32 status{S_INIT}; // 0=ready, 1=init, 2=building
     u32 model_crc32{};
 
     // tris
@@ -91,18 +84,36 @@ public:
     ~MODEL();
 
     [[nodiscard]]
-    auto get_verts_count() const { return verts_count; }
+    auto get_verts_count() const
+    {
+        return verts_count;
+    }
     [[nodiscard]]
-    auto get_tris_count() const { return tris_count; }
+    auto get_tris_count() const
+    {
+        return tris_count;
+    }
 
     [[nodiscard]]
-    const auto* get_verts() const { return verts; }
+    const auto* get_verts() const
+    {
+        return verts;
+    }
     [[nodiscard]]
-    auto get_verts() { return verts; }
+    auto get_verts()
+    {
+        return verts;
+    }
     [[nodiscard]]
-    const auto* get_tris() const { return tris; }
+    const auto* get_tris() const
+    {
+        return tris;
+    }
     [[nodiscard]]
-    auto get_tris() { return tris; }
+    auto get_tris()
+    {
+        return tris;
+    }
 
     void syncronize() const
     {
@@ -126,7 +137,7 @@ private:
 };
 
 // Collider result
-struct XRCDB_API RESULT
+struct RESULT
 {
     Fvector verts[3];
     union
@@ -134,10 +145,10 @@ struct XRCDB_API RESULT
         u32 dummy; // 4b
         struct
         {
-            u32 material : 14; //
+            u32 material : 14;        //
             u32 suppress_shadows : 1; //
-            u32 suppress_wm : 1; //
-            u32 sector : 16; //
+            u32 suppress_wm : 1;      //
+            u32 sector : 16;          //
         };
     };
     int id;
@@ -155,7 +166,7 @@ enum
 };
 
 // Collider itself
-class XRCDB_API COLLIDER
+class COLLIDER
 {
     // Result management
     xr_vector<RESULT> rd;
@@ -163,12 +174,13 @@ class XRCDB_API COLLIDER
 public:
     ~COLLIDER();
 
-    void ray_query(u32 ray_mode, const MODEL* m_def, const Fvector& r_start, const Fvector& r_dir, float r_range = 10000.f);
+    void ray_query(u32 ray_mode, const MODEL* m_def, const Fvector& r_start, const Fvector& r_dir,
+                   float r_range = 10000.f);
     void box_query(u32 box_mode, const MODEL* m_def, const Fvector& b_center, const Fvector& b_dim);
     void frustum_query(u32 frustum_mode, const MODEL* m_def, const CFrustum& F);
 
     ICF RESULT* r_begin() { return &*rd.begin(); };
-    //ICF RESULT* r_end() { return &*rd.end(); };
+    // ICF RESULT* r_end() { return &*rd.end(); };
     ICF xr_vector<RESULT>* r_get() { return &rd; };
     RESULT& r_add();
     void r_free();
@@ -178,7 +190,7 @@ public:
 };
 
 //
-class XRCDB_API Collector
+class Collector
 {
     xr_vector<Fvector> verts;
     xr_vector<TRI> faces;
@@ -188,26 +200,44 @@ class XRCDB_API Collector
 public:
     void add_face(const Fvector& v0, const Fvector& v1, const Fvector& v2, u16 material, u16 sector);
     void add_face_D(const Fvector& v0, const Fvector& v1, const Fvector& v2, u32 dummy);
-    void add_face_packed(
-        const Fvector& v0, const Fvector& v1, const Fvector& v2, u16 material, u16 sector, float eps = EPS);
+    void add_face_packed(const Fvector& v0, const Fvector& v1, const Fvector& v2, u16 material, u16 sector,
+                         float eps = EPS);
     void add_face_packed_D(const Fvector& v0, const Fvector& v1, const Fvector& v2, u32 dummy, float eps = EPS);
     void remove_duplicate_T();
     void calc_adjacency(xr_vector<u32>& dest) const;
 
     [[nodiscard]]
-    auto getVS() const { return verts.size(); }
+    auto getVS() const
+    {
+        return verts.size();
+    }
     [[nodiscard]]
-    auto getTS() const { return faces.size(); }
+    auto getTS() const
+    {
+        return faces.size();
+    }
 
     [[nodiscard]]
-    auto getV() const { return &verts.front(); }
+    auto getV() const
+    {
+        return &verts.front();
+    }
     [[nodiscard]]
-    auto getT() const { return &faces.front(); }
+    auto getT() const
+    {
+        return &faces.front();
+    }
 
     [[nodiscard]]
-    auto getV() { return &verts.front(); }
+    auto getV()
+    {
+        return &verts.front();
+    }
     [[nodiscard]]
-    auto getT() { return &faces.front(); }
+    auto getT()
+    {
+        return &faces.front();
+    }
 
     void clear()
     {
@@ -219,7 +249,7 @@ public:
 #pragma warning(push)
 #pragma warning(disable : 4275)
 const u32 clpMX = 24, clpMY = 16, clpMZ = 24;
-class XRCDB_API CollectorPacked : public Noncopyable
+class CollectorPacked : public Noncopyable
 {
     xr_vector<Fvector> verts;
     xr_vector<TRI> faces;
@@ -242,32 +272,62 @@ public:
     void add_face_D(const Fvector& v0, const Fvector& v1, const Fvector& v2, u32 dummy, u32 flags);
 
     [[nodiscard]]
-    auto getVS() const { return verts.size(); }
+    auto getVS() const
+    {
+        return verts.size();
+    }
     [[nodiscard]]
-    auto getTS() const { return faces.size(); }
+    auto getTS() const
+    {
+        return faces.size();
+    }
 
     [[nodiscard]]
-    auto& getV_Vec() const { return verts; }
+    auto& getV_Vec() const
+    {
+        return verts;
+    }
     [[nodiscard]]
-    auto& getV_Vec() { return verts; }
+    auto& getV_Vec()
+    {
+        return verts;
+    }
 
     [[nodiscard]]
-    auto getV() const { return &verts.front(); }
+    auto getV() const
+    {
+        return &verts.front();
+    }
     [[nodiscard]]
-    auto getT() const { return &faces.front(); }
+    auto getT() const
+    {
+        return &faces.front();
+    }
 
     [[nodiscard]]
-    auto getV() { return &verts.front(); }
+    auto getV()
+    {
+        return &verts.front();
+    }
     [[nodiscard]]
-    auto getT() { return &faces.front(); }
+    auto getT()
+    {
+        return &faces.front();
+    }
 
     [[nodiscard]]
-    auto getfFlags(size_t index) const { return flags[index]; }
+    auto getfFlags(size_t index) const
+    {
+        return flags[index];
+    }
     [[nodiscard]]
-    auto& getT(size_t index) { return faces[index]; }
+    auto& getT(size_t index)
+    {
+        return faces[index];
+    }
 
     void clear();
 };
 #pragma warning(pop)
-}
+} // namespace CDB
 #pragma pack(pop)

@@ -14,7 +14,7 @@ namespace xray::render::RENDER_NAMESPACE
 // Atomic resources
 //////////////////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////////////////
-struct ECORE_API SVS : public xr_resource_named
+struct SVS : public xr_resource_named
 {
 #if defined(USE_OGL)
     GLuint sh;
@@ -28,7 +28,7 @@ struct ECORE_API SVS : public xr_resource_named
 typedef resptr_core<SVS, resptr_base<SVS>> ref_vs;
 
 //////////////////////////////////////////////////////////////////////////
-struct ECORE_API SPS : public xr_resource_named
+struct SPS : public xr_resource_named
 {
 #if defined(USE_OGL)
     GLuint sh;
@@ -41,7 +41,7 @@ struct ECORE_API SPS : public xr_resource_named
 typedef resptr_core<SPS, resptr_base<SPS>> ref_ps;
 
 //////////////////////////////////////////////////////////////////////////
-struct ECORE_API SGS : public xr_resource_named
+struct SGS : public xr_resource_named
 {
 #if defined(USE_OGL)
     GLuint sh;
@@ -53,7 +53,7 @@ struct ECORE_API SGS : public xr_resource_named
 };
 typedef resptr_core<SGS, resptr_base<SGS>> ref_gs;
 
-struct ECORE_API SHS : public xr_resource_named
+struct SHS : public xr_resource_named
 {
 #if defined(USE_OGL)
     GLuint sh;
@@ -65,7 +65,7 @@ struct ECORE_API SHS : public xr_resource_named
 };
 typedef resptr_core<SHS, resptr_base<SHS>> ref_hs;
 
-struct ECORE_API SDS : public xr_resource_named
+struct SDS : public xr_resource_named
 {
 #if defined(USE_OGL)
     GLuint sh;
@@ -77,7 +77,7 @@ struct ECORE_API SDS : public xr_resource_named
 };
 typedef resptr_core<SDS, resptr_base<SDS>> ref_ds;
 
-struct ECORE_API SCS : public xr_resource_named
+struct SCS : public xr_resource_named
 {
 #if defined(USE_OGL)
     GLuint sh;
@@ -90,7 +90,7 @@ struct ECORE_API SCS : public xr_resource_named
 typedef resptr_core<SCS, resptr_base<SCS>> ref_cs;
 
 #if defined(USE_OGL)
-struct ECORE_API SPP : public xr_resource_named
+struct SPP : public xr_resource_named
 {
     // Program pipeline object
     // or shader program if ARB_separate_shader_objects is unavailabe
@@ -105,7 +105,7 @@ typedef resptr_core<SPP, resptr_base<SPP>> ref_pp;
 #endif // USE_OGL
 
 //////////////////////////////////////////////////////////////////////////
-struct ECORE_API SState : public xr_resource_flagged
+struct SState : public xr_resource_flagged
 {
     ID3DState* state;
     SimulatorStates state_code;
@@ -115,7 +115,7 @@ struct ECORE_API SState : public xr_resource_flagged
 typedef resptr_core<SState, resptr_base<SState>> ref_state;
 
 //////////////////////////////////////////////////////////////////////////
-struct ECORE_API SDeclaration : public xr_resource_flagged
+struct SDeclaration : public xr_resource_flagged
 {
 #if defined(USE_OGL)
     GLuint dcl;

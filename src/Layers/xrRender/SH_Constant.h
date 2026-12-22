@@ -7,7 +7,7 @@ class IWriter;
 
 namespace xray::render::RENDER_NAMESPACE
 {
-class ECORE_API CConstant : public xr_resource_named
+class CConstant : public xr_resource_named
 {
 public:
     enum
@@ -17,11 +17,11 @@ public:
     };
 
 public:
-    Fcolor const_float{ 0.0f, 0.0f, 0.0f, 0.0f };
-    u32 const_dword{ 0 };
+    Fcolor const_float{0.0f, 0.0f, 0.0f, 0.0f};
+    u32 const_dword{0};
 
-    u32 dwFrame{ 0 };
-    u32 dwMode{ 0 };
+    u32 dwFrame{0};
+    u32 dwMode{0};
     WaveForm R;
     WaveForm G;
     WaveForm B;

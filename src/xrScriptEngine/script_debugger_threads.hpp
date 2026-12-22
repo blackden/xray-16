@@ -6,7 +6,7 @@
 class CScriptProcess;
 class CScriptDebugger;
 
-class XRSCRIPTENGINE_API CDbgScriptThreads
+class CDbgScriptThreads
 {
 private:
     CScriptEngine* scriptEngine;
@@ -20,7 +20,7 @@ public:
         this->scriptEngine = scriptEngine;
         m_debugger = debugger;
     }
-    ~CDbgScriptThreads(){};
+    ~CDbgScriptThreads() {};
     u32 FillFrom(CScriptProcess*);
     u32 Fill();
     lua_State* FindScript(int nthreadID);

@@ -56,16 +56,16 @@ using BONE_P_MAP = xr_map<u16, physicsBone>;
 using BONE_P_PAIR_CIT = const BONE_P_MAP::iterator;
 // ABSTRACT:
 class CPhysicsBase;
-extern XRPHYSICS_API void get_box(const CPhysicsBase* shell, const Fmatrix& form, Fvector& sz, Fvector& c);
+extern void get_box(const CPhysicsBase* shell, const Fmatrix& form, Fvector& sz, Fvector& c);
 
-class XRPHYSICS_API CPhysicsBase
+class CPhysicsBase
 {
 public:
     Fmatrix mXFORM; // In parent space
 public:
     virtual void Activate(const Fmatrix& m0, float dt01, const Fmatrix& m2, bool disable = false) = 0;
-    virtual void Activate(
-        const Fmatrix& transform, const Fvector& lin_vel, const Fvector& ang_vel, bool disable = false) = 0;
+    virtual void Activate(const Fmatrix& transform, const Fvector& lin_vel, const Fvector& ang_vel,
+                          bool disable = false) = 0;
     virtual void Activate(bool disable = false, bool not_set_bone_callbacks = false) = 0;
     virtual void Activate(const Fmatrix& form, bool disable = false) = 0;
     virtual const Fmatrix& XFORM() const { return mXFORM; }
@@ -130,12 +130,12 @@ public:
     virtual void dbg_draw_force(float scale, u32 color) = 0;
     virtual void dbg_draw_geometry(float scale, u32 color, Flags32 flags = Flags32().assign(0)) const = 0;
 #endif
-    virtual ~CPhysicsBase(){};
+    virtual ~CPhysicsBase() {};
 };
 
 // ABSTRACT:
 // Element is fully Rigid and consists of one or more forms, such as sphere, box, cylinder, etc.
-class XRPHYSICS_API CPhysicsElement : public CPhysicsBase, public IPhysicsElement
+class CPhysicsElement : public CPhysicsBase, public IPhysicsElement
 {
 public:
     u16 m_SelfID;
@@ -157,7 +157,7 @@ public:
 #endif
     virtual bool has_geoms() = 0;
     virtual void add_Mass(const SBoneShape& shape, const Fmatrix& offset, const Fvector& mass_center, float mass,
-        CPHFracture* fracture = NULL) = 0;
+                          CPHFracture* fracture = NULL) = 0;
     virtual void set_ParentElement(CPhysicsElement* p) = 0;
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     virtual void set_BoxMass(const Fobb& box, float mass) = 0;
@@ -194,47 +194,46 @@ public:
     // 0;
     virtual void GetPointVel(Fvector& res_vel, const Fvector& point) const = 0;
     //	virtual			void						get_LinearVel							( Fvector& velocity )
-    //const
+    // const
     //{ get_LinearVel( velocity ); }
     //	virtual			void						get_AngularVel							( Fvector& velocity )
-    //const
+    // const
     //{ get_AngularVel( velocity ); }
     virtual void get_Box(Fvector& sz, Fvector& c) const { return CPhysicsBase::get_Box(sz, c); }
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    virtual ~CPhysicsElement(){};
+    virtual ~CPhysicsElement() {};
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
-XRPHYSICS_API float NonElasticCollisionEnergy(
-    CPhysicsElement* e1, CPhysicsElement* e2, const Fvector& norm); // norm - from 2 to 1
+float NonElasticCollisionEnergy(CPhysicsElement* e1, CPhysicsElement* e2, const Fvector& norm); // norm - from 2 to 1
 
 // ABSTRACT:
 // Joint between two elements
 
-class XRPHYSICS_API CPhysicsJoint
+class CPhysicsJoint
 {
 public:
     bool bActive;
     enum eVs
-    { // coordinate system
-        vs_first, // in first local
+    {              // coordinate system
+        vs_first,  // in first local
         vs_second, // in second local
-        vs_global // in global
+        vs_global  // in global
     };
     enum enumType
-    { // joint type
-        ball, // ball-socket
-        hinge, // standart hinge 1 - axis
-        hinge2, // for car wheels 2-axes
+    {                 // joint type
+        ball,         // ball-socket
+        hinge,        // standart hinge 1 - axis
+        hinge2,       // for car wheels 2-axes
         full_control, // 3 - axes control (eiler - angles)
         slider
     };
     //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     enumType eType; // type of the joint
 public:
-    virtual ~CPhysicsJoint(){};
+    virtual ~CPhysicsJoint() {};
     virtual u16 BoneID() = 0;
     virtual void SetBoneID(u16 bone_id) = 0;
     virtual CPhysicsElement* PFirst_element() = 0;
@@ -300,7 +299,7 @@ private:
 class CPHIsland;
 class CPhysicsShellAnimator;
 
-class XRPHYSICS_API CPhysicsShell : public CPhysicsBase, public IPhysicsShell
+class CPhysicsShell : public CPhysicsBase, public IPhysicsShell
 {
 protected:
     IKinematics* m_pKinematics;
@@ -315,7 +314,8 @@ public:
     virtual const Fmatrix& XFORM() const { return CPhysicsBase::XFORM(); }
     virtual const IPhysicsElement& Element(u16 index) const { return *get_ElementByStoreOrder(index); };
     virtual void GetGlobalTransformDynamic(Fmatrix* m) = 0;
-    // virtual			u16							get_ElementsNumber							( )																const
+    // virtual			u16							get_ElementsNumber							( )
+    // const
     // =
     // 0;
 
@@ -355,8 +355,8 @@ public:
     virtual bool IsBreakingBlocked() = 0;
     virtual void applyImpulseTrace(const Fvector& pos, const Fvector& dir, float val) = 0;
     virtual void applyImpulseTrace(const Fvector& pos, const Fvector& dir, float val, const u16 id) = 0;
-    virtual void applyHit(
-        const Fvector& pos, const Fvector& dir, float val, const u16 id, ALife::EHitType hit_type) = 0;
+    virtual void applyHit(const Fvector& pos, const Fvector& dir, float val, const u16 id,
+                          ALife::EHitType hit_type) = 0;
     virtual BoneCallbackFun* GetBonesCallback() = 0;
     virtual BoneCallbackFun* GetStaticObjectBonesCallback() = 0;
     virtual void Update() = 0;
@@ -401,7 +401,7 @@ public:
     virtual void preBuild_FromKinematics(IKinematics* K, BONE_P_MAP* p_geting_map = NULL) = 0;
     virtual void Build(bool disable = false) = 0;
     virtual void ActivatingBonePoses(IKinematics& K) = 0;
-    virtual void SetMaxAABBRadius(float size){};
+    virtual void SetMaxAABBRadius(float size) {};
 
     virtual void AddTracedGeom(u16 element = 0, u16 geom = 0) = 0;
     virtual void SetAllGeomTraced() = 0;
@@ -431,30 +431,27 @@ private:
 
 struct dContact;
 struct SGameMtl;
-XRPHYSICS_API void StaticEnvironmentCB(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
+void StaticEnvironmentCB(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
 
 // Implementation creator
-XRPHYSICS_API CPhysicsJoint* P_create_Joint(
-    CPhysicsJoint::enumType type, CPhysicsElement* first, CPhysicsElement* second);
-XRPHYSICS_API CPhysicsElement* P_create_Element();
-XRPHYSICS_API CPhysicsShell* P_create_Shell();
-XRPHYSICS_API CPhysicsShell* P_create_splited_Shell();
-XRPHYSICS_API CPhysicsShell* P_build_Shell(IPhysicsShellHolder* obj, bool not_active_state, LPCSTR fixed_bones);
-XRPHYSICS_API CPhysicsShell* P_build_Shell(IPhysicsShellHolder* obj, bool not_active_state, xr_vector<u16>& fixed_bones);
-XRPHYSICS_API CPhysicsShell* P_build_Shell(
-    IPhysicsShellHolder* obj, bool not_active_state, BONE_P_MAP* bone_map, LPCSTR fixed_bones);
+CPhysicsJoint* P_create_Joint(CPhysicsJoint::enumType type, CPhysicsElement* first, CPhysicsElement* second);
+CPhysicsElement* P_create_Element();
+CPhysicsShell* P_create_Shell();
+CPhysicsShell* P_create_splited_Shell();
+CPhysicsShell* P_build_Shell(IPhysicsShellHolder* obj, bool not_active_state, LPCSTR fixed_bones);
+CPhysicsShell* P_build_Shell(IPhysicsShellHolder* obj, bool not_active_state, xr_vector<u16>& fixed_bones);
+CPhysicsShell* P_build_Shell(IPhysicsShellHolder* obj, bool not_active_state, BONE_P_MAP* bone_map, LPCSTR fixed_bones);
 
-extern "C" XRPHYSICS_API CPhysicsShell* P_build_Shell(
-    IPhysicsShellHolder* obj, bool not_active_state, BONE_P_MAP* bone_map = 0, bool not_set_bone_callbacks = false);
+extern "C" CPhysicsShell* P_build_Shell(IPhysicsShellHolder* obj, bool not_active_state, BONE_P_MAP* bone_map = 0,
+                                        bool not_set_bone_callbacks = false);
 
-XRPHYSICS_API CPhysicsShell* P_build_SimpleShell(IPhysicsShellHolder* obj, float mass, bool not_active_state);
-XRPHYSICS_API void ApplySpawnIniToPhysicShell(CInifile const* ini, CPhysicsShell* physics_shell, bool fixed);
+CPhysicsShell* P_build_SimpleShell(IPhysicsShellHolder* obj, float mass, bool not_active_state);
+void ApplySpawnIniToPhysicShell(CInifile const* ini, CPhysicsShell* physics_shell, bool fixed);
 void fix_bones(LPCSTR fixed_bones, CPhysicsShell* shell);
 
-extern "C" XRPHYSICS_API void destroy_physics_shell(CPhysicsShell*& p);
+extern "C" void destroy_physics_shell(CPhysicsShell*& p);
 
-extern "C" XRPHYSICS_API bool can_create_phys_shell(string1024& reason, IPhysicsShellHolder& O);
+extern "C" bool can_create_phys_shell(string1024& reason, IPhysicsShellHolder& O);
 
 struct NearestToPointCallback
 {
@@ -462,6 +459,6 @@ struct NearestToPointCallback
 };
 bool shape_is_physic(const SBoneShape& shape);
 bool has_physics_collision_shapes(IKinematics& K);
-XRPHYSICS_API void phys_shell_verify_object_model(IPhysicsShellHolder& O);
+void phys_shell_verify_object_model(IPhysicsShellHolder& O);
 
 void phys_shell_verify_model(IKinematics& K);

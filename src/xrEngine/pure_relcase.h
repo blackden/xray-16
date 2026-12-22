@@ -6,14 +6,13 @@
 
 class IGameObject;
 
-class ENGINE_API pure_relcase
+class pure_relcase
 {
 private:
     int m_ID;
 
 public:
-    template <typename class_type>
-    pure_relcase(void (class_type::*function_to_bind)(IGameObject*))
+    template <typename class_type> pure_relcase(void (class_type::*function_to_bind)(IGameObject*))
     {
         R_ASSERT(g_pGameLevel);
         class_type* self = static_cast<class_type*>(this);

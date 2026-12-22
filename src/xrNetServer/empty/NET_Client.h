@@ -9,7 +9,7 @@
 
 // In-memory loopback client for single-player A-Life (see empty/NET_Server.h).
 
-class XRNETSERVER_API INetQueue : Noncopyable
+class INetQueue : Noncopyable
 {
     Lock* pcs;
     xr_deque<NET_Packet*> ready;
@@ -29,7 +29,7 @@ public:
 
 //==============================================================================
 
-class XRNETSERVER_API IPureClient : MultipacketReciever, MultipacketSender, Noncopyable
+class IPureClient : MultipacketReciever, MultipacketSender, Noncopyable
 {
     enum ConnectionState
     {

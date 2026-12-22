@@ -14,7 +14,7 @@ class CLAItem;
 struct color_animation
 {
     CLAItem* m_lanim{};
-    float m_lanim_start_time{ -1.0f };
+    float m_lanim_start_time{-1.0f};
     float m_lanim_delay_time{};
     Flags8 m_lanimFlags{};
 };
@@ -31,8 +31,8 @@ public:
     virtual void ResetColorAnimation() = 0;
     virtual color_animation& GetColorAnimation() = 0;
     virtual void SetColorAnimation(LPCSTR lanim, u8 const& flags, float delay = 0.0f) = 0;
-    virtual void ColorAnimationSetTextureColor(u32 color, bool only_alpha){};
-    virtual void ColorAnimationSetTextColor(u32 color, bool only_alpha){};
+    virtual void ColorAnimationSetTextureColor(u32 color, bool only_alpha) {};
+    virtual void ColorAnimationSetTextColor(u32 color, bool only_alpha) {};
 };
 
 class CUILightAnimColorConrollerImpl : public CUILightAnimColorConroller
@@ -40,15 +40,9 @@ class CUILightAnimColorConrollerImpl : public CUILightAnimColorConroller
     color_animation m_lanim_clr;
 
 public:
-    color_animation& GetColorAnimation() override
-    {
-        return m_lanim_clr;
-    }
+    color_animation& GetColorAnimation() override { return m_lanim_clr; }
 
-    void SetColorAnimation(const color_animation& lanim)
-    {
-        m_lanim_clr = lanim;
-    }
+    void SetColorAnimation(const color_animation& lanim) { m_lanim_clr = lanim; }
 
     void SetColorAnimation(LPCSTR lanim, u8 const& flags, float delay = 0.0f)
     {
@@ -119,7 +113,7 @@ public:
     }
 };
 
-class XRUICORE_API CUIColorAnimConrollerContainer : public CUIWindow, public CUILightAnimColorConrollerImpl
+class CUIColorAnimConrollerContainer : public CUIWindow, public CUILightAnimColorConrollerImpl
 {
     typedef CUIWindow inherited;
 

@@ -12,7 +12,7 @@
 #include "Include/xrRender/RainRender.h"
 
 // refs
-class ENGINE_API IRender_DetailModel;
+class IRender_DetailModel;
 
 namespace xray::render
 {
@@ -22,7 +22,7 @@ class dxRainRender;
 }
 } // namespace xray::render
 
-class ENGINE_API CEffect_Rain
+class CEffect_Rain
 {
     friend class xray::render::render_gl::dxRainRender;
 

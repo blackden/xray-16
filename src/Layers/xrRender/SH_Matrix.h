@@ -7,7 +7,7 @@ class IWriter;
 
 namespace xray::render::RENDER_NAMESPACE
 {
-class ECORE_API CMatrix : public xr_resource_named
+class CMatrix : public xr_resource_named
 {
 public:
     enum
@@ -29,11 +29,11 @@ public:
 public:
     Fmatrix xform{};
 
-    u32 dwFrame{ 0 };
-    u32 dwMode{ 0 };
+    u32 dwFrame{0};
+    u32 dwMode{0};
     union
     {
-        u32 tcm{ 0 }; // mask for tc-modifiers
+        u32 tcm{0}; // mask for tc-modifiers
         Flags32 tcm_flags;
     };
     WaveForm scaleU, scaleV;

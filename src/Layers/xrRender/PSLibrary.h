@@ -16,7 +16,7 @@ using PGDIt = PGDVec::iterator;
 
 } // namespace PS
 
-class ECORE_API CPSLibrary : public particles_systems::library_interface
+class CPSLibrary : public particles_systems::library_interface
 {
     PS::PEDVec m_PEDs;
     PS::PGDVec m_PGDs;

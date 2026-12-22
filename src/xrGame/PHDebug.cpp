@@ -72,7 +72,10 @@ struct SPHObjDBGDraw : public SPHDBGDrawAbsract
     Fvector AABB;
     Fvector AABB_center;
 };
-void DBG_DrawPHObject(const CPHObject* obj) { DBG_DrawPHAbstruct(xr_new<SPHObjDBGDraw>(obj)); }
+void DBG_DrawPHObject(const CPHObject* obj)
+{
+    DBG_DrawPHAbstruct(xr_new<SPHObjDBGDraw>(obj));
+}
 struct SPHContactDBGDraw : public SPHDBGDrawAbsract
 {
     // int geomClass;
@@ -109,7 +112,10 @@ struct SPHContactDBGDraw : public SPHDBGDrawAbsract
     }
 };
 
-void DBG_DrawContact(const dContact& c) { DBG_DrawPHAbstruct(xr_new<SPHContactDBGDraw>(c)); }
+void DBG_DrawContact(const dContact& c)
+{
+    DBG_DrawPHAbstruct(xr_new<SPHContactDBGDraw>(c));
+}
 struct SPHDBGDrawTri : public SPHDBGDrawAbsract
 {
     Fvector v[3];
@@ -167,8 +173,14 @@ static void clear_vector(PHABS_DBG_V& v)
     v.clear();
 }
 
-void DBG_DrawTri(CDB::RESULT* T, u32 c) { DBG_DrawPHAbstruct(xr_new<SPHDBGDrawTri>(T, c)); }
-void DBG_DrawTri(CDB::TRI* T, const Fvector* V_verts, u32 c) { DBG_DrawPHAbstruct(xr_new<SPHDBGDrawTri>(T, V_verts, c)); }
+void DBG_DrawTri(CDB::RESULT* T, u32 c)
+{
+    DBG_DrawPHAbstruct(xr_new<SPHDBGDrawTri>(T, c));
+}
+void DBG_DrawTri(CDB::TRI* T, const Fvector* V_verts, u32 c)
+{
+    DBG_DrawPHAbstruct(xr_new<SPHDBGDrawTri>(T, V_verts, c));
+}
 void DBG_DrawTri(const Fvector& v0, const Fvector& v1, const Fvector& v2, u32 ac, bool solid)
 {
     DBG_DrawPHAbstruct(xr_new<SPHDBGDrawTri>(v0, v1, v2, ac, solid));
@@ -187,7 +199,10 @@ struct SPHDBGDrawLine : public SPHDBGDrawAbsract
     virtual void render() { Level().debug_renderer().draw_line(Fidentity, p[0], p[1], c); }
 };
 
-void DBG_DrawLine(const Fvector& p0, const Fvector& p1, u32 c) { DBG_DrawPHAbstruct(xr_new<SPHDBGDrawLine>(p0, p1, c)); }
+void DBG_DrawLine(const Fvector& p0, const Fvector& p1, u32 c)
+{
+    DBG_DrawPHAbstruct(xr_new<SPHDBGDrawLine>(p0, p1, c));
+}
 void DBG_DrawMatrix(const Fmatrix& m, float size, u8 a /* = 255*/)
 {
     Fvector to;
@@ -199,29 +214,25 @@ void DBG_DrawMatrix(const Fmatrix& m, float size, u8 a /* = 255*/)
     DBG_DrawPHAbstruct(xr_new<SPHDBGDrawLine>(m.c, to, color_xrgb(0, 0, a)));
 }
 
-template <int>
-IC void rotate(Fmatrix& m, float ang);
+template <int> IC void rotate(Fmatrix& m, float ang);
 
-template <>
-IC void rotate<0>(Fmatrix& m, float ang)
+template <> IC void rotate<0>(Fmatrix& m, float ang)
 {
     m.rotateX(ang);
 }
-template <>
-IC void rotate<1>(Fmatrix& m, float ang)
+template <> IC void rotate<1>(Fmatrix& m, float ang)
 {
     m.rotateY(ang);
 }
 
-template <>
-IC void rotate<2>(Fmatrix& m, float ang)
+template <> IC void rotate<2>(Fmatrix& m, float ang)
 {
     m.rotateZ(ang);
 }
 
 template <int ax>
-void DBG_DrawRotation(
-    float ang0, float ang1, const Fmatrix& m, const Fvector& l, float size, u32 ac, bool solid, u32 tessel)
+void DBG_DrawRotation(float ang0, float ang1, const Fmatrix& m, const Fvector& l, float size, u32 ac, bool solid,
+                      u32 tessel)
 {
     Fvector from;
     from.set(m.c);
@@ -296,7 +307,10 @@ struct SPHDBGDrawOBB : public SPHDBGDrawAbsract
     virtual void render() { Level().debug_renderer().draw_obb(m, h, c); }
 };
 
-void DBG_DrawOBB(const Fmatrix& m, const Fvector h, u32 c) { DBG_DrawPHAbstruct(xr_new<SPHDBGDrawOBB>(m, h, c)); };
+void DBG_DrawOBB(const Fmatrix& m, const Fvector h, u32 c)
+{
+    DBG_DrawPHAbstruct(xr_new<SPHDBGDrawOBB>(m, h, c));
+};
 void DBG_DrawOBB(const Fobb& b, u32 c)
 {
     Fmatrix m;
@@ -323,7 +337,10 @@ struct SPHDBGDrawPoint : public SPHDBGDrawAbsract
         Level().debug_renderer().draw_ellipse(m, c);
     }
 };
-void DBG_DrawPoint(const Fvector& p, float size, u32 c) { DBG_DrawPHAbstruct(xr_new<SPHDBGDrawPoint>(p, size, c)); }
+void DBG_DrawPoint(const Fvector& p, float size, u32 c)
+{
+    DBG_DrawPHAbstruct(xr_new<SPHDBGDrawPoint>(p, size, c));
+}
 struct SPHDBGOutText : public SPHDBGDrawAbsract
 {
     string1024 s;
@@ -338,8 +355,8 @@ struct SPHDBGOutText : public SPHDBGDrawAbsract
         // if(rendered) return;
         if (!fsimilar(dbg_text_current_height_scale, dbg_text_height_scale))
         {
-            UI().Font().pFontStat->SetHeight(
-                UI().Font().pFontStat->GetHeight() * dbg_text_height_scale / dbg_text_current_height_scale);
+            UI().Font().pFontStat->SetHeight(UI().Font().pFontStat->GetHeight() * dbg_text_height_scale /
+                                             dbg_text_current_height_scale);
             dbg_text_current_height_scale = dbg_text_height_scale;
         }
         UI().Font().pFontStat->OutNext("%s", s);
@@ -364,7 +381,10 @@ struct SPHDBGTextSetColor : public SPHDBGDrawAbsract
     virtual void render() { UI().Font().pFontStat->SetColor(color); }
 };
 
-void DBG_TextSetColor(u32 color) { DBG_DrawPHAbstruct(xr_new<SPHDBGTextSetColor>(color)); }
+void DBG_TextSetColor(u32 color)
+{
+    DBG_DrawPHAbstruct(xr_new<SPHDBGTextSetColor>(color));
+}
 struct SPHDBGTextOutSet : public SPHDBGDrawAbsract
 {
     float x, y;
@@ -373,8 +393,14 @@ struct SPHDBGTextOutSet : public SPHDBGDrawAbsract
     virtual void render() { UI().Font().pFontStat->OutSet(x, y); }
 };
 
-void DBG_TextOutSet(float x, float y) { DBG_DrawPHAbstruct(xr_new<SPHDBGTextOutSet>(x, y)); }
-void DBG_OpenCashedDraw() { dbg_ph_draw_mode = dmCashed; }
+void DBG_TextOutSet(float x, float y)
+{
+    DBG_DrawPHAbstruct(xr_new<SPHDBGTextOutSet>(x, y));
+}
+void DBG_OpenCashedDraw()
+{
+    dbg_ph_draw_mode = dmCashed;
+}
 void DBG_ClosedCashedDraw(u32 remove_time)
 {
     dbg_ph_draw_mode = dmSecondaryThread;
@@ -414,9 +440,15 @@ void DBG_DrawPHAbstruct(SPHDBGDrawAbsract* a)
             push(dbg_draw_abstruct1, a);
         };
         break;
-    case dmCashed: push(dbg_draw_cashed, a); break;
-    case dmCashedSecondary: push(dbg_draw_cashed_secondary, a); break;
-    case dmSimple: push(dbg_draw_simple, a); break;
+    case dmCashed:
+        push(dbg_draw_cashed, a);
+        break;
+    case dmCashedSecondary:
+        push(dbg_draw_cashed_secondary, a);
+        break;
+    case dmSimple:
+        push(dbg_draw_simple, a);
+        break;
     }
 }
 
@@ -621,7 +653,7 @@ CFunctionGraph::~CFunctionGraph()
     m_function.clear();
 }
 void CFunctionGraph::Init(type_function fun, float x0, float x1, int l, int t, int w, int h, int points_num /*=500*/,
-    u32 color /*=*/, u32 bk_color)
+                          u32 color /*=*/, u32 bk_color)
 {
     x_min = x0;
     x_max = x1;
@@ -689,8 +721,11 @@ bool CFunctionGraph::IsActive()
     return !!m_stat_graph;
 }
 
-LPCSTR PH_DBG_ObjectTrackName() { return s_dbg_trace_obj_name; }
-// extern ENGINE_API	IGame_Level*	g_pGameLevel;
+LPCSTR PH_DBG_ObjectTrackName()
+{
+    return s_dbg_trace_obj_name;
+}
+// extern IGame_Level*	g_pGameLevel;
 void PH_DBG_SetTrackObject()
 {
     //	xr_strcpy( s_dbg_trace_obj_name,obj);
@@ -707,8 +742,9 @@ static LPCSTR name_bool(BOOL v)
 
 static LPCSTR name_blend_type(CBlend::ECurvature blend)
 {
-    static xr_token token_blend[] = {{"eFREE_SLOT", int(CBlend::eFREE_SLOT)}, {"eAccrue", int(CBlend::eAccrue)},
-        {"eFalloff", int(CBlend::eFalloff)}};
+    static xr_token token_blend[] = {{"eFREE_SLOT", int(CBlend::eFREE_SLOT)},
+                                     {"eAccrue", int(CBlend::eAccrue)},
+                                     {"eFalloff", int(CBlend::eFalloff)}};
     return get_token_name(token_blend, blend);
 }
 /*
@@ -749,10 +785,10 @@ void DBG_AnimBlend(IKinematicsAnimated& ka, const CBlend& B)
 
     if (dbg_track_obj_flags.test(dbg_track_obj_blends_flags))
         DBG_OutText("bonepart: %d, channel: %d, stop_at_end: %s, fall_at_end: %s ", B.bone_or_part, B.channel,
-            name_bool(B.stop_at_end), name_bool(B.fall_at_end));
+                    name_bool(B.stop_at_end), name_bool(B.fall_at_end));
     if (dbg_track_obj_flags.test(dbg_track_obj_blends_state))
         DBG_OutText("state: %s, playing: %s, stop_at_end_callback: %s ", name_blend_type(B.blend_state()),
-            name_bool(B.playing), name_bool(B.stop_at_end_callback));
+                    name_bool(B.playing), name_bool(B.stop_at_end_callback));
     // DBG_OutText( "callback: %p callback param: %p", B.Callback, B.CallbackParam );
 }
 
@@ -830,7 +866,7 @@ void DBG_DrawBones(const Fmatrix& xform, IKinematics* K)
         {
             CBoneInstance& pbi = K->LL_GetBoneInstance(bp);
             DBG_DrawLine(Fmatrix().mul_43(xform, bone_pos).c, Fmatrix().mul_43(xform, pbi.mTransform).c,
-                color_xrgb(255, 255, 0));
+                         color_xrgb(255, 255, 0));
         }
     }
     DBG_DrawMatrix(xform, 1);
@@ -882,7 +918,7 @@ void DBG_DrawBind(IGameObject& O)
         if (BI_NONE != bp)
         {
             DBG_DrawLine(Fmatrix().mul_43(O.XFORM(), binds[i]).c, Fmatrix().mul_43(O.XFORM(), binds[bp]).c,
-                color_xrgb(0, 255, 255));
+                         color_xrgb(0, 255, 255));
         }
     }
 
@@ -1055,6 +1091,7 @@ class CPHDebugOutput : public IDebugOutput
     virtual void DBG_ObjBeforePhTune(CPHObject* obj) { ::DBG_ObjBeforePhTune(obj); }
     virtual void DBG_ObjAfterCollision(CPHObject* obj) { ::DBG_ObjAfterCollision(obj); }
     virtual void DBG_ObjBeforeCollision(CPHObject* obj) { ::DBG_ObjBeforeCollision(obj); }
+
 public:
     CPHDebugOutput() { ph_debug_output = this; }
 } ph_debug_output_impl;

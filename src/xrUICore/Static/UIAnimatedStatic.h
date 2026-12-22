@@ -1,17 +1,17 @@
 #pragma once
 #include "UIStatic.h"
 
-class XRUICORE_API CUIAnimatedStatic final : public CUIStatic
+class CUIAnimatedStatic final : public CUIStatic
 {
     typedef CUIStatic inherited;
 
     // Количество кадров анимации
     u32 m_uFrameCount{};
     // Текущий фрейм
-    u32 m_uCurFrame{ 0xFFFFFFFF };
+    u32 m_uCurFrame{0xFFFFFFFF};
     // Размеры текстуры с анимацией в кадрах
-    u32 m_uAnimRows{ 0xFFFFFFFF };
-    u32 m_uAnimCols{ 0xFFFFFFFF };
+    u32 m_uAnimRows{0xFFFFFFFF};
+    u32 m_uAnimCols{0xFFFFFFFF};
     // Размеры кадра на тектуре
     float m_uFrameWidth{};
     float m_uFrameHeight{};
@@ -20,9 +20,9 @@ class XRUICORE_API CUIAnimatedStatic final : public CUIStatic
     // Время прошедшее с начала анимации
     u32 m_uTimeElapsed{};
     // Флаг-признак циклического проигрывания
-    bool m_bCyclic{ true };
+    bool m_bCyclic{true};
     // флаг-признак необходимости пересчета статичных параметров анимации
-    bool m_bParamsChanged{ true };
+    bool m_bParamsChanged{true};
     // Признак проигрывания анимации
     bool m_bPlaying{};
 
@@ -74,10 +74,7 @@ public:
     }
     void SetAnimPos(float pos);
 
-    void SetCyclic(bool cyclic)
-    {
-        m_bCyclic = cyclic;
-    }
+    void SetCyclic(bool cyclic) { m_bCyclic = cyclic; }
 
     virtual void Update();
 

@@ -12,7 +12,7 @@ struct SOneDDOParams
     float acceleration;
 };
 
-struct XRPHYSICS_API SAllDDOParams
+struct SAllDDOParams
 {
     void Reset();
     void Load(CInifile* ini);

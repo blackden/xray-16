@@ -31,9 +31,6 @@
     else                                                                                                               \
         __builtin_unreachable()
 
-#define XR_EXPORT __attribute__((visibility("default")))
-#define XR_IMPORT __attribute__((visibility("default")))
-
 #define XR_NOVTABLE
 
 #ifdef __cpp_exceptions

@@ -108,9 +108,9 @@ public:
 } net_DeltaArray;
 
 //-------
-XRNETSERVER_API Flags32 psNET_Flags = {0};
-XRNETSERVER_API int psNET_ClientUpdate = 30; // FPS
-XRNETSERVER_API bool psNET_direct_connect = false;
+Flags32 psNET_Flags = {0};
+int psNET_ClientUpdate = 30; // FPS
+bool psNET_direct_connect = false;
 
 //------------------------------------------------------------------------------
 

@@ -17,7 +17,7 @@ CPS_Instance::CPS_Instance(bool destroy_on_game_load)
     m_bAutoRemove = true;
     m_bDead = false;
 }
-extern ENGINE_API bool g_bRendering;
+extern bool g_bRendering;
 
 //----------------------------------------------------
 CPS_Instance::~CPS_Instance()
@@ -27,7 +27,8 @@ CPS_Instance::~CPS_Instance()
     VERIFY(it != g_pGamePersistent->ps_active.end());
     g_pGamePersistent->ps_active.erase(it);
 
-    [[maybe_unused]] auto it2 = std::find(g_pGamePersistent->ps_destroy.begin(), g_pGamePersistent->ps_destroy.end(), this);
+    [[maybe_unused]] auto it2 =
+        std::find(g_pGamePersistent->ps_destroy.begin(), g_pGamePersistent->ps_destroy.end(), this);
     VERIFY(it2 == g_pGamePersistent->ps_destroy.end());
 
     spatial_unregister();

@@ -10,8 +10,8 @@
 
 constexpr size_t bindings_count = kLASTACTION;
 
-ENGINE_API key_binding g_key_bindings[bindings_count];
-ENGINE_API EKeyGroup g_current_keygroup = _sp;
+key_binding g_key_bindings[bindings_count];
+EKeyGroup g_current_keygroup = _sp;
 
 struct action_binding_desc
 {
@@ -562,11 +562,12 @@ void initialize_bindings()
 
     for (size_t idx = 0; idx < bindings_count; ++idx)
     {
-        R_ASSERT3(actions[idx].id == (EGameActions)idx,
+        R_ASSERT3(
+            actions[idx].id == (EGameActions)idx,
             make_string("actions array and EGameActions IDs mismatch: %s has index %zu, but correct index is %u",
-                 actions[idx].action_name, idx, actions[idx].id).c_str(),
-            "Did you added action to EGameActions enum, but didn't added it to 'actions' array in the correct place?"
-        );
+                        actions[idx].action_name, idx, actions[idx].id)
+                .c_str(),
+            "Did you added action to EGameActions enum, but didn't added it to 'actions' array in the correct place?");
         g_key_bindings[idx].m_action = &actions[idx];
     }
 }
@@ -577,12 +578,10 @@ static void TranslateBinding(key_binding& keyBinding, action_binding_desc& actio
     if (keyBinding.m_keyboard[0] || keyBinding.m_keyboard[1])
     {
         const auto& prim = keyBinding.m_keyboard[0];
-        const auto& sec  = keyBinding.m_keyboard[1];
+        const auto& sec = keyBinding.m_keyboard[1];
 
-        strconcat(actionBinding.keyboard_mouse,
-                  prim        ? prim->key_local_name.c_str() : "",
-                  sec && prim ? ", "                         : "",
-                  sec         ? sec->key_local_name.c_str()  : "");
+        strconcat(actionBinding.keyboard_mouse, prim ? prim->key_local_name.c_str() : "", sec && prim ? ", " : "",
+                  sec ? sec->key_local_name.c_str() : "");
     }
     else
     {
@@ -795,7 +794,7 @@ EGameActions GetBindedAction(int dik, EKeyContext context /*= EKeyContext::Undef
     return kNOTBINDED;
 }
 
-ENGINE_API pcstr GetActionBinding(EGameActions action)
+pcstr GetActionBinding(EGameActions action)
 {
     auto& binding = g_action_bindings[action];
 
@@ -814,10 +813,7 @@ ENGINE_API pcstr GetActionBinding(EGameActions action)
 static class KeyMapWatcher final : public pureKeyMapChanged
 {
 public:
-    void Initialize()
-    {
-        pInput->RegisterKeyMapChangeWatcher(this, REG_PRIORITY_HIGH);
-    }
+    void Initialize() { pInput->RegisterKeyMapChangeWatcher(this, REG_PRIORITY_HIGH); }
 
     void Destroy()
     {
@@ -825,10 +821,7 @@ public:
             pInput->RemoveKeyMapChangeWatcher(this);
     }
 
-    void OnKeyMapChanged() override
-    {
-        RemapKeys();
-    }
+    void OnKeyMapChanged() override { RemapKeys(); }
 } s_keymap_watcher;
 
 ConsoleBindCmds g_consoleBindCmds;
@@ -883,8 +876,10 @@ public:
             if (binding == currBinding)
                 continue;
 
-            const bool groupConflict = !IsGroupNotConflicted(binding->m_action->key_group, currBinding->m_action->key_group);
-            const bool contextConflict = !IsContextNotConflicted(binding->m_action->key_context, currBinding->m_action->key_context);
+            const bool groupConflict =
+                !IsGroupNotConflicted(binding->m_action->key_group, currBinding->m_action->key_group);
+            const bool contextConflict =
+                !IsContextNotConflicted(binding->m_action->key_context, currBinding->m_action->key_context);
 
             for (u8 i = 0; i < bindtypes_count; ++i)
                 if (binding->m_keyboard[i] == keyboard && (groupConflict && contextConflict))
@@ -903,7 +898,8 @@ public:
         {
             key_binding* binding = &g_key_bindings[idx];
             if (binding->m_keyboard[m_workIdx])
-                f->w_printf("%s %s %s\r\n", cName, binding->m_action->action_name, binding->m_keyboard[m_workIdx]->key_name);
+                f->w_printf("%s %s %s\r\n", cName, binding->m_action->action_name,
+                            binding->m_keyboard[m_workIdx]->key_name);
         }
     }
 };
@@ -1097,9 +1093,9 @@ public:
         {
             key_binding* binding = &g_key_bindings[idx];
             xr_sprintf(buff, "[%s] primary is[%s] secondary is[%s] pad button is[%s]", binding->m_action->action_name,
-                (binding->m_keyboard[0]) ? binding->m_keyboard[0]->key_local_name.c_str() : "NULL",
-                (binding->m_keyboard[1]) ? binding->m_keyboard[1]->key_local_name.c_str() : "NULL",
-                (binding->m_keyboard[2]) ? binding->m_keyboard[2]->key_local_name.c_str() : "NULL");
+                       (binding->m_keyboard[0]) ? binding->m_keyboard[0]->key_local_name.c_str() : "NULL",
+                       (binding->m_keyboard[1]) ? binding->m_keyboard[1]->key_local_name.c_str() : "NULL",
+                       (binding->m_keyboard[2]) ? binding->m_keyboard[2]->key_local_name.c_str() : "NULL");
             Log(buff);
         }
         Log("- --- Bind list end   ---");
@@ -1153,7 +1149,10 @@ void ConsoleBindCmds::unbind(int dik)
     m_bindConsoleCmds.erase(it);
 }
 
-void ConsoleBindCmds::clear() { m_bindConsoleCmds.clear(); }
+void ConsoleBindCmds::clear()
+{
+    m_bindConsoleCmds.clear();
+}
 
 bool ConsoleBindCmds::execute(int dik)
 {

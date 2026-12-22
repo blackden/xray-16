@@ -2,7 +2,7 @@
 
 #include "xrUICore/Buttons/UIButton.h"
 
-class XRUICORE_API CUIListItem : public CUIButton
+class CUIListItem : public CUIButton
 {
 protected:
     using inherited = CUIButton;
@@ -40,14 +40,14 @@ public:
     pcstr GetDebugType() override { return "CUIListItem"; }
 
 protected:
-    //указатель на произвольные данные, которые могут
-    //присоедениены к элементу
+    // указатель на произвольные данные, которые могут
+    // присоедениены к элементу
     void* m_pData;
 
-    //произвольное число, приписанное объекту
+    // произвольное число, приписанное объекту
     int m_iValue;
 
-    //индекс в списке
+    // индекс в списке
     int m_iIndex;
 
     // идентификатор группы

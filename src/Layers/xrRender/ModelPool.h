@@ -12,7 +12,7 @@ struct SEmitter;
 };
 
 // defs
-class ECORE_API CModelPool
+class CModelPool
 {
     friend class CRender;
 
@@ -37,10 +37,10 @@ class ECORE_API CModelPool
     typedef xr_map<dxRender_Visual*, shared_str> REGISTRY;
     typedef REGISTRY::iterator REGISTRY_IT;
 
-    xr_vector<ModelDef> Models; // Reference / Base
+    xr_vector<ModelDef> Models;                 // Reference / Base
     xr_vector<dxRender_Visual*> ModelsToDelete; //
-    REGISTRY Registry; // Just pairing of pointer / Name
-    POOL Pool; // Unused / Inactive
+    REGISTRY Registry;                          // Just pairing of pointer / Name
+    POOL Pool;                                  // Unused / Inactive
     BOOL bLogging;
     BOOL bForceDiscard;
     BOOL bAllowChildrenDuplicate;

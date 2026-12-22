@@ -3,16 +3,6 @@
 #include "xrCore/_vector3d.h"
 #include "xrCommon/math_funcs_inline.h"
 
-#ifdef XRAY_STATIC_BUILD
-#   define PARTICLES_API
-#else
-#   ifdef XR_PARTICLES_EXPORTS
-#      define PARTICLES_API XR_EXPORT
-#   else
-#      define PARTICLES_API XR_IMPORT
-#   endif
-#endif
-
 // Actually this must be < sqrt(MAXFLOAT) since we store this value squared.
 #define P_MAXFLOAT 1.0e16f
 
@@ -23,7 +13,7 @@
 #endif
 
 #define drand48() ::Random.randF()
-//#define drand48() (((float) rand())/((float) RAND_MAX))
+// #define drand48() (((float) rand())/((float) RAND_MAX))
 
 namespace PAPI
 {
@@ -115,35 +105,35 @@ struct Particle
     };
 
     Rotation rot; // 4
-    pVector pos; // 12
+    pVector pos;  // 12
     pVector posB; // 12
-    pVector vel; // 12
+    pVector vel;  // 12
     pVector size; // 12
-    //pVector rot; // 12 60 // From xrEngine/psystem.h
-    u32 color; // 4
-    float age; // 4
-    u16 frame; // 2
+    // pVector rot; // 12 60 // From xrEngine/psystem.h
+    u32 color;     // 4
+    float age;     // 4
+    u16 frame;     // 2
     Flags16 flags; // 2
 }; // = 64 here
 // = 72 was in xrEngine/psystem.h
 
-using OnBirthParticleCB = void(*)(void* owner, u32 param, PAPI::Particle& P, u32 idx);
-using OnDeadParticleCB = void(*)(void* owner, u32 param, PAPI::Particle& P, u32 idx);
+using OnBirthParticleCB = void (*)(void* owner, u32 param, PAPI::Particle& P, u32 idx);
+using OnDeadParticleCB = void (*)(void* owner, u32 param, PAPI::Particle& P, u32 idx);
 
 //////////////////////////////////////////////////////////////////////
 // Type codes for domains
 enum PDomainEnum : u32
 {
-    PDPoint = 0, // Single point
-    PDLine = 1, // Line segment
-    PDTriangle = 2, // Triangle
-    PDPlane = 3, // Arbitrarily-oriented plane
-    PDBox = 4, // Axis-aligned box
-    PDSphere = 5, // Sphere
-    PDCylinder = 6, // Cylinder
-    PDCone = 7, // Cone
-    PDBlob = 8, // Gaussian blob
-    PDDisc = 9, // Arbitrarily-oriented disc
+    PDPoint = 0,      // Single point
+    PDLine = 1,       // Line segment
+    PDTriangle = 2,   // Triangle
+    PDPlane = 3,      // Arbitrarily-oriented plane
+    PDBox = 4,        // Axis-aligned box
+    PDSphere = 5,     // Sphere
+    PDCylinder = 6,   // Cylinder
+    PDCone = 7,       // Cone
+    PDBlob = 8,       // Gaussian blob
+    PDDisc = 9,       // Arbitrarily-oriented disc
     PDRectangle = 10, // Rhombus-shaped planar region
 };
 
@@ -151,38 +141,38 @@ enum PDomainEnum : u32
 // Type codes for all actions
 enum PActionEnum : u32
 {
-    PAAvoidID, // Avoid entering the domain of space.
-    PABounceID, // Bounce particles off a domain of space.
+    PAAvoidID,                    // Avoid entering the domain of space.
+    PABounceID,                   // Bounce particles off a domain of space.
     PACallActionListID_obsolette, //
-    PACopyVertexBID, // Set the secondary position from current position.
-    PADampingID, // Dampen particle velocities.
-    PAExplosionID, // An Explosion.
-    PAFollowID, // Accelerate toward the previous particle in the effect.
-    PAGravitateID, // Accelerate each particle toward each other particle.
-    PAGravityID, // Acceleration in the given direction.
-    PAJetID, //
-    PAKillOldID, //
-    PAMatchVelocityID, //
-    PAMoveID, //
-    PAOrbitLineID, //
-    PAOrbitPointID, //
-    PARandomAccelID, //
-    PARandomDisplaceID, //
-    PARandomVelocityID, //
-    PARestoreID, //
-    PASinkID, //
-    PASinkVelocityID, //
-    PASourceID, //
-    PASpeedLimitID, //
-    PATargetColorID, //
-    PATargetSizeID, //
-    PATargetRotateID, //
-    PATargetRotateDID, //
-    PATargetVelocityID, //
-    PATargetVelocityDID, //
-    PAVortexID, //
-    PATurbulenceID, //
-    PAScatterID, //
+    PACopyVertexBID,              // Set the secondary position from current position.
+    PADampingID,                  // Dampen particle velocities.
+    PAExplosionID,                // An Explosion.
+    PAFollowID,                   // Accelerate toward the previous particle in the effect.
+    PAGravitateID,                // Accelerate each particle toward each other particle.
+    PAGravityID,                  // Acceleration in the given direction.
+    PAJetID,                      //
+    PAKillOldID,                  //
+    PAMatchVelocityID,            //
+    PAMoveID,                     //
+    PAOrbitLineID,                //
+    PAOrbitPointID,               //
+    PARandomAccelID,              //
+    PARandomDisplaceID,           //
+    PARandomVelocityID,           //
+    PARestoreID,                  //
+    PASinkID,                     //
+    PASinkVelocityID,             //
+    PASourceID,                   //
+    PASpeedLimitID,               //
+    PATargetColorID,              //
+    PATargetSizeID,               //
+    PATargetRotateID,             //
+    PATargetRotateDID,            //
+    PATargetVelocityID,           //
+    PATargetVelocityDID,          //
+    PAVortexID,                   //
+    PATurbulenceID,               //
+    PAScatterID,                  //
 };
 
 struct ParticleAction;
@@ -220,5 +210,5 @@ public:
     virtual void SaveActions(int alist_id, IWriter& W) = 0;
 };
 
-PARTICLES_API IParticleManager* ParticleManager();
-}
+IParticleManager* ParticleManager();
+} // namespace PAPI

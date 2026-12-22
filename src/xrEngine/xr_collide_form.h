@@ -13,10 +13,10 @@ const u32 clGET_TRIS = (1 << 0);
 const u32 clGET_BOXES = (1 << 1);
 const u32 clGET_SPHERES = (1 << 2);
 const u32 clQUERY_ONLYFIRST = (1 << 3); // stop if was any collision
-const u32 clQUERY_TOPLEVEL = (1 << 4); // get only top level of model box/sphere
-const u32 clQUERY_STATIC = (1 << 5); // static
-const u32 clQUERY_DYNAMIC = (1 << 6); // dynamic
-const u32 clCOARSE = (1 << 7); // coarse test (triangles vs obb)
+const u32 clQUERY_TOPLEVEL = (1 << 4);  // get only top level of model box/sphere
+const u32 clQUERY_STATIC = (1 << 5);    // static
+const u32 clQUERY_DYNAMIC = (1 << 6);   // dynamic
+const u32 clCOARSE = (1 << 7);          // coarse test (triangles vs obb)
 
 struct clQueryTri
 {
@@ -27,9 +27,9 @@ struct clQueryTri
 struct clQueryCollision
 {
     xr_vector<IGameObject*> objects; // affected objects
-    xr_vector<clQueryTri> tris; // triangles (if queried)
-    xr_vector<Fobb> boxes; // boxes/ellipsoids (if queried)
-    xr_vector<Fvector4> spheres; // spheres (if queried)
+    xr_vector<clQueryTri> tris;      // triangles (if queried)
+    xr_vector<Fobb> boxes;           // boxes/ellipsoids (if queried)
+    xr_vector<Fvector4> spheres;     // spheres (if queried)
 
     IC void Clear()
     {
@@ -91,17 +91,13 @@ protected:
     IGameObject* owner; // владелец
     u32 dwQueryID;
 
-    Fbox bv_box; // (Local) BBox объекта
+    Fbox bv_box;       // (Local) BBox объекта
     Fsphere bv_sphere; // (Local) Sphere
 private:
     ECollisionFormType m_type;
 
 public:
-    ICollisionForm(IGameObject* _owner, ECollisionFormType tp)
-      : owner(_owner), m_type(tp)
-    {
-        bv_sphere.identity();
-    }
+    ICollisionForm(IGameObject* _owner, ECollisionFormType tp) : owner(_owner), m_type(tp) { bv_sphere.identity(); }
 
     virtual ~ICollisionForm() = default;
 
@@ -115,10 +111,10 @@ public:
     ECollisionFormType Type() const { return m_type; }
 };
 
-class ENGINE_API CCF_Skeleton : public ICollisionForm
+class CCF_Skeleton : public ICollisionForm
 {
 public:
-    struct ENGINE_API SElement
+    struct SElement
     {
         union
         {
@@ -137,7 +133,7 @@ public:
             };
         };
         u16 type{};
-        u16 elem_id{ u16(-1) };
+        u16 elem_id{u16(-1)};
 
         SElement() = default;
         SElement(u16 id, u16 t) : type(t), elem_id(id) {}
@@ -150,7 +146,7 @@ private:
     u64 vis_mask;
     ElementVec elements;
 
-    u32 dwFrame; // The model itself
+    u32 dwFrame;   // The model itself
     u32 dwFrameTL; // Top level
 
     void BuildState();
@@ -171,7 +167,7 @@ public:
 #endif
 };
 
-class ENGINE_API CCF_EventBox : public ICollisionForm
+class CCF_EventBox : public ICollisionForm
 {
     Fplane Planes[6];
 
@@ -184,7 +180,7 @@ public:
     bool Contact(IGameObject* O);
 };
 
-class ENGINE_API CCF_Shape : public ICollisionForm
+class CCF_Shape : public ICollisionForm
 {
 public:
     union shape_data

@@ -20,18 +20,22 @@ return(dwResult);
 }
 */
 
-class XRCORE_API CRandom
+class CRandom
 {
     volatile s32 holdrand;
 
 public:
-    CRandom() : holdrand(1){};
-    CRandom(s32 _seed) : holdrand(_seed){};
+    CRandom() : holdrand(1) {};
+    CRandom(s32 _seed) : holdrand(_seed) {};
 
     void seed(s32 val) { holdrand = val; }
     s32 maxI() { return 32767; }
     ICN s32 randI() noexcept { return (holdrand = holdrand * 214013L + 2531011L) >> 16 & 0x7fff; }
-    s32 randI(s32 max) { VERIFY(max); return randI() % max; };
+    s32 randI(s32 max)
+    {
+        VERIFY(max);
+        return randI() % max;
+    };
     s32 randI(s32 min, s32 max) { return min + randI(max - min); }
     s32 randIs(s32 range) { return randI(-range, range); }
     s32 randIs(s32 range, s32 offs) { return offs + randIs(range); }
@@ -43,6 +47,6 @@ public:
     float randFs(float range, float offs) { return offs + randFs(range); }
 };
 
-XRCORE_API extern CRandom Random;
+extern CRandom Random;
 
 #endif

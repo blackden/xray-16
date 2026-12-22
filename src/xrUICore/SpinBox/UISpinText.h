@@ -8,16 +8,16 @@
 
 #include "xrUICore/SpinBox/UICustomSpin.h"
 
-class XRUICORE_API CUISpinText final : public CUICustomSpin
+class CUISpinText final : public CUICustomSpin
 {
 public:
     CUISpinText();
 
     // CUIOptionsItem
-    virtual void SetCurrentOptValue(); // opt->current
-    virtual void SaveBackUpOptValue(); // current->backup
-    virtual void SaveOptValue(); // current->opt
-    virtual void UndoOptValue(); // backup->current
+    virtual void SetCurrentOptValue();      // opt->current
+    virtual void SaveBackUpOptValue();      // current->backup
+    virtual void SaveOptValue();            // current->opt
+    virtual void UndoOptValue();            // backup->current
     virtual bool IsChangedOptValue() const; // backup!=current
 
     // own
@@ -32,8 +32,8 @@ public:
 protected:
     virtual bool CanPressUp();
     virtual bool CanPressDown();
-    virtual void IncVal(){};
-    virtual void DecVal(){};
+    virtual void IncVal() {};
+    virtual void DecVal() {};
     void SetItem(int v);
     struct SInfo
     {

@@ -14,7 +14,7 @@
 #include "UIPdaWnd.h"
 #include "xrScriptEngine/Functor.hpp"
 
-extern ENGINE_API bool bShowPauseString;
+extern bool bShowPauseString;
 
 void CallFunction(shared_str const& func)
 {
@@ -62,8 +62,7 @@ void CUISequenceItem::Load(CUIXml* xml, int idx)
 
 bool CUISequenceItem::AllowKey(int dik)
 {
-    xr_vector<int>::iterator it =
-        std::find(m_disabled_actions.begin(), m_disabled_actions.end(), GetBindedAction(dik));
+    xr_vector<int>::iterator it = std::find(m_disabled_actions.begin(), m_disabled_actions.end(), GetBindedAction(dik));
     if (it == m_disabled_actions.end())
         return true;
     else
@@ -81,9 +80,10 @@ void CUISequenceItem::Start()
     CallFunctions(m_start_lua_functions);
     if (m_onframe_lua_function.size())
     {
-        [[maybe_unused]] bool functor_exists = GEnv.ScriptEngine->functor(m_onframe_lua_function.c_str(), m_onframe_functor);
-        THROW3(
-            functor_exists, "Cannot find script function described in tutorial item ", m_onframe_lua_function.c_str());
+        [[maybe_unused]] bool functor_exists =
+            GEnv.ScriptEngine->functor(m_onframe_lua_function.c_str(), m_onframe_functor);
+        THROW3(functor_exists, "Cannot find script function described in tutorial item ",
+               m_onframe_lua_function.c_str());
     }
 }
 

@@ -7,7 +7,7 @@
 
 class CUIListBoxItem;
 
-class XRUICORE_API CUIComboBox final : public CUIWindow, public CUIOptionsItem, public pureRender
+class CUIComboBox final : public CUIWindow, public CUIOptionsItem, public pureRender
 {
     friend class CUIXmlInitBase;
 
@@ -24,10 +24,10 @@ public:
     ~CUIComboBox() override;
 
     // CUIOptionsItem
-    virtual void SetCurrentOptValue(); // opt->current
-    virtual void SaveBackUpOptValue(); // current->backup
-    virtual void SaveOptValue(); // current->opt
-    virtual void UndoOptValue(); // backup->current
+    virtual void SetCurrentOptValue();      // opt->current
+    virtual void SaveBackUpOptValue();      // current->backup
+    virtual void SaveOptValue();            // current->opt
+    virtual void UndoOptValue();            // backup->current
     virtual bool IsChangedOptValue() const; // backup!=current
 
     virtual void OnRender(); // only for list-box
@@ -79,8 +79,8 @@ protected:
     bool m_bInited;
 
     CUI_IB_FrameLineWnd m_frameLine;
-    CUIStatic m_text{ "Text" };
-    CUIFrameWindow m_list_frame{ "List frame" };
+    CUIStatic m_text{"Text"};
+    CUIFrameWindow m_list_frame{"List frame"};
 
     u32 m_textColor[2];
 

@@ -10,7 +10,7 @@
 #pragma pack(push, 4)
 #pragma warning(push)
 #pragma warning(disable : 4200)
-struct XRCORE_API str_value
+struct str_value
 {
     u32 dwReference;
     u32 dwLength;
@@ -19,7 +19,7 @@ struct XRCORE_API str_value
     char value[];
 };
 
-struct XRCORE_API str_value_cmp
+struct str_value_cmp
 {
     // less
     IC bool operator()(const str_value* A, const str_value* B) const { return A->dwCRC < B->dwCRC; };
@@ -30,7 +30,7 @@ struct XRCORE_API str_value_cmp
 struct str_container_impl;
 class IWriter;
 //////////////////////////////////////////////////////////////////////////
-class XRCORE_API str_container
+class str_container
 {
 public:
     str_container();
@@ -48,7 +48,7 @@ public:
 private:
     str_container_impl* impl;
 };
-XRCORE_API extern str_container* g_pStringContainer;
+extern str_container* g_pStringContainer;
 
 //////////////////////////////////////////////////////////////////////////
 class shared_str
@@ -90,7 +90,10 @@ public:
     }
 
     [[nodiscard]]
-    const str_value* _get() const { return p_; }
+    const str_value* _get() const
+    {
+        return p_;
+    }
 
 public:
     // construction
@@ -105,11 +108,7 @@ public:
         p_ = nullptr;
         _set(rhs);
     }
-    shared_str(shared_str&& rhs) noexcept
-        : p_(rhs.p_)
-    {
-        rhs.p_ = nullptr;
-    }
+    shared_str(shared_str&& rhs) noexcept : p_(rhs.p_) { rhs.p_ = nullptr; }
     ~shared_str() { _dec(); }
     // assignment & accessors
     shared_str& operator=(pcstr rhs)
@@ -139,16 +138,31 @@ public:
     }
 
     [[nodiscard]]
-    bool operator!() const { return p_ == nullptr; }
+    bool operator!() const
+    {
+        return p_ == nullptr;
+    }
     [[nodiscard]]
-    explicit operator bool() const { return p_ != nullptr; }
+    explicit operator bool() const
+    {
+        return p_ != nullptr;
+    }
     [[nodiscard]]
-    char operator[](size_t id) { return p_->value[id]; }
+    char operator[](size_t id)
+    {
+        return p_->value[id];
+    }
     [[nodiscard]]
-    char operator[](size_t id) const { return p_->value[id]; }
+    char operator[](size_t id) const
+    {
+        return p_->value[id];
+    }
 
     [[nodiscard]]
-    pcstr c_str() const { return p_ ? p_->value : nullptr; }
+    pcstr c_str() const
+    {
+        return p_ ? p_->value : nullptr;
+    }
 
     // misc func
     [[nodiscard]]
@@ -174,7 +188,10 @@ public:
     }
 
     [[nodiscard]]
-    bool equal(const shared_str& rhs) const { return (p_ == rhs.p_); }
+    bool equal(const shared_str& rhs) const
+    {
+        return (p_ == rhs.p_);
+    }
 };
 
 inline int __cdecl xr_sprintf(shared_str& destination, pcstr format_string, ...)
@@ -190,8 +207,7 @@ inline int __cdecl xr_sprintf(shared_str& destination, pcstr format_string, ...)
     return vs_sz;
 }
 
-template<>
-struct std::hash<shared_str>
+template <> struct std::hash<shared_str>
 {
     [[nodiscard]] size_t operator()(const shared_str& str) const noexcept
     {
@@ -213,21 +229,45 @@ bool operator!=(std::nullptr_t, const shared_str&) = delete;
 // ptr != const res_ptr
 // res_ptr < res_ptr
 // res_ptr > res_ptr
-IC bool operator==(shared_str const& a, shared_str const& b) { return a._get() == b._get(); }
-IC bool operator!=(shared_str const& a, shared_str const& b) { return a._get() != b._get(); }
-IC bool operator<(shared_str const& a, shared_str const& b) { return a._get() < b._get(); }
-IC bool operator>(shared_str const& a, shared_str const& b) { return a._get() > b._get(); }
+IC bool operator==(shared_str const& a, shared_str const& b)
+{
+    return a._get() == b._get();
+}
+IC bool operator!=(shared_str const& a, shared_str const& b)
+{
+    return a._get() != b._get();
+}
+IC bool operator<(shared_str const& a, shared_str const& b)
+{
+    return a._get() < b._get();
+}
+IC bool operator>(shared_str const& a, shared_str const& b)
+{
+    return a._get() > b._get();
+}
 // externally visible standard functionality
-IC void swap(shared_str& lhs, shared_str& rhs) noexcept { lhs.swap(rhs); }
-IC size_t xr_strlen(const shared_str& a) noexcept { return a.size(); }
+IC void swap(shared_str& lhs, shared_str& rhs) noexcept
+{
+    lhs.swap(rhs);
+}
+IC size_t xr_strlen(const shared_str& a) noexcept
+{
+    return a.size();
+}
 
 ICF int xr_strcmp(const char* S1, const char* S2)
 {
     return strcmp(S1, S2);
 }
 
-IC int xr_strcmp(const shared_str& a, const char* b) noexcept { return xr_strcmp(a.c_str(), b); }
-IC int xr_strcmp(const char* a, const shared_str& b) noexcept { return xr_strcmp(a, b.c_str()); }
+IC int xr_strcmp(const shared_str& a, const char* b) noexcept
+{
+    return xr_strcmp(a.c_str(), b);
+}
+IC int xr_strcmp(const char* a, const shared_str& b) noexcept
+{
+    return xr_strcmp(a, b.c_str());
+}
 IC int xr_strcmp(const shared_str& a, const shared_str& b) noexcept
 {
     if (a.equal(b))
@@ -241,7 +281,7 @@ IC char* xr_strlwr(char* src)
     size_t i = 0;
     while (src[i])
     {
-        src[i] = (char)tolower((unsigned char)src[i]);// TODO rewrite locale-independent toupper_l()
+        src[i] = (char)tolower((unsigned char)src[i]); // TODO rewrite locale-independent toupper_l()
         i++;
     }
     return src;

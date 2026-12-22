@@ -4,9 +4,9 @@
 #include "NET_Common.h"
 #include "NET_Messages.h"
 
-XRNETSERVER_API int psNET_ServerUpdate = 30; // FPS
+int psNET_ServerUpdate = 30; // FPS
 
-XRNETSERVER_API ClientID BroadcastCID(0xffffffff);
+ClientID BroadcastCID(0xffffffff);
 
 IClient::IClient(CTimer* timer) : stats(timer), server(nullptr)
 {

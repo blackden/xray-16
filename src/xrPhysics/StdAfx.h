@@ -4,8 +4,6 @@
 
 #include "xrCore/xrCore.h"
 
-#define ECORE_API
-
 #include "xrEngine/Engine.h"
 
 #include "xrServerEntities/smart_cast.h"

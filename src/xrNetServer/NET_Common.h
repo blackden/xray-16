@@ -19,7 +19,7 @@ struct GameDescriptionData
 
 //==============================================================================
 
-class XRNETSERVER_API MultipacketSender
+class MultipacketSender
 {
 public:
     MultipacketSender();
@@ -49,7 +49,7 @@ private:
 
 //==============================================================================
 
-class XRNETSERVER_API MultipacketReciever
+class MultipacketReciever
 {
 public:
     virtual ~MultipacketReciever() {}

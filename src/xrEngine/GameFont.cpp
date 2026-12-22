@@ -7,8 +7,8 @@
 #include "Render.h"
 #include "StringTable/StringTable.h"
 
-extern ENGINE_API bool g_bRendering;
-ENGINE_API Fvector2 g_current_font_scale = {1.0f, 1.0f};
+extern bool g_bRendering;
+Fvector2 g_current_font_scale = {1.0f, 1.0f};
 
 #include "Include/xrRender/RenderFactory.h"
 #include "Include/xrRender/FontRender.h"
@@ -49,7 +49,7 @@ void CGameFont::Initialize(pcstr cShader, pcstr cTextureName)
 
     pcstr _lang = StringTable().GetCurrentFontPrefix().c_str();
     bool is_di = strstr(cTextureName, "ui_font_hud_01") || strstr(cTextureName, "ui_font_hud_02") ||
-        strstr(cTextureName, "ui_font_console_02");
+                 strstr(cTextureName, "ui_font_console_02");
     if (_lang && !is_di)
         strconcat(cTexture, cTextureName, _lang);
     else
@@ -193,8 +193,14 @@ void CGameFont::OutSet(float x, float y)
     fCurrentY = y;
 }
 
-void CGameFont::OutSetI(float x, float y) { OutSet(DI2PX(x), DI2PY(y)); }
-u32 CGameFont::smart_strlen(pcstr S) { return (IsMultibyte() ? mbhMulti2Wide(NULL, NULL, 0, S) : xr_strlen(S)); }
+void CGameFont::OutSetI(float x, float y)
+{
+    OutSet(DI2PX(x), DI2PY(y));
+}
+u32 CGameFont::smart_strlen(pcstr S)
+{
+    return (IsMultibyte() ? mbhMulti2Wide(NULL, NULL, 0, S) : xr_strlen(S));
+}
 
 std::pair<u32, u32> CGameFont::get_actions_text_length(pcstr s)
 {
@@ -215,7 +221,7 @@ std::pair<u32, u32> CGameFont::get_actions_text_length(pcstr s)
         }
         ++s;
     }
-    return { count, length };
+    return {count, length};
 }
 
 void CGameFont::OnRender()
@@ -270,14 +276,14 @@ u16 CGameFont::SplitByWidth(u16* puBuffer, u16 uBufferSize, float fTargetWidth, 
         if (IsNeedSpaceCharacter(wsStr[i]))
             fDelta += fXStep;
 
-        if (((fCurWidth + fDelta) > fTargetWidth) && // overlength
-            (!IsBadStartCharacter(wsStr[i])) && // can start with this character
-            (i < len) && // is not the last character
+        if (((fCurWidth + fDelta) > fTargetWidth) &&        // overlength
+            (!IsBadStartCharacter(wsStr[i])) &&             // can start with this character
+            (i < len) &&                                    // is not the last character
             ((i > 1) && (!IsBadEndCharacter(wsStr[i - 1]))) // && // do not stop the string on a "bad" character
             // ( ( i > 1 ) && ( ! ( ( IsAlphaCharacter( wsStr[ i - 1 ] ) ) && ( IsAlphaCharacter( wsStr[ i ] ) ) ) ) )
             // // do
             // not split numbers or words
-            )
+        )
         {
             fCurWidth = fDelta;
             VERIFY(nLines < uBufferSize);
@@ -291,7 +297,7 @@ u16 CGameFont::SplitByWidth(u16* puBuffer, u16 uBufferSize, float fTargetWidth, 
 }
 
 void CGameFont::MasterOut(bool bCheckDevice, bool bUseCoords, bool bScaleCoords, bool bUseSkip, float _x, float _y,
-    float _skip, pcstr fmt, va_list p)
+                          float _skip, pcstr fmt, va_list p)
 {
     if (bCheckDevice && (!Device.b_is_Active))
         return;
@@ -319,15 +325,14 @@ void CGameFont::MasterOut(bool bCheckDevice, bool bUseCoords, bool bScaleCoords,
         OutSkip(_skip);
 }
 
-#define MASTER_OUT(CHECK_DEVICE, USE_COORDS, SCALE_COORDS, USE_SKIP, X, Y, SKIP, FMT)    \
-    \
-{                                                                                 \
-        va_list p;                                                                       \
-        va_start(p, fmt);                                                                \
-        MasterOut(CHECK_DEVICE, USE_COORDS, SCALE_COORDS, USE_SKIP, X, Y, SKIP, FMT, p); \
-        va_end(p);                                                                       \
-    \
-}
+#define MASTER_OUT(CHECK_DEVICE, USE_COORDS, SCALE_COORDS, USE_SKIP, X, Y, SKIP, FMT)                                  \
+                                                                                                                       \
+    {                                                                                                                  \
+        va_list p;                                                                                                     \
+        va_start(p, fmt);                                                                                              \
+        MasterOut(CHECK_DEVICE, USE_COORDS, SCALE_COORDS, USE_SKIP, X, Y, SKIP, FMT, p);                               \
+        va_end(p);                                                                                                     \
+    }
 
 void __cdecl CGameFont::OutI(float _x, float _y, pcstr fmt, ...)
 {
@@ -339,13 +344,19 @@ void __cdecl CGameFont::Out(float _x, float _y, pcstr fmt, ...)
     MASTER_OUT(true, true, false, false, _x, _y, 0.0f, fmt);
 };
 
-void __cdecl CGameFont::OutNext(pcstr fmt, ...) { MASTER_OUT(true, false, false, true, 0.0f, 0.0f, 1.0f, fmt); };
+void __cdecl CGameFont::OutNext(pcstr fmt, ...)
+{
+    MASTER_OUT(true, false, false, true, 0.0f, 0.0f, 1.0f, fmt);
+};
 void CGameFont::OutNextVA(pcstr format, va_list args)
 {
     MasterOut(true, false, false, true, 0.0f, 0.0f, 1.0f, format, args);
 }
 
-void CGameFont::OutSkip(float val) { fCurrentY += val * CurrentHeight_(); }
+void CGameFont::OutSkip(float val)
+{
+    fCurrentY += val * CurrentHeight_();
+}
 float CGameFont::SizeOf_(const char cChar)
 {
     return (GetCharTC((u16)(u8)(((IsMultibyte() && cChar == ' ')) ? 0 : cChar)).z * vInterval.x);
@@ -436,7 +447,10 @@ float CGameFont::SizeOf_(const xr_wide_char* wsStr)
     return (X * vInterval.x);
 }
 
-float CGameFont::CurrentHeight_() { return fCurrentHeight * vInterval.y; }
+float CGameFont::CurrentHeight_()
+{
+    return fCurrentHeight * vInterval.y;
+}
 void CGameFont::SetHeightI(float S)
 {
     VERIFY(uFlags & fsDeviceIndependent);

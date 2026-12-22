@@ -1,25 +1,25 @@
 #pragma once
 
 // refs
-class XRSOUND_API CSoundRender_Environment : public CSound_environment
+class CSoundRender_Environment : public CSound_environment
 {
 public:
     u32 version;
     shared_str name;
 
-    u32 Environment; // source environment
-    float Room; // room effect level at low frequencies
-    float RoomHF; // room effect high-frequency level re. low frequency level
-    float RoomRolloffFactor; // like DS3D flRolloffFactor but for room effect
-    float DecayTime; // reverberation decay time at low frequencies
-    float DecayHFRatio; // high-frequency to low-frequency decay time ratio
-    float Reflections; // early reflections level relative to room effect
-    float ReflectionsDelay; // initial reflection delay time
-    float Reverb; // late reverberation level relative to room effect
-    float ReverbDelay; // late reverberation delay time relative to initial reflection
-    float EnvironmentSize; // environment size in meters
+    u32 Environment;            // source environment
+    float Room;                 // room effect level at low frequencies
+    float RoomHF;               // room effect high-frequency level re. low frequency level
+    float RoomRolloffFactor;    // like DS3D flRolloffFactor but for room effect
+    float DecayTime;            // reverberation decay time at low frequencies
+    float DecayHFRatio;         // high-frequency to low-frequency decay time ratio
+    float Reflections;          // early reflections level relative to room effect
+    float ReflectionsDelay;     // initial reflection delay time
+    float Reverb;               // late reverberation level relative to room effect
+    float ReverbDelay;          // late reverberation delay time relative to initial reflection
+    float EnvironmentSize;      // environment size in meters
     float EnvironmentDiffusion; // controls the echo density in the reverberation decay
-    float AirAbsorptionHF; // change in level per meter at 5 kHz
+    float AirAbsorptionHF;      // change in level per meter at 5 kHz
 
     CSoundRender_Environment();
     ~CSoundRender_Environment();
@@ -31,7 +31,7 @@ public:
     void save(IWriter* fs);
 };
 
-class XRSOUND_API SoundEnvironment_LIB
+class SoundEnvironment_LIB
 {
 public:
     using SE_VEC = xr_vector<CSoundRender_Environment*>;

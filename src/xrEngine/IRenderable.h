@@ -14,7 +14,7 @@ public:
     IRender_ObjectSpecific* pROS;
     bool pROS_Allowed;
     bool invisible; // object should be invisible on the scene graph
-    bool hud; // At the current moment, object is being rendered on HUD
+    bool hud;       // At the current moment, object is being rendered on HUD
 };
 
 class XR_NOVTABLE IRenderable
@@ -35,7 +35,7 @@ public:
 inline IRenderable::~IRenderable() = default;
 
 // XXX: can't be NOVTABLE because of dynamic_cast in the constructor.. Fix some day
-class ENGINE_API /*XR_NOVTABLE*/ RenderableBase : public virtual IRenderable
+class /*XR_NOVTABLE*/ RenderableBase : public virtual IRenderable
 {
 public:
     RenderData renderable;

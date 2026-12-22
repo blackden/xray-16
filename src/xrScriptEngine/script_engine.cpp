@@ -9,7 +9,6 @@
 #include "pch.hpp"
 
 #include "Common/Noncopyable.hpp"
-#include "xrCore/ModuleLookup.hpp"
 
 #include "script_engine.hpp"
 #include "script_process.hpp"
@@ -107,7 +106,7 @@ bool RunJITCommand(lua_State* ls, const char* command)
     }
     return true;
 }
-}
+} // namespace
 
 const char* const CScriptEngine::GlobalNamespace = SCRIPT_GLOBAL_NAMESPACE;
 Lock CScriptEngine::stateMapLock;
@@ -173,8 +172,8 @@ void CScriptEngine::print_stack(lua_State* L)
             else
                 xr_sprintf(temp, "function <%s:%d>", l_tDebugInfo.short_src, l_tDebugInfo.linedefined);
 
-            script_log(LuaMessageType::Error, "%2d : [%3s] %s(%d) : %s", i, l_tDebugInfo.what,
-                l_tDebugInfo.short_src, l_tDebugInfo.currentline, temp);
+            script_log(LuaMessageType::Error, "%2d : [%3s] %s(%d) : %s", i, l_tDebugInfo.what, l_tDebugInfo.short_src,
+                       l_tDebugInfo.currentline, temp);
         }
 
         // Giperion: verbose log
@@ -186,7 +185,7 @@ void CScriptEngine::print_stack(lua_State* L)
 
             while ((name = lua_getlocal(L, &l_tDebugInfo, VarID++)) != nullptr)
             {
-                luabind::detail::stack_pop pop{ L, 1 };
+                luabind::detail::stack_pop pop{L, 1};
                 log_value(L, name, 1);
             }
         }
@@ -204,7 +203,7 @@ void CScriptEngine::log_value(lua_State* L, pcstr name, int depth)
     FillMemory(tab_buffer, std::min(int(sizeof(tab_buffer) - 1), depth), '\t');
 
     string256 value{};
-    char colon{ ':' };
+    char colon{':'};
     bool log_table{};
 
     const int ntype = lua_type(L, -1);
@@ -268,7 +267,7 @@ void CScriptEngine::log_value(lua_State* L, pcstr name, int depth)
         {
             auto proxy = *it;
             proxy.push(L);
-            stack_pop pop{ L, 1 };
+            stack_pop pop{L, 1};
             if (lua_iscfunction(L, -1))
                 continue;
             log_value(L, lua_tostring(L, -2), depth + 1);
@@ -310,8 +309,8 @@ bool CScriptEngine::parse_namespace(pcstr caNamespaceName, pstr b, size_t b_size
     return true;
 }
 
-bool CScriptEngine::load_buffer(
-lua_State* L, LPCSTR caBuffer, size_t tSize, LPCSTR caScriptName, LPCSTR caNameSpaceName)
+bool CScriptEngine::load_buffer(lua_State* L, LPCSTR caBuffer, size_t tSize, LPCSTR caScriptName,
+                                LPCSTR caNameSpaceName)
 {
     int l_iErrorCode;
     if (caNameSpaceName && xr_strcmp(GlobalNamespace, caNameSpaceName))
@@ -354,8 +353,8 @@ bool CScriptEngine::do_file(LPCSTR caScriptName, LPCSTR caNameSpaceName)
         return false;
     }
     strconcat(sizeof(l_caLuaFileName), l_caLuaFileName, "@", caScriptName);
-    if (!load_buffer(lua(), static_cast<LPCSTR>(l_tpFileReader->pointer()), l_tpFileReader->length(),
-        l_caLuaFileName, caNameSpaceName))
+    if (!load_buffer(lua(), static_cast<LPCSTR>(l_tpFileReader->pointer()), l_tpFileReader->length(), l_caLuaFileName,
+                     caNameSpaceName))
     {
         // VERIFY(lua_gettop(lua())>=4);
         // lua_pop(lua(), 4);
@@ -411,7 +410,7 @@ bool CScriptEngine::namespace_loaded(LPCSTR name, bool remove_from_stack)
 
     lua_pushstring(lua(), GlobalNamespace);
     lua_rawget(lua(), LUA_GLOBALSINDEX);
-    string256 S2 = { 0 };
+    string256 S2 = {0};
     xr_strcpy(S2, name);
     pstr S = S2;
     for (;;)
@@ -500,7 +499,7 @@ bool CScriptEngine::object(LPCSTR namespace_name, LPCSTR identifier, int type)
 
 luabind::object CScriptEngine::name_space(LPCSTR namespace_name)
 {
-    string256 S1 = { 0 };
+    string256 S1 = {0};
     xr_strcpy(S1, namespace_name);
     pstr S = S1;
     luabind::object lua_namespace = luabind::globals(lua());
@@ -585,7 +584,8 @@ void CScriptEngine::print_error(lua_State* L, int iErrorCode, pcstr message)
     case LUA_YIELD:
         scriptEngine->script_log(LuaMessageType::Info, "Thread is yielded");
         return;
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
 
     if (message)
@@ -689,7 +689,7 @@ int CScriptEngine::lua_pcall_failed(lua_State* L)
     print_output(L, "", LUA_ERRRUN);
     on_error(L);
 
-    luabind::detail::stack_pop pop{ L, lua_isstring(L, -1) ? 1 : 0 };
+    luabind::detail::stack_pop pop{L, lua_isstring(L, -1) ? 1 : 0};
 
     if (xrDebug::WouldShowErrorMessage())
     {
@@ -961,7 +961,7 @@ void CScriptEngine::init(export_func exporter, bool loadGlobalNamespace)
     {
         luajit::open_lib(lua(), LUA_JITLIBNAME, luaopen_jit);
         // Xottab_DUTY: commented this. Let's use default opt level, which is 3
-        //RunJITCommand(lua(), "opt.start(2)");
+        // RunJITCommand(lua(), "opt.start(2)");
     }
 #endif
     setup_auto_load();
@@ -1040,7 +1040,10 @@ bool CScriptEngine::process_file_if_exists(LPCSTR file_name, bool warn_if_not_ex
     return true;
 }
 
-bool CScriptEngine::process_file(LPCSTR file_name) { return process_file_if_exists(file_name, true); }
+bool CScriptEngine::process_file(LPCSTR file_name)
+{
+    return process_file_if_exists(file_name, true);
+}
 bool CScriptEngine::process_file(LPCSTR file_name, bool reload_modules)
 {
     m_reload_modules = reload_modules;
@@ -1053,7 +1056,7 @@ bool CScriptEngine::function_object(LPCSTR function_to_call, luabind::object& ob
 {
     if (!xr_strlen(function_to_call))
         return false;
-    string256 name_space = { 0 }, function = { 0 };
+    string256 name_space = {0}, function = {0};
     parse_script_namespace(function_to_call, name_space, sizeof(name_space), function, sizeof(function));
     if (xr_strcmp(name_space, GlobalNamespace))
     {

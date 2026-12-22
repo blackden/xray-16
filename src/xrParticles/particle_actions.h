@@ -5,7 +5,7 @@ namespace PAPI
 // refs
 struct ParticleEffect;
 
-struct PARTICLES_API ParticleAction
+struct ParticleAction
 {
     enum
     {
@@ -44,7 +44,7 @@ public:
 
     void clear()
     {
-        ScopeLock lock{ &pa_lock };
+        ScopeLock lock{&pa_lock};
         R_ASSERT(!m_bLocked);
         for (auto& it : actions)
             xr_delete(it);
@@ -53,7 +53,7 @@ public:
 
     void append(ParticleAction* pa)
     {
-        ScopeLock lock{ &pa_lock };
+        ScopeLock lock{&pa_lock};
         R_ASSERT(!m_bLocked);
         actions.push_back(pa);
     }
@@ -65,7 +65,7 @@ public:
 
     void resize(int cnt)
     {
-        ScopeLock lock{ &pa_lock };
+        ScopeLock lock{&pa_lock};
         R_ASSERT(!m_bLocked);
         actions.resize(cnt);
     }

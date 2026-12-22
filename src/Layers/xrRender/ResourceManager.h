@@ -15,7 +15,7 @@ namespace xray::render::RENDER_NAMESPACE
 class dx11ConstantBuffer;
 
 // defs
-class ECORE_API CResourceManager
+class CResourceManager
 {
 private:
     struct str_pred

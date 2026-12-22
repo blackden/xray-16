@@ -19,7 +19,7 @@ CScriptParticlesCustom::CScriptParticlesCustom(CScriptParticles* owner, LPCSTR c
     m_animator = 0;
 }
 
-// XRCORE_API		fastdelegate::FastDelegate< void () >	g_verify_stalkers;
+// fastdelegate::FastDelegate< void () >	g_verify_stalkers;
 
 CScriptParticlesCustom::~CScriptParticlesCustom()
 {
@@ -120,7 +120,7 @@ void CScriptParticles::Play()
 void CScriptParticles::PlayAtPos(const Fvector& position)
 {
     VERIFY(m_particles);
-    //m_particles->play_at_pos(position);
+    // m_particles->play_at_pos(position);
     m_transform.translate_over(position);
     m_particles->UpdateParent(m_transform, zero_vel);
     m_particles->Play(false);
@@ -142,11 +142,11 @@ void CScriptParticles::StopDeferred()
 void CScriptParticles::MoveTo(const Fvector& pos, const Fvector& vel)
 {
     VERIFY(m_particles);
-    //Fmatrix XF;
-    //XF.translate(pos);
+    // Fmatrix XF;
+    // XF.translate(pos);
     m_transform.translate_over(pos);
 
-    //m_particles->UpdateParent(XF, vel);
+    // m_particles->UpdateParent(XF, vel);
     m_particles->UpdateParent(m_transform, vel);
 }
 
@@ -187,6 +187,15 @@ void CScriptParticles::LoadPath(LPCSTR caPathName)
     VERIFY(m_particles);
     m_particles->LoadPath(caPathName);
 }
-void CScriptParticles::StartPath(bool looped) { m_particles->StartPath(looped); }
-void CScriptParticles::StopPath() { m_particles->StopPath(); }
-void CScriptParticles::PausePath(bool val) { m_particles->PausePath(val); }
+void CScriptParticles::StartPath(bool looped)
+{
+    m_particles->StartPath(looped);
+}
+void CScriptParticles::StopPath()
+{
+    m_particles->StopPath();
+}
+void CScriptParticles::PausePath(bool val)
+{
+    m_particles->PausePath(val);
+}

@@ -36,21 +36,21 @@ public:
     }
 } dummyController;
 
-ENGINE_API float psMouseSens = 1.f;
-ENGINE_API float psMouseSensScale = 1.f;
-ENGINE_API Flags32 psMouseInvert = {};
+float psMouseSens = 1.f;
+float psMouseSensScale = 1.f;
+Flags32 psMouseInvert = {};
 
-ENGINE_API float psControllerStickSensX = 0.12f;
-ENGINE_API float psControllerStickSensY = 0.7f;
-ENGINE_API float psControllerStickSensScale = 1.f;
-ENGINE_API float psControllerStickInnerDeadZone = 0.15f;
-ENGINE_API float psControllerStickOuterDeadZone = 0.96f;
-ENGINE_API float psControllerStickAngularDeadZone = 0.95f;
-ENGINE_API float psControllerSensorSens = 0.5f;
-ENGINE_API float psControllerSensorDeadZone = 0.005f;
-ENGINE_API Flags32 psControllerFlags = { ControllerEnableSensors };
+float psControllerStickSensX = 0.12f;
+float psControllerStickSensY = 0.7f;
+float psControllerStickSensScale = 1.f;
+float psControllerStickInnerDeadZone = 0.15f;
+float psControllerStickOuterDeadZone = 0.96f;
+float psControllerStickAngularDeadZone = 0.95f;
+float psControllerSensorSens = 0.5f;
+float psControllerSensorDeadZone = 0.005f;
+Flags32 psControllerFlags = {ControllerEnableSensors};
 
-ENGINE_API float psControllerCursorAutohideTime = 1.5f;
+float psControllerCursorAutohideTime = 1.5f;
 
 static bool AltF4Pressed = false;
 
@@ -79,18 +79,18 @@ CInput::CInput(const bool exclusive)
     Device.seqAppDeactivate.Add(this, REG_PRIORITY_HIGH);
     Device.seqFrame.Add(this, REG_PRIORITY_HIGH);
 
-    mouseCursors[SDL_SYSTEM_CURSOR_ARROW]     = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_ARROW);
-    mouseCursors[SDL_SYSTEM_CURSOR_IBEAM]     = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_IBEAM);
-    mouseCursors[SDL_SYSTEM_CURSOR_WAIT]      = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_WAIT);
+    mouseCursors[SDL_SYSTEM_CURSOR_ARROW] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_ARROW);
+    mouseCursors[SDL_SYSTEM_CURSOR_IBEAM] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_IBEAM);
+    mouseCursors[SDL_SYSTEM_CURSOR_WAIT] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_WAIT);
     mouseCursors[SDL_SYSTEM_CURSOR_CROSSHAIR] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_CROSSHAIR);
     mouseCursors[SDL_SYSTEM_CURSOR_WAITARROW] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_WAITARROW);
-    mouseCursors[SDL_SYSTEM_CURSOR_SIZENWSE]  = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_SIZENWSE);
-    mouseCursors[SDL_SYSTEM_CURSOR_SIZENESW]  = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_SIZENESW);
-    mouseCursors[SDL_SYSTEM_CURSOR_SIZEWE]    = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_SIZEWE);
-    mouseCursors[SDL_SYSTEM_CURSOR_SIZENS]    = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_SIZENS);
-    mouseCursors[SDL_SYSTEM_CURSOR_SIZEALL]   = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_SIZEALL);
-    mouseCursors[SDL_SYSTEM_CURSOR_NO]        = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_NO);
-    mouseCursors[SDL_SYSTEM_CURSOR_HAND]      = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_HAND);
+    mouseCursors[SDL_SYSTEM_CURSOR_SIZENWSE] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_SIZENWSE);
+    mouseCursors[SDL_SYSTEM_CURSOR_SIZENESW] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_SIZENESW);
+    mouseCursors[SDL_SYSTEM_CURSOR_SIZEWE] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_SIZEWE);
+    mouseCursors[SDL_SYSTEM_CURSOR_SIZENS] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_SIZENS);
+    mouseCursors[SDL_SYSTEM_CURSOR_SIZEALL] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_SIZEALL);
+    mouseCursors[SDL_SYSTEM_CURSOR_NO] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_NO);
+    mouseCursors[SDL_SYSTEM_CURSOR_HAND] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_HAND);
 
     for (int i = 0; i < SDL_NumJoysticks(); ++i)
         OpenController(i);
@@ -174,8 +174,8 @@ void CInput::MouseUpdate()
 
     // Mouse2 is a middle button in SDL,
     // but in X-Ray this is a right button
-    constexpr int RemapIdx[] = { 0, 2, 1, 3, 4 };
-    constexpr int IdxToKey[] = { MOUSE_1, MOUSE_2, MOUSE_3, MOUSE_4, MOUSE_5 };
+    constexpr int RemapIdx[] = {0, 2, 1, 3, 4};
+    constexpr int IdxToKey[] = {MOUSE_1, MOUSE_2, MOUSE_3, MOUSE_4, MOUSE_5};
     static_assert(std::size(RemapIdx) == COUNT_MOUSE_BUTTONS);
     static_assert(std::size(IdxToKey) == COUNT_MOUSE_BUTTONS);
 
@@ -188,8 +188,7 @@ void CInput::MouseUpdate()
 
     SDL_Event events[MAX_MOUSE_EVENTS];
     SDL_PumpEvents();
-    const auto count = SDL_PeepEvents(events, MAX_MOUSE_EVENTS,
-        SDL_GETEVENT, SDL_MOUSEMOTION, SDL_MOUSEWHEEL);
+    const auto count = SDL_PeepEvents(events, MAX_MOUSE_EVENTS, SDL_GETEVENT, SDL_MOUSEMOTION, SDL_MOUSEWHEEL);
 
     for (int i = 0; i < count; ++i)
     {
@@ -250,8 +249,7 @@ void CInput::KeyUpdate()
     ZoneScoped;
 
     SDL_Event events[MAX_KEYBOARD_EVENTS];
-    const auto count = SDL_PeepEvents(events, MAX_KEYBOARD_EVENTS,
-        SDL_GETEVENT, SDL_KEYDOWN, SDL_KEYMAPCHANGED);
+    const auto count = SDL_PeepEvents(events, MAX_KEYBOARD_EVENTS, SDL_GETEVENT, SDL_KEYDOWN, SDL_KEYMAPCHANGED);
 
     // Let iGetAsyncKeyState work correctly during this frame immediately
     for (int i = 0; i < count; ++i)
@@ -326,15 +324,14 @@ void CInput::KeyUpdate()
 bool ControllerState::attitude_changed() const
 {
     // XXX: maybe check if magnitude is 0 instead?
-    return gyroscope.similar(Fvector{ 0.f, 0.f, 0.f }, psControllerSensorDeadZone);
+    return gyroscope.similar(Fvector{0.f, 0.f, 0.f}, psControllerSensorDeadZone);
 }
 
 void CInput::ControllerUpdate()
 {
     ZoneScoped;
 
-    constexpr int ControllerButtonToKey[] =
-    {
+    constexpr int ControllerButtonToKey[] = {
         XR_CONTROLLER_BUTTON_A,
         XR_CONTROLLER_BUTTON_B,
         XR_CONTROLLER_BUTTON_X,
@@ -359,8 +356,8 @@ void CInput::ControllerUpdate()
     };
 
     SDL_Event events[MAX_CONTROLLER_EVENTS];
-    auto count = SDL_PeepEvents(events, MAX_CONTROLLER_EVENTS,
-        SDL_GETEVENT, SDL_CONTROLLERDEVICEADDED, SDL_CONTROLLERDEVICEREMAPPED);
+    auto count = SDL_PeepEvents(events, MAX_CONTROLLER_EVENTS, SDL_GETEVENT, SDL_CONTROLLERDEVICEADDED,
+                                SDL_CONTROLLERDEVICEREMAPPED);
 
     for (int i = 0; i < count; ++i)
     {
@@ -391,8 +388,7 @@ void CInput::ControllerUpdate()
     if (!IsControllerAvailable())
         return;
 
-    count = SDL_PeepEvents(nullptr, 0,
-        SDL_PEEKEVENT, SDL_CONTROLLERAXISMOTION, SDL_CONTROLLERTOUCHPADUP);
+    count = SDL_PeepEvents(nullptr, 0, SDL_PEEKEVENT, SDL_CONTROLLERAXISMOTION, SDL_CONTROLLERTOUCHPADUP);
 
     if (count)
         SetCurrentInputType(Controller);
@@ -400,10 +396,10 @@ void CInput::ControllerUpdate()
         return;
 
     SDL_PumpEvents();
-    count = SDL_PeepEvents(events, MAX_CONTROLLER_EVENTS,
-        SDL_GETEVENT, SDL_CONTROLLERAXISMOTION, SDL_CONTROLLERSENSORUPDATE);
+    count = SDL_PeepEvents(events, MAX_CONTROLLER_EVENTS, SDL_GETEVENT, SDL_CONTROLLERAXISMOTION,
+                           SDL_CONTROLLERSENSORUPDATE);
 
-    constexpr ControllerAxisState pressedAxis{ 1.0f };
+    constexpr ControllerAxisState pressedAxis{1.0f};
     constexpr ControllerAxisState releasedAxis{};
 
     static_assert(SDL_CONTROLLER_AXIS_MAX == 6, "Align the depending code with the changes in SDL_GameControllerAxis.");
@@ -450,7 +446,7 @@ void CInput::ControllerUpdate()
             if (event.csensor.sensor != SDL_SENSOR_GYRO)
                 break;
 
-            controllerState.gyroscope = Fvector{ -event.csensor.data[1], -event.csensor.data[0], -event.csensor.data[2] };
+            controllerState.gyroscope = Fvector{-event.csensor.data[1], -event.csensor.data[0], -event.csensor.data[2]};
             if (controllerState.attitude_changed())
                 cbStack.back()->IR_OnControllerAttitudeChange(controllerState.gyroscope);
             break;
@@ -481,18 +477,15 @@ void CInput::ControllerUpdate()
 
         const float normalizedMagnitude = (magnitude - innerDeadZone) / (outerDeadZone - innerDeadZone);
         axis.mul(normalizedMagnitude);
-        return { axis, normalizedMagnitude };
+        return {axis, normalizedMagnitude};
     };
 
-    const auto applyTriggerDeadZone = [](float value) -> ControllerAxisState
-    {
-        return value / SDL_JOYSTICK_AXIS_MAX;
-    };
+    const auto applyTriggerDeadZone = [](float value) -> ControllerAxisState { return value / SDL_JOYSTICK_AXIS_MAX; };
 
     if (axisMoved[0] || axisMoved[1])
-        controllerState.axis.left = applyStickDeadZone({ axes[0], axes[1] });
+        controllerState.axis.left = applyStickDeadZone({axes[0], axes[1]});
     if (axisMoved[2] || axisMoved[3])
-        controllerState.axis.right = applyStickDeadZone({ axes[2], axes[3] });
+        controllerState.axis.right = applyStickDeadZone({axes[2], axes[3]});
     if (axisMoved[4])
         controllerState.axis.trigger_left = applyTriggerDeadZone(axes[4]);
     if (axisMoved[5])
@@ -511,9 +504,9 @@ void CInput::ControllerUpdate()
             cbStack.back()->IR_OnControllerRelease(axis, state);
     };
 
-    checkAxis(XR_CONTROLLER_AXIS_LEFT,          controllerState.axis.left,          controllerPrev.axis.left);
-    checkAxis(XR_CONTROLLER_AXIS_RIGHT,         controllerState.axis.right,         controllerPrev.axis.right);
-    checkAxis(XR_CONTROLLER_AXIS_TRIGGER_LEFT,  controllerState.axis.trigger_left,  controllerPrev.axis.trigger_left);
+    checkAxis(XR_CONTROLLER_AXIS_LEFT, controllerState.axis.left, controllerPrev.axis.left);
+    checkAxis(XR_CONTROLLER_AXIS_RIGHT, controllerState.axis.right, controllerPrev.axis.right);
+    checkAxis(XR_CONTROLLER_AXIS_TRIGGER_LEFT, controllerState.axis.trigger_left, controllerPrev.axis.trigger_left);
     checkAxis(XR_CONTROLLER_AXIS_TRIGGER_RIGHT, controllerState.axis.trigger_right, controllerPrev.axis.trigger_right);
 }
 
@@ -590,7 +583,7 @@ bool CInput::iGetAsyncKeyState(const int key)
 
 void CInput::iGetAsyncScrollPos(Ivector2& p) const
 {
-    p = { mouseAxisState[2], mouseAxisState[3] };
+    p = {mouseAxisState[2], mouseAxisState[3]};
 }
 
 bool CInput::iGetAsyncMousePos(Ivector2& p, bool global /*= false*/) const
@@ -829,6 +822,7 @@ void CInput::Feedback(FeedbackType type, float s1, float s2, float duration)
         break;
     }
 
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
 }

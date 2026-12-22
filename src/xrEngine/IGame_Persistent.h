@@ -23,13 +23,9 @@ class IGame_Level;
 class IRenderVisual;
 class ILoadingScreen;
 class IMainMenu;
-class ENGINE_API CPS_Instance;
+class CPS_Instance;
 //-----------------------------------------------------------------------------------------------------------
-class ENGINE_API IGame_Persistent :
-    public pureFrame,
-    public pureAppActivate,
-    public pureAppDeactivate,
-    public IEventReceiver
+class IGame_Persistent : public pureFrame, public pureAppActivate, public pureAppDeactivate, public IEventReceiver
 {
 public:
     struct ParticleStatistics
@@ -107,7 +103,7 @@ private:
     };
 
     xr_vector<sLevelInfo> Levels;
-    u32 Level_Current{ u32(-1) };
+    u32 Level_Current{u32(-1)};
 
     void Level_Append(pcstr lname);
 
@@ -120,14 +116,14 @@ public:
 
 public:
     virtual IGame_Level* CreateLevel() { return nullptr; }
-    virtual void         DestroyLevel(IGame_Level*& lvl) { VERIFY(lvl == nullptr); }
+    virtual void DestroyLevel(IGame_Level*& lvl) { VERIFY(lvl == nullptr); }
 
     virtual void PreStart(pcstr op);
     virtual void Start(pcstr op);
     virtual void Disconnect();
 
-    ISpatial_DB SpatialSpace      { "Spatial obj"  };
-    ISpatial_DB SpatialSpacePhysic{ "Spatial phys" };
+    ISpatial_DB SpatialSpace{"Spatial obj"};
+    ISpatial_DB SpatialSpacePhysic{"Spatial phys"};
 
 #ifndef _EDITOR
     IGame_ObjectPool ObjectPool;
@@ -148,8 +144,8 @@ public:
 
     const ParticleStatistics& GetStats() { return stats; }
     virtual bool OnRenderPPUI_query() { return false; }; // should return true if we want to have second function called
-    virtual void OnRenderPPUI_main(){};
-    virtual void OnRenderPPUI_PP(){};
+    virtual void OnRenderPPUI_main() {};
+    virtual void OnRenderPPUI_PP() {};
 
     void OnEvent(EVENT E, u64 P1, u64 P2) override;
 
@@ -163,10 +159,10 @@ public:
     virtual void OnGameStart();
     virtual void OnGameEnd();
 
-    virtual void UpdateGameType(){};
+    virtual void UpdateGameType() {};
     virtual void GetCurrentDof(Fvector3& dof) { dof.set(-1.4f, 0.0f, 250.f); };
     virtual void SetBaseDof(const Fvector3& /*dof*/) {};
-    virtual void OnSectorChanged(IRender_Sector::sector_id_t /*sector*/) {};
+    virtual void OnSectorChanged(IRender_Sector::sector_id_t /*sector*/){};
     virtual void OnAssetsChanged();
 
     IGame_Persistent();
@@ -190,12 +186,12 @@ public:
 class IMainMenu
 {
 public:
-    virtual ~IMainMenu(){};
+    virtual ~IMainMenu() {};
     virtual void Activate(bool bActive) = 0;
     virtual bool IsActive() const = 0;
     virtual bool CanSkipSceneRendering() = 0;
     virtual void DestroyInternal(bool bForce) = 0;
 };
 
-extern ENGINE_API IGame_Persistent* g_pGamePersistent;
+extern IGame_Persistent* g_pGamePersistent;
 #endif // IGame_PersistentH

@@ -7,15 +7,15 @@
 
 // XXX: replace std::string with xr_string and optimize
 
-ENGINE_API std::string dbg_object_base_dump_string(const IGameObject* obj)
+std::string dbg_object_base_dump_string(const IGameObject* obj)
 {
     if (!obj)
         return make_string("object: NULL ptr");
     return make_string("object name: %s, section name: %s, visual name: %s \n", obj->cName().c_str(),
-        obj->cNameSect().c_str(), obj->Visual() ? obj->cNameVisual().c_str() : "none");
+                       obj->cNameSect().c_str(), obj->Visual() ? obj->cNameVisual().c_str() : "none");
 }
 
-ENGINE_API std::string dbg_object_poses_dump_string(const IGameObject* obj)
+std::string dbg_object_poses_dump_string(const IGameObject* obj)
 {
     if (!obj)
         return {};
@@ -31,7 +31,7 @@ ENGINE_API std::string dbg_object_poses_dump_string(const IGameObject* obj)
     return make_string("\n XFORM: %s \n position stack : %s \n, ", get_string(obj->XFORM()).c_str(), buf.c_str());
 }
 
-ENGINE_API std::string dbg_object_visual_geom_dump_string(const IGameObject* obj)
+std::string dbg_object_visual_geom_dump_string(const IGameObject* obj)
 {
     if (!obj || !obj->Visual())
         return {};
@@ -42,12 +42,10 @@ ENGINE_API std::string dbg_object_visual_geom_dump_string(const IGameObject* obj
     obj->Center(c);
 
     return make_string("\n"
-        " visual box: %s \n"
-        " visual center: %s \n"
-        " visual radius: %f ",
-        visual_box.c_str(),
-        get_string(c).c_str(),
-        obj->Radius());
+                       " visual box: %s \n"
+                       " visual center: %s \n"
+                       " visual radius: %f ",
+                       visual_box.c_str(), get_string(c).c_str(), obj->Radius());
 }
 
 /*
@@ -69,7 +67,7 @@ ENGINE_API std::string dbg_object_visual_geom_dump_string(const IGameObject* obj
  u32 dwFrame_UpdateCL;
  u32 dwFrame_AsCrow;
  */
-ENGINE_API std::string dbg_object_props_dump_string(const IGameObject* obj)
+std::string dbg_object_props_dump_string(const IGameObject* obj)
 {
     if (!obj)
         return {};
@@ -91,16 +89,16 @@ ENGINE_API std::string dbg_object_props_dump_string(const IGameObject* obj)
     auto updateFrameDbg = obj->GetDbgUpdateFrame();
     auto updateFrame = obj->GetUpdateFrame();
     auto updateFrameCrow = obj->GetCrowUpdateFrame();
-    return make_string(format, props.net_ID, props.bActiveCounter, enabled.c_str(), visible.c_str(), destroy.c_str(), netLocal.c_str(), netReady.c_str(),
-        netSvUpdate.c_str(), crow.c_str(), preDestroy.c_str(), updateFrameDbg, updateFrame, updateFrameCrow, Device.dwFrame,
-        Device.dwTimeGlobal);
+    return make_string(format, props.net_ID, props.bActiveCounter, enabled.c_str(), visible.c_str(), destroy.c_str(),
+                       netLocal.c_str(), netReady.c_str(), netSvUpdate.c_str(), crow.c_str(), preDestroy.c_str(),
+                       updateFrameDbg, updateFrame, updateFrameCrow, Device.dwFrame, Device.dwTimeGlobal);
 }
-ENGINE_API std::string dbg_object_full_dump_string(const IGameObject* obj)
+std::string dbg_object_full_dump_string(const IGameObject* obj)
 {
     return dbg_object_base_dump_string(obj) + dbg_object_props_dump_string(obj) + dbg_object_poses_dump_string(obj) +
-        dbg_object_visual_geom_dump_string(obj);
+           dbg_object_visual_geom_dump_string(obj);
 }
-ENGINE_API std::string dbg_object_full_capped_dump_string(const IGameObject* obj)
+std::string dbg_object_full_capped_dump_string(const IGameObject* obj)
 {
     return std::string("\n object dump: \n") + dbg_object_full_dump_string(obj);
 }

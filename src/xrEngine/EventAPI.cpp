@@ -3,7 +3,7 @@
 #include "XR_IOConsole.h"
 
 //---------------------------------------------------------------------
-class ENGINE_API CEvent
+class CEvent
 {
     friend class CEventAPI;
 

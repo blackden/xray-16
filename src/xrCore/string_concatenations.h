@@ -5,7 +5,7 @@
 #define EXCEPTION_EXECUTE_HANDLER 1
 #define EXCEPTION_CONTINUE_SEARCH 0
 
-int _cdecl XRCORE_API _resetstkoflw(void);
+int _cdecl _resetstkoflw(void);
 
 // Tries to match C11 strcpy_s behaviour
 // First source string pointer is allowed to be equal to dest string pointer,

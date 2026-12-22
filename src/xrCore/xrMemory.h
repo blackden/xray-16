@@ -4,7 +4,7 @@
 
 #include <new>
 
-class XRCORE_API xrMemory
+class xrMemory
 {
 public:
     static constexpr size_t SMALL_SIZE_MAX = 128 * sizeof(void*);
@@ -28,10 +28,10 @@ public:
     void mem_free(void* ptr, size_t alignment);
 
     void* small_alloc(size_t size) noexcept;
-    void  small_free (void* ptr) noexcept;
+    void small_free(void* ptr) noexcept;
 };
 
-extern XRCORE_API xrMemory Memory;
+extern xrMemory Memory;
 
 class small_buffer final
 {
@@ -41,7 +41,9 @@ class small_buffer final
 public:
     small_buffer(size_t size)
         : m_ptr(size <= xrMemory::SMALL_SIZE_MAX ? Memory.small_alloc(size) : Memory.mem_alloc(size)),
-          m_small(size <= xrMemory::SMALL_SIZE_MAX) {}
+          m_small(size <= xrMemory::SMALL_SIZE_MAX)
+    {
+    }
 
     ~small_buffer()
     {
@@ -60,7 +62,10 @@ public:
     small_buffer& operator=(const small_buffer&) = delete;
 
     [[nodiscard]]
-    void* get() const { return m_ptr; }
+    void* get() const
+    {
+        return m_ptr;
+    }
 };
 
 #undef ZeroMemory
@@ -91,14 +96,12 @@ void operator delete[](void* ptr, size_t, std::align_val_t alignment) noexcept;
 
 // generic "C"-like allocations/deallocations
 
-template<typename T>
-T* xr_alloc(size_t count)
+template <typename T> T* xr_alloc(size_t count)
 {
     return static_cast<T*>(Memory.mem_alloc(count * sizeof(T)));
 }
 
-template<typename T>
-void xr_free(T*& ptr) noexcept
+template <typename T> void xr_free(T*& ptr) noexcept
 {
     if (ptr)
     {
@@ -107,8 +110,7 @@ void xr_free(T*& ptr) noexcept
     }
 }
 
-template<bool, typename T>
-struct xr_special_free
+template <bool, typename T> struct xr_special_free
 {
     IC void operator()(T*& ptr)
     {
@@ -118,8 +120,7 @@ struct xr_special_free
     }
 };
 
-template<typename T>
-struct xr_special_free<false, T>
+template <typename T> struct xr_special_free<false, T>
 {
     IC void operator()(T*& ptr)
     {
@@ -128,15 +129,13 @@ struct xr_special_free<false, T>
     }
 };
 
-template<typename T, typename... Args>
-T* xr_new(Args&&... args)
+template <typename T, typename... Args> T* xr_new(Args&&... args)
 {
     auto ptr = static_cast<T*>(Memory.mem_alloc(sizeof(T)));
     return new (ptr) T(std::forward<Args>(args)...);
 }
 
-template<typename T>
-void xr_delete(T*& ptr) noexcept
+template <typename T> void xr_delete(T*& ptr) noexcept
 {
     if (ptr)
     {
@@ -145,8 +144,7 @@ void xr_delete(T*& ptr) noexcept
     ptr = nullptr;
 }
 
-template<typename T>
-void xr_delete(T* const& ptr) noexcept
+template <typename T> void xr_delete(T* const& ptr) noexcept
 {
     auto hacked_ptr = const_cast<T*&>(ptr);
     if (hacked_ptr)
@@ -156,9 +154,9 @@ void xr_delete(T* const& ptr) noexcept
     hacked_ptr = nullptr;
 }
 
-XRCORE_API void* xr_malloc(size_t size);
-XRCORE_API void* xr_realloc(void* ptr, size_t size);
+void* xr_malloc(size_t size);
+void* xr_realloc(void* ptr, size_t size);
 
-XRCORE_API pstr xr_strdup(pcstr string);
+pstr xr_strdup(pcstr string);
 
-XRCORE_API void log_vminfo();
+void log_vminfo();

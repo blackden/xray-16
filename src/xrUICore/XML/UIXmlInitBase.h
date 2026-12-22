@@ -32,7 +32,7 @@ class CUITrackBar;
 class CUILines;
 class CGameFont;
 
-class XRUICORE_API CUIXmlInitBase
+class CUIXmlInitBase
 {
 public:
     CUIXmlInitBase();
@@ -43,7 +43,8 @@ public:
     static bool InitFrameLine(CUIXml& xml_doc, pcstr path, int index, CUIFrameLineWnd* pWnd, bool fatal = true);
     static bool InitCustomEdit(CUIXml& xml_doc, pcstr paht, int index, CUICustomEdit* pWnd, bool fatal = true);
     static bool InitEditBox(CUIXml& xml_doc, pcstr paht, int index, CUIEditBox* pWnd, bool fatal = true);
-    static bool InitStatic(CUIXml& xml_doc, pcstr path, int index, CUIStatic* pWnd, bool fatal = true, bool textWnd = false);
+    static bool InitStatic(CUIXml& xml_doc, pcstr path, int index, CUIStatic* pWnd, bool fatal = true,
+                           bool textWnd = false);
     static bool InitCheck(CUIXml& xml_doc, pcstr path, int index, CUICheckButton* pWnd, bool fatal = true);
     static bool InitSpin(CUIXml& xml_doc, pcstr path, int index, CUICustomSpin* pWnd, bool fatal = true);
     static bool InitText(CUIXml& xml_doc, pcstr path, int index, CUILines* pLines);
@@ -52,8 +53,8 @@ public:
     static bool InitProgressBar(CUIXml& xml_doc, pcstr path, int index, CUIProgressBar* pWnd, bool fatal = true);
     static bool InitProgressShape(CUIXml& xml_doc, pcstr path, int index, CUIProgressShape* pWnd, bool fatal = true);
     static bool InitFont(const CUIXml& xml_doc, pcstr path, int index, u32& color, CGameFont*& pFnt);
-    static bool InitTabControl(CUIXml& xml_doc, pcstr path,
-        int index, CUITabControl* pWnd, bool fatal = true, bool defaultIdsAllowed = false);
+    static bool InitTabControl(CUIXml& xml_doc, pcstr path, int index, CUITabControl* pWnd, bool fatal = true,
+                               bool defaultIdsAllowed = false);
     static bool InitAnimatedStatic(CUIXml& xml_doc, pcstr path, int index, CUIAnimatedStatic* pWnd, bool fatal = true);
     static bool InitTextureOffset(const CUIXml& xml_doc, pcstr path, int index, CUIStatic* pWnd);
     static bool InitSound(const CUIXml& xml_doc, pcstr path, int index, CUI3tButton* pWnd);

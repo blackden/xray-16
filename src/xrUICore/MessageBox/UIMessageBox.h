@@ -4,7 +4,7 @@
 class CUI3tButton;
 class CUIEditBox;
 
-class XRUICORE_API CUIMessageBox final : public CUIStatic
+class CUIMessageBox final : public CUIStatic
 {
 private:
     typedef CUIStatic inherited;
@@ -13,8 +13,9 @@ public:
     CUIMessageBox();
     virtual ~CUIMessageBox();
 
-    //разновидности MessageBox
-    typedef enum {
+    // разновидности MessageBox
+    typedef enum
+    {
         MESSAGEBOX_OK,
         MESSAGEBOX_INFO,
         MESSAGEBOX_YES_NO,

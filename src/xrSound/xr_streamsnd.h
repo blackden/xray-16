@@ -4,26 +4,26 @@
 #ifdef WINDOWS
 #include <msacm.h>
 #elif defined(LINUX)
-#define DSBSTATUS_PLAYING           0x00000001
+#define DSBSTATUS_PLAYING 0x00000001
 #endif
 
 // refs
-class ENGINE_API IReader;
+class IReader;
 
-class ENGINE_API CSoundStream : public CSound_stream_interface
+class CSoundStream : public CSound_stream_interface
 {
 protected:
     struct sxr_riff
     {
-        u8 id[4]; // identifier string = "RIFF"
-        u32 len; // remaining length after this header
+        u8 id[4];        // identifier string = "RIFF"
+        u32 len;         // remaining length after this header
         char wave_id[4]; // "WAVE"
     };
 
     struct sxr_hdr
     {
         u8 id[4]; // identifier, e.g. "fmt " or "data"
-        u32 len; // remaining chunk length after header
+        u32 len;  // remaining chunk length after header
     };
 
 private:
@@ -67,9 +67,9 @@ private:
 private:
     //-----------------------------------------------------
     BOOL Decompress(unsigned char* dest);
-    void AppWriteDataToBuffer(u32 dwOffset, // our own write cursor
-        u8* lpbSoundData, // start of our data
-        u32 dwSoundBytes); // size of block to copy
+    void AppWriteDataToBuffer(u32 dwOffset,      // our own write cursor
+                              u8* lpbSoundData,  // start of our data
+                              u32 dwSoundBytes); // size of block to copy
 
     void LoadADPCM();
 

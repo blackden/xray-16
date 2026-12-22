@@ -16,7 +16,8 @@ project(OpenXRay
 # CMAKE_SOURCE_DIR belongs to the outer application in that configuration.
 set(XRAY_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 
-option(BUILD_SHARED_LIBS "Build shared libraries"     ${BUILD_SHARED_LIBS_DEFAULT_VALUE})
+# Static single-binary rule (ADR 0004): every internal module is a STATIC library linked into xr_3da.
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build shared libraries" FORCE)
 
 option(XRAY_USE_LUAJIT   "Use LuaJIT"                 ON)
 option(XRAY_USE_ASAN     "Use AddressSanitizer"       OFF)

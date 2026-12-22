@@ -24,14 +24,14 @@ constexpr auto EmptyYielder = [](auto) {};
 /// This class contains all necessary API for SHA1 hash computation
 /// You can't create the object of this class. It is only needed to
 /// group the hashing logic.
-class XRCORE_API xr_sha1
+class xr_sha1
 {
 public:
     /// Size of resulting SHA1 hash value.
     static constexpr size_t DigestSize = 20;
 
     /// Size of block that SHA1 hasher can process in one iteration.
-    static constexpr  size_t BlockSize = 64;
+    static constexpr size_t BlockSize = 64;
 
     /// Represents SHA1 hash.
     using hash_t = std::array<u8, DigestSize>;

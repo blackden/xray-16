@@ -7,12 +7,12 @@
 // 3: dynamic map population heuristics
 
 #define FIND_CHUNK_HEU
-//#define FIND_CHUNK_STD
-//#define FIND_CHUNK_VEC
-//#define FIND_CHUNK_MAP
+// #define FIND_CHUNK_STD
+// #define FIND_CHUNK_VEC
+// #define FIND_CHUNK_MAP
 
 // Uncomment to log time of find_chunk (search
-//#define FIND_CHUNK_BENCHMARK_ENABLE
+// #define FIND_CHUNK_BENCHMARK_ENABLE
 
 #ifdef FIND_CHUNK_BENCHMARK_ENABLE
 struct find_chunk_counter
@@ -24,13 +24,10 @@ struct find_chunk_counter
 
     find_chunk_counter() = default;
 
-    void flush() const
-    {
-        Msg("find_chunk: [calls: %u] [seconds: %f]", calls.load(), seconds.load());
-    }
+    void flush() const { Msg("find_chunk: [calls: %u] [seconds: %f]", calls.load(), seconds.load()); }
 };
 
-extern XRCORE_API find_chunk_counter g_find_chunk_counter;
+extern find_chunk_counter g_find_chunk_counter;
 
 struct find_chunk_auto_timer_t
 {
@@ -61,8 +58,7 @@ struct IReaderBase_Test
 {
 };
 
-template <typename T>
-IC size_t IReaderBase<T>::find_chunk(u32 ID, bool* bCompressed)
+template <typename T> IC size_t IReaderBase<T>::find_chunk(u32 ID, bool* bCompressed)
 {
     FIND_CHUNK_AUTO_TIMER;
 
@@ -98,8 +94,7 @@ struct IReaderBase_Test
 
 #pragma warning(push)
 #pragma warning(disable : 4701)
-template <typename T>
-IC size_t IReaderBase<T>::find_chunk(u32 ID, bool* bCompressed)
+template <typename T> IC size_t IReaderBase<T>::find_chunk(u32 ID, bool* bCompressed)
 {
     FIND_CHUNK_AUTO_TIMER;
 
@@ -176,8 +171,7 @@ struct IReaderBase_Test
     id2pos_container id2pos;
 };
 
-template <typename T>
-IC size_t IReaderBase<T>::find_chunk(u32 ID, bool* bCompressed)
+template <typename T> IC size_t IReaderBase<T>::find_chunk(u32 ID, bool* bCompressed)
 {
     FIND_CHUNK_AUTO_TIMER;
 
@@ -247,8 +241,7 @@ struct IReaderBase_Test
     size_t last_pos;
 };
 
-template <typename T>
-IC size_t IReaderBase<T>::find_chunk(u32 ID, bool* bCompressed)
+template <typename T> IC size_t IReaderBase<T>::find_chunk(u32 ID, bool* bCompressed)
 {
     FIND_CHUNK_AUTO_TIMER;
 

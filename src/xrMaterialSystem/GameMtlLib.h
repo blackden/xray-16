@@ -8,45 +8,35 @@
 #include "Include/xrRender/WallMarkArray.h"
 #include "Include/xrRender/RenderFactory.h"
 
-#ifdef XRAY_STATIC_BUILD
-#   define MTL_EXPORT_API
-#else
-#   ifdef XRMTL_LIB_EXPORTS
-#       define MTL_EXPORT_API XR_EXPORT
-#   else
-#       define MTL_EXPORT_API XR_IMPORT
-#   endif
-#endif
+constexpr u32 GAMEMTLS_CHUNK_VERSION = 0x1000;
+constexpr u32 GAMEMTLS_CHUNK_AUTOINC = 0x1001;
+constexpr u32 GAMEMTLS_CHUNK_MTLS = 0x1002;
+constexpr u32 GAMEMTLS_CHUNK_MTLS_PAIR = 0x1003;
 
-constexpr u32 GAMEMTLS_CHUNK_VERSION      = 0x1000;
-constexpr u32 GAMEMTLS_CHUNK_AUTOINC      = 0x1001;
-constexpr u32 GAMEMTLS_CHUNK_MTLS         = 0x1002;
-constexpr u32 GAMEMTLS_CHUNK_MTLS_PAIR    = 0x1003;
+constexpr u32 GAMEMTL_CHUNK_MAIN = 0x1000;
+constexpr u32 GAMEMTL_CHUNK_FLAGS = 0x1001;
+constexpr u32 GAMEMTL_CHUNK_PHYSICS = 0x1002;
+constexpr u32 GAMEMTL_CHUNK_FACTORS = 0x1003;
+constexpr u32 GAMEMTL_CHUNK_FLOTATION = 0x1004;
+constexpr u32 GAMEMTL_CHUNK_DESC = 0x1005;
+constexpr u32 GAMEMTL_CHUNK_INJURIOUS = 0x1006;
+constexpr u32 GAMEMTL_CHUNK_DENSITY = 0x1007;
+constexpr u32 GAMEMTL_CHUNK_FACTORS_MP = 0x1008;
+constexpr u32 GAMEMTL_CHUNK_ACOUSTICS = 0x1009;
 
-constexpr u32 GAMEMTL_CHUNK_MAIN          = 0x1000;
-constexpr u32 GAMEMTL_CHUNK_FLAGS         = 0x1001;
-constexpr u32 GAMEMTL_CHUNK_PHYSICS       = 0x1002;
-constexpr u32 GAMEMTL_CHUNK_FACTORS       = 0x1003;
-constexpr u32 GAMEMTL_CHUNK_FLOTATION     = 0x1004;
-constexpr u32 GAMEMTL_CHUNK_DESC          = 0x1005;
-constexpr u32 GAMEMTL_CHUNK_INJURIOUS     = 0x1006;
-constexpr u32 GAMEMTL_CHUNK_DENSITY       = 0x1007;
-constexpr u32 GAMEMTL_CHUNK_FACTORS_MP    = 0x1008;
-constexpr u32 GAMEMTL_CHUNK_ACOUSTICS     = 0x1009;
+constexpr u32 GAMEMTLPAIR_CHUNK_PAIR = 0x1000;
+// constexpr u32 GAMEMTLPAIR_CHUNK_FLOTATION = 0x1001; // obsolete
+constexpr u32 GAMEMTLPAIR_CHUNK_BREAKING = 0x1002;
+constexpr u32 GAMEMTLPAIR_CHUNK_STEP = 0x1003;
+// constexpr u32 GAMEMTLPAIR_CHUNK_COLLIDE   = 0x1004; // obsolete / rename HIT
+constexpr u32 GAMEMTLPAIR_CHUNK_COLLIDE = 0x1005;
 
-constexpr u32 GAMEMTLPAIR_CHUNK_PAIR      = 0x1000;
-//constexpr u32 GAMEMTLPAIR_CHUNK_FLOTATION = 0x1001; // obsolete
-constexpr u32 GAMEMTLPAIR_CHUNK_BREAKING  = 0x1002;
-constexpr u32 GAMEMTLPAIR_CHUNK_STEP      = 0x1003;
-//constexpr u32 GAMEMTLPAIR_CHUNK_COLLIDE   = 0x1004; // obsolete / rename HIT
-constexpr u32 GAMEMTLPAIR_CHUNK_COLLIDE   = 0x1005;
+constexpr int GAMEMTL_SUBITEM_COUNT = 4;
 
-constexpr int GAMEMTL_SUBITEM_COUNT       = 4;
+constexpr u32 GAMEMTL_NONE_ID = u32(-1);
+constexpr u32 GAMEMTL_NONE_IDX = u16(-1);
 
-constexpr u32 GAMEMTL_NONE_ID             = u32(-1);
-constexpr u32 GAMEMTL_NONE_IDX            = u16(-1);
-
-constexpr pcstr GAMEMTL_FILENAME          = "gamemtl.xr";
+constexpr pcstr GAMEMTL_FILENAME = "gamemtl.xr";
 
 enum EGameMtlVersion : s32
 {
@@ -56,13 +46,13 @@ enum EGameMtlVersion : s32
     // In fact, they NEVER have changed the number
     // since the system was introduced in 2002.
     // So, we introduce virtual values:
-    GAMEMTL_VERSION_SOC     = -2,
-    GAMEMTL_VERSION_CS      = -1,
+    GAMEMTL_VERSION_SOC = -2,
+    GAMEMTL_VERSION_CS = -1,
 
     GAMEMTL_VERSION_UNKNOWN = 0,
 
     // Real version numbers in GAMEMTL_FILENAME:
-    GAMEMTL_VERSION_COP     = 1,
+    GAMEMTL_VERSION_COP = 1,
 
     GAMEMTL_CURRENT_VERSION = GAMEMTL_VERSION_COP,
 };
@@ -71,58 +61,58 @@ enum EGameMtlVersion : s32
 class IReader;
 class IWriter;
 
-struct MTL_EXPORT_API SGameMtl
+struct SGameMtl
 {
     friend class CGameMtlLibrary;
 
 protected:
-    int ID{ -1 }; // auto number
+    int ID{-1}; // auto number
 
 public:
     enum : u32
     {
-        flBreakable         = 1ul << 0ul,
+        flBreakable = 1ul << 0ul,
         // flShootable         = 1ul << 1ul,
-        flBounceable        = 1ul << 2ul,
-        flSkidmark          = 1ul << 3ul,
-        flBloodmark         = 1ul << 4ul,
-        flClimable          = 1ul << 5ul,
-        //flWalkOn            = 1ul << 6ul, // obsolette
-        flPassable          = 1ul << 7ul,
-        flDynamic           = 1ul << 8ul,
-        flLiquid            = 1ul << 9ul,
-        flSuppressShadows   = 1ul << 10ul,
+        flBounceable = 1ul << 2ul,
+        flSkidmark = 1ul << 3ul,
+        flBloodmark = 1ul << 4ul,
+        flClimable = 1ul << 5ul,
+        // flWalkOn            = 1ul << 6ul, // obsolette
+        flPassable = 1ul << 7ul,
+        flDynamic = 1ul << 8ul,
+        flLiquid = 1ul << 9ul,
+        flSuppressShadows = 1ul << 10ul,
         flSuppressWallmarks = 1ul << 11ul,
-        flActorObstacle     = 1ul << 12ul,
-        flNoRicoshet        = 1ul << 13ul,
+        flActorObstacle = 1ul << 12ul,
+        flNoRicoshet = 1ul << 13ul,
 
-        flInjurious         = 1ul << 28ul, // flInjurious = fInjuriousSpeed > 0.f
-        flShootable         = 1ul << 29ul,
-        flTransparent       = 1ul << 30ul,
-        flSlowDown          = 1ul << 31ul, // flSlowDown = (fFlotationFactor<1.f)
+        flInjurious = 1ul << 28ul, // flInjurious = fInjuriousSpeed > 0.f
+        flShootable = 1ul << 29ul,
+        flTransparent = 1ul << 30ul,
+        flSlowDown = 1ul << 31ul, // flSlowDown = (fFlotationFactor<1.f)
     };
 
 public:
-    shared_str m_Name{ "unknown" };
+    shared_str m_Name{"unknown"};
     shared_str m_Desc;
     Flags32 Flags{};
 
     // physics part
-    float fPHFriction{ 1.0f };
-    float fPHDamping{ 1.0f };
-    float fPHSpring{ 1.0f };
-    float fPHBounceStartVelocity{ 0.0f };
-    float fPHBouncing{ 0.1f };
+    float fPHFriction{1.0f};
+    float fPHDamping{1.0f};
+    float fPHSpring{1.0f};
+    float fPHBounceStartVelocity{0.0f};
+    float fPHBouncing{0.1f};
 
     // shoot & bounce & visibility & flotation
-    float fFlotationFactor{ 1.0f };       // 0.f - 1.f (1.f-полностью проходимый)
-    float fShootFactor{ 0.0f };           // 0.f - 1.f (1.f-полностью простреливаемый)
-    float fShootFactorMP{ 0.0f };         // 0.f - 1.f (1.f-полностью простреливаемый)
-    float fBounceDamageFactor{ 1.0f };    // 0.f - 100.f
-    float fInjuriousSpeed{ 0.0f };        // 0.f - ... (0.f-не отбирает здоровье (скорость уменьшения здоровья))
-    float fVisTransparencyFactor{ 0.0f }; // 0.f - 1.f (1.f-полностью прозрачный)
-    float fSndOcclusionFactor{ 0.0f };    // 0.f - 1.f (1.f-полностью слышен)
-    float fDensityFactor{ 0.0f };
+    float fFlotationFactor{1.0f};       // 0.f - 1.f (1.f-полностью проходимый)
+    float fShootFactor{0.0f};           // 0.f - 1.f (1.f-полностью простреливаемый)
+    float fShootFactorMP{0.0f};         // 0.f - 1.f (1.f-полностью простреливаемый)
+    float fBounceDamageFactor{1.0f};    // 0.f - 100.f
+    float fInjuriousSpeed{0.0f};        // 0.f - ... (0.f-не отбирает здоровье (скорость уменьшения здоровья))
+    float fVisTransparencyFactor{0.0f}; // 0.f - 1.f (1.f-полностью прозрачный)
+    float fSndOcclusionFactor{0.0f};    // 0.f - 1.f (1.f-полностью слышен)
+    float fDensityFactor{0.0f};
 
     struct MtlAcoustics
     {
@@ -143,30 +133,30 @@ public:
 #endif
 };
 
-struct MTL_EXPORT_API SGameMtlPair
+struct SGameMtlPair
 {
     friend class CGameMtlLibrary;
 
     enum
     {
         // flFlotation        = 1 << 0,
-        flBreakingSounds   = 1 << 1,
-        flStepSounds       = 1 << 2,
+        flBreakingSounds = 1 << 1,
+        flStepSounds = 1 << 2,
         // flCollideSounds    = 1 << 3,
-        flCollideSounds    = 1 << 4,
+        flCollideSounds = 1 << 4,
         flCollideParticles = 1 << 5,
-        flCollideMarks     = 1 << 6,
+        flCollideMarks = 1 << 6,
     };
 
     CGameMtlLibrary* m_Owner;
 
 private:
-    int mtl0{ -1 };
-    int mtl1{ -1 };
+    int mtl0{-1};
+    int mtl1{-1};
 
 protected:
-    int ID{ -1 }; // auto number
-    int ID_parent{ - 1 };
+    int ID{-1}; // auto number
+    int ID_parent{-1};
 
 public:
     Flags32 OwnProps;
@@ -204,7 +194,10 @@ public:
     }
 
     [[nodiscard]]
-    int GetParent() const { return ID_parent; }
+    int GetParent() const
+    {
+        return ID_parent;
+    }
 
     void Save(IWriter& fs);
     void Load(IReader& fs);
@@ -235,7 +228,7 @@ public:
 using GameMtlPairVec = xr_vector<SGameMtlPair*>;
 using GameMtlPairIt = GameMtlPairVec::iterator;
 
-class MTL_EXPORT_API CGameMtlLibrary
+class CGameMtlLibrary
 {
 private:
     int material_index;
@@ -324,10 +317,16 @@ public:
     [[nodiscard]] auto LastMaterial() { return materials.end(); }
 
     [[nodiscard]]
-    const auto& Materials() const { return materials; }
+    const auto& Materials() const
+    {
+        return materials;
+    }
 
     [[nodiscard]]
-    auto CountMaterial() const { return materials.size(); }
+    auto CountMaterial() const
+    {
+        return materials.size();
+    }
 
 #ifdef _EDITOR
     SGameMtl* AppendMaterial(SGameMtl* parent);
@@ -369,15 +368,15 @@ public:
         return m_version;
     }
 
-	[[nodiscard]]
-	auto GetLibraryCrc32() const noexcept
-	{
-		return m_library_crc32;
-	}
+    [[nodiscard]]
+    auto GetLibraryCrc32() const noexcept
+    {
+        return m_library_crc32;
+    }
 
     // IO routines
     void Load();
     bool Save();
 };
 
-extern MTL_EXPORT_API CGameMtlLibrary GMLib;
+extern CGameMtlLibrary GMLib;

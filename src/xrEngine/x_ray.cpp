@@ -20,11 +20,11 @@
 // global variables
 constexpr size_t MAX_WINDOW_EVENTS = 32;
 
-ENGINE_API CInifile* pGameIni = nullptr;
+CInifile* pGameIni = nullptr;
 
-ENGINE_API string512 g_sLaunchOnExit_params{};
-ENGINE_API string512 g_sLaunchOnExit_app{};
-ENGINE_API string_path g_sLaunchWorkingFolder{};
+string512 g_sLaunchOnExit_params{};
+string512 g_sLaunchOnExit_app{};
+string_path g_sLaunchWorkingFolder{};
 
 template <typename T>
 void InitConfig(T& config, pcstr name, bool fatal = true, bool readOnly = true, bool loadAtStart = true,

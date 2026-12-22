@@ -13,7 +13,7 @@ namespace CDB
 {
 struct RESULT;
 class TRI;
-}
+} // namespace CDB
 
 enum
 {
@@ -144,7 +144,7 @@ public:
     virtual void DBG_ObjBeforeCollision(CPHObject* obj) = 0;
 };
 
-extern XRPHYSICS_API IDebugOutput* ph_debug_output;
+extern IDebugOutput* ph_debug_output;
 
 IC IDebugOutput& debug_output()
 {

@@ -35,11 +35,7 @@
 #include "Common/PlatformApple.inl"
 #endif
 
-#ifdef XRAY_STATIC_BUILD
 #define _XRAY_STATIC_BUILD_MARKER "static"
-#else
-#define _XRAY_STATIC_BUILD_MARKER "shared"
-#endif
 
 #ifdef MASTER_GOLD
 #define _XRAY_MASTER_GOLD_MARKER " Master Gold"

@@ -299,11 +299,6 @@ target_link_libraries(xrAICore
     xrScriptEngine
 )
 
-target_compile_definitions(xrAICore
-    PRIVATE
-    XRAICORE_EXPORTS
-)
-
 set_target_properties(xrAICore PROPERTIES
     PREFIX ""
 )
@@ -312,9 +307,3 @@ target_precompile_headers(xrAICore
     PRIVATE
     pch.hpp
 )
-
-if (BUILD_SHARED_LIBS)
-    install(TARGETS xrAICore LIBRARY
-        DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-    )
-endif()

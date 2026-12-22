@@ -26,19 +26,17 @@
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
-ENGINE_API float psVisDistance = 1.f;
+float psVisDistance = 1.f;
 static const float MAX_NOISE_FREQ = 0.03f;
 
-//#define WEATHER_LOGGING
+// #define WEATHER_LOGGING
 
 // real WEATHER->WFX transition time
 #define WFX_TRANS_TIME 5.f
 
-
 //////////////////////////////////////////////////////////////////////////
 // environment
-CEnvironment::CEnvironment()
-    : PerlinNoise1D(xr_new<CPerlinNoise1D>(Random.randI(0, 0xFFFF)))
+CEnvironment::CEnvironment() : PerlinNoise1D(xr_new<CPerlinNoise1D>(Random.randI(0, 0xFFFF)))
 {
     OnDeviceCreate();
 
@@ -69,9 +67,9 @@ CEnvironment::CEnvironment()
         return nullptr;
     };
 
-    m_ambients_config                = load_config("environment\\ambients.ltx");
-    m_sound_channels_config          = load_config("environment\\sound_channels.ltx");
-    m_effects_config                 = load_config("environment\\effects.ltx");
+    m_ambients_config = load_config("environment\\ambients.ltx");
+    m_sound_channels_config = load_config("environment\\sound_channels.ltx");
+    m_effects_config = load_config("environment\\effects.ltx");
 }
 
 CEnvironment::~CEnvironment()
@@ -98,7 +96,7 @@ void CEnvironment::Invalidate()
         eff_LensFlare->Invalidate();
 
     CurrentEnv.env_ambient = nullptr; // hack
-    CurrentEnv.lens_flare  = nullptr; // hack
+    CurrentEnv.lens_flare = nullptr;  // hack
     CurrentEnv.thunderbolt = nullptr; // hack
 }
 
@@ -227,8 +225,8 @@ bool CEnvironment::SetWeatherFX(shared_str name)
         float current_weight;
         if (Current[0]->exec_time > Current[1]->exec_time)
         {
-            float x = fGameTime > Current[0]->exec_time ? fGameTime - Current[0]->exec_time :
-                                                          (DAY_LENGTH - Current[0]->exec_time) + fGameTime;
+            float x = fGameTime > Current[0]->exec_time ? fGameTime - Current[0]->exec_time
+                                                        : (DAY_LENGTH - Current[0]->exec_time) + fGameTime;
             current_length = (DAY_LENGTH - Current[0]->exec_time) + Current[1]->exec_time;
             current_weight = x / current_length;
         }
@@ -303,7 +301,10 @@ void CEnvironment::StopWFX()
 #endif
 }
 
-IC bool lb_env_pred(const CEnvDescriptor* x, float val) { return x->exec_time < val; }
+IC bool lb_env_pred(const CEnvDescriptor* x, float val)
+{
+    return x->exec_time < val;
+}
 void CEnvironment::SelectEnv(EnvVec* envs, CEnvDescriptor*& e, float gt)
 {
     auto env = std::lower_bound(envs->begin(), envs->end(), gt, lb_env_pred);

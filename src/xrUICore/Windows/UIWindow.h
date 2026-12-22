@@ -10,16 +10,13 @@
 
 #include "xrScriptEngine/ScriptExporter.hpp"
 
-class XRUICORE_API CUIWindow : public CUIDebuggable
+class CUIWindow : public CUIDebuggable
 {
 public:
     CUIWindow(pcstr window_name);
     ~CUIWindow() override;
 
-    virtual void SetWndPos(const Fvector2& pos)
-    {
-        m_wndPos.set(pos.x, pos.y);
-    }
+    virtual void SetWndPos(const Fvector2& pos) { m_wndPos.set(pos.x, pos.y); }
     [[nodiscard]]
     const Fvector2& GetWndPos() const
     {
@@ -29,13 +26,13 @@ public:
     [[nodiscard]]
     Fvector2 GetWndCenterPos() const
     {
-        return { m_wndPos.x + m_wndSize.x / 2.0f, m_wndPos.y + m_wndSize.y / 2.0f, };
+        return {
+            m_wndPos.x + m_wndSize.x / 2.0f,
+            m_wndPos.y + m_wndSize.y / 2.0f,
+        };
     }
 
-    virtual void SetWndSize(const Fvector2& size)
-    {
-        m_wndSize = size;
-    }
+    virtual void SetWndSize(const Fvector2& size) { m_wndSize = size; }
     [[nodiscard]]
     const Fvector2& GetWndSize() const
     {
@@ -48,38 +45,26 @@ public:
         rect.getsize(m_wndSize);
     }
 
-    virtual void SetHeight(float height)
-    {
-        m_wndSize.y = height;
-    }
+    virtual void SetHeight(float height) { m_wndSize.y = height; }
     [[nodiscard]]
     float GetHeight() const
     {
         return m_wndSize.y;
     }
-    virtual void SetWidth(float width)
-    {
-        m_wndSize.x = width;
-    }
+    virtual void SetWidth(float width) { m_wndSize.x = width; }
     [[nodiscard]]
     float GetWidth() const
     {
         return m_wndSize.x;
     }
 
-    void SetVisible(bool vis)
-    {
-        m_bShowMe = vis;
-    }
+    void SetVisible(bool vis) { m_bShowMe = vis; }
     [[nodiscard]]
     bool GetVisible() const
     {
         return m_bShowMe;
     }
-    void SetAlignment(EWindowAlignment al)
-    {
-        m_alignment = al;
-    }
+    void SetAlignment(EWindowAlignment al) { m_alignment = al; }
     [[nodiscard]]
     EWindowAlignment GetAlignment() const
     {
@@ -125,7 +110,8 @@ public:
         case waBottom:
             res.set(m_wndPos.x, height - m_wndSize.y, m_wndPos.x + m_wndSize.x, height);
             break;
-        default: NODEFAULT;
+        default:
+            NODEFAULT;
         }
     }
 
@@ -135,13 +121,10 @@ public:
         m_wndPos.y += dy;
     }
 
-    void MoveWndDelta(const Fvector2& d)
-    {
-        MoveWndDelta(d.x, d.y);
-    }
+    void MoveWndDelta(const Fvector2& d) { MoveWndDelta(d.x, d.y); }
 
     ////////////////////////////////////
-    //работа с дочерними и родительскими окнами
+    // работа с дочерними и родительскими окнами
     virtual void AttachChild(CUIWindow* pChild);
     virtual void DetachChild(CUIWindow* pChild);
     virtual void DetachAll();
@@ -150,10 +133,16 @@ public:
     virtual bool IsChild(CUIWindow* pPossibleChild) const;
 
     [[nodiscard]]
-    auto GetChildNum() const { return m_ChildWndList.size(); }
+    auto GetChildNum() const
+    {
+        return m_ChildWndList.size();
+    }
 
     [[nodiscard]]
-    CUIWindow* GetParent() const { return m_pParentWnd; }
+    CUIWindow* GetParent() const
+    {
+        return m_pParentWnd;
+    }
     void SetParent(CUIWindow* pNewParent);
 
     [[nodiscard]]
@@ -169,7 +158,7 @@ public:
         return nullptr;
     }
 
-    //получить окно самого верхнего уровня
+    // получить окно самого верхнего уровня
     [[nodiscard]]
     CUIWindow* GetTop()
     {
@@ -177,7 +166,7 @@ public:
             return this;
         return m_pParentWnd->GetTop();
     }
-    //получить окно самого верхнего уровня
+    // получить окно самого верхнего уровня
     [[nodiscard]]
     const CUIWindow* GetTop() const
     {
@@ -207,15 +196,18 @@ public:
     virtual void OnFocusReceive();
     virtual void OnFocusLost();
 
-    //захватить/освободить мышь окном
-    //сообщение посылается дочерним окном родительскому
+    // захватить/освободить мышь окном
+    // сообщение посылается дочерним окном родительскому
     void SetCapture(CUIWindow* pChildWindow, bool capture_status);
 
     [[nodiscard]]
-    CUIWindow* GetMouseCapturer() const { return m_pMouseCapturer; }
+    CUIWindow* GetMouseCapturer() const
+    {
+        return m_pMouseCapturer;
+    }
 
-    //окошко, которому пересылаются сообщения,
-    //если NULL, то шлем на GetParent()
+    // окошко, которому пересылаются сообщения,
+    // если NULL, то шлем на GetParent()
     void SetMessageTarget(CUIWindow* pWindow) { m_pMessageTarget = pWindow; }
 
     [[nodiscard]]
@@ -224,18 +216,24 @@ public:
     void SetKeyboardCapture(CUIWindow* pChildWindow, bool capture_status);
 
     [[nodiscard]]
-    CUIWindow* GetKeyboardCapturer() const { return m_pKeyboardCapturer; }
+    CUIWindow* GetKeyboardCapturer() const
+    {
+        return m_pKeyboardCapturer;
+    }
 
-    //обработка сообщений не предусмотреных стандартными обработчиками
-    //ф-ция должна переопределяться
-    // pWnd - указатель на окно, которое послало сообщение
-    // pData - указатель на дополнительные данные, которые могут понадобиться
+    // обработка сообщений не предусмотреных стандартными обработчиками
+    // ф-ция должна переопределяться
+    //  pWnd - указатель на окно, которое послало сообщение
+    //  pData - указатель на дополнительные данные, которые могут понадобиться
     virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
 
     virtual void Enable(bool status) { m_bIsEnabled = status; }
 
     [[nodiscard]]
-    bool IsEnabled() const { return m_bIsEnabled; }
+    bool IsEnabled() const
+    {
+        return m_bIsEnabled;
+    }
 
     [[nodiscard]]
     bool IsFocusValuable(const CUIWindow* top_parent, const CUIWindow* locker) const
@@ -260,7 +258,7 @@ public:
         return valuable;
     }
 
-    //убрать/показать окно и его дочерние окна
+    // убрать/показать окно и его дочерние окна
     virtual void Show(bool status)
     {
         SetVisible(status);
@@ -268,11 +266,14 @@ public:
     }
 
     [[nodiscard]]
-    virtual bool IsShown() const { return GetVisible(); }
+    virtual bool IsShown() const
+    {
+        return GetVisible();
+    }
 
     void ShowChildren(bool show);
 
-    //абсолютные координаты
+    // абсолютные координаты
     [[nodiscard]]
     void GetAbsoluteRect(Frect& r) const;
 
@@ -290,7 +291,7 @@ public:
         GetAbsoluteRect(abs);
         auto size = GetWndSize();
         size.div(2.0f);
-        return { abs.x1 + size.x, abs.y1 + size.y };
+        return {abs.x1 + size.x, abs.y1 + size.y};
     }
 
     // прорисовка окна
@@ -318,36 +319,63 @@ public:
     using WINDOW_LIST = ui_list<CUIWindow*>;
 
     [[nodiscard]]
-    WINDOW_LIST& GetChildWndList() { return m_ChildWndList; }
+    WINDOW_LIST& GetChildWndList()
+    {
+        return m_ChildWndList;
+    }
     [[nodiscard]]
-    const WINDOW_LIST& GetChildWndList() const { return m_ChildWndList; }
+    const WINDOW_LIST& GetChildWndList() const
+    {
+        return m_ChildWndList;
+    }
 
     [[nodiscard]]
-    bool IsAutoDelete() const { return m_bAutoDelete; }
+    bool IsAutoDelete() const
+    {
+        return m_bAutoDelete;
+    }
     void SetAutoDelete(bool auto_delete) { m_bAutoDelete = auto_delete; }
 
     // Name of the window
     [[nodiscard]]
-    shared_str WindowName() const { return m_windowName; }
+    shared_str WindowName() const
+    {
+        return m_windowName;
+    }
     void SetWindowName(pcstr wn) { m_windowName = wn; }
 
     CUIWindow* FindChild(const shared_str name);
 
     [[nodiscard]]
-    virtual bool IsUsingCursorRightNow() const { return false; }
+    virtual bool IsUsingCursorRightNow() const
+    {
+        return false;
+    }
 
     [[nodiscard]]
-    bool CursorOverWindow() const { return m_bCursorOverWindow; }
+    bool CursorOverWindow() const
+    {
+        return m_bCursorOverWindow;
+    }
 
     [[nodiscard]]
-    u32 FocusReceiveTime() const { return m_dwFocusReceiveTime; }
+    u32 FocusReceiveTime() const
+    {
+        return m_dwFocusReceiveTime;
+    }
 
     [[nodiscard]]
-    bool GetCustomDraw() const { return m_bCustomDraw; }
+    bool GetCustomDraw() const
+    {
+        return m_bCustomDraw;
+    }
     void SetCustomDraw(bool b) { m_bCustomDraw = b; }
 
     [[nodiscard]]
-    pcstr GetDebugType() override { return "CUIWindow"; }
+    pcstr GetDebugType() override
+    {
+        return "CUIWindow";
+    }
     bool FillDebugTree(const CUIDebugState& debugState) override;
     void FillDebugInfo() override;
 
@@ -361,11 +389,11 @@ protected:
 
     bool m_bShowMe : 1 {};
 
-    //флаг автоматического удаления во время вызова деструктора
+    // флаг автоматического удаления во время вызова деструктора
     bool m_bAutoDelete : 1 {};
 
     // Is user input allowed
-    bool m_bIsEnabled : 1 { true };
+    bool m_bIsEnabled : 1 {true};
 
     // Если курсор над окном
     bool m_bCursorOverWindow : 1 {};
@@ -377,26 +405,26 @@ protected:
 
     shared_str m_windowName;
 
-    //список дочерних окон
+    // список дочерних окон
     WINDOW_LIST m_ChildWndList;
 
-    //указатель на родительское окно
+    // указатель на родительское окно
     CUIWindow* m_pParentWnd{};
 
-    //дочернее окно которое, захватило ввод мыши
+    // дочернее окно которое, захватило ввод мыши
     CUIWindow* m_pMouseCapturer{};
 
-    //дочернее окно которое, захватило ввод клавиатуры
+    // дочернее окно которое, захватило ввод клавиатуры
     CUIWindow* m_pKeyboardCapturer{};
 
-    //кому шлем сообщения
+    // кому шлем сообщения
     CUIWindow* m_pMessageTarget{};
 
     // Последняя позиция мышки
     Fvector2 cursor_pos;
 
-    //время прошлого клика мышки
-    //для определения DoubleClick
+    // время прошлого клика мышки
+    // для определения DoubleClick
     u32 m_dwLastClickTime;
     u32 m_dwFocusReceiveTime{};
 
@@ -404,4 +432,4 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
-XRUICORE_API bool fit_in_rect(CUIWindow* w, Frect const& vis_rect, float border = 0.0f, float dx16pos = 0.0f);
+bool fit_in_rect(CUIWindow* w, Frect const& vis_rect, float border = 0.0f, float dx16pos = 0.0f);

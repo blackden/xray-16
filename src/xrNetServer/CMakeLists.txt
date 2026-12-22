@@ -25,11 +25,6 @@ target_link_libraries(xrNetServer
     xrCore
 )
 
-target_compile_definitions(xrNetServer
-    PRIVATE
-    XR_NETSERVER_EXPORTS
-)
-
 set_target_properties(xrNetServer PROPERTIES
     PREFIX ""
 )
@@ -38,9 +33,3 @@ target_precompile_headers(xrNetServer
     PRIVATE
     stdafx.h
 )
-
-if (BUILD_SHARED_LIBS)
-    install(TARGETS xrNetServer LIBRARY
-        DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-    )
-endif()

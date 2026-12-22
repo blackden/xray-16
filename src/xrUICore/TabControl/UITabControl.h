@@ -6,7 +6,7 @@ class CUITabButton;
 
 using TABS_VECTOR = xr_vector<CUITabButton*>;
 
-class XRUICORE_API CUITabControl : public CUIWindow, public CUIOptionsItem
+class CUITabControl : public CUIWindow, public CUIOptionsItem
 {
     typedef CUIWindow inherited;
 
@@ -15,10 +15,10 @@ public:
     virtual ~CUITabControl();
 
     // options item
-    virtual void SetCurrentOptValue(); // opt->current
-    virtual void SaveBackUpOptValue(); // current->backup
-    virtual void SaveOptValue(); // current->opt
-    virtual void UndoOptValue(); // backup->current
+    virtual void SetCurrentOptValue();      // opt->current
+    virtual void SaveBackUpOptValue();      // current->backup
+    virtual void SaveOptValue();            // current->opt
+    virtual void UndoOptValue();            // backup->current
     virtual bool IsChangedOptValue() const; // backup!=current
 
     virtual bool OnKeyboardAction(int dik, EUIMessages keyboard_action);
@@ -76,15 +76,15 @@ protected:
     shared_str m_sPrevPushedId;
 
     // Цвет неактивных элементов
-    u32 m_cGlobalTextColor{ 0xFFFFFFFF };
-    u32 m_cGlobalButtonColor{ 0xFFFFFFFF };
+    u32 m_cGlobalTextColor{0xFFFFFFFF};
+    u32 m_cGlobalButtonColor{0xFFFFFFFF};
 
     // Цвет надписи на активном элементе
-    u32 m_cActiveTextColor{ 0xFFFFFFFF };
-    u32 m_cActiveButtonColor{ 0xFFFFFFFF };
+    u32 m_cActiveTextColor{0xFFFFFFFF};
+    u32 m_cActiveButtonColor{0xFFFFFFFF};
 
-    bool m_bAcceleratorsEnable{ false }; // Tab control itself accelerators
-    bool m_bButtonsAcceleratorsEnable{ true }; // Tab buttons own accelerators
+    bool m_bAcceleratorsEnable{false};       // Tab control itself accelerators
+    bool m_bButtonsAcceleratorsEnable{true}; // Tab buttons own accelerators
     shared_str m_opt_backup_value;
 
 private:

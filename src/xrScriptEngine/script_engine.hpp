@@ -23,8 +23,7 @@
 #define USE_LUA_STUDIO
 #endif
 
-
-//#define DBG_DISABLE_SCRIPTS
+// #define DBG_DISABLE_SCRIPTS
 
 class CScriptProcess;
 class CScriptProfiler;
@@ -48,10 +47,10 @@ enum class LuaMessageType : u32
     Message = 2,
 };
 
-extern XRSCRIPTENGINE_API Flags32 g_LuaDebug;
-extern XRSCRIPTENGINE_API int g_LuaDumpDepth;
+extern Flags32 g_LuaDebug;
+extern int g_LuaDumpDepth;
 
-class XRSCRIPTENGINE_API CScriptEngine
+class CScriptEngine
 {
 public:
     constexpr static cpcstr ARGUMENT_ENGINE_NOJIT = "-nojit";
@@ -103,13 +102,13 @@ protected:
         switch (message)
         {
         case LuaMessageType::Info:
-            return { "* [LUA] ", "[INFO]        " };
+            return {"* [LUA] ", "[INFO]        "};
 
         case LuaMessageType::Error:
-            return { "! [LUA] ", "[ERROR]       " };
+            return {"! [LUA] ", "[ERROR]       "};
 
         case LuaMessageType::Message:
-            return { "[LUA] ", "[MESSAGE]     " };
+            return {"[LUA] ", "[MESSAGE]     "};
 
         default:
             NODEFAULT;
@@ -127,8 +126,8 @@ public:
         m_current_thread = thread;
     }
     CScriptThread* current_thread() const { return m_current_thread; }
-    bool load_buffer(
-        lua_State* L, LPCSTR caBuffer, size_t tSize, LPCSTR caScriptName, LPCSTR caNameSpaceName = nullptr);
+    bool load_buffer(lua_State* L, LPCSTR caBuffer, size_t tSize, LPCSTR caScriptName,
+                     LPCSTR caNameSpaceName = nullptr);
     bool load_file_into_namespace(LPCSTR caScriptName, LPCSTR caNamespaceName);
     bool namespace_loaded(LPCSTR caName, bool remove_from_stack = true);
     // check if object exists
@@ -136,8 +135,7 @@ public:
     bool object(LPCSTR caNamespaceName, LPCSTR caIdentifier, int type);
     luabind::object name_space(LPCSTR namespace_name);
 
-    template<typename... Args>
-    int script_log(LuaMessageType message, cpcstr format, Args... args)
+    template <typename... Args> int script_log(LuaMessageType message, cpcstr format, Args... args)
     {
         int result = 0;
 
@@ -203,8 +201,7 @@ public:
     bool process_file(LPCSTR file_name, bool reload_modules);
     bool function_object(LPCSTR function_to_call, luabind::object& object, int type = LUA_TFUNCTION);
     void parse_script_namespace(pcstr name, pstr ns, size_t nsSize, pstr func, size_t funcSize);
-    template <typename TResult>
-    IC bool functor(LPCSTR function_to_call, luabind::functor<TResult>& lua_function);
+    template <typename TResult> IC bool functor(LPCSTR function_to_call, luabind::functor<TResult>& lua_function);
 #ifdef USE_DEBUGGER
     void stopDebugger();
     void restartDebugger();
@@ -219,9 +216,15 @@ public:
     bool is_editor();
 
     [[nodiscard]]
-    bool IsInTestingMode() const { return m_in_testing_mode; }
+    bool IsInTestingMode() const
+    {
+        return m_in_testing_mode;
+    }
     [[nodiscard]]
-    u32 GetNumberOfErrors() const { return m_number_of_errors; }
+    u32 GetNumberOfErrors() const
+    {
+        return m_number_of_errors;
+    }
     u32 SwitchTestingMode(bool testing_enabled);
 
 private:

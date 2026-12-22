@@ -12,24 +12,24 @@ enum class SoundFormat : u8
 struct SoundDataInfo
 {
     SoundFormat format{};
-    u16         channels{};       // number of channels (i.e. mono, stereo...)
-    u32         samplesPerSec{};  // sample rate
-    u32         avgBytesPerSec{}; // for buffer estimation
-    u16         blockAlign{};     // block size of data
-    u16         bitsPerSample{};  // number of bits per sample of mono data
-    u32         bytesPerBuffer{}; // target buffer size
+    u16 channels{};       // number of channels (i.e. mono, stereo...)
+    u32 samplesPerSec{};  // sample rate
+    u32 avgBytesPerSec{}; // for buffer estimation
+    u16 blockAlign{};     // block size of data
+    u16 bitsPerSample{};  // number of bits per sample of mono data
+    u32 bytesPerBuffer{}; // target buffer size
 };
 
 struct SoundSourceInfo
 {
-    float baseVolume{ 1.0f };
-    float minDist   { 1.0f };
-    float maxDist   { 300.0f };
-    float maxAIDist { 300.0f };
-    u32   gameType  {};
+    float baseVolume{1.0f};
+    float minDist{1.0f};
+    float maxDist{300.0f};
+    float maxAIDist{300.0f};
+    u32 gameType{};
 };
 
-class XRSOUND_API CSoundRender_Source final : public CSound_source
+class CSoundRender_Source final : public CSound_source
 {
     shared_str pname;
     shared_str fname;
@@ -65,7 +65,7 @@ public:
     void decompress(void* dest, u32 byte_offset, u32 size, OggVorbis_File* ovf) const;
 
     [[nodiscard]] const auto& data_info() const { return m_data_info; }
-    [[nodiscard]] const auto&      info() const { return m_info; }
+    [[nodiscard]] const auto& info() const { return m_info; }
 
     [[nodiscard]] pcstr file_name() const override { return fname.c_str(); }
 

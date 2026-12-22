@@ -3,8 +3,8 @@
 #include "FileSystem.h"
 #include "xrCore/xr_token.h"
 
-XRCORE_API CInifile const* pSettings = nullptr;
-XRCORE_API CInifile const* pSettingsOpenXRay = nullptr;
+CInifile const* pSettings = nullptr;
+CInifile const* pSettingsOpenXRay = nullptr;
 
 #include <stdint.h>
 #define MSVCRT_EINVAL 22
@@ -252,7 +252,7 @@ bool item_pred(const CInifile::Item& x, pcstr val)
     return xr_strcmp(x.first.c_str(), val) < 0;
 }
 
-XRCORE_API bool _parse(pstr dest, pcstr src)
+bool _parse(pstr dest, pcstr src)
 {
     bool bInsideSTR = false;
     if (src)
@@ -283,7 +283,7 @@ XRCORE_API bool _parse(pstr dest, pcstr src)
     return bInsideSTR;
 }
 
-XRCORE_API void _decorate(pstr dest, pcstr src)
+void _decorate(pstr dest, pcstr src)
 {
     if (src)
     {
@@ -1187,99 +1187,99 @@ void CInifile::remove_include(cpcstr include)
         m_includes.erase(it);
 }
 
-template <> XRCORE_API pcstr CInifile::read(pcstr section, pcstr line) const
+template <> pcstr CInifile::read(pcstr section, pcstr line) const
 {
     return r_string(section, line);
 }
 
-template <> XRCORE_API u8 CInifile::read(pcstr section, pcstr line) const
+template <> u8 CInifile::read(pcstr section, pcstr line) const
 {
     return r_u8(section, line);
 }
 
-template <> XRCORE_API u16 CInifile::read(pcstr section, pcstr line) const
+template <> u16 CInifile::read(pcstr section, pcstr line) const
 {
     return r_u16(section, line);
 }
 
-template <> XRCORE_API u32 CInifile::read(pcstr section, pcstr line) const
+template <> u32 CInifile::read(pcstr section, pcstr line) const
 {
     return r_u32(section, line);
 }
 
-template <> XRCORE_API s8 CInifile::read(pcstr section, pcstr line) const
+template <> s8 CInifile::read(pcstr section, pcstr line) const
 {
     return r_s8(section, line);
 }
 
-template <> XRCORE_API s16 CInifile::read(pcstr section, pcstr line) const
+template <> s16 CInifile::read(pcstr section, pcstr line) const
 {
     return r_s16(section, line);
 }
 
-template <> XRCORE_API s32 CInifile::read(pcstr section, pcstr line) const
+template <> s32 CInifile::read(pcstr section, pcstr line) const
 {
     return r_s32(section, line);
 }
 
-template <> XRCORE_API s64 CInifile::read(pcstr section, pcstr line) const
+template <> s64 CInifile::read(pcstr section, pcstr line) const
 {
     return r_s64(section, line);
 }
 
-template <> XRCORE_API float CInifile::read(pcstr section, pcstr line) const
+template <> float CInifile::read(pcstr section, pcstr line) const
 {
     return r_float(section, line);
 }
 
-template <> XRCORE_API Fcolor CInifile::read(pcstr section, pcstr line) const
+template <> Fcolor CInifile::read(pcstr section, pcstr line) const
 {
     return r_fcolor(section, line);
 }
 
-template <> XRCORE_API Ivector2 CInifile::read(pcstr section, pcstr line) const
+template <> Ivector2 CInifile::read(pcstr section, pcstr line) const
 {
     return r_ivector2(section, line);
 }
 
-template <> XRCORE_API Ivector3 CInifile::read(pcstr section, pcstr line) const
+template <> Ivector3 CInifile::read(pcstr section, pcstr line) const
 {
     return r_ivector3(section, line);
 }
 
-template <> XRCORE_API Ivector4 CInifile::read(pcstr section, pcstr line) const
+template <> Ivector4 CInifile::read(pcstr section, pcstr line) const
 {
     return r_ivector4(section, line);
 }
 
-template <> XRCORE_API bool CInifile::try_read(Ivector4& outValue, pcstr section, pcstr line) const
+template <> bool CInifile::try_read(Ivector4& outValue, pcstr section, pcstr line) const
 {
     pcstr C = r_string(section, line);
     return 4 == sscanf(C, "%d,%d,%d,%d", &outValue.x, &outValue.y, &outValue.z, &outValue.w);
 }
 
-template <> XRCORE_API Fvector2 CInifile::read(pcstr section, pcstr line) const
+template <> Fvector2 CInifile::read(pcstr section, pcstr line) const
 {
     return r_fvector2(section, line);
 }
 
-template <> XRCORE_API bool CInifile::try_read(Fvector2& outValue, pcstr section, pcstr line) const
+template <> bool CInifile::try_read(Fvector2& outValue, pcstr section, pcstr line) const
 {
     pcstr C = r_string(section, line);
     return 2 == sscanf(C, "%f,%f", &outValue.x, &outValue.y);
 }
 
-template <> XRCORE_API Fvector3 CInifile::read(pcstr section, pcstr line) const
+template <> Fvector3 CInifile::read(pcstr section, pcstr line) const
 {
     return r_fvector3(section, line);
 }
 
-template <> XRCORE_API Fvector4 CInifile::read(pcstr section, pcstr line) const
+template <> Fvector4 CInifile::read(pcstr section, pcstr line) const
 {
     return r_fvector4(section, line);
 }
 
-template <> XRCORE_API bool CInifile::read(pcstr section, pcstr line) const
+template <> bool CInifile::read(pcstr section, pcstr line) const
 {
     return r_bool(section, line);
 }

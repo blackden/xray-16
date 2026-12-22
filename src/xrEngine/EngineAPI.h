@@ -26,7 +26,7 @@ inline IFactoryObject* IFactoryObject::_construct()
     return this;
 }
 
-class ENGINE_API XR_NOVTABLE FactoryObjectBase : public virtual IFactoryObject
+class XR_NOVTABLE FactoryObjectBase : public virtual IFactoryObject
 {
 public:
     CLASS_ID CLS_ID;
@@ -64,7 +64,7 @@ public:
     virtual void ClearEnv() = 0;
 };
 
-class ENGINE_API CEngineAPI
+class CEngineAPI
 {
     xr_map<cpcstr, RendererModule*> renderModes;
 
@@ -87,7 +87,7 @@ public:
     void Destroy();
 };
 
-ENGINE_API bool is_enough_address_space_available();
+bool is_enough_address_space_available();
 
 #define NEW_INSTANCE(a) Engine.External.pCreate(a)
 #define DEL_INSTANCE(a)                                                                                                \

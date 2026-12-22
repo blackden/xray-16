@@ -8,7 +8,7 @@
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrScriptEngine/script_callback_ex.h"
 
-class XRPHYSICS_API CPHScriptCondition : public CPHCondition, public CPHReqComparerV
+class CPHScriptCondition : public CPHCondition, public CPHReqComparerV
 {
     luabind::functor<bool>* m_lua_function;
 
@@ -28,7 +28,7 @@ public:
     }
 };
 
-class XRPHYSICS_API CPHScriptAction : public CPHAction, public CPHReqComparerV
+class CPHScriptAction : public CPHAction, public CPHReqComparerV
 {
     bool b_obsolete;
     luabind::functor<void>* m_lua_function;
@@ -48,7 +48,7 @@ public:
     }
 };
 
-class XRPHYSICS_API CPHScriptObjectCondition : public CPHCondition, public CPHReqComparerV
+class CPHScriptObjectCondition : public CPHCondition, public CPHReqComparerV
 {
     luabind::object* m_lua_object;
     shared_str m_method_name;
@@ -64,7 +64,7 @@ public:
     virtual bool compare(const CPHScriptObjectCondition* v) const;
 };
 
-class XRPHYSICS_API CPHScriptObjectAction : public CPHAction, public CPHReqComparerV
+class CPHScriptObjectAction : public CPHAction, public CPHReqComparerV
 {
     bool b_obsolete;
     luabind::object* m_lua_object;
@@ -82,7 +82,7 @@ public:
 };
 //////////////////////////////////////////////////////////////////////////////////////////
 
-class XRPHYSICS_API CPHScriptObjectConditionN : public CPHCondition, public CPHReqComparerV
+class CPHScriptObjectConditionN : public CPHCondition, public CPHReqComparerV
 {
     CScriptCallbackEx<bool> m_callback;
 
@@ -96,7 +96,7 @@ public:
     virtual bool compare(const CPHScriptObjectConditionN* v) const { return m_callback == v->m_callback; }
 };
 
-class XRPHYSICS_API CPHScriptObjectActionN : public CPHAction, public CPHReqComparerV
+class CPHScriptObjectActionN : public CPHAction, public CPHReqComparerV
 {
     bool b_obsolete;
     CScriptCallbackEx<void> m_callback;
@@ -117,8 +117,8 @@ class CPHScriptGameObjectCondition : public CPHScriptObjectConditionN
     bool b_obsolete;
 
 public:
-    CPHScriptGameObjectCondition(
-        const luabind::object& object, const luabind::functor<bool>& functor, IGameObject* gobj)
+    CPHScriptGameObjectCondition(const luabind::object& object, const luabind::functor<bool>& functor,
+                                 IGameObject* gobj)
         : CPHScriptObjectConditionN(object, functor)
     {
         m_obj = gobj;

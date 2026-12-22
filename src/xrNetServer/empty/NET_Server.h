@@ -26,7 +26,7 @@ struct SClientConnectData
 
 class IPureServer;
 
-class XRNETSERVER_API IClient : public MultipacketSender
+class IClient : public MultipacketSender
 {
 public:
     struct Flags
@@ -66,7 +66,7 @@ IC bool operator==(IClient const* pClient, ClientID const& ID)
     return pClient->ID == ID;
 }
 
-class XRNETSERVER_API IServerStatistic
+class IServerStatistic
 {
 public:
     void clear()
@@ -100,7 +100,7 @@ class CSE_Abstract;
 class CServerInfo;
 class IServerGameState;
 
-class XRNETSERVER_API IPureServer : private MultipacketReciever
+class IPureServer : private MultipacketReciever
 {
 public:
     enum EConnect

@@ -19,14 +19,15 @@ namespace ALife
 {
 enum EHitType : u32;
 }
-enum EEnvironment { peOnGround, peAtWall, peInAir };
+enum EEnvironment
+{
+    peOnGround,
+    peAtWall,
+    peInAir
+};
 
-class CPHCharacter :
-    public CPHObject,
-    public CPHSynchronize,
-    public CPHDisablingTranslational,
-    public IPhysicsElement
-#if 0//def DEBUG
+class CPHCharacter : public CPHObject, public CPHSynchronize, public CPHDisablingTranslational, public IPhysicsElement
+#if 0 // def DEBUG
     ,public pureRender
 #endif
 {
@@ -102,7 +103,7 @@ public:
     u16 InjuriousMaterialIDX() const { return injuriousMaterialIDX; }
     virtual void SetHitType(ALife::EHitType type) = 0;
     virtual bool TouchRestrictor(ERestrictionType rttype) = 0;
-    virtual void SetElevator(IClimableObject* climable){};
+    virtual void SetElevator(IClimableObject* climable) {};
     virtual void SetMaterial(u16 material) = 0;
     virtual void SetMaximumVelocity(dReal /**vel**/) {} //!!
     virtual dReal GetMaximumVelocity() { return 0; }
@@ -150,7 +151,7 @@ public:
     virtual float Mass() = 0;
     virtual void SetPhysicsRefObject(IPhysicsShellHolder* ref_object) = 0;
     virtual void SetNonInteractive(bool v) = 0;
-    virtual void SetRestrictorRadius(ERestrictionType rtype, float r){};
+    virtual void SetRestrictorRadius(ERestrictionType rtype, float r) {};
     virtual IPhysicsShellHolder* PhysicsRefObject() { return m_phys_ref_object; }
     // AICharacter
     virtual void GetDesiredPosition(Fvector& /**dpos**/) {}
@@ -177,11 +178,11 @@ public:
     virtual CElevatorState* ElevatorState() = 0;
 
 public:
-    virtual void Freeze() = 0; //{ Freeze();		}
-    virtual void UnFreeze() = 0; //{ UnFreeze();	}
-    virtual void step(float dt) = 0; //{ step( dt ); }
+    virtual void Freeze() = 0;            //{ Freeze();		}
+    virtual void UnFreeze() = 0;          //{ UnFreeze();	}
+    virtual void step(float dt) = 0;      //{ step( dt ); }
     virtual void collision_disable() = 0; //{ collision_disable(); }
-    virtual void collision_enable() = 0; //{ collision_enable(); }
+    virtual void collision_enable() = 0;  //{ collision_enable(); }
 protected:
     virtual const Fmatrix& XFORM() const;
     virtual void get_LinearVel(Fvector& velocity) const;
@@ -192,16 +193,16 @@ protected:
 
     virtual void get_xform(Fmatrix& form) const { form.set(XFORM()); }
     virtual bool collide_fluids() const { return true; }
+
 public:
     virtual void update_last_material() = 0;
-    virtual void NetRelcase(IPhysicsShellHolder* O){};
+    virtual void NetRelcase(IPhysicsShellHolder* O) {};
 
 public:
     CPHCharacter(void);
     virtual ~CPHCharacter(void);
 };
 
-XRPHYSICS_API void virtual_move_collide_callback(
-    bool& do_collide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
-XRPHYSICS_API CPHCharacter* create_ai_character();
-XRPHYSICS_API CPHCharacter* create_actor_character(bool single_game);
+void virtual_move_collide_callback(bool& do_collide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
+CPHCharacter* create_ai_character();
+CPHCharacter* create_actor_character(bool single_game);

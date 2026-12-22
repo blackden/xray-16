@@ -31,9 +31,9 @@ class CGameNewsRegistryWrapper;
 class CCharacterPhysicsSupport;
 class CActorCameraManager;
 // refs
-class ENGINE_API CCameraBase;
-class ENGINE_API CBoneInstance;
-class ENGINE_API CBlend;
+class CCameraBase;
+class CBoneInstance;
+class CBlend;
 class CWeaponList;
 class CEffectorBobbing;
 class CHolderCustom;
@@ -68,7 +68,7 @@ class CActor : public CEntityAlive,
                public CStepManager,
                public Feel::Sound
 #ifdef DEBUG
-               ,
+    ,
                public pureRender
 #endif
 {
@@ -92,6 +92,7 @@ public:
     virtual CCharacterPhysicsSupport* character_physics_support() const { return m_pPhysics_support; }
     virtual CPHDestroyable* ph_destroyable();
     CHolderCustom* Holder() { return m_holder; }
+
 public:
     virtual void Load(LPCSTR section);
 
@@ -103,8 +104,8 @@ public:
     // Render
     void renderable_Render(u32 context_id, IRenderable* root) override;
     virtual bool renderable_ShadowGenerate();
-    void feel_sound_new(IGameObject* who, int type, const CSound_UserDataPtr& user_data,
-        const Fvector& position, float power) override;
+    void feel_sound_new(IGameObject* who, int type, const CSound_UserDataPtr& user_data, const Fvector& position,
+                        float power) override;
     virtual Feel::Sound* dcast_FeelSound() { return this; }
     float m_snd_noise;
 #ifdef DEBUG
@@ -153,6 +154,7 @@ public:
     CCharacterPhysicsSupport* m_pPhysics_support;
 
     virtual LPCSTR Name() const { return CInventoryOwner::Name(); }
+
 public:
     // PhraseDialogManager
     virtual void ReceivePhrase(DIALOG_SHARED_PTR& phrase_dialog);
@@ -181,7 +183,7 @@ public:
     virtual void HitSignal(float P, Fvector& vLocalDir, IGameObject* who, s16 element);
     void HitSector(IGameObject* who, IGameObject* weapon);
     void HitMark(float P, Fvector dir, IGameObject* who, s16 element, Fvector position_in_bone_space, float impulse,
-        ALife::EHitType hit_type);
+                 ALife::EHitType hit_type);
 
     void Feel_Grenade_Update(float rad);
 
@@ -198,14 +200,14 @@ public:
     virtual ALife::_TIME_ID TimePassedAfterDeath() const;
 
 public:
-    //свойства артефактов
+    // свойства артефактов
     virtual void UpdateArtefactsOnBeltAndOutfit();
     void UpdateArtefactPanel();
     float HitArtefactsOnBelt(float hit_power, ALife::EHitType hit_type);
     float GetProtection_ArtefactsOnBelt(ALife::EHitType hit_type) const;
 
 protected:
-    //звук тяжелого дыхания
+    // звук тяжелого дыхания
     ref_sound m_HeavyBreathSnd;
     ref_sound m_BloodSnd;
     ref_sound m_DangerSnd;
@@ -236,7 +238,7 @@ protected:
     s32 m_ShotRndSeed;
 
     bool m_bOutBorder;
-    //сохраняет счетчик объектов в feel_touch, для которых необходимо обновлять размер колижена с актером
+    // сохраняет счетчик объектов в feel_touch, для которых необходимо обновлять размер колижена с актером
     u32 m_feel_touch_characters;
 
 private:
@@ -249,6 +251,7 @@ public:
     s32 GetZoomRndSeed() { return m_ZoomRndSeed; };
     void SetShotRndSeed(s32 Seed = 0);
     s32 GetShotRndSeed() { return m_ShotRndSeed; };
+
 public:
     void detach_Vehicle();
     void steer_Vehicle(float angle);
@@ -271,12 +274,12 @@ protected:
     // Rotation
     SRotation r_torso;
     float r_torso_tgt_roll;
-    //положение торса без воздействия эффекта отдачи оружия
+    // положение торса без воздействия эффекта отдачи оружия
     SRotation unaffected_r_torso;
 
-    //ориентация модели
+    // ориентация модели
     float r_model_yaw_dest;
-    float r_model_yaw; // orientation of model
+    float r_model_yaw;       // orientation of model
     float r_model_yaw_delta; // effect on multiple "strafe"+"something"
 
 public:
@@ -311,6 +314,7 @@ public:
     // visiblity
     virtual float ffGetFov() const { return 90.f; }
     virtual float ffGetRange() const { return 500.f; }
+
 public:
     CActorCameraManager& Cameras()
     {
@@ -320,11 +324,14 @@ public:
     IC CCameraBase* cam_Active() { return cameras[cam_active]; }
     IC CCameraBase* cam_FirstEye() { return cameras[eacFirstEye]; }
 
-    EActorCameras active_cam() const { return cam_active; } // KD: we need to know which cam is active outside actor methods
-    virtual void cam_Set(EActorCameras style); //Alundaio: made public
+    EActorCameras active_cam() const
+    {
+        return cam_active;
+    } // KD: we need to know which cam is active outside actor methods
+    virtual void cam_Set(EActorCameras style); // Alundaio: made public
 
 protected:
-    //virtual void cam_Set(EActorCameras style);
+    // virtual void cam_Set(EActorCameras style);
     void cam_Update(float dt, float fFOV);
     void cam_Lookout(const Fmatrix& xform, float camera_height);
     void camUpdateLadder(float dt);
@@ -341,7 +348,7 @@ protected:
     float fCurAVelocity;
     CEffectorBobbing* pCamBobbing;
 
-    //менеджер эффекторов, есть у каждого актрера
+    // менеджер эффекторов, есть у каждого актрера
     CActorCameraManager* m_pActorEffector;
     static float f_Ladder_cam_limit;
 
@@ -374,12 +381,12 @@ protected:
     shared_str m_sInventoryBoxUseAction;
 
     //	shared_str				m_quick_use_slots[4];
-    //режим подбирания предметов
+    // режим подбирания предметов
     bool m_bPickupMode;
-    //расстояние (в метрах) на котором актер чувствует гранату (любую)
+    // расстояние (в метрах) на котором актер чувствует гранату (любую)
     float m_fFeelGrenadeRadius;
-    float m_fFeelGrenadeTime; //время гранаты (сек) после которого актер чувствует гранату
-    //расстояние подсветки предметов
+    float m_fFeelGrenadeTime; // время гранаты (сек) после которого актер чувствует гранату
+    // расстояние подсветки предметов
     float m_fPickupInfoRadius;
 
     void PickupModeUpdate();
@@ -414,11 +421,17 @@ public:
     u32 MovingState() const { return mstate_real; }
 
     [[nodiscard]]
-    u32 GetBodyState() const { return mstate_real; }
+    u32 GetBodyState() const
+    {
+        return mstate_real;
+    }
     void SetBodyState(const u32 state) { mstate_real = state; }
 
     [[nodiscard]]
-    u32 GetWishfulBodyState() const { return mstate_wishful; }
+    u32 GetWishfulBodyState() const
+    {
+        return mstate_wishful;
+    }
     void SetWishfulBodyState(const u32 state) { mstate_wishful = state; }
 
 protected:
@@ -487,20 +500,20 @@ public:
 
 protected:
     CFireDispertionController m_fdisp_controller;
-    //если актер целится в прицел
+    // если актер целится в прицел
     void SetZoomAimingMode(bool val) { m_bZoomAimingMode = val; }
     bool m_bZoomAimingMode;
 
-    //настройки аккуратности стрельбы
-    //базовая дисперсия (когда игрок стоит на месте)
+    // настройки аккуратности стрельбы
+    // базовая дисперсия (когда игрок стоит на месте)
     float m_fDispBase;
     float m_fDispAim;
-    //коэффициенты на сколько процентов увеличится базовая дисперсия
-    //учитывает скорость актера
+    // коэффициенты на сколько процентов увеличится базовая дисперсия
+    // учитывает скорость актера
     float m_fDispVelFactor;
-    //если актер бежит
+    // если актер бежит
     float m_fDispAccelFactor;
-    //если актер сидит
+    // если актер сидит
     float m_fDispCrouchFactor;
     // crouch+no acceleration
     float m_fDispCrouchNoAccelFactor;
@@ -513,7 +526,7 @@ public:
     void SetMissileOffset(const Fvector& vNewOffset);
 
 protected:
-    //косточки используемые при стрельбе
+    // косточки используемые при стрельбе
     int m_r_hand;
     int m_l_finger1;
     int m_r_finger2;
@@ -538,7 +551,7 @@ public:
     virtual void net_Export(NET_Packet& P); // export to server
     virtual void net_Import(NET_Packet& P); // import from server
     virtual void net_Destroy();
-    virtual bool net_Relevant(); //	{ return getSVU() | getLocal(); };		// relevant for export to server
+    virtual bool net_Relevant();              //	{ return getSVU() | getLocal(); };		// relevant for export to server
     virtual void net_Relcase(IGameObject* O); //
     virtual void on_requested_spawn(IGameObject* object);
     // object serialization
@@ -552,7 +565,7 @@ protected:
     Fvector NET_SavedAccel;
     net_update NET_Last;
     BOOL NET_WasInterpolating; // previous update was by interpolation or by extrapolation
-    u32 NET_Time; // server time of last update
+    u32 NET_Time;              // server time of last update
 
     //---------------------------------------------
     void net_Import_Base(NET_Packet& P);
@@ -570,9 +583,9 @@ protected:
     //---------------------------------------------
     //	bool					m_bHasUpdate;
     /// spline coeff /////////////////////
-    float SCoeff[3][4]; //коэффициэнты для сплайна Бизье
-    float HCoeff[3][4]; //коэффициэнты для сплайна Эрмита
-    Fvector IPosS, IPosH, IPosL; //положение актера после интерполяции Бизье, Эрмита, линейной
+    float SCoeff[3][4];          // коэффициэнты для сплайна Бизье
+    float HCoeff[3][4];          // коэффициэнты для сплайна Эрмита
+    Fvector IPosS, IPosH, IPosL; // положение актера после интерполяции Бизье, Эрмита, линейной
 
 #ifdef DEBUG
     using VIS_POSITION = xr_deque<Fvector>;
@@ -646,6 +659,7 @@ public:
     void set_input_external_handler(CActorInputHandler* handler);
     bool input_external_handler_installed() const { return (m_input_external_handler != 0); }
     IC void lock_accel_for(u32 time) { m_time_lock_accel = Device.dwTimeGlobal + time; }
+
 private:
     CActorInputHandler* m_input_external_handler;
     u32 m_time_lock_accel;
@@ -675,6 +689,7 @@ public:
 
 private: // IPhysicsShellHolder
     virtual void HideAllWeapons(bool v) { SetWeaponHideState(INV_STATE_BLOCK_ALL, v); }
+
 public:
     void SetCantRunState(bool bSet);
 
@@ -779,12 +794,13 @@ public:
 
 public:
     virtual void On_SetEntity();
-    virtual void On_LostEntity(){};
+    virtual void On_LostEntity() {};
 
     void DisableHitMarks(bool disable) { m_disabled_hitmarks = disable; };
     bool DisableHitMarks() { return m_disabled_hitmarks; };
     void set_inventory_disabled(bool is_disabled) { m_inventory_disabled = is_disabled; }
     bool inventory_disabled() const { return m_inventory_disabled; }
+
 private:
     void set_state_box(u32 mstate);
 

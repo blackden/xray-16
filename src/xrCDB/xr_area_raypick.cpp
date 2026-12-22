@@ -7,8 +7,11 @@
 
 #ifdef DEBUG
 static bool _cdb_bDebug = false;
-extern XRCDB_API bool* cdb_bDebug = &_cdb_bDebug;
-bool bDebug() { return *cdb_bDebug; }
+extern bool* cdb_bDebug = &_cdb_bDebug;
+bool bDebug()
+{
+    return *cdb_bDebug;
+}
 #endif
 using namespace collide;
 
@@ -16,14 +19,14 @@ using namespace collide;
 // RayTest - Occluded/No
 //--------------------------------------------------------------------------------
 bool CObjectSpace::RayTest(const Fvector& start, const Fvector& dir, float range, collide::rq_target tgt,
-    collide::ray_cache* cache, IGameObject* ignore_object)
+                           collide::ray_cache* cache, IGameObject* ignore_object)
 {
     bool _ret = _RayTest(start, dir, range, tgt, cache, ignore_object);
     r_spatial.clear();
     return _ret;
 }
 bool CObjectSpace::_RayTest(const Fvector& start, const Fvector& dir, float range, collide::rq_target tgt,
-    collide::ray_cache* cache, IGameObject* ignore_object)
+                            collide::ray_cache* cache, IGameObject* ignore_object)
 {
     ZoneScoped;
 
@@ -106,8 +109,8 @@ bool CObjectSpace::_RayTest(const Fvector& start, const Fvector& dir, float rang
 //--------------------------------------------------------------------------------
 // RayPick
 //--------------------------------------------------------------------------------
-bool CObjectSpace::RayPick(
-    const Fvector& start, const Fvector& dir, float range, rq_target tgt, rq_result& R, IGameObject* ignore_object)
+bool CObjectSpace::RayPick(const Fvector& start, const Fvector& dir, float range, rq_target tgt, rq_result& R,
+                           IGameObject* ignore_object)
 {
     ZoneScoped;
 
@@ -115,8 +118,8 @@ bool CObjectSpace::RayPick(
     r_spatial.clear();
     return _res;
 }
-bool CObjectSpace::_RayPick(
-    const Fvector& start, const Fvector& dir, float range, rq_target tgt, rq_result& R, IGameObject* ignore_object)
+bool CObjectSpace::_RayPick(const Fvector& start, const Fvector& dir, float range, rq_target tgt, rq_result& R,
+                            IGameObject* ignore_object)
 {
     r_temp.r_clear();
     R.O = 0;
@@ -179,7 +182,7 @@ bool CObjectSpace::_RayPick(
 // RayQuery
 //--------------------------------------------------------------------------------
 bool CObjectSpace::RayQuery(collide::rq_results& dest, const collide::ray_defs& R, collide::rq_callback* CB,
-    LPVOID user_data, collide::test_callback* tb, IGameObject* ignore_object)
+                            LPVOID user_data, collide::test_callback* tb, IGameObject* ignore_object)
 {
     ZoneScoped;
 
@@ -188,15 +191,16 @@ bool CObjectSpace::RayQuery(collide::rq_results& dest, const collide::ray_defs& 
     return (_res);
 }
 bool CObjectSpace::_RayQuery2(collide::rq_results& r_dest, const collide::ray_defs& R, collide::rq_callback* CB,
-    LPVOID user_data, collide::test_callback* tb, IGameObject* ignore_object)
+                              LPVOID user_data, collide::test_callback* tb, IGameObject* ignore_object)
 {
     // initialize query
     r_dest.r_clear();
     r_temp.r_clear();
 
     rq_target s_mask = rqtStatic;
-    rq_target d_mask = rq_target(((R.tgt & rqtObject) ? rqtObject : rqtNone) |
-        ((R.tgt & rqtObstacle) ? rqtObstacle : rqtNone) | ((R.tgt & rqtShape) ? rqtShape : rqtNone));
+    rq_target d_mask =
+        rq_target(((R.tgt & rqtObject) ? rqtObject : rqtNone) | ((R.tgt & rqtObstacle) ? rqtObstacle : rqtNone) |
+                  ((R.tgt & rqtShape) ? rqtShape : rqtNone));
     u32 d_flags =
         STYPE_COLLIDEABLE | ((R.tgt & rqtObstacle) ? STYPE_OBSTACLE : 0) | ((R.tgt & rqtShape) ? STYPE_SHAPE : 0);
 
@@ -205,7 +209,7 @@ bool CObjectSpace::_RayQuery2(collide::rq_results& r_dest, const collide::ray_de
     {
         xrc.ray_query(R.flags, &Static, R.start, R.dir, R.range);
 
-        for(auto &i : *xrc.r_get())
+        for (auto& i : *xrc.r_get())
             r_temp.append_result(rq_result().set(0, i.range, i.id));
     }
     // Test dynamic
@@ -233,7 +237,7 @@ bool CObjectSpace::_RayQuery2(collide::rq_results& r_dest, const collide::ray_de
     if (r_temp.r_count())
     {
         r_temp.r_sort();
-        for(auto &i : *r_temp.r_get())
+        for (auto& i : *r_temp.r_get())
         {
             r_dest.append_result(i);
             if (!(CB ? CB(i, user_data) : TRUE))
@@ -246,7 +250,7 @@ bool CObjectSpace::_RayQuery2(collide::rq_results& r_dest, const collide::ray_de
 }
 
 bool CObjectSpace::_RayQuery3(collide::rq_results& r_dest, const collide::ray_defs& R, collide::rq_callback* CB,
-    LPVOID user_data, collide::test_callback* tb, IGameObject* ignore_object)
+                              LPVOID user_data, collide::test_callback* tb, IGameObject* ignore_object)
 {
     // initialize query
     r_dest.r_clear();
@@ -254,8 +258,9 @@ bool CObjectSpace::_RayQuery3(collide::rq_results& r_dest, const collide::ray_de
     ray_defs d_rd(R);
     ray_defs s_rd(R.start, R.dir, R.range, CDB::OPT_ONLYNEAREST | R.flags, R.tgt);
     rq_target s_mask = rqtStatic;
-    rq_target d_mask = rq_target(((R.tgt & rqtObject) ? rqtObject : rqtNone) |
-        ((R.tgt & rqtObstacle) ? rqtObstacle : rqtNone) | ((R.tgt & rqtShape) ? rqtShape : rqtNone));
+    rq_target d_mask =
+        rq_target(((R.tgt & rqtObject) ? rqtObject : rqtNone) | ((R.tgt & rqtObstacle) ? rqtObstacle : rqtNone) |
+                  ((R.tgt & rqtShape) ? rqtShape : rqtNone));
     u32 d_flags =
         STYPE_COLLIDEABLE | ((R.tgt & rqtObstacle) ? STYPE_OBSTACLE : 0) | ((R.tgt & rqtShape) ? STYPE_SHAPE : 0);
     float d_range = 0.f;
@@ -323,7 +328,7 @@ bool CObjectSpace::_RayQuery3(collide::rq_results& r_dest, const collide::ray_de
         if (r_temp.r_count())
         {
             r_temp.r_sort();
-            for (auto &i : *r_temp.r_get())
+            for (auto& i : *r_temp.r_get())
             {
                 r_dest.append_result(i);
                 if (!(CB ? CB(i, user_data) : TRUE))
@@ -339,7 +344,7 @@ bool CObjectSpace::_RayQuery3(collide::rq_results& r_dest, const collide::ray_de
 }
 
 bool CObjectSpace::_RayQuery(collide::rq_results& r_dest, const collide::ray_defs& R, collide::rq_callback* CB,
-    LPVOID user_data, collide::test_callback* tb, IGameObject* ignore_object)
+                             LPVOID user_data, collide::test_callback* tb, IGameObject* ignore_object)
 {
 #ifdef DEBUG
     if (R.range < EPS || !_valid(R.range))
@@ -357,8 +362,9 @@ bool CObjectSpace::_RayQuery(collide::rq_results& r_dest, const collide::ray_def
     ray_defs s_rd(R.start, R.dir, R.range, CDB::OPT_ONLYNEAREST | R.flags, R.tgt);
     ray_defs d_rd(R.start, R.dir, R.range, CDB::OPT_ONLYNEAREST | R.flags, R.tgt);
     rq_target s_mask = rqtStatic;
-    rq_target d_mask = rq_target(((R.tgt & rqtObject) ? rqtObject : rqtNone) |
-        ((R.tgt & rqtObstacle) ? rqtObstacle : rqtNone) | ((R.tgt & rqtShape) ? rqtShape : rqtNone));
+    rq_target d_mask =
+        rq_target(((R.tgt & rqtObject) ? rqtObject : rqtNone) | ((R.tgt & rqtObstacle) ? rqtObstacle : rqtNone) |
+                  ((R.tgt & rqtShape) ? rqtShape : rqtNone));
     u32 d_flags =
         STYPE_COLLIDEABLE | ((R.tgt & rqtObstacle) ? STYPE_OBSTACLE : 0) | ((R.tgt & rqtShape) ? STYPE_SHAPE : 0);
 
@@ -382,8 +388,8 @@ bool CObjectSpace::_RayQuery(collide::rq_results& r_dest, const collide::ray_def
                         s_res.range = R.range - s_rd.range - EPS_L;
 #ifdef DEBUG
                         if (!(fis_zero(s_res.range, EPS) || s_res.range >= 0.f))
-                            xrDebug::Fatal(
-                                DEBUG_INFO, "Invalid RayQuery static range: %f (%f). /#1/", s_res.range, s_rd.range);
+                            xrDebug::Fatal(DEBUG_INFO, "Invalid RayQuery static range: %f (%f). /#1/", s_res.range,
+                                           s_rd.range);
 #endif
                     }
                 }
@@ -418,9 +424,9 @@ bool CObjectSpace::_RayQuery(collide::rq_results& r_dest, const collide::ray_def
                     }
 #ifdef DEBUG
                     if (!((0 == r_temp.r_count()) || (r_temp.r_count() && (fis_zero(r_temp.r_begin()->range, EPS) ||
-                                                                              (r_temp.r_begin()->range >= 0.f)))))
+                                                                           (r_temp.r_begin()->range >= 0.f)))))
                         xrDebug::Fatal(DEBUG_INFO, "Invalid RayQuery dynamic range: %f (%f). /#2/",
-                            r_temp.r_begin()->range, d_rd.range);
+                                       r_temp.r_begin()->range, d_rd.range);
 #endif
                 }
             }
@@ -433,8 +439,8 @@ bool CObjectSpace::_RayQuery(collide::rq_results& r_dest, const collide::ray_def
                 d_res.range = R.range - d_rd.range - EPS_L;
 #ifdef DEBUG
                 if (!(fis_zero(d_res.range, EPS) || d_res.range >= 0.f))
-                    xrDebug::Fatal(
-                        DEBUG_INFO, "Invalid RayQuery dynamic range: %f (%f). /#3/", d_res.range, d_rd.range);
+                    xrDebug::Fatal(DEBUG_INFO, "Invalid RayQuery dynamic range: %f (%f). /#3/", d_res.range,
+                                   d_rd.range);
 #endif
             }
             else

@@ -9,7 +9,7 @@
 // refs
 class CTheoraStream;
 
-class ENGINE_API CTheoraSurface
+class CTheoraSurface
 {
 #ifdef SDL_OUTPUT
     // SDL Video playback structures

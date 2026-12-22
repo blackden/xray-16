@@ -17,7 +17,7 @@ class dxFontRender;
 
 class IFontRender;
 
-class ENGINE_API CGameFont final : public IGameFont
+class CGameFont final : public IGameFont
 {
     friend class xray::render::render_gl::dxFontRender;
 

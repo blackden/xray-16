@@ -5,7 +5,7 @@
 namespace xray::render::RENDER_NAMESPACE
 {
 class CBackend;
-class ECORE_API R_constant_setup;
+class R_constant_setup;
 
 enum
 {
@@ -67,7 +67,7 @@ enum // Constant buffer index masks
     CB_BufferComputeShader = 0x60,
 };
 
-struct ECORE_API R_constant_load
+struct R_constant_load
 {
     u16 index; // linear index (pixel)
     u16 cls;   // element class
@@ -91,7 +91,7 @@ struct ECORE_API R_constant_load
     }
 };
 
-struct ECORE_API R_constant : public xr_resource
+struct R_constant : public xr_resource
 {
     shared_str name; // HLSL-name
     u16 type;        // float=0/integer=1/boolean=2
@@ -145,7 +145,7 @@ struct ECORE_API R_constant : public xr_resource
 typedef resptr_core<R_constant, resptr_base<R_constant>> ref_constant;
 
 // Automatic constant setup
-class ECORE_API XR_NOVTABLE R_constant_setup
+class XR_NOVTABLE R_constant_setup
 {
 public:
     R_constant_setup() = default;
@@ -153,7 +153,7 @@ public:
     virtual ~R_constant_setup() = default;
 };
 
-class ECORE_API R_constant_table : public xr_resource_flagged
+class R_constant_table : public xr_resource_flagged
 {
 public:
     bool dx9compatibility{};

@@ -13,10 +13,10 @@
 
 constexpr cpcstr DEMO_RECORD_HELP_FONT = "ui_font_letterica18_russian"; // "ui_font_graffiti19_russian";
 
-ENGINE_API extern bool g_bDisableRedText;
+extern bool g_bDisableRedText;
 static Flags32 s_hud_flag = {};
 static Flags32 s_dev_flags = {};
-static u32     s_window_mode = {};
+static u32 s_window_mode = {};
 
 bool stored_weapon;
 bool stored_cross;
@@ -62,7 +62,7 @@ Fbox get_level_screenshot_bound()
 
 pcstr GetFontTexName(pcstr section)
 {
-    static const char* tex_names[] = { "texture800", "texture", "texture1600" };
+    static const char* tex_names[] = {"texture800", "texture", "texture1600"};
     int def_idx = 1; // default 1024x768
     int idx = def_idx;
 
@@ -96,9 +96,7 @@ pcstr GetFontTexName(pcstr section)
 }
 
 CDemoRecord::CDemoRecord(const char* name, float life_time)
-    : CEffectorCam(cefDemo, life_time /*,false*/),
-      m_speed(speed_1),
-      m_angle_speed(speed_1),
+    : CEffectorCam(cefDemo, life_time /*,false*/), m_speed(speed_1), m_angle_speed(speed_1),
       m_Font(pSettings->r_string(DEMO_RECORD_HELP_FONT, "shader"), GetFontTexName(DEMO_RECORD_HELP_FONT))
 {
     Device.seqRender.Add(this, REG_PRIORITY_LOW - 1000);
@@ -176,10 +174,10 @@ CDemoRecord::~CDemoRecord()
 }
 
 // +X, -X, +Y, -Y, +Z, -Z
-static Fvector cmNorm[6] = {
-    {0.f, 1.f, 0.f}, {0.f, 1.f, 0.f}, {0.f, 0.f, -1.f}, {0.f, 0.f, 1.f}, {0.f, 1.f, 0.f}, {0.f, 1.f, 0.f}};
-static Fvector cmDir[6] = {
-    {1.f, 0.f, 0.f}, {-1.f, 0.f, 0.f}, {0.f, 1.f, 0.f}, {0.f, -1.f, 0.f}, {0.f, 0.f, 1.f}, {0.f, 0.f, -1.f}};
+static Fvector cmNorm[6] = {{0.f, 1.f, 0.f}, {0.f, 1.f, 0.f}, {0.f, 0.f, -1.f},
+                            {0.f, 0.f, 1.f}, {0.f, 1.f, 0.f}, {0.f, 1.f, 0.f}};
+static Fvector cmDir[6] = {{1.f, 0.f, 0.f},  {-1.f, 0.f, 0.f}, {0.f, 1.f, 0.f},
+                           {0.f, -1.f, 0.f}, {0.f, 0.f, 1.f},  {0.f, 0.f, -1.f}};
 
 void CDemoRecord::MakeScreenshotFace()
 {
@@ -228,7 +226,8 @@ void GetLM_BBox(Fbox& bb, int Step)
         bb.vMax.z = half_z;
     }
     break;
-    default: {
+    default:
+    {
     }
     break;
     }
@@ -296,7 +295,9 @@ void CDemoRecord::MakeLevelMapProcess()
         }
     }
     break;
-    default: { setup_lm_screenshot_matrices();
+    default:
+    {
+        setup_lm_screenshot_matrices();
     }
     break;
     }
@@ -392,19 +393,37 @@ bool CDemoRecord::ProcessCam(SCamEffectorInfo& info)
         float speed = m_fSpeed1, ang_speed = m_fAngSpeed1;
         switch (m_speed)
         {
-        case speed_0: speed = m_fSpeed0; break;
-        case speed_1: speed = m_fSpeed1; break;
-        case speed_2: speed = m_fSpeed2; break;
-        case speed_3: speed = m_fSpeed3; break;
-        default: NODEFAULT;
+        case speed_0:
+            speed = m_fSpeed0;
+            break;
+        case speed_1:
+            speed = m_fSpeed1;
+            break;
+        case speed_2:
+            speed = m_fSpeed2;
+            break;
+        case speed_3:
+            speed = m_fSpeed3;
+            break;
+        default:
+            NODEFAULT;
         }
         switch (m_angle_speed)
         {
-        case speed_0: ang_speed = m_fAngSpeed0; break;
-        case speed_1: ang_speed = m_fAngSpeed1; break;
-        case speed_2: ang_speed = m_fAngSpeed2; break;
-        case speed_3: ang_speed = m_fAngSpeed3; break;
-        default: NODEFAULT;
+        case speed_0:
+            ang_speed = m_fAngSpeed0;
+            break;
+        case speed_1:
+            ang_speed = m_fAngSpeed1;
+            break;
+        case speed_2:
+            ang_speed = m_fAngSpeed2;
+            break;
+        case speed_3:
+            ang_speed = m_fAngSpeed3;
+            break;
+        default:
+            NODEFAULT;
         }
 
         m_vT.mul(m_vVelocity, Device.fTimeDelta * speed);
@@ -685,7 +704,7 @@ void CDemoRecord::OnAxisMove(float x, float y, float scaleX, float scaleY, bool 
     Fvector vR_delta = Fvector().set(0, 0, 0);
     if (!fis_zero(x) || !fis_zero(y))
     {
-        vR_delta.y += (invertX ? -1.f : 1.f) * x * scaleX; // heading
+        vR_delta.y += (invertX ? -1.f : 1.f) * x * scaleX;               // heading
         vR_delta.x += (invertY ? -1.f : 1.f) * y * scaleY * (3.f / 4.f); // pitch
     }
     update_whith_timescale(m_vR, vR_delta);
@@ -748,7 +767,8 @@ void CDemoRecord::IR_OnControllerHold(int key, const ControllerAxisState& state)
         m_angle_speed = speed;
         const float scaleX = .05f; // psControllerStickSensX;
         const float scaleY = .05f; // psControllerStickSensY;
-        OnAxisMove(state.x, state.y, scaleX, scaleY, psControllerFlags.test(ControllerInvertX), psControllerFlags.test(ControllerInvertY));
+        OnAxisMove(state.x, state.y, scaleX, scaleY, psControllerFlags.test(ControllerInvertX),
+                   psControllerFlags.test(ControllerInvertY));
         break;
     }
 
@@ -831,7 +851,8 @@ void CDemoRecord::IR_OnControllerAttitudeChange(Fvector change)
     }
 
     const float scale = 5.f; // psControllerSensorSens;
-    OnAxisMove(change.x, change.y, scale, scale, psControllerFlags.test(ControllerInvertX), psControllerFlags.test(ControllerInvertY));
+    OnAxisMove(change.x, change.y, scale, scale, psControllerFlags.test(ControllerInvertX),
+               psControllerFlags.test(ControllerInvertY));
 }
 
 void CDemoRecord::RecordKey()
@@ -873,4 +894,7 @@ void CDemoRecord::MakeLevelMapScreenshot(bool bHQ)
     m_Stage = 0;
 }
 
-void CDemoRecord::OnRender() { m_Font.OnRender(); }
+void CDemoRecord::OnRender()
+{
+    m_Font.OnRender();
+}

@@ -5,13 +5,9 @@
 #pragma once
 
 // refs
-class ENGINE_API IConsole_Command;
+class IConsole_Command;
 
-class ENGINE_API CConsole :
-    public pureFrame,
-    public IInputReceiver,
-    public IEventReceiver,
-    public IUserConfigHandler
+class CConsole : public pureFrame, public IInputReceiver, public IEventReceiver, public IUserConfigHandler
 {
 public:
     struct TipString
@@ -52,10 +48,10 @@ public:
         bool operator()(const char* x, const char* y) const { return xr_strcmp(x, y) < 0; }
     };
 
-    using vecCMD     = xr_map<pcstr, IConsole_Command*, str_pred>;
+    using vecCMD = xr_map<pcstr, IConsole_Command*, str_pred>;
     using vecHistory = xr_vector<shared_str>;
-    using vecTips    = xr_vector<shared_str>;
-    using vecTipsEx  = xr_vector<TipString>;
+    using vecTips = xr_vector<shared_str>;
+    using vecTipsEx = xr_vector<TipString>;
 
     enum
     {
@@ -197,4 +193,4 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 }; // class CConsole
 
-ENGINE_API extern CConsole* Console;
+extern CConsole* Console;

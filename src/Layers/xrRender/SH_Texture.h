@@ -3,11 +3,11 @@
 #include "xrCore/xr_resource.h"
 
 class CAviPlayerCustom;
-class ENGINE_API CTheoraSurface;
+class CTheoraSurface;
 
 namespace xray::render::RENDER_NAMESPACE
 {
-class ECORE_API CTexture : public xr_resource_named
+class CTexture : public xr_resource_named
 {
 public:
     enum MaxTextures

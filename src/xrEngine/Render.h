@@ -10,8 +10,8 @@
 class IUIShader;
 typedef FactoryPtr<IUIShader> wm_shader;
 // refs
-class ENGINE_API IRenderable;
-struct ENGINE_API FSlideWindowItem;
+class IRenderable;
+struct FSlideWindowItem;
 
 // fwd. decl.
 struct SDL_Window;
@@ -32,7 +32,7 @@ const float fLightSmoothFactor = 4.f;
 #endif
 //////////////////////////////////////////////////////////////////////////
 // definition (Dynamic Light)
-class ENGINE_API IRender_Light : public xr_resource
+class IRender_Light : public xr_resource
 {
 public:
     enum LT
@@ -53,7 +53,7 @@ public:
     virtual void set_volumetric_quality(float) = 0;
     virtual void set_volumetric_intensity(float) = 0;
     virtual void set_volumetric_distance(float) = 0;
-    virtual void set_indirect(bool){};
+    virtual void set_indirect(bool) {};
     virtual void set_position(const Fvector& P) = 0;
     virtual void set_rotation(const Fvector& D, const Fvector& R) = 0;
     virtual void set_cone(float angle) = 0;
@@ -66,7 +66,7 @@ public:
     virtual bool get_hud_mode() = 0;
     virtual ~IRender_Light();
 };
-struct ENGINE_API resptrcode_light : public resptr_base<IRender_Light>
+struct resptrcode_light : public resptr_base<IRender_Light>
 {
     void destroy() { _set(NULL); }
 };
@@ -74,7 +74,7 @@ typedef resptr_core<IRender_Light, resptrcode_light> ref_light;
 
 //////////////////////////////////////////////////////////////////////////
 // definition (Dynamic Glow)
-class ENGINE_API IRender_Glow : public xr_resource
+class IRender_Glow : public xr_resource
 {
 public:
     virtual void set_active(bool) = 0;
@@ -87,7 +87,7 @@ public:
     virtual void set_color(float r, float g, float b) = 0;
     virtual ~IRender_Glow();
 };
-struct ENGINE_API resptrcode_glow : public resptr_base<IRender_Glow>
+struct resptrcode_glow : public resptr_base<IRender_Glow>
 {
     void destroy() { _set(NULL); }
 };
@@ -95,7 +95,7 @@ typedef resptr_core<IRender_Glow, resptrcode_glow> ref_glow;
 
 //////////////////////////////////////////////////////////////////////////
 // definition (Per-object render-specific data)
-class ENGINE_API IRender_ObjectSpecific
+class IRender_ObjectSpecific
 {
 public:
     enum mode
@@ -112,7 +112,7 @@ public:
     virtual float get_luminocity_hemi() = 0;
     virtual float* get_luminocity_hemi_cube() = 0;
 
-    virtual ~IRender_ObjectSpecific(){};
+    virtual ~IRender_ObjectSpecific() {};
 };
 
 struct xrImTextureData
@@ -128,7 +128,7 @@ enum class DeviceState
     NeedReset
 };
 
-class ENGINE_API IRender
+class IRender
 {
 public:
     enum GenerationLevel : u32
@@ -147,8 +147,8 @@ public:
 
     enum ScreenshotMode : u32
     {
-        SM_NORMAL = 0, // jpeg, name ignored
-        SM_FOR_CUBEMAP = 1, // tga, name used as postfix
+        SM_NORMAL = 0,       // jpeg, name ignored
+        SM_FOR_CUBEMAP = 1,  // tga, name used as postfix
         SM_FOR_GAMESAVE = 2, // dds/dxt1,name used as full-path
         SM_FOR_LEVELMAP = 3, // tga, name used as postfix (level_name)
     };
@@ -160,7 +160,7 @@ public:
         HelperContext
     };
 
-    class ENGINE_API ScopedContext
+    class ScopedContext
     {
         RenderContext previousContext;
 
@@ -171,27 +171,27 @@ public:
 
     struct RenderStatistics
     {
-        CStatTimer Culling; // portal traversal, frustum culling, entities "renderable_Render"
-        CStatTimer Animation; // skeleton calculation
-        CStatTimer Primitives; // actual primitive rendering
-        CStatTimer Wait; // ...waiting something back (queries results, etc.)
-        CStatTimer WaitS; // ...frame-limit sync
-        CStatTimer RenderTargets; // ...render-targets
-        CStatTimer Skinning; // ...skinning
+        CStatTimer Culling;          // portal traversal, frustum culling, entities "renderable_Render"
+        CStatTimer Animation;        // skeleton calculation
+        CStatTimer Primitives;       // actual primitive rendering
+        CStatTimer Wait;             // ...waiting something back (queries results, etc.)
+        CStatTimer WaitS;            // ...frame-limit sync
+        CStatTimer RenderTargets;    // ...render-targets
+        CStatTimer Skinning;         // ...skinning
         CStatTimer DetailVisibility; // ...details visibility detection
-        CStatTimer DetailRender; // ...details rendering
-        CStatTimer DetailCache; // ...details slot cache access
-        u32 DetailCount; // ...number of DT-elements
-        CStatTimer Wallmarks; // ...wallmark sorting, rendering
-        u32 StaticWMCount; // ...number of static wallmark
-        u32 DynamicWMCount; // ...number of dynamic wallmark
-        u32 WMTriCount; // ...number of wallmark tri
-        CStatTimer HUD; // ...hud rendering
-        CStatTimer Glows; // ...glows vis-testing,sorting,render
-        CStatTimer Lights; // ...d-lights building/rendering
-        CStatTimer Projectors; // ...projectors building
-        CStatTimer ShadowsCalc; // ...shadows building
-        CStatTimer ShadowsRender; // ...shadows render
+        CStatTimer DetailRender;     // ...details rendering
+        CStatTimer DetailCache;      // ...details slot cache access
+        u32 DetailCount;             // ...number of DT-elements
+        CStatTimer Wallmarks;        // ...wallmark sorting, rendering
+        u32 StaticWMCount;           // ...number of static wallmark
+        u32 DynamicWMCount;          // ...number of dynamic wallmark
+        u32 WMTriCount;              // ...number of wallmark tri
+        CStatTimer HUD;              // ...hud rendering
+        CStatTimer Glows;            // ...glows vis-testing,sorting,render
+        CStatTimer Lights;           // ...d-lights building/rendering
+        CStatTimer Projectors;       // ...projectors building
+        CStatTimer ShadowsCalc;      // ...shadows building
+        CStatTimer ShadowsRender;    // ...shadows render
         u32 OcclusionQueries;
         u32 OcclusionCulled;
 
@@ -277,7 +277,7 @@ public:
 
     void shader_option_skinning(s32 mode) { m_skinning = mode; }
     virtual HRESULT shader_compile(pcstr name, IReader* fs, pcstr pFunctionName, pcstr pTarget, u32 Flags,
-        void*& result) = 0;
+                                   void*& result) = 0;
 
     // Information
     virtual void DumpStatistics(IGameFont& font, IPerformanceAlert* alert) = 0;
@@ -289,7 +289,8 @@ public:
     virtual xrImTextureData GetImGuiTextureId(pcstr texture_name) = 0;
 
     // Main
-    virtual void add_Visual(u32 context_id, IRenderable* root, IRenderVisual* V, Fmatrix& m) = 0; // add visual leaf (no culling performed at all)
+    virtual void add_Visual(u32 context_id, IRenderable* root, IRenderVisual* V,
+                            Fmatrix& m) = 0; // add visual leaf (no culling performed at all)
     // virtual void add_StaticWallmark (ref_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* V)=0;
     virtual void add_StaticWallmark(const wm_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* V) = 0;
     // Prefer this function when possible
@@ -300,7 +301,7 @@ public:
     // const Fvector& dir, float size)=0;
     // Prefer this function when possible
     virtual void add_SkeletonWallmark(const Fmatrix* xf, IKinematics* obj, IWallMarkArray* pArray, const Fvector& start,
-        const Fvector& dir, float size) = 0;
+                                      const Fvector& dir, float size) = 0;
 
     // virtual IBlender* blender_create (CLASS_ID cls) = 0;
     // virtual void blender_destroy (IBlender* &) = 0;
@@ -310,9 +311,9 @@ public:
 
     // Lighting/glowing
     virtual IRender_Light* light_create() = 0;
-    virtual void light_destroy(IRender_Light* p_){};
+    virtual void light_destroy(IRender_Light* p_) {};
     virtual IRender_Glow* glow_create() = 0;
-    virtual void glow_destroy(IRender_Glow* p_){};
+    virtual void glow_destroy(IRender_Glow* p_) {};
 
     // Models
     virtual IRenderVisual* model_CreateParticles(pcstr name) = 0;
@@ -340,7 +341,7 @@ public:
     virtual void RenderMenu() = 0;
 
     virtual void BeforeWorldRender() = 0; //--#SM+#-- Перед рендерингом мира
-    virtual void AfterWorldRender() = 0; //--#SM+#-- После рендеринга мира (до UI)
+    virtual void AfterWorldRender() = 0;  //--#SM+#-- После рендеринга мира (до UI)
 
     virtual void Screenshot(ScreenshotMode mode = SM_NORMAL, pcstr name = nullptr) = 0;
     virtual void SetPostProcessParams(const SPPInfo& ppi) = 0;

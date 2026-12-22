@@ -4,11 +4,11 @@
 #include "damage_manager.h"
 #include "EntityCondition.h"
 // refs
-class ENGINE_API CCameraBase;
-class ENGINE_API C3DSound;
-class ENGINE_API CMotionDef;
-class ENGINE_API IKinematics;
-class ENGINE_API CBoneInstance;
+class CCameraBase;
+class C3DSound;
+class CMotionDef;
+class IKinematics;
+class CBoneInstance;
 class CWeaponList;
 class CPHMovementControl;
 class CHudItem;
@@ -22,7 +22,7 @@ private:
     CEntityConditionSimple* m_entity_condition;
 
 protected:
-    //время через которое мертвое тело убирется с уровня
+    // время через которое мертвое тело убирется с уровня
     ALife::_TIME_ID m_dwBodyRemoveTime;
 
 protected:
@@ -60,6 +60,7 @@ public:
     virtual ~CEntity();
     virtual IFactoryObject* _construct();
     virtual CEntity* cast_entity() { return this; }
+
 public:
     // Core events
     virtual void Load(LPCSTR section);
@@ -94,14 +95,14 @@ public:
     virtual void HitImpulse(float P, Fvector& vWorldDir, Fvector& vLocalDir) = 0;
 
     virtual void Die(IGameObject* who);
-    //void KillEntity (IGameObject* who);
+    // void KillEntity (IGameObject* who);
     void KillEntity(u16 whoID, bool bypass_actor_check = false);
 
     // Events
     virtual void OnEvent(NET_Packet& P, u16 type);
 
     virtual bool IsVisibleForHUD() { return !!g_Alive(); }
-    virtual void g_fireParams(const CHudItem*, Fvector&, Fvector&){};
+    virtual void g_fireParams(const CHudItem*, Fvector&, Fvector&) {};
     virtual bool g_stateFire() { return true; }
     // time of entity death
     u32 m_level_death_time;

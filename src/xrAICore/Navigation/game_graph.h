@@ -15,7 +15,7 @@
 
 constexpr cpcstr GRAPH_NAME = "game.graph";
 
-class XRAICORE_API CGameGraph
+class CGameGraph
 {
 private:
     friend class CRenumbererConverter;
@@ -60,9 +60,9 @@ public:
     IC virtual ~CGameGraph();
     IC const CHeader& header() const;
     IC bool mask(const svector<_LOCATION_ID, GameGraph::LOCATION_TYPE_COUNT>& M,
-        const _LOCATION_ID E[GameGraph::LOCATION_TYPE_COUNT]) const;
+                 const _LOCATION_ID E[GameGraph::LOCATION_TYPE_COUNT]) const;
     IC bool mask(const _LOCATION_ID M[GameGraph::LOCATION_TYPE_COUNT],
-        const _LOCATION_ID E[GameGraph::LOCATION_TYPE_COUNT]) const;
+                 const _LOCATION_ID E[GameGraph::LOCATION_TYPE_COUNT]) const;
     IC float distance(const _GRAPH_ID tGraphID0, const _GRAPH_ID tGraphID1) const;
     IC bool accessible(u32 vertex_id) const;
     IC void accessible(u32 vertex_id, bool value) const;

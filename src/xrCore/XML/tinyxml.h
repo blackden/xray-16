@@ -66,13 +66,13 @@ distribution.
 #define TIXML_SSCANF sscanf_s
 #elif defined(_MSC_VER) && (_MSC_VER >= 1200)
 // Microsoft visual studio, version 6 and higher.
-//#pragma message( "Using _sn* functions." )
+// #pragma message( "Using _sn* functions." )
 #define TIXML_SNPRINTF _snprintf
 #define TIXML_SNSCANF _snscanf
 #define TIXML_SSCANF sscanf
 #elif defined(__GNUC__) && (__GNUC__ >= 3)
 // GCC version 3 and higher.s
-//#warning( "Using sn* functions." )
+// #warning( "Using sn* functions." )
 #define TIXML_SNPRINTF snprintf
 #define TIXML_SNSCANF snscanf
 #define TIXML_SSCANF sscanf
@@ -186,7 +186,7 @@ const TiXmlEncoding TIXML_DEFAULT_ENCODING = TIXML_ENCODING_UNKNOWN;
     A Decleration contains: Attributes (not on tree)
     @endverbatim
 */
-class XRCORE_API TiXmlBase
+class TiXmlBase
 {
     friend class TiXmlNode;
     friend class TiXmlElement;
@@ -234,16 +234,16 @@ public:
         @sa TiXmlDocument::SetTabSize()
     */
     int Row() const { return location.row + 1; }
-    int Column() const { return location.col + 1; } ///< See Row()
-    void SetUserData(void* user) { userData = user; } ///< Set a pointer to arbitrary user data.
-    void* GetUserData() { return userData; } ///< Get a pointer to arbitrary user data.
+    int Column() const { return location.col + 1; }      ///< See Row()
+    void SetUserData(void* user) { userData = user; }    ///< Set a pointer to arbitrary user data.
+    void* GetUserData() { return userData; }             ///< Get a pointer to arbitrary user data.
     const void* GetUserData() const { return userData; } ///< Get a pointer to arbitrary user data.
     // Table that returs, for a given lead byte, the total number of bytes
     // in the UTF-8 sequence.
     static const int utf8ByteTable[256];
 
     virtual const char* Parse(TiXmlDocument* document, const char* p, TiXmlParsingData* data,
-        TiXmlEncoding encoding /*= TIXML_ENCODING_UNKNOWN */) = 0;
+                              TiXmlEncoding encoding /*= TIXML_ENCODING_UNKNOWN */) = 0;
 
     enum
     {
@@ -292,12 +292,12 @@ protected:
     /*	Reads text. Returns a pointer past the given end tag.
         Wickedly complex options, but it keeps the (sensitive) code in one place.
     */
-    static const char* ReadText(const char* in, // where to start
-        TIXML_STRING* text, // the string read
-        bool ignoreWhiteSpace, // whether to keep the white space
-        const char* endTag, // what ends this text
-        bool ignoreCase, // whether to ignore case in the end tag
-        TiXmlEncoding encoding); // the current encoding
+    static const char* ReadText(const char* in,          // where to start
+                                TIXML_STRING* text,      // the string read
+                                bool ignoreWhiteSpace,   // whether to keep the white space
+                                const char* endTag,      // what ends this text
+                                bool ignoreCase,         // whether to ignore case in the end tag
+                                TiXmlEncoding encoding); // the current encoding
 
     // If an entity has been found, transform it into a character.
     static const char* GetEntity(const char* in, char* value, int* length, TiXmlEncoding encoding);
@@ -373,7 +373,7 @@ protected:
     static void ConvertUTF32ToUTF8(unsigned long input, char* output, int* length);
 
 private:
-    TiXmlBase(const TiXmlBase&); // not implemented.
+    TiXmlBase(const TiXmlBase&);           // not implemented.
     void operator=(const TiXmlBase& base); // not allowed.
 
     struct Entity
@@ -398,7 +398,7 @@ private:
     in a document, or stand on its own. The type of a TiXmlNode
     can be queried, and it can be cast to its more defined type.
 */
-class XRCORE_API TiXmlNode : public TiXmlBase
+class TiXmlNode : public TiXmlBase
 {
     friend class TiXmlDocument;
     friend class TiXmlElement;
@@ -775,7 +775,7 @@ protected:
     TiXmlNode* next;
 
 private:
-    TiXmlNode(const TiXmlNode&); // not implemented.
+    TiXmlNode(const TiXmlNode&);           // not implemented.
     void operator=(const TiXmlNode& base); // not allowed.
 };
 
@@ -797,7 +797,7 @@ public:
         //		document = 0;
     }
 
-    //#ifdef TIXML_USE_STL
+    // #ifdef TIXML_USE_STL
     ///// xr_string constructor.
     // TiXmlAttribute( const xr_string& _name, const xr_string& _value )
     //{
@@ -806,7 +806,7 @@ public:
     //	document = 0;
     //	prev = next = 0;
     //}
-    //#endif
+    // #endif
 
     /// Construct an attribute with a name and value.
     TiXmlAttribute(const char* _name, const char* _value)
@@ -817,12 +817,12 @@ public:
         prev = next = 0;
     }
 
-    const char* Name() const { return name.c_str(); } ///< Return the name of this attribute.
+    const char* Name() const { return name.c_str(); }   ///< Return the name of this attribute.
     const char* Value() const { return value.c_str(); } ///< Return the value of this attribute.
 #ifdef TIXML_USE_STL
     const xr_string& ValueStr() const { return value; } ///< Return the value of this attribute.
 #endif
-    int IntValue() const; ///< Return the value of this attribute, converted to an integer.
+    int IntValue() const;       ///< Return the value of this attribute, converted to an integer.
     double DoubleValue() const; ///< Return the value of this attribute, converted to a double.
 
     // Get the tinyxml string representation
@@ -840,10 +840,10 @@ public:
     /// QueryDoubleValue examines the value string. See QueryIntValue().
     int QueryDoubleValue(double* _value) const;
 
-    void SetName(const char* _name) { name = _name; } ///< Set the name of this attribute.
+    void SetName(const char* _name) { name = _name; }     ///< Set the name of this attribute.
     void SetValue(const char* _value) { value = _value; } ///< Set the value.
-    void SetIntValue(int _value); ///< Set the value from an integer.
-    void SetDoubleValue(double _value); ///< Set the value from a double.
+    void SetIntValue(int _value);                         ///< Set the value from an integer.
+    void SetDoubleValue(double _value);                   ///< Set the value from a double.
 
 #ifdef TIXML_USE_STL
     /// STL xr_string form.
@@ -874,7 +874,7 @@ public:
     //	void SetDocument( TiXmlDocument* doc )	{ document = doc; }
 
 private:
-    TiXmlAttribute(const TiXmlAttribute&); // not implemented.
+    TiXmlAttribute(const TiXmlAttribute&);      // not implemented.
     void operator=(const TiXmlAttribute& base); // not allowed.
 
     //	TiXmlDocument*	document;	// A pointer back to a document, for error reporting.
@@ -925,7 +925,7 @@ private:
     //*ME:	Because of hidden/disabled copy-construktor in TiXmlAttribute (sentinel-element),
     //*ME:	this class must be also use a hidden/disabled copy-constructor !!!
     TiXmlAttributeSet(const TiXmlAttributeSet&); // not allowed
-    void operator=(const TiXmlAttributeSet&); // not allowed (as TiXmlAttribute)
+    void operator=(const TiXmlAttributeSet&);    // not allowed (as TiXmlAttribute)
 
     TiXmlAttribute sentinel;
 };
@@ -1039,7 +1039,7 @@ public:
     } ///< Cast to a more defined type. Will return null not of the requested type.
 
     /** Walk the XML tree visiting this node and all of its children.
-    */
+     */
     virtual bool Accept(TiXmlVisitor* visitor) const;
 
 protected:
@@ -1056,7 +1056,7 @@ private:
 };
 
 /**	An XML comment.
-*/
+ */
 class TiXmlComment : public TiXmlNode
 {
 public:
@@ -1083,7 +1083,7 @@ public:
     } ///< Cast to a more defined type. Will return null not of the requested type.
 
     /** Walk the XML tree visiting this node and all of its children.
-    */
+     */
     virtual bool Accept(TiXmlVisitor* visitor) const;
 };
 
@@ -1132,7 +1132,7 @@ public:
     } ///< Cast to a more defined type. Will return null not of the requested type.
 
     /** Walk the XML tree visiting this node and all of its children.
-    */
+     */
     virtual bool Accept(TiXmlVisitor* content) const;
 
 protected:
@@ -1189,7 +1189,7 @@ public:
     } ///< Cast to a more defined type. Will return null not of the requested type.
 
     /** Walk the XML tree visiting this node and all of its children.
-    */
+     */
     virtual bool Accept(TiXmlVisitor* visitor) const;
 
 private:
@@ -1222,7 +1222,7 @@ public:
     } ///< Cast to a more defined type. Will return null not of the requested type.
 
     /** Walk the XML tree visiting this node and all of its children.
-    */
+     */
     virtual bool Accept(TiXmlVisitor* content) const;
 };
 
@@ -1242,7 +1242,7 @@ public:
         to use that encoding, regardless of what TinyXml might otherwise try to detect.
     */
     virtual const char* Parse(TiXmlDocument* document, const char* p, TiXmlParsingData* data = 0,
-        TiXmlEncoding encoding = TIXML_DEFAULT_ENCODING);
+                              TiXmlEncoding encoding = TIXML_DEFAULT_ENCODING);
 
     /** Get the root element -- the only top level element -- of the document.
         In well formed XML, there should only be one. TinyXml is tolerant of
@@ -1321,7 +1321,7 @@ public:
     } ///< Cast to a more defined type. Will return null not of the requested type.
 
     /** Walk the XML tree visiting this node and all of its children.
-    */
+     */
     virtual bool Accept(TiXmlVisitor* content) const;
 
 private:

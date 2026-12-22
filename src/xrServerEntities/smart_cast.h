@@ -26,7 +26,7 @@
 #define PURE_DYNAMIC_CAST_COMPATIBILITY_CHECK
 
 #ifdef DEBUG
-//#		define SMART_CAST_STATS_ALL
+// #		define SMART_CAST_STATS_ALL
 #endif
 
 #ifndef DECLARE_SPECIALIZATION
@@ -67,14 +67,13 @@ DECLARE_SPECIALIZATION(IRenderVisual, IKinematics, dcast_RenderVisual);
 #define cast_type_list save_cast_list(IRenderVisual, IKinematics)
 
 #ifndef DO_NOT_DECLARE_TYPE_LIST
-class ENGINE_API ISpatial;
+class ISpatial;
 namespace Feel
 {
-class ENGINE_API Sound;
+class Sound;
 }
 typedef Feel::Sound Feel__Sound;
-template <>
-extern Feel::Sound* SmartDynamicCast::smart_cast<Feel::Sound, ISpatial>(ISpatial* p);
+template <> extern Feel::Sound* SmartDynamicCast::smart_cast<Feel::Sound, ISpatial>(ISpatial* p);
 add_to_cast_list(Feel__Sound, ISpatial);
 #undef cast_type_list
 #define cast_type_list save_cast_list(Feel__Sound, ISpatial)
