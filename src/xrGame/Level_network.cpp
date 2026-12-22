@@ -25,15 +25,43 @@ const int max_objects_size_in_save = 8 * 1024;
 
 extern bool g_b_ClearGameCaptions;
 
+// One teardown pump: deliver queued server messages (GE_OWNERSHIP_REJECT / GE_DESTROY) to the objects and let
+// CObjectList::Update() flush its destroy_queue.
+void CLevel::pump_object_removal()
+{
+    snd_Events.clear();
+    psNET_Flags.set(NETFLAG_MINIMIZEUPDATES, FALSE);
+    // ugly hack for checks that update is twice on frame
+    // we need it since we do updates for checking network messages
+    ++(Device.dwFrame);
+    psDeviceFlags.set(rsDisableObjectsAsCrows, TRUE);
+    ClientReceive();
+    ProcessGameEvents();
+    Objects.Update(false);
+#ifdef DEBUG
+    Msg("Update objects list...");
+#endif // #ifdef DEBUG
+    Objects.dump_all_objects();
+}
+
 void CLevel::remove_objects()
 {
     if (!IsGameTypeSingle())
         Msg("CLevel::remove_objects - Start");
     BOOL b_stored = psDeviceFlags.test(rsDisableObjectsAsCrows);
 
-    int loop = 5;
-    while (loop)
+    // In the SP loopback SLS_Clear() delivers GE_DESTROY synchronously (xrServer::SendTo_LL -> CLevel::OnMessage),
+    // so a pump or two drains everything. Stop as soon as the list is empty, or as soon as pumping no longer makes
+    // progress: every further pump runs UpdateCL() on all surviving objects (rsDisableObjectsAsCrows), and the old
+    // blind 5 * 20 = 100 pumps were the ~7 s net_Stop() stall (#56). On net_Stop() leftovers are destroyed by
+    // Objects.Unload() in IGame_Level::net_Stop().
+    constexpr int max_clear_passes = 5;
+    constexpr int max_pumps_per_pass = 20;
+    constexpr int max_idle_pumps = 2; // one extra pump catches objects that self-destroy from UpdateCL()
+    for (int pass = 0; pass < max_clear_passes; ++pass)
     {
+        const u32 count_before_pass = Objects.o_count();
+
         if (OnServer())
         {
             R_ASSERT(Server);
@@ -42,31 +70,33 @@ void CLevel::remove_objects()
 
         if (OnClient())
             ClearAllObjects();
-        // XXX: why does one need to do this 20 times?
-        for (int i = 0; i < 20; ++i)
+
+        int idle_pumps = 0;
+        for (int pump = 0; pump < max_pumps_per_pass; ++pump)
         {
-            snd_Events.clear();
-            psNET_Flags.set(NETFLAG_MINIMIZEUPDATES, FALSE);
-            // ugly hack for checks that update is twice on frame
-            // we need it since we do updates for checking network messages
-            ++(Device.dwFrame);
-            psDeviceFlags.set(rsDisableObjectsAsCrows, TRUE);
-            ClientReceive();
-            ProcessGameEvents();
-            Objects.Update(false);
-#ifdef DEBUG
-            Msg("Update objects list...");
-#endif // #ifdef DEBUG
-            Objects.dump_all_objects();
+            const u32 count_before_pump = Objects.o_count();
+            pump_object_removal();
+
+            const u32 count_after_pump = Objects.o_count();
+            if (count_after_pump == 0)
+                break;
+
+            const bool idle = count_after_pump >= count_before_pump && game_events->queue.empty() && !net_msg_Pending();
+            idle_pumps = idle ? idle_pumps + 1 : 0;
+            // Nothing destroyed and nothing left to deliver: further pumps cannot change the outcome.
+            if (idle_pumps >= max_idle_pumps)
+                break;
         }
 
         if (Objects.o_count() == 0)
             break;
-        else
+
+        if (Objects.o_count() >= count_before_pass)
         {
-            --loop;
-            Msg("Objects removal next loop. Active objects count=%d", Objects.o_count());
+            Msg("! Objects removal stalled: %d object(s) left", Objects.o_count());
+            break;
         }
+        Msg("Objects removal next loop. Active objects count=%d", Objects.o_count());
     }
 
     BulletManager().Clear();
