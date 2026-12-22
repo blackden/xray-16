@@ -14,7 +14,7 @@ See [`_template.md`](./_template.md) for the required structure and [`WORKFLOW.m
 - `materials` (`src/materials/`) — `gamemtl.xr` data reader *(planned M2.1)*
 
 ### Layer 1 — Platform Abstraction (L0 + SDL3 only)
-- `platform` (`src/platform/`) — `macos/`, `linux/`, `null/`, SDL3 window/input/lifecycle *(planned M2.4)*
+- [`platform`](./platform.md) (`src/platform/`) — `IPlatform`/`IWindow`/`IInput`; `macos/`, `linux/` (SDL3), `null/` *(isolated M2.4)*
 
 ### Layer 2 — Independent Services (L0 only; zero peer includes)
 - `audio` (`src/audio/`) — `IAudio`, OpenAL Soft (`EFX + HRTF`), `audio/null` *(planned M3.2)*

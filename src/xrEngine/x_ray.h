@@ -6,17 +6,24 @@
 
 #include "xrEngine/Engine.h"
 
+#include "platform/IPlatform.hpp"
+
+#include <memory>
+
 struct SDL_Window;
 struct SDL_Surface;
 
 // definition
 class CApplication final
 {
+    // L1 `platform` (M2.4 #26): first thing created, last thing destroyed.
+    std::unique_ptr<xray::platform::IPlatform> m_platform;
+
     SDL_Window* m_window{};
     std::thread m_splash_thread;
     std::atomic_bool m_should_exit;
 
-    SDL_Surface* m_surface;
+    SDL_Surface* m_surface{};
 
 private:
     GameModule* m_game_module{};

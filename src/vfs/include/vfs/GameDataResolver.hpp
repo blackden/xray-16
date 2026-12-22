@@ -16,9 +16,9 @@ struct GameDataQuery
     pcstr cli_fsltx = nullptr;            // `-fsltx <path>` value
     pcstr env_fsltx = nullptr;            // $OPENXRAY_FSGAME_LTX
     pcstr cwd = nullptr;                  // current working directory
-    pcstr exe_dir = nullptr;              // directory of the executable (SDL_GetBasePath)
+    pcstr exe_dir = nullptr;              // directory of the executable (core::GetExecutableDir)
     pcstr home_dir = nullptr;             // $HOME
-    pcstr pref_dir = nullptr;             // SDL_GetPrefPath; nullptr = caller resolves it lazily
+    pcstr pref_dir = nullptr;             // core::GetUserPrefDir; nullptr = caller resolves it lazily
     pcstr install_dataroot_dir = nullptr; // CMAKE_INSTALL_FULL_DATAROOTDIR
     std::function<bool(pcstr)> exists;    // file/dir probe; empty = nothing exists
 };

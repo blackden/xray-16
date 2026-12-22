@@ -10,7 +10,7 @@ Event::Event(void* event) noexcept
 {
     handle = event;
 }
-#if defined(XR_PLATFORM_POSIX) // XXX: maybe optimize the implementation or even replace with std or SDL
+#if defined(XR_PLATFORM_POSIX) // XXX: maybe optimize the implementation or even replace with std
 #include <pthread.h>
 Event::Event() noexcept
 {

@@ -12,8 +12,7 @@
 #include "core/xrCore.h"
 #include "core/_std_extensions.h"
 #include "core/Threading/TaskManager.hpp"
-
-#include <SDL.h>
+#include "core/OsPaths.h"
 
 #if __has_include(".GitInfo.hpp")
 #include ".GitInfo.hpp"
@@ -54,8 +53,6 @@ static u32 init_counter = 0;
 #ifndef GIT_INFO_CURRENT_BRANCH
 #define GIT_INFO_CURRENT_BRANCH "unknown"
 #endif
-
-void SDLLogOutput(void* userdata, int category, SDL_LogPriority priority, const char* message);
 
 const pcstr xrCore::buildDate = __DATE__;
 const pcstr xrCore::buildCommit = GIT_INFO_CURRENT_COMMIT;
@@ -199,11 +196,10 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
             Params = xr_strdup("");
 
 #if defined(XR_PLATFORM_POSIX)
-        char* base_path = SDL_GetBasePath();
-        if (!base_path)
-            base_path = SDL_GetPrefPath("GSC Game World", "S.T.A.L.K.E.R. - Call of Pripyat");
-        SDL_strlcpy(ApplicationPath, base_path, sizeof(ApplicationPath));
-        SDL_free(base_path);
+        // Pure OS lookup (M2.4 #26): executable dir, else the per-user data dir.
+        if (!core::GetExecutableDir(ApplicationPath, sizeof(ApplicationPath)))
+            core::GetUserPrefDir("GSC Game World", "S.T.A.L.K.E.R. - Call of Pripyat", ApplicationPath,
+                                 sizeof(ApplicationPath));
 #else
 #error Select or add implementation for your platform
 #endif
@@ -271,7 +267,6 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
 
         Memory._initialize();
 
-        SDL_LogSetOutputFunction(SDLLogOutput, nullptr);
         Msg("\ncommand line %s\n", Params);
         _initialize_cpu();
         TaskScheduler = xr_make_unique<TaskManager>();
@@ -315,86 +310,4 @@ void xrCore::_destroy()
         xr_free(Params);
         Memory._destroy();
     }
-}
-
-void SDLLogOutput(void* /*userdata*/, int category, SDL_LogPriority priority, const char* message)
-{
-    pcstr from;
-    switch (category)
-    {
-    case SDL_LOG_CATEGORY_APPLICATION:
-        from = "application";
-        break;
-    case SDL_LOG_CATEGORY_ERROR:
-        from = "error";
-        break;
-    case SDL_LOG_CATEGORY_ASSERT:
-        from = "assert";
-        break;
-    case SDL_LOG_CATEGORY_SYSTEM:
-        from = "system";
-        break;
-    case SDL_LOG_CATEGORY_AUDIO:
-        from = "audio";
-        break;
-    case SDL_LOG_CATEGORY_VIDEO:
-        from = "video";
-        break;
-    case SDL_LOG_CATEGORY_RENDER:
-        from = "render";
-        break;
-    case SDL_LOG_CATEGORY_INPUT:
-        from = "input";
-        break;
-    case SDL_LOG_CATEGORY_TEST:
-        from = "test";
-        break;
-    case SDL_LOG_CATEGORY_CUSTOM:
-        from = "custom";
-        break;
-    default:
-        from = "unknown";
-        break;
-    }
-
-    char mark;
-    pcstr type;
-    switch (priority)
-    {
-    case SDL_LOG_PRIORITY_VERBOSE:
-        mark = '%';
-        type = "verbose";
-        break;
-    case SDL_LOG_PRIORITY_DEBUG:
-        mark = '#';
-        type = "debug";
-        break;
-    case SDL_LOG_PRIORITY_INFO:
-        mark = '=';
-        type = "info";
-        break;
-    case SDL_LOG_PRIORITY_WARN:
-        mark = '~';
-        type = "warn";
-        break;
-    case SDL_LOG_PRIORITY_ERROR:
-        mark = '!';
-        type = "error";
-        break;
-    case SDL_LOG_PRIORITY_CRITICAL:
-        mark = '$';
-        type = "critical";
-        break;
-    default:
-        mark = ' ';
-        type = "unknown";
-        break;
-    }
-
-    static constexpr pcstr format = "%c [sdl][%s][%s]: %s";
-    const size_t size = sizeof(mark) + sizeof(from) + sizeof(type) + sizeof(format) + sizeof(message);
-    pstr buf = (pstr)xr_alloca(size);
-
-    xr_sprintf(buf, size, format, mark, from, type, message);
-    Log(buf);
 }

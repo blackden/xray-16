@@ -29,6 +29,17 @@ void CGammaControl::Update() const
 {
     u16 red[256], green[256], blue[256];
     GenLUT(red, green, blue, 256);
-    SDL_SetWindowGammaRamp(Device.m_sdlWnd, red, green, blue);
+    // SDL3 removed SDL_SetWindowGammaRamp: the ramp goes through L1 `platform`
+    // (macOS: CoreGraphics display transfer table, as SDL2 did). Backends without
+    // hardware gamma (Linux SDL3, null) keep the identity ramp; shader gamma is #214.
+    if (!Device.SetGammaRamp(red, green, blue, 256))
+    {
+        static bool reported = false;
+        if (!reported)
+        {
+            reported = true;
+            Msg("~ Gamma ramp is not supported by platform backend: %s", Device.GetPlatformLastError());
+        }
+    }
 }
 } // namespace xray::render::RENDER_NAMESPACE

@@ -16,7 +16,7 @@
 
 #include "edit_actions.h"
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 #include <locale>
 
@@ -114,7 +114,7 @@ void line_edit_control::update_key_states()
     set_key_state(ks_RCtrl, pInput->iGetAsyncKeyState(SDL_SCANCODE_RCTRL));
     set_key_state(ks_LAlt, pInput->iGetAsyncKeyState(SDL_SCANCODE_LALT));
     set_key_state(ks_RAlt, pInput->iGetAsyncKeyState(SDL_SCANCODE_RALT));
-    set_key_state(ks_CapsLock, SDL_GetModState() & KMOD_CAPS);
+    set_key_state(ks_CapsLock, SDL_GetModState() & SDL_KMOD_CAPS);
 }
 
 void line_edit_control::clear_states()
@@ -737,9 +737,10 @@ void line_edit_control::clamp_cur_pos()
 }
 void line_edit_control::SwitchKL()
 {
-    cpcstr hint = SDL_GetHint(SDL_HINT_GRAB_KEYBOARD);
-    // if SDL_HINT_GRAB_KEYBOARD is not set to 1 then return;
-    if (!hint || 0 != xr_strcmp("1", hint))
+    // SDL2 checked SDL_HINT_GRAB_KEYBOARD; SDL3 grabs the keyboard per window instead.
+    // Without a keyboard grab on the focused window the OS layout switch shortcut reaches the system.
+    SDL_Window* focused = SDL_GetKeyboardFocus();
+    if (!focused || !SDL_GetWindowKeyboardGrab(focused))
         return; // System will handle it
 }
 // -------------------------------------------------------------------------------------------------

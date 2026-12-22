@@ -7,7 +7,7 @@
 #include "core/log.h"
 #include "core/Threading/ScopeLock.hpp"
 
-#include <SDL.h>
+#include "core/PlatformHooks.h"
 
 #include <csignal>
 
@@ -23,63 +23,14 @@
 #endif
 #endif
 
-constexpr SDL_MessageBoxButtonData buttons[] = {
-    /* .flags, .buttonid, .text */
-    {0, (int)AssertionResult::ignore, "Continue"},
-    {0, (int)AssertionResult::tryAgain, "Try again"},
-
-    {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, (int)AssertionResult::abort,
-     "Cancel"}};
-
 AssertionResult xrDebug::ShowMessage(pcstr title, pcstr message, bool simpleMode)
 {
-    if (simpleMode)
-    {
-        SDL_Window* parent = windowHandler ? windowHandler->GetApplicationWindow() : nullptr;
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, message, parent);
-        return AssertionResult::ok;
-    }
+    // Dialog is drawn by L1 `platform` (core::PlatformHooks, M2.4 #26). Headless: stderr only.
+    if (const auto show = core::GetPlatformHooks().show_message)
+        return show(title, message, simpleMode, windowHandler ? windowHandler->GetApplicationWindow() : nullptr);
 
-    SDL_MessageBoxData data = {SDL_MESSAGEBOX_ERROR,
-                               windowHandler ? windowHandler->GetApplicationWindow() : nullptr,
-                               title,
-                               message,
-                               SDL_arraysize(buttons),
-                               buttons,
-                               nullptr};
-
-    int button = -1;
-    SDL_ShowMessageBox(&data, &button);
-    return (AssertionResult)button;
-}
-
-SDL_AssertState SDLAssertionHandler(const SDL_AssertData* data, void* /*userdata*/)
-{
-    if (data->always_ignore)
-        return SDL_ASSERTION_ALWAYS_IGNORE;
-
-    static constexpr pcstr desc = "SDL2 assertion triggered";
-    bool alwaysIgnore = false;
-
-    const auto result =
-        xrDebug::Fail(alwaysIgnore, {data->filename, data->linenum, data->function}, data->condition, desc);
-
-    switch (result)
-    {
-    case AssertionResult::ignore:
-        return SDL_ASSERTION_ALWAYS_IGNORE;
-
-    case AssertionResult::tryAgain:
-        return SDL_ASSERTION_RETRY;
-
-    case AssertionResult::abort:
-        return SDL_ASSERTION_ABORT;
-
-    case AssertionResult::undefined:
-    case AssertionResult::ok:
-    default:
-        return SDL_ASSERTION_IGNORE;
-    }
+    std::fprintf(stderr, "%s: %s\n", title, message);
+    return simpleMode ? AssertionResult::ok : AssertionResult::undefined;
 }
 
 IWindowHandler* xrDebug::windowHandler = nullptr;
@@ -236,7 +187,7 @@ AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, cons
             break;
 
         case AssertionResult::undefined:
-            xr_strcat(assertionInfo, SDL_GetError());
+            xr_strcat(assertionInfo, core::PlatformLastError());
             [[fallthrough]];
         case AssertionResult::abort:
             [[fallthrough]];
@@ -451,7 +402,6 @@ void xrDebug::Initialize(pcstr commandLine)
         ShowErrorMessage = false;
     OnThreadSpawn();
     SetupExceptionHandler();
-    SDL_SetAssertionHandler(SDLAssertionHandler, nullptr);
     // exception handler to all "unhandled" exceptions
 #ifdef MASTER_GOLD
     ShowErrorMessage = commandLine ? !!strstr(commandLine, "-show_error_window") : false;
@@ -461,7 +411,6 @@ void xrDebug::Initialize(pcstr commandLine)
 void xrDebug::Finalize()
 {
     OnThreadExit();
-    SDL_SetAssertionHandler(nullptr, nullptr);
 #ifdef MASTER_GOLD
     ShowErrorMessage = false;
 #endif

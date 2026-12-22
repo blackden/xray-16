@@ -22,7 +22,20 @@
 
 #include "xrScriptEngine/ScriptExporter.hpp"
 
-#include <SDL.h>
+#include "platform/IPlatform.hpp"
+
+#include <SDL3/SDL.h>
+
+#include <memory>
+
+// SDL3 display helpers (Device_mode.cpp). `psDeviceMode.Monitor` is an index into
+// SDL_GetDisplays(); SDL3 APIs take an SDL_DisplayID.
+namespace xray::sdl3
+{
+SDL_DisplayID DisplayIdAt(u32 index);
+u32 DisplayIndexOf(SDL_DisplayID id);
+int RefreshRateOf(const SDL_DisplayMode& mode);
+} // namespace xray::sdl3
 
 // refs
 class Task;
@@ -48,8 +61,13 @@ private:
 
     void SetupStates();
 
+    // L1 `platform` (M2.4 #26): owned by CApplication, outlives the device.
+    xray::platform::IPlatform* m_platform{};
+    // Main window; owned here, created in Initialize().
+    std::unique_ptr<xray::platform::IWindow> m_window;
+
 public:
-    // Main window
+    // Main window backend handle (`m_window->GetNativeHandle()`), for legacy SDL3 callers until M3.
     SDL_Window* m_sdlWnd{};
 
     // Engine flow-control
@@ -203,6 +221,14 @@ public:
 
     void Initialize();
 
+    void SetPlatform(xray::platform::IPlatform* platform) { m_platform = platform; }
+    [[nodiscard]] xray::platform::IPlatform* GetPlatform() const { return m_platform; }
+    [[nodiscard]] xray::platform::IWindow* GetWindow() const { return m_window.get(); }
+
+    // Hardware gamma ramp through the platform backend; false when unsupported.
+    bool SetGammaRamp(const u16* red, const u16* green, const u16* blue, int size) const;
+    [[nodiscard]] pcstr GetPlatformLastError() const;
+
     void InitializeImGui();
     void DestroyImGui();
 
@@ -216,7 +242,7 @@ public:
     bool IsWindowDraggable() const { return m_allowWindowDrag; }
 
     void* GetApplicationWindowHandle() const override;
-    SDL_Window* GetApplicationWindow() override;
+    void* GetApplicationWindow() override;
     void OnErrorDialog(bool beforeDialog) override;
     void OnFatalError() override;
 
@@ -289,10 +315,11 @@ public:
 
         ImGuiViewportData(SDL_Window* window) : Window(window), WindowOwned(false) {}
 
-        ImGuiViewportData(ImVec2 pos, ImVec2 size, Uint32 flags)
+        ImGuiViewportData(ImVec2 pos, ImVec2 size, SDL_WindowFlags flags)
         {
-            Window = SDL_CreateWindow("ImGui Viewport (no title yet)", (int)pos.x, (int)pos.y, (int)size.x, (int)size.y,
-                                      flags);
+            Window = SDL_CreateWindow("ImGui Viewport (no title yet)", (int)size.x, (int)size.y, flags);
+            if (Window)
+                SDL_SetWindowPosition(Window, (int)pos.x, (int)pos.y);
             WindowOwned = true;
         }
 

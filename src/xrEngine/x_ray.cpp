@@ -13,6 +13,8 @@
 
 #include "xrCore/Threading/TaskManager.hpp"
 
+#include "platform/Platform.hpp"
+
 #include "IGame_Persistent.h"
 #include "LightAnimLibrary.h"
 #include "XR_IOConsole.h"
@@ -103,20 +105,27 @@ CApplication::CApplication(pcstr commandLine, GameModule* game, const std::array
 
     xrDebug::Initialize(commandLine);
     {
-        ZoneScopedN("SDL_Init");
-        u32 flags = SDL_INIT_VIDEO;
-        if (!strstr(commandLine, "-no_gamepad"))
-            flags |= SDL_INIT_GAMECONTROLLER;
-        R_ASSERT3(SDL_Init(flags) == 0, "Unable to initialize SDL", SDL_GetError());
+        ZoneScopedN("Platform init");
+        using namespace xray::platform;
+        const Backend backend = SelectBackend(commandLine);
+        m_platform = CreatePlatform(backend);
+        R_ASSERT3(m_platform, "Platform backend is not available:", BackendName(backend));
+
+        PlatformDesc desc;
+        desc.video = backend != Backend::Null;
+        desc.gamepad = desc.video && !strstr(commandLine, "-no_gamepad");
+        R_ASSERT3(m_platform->Initialize(desc), "Unable to initialize platform", m_platform->GetLastError());
+        m_platform->InstallCoreHooks();
+        Device.SetPlatform(m_platform.get());
     }
 
-    if (!strstr(commandLine, "-nosplash"))
+    if (!strstr(commandLine, "-nosplash") && m_platform->GetBackend() != xray::platform::Backend::Null)
     {
         const bool topmost = !strstr(commandLine, "-splashnotop");
         ShowSplash(topmost);
     }
 
-    SDL_StopTextInput(); // It's enabled by default for some reason, we don't want it
+    // SDL3: text input starts disabled (SDL2 needed SDL_StopTextInput here).
     const auto& inputTask = TaskManager::AddTask(
         []
         {
@@ -216,8 +225,10 @@ CApplication::~CApplication()
 
     Core._destroy();
     {
-        ZoneScopedN("SDL_Quit");
-        SDL_Quit();
+        ZoneScopedN("Platform shutdown");
+        Device.SetPlatform(nullptr);
+        m_platform->Shutdown(); // SDL_Quit for SDL backends
+        m_platform.reset();
     }
 
     xrDebug::Finalize();
@@ -227,16 +238,30 @@ CApplication::~CApplication()
 int CApplication::Run()
 {
     HideSplash();
-    Device.Run();
+    // One device reference for the whole OS event loop.
+    CRenderDevice& device = Device;
+    device.Run();
 
-    while (!SDL_QuitRequested()) // SDL_PumpEvents is here
+    const bool hasEvents = m_platform->GetBackend() != xray::platform::Backend::Null;
+
+    while (!m_platform->QuitRequested()) // pumps OS events
     {
         FrameMarkStart(FRAME_MARK_APPLICATION_RUN);
         bool canCallActivate = false;
         bool shouldActivate = false;
 
         SDL_Event events[MAX_WINDOW_EVENTS];
-        const int count = SDL_PeepEvents(events, MAX_WINDOW_EVENTS, SDL_GETEVENT, SDL_WINDOWEVENT, SDL_WINDOWEVENT);
+        int count = 0;
+        if (hasEvents)
+        {
+            // SDL3: display and window sub-events are distinct event types in two ranges.
+            count = SDL_PeepEvents(events, MAX_WINDOW_EVENTS, SDL_GETEVENT, SDL_EVENT_DISPLAY_FIRST,
+                                   SDL_EVENT_DISPLAY_LAST);
+            count = std::max(count, 0);
+            const int windowCount = SDL_PeepEvents(events + count, static_cast<int>(MAX_WINDOW_EVENTS) - count,
+                                                   SDL_GETEVENT, SDL_EVENT_WINDOW_FIRST, SDL_EVENT_WINDOW_LAST);
+            count += std::max(windowCount, 0);
+        }
 
         for (int i = 0; i < count; ++i)
         {
@@ -244,57 +269,55 @@ int CApplication::Run()
 
             switch (event.type)
             {
-            case SDL_WINDOWEVENT:
+            case SDL_EVENT_WINDOW_SHOWN:
+            case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            case SDL_EVENT_WINDOW_RESTORED:
+            case SDL_EVENT_WINDOW_MAXIMIZED:
             {
                 const auto window = SDL_GetWindowFromID(event.window.windowID);
-
-                switch (event.window.event)
+                if (window != device.m_sdlWnd)
+                    device.OnWindowActivate(window, true);
+                else
                 {
-                case SDL_WINDOWEVENT_SHOWN:
-                case SDL_WINDOWEVENT_FOCUS_GAINED:
-                case SDL_WINDOWEVENT_RESTORED:
-                case SDL_WINDOWEVENT_MAXIMIZED:
-                    if (window != Device.m_sdlWnd)
-                        Device.OnWindowActivate(window, true);
-                    else
-                    {
-                        canCallActivate = true;
-                        shouldActivate = true;
-                    }
-                    continue;
+                    canCallActivate = true;
+                    shouldActivate = true;
+                }
+                continue;
+            }
 
-                case SDL_WINDOWEVENT_HIDDEN:
-                case SDL_WINDOWEVENT_FOCUS_LOST:
-                case SDL_WINDOWEVENT_MINIMIZED:
-                    if (window != Device.m_sdlWnd)
-                        Device.OnWindowActivate(window, false);
-                    else
-                    {
-                        canCallActivate = true;
-                        shouldActivate = false;
-                    }
-                    continue;
-                } // switch (event.window.event)
+            case SDL_EVENT_WINDOW_HIDDEN:
+            case SDL_EVENT_WINDOW_FOCUS_LOST:
+            case SDL_EVENT_WINDOW_MINIMIZED:
+            {
+                const auto window = SDL_GetWindowFromID(event.window.windowID);
+                if (window != device.m_sdlWnd)
+                    device.OnWindowActivate(window, false);
+                else
+                {
+                    canCallActivate = true;
+                    shouldActivate = false;
+                }
+                continue;
             }
             } // switch (event.type)
 
             // Only process event in Device
             // if it wasn't processed in the switch above
-            Device.ProcessEvent(event);
+            device.ProcessEvent(event);
         } // for (int i = 0; i < count; ++i)
 
         // Workaround for screen blinking when there's too much timeouts
         if (canCallActivate)
         {
-            Device.OnWindowActivate(Device.m_sdlWnd, shouldActivate);
+            device.OnWindowActivate(device.m_sdlWnd, shouldActivate);
         }
 
-        Device.ProcessFrame();
+        device.ProcessFrame();
 
         FrameMarkEnd(FRAME_MARK_APPLICATION_RUN);
-    } // while (!SDL_QuitRequested())
+    } // while (!m_platform->QuitRequested())
 
-    Device.Shutdown();
+    device.Shutdown();
 
     return 0;
 }
@@ -313,13 +336,21 @@ void CApplication::ShowSplash(bool topmost)
         return;
     }
 
-    Uint32 flags = SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN;
+    SDL_WindowFlags flags = SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN;
 
     if (topmost)
         flags |= SDL_WINDOW_ALWAYS_ON_TOP;
 
-    m_window =
-        SDL_CreateWindow("OpenXRay", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, m_surface->w, m_surface->h, flags);
+    // SDL3: SDL_CreateWindow has no position; centre afterwards.
+    m_window = SDL_CreateWindow("OpenXRay", m_surface->w, m_surface->h, flags);
+    if (!m_window)
+    {
+        Log("~ Couldn't create splash window:", SDL_GetError());
+        SDL_DestroySurface(m_surface);
+        m_surface = nullptr;
+        return;
+    }
+    SDL_SetWindowPosition(m_window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
     SDL_ShowWindow(m_window);
 
     m_splash_thread = Threading::RunThread("Splash Thread", &CApplication::SplashProc, this);
@@ -355,5 +386,6 @@ void CApplication::HideSplash()
     SDL_DestroyWindow(m_window);
     m_window = nullptr;
 
-    SDL_FreeSurface(m_surface);
+    SDL_DestroySurface(m_surface);
+    m_surface = nullptr;
 }

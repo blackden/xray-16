@@ -136,7 +136,7 @@ if (CMAKE_BUILD_TYPE STREQUAL "Debug")
     add_compile_options(-Og)
 endif()
 
-find_package(SDL2 2.0.18 REQUIRED)
+include(XRay.SDL3) # SDL3::SDL3: system >= 3.2 or pinned FetchContent fallback
 find_package(OpenAL REQUIRED)
 find_package(JPEG)
 find_package(Ogg REQUIRED)

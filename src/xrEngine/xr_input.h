@@ -2,10 +2,11 @@
 
 #include <bitset>
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 #include "xrCore/_vector2.h"
 
+// Desktop targets only (Linux/macOS); mirrors the ImGui SDL3 backend gate.
 #if !defined(__ANDROID__) && !(defined(__APPLE__) && TARGET_OS_IOS) && !defined(__amigaos4__)
 #define SDL_HAS_CAPTURE_AND_GLOBAL_MOUSE 1
 #else
@@ -16,12 +17,12 @@ DECLARE_MESSAGE(KeyMapChanged);
 
 enum EMouseButton
 {
-    MOUSE_INVALID = SDL_NUM_SCANCODES,
-    MOUSE_1, // Left
-    MOUSE_2, // Right
-    MOUSE_3, // Middle
-    MOUSE_4, // X1
-    MOUSE_5, // X2
+    MOUSE_INVALID = SDL_SCANCODE_COUNT, // 512, same as SDL2 SDL_NUM_SCANCODES
+    MOUSE_1,                            // Left
+    MOUSE_2,                            // Right
+    MOUSE_3,                            // Middle
+    MOUSE_4,                            // X1
+    MOUSE_5,                            // X2
     MOUSE_MAX,
     MOUSE_COUNT = MOUSE_MAX - MOUSE_INVALID - 1
 };
@@ -29,6 +30,7 @@ enum EMouseButton
 enum EControllerButton
 {
     XR_CONTROLLER_BUTTON_INVALID = MOUSE_MAX,
+    // Order == SDL_GamepadButton (SDL3 SOUTH/EAST/WEST/NORTH == Xbox A/B/X/Y).
     XR_CONTROLLER_BUTTON_A,
     XR_CONTROLLER_BUTTON_B,
     XR_CONTROLLER_BUTTON_X,
@@ -67,8 +69,9 @@ enum EControllerAxis
     XR_CONTROLLER_AXIS_COUNT = XR_CONTROLLER_AXIS_MAX - XR_CONTROLLER_AXIS_INVALID - 1
 };
 
-static_assert(SDL_CONTROLLER_AXIS_MAX == 6,
-              "EControllerAxis needs to be updated to match changes in SDL_GameControllerAxis.");
+static_assert(SDL_GAMEPAD_AXIS_COUNT == 6, "EControllerAxis needs to be updated to match changes in SDL_GamepadAxis.");
+static_assert(XR_CONTROLLER_BUTTON_TOUCHPAD - XR_CONTROLLER_BUTTON_A == SDL_GAMEPAD_BUTTON_TOUCHPAD,
+              "EControllerButton must follow SDL_GamepadButton up to TOUCHPAD.");
 
 struct ControllerAxisState
 {
@@ -157,7 +160,7 @@ public:
     {
         COUNT_MOUSE_BUTTONS = MOUSE_COUNT,
         COUNT_MOUSE_AXIS = 4,
-        COUNT_KB_BUTTONS = SDL_NUM_SCANCODES,
+        COUNT_KB_BUTTONS = SDL_SCANCODE_COUNT,
     };
 
     struct InputStatistics
@@ -178,7 +181,7 @@ private:
 
     xr_vector<IInputReceiver*> cbStack;
 
-    xr_vector<SDL_GameController*> controllers;
+    xr_vector<SDL_Gamepad*> controllers;
 
     void SetCurrentInputType(InputType type);
 
@@ -186,7 +189,7 @@ private:
     void KeyUpdate();
     void ControllerUpdate();
 
-    void OpenController(int idx);
+    void OpenController(SDL_JoystickID id);
 
     MessageRegistry<pureKeyMapChanged> seqKeyMapChanged;
 
@@ -197,7 +200,7 @@ private:
     bool exclusiveInput;
     bool inputGrabbed;
 
-    SDL_Cursor* mouseCursors[SDL_NUM_SYSTEM_CURSORS]{};
+    SDL_Cursor* mouseCursors[SDL_SYSTEM_CURSOR_COUNT]{};
     SDL_Cursor* lastCursor{};
 
 public:

@@ -11,6 +11,7 @@ add_subdirectory(core)
 add_subdirectory(vfs)
 add_subdirectory(materials)
 add_subdirectory(cdb)
+add_subdirectory(platform) # L1: after L0, before L2..L4
 add_subdirectory(utils)
 add_subdirectory(Layers)
 add_subdirectory(xr_3da)

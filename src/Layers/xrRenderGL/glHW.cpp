@@ -24,8 +24,8 @@ void UpdateVSync()
 {
     if (psDeviceFlags.test(rsVSync))
     {
-        // Try adaptive vsync first
-        if (SDL_GL_SetSwapInterval(-1) == -1)
+        // Try adaptive vsync first (SDL3: false on failure)
+        if (!SDL_GL_SetSwapInterval(-1))
             SDL_GL_SetSwapInterval(1);
     }
     else
@@ -80,12 +80,8 @@ void CHW::CreateDevice(SDL_Window* hWnd)
 
     R_ASSERT(m_window);
 
-    // Choose the closest pixel format
-    SDL_DisplayMode mode;
-    SDL_GetWindowDisplayMode(m_window, &mode);
-    mode.format = SDL_PIXELFORMAT_RGBA8888;
-    // Apply the pixel format to the device context
-    SDL_SetWindowDisplayMode(m_window, &mode);
+    // SDL3 has no per-window display pixel format: the GL framebuffer format comes from
+    // the SDL_GL_* attributes set in SetPrimaryAttributes() before the window was created.
 
     Caps.fTarget = D3DFMT_A8R8G8B8;
     Caps.fDepth = D3DFMT_D24S8;
@@ -112,7 +108,7 @@ void CHW::CreateDevice(SDL_Window* hWnd)
     if (version == 0)
     {
         Log("! OpenGL: could not initialize GLAD.");
-        if (const auto err = SDL_GetError())
+        if (const auto err = SDL_GetError(); err && err[0])
             Log("SDL Error:", err);
         return;
     }
@@ -158,7 +154,7 @@ void CHW::DestroyDevice()
     if (context == m_context)
         SDL_GL_MakeCurrent(nullptr, nullptr);
 
-    SDL_GL_DeleteContext(m_context);
+    SDL_GL_DestroyContext(m_context);
     m_context = nullptr;
 }
 
@@ -210,11 +206,12 @@ int CHW::MakeContextCurrent(IRender::RenderContext context) const
 {
     switch (context)
     {
+    // Keeps the SDL2 contract for callers (0 = success): SDL3 returns bool.
     case IRender::NoContext:
-        return SDL_GL_MakeCurrent(nullptr, nullptr);
+        return SDL_GL_MakeCurrent(nullptr, nullptr) ? 0 : -1;
 
     case IRender::PrimaryContext:
-        return SDL_GL_MakeCurrent(m_window, m_context);
+        return SDL_GL_MakeCurrent(m_window, m_context) ? 0 : -1;
 
     default:
         NODEFAULT;
