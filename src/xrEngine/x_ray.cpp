@@ -12,7 +12,6 @@
 #include "embedded_resources_management.h"
 
 #include "xrCore/Threading/TaskManager.hpp"
-#include "xrNetServer/NET_AuthCheck.h"
 
 #include "IGame_Persistent.h"
 #include "LightAnimLibrary.h"
@@ -29,25 +28,6 @@ ENGINE_API bool ShadowOfChernobylMode = false;
 ENGINE_API string512 g_sLaunchOnExit_params{};
 ENGINE_API string512 g_sLaunchOnExit_app{};
 ENGINE_API string_path g_sLaunchWorkingFolder{};
-
-namespace
-{
-struct PathIncludePred
-{
-private:
-    const xr_auth_strings_t* ignored;
-
-public:
-    explicit PathIncludePred(const xr_auth_strings_t* ignoredPaths) : ignored(ignoredPaths) {}
-    bool IsIncluded(pcstr path)
-    {
-        if (!ignored)
-            return true;
-
-        return allow_to_include_path(*ignored, path);
-    }
-};
-} // namespace
 
 template <typename T>
 void InitConfig(T& config, pcstr name, bool fatal = true, bool readOnly = true, bool loadAtStart = true,
@@ -96,14 +76,7 @@ void InitSettings()
 {
     ZoneScoped;
 
-    xr_auth_strings_t ignoredPaths, checkedPaths;
-    fill_auth_check_params(ignoredPaths, checkedPaths); // TODO port xrNetServer to Linux
-    PathIncludePred includePred(&ignoredPaths);
-    CInifile::allow_include_func_t includeFilter;
-    includeFilter.bind(&includePred, &PathIncludePred::IsIncluded);
-
     InitConfig(pSettings, "system.ltx");
-    InitConfig(pSettingsAuth, "system.ltx", true, true, true, false, 0, includeFilter);
     InitConfig(pSettingsOpenXRay, "openxray.ltx", false, true, true, false);
     InitConfig(pGameIni, "game.ltx");
 
@@ -151,9 +124,6 @@ void destroySettings()
     auto s = const_cast<CInifile**>(&pSettings);
     xr_delete(*s);
 
-    auto sa = const_cast<CInifile**>(&pSettingsAuth);
-    xr_delete(*sa);
-
     auto so = const_cast<CInifile**>(&pSettingsOpenXRay);
     xr_delete(*so);
 
@@ -184,9 +154,6 @@ CApplication::CApplication(pcstr commandLine, GameModule* game, const std::array
     TracySetProgramName("OpenXRay");
     Threading::SetCurrentThreadName("Primary thread");
     FrameMarkStart(FRAME_MARK_APPLICATION_STARTUP);
-
-    if (strstr(commandLine, "-dedicated"))
-        GEnv.isDedicatedServer = true;
 
     xrDebug::Initialize(commandLine);
     {

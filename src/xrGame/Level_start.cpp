@@ -4,13 +4,12 @@
 #include "xrServer.h"
 #include "game_cl_base.h"
 #include "xrMessages.h"
-#include "xrGameSpyServer.h"
 #include "xrEngine/device.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "MainMenu.h"
 #include "UIGameCustom.h"
-#include "ui/UICDkey.h"
+#include "player_name_modifyer.h"
 #include "xrNetServer/NET_Messages.h"
 
 int g_cl_save_demo = 0;
@@ -20,7 +19,10 @@ shared_str CLevel::OpenDemoFile(const char* demo_file_name)
     PrepareToPlayDemo(demo_file_name);
     return m_demo_server_options;
 }
-void CLevel::net_StartPlayDemo() { net_Start(m_demo_server_options.c_str(), "localhost"); }
+void CLevel::net_StartPlayDemo()
+{
+    net_Start(m_demo_server_options.c_str(), "localhost");
+}
 bool CLevel::net_Start(const char* op_server, const char* op_client)
 {
     ZoneScoped;
@@ -29,13 +31,8 @@ bool CLevel::net_Start(const char* op_server, const char* op_client)
 
     g_pGamePersistent->LoadBegin();
 
-    string64 player_name;
-    GetPlayerName_FromRegistry(player_name, sizeof(player_name));
-
-    if (xr_strlen(player_name) == 0)
-    {
-        xr_strcpy(player_name, xr_strlen(Core.UserName) ? Core.UserName : Core.CompName);
-    }
+    string256 player_name;
+    modify_player_name(xr_strlen(Core.UserName) ? Core.UserName : Core.CompName, player_name);
     VERIFY(xr_strlen(player_name));
 
     // make Client Name if options doesn't have it
@@ -110,14 +107,7 @@ bool CLevel::net_start1()
         typedef IGame_Persistent::params params;
         params& p = g_pGamePersistent->m_game_params;
         // Connect
-        if (!xr_strcmp(p.m_game_type, "single"))
-        {
-            Server = xr_new<xrServer>();
-        }
-        else
-        {
-            Server = xr_new<xrGameSpyServer>();
-        }
+        Server = xr_new<xrServer>();
 
         if (xr_strcmp(p.m_alife, "alife"))
         {
@@ -125,8 +115,7 @@ bool CLevel::net_start1()
 
             map_data.m_name = game_sv_GameState::parse_level_name(m_caServerOptions);
 
-            if (!GEnv.isDedicatedServer)
-                g_pGamePersistent->LoadTitle(nullptr, true, map_data.m_name);
+            g_pGamePersistent->LoadTitle(nullptr, true, map_data.m_name);
 
             const int id = g_pGamePersistent->Level_ID(map_data.m_name.c_str(), l_ver.c_str(), true);
 
@@ -156,8 +145,7 @@ bool CLevel::net_start2()
         }
         Server->SLS_Default();
         map_data.m_name = Server->level_name(m_caServerOptions);
-        if (!GEnv.isDedicatedServer)
-            g_pGamePersistent->LoadTitle(nullptr, true, map_data.m_name);
+        g_pGamePersistent->LoadTitle(nullptr, true, map_data.m_name);
     }
     return true;
 }
@@ -198,16 +186,6 @@ bool CLevel::net_start3()
             m_caClientOptions = tmp;
         };
     };
-    // setting players GameSpy CDKey if it comes from command line
-    if (strstr(m_caClientOptions.c_str(), "/cdkey="))
-    {
-        string64 CDKey;
-        const char* start = strstr(m_caClientOptions.c_str(), "/cdkey=") + xr_strlen("/cdkey=");
-        sscanf(start, "%[^/]", CDKey);
-        string128 cmd;
-        xr_sprintf(cmd, "cdkey %s", xr_strupr(CDKey));
-        Console->Execute(cmd);
-    }
     return true;
 }
 
@@ -277,66 +255,14 @@ bool CLevel::net_start6()
     {
         Msg("! Failed to start client. Check the connection or level existance.");
 
-        if (m_connect_server_err == xrServer::ErrConnect && !psNET_direct_connect && !GEnv.isDedicatedServer)
-        {
-            g_pGamePersistent->DestroyLevel(g_pGameLevel); // XXX: level destroying itself!!!
-            Console->Execute("main_menu on");
-
-            MainMenu()->SwitchToMultiplayerMenu();
-        }
-        else if (!map_data.m_map_loaded && map_data.m_name.size() &&
-            m_bConnectResult) // if (map_data.m_name == "") - level not loaded, see CLevel::net_start_client3
-        {
-            LPCSTR level_id_string = NULL;
-            LPCSTR dialog_string = NULL;
-            LPCSTR download_url = !!map_data.m_map_download_url ? map_data.m_map_download_url.c_str() : "";
-            LPCSTR tmp_map_ver = !!map_data.m_map_version ? map_data.m_map_version.c_str() : "";
-
-            STRCONCAT(level_id_string, StringTable().translate("st_level"), ":", map_data.m_name.c_str(), "(", tmp_map_ver, "). ");
-            STRCONCAT(dialog_string, level_id_string, StringTable().translate("ui_st_map_not_found"));
-
-            g_pGamePersistent->DestroyLevel(g_pGameLevel); // XXX: level destroying itself!!!
-            Console->Execute("main_menu on");
-
-            if (!GEnv.isDedicatedServer)
-            {
-                MainMenu()->SwitchToMultiplayerMenu();
-                MainMenu()->Show_DownloadMPMap(dialog_string, download_url);
-            }
-        }
-        else if (map_data.IsInvalidClientChecksum())
-        {
-            LPCSTR level_id_string = NULL;
-            LPCSTR dialog_string = NULL;
-            LPCSTR download_url = !!map_data.m_map_download_url ? map_data.m_map_download_url.c_str() : "";
-            LPCSTR tmp_map_ver = !!map_data.m_map_version ? map_data.m_map_version.c_str() : "";
-
-            STRCONCAT(level_id_string, StringTable().translate("st_level"), ":", map_data.m_name.c_str(), "(", tmp_map_ver, "). ");
-            STRCONCAT(dialog_string, level_id_string, StringTable().translate("ui_st_map_data_corrupted"));
-
-            net_Stop();
-            g_pGamePersistent->DestroyLevel(g_pGameLevel); // XXX: level destroying itself!!!
-            Console->Execute("main_menu on");
-            if (!GEnv.isDedicatedServer)
-            {
-                MainMenu()->SwitchToMultiplayerMenu();
-                MainMenu()->Show_DownloadMPMap(dialog_string, download_url);
-            }
-        }
-        else
-        {
-            g_pGamePersistent->DestroyLevel(g_pGameLevel); // XXX: level destroying itself!!!
-            Console->Execute("main_menu on");
-        }
+        g_pGamePersistent->DestroyLevel(g_pGameLevel); // XXX: level destroying itself!!!
+        Console->Execute("main_menu on");
 
         return true;
     }
 
-    if (!GEnv.isDedicatedServer)
-    {
-        if (CurrentGameUI())
-            CurrentGameUI()->OnConnected();
-    }
+    if (CurrentGameUI())
+        CurrentGameUI()->OnConnected();
 
     return true;
 }

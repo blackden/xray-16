@@ -6,7 +6,6 @@
 #include "ai_space.h"
 #include "game_cl_base.h"
 #include "NET_Queue.h"
-#include "file_transfer.h"
 #include "HUDManager.h"
 #include "xrNetServer/NET_Messages.h"
 
@@ -15,7 +14,10 @@
 
 extern pureFrame* g_pNetProcessor;
 
-bool CLevel::net_Start_client(const char* options) { return false; }
+bool CLevel::net_Start_client(const char* options)
+{
+    return false;
+}
 
 bool CLevel::net_start_client1()
 {
@@ -26,16 +28,15 @@ bool CLevel::net_start_client1()
     string64 name_of_server = "";
     //	xr_strcpy						(name_of_server,*m_caClientOptions);
     if (strchr(m_caClientOptions.c_str(), '/'))
-        strncpy_s(name_of_server, m_caClientOptions.c_str(), strchr(m_caClientOptions.c_str(), '/') - m_caClientOptions.c_str());
+        strncpy_s(name_of_server, m_caClientOptions.c_str(),
+                  strchr(m_caClientOptions.c_str(), '/') - m_caClientOptions.c_str());
 
     if (strchr(name_of_server, '/'))
         *strchr(name_of_server, '/') = 0;
 
     // Startup client
     string256 temp;
-    xr_sprintf(temp, "%s %s",
-               StringTable().translate("st_client_connecting_to").c_str(),
-               name_of_server);
+    xr_sprintf(temp, "%s %s", StringTable().translate("st_client_connecting_to").c_str(), name_of_server);
 
     g_pGamePersistent->LoadTitle(temp);
     return true;
@@ -84,7 +85,7 @@ bool CLevel::net_start_client3()
         if (psNET_direct_connect) // single
         {
             shared_str const& server_options = Server->GetConnectOptions();
-            level_name = name().c_str(); // Server->level_name		(server_options).c_str();
+            level_name = name().c_str();                               // Server->level_name		(server_options).c_str();
             level_ver = Server->level_version(server_options).c_str(); // 1.0
         }
         else // multiplayer
@@ -213,13 +214,10 @@ bool CLevel::net_start_client5()
         // HUD
 
         // Textures
-        if (!GEnv.isDedicatedServer)
-        {
-            g_pGamePersistent->LoadTitle("st_loading_textures");
-            GEnv.Render->DeferredLoad(FALSE);
-            GEnv.Render->ResourcesDeferredUpload();
-            LL_CheckTextures();
-        }
+        g_pGamePersistent->LoadTitle("st_loading_textures");
+        GEnv.Render->DeferredLoad(FALSE);
+        GEnv.Render->ResourcesDeferredUpload();
+        LL_CheckTextures();
         sended_request_connection_data = FALSE;
         deny_m_spawn = TRUE;
     }
@@ -241,24 +239,15 @@ bool CLevel::net_start_client6()
             g_pGamePersistent->LoadEnd();
             return true;
         }
-        if (!GEnv.isDedicatedServer)
-        {
-            pHUD->Load();
-            pHUD->OnConnected();
-        }
+        pHUD->Load();
+        pHUD->OnConnected();
 
 #ifdef DEBUG
         Msg("--- net_start_client6");
 #endif // #ifdef DEBUG
 
         if (game)
-        {
             game->OnConnected();
-            if (game->Type() != eGameIDSingle)
-            {
-                m_file_transfer = xr_new<file_transfer::client_site>();
-            }
-        }
 
         g_pGamePersistent->LoadTitle("st_client_synchronising");
         Device.PreCache(60, true);

@@ -56,8 +56,7 @@ void CObjectFactory::register_script_class(LPCSTR unknown_class, LPCSTR clsid, L
 
 void CObjectFactory::register_script_classes()
 {
-    if (!GEnv.isDedicatedServer)
-        ai();
+    ai();
 }
 
 struct CInternal
@@ -84,12 +83,9 @@ void CObjectFactory::script_register(lua_State* luaState)
 {
     using namespace luabind;
 
-    module(luaState)
-    [
-        class_<CObjectFactory>("object_factory")
-        .def("register", (void (CObjectFactory::*)(LPCSTR, LPCSTR, LPCSTR, LPCSTR))(
-                             &CObjectFactory::register_script_class))
-        .def("register", (void (CObjectFactory::*)(LPCSTR, LPCSTR, LPCSTR))(
-                             &CObjectFactory::register_script_class))
-    ];
+    module(luaState)[class_<CObjectFactory>("object_factory")
+                         .def("register", (void(CObjectFactory::*)(LPCSTR, LPCSTR, LPCSTR, LPCSTR))(
+                                              &CObjectFactory::register_script_class))
+                         .def("register", (void(CObjectFactory::*)(LPCSTR, LPCSTR, LPCSTR))(
+                                              &CObjectFactory::register_script_class))];
 }

@@ -12,7 +12,6 @@
 #include "xrNetServer/NET_Messages.h"
 
 #include "debug_renderer.h"
-#include "xrGameSpyServer.h"
 
 #define MAPROT_LIST_NAME "maprot_list.ltx"
 string_path MAPROT_LIST = "";
@@ -23,10 +22,14 @@ u32 g_sv_base_dwRPointFreezeTime = 0;
 int g_sv_base_iVotingEnabled = 0x00ff;
 //-----------------------------------------------------------------
 
-extern const xr_token round_end_result_str[] = {{"Finish", int(eRoundEnd_Finish)}, {"Game restarted", int(eRoundEnd_GameRestarted)},
-    {"Game restarted fast", int(eRoundEnd_GameRestartedFast)}, {"Time limit", int(eRoundEnd_TimeLimit)},
-    {"Frag limit", int(eRoundEnd_FragLimit)}, {"Artefact limit", int(eRoundEnd_ArtrefactLimit)}, {"Unknown", int(eRoundEnd_Force)},
-    {0, 0}};
+extern const xr_token round_end_result_str[] = {{"Finish", int(eRoundEnd_Finish)},
+                                                {"Game restarted", int(eRoundEnd_GameRestarted)},
+                                                {"Game restarted fast", int(eRoundEnd_GameRestartedFast)},
+                                                {"Time limit", int(eRoundEnd_TimeLimit)},
+                                                {"Frag limit", int(eRoundEnd_FragLimit)},
+                                                {"Artefact limit", int(eRoundEnd_ArtrefactLimit)},
+                                                {"Unknown", int(eRoundEnd_Force)},
+                                                {0, 0}};
 
 // Main
 /*game_PlayerState*	game_sv_GameState::get_it					(u32 it)
@@ -74,7 +77,10 @@ LPCSTR game_sv_GameState::get_player_name_id(ClientID id)
     return xrCData == NULL ? "unknown" : xrCData->ps->getName();
 }
 
-u32 game_sv_GameState::get_players_count() { return m_server->GetClientsCount(); }
+u32 game_sv_GameState::get_players_count()
+{
+    return m_server->GetClientsCount();
+}
 u16 game_sv_GameState::get_id_2_eid(ClientID id)
 {
     xrClientData* C = (xrClientData*)m_server->ID_to_client(id);
@@ -142,7 +148,10 @@ void* game_sv_GameState::get_client(u16 id) // if exist
     return m_server->FindClient(searcher_predicate);
 }
 
-CSE_Abstract* game_sv_GameState::get_entity_from_eid(u16 id) { return m_server->ID_to_entity(id); }
+CSE_Abstract* game_sv_GameState::get_entity_from_eid(u16 id)
+{
+    return m_server->ID_to_entity(id);
+}
 // Utilities
 u32 game_sv_GameState::get_alive_count(u32 team)
 {
@@ -229,7 +238,10 @@ string64& game_sv_GameState::get_option_s(LPCSTR lst, LPCSTR name, LPCSTR def)
     }
     return ret;
 }
-void game_sv_GameState::signal_Syncronize() { sv_force_sync = TRUE; }
+void game_sv_GameState::signal_Syncronize()
+{
+    sv_force_sync = TRUE;
+}
 // Network
 
 struct player_exporter
@@ -288,7 +300,6 @@ void game_sv_GameState::net_Export_State(NET_Packet& P, ClientID to)
     P.w_u8(u8(g_bCollectStatisticData));
 
     // Players
-    //	u32	p_count			= get_players_count() - ((GEnv.isDedicatedServer)? 1 : 0);
 
     xrClientData* tmp_client = static_cast<xrClientData*>(m_server->GetClientByID(to));
     game_PlayerState* tmp_ps = tmp_client->ps;
@@ -326,24 +337,29 @@ void game_sv_GameState::net_Export_Update(NET_Packet& P, ClientID id_to, ClientI
 
 void game_sv_GameState::net_Export_GameTime(NET_Packet& P)
 {
-    //#pragma todo("It should be done via single message, why always pass this data?")
-    //#if 0
-    // Syncronize GameTime
+    // #pragma todo("It should be done via single message, why always pass this data?")
+    // #if 0
+    //  Syncronize GameTime
     P.w_u64(GetGameTime());
     P.w_float(GetGameTimeFactor());
     // Syncronize EnvironmentGameTime
     P.w_u64(GetEnvironmentGameTime());
     P.w_float(GetEnvironmentGameTimeFactor());
-    //#endif
+    // #endif
 };
 
-void game_sv_GameState::OnPlayerConnect(ClientID /**id_who**/) { signal_Syncronize(); }
-void game_sv_GameState::OnPlayerDisconnect(ClientID id_who, pstr, u16) { signal_Syncronize(); }
+void game_sv_GameState::OnPlayerConnect(ClientID /**id_who**/)
+{
+    signal_Syncronize();
+}
+void game_sv_GameState::OnPlayerDisconnect(ClientID id_who, pstr, u16)
+{
+    signal_Syncronize();
+}
 static float rpoints_Dist[TEAM_COUNT] = {1000.f, 1000.f, 1000.f, 1000.f};
 void game_sv_GameState::Create(shared_str& options)
 {
     string_path fn_game;
-    m_item_respawner.clear_respawns();
     if (FS.exist(fn_game, "$level$", "level.game"))
     {
         IReader* F = FS.r_open(fn_game);
@@ -373,7 +389,8 @@ void game_sv_GameState::Create(shared_str& options)
                     if ((Type() == eGameIDCaptureTheArtefact) && (GameType & eGameIDCaptureTheArtefact))
                     {
                         team = team - 1;
-                        R_ASSERT2(((team >= 0) && (team < 4)) || (type != rptActorSpawn),
+                        R_ASSERT2(
+                            ((team >= 0) && (team < 4)) || (type != rptActorSpawn),
                             "Problem with CTA Team indexes. Propably you have added rpoint of team 0 for cta game "
                             "type.");
                     }
@@ -402,8 +419,8 @@ void game_sv_GameState::Create(shared_str& options)
                     };
                 }
                 break;
-                case rptItemSpawn: { m_item_respawner.add_new_rpoint(rp_profile, R);
-                }
+                case rptItemSpawn:
+                    break; // multiplayer item respawn points are ignored
                 };
             };
             O->close();
@@ -412,27 +429,24 @@ void game_sv_GameState::Create(shared_str& options)
         FS.r_close(F);
     }
 
-    if (!GEnv.isDedicatedServer)
-    {
-        // loading scripts
-        auto& scriptEngine = *GEnv.ScriptEngine;
-        scriptEngine.remove_script_process(ScriptProcessor::Game);
-        string_path S;
-        FS.update_path(S, "$game_config$", "script.ltx");
-        CInifile* l_tpIniFile = xr_new<CInifile>(S);
-        R_ASSERT(l_tpIniFile);
+    // loading scripts
+    auto& scriptEngine = *GEnv.ScriptEngine;
+    scriptEngine.remove_script_process(ScriptProcessor::Game);
+    string_path S;
+    FS.update_path(S, "$game_config$", "script.ltx");
+    CInifile* l_tpIniFile = xr_new<CInifile>(S);
+    R_ASSERT(l_tpIniFile);
 
-        if (l_tpIniFile->section_exist(type_name()))
-        {
-            shared_str scripts;
-            if (l_tpIniFile->r_string(type_name(), "script"))
-                scripts = l_tpIniFile->r_string(type_name(), "script");
-            else
-                scripts = "";
-            scriptEngine.add_script_process(ScriptProcessor::Game, scriptEngine.CreateScriptProcess("game", scripts));
-        }
-        xr_delete(l_tpIniFile);
+    if (l_tpIniFile->section_exist(type_name()))
+    {
+        shared_str scripts;
+        if (l_tpIniFile->r_string(type_name(), "script"))
+            scripts = l_tpIniFile->r_string(type_name(), "script");
+        else
+            scripts = "";
+        scriptEngine.add_script_process(ScriptProcessor::Game, scriptEngine.CreateScriptProcess("game", scripts));
     }
+    xr_delete(l_tpIniFile);
 
     //---------------------------------------------------------------------
     ConsoleCommands_Create();
@@ -477,9 +491,9 @@ void game_sv_GameState::ReadOptions(shared_str& options)
 };
 //-----------------------------------------------------------
 
-void game_sv_GameState::ConsoleCommands_Create(){};
+void game_sv_GameState::ConsoleCommands_Create() {};
 
-void game_sv_GameState::ConsoleCommands_Clear(){};
+void game_sv_GameState::ConsoleCommands_Clear() {};
 
 void game_sv_GameState::assign_RP(CSE_Abstract* E, game_PlayerState* ps_who)
 {
@@ -551,7 +565,10 @@ void game_sv_GameState::assign_RP(CSE_Abstract* E, game_PlayerState* ps_who)
     E->o_Angle.set(r.A);
 }
 
-bool game_sv_GameState::IsPointFreezed(RPoint* rp) { return rp->TimeToUnfreeze > Level().timeServer(); };
+bool game_sv_GameState::IsPointFreezed(RPoint* rp)
+{
+    return rp->TimeToUnfreeze > Level().timeServer();
+};
 void game_sv_GameState::SetPointFreezed(RPoint* rp)
 {
     R_ASSERT(rp);
@@ -561,14 +578,14 @@ void game_sv_GameState::SetPointFreezed(RPoint* rp)
 CSE_Abstract* game_sv_GameState::spawn_begin(LPCSTR N)
 {
     CSE_Abstract* A = F_entity_Create(N);
-    R_ASSERT(A); // create SE
+    R_ASSERT(A);   // create SE
     A->s_name = N; // ltx-def
     //.	A->s_gameid			=	u8(m_type);							// game-type
-    A->s_RP = 0xFE; // use supplied
-    A->ID = 0xffff; // server must generate ID
-    A->ID_Parent = 0xffff; // no-parent
+    A->s_RP = 0xFE;         // use supplied
+    A->ID = 0xffff;         // server must generate ID
+    A->ID_Parent = 0xffff;  // no-parent
     A->ID_Phantom = 0xffff; // no-phantom
-    A->RespawnTime = 0; // no-respawn
+    A->RespawnTime = 0;     // no-respawn
     return A;
 }
 
@@ -584,7 +601,10 @@ CSE_Abstract* game_sv_GameState::spawn_end(CSE_Abstract* E, ClientID id)
     return N;
 }
 
-void game_sv_GameState::GenerateGameMessage(NET_Packet& P) { P.w_begin(M_GAMEMESSAGE); };
+void game_sv_GameState::GenerateGameMessage(NET_Packet& P)
+{
+    P.w_begin(M_GAMEMESSAGE);
+};
 void game_sv_GameState::u_EventGen(NET_Packet& P, u16 type, u16 dest)
 {
     P.w_begin(M_EVENT);
@@ -593,7 +613,10 @@ void game_sv_GameState::u_EventGen(NET_Packet& P, u16 type, u16 dest)
     P.w_u16(dest);
 }
 
-void game_sv_GameState::u_EventSend(NET_Packet& P, u32 dwFlags) { m_server->SendBroadcast(BroadcastCID, P, dwFlags); }
+void game_sv_GameState::u_EventSend(NET_Packet& P, u32 dwFlags)
+{
+    m_server->SendBroadcast(BroadcastCID, P, dwFlags);
+}
 void game_sv_GameState::Update()
 {
     struct ping_filler
@@ -609,19 +632,11 @@ void game_sv_GameState::Update()
     ping_filler tmp_functor;
     m_server->ForEachClientDo(tmp_functor);
 
-    if (!IsGameTypeSingle() && (Phase() == GAME_PHASE_INPROGRESS))
+    if (Level().game)
     {
-        m_item_respawner.update(Level().timeServer());
-    }
-
-    if (!GEnv.isDedicatedServer)
-    {
-        if (Level().game)
-        {
-            CScriptProcess* script_process = GEnv.ScriptEngine->script_process(ScriptProcessor::Game);
-            if (script_process)
-                script_process->update();
-        }
+        CScriptProcess* script_process = GEnv.ScriptEngine->script_process(ScriptProcessor::Game);
+        if (script_process)
+            script_process->update();
     }
 }
 
@@ -644,8 +659,7 @@ game_sv_GameState::game_sv_GameState()
 
 game_sv_GameState::~game_sv_GameState()
 {
-    if (!GEnv.isDedicatedServer)
-        GEnv.ScriptEngine->remove_script_process(ScriptProcessor::Game);
+    GEnv.ScriptEngine->remove_script_process(ScriptProcessor::Game);
     xr_delete(m_event_queue);
 
     SaveMapList();
@@ -655,9 +669,15 @@ game_sv_GameState::~game_sv_GameState()
     ConsoleCommands_Clear();
 }
 
-bool game_sv_GameState::change_level(NET_Packet& net_packet, ClientID sender) { return (true); }
+bool game_sv_GameState::change_level(NET_Packet& net_packet, ClientID sender)
+{
+    return (true);
+}
 void game_sv_GameState::save_game(NET_Packet& net_packet, ClientID sender) {}
-bool game_sv_GameState::load_game(NET_Packet& net_packet, ClientID sender) { return (true); }
+bool game_sv_GameState::load_game(NET_Packet& net_packet, ClientID sender)
+{
+    return (true);
+}
 void game_sv_GameState::reload_game(NET_Packet& net_packet, ClientID sender) {}
 void game_sv_GameState::switch_distance(NET_Packet& net_packet, ClientID sender) {}
 void game_sv_GameState::OnHit(u16 id_hitter, u16 id_hitted, NET_Packet& P)
@@ -700,7 +720,8 @@ void game_sv_GameState::OnEvent(NET_Packet& tNetPacket, u16 type, u32 time, Clie
     }
     break;
 
-    case GAME_EVENT_PLAYER_KILLED: {
+    case GAME_EVENT_PLAYER_KILLED:
+    {
     }
     break;
     case GAME_EVENT_ON_HIT:
@@ -757,9 +778,6 @@ void game_sv_GameState::OnEvent(NET_Packet& tNetPacket, u16 type, u32 time, Clie
         if (Level().IsDemoPlay())
             break;
 
-        if (GEnv.isDedicatedServer && (CL == m_server->GetServerClient()))
-            break;
-
         CheckNewPlayer(CL);
     }
     break;
@@ -773,36 +791,16 @@ void game_sv_GameState::OnEvent(NET_Packet& tNetPacket, u16 type, u32 time, Clie
 
 bool game_sv_GameState::CheckNewPlayer(xrClientData* CL)
 {
-    xrGameSpyServer* gs_server = smart_cast<xrGameSpyServer*>(m_server);
-    R_ASSERT(gs_server);
-
     char const* error_msg = NULL;
     ClientID tmp_client_id(CL->ID);
 
-    if (gs_server->IsPublicServer())
+    if (CL->ps->m_account.is_online())
     {
-        if (!CL->ps->m_account.is_online())
-        {
-            error_msg = "mp_please_login";
-        }
-        else
-        {
-            if (FindPlayerName(CL->ps->getName(), CL))
-            {
-                error_msg = "mp_already_logged_in";
-            }
-        }
+        error_msg = "mp_use_offline_mode";
     }
     else
     {
-        if (CL->ps->m_account.is_online())
-        {
-            error_msg = "mp_use_offline_mode";
-        }
-        else
-        {
-            CheckPlayerName(CL);
-        }
+        CheckPlayerName(CL);
     }
 
     if (error_msg)
@@ -837,10 +835,14 @@ void game_sv_GameState::AddDelayedEvent(NET_Packet& tNetPacket, u16 type, u32 ti
     case GAME_EVENT_VOTE_YES:
     case GAME_EVENT_VOTE_NO:
     case GAME_EVENT_PLAYER_AUTH:
-    case GAME_EVENT_CREATE_PLAYER_STATE: { m_event_queue->Create(tNetPacket, type, time, sender);
+    case GAME_EVENT_CREATE_PLAYER_STATE:
+    {
+        m_event_queue->Create(tNetPacket, type, time, sender);
     }
     break;
-    default: { m_event_queue->CreateSafe(tNetPacket, type, time, sender);
+    default:
+    {
+        m_event_queue->CreateSafe(tNetPacket, type, time, sender);
     }
     break;
     }
@@ -990,7 +992,7 @@ void game_sv_GameState::OnRoundStart()
         {
             // XXX: examine the problem in the original code and fix
 #if 1
-            RPoint rp = rpoint; // XXX: creates a copy
+            RPoint rp = rpoint;  // XXX: creates a copy
             rp.bBlocked = false; // XXX: changes a copy with no effect
 #else
             rpoint.bBlocked = false; // XXX: correct code
@@ -1085,99 +1087,106 @@ void game_sv_GameState::on_death(CSE_Abstract* e_dest, CSE_Abstract* e_src)
 extern Flags32 dbg_net_Draw_Flags;
 #endif
 
-void game_sv_GameState::OnRender()
-{
+void game_sv_GameState::OnRender() {
 #ifdef DEBUG
-    /*
-    Fmatrix T;
-    T.identity();
-    Fvector V0, V1;
-    u32 TeamColors[TEAM_COUNT] = {color_xrgb(255, 0, 0), color_xrgb(0, 255, 0), color_xrgb(0, 0, 255), color_xrgb(255, 255, 0)};
-    // u32 TeamColorsDist[TEAM_COUNT] = {color_argb(128, 255, 0, 0), color_argb(128, 0, 255, 0), color_argb(128, 0, 0, 255), color_argb(128, 255, 255, 0)};
+/*
+Fmatrix T;
+T.identity();
+Fvector V0, V1;
+u32 TeamColors[TEAM_COUNT] = {color_xrgb(255, 0, 0), color_xrgb(0, 255, 0), color_xrgb(0, 0, 255), color_xrgb(255, 255,
+0)};
+// u32 TeamColorsDist[TEAM_COUNT] = {color_argb(128, 255, 0, 0), color_argb(128, 0, 255, 0), color_argb(128, 0, 0, 255),
+color_argb(128, 255, 255, 0)};
 
-    if (dbg_net_Draw_Flags.test(dbg_draw_rp))
+if (dbg_net_Draw_Flags.test(dbg_draw_rp))
+{
+    for (int t=0; t<TEAM_COUNT; t++)
     {
-        for (int t=0; t<TEAM_COUNT; t++)
+        for (u32 i=0; i<rpoints[t].size(); i++)
         {
-            for (u32 i=0; i<rpoints[t].size(); i++)
+            RPoint rp = rpoints[t][i];
+            V1 = V0 = rp.P;
+            V1.y +=1.0f;
+
+            T.identity();
+            Level().debug_renderer().draw_line(Fidentity, V0, V1, TeamColors[t]);
+
+            bool Blocked = false;
+            for (u32 p_it=0; p_it<get_players_count(); ++p_it)
             {
-                RPoint rp = rpoints[t][i];
-                V1 = V0 = rp.P;
-                V1.y +=1.0f;
-
-                T.identity();
-                Level().debug_renderer().draw_line(Fidentity, V0, V1, TeamColors[t]);
-
-                bool Blocked = false;
-                for (u32 p_it=0; p_it<get_players_count(); ++p_it)
-                {
-                    game_PlayerState* PS = get_it(p_it);
-                    if (!PS)
-                        continue;
-                    if (PS->testFlag(GAME_PLAYER_FLAG_VERY_VERY_DEAD))
-                        continue;
-                    IGameObject* pPlayer = Level().Objects.net_Find(PS->GameID);
-                    if (!pPlayer)
-                        continue;
-
-                    if (rp.P.distance_to(pPlayer->Position())<=0.4f)
-                    {
-                        Blocked = true;
-                        break;
-                    }
-                };
-                if (rp.bBlocked)
+                game_PlayerState* PS = get_it(p_it);
+                if (!PS)
+                    continue;
+                if (PS->testFlag(GAME_PLAYER_FLAG_VERY_VERY_DEAD))
+                    continue;
+                IGameObject* pPlayer = Level().Objects.net_Find(PS->GameID);
+                if (!pPlayer)
                     continue;
 
-                float r = .3f;
-                T.identity();
-                T.scale(r, r, r);
-                T.translate_add(rp.P);
-                Level().debug_renderer().draw_ellipse(T, TeamColors[t]);
-
-                //r = rpoints_MinDist[t];
-                //T.identity();
-                //T.scale(r, r, r);
-                //T.translate_add(rp.P);
-                //Level().debug_renderer().draw_ellipse(T, TeamColorsDist[t]);
-
-                //r = rpoints_Dist[t];
-                //T.identity();
-                //T.scale(r, r, r);
-                //T.translate_add(rp.P);
-                //Level().debug_renderer().draw_ellipse(T, TeamColorsDist[t]);
-            }
-        }
-    }
-
-    if (dbg_net_Draw_Flags.test(dbg_draw_actor_alive))
-    {
-        for (u32 p_it=0; p_it<get_players_count(); ++p_it)
-        {
-            game_PlayerState* PS = get_it(p_it);
-            if (!PS)
-                continue;
-            if (PS->testFlag(GAME_PLAYER_FLAG_VERY_VERY_DEAD))
+                if (rp.P.distance_to(pPlayer->Position())<=0.4f)
+                {
+                    Blocked = true;
+                    break;
+                }
+            };
+            if (rp.bBlocked)
                 continue;
 
-            IGameObject* pPlayer = Level().Objects.net_Find(PS->GameID);
-            if (!pPlayer)
-                continue;
-
-            float r = .4f;
+            float r = .3f;
             T.identity();
             T.scale(r, r, r);
-            T.translate_add(pPlayer->Position());
-            Level().debug_renderer().draw_ellipse(T, TeamColors[PS->team]);
-        };
-    }*/
+            T.translate_add(rp.P);
+            Level().debug_renderer().draw_ellipse(T, TeamColors[t]);
+
+            //r = rpoints_MinDist[t];
+            //T.identity();
+            //T.scale(r, r, r);
+            //T.translate_add(rp.P);
+            //Level().debug_renderer().draw_ellipse(T, TeamColorsDist[t]);
+
+            //r = rpoints_Dist[t];
+            //T.identity();
+            //T.scale(r, r, r);
+            //T.translate_add(rp.P);
+            //Level().debug_renderer().draw_ellipse(T, TeamColorsDist[t]);
+        }
+    }
+}
+
+if (dbg_net_Draw_Flags.test(dbg_draw_actor_alive))
+{
+    for (u32 p_it=0; p_it<get_players_count(); ++p_it)
+    {
+        game_PlayerState* PS = get_it(p_it);
+        if (!PS)
+            continue;
+        if (PS->testFlag(GAME_PLAYER_FLAG_VERY_VERY_DEAD))
+            continue;
+
+        IGameObject* pPlayer = Level().Objects.net_Find(PS->GameID);
+        if (!pPlayer)
+            continue;
+
+        float r = .4f;
+        T.identity();
+        T.scale(r, r, r);
+        T.translate_add(pPlayer->Position());
+        Level().debug_renderer().draw_ellipse(T, TeamColors[PS->team]);
+    };
+}*/
 #endif
 };
 
 //  [7/5/2005]
 
-BOOL game_sv_GameState::IsVotingEnabled() { return g_sv_base_iVotingEnabled != 0; };
-BOOL game_sv_GameState::IsVotingEnabled(u16 flag) { return (g_sv_base_iVotingEnabled & flag) != 0; };
+BOOL game_sv_GameState::IsVotingEnabled()
+{
+    return g_sv_base_iVotingEnabled != 0;
+};
+BOOL game_sv_GameState::IsVotingEnabled(u16 flag)
+{
+    return (g_sv_base_iVotingEnabled & flag) != 0;
+};
 class NameSearcherPredicate
 {
 public:

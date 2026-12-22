@@ -103,12 +103,10 @@ void IGame_Persistent::Level_Append(pcstr folder)
     strconcat(N3, folder, "level.geom");
     strconcat(N4, folder, "level.cform");
 
-    if (FS.exist("$game_levels$", N1) &&
-        FS.exist("$game_levels$", N2) &&
-        FS.exist("$game_levels$", N3) &&
+    if (FS.exist("$game_levels$", N1) && FS.exist("$game_levels$", N2) && FS.exist("$game_levels$", N3) &&
         FS.exist("$game_levels$", N4))
     {
-        Levels.emplace_back(sLevelInfo{ xr_strdup(folder), nullptr });
+        Levels.emplace_back(sLevelInfo{xr_strdup(folder), nullptr});
     }
 }
 
@@ -489,9 +487,8 @@ void IGame_Persistent::LoadTitle(pcstr ls_title, bool change_tip, shared_str map
         else
             xr_sprintf(buff, "ls_mp_tip_%d", tip_num);
 
-        m_pLoadingScreen->SetStageTip(StringTable().translate("ls_header").c_str(),
-            tmp.c_str(),
-            StringTable().translate(buff).c_str());
+        m_pLoadingScreen->SetStageTip(StringTable().translate("ls_header").c_str(), tmp.c_str(),
+                                      StringTable().translate(buff).c_str());
     }
 
     LoadStage();
@@ -530,11 +527,7 @@ void IGame_Persistent::LoadDraw() const
     if (!Device.RenderBegin())
         return;
 
-    // XXX: fix dedicated server
-    //if (GEnv.isDedicatedServer)
-    //    Console->OnRender();
-    //else
-        load_draw_internal();
+    load_draw_internal();
 
     Device.RenderEnd();
 }
@@ -616,9 +609,7 @@ void IGame_Persistent::destroy_particles(const bool& all_particles)
         std::copy(ps_active.begin(), ps_active.end(), I);
 
         CPS_Instance** E = std::remove_if(I, I + active_size, [](CPS_Instance* const& object)
-        {
-            return (!object->destroy_on_game_load());
-        });
+                                          { return (!object->destroy_on_game_load()); });
         for (; I != E; ++I)
             (*I)->PSI_internal_delete();
     }
@@ -627,7 +618,7 @@ void IGame_Persistent::destroy_particles(const bool& all_particles)
 #endif
 }
 
-//ECO_RENDER add
+// ECO_RENDER add
 bool IGame_Persistent::IsMainMenuActive() const
 {
     return m_pMainMenu && m_pMainMenu->IsActive();

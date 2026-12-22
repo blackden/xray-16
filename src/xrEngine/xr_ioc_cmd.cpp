@@ -697,8 +697,6 @@ ENGINE_API float psHUD_FOV = 0.45f;
 extern int rsDVB_Size;
 extern int rsDIB_Size;
 
-extern int psNET_DedicatedSleep;
-
 extern Flags32 psEnvFlags;
 // extern float r__dtex_range;
 
@@ -782,7 +780,6 @@ void CCC_Register()
 
     // Texture manager
     CMD4(CCC_Integer, "texture_lod", &psTextureLOD, 0, 4);
-    CMD4(CCC_Integer, "net_dedicated_sleep", &psNET_DedicatedSleep, 0, 64);
 
     // General video control
     CMD1(CCC_VidMonitor, "vid_monitor");
@@ -840,8 +837,7 @@ void CCC_Register()
 
     CMD1(CCC_renderer, "renderer");
 
-    if (!GEnv.isDedicatedServer)
-        CMD1(CCC_soundDevice, "snd_device");
+    CMD1(CCC_soundDevice, "snd_device");
 
     // psSoundRolloff = pSettings->r_float ("sound","rolloff"); clamp(psSoundRolloff, EPS_S, 2.f);
     psSoundOcclusionScale = pSettings->r_float("sound", "occlusion_scale");
@@ -857,8 +853,6 @@ void CCC_Register()
 #endif
 
     CMD1(CCC_ExclusiveMode, "input_exclusive_mode");
-    extern int g_svDedicateServerUpdateReate;
-    CMD4(CCC_Integer, "sv_dedicated_server_update_rate", &g_svDedicateServerUpdateReate, 1, 1000);
 
     CMD1(CCC_HideConsole, "hide");
 

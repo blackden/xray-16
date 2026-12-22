@@ -11,25 +11,13 @@
 #include <SDL.h>
 #include "xrUICore/Buttons/UIBtnHint.h"
 #include "xrUICore/Cursor/UICursor.h"
-#include "xrGameSpy/GameSpy_Full.h"
-#include "xrGameSpy/GameSpy_HTTP.h"
-#include "xrGameSpy/GameSpy_Available.h"
-#include "xrGameSpy/GameSpy_Browser.h"
-#include "xrGameSpy/xrGameSpy.h"
-#include "CdkeyDecode/cdkeydecode.h"
-#include "xrCore/os_clipboard.h"
 #include "xrGame/game_type.h"
 
 #include "DemoInfo.h"
 #include "DemoInfo_Loader.h"
 
-#include "ui/UICDkey.h"
-
 #include "Common/object_broker.h"
 
-#include "account_manager.h"
-#include "login_manager.h"
-#include "profile_store.h"
 #include "xrEngine/xr_input.h"
 
 // fwd. decl.
@@ -90,45 +78,22 @@ CMainMenu::CMainMenu()
     g_statHint = NULL;
     m_deactivated_frame = 0;
 
-    m_downloaded_mp_map_url._set("");
-
-    //-------------------------------------------
-
     m_NeedErrDialog = ErrNoError;
     m_start_time = 0;
 
-    GetPlayerName();
-    GetCDKeyFromRegistry();
     m_demo_info_loader = NULL;
 
-    if (!GEnv.isDedicatedServer)
+    g_btnHint = xr_new<CUIButtonHint>();
+    g_statHint = xr_new<CUIButtonHint>();
+
+    for (cpcstr name : ErrMsgBoxTemplate)
     {
-        g_btnHint = xr_new<CUIButtonHint>();
-        g_statHint = xr_new<CUIButtonHint>();
-        m_pGameSpyFull = xr_new<CGameSpy_Full>();
-
-        for (cpcstr name : ErrMsgBoxTemplate)
+        CUIMessageBoxEx* msgBox = m_pMB_ErrDlgs.emplace_back(xr_new<CUIMessageBoxEx>());
+        if (!msgBox->InitMessageBox(name))
         {
-            CUIMessageBoxEx* msgBox = m_pMB_ErrDlgs.emplace_back(xr_new<CUIMessageBoxEx>());
-            if (!msgBox->InitMessageBox(name))
-            {
-                m_pMB_ErrDlgs.pop_back();
-                xr_delete(msgBox);
-            }
+            m_pMB_ErrDlgs.pop_back();
+            xr_delete(msgBox);
         }
-
-        CUIMessageBoxEx* downloadMsg = m_pMB_ErrDlgs[DownloadMPMap];
-        if (downloadMsg)
-        {
-            downloadMsg->AddCallbackStr("button_copy", MESSAGE_BOX_COPY_CLICKED,
-                                        CUIWndCallback::void_function(this, &CMainMenu::OnDownloadMPMap_CopyURL));
-            downloadMsg->AddCallbackStr("button_yes", MESSAGE_BOX_YES_CLICKED,
-                                        CUIWndCallback::void_function(this, &CMainMenu::OnDownloadMPMap));
-        }
-
-        m_account_mngr = xr_new<gamespy_gp::account_manager>(m_pGameSpyFull->GetGameSpyGP());
-        m_login_mngr = xr_new<gamespy_gp::login_manager>(m_pGameSpyFull);
-        m_profile_store = xr_new<gamespy_profile::profile_store>();
     }
 
     Device.seqFrame.Add(this, REG_PRIORITY_LOW - 1000);
@@ -142,11 +107,6 @@ CMainMenu::~CMainMenu()
     xr_delete(g_statHint);
 
     xr_delete(m_startDialog);
-
-    xr_delete(m_account_mngr);
-    xr_delete(m_login_mngr);
-    xr_delete(m_profile_store);
-    xr_delete(m_pGameSpyFull);
 
     xr_delete(m_demo_info_loader);
     delete_data(m_pMB_ErrDlgs);
@@ -165,9 +125,6 @@ void CMainMenu::Activate(bool bActivate)
         return;
 
     bool b_is_single = IsGameTypeSingle();
-
-    if (GEnv.isDedicatedServer && bActivate)
-        return;
 
     if (bActivate)
     {
@@ -557,23 +514,6 @@ void CMainMenu::OnFrame()
             Console->Show();
     }
 
-    if (IsActive() || m_sPDProgress.IsInProgress)
-    {
-        GSUpdateStatus status = m_pGameSpyFull->Update();
-        if (status != GSUpdateStatus::ConnectingToMaster)
-            Hide_CTMS_Dialog();
-        switch (status)
-        {
-        case GSUpdateStatus::MasterUnreachable:
-        case GSUpdateStatus::Unknown:
-            SetErrorDialog(ErrMasterServerConnectFailed);
-            break;
-        case GSUpdateStatus::OutOfService:
-            SetErrorDialog(ErrGSServiceFailed);
-            break;
-        }
-    }
-
     if (IsActive())
     {
         CheckForErrorDlg();
@@ -659,10 +599,6 @@ bool CMainMenu::FillDebugTree(const CUIDebugState& debugState)
 #endif
 }
 
-void CMainMenu::SwitchToMultiplayerMenu()
-{
-    m_startDialog->Dispatch(2, 1);
-};
 void CMainMenu::DestroyInternal(bool bForce)
 {
     if (m_startDialog && ((m_deactivated_frame < Device.dwFrame + 4) || bForce))
@@ -670,17 +606,6 @@ void CMainMenu::DestroyInternal(bool bForce)
         m_startDialog->HideDialog();
         xr_delete(m_startDialog);
     }
-}
-
-void CMainMenu::OnPatchCheck(bool success)
-{
-    if (!success)
-    {
-        m_pMB_ErrDlgs[NoNewPatch]->ShowDialog(false);
-        return;
-    }
-    if (m_sPDProgress.IsInProgress)
-        return;
 }
 
 void CMainMenu::OnSessionTerminate(LPCSTR reason)
@@ -715,11 +640,6 @@ void CMainMenu::OnLoadError(LPCSTR module)
     SetErrorDialog(CMainMenu::LoadingError);
 }
 
-void CMainMenu::CancelDownload()
-{
-    m_sPDProgress.IsInProgress = false;
-}
-
 void CMainMenu::SetNeedVidRestart()
 {
     m_Flags.set(flNeedVidRestart, TRUE);
@@ -737,142 +657,10 @@ void CMainMenu::OnUIReset()
     m_Flags.set(flNeedUIRestart, true);
 }
 
-// -------------------------------------------------------------------------------------------------
-
-LPCSTR AddHyphens(LPCSTR c)
-{
-    static string64 buf;
-
-    u32 sz = xr_strlen(c);
-    u32 j = 0;
-
-    for (u32 i = 1; i <= 3; ++i)
-    {
-        buf[i * 5 - 1] = '-';
-    }
-
-    for (u32 i = 0; i < sz; ++i)
-    {
-        j = i + iFloor(i / 4.0f);
-        buf[j] = c[i];
-    }
-    buf[sz + iFloor(sz / 4.0f)] = 0;
-
-    return buf;
-}
-
-LPCSTR DelHyphens(LPCSTR c)
-{
-    static string64 buf;
-
-    u32 sz = xr_strlen(c);
-    u32 sz1 = _min(iFloor(sz / 4.0f), 3);
-
-    u32 j = 0;
-    for (u32 i = 0; i < sz - sz1; ++i)
-    {
-        j = i + iFloor(i / 4.0f);
-        buf[i] = c[j];
-    }
-    buf[sz - sz1] = 0;
-
-    return buf;
-}
-
-// extern	int VerifyClientCheck(const char *key, unsigned short cskey);
-
-bool CMainMenu::IsCDKeyIsValid()
-{
-    return true;
-}
-
-bool CMainMenu::ValidateCDKey()
-{
-    if (IsCDKeyIsValid())
-        return true;
-    SetErrorDialog(CMainMenu::ErrCDKeyInvalid);
-    return false;
-}
-
-void CMainMenu::Show_CTMS_Dialog()
-{
-    if (!m_pMB_ErrDlgs[ConnectToMasterServer])
-        return;
-    if (m_pMB_ErrDlgs[ConnectToMasterServer]->IsShown())
-        return;
-    m_pMB_ErrDlgs[ConnectToMasterServer]->ShowDialog(false);
-}
-
-void CMainMenu::Hide_CTMS_Dialog()
-{
-    if (!m_pMB_ErrDlgs[ConnectToMasterServer])
-        return;
-    if (!m_pMB_ErrDlgs[ConnectToMasterServer]->IsShown())
-        return;
-    m_pMB_ErrDlgs[ConnectToMasterServer]->HideDialog();
-}
-
+// Main menu version label (formerly GAME_VERSION from xrGameSpy_MainDefs.h)
 LPCSTR CMainMenu::GetGSVer()
 {
-    static string256 buff;
-    xr_strcpy(buff, GetGameVersion());
-    return buff;
-}
-
-LPCSTR CMainMenu::GetPlayerName()
-{
-    gamespy_gp::login_manager* l_mngr = GetLoginMngr();
-    gamespy_gp::profile const* tmp_prof = l_mngr ? l_mngr->get_current_profile() : NULL;
-
-    if (tmp_prof)
-    {
-        m_player_name = tmp_prof->unique_nick();
-    }
-    else
-    {
-        string512 name;
-        GetPlayerName_FromRegistry(name, sizeof(name));
-        m_player_name = name;
-    }
-    return m_player_name.c_str();
-}
-
-LPCSTR CMainMenu::GetCDKeyFromRegistry()
-{
-    string512 key = {0};
-    GetCDKey_FromRegistry(key);
-    m_cdkey._set(key);
-    return m_cdkey.c_str();
-}
-
-void CMainMenu::Show_DownloadMPMap(LPCSTR text, LPCSTR url)
-{
-    m_downloaded_mp_map_url._set(url);
-
-    if (CUIMessageBoxEx* downloadMsg = m_pMB_ErrDlgs[DownloadMPMap])
-    {
-        downloadMsg->SetText(text);
-        downloadMsg->SetTextEditURL(url);
-
-        downloadMsg->ShowDialog(false);
-    }
-    else
-    {
-        OnDownloadMPMap(nullptr, nullptr);
-    }
-}
-
-void CMainMenu::OnDownloadMPMap_CopyURL(CUIWindow* w, void* d)
-{
-    LPCSTR url = m_downloaded_mp_map_url.c_str();
-    os_clipboard::copy_to_clipboard(url);
-}
-
-void CMainMenu::OnDownloadMPMap(CUIWindow* w, void* d)
-{
-    LPCSTR url = m_downloaded_mp_map_url.c_str();
-    std::string command = "xdg-open " + std::string{url};
-    std::ignore = system(command.c_str());
+    return "1.6.02";
 }
 
 demo_info const* CMainMenu::GetDemoInfo(LPCSTR file_name)

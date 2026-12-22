@@ -25,9 +25,18 @@
 
 CTeamBaseZone::CTeamBaseZone() {}
 CTeamBaseZone::~CTeamBaseZone() {}
-void CTeamBaseZone::reinit() { inherited::reinit(); }
-void CTeamBaseZone::Center(Fvector& C) const { XFORM().transform_tiny(C, GetCForm()->getSphere().P); }
-float CTeamBaseZone::Radius() const { return (GetCForm()->getRadius()); }
+void CTeamBaseZone::reinit()
+{
+    inherited::reinit();
+}
+void CTeamBaseZone::Center(Fvector& C) const
+{
+    XFORM().transform_tiny(C, GetCForm()->getSphere().P);
+}
+float CTeamBaseZone::Radius() const
+{
+    return (GetCForm()->getRadius());
+}
 bool CTeamBaseZone::net_Spawn(CSE_Abstract* DC)
 {
     CCF_Shape* l_pShape = xr_new<CCF_Shape>(this);
@@ -68,7 +77,7 @@ bool CTeamBaseZone::net_Spawn(CSE_Abstract* DC)
         setEnabled(TRUE);
     }
 
-    if (GameID() != eGameIDSingle && !GEnv.isDedicatedServer)
+    if (GameID() != eGameIDSingle)
     {
         char BaseMapLocation[1024];
         xr_sprintf(BaseMapLocation, "mp_team_base_%d_location", m_Team);
@@ -80,8 +89,7 @@ bool CTeamBaseZone::net_Spawn(CSE_Abstract* DC)
 
 void CTeamBaseZone::net_Destroy()
 {
-    if (!GEnv.isDedicatedServer)
-        Level().MapManager().OnObjectDestroyNotify(ID());
+    Level().MapManager().OnObjectDestroyNotify(ID());
 
     inherited::net_Destroy();
 };

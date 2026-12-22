@@ -10,7 +10,6 @@
 #include "ui/UIMessagesWindow.h"
 #include "ui/UIDialogWnd.h"
 #include "game_cl_base_weapon_usage_statistic.h"
-#include "game_sv_mp_vote_flags.h"
 #include "xrNetServer/NET_Messages.h"
 
 EGameIDs ParseStringToGameType(LPCSTR str);
@@ -79,8 +78,8 @@ struct not_exsiting_clients_deleter
     {
         VERIFY(exist_clients);
         existing_clients_vector_t::iterator tmp_iter = std::find(exist_clients->begin(), exist_clients->end(),
-            value.first // key
-            );
+                                                                 value.first // key
+        );
 
         if (tmp_iter != exist_clients->end())
             return false;
@@ -236,7 +235,8 @@ void game_cl_GameState::TranslateGameMessage(u32 msg, NET_Packet& P)
             players.emplace(newClientId, PS);
             OnNewPlayerConnected(newClientId);
         }
-        xr_sprintf(Text, "%s%s %s%s", Color_Teams[0], PS->getName(), Color_Main, StringTable().translate("mp_connected").c_str());
+        xr_sprintf(Text, "%s%s %s%s", Color_Teams[0], PS->getName(), Color_Main,
+                   StringTable().translate("mp_connected").c_str());
         if (CurrentGameUI())
             CurrentGameUI()->CommonMessageOut(Text);
         //---------------------------------------
@@ -248,7 +248,8 @@ void game_cl_GameState::TranslateGameMessage(u32 msg, NET_Packet& P)
         string64 PlayerName;
         P.r_stringZ(PlayerName);
 
-        xr_sprintf(Text, "%s%s %s%s", Color_Teams[0], PlayerName, Color_Main, StringTable().translate("mp_disconnected").c_str());
+        xr_sprintf(Text, "%s%s %s%s", Color_Teams[0], PlayerName, Color_Main,
+                   StringTable().translate("mp_disconnected").c_str());
         if (CurrentGameUI())
             CurrentGameUI()->CommonMessageOut(Text);
         //---------------------------------------
@@ -260,12 +261,15 @@ void game_cl_GameState::TranslateGameMessage(u32 msg, NET_Packet& P)
         string64 PlayerName;
         P.r_stringZ(PlayerName);
 
-        xr_sprintf(Text, "%s%s %s%s", Color_Teams[0], PlayerName, Color_Main, StringTable().translate("mp_entered_game").c_str());
+        xr_sprintf(Text, "%s%s %s%s", Color_Teams[0], PlayerName, Color_Main,
+                   StringTable().translate("mp_entered_game").c_str());
         if (CurrentGameUI())
             CurrentGameUI()->CommonMessageOut(Text);
     }
     break;
-    default: { R_ASSERT2(0, "Unknown Game Message");
+    default:
+    {
+        R_ASSERT2(0, "Unknown Game Message");
     }
     break;
     };
@@ -353,7 +357,10 @@ void game_cl_GameState::sv_GameEventGen(NET_Packet& P)
     P.w_u16(0); // dest==0
 }
 
-void game_cl_GameState::sv_EventSend(NET_Packet& P) { Level().Send(P, net_flags(TRUE, TRUE)); }
+void game_cl_GameState::sv_EventSend(NET_Packet& P)
+{
+    Level().Send(P, net_flags(TRUE, TRUE));
+}
 bool game_cl_GameState::OnKeyboardPress(int dik)
 {
     if (!local_player || local_player->IsSkip())
@@ -378,7 +385,10 @@ void game_cl_GameState::u_EventGen(NET_Packet& P, u16 type, u16 dest)
     P.w_u16(dest);
 }
 
-void game_cl_GameState::u_EventSend(NET_Packet& P) { Level().Send(P, net_flags(TRUE, TRUE)); }
+void game_cl_GameState::u_EventSend(NET_Packet& P)
+{
+    Level().Send(P, net_flags(TRUE, TRUE));
+}
 void game_cl_GameState::OnSwitchPhase(u32 old_phase, u32 new_phase)
 {
     if (new_phase == GAME_PHASE_INPROGRESS)
@@ -409,4 +419,7 @@ void game_cl_GameState::set_type_name(LPCSTR s)
     }
 };
 
-void game_cl_GameState::OnConnected() { m_game_ui_custom = CurrentGameUI(); }
+void game_cl_GameState::OnConnected()
+{
+    m_game_ui_custom = CurrentGameUI();
+}

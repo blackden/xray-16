@@ -87,8 +87,7 @@ void xrServer::SendConnectionData(IClient* _CL)
     for (I = entities.begin(); I != E; ++I)
         Perform_connect_spawn(I->second, CL, P);
 
-    // Start to send server logo and rules
-    SendServerInfoToClient(CL->ID);
+    SendConfigFinished(CL->ID);
 
     /*
         Msg("--- Our sended SPAWN IDs:");
@@ -178,21 +177,6 @@ void xrServer::SendProfileCreationError(IClient* CL, char const* reason)
     }
 }
 
-// this method response for client validation on connect state (CLevel::net_start_client2)
-// the first validation is CDKEY, then gamedata checksum (NeedToCheckClient_BuildVersion), then
-// banned or not...
-// WARNING ! if you will change this method see M_AUTH_CHALLENGE event handler
-void xrServer::Check_GameSpy_CDKey_Success(IClient* CL)
-{
-    if (NeedToCheckClient_BuildVersion(CL))
-        return;
-    //-------------------------------------------------------------
-    RequestClientDigest(CL);
-};
-
-BOOL g_SV_Disable_Auth_Check = FALSE;
-BOOL g_sv_ignore_version_mismatch = FALSE;
-
 bool xrServer::NeedToCheckClient_BuildVersion(IClient* CL)
 {
     /*#ifdef DEBUG
@@ -204,8 +188,6 @@ bool xrServer::NeedToCheckClient_BuildVersion(IClient* CL)
     VERIFY(tmp_client);
     PerformSecretKeysSync(tmp_client);
 
-    if (g_SV_Disable_Auth_Check)
-        return false;
     CL->flags.bVerified = FALSE;
     NET_Packet P;
     P.w_begin(M_AUTH_CHALLENGE);
@@ -217,40 +199,25 @@ void xrServer::OnBuildVersionRespond(IClient* CL, NET_Packet& P)
 {
     u16 Type;
     P.r_begin(Type);
-    u64 _our = FS.auth_get();
-    u64 _him = P.r_u64();
+    std::ignore = P.r_u64(); // former MP data checksum, kept for packet layout
 
-#ifdef USE_DEBUG_AUTH
-    Msg("_our = %d", _our);
-    Msg("_him = %d", _him);
-    _our = MP_DEBUG_AUTH;
-#endif // USE_DEBUG_AUTH
+    bool bAccessUser = false;
+    string512 res_check;
 
-    if (_our != _him && !g_sv_ignore_version_mismatch)
+    if (!CL->flags.bLocal)
     {
-        SendConnectResult(CL, 0, ecr_data_verification_failed, "Data verification failed. Cheater?");
+        bAccessUser = Check_ServerAccess(CL, res_check);
+    }
+
+    if (CL->flags.bLocal || bAccessUser)
+    {
+        RequestClientDigest(CL);
     }
     else
     {
-        bool bAccessUser = false;
-        string512 res_check;
-
-        if (!CL->flags.bLocal)
-        {
-            bAccessUser = Check_ServerAccess(CL, res_check);
-        }
-
-        if (CL->flags.bLocal || bAccessUser)
-        {
-            // Check_BuildVersion_Success( CL );
-            RequestClientDigest(CL);
-        }
-        else
-        {
-            Msg("* Client 0x%08x has an incorrect password", CL->ID.value());
-            xr_strcat(res_check, "Invalid password.");
-            SendConnectResult(CL, 0, ecr_password_verification_failed, res_check);
-        }
+        Msg("* Client 0x%08x has an incorrect password", CL->ID.value());
+        xr_strcat(res_check, "Invalid password.");
+        SendConnectResult(CL, 0, ecr_password_verification_failed, res_check);
     }
 };
 

@@ -41,12 +41,9 @@ void init_game_globals()
     ZoneScoped;
 
     InitHudSoundSettings();
-    if (!GEnv.isDedicatedServer)
-    {
-        CInfoPortion::InitInternal(ShadowOfChernobylMode || ClearSkyMode, true);
-        CEncyclopediaArticle::InitInternal(ShadowOfChernobylMode, true);
-        CPhraseDialog::InitInternal();
-    };
+    CInfoPortion::InitInternal(ShadowOfChernobylMode || ClearSkyMode, true);
+    CEncyclopediaArticle::InitInternal(ShadowOfChernobylMode, true);
+    CPhraseDialog::InitInternal();
     CCharacterInfo::InitInternal();
     CSpecificCharacter::InitInternal();
     CHARACTER_COMMUNITY::InitInternal();
@@ -69,17 +66,14 @@ void clean_game_globals()
     story_ids.clear();
     spawn_story_ids.clear();
 
-    if (!GEnv.isDedicatedServer)
-    {
-        CInfoPortion::DeleteSharedData();
-        CInfoPortion::DeleteIdToIndexData();
+    CInfoPortion::DeleteSharedData();
+    CInfoPortion::DeleteIdToIndexData();
 
-        CEncyclopediaArticle::DeleteSharedData();
-        CEncyclopediaArticle::DeleteIdToIndexData();
+    CEncyclopediaArticle::DeleteSharedData();
+    CEncyclopediaArticle::DeleteIdToIndexData();
 
-        CPhraseDialog::DeleteSharedData();
-        CPhraseDialog::DeleteIdToIndexData();
-    }
+    CPhraseDialog::DeleteSharedData();
+    CPhraseDialog::DeleteIdToIndexData();
     CCharacterInfo::DeleteSharedData();
     CCharacterInfo::DeleteIdToIndexData();
 

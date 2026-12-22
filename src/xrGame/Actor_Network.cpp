@@ -111,10 +111,10 @@ void CActor::net_Export(NET_Packet& P) // export to server
     Fvector p = Position();
     P.w_vec3(p); // Position());
 
-    P.w_float /*w_angle8*/ (angle_normalize(r_model_yaw)); // Device.vCameraDirection.getH());//
-    P.w_float /*w_angle8*/ (angle_normalize(unaffected_r_torso.yaw)); //(r_torso.yaw);
+    P.w_float /*w_angle8*/ (angle_normalize(r_model_yaw));              // Device.vCameraDirection.getH());//
+    P.w_float /*w_angle8*/ (angle_normalize(unaffected_r_torso.yaw));   //(r_torso.yaw);
     P.w_float /*w_angle8*/ (angle_normalize(unaffected_r_torso.pitch)); //(r_torso.pitch);
-    P.w_float /*w_angle8*/ (angle_normalize(unaffected_r_torso.roll)); //(r_torso.roll);
+    P.w_float /*w_angle8*/ (angle_normalize(unaffected_r_torso.roll));  //(r_torso.roll);
     P.w_u8(u8(g_Team()));
     P.w_u8(u8(g_Squad()));
     P.w_u8(u8(g_Group()));
@@ -438,7 +438,7 @@ void CActor::net_Import_Base_proceed()
     if (Remote())
         return;
 
-    //net_update N = NET.back();
+    // net_update N = NET.back();
 };
 
 void CActor::net_Import_Physic(NET_Packet& P)
@@ -703,8 +703,7 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
     callback.bind(this, &CActor::on_requested_spawn);
     m_holder_id = E->m_holderID;
     if (E->m_holderID != ALife::_OBJECT_ID(-1))
-        if (!GEnv.isDedicatedServer)
-            Level().client_spawn_manager().add(E->m_holderID, ID(), callback);
+        Level().client_spawn_manager().add(E->m_holderID, ID(), callback);
     // F
     //-------------------------------------------------------------
     m_iLastHitterID = u16(-1);
@@ -737,13 +736,11 @@ void CActor::net_Destroy()
     inherited::net_Destroy();
 
     if (m_holder_id != ALife::_OBJECT_ID(-1))
-        if (!GEnv.isDedicatedServer)
-            Level().client_spawn_manager().remove(m_holder_id, ID());
+        Level().client_spawn_manager().remove(m_holder_id, ID());
 
     delete_data(m_statistic_manager);
 
-    if (!GEnv.isDedicatedServer)
-        Level().MapManager().OnObjectDestroyNotify(ID());
+    Level().MapManager().OnObjectDestroyNotify(ID());
 
 #pragma todo("Dima to MadMax : do not comment inventory owner net_Destroy!!!")
     CInventoryOwner::net_Destroy();
@@ -752,7 +749,7 @@ void CActor::net_Destroy()
     if (m_pPhysicsShell)
     {
         m_pPhysicsShell->Deactivate();
-        xr_delete/*<CPhysicsShell>*/(m_pPhysicsShell);
+        xr_delete /*<CPhysicsShell>*/ (m_pPhysicsShell);
     };
     m_pPhysics_support->in_NetDestroy();
 
@@ -805,8 +802,7 @@ void CActor::net_Relcase(IGameObject* O)
     }
     inherited::net_Relcase(O);
 
-    if (!GEnv.isDedicatedServer)
-        memory().remove_links(O);
+    memory().remove_links(O);
 
     m_pPhysics_support->in_NetRelcase(O);
 
@@ -874,9 +870,12 @@ void CActor::OnChangeVisual()
         m_head = smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_head");
         m_eye_left = smart_cast<IKinematics*>(Visual())->LL_BoneID("eye_left");
         m_eye_right = smart_cast<IKinematics*>(Visual())->LL_BoneID("eye_right");
-        m_r_hand = smart_cast<IKinematics*>(Visual())->LL_BoneID(pSettings->r_string(cNameSect().c_str(), "weapon_bone0"));
-        m_l_finger1 = smart_cast<IKinematics*>(Visual())->LL_BoneID(pSettings->r_string(cNameSect().c_str(), "weapon_bone1"));
-        m_r_finger2 = smart_cast<IKinematics*>(Visual())->LL_BoneID(pSettings->r_string(cNameSect().c_str(), "weapon_bone2"));
+        m_r_hand =
+            smart_cast<IKinematics*>(Visual())->LL_BoneID(pSettings->r_string(cNameSect().c_str(), "weapon_bone0"));
+        m_l_finger1 =
+            smart_cast<IKinematics*>(Visual())->LL_BoneID(pSettings->r_string(cNameSect().c_str(), "weapon_bone1"));
+        m_r_finger2 =
+            smart_cast<IKinematics*>(Visual())->LL_BoneID(pSettings->r_string(cNameSect().c_str(), "weapon_bone2"));
         //-------------------------------------------------------------------------------
         m_neck = smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_neck");
         m_l_clavicle = smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_l_clavicle");
@@ -987,7 +986,7 @@ void CActor::PH_B_CrPr() // actions & operations before physic correction-predic
             NET_Last = N;
             ///////////////////////////////////////////////
             cam_Active()->Set(-unaffected_r_torso.yaw, unaffected_r_torso.pitch,
-                0); //, unaffected_r_torso.roll);		// set's camera orientation
+                              0); //, unaffected_r_torso.roll);		// set's camera orientation
             if (!N_A.State.enabled)
             {
                 pSyncObj->set_State(N_A.State);
@@ -1126,10 +1125,12 @@ void CActor::CalculateInterpolationParams()
         for (u32 k = 0; k < 3; k++)
         {
             SP0[k] = c * (c * (c * SCoeff[k][0] + SCoeff[k][1]) + SCoeff[k][2]) + SCoeff[k][3];
-            SP1[k] = (c * c * SCoeff[k][0] * 3 + c * SCoeff[k][1] * 2 + SCoeff[k][2]) / 3; // скорость из формулы в 3 раза превышает скорость при расчете коэффициентов !!!!
+            SP1[k] = (c * c * SCoeff[k][0] * 3 + c * SCoeff[k][1] * 2 + SCoeff[k][2]) /
+                     3; // скорость из формулы в 3 раза превышает скорость при расчете коэффициентов !!!!
 
             HP0[k] = c * (c * (c * HCoeff[k][0] + HCoeff[k][1]) + HCoeff[k][2]) + HCoeff[k][3];
-            HP1[k] = (c * c * HCoeff[k][0] * 3 + c * HCoeff[k][1] * 2 + HCoeff[k][2]) / 3; // скорость из формулы в 3 раза превышает скорость при расчете коэффициентов !!!!
+            HP1[k] = (c * c * HCoeff[k][0] * 3 + c * HCoeff[k][1] * 2 + HCoeff[k][2]) /
+                     3; // скорость из формулы в 3 раза превышает скорость при расчете коэффициентов !!!!
         };
 
         SP1.add(SP0);
@@ -1179,7 +1180,7 @@ void CActor::CalculateInterpolationParams()
     float lV1 = State1.linear_vel.magnitude();
 
     u32 ConstTime = u32((fixed_step - physics_world()->FrameTime()) * 1000) +
-        Level().GetInterpolationSteps() * u32(fixed_step * 1000);
+                    Level().GetInterpolationSteps() * u32(fixed_step * 1000);
 
     m_dwIStartTime = m_dwILastUpdateTime;
 
@@ -1305,7 +1306,9 @@ void CActor::make_Interpolation()
             case 1:
             {
                 for (int k = 0; k < 3; k++)
-                    SpeedVector[k] = (factor * factor * SCoeff[k][0] * 3 + factor * SCoeff[k][1] * 2 + SCoeff[k][2]) / 3; // скорость из формулы в 3 раза превышает скорость при расчете коэффициентов !!!!
+                    SpeedVector[k] =
+                        (factor * factor * SCoeff[k][0] * 3 + factor * SCoeff[k][1] * 2 + SCoeff[k][2]) /
+                        3; // скорость из формулы в 3 раза превышает скорость при расчете коэффициентов !!!!
 
                 ResPosition.set(IPosS);
             }
@@ -1318,7 +1321,9 @@ void CActor::make_Interpolation()
                 ResPosition.set(IPosH);
             }
             break;
-            default: { R_ASSERT2(0, "Unknown interpolation curve type!");
+            default:
+            {
+                R_ASSERT2(0, "Unknown interpolation curve type!");
             }
             }
             character_physics_support()->movement()->SetPosition(ResPosition);
@@ -1589,7 +1594,7 @@ void CActor::OnRender_Network()
             return;
 
         dbg_draw_piramid(Position(), character_physics_support()->movement()->GetVelocity(), size, -r_model_yaw,
-            color_rgba(128, 255, 128, 255));
+                         color_rgba(128, 255, 128, 255));
         dbg_draw_piramid(IStart.Pos, IStart.Vel, size, -IStart.o_model, color_rgba(255, 0, 0, 255));
         //		Fvector tmp, tmp1; tmp1.set(0, .1f, 0);
         //		dbg_draw_piramid(tmp.add(IStartT.Pos, tmp1), IStartT.Vel, size, -IStartT.o_model, color_rgba(155, 0, 0,
@@ -1598,8 +1603,8 @@ void CActor::OnRender_Network()
         //		dbg_draw_piramid(tmp.add(IRecT.Pos, tmp1), IRecT.Vel, size, -IRecT.o_model, color_rgba(0, 0, 155, 155));
         dbg_draw_piramid(IEnd.Pos, IEnd.Vel, size, -IEnd.o_model, color_rgba(0, 255, 0, 255));
         //		dbg_draw_piramid(tmp.add(IEndT.Pos, tmp1), IEndT.Vel, size, -IEndT.o_model, color_rgba(0, 155, 0, 155));
-        dbg_draw_piramid(
-            NET_Last.p_pos, NET_Last.p_velocity, size * 3 / 4, -NET_Last.o_model, color_rgba(255, 255, 255, 255));
+        dbg_draw_piramid(NET_Last.p_pos, NET_Last.p_velocity, size * 3 / 4, -NET_Last.o_model,
+                         color_rgba(255, 255, 255, 255));
 
         Fmatrix MS, MH, ML, *pM = NULL;
         ML.translate(0, 0.2f, 0);
@@ -1668,7 +1673,8 @@ void CActor::OnRender_Network()
                 point1S[k] = c * (c * (c * SCoeff[k][0] + SCoeff[k][1]) + SCoeff[k][2]) + SCoeff[k][3];
                 point1H[k] = c * (c * (c * HCoeff[k][0] + HCoeff[k][1]) + HCoeff[k][2]) + HCoeff[k][3];
 
-                tS[k] = (c * c * SCoeff[k][0] * 3 + c * SCoeff[k][1] * 2 + SCoeff[k][2]) / 3; // скорость из формулы в 3 раза превышает скорость при расчете коэффициентов !!!!
+                tS[k] = (c * c * SCoeff[k][0] * 3 + c * SCoeff[k][1] * 2 + SCoeff[k][2]) /
+                        3; // скорость из формулы в 3 раза превышает скорость при расчете коэффициентов !!!!
                 tH[k] = (c * c * HCoeff[k][0] * 3 + c * HCoeff[k][1] * 2 + HCoeff[k][2]);
             };
 
@@ -1867,7 +1873,10 @@ void CActor::net_Save(NET_Packet& P)
 #endif
 }
 
-bool CActor::net_SaveRelevant() { return true; }
+bool CActor::net_SaveRelevant()
+{
+    return true;
+}
 void CActor::SetHitInfo(IGameObject* who, IGameObject* weapon, s16 element, Fvector Pos, Fvector Dir)
 {
     m_iLastHitterID = (who != NULL) ? who->ID() : u16(-1);
@@ -1984,9 +1993,8 @@ void CActor::OnCriticalHitHealthLoss()
     P.w_u16(u16(ID() & 0xffff));
     P.w_u8(KT_HIT);
     P.w_u16((m_iLastHitterID) ? u16(m_iLastHitterID & 0xffff) : 0);
-    P.w_u16((m_iLastHittingWeaponID && m_iLastHitterID != m_iLastHittingWeaponID) ?
-            u16(m_iLastHittingWeaponID & 0xffff) :
-            0);
+    P.w_u16((m_iLastHittingWeaponID && m_iLastHitterID != m_iLastHittingWeaponID) ? u16(m_iLastHittingWeaponID & 0xffff)
+                                                                                  : 0);
     P.w_u8(u8(SpecialHit));
     u_EventSend(P);
     //-------------------------------------------
@@ -2028,9 +2036,8 @@ void CActor::OnCriticalWoundHealthLoss()
     P.w_u16(u16(ID() & 0xffff));
     P.w_u8(KT_BLEEDING);
     P.w_u16((m_iLastHitterID) ? u16(m_iLastHitterID & 0xffff) : 0);
-    P.w_u16((m_iLastHittingWeaponID && m_iLastHitterID != m_iLastHittingWeaponID) ?
-            u16(m_iLastHittingWeaponID & 0xffff) :
-            0);
+    P.w_u16((m_iLastHittingWeaponID && m_iLastHitterID != m_iLastHittingWeaponID) ? u16(m_iLastHittingWeaponID & 0xffff)
+                                                                                  : 0);
     P.w_u8(SKT_NONE);
     u_EventSend(P);
 };

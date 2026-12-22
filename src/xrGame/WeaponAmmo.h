@@ -1,25 +1,24 @@
 #pragma once
 #include "inventory_item_object.h"
-#include "anticheat_dumpable_object.h"
 
 #pragma pack(push, 1)
 struct SCartridgeParam
 {
-    float kDist     = 1.0f;
-    float kDisp     = 1.0f;
-    float kHit      = 1.0f;
-    float kImpulse  = 1.0f;
-    float kPierce   = 1.0f;
+    float kDist = 1.0f;
+    float kDisp = 1.0f;
+    float kHit = 1.0f;
+    float kImpulse = 1.0f;
+    float kPierce = 1.0f;
     float kAP{};
     float kAirRes{};
-    int   buckShot  = 1;
-    float impair    = 1.0f;
+    int buckShot = 1;
+    float impair = 1.0f;
     float fWallmarkSize{};
-    u8    u8ColorID{};
+    u8 u8ColorID{};
 };
 #pragma pack(pop)
 
-class CCartridge : public IAnticheatDumpable
+class CCartridge
 {
 public:
     void Load(LPCSTR section, u8 LocalAmmoType);
@@ -29,22 +28,19 @@ public:
     shared_str m_ammoSect;
     enum : u8
     {
-        cfTracer         = 1 << 0,
-        cfRicochet       = 1 << 1,
+        cfTracer = 1 << 0,
+        cfRicochet = 1 << 1,
         cfCanBeUnlimited = 1 << 2,
-        cfExplosive      = 1 << 3,
-        cfMagneticBeam   = 1 << 4,
-        cf4to1Tracer     = 1 << 5,
+        cfExplosive = 1 << 3,
+        cfMagneticBeam = 1 << 4,
+        cf4to1Tracer = 1 << 5,
     };
     SCartridgeParam param_s;
 
     u8 m_LocalAmmoType;
 
-    u16 bullet_material_idx{ u16(-1) };
-    Flags8 m_flags{ cfTracer | cfRicochet };
-
-    void DumpActiveParams(shared_str const& section_name, CInifile& dst_ini) const override;
-    [[nodiscard]] shared_str const GetAnticheatSectionName() const override { return m_ammoSect; }
+    u16 bullet_material_idx{u16(-1)};
+    Flags8 m_flags{cfTracer | cfRicochet};
 };
 
 class CWeaponAmmo : public CInventoryItemObject
@@ -66,9 +62,9 @@ public:
 
     CWeaponAmmo* cast_weapon_ammo() override { return this; }
 
-    [[nodiscard]] bool  Useful() const override;
+    [[nodiscard]] bool Useful() const override;
     [[nodiscard]] float Weight() const override;
-    [[nodiscard]] u32   Cost()   const override;
+    [[nodiscard]] u32 Cost() const override;
 
     bool Get(CCartridge& cartridge);
 

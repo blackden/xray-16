@@ -23,19 +23,12 @@ void CParticlesObject::Init(LPCSTR p_name, IRender_Sector::sector_id_t sector_id
     m_bAutoRemove = bAutoRemove;
     float time_limit = 0.0f;
 
-    if (!GEnv.isDedicatedServer)
-    {
-        // create visual
-        renderable.visual = GEnv.Render->model_CreateParticles(p_name);
-        VERIFY(renderable.visual);
-        IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
-        VERIFY(V);
-        time_limit = V->GetTimeLimit();
-    }
-    else
-    {
-        time_limit = 1.0f;
-    }
+    // create visual
+    renderable.visual = GEnv.Render->model_CreateParticles(p_name);
+    VERIFY(renderable.visual);
+    IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
+    VERIFY(V);
+    time_limit = V->GetTimeLimit();
 
     if (time_limit > 0.f)
     {
@@ -78,9 +71,6 @@ CParticlesObject::~CParticlesObject()
 
 void CParticlesObject::UpdateSpatial()
 {
-    if (GEnv.isDedicatedServer)
-        return;
-
     // spatial	(+ workaround occasional bug inside particle-system)
     vis_data& vis = renderable.visual->getVisData();
     if (_valid(vis.sphere))
@@ -114,9 +104,6 @@ void CParticlesObject::UpdateSpatial()
 
 const shared_str CParticlesObject::Name()
 {
-    if (GEnv.isDedicatedServer)
-        return "";
-
     IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
     VERIFY(V);
     return (V) ? V->Name() : "";
@@ -125,9 +112,6 @@ const shared_str CParticlesObject::Name()
 //----------------------------------------------------
 void CParticlesObject::Play(bool bHudMode)
 {
-    if (GEnv.isDedicatedServer)
-        return;
-
     IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
     VERIFY(V);
     if (bHudMode)
@@ -142,9 +126,6 @@ void CParticlesObject::Play(bool bHudMode)
 
 void CParticlesObject::play_at_pos(const Fvector& pos, BOOL xform)
 {
-    if (GEnv.isDedicatedServer)
-        return;
-
     IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
     VERIFY(V);
     Fmatrix m;
@@ -159,9 +140,6 @@ void CParticlesObject::play_at_pos(const Fvector& pos, BOOL xform)
 
 void CParticlesObject::Stop(BOOL bDefferedStop)
 {
-    if (GEnv.isDedicatedServer)
-        return;
-
     IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
     VERIFY(V);
     V->Stop(bDefferedStop);
@@ -171,9 +149,6 @@ void CParticlesObject::Stop(BOOL bDefferedStop)
 void CParticlesObject::shedule_Update(u32 _dt)
 {
     inherited::shedule_Update(_dt);
-
-    if (GEnv.isDedicatedServer)
-        return;
 
     // Update
     if (m_bDead)
@@ -201,9 +176,6 @@ void CParticlesObject::shedule_Update(u32 _dt)
 
 void CParticlesObject::PerformAllTheWork(u32 _dt)
 {
-    if (GEnv.isDedicatedServer)
-        return;
-
     // Update
     u32 dt = Device.dwTimeGlobal - dwLastTime;
     if (dt)
@@ -218,9 +190,6 @@ void CParticlesObject::PerformAllTheWork(u32 _dt)
 
 void CParticlesObject::PerformAllTheWork_mt()
 {
-    if (GEnv.isDedicatedServer)
-        return;
-
     if (0 == mt_dt)
         return; //???
     IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
@@ -231,9 +200,6 @@ void CParticlesObject::PerformAllTheWork_mt()
 
 void CParticlesObject::SetXFORM(const Fmatrix& m)
 {
-    if (GEnv.isDedicatedServer)
-        return;
-
     IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
     VERIFY(V);
     V->UpdateParent(m, zero_vel, TRUE);
@@ -243,9 +209,6 @@ void CParticlesObject::SetXFORM(const Fmatrix& m)
 
 void CParticlesObject::UpdateParent(const Fmatrix& m, const Fvector& vel)
 {
-    if (GEnv.isDedicatedServer)
-        return;
-
     IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
     VERIFY(V);
     V->UpdateParent(m, vel, FALSE);
@@ -254,20 +217,12 @@ void CParticlesObject::UpdateParent(const Fmatrix& m, const Fvector& vel)
 
 Fvector& CParticlesObject::Position() const
 {
-    if (GEnv.isDedicatedServer)
-    {
-        static Fvector _pos = Fvector().set(0, 0, 0);
-        return _pos;
-    }
     vis_data& vis = renderable.visual->getVisData();
     return vis.sphere.P;
 }
 
 float CParticlesObject::shedule_Scale() const
 {
-    if (GEnv.isDedicatedServer)
-        return 5.0f;
-
     return Device.vCameraPosition.distance_to(Position()) / 200.f;
 }
 
@@ -302,13 +257,10 @@ void CParticlesObject::SetAutoRemove(bool auto_remove)
     m_bAutoRemove = auto_remove;
 }
 
-//играются ли партиклы, отличается от PSI_Alive, тем что после
-//остановки Stop партиклы могут еще доигрывать анимацию IsPlaying = true
+// играются ли партиклы, отличается от PSI_Alive, тем что после
+// остановки Stop партиклы могут еще доигрывать анимацию IsPlaying = true
 bool CParticlesObject::IsPlaying()
 {
-    if (GEnv.isDedicatedServer)
-        return false;
-
     IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
     VERIFY(V);
     return !!V->IsPlaying();

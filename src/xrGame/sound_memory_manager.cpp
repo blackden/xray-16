@@ -32,12 +32,12 @@
 #endif // MASTER_GOLD
 
 #define SILENCE
-//#define SAVE_OWN_SOUNDS
-//#define SAVE_OWN_ITEM_SOUNDS
+// #define SAVE_OWN_SOUNDS
+// #define SAVE_OWN_ITEM_SOUNDS
 #define SAVE_NON_ALIVE_OBJECT_SOUNDS
 #define SAVE_FRIEND_ITEM_SOUNDS
 #define SAVE_FRIEND_SOUNDS
-//#define SAVE_VISIBLE_OBJECT_SOUNDS
+// #define SAVE_VISIBLE_OBJECT_SOUNDS
 
 const float COMBAT_SOUND_PERCEIVE_RADIUS_SQR = _sqr(5.f);
 
@@ -87,7 +87,8 @@ IC void CSoundMemoryManager::update_sound_threshold()
     VERIFY(m_sound_decrease_quant);
     // t = std::max(t*f^((tc - tl)/tq),min_threshold)
 
-    const float exponent = std::exp(float(Device.dwTimeGlobal - m_last_sound_time) / float(m_sound_decrease_quant) * std::log(m_decrease_factor));
+    const float exponent = std::exp(float(Device.dwTimeGlobal - m_last_sound_time) / float(m_sound_decrease_quant) *
+                                    std::log(m_decrease_factor));
 
     m_sound_threshold = std::max(m_self_sound_factor * m_sound_threshold * exponent, m_min_sound_threshold);
 
@@ -112,9 +113,12 @@ void CSoundMemoryManager::enable(const IGameObject* object, bool enable)
     (*J).m_enabled = enable;
 }
 
-IC bool is_sound_type(int s, const ESoundTypes& t) { return ((s & t) == t); }
-void CSoundMemoryManager::feel_sound_new(
-    IGameObject* object, int sound_type, CSound_UserDataPtr user_data, const Fvector& position, float sound_power)
+IC bool is_sound_type(int s, const ESoundTypes& t)
+{
+    return ((s & t) == t);
+}
+void CSoundMemoryManager::feel_sound_new(IGameObject* object, int sound_type, CSound_UserDataPtr user_data,
+                                         const Fvector& position, float sound_power)
 {
 #ifndef MASTER_GOLD
     if (object && smart_cast<CActor*>(object) && psAI_Flags.test(aiIgnoreActor))
@@ -275,7 +279,7 @@ void CSoundMemoryManager::add(const IGameObject* object, int sound_type, const F
         CSoundObject sound_object;
 
         sound_object.fill(game_object, self, ESoundTypes(sound_type), sound_power,
-            !m_stalker ? squad_mask_type(-1) : m_stalker->agent_manager().member().mask(m_stalker));
+                          !m_stalker ? squad_mask_type(-1) : m_stalker->agent_manager().member().mask(m_stalker));
         if (!game_object)
             sound_object.m_object_params.m_position = position;
 #ifdef USE_FIRST_GAME_TIME
@@ -289,8 +293,8 @@ void CSoundMemoryManager::add(const IGameObject* object, int sound_type, const F
     else
     {
         (*J).fill(game_object, self, ESoundTypes(sound_type), sound_power,
-            (!m_stalker ? (*J).m_squad_mask.get() :
-                          ((*J).m_squad_mask.get() | m_stalker->agent_manager().member().mask(m_stalker))));
+                  (!m_stalker ? (*J).m_squad_mask.get()
+                              : ((*J).m_squad_mask.get() | m_stalker->agent_manager().member().mask(m_stalker))));
         if (!game_object)
             (*J).m_object_params.m_position = position;
     }
@@ -303,13 +307,14 @@ void CSoundMemoryManager::update()
     clear_delayed_objects();
 
     VERIFY(m_sounds);
-    const auto it = std::remove_if(m_sounds->begin(), m_sounds->end(), [](const CSoundObject& object)
-    {
-        if (!object.m_object)
-            return false;
+    const auto it = std::remove_if(m_sounds->begin(), m_sounds->end(),
+                                   [](const CSoundObject& object)
+                                   {
+                                       if (!object.m_object)
+                                           return false;
 
-        return !!object.m_object->H_Parent();
-    });
+                                       return !!object.m_object->H_Parent();
+                                   });
     m_sounds->erase(it, m_sounds->end());
 
 #ifdef USE_SELECTED_SOUND
@@ -333,10 +338,8 @@ void CSoundMemoryManager::update()
 
 void CSoundMemoryManager::remove(const MemorySpace::CSoundObject* sound_object)
 {
-    SOUNDS::iterator I = std::find_if(m_sounds->begin(), m_sounds->end(), [&](const MemorySpace::CSoundObject& object)
-    {
-        return sound_object == &object;
-    });
+    SOUNDS::iterator I = std::find_if(m_sounds->begin(), m_sounds->end(),
+                                      [&](const MemorySpace::CSoundObject& object) { return sound_object == &object; });
     if (I != m_sounds->end())
         m_sounds->erase(I);
 }
@@ -399,7 +402,7 @@ void CSoundMemoryManager::save(NET_Packet& packet) const
         packet.w_float((*I).m_object_params.m_orientation.pitch);
         packet.w_float((*I).m_object_params.m_orientation.roll);
 #endif // USE_ORIENTATION
-        // self params
+       // self params
         packet.w_u32((*I).m_self_params.m_level_vertex_id);
         packet.w_vec3((*I).m_self_params.m_position);
 #ifdef USE_ORIENTATION
@@ -487,17 +490,7 @@ void CSoundMemoryManager::load(IReader& packet)
         const CClientSpawnManager::CSpawnCallback* spawn_callback =
             Level().client_spawn_manager().callback(delayed_object.m_object_id, m_object->ID());
         if (!spawn_callback || !spawn_callback->m_object_callback)
-            if (!GEnv.isDedicatedServer)
-                Level().client_spawn_manager().add(delayed_object.m_object_id, m_object->ID(), callback);
-#ifdef DEBUG
-            else
-            {
-                if (spawn_callback && spawn_callback->m_object_callback)
-                {
-                    VERIFY(spawn_callback->m_object_callback == callback);
-                }
-            }
-#endif // DEBUG
+            Level().client_spawn_manager().add(delayed_object.m_object_id, m_object->ID(), callback);
     }
 }
 

@@ -32,9 +32,6 @@ void CRenderDevice::Create()
     fFOV = 90.f;
     fASPECT = 1.f;
 
-    if (GEnv.isDedicatedServer)
-        psDeviceMode.WindowStyle = rsWindowed;
-
     UpdateWindowProps();
     GEnv.Render->Create(m_sdlWnd, dwWidth, dwHeight, fWidth_2, fHeight_2);
 

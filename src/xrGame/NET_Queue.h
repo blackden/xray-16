@@ -3,7 +3,6 @@
 #include "xrCommon/xr_deque.h"
 
 extern BOOL g_bCheckTime;
-extern int g_dwEventDelay;
 
 class NET_Event
 {
@@ -30,7 +29,6 @@ public:
         case M_EVENT:
         {
             P.r_u32(timestamp);
-            timestamp += u32(g_dwEventDelay);
             P.r_u16(type);
             P.r_u16(destination);
         }
@@ -38,10 +36,13 @@ public:
         case M_MOVE_PLAYERS:
         case M_STATISTIC_UPDATE:
         case M_FILE_TRANSFER:
-        case M_GAMEMESSAGE: {
+        case M_GAMEMESSAGE:
+        {
         }
         break;
-        default: { VERIFY(0);
+        default:
+        {
+            VERIFY(0);
         }
         break;
         }
@@ -72,7 +73,10 @@ public:
     }
 };
 
-IC bool operator<(const NET_Event& A, const NET_Event& B) { return A.timestamp < B.timestamp; }
+IC bool operator<(const NET_Event& A, const NET_Event& B)
+{
+    return A.timestamp < B.timestamp;
+}
 class NET_Queue_Event
 {
 public:

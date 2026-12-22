@@ -26,8 +26,6 @@
 #include <utime.h>
 #include <ctime>
 
-#define _LINUX // for GameSpy
-
 #define MAX_PATH PATH_MAX + 1
 
 #define WINAPI

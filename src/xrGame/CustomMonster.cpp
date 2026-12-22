@@ -116,11 +116,9 @@ CCustomMonster::~CCustomMonster()
 
 #ifdef DEBUG
     Msg("dumping client spawn manager stuff for object with id %d", ID());
-    if (!GEnv.isDedicatedServer)
-        Level().client_spawn_manager().dump(ID());
+    Level().client_spawn_manager().dump(ID());
 #endif // DEBUG
-    if (!GEnv.isDedicatedServer)
-        Level().client_spawn_manager().clear(ID());
+    Level().client_spawn_manager().clear(ID());
 }
 
 void CCustomMonster::Load(LPCSTR section)
@@ -333,7 +331,7 @@ void CCustomMonster::shedule_Update(u32 DT)
         if (false && g_mt_config.test(mtAiVision))
 #ifndef DEBUG
             Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(this, &CCustomMonster::Exec_Visibility));
-#else // DEBUG
+#else  // DEBUG
         {
             if (!psAI_Flags.test(aiStalker) || !!smart_cast<CActor*>(Level().CurrentEntity()))
                 Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(this, &CCustomMonster::Exec_Visibility));
@@ -424,7 +422,10 @@ void CCustomMonster::net_update::lerp(CCustomMonster::net_update& A, CCustomMons
     fHealth = A.fHealth * (1.f - f) + B.fHealth * f;
 }
 
-void CCustomMonster::update_sound_player() { sound().update(client_update_fdelta()); }
+void CCustomMonster::update_sound_player()
+{
+    sound().update(client_update_fdelta());
+}
 void CCustomMonster::UpdateCL()
 {
     START_PROFILE("CustomMonster/client_update")
@@ -623,8 +624,9 @@ void CCustomMonster::update_range_fov(float& new_range, float& new_fov, float st
     // 300=standart, 50=super-fog
 
     new_fov = start_fov;
-    new_range = start_range * (std::min(m_far_plane_factor * current_far_plane, standard_far_plane) / standard_far_plane) *
-        (1.f / (1.f + m_fog_density_factor * current_fog_density));
+    new_range = start_range *
+                (std::min(m_far_plane_factor * current_far_plane, standard_far_plane) / standard_far_plane) *
+                (1.f / (1.f + m_fog_density_factor * current_fog_density));
 }
 
 void CCustomMonster::eye_pp_s1()
@@ -634,10 +636,11 @@ void CCustomMonster::eye_pp_s1()
     {
 #ifndef USE_STALKER_VISION_FOR_MONSTERS
         update_range_fov(new_range, new_fov,
-            human_being() ? memory().visual().current_state().m_max_view_distance * eye_range : eye_range, eye_fov);
+                         human_being() ? memory().visual().current_state().m_max_view_distance * eye_range : eye_range,
+                         eye_fov);
 #else
-        update_range_fov(
-            new_range, new_fov, memory().visual().current_state().m_max_view_distance * eye_range, eye_fov);
+        update_range_fov(new_range, new_fov, memory().visual().current_state().m_max_view_distance * eye_range,
+                         eye_fov);
 #endif
     }
     // Standart visibility
@@ -675,7 +678,9 @@ void CCustomMonster::Exec_Visibility()
         eye_pp_s0();
         eye_pp_s1();
         break;
-    case 1: eye_pp_s2(); break;
+    case 1:
+        eye_pp_s2();
+        break;
     }
     ++eye_pp_stage;
     Level().AIStats.Vis.End();
@@ -685,8 +690,8 @@ void CCustomMonster::UpdateCamera()
 {
     float new_range = eye_range, new_fov = eye_fov;
     if (g_Alive())
-        update_range_fov(
-            new_range, new_fov, memory().visual().current_state().m_max_view_distance * eye_range, eye_fov);
+        update_range_fov(new_range, new_fov, memory().visual().current_state().m_max_view_distance * eye_range,
+                         eye_fov);
     g_pGameLevel->Cameras().Update(eye_matrix.c, eye_matrix.k, eye_matrix.j, new_fov, .75f, new_range, 0);
 }
 
@@ -800,7 +805,10 @@ void CCustomMonster::Hit(SHit* pHDS)
         inherited::Hit(pHDS);
 }
 
-void CCustomMonster::OnEvent(NET_Packet& P, u16 type) { inherited::OnEvent(P, type); }
+void CCustomMonster::OnEvent(NET_Packet& P, u16 type)
+{
+    inherited::OnEvent(P, type);
+}
 void CCustomMonster::net_Destroy()
 {
     inherited::net_Destroy();
@@ -820,7 +828,10 @@ void CCustomMonster::net_Destroy()
     SetActorVisibility(ID(), 0.0f);
 }
 
-bool CCustomMonster::UsedAI_Locations() { return (true); }
+bool CCustomMonster::UsedAI_Locations()
+{
+    return (true);
+}
 void CCustomMonster::PitchCorrection()
 {
     CLevelGraph::SContour contour;
@@ -896,8 +907,8 @@ void CCustomMonster::load_killer_clsids(LPCSTR section)
 
 bool CCustomMonster::is_special_killer(IGameObject* obj)
 {
-    return (
-        obj && (std::find(m_killer_clsids.begin(), m_killer_clsids.end(), obj->GetClassId()) != m_killer_clsids.end()));
+    return (obj &&
+            (std::find(m_killer_clsids.begin(), m_killer_clsids.end(), obj->GetClassId()) != m_killer_clsids.end()));
 }
 
 float CCustomMonster::feel_vision_mtl_transp(IGameObject* O, u32 element)
@@ -906,7 +917,7 @@ float CCustomMonster::feel_vision_mtl_transp(IGameObject* O, u32 element)
 }
 
 void CCustomMonster::feel_sound_new(IGameObject* who, int type, const CSound_UserDataPtr& user_data,
-    const Fvector& position, float power)
+                                    const Fvector& position, float power)
 {
     // Lain: added
     if (!g_Alive())
@@ -950,15 +961,27 @@ float CCustomMonster::evaluate(const CDangerManager* manager, const CDangerObjec
     return (memory().danger().evaluate(object));
 }
 
-CMovementManager* CCustomMonster::create_movement_manager() { return (xr_new<CMovementManager>(this)); }
+CMovementManager* CCustomMonster::create_movement_manager()
+{
+    return (xr_new<CMovementManager>(this));
+}
 CSound_UserDataVisitor* CCustomMonster::create_sound_visitor()
 {
     return (m_sound_user_data_visitor = xr_new<CSound_UserDataVisitor>());
 }
 
-CMemoryManager* CCustomMonster::create_memory_manager() { return (xr_new<CMemoryManager>(this, create_sound_visitor())); }
-const SRotation CCustomMonster::Orientation() const { return (movement().m_body.current); };
-const MonsterSpace::SBoneRotation& CCustomMonster::head_orientation() const { return (movement().m_body); }
+CMemoryManager* CCustomMonster::create_memory_manager()
+{
+    return (xr_new<CMemoryManager>(this, create_sound_visitor()));
+}
+const SRotation CCustomMonster::Orientation() const
+{
+    return (movement().m_body.current);
+};
+const MonsterSpace::SBoneRotation& CCustomMonster::head_orientation() const
+{
+    return (movement().m_body);
+}
 IFactoryObject* CCustomMonster::_construct()
 {
     m_memory_manager = create_memory_manager();
@@ -995,9 +1018,15 @@ void CCustomMonster::on_restrictions_change()
     movement().on_restrictions_change();
 }
 
-LPCSTR CCustomMonster::visual_name(CSE_Abstract* server_entity) { return (inherited::visual_name(server_entity)); }
+LPCSTR CCustomMonster::visual_name(CSE_Abstract* server_entity)
+{
+    return (inherited::visual_name(server_entity));
+}
 void CCustomMonster::on_enemy_change(const CEntityAlive* enemy) {}
-CVisualMemoryManager* CCustomMonster::visual_memory() const { return (&memory().visual()); }
+CVisualMemoryManager* CCustomMonster::visual_memory() const
+{
+    return (&memory().visual());
+}
 void CCustomMonster::save(NET_Packet& packet)
 {
     inherited::save(packet);
@@ -1026,7 +1055,7 @@ bool CCustomMonster::update_critical_wounded(const u16& bone_id, const float& po
     m_critical_wound_accumulator += power - m_critical_wound_decrease_quant * time_delta;
     clamp(m_critical_wound_accumulator, 0.f, m_critical_wound_threshold);
 
-#if 0 // def _DEBUG
+#if 0  // def _DEBUG
 	Msg								(
 		"%6d [%s] update_critical_wounded: %f[%f] (%f,%f) [%f]",
 		Device.dwTimeGlobal,
@@ -1078,8 +1107,8 @@ void CCustomMonster::OnRender()
         xr_vector<u32>::const_iterator i = path.begin();
         xr_vector<u32>::const_iterator const e = path.end();
         for (; i != e; ++i)
-            Level().debug_renderer().draw_aabb(
-                ai().level_graph().vertex_position(*i), radius, radius, radius, color_xrgb(255, 22, 255));
+            Level().debug_renderer().draw_aabb(ai().level_graph().vertex_position(*i), radius, radius, radius,
+                                               color_xrgb(255, 22, 255));
     }
 
     for (int i = 0; i < 1; ++i)
@@ -1163,8 +1192,8 @@ void CCustomMonster::OnRender()
         float new_range = eye_range, new_fov = eye_fov;
 
         if (g_Alive())
-            update_range_fov(
-                new_range, new_fov, memory().visual().current_state().m_max_view_distance * eye_range, eye_fov);
+            update_range_fov(new_range, new_fov, memory().visual().current_state().m_max_view_distance * eye_range,
+                             eye_fov);
 
         dbg_draw_frustum(new_fov, new_range, 1, eye_matrix.c, eye_matrix.k, eye_matrix.j);
     }
@@ -1250,8 +1279,8 @@ void CCustomMonster::OnRender()
         Level().debug_renderer().draw_line(Fidentity, traj_end, traj_end - z_normal, color_xrgb(128, 255, 128));
 
         for (u32 i = 0; i < sizeof(z_offs) / sizeof(z_offs[0]); ++i)
-            Level().debug_renderer().draw_line(
-                Fidentity, traj_start + z_offs[i], traj_end + z_offs[i], color_xrgb(255, 255, 128));
+            Level().debug_renderer().draw_line(Fidentity, traj_start + z_offs[i], traj_end + z_offs[i],
+                                               color_xrgb(255, 255, 128));
 
         Fvector const hor_start = pick.center - pick.x_axis * pick.sizes.x * 0.5f * inv_x;
         Fvector const hor_end = pick.center + pick.x_axis * pick.sizes.x * 0.5f * inv_x;
@@ -1268,8 +1297,8 @@ void CCustomMonster::OnRender()
         Level().debug_renderer().draw_line(Fidentity, hor_end, hor_end - x_normal, color_xrgb(128, 255, 128));
 
         for (u32 i = 0; i < sizeof(x_offs) / sizeof(x_offs[0]); ++i)
-            Level().debug_renderer().draw_line(
-                Fidentity, hor_start + x_offs[i], hor_end + x_offs[i], color_xrgb(255, 255, 128));
+            Level().debug_renderer().draw_line(Fidentity, hor_start + x_offs[i], hor_end + x_offs[i],
+                                               color_xrgb(255, 255, 128));
 
         Fvector const ver_start = pick.center - pick.y_axis * pick.sizes.y * 0.5f * inv_y;
         Fvector const ver_end = pick.center + pick.y_axis * pick.sizes.y * 0.5f * inv_y;
@@ -1286,8 +1315,8 @@ void CCustomMonster::OnRender()
         Level().debug_renderer().draw_line(Fidentity, ver_end, ver_end - y_normal, color_xrgb(128, 255, 128));
 
         for (u32 i = 0; i < sizeof(y_offs) / sizeof(y_offs[0]); ++i)
-            Level().debug_renderer().draw_line(
-                Fidentity, ver_start + y_offs[i], ver_end + y_offs[i], color_xrgb(255, 255, 128));
+            Level().debug_renderer().draw_line(Fidentity, ver_start + y_offs[i], ver_end + y_offs[i],
+                                               color_xrgb(255, 255, 128));
 
         Level().debug_renderer().draw_line(Fidentity, traj_start, traj_end, color_xrgb(255, 0, 0));
     }
@@ -1320,7 +1349,10 @@ Fvector CCustomMonster::predict_position(const float& time_to_check) const
     return (movement().predict_position(time_to_check));
 }
 
-Fvector CCustomMonster::target_position() const { return (movement().target_position()); }
+Fvector CCustomMonster::target_position() const
+{
+    return (movement().target_position());
+}
 void CCustomMonster::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation)
 {
     bool already_initialized = animation_movement_controlled();

@@ -65,7 +65,10 @@ const CHitObject* CHitMemoryManager::hit(const CEntityAlive* object) const
     return (0);
 }
 
-void CHitMemoryManager::add(const CEntityAlive* entity_alive) { add(0, Fvector().set(0, 0, 1), entity_alive, 0); }
+void CHitMemoryManager::add(const CEntityAlive* entity_alive)
+{
+    add(0, Fvector().set(0, 0, 1), entity_alive, 0);
+}
 void CHitMemoryManager::Load(LPCSTR section) {}
 void CHitMemoryManager::reinit()
 {
@@ -103,7 +106,7 @@ void CHitMemoryManager::add(float amount, const Fvector& vLocalDir, const IGameO
     }
 
     object().callback(GameObject::eHit)(m_object->lua_game_object(), amount, vLocalDir,
-        smart_cast<const CGameObject*>(who)->lua_game_object(), element);
+                                        smart_cast<const CGameObject*>(who)->lua_game_object(), element);
 
     Fvector direction;
     m_object->XFORM().transform_dir(direction, vLocalDir);
@@ -118,7 +121,7 @@ void CHitMemoryManager::add(float amount, const Fvector& vLocalDir, const IGameO
         CHitObject hit_object;
 
         hit_object.fill(entity_alive, m_object,
-            !m_stalker ? squad_mask_type(-1) : m_stalker->agent_manager().member().mask(m_stalker));
+                        !m_stalker ? squad_mask_type(-1) : m_stalker->agent_manager().member().mask(m_stalker));
 
 #ifdef USE_FIRST_GAME_TIME
         hit_object.m_first_game_time = Level().GetGameTime();
@@ -140,8 +143,8 @@ void CHitMemoryManager::add(float amount, const Fvector& vLocalDir, const IGameO
     else
     {
         (*J).fill(entity_alive, m_object,
-            (!m_stalker ? (*J).m_squad_mask.get() :
-                          ((*J).m_squad_mask.get() | m_stalker->agent_manager().member().mask(m_stalker))));
+                  (!m_stalker ? (*J).m_squad_mask.get()
+                              : ((*J).m_squad_mask.get() | m_stalker->agent_manager().member().mask(m_stalker))));
         (*J).m_amount = _max(amount, (*J).m_amount);
     }
 }
@@ -187,11 +190,13 @@ void CHitMemoryManager::update()
     clear_delayed_objects();
 
     VERIFY(m_hits);
-    const auto it = std::remove_if(m_hits->begin(), m_hits->end(), [](const CHitObject& object)
-    {
-        VERIFY(object.m_object);
-        return !object.m_object || !!object.m_object->getDestroy() || object.m_object->H_Parent();
-    });
+    const auto it =
+        std::remove_if(m_hits->begin(), m_hits->end(),
+                       [](const CHitObject& object)
+                       {
+                           VERIFY(object.m_object);
+                           return !object.m_object || !!object.m_object->getDestroy() || object.m_object->H_Parent();
+                       });
     m_hits->erase(it, m_hits->end());
 
 #ifdef USE_SELECTED_HIT
@@ -223,10 +228,8 @@ void CHitMemoryManager::enable(const IGameObject* object, bool enable)
 
 void CHitMemoryManager::remove(const MemorySpace::CHitObject* hit_object)
 {
-    HITS::iterator I = std::find_if(m_hits->begin(), m_hits->end(), [&](const MemorySpace::CHitObject& object)
-    {
-        return hit_object == &object;
-    });
+    HITS::iterator I = std::find_if(m_hits->begin(), m_hits->end(),
+                                    [&](const MemorySpace::CHitObject& object) { return hit_object == &object; });
     if (I != m_hits->end())
         m_hits->erase(I);
 }
@@ -279,7 +282,7 @@ void CHitMemoryManager::save(NET_Packet& packet) const
         packet.w_float((*I).m_object_params.m_orientation.pitch);
         packet.w_float((*I).m_object_params.m_orientation.roll);
 #endif // USE_ORIENTATION
-        // self params
+       // self params
         packet.w_u32((*I).m_self_params.m_level_vertex_id);
         packet.w_vec3((*I).m_self_params.m_position);
 #ifdef USE_ORIENTATION
@@ -365,17 +368,7 @@ void CHitMemoryManager::load(IReader& packet)
         const CClientSpawnManager::CSpawnCallback* spawn_callback =
             Level().client_spawn_manager().callback(delayed_object.m_object_id, m_object->ID());
         if (!spawn_callback || !spawn_callback->m_object_callback)
-            if (!GEnv.isDedicatedServer)
-                Level().client_spawn_manager().add(delayed_object.m_object_id, m_object->ID(), callback);
-#ifdef DEBUG
-            else
-            {
-                if (spawn_callback && spawn_callback->m_object_callback)
-                {
-                    VERIFY(spawn_callback->m_object_callback == callback);
-                }
-            }
-#endif // DEBUG
+            Level().client_spawn_manager().add(delayed_object.m_object_id, m_object->ID(), callback);
     }
 }
 

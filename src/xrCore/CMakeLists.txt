@@ -186,7 +186,6 @@ target_sources_grouped(
     FS_internal.h
     LocatorAPI.cpp
     LocatorAPI.h
-    LocatorAPI_auth.cpp
     LocatorAPI_defs.cpp
     LocatorAPI_defs.h
     log.cpp

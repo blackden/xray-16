@@ -161,8 +161,8 @@ void CRenderDevice::UpdateWindowProps()
 
     ImGuiIO& io = ImGui::GetIO();
 
-    io.DisplaySize = { static_cast<float>(psDeviceMode.Width), static_cast<float>(psDeviceMode.Height) };
-    io.DisplayFramebufferScale = ImVec2{ float(dwWidth / m_rcWindowClient.w), float(dwHeight / m_rcWindowClient.h) };
+    io.DisplaySize = {static_cast<float>(psDeviceMode.Width), static_cast<float>(psDeviceMode.Height)};
+    io.DisplayFramebufferScale = ImVec2{float(dwWidth / m_rcWindowClient.w), float(dwHeight / m_rcWindowClient.h)};
 }
 
 void CRenderDevice::UpdateWindowRects()
@@ -184,14 +184,7 @@ void CRenderDevice::UpdateWindowRects()
 
 void CRenderDevice::SelectResolution(const bool windowed)
 {
-    // Dedicated server hardcoded resolution
-    // XXX: to be removed
-    if (GEnv.isDedicatedServer)
-    {
-        psDeviceMode.Width = 640;
-        psDeviceMode.Height = 480;
-    }
-    else if (psDeviceMode.Width == 0 && psDeviceMode.Height == 0 && psDeviceMode.RefreshRate == 0)
+    if (psDeviceMode.Width == 0 && psDeviceMode.Height == 0 && psDeviceMode.RefreshRate == 0)
     {
         SDL_DisplayMode current;
         SDL_GetCurrentDisplayMode(psDeviceMode.Monitor, &current);
@@ -206,20 +199,12 @@ void CRenderDevice::SelectResolution(const bool windowed)
 
         auto modes = vid_mode_token[psDeviceMode.Monitor];
         const auto it = std::find_if(modes.begin(), modes.end(), [&buf](const xr_token& token)
-        {
-            return token.name && xr_strcmp(token.name, buf) == 0;
-        });
+                                     { return token.name && xr_strcmp(token.name, buf) == 0; });
 
         if (it == modes.end()) // not found
         {
-            SDL_DisplayMode current =
-            {
-                SDL_PIXELFORMAT_UNKNOWN,
-                (int)psDeviceMode.Width,
-                (int)psDeviceMode.Height,
-                (int)psDeviceMode.RefreshRate,
-                nullptr
-            };
+            SDL_DisplayMode current = {SDL_PIXELFORMAT_UNKNOWN, (int)psDeviceMode.Width, (int)psDeviceMode.Height,
+                                       (int)psDeviceMode.RefreshRate, nullptr};
 
             SDL_DisplayMode closest; // try closest or fallback to desktop mode
             if (!SDL_GetClosestDisplayMode(psDeviceMode.Monitor, &current, &closest))

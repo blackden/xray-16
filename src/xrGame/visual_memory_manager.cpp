@@ -293,17 +293,17 @@ float CVisualMemoryManager::object_visible_distance(const CGameObject* game_obje
 
 float CVisualMemoryManager::object_luminocity(const CGameObject* game_object) const
 {
-    if (!smart_cast<CEntityAlive const*>(game_object)) //Alundaio
+    if (!smart_cast<CEntityAlive const*>(game_object)) // Alundaio
         return (1.f);
     float luminocity = const_cast<CGameObject*>(game_object)->ROS()->get_luminocity();
     float power = log(luminocity > .001f ? luminocity : .001f) * current_state().m_luminocity_factor;
     return (exp(power));
 }
 
-float CVisualMemoryManager::get_object_velocity(
-    const CGameObject* game_object, const CNotYetVisibleObject& not_yet_visible_object) const
+float CVisualMemoryManager::get_object_velocity(const CGameObject* game_object,
+                                                const CNotYetVisibleObject& not_yet_visible_object) const
 {
-    //Alundaio: no need to check velocity on anything but stalkers, mutants and actor
+    // Alundaio: no need to check velocity on anything but stalkers, mutants and actor
     if (!smart_cast<CEntityAlive const*>(game_object))
         return (0.f);
     //-Alundaio
@@ -318,23 +318,26 @@ float CVisualMemoryManager::get_object_velocity(
     return (pos1.vPosition.distance_to(pos0.vPosition) / (float(pos1.dwTime) / 1000.f - float(pos0.dwTime) / 1000.f));
 }
 
-float CVisualMemoryManager::get_visible_value(const CGameObject* game_object,
-    float distance, float object_distance, float time_delta, float object_velocity, float luminocity) const
+float CVisualMemoryManager::get_visible_value(const CGameObject* game_object, float distance, float object_distance,
+                                              float time_delta, float object_velocity, float luminocity) const
 {
     float always_visible_distance = current_state().m_always_visible_distance;
 
     if (distance <= always_visible_distance + EPS_L)
         return (current_state().m_visibility_threshold);
 
-    //Alundaio: hijack not_yet_visible_object to lua
+    // Alundaio: hijack not_yet_visible_object to lua
     luabind::functor<float> funct;
     if (GEnv.ScriptEngine->functor("visual_memory_manager.get_visible_value", funct))
-        return (funct(m_object ? m_object->lua_game_object() : nullptr, game_object ? game_object->lua_game_object() : nullptr, time_delta, current_state().m_time_quant, luminocity, current_state().m_velocity_factor, object_velocity, distance, object_distance, always_visible_distance));
+        return (funct(m_object ? m_object->lua_game_object() : nullptr,
+                      game_object ? game_object->lua_game_object() : nullptr, time_delta, current_state().m_time_quant,
+                      luminocity, current_state().m_velocity_factor, object_velocity, distance, object_distance,
+                      always_visible_distance));
     //-Alundaio
 
     return (time_delta / current_state().m_time_quant * luminocity *
-        (1.f + current_state().m_velocity_factor * object_velocity) * (distance - object_distance) /
-        (distance - always_visible_distance));
+            (1.f + current_state().m_velocity_factor * object_velocity) * (distance - object_distance) /
+            (distance - always_visible_distance));
 }
 
 CNotYetVisibleObject* CVisualMemoryManager::not_yet_visible_object(const CGameObject* game_object)
@@ -402,8 +405,9 @@ bool CVisualMemoryManager::visible(const CGameObject* game_object, float time_de
         CNotYetVisibleObject new_object;
         new_object.m_object = game_object;
         new_object.m_prev_time = 0;
-        new_object.m_value = get_visible_value(game_object, distance, object_distance, time_delta,
-            get_object_velocity(game_object, new_object), object_luminocity(game_object));
+        new_object.m_value =
+            get_visible_value(game_object, distance, object_distance, time_delta,
+                              get_object_velocity(game_object, new_object), object_luminocity(game_object));
         clamp(new_object.m_value, 0.f, current_state().m_visibility_threshold + EPS_L);
         new_object.m_update_time = Device.dwTimeGlobal;
         new_object.m_prev_time = get_prev_time(game_object);
@@ -413,7 +417,7 @@ bool CVisualMemoryManager::visible(const CGameObject* game_object, float time_de
 
     object->m_update_time = Device.dwTimeGlobal;
     object->m_value += get_visible_value(game_object, distance, object_distance, time_delta,
-        get_object_velocity(game_object, *object), object_luminocity(game_object));
+                                         get_object_velocity(game_object, *object), object_luminocity(game_object));
     clamp(object->m_value, 0.f, current_state().m_visibility_threshold + EPS_L);
     object->m_prev_time = get_prev_time(game_object);
 
@@ -434,7 +438,7 @@ bool CVisualMemoryManager::should_ignore_object(IGameObject const* object) const
     }
 #endif
 
-        if (CBaseMonster const* const monster = smart_cast<CBaseMonster const*>(object))
+    if (CBaseMonster const* const monster = smart_cast<CBaseMonster const*>(object))
     {
         if (!monster->can_be_seen())
         {
@@ -558,8 +562,8 @@ bool CVisualMemoryManager::visible(u32 _level_vertex_id, float yaw, float eye_fo
     float y, p;
     direction.getHP(y, p);
     if (angle_difference(yaw, y) <= eye_fov * PI / 180.f / 2.f)
-        return (ai().level_graph().check_vertex_in_direction(
-            m_object->ai_location().level_vertex_id(), m_object->Position(), _level_vertex_id));
+        return (ai().level_graph().check_vertex_in_direction(m_object->ai_location().level_vertex_id(),
+                                                             m_object->Position(), _level_vertex_id));
     else
         return (false);
 }
@@ -610,10 +614,9 @@ struct CVisibleObjectPredicateEx
 
 void CVisualMemoryManager::remove(const MemorySpace::CVisibleObject* visible_object)
 {
-    VISIBLES::iterator I = std::find_if(m_objects->begin(), m_objects->end(), [&](const MemorySpace::CVisibleObject& object)
-    {
-        return visible_object == &object;
-    });
+    VISIBLES::iterator I =
+        std::find_if(m_objects->begin(), m_objects->end(),
+                     [&](const MemorySpace::CVisibleObject& object) { return visible_object == &object; });
     if (I != m_objects->end())
         m_objects->erase(I);
 }
@@ -627,8 +630,8 @@ void CVisualMemoryManager::remove_links(IGameObject* object)
             m_objects->erase(I);
     }
     {
-        NOT_YET_VISIBLES::iterator I = std::find_if(
-            m_not_yet_visible_objects.begin(), m_not_yet_visible_objects.end(), CVisibleObjectPredicateEx(object));
+        NOT_YET_VISIBLES::iterator I = std::find_if(m_not_yet_visible_objects.begin(), m_not_yet_visible_objects.end(),
+                                                    CVisibleObjectPredicateEx(object));
         if (I != m_not_yet_visible_objects.end())
             m_not_yet_visible_objects.erase(I);
     }
@@ -707,15 +710,15 @@ void CVisualMemoryManager::update(float time_delta)
     START_PROFILE("Memory Manager/visuals/update/removing_offline")
     // verifying if object is online
     {
-        m_objects->erase(
-            std::remove_if(m_objects->begin(), m_objects->end(), SRemoveOfflinePredicate()), m_objects->end());
+        m_objects->erase(std::remove_if(m_objects->begin(), m_objects->end(), SRemoveOfflinePredicate()),
+                         m_objects->end());
     }
 
     // verifying if object is online
     {
         m_not_yet_visible_objects.erase(std::remove_if(m_not_yet_visible_objects.begin(),
-                                            m_not_yet_visible_objects.end(), SRemoveOfflinePredicate()),
-            m_not_yet_visible_objects.end());
+                                                       m_not_yet_visible_objects.end(), SRemoveOfflinePredicate()),
+                                        m_not_yet_visible_objects.end());
     }
     STOP_PROFILE
 
@@ -732,8 +735,9 @@ void CVisualMemoryManager::update(float time_delta)
     {
         if (m_object->is_relation_enemy(Actor()))
         {
-            xr_vector<CNotYetVisibleObject>::iterator I = std::find_if(m_not_yet_visible_objects.begin(),
-                m_not_yet_visible_objects.end(), CNotYetVisibleObjectPredicate(Actor()));
+            xr_vector<CNotYetVisibleObject>::iterator I =
+                std::find_if(m_not_yet_visible_objects.begin(), m_not_yet_visible_objects.end(),
+                             CNotYetVisibleObjectPredicate(Actor()));
             if (I != m_not_yet_visible_objects.end())
             {
                 SetActorVisibility(m_object->ID(), clampr((*I).m_value / visibility_threshold(), 0.f, 1.f));
@@ -748,8 +752,8 @@ void CVisualMemoryManager::update(float time_delta)
     STOP_PROFILE
 }
 
-static inline bool is_object_valuable_to_save(
-    CCustomMonster const* const self, MemorySpace::CVisibleObject const& object)
+static inline bool is_object_valuable_to_save(CCustomMonster const* const self,
+                                              MemorySpace::CVisibleObject const& object)
 {
     CEntityAlive const* const entity_alive = smart_cast<CEntityAlive const*>(object.m_object);
     if (!entity_alive)
@@ -886,17 +890,7 @@ void CVisualMemoryManager::load(IReader& packet)
         const CClientSpawnManager::CSpawnCallback* spawn_callback =
             Level().client_spawn_manager().callback(delayed_object.m_object_id, m_object->ID());
         if (!spawn_callback || !spawn_callback->m_object_callback)
-            if (!GEnv.isDedicatedServer)
-                Level().client_spawn_manager().add(delayed_object.m_object_id, m_object->ID(), callback);
-#ifdef DEBUG
-            else
-            {
-                if (spawn_callback && spawn_callback->m_object_callback)
-                {
-                    VERIFY(spawn_callback->m_object_callback == callback);
-                }
-            }
-#endif // DEBUG
+            Level().client_spawn_manager().add(delayed_object.m_object_id, m_object->ID(), callback);
     }
 }
 

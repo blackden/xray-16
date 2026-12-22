@@ -3,7 +3,7 @@
 #include "Common/LevelStructure.hpp"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
-#include "utils/xrLC_Light/R_light.h"
+#include "R_light.h"
 #include "Light_DB.h"
 
 namespace xray::render::RENDER_NAMESPACE
@@ -17,7 +17,7 @@ void CLight_DB::Load(IReader* fs)
         // Light itself
         sun = nullptr;
 
-		const size_t size = F->length();
+        const size_t size = F->length();
         const size_t element = sizeof(Flight) + 4;
         const size_t count = (size / element);
         VERIFY((count * element) == size);
@@ -53,7 +53,7 @@ void CLight_DB::Load(IReader* fs)
             {
                 Fvector tmp_D, tmp_R;
                 tmp_D.set(0, 0, -1); // forward
-                tmp_R.set(1, 0, 0); // right
+                tmp_R.set(1, 0, 0);  // right
 
                 // point
                 L->set_type(IRender_Light::POINT);
@@ -104,7 +104,7 @@ void CLight_DB::LoadHemi()
                     {
                         Fvector tmp_D, tmp_R;
                         tmp_D.set(0, 0, -1); // forward
-                        tmp_R.set(1, 0, 0); // right
+                        tmp_R.set(1, 0, 0);  // right
 
                         light* L = Create();
                         L->flags.bStatic = true;
@@ -115,8 +115,8 @@ void CLight_DB::LoadHemi()
                         L->set_color(Ldata.diffuse.x, Ldata.diffuse.y, Ldata.diffuse.z);
                         L->set_active(true);
                         L->spatial.type = STYPE_LIGHTSOURCEHEMI;
-                        L->set_attenuation_params(
-                            Ldata.attenuation0, Ldata.attenuation1, Ldata.attenuation2, Ldata.falloff);
+                        L->set_attenuation_params(Ldata.attenuation0, Ldata.attenuation1, Ldata.attenuation2,
+                                                  Ldata.falloff);
 
                         v_hemi.push_back(L);
                     }
@@ -218,7 +218,8 @@ void CLight_DB::Update()
 
         sun->set_rotation(dir, _sun->right);
         sun->set_position(pos);
-        sun->set_color(E.sun_color.x * ps_r2_sun_lumscale, E.sun_color.y * ps_r2_sun_lumscale, E.sun_color.z * ps_r2_sun_lumscale);
+        sun->set_color(E.sun_color.x * ps_r2_sun_lumscale, E.sun_color.y * ps_r2_sun_lumscale,
+                       E.sun_color.z * ps_r2_sun_lumscale);
         sun->set_range(600.f);
     }
     // Clear selection

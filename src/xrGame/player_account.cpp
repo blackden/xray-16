@@ -1,38 +1,16 @@
 #include "StdAfx.h"
 #include "player_account.h"
-#include "MainMenu.h"
-#include "login_manager.h"
-#include "profile_store.h"
 
-using namespace gamespy_profile;
-
-player_account::player_account() : m_player_name(""), m_clan_name(""), m_clan_leader(false), m_online_account(false) {}
+player_account::player_account()
+    : m_player_name(""), m_clan_name(""), m_profile_id(0), m_clan_leader(false), m_online_account(false)
+{
+}
 
 void player_account::load_account()
 {
-    const auto tmp_lmngr = MainMenu()->GetLoginMngr();
-    VERIFY(tmp_lmngr);
-    const auto tmp_store = MainMenu()->GetProfileStore();
-    VERIFY(tmp_store);
-    const auto tmp_curr_prof = tmp_lmngr->get_current_profile();
-
-    if (!tmp_curr_prof)
-    {
-        Msg("* WARNING: player not logged in");
-    }
-
-    if (tmp_curr_prof)
-    {
-        m_player_name = tmp_curr_prof->m_unique_nick;
-        m_online_account = tmp_curr_prof->online();
-        m_profile_id = static_cast<u32>(tmp_curr_prof->profile_id());
-    }
-    else
-    {
-        m_player_name = "";
-        m_online_account = false;
-        m_profile_id = 0;
-    }
+    m_player_name = "";
+    m_online_account = false;
+    m_profile_id = 0;
     m_clan_name = "";
     m_clan_leader = false;
 }

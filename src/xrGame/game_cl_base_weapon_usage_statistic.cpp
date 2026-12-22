@@ -9,7 +9,6 @@
 #include "xrServer.h"
 #include "game_cl_base_weapon_usage_statistic.h"
 #include "Include/xrRender/Kinematics.h"
-#include "game_cl_mp.h"
 #include "Common/Noncopyable.hpp"
 
 class statistic_sync_quard : private Noncopyable
@@ -22,7 +21,9 @@ public:
 };
 
 BulletData::BulletData(shared_str FName, shared_str WName, SBullet* pBullet)
-    : FirerName(FName), WeaponName(WName), Bullet(*pBullet) {}
+    : FirerName(FName), WeaponName(WName), Bullet(*pBullet)
+{
+}
 
 u32 const HitData::net_packet_size = (3 * 2 * sizeof(float) + 1 + 2 + 1 + 1);
 void HitData::net_save(NET_Packet* P, victims_table const& vt, bone_table const& bt)
@@ -49,7 +50,7 @@ void HitData::net_load(NET_Packet* P, victims_table const& vt, bone_table const&
 
 Weapon_Statistic::Weapon_Statistic(pcstr name) : WName(name) {}
 
-Weapon_Statistic::~Weapon_Statistic(){};
+Weapon_Statistic::~Weapon_Statistic() {};
 
 u32 const Weapon_Statistic::net_packet_size = 5 * sizeof(u32);
 void Weapon_Statistic::net_save(NET_Packet* P, victims_table const& vt, bone_table const& bt)
@@ -64,7 +65,7 @@ void Weapon_Statistic::net_save(NET_Packet* P, victims_table const& vt, bone_tab
         CompleteFilter& operator=(CompleteFilter& copy) { return *this; }; // C4512
     public:
         CompleteFilter(u32& hits_count_result, NET_Packet* P, victims_table const& vt, bone_table const& bt)
-            : complete_hits_count(hits_count_result), packet_to_write(P), vtable(vt), btable(bt){};
+            : complete_hits_count(hits_count_result), packet_to_write(P), vtable(vt), btable(bt) {};
         bool operator()(HitData& hit)
         {
             if (hit.Completed)
@@ -179,6 +180,7 @@ class bone_id_searcher
 {
     s16 const& id;
     bone_id_searcher& operator=(bone_id_searcher& copy) { return *this; };
+
 public:
     bone_id_searcher(s16 const& id_to_search) : id(id_to_search) {}
     bool operator()(bone_table::bone_table_t::value_type const& item)
@@ -203,6 +205,7 @@ bool bone_table::add_bone(shared_str const& bone_name, s16 bone_id)
     {
         shared_str const& name;
         bone_name_searcher& operator=(bone_name_searcher& copy) { return *this; };
+
     public:
         bone_name_searcher(shared_str const& name_to_search) : name(name_to_search) {}
         bool operator()(bone_table::bone_table_t::value_type const& item)
@@ -246,8 +249,7 @@ void bone_table::net_load(NET_Packet* P)
     }
 }
 
-Player_Statistic::Player_Statistic(LPCSTR Name)
-    : last_alive_update_time(0), m_dwCurMoneyRoundDelta(0)
+Player_Statistic::Player_Statistic(LPCSTR Name) : last_alive_update_time(0), m_dwCurMoneyRoundDelta(0)
 {
     PName = Name;
     PID = 0;
@@ -262,7 +264,10 @@ Player_Statistic::Player_Statistic(LPCSTR Name)
     ZeroMemory(m_dwSpecialKills, sizeof(m_dwSpecialKills));
 }
 
-Player_Statistic::~Player_Statistic() { aWeaponStats.clear(); };
+Player_Statistic::~Player_Statistic()
+{
+    aWeaponStats.clear();
+};
 u32 Player_Statistic::create_victims_table(victims_table& victims_table)
 {
     u32 result_size = victims_table::header_count_size;
@@ -377,7 +382,10 @@ void WeaponUsageStatistic::Clear()
     mFileName[0] = 0;
 };
 
-WeaponUsageStatistic::~WeaponUsageStatistic() { m_dwLastRequestSenderID = 0; };
+WeaponUsageStatistic::~WeaponUsageStatistic()
+{
+    m_dwLastRequestSenderID = 0;
+};
 bool WeaponUsageStatistic::GetPlayer(LPCSTR PlayerName, PLAYERS_STATS_it& pPlayerI)
 {
     statistic_sync_quard syncg(m_mutex);
@@ -773,8 +781,8 @@ void WeaponUsageStatistic::OnPlayerAddMoney(game_PlayerState* ps, s32 MoneyAmoun
     PlayerStat.m_dwCurMoneyRoundDelta += MoneyAmount;
 };
 
-void WeaponUsageStatistic::OnPlayerKillPlayer(
-    game_PlayerState* ps, KILL_TYPE KillType, SPECIAL_KILL_TYPE SpecialKillType)
+void WeaponUsageStatistic::OnPlayerKillPlayer(game_PlayerState* ps, KILL_TYPE KillType,
+                                              SPECIAL_KILL_TYPE SpecialKillType)
 {
     if (!CollectData())
         return;
@@ -786,10 +794,18 @@ void WeaponUsageStatistic::OnPlayerKillPlayer(
     //.	m_dwSpecialKills[0];//headshot, backstab, knifekill
     switch (SpecialKillType)
     {
-    case SKT_HEADSHOT: PlayerStat.m_dwSpecialKills[0]++; break;
-    case SKT_BACKSTAB: PlayerStat.m_dwSpecialKills[1]++; break;
-    case SKT_KNIFEKILL: PlayerStat.m_dwSpecialKills[2]++; break;
-    case SKT_EYESHOT: PlayerStat.m_dwSpecialKills[3]++; break;
+    case SKT_HEADSHOT:
+        PlayerStat.m_dwSpecialKills[0]++;
+        break;
+    case SKT_BACKSTAB:
+        PlayerStat.m_dwSpecialKills[1]++;
+        break;
+    case SKT_KNIFEKILL:
+        PlayerStat.m_dwSpecialKills[2]++;
+        break;
+    case SKT_EYESHOT:
+        PlayerStat.m_dwSpecialKills[3]++;
+        break;
     };
 }
 
@@ -869,8 +885,7 @@ void WeaponUsageStatistic::OnBleedKill(game_PlayerState* killer_ps, game_PlayerS
 
 u8 WeaponUsageStatistic::ConvertToTeamIndex(s16 team)
 {
-    game_cl_mp* cl_game = static_cast<game_cl_mp*>(&Game());
-    s16 team_index = cl_game->ModifyTeam(team);
+    s16 team_index = team;
     if (Game().Type() == eGameIDTeamDeathmatch)
     {
         if (team_index == -1)
@@ -914,6 +929,7 @@ void WeaponUsageStatistic::SVUpdateAliveTimes()
     {
         WeaponUsageStatistic& owner;
         alive_time_updator& operator=(alive_time_updator& copy) { return *this; };
+
     public:
         alive_time_updator(WeaponUsageStatistic& stats_owner) : owner(stats_owner) {}
         void operator()(IClient* client)

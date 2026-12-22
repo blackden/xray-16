@@ -13,10 +13,8 @@
 #include "client_spawn_manager.h"
 #include "seniority_hierarchy_holder.h"
 #include "UIGameCustom.h"
-#include "file_transfer.h"
 #include "ui/UIGameTutorial.h"
 #include "ui/UIPdaWnd.h"
-#include "xrNetServer/NET_AuthCheck.h"
 #include "xrNetServer/NET_Messages.h"
 
 #include "xrPhysics/PhysicsCommon.h"
@@ -75,14 +73,12 @@ void CLevel::remove_objects()
     ph_commander().clear();
     ph_commander_scripts().clear();
 
-    if (!GEnv.isDedicatedServer)
-        space_restriction_manager().clear();
+    space_restriction_manager().clear();
 
     psDeviceFlags.set(rsDisableObjectsAsCrows, b_stored);
     g_b_ClearGameCaptions = true;
 
-    if (!GEnv.isDedicatedServer)
-        GEnv.ScriptEngine->collect_all_garbage();
+    GEnv.ScriptEngine->collect_all_garbage();
 
     stalker_animation_data_storage().clear();
 
@@ -92,15 +88,11 @@ void CLevel::remove_objects()
     GEnv.Render->clear_static_wallmarks();
 
 #ifdef DEBUG
-    if (!GEnv.isDedicatedServer)
-        if (!client_spawn_manager().registry().empty())
-            client_spawn_manager().dump();
+    if (!client_spawn_manager().registry().empty())
+        client_spawn_manager().dump();
 #endif // DEBUG
-    if (!GEnv.isDedicatedServer)
-    {
-        VERIFY(client_spawn_manager().registry().empty());
-        client_spawn_manager().clear();
-    }
+    VERIFY(client_spawn_manager().registry().empty());
+    client_spawn_manager().clear();
 
     g_pGamePersistent->destroy_particles(false);
 
@@ -136,17 +128,12 @@ void CLevel::net_Stop()
     bReady = false;
     m_bGameConfigStarted = FALSE;
 
-    if (m_file_transfer)
-        xr_delete(m_file_transfer);
-
     if (IsDemoPlay() && m_current_spectator) // destroying demo spectator ...
     {
         m_current_spectator->setDestroy(TRUE);
         SetControlEntity(NULL); // m_current_spectator == CurrentControlEntity()
         m_current_spectator = NULL;
     }
-    else if (IsDemoSave() && !IsDemoInfoSaved())
-        SaveDemoInfo();
 
     remove_objects();
 
@@ -162,8 +149,7 @@ void CLevel::net_Stop()
         xr_delete(Server);
     }
 
-    if (!GEnv.isDedicatedServer)
-        GEnv.ScriptEngine->collect_all_garbage();
+    GEnv.ScriptEngine->collect_all_garbage();
 
 #ifdef DEBUG
     show_animation_stats();
@@ -204,11 +190,6 @@ void CLevel::ClientSend()
             }
         }
     };
-    if (m_file_transfer)
-    {
-        m_file_transfer->update_transfer();
-        m_file_transfer->stop_obsolete_receivers();
-    }
     if (OnClient())
     {
         Flush_Send_Buffer();
@@ -252,7 +233,7 @@ u32 CLevel::Objects_net_Save(NET_Packet* _Packet, u32 start, u32 max_object_size
             if (size >= 65536)
             {
                 xrDebug::Fatal(DEBUG_INFO, "Object [%s][%d] exceed network-data limit\n size=%d, Pend=%d, Pstart=%d",
-                    P->cName().c_str(), P->ID(), size, Packet.w_tell(), position);
+                               P->cName().c_str(), P->ID(), size, Packet.w_tell(), position);
             }
 #endif
             Packet.w_chunk_close16(position);
@@ -284,7 +265,6 @@ void CLevel::ClientSave()
 }
 
 // extern	XRPHYSICS_API	float		phTimefactor;
-extern BOOL g_SV_Disable_Auth_Check;
 
 void CLevel::Send(NET_Packet& P, u32 dwFlags, u32 dwTimeout)
 {
@@ -307,7 +287,7 @@ void CLevel::Send(NET_Packet& P, u32 dwFlags, u32 dwTimeout)
     else
         IPureClient::Send(P, dwFlags, dwTimeout);
 
-    if (g_pGameLevel && Level().game && GameID() != eGameIDSingle && !g_SV_Disable_Auth_Check)
+    if (g_pGameLevel && Level().game && GameID() != eGameIDSingle)
     {
         // anti-cheat
         phTimefactor = 1.f;
@@ -346,17 +326,9 @@ const int ConnectionTimeOut = 60000; // 1 min
 
 bool CLevel::Connect2Server(const char* options)
 {
-    //NET_Packet P;
+    // NET_Packet P;
     m_bConnectResultReceived = false;
     m_bConnectResult = true;
-
-    if (!psNET_direct_connect)
-    {
-        xr_auth_strings_t tmp_ignore;
-        xr_auth_strings_t tmp_check;
-        fill_auth_check_params(tmp_ignore, tmp_check);
-        FS.auth_generate(tmp_ignore, tmp_check);
-    }
 
     if (!Connect(options))
         return FALSE;
@@ -434,13 +406,7 @@ void CLevel::OnBuildVersionChallenge()
 {
     NET_Packet P;
     P.w_begin(M_CL_AUTH);
-#ifdef USE_DEBUG_AUTH
-    u64 auth = MP_DEBUG_AUTH;
-    Msg("* Sending auth value ...");
-#else
-    u64 auth = FS.auth_get();
-#endif //#ifdef DEBUG
-    P.w_u64(auth);
+    P.w_u64(0); // former MP data checksum, kept for packet layout
     SecureSend(P, net_flags(TRUE, TRUE, TRUE, TRUE));
 };
 
@@ -464,16 +430,6 @@ void CLevel::OnConnectResult(NET_Packet* P)
         {
             if (strstr(ResultStr, "Data verification failed. Cheater?"))
                 MainMenu()->SetErrorDialog(CMainMenu::ErrDifferentVersion);
-        }
-        break;
-        case ecr_cdkey_validation_failed: // GameSpy CDKey
-        {
-            if (!xr_strcmp(ResultStr, "Invalid CD Key"))
-                MainMenu()->SetErrorDialog(CMainMenu::ErrCDKeyInvalid); //, ResultStr);
-            if (!xr_strcmp(ResultStr, "CD Key in use"))
-                MainMenu()->SetErrorDialog(CMainMenu::ErrCDKeyInUse); //, ResultStr);
-            if (!xr_strcmp(ResultStr, "Your CD Key is disabled. Contact customer service."))
-                MainMenu()->SetErrorDialog(CMainMenu::ErrCDKeyDisabled); //, ResultStr);
         }
         break;
         case ecr_password_verification_failed: // login+password
@@ -545,8 +501,8 @@ void CLevel::ClearAllObjects()
             ParentFound = true;
 //-------------------------------------------------------------
 #ifdef DEBUG
-            Msg("Rejection of %s[%d] from %s[%d]", pObj->cNameSect().c_str(), pObj->ID(), pObj->H_Parent()->cNameSect().c_str(),
-                pObj->H_Parent()->ID());
+            Msg("Rejection of %s[%d] from %s[%d]", pObj->cNameSect().c_str(), pObj->ID(),
+                pObj->H_Parent()->cNameSect().c_str(), pObj->H_Parent()->ID());
 #endif
         };
         ProcessGameEvents();

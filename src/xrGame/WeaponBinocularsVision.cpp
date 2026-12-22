@@ -19,10 +19,10 @@ namespace detail::weapon::binoculars::vision
 {
 static constexpr float RECT_SIZE = 11.f;
 
-static constexpr u32 C_ON_ENEMY   = color_rgba(0xff, 0, 0, 0x80);
+static constexpr u32 C_ON_ENEMY = color_rgba(0xff, 0, 0, 0x80);
 static constexpr u32 C_ON_NEUTRAL = color_rgba(0xff, 0xff, 0x80, 0x80);
-static constexpr u32 C_ON_FRIEND  = color_rgba(0, 0xff, 0, 0x80);
-}
+static constexpr u32 C_ON_FRIEND = color_rgba(0, 0xff, 0, 0x80);
+} // namespace detail::weapon::binoculars::vision
 
 struct FindVisObjByObject
 {
@@ -35,7 +35,7 @@ void SBinocVisibleObj::create_default(u32 color)
 {
     using namespace ::detail::weapon::binoculars::vision;
 
-    Frect r = { 0, 0, RECT_SIZE, RECT_SIZE };
+    Frect r = {0, 0, RECT_SIZE, RECT_SIZE};
     m_lt.InitTexture("ui" DELIMITER "ui_enemy_frame");
     m_lt.SetWndRect(r);
     m_lt.SetAlignment(waCenter);
@@ -166,9 +166,15 @@ void SBinocVisibleObj::Update()
                     {
                         switch (RELATION_REGISTRY().GetRelationType(others_inv_owner, our_inv_owner))
                         {
-                        case ALife::eRelationTypeEnemy: clr = C_ON_ENEMY; break;
-                        case ALife::eRelationTypeNeutral: clr = C_ON_NEUTRAL; break;
-                        case ALife::eRelationTypeFriend: clr = C_ON_FRIEND; break;
+                        case ALife::eRelationTypeEnemy:
+                            clr = C_ON_ENEMY;
+                            break;
+                        case ALife::eRelationTypeNeutral:
+                            clr = C_ON_NEUTRAL;
+                            break;
+                        case ALife::eRelationTypeFriend:
+                            clr = C_ON_FRIEND;
+                            break;
                         }
                     }
                     else
@@ -201,12 +207,16 @@ void SBinocVisibleObj::Update()
     m_flags.set(flVisObjNotValid, false);
 }
 
-CBinocularsVision::CBinocularsVision(const shared_str& sect) { Load(sect); }
-CBinocularsVision::~CBinocularsVision() { delete_data(m_active_objects); }
+CBinocularsVision::CBinocularsVision(const shared_str& sect)
+{
+    Load(sect);
+}
+CBinocularsVision::~CBinocularsVision()
+{
+    delete_data(m_active_objects);
+}
 void CBinocularsVision::Update()
 {
-    if (GEnv.isDedicatedServer)
-        return;
     //-----------------------------------------------------
     const CActor* pActor = nullptr;
     if (IsGameTypeSingle())

@@ -19,7 +19,6 @@
 #include "xrEngine/CameraManager.h"
 #include "Inventory.h"
 #include "HudItem.h"
-#include "game_cl_mp.h"
 #include "map_manager.h"
 
 const float CSpectator::cam_inert_value = 0.7f;
@@ -184,7 +183,9 @@ void CSpectator::IR_OnKeyboardPress(int cmd)
 
     switch (cmd)
     {
-    case kACCEL: { Accel_mul = START_ACCEL * 2;
+    case kACCEL:
+    {
+        Accel_mul = START_ACCEL * 2;
     }
     break;
     case kCAM_1:
@@ -211,52 +212,6 @@ void CSpectator::IR_OnKeyboardPress(int cmd)
         }
     }
     break;
-    case kWPN_ZOOM:
-    {
-        game_cl_mp* pMPGame = smart_cast<game_cl_mp*>(&Game());
-        if (!pMPGame)
-            break;
-        game_PlayerState* PS = Game().local_player;
-        if (!Level().IsDemoPlay() && (!PS || PS->GameID != ID()))
-            break;
-
-        EActorCameras new_camera = EActorCameras((cam_active + 1) % eacMaxCam);
-
-        if (!PS->testFlag(GAME_PLAYER_FLAG_SPECTATOR))
-        {
-            bool found = false;
-            while (!found)
-            {
-                if (pMPGame->Is_Spectator_Camera_Allowed(new_camera))
-                {
-                    found = true;
-                    break;
-                }
-                if (new_camera == (eacMaxCam - 1))
-                    break;
-                new_camera = EActorCameras((new_camera + 1) % eacMaxCam);
-            }
-            if (!found)
-                break;
-        };
-
-        if (new_camera == eacFreeFly)
-        {
-            cam_Set(eacFreeFly);
-            m_pActorToLookAt = NULL;
-        }
-        else
-        {
-            if (!m_pActorToLookAt)
-                SelectNextPlayerToLook(false);
-            if (m_pActorToLookAt)
-            {
-                cam_Set(new_camera);
-                m_last_camera = new_camera;
-            }
-        }
-    }
-    break;
     }
 }
 
@@ -264,7 +219,9 @@ void CSpectator::IR_OnKeyboardRelease(int cmd)
 {
     switch (cmd)
     {
-    case kACCEL: { Accel_mul = START_ACCEL;
+    case kACCEL:
+    {
+        Accel_mul = START_ACCEL;
     }
     break;
     }
@@ -275,9 +232,6 @@ void CSpectator::IR_OnKeyboardHold(int cmd)
     if (Remote())
         return;
 
-    game_cl_mp* pMPGame = smart_cast<game_cl_mp*>(&Game());
-    game_PlayerState* PS = Game().local_player;
-
     if ((cam_active == eacFreeFly) || (cam_active == eacFreeLook))
     {
         CCameraBase* C = cameras[cam_active];
@@ -287,14 +241,20 @@ void CSpectator::IR_OnKeyboardHold(int cmd)
         case kUP:
         case kDOWN:
         case kCAM_ZOOM_IN:
-        case kCAM_ZOOM_OUT: cameras[cam_active]->Move(cmd); break;
+        case kCAM_ZOOM_OUT:
+            cameras[cam_active]->Move(cmd);
+            break;
         case kLEFT:
         case kRIGHT:
             if (eacFreeLook != cam_active)
                 cameras[cam_active]->Move(cmd);
             break;
-        case kFWD: vmove.mad(C->vDirection, m_fTimeDelta * Accel_mul); break;
-        case kBACK: vmove.mad(C->vDirection, -m_fTimeDelta * Accel_mul); break;
+        case kFWD:
+            vmove.mad(C->vDirection, m_fTimeDelta * Accel_mul);
+            break;
+        case kBACK:
+            vmove.mad(C->vDirection, -m_fTimeDelta * Accel_mul);
+            break;
         case kR_STRAFE:
         {
             Fvector right;
@@ -310,9 +270,7 @@ void CSpectator::IR_OnKeyboardHold(int cmd)
         }
         break;
         }
-        if (cam_active != eacFreeFly ||
-            (pMPGame->Is_Spectator_Camera_Allowed(eacFreeFly) || (PS && PS->testFlag(GAME_PLAYER_FLAG_SPECTATOR))))
-            XFORM().c.add(vmove);
+        XFORM().c.add(vmove);
     }
 }
 
@@ -505,26 +463,8 @@ bool CSpectator::net_Spawn(CSE_Abstract* DC)
     if (!E)
         return FALSE;
 
-    game_cl_mp* pMPGame = smart_cast<game_cl_mp*>(&Game());
     float tmp_roll = 0.f;
-    if (!pMPGame || pMPGame->Is_Spectator_Camera_Allowed(eacFreeFly))
-    {
-        cam_active = eacFreeFly;
-    }
-    else
-    {
-        game_PlayerState* ps = pMPGame->local_player;
-        s16 tmp_team = ps ? pMPGame->ModifyTeam(ps->team) : -1;
-        if ((tmp_team == -1) || (tmp_team == etSpectatorsTeam))
-        {
-            cam_active = eacFreeFly;
-        }
-        else
-        {
-            cam_active = eacFixedLookAt;
-            tmp_roll = -E->o_Angle.z;
-        }
-    }
+    cam_active = eacFreeFly;
     look_idx = 0;
 
     cameras[cam_active]->Set(-E->o_Angle.y, -E->o_Angle.x, tmp_roll); // set's camera orientation
@@ -541,8 +481,7 @@ bool CSpectator::net_Spawn(CSE_Abstract* DC)
 void CSpectator::net_Destroy()
 {
     inherited::net_Destroy();
-    if (!GEnv.isDedicatedServer)
-        Level().MapManager().OnObjectDestroyNotify(ID());
+    Level().MapManager().OnObjectDestroyNotify(ID());
 }
 
 bool CSpectator::SelectNextPlayerToLook(bool const search_next)
@@ -555,8 +494,6 @@ bool CSpectator::SelectNextPlayerToLook(bool const search_next)
         return false;
     m_pActorToLookAt = NULL;
 
-    game_cl_mp* pMPGame = smart_cast<game_cl_mp*>(&Game());
-
     game_cl_GameState::PLAYERS_MAP_IT it = Game().players.begin(), ite = Game().players.end();
     u16 PPCount = 0;
     CActor* PossiblePlayers[32];
@@ -566,11 +503,6 @@ bool CSpectator::SelectNextPlayerToLook(bool const search_next)
         game_PlayerState* ps = it->second;
         if (!ps || ps->testFlag(GAME_PLAYER_FLAG_VERY_VERY_DEAD) /*|| (ps==PS)*/)
             continue;
-        if (pMPGame && pMPGame->Is_Spectator_TeamCamera_Allowed())
-        {
-            if (ps->team != PS->team && !PS->testFlag(GAME_PLAYER_FLAG_SPECTATOR))
-                continue;
-        };
         u16 id = ps->GameID;
         IGameObject* pObject = Level().Objects.net_Find(id);
         if (!pObject)
@@ -636,8 +568,8 @@ void CSpectator::net_Relcase(IGameObject* O)
 // XXX: rewrite to return string
 void CSpectator::GetSpectatorString(string1024& pStr)
 {
-//    if (!pStr)
-//        return;
+    //    if (!pStr)
+    //        return;
 
     if (GameID() == eGameIDSingle)
         return;
@@ -692,4 +624,7 @@ void CSpectator::On_SetEntity()
     psCamInert = cam_inert_value;
 }
 
-void CSpectator::On_LostEntity() { psCamInert = prev_cam_inert_value; }
+void CSpectator::On_LostEntity()
+{
+    psCamInert = prev_cam_inert_value;
+}

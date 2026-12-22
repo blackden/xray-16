@@ -100,10 +100,7 @@ void CRenderDevice::Initialize()
     }
 #endif
 
-    if (!GEnv.isDedicatedServer)
-    {
-        seqFrame.Add(&m_editor, -5);
-    }
+    seqFrame.Add(&m_editor, -5);
 }
 
 void CRenderDevice::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)

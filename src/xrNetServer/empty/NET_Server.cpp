@@ -4,7 +4,6 @@
 #include "NET_Messages.h"
 #include "stdafx.h" // XXX: why PCH is not on the top of the file???
 #include "xrCore/buffer_vector.h"
-#include "xrGameSpy/xrGameSpy_MainDefs.h"
 
 #include <functional>
 
@@ -25,12 +24,15 @@ void ip_address::set(pcstr src_string)
 {
     u32 buff[4];
     int cnt = sscanf(src_string, "%d.%d.%d.%d", &buff[0], &buff[1], &buff[2], &buff[3]);
-    if (cnt == 4) {
+    if (cnt == 4)
+    {
         m_data.a1 = u8(buff[0] & 0xff);
         m_data.a2 = u8(buff[1] & 0xff);
         m_data.a3 = u8(buff[2] & 0xff);
         m_data.a4 = u8(buff[3] & 0xff);
-    } else {
+    }
+    else
+    {
         Msg("! Bad ipAddress format [%s]", src_string);
         m_data.data = 0;
     }
@@ -50,8 +52,9 @@ void IBannedClient::Load(CInifile& ini, const shared_str& sect)
     tm _tm_banned;
     const shared_str& time_to = ini.r_string(sect, "time_to");
 
-    [[maybe_unused]] int res_t = sscanf(time_to.c_str(), "%02d.%02d.%d_%02d:%02d:%02d", &_tm_banned.tm_mday, &_tm_banned.tm_mon,
-        &_tm_banned.tm_year, &_tm_banned.tm_hour, &_tm_banned.tm_min, &_tm_banned.tm_sec);
+    [[maybe_unused]] int res_t =
+        sscanf(time_to.c_str(), "%02d.%02d.%d_%02d:%02d:%02d", &_tm_banned.tm_mday, &_tm_banned.tm_mon,
+               &_tm_banned.tm_year, &_tm_banned.tm_hour, &_tm_banned.tm_min, &_tm_banned.tm_sec);
     VERIFY(res_t == 6);
 
     _tm_banned.tm_mon -= 1;
@@ -74,9 +77,7 @@ xr_string IBannedClient::BannedTimeTo() const
     return res;
 }
 
-IClient::IClient(CTimer* timer)
-    : stats(timer)
-    , server(nullptr)
+IClient::IClient(CTimer* timer) : stats(timer), server(nullptr)
 {
     dwTime_LastUpdate = 0;
     flags.bLocal = FALSE;
@@ -87,17 +88,15 @@ IClient::IClient(CTimer* timer)
 
 IClient::~IClient() {}
 
-struct ClientStatisticImpl {
+struct ClientStatisticImpl
+{
     u32 mps_receive, mps_receive_base;
     u32 mps_send, mps_send_base;
     u32 dwBaseTime;
     CTimer* device_timer;
 };
 
-IClientStatistic::IClientStatistic()
-    : m_pimpl(xr_new<ClientStatisticImpl>())
-{
-}
+IClientStatistic::IClientStatistic() : m_pimpl(xr_new<ClientStatisticImpl>()) {}
 
 IClientStatistic::IClientStatistic(CTimer* timer)
 {
@@ -107,8 +106,7 @@ IClientStatistic::IClientStatistic(CTimer* timer)
     m_pimpl->dwBaseTime = TimeGlobal(m_pimpl->device_timer);
 }
 
-IClientStatistic::IClientStatistic(const IClientStatistic& rhs)
-    : m_pimpl(xr_new<ClientStatisticImpl>())
+IClientStatistic::IClientStatistic(const IClientStatistic& rhs) : m_pimpl(xr_new<ClientStatisticImpl>())
 {
     *m_pimpl = *rhs.m_pimpl;
 }
@@ -118,15 +116,42 @@ IClientStatistic::~IClientStatistic()
     xr_delete(m_pimpl);
 }
 
-u32 IClientStatistic::getPing() const { return 0; }
-u32 IClientStatistic::getBPS() const { return 0; }
-u32 IClientStatistic::getPeakBPS() const { return 0; }
-u32 IClientStatistic::getDroppedCount() const { return 0; }
-u32 IClientStatistic::getRetriedCount() const { return 0; }
-u32 IClientStatistic::getMPS_Receive() const { return m_pimpl->mps_receive; }
-u32 IClientStatistic::getMPS_Send() const { return m_pimpl->mps_send; }
-u32 IClientStatistic::getReceivedPerSec() const { return dwBytesReceivedPerSec; }
-u32 IClientStatistic::getSendedPerSec() const { return dwBytesSendedPerSec; }
+u32 IClientStatistic::getPing() const
+{
+    return 0;
+}
+u32 IClientStatistic::getBPS() const
+{
+    return 0;
+}
+u32 IClientStatistic::getPeakBPS() const
+{
+    return 0;
+}
+u32 IClientStatistic::getDroppedCount() const
+{
+    return 0;
+}
+u32 IClientStatistic::getRetriedCount() const
+{
+    return 0;
+}
+u32 IClientStatistic::getMPS_Receive() const
+{
+    return m_pimpl->mps_receive;
+}
+u32 IClientStatistic::getMPS_Send() const
+{
+    return m_pimpl->mps_send;
+}
+u32 IClientStatistic::getReceivedPerSec() const
+{
+    return dwBytesReceivedPerSec;
+}
+u32 IClientStatistic::getSendedPerSec() const
+{
+    return dwBytesSendedPerSec;
+}
 
 void IClientStatistic::Clear()
 {
@@ -162,7 +187,8 @@ IClient* IPureServer::ID_to_client(ClientID ID, bool ScanAll)
 
 void IPureServer::_Recieve(const void* data, u32 data_size, u32 param)
 {
-    if (data_size >= NET_PacketSizeLimit) {
+    if (data_size >= NET_PacketSizeLimit)
+    {
         Msg("! too large packet size[%d] received, DoS attack?", data_size);
         return;
     }
@@ -178,7 +204,8 @@ void IPureServer::_Recieve(const void* data, u32 data_size, u32 param)
     // LogStackTrace(
     //		make_string("-S- Entered to csMessages [%d]", currentThreadId).c_str());
     //---------------------------------------
-    if (psNET_Flags.test(NETFLAG_LOG_SV_PACKETS)) {
+    if (psNET_Flags.test(NETFLAG_LOG_SV_PACKETS))
+    {
         if (!pSvNetLog)
             pSvNetLog = xr_new<INetLog>("logs" DELIMITER "net_sv_log.log", TimeGlobal(device_timer));
 
@@ -197,12 +224,10 @@ void IPureServer::_Recieve(const void* data, u32 data_size, u32 param)
 //==============================================================================
 #ifdef CONFIG_PROFILE_LOCKS
 IPureServer::IPureServer(CTimer* timer, bool Dedicated)
-    : m_bDedicated(Dedicated)
-    , csPlayers(MUTEX_PROFILE_ID(IPureServer::csPlayers))
-    , csMessage(MUTEX_PROFILE_ID(csMessage))
+    : m_bDedicated(Dedicated), csPlayers(MUTEX_PROFILE_ID(IPureServer::csPlayers)),
+      csMessage(MUTEX_PROFILE_ID(csMessage))
 #else
-IPureServer::IPureServer(CTimer* timer, bool Dedicated)
-    : m_bDedicated(Dedicated)
+IPureServer::IPureServer(CTimer* timer, bool Dedicated) : m_bDedicated(Dedicated)
 #endif
 {
     device_timer = timer;
@@ -249,14 +274,16 @@ IPureServer::EConnect IPureServer::Connect(pcstr options, GameDescriptionData& g
     if (strchr(session_name, '/'))
         *strchr(session_name, '/') = 0;
 
-    if (strstr(options, "psw=")) {
+    if (strstr(options, "psw="))
+    {
         const char* PSW = strstr(options, "psw=") + 4;
         if (strchr(PSW, '/'))
             strncpy_s(password_str, PSW, strchr(PSW, '/') - PSW);
         else
             strncpy_s(password_str, PSW, 63);
     }
-    if (strstr(options, "maxplayers=")) {
+    if (strstr(options, "maxplayers="))
+    {
         const char* sMaxPlayers = strstr(options, "maxplayers=") + 11;
         string64 tmpStr = "";
         if (strchr(sMaxPlayers, '/'))
@@ -274,7 +301,8 @@ IPureServer::EConnect IPureServer::Connect(pcstr options, GameDescriptionData& g
     //-------------------------------------------------------------------
     bool bPortWasSet = false;
     u32 dwServerPort = START_PORT_LAN_SV;
-    if (strstr(options, "portsv=")) {
+    if (strstr(options, "portsv="))
+    {
         const char* ServerPort = strstr(options, "portsv=") + 7;
         string64 tmpStr = "";
         if (strchr(ServerPort, '/'))
@@ -286,24 +314,28 @@ IPureServer::EConnect IPureServer::Connect(pcstr options, GameDescriptionData& g
     }
     //-------------------------------------------------------------------
 
-    if (!psNET_direct_connect) {
-    //---------------------------
+    if (!psNET_direct_connect)
+    {
+        //---------------------------
 
         bool bSimulator = false;
         if (strstr(Core.Params, "-netsim"))
             bSimulator = true;
 
-        //dump_URL("! sv ", net_Address_device);
+        // dump_URL("! sv ", net_Address_device);
 
         // Set server-player info
 
         HRESULT HostSuccess = S_FALSE;
         // We are now ready to host the app and will try different ports
         psNET_Port = dwServerPort;
-        while (HostSuccess != S_OK) {
-            if (HostSuccess != S_OK) {
+        while (HostSuccess != S_OK)
+        {
+            if (HostSuccess != S_OK)
+            {
                 //			xr_string res = xrDebug::ErrorToString(HostSuccess);
-                if (bPortWasSet) {
+                if (bPortWasSet)
+                {
                     Msg("! IPureServer : port %d is BUSY!", psNET_Port);
                     return ErrConnect;
                 }
@@ -312,15 +344,17 @@ IPureServer::EConnect IPureServer::Connect(pcstr options, GameDescriptionData& g
                 psNET_Port++;
                 if (psNET_Port > END_PORT_LAN)
                     return ErrConnect;
-            } else
+            }
+            else
                 Msg("- IPureServer : created on port %d!", psNET_Port);
         }
 
     } // psNET_direct_connect
 
-    //config_Load();
+    // config_Load();
 
-    if (!psNET_direct_connect) {
+    if (!psNET_direct_connect)
+    {
         BannedList_Load();
         IpList_Load();
     }
@@ -332,7 +366,8 @@ void IPureServer::Disconnect()
 {
     //.	config_Save		();
 
-    if (!psNET_direct_connect) {
+    if (!psNET_direct_connect)
+    {
         BannedList_Save();
         IpList_Unload();
     }
@@ -349,7 +384,8 @@ void IPureServer::Flush_Clients_Buffers()
     Msg("# flush server send-buf");
 #endif
 
-    struct LocalSenderFunctor {
+    struct LocalSenderFunctor
+    {
         static void FlushBuffer(IClient* client) { client->FlushSendBuffer(0); }
     };
 
@@ -366,7 +402,8 @@ void IPureServer::SendTo_Buf(ClientID id, void* data, u32 size, u32 dwFlags, u32
 void IPureServer::SendTo_LL(ClientID ID /*DPNID ID*/, void* data, u32 size, u32 dwFlags, u32 dwTimeout)
 {
     //	if (psNET_Flags.test(NETFLAG_LOG_SV_PACKETS)) pSvNetLog->LogData(TimeGlobal(device_timer), data, size);
-    if (psNET_Flags.test(NETFLAG_LOG_SV_PACKETS)) {
+    if (psNET_Flags.test(NETFLAG_LOG_SV_PACKETS))
+    {
         if (!pSvNetLog)
             pSvNetLog = xr_new<INetLog>("logs" DELIMITER "net_sv_log.log", TimeGlobal(device_timer));
         if (pSvNetLog)
@@ -385,12 +422,10 @@ void IPureServer::SendTo(ClientID ID /*DPNID ID*/, NET_Packet& P, u32 dwFlags, u
 
 void IPureServer::SendBroadcast_LL(ClientID exclude, void* data, u32 size, u32 dwFlags)
 {
-    struct ClientExcluderPredicate {
+    struct ClientExcluderPredicate
+    {
         ClientID id_to_exclude;
-        ClientExcluderPredicate(ClientID exclude)
-            : id_to_exclude(exclude)
-        {
-        }
+        ClientExcluderPredicate(ClientID exclude) : id_to_exclude(exclude) {}
 
         bool operator()(IClient* client)
         {
@@ -402,17 +437,15 @@ void IPureServer::SendBroadcast_LL(ClientID exclude, void* data, u32 size, u32 d
         }
     };
 
-    struct ClientSenderFunctor {
+    struct ClientSenderFunctor
+    {
         IPureServer* m_owner;
         void* m_data;
         u32 m_size;
         u32 m_dwFlags;
 
         ClientSenderFunctor(IPureServer* owner, void* data, u32 size, u32 dwFlags)
-            : m_owner(owner)
-            , m_data(data)
-            , m_size(size)
-            , m_dwFlags(dwFlags)
+            : m_owner(owner), m_data(data), m_size(size), m_dwFlags(dwFlags)
         {
         }
 
@@ -449,15 +482,22 @@ u32 IPureServer::OnMessage(NET_Packet& P, ClientID sender) // Non-Zero means bro
     return 0;
 }
 
-void IPureServer::OnCL_Connected(IClient* CL) { Msg("* Player 0x%08x connected.\n", CL->ID.value()); }
-void IPureServer::OnCL_Disconnected(IClient* CL) { Msg("* Player 0x%08x disconnected.\n", CL->ID.value()); }
+void IPureServer::OnCL_Connected(IClient* CL)
+{
+    Msg("* Player 0x%08x connected.\n", CL->ID.value());
+}
+void IPureServer::OnCL_Disconnected(IClient* CL)
+{
+    Msg("* Player 0x%08x disconnected.\n", CL->ID.value());
+}
 
 bool IPureServer::HasBandwidth(IClient* C)
 {
     u32 dwTime = TimeGlobal(device_timer);
     u32 dwInterval = 0;
 
-    if (psNET_direct_connect) {
+    if (psNET_direct_connect)
+    {
         UpdateClientStatistic(C);
         C->dwTime_LastUpdate = dwTime;
         dwInterval = 1000;
@@ -470,13 +510,15 @@ bool IPureServer::HasBandwidth(IClient* C)
         dwInterval = 1000; // approx 2 times per second
 
     HRESULT hr;
-    if (psNET_ServerUpdate != 0 && (dwTime - C->dwTime_LastUpdate) > dwInterval) {
+    if (psNET_ServerUpdate != 0 && (dwTime - C->dwTime_LastUpdate) > dwInterval)
+    {
         // check queue for "empty" state
         u32 dwPending;
         if (FAILED(hr))
             return false;
 
-        if (dwPending > u32(psNET_ServerPending)) {
+        if (dwPending > u32(psNET_ServerPending))
+        {
             C->stats.dwTimesBlocked++;
             return false;
         }
@@ -497,7 +539,8 @@ void IPureServer::UpdateClientStatistic(IClient* C)
 void IPureServer::ClearStatistic()
 {
     stats.clear();
-    struct StatsClearFunctor {
+    struct StatsClearFunctor
+    {
         static void Clear(IClient* client) { client->stats.Clear(); }
     };
     net_players.ForEachClientDo(StatsClearFunctor::Clear);
@@ -528,16 +571,15 @@ bool IPureServer::DisconnectAddress(const ip_address& Address, pcstr reason)
     u32 players_count = net_players.ClientsCount();
     buffer_vector<IClient*> PlayersToDisconnect(xr_alloca(players_count * sizeof(IClient*)), players_count);
 
-    struct ToDisconnectFillerFunctor {
+    struct ToDisconnectFillerFunctor
+    {
         IPureServer* m_owner;
         buffer_vector<IClient*>* dest;
         ip_address const* address_to_disconnect;
 
-        ToDisconnectFillerFunctor(
-            IPureServer* owner, buffer_vector<IClient*>* dest_disconnect, ip_address const* address)
-            : m_owner(owner)
-            , dest(dest_disconnect)
-            , address_to_disconnect(address)
+        ToDisconnectFillerFunctor(IPureServer* owner, buffer_vector<IClient*>* dest_disconnect,
+                                  ip_address const* address)
+            : m_owner(owner), dest(dest_disconnect), address_to_disconnect(address)
         {
         }
 
@@ -556,7 +598,8 @@ bool IPureServer::DisconnectAddress(const ip_address& Address, pcstr reason)
     buffer_vector<IClient*>::iterator it = PlayersToDisconnect.begin();
     buffer_vector<IClient*>::iterator it_e = PlayersToDisconnect.end();
 
-    for (; it != it_e; ++it) {
+    for (; it != it_e; ++it)
+    {
         DisconnectClient(*it, reason);
     }
     return true;
@@ -569,7 +612,8 @@ bool IPureServer::GetClientAddress(ClientID ID, ip_address& Address, u32* pPort)
 
 IBannedClient* IPureServer::GetBannedClient(const ip_address& Address)
 {
-    for (u32 it = 0; it < BannedAddresses.size(); it++) {
+    for (u32 it = 0; it < BannedAddresses.size(); it++)
+    {
         IBannedClient* pBClient = BannedAddresses[it];
         if (pBClient->HAddr == Address)
             return pBClient;
@@ -586,7 +630,8 @@ void IPureServer::BanClient(IClient* C, u32 BanTime)
 
 void IPureServer::BanAddress(const ip_address& Address, u32 BanTimeSec)
 {
-    if (GetBannedClient(Address)) {
+    if (GetBannedClient(Address))
+    {
         Msg("Already banned\n");
         return;
     }
@@ -595,7 +640,8 @@ void IPureServer::BanAddress(const ip_address& Address, u32 BanTimeSec)
     pNewClient->HAddr = Address;
     time(&pNewClient->BanTime);
     pNewClient->BanTime += BanTimeSec;
-    if (pNewClient) {
+    if (pNewClient)
+    {
         BannedAddresses.push_back(pNewClient);
         BannedList_Save();
     }
@@ -603,14 +649,17 @@ void IPureServer::BanAddress(const ip_address& Address, u32 BanTimeSec)
 
 void IPureServer::UnBanAddress(const ip_address& Address)
 {
-    if (!GetBannedClient(Address)) {
+    if (!GetBannedClient(Address))
+    {
         Msg("! Can't find address %s in ban list.", Address.to_string().c_str());
         return;
     }
 
-    for (u32 it = 0; it < BannedAddresses.size(); it++) {
+    for (u32 it = 0; it < BannedAddresses.size(); it++)
+    {
         IBannedClient* pBClient = BannedAddresses[it];
-        if (pBClient->HAddr == Address) {
+        if (pBClient->HAddr == Address)
+        {
             xr_delete(BannedAddresses[it]);
             BannedAddresses.erase(BannedAddresses.begin() + it);
             Msg("Unbanning %s", Address.to_string().c_str());
@@ -623,7 +672,8 @@ void IPureServer::UnBanAddress(const ip_address& Address)
 void IPureServer::Print_Banned_Addreses()
 {
     Msg("- ----banned ip list begin-------");
-    for (u32 i = 0; i < BannedAddresses.size(); i++) {
+    for (u32 i = 0; i < BannedAddresses.size(); i++)
+    {
         IBannedClient* pBClient = BannedAddresses[i];
         Msg("- %s to %s", pBClient->HAddr.to_string().c_str(), pBClient->BannedTimeTo().c_str());
     }
@@ -637,7 +687,8 @@ void IPureServer::BannedList_Save()
 
     CInifile ini(temp, false, false, true);
 
-    for (u32 it = 0; it < BannedAddresses.size(); it++) {
+    for (u32 it = 0; it < BannedAddresses.size(); it++)
+    {
         IBannedClient* cl = BannedAddresses[it];
         cl->Save(ini);
     }
@@ -653,7 +704,8 @@ void IPureServer::BannedList_Load()
     auto it = ini.sections().begin();
     auto it_e = ini.sections().end();
 
-    for (; it != it_e; ++it) {
+    for (; it != it_e; ++it)
+    {
         const shared_str& sect_name = (*it)->Name;
         IBannedClient* Cl = xr_new<IBannedClient>();
         Cl->Load(ini, sect_name);
@@ -673,8 +725,14 @@ void IPureServer::IpList_Unload()
     m_ip_filter.unload();
 }
 
-bool IPureServer::IsPlayerIPDenied(u32 ip_address) { return !m_ip_filter.is_ip_present(ip_address); }
-bool banned_client_comparer(IBannedClient* C1, IBannedClient* C2) { return C1->BanTime > C2->BanTime; }
+bool IPureServer::IsPlayerIPDenied(u32 ip_address)
+{
+    return !m_ip_filter.is_ip_present(ip_address);
+}
+bool banned_client_comparer(IBannedClient* C1, IBannedClient* C2)
+{
+    return C1->BanTime > C2->BanTime;
+}
 
 void IPureServer::UpdateBannedList()
 {
@@ -685,10 +743,14 @@ void IPureServer::UpdateBannedList()
     time(&T);
 
     IBannedClient* Cl = BannedAddresses.back();
-    if (Cl->BanTime < T) {
+    if (Cl->BanTime < T)
+    {
         ip_address Address = Cl->HAddr;
         UnBanAddress(Address);
     }
 }
 
-constexpr pcstr IPureServer::GetBannedListName() { return "banned_list_ip.ltx"; }
+constexpr pcstr IPureServer::GetBannedListName()
+{
+    return "banned_list_ip.ltx";
+}

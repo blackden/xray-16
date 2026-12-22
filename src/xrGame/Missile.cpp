@@ -38,7 +38,10 @@ void create_force_progress()
     CUIXmlInit::InitProgressShape(uiXml, "progress", 0, g_MissileForceShape);
 }
 
-CMissile::CMissile(void) { m_dwStateTime = 0; }
+CMissile::CMissile(void)
+{
+    m_dwStateTime = 0;
+}
 CMissile::~CMissile(void) {}
 void CMissile::reinit()
 {
@@ -143,8 +146,8 @@ void CMissile::spawn_fake_missile()
 
     if (!getDestroy())
     {
-        CSE_Abstract* object = Level().spawn_item(cNameSect().c_str(), Position(),
-            GEnv.isDedicatedServer ? u32(-1) : ai_location().level_vertex_id(), ID(), true);
+        CSE_Abstract* object =
+            Level().spawn_item(cNameSect().c_str(), Position(), ai_location().level_vertex_id(), ID(), true);
 
         CSE_ALifeObject* alife_object = smart_cast<CSE_ALifeObject*>(object);
         VERIFY(alife_object);
@@ -198,7 +201,8 @@ void CMissile::UpdateCL()
     CActor* pActor = smart_cast<CActor*>(H_Parent());
     if (pActor && !pActor->AnyMove() && this == pActor->inventory().ActiveItem())
     {
-        if (!GamePersistent().GetHudTuner().is_active() && GetState() == eIdle && (Device.dwTimeGlobal - m_dw_curr_substate_time > 20000))
+        if (!GamePersistent().GetHudTuner().is_active() && GetState() == eIdle &&
+            (Device.dwTimeGlobal - m_dw_curr_substate_time > 20000))
         {
             SwitchState(eBore);
             ResetSubStateTime();
@@ -287,7 +291,9 @@ void CMissile::State(u32 state, u32 oldState)
         PlayHUDMotion("anm_throw_begin", "anim_throw_begin", TRUE, this, GetState());
     }
     break;
-    case eReady: { PlayHUDMotion("anm_throw_idle", "anim_throw_idle", TRUE, this, GetState());
+    case eReady:
+    {
+        PlayHUDMotion("anm_throw_idle", "anim_throw_idle", TRUE, this, GetState());
     }
     break;
     case eThrow:
@@ -358,10 +364,13 @@ void CMissile::OnAnimationEnd(u32 state)
         }
     }
     break;
-    case eThrowEnd: { SwitchState(eShowing);
+    case eThrowEnd:
+    {
+        SwitchState(eShowing);
     }
     break;
-    default: inherited::OnAnimationEnd(state);
+    default:
+        inherited::OnAnimationEnd(state);
     }
 }
 
@@ -375,7 +384,10 @@ void CMissile::OnMotionMark(u32 state, const motion_marks& M)
     }
 }
 
-void CMissile::UpdatePosition(const Fmatrix& trans) { XFORM().mul(trans, offset()); }
+void CMissile::UpdatePosition(const Fmatrix& trans)
+{
+    XFORM().mul(trans, offset());
+}
 void CMissile::UpdateXForm()
 {
     if (Device.dwFrame != dwXF_Frame)
@@ -729,8 +741,8 @@ void CMissile::render_item_ui()
     g_MissileForceShape->Draw();
 }
 
-void CMissile::ExitContactCallback(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
+void CMissile::ExitContactCallback(bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/,
+                                   SGameMtl* /*material_2*/)
 {
     dxGeomUserData *gd1 = NULL, *gd2 = NULL;
     if (bo1)

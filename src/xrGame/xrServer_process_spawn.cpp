@@ -1,7 +1,6 @@
 #include "StdAfx.h"
 #include "xrServer.h"
 #include "xrServer_Objects.h"
-#include "game_sv_mp_script.h"
 #include "xrNetServer/NET_Messages.h"
 #include "xrServerEntities/xrMessages.h"
 
@@ -9,8 +8,8 @@
 #include "xrServer_Objects_ALife_Items.h"
 #endif
 
-CSE_Abstract* xrServer::Process_spawn(
-    NET_Packet& P, ClientID sender, bool bSpawnWithClientsMainEntityAsParent, CSE_Abstract* tpExistedEntity)
+CSE_Abstract* xrServer::Process_spawn(NET_Packet& P, ClientID sender, bool bSpawnWithClientsMainEntityAsParent,
+                                      CSE_Abstract* tpExistedEntity)
 {
     ZoneScoped;
 
@@ -138,8 +137,7 @@ CSE_Abstract* xrServer::Process_spawn(
         {
             R_ASSERT(e_parent);
 
-            if (!smart_cast<game_sv_mp_script*>(game))
-                game->OnTouch(E->ID_Parent, E->ID);
+            game->OnTouch(E->ID_Parent, E->ID);
 
             e_parent->children.push_back(E->ID);
         }

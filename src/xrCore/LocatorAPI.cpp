@@ -151,12 +151,6 @@ XRCORE_API void _dump_open_files(int mode)
 }
 
 CLocatorAPI::CLocatorAPI()
-    :
-#ifdef CONFIG_PROFILE_LOCKS
-      m_auth_lock(xr_new<Lock>(MUTEX_PROFILE_ID(CLocatorAPI::m_auth_lock)))
-#else
-      m_auth_lock(xr_new<Lock>())
-#endif // CONFIG_PROFILE_LOCKS
 {
     m_Flags.zero();
 #if defined(XR_PLATFORM_APPLE)
@@ -172,7 +166,6 @@ CLocatorAPI::CLocatorAPI()
 CLocatorAPI::~CLocatorAPI()
 {
     VERIFY(0 == m_iLockRescan);
-    xr_delete(m_auth_lock);
 }
 
 const CLocatorAPI::file* CLocatorAPI::RegisterExternal(pcstr name)

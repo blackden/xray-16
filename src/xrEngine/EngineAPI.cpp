@@ -141,15 +141,8 @@ void CEngineAPI::CreateRendererList(const std::array<RendererModule*, 1>& module
         return true;
     };
 
-    if (GEnv.isDedicatedServer)
-    {
-        R_ASSERT2(loadRenderer(modules[0]), "Dedicated server needs xrRender to work");
-    }
-    else
-    {
-        for (const auto& module : modules)
-            loadRenderer(module);
-    }
+    for (const auto& module : modules)
+        loadRenderer(module);
 
     auto& modes = VidQualityToken;
     Msg("Available render modes[%d]:", modes.size());

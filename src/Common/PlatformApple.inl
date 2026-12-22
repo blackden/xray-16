@@ -27,8 +27,6 @@
 
 #include <xlocale.h> // for locale_t
 
-#define _LINUX // for GameSpy
-
 #define MAX_PATH PATH_MAX + 1
 
 #define WINAPI

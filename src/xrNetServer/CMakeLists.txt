@@ -4,8 +4,6 @@ target_sources(xrNetServer PRIVATE
     guids.cpp
     ip_filter.cpp
     ip_filter.h
-    NET_AuthCheck.cpp
-    NET_AuthCheck.h
     #NET_Client.cpp
     #NET_Client.h
     NET_Common.cpp

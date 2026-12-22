@@ -5,11 +5,6 @@ target_sources(xrGame PRIVATE
     abstract_location_selector_inline.h
     abstract_path_manager.h
     abstract_path_manager_inline.h
-    account_manager_console.cpp
-    account_manager_console.h
-    account_manager.cpp
-    account_manager.h
-    account_manager_script.cpp
     action_base.h
     action_base_inline.h
     action_base_script.cpp
@@ -58,17 +53,6 @@ target_sources(xrGame PRIVATE
     actor_memory.h
     ActorMountedWeapon.cpp
     Actor_Movement.cpp
-    actor_mp_client.cpp
-    actor_mp_client_export.cpp
-    actor_mp_client.h
-    actor_mp_client_import.cpp
-    actor_mp_server.cpp
-    actor_mp_server_export.cpp
-    actor_mp_server.h
-    actor_mp_server_import.cpp
-    actor_mp_state.cpp
-    actor_mp_state.h
-    actor_mp_state_inline.h
     Actor_Network.cpp
     actor_script.cpp
     Actor_Sleep.cpp
@@ -247,7 +231,6 @@ target_sources(xrGame PRIVATE
     animation_script_callback.h
     animation_utils.cpp
     animation_utils.h
-    anticheat_dumpable_object.h
     antirad.cpp
     antirad.h
     artefact_activation.cpp
@@ -305,8 +288,6 @@ target_sources(xrGame PRIVATE
     CarWeapon.cpp
     CarWeapon.h
     CarWheels.cpp
-    cdkey_ban_list.cpp
-    cdkey_ban_list.h
     character_community.cpp
     character_community.h
     character_hit_animations.cpp
@@ -328,12 +309,7 @@ target_sources(xrGame PRIVATE
     ClimableObject.h
     configs_common.cpp
     configs_common.h
-    configs_dumper.cpp
-    configs_dumper.h
-    configs_dump_verifyer.cpp
-    configs_dump_verifyer.h
     console_commands.cpp
-    console_commands_mp.cpp
     ContextMenu.cpp
     ContextMenu.h
     control_action.h
@@ -348,10 +324,6 @@ target_sources(xrGame PRIVATE
     cover_point.h
     cover_point_inline.h
     cover_point_script.cpp
-    cta_game_artefact_activation.cpp
-    cta_game_artefact_activation.h
-    cta_game_artefact.cpp
-    cta_game_artefact.h
     CustomDetector.cpp
     CustomDetector.h
     CustomMonster.cpp
@@ -483,13 +455,7 @@ target_sources(xrGame PRIVATE
     F1.h
     FadedBall.cpp
     FadedBall.h
-    filereceiver_node.cpp
-    filereceiver_node.h
     filetransfer_common.h
-    file_transfer.cpp
-    file_transfer.h
-    filetransfer_node.cpp
-    filetransfer_node.h
     firedeps.h
     fire_disp_controller.cpp
     fire_disp_controller.h
@@ -509,39 +475,15 @@ target_sources(xrGame PRIVATE
     game_base_kill_type.h
     game_base_menu_events.h
     game_base_script.cpp
-    game_cl_artefacthunt.cpp
-    game_cl_artefacthunt.h
-    game_cl_artefacthunt_snd_msg.h
     game_cl_base.cpp
     game_cl_base.h
     game_cl_base_script.cpp
     game_cl_base_weapon_usage_statistic.cpp
     game_cl_base_weapon_usage_statistic.h
     game_cl_base_weapon_usage_statistic_save.cpp
-    game_cl_capturetheartefact_buywnd.cpp
-    game_cl_capture_the_artefact_captions_manager.cpp
-    game_cl_capture_the_artefact_captions_manager.h
-    game_cl_capture_the_artefact.cpp
-    game_cl_capture_the_artefact.h
-    game_cl_capture_the_artefact_messages_menu.cpp
     game_cl_capturetheartefact_snd_msg.h
-    game_cl_deathmatch_buywnd.cpp
-    game_cl_deathmatch.cpp
-    game_cl_deathmatch.h
-    game_cl_deathmatch_snd_messages.h
-    game_cl_mp.cpp
-    game_cl_mp.h
-    game_cl_mp_messages_menu.cpp
-    game_cl_mp_messages_menu.h
-    game_cl_mp_script.cpp
-    game_cl_mp_script.h
-    game_cl_mp_snd_messages.cpp
-    game_cl_mp_snd_messages.h
     game_cl_single.cpp
     game_cl_single.h
-    game_cl_teamdeathmatch.cpp
-    game_cl_teamdeathmatch.h
-    game_cl_teamdeathmatch_snd_messages.h
     game_location_selector.h
     game_location_selector_inline.h
     game_news.cpp
@@ -553,38 +495,15 @@ target_sources(xrGame PRIVATE
     game_path_manager_inline.h
     GamePersistent.cpp
     GamePersistent.h
-    game_sv_artefacthunt.cpp
-    game_sv_artefacthunt.h
-    game_sv_artefacthunt_process_event.cpp
     game_sv_base_console_vars.cpp
     game_sv_base_console_vars.h
     game_sv_base.cpp
     game_sv_base.h
     game_sv_base_script.cpp
-    game_sv_capture_the_artefact_buy_event.cpp
-    game_sv_capture_the_artefact.cpp
-    game_sv_capture_the_artefact.h
-    game_sv_capture_the_artefact_myteam_impl.cpp
-    game_sv_capture_the_artefact_process_event.cpp
-    game_sv_deathmatch.cpp
-    game_sv_deathmatch.h
-    game_sv_deathmatch_process_event.cpp
-    game_sv_deathmatch_script.cpp
     game_sv_event_queue.cpp
     game_sv_event_queue.h
-    game_sv_item_respawner.cpp
-    game_sv_item_respawner.h
-    game_sv_mp.cpp
-    game_sv_mp.h
-    game_sv_mp_script.cpp
-    game_sv_mp_script.h
-    game_sv_mp_team.h
-    game_sv_mp_vote_flags.h
     game_sv_single.cpp
     game_sv_single.h
-    game_sv_teamdeathmatch.cpp
-    game_sv_teamdeathmatch.h
-    game_sv_teamdeathmatch_process_event.cpp
     GameTask.cpp
     GameTaskDefs.h
     GameTask.h
@@ -729,7 +648,6 @@ target_sources(xrGame PRIVATE
     level_debug.h
     #LevelFogOfWar.cpp
     #LevelFogOfWar.h
-    Level_GameSpy_Funcs.cpp
     LevelGraphDebugRender.cpp
     LevelGraphDebugRender.hpp
     Level.h
@@ -762,9 +680,6 @@ target_sources(xrGame PRIVATE
     location_manager.cpp
     location_manager.h
     location_manager_inline.h
-    login_manager.cpp
-    login_manager.h
-    login_manager_script.cpp
     magic_box3.cpp
     magic_box3.h
     magic_box3_inline.h
@@ -843,9 +758,6 @@ target_sources(xrGame PRIVATE
     moving_objects_impl.h
     moving_objects_inline.h
     moving_objects_static.cpp
-    mpactor_dump_impl.cpp
-    mp_config_sections.cpp
-    mp_config_sections.h
     MPPlayersBag.cpp
     MPPlayersBag.h
     mt_config.h
@@ -952,12 +864,6 @@ target_sources(xrGame PRIVATE
     pp_effector_custom.h
     pp_effector_distance.cpp
     pp_effector_distance.h
-    profile_data_types.h
-    profile_data_types_script.cpp
-    profile_data_types_script.h
-    profile_store.cpp
-    profile_store.h
-    profile_store_script.cpp
     property_evaluator_const.h
     property_evaluator.h
     property_evaluator_inline.h
@@ -1017,8 +923,6 @@ target_sources(xrGame PRIVATE
     ScientificOutfit.h
     Scope.cpp
     Scope.h
-    screenshot_server.cpp
-    screenshot_server.h
     script_abstract_action.h
     script_action_condition.h
     script_action_condition_inline.h
@@ -1138,7 +1042,6 @@ target_sources(xrGame PRIVATE
     setup_manager.h
     setup_manager_inline.h
     ShootingObject.cpp
-    shootingObject_dump_impl.cpp
     ShootingObject.h
     sight_action.cpp
     sight_action.h
@@ -1433,33 +1336,13 @@ target_sources(xrGame PRIVATE
     ui_export_script.cpp
     #UIFrameRect.cpp
     #UIFrameRect.h
-    UIGameAHunt.cpp
-    UIGameAHunt.h
-    UIGameCTA.cpp
-    UIGameCTA.h
     UIGameCustom.cpp
     UIGameCustom.h
     #UIGame_custom_script.cpp
     #UIGame_custom_script.h
     UIGameCustom_script.cpp
-    UIGameDM.cpp
-    UIGameDM.h
-    UIGameMP.cpp
-    UIGameMP.h
     UIGameSP.cpp
     UIGameSP.h
-    UIGameTDM.cpp
-    UIGameTDM.h
-    UIPanelsClassFactory.cpp
-    UIPanelsClassFactory.h
-    UIPlayerItem.cpp
-    UIPlayerItem.h
-    UITeamHeader.cpp
-    UITeamHeader.h
-    UITeamPanels.cpp
-    UITeamPanels.h
-    UITeamState.cpp
-    UITeamState.h
     UITimeDilator.cpp
     UITimeDilator.h
     UIZoneMap.cpp
@@ -1477,7 +1360,6 @@ target_sources(xrGame PRIVATE
     WeaponAK74.cpp
     WeaponAK74.h
     WeaponAmmo.cpp
-    weapon_ammo_dump_impl.cpp
     WeaponAmmo.h
     WeaponAutomaticShotgun.cpp
     WeaponAutomaticShotgun.h
@@ -1491,7 +1373,6 @@ target_sources(xrGame PRIVATE
     WeaponCustomPistol.cpp
     WeaponCustomPistol.h
     WeaponDispersion.cpp
-    weapon_dump_impl.cpp
     WeaponFire.cpp
     WeaponFN2000.cpp
     WeaponFN2000.h
@@ -1546,11 +1427,6 @@ target_sources(xrGame PRIVATE
     xrGame.cpp
     xrGame.h
     xrgame_dll_detach.cpp
-    xrGameSpy_GameSpyFuncs.cpp
-    xrGameSpyServer_callbacks.cpp
-    xrGameSpyServer_callbacks.h
-    xrGameSpyServer.cpp
-    xrGameSpyServer.h
     xrServer_balance.cpp
     xrServer_CL_connect.cpp
     xrServer_CL_disconnect.cpp
@@ -1558,8 +1434,6 @@ target_sources(xrGame PRIVATE
     xrServer.cpp
     xrServer_Disconnect.cpp
     xrServer.h
-    xrServer_info.cpp
-    xrServer_info.h
     xrServerMapSync.cpp
     xrServerMapSync.h
     xrServer_perform_GameExport.cpp
@@ -2079,10 +1953,6 @@ target_sources(xrGame PRIVATE
     ai/trader/ai_trader_script.cpp
     ai/trader/trader_animation.cpp
     ai/trader/trader_animation.h
-    CdkeyDecode/base32.c
-    CdkeyDecode/base32.h
-    CdkeyDecode/cdkeydecode.c
-    CdkeyDecode/cdkeydecode.h
     ik/aint.cxx
     ik/aint.h
     ik/Dof7control.cpp
@@ -2105,8 +1975,6 @@ target_sources(xrGame PRIVATE
     ui/ArtefactDetectorUI.h
     #ui/CExtraContentFilter.cpp
     #ui/CExtraContentFilter.h
-    ui/ChangeWeatherDialog.cpp
-    ui/ChangeWeatherDialog.hpp
     ui/FactionState.cpp
     ui/FactionState.h
     ui/FactionState_inline.h
@@ -2120,9 +1988,6 @@ target_sources(xrGame PRIVATE
     ui/MMSound.h
     ui/Restrictions.cpp
     ui/Restrictions.h
-    ui/ServerList.cpp
-    ui/ServerList_GameSpy_func.cpp
-    ui/ServerList.h
     ui/TeamInfo.cpp
     ui/TeamInfo.h
     ui/UIAchievements.cpp
@@ -2148,21 +2013,14 @@ target_sources(xrGame PRIVATE
     ui/UIBoosterInfo.h
     ui/UIBuyWeaponTab.cpp
     ui/UIBuyWeaponTab.h
-    ui/UIBuyWndBase.h
-    ui/UIBuyWndShared.cpp
-    ui/UIBuyWndShared.h
     ui/UICarPanel.cpp
     ui/UICarPanel.h
-    ui/UICDkey.cpp
-    ui/UICDkey.h
     ui/UICellCustomItems.cpp
     ui/UICellCustomItems.h
     ui/UICellItem.cpp
     ui/UICellItemFactory.cpp
     ui/UICellItemFactory.h
     ui/UICellItem.h
-    ui/UIChangeMap.cpp
-    ui/UIChangeMap.h
     ui/UICharacterInfo.cpp
     ui/UICharacterInfo.h
     ui/UIChatWnd.cpp
@@ -2171,8 +2029,6 @@ target_sources(xrGame PRIVATE
     ui/UIColorAnimatorWrapper.h
     ui/UIDebugFonts.cpp
     ui/UIDebugFonts.h
-    ui/UIDemoPlayControl.cpp
-    ui/UIDemoPlayControl.h
     ui/UIDialogWnd.cpp
     ui/UIDialogWnd.h
     ui/UIDiaryWnd.h
@@ -2215,14 +2071,10 @@ target_sources(xrGame PRIVATE
     ui/UIItemInfo.h
     ui/UIKeyBinding.cpp
     ui/UIKeyBinding.h
-    ui/UIKickPlayer.cpp
-    ui/UIKickPlayer.h
     ui/UILabel.cpp
     ui/UILabel.h
     #ui/UIListItemAdv.cpp
     #ui/UIListItemAdv.h
-    ui/UIListItemServer.cpp
-    ui/UIListItemServer.h
     ui/UILoadingScreen.cpp
     ui/UILoadingScreen.h
     ui/UILoadingScreenHardcoded.h
@@ -2239,8 +2091,6 @@ target_sources(xrGame PRIVATE
     ui/UIMapInfo_script.cpp
     ui/UIMapLegend.cpp
     ui/UIMapLegend.h
-    ui/UIMapList.cpp
-    ui/UIMapList.h
     ui/UIMapWnd2.cpp
     ui/UIMapWndActions.cpp
     ui/UIMapWndActions.h
@@ -2257,23 +2107,6 @@ target_sources(xrGame PRIVATE
     ui/UIMoneyIndicator.h
     ui/UIMotionIcon.cpp
     ui/UIMotionIcon.h
-    ui/UIMPAdminMenu.cpp
-    ui/UIMPAdminMenu.h
-    ui/UIMPChangeMapAdm.cpp
-    ui/UIMPChangeMapAdm.h
-    ui/UIMpItemsStoreWnd.cpp
-    ui/UIMpItemsStoreWnd.h
-    ui/UIMPPlayersAdm.cpp
-    ui/UIMPPlayersAdm.h
-    ui/UIMPServerAdm.cpp
-    ui/UIMPServerAdm.h
-    ui/UIMpTradeWnd.cpp
-    ui/UIMpTradeWnd.h
-    ui/UIMpTradeWnd_init.cpp
-    ui/UIMpTradeWnd_items.cpp
-    ui/UIMpTradeWnd_misc.cpp
-    ui/UIMpTradeWnd_trade.cpp
-    ui/UIMpTradeWnd_wpn.cpp
     ui/UINewsItemWnd.cpp
     ui/UINewsItemWnd.h
     ui/UIOptConCom.cpp
@@ -2301,28 +2134,10 @@ target_sources(xrGame PRIVATE
     ui/UIScriptWnd_script.cpp
     ui/UISecondTaskWnd.cpp
     ui/UISecondTaskWnd.h
-    ui/UIServerInfo.cpp
-    ui/UIServerInfo.h
-    ui/UISkinSelector.cpp
-    ui/UISkinSelector.h
     ui/UISleepStatic.cpp
     ui/UISleepStatic.h
-    ui/UISpawnWnd.cpp
-    ui/UISpawnWnd.h
-    ui/UISpeechMenu.cpp
-    ui/UISpeechMenu.h
     ui/UIStatix.cpp
     ui/UIStatix.h
-    ui/UIStats.cpp
-    ui/UIStats.h
-    ui/UIStatsIcon.cpp
-    ui/UIStatsIcon.h
-    ui/UIStatsPlayerInfo.cpp
-    ui/UIStatsPlayerInfo.h
-    ui/UIStatsPlayerList.cpp
-    ui/UIStatsPlayerList.h
-    ui/UITabButtonMP.cpp
-    ui/UITabButtonMP.h
     ui/UITalkDialogWnd.cpp
     ui/UITalkDialogWnd.h
     ui/UITalkWnd.cpp
@@ -2331,18 +2146,12 @@ target_sources(xrGame PRIVATE
     ui/UITaskWnd.h
     #ui/UITextBanner.cpp
     #ui/UITextBanner.h
-    ui/UITextVote.cpp
-    ui/UITextVote.h
     ui/UITradeBar.cpp
     ui/UITradeBar.h
     ui/UITradeWnd.cpp
     ui/UITradeWnd.h
-    ui/UIVote.cpp
-    ui/UIVote.h
     ui/UIVoteStatusWnd.cpp
     ui/UIVoteStatusWnd.h
-    ui/UIVotingCategory.cpp
-    ui/UIVotingCategory.h
     ui/UIWarState.cpp
     ui/UIWarState.h
     ui/UIWeightBar.cpp
@@ -2353,8 +2162,6 @@ target_sources(xrGame PRIVATE
     ui/UIWpnParams.h
     ui/UIXmlInit.cpp
     ui/UIXmlInit.h
-    gamespy/GameSpy_QR2_callbacks.cpp
-    gamespy/GameSpy_QR2_callbacks.h
     ../xrServerEntities/ai_sounds.h
     ../xrServerEntities/alife_human_brain.cpp
     ../xrServerEntities/alife_human_brain.h
@@ -2471,7 +2278,6 @@ target_include_directories(xrGame
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${XRAY_SOURCE_DIR}/src"
     "${XRAY_SOURCE_DIR}/src/xrServerEntities"
-    "${XRAY_SOURCE_DIR}/Externals/GameSpy/src"
     "${XRAY_SOURCE_DIR}/Externals/ode/include"
     "${XRAY_SOURCE_DIR}/sdk/include"
 )
@@ -2488,7 +2294,6 @@ target_link_libraries(xrGame
     xrUICore
     xrSound
     xrScriptEngine
-    xrGameSpy
     xrCDB
     xrPhysics
     xrNetServer

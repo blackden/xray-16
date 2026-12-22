@@ -5,7 +5,10 @@
 #include "Navigation/PatrolPath/patrol_path_storage.h"
 #include "Navigation/graph_engine.h"
 
-AISpaceBase::AISpaceBase() { GEnv.AISpace = this; }
+AISpaceBase::AISpaceBase()
+{
+    GEnv.AISpace = this;
+}
 AISpaceBase::~AISpaceBase()
 {
     xr_delete(m_patrol_path_storage);
@@ -35,8 +38,6 @@ void AISpaceBase::Load(const char* levelName)
 
 void AISpaceBase::Unload(bool reload)
 {
-    if (GEnv.isDedicatedServer)
-        return;
     xr_delete(m_graph_engine);
     xr_delete(m_level_graph);
     if (!reload && m_game_graph)
@@ -45,8 +46,6 @@ void AISpaceBase::Unload(bool reload)
 
 void AISpaceBase::Initialize()
 {
-    if (GEnv.isDedicatedServer)
-        return;
     VERIFY(!m_graph_engine);
     m_graph_engine = xr_new<CGraphEngine>(1024);
     VERIFY(!m_patrol_path_storage);
@@ -87,8 +86,6 @@ void AISpaceBase::Validate(u32 levelId) const
 
 void AISpaceBase::patrol_path_storage_raw(IReader& stream)
 {
-    if (GEnv.isDedicatedServer)
-        return;
     ZoneScoped;
     xr_delete(m_patrol_path_storage);
     m_patrol_path_storage = xr_new<CPatrolPathStorage>();
@@ -97,8 +94,6 @@ void AISpaceBase::patrol_path_storage_raw(IReader& stream)
 
 void AISpaceBase::patrol_path_storage(IReader& stream)
 {
-    if (GEnv.isDedicatedServer)
-        return;
     ZoneScoped;
     xr_delete(m_patrol_path_storage);
     m_patrol_path_storage = xr_new<CPatrolPathStorage>();
@@ -122,5 +117,11 @@ void AISpaceBase::SetGameGraph(CGameGraph* gameGraph)
     }
 }
 
-const CGameLevelCrossTable& AISpaceBase::cross_table() const { return game_graph().cross_table(); }
-const CGameLevelCrossTable* AISpaceBase::get_cross_table() const { return &game_graph().cross_table(); }
+const CGameLevelCrossTable& AISpaceBase::cross_table() const
+{
+    return game_graph().cross_table();
+}
+const CGameLevelCrossTable* AISpaceBase::get_cross_table() const
+{
+    return &game_graph().cross_table();
+}

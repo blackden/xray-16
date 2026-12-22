@@ -19,9 +19,9 @@
 #include "GamePersistent.h"
 
 //////////////////////////////////////////////////////////////////////////
-#define PREFETCHED_ARTEFACTS_NUM 1	//количество предварительно проспавненых артефактов
-#define WIND_RADIUS (4 * Radius()) //расстояние до актера, когда появляется ветер
-#define FASTMODE_DISTANCE (50.f) // distance to camera from sphere, when zone switches to fast update sequence
+#define PREFETCHED_ARTEFACTS_NUM 1 // количество предварительно проспавненых артефактов
+#define WIND_RADIUS (4 * Radius()) // расстояние до актера, когда появляется ветер
+#define FASTMODE_DISTANCE (50.f)   // distance to camera from sphere, when zone switches to fast update sequence
 
 CCustomZone::CCustomZone(void)
 {
@@ -87,7 +87,7 @@ void CCustomZone::Load(LPCSTR section)
     m_zone_flags.set(eIgnoreArtefact, pSettings->r_bool(section, "ignore_artefacts"));
     m_zone_flags.set(eVisibleByDetector, pSettings->read_if_exists<bool>(section, "visible_by_detector", true));
 
-    //загрузить времена для зоны
+    // загрузить времена для зоны
     m_StateTime[eZoneStateIdle] = -1;
     m_StateTime[eZoneStateAwaking] = pSettings->r_s32(section, "awaking_time");
     m_StateTime[eZoneStateBlowout] = pSettings->r_s32(section, "blowout_time");
@@ -258,12 +258,12 @@ void CCustomZone::Load(LPCSTR section)
         m_fBlowoutWindPowerMax = pSettings->r_float(section, "blowout_wind_power");
     }
 
-    //загрузить параметры световой вспышки от взрыва
+    // загрузить параметры световой вспышки от взрыва
     m_zone_flags.set(eBlowoutLight, pSettings->r_bool(section, "blowout_light"));
     if (m_zone_flags.test(eBlowoutLight))
     {
-        sscanf(
-            pSettings->r_string(section, "light_color"), "%f,%f,%f", &m_LightColor.r, &m_LightColor.g, &m_LightColor.b);
+        sscanf(pSettings->r_string(section, "light_color"), "%f,%f,%f", &m_LightColor.r, &m_LightColor.g,
+               &m_LightColor.b);
         m_fLightRange = pSettings->r_float(section, "light_range");
         m_fLightTime = pSettings->r_float(section, "light_time");
         m_fLightTimeLeft = 0;
@@ -271,7 +271,7 @@ void CCustomZone::Load(LPCSTR section)
         m_fLightHeight = pSettings->r_float(section, "light_height");
     }
 
-    //загрузить параметры idle подсветки
+    // загрузить параметры idle подсветки
     m_zone_flags.set(eIdleLight, pSettings->r_bool(section, "idle_light"));
     if (m_zone_flags.test(eIdleLight))
     {
@@ -280,13 +280,15 @@ void CCustomZone::Load(LPCSTR section)
         LPCSTR light_anim = pSettings->r_string(section, "idle_light_anim");
         m_pIdleLAnim = LALib.FindItem(light_anim);
         m_fIdleLightHeight = pSettings->r_float(section, "idle_light_height");
-        m_zone_flags.set(eIdleLightVolumetric, pSettings->read_if_exists<bool>(section, "idle_light_volumetric", false));
+        m_zone_flags.set(eIdleLightVolumetric,
+                         pSettings->read_if_exists<bool>(section, "idle_light_volumetric", false));
         m_zone_flags.set(eIdleLightShadow, pSettings->read_if_exists<bool>(section, "idle_light_shadow", true));
         m_zone_flags.set(eIdleLightR1, pSettings->read_if_exists<bool>(section, "idle_light_r1", true));
     }
 
-    //загрузить параметры для разбрасывания артефактов
-    m_zone_flags.set(eSpawnBlowoutArtefacts, pSettings->read_if_exists<bool>(section, "spawn_blowout_artefacts", false));
+    // загрузить параметры для разбрасывания артефактов
+    m_zone_flags.set(eSpawnBlowoutArtefacts,
+                     pSettings->read_if_exists<bool>(section, "spawn_blowout_artefacts", false));
     if (m_zone_flags.test(eSpawnBlowoutArtefacts))
     {
         m_fArtefactSpawnProbability = pSettings->r_float(section, "artefact_spawn_probability");
@@ -324,7 +326,7 @@ void CCustomZone::Load(LPCSTR section)
         }
 
         R_ASSERT3(!fis_zero(total_probability), "The probability of artefact spawn is zero!", cName().c_str());
-        //нормализировать вероятности
+        // нормализировать вероятности
         for (auto& i : m_ArtefactSpawn)
         {
             i.probability = i.probability / total_probability;
@@ -368,7 +370,7 @@ bool CCustomZone::net_Spawn(CSE_Abstract* DC)
     m_StartTime = Device.dwTimeGlobal;
     m_zone_flags.set(eUseOnOffTime, (m_TimeToDisable != 0) && (m_TimeToEnable != 0));
 
-    //добавить источники света
+    // добавить источники света
     const bool br1 = GEnv.Render->GenerationIsR1();
     const bool render_ver_allowed = !br1 || (br1 && m_zone_flags.test(eIdleLightR1));
 
@@ -433,8 +435,14 @@ void CCustomZone::net_Destroy()
     m_ObjectInfoMap.clear();
 }
 
-void CCustomZone::net_Import(NET_Packet& P) { inherited::net_Import(P); }
-void CCustomZone::net_Export(NET_Packet& P) { inherited::net_Export(P); }
+void CCustomZone::net_Import(NET_Packet& P)
+{
+    inherited::net_Import(P);
+}
+void CCustomZone::net_Export(NET_Packet& P)
+{
+    inherited::net_Export(P);
+}
 bool CCustomZone::IdleState()
 {
     UpdateOnOffState();
@@ -495,12 +503,22 @@ void CCustomZone::UpdateWorkload(u32 dt)
 
     switch (m_eZoneState)
     {
-    case eZoneStateIdle: IdleState(); break;
-    case eZoneStateAwaking: AwakingState(); break;
-    case eZoneStateBlowout: BlowoutState(); break;
-    case eZoneStateAccumulate: AccumulateState(); break;
-    case eZoneStateDisabled: break;
-    default: NODEFAULT;
+    case eZoneStateIdle:
+        IdleState();
+        break;
+    case eZoneStateAwaking:
+        AwakingState();
+        break;
+    case eZoneStateBlowout:
+        BlowoutState();
+        break;
+    case eZoneStateAccumulate:
+        AccumulateState();
+        break;
+    case eZoneStateDisabled:
+        break;
+    default:
+        NODEFAULT;
     }
 
     if (Level().CurrentEntity())
@@ -547,8 +565,8 @@ void CCustomZone::shedule_Update(u32 dt)
         // update
         feel_touch_update(P, s.R);
 
-        //пройтись по всем объектам в зоне
-        //и проверить их состояние
+        // пройтись по всем объектам в зоне
+        // и проверить их состояние
         for (auto it = m_ObjectInfoMap.begin(); m_ObjectInfoMap.end() != it; ++it)
         {
             CGameObject* pObject = (*it).object;
@@ -561,7 +579,7 @@ void CCustomZone::shedule_Update(u32 dt)
 
             if ((!info.small_object && m_iDisableHitTime != -1 && (int)info.dw_time_in_zone > m_iDisableHitTime) ||
                 (info.small_object && m_iDisableHitTimeSmall != -1 &&
-                    (int)info.dw_time_in_zone > m_iDisableHitTimeSmall))
+                 (int)info.dw_time_in_zone > m_iDisableHitTimeSmall))
             {
                 if (!pEntityAlive || !pEntityAlive->g_Alive())
                     info.zone_ignore = true;
@@ -572,8 +590,8 @@ void CCustomZone::shedule_Update(u32 dt)
                     StopObjectIdleParticles(pObject);
             }
 
-            //если есть хотя бы один не дисабленый объект, то
-            //зона считается активной
+            // если есть хотя бы один не дисабленый объект, то
+            // зона считается активной
             if (info.zone_ignore == false)
                 m_zone_flags.set(eZoneIsActive, TRUE);
         }
@@ -844,7 +862,7 @@ void CCustomZone::PlayEntranceParticles(CGameObject* pObject)
     else
         vel.set(0, 0, 0);
 
-    //выбрать случайную косточку на объекте
+    // выбрать случайную косточку на объекте
     CParticlesPlayer* PP = smart_cast<CParticlesPlayer*>(pObject);
     if (PP)
     {
@@ -953,7 +971,7 @@ void CCustomZone::PlayObjectIdleParticles(CGameObject* pObject)
 
     shared_str particle_str = NULL;
 
-    //разные партиклы для объектов разного размера
+    // разные партиклы для объектов разного размера
     if (pObject->Radius() < SMALL_OBJECT_RADIUS)
     {
         if (!m_sIdleObjectParticlesSmall)
@@ -967,7 +985,7 @@ void CCustomZone::PlayObjectIdleParticles(CGameObject* pObject)
         particle_str = m_sIdleObjectParticlesBig;
     }
 
-    //запустить партиклы на объекте
+    // запустить партиклы на объекте
     //. new
     PP->StopParticles(particle_str, BI_NONE, true);
 
@@ -990,7 +1008,7 @@ void CCustomZone::StopObjectIdleParticles(CGameObject* pObject)
         return;
 
     shared_str particle_str = NULL;
-    //разные партиклы для объектов разного размера
+    // разные партиклы для объектов разного размера
     if (pObject->Radius() < SMALL_OBJECT_RADIUS)
     {
         if (!m_sIdleObjectParticlesSmall)
@@ -1158,8 +1176,7 @@ void CCustomZone::OnEvent(NET_Packet& P, u16 type)
 #ifndef MASTER_GOLD
             if (CGameObject* GO = smart_cast<CGameObject*>(Level().Objects.net_Find(id)))
             {
-                Msg("! %s failed! zone_name[%s] object_name[%s]", __FUNCTION__,
-                    cName().c_str(), GO->cName().c_str());
+                Msg("! %s failed! zone_name[%s] object_name[%s]", __FUNCTION__, cName().c_str(), GO->cName().c_str());
             }
 #endif
             break;
@@ -1261,8 +1278,14 @@ bool CCustomZone::Disable()
     return false;
 };
 
-void CCustomZone::ZoneEnable() { SwitchZoneState(eZoneStateIdle); };
-void CCustomZone::ZoneDisable() { SwitchZoneState(eZoneStateDisabled); };
+void CCustomZone::ZoneEnable()
+{
+    SwitchZoneState(eZoneStateIdle);
+};
+void CCustomZone::ZoneDisable()
+{
+    SwitchZoneState(eZoneStateDisabled);
+};
 
 void CCustomZone::BornArtefact()
 {
@@ -1279,7 +1302,8 @@ void CCustomZone::BornArtefact()
 
     if (Local())
     {
-        if (pArtefact->H_Parent() && pArtefact->H_Parent()->ID() == this->ID()) //. todo: need to remove on actual message parsing
+        if (pArtefact->H_Parent() &&
+            pArtefact->H_Parent()->ID() == this->ID()) //. todo: need to remove on actual message parsing
         {
             NET_Packet P;
             u_EventGen(P, GE_OWNERSHIP_REJECT, ID());
@@ -1319,8 +1343,8 @@ void CCustomZone::PrefetchArtefacts() const
 
 void CCustomZone::SpawnArtefact() const
 {
-    //вычислить согласно распределению вероятностей
-    //какой артефакт из списка ставить
+    // вычислить согласно распределению вероятностей
+    // какой артефакт из списка ставить
     const float rnd = ::Random.randF(.0f, 1.f - EPS_L);
     float prob_threshold = 0.f;
 
@@ -1335,8 +1359,7 @@ void CCustomZone::SpawnArtefact() const
 
     Fvector pos;
     Center(pos);
-    Level().spawn_item(m_ArtefactSpawn[i].section.c_str(), pos,
-        GEnv.isDedicatedServer ? u32(-1) : ai_location().level_vertex_id(), ID());
+    Level().spawn_item(m_ArtefactSpawn[i].section.c_str(), pos, ai_location().level_vertex_id(), ID());
 }
 
 void CCustomZone::StartWind()
@@ -1371,21 +1394,26 @@ void CCustomZone::UpdateWind()
 
     if (m_dwBlowoutWindTimePeak > (u32)m_iStateTime)
     {
-        g_pGamePersistent->Environment().wind_strength_factor = m_fBlowoutWindPowerMax +
-            (m_fStoreWindPower - m_fBlowoutWindPowerMax) * float(m_dwBlowoutWindTimePeak - (u32)m_iStateTime) /
-                float(m_dwBlowoutWindTimePeak - m_dwBlowoutWindTimeStart);
+        g_pGamePersistent->Environment().wind_strength_factor =
+            m_fBlowoutWindPowerMax + (m_fStoreWindPower - m_fBlowoutWindPowerMax) *
+                                         float(m_dwBlowoutWindTimePeak - (u32)m_iStateTime) /
+                                         float(m_dwBlowoutWindTimePeak - m_dwBlowoutWindTimeStart);
         clamp(g_pGamePersistent->Environment().wind_strength_factor, 0.f, 1.f);
     }
     else
     {
-        g_pGamePersistent->Environment().wind_strength_factor = m_fBlowoutWindPowerMax +
-            (m_fStoreWindPower - m_fBlowoutWindPowerMax) * float((u32)m_iStateTime - m_dwBlowoutWindTimePeak) /
-                float(m_dwBlowoutWindTimeEnd - m_dwBlowoutWindTimePeak);
+        g_pGamePersistent->Environment().wind_strength_factor =
+            m_fBlowoutWindPowerMax + (m_fStoreWindPower - m_fBlowoutWindPowerMax) *
+                                         float((u32)m_iStateTime - m_dwBlowoutWindTimePeak) /
+                                         float(m_dwBlowoutWindTimeEnd - m_dwBlowoutWindTimePeak);
         clamp(g_pGamePersistent->Environment().wind_strength_factor, 0.f, 1.f);
     }
 }
 
-u32 CCustomZone::ef_anomaly_type() const { return (m_ef_anomaly_type); }
+u32 CCustomZone::ef_anomaly_type() const
+{
+    return (m_ef_anomaly_type);
+}
 u32 CCustomZone::ef_weapon_type() const
 {
     VERIFY(m_ef_weapon_type != u32(-1));
@@ -1393,7 +1421,7 @@ u32 CCustomZone::ef_weapon_type() const
 }
 
 void CCustomZone::CreateHit(u16 id_to, u16 id_from, const Fvector& hit_dir, float hit_power, s16 bone_id,
-    const Fvector& pos_in_bone, float hit_impulse, ALife::EHitType hit_type)
+                            const Fvector& pos_in_bone, float hit_impulse, ALife::EHitType hit_type)
 {
     if (OnServer())
     {
