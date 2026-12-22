@@ -228,8 +228,8 @@ pub struct Air15VerifyArgs {
     #[arg(long, value_name = "PATH")]
     pub out_dir: Option<PathBuf>,
 
-    /// Per-scene engine timeout in seconds
-    #[arg(long, value_name = "SECS", default_value_t = 120, value_parser = value_parser!(u32).range(10..=600))]
+    /// Per-scene engine timeout in seconds (cold Debug GL shader build + new game on M1)
+    #[arg(long, value_name = "SECS", default_value_t = 300, value_parser = value_parser!(u32).range(10..=600))]
     pub timeout: u32,
 
     /// Minimum average FPS per scene
@@ -532,7 +532,7 @@ mod tests {
         assert_eq!(v.golden_dir, "$HOME/Games/STALKER-CoP-golden");
         assert_eq!(v.game_dir, "$HOME/Games/STALKER-CoP");
         assert_eq!(v.out_dir, None);
-        assert_eq!(v.timeout, 120);
+        assert_eq!(v.timeout, 300);
         assert_eq!(v.min_fps, 15.0);
         assert_eq!(v.min_ssim, 0.85);
         let (host, _) = verify_args(&["air15", "verify", "--json"]).unwrap();
