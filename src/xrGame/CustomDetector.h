@@ -16,15 +16,15 @@ struct ITEM_TYPE
 
     shared_str zone_map_location;
     shared_str nightvision_particle;
-    float radius{ type_max<float> };
+    float radius{type_max<float>};
 };
 
-//описание зоны, обнаруженной детектором
+// описание зоны, обнаруженной детектором
 struct ITEM_INFO
 {
     ITEM_TYPE* curr_ref{};
     float snd_time{};
-    //текущая частота работы датчика
+    // текущая частота работы датчика
     float cur_period{};
     // particle for night-vision mode
     CParticlesObject* pParticle{};
@@ -32,8 +32,7 @@ struct ITEM_INFO
     ~ITEM_INFO();
 };
 
-template <typename K>
-class CDetectList : public Feel::Touch
+template <typename K> class CDetectList : public Feel::Touch
 {
 protected:
     xr_unordered_map<shared_str, ITEM_TYPE> m_TypesMap;
@@ -87,7 +86,8 @@ public:
         Feel::Touch::feel_touch.clear();
     }
 
-    void load(cpcstr sect, cpcstr prefix, const std::function<ITEM_TYPE(const shared_str&)>& custom_defaults_handler = {})
+    void load(cpcstr sect, cpcstr prefix,
+              const std::function<ITEM_TYPE(const shared_str&)>& custom_defaults_handler = {})
     {
         u32 i = 1;
         while (true)
@@ -101,7 +101,8 @@ public:
             if (!item_sect || !pSettings->section_exist(item_sect))
             {
 #ifndef MASTER_GOLD
-                Msg("! [CDetectList] Base section[%s], line[%s]: item section[%s] cannot be loaded", sect, temp, item_sect);
+                Msg("! [CDetectList] Base section[%s], line[%s]: item section[%s] cannot be loaded", sect, temp,
+                    item_sect);
 #endif
                 continue;
             }
@@ -144,40 +145,19 @@ public:
 
             ++i;
         } // while (true)
-
-        // Add all items that have same classes to simulate SOC/CS behaviour
-        if (ShadowOfChernobylMode || ClearSkyMode)
-        {
-            for (CInifile::Sect* section : pSettings->sections())
-            {
-                const auto& name = section->Name;
-                if (name.empty())
-                    continue;
-
-                if (!section->line_exist("class"))
-                    continue;
-
-                const auto clsid = pSettings->r_clsid(name, "class");
-
-                for (auto& [item_sect, item_type] : m_TypesMap)
-                {
-                    CLASS_ID item_cls = TEXT2CLSID(pSettings->r_string(item_sect, "class"));
-                    if (clsid == item_cls)
-                        m_TypesMap.emplace(name, item_type);
-                }
-            }
-        }
     }
 
-    void update_sound(ITEM_INFO& item_info, const IGameObject* parent, const float relative_signal_power, const bool set_frequency)
+    void update_sound(ITEM_INFO& item_info, const IGameObject* parent, const float relative_signal_power,
+                      const bool set_frequency)
     {
         ITEM_TYPE& item_type = *item_info.curr_ref;
 
         if (item_type.detect_snds.sounds.empty())
             return;
 
-        //определить текущую частоту срабатывания сигнала
-        item_info.cur_period = item_type.freq.x + (item_type.freq.y - item_type.freq.x) * (relative_signal_power * relative_signal_power);
+        // определить текущую частоту срабатывания сигнала
+        item_info.cur_period =
+            item_type.freq.x + (item_type.freq.y - item_type.freq.x) * (relative_signal_power * relative_signal_power);
 
         if (item_info.snd_time > item_info.cur_period)
         {
@@ -335,10 +315,10 @@ protected:
     virtual void CreateUI() {}
 
     bool m_bWorking{};
-    float m_fRadius{ 10.0f };
-    float m_fAfDetectRadius{ 30.0f };
-    float m_fAfVisRadius{ 3.0f };
-    float m_fDecayRate{}; //Alundaio
+    float m_fRadius{10.0f};
+    float m_fAfDetectRadius{30.0f};
+    float m_fAfVisRadius{3.0f};
+    float m_fDecayRate{}; // Alundaio
     CAfList m_artefacts;
     CZoneList m_zones;
 };

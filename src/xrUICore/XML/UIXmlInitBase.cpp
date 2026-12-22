@@ -16,21 +16,21 @@
 #include "UITextureMaster.h"
 #include "Lines/UILines.h"
 
-constexpr pcstr ARIAL_FONT_NAME       = "arial";
+constexpr pcstr ARIAL_FONT_NAME = "arial";
 
-constexpr pcstr MEDIUM_FONT_NAME      = "medium";
-constexpr pcstr SMALL_FONT_NAME       = "small";
+constexpr pcstr MEDIUM_FONT_NAME = "medium";
+constexpr pcstr SMALL_FONT_NAME = "small";
 
-constexpr pcstr GRAFFITI19_FONT_NAME  = "graffiti19";
-constexpr pcstr GRAFFITI22_FONT_NAME  = "graffiti22";
-constexpr pcstr GRAFFITI32_FONT_NAME  = "graffiti32";
-constexpr pcstr GRAFFITI50_FONT_NAME  = "graffiti50";
+constexpr pcstr GRAFFITI19_FONT_NAME = "graffiti19";
+constexpr pcstr GRAFFITI22_FONT_NAME = "graffiti22";
+constexpr pcstr GRAFFITI32_FONT_NAME = "graffiti32";
+constexpr pcstr GRAFFITI50_FONT_NAME = "graffiti50";
 
 constexpr pcstr LETTERICA16_FONT_NAME = "letterica16";
 constexpr pcstr LETTERICA18_FONT_NAME = "letterica18";
 constexpr pcstr LETTERICA25_FONT_NAME = "letterica25";
 
-constexpr pcstr DI_FONT_NAME          = "di";
+constexpr pcstr DI_FONT_NAME = "di";
 
 //////////////////////////////////////////////////////////////////////////
 
@@ -39,7 +39,10 @@ CUIXmlInitBase::ColorDefs* CUIXmlInitBase::m_pColorDefs = nullptr;
 
 //////////////////////////////////////////////////////////////////////////
 
-CUIXmlInitBase::CUIXmlInitBase() { InitColorDefs(); }
+CUIXmlInitBase::CUIXmlInitBase()
+{
+    InitColorDefs();
+}
 //////////////////////////////////////////////////////////////////////////
 
 //////////////////////////////////////////////////////////////////////////
@@ -88,7 +91,8 @@ bool CUIXmlInitBase::InitWindow(CUIXml& xml_doc, pcstr path, int index, CUIWindo
 
 //////////////////////////////////////////////////////////////////////////
 
-bool CUIXmlInitBase::InitFrameWindow(CUIXml& xml_doc, pcstr path, int index, CUIFrameWindow* pWnd, bool fatal /*= true*/)
+bool CUIXmlInitBase::InitFrameWindow(CUIXml& xml_doc, pcstr path, int index, CUIFrameWindow* pWnd,
+                                     bool fatal /*= true*/)
 {
     bool result = InitWindow(xml_doc, path, index, pWnd, fatal);
     result &= InitTexture(xml_doc, path, index, pWnd, fatal);
@@ -138,7 +142,8 @@ bool CUIXmlInitBase::InitOptionsItem(const CUIXml& xml_doc, pcstr path, int inde
     return false;
 }
 
-bool CUIXmlInitBase::InitStatic(CUIXml& xml_doc, pcstr path, int index, CUIStatic* pWnd, bool fatal /*= true*/, bool textWnd /*= false*/)
+bool CUIXmlInitBase::InitStatic(CUIXml& xml_doc, pcstr path, int index, CUIStatic* pWnd, bool fatal /*= true*/,
+                                bool textWnd /*= false*/)
 {
     if (!InitWindow(xml_doc, path, index, pWnd, fatal))
         return false;
@@ -201,8 +206,8 @@ bool CUIXmlInitBase::InitStatic(CUIXml& xml_doc, pcstr path, int index, CUIStati
         R_ASSERT3(nullptr == xml_doc.NavigateToNode(buf, index), xml_doc.m_xml_file_name, buf);
 
         R_ASSERT2(pWnd->GetChildWndList().empty(),
-            "CUITextWnd should have no children. "
-            "Use InitStatic from Lua, if you want your UI element to have children.");
+                  "CUITextWnd should have no children. "
+                  "Use InitStatic from Lua, if you want your UI element to have children.");
     }
     return true;
 }
@@ -322,7 +327,7 @@ bool CUIXmlInitBase::InitText(CUIXml& xml_doc, pcstr path, int index, CUILines* 
     const float text_x = xml_doc.ReadAttribFlt(path, index, "x", pLines->m_TextOffset.x);
     const float text_y = xml_doc.ReadAttribFlt(path, index, "y", pLines->m_TextOffset.y);
 
-    pLines->m_TextOffset = { text_x, text_y };
+    pLines->m_TextOffset = {text_x, text_y};
 
     if (cpcstr text = xml_doc.Read(path, index, nullptr))
         pLines->SetText(StringTable().translate(text).c_str());
@@ -396,7 +401,8 @@ bool CUIXmlInitBase::Init3tButton(CUIXml& xml_doc, pcstr path, int index, CUI3tB
                     pWnd->SetAccelerator(static_cast<int>(action), false, accelIdx);
                 else
                 {
-                    Msg("~ [%s] has wrong '%s' attribute value[%s] for button[%s] with index[%d] - can't find such button or action",
+                    Msg("~ [%s] has wrong '%s' attribute value[%s] for button[%s] with index[%d] - can't find such "
+                        "button or action",
                         xml_doc.m_xml_file_name, attrName, accel, path, index);
                 }
             }
@@ -451,7 +457,8 @@ bool CUIXmlInitBase::InitButton(CUIXml& xml_doc, pcstr path, int index, CUIButto
                     pWnd->SetAccelerator(static_cast<int>(action), false, accelIdx);
                 else
                 {
-                    Msg("~ [%s] has wrong '%s' attribute value[%s] for button[%s] with index[%d] - can't find such button or action",
+                    Msg("~ [%s] has wrong '%s' attribute value[%s] for button[%s] with index[%d] - can't find such "
+                        "button or action",
                         xml_doc.m_xml_file_name, attrName, accel, path, index);
                 }
             }
@@ -464,19 +471,20 @@ bool CUIXmlInitBase::InitButton(CUIXml& xml_doc, pcstr path, int index, CUIButto
     if (cpcstr text_hint = xml_doc.ReadAttrib(path, index, "hint", nullptr))
         pWnd->m_hint_text = StringTable().translate(text_hint);
 
-    //float shadowOffsetX = xml_doc.ReadAttribFlt(path, index, "shadow_offset_x", 0);
-    //float shadowOffsetY = xml_doc.ReadAttribFlt(path, index, "shadow_offset_y", 0);
+    // float shadowOffsetX = xml_doc.ReadAttribFlt(path, index, "shadow_offset_x", 0);
+    // float shadowOffsetY = xml_doc.ReadAttribFlt(path, index, "shadow_offset_y", 0);
 
-    //float pushOffsetX = xml_doc.ReadAttribFlt(path, index, "push_off_x", 2);
-    //float pushOffsetY = xml_doc.ReadAttribFlt(path, index, "push_off_y", 3);
+    // float pushOffsetX = xml_doc.ReadAttribFlt(path, index, "push_off_x", 2);
+    // float pushOffsetY = xml_doc.ReadAttribFlt(path, index, "push_off_y", 3);
 
-    //pWnd->SetShadowOffset({ shadowOffsetX, shadowOffsetY });
-    //pWnd->SetPushOffset({ pushOffsetX, pushOffsetY });
+    // pWnd->SetShadowOffset({ shadowOffsetX, shadowOffsetY });
+    // pWnd->SetPushOffset({ pushOffsetX, pushOffsetY });
 
     return true;
 }
 
-bool CUIXmlInitBase::InitProgressBar(CUIXml& xml_doc, pcstr path, int index, CUIProgressBar* pWnd, bool fatal /*= true*/)
+bool CUIXmlInitBase::InitProgressBar(CUIXml& xml_doc, pcstr path, int index, CUIProgressBar* pWnd,
+                                     bool fatal /*= true*/)
 {
     const bool nodeExist = xml_doc.NavigateToNode(path, index);
     if (!nodeExist)
@@ -581,7 +589,8 @@ bool CUIXmlInitBase::InitProgressBar(CUIXml& xml_doc, pcstr path, int index, CUI
     return true;
 }
 
-bool CUIXmlInitBase::InitProgressShape(CUIXml& xml_doc, pcstr path, int index, CUIProgressShape* pWnd, bool fatal /*= true*/)
+bool CUIXmlInitBase::InitProgressShape(CUIXml& xml_doc, pcstr path, int index, CUIProgressShape* pWnd,
+                                       bool fatal /*= true*/)
 {
     if (!InitStatic(xml_doc, path, index, pWnd, fatal))
         return false;
@@ -780,8 +789,8 @@ bool CUIXmlInitBase::InitFont(const CUIXml& xml_doc, pcstr path, int index, u32&
     return true;
 }
 
-bool CUIXmlInitBase::InitTabControl(CUIXml& xml_doc, pcstr path,
-    int index, CUITabControl* pWnd, bool fatal /*= true*/, bool defaultIdsAllowed /*= false*/)
+bool CUIXmlInitBase::InitTabControl(CUIXml& xml_doc, pcstr path, int index, CUITabControl* pWnd, bool fatal /*= true*/,
+                                    bool defaultIdsAllowed /*= false*/)
 {
     const bool nodeExist = xml_doc.NavigateToNode(path, index);
     if (!nodeExist)
@@ -844,8 +853,7 @@ bool CUIXmlInitBase::InitFrameLine(CUIXml& xml_doc, pcstr path, int index, CUIFr
     result &= InitTexture(xml_doc, path, index, pWnd, fatal);
 
     // Reapply stretch (previously applied in InitTexture) as a special case
-    const int stretch_default = ClearSkyMode || ShadowOfChernobylMode ? 0 : 1;
-    const int stretch_flag = xml_doc.ReadAttribInt(path, index, "stretch", stretch_default);
+    const int stretch_flag = xml_doc.ReadAttribInt(path, index, "stretch", 1);
     pWnd->SetStretchTexture(stretch_flag);
 
     // Initialize window title (Shadow of Chernobyl)
@@ -906,7 +914,8 @@ bool CUIXmlInitBase::InitEditBox(CUIXml& xml_doc, pcstr path, int index, CUIEdit
 
 //////////////////////////////////////////////////////////////////////////
 
-bool CUIXmlInitBase::InitAnimatedStatic(CUIXml& xml_doc, pcstr path, int index, CUIAnimatedStatic* pWnd, bool fatal /*= true*/)
+bool CUIXmlInitBase::InitAnimatedStatic(CUIXml& xml_doc, pcstr path, int index, CUIAnimatedStatic* pWnd,
+                                        bool fatal /*= true*/)
 {
     if (!InitStatic(xml_doc, path, index, pWnd, fatal))
         return false;
@@ -934,7 +943,8 @@ bool CUIXmlInitBase::InitAnimatedStatic(CUIXml& xml_doc, pcstr path, int index, 
     return true;
 }
 
-bool CUIXmlInitBase::InitTexture(const CUIXml& xml_doc, pcstr path, int index, ITextureOwner* pWnd, bool fatal /*= true*/)
+bool CUIXmlInitBase::InitTexture(const CUIXml& xml_doc, pcstr path, int index, ITextureOwner* pWnd,
+                                 bool fatal /*= true*/)
 {
     bool result = true;
 
@@ -1073,10 +1083,16 @@ bool CUIXmlInitBase::InitMultiTexture(const CUIXml& xml_doc, pcstr path, int ind
     return success;
 }
 
-float CUIXmlInitBase::ApplyAlignX(float coord, u32 align) { return coord; }
+float CUIXmlInitBase::ApplyAlignX(float coord, u32 align)
+{
+    return coord;
+}
 //////////////////////////////////////////////////////////////////////////
 
-float CUIXmlInitBase::ApplyAlignY(float coord, u32 align) { return coord; }
+float CUIXmlInitBase::ApplyAlignY(float coord, u32 align)
+{
+    return coord;
+}
 //////////////////////////////////////////////////////////////////////////
 
 void CUIXmlInitBase::ApplyAlign(float& x, float& y, u32 align)
@@ -1087,7 +1103,8 @@ void CUIXmlInitBase::ApplyAlign(float& x, float& y, u32 align)
 
 //////////////////////////////////////////////////////////////////////////
 
-bool CUIXmlInitBase::InitAlignment(const CUIXml& xml_doc, const char* path, int index, float& x, float& y, CUIWindow* pWnd)
+bool CUIXmlInitBase::InitAlignment(const CUIXml& xml_doc, const char* path, int index, float& x, float& y,
+                                   CUIWindow* pWnd)
 {
     // Alignment: top: "t", right: "r", bottom: "b", left: "l", center: "c"
     const xr_string wnd_alignment = xml_doc.ReadAttrib(path, index, "alignment", "");
@@ -1377,7 +1394,10 @@ bool CUIXmlInitBase::InitComboBox(CUIXml& xml_doc, pcstr path, int index, CUICom
     return true;
 }
 
-void CUIXmlInitBase::AssignColor(pcstr name, u32 clr) { (*m_pColorDefs)[name] = clr; }
+void CUIXmlInitBase::AssignColor(pcstr name, u32 clr)
+{
+    (*m_pColorDefs)[name] = clr;
+}
 u32 CUIXmlInitBase::GetColor(const CUIXml& xml_doc, pcstr path, int index, u32 def_clr)
 {
     if (cpcstr clr_def = xml_doc.ReadAttrib(path, index, "color", nullptr))

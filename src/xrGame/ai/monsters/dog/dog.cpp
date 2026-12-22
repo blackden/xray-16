@@ -26,24 +26,28 @@ CAI_Dog::CAI_Dog()
     m_smelling_count = Random.randI(3);
     CControlled::init_external(this);
 
-    if (!ShadowOfChernobylMode)
-        com_man().add_ability(ControlCom::eControlJump);
-    else
-        com_man().add_ability(ControlCom::eControlMeleeJump);
+    com_man().add_ability(ControlCom::eControlJump);
 
     com_man().add_ability(ControlCom::eControlRotationJump);
 }
 
-CAI_Dog::~CAI_Dog() { xr_delete(StateMan); }
+CAI_Dog::~CAI_Dog()
+{
+    xr_delete(StateMan);
+}
 void CAI_Dog::Load(LPCSTR section)
 {
     inherited::Load(section);
     m_anim_factor = pSettings->read_if_exists<u32>(section, "anim_factor", 50);
 
-    m_corpse_use_timeout = 1000 * pSettings->read_if_exists<u32>(section, "corpse_use_timeout", 5); // default is 5000 (5 * 1000)
-    m_min_sleep_time = 1000 * pSettings->read_if_exists<u32>(section, "min_sleep_time", 5); // default is 5000 (5 * 1000)
-    m_min_life_time = 1000 * pSettings->read_if_exists<u32>(section, "min_life_time", 10); // default is 10000 (10 * 1000)
-    m_drive_out_time = 1000 * pSettings->read_if_exists<u32>(section, "drive_out_time", 10); // default is 10000 (10 * 1000)
+    m_corpse_use_timeout =
+        1000 * pSettings->read_if_exists<u32>(section, "corpse_use_timeout", 5); // default is 5000 (5 * 1000)
+    m_min_sleep_time =
+        1000 * pSettings->read_if_exists<u32>(section, "min_sleep_time", 5); // default is 5000 (5 * 1000)
+    m_min_life_time =
+        1000 * pSettings->read_if_exists<u32>(section, "min_life_time", 10); // default is 10000 (10 * 1000)
+    m_drive_out_time =
+        1000 * pSettings->read_if_exists<u32>(section, "drive_out_time", 10); // default is 10000 (10 * 1000)
 
     min_move_dist = pSettings->read_if_exists<u32>(section, "min_move_dist", 5);
     max_move_dist = pSettings->read_if_exists<u32>(section, "max_move_dist", 7);
@@ -149,7 +153,7 @@ void CAI_Dog::Load(LPCSTR section)
     anim().LinkAction(ACT_HOME_WALK_SMELLING, eAnimHomeWalkSmelling);
     anim().LinkAction(ACT_HOME_WALK_GROWL, eAnimHomeWalkGrowl);
 
-/////////////end mob home
+    /////////////end mob home
 
 #ifdef DEBUG
     anim().accel_chain_test();
@@ -163,8 +167,6 @@ void CAI_Dog::reinit()
 
     com_man().add_rotation_jump_data("1", "2", "3", "4", PI_DIV_2);
     com_man().add_rotation_jump_data("5", "6", "7", "8", deg(179));
-    if (ShadowOfChernobylMode)
-        com_man().add_melee_jump_data("5","jump_right_0");
     // com_man().add_rotation_jump_data("stand_jump_left_0","stand_jump_left_0",
     //	                             "stand_jump_right_0","stand_jump_right_0", deg(179));
     // com_man().add_melee_jump_data("stand_jump_left_0", "stand_jump_right_0");
@@ -222,7 +224,10 @@ void CAI_Dog::CheckSpecParams(u32 spec_params)
     }
 }
 
-u32 CAI_Dog::get_number_animation() { return current_anim; }
+u32 CAI_Dog::get_number_animation()
+{
+    return current_anim;
+}
 u32 CAI_Dog::random_anim()
 {
     if (m_anim_factor > u32(Random.randI(100)))
@@ -296,57 +301,61 @@ void CAI_Dog::anim_end_reinit()
     com_man().script_release(ControlCom::eControlAnimation);
 }
 
-bool CAI_Dog::get_custom_anim_state() { return b_state_anim; }
-void CAI_Dog::set_custom_anim_state(bool b_state_animation) { b_state_anim = b_state_animation; }
+bool CAI_Dog::get_custom_anim_state()
+{
+    return b_state_anim;
+}
+void CAI_Dog::set_custom_anim_state(bool b_state_animation)
+{
+    b_state_anim = b_state_animation;
+}
 LPCSTR CAI_Dog::get_current_animation()
 {
     switch (current_anim)
     {
     case 1:
-        return "stand_idle_smelling_up_0"; //Нюхает вверх
+        return "stand_idle_smelling_up_0"; // Нюхает вверх
     case 2:
-        return "stand_idle_smelling_down_0"; //Нюхает вниз
+        return "stand_idle_smelling_down_0"; // Нюхает вниз
     case 3:
-        return "stand_idle_smelling_look_around_0"; //Нюхает по кругу
+        return "stand_idle_smelling_look_around_0"; // Нюхает по кругу
     case 4:
-        return "stand_idle_dig_ground_0"; //Обнюховает и роет землю
+        return "stand_idle_dig_ground_0"; // Обнюховает и роет землю
     case 5:
-        return "stand_idle_howl_0"; //Воет
+        return "stand_idle_howl_0"; // Воет
     case 6:
-        return "stand_growl_idle_0"; //Рычит стоя
+        return "stand_growl_idle_0"; // Рычит стоя
     case 7:
-        return "stand_idle_shake_0"; //Отряхивается !!!!!
+        return "stand_idle_shake_0"; // Отряхивается !!!!!
     case 8:
-        return "stand_sit_down_0"; //Садиться
+        return "stand_sit_down_0"; // Садиться
     case 9:
         return "sit_idle_0"; // Cидит
     case 10:
-        return "sit_idle_1"; //Чухается сидя
+        return "sit_idle_1"; // Чухается сидя
     case 11:
-        return "sit_idle_2"; //Оглядывается сидя
+        return "sit_idle_2"; // Оглядывается сидя
     case 12:
-        return "sit_stand_up_0"; //Встает
+        return "sit_stand_up_0"; // Встает
     case 13:
-        return "sit_lie_down_0"; //Ложится
+        return "sit_lie_down_0"; // Ложится
     case 14:
-        return "lie_to_sit_0"; //Подымается
+        return "lie_to_sit_0"; // Подымается
     case 15:
-        return "stand_eat_0"; //Отрывает куски
+        return "stand_eat_0"; // Отрывает куски
     case 16:
-        return "stand_threaten_0"; //Лает
+        return "stand_threaten_0"; // Лает
     default:
-        return "stand_idle_1"; //Нюхает вперед
+        return "stand_idle_1"; // Нюхает вперед
     }
 }
 
 void CAI_Dog::reload(LPCSTR section)
 {
     inherited::reload(section);
-    if (!ShadowOfChernobylMode)
-    {
-        com_man().load_jump_data(0, "jump_ataka_01", "jump_ataka_02", "jump_ataka_03",
-            MonsterMovement::eVelocityParameterRunNormal, MonsterMovement::eVelocityParameterRunNormal, 0);
-    }
+    com_man().load_jump_data(0, "jump_ataka_01", "jump_ataka_02", "jump_ataka_03",
+                             MonsterMovement::eVelocityParameterRunNormal, MonsterMovement::eVelocityParameterRunNormal,
+                             0);
 }
 
 void CAI_Dog::HitEntityInJump(const CEntity* pEntity)
@@ -397,7 +406,9 @@ void CAI_Dog::debug_on_key(int key)
         // threaten
         com_man().seq_run(skel->ID_Cycle_Safe("stand_threaten_0"));
         break;
-    case SDL_SCANCODE_0: Msg("Ohhhhhhhhhhhhhhh! Here it is!"); break;
+    case SDL_SCANCODE_0:
+        Msg("Ohhhhhhhhhhhhhhh! Here it is!");
+        break;
     }
 }
 #endif

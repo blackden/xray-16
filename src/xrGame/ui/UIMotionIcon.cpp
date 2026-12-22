@@ -49,9 +49,9 @@ bool CUIMotionIcon::Init()
 
     create_static("state_normal", stNormal);
     create_static("state_crouch", stCrouch);
-    create_static("state_creep",  stCreep);
-    create_static("state_climb",  stClimb);
-    create_static("state_run",    stRun);
+    create_static("state_creep", stCreep);
+    create_static("state_climb", stClimb);
+    create_static("state_run", stRun);
     create_static("state_sprint", stSprint);
 
     ShowState(stNormal);
@@ -146,7 +146,8 @@ void CUIMotionIcon::SetLuminosity(float value, const bool absolute /*= true*/)
         }
         else if (m_luminosity_progress_bar)
         {
-            const float v = float(m_luminosity_progress_bar->GetRange_max() - m_luminosity_progress_bar->GetRange_min());
+            const float v =
+                float(m_luminosity_progress_bar->GetRange_max() - m_luminosity_progress_bar->GetRange_min());
             value *= v;
             value += m_luminosity_progress_bar->GetRange_min();
         }
@@ -163,8 +164,7 @@ void CUIMotionIcon::SetLuminosity(float value, const bool absolute /*= true*/)
 
 void CUIMotionIcon::Draw()
 {
-    if (!ClearSkyMode)
-        inherited::Draw();
+    inherited::Draw();
 }
 
 void CUIMotionIcon::Update()

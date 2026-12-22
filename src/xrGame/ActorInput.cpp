@@ -96,10 +96,14 @@ void CActor::IR_OnKeyboardPress(int cmd)
 
     switch (cmd)
     {
-    case kJUMP: { mstate_wishful |= mcJump;
+    case kJUMP:
+    {
+        mstate_wishful |= mcJump;
     }
     break;
-    case kSPRINT_TOGGLE: { mstate_wishful ^= mcSprint;
+    case kSPRINT_TOGGLE:
+    {
+        mstate_wishful ^= mcSprint;
     }
     break;
     case kCROUCH_TOGGLE:
@@ -112,9 +116,15 @@ void CActor::IR_OnKeyboardPress(int cmd)
     }
     break;
 
-    case kCAM_1: cam_Set(eacFirstEye); break;
-    case kCAM_2: cam_Set(eacLookAt); break;
-    case kCAM_3: cam_Set(eacFreeLook); break;
+    case kCAM_1:
+        cam_Set(eacFirstEye);
+        break;
+    case kCAM_2:
+        cam_Set(eacLookAt);
+        break;
+    case kCAM_3:
+        cam_Set(eacFreeLook);
+        break;
     case kNIGHT_VISION:
     {
         SwitchNightVision();
@@ -156,15 +166,21 @@ void CActor::IR_OnKeyboardPress(int cmd)
                     fl->ActivateFlare	();
             }break;
     */
-    case kUSE: ActorUse(); break;
+    case kUSE:
+        ActorUse();
+        break;
     case kDROP:
         b_DropActivated = TRUE;
         f_DropPower = 0;
         break;
-    case kNEXT_SLOT: { OnNextWeaponSlot();
+    case kNEXT_SLOT:
+    {
+        OnNextWeaponSlot();
     }
     break;
-    case kPREV_SLOT: { OnPrevWeaponSlot();
+    case kPREV_SLOT:
+    {
+        OnPrevWeaponSlot();
     }
     break;
 
@@ -196,8 +212,7 @@ void CActor::IR_OnKeyboardPress(int cmd)
             else
                 inventory().ClientEat(itm);
 
-            const bool compat = ClearSkyMode || ShadowOfChernobylMode;
-            StaticDrawableWrapper* _s = CurrentGameUI()->AddCustomStatic("item_used", true, compat ? 3.0f : -1.0f);
+            StaticDrawableWrapper* _s = CurrentGameUI()->AddCustomStatic("item_used", true);
 
             string1024 str;
             strconcat(sizeof(str), str, StringTable().translate("st_item_used").c_str(), ": ", itm->NameItem());
@@ -253,7 +268,9 @@ void CActor::IR_OnKeyboardRelease(int cmd)
 
         switch (cmd)
         {
-        case kJUMP: mstate_wishful &= ~mcJump; break;
+        case kJUMP:
+            mstate_wishful &= ~mcJump;
+            break;
         case kDROP:
             if (GAME_PHASE_INPROGRESS == Game().Phase())
                 g_PerformDrop();
@@ -297,16 +314,22 @@ void CActor::IR_OnKeyboardHold(int cmd)
     switch (cmd)
     {
     case kUP:
-    case kDOWN: cam_Active()->Move((cmd == kUP) ? kDOWN : kUP, 0, LookFactor); break;
+    case kDOWN:
+        cam_Active()->Move((cmd == kUP) ? kDOWN : kUP, 0, LookFactor);
+        break;
     case kCAM_ZOOM_IN:
-    case kCAM_ZOOM_OUT: cam_Active()->Move(cmd); break;
+    case kCAM_ZOOM_OUT:
+        cam_Active()->Move(cmd);
+        break;
     case kLEFT:
     case kRIGHT:
         if (eacFreeLook != cam_active)
             cam_Active()->Move(cmd, 0, LookFactor);
         break;
 
-    case kACCEL: mstate_wishful |= mcAccel; break;
+    case kACCEL:
+        mstate_wishful |= mcAccel;
+        break;
     case kL_STRAFE:
     {
         mstate_wishful &= ~mcSprint;
@@ -319,10 +342,18 @@ void CActor::IR_OnKeyboardHold(int cmd)
         mstate_wishful |= mcRStrafe;
         break;
     }
-    case kL_LOOKOUT: mstate_wishful |= mcLLookout; break;
-    case kR_LOOKOUT: mstate_wishful |= mcRLookout; break;
-    case kFWD: mstate_wishful |= mcFwd; break;
-    case kBACK: mstate_wishful |= mcBack; break;
+    case kL_LOOKOUT:
+        mstate_wishful |= mcLLookout;
+        break;
+    case kR_LOOKOUT:
+        mstate_wishful |= mcRLookout;
+        break;
+    case kFWD:
+        mstate_wishful |= mcFwd;
+        break;
+    case kBACK:
+        mstate_wishful |= mcBack;
+        break;
     case kCROUCH:
     {
         if (!psActorFlags.test(AF_CROUCH_TOGGLE))
@@ -411,11 +442,13 @@ void CActor::IR_OnControllerPress(int cmd, const ControllerAxisState& state)
         const auto fov = cam_Active()->f_fov;
         const float lookFactor = GetLookFactor();
 
-        const float scale  = Device.fTimeDeltaReal * psLookIntensityMin * (fov / g_fov) * psControllerStickSensScale / lookFactor;
+        const float scale =
+            Device.fTimeDeltaReal * psLookIntensityMin * (fov / g_fov) * psControllerStickSensScale / lookFactor;
         const float scaleX = scale * psControllerStickSensX;
         const float scaleY = scale * psControllerStickSensY;
 
-        OnAxisMove(state.x, state.y, scaleX, scaleY, psControllerFlags.test(ControllerInvertX), psControllerFlags.test(ControllerInvertY));
+        OnAxisMove(state.x, state.y, scaleX, scaleY, psControllerFlags.test(ControllerInvertX),
+                   psControllerFlags.test(ControllerInvertY));
         break;
     }
 
@@ -514,7 +547,7 @@ void CActor::IR_OnControllerHold(int cmd, const ControllerAxisState& state)
         const auto fov = cam_Active()->f_fov;
         const float lookFactor = GetLookFactor();
 
-        const float scale  = Device.fTimeDeltaReal * intensity * (fov / g_fov) * psControllerStickSensScale / lookFactor;
+        const float scale = Device.fTimeDeltaReal * intensity * (fov / g_fov) * psControllerStickSensScale / lookFactor;
         const float scaleX = scale * psControllerStickSensX;
         const float scaleY = scale * psControllerStickSensY;
 
@@ -526,7 +559,8 @@ void CActor::IR_OnControllerHold(int cmd, const ControllerAxisState& state)
             intensity -= 5 * psLookIntensityStep;
         clamp(intensity, psLookIntensityMin, psLookIntensityMax);
 
-        OnAxisMove(state.x, state.y, scaleX, scaleY, psControllerFlags.test(ControllerInvertX), psControllerFlags.test(ControllerInvertY));
+        OnAxisMove(state.x, state.y, scaleX, scaleY, psControllerFlags.test(ControllerInvertX),
+                   psControllerFlags.test(ControllerInvertY));
         break;
     }
 
@@ -584,7 +618,8 @@ void CActor::IR_OnControllerAttitudeChange(Fvector change)
 
     const float LookFactor = GetLookFactor();
     const float scale = (cam_Active()->f_fov / g_fov) * psControllerSensorSens / 50.f / LookFactor;
-    OnAxisMove(change.x, change.y, scale, scale, psControllerFlags.test(ControllerInvertX), psControllerFlags.test(ControllerInvertY));
+    OnAxisMove(change.x, change.y, scale, scale, psControllerFlags.test(ControllerInvertX),
+               psControllerFlags.test(ControllerInvertY));
 }
 
 #include "HudItem.h"
@@ -597,7 +632,7 @@ bool CActor::use_Holder(CHolderCustom* holder)
 
         if (smart_cast<CCar*>(holderGO))
             b = use_Vehicle(0);
-        else if (holderGO->CLS_ID == CLSID_OBJECT_W_STATMGUN || holderGO->CLS_ID==CLSID_OBJECT_HOLDER_ENT)
+        else if (holderGO->CLS_ID == CLSID_OBJECT_W_STATMGUN || holderGO->CLS_ID == CLSID_OBJECT_HOLDER_ENT)
             b = use_HolderEx(0, false);
 
         if (inventory().ActiveItem())
@@ -616,7 +651,7 @@ bool CActor::use_Holder(CHolderCustom* holder)
         if (smart_cast<CCar*>(holder))
             b = use_Vehicle(holder);
 
-        if (holderGO->CLS_ID == CLSID_OBJECT_W_STATMGUN || holderGO->CLS_ID==CLSID_OBJECT_HOLDER_ENT)
+        if (holderGO->CLS_ID == CLSID_OBJECT_W_STATMGUN || holderGO->CLS_ID == CLSID_OBJECT_HOLDER_ENT)
             b = use_HolderEx(holder, false);
 
         if (b)
@@ -694,7 +729,7 @@ void CActor::ActorUse()
                 }
                 else
                 {
-                    //только если находимся в режиме single
+                    // только если находимся в режиме single
                     CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
                     if (pGameSP)
                     {
@@ -741,14 +776,14 @@ void CActor::ActorUse()
 BOOL CActor::HUDview() const
 {
     return IsFocused() && (cam_active == eacFirstEye) &&
-        ((!m_holder) || (m_holder && m_holder->allowWeapon() && m_holder->HUDView()));
+           ((!m_holder) || (m_holder && m_holder->allowWeapon() && m_holder->HUDView()));
 }
 
 static u16 SlotsToCheck[] = {
-    KNIFE_SLOT, // 0
-    INV_SLOT_2, // 1
-    INV_SLOT_3, // 2
-    GRENADE_SLOT, // 3
+    KNIFE_SLOT,    // 0
+    INV_SLOT_2,    // 1
+    INV_SLOT_3,    // 2
+    GRENADE_SLOT,  // 3
     ARTEFACT_SLOT, // 10
 };
 
@@ -914,17 +949,39 @@ void CActor::NoClipFly(int cmd)
 
     switch (cmd)
     {
-    case kJUMP: cur_pos.y += 0.1f; break;
-    case kCROUCH: cur_pos.y -= 0.1f; break;
-    case kFWD: cur_pos.z += 0.1f; break;
-    case kBACK: cur_pos.z -= 0.1f; break;
-    case kL_STRAFE: cur_pos.x -= 0.1f; break;
-    case kR_STRAFE: cur_pos.x += 0.1f; break;
-    case kCAM_1: cam_Set(eacFirstEye); break;
-    case kCAM_2: cam_Set(eacLookAt); break;
-    case kCAM_3: cam_Set(eacFreeLook); break;
-    case kNIGHT_VISION: SwitchNightVision(); break;
-    case kTORCH: SwitchTorch(); break;
+    case kJUMP:
+        cur_pos.y += 0.1f;
+        break;
+    case kCROUCH:
+        cur_pos.y -= 0.1f;
+        break;
+    case kFWD:
+        cur_pos.z += 0.1f;
+        break;
+    case kBACK:
+        cur_pos.z -= 0.1f;
+        break;
+    case kL_STRAFE:
+        cur_pos.x -= 0.1f;
+        break;
+    case kR_STRAFE:
+        cur_pos.x += 0.1f;
+        break;
+    case kCAM_1:
+        cam_Set(eacFirstEye);
+        break;
+    case kCAM_2:
+        cam_Set(eacLookAt);
+        break;
+    case kCAM_3:
+        cam_Set(eacFreeLook);
+        break;
+    case kNIGHT_VISION:
+        SwitchNightVision();
+        break;
+    case kTORCH:
+        SwitchTorch();
+        break;
     case kDETECTOR:
     {
         PIItem det_active = inventory().ItemFromSlot(DETECTOR_SLOT);
@@ -936,7 +993,9 @@ void CActor::NoClipFly(int cmd)
         }
     }
     break;
-    case kUSE: ActorUse(); break;
+    case kUSE:
+        ActorUse();
+        break;
     }
     cur_pos.mul(scale);
     Fmatrix mOrient;

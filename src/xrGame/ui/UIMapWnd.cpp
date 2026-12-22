@@ -23,10 +23,12 @@
 #include "UIHelper.h"
 
 CUIMapWnd* g_map_wnd = NULL; // quick temporary solution -(
-CUIMapWnd* GetMapWnd() { return g_map_wnd; }
+CUIMapWnd* GetMapWnd()
+{
+    return g_map_wnd;
+}
 
-CUIMapWnd::CUIMapWnd(UIHint* hint)
-    : CUIWindow("CUIMapWnd"), m_ActionPlanner(nullptr)
+CUIMapWnd::CUIMapWnd(UIHint* hint) : CUIWindow("CUIMapWnd"), m_ActionPlanner(nullptr)
 {
     m_tgtMap = NULL;
     m_GlobalMap = NULL;
@@ -101,7 +103,7 @@ bool CUIMapWnd::Init(cpcstr xml_name, cpcstr start_from, bool critical /*= true*
     }
 
     m_scroll_mode = uiXml.ReadAttribInt(start_from, 0, "scroll_enable", 0) == 1;
-    if (m_scroll_mode || ShadowOfChernobylMode)
+    if (m_scroll_mode)
     {
         float dx, dy, sx, sy;
         strconcat(sizeof(pth), pth, start_from, ":main_map_frame");
@@ -121,7 +123,8 @@ bool CUIMapWnd::Init(cpcstr xml_name, cpcstr start_from, bool critical /*= true*
             Msg("! Failed to init m_UIMainScrollH as FixedScrollBar, trying to initialize it as ScrollBar");
             xr_delete(tempScroll);
             m_UIMainScrollH = xr_new<CUIScrollBar>();
-            m_UIMainScrollH->InitScrollBar(Fvector2().set(r.left + dx, r.bottom - sy), r.right - r.left - dx * 2 - sx, true, "pda");
+            m_UIMainScrollH->InitScrollBar(Fvector2().set(r.left + dx, r.bottom - sy), r.right - r.left - dx * 2 - sx,
+                                           true, "pda");
         }
 
         m_UIMainScrollH->SetStepSize(_max(1, (int)(m_UILevelFrame->GetWidth() * 0.1f)));
@@ -139,7 +142,8 @@ bool CUIMapWnd::Init(cpcstr xml_name, cpcstr start_from, bool critical /*= true*
             Msg("! Failed to init m_UIMainScrollV as FixedScrollBar, trying to initialize it as ScrollBar");
             xr_delete(tempScroll);
             m_UIMainScrollV = xr_new<CUIScrollBar>();
-            m_UIMainScrollV->InitScrollBar(Fvector2().set(r.right - sx, r.top + dy), r.bottom - r.top - dy * 2, false, "pda");
+            m_UIMainScrollV->InitScrollBar(Fvector2().set(r.right - sx, r.top + dy), r.bottom - r.top - dy * 2, false,
+                                           "pda");
         }
 
         m_UIMainScrollV->SetStepSize(_max(1, (int)(m_UILevelFrame->GetHeight() * 0.1f)));
@@ -211,8 +215,8 @@ bool CUIMapWnd::Init(cpcstr xml_name, cpcstr start_from, bool critical /*= true*
             VERIFY(l2);
             if (l->GlobalRect().intersected(l2->GlobalRect()))
             {
-                Msg(" --error-incorrect map definition global rect of map [%s] intersects with [%s]", l->MapName().c_str(),
-                    l2->MapName().c_str());
+                Msg(" --error-incorrect map definition global rect of map [%s] intersects with [%s]",
+                    l->MapName().c_str(), l2->MapName().c_str());
             }
         }
         if (FALSE == l->GlobalRect().intersected(GlobalMap()->BoundRect()))
@@ -486,7 +490,7 @@ bool CUIMapWnd::OnControllerAction(int axis, const ControllerAxisState& state, E
     {
         if (controller_action != WINDOW_KEY_HOLD)
             break;
-        const auto pos_delta = Fvector2{ m_map_move_step, m_map_move_step }.mul(Fvector2{ -state.x, -state.y }.normalize());
+        const auto pos_delta = Fvector2{m_map_move_step, m_map_move_step}.mul(Fvector2{-state.x, -state.y}.normalize());
         MoveMap(pos_delta);
         return true;
     }
@@ -597,13 +601,15 @@ void CUIMapWnd::ActivatePropertiesBox(CUIWindow* w)
     luabind::functor<void> funct;
     if (GEnv.ScriptEngine->functor("pda.property_box_add_properties", funct))
     {
-        funct(m_UIPropertiesBox, m_cur_location->ObjectID(), (LPCSTR)m_cur_location->GetLevelName().c_str(), m_cur_location->GetHint());
+        funct(m_UIPropertiesBox, m_cur_location->ObjectID(), (LPCSTR)m_cur_location->GetLevelName().c_str(),
+              m_cur_location->GetHint());
     }
 
     // Только для меток игрока
     if (m_cur_location->IsUserDefined())
     {
-        m_UIPropertiesBox->AddItem("st_pda_change_spot_hint", NULL, MAP_CHANGE_SPOT_HINT_ACT); // Изменяем название метки
+        m_UIPropertiesBox->AddItem("st_pda_change_spot_hint", NULL,
+                                   MAP_CHANGE_SPOT_HINT_ACT);                        // Изменяем название метки
         m_UIPropertiesBox->AddItem("st_pda_delete_spot", NULL, MAP_REMOVE_SPOT_ACT); // Удаляем метку
     }
 
@@ -816,7 +822,10 @@ void CUIMapWnd::HideHint(CUIWindow* parent)
     }
 }
 
-void CUIMapWnd::HideCurHint() { m_map_location_hint->SetOwner(NULL); }
+void CUIMapWnd::HideCurHint()
+{
+    m_map_location_hint->SetOwner(NULL);
+}
 void CUIMapWnd::Hint(const shared_str& text)
 {
     /*

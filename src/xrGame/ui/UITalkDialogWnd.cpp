@@ -16,22 +16,17 @@
 #include "UIHelper.h"
 
 CUITalkDialogWnd::CUITalkDialogWnd()
-    : CUIWindow("CUITalkDialogWnd"),
-      m_uiXml(nullptr),
-      m_pParent(nullptr),
-      mechanic_mode(false),
-      m_ClickedQuestionID(""),
-      m_btn_pos(),
-      UIToExitButton(nullptr),
-      UIOurIcon(nullptr),
-      UIOthersIcon(nullptr),
-      UIQuestionsList(nullptr),
-      UIAnswersList(nullptr),
-      m_pNameTextFont(nullptr),
-      m_iNameTextColor(0),
-      m_uOurReplicsColor(0) {}
+    : CUIWindow("CUITalkDialogWnd"), m_uiXml(nullptr), m_pParent(nullptr), mechanic_mode(false),
+      m_ClickedQuestionID(""), m_btn_pos(), UIToExitButton(nullptr), UIOurIcon(nullptr), UIOthersIcon(nullptr),
+      UIQuestionsList(nullptr), UIAnswersList(nullptr), m_pNameTextFont(nullptr), m_iNameTextColor(0),
+      m_uOurReplicsColor(0)
+{
+}
 
-CUITalkDialogWnd::~CUITalkDialogWnd() { xr_delete(m_uiXml); }
+CUITalkDialogWnd::~CUITalkDialogWnd()
+{
+    xr_delete(m_uiXml);
+}
 
 void CUITalkDialogWnd::InitTalkDialogWnd()
 {
@@ -43,30 +38,28 @@ void CUITalkDialogWnd::InitTalkDialogWnd()
     m_uiXml->Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, TALK_XML);
 
     if (!CUIXmlInit::InitWindow(*m_uiXml, "main", 0, this, false))
-        SetWndRect({ 0, 0, UI_BASE_WIDTH, UI_BASE_HEIGHT });
+        SetWndRect({0, 0, UI_BASE_WIDTH, UI_BASE_HEIGHT});
 
     std::ignore = UIHelper::CreateStatic(*m_uiXml, "top_background", this, false);
     std::ignore = UIHelper::CreateStatic(*m_uiXml, "bottom_background", this, false);
 
-    pcstr ourTag = "right_character_icon";
-    pcstr othersTag = "left_character_icon";
-    if (ShadowOfChernobylMode)
-        std::swap(ourTag, othersTag);
+    constexpr pcstr ourTag = "right_character_icon";
+    constexpr pcstr othersTag = "left_character_icon";
 
     UIOurIcon = UIHelper::CreateStatic(*m_uiXml, ourTag, this, false);
     if (UIOurIcon)
     {
         UIOurIcon->AttachChild(&UICharacterInfoLeft);
-        UICharacterInfoLeft.InitCharacterInfo(Fvector2().set(0, 0), UIOurIcon->GetWndSize(),
-            TALK_CHARACTER_XML, TRADE_CHARACTER_XML);
+        UICharacterInfoLeft.InitCharacterInfo(Fvector2().set(0, 0), UIOurIcon->GetWndSize(), TALK_CHARACTER_XML,
+                                              TRADE_CHARACTER_XML);
     }
 
     UIOthersIcon = UIHelper::CreateStatic(*m_uiXml, othersTag, this, false);
     if (UIOthersIcon)
     {
         UIOthersIcon->AttachChild(&UICharacterInfoRight);
-        UICharacterInfoRight.InitCharacterInfo(Fvector2().set(0, 0), UIOthersIcon->GetWndSize(),
-            TALK_CHARACTER_XML, TRADE_CHARACTER_XML);
+        UICharacterInfoRight.InitCharacterInfo(Fvector2().set(0, 0), UIOthersIcon->GetWndSize(), TALK_CHARACTER_XML,
+                                               TRADE_CHARACTER_XML);
     }
 
     // CS/COP order:
@@ -88,10 +81,11 @@ void CUITalkDialogWnd::InitTalkDialogWnd()
     UIAnswersList->SetWindowName("---UIAnswersList");
 
     // Questions
-    UIQuestionsList = UIHelper::CreateScrollView(*m_uiXml, "questions_list", UIDialogFrameBottom ? UIDialogFrameBottom : this);
+    UIQuestionsList =
+        UIHelper::CreateScrollView(*m_uiXml, "questions_list", UIDialogFrameBottom ? UIDialogFrameBottom : this);
     UIQuestionsList->SetWindowName("---UIQuestionsList");
 
-    //кнопка перехода в режим торговли
+    // кнопка перехода в режим торговли
     AttachChild(&UIToTradeButton);
     CUIXmlInit::Init3tButton(*m_uiXml, "button", 0, &UIToTradeButton);
 
@@ -117,15 +111,19 @@ void CUITalkDialogWnd::InitTalkDialogWnd()
     CUIXmlInit::InitFont(*m_uiXml, "font", 1, m_uOurReplicsColor, pFont);
 
     Register(&UIToTradeButton);
-    AddCallbackStr("question_item", LIST_ITEM_CLICKED, CUIWndCallback::void_function(this, &CUITalkDialogWnd::OnQuestionClicked));
+    AddCallbackStr("question_item", LIST_ITEM_CLICKED,
+                   CUIWndCallback::void_function(this, &CUITalkDialogWnd::OnQuestionClicked));
 
-    AddCallback(&UIToTradeButton, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUITalkDialogWnd::OnTradeClicked));
+    AddCallback(&UIToTradeButton, BUTTON_CLICKED,
+                CUIWndCallback::void_function(this, &CUITalkDialogWnd::OnTradeClicked));
 
-    //AddCallbackStr("upgrade_btn", BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUITalkDialogWnd::OnUpgradeClicked));
+    // AddCallbackStr("upgrade_btn", BUTTON_CLICKED, CUIWndCallback::void_function(this,
+    // &CUITalkDialogWnd::OnUpgradeClicked));
 
     if (UIToExitButton)
     {
-        AddCallback(UIToExitButton, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUITalkDialogWnd::OnExitClicked));
+        AddCallback(UIToExitButton, BUTTON_CLICKED,
+                    CUIWndCallback::void_function(this, &CUITalkDialogWnd::OnExitClicked));
     }
 }
 
@@ -156,7 +154,10 @@ void CUITalkDialogWnd::OnQuestionClicked(CUIWindow* w, void*)
     GetMessageTarget()->SendMessage(this, TALK_DIALOG_QUESTION_CLICKED);
 }
 
-void CUITalkDialogWnd::OnExitClicked(CUIWindow* w, void*) { m_pParent->StopTalk(); }
+void CUITalkDialogWnd::OnExitClicked(CUIWindow* w, void*)
+{
+    m_pParent->StopTalk();
+}
 void CUITalkDialogWnd::OnTradeClicked(CUIWindow* w, void*)
 {
     if (mechanic_mode)
@@ -174,17 +175,26 @@ void CUITalkDialogWnd::OnUpgradeClicked(CUIWindow* w, void*)
     GetTop()->SendMessage(this, TALK_DIALOG_UPGRADE_BUTTON_CLICKED);
 }
 
-void CUITalkDialogWnd::SetTradeMode() { OnTradeClicked(&UIToTradeButton, 0); }
-//пересылаем сообщение родительскому окну для обработки
-//и фильтруем если оно пришло от нашего дочернего окна
-void CUITalkDialogWnd::SendMessage(CUIWindow* pWnd, s16 msg, void* pData) { CUIWndCallback::OnEvent(pWnd, msg, pData); }
+void CUITalkDialogWnd::SetTradeMode()
+{
+    OnTradeClicked(&UIToTradeButton, 0);
+}
+// пересылаем сообщение родительскому окну для обработки
+// и фильтруем если оно пришло от нашего дочернего окна
+void CUITalkDialogWnd::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
+{
+    CUIWndCallback::OnEvent(pWnd, msg, pData);
+}
 void CUITalkDialogWnd::ClearAll()
 {
     UIAnswersList->Clear();
     ClearQuestions();
 }
 
-void CUITalkDialogWnd::ClearQuestions() { UIQuestionsList->Clear(); }
+void CUITalkDialogWnd::ClearQuestions()
+{
+    UIQuestionsList->Clear();
+}
 
 void CUITalkDialogWnd::SetOurName(pcstr name)
 {
@@ -253,7 +263,8 @@ void CUITalkDialogWnd::AddAnswer(LPCSTR SpeakerName, LPCSTR str, bool bActor)
     Actor()->game_news_registry->registry().objects().emplace_back(std::move(news_data));
 }
 
-void CUITalkDialogWnd::AddIconedAnswer(pcstr caption, pcstr text, pcstr texture_name, Frect texture_rect, pcstr templ_name)
+void CUITalkDialogWnd::AddIconedAnswer(pcstr caption, pcstr text, pcstr texture_name, Frect texture_rect,
+                                       pcstr templ_name)
 {
     CUIAnswerItemIconed* itm = xr_new<CUIAnswerItemIconed>(m_uiXml, templ_name);
     itm->Init(text, caption, texture_name, texture_rect);
@@ -419,9 +430,11 @@ bool CUITalkDialogWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
     return CUIWindow::OnKeyboardAction(dik, keyboard_action);
 }
 
-void CUIQuestionItem::SendMessage(CUIWindow* pWnd, s16 msg, void* pData) { CUIWndCallback::OnEvent(pWnd, msg, pData); }
-CUIQuestionItem::CUIQuestionItem(CUIXml* xml_doc, LPCSTR path)
-    : CUIWindow("CUIQuestionItem")
+void CUIQuestionItem::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
+{
+    CUIWndCallback::OnEvent(pWnd, msg, pData);
+}
+CUIQuestionItem::CUIQuestionItem(CUIXml* xml_doc, LPCSTR path) : CUIWindow("CUIQuestionItem")
 {
     CUIXmlInit::InitWindow(*xml_doc, path, 0, this);
 
@@ -453,8 +466,7 @@ void CUIQuestionItem::OnTextClicked(CUIWindow* w, void*)
     GetMessageTarget()->SendMessage(this, LIST_ITEM_CLICKED, (void*)this);
 }
 
-CUIAnswerItem::CUIAnswerItem(CUIXml* xml_doc, LPCSTR path)
-    : CUIWindow("CUIAnswerItem")
+CUIAnswerItem::CUIAnswerItem(CUIXml* xml_doc, LPCSTR path) : CUIWindow("CUIAnswerItem")
 {
     CUIXmlInit::InitWindow(*xml_doc, path, 0, this);
 

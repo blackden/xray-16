@@ -115,23 +115,46 @@ void CUIActorMenu::SetMenuMode(EMenuMode mode)
     {
         switch (m_currMenuMode)
         {
-        case mmUndefined: break;
-        case mmInventory: DeInitInventoryMode(); break;
-        case mmTrade: DeInitTradeMode(); break;
-        case mmUpgrade: DeInitUpgradeMode(); break;
-        case mmDeadBodySearch: DeInitDeadBodySearchMode(); break;
-        default: NODEFAULT; break;
+        case mmUndefined:
+            break;
+        case mmInventory:
+            DeInitInventoryMode();
+            break;
+        case mmTrade:
+            DeInitTradeMode();
+            break;
+        case mmUpgrade:
+            DeInitUpgradeMode();
+            break;
+        case mmDeadBodySearch:
+            DeInitDeadBodySearchMode();
+            break;
+        default:
+            NODEFAULT;
+            break;
         }
 
         m_currMenuMode = mode;
         switch (mode)
         {
-        case mmUndefined: ResetMode(); break;
-        case mmInventory: InitInventoryMode(); break;
-        case mmTrade: InitTradeMode(); break;
-        case mmUpgrade: InitUpgradeMode(); break;
-        case mmDeadBodySearch: InitDeadBodySearchMode(); break;
-        default: NODEFAULT; break;
+        case mmUndefined:
+            ResetMode();
+            break;
+        case mmInventory:
+            InitInventoryMode();
+            break;
+        case mmTrade:
+            InitTradeMode();
+            break;
+        case mmUpgrade:
+            InitUpgradeMode();
+            break;
+        case mmDeadBodySearch:
+            InitDeadBodySearchMode();
+            break;
+        default:
+            NODEFAULT;
+            break;
         }
         InitActorInfo();
         if (m_currMenuMode != mmUndefined && m_currMenuMode != mmInventory)
@@ -154,7 +177,10 @@ void CUIActorMenu::PlaySnd(eActorMenuSndAction a)
         sounds[a].play(NULL, sm_2D | sm_IgnoreTimeFactor);
 }
 
-void CUIActorMenu::SendMessage(CUIWindow* pWnd, s16 msg, void* pData) { CUIWndCallback::OnEvent(pWnd, msg, pData); }
+void CUIActorMenu::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
+{
+    CUIWndCallback::OnEvent(pWnd, msg, pData);
+}
 void CUIActorMenu::Show(bool status)
 {
     inherited::Show(status);
@@ -180,10 +206,18 @@ void CUIActorMenu::ShowDialog(bool bDoHideIndicators)
     CUIDragDropListEx* bag{};
     switch (m_currMenuMode)
     {
-    case mmInventory:      bag = m_pLists[eInventoryBagList]; break;
-    case mmTrade:          bag = m_pLists[eTradeActorBagList]; break;
-    case mmUpgrade:        bag = m_pLists[eInventoryBagList]; break;
-    case mmDeadBodySearch: bag = m_pLists[eSearchLootActorBagList]; break;
+    case mmInventory:
+        bag = m_pLists[eInventoryBagList];
+        break;
+    case mmTrade:
+        bag = m_pLists[eTradeActorBagList];
+        break;
+    case mmUpgrade:
+        bag = m_pLists[eInventoryBagList];
+        break;
+    case mmDeadBodySearch:
+        bag = m_pLists[eSearchLootActorBagList];
+        break;
     }
 
     if (bag && bag->ItemsCount() && pInput->IsCurrentInputTypeController())
@@ -216,13 +250,14 @@ void CUIActorMenu::Update()
 
     switch (m_currMenuMode)
     {
-    case mmUndefined: break;
+    case mmUndefined:
+        break;
     case mmInventory:
     {
         if (m_clock_value)
         {
-            m_clock_value->SetText(InventoryUtilities::GetGameTimeAsString(
-                InventoryUtilities::etpTimeToMinutes).c_str());
+            m_clock_value->SetText(
+                InventoryUtilities::GetGameTimeAsString(InventoryUtilities::etpTimeToMinutes).c_str());
         }
 
         CurrentGameUI()->UIMainIngameWnd->UpdateZoneMap(smart_cast<CActor*>(m_pActorInvOwner));
@@ -254,10 +289,12 @@ void CUIActorMenu::Update()
     case mmDeadBodySearch:
     {
         // Alundaio: remove distance check when opening inventory boxes
-        //CheckDistance();
+        // CheckDistance();
         break;
     }
-    default: R_ASSERT(0); break;
+    default:
+        R_ASSERT(0);
+        break;
     }
 
     inherited::Update();
@@ -271,11 +308,13 @@ bool CUIActorMenu::StopAnyMove() // true = актёр не идёт при от�
 {
     switch (m_currMenuMode)
     {
-    case mmInventory: return false;
+    case mmInventory:
+        return false;
     case mmUndefined:
     case mmTrade:
     case mmUpgrade:
-    case mmDeadBodySearch: return true;
+    case mmDeadBodySearch:
+        return true;
     }
     return true;
 }
@@ -285,10 +324,18 @@ bool CUIActorMenu::NeedCenterCursor() const
     CUIDragDropListEx* bag{};
     switch (m_currMenuMode)
     {
-    case mmInventory:      bag = m_pLists[eInventoryBagList]; break;
-    case mmTrade:          bag = m_pLists[eTradeActorBagList]; break;
-    case mmUpgrade:        bag = m_pLists[eInventoryBagList]; break;
-    case mmDeadBodySearch: bag = m_pLists[eSearchLootActorBagList]; break;
+    case mmInventory:
+        bag = m_pLists[eInventoryBagList];
+        break;
+    case mmTrade:
+        bag = m_pLists[eTradeActorBagList];
+        break;
+    case mmUpgrade:
+        bag = m_pLists[eInventoryBagList];
+        break;
+    case mmDeadBodySearch:
+        bag = m_pLists[eSearchLootActorBagList];
+        break;
     }
 
     if (bag)
@@ -383,21 +430,33 @@ CUIDragDropListEx* CUIActorMenu::GetListByType(EDDListType t)
             return m_pLists[eInventoryBagList];
     }
     break;
-    case iDeadBodyBag: { return m_pLists[eSearchLootBagList];
+    case iDeadBodyBag:
+    {
+        return m_pLists[eSearchLootBagList];
     }
     break;
-    case iActorBelt: { return m_pLists[eInventoryBeltList];
+    case iActorBelt:
+    {
+        return m_pLists[eInventoryBeltList];
     }
     break;
-    default: { R_ASSERT("invalid call");
+    default:
+    {
+        R_ASSERT("invalid call");
     }
     break;
     }
     return NULL;
 }
 
-CUICellItem* CUIActorMenu::CurrentItem() { return m_pCurrentCellItem; }
-PIItem CUIActorMenu::CurrentIItem() { return (m_pCurrentCellItem) ? (PIItem)m_pCurrentCellItem->m_pData : NULL; }
+CUICellItem* CUIActorMenu::CurrentItem()
+{
+    return m_pCurrentCellItem;
+}
+PIItem CUIActorMenu::CurrentIItem()
+{
+    return (m_pCurrentCellItem) ? (PIItem)m_pCurrentCellItem->m_pData : NULL;
+}
 void CUIActorMenu::SetCurrentItem(CUICellItem* itm)
 {
     m_repair_mode = false;
@@ -454,14 +513,16 @@ void CUIActorMenu::SetCurrentItem(CUICellItem* itm)
                         item_price += tmp_price;
                     }
                 }
-                if (!current_item->CanTrade() || (!m_pPartnerInvOwner->trade_parameters().enabled(
-                    CTradeParameters::action_buy(0), current_item->object().cNameSect()) &&
-                    item_owner && item_owner == m_pActorInvOwner))
+                if (!current_item->CanTrade() ||
+                    (!m_pPartnerInvOwner->trade_parameters().enabled(CTradeParameters::action_buy(0),
+                                                                     current_item->object().cNameSect()) &&
+                     item_owner && item_owner == m_pActorInvOwner))
                 {
                     item_price = u32(-1);
                     trade_tip = "st_no_trade_tip_1";
                 }
-                else if (current_item->GetCondition() < m_pPartnerInvOwner->trade_parameters().buy_item_condition_factor)
+                else if (current_item->GetCondition() <
+                         m_pPartnerInvOwner->trade_parameters().buy_item_condition_factor)
                 {
                     item_price = u32(-1);
                     trade_tip = "st_no_trade_tip_2";
@@ -529,7 +590,7 @@ void CUIActorMenu::InfoCurItem(CUICellItem* cell_item)
 
         if (!current_item->CanTrade() || (!m_pPartnerInvOwner->trade_parameters().enabled(
                                               CTradeParameters::action_buy(0), current_item->object().cNameSect()) &&
-                                             item_owner && item_owner == m_pActorInvOwner))
+                                          item_owner && item_owner == m_pActorInvOwner))
             m_ItemInfo->InitItem(cell_item, compare_item, u32(-1), "st_no_trade_tip_1");
         else if (current_item->GetCondition() < m_pPartnerInvOwner->trade_parameters().buy_item_condition_factor)
             m_ItemInfo->InitItem(cell_item, compare_item, u32(-1), "st_no_trade_tip_2");
@@ -548,9 +609,12 @@ CUIItemInfo* CUIActorMenu::GetModeSpecificItemInfo()
 {
     switch (m_currMenuMode)
     {
-    case mmInventory:      return m_ItemInfoInventoryMode;
-    case mmTrade:          return m_ItemInfoTradeMode;
-    case mmDeadBodySearch: return m_ItemInfoSearchLootMode;
+    case mmInventory:
+        return m_ItemInfoInventoryMode;
+    case mmTrade:
+        return m_ItemInfoTradeMode;
+    case mmDeadBodySearch:
+        return m_ItemInfoSearchLootMode;
     }
     return nullptr;
 }
@@ -559,8 +623,10 @@ CUICharacterInfo* CUIActorMenu::GetModeSpecificActorInfo() const
 {
     switch (m_currMenuMode)
     {
-    case mmTrade:          return m_TradeActorCharacterInfo;
-    case mmDeadBodySearch: return m_SearchLootActorCharacterInfo;
+    case mmTrade:
+        return m_TradeActorCharacterInfo;
+    case mmDeadBodySearch:
+        return m_SearchLootActorCharacterInfo;
     }
     return m_ActorCharacterInfo;
 }
@@ -569,8 +635,10 @@ CUICharacterInfo* CUIActorMenu::GetModeSpecificPartnerInfo(EMenuMode fallback) c
 {
     switch (m_currMenuMode)
     {
-    case mmTrade:          return m_TradePartnerCharacterInfo;
-    case mmDeadBodySearch: return m_SearchLootPartnerCharacterInfo;
+    case mmTrade:
+        return m_TradePartnerCharacterInfo;
+    case mmDeadBodySearch:
+        return m_SearchLootPartnerCharacterInfo;
     }
 
     if (m_PartnerCharacterInfo)
@@ -578,8 +646,10 @@ CUICharacterInfo* CUIActorMenu::GetModeSpecificPartnerInfo(EMenuMode fallback) c
 
     switch (fallback)
     {
-    case mmTrade:          return m_TradePartnerCharacterInfo;
-    case mmDeadBodySearch: return m_SearchLootPartnerCharacterInfo;
+    case mmTrade:
+        return m_TradePartnerCharacterInfo;
+    case mmDeadBodySearch:
+        return m_SearchLootPartnerCharacterInfo;
     }
     return nullptr;
 }
@@ -588,12 +658,22 @@ void CUIActorMenu::UpdateItemsPlace()
 {
     switch (m_currMenuMode)
     {
-    case mmUndefined: break;
-    case mmInventory: break;
-    case mmTrade: UpdatePrices(); break;
-    case mmUpgrade: SetupUpgradeItem(); break;
-    case mmDeadBodySearch: UpdateDeadBodyBag(); break;
-    default: R_ASSERT(0); break;
+    case mmUndefined:
+        break;
+    case mmInventory:
+        break;
+    case mmTrade:
+        UpdatePrices();
+        break;
+    case mmUpgrade:
+        SetupUpgradeItem();
+        break;
+    case mmDeadBodySearch:
+        UpdateDeadBodyBag();
+        break;
+    default:
+        R_ASSERT(0);
+        break;
     }
 
     if (m_pActorInvOwner)
@@ -627,15 +707,18 @@ void CUIActorMenu::clear_highlight_lists()
 
     switch (m_currMenuMode)
     {
-    case mmUndefined: break;
-    case mmInventory: break;
+    case mmUndefined:
+        break;
+    case mmInventory:
+        break;
     case mmTrade:
         m_pLists[eTradeActorBagList]->clear_select_armament();
         m_pLists[eTradeActorList]->clear_select_armament();
         m_pLists[eTradePartnerBagList]->clear_select_armament();
         m_pLists[eTradePartnerList]->clear_select_armament();
         break;
-    case mmUpgrade: break;
+    case mmUpgrade:
+        break;
     case mmDeadBodySearch:
         m_pLists[eSearchLootBagList]->clear_select_armament();
         m_pLists[eSearchLootActorBagList]->clear_select_armament();
@@ -957,7 +1040,8 @@ void CUIActorMenu::highlight_equipped() const
         if (!item)
             continue;
 
-        if (item->m_highlight_equipped && item->m_pInventory && item->m_pInventory->ItemFromSlot(item->BaseSlot()) == item)
+        if (item->m_highlight_equipped && item->m_pInventory &&
+            item->m_pInventory->ItemFromSlot(item->BaseSlot()) == item)
             ci->m_select_equipped = true;
         else
             ci->m_select_equipped = false;
@@ -996,14 +1080,10 @@ void CUIActorMenu::ClearAllLists()
     m_pLists[eSearchLootActorBagList]->ClearAll(true);
 }
 
-void CUIActorMenu::ShowMessage(pcstr text, pcstr staticMessage /*= nullptr*/, float staticMsgTtl /*= -1.0f*/)
+void CUIActorMenu::ShowMessage(pcstr text, pcstr /*staticMessage = nullptr*/, float /*staticMsgTtl = -1.0f*/)
 {
     if (m_message_box_ok)
         CallMessageBoxOK(text);
-    else if (staticMessage && ShadowOfChernobylMode)
-    {
-        m_message_static = CurrentGameUI()->AddCustomStatic(staticMessage, true, staticMsgTtl);
-    }
 }
 
 void CUIActorMenu::CallMessageBoxYesNo(LPCSTR text)
@@ -1062,13 +1142,13 @@ bool CUIActorMenu::CanSetItemToList(PIItem item, CUIDragDropListEx* l, u16& ret_
         return true;
     }
 
-    if (item_slot == INV_SLOT_3 && l == m_pLists[eInventoryPistolList] && CallOfPripyatMode)
+    if (item_slot == INV_SLOT_3 && l == m_pLists[eInventoryPistolList])
     {
         ret_slot = INV_SLOT_2;
         return true;
     }
 
-    if (item_slot == INV_SLOT_2 && l == m_pLists[eInventoryAutomaticList] && CallOfPripyatMode)
+    if (item_slot == INV_SLOT_2 && l == m_pLists[eInventoryAutomaticList])
     {
         ret_slot = INV_SLOT_3;
         return true;

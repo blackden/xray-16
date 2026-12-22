@@ -73,10 +73,13 @@ public:
     virtual CScriptEntity* cast_script_entity() { return this; }
     virtual CBaseMonster* cast_base_monster() { return this; }
     virtual CGameObject* cast_game_object() { return this; }
-    virtual CInventoryOwner* cast_inventory_owner() override { return CallOfPripyatMode ? nullptr : this; }
+    virtual CInventoryOwner* cast_inventory_owner() override { return nullptr; }
 
 public:
-    virtual void renderable_Render(u32 context_id, IRenderable* root) override { return inherited::renderable_Render(context_id, root); }
+    virtual void renderable_Render(u32 context_id, IRenderable* root) override
+    {
+        return inherited::renderable_Render(context_id, root);
+    }
     virtual bool renderable_ShadowReceive() { return TRUE; }
     virtual void Die(IGameObject* who);
     virtual void HitSignal(float amount, Fvector& vLocalDir, IGameObject* who, s16 element);
@@ -111,8 +114,8 @@ public:
     virtual void reload(LPCSTR section);
 
     virtual void init() {}
-    void feel_sound_new(IGameObject* who, int type, const CSound_UserDataPtr& user_data,
-        const Fvector& position, float power) override;
+    void feel_sound_new(IGameObject* who, int type, const CSound_UserDataPtr& user_data, const Fvector& position,
+                        float power) override;
     virtual bool feel_vision_isRelevant(IGameObject* O);
     virtual bool feel_touch_on_contact(IGameObject* O);
     virtual bool feel_touch_contact(IGameObject*);
@@ -121,7 +124,10 @@ public:
     virtual float evaluate(const CItemManager* manager, const CGameObject* object) const;
 
     virtual void OnEvent(NET_Packet& P, u16 type);
-    void OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root) override { return inherited::OnHUDDraw(context_id, hud, root); }
+    void OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root) override
+    {
+        return inherited::OnHUDDraw(context_id, hud, root);
+    }
     virtual u16 PHGetSyncItemsNumber() { return inherited::PHGetSyncItemsNumber(); }
     virtual CPHSynchronize* PHGetSyncItem(u16 item) { return inherited::PHGetSyncItem(item); }
     virtual void PHUnFreeze() { return inherited::PHUnFreeze(); }
@@ -139,7 +145,7 @@ public:
 
     virtual bool IsTalkEnabled() { return false; }
     virtual void HitEntity(const CEntity* pEntity, float fDamage, float impulse, Fvector& dir,
-        ALife::EHitType hit_type = ALife::eHitTypeWound, bool draw_hit_marks = true);
+                           ALife::EHitType hit_type = ALife::eHitTypeWound, bool draw_hit_marks = true);
 
     virtual void HitEntityInJump(const CEntity* pEntity) {}
     virtual void on_before_sell(CInventoryItem* item);
@@ -186,8 +192,8 @@ public:
     virtual void CheckSpecParams(u32 /**spec_params**/) {}
     virtual void ForceFinalAnimation() {}
     virtual void LookPosition(Fvector to_point,
-        float angular_speed =
-            PI_DIV_3); // каждый монстр может по-разному реализвать эту функ (e.g. кровосос с поворотом головы и т.п.)
+                              float angular_speed = PI_DIV_3); // каждый монстр может по-разному реализвать эту функ
+                                                               // (e.g. кровосос с поворотом головы и т.п.)
 
     // Team
     virtual void ChangeTeam(int team, int squad, int group);
@@ -216,10 +222,10 @@ public:
     // Cover
     bool GetCorpseCover(Fvector& position, u32& vertex_id);
     bool GetCoverFromEnemy(const Fvector& enemy_pos, Fvector& position, u32& vertex_id);
-    bool GetCoverFromPoint(
-        const Fvector& pos, Fvector& position, u32& vertex_id, float min_dist, float max_dist, float radius);
+    bool GetCoverFromPoint(const Fvector& pos, Fvector& position, u32& vertex_id, float min_dist, float max_dist,
+                           float radius);
     bool GetCoverCloseToPoint(const Fvector& dest_pos, float min_dist, float max_dist, float deviation, float radius,
-        Fvector& position, u32& vertex_id);
+                              Fvector& position, u32& vertex_id);
 
     // Movement Manager
 protected:
@@ -338,7 +344,7 @@ public:
     void Hit_Psy(IGameObject* object, float value);
     void Hit_Wound(IGameObject* object, float value, const Fvector& dir, float impulse);
     CParticlesObject* PlayParticles(const shared_str& name, const Fvector& position, const Fvector& dir,
-        BOOL auto_remove = TRUE, BOOL xformed = TRUE);
+                                    BOOL auto_remove = TRUE, BOOL xformed = TRUE);
     void load_effector(LPCSTR section, LPCSTR line, SAttackEffector& effector);
 
     // --------------------------------------------------------------------------------------
@@ -391,6 +397,7 @@ public:
     CControlManagerCustom& com_man() { return m_com_manager; }
     virtual bool check_start_conditions(ControlCom::EControlType);
     virtual void on_activate_control(ControlCom::EControlType) {}
+
 protected:
     CControl_Manager* m_control_manager;
 
@@ -431,8 +438,7 @@ public:
 // DEBUG stuff
 #ifdef DEBUG
 
-    template <class Type>
-    bool get_debug_var(pcstr var_name, Type& result);
+    template <class Type> bool get_debug_var(pcstr var_name, Type& result);
 
 public:
     struct SDebugInfo
@@ -481,6 +487,7 @@ public:
     float get_feel_enemy_who_made_sound_max_distance() { return m_feel_enemy_who_made_sound_max_distance; }
     float get_feel_enemy_max_distance() { return m_feel_enemy_max_distance; }
     virtual bool can_use_agressive_jump(const IGameObject*) { return false; }
+
 private:
     steering_behaviour::manager* m_steer_manager;
     squad_grouping_behaviour* m_grouping_behaviour; // freed by manager
@@ -527,8 +534,7 @@ protected:
     attack_on_move_params_t m_attack_on_move_params;
 
 public:
-    template <class Type>
-    Type override_if_debug(pcstr var_name, Type value);
+    template <class Type> Type override_if_debug(pcstr var_name, Type value);
 
     //-------------------------------------------------------------------
     // CBaseMonster's  Auras
@@ -568,6 +574,7 @@ public:
     shared_str get_section() const { return m_section; }
     anti_aim_ability* get_anti_aim() { return m_anti_aim; }
     virtual void on_attack_on_run_hit() {}
+
 private:
     void update_eyes_visibility();
     float get_screen_space_coverage_diagonal();
@@ -597,8 +604,7 @@ public:
 #include "ai_debug_variables.h"
 
 #ifdef DEBUG
-template <class Type>
-bool CBaseMonster::get_debug_var(pcstr var_name, Type& result)
+template <class Type> bool CBaseMonster::get_debug_var(pcstr var_name, Type& result)
 {
     char* full_var_name;
     STRCONCAT(full_var_name, get_monster_class_name(), "_", var_name);
@@ -606,13 +612,12 @@ bool CBaseMonster::get_debug_var(pcstr var_name, Type& result)
 }
 #endif // DEBUG
 
-template <class Type>
-Type CBaseMonster::override_if_debug(pcstr var_name, Type value)
+template <class Type> Type CBaseMonster::override_if_debug(pcstr var_name, Type value)
 {
 #ifdef DEBUG
     Type debug_value;
     return get_debug_var(var_name, debug_value) ? debug_value : value;
-#else // DEBUG
+#else  // DEBUG
     return value;
 #endif // DEBUG
 }

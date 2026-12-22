@@ -30,13 +30,13 @@
 #define GROUND_FRICTION 10.0f
 #define AIR_FRICTION 0.01f
 #define WALL_FRICTION 3.0f
-//#define AIR_RESIST		0.001f
+// #define AIR_RESIST		0.001f
 
 #define def_X_SIZE_2 0.35f
 #define def_Y_SIZE_2 0.8f
 #define def_Z_SIZE_2 0.35f
 
-//const u64 after_creation_collision_hit_block_steps_number = 100;
+// const u64 after_creation_collision_hit_block_steps_number = 100;
 
 CPHMovementControl::CPHMovementControl(IGameObject* parent)
 {
@@ -104,8 +104,6 @@ static ALife::EHitType DefineCollisionHitType(u16 material_idx)
             return ALife::eHitTypeRadiation;
         return ALife::eHitTypeStrike;
     }
-    if (ShadowOfChernobylMode || ClearSkyMode)
-        return ALife::eHitTypePhysicStrike;
     return ALife::eHitTypeStrike;
 }
 
@@ -148,8 +146,8 @@ void CPHMovementControl::in_shedule_Update(u32 DT)
         phcapture_destroy(m_capture);
 }
 
-void CPHMovementControl::Calculate(
-    Fvector& vAccel, const Fvector& camDir, float /**ang_speed**/, float jump, float /**dt**/, bool /**bLight**/)
+void CPHMovementControl::Calculate(Fvector& vAccel, const Fvector& camDir, float /**ang_speed**/, float jump,
+                                   float /**dt**/, bool /**bLight**/)
 {
     Fvector previous_position;
     previous_position.set(vPosition);
@@ -203,7 +201,7 @@ void CPHMovementControl::Calculate(
     ICollisionDamageInfo* cdi = CollisionDamageInfo();
     if (cdi->HitCallback())
         cdi->HitCallback()->call((m_character->PhysicsRefObject()), fMinCrashSpeed, fMaxCrashSpeed, fContactSpeed,
-            gcontact_HealthLost, CollisionDamageInfo());
+                                 gcontact_HealthLost, CollisionDamageInfo());
 
     ////////
 
@@ -260,8 +258,8 @@ void CPHMovementControl::UpdateCollisionDamage()
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrCore/_vector3d_ext.h"
 
-bool CPHMovementControl::MakeJumpPath(
-    xr_vector<DetailPathManager::STravelPathPoint>& out_path, u32& travel_point, Fvector& out_deviation)
+bool CPHMovementControl::MakeJumpPath(xr_vector<DetailPathManager::STravelPathPoint>& out_path, u32& travel_point,
+                                      Fvector& out_deviation)
 {
     if (!m_character->JumpState())
         return false;
@@ -317,8 +315,8 @@ bool CPHMovementControl::MakeJumpPath(
     return true;
 }
 
-void CPHMovementControl::Calculate(
-    const xr_vector<DetailPathManager::STravelPathPoint>& in_path, float speed, u32& travel_point, float& precision)
+void CPHMovementControl::Calculate(const xr_vector<DetailPathManager::STravelPathPoint>& in_path, float speed,
+                                   u32& travel_point, float& precision)
 {
 #ifdef DEBUG
     if (debug_output().ph_dbg_draw_mask1().test(ph_m1_DbgTrackObject) && (!!pObject->cName()) &&
@@ -505,10 +503,10 @@ void CPHMovementControl::Calculate(
 }
 
 void CPHMovementControl::PathNearestPoint(const xr_vector<DetailPathManager::STravelPathPoint>& path, // in path
-    const Fvector& new_position, // in position
-    int& index, // in start from; out nearest
-    bool& near_line // out type
-    )
+                                          const Fvector& new_position,                                // in position
+                                          int& index,     // in start from; out nearest
+                                          bool& near_line // out type
+)
 {
     Fvector from_first, from_second, dir;
     bool after_line = true; // to check first point
@@ -592,11 +590,11 @@ void CPHMovementControl::PathNearestPoint(const xr_vector<DetailPathManager::STr
 }
 
 void CPHMovementControl::PathNearestPointFindUp(const xr_vector<DetailPathManager::STravelPathPoint>& path, // in path
-    const Fvector& new_position, // in position
-    int& index, // in start from; out nearest
-    float radius, // out m_path_distance in exit radius
-    bool& near_line // out type
-    )
+                                                const Fvector& new_position, // in position
+                                                int& index,                  // in start from; out nearest
+                                                float radius,                // out m_path_distance in exit radius
+                                                bool& near_line              // out type
+)
 {
     Fvector from_first, from_second, dir;
     bool after_line = true; // to check first point
@@ -678,11 +676,11 @@ void CPHMovementControl::PathNearestPointFindUp(const xr_vector<DetailPathManage
 }
 
 void CPHMovementControl::PathNearestPointFindDown(const xr_vector<DetailPathManager::STravelPathPoint>& path, // in path
-    const Fvector& new_position, // in position
-    int& index, // in start from; out nearest
-    float radius, // out m_path_distance in exit radius
-    bool& near_line // out type
-    )
+                                                  const Fvector& new_position, // in position
+                                                  int& index,                  // in start from; out nearest
+                                                  float radius,                // out m_path_distance in exit radius
+                                                  bool& near_line              // out type
+)
 {
     Fvector from_first, from_second, dir;
     bool after_line = true; // to check first point
@@ -765,7 +763,8 @@ void CPHMovementControl::PathNearestPointFindDown(const xr_vector<DetailPathMana
 }
 
 void CPHMovementControl::CorrectPathDir(const Fvector& real_path_dir,
-    const xr_vector<DetailPathManager::STravelPathPoint>& path, int index, Fvector& corrected_path_dir)
+                                        const xr_vector<DetailPathManager::STravelPathPoint>& path, int index,
+                                        Fvector& corrected_path_dir)
 {
     const float epsilon = 0.1f;
     float plane_motion = dXZMag(real_path_dir);
@@ -794,7 +793,7 @@ void CPHMovementControl::CorrectPathDir(const Fvector& real_path_dir,
     }
 }
 void CPHMovementControl::PathDIrLine(const xr_vector<DetailPathManager::STravelPathPoint>& path, int index,
-    float distance, float precesition, Fvector& dir)
+                                     float distance, float precesition, Fvector& dir)
 {
     Fvector to_path_point;
     Fvector corrected_path_dir;
@@ -816,7 +815,7 @@ void CPHMovementControl::PathDIrLine(const xr_vector<DetailPathManager::STravelP
 }
 
 void CPHMovementControl::PathDIrPoint(const xr_vector<DetailPathManager::STravelPathPoint>& path, int index,
-    float distance, float precesition, Fvector& dir)
+                                      float distance, float precesition, Fvector& dir)
 {
     Fvector to_path_point;
     Fvector corrected_path_dir;
@@ -937,9 +936,15 @@ void CPHMovementControl::CheckEnvironment(const Fvector& /**V**/)
     eOldEnvironment = eEnvironment;
     switch (m_character->CheckInvironment())
     {
-    case peOnGround: eEnvironment = peOnGround; break;
-    case peInAir: eEnvironment = peInAir; break;
-    case peAtWall: eEnvironment = peAtWall; break;
+    case peOnGround:
+        eEnvironment = peOnGround;
+        break;
+    case peInAir:
+        eEnvironment = peInAir;
+        break;
+    case peAtWall:
+        eEnvironment = peAtWall;
+        break;
     }
 }
 
@@ -955,15 +960,25 @@ void CPHMovementControl::SetEnvironment(int enviroment, int old_enviroment)
 {
     switch (enviroment)
     {
-    case 0: eEnvironment = peOnGround; break;
-    case 1: eEnvironment = peAtWall; break;
-    case 2: eEnvironment = peInAir;
+    case 0:
+        eEnvironment = peOnGround;
+        break;
+    case 1:
+        eEnvironment = peAtWall;
+        break;
+    case 2:
+        eEnvironment = peInAir;
     }
     switch (old_enviroment)
     {
-    case 0: eOldEnvironment = peOnGround; break;
-    case 1: eOldEnvironment = peAtWall; break;
-    case 2: eOldEnvironment = peInAir;
+    case 0:
+        eOldEnvironment = peOnGround;
+        break;
+    case 1:
+        eOldEnvironment = peAtWall;
+        break;
+    case 2:
+        eOldEnvironment = peInAir;
     }
 }
 void CPHMovementControl::SetPosition(const Fvector& P)
@@ -984,8 +999,8 @@ void CPHMovementControl::SetPosition(const Fvector& P)
 }
 bool CPHMovementControl::TryPosition(Fvector& pos)
 {
-    VERIFY_BOUNDARIES2(
-        pos, ph_boundaries(), m_character->PhysicsRefObject(), "CPHMovementControl::TryPosition	arqument pos");
+    VERIFY_BOUNDARIES2(pos, ph_boundaries(), m_character->PhysicsRefObject(),
+                       "CPHMovementControl::TryPosition	arqument pos");
 
 #ifdef DEBUG
     if (ph_dbg_draw_mask1.test(ph_m1_DbgTrackObject) && (!!pObject->cName()) &&
@@ -1010,8 +1025,8 @@ bool CPHMovementControl::TryPosition(Fvector& pos)
 
 void CPHMovementControl::GetPosition(Fvector& P)
 {
-    VERIFY_BOUNDARIES2(
-        P, ph_boundaries(), m_character->PhysicsRefObject(), "CPHMovementControl::GetPosition	arqument pos");
+    VERIFY_BOUNDARIES2(P, ph_boundaries(), m_character->PhysicsRefObject(),
+                       "CPHMovementControl::GetPosition	arqument pos");
 
 #ifdef DEBUG
     if (ph_dbg_draw_mask1.test(ph_m1_DbgTrackObject) && (!!pObject->cName()) &&
@@ -1024,8 +1039,8 @@ void CPHMovementControl::GetPosition(Fvector& P)
     }
 #endif
     P.set(vPosition);
-    VERIFY_BOUNDARIES2(
-        vPosition, ph_boundaries(), m_character->PhysicsRefObject(), "CPHMovementControl::GetPosition	out pos");
+    VERIFY_BOUNDARIES2(vPosition, ph_boundaries(), m_character->PhysicsRefObject(),
+                       "CPHMovementControl::GetPosition	out pos");
 }
 
 void CPHMovementControl::AllocateCharacterObject(CharacterType type)
@@ -1037,8 +1052,11 @@ void CPHMovementControl::AllocateCharacterObject(CharacterType type)
         break;
     // case actor:	m_character = new CPHActorCharacter	()					;	break;
     // case ai:		m_character = new CPHAICharacter	()					;	break;
-    case ai: m_character = create_ai_character(); break;
-    default: NODEFAULT;
+    case ai:
+        m_character = create_ai_character();
+        break;
+    default:
+        NODEFAULT;
     }
     eCharacterType = type;
     m_character->SetMas(fMass);
@@ -1279,23 +1297,24 @@ void CPHMovementControl::ApplyHit(const Fvector& dir, const float P, ALife::EHit
     {
         switch (hit_type)
         {
-        case ALife::eHitTypeBurn:; // stop
-        case ALife::eHitTypeShock:; // stop
+        case ALife::eHitTypeBurn:;   // stop
+        case ALife::eHitTypeShock:;  // stop
         case ALife::eHitTypeStrike:; // stop
         case ALife::eHitTypeWound:
             SetVelocity(Fvector().set(0, 0, 0));
-            break; // stop							;
+            break;                      // stop							;
         case ALife::eHitTypeLightBurn:; // not stop
         case ALife::eHitTypeRadiation:; // not stop
         case ALife::eHitTypeTelepatic:; // not stop
         case ALife::eHitTypeChemicalBurn:;
-            break; // not stop
-        case ALife::eHitTypeExplosion:; // stop
-        case ALife::eHitTypeFireWound:; // stop
-        case ALife::eHitTypeWound_2:;   // stop		//knife's alternative fire
+            break;                        // not stop
+        case ALife::eHitTypeExplosion:;   // stop
+        case ALife::eHitTypeFireWound:;   // stop
+        case ALife::eHitTypeWound_2:;     // stop		//knife's alternative fire
         case ALife::eHitTypePhysicStrike: // stop
-            break; // stop
-        default: NODEFAULT;
+            break;                        // stop
+        default:
+            NODEFAULT;
         }
     }
     // hit
@@ -1303,9 +1322,18 @@ void CPHMovementControl::ApplyHit(const Fvector& dir, const float P, ALife::EHit
         ApplyImpulse(dir, P);
 }
 
-void CPHMovementControl::SetFrictionFactor(float f) { m_character->FrictionFactor() = f; }
-float CPHMovementControl::GetFrictionFactor() { return m_character->FrictionFactor(); }
-void CPHMovementControl::MulFrictionFactor(float f) { m_character->FrictionFactor() *= f; }
+void CPHMovementControl::SetFrictionFactor(float f)
+{
+    m_character->FrictionFactor() = f;
+}
+float CPHMovementControl::GetFrictionFactor()
+{
+    return m_character->FrictionFactor();
+}
+void CPHMovementControl::MulFrictionFactor(float f)
+{
+    m_character->FrictionFactor() *= f;
+}
 IElevatorState* CPHMovementControl::ElevatorState()
 {
     if (!m_character || !m_character->b_exist)
@@ -1332,7 +1360,7 @@ bool CPHMovementControl::BorderTraceCallback(collide::rq_result& result, LPVOID 
     }
     else
     {
-        //получить треугольник и узнать его материал
+        // получить треугольник и узнать его материал
         T = Level().ObjectSpace.GetStaticTris() + result.element;
         mtl_idx = T->material;
     }
@@ -1364,10 +1392,10 @@ void CPHMovementControl::TraceBorder(const Fvector& prev_position)
     collide::ray_defs RD(from_pos, dir, mag, 0, collide::rqtStatic);
     VERIFY(!fis_zero(RD.dir.square_magnitude()));
 
-    STraceBorderQParams p{ this, dir };
+    STraceBorderQParams p{this, dir};
     storage.r_clear();
-    g_pGameLevel->ObjectSpace.RayQuery(
-        storage, RD, BorderTraceCallback, &p, NULL, smart_cast<IGameObject*>(m_character->PhysicsRefObject()));
+    g_pGameLevel->ObjectSpace.RayQuery(storage, RD, BorderTraceCallback, &p, NULL,
+                                       smart_cast<IGameObject*>(m_character->PhysicsRefObject()));
 }
 
 void CPHMovementControl::UpdateObjectBox(CPHCharacter* ach)
@@ -1575,7 +1603,10 @@ void CPHMovementControl::GetCharacterVelocity(Fvector& velocity)
         velocity.set(0.f, 0.f, 0.f);
 }
 
-void CPHMovementControl::SetJumpUpVelocity(float velocity) { m_character->SetJupmUpVelocity(velocity); }
+void CPHMovementControl::SetJumpUpVelocity(float velocity)
+{
+    m_character->SetJupmUpVelocity(velocity);
+}
 void CPHMovementControl::EnableCharacter()
 {
     if (m_character && m_character->b_exist)
@@ -1600,7 +1631,10 @@ ObjectContactCallbackFun* CPHMovementControl::ObjectContactCallback()
     else
         return NULL;
 }
-u16 CPHMovementControl::ContactBone() { return m_character->ContactBone(); }
+u16 CPHMovementControl::ContactBone()
+{
+    return m_character->ContactBone();
+}
 const ICollisionDamageInfo* CPHMovementControl::CollisionDamageInfo() const
 {
     VERIFY(m_character);
@@ -1611,8 +1645,14 @@ ICollisionDamageInfo* CPHMovementControl::CollisionDamageInfo()
     VERIFY(m_character);
     return m_character->CollisionDamageInfo();
 }
-void CPHMovementControl::GetDesiredPos(Fvector& dpos) { m_character->GetDesiredPosition(dpos); }
-bool CPHMovementControl::CharacterExist() const { return (m_character && m_character->b_exist); }
+void CPHMovementControl::GetDesiredPos(Fvector& dpos)
+{
+    m_character->GetDesiredPosition(dpos);
+}
+bool CPHMovementControl::CharacterExist() const
+{
+    return (m_character && m_character->b_exist);
+}
 void CPHMovementControl::update_last_material()
 {
     VERIFY(m_character);
@@ -1723,7 +1763,7 @@ bool CPHMovementControl::JumpState()
 bool CPHMovementControl::PhysicsOnlyMode()
 {
     return m_character && m_character->b_exist && m_character->IsEnabled() &&
-        (m_character->JumpState() || m_character->ForcedPhysicsControl());
+           (m_character->JumpState() || m_character->ForcedPhysicsControl());
 }
 
 void CPHMovementControl::SetRestrictionType(ERestrictionType rt)
@@ -1741,16 +1781,22 @@ void CPHMovementControl::SetForcedPhysicsControl(bool v)
     if (m_character)
         m_character->SetForcedPhysicsControl(v);
 }
-bool CPHMovementControl::ForcedPhysicsControl() { return m_character && m_character->ForcedPhysicsControl(); }
-IPHCapture* CPHMovementControl::PHCapture() { return m_capture; }
+bool CPHMovementControl::ForcedPhysicsControl()
+{
+    return m_character && m_character->ForcedPhysicsControl();
+}
+IPHCapture* CPHMovementControl::PHCapture()
+{
+    return m_capture;
+}
 IPhysicsShellHolder* CPHMovementControl::PhysicsRefObject()
 {
     VERIFY(m_character);
     return m_character->PhysicsRefObject();
 }
 
-void CPHMovementControl::actor_calculate(
-    Fvector& vAccel, const Fvector& camDir, float ang_speed, float jump, float dt, bool bLight)
+void CPHMovementControl::actor_calculate(Fvector& vAccel, const Fvector& camDir, float ang_speed, float jump, float dt,
+                                         bool bLight)
 {
     Calculate(vAccel, camDir, ang_speed, jump, dt, bLight);
 }

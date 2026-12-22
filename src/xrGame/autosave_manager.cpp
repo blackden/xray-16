@@ -79,8 +79,7 @@ void CAutosaveManager::shedule_Update(u32 dt)
     FS.update_path(S1, "$game_saves$", temp);
 
     MainMenu()->Screenshot(IRender::SM_FOR_GAMESAVE, S1);
-    const bool compat = ClearSkyMode || ShadowOfChernobylMode;
-    CurrentGameUI()->AddCustomStatic("autosave", true, compat ? 3.0f : -1.0f);
+    CurrentGameUI()->AddCustomStatic("autosave", true);
 }
 
 void CAutosaveManager::on_game_loaded()

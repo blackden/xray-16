@@ -35,9 +35,9 @@ void Upgrade::construct(const shared_str& upgrade_id, Group& parental_group, Man
     // section --------------------------------------------------------------------------
     LPCSTR section_str = pSettings->r_string(id(), "section");
     VERIFY2(pSettings->section_exist(section_str),
-        make_string("Upgrade <%s> : settings section [%s] not exist!", id_str(), section_str));
+            make_string("Upgrade <%s> : settings section [%s] not exist!", id_str(), section_str));
     VERIFY2(pSettings->line_count(section_str),
-        make_string("Upgrade <%s> : settings section [%s] is empty !", id_str(), section_str));
+            make_string("Upgrade <%s> : settings section [%s] is empty !", id_str(), section_str));
 
     m_section._set(section_str);
 
@@ -46,8 +46,8 @@ void Upgrade::construct(const shared_str& upgrade_id, Group& parental_group, Man
     m_preconditions.parameter = pSettings->r_string(id(), "precondition_parameter");
     m_preconditions.parameter2 = m_section.c_str();
     R_ASSERT2(GEnv.ScriptEngine->functor(precondition_functor_str, m_preconditions.functr),
-        make_string(
-            "Failed to get precondition functor in section[%s], functor[%s]", id_str(), precondition_functor_str));
+              make_string("Failed to get precondition functor in section[%s], functor[%s]", id_str(),
+                          precondition_functor_str));
     m_preconditions();
 
     // effect_functor
@@ -56,7 +56,7 @@ void Upgrade::construct(const shared_str& upgrade_id, Group& parental_group, Man
     m_effects.parameter2 = m_section.c_str();
     m_effects.parameter3 = 1;
     R_ASSERT2(GEnv.ScriptEngine->functor(effect_functor_str, m_effects.functr),
-        make_string("Failed to get effect functor in section[%s], functor[%s]", id_str(), effect_functor_str));
+              make_string("Failed to get effect functor in section[%s], functor[%s]", id_str(), effect_functor_str));
     m_effects();
 
     // prereq_functor (1,2) : m_prerequisites, m_tooltip
@@ -65,7 +65,8 @@ void Upgrade::construct(const shared_str& upgrade_id, Group& parental_group, Man
     m_prerequisites.parameter = pSettings->r_string(id(), "prereq_params"); // prerequisites_params
     m_prerequisites.parameter2 = m_section.c_str();
     //	m_tooltip.parameter			= pSettings->r_string( id(), "prereq_params" );
-    R_ASSERT2(GEnv.ScriptEngine->functor(prereq_functor_str, m_prerequisites.functr),
+    R_ASSERT2(
+        GEnv.ScriptEngine->functor(prereq_functor_str, m_prerequisites.functr),
         make_string("Failed to get prerequisites functor in section[%s], functor[%s]", id_str(), prereq_functor_str));
     m_prerequisites();
 
@@ -136,15 +137,15 @@ void Upgrade::fill_root_container(Root* root)
 
 enum UpgradeStateResultScript
 {
-    result_script_ok                    = 0,
+    result_script_ok = 0,
 
     // Call of Pripyat meaning
-    result_script_e_cant_do             = 1,
-    result_script_e_precondition_any    = 2,
+    result_script_e_cant_do = 1,
+    result_script_e_precondition_any = 2,
 
     // Clear Sky meaning
-    result_script_e_precondition_money  = 1,
-    result_script_e_precondition_quest  = 2,
+    result_script_e_precondition_money = 1,
+    result_script_e_precondition_quest = 2,
 };
 
 UpgradeStateResult Upgrade::can_install(CInventoryItem& item, bool loading)
@@ -171,12 +172,6 @@ UpgradeStateResult Upgrade::can_install(CInventoryItem& item, bool loading)
         return res;
 
     case result_script_e_cant_do:
-        if (ClearSkyMode)
-        {
-            if (res != result_ok)
-                return res;
-            return result_e_precondition_money;
-        }
         return result_e_cant_do;
 
     case result_script_e_precondition_any:
@@ -190,7 +185,7 @@ UpgradeStateResult Upgrade::can_install(CInventoryItem& item, bool loading)
 
 UpgradeStateResult Upgrade::can_add(CInventoryItem& item)
 {
-   return inherited::can_install(item, false);
+    return inherited::can_install(item, false);
 }
 
 bool Upgrade::check_scheme_index(Ivector2 const& scheme_index) const
@@ -198,7 +193,10 @@ bool Upgrade::check_scheme_index(Ivector2 const& scheme_index) const
     return (m_scheme_index.x == scheme_index.x && m_scheme_index.y == scheme_index.y);
 }
 
-LPCSTR Upgrade::get_prerequisites() { return m_prerequisites(); }
+LPCSTR Upgrade::get_prerequisites()
+{
+    return m_prerequisites();
+}
 
 void Upgrade::run_effects(bool loading)
 {
@@ -206,7 +204,10 @@ void Upgrade::run_effects(bool loading)
     m_effects();
 }
 
-void Upgrade::set_highlight(bool value) { m_highlight = value; }
+void Upgrade::set_highlight(bool value)
+{
+    m_highlight = value;
+}
 void Upgrade::highlight_up()
 {
     set_highlight(true);

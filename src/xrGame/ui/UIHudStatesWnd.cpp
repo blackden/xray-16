@@ -20,8 +20,7 @@
 #include "WeaponMagazinedWGrenade.h"
 #include "xrUICore/XML/UITextureMaster.h"
 
-CUIHudStatesWnd::CUIHudStatesWnd()
-    : CUIWindow(CUIHudStatesWnd::GetDebugType()), m_b_force_update(true)
+CUIHudStatesWnd::CUIHudStatesWnd() : CUIWindow(CUIHudStatesWnd::GetDebugType()), m_b_force_update(true)
 {
     m_health_blink = pSettings->read_if_exists<float>("actor_condition", "hud_health_blink", 0.f);
     clamp(m_health_blink, 0.0f, 1.0f);
@@ -88,16 +87,14 @@ void CUIHudStatesWnd::InitFromXml(CUIXml& xml, LPCSTR path)
     if (m_static_armor || m_ui_armor_bar)
     {
         R_ASSERT3(m_static_armor && m_ui_armor_bar,
-            "Please, provide both [m_static_armor] and [m_ui_armor_bar] tags in xml file",
-            xml.m_xml_file_name);
+                  "Please, provide both [m_static_armor] and [m_ui_armor_bar] tags in xml file", xml.m_xml_file_name);
     }
 
-    constexpr std::tuple<ALife::EInfluenceType, cpcstr, cpcstr> resistance_indicators[] =
-    {
-        { ALife::infl_rad,  "resist_back_rad",  "indik_rad"     },
-        { ALife::infl_fire, "resist_back_fire", "indik_fire"    },
-        { ALife::infl_acid, "resist_back_acid", "indik_acid"    },
-        { ALife::infl_psi,  "resist_back_psi",  "indik_psi"     },
+    constexpr std::tuple<ALife::EInfluenceType, cpcstr, cpcstr> resistance_indicators[] = {
+        {ALife::infl_rad, "resist_back_rad", "indik_rad"},
+        {ALife::infl_fire, "resist_back_fire", "indik_fire"},
+        {ALife::infl_acid, "resist_back_acid", "indik_acid"},
+        {ALife::infl_psi, "resist_back_psi", "indik_psi"},
         // electra = no has CStatic!!
     };
 
@@ -115,12 +112,13 @@ void CUIHudStatesWnd::InitFromXml(CUIXml& xml, LPCSTR path)
     }
 
     m_ui_weapon_sign_ammo = UIHelper::CreateStatic(xml, "static_ammo", weaponsParent, false);
-    //m_ui_weapon_sign_ammo->SetEllipsis( CUIStatic::eepEnd, 2 );
+    // m_ui_weapon_sign_ammo->SetEllipsis( CUIStatic::eepEnd, 2 );
 
     m_ui_weapon_cur_ammo = UIHelper::CreateStatic(xml, "static_cur_ammo", this, false);
     m_ui_weapon_fmj_ammo = UIHelper::CreateStatic(xml, "static_fmj_ammo", this, false);
     m_ui_weapon_ap_ammo = UIHelper::CreateStatic(xml, "static_ap_ammo", this, false);
-    m_ui_weapon_third_ammo = UIHelper::CreateStatic(xml, "static_third_ammo", this, false); //Alundaio: Option to display a third ammo type
+    m_ui_weapon_third_ammo =
+        UIHelper::CreateStatic(xml, "static_third_ammo", this, false); // Alundaio: Option to display a third ammo type
     m_fire_mode = UIHelper::CreateStatic(xml, "static_fire_mode", this, false);
     m_ui_grenade = UIHelper::CreateStatic(xml, "static_grenade", this, false);
 
@@ -159,7 +157,10 @@ void CUIHudStatesWnd::InitFromXml(CUIXml& xml, LPCSTR path)
     xml.SetLocalRoot(stored_root);
 }
 
-void CUIHudStatesWnd::on_connected() { Load_section(); }
+void CUIHudStatesWnd::on_connected()
+{
+    Load_section();
+}
 void CUIHudStatesWnd::Load_section()
 {
     //	m_actor_radia_factor = pSettings->r_float( "radiation_zone_detector", "actor_radia_factor" );
@@ -186,30 +187,30 @@ void CUIHudStatesWnd::Load_section()
     Load_section_type(ALife::infl_psi, "psi_zone_detector");
     Load_section_type(ALife::infl_electra, "electra_zone_detector"); // no uistatic
 
-    hud_zones_list.load("all_zone_detector", "zone", [this, zone_feel_radius](const shared_str& item_sect) -> ITEM_TYPE
-    {
-        const auto hit_type = pSettings->read_if_exists<pcstr>(item_sect, "hit_type", nullptr);
-        if (!hit_type)
-            return {};
+    hud_zones_list.load("all_zone_detector", "zone",
+                        [this, zone_feel_radius](const shared_str& item_sect) -> ITEM_TYPE
+                        {
+                            const auto hit_type = pSettings->read_if_exists<pcstr>(item_sect, "hit_type", nullptr);
+                            if (!hit_type)
+                                return {};
 
-        float radius = 5.0f;
+                            float radius = 5.0f;
 
-        switch (const auto type = g_tfHitType2InfluenceType(ALife::g_tfString2HitType(hit_type)))
-        {
-        case ALife::infl_rad:
-        case ALife::infl_fire:
-        case ALife::infl_acid:
-        case ALife::infl_psi:
-        case ALife::infl_electra:
-            radius = zone_feel_radius[type];
-            break;
-        }
+                            switch (const auto type = g_tfHitType2InfluenceType(ALife::g_tfString2HitType(hit_type)))
+                            {
+                            case ALife::infl_rad:
+                            case ALife::infl_fire:
+                            case ALife::infl_acid:
+                            case ALife::infl_psi:
+                            case ALife::infl_electra:
+                                radius = zone_feel_radius[type];
+                                break;
+                            }
 
-        return
-        {
-            .radius = radius,
-        };
-    });
+                            return {
+                                .radius = radius,
+                            };
+                        });
 }
 
 void CUIHudStatesWnd::Update()
@@ -354,7 +355,7 @@ void CUIHudStatesWnd::UpdateActiveItemInfo(CActor* actor)
             m_ui_weapon_ap_ammo->SetTextColor(color_rgba(238, 155, 23, 150));
         }
 
-        //Alundaio: Third ammo type and also set text color for each ammo type
+        // Alundaio: Third ammo type and also set text color for each ammo type
         if (m_ui_weapon_third_ammo)
         {
             m_ui_weapon_third_ammo->Show(true);
@@ -471,58 +472,12 @@ void CUIHudStatesWnd::SetAmmoIcon(const shared_str& sect_name)
     m_ui_weapon_icon->GetUIStaticItem().SetTextureRect(texture_rect);
     m_ui_weapon_icon->SetStretchTexture(true);
 
-    float w, h;
-    if (ShadowOfChernobylMode)
-    {
-        h = texture_rect.height() * 0.8f;
-        w = texture_rect.width() * (UI().is_widescreen() ? 0.7f : 0.8f);
-        float posx_16 = 30.0f;
-        float posx = 32.0f;
-        if (texture_rect.width() > 2.01f * INV_GRID_WIDTH)
-        {
-            w = INV_GRID_WIDTH * 1.6f;
-        }
-        if (texture_rect.width() < 1.01f * INV_GRID_WIDTH)
-        {
-            m_ui_weapon_icon->SetTextureOffset(UI().is_widescreen() ? posx_16 : posx, 5.0f);
-        }
-        else
-        {
-            posx_16 = 12.f;
-            posx = 14.f;
-            m_ui_weapon_icon->SetTextureOffset(UI().is_widescreen() ? posx_16 : posx, 5.0f);
-        }
-        m_ui_weapon_icon->SetWidth(w);
-    }
-    else if (ClearSkyMode)
-    {
-        h = texture_rect.height() * 0.65f;
-        w = texture_rect.width() * 0.65f;
-        float posx_16 = 8.33f;
-        float posx = 10.0f;
-        if (texture_rect.width() > 2.01f * INV_GRID_WIDTH)
-        {
-            w = INV_GRID_WIDTH * 1.5f;
-        }
-        if (texture_rect.width() < 1.01f * INV_GRID_WIDTH)
-        {
-            m_ui_weapon_icon->SetTextureOffset(UI().is_widescreen() ? posx_16 : posx, 0.0f);
-        }
-        else
-        {
-            m_ui_weapon_icon->SetTextureOffset(0.0f, 0.0f);
-        }
-        m_ui_weapon_icon->SetWidth(UI().is_widescreen() ? w * 0.833f : w);
-    }
-    else
-    {
-        h = texture_rect.height() * 0.8f;
-        w = texture_rect.width() * 0.8f;
-        // now perform only width scale for ammo, which (W)size >2
-        if (texture_rect.width() > 2.01f * INV_GRID_WIDTH)
-            w = INV_GRID_WIDTH * 1.5f;
-        m_ui_weapon_icon->SetWidth(w * UI().get_current_kx());
-    }
+    float h = texture_rect.height() * 0.8f;
+    float w = texture_rect.width() * 0.8f;
+    // now perform only width scale for ammo, which (W)size >2
+    if (texture_rect.width() > 2.01f * INV_GRID_WIDTH)
+        w = INV_GRID_WIDTH * 1.5f;
+    m_ui_weapon_icon->SetWidth(w * UI().get_current_kx());
     m_ui_weapon_icon->SetHeight(h);
 }
 // ------------------------------------------------------------------------------------------------
@@ -590,7 +545,8 @@ void CUIHudStatesWnd::UpdateIndicators(CActor* actor)
     for (int i = 0; i < ALife::infl_max_count - 1; ++i)
     {
         ALife::EInfluenceType type = static_cast<ALife::EInfluenceType>(i);
-        const auto hit_power = std::max(hud_zones_list.zone_cur_power[type], detector_zones ? detector_zones[type] : 0.0f);
+        const auto hit_power =
+            std::max(hud_zones_list.zone_cur_power[type], detector_zones ? detector_zones[type] : 0.0f);
         UpdateIndicatorType(actor, type, hit_power);
     }
 }
@@ -600,10 +556,18 @@ void CUIHudStatesWnd::UpdateIndicatorType(CActor* actor, ALife::EInfluenceType t
     pcstr base_texture{};
     switch (type)
     {
-    case ALife::infl_rad:  base_texture = "ui_inGame2_triangle_Radiation_"; break;
-    case ALife::infl_fire: base_texture = "ui_inGame2_triangle_Fire_"; break;
-    case ALife::infl_acid: base_texture = "ui_inGame2_triangle_Biological_"; break;
-    case ALife::infl_psi:  base_texture = "ui_inGame2_triangle_Psy_"; break;
+    case ALife::infl_rad:
+        base_texture = "ui_inGame2_triangle_Radiation_";
+        break;
+    case ALife::infl_fire:
+        base_texture = "ui_inGame2_triangle_Fire_";
+        break;
+    case ALife::infl_acid:
+        base_texture = "ui_inGame2_triangle_Biological_";
+        break;
+    case ALife::infl_psi:
+        base_texture = "ui_inGame2_triangle_Psy_";
+        break;
 
     default:
         VERIFY(!"Failed EIndicatorType for CStatic!");
@@ -643,13 +607,10 @@ void CUIHudStatesWnd::UpdateIndicatorType(CActor* actor, ALife::EInfluenceType t
     }
 
     float max_power = actor->conditions().GetZoneMaxPower(hit_type);
-    R_ASSERT1_CURE(_valid(max_power) && !fis_zero(max_power),
-    {
-        max_power = 1.0f;
-    });
+    R_ASSERT1_CURE(_valid(max_power) && !fis_zero(max_power), { max_power = 1.0f; });
 
     bool green_condition = hit_power <= protect;
-    if (m_fake_indicators_update || ClearSkyMode)
+    if (m_fake_indicators_update)
     {
         protect /= max_power; // = 0..1
         max_power = 1.0f;
@@ -712,7 +673,6 @@ void CUIHudStatesWnd::UpdateIndicatorType(CActor* actor, ALife::EInfluenceType t
         indicator->Show(true);
         indicator->SetTextureColor(color);
     }
-
 }
 
 void CUIHudStatesWnd::DrawZoneIndicators()
@@ -730,4 +690,7 @@ void CUIHudStatesWnd::DrawZoneIndicators()
     }
 }
 
-void CUIHudStatesWnd::EnableFakeIndicators(bool enable) { m_fake_indicators_update = enable; }
+void CUIHudStatesWnd::EnableFakeIndicators(bool enable)
+{
+    m_fake_indicators_update = enable;
+}

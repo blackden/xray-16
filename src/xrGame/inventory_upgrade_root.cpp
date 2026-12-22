@@ -57,12 +57,16 @@ void Root::add_upgrade(Upgrade* upgr)
 #ifndef MASTER_GOLD
     auto scheme_index = upgr->get_scheme_index();
     if (!verify_scheme_index(scheme_index))
-        Msg("~ in upgrade <%s> for item <%s> scheme index [%d, %d] is duplicated !", upgr->id_str(), id_str(), scheme_index.x, scheme_index.y);
+        Msg("~ in upgrade <%s> for item <%s> scheme index [%d, %d] is duplicated !", upgr->id_str(), id_str(),
+            scheme_index.x, scheme_index.y);
 #endif
     m_contained_upgrades.push_back(upgr);
 }
 
-bool Root::is_root() { return true; }
+bool Root::is_root()
+{
+    return true;
+}
 
 #ifdef DEBUG
 void Root::log_hierarchy(pcstr nest) const
@@ -137,8 +141,6 @@ void Root::highlight_hierarchy(shared_str const& upgrade_id)
     {
         if (contained_upgrade->id()._get() == upgrade_id._get())
         {
-            if (ClearSkyMode) // XXX Clear Sky upgrades: find a dynamic, universal solution
-                contained_upgrade->highlight_up();
             contained_upgrade->highlight_down();
             return;
         }

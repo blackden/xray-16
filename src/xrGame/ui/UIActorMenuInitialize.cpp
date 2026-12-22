@@ -29,24 +29,20 @@
 
 namespace detail::actor_menu
 {
-constexpr cpcstr ACTOR_MENU_XML      = "actor_menu.xml";
+constexpr cpcstr ACTOR_MENU_XML = "actor_menu.xml";
 constexpr cpcstr ACTOR_MENU_ITEM_XML = "actor_menu_item.xml";
 
-constexpr cpcstr INVENTORY_XML       = "inventory_new.xml";
-constexpr cpcstr INVENTORY_ITEM_XML  = "inventory_item.xml";
+constexpr cpcstr INVENTORY_ITEM_XML = "inventory_item.xml";
 
-constexpr cpcstr TRADE_XML           = "trade.xml";
-constexpr cpcstr TRADE_ITEM_XML      = "trade_item.xml";
+constexpr cpcstr TRADE_ITEM_XML = "trade_item.xml";
 constexpr cpcstr TRADE_CHARACTER_XML = "trade_character.xml";
 
-constexpr cpcstr CAR_BODY_XML        = "carbody_new.xml";
-constexpr cpcstr CARBODY_ITEM_XML    = "carbody_item.xml";
-}
+constexpr cpcstr CARBODY_ITEM_XML = "carbody_item.xml";
+} // namespace detail::actor_menu
 
 CUIActorMenu::CUIActorMenu()
     : CUIDialogWnd(CUIActorMenu::GetDebugType()), m_currMenuMode(mmUndefined), m_last_time(u32(-1)),
-      m_repair_mode(false), m_item_info_view(false), m_highlight_clear(true),
-      m_trade_partner_inventory_state(0)
+      m_repair_mode(false), m_item_info_view(false), m_highlight_clear(true), m_trade_partner_inventory_state(0)
 {
     Construct();
 }
@@ -101,35 +97,11 @@ void CUIActorMenu::Construct()
     m_ActorStateInfo = xr_new<ui_actor_state_wnd>();
     m_ActorStateInfo->SetAutoDelete(true);
 
-    if (ShadowOfChernobylMode)
-    {
-        CUIXml inventoryXml, tradeXml, carbodyXml;
-        inventoryXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, INVENTORY_XML);
-        tradeXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, TRADE_XML);
-        carbodyXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, CAR_BODY_XML);
+    CUIXml actorMenuXml;
+    actorMenuXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, ACTOR_MENU_XML);
+    InitializeUniversal(actorMenuXml);
+    InitSounds(actorMenuXml);
 
-        InitializeInventoryMode(inventoryXml);
-        InitializeTradeMode(tradeXml);
-        InitializeSearchLootMode(carbodyXml);
-        { // hack that is needed if we want events to work correctly
-            Fvector2 size = m_pInventoryWnd->GetWndSize();
-            size.max(m_pTradeWnd->GetWndSize());
-            size.max(m_pSearchLootWnd->GetWndSize());
-            SetWndSize(size);
-            Fvector2 pos = m_pInventoryWnd->GetWndPos();
-            size.min(m_pTradeWnd->GetWndPos());
-            size.min(m_pSearchLootWnd->GetWndPos());
-            SetWndPos(pos);
-        }
-        InitSounds(inventoryXml);
-    }
-    else
-    {
-        CUIXml actorMenuXml;
-        actorMenuXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, ACTOR_MENU_XML);
-        InitializeUniversal(actorMenuXml);
-        InitSounds(actorMenuXml);
-    }
     InitCallbacks();
     InitAllowedDrops();
 
@@ -196,36 +168,35 @@ void CUIActorMenu::InitializeUniversal(CUIXml& uiXml)
     m_TradeActorMoney = m_ActorMoney;
     m_PartnerMoney = UIHelper::CreateStatic(uiXml, "partner_money_static", this);
 
-    constexpr std::tuple<eActorMenuListType, cpcstr, cpcstr, cpcstr, cpcstr, bool> inventory_lists[] =
-    {
-        // { id,                   "xml_section_name",         "condition_indicator,  "highlighter",             "blocker",          required }
-        { eInventoryKnifeList,     "dragdrop_knife",           "progess_bar_knife",   "inv_slot1_highlight",     nullptr,            false },
-        { eInventoryPistolList,    "dragdrop_pistol",          "progess_bar_weapon1", "inv_slot2_highlight",     nullptr,            true },
-        { eInventoryAutomaticList, "dragdrop_automatic",       "progess_bar_weapon2", "inv_slot3_highlight",     nullptr,            true },
+    constexpr std::tuple<eActorMenuListType, cpcstr, cpcstr, cpcstr, cpcstr, bool> inventory_lists[] = {
+        // { id,                   "xml_section_name",         "condition_indicator,  "highlighter", "blocker", required
+        // }
+        {eInventoryKnifeList, "dragdrop_knife", "progess_bar_knife", "inv_slot1_highlight", nullptr, false},
+        {eInventoryPistolList, "dragdrop_pistol", "progess_bar_weapon1", "inv_slot2_highlight", nullptr, true},
+        {eInventoryAutomaticList, "dragdrop_automatic", "progess_bar_weapon2", "inv_slot3_highlight", nullptr, true},
 
-        { eInventoryOutfitList,    "dragdrop_outfit",          "progess_bar_outfit",  "outfit_slot_highlight",   nullptr,            true },
-        { eInventoryHelmetList,    "dragdrop_helmet",          "progess_bar_helmet",  "helmet_slot_highlight",   "helmet_over",      false },
+        {eInventoryOutfitList, "dragdrop_outfit", "progess_bar_outfit", "outfit_slot_highlight", nullptr, true},
+        {eInventoryHelmetList, "dragdrop_helmet", "progess_bar_helmet", "helmet_slot_highlight", "helmet_over", false},
 
-        { eInventoryBeltList,      "dragdrop_belt",            nullptr,               "artefact_slot_highlight", "belt_list_over",   true },
-        { eInventoryDetectorList,  "dragdrop_detector",        nullptr,               "detector_slot_highlight", nullptr,            true },
+        {eInventoryBeltList, "dragdrop_belt", nullptr, "artefact_slot_highlight", "belt_list_over", true},
+        {eInventoryDetectorList, "dragdrop_detector", nullptr, "detector_slot_highlight", nullptr, true},
 
-        { eInventoryBagList,       "dragdrop_bag",             nullptr,               nullptr,                   nullptr,            true },
+        {eInventoryBagList, "dragdrop_bag", nullptr, nullptr, nullptr, true},
 
-        { eTradeActorList,         "dragdrop_actor_trade",     nullptr,               nullptr,                   nullptr,            true },
-        { eTradeActorBagList,      "dragdrop_actor_trade_bag", nullptr,               nullptr,                   nullptr,            true },
+        {eTradeActorList, "dragdrop_actor_trade", nullptr, nullptr, nullptr, true},
+        {eTradeActorBagList, "dragdrop_actor_trade_bag", nullptr, nullptr, nullptr, true},
 
-        { eTradePartnerList,       "dragdrop_partner_trade",   nullptr,               nullptr,                   nullptr,            true },
-        { eTradePartnerBagList,    "dragdrop_partner_bag",     nullptr,               nullptr,                   nullptr,            true },
+        {eTradePartnerList, "dragdrop_partner_trade", nullptr, nullptr, nullptr, true},
+        {eTradePartnerBagList, "dragdrop_partner_bag", nullptr, nullptr, nullptr, true},
 
-        { eSearchLootBagList,      "dragdrop_deadbody_bag",    nullptr,               nullptr,                   nullptr,            true },
-        { eSearchLootActorBagList, nullptr,                    nullptr,               nullptr,                   nullptr,            false },
+        {eSearchLootBagList, "dragdrop_deadbody_bag", nullptr, nullptr, nullptr, true},
+        {eSearchLootActorBagList, nullptr, nullptr, nullptr, nullptr, false},
 
-        { eTrashList,              "dragdrop_trash",           nullptr,               nullptr,                   nullptr,            false },
+        {eTrashList, "dragdrop_trash", nullptr, nullptr, nullptr, false},
 
-        { eInventoryBackpackList,  "dragdrop_backpack",        nullptr,               "backpack_slot_highlight", nullptr,            false },
+        {eInventoryBackpackList, "dragdrop_backpack", nullptr, "backpack_slot_highlight", nullptr, false},
     };
-    static_assert(std::size(inventory_lists) == eListCount,
-        "All lists should be listed in the tuple above.");
+    static_assert(std::size(inventory_lists) == eListCount, "All lists should be listed in the tuple above.");
 
     for (auto [id, section, conditionIndicator, highlight, block, required] : inventory_lists)
     {
@@ -245,13 +216,13 @@ void CUIActorMenu::InitializeUniversal(CUIXml& uiXml)
         {
             const float dx = uiXml.ReadAttribFlt(highlight, 0, "dx", 0.0f);
             const float dy = uiXml.ReadAttribFlt(highlight, 0, "dy", 0.0f);
-            m_pLists[id]->SetHighlighter(UIHelper::CreateStatic(uiXml, highlight, this, false), { dx, dy });
+            m_pLists[id]->SetHighlighter(UIHelper::CreateStatic(uiXml, highlight, this, false), {dx, dy});
         }
         if (block)
         {
             const float dx = uiXml.ReadAttribFlt(block, 0, "dx", 0.0f);
             const float dy = uiXml.ReadAttribFlt(block, 0, "dy", 0.0f);
-            m_pLists[id]->SetBlocker(UIHelper::CreateStatic(uiXml, block, this, false), { dx, dy });
+            m_pLists[id]->SetBlocker(UIHelper::CreateStatic(uiXml, block, this, false), {dx, dy});
         }
     }
     m_pLists[eSearchLootActorBagList] = m_pLists[eInventoryBagList];
@@ -265,7 +236,7 @@ void CUIActorMenu::InitializeUniversal(CUIXml& uiXml)
         m_pQuickSlot->Initialize("quick_slot%d_text", "quick_use_str_%d", &uiXml);
         const float dx = uiXml.ReadAttribFlt("quick_slot_highlight", 0, "dx", 0.0f);
         const float dy = uiXml.ReadAttribFlt("quick_slot_highlight", 0, "dy", 0.0f);
-        m_pQuickSlot->SetHighlighter(UIHelper::CreateStatic(uiXml, "quick_slot_highlight", nullptr, false), { dx, dy });
+        m_pQuickSlot->SetHighlighter(UIHelper::CreateStatic(uiXml, "quick_slot_highlight", nullptr, false), {dx, dy});
     }
 
     m_ActorStateInfo->init_from_xml(uiXml, "actor_state_info");
@@ -313,7 +284,7 @@ void CUIActorMenu::InitializeInventoryMode(CUIXml& uiXml)
     m_ItemInfoInventoryMode = xr_new<CUIItemInfo>();
     m_ItemInfoInventoryMode->SetAutoDelete(true);
     descWnd->AttachChild(m_ItemInfoInventoryMode);
-    m_ItemInfoInventoryMode->InitItemInfo({ 0.f, 0.f }, descWnd->GetWndSize(), INVENTORY_ITEM_XML);
+    m_ItemInfoInventoryMode->InitItemInfo({0.f, 0.f}, descWnd->GetWndSize(), INVENTORY_ITEM_XML);
 
     CUIStatic* progressBack = UIHelper::CreateStatic(uiXml, "progress_background", m_pInventoryWnd);
     progressBack->AttachChild(m_ActorStateInfo);
@@ -329,15 +300,14 @@ void CUIActorMenu::InitializeInventoryMode(CUIXml& uiXml)
 
     CUIXmlInit::InitAutoStaticGroup(uiXml, "", 0, m_pInventoryWnd);
 
-    std::tuple<eActorMenuListType, cpcstr, CUIWindow*, bool> inventory_lists[] =
-    {
+    std::tuple<eActorMenuListType, cpcstr, CUIWindow*, bool> inventory_lists[] = {
         // { id,                   "xml_section_name",   parent }
-        { eInventoryPistolList,    "dragdrop_pistol",    m_pInventoryWnd,            true },
-        { eInventoryAutomaticList, "dragdrop_automatic", m_pInventoryWnd,            true },
-        { eInventoryBackpackList,  "dragdrop_backpack",  m_pInventoryWnd,            false },
-        { eInventoryOutfitList,    "dragdrop_outfit",    m_pInventoryWnd,            true },
-        { eInventoryBeltList,      "dragdrop_belt",      m_pInventoryWnd,            true },
-        { eInventoryBagList,       "dragdrop_bag",       m_ActorWeightBar->m_BagWnd, true },
+        {eInventoryPistolList, "dragdrop_pistol", m_pInventoryWnd, true},
+        {eInventoryAutomaticList, "dragdrop_automatic", m_pInventoryWnd, true},
+        {eInventoryBackpackList, "dragdrop_backpack", m_pInventoryWnd, false},
+        {eInventoryOutfitList, "dragdrop_outfit", m_pInventoryWnd, true},
+        {eInventoryBeltList, "dragdrop_belt", m_pInventoryWnd, true},
+        {eInventoryBagList, "dragdrop_bag", m_ActorWeightBar->m_BagWnd, true},
     };
     for (auto [id, section, parent, required] : inventory_lists)
     {
@@ -381,11 +351,11 @@ void CUIActorMenu::InitializeTradeMode(CUIXml& uiXml)
 
     actorIcon->AttachChild(m_TradeActorCharacterInfo);
     m_TradeActorCharacterInfo->SetAutoDelete(true);
-    m_TradeActorCharacterInfo->InitCharacterInfo({ 0.f, 0.f }, actorIcon->GetWndSize(), TRADE_CHARACTER_XML);
+    m_TradeActorCharacterInfo->InitCharacterInfo({0.f, 0.f}, actorIcon->GetWndSize(), TRADE_CHARACTER_XML);
 
     partnerIcon->AttachChild(m_TradePartnerCharacterInfo);
     m_TradePartnerCharacterInfo->SetAutoDelete(true);
-    m_TradePartnerCharacterInfo->InitCharacterInfo({ 0.f, 0.f }, partnerIcon->GetWndSize(), TRADE_CHARACTER_XML);
+    m_TradePartnerCharacterInfo->InitCharacterInfo({0.f, 0.f}, partnerIcon->GetWndSize(), TRADE_CHARACTER_XML);
 
     CUIStatic* actorBagWnd = UIHelper::CreateStatic(uiXml, "our_bag_static", m_pTradeWnd);
     CUIStatic* partnerBagWnd = UIHelper::CreateStatic(uiXml, "others_bag_static", m_pTradeWnd);
@@ -396,14 +366,13 @@ void CUIActorMenu::InitializeTradeMode(CUIXml& uiXml)
     CUIStatic* actorTradeWnd = UIHelper::CreateStatic(uiXml, "static", 0, m_pTradeWnd);
     CUIStatic* partnerTradeWnd = UIHelper::CreateStatic(uiXml, "static", 1, m_pTradeWnd);
 
-    std::tuple<eActorMenuListType, int, CUIStatic*> inventory_lists[] =
-    {
+    std::tuple<eActorMenuListType, int, CUIStatic*> inventory_lists[] = {
         // { id,                   index, parent }
-        { eTradeActorList,         2,     actorTradeWnd },
-        { eTradeActorBagList,      0,     actorBagWnd },
+        {eTradeActorList, 2, actorTradeWnd},
+        {eTradeActorBagList, 0, actorBagWnd},
 
-        { eTradePartnerList,       3,     partnerTradeWnd },
-        { eTradePartnerBagList,    1,     partnerBagWnd },
+        {eTradePartnerList, 3, partnerTradeWnd},
+        {eTradePartnerBagList, 1, partnerBagWnd},
     };
     for (auto [id, index, parent] : inventory_lists)
     {
@@ -414,14 +383,13 @@ void CUIActorMenu::InitializeTradeMode(CUIXml& uiXml)
     m_ItemInfoTradeMode = xr_new<CUIItemInfo>();
     m_ItemInfoTradeMode->SetAutoDelete(true);
     descWnd->AttachChild(m_ItemInfoTradeMode);
-    m_ItemInfoTradeMode->InitItemInfo({ 0.f, 0.f }, descWnd->GetWndSize(), TRADE_ITEM_XML);
+    m_ItemInfoTradeMode->InitItemInfo({0.f, 0.f}, descWnd->GetWndSize(), TRADE_ITEM_XML);
 
     CUIXmlInit::InitAutoStaticGroup(uiXml, "", 0, m_pTradeWnd);
 
     m_trade_button = UIHelper::Create3tButton(uiXml, "button", 0, m_pTradeWnd);
     CUI3tButton* toTalkBtn = UIHelper::Create3tButton(uiXml, "button", 1, m_pTradeWnd);
-    RegisterCallback(toTalkBtn, BUTTON_CLICKED,
-        CUIWndCallback::void_function(this, &CUIActorMenu::OnBtnExitClicked));
+    RegisterCallback(toTalkBtn, BUTTON_CLICKED, CUIWndCallback::void_function(this, &CUIActorMenu::OnBtnExitClicked));
 }
 
 void CUIActorMenu::InitializeSearchLootMode(CUIXml& uiXml)
@@ -441,16 +409,17 @@ void CUIActorMenu::InitializeSearchLootMode(CUIXml& uiXml)
 
     actorIcon->AttachChild(m_SearchLootActorCharacterInfo);
     m_SearchLootActorCharacterInfo->SetAutoDelete(true);
-    m_SearchLootActorCharacterInfo->InitCharacterInfo({ 0.f, 0.f }, actorIcon->GetWndSize(), TRADE_CHARACTER_XML);
+    m_SearchLootActorCharacterInfo->InitCharacterInfo({0.f, 0.f}, actorIcon->GetWndSize(), TRADE_CHARACTER_XML);
 
     partnerIcon->AttachChild(m_SearchLootPartnerCharacterInfo);
     m_SearchLootPartnerCharacterInfo->SetAutoDelete(true);
-    m_SearchLootPartnerCharacterInfo->InitCharacterInfo({ 0.f, 0.f }, partnerIcon->GetWndSize(), TRADE_CHARACTER_XML);
+    m_SearchLootPartnerCharacterInfo->InitCharacterInfo({0.f, 0.f}, partnerIcon->GetWndSize(), TRADE_CHARACTER_XML);
 
     m_ActorWeightBar->m_BagWnd2 = UIHelper::CreateStatic(uiXml, "our_bag_static", m_pSearchLootWnd);
     CUIStatic* partnerBagWnd = UIHelper::CreateStatic(uiXml, "others_bag_static", m_pSearchLootWnd);
 
-    m_pLists[eSearchLootActorBagList] = UIHelper::CreateDragDropListEx(uiXml, "dragdrop_list_our", m_ActorWeightBar->m_BagWnd2);
+    m_pLists[eSearchLootActorBagList] =
+        UIHelper::CreateDragDropListEx(uiXml, "dragdrop_list_our", m_ActorWeightBar->m_BagWnd2);
     m_pLists[eSearchLootBagList] = UIHelper::CreateDragDropListEx(uiXml, "dragdrop_list_other", partnerBagWnd);
 
     // Item info
@@ -459,7 +428,7 @@ void CUIActorMenu::InitializeSearchLootMode(CUIXml& uiXml)
     m_ItemInfoSearchLootMode = xr_new<CUIItemInfo>();
     m_ItemInfoSearchLootMode->SetAutoDelete(true);
     descWnd->AttachChild(m_ItemInfoSearchLootMode);
-    m_ItemInfoSearchLootMode->InitItemInfo({ 0.f, 0.f }, descWnd->GetWndSize(), CARBODY_ITEM_XML);
+    m_ItemInfoSearchLootMode->InitItemInfo({0.f, 0.f}, descWnd->GetWndSize(), CARBODY_ITEM_XML);
 
     CUIXmlInit::InitAutoStaticGroup(uiXml, "", 0, m_pSearchLootWnd);
 
@@ -508,25 +477,25 @@ void CUIActorMenu::RegisterCallback(CUIWindow* window, s16 event, const CUIWndCa
 void CUIActorMenu::InitCallbacks()
 {
     RegisterCallback(m_trade_button, BUTTON_CLICKED,
-        CUIWndCallback::void_function(this, &CUIActorMenu::OnBtnPerformTrade));
+                     CUIWndCallback::void_function(this, &CUIActorMenu::OnBtnPerformTrade));
 
     RegisterCallback(m_trade_buy_button, BUTTON_CLICKED,
-        CUIWndCallback::void_function(this, &CUIActorMenu::OnBtnPerformTradeBuy));
+                     CUIWndCallback::void_function(this, &CUIActorMenu::OnBtnPerformTradeBuy));
 
     RegisterCallback(m_trade_sell_button, BUTTON_CLICKED,
-        CUIWndCallback::void_function(this, &CUIActorMenu::OnBtnPerformTradeSell));
+                     CUIWndCallback::void_function(this, &CUIActorMenu::OnBtnPerformTradeSell));
 
     RegisterCallback(m_takeall_button, BUTTON_CLICKED,
-        CUIWndCallback::void_function(this, &CUIActorMenu::TakeAllFromPartner));
+                     CUIWndCallback::void_function(this, &CUIActorMenu::TakeAllFromPartner));
 
     RegisterCallback(m_exit_button, BUTTON_CLICKED,
-        CUIWndCallback::void_function(this, &CUIActorMenu::OnBtnExitClicked));
+                     CUIWndCallback::void_function(this, &CUIActorMenu::OnBtnExitClicked));
 
     RegisterCallback(m_UIPropertiesBox, PROPERTY_CLICKED,
-        CUIWndCallback::void_function(this, &CUIActorMenu::ProcessPropertiesBoxClicked));
+                     CUIWndCallback::void_function(this, &CUIActorMenu::ProcessPropertiesBoxClicked));
 
     RegisterCallback(m_pUpgradeWnd ? m_pUpgradeWnd->m_btn_repair : nullptr, BUTTON_CLICKED,
-        CUIWndCallback::void_function(this, &CUIActorMenu::TryRepairItem));
+                     CUIWndCallback::void_function(this, &CUIActorMenu::TryRepairItem));
 
     BindDragDropListEvents(m_pLists[eInventoryKnifeList]);
     BindDragDropListEvents(m_pLists[eInventoryPistolList]);
@@ -553,7 +522,8 @@ void CUIActorMenu::InitCallbacks()
     if (m_pLists[eTrashList])
     {
         m_pLists[eTrashList]->m_f_item_drop = CUIDragDropListEx::DRAG_CELL_EVENT(this, &CUIActorMenu::OnItemDrop);
-        m_pLists[eTrashList]->m_f_drag_event = CUIDragDropListEx::DRAG_ITEM_EVENT(this, &CUIActorMenu::OnDragItemOnTrash);
+        m_pLists[eTrashList]->m_f_drag_event =
+            CUIDragDropListEx::DRAG_ITEM_EVENT(this, &CUIActorMenu::OnDragItemOnTrash);
     }
 
     BindDragDropListEvents(m_pQuickSlot);

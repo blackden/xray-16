@@ -133,13 +133,7 @@ void CUISequenceSimpleItem::Load(CUIXml* xml, int idx)
 
         _si->m_wnd->TextItemControl()->SetTextComplexMode(true);
         _si->m_wnd->Show(false);
-        if (!ShadowOfChernobylMode)
-        {
-            if (!ClearSkyMode)
-                _si->m_wnd->SetWidth(_si->m_wnd->GetWidth() * UI().get_current_kx());
-            else if (UI().is_widescreen())
-                _si->m_wnd->SetWidth(_si->m_wnd->GetWidth() / 1.2f); // XXX: move 1.2f to UICore as a constant
-        }
+        _si->m_wnd->SetWidth(_si->m_wnd->GetWidth() * UI().get_current_kx());
 
         if (UI().is_widescreen())
         {
