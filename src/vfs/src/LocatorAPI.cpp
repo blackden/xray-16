@@ -854,6 +854,9 @@ void CLocatorAPI::apply_overlay_path()
         Msg("! FS: -overlaypath without a directory, ignored");
         return;
     }
+    // FS_Path keeps the backslash form internally (m_files is keyed by it): an OS-form `/x/y` root
+    // would leave `$app_data_root$` & co. with mixed separators that no exist()/r_open() matches.
+    restore_path_separators(c_newAppPathRoot);
 
     FS_Path* pLogsPath = nullptr;
     FS_Path* pAppdataPath = nullptr;

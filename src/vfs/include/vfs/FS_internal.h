@@ -37,7 +37,13 @@ public:
         convert_path_separators(conv_fn);
         if (exclusive)
         {
+#if defined(XR_PLATFORM_POSIX)
+            // `_sopen` is plain open() here: SH_DENYWR (0) would land in the `mode` argument and
+            // create the file as ---------- (unreadable by its owner). Same 0666 & ~umask as fopen().
+            const int handle = ::open(conv_fn, O_WRONLY | O_TRUNC | O_CREAT, 0666);
+#else
             const int handle = _sopen(conv_fn, _O_WRONLY | _O_TRUNC | _O_CREAT | _O_BINARY, SH_DENYWR);
+#endif
 #ifndef MASTER_GOLD
             if (handle == -1)
             {
