@@ -764,6 +764,13 @@ void CLocatorAPI::setup_fs_path(pcstr fs_name)
              * Then, make a new symlink to our resources.
              * TODO This doesn't account for other stat errors (EACCES, ENAMETOOLONG, ENOENT caused by missing path
              * component) */
+            const auto link_or_log = [](pcstr target, pcstr link)
+            {
+                if (symlink(target, link) == 0)
+                    return;
+                const int err = errno; // save before Msg() can overwrite it
+                Msg("! Cannot create symlink '%s' -> '%s': %s", link, target, strerror(err));
+            };
             int res = stat(tmp, &statbuf);
             if (res != 0)
             {
@@ -772,7 +779,7 @@ void CLocatorAPI::setup_fs_path(pcstr fs_name)
                 if (res == 0)
                     xr_unlink(tmp);
                 xr_sprintf(tmp_link, "%s/openxray/fsgame.ltx", install_dir);
-                symlink(tmp_link, tmp);
+                link_or_log(tmp_link, tmp);
             }
             xr_sprintf(tmp, "%sgamedata/shaders/gl", pref_path);
             ZeroMemory(&statbuf, sizeof(statbuf));
@@ -789,7 +796,7 @@ void CLocatorAPI::setup_fs_path(pcstr fs_name)
                     mkdir("gamedata/shaders", S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
                 }
                 xr_sprintf(tmp_link, "%s/openxray/gamedata/shaders/gl", install_dir);
-                symlink(tmp_link, tmp);
+                link_or_log(tmp_link, tmp);
             }
 
             std::snprintf(full_current_directory, sizeof full_current_directory, "%s", pref_path);

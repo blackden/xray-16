@@ -303,11 +303,15 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
     case SDL_EVENT_DISPLAY_ADDED:
     case SDL_EVENT_DISPLAY_REMOVED:
     {
-        // Our monitor index may now point at another display: re-read the list first.
-        const bool ours = m_sdlWnd && event.display.displayID == SDL_GetDisplayForWindow(m_sdlWnd);
+        // Re-read the list, then re-point the monitor index at our display (indices shift
+        // on hot-plug); if our display went away, fall back to the primary one.
+        const bool ours = m_displayId != 0 && event.display.displayID == m_displayId;
+        const bool oursRemoved = ours && event.type == SDL_EVENT_DISPLAY_REMOVED;
         CleanupVideoModes();
         FillVideoModes();
-        if (event.type == SDL_EVENT_DISPLAY_REMOVED || (ours && event.type == SDL_EVENT_DISPLAY_ORIENTATION))
+        if (m_displayId != 0)
+            psDeviceMode.Monitor = xray::sdl3::DisplayIndexOf(oursRemoved ? SDL_GetPrimaryDisplay() : m_displayId);
+        if (ours && event.type != SDL_EVENT_DISPLAY_ADDED)
             Reset();
         else
             UpdateWindowProps();
@@ -340,7 +344,10 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
 
         case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
             if (window == m_sdlWnd) // SDL3: data1 is an SDL_DisplayID
-                psDeviceMode.Monitor = xray::sdl3::DisplayIndexOf(static_cast<SDL_DisplayID>(event.window.data1));
+            {
+                m_displayId = static_cast<SDL_DisplayID>(event.window.data1);
+                psDeviceMode.Monitor = xray::sdl3::DisplayIndexOf(m_displayId);
+            }
             break;
 
         // SDL3 merged SDL2 RESIZED / SIZE_CHANGED: fires for user and programmatic resizes.

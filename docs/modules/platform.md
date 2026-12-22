@@ -22,10 +22,17 @@ include.
 |---------|----------------|------------|-------|
 | `macos` | `src/macos/` + `src/sdl/` | SDL3 Cocoa | gamma via `CGSetDisplayTransferByTable` |
 | `linux` | `src/linux/` + `src/sdl/` | SDL3 X11/Wayland | no hardware gamma (SDL3 dropped it) |
-| `null`  | `src/null/`    | none | headless: in-memory clipboard, stderr dialogs, empty keyboard |
+| `null`  | `src/null/`    | none | headless: in-memory clipboard, stderr dialogs, empty keyboard, no displays |
 
 Selection (`Platform.hpp`): `-platform <macos|linux|null>` wins; `-headless`
 or `-dedicated` → `null`; otherwise the native backend.
+
+`null` is for tools and tests. The engine (`xr_3da`) cannot run on it: the only
+renderer is GL and needs a window, and there is no dedicated-server build.
+`CApplication::SelectPlatform()` rejects `null` before any init: one line on
+stderr, `entry_point` returns `EXIT_FAILURE` (no `R_ASSERT`, no abort, no SDL
+call). `CRenderDevice::FillVideoModes()` also returns empty, terminated token
+lists on `null` instead of calling `SDL_GetDisplays()`.
 
 ## Public Contract (`include/platform/`)
 - `Platform.hpp`: `AvailableBackends()`, `DefaultBackend()`, `BackendName()`,
@@ -48,8 +55,9 @@ or `-dedicated` → `null`; otherwise the native backend.
 
 ## Engine wiring (M2.4)
 - `CApplication` (`xrEngine/x_ray.cpp`) owns `std::unique_ptr<IPlatform>`:
-  `SelectBackend` → `CreatePlatform` → `Initialize` → `InstallCoreHooks` →
-  `Device.SetPlatform()`; shutdown runs after `Core._destroy()`.
+  `SelectPlatform` (in `xr_3da` `entry_point`) → `CreatePlatform` →
+  `Initialize` → `InstallCoreHooks` → `Device.SetPlatform()`; shutdown runs
+  after `Core._destroy()`.
 - `CRenderDevice` owns the main `IWindow` (`Device.GetWindow()`), keeps
   `m_sdlWnd` as the raw handle for legacy SDL3 call sites, forwards gamma
   (`Device.SetGammaRamp`, used by `xrRender/xr_effgamma.cpp`).
@@ -57,19 +65,28 @@ or `-dedicated` → `null`; otherwise the native backend.
   `CEngine::OnEvent(eQuit)` calls `RequestQuit()`.
 - `CInput` uses `IInput` for relative mouse, cursor, warp and text input;
   event draining (`SDL_PeepEvents`) and gamepads stay SDL3-direct in
-  `xrEngine` until M3 moves events behind `platform`.
+  `xrEngine` until M3 moves events behind `platform`. Text input requested
+  before the window exists is started on the next `OnAppActivate`.
 - `xrEngine` links `PUBLIC xrPlatform SDL3::SDL3`: L2–L4 legacy code
   (`xrUICore`, `xrGame`, `xrRender*`) still sees SDL3 headers through it.
 
 ## SDL2 → SDL3 notes (engine-visible)
 - Displays are `SDL_DisplayID`; `psDeviceMode.Monitor` stays an index
   (`xray::sdl3::DisplayIdAt` / `DisplayIndexOf` in `xrEngine/Device_mode.cpp`).
+  `CRenderDevice` remembers the id of its display: hot-plug re-points the
+  index at it, and only removal or rotation of that display resets the device
+  (its removal falls back to the primary display).
+- Fullscreen lookups count HiDPI modes in both places
+  (`platform::fullscreen_includes_high_density`: `SdlWindow::SetMode` and
+  `CRenderDevice::SelectResolution`).
 - Window/display sub-events are separate event types; `RESIZED` and
   `SIZE_CHANGED` merged; `CLOSE` → `CLOSE_REQUESTED`.
 - Media scancodes renamed (`AUDIONEXT` → `MEDIA_NEXT_TRACK`, …) and renumbered;
   `WWW`/`MAIL`/`CALCULATOR`/`COMPUTER`/`BRIGHTNESS*`/`DISPLAYSWITCH`/
   `KBDILLUM*`/`APP1`/`APP2` removed from the bind tables (binds are stored by
-  name, so existing `user.ltx` files keep working).
+  name; `user.ltx` binds to those keys are dropped, others keep working). Lua
+  keeps their `DIK_keys` constants (`DIK_NUMPAD_WWW`, `DIK_APP1`, …) as
+  `SDL_SCANCODE_UNKNOWN` (0): never `nil`, never matches a key event.
 - Gamepad buttons follow `SDL_GamepadButton` up to `TOUCHPAD`; `MISC2..6`
   are ignored.
 - `SDL_SetWindowGammaRamp` is gone: see Backends.

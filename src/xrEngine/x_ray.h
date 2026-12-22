@@ -9,6 +9,7 @@
 #include "platform/IPlatform.hpp"
 
 #include <memory>
+#include <optional>
 
 struct SDL_Window;
 struct SDL_Surface;
@@ -35,8 +36,15 @@ private:
     void HideSplash();
 
 public:
-    // Other
-    CApplication(pcstr commandLine, GameModule* game, const std::array<RendererModule*, 1>& modules);
+    // Platform backend for `commandLine` (`xray::platform::SelectBackend`), or nullopt when
+    // the engine cannot start on it: `null` (`-platform null`, `-headless`, `-dedicated`)
+    // has no display and no GL context for the renderer. Prints the reason to stderr;
+    // the entry point exits with EXIT_FAILURE instead of aborting mid-startup.
+    static std::optional<xray::platform::Backend> SelectPlatform(pcstr commandLine);
+
+    // `backend` comes from SelectPlatform().
+    CApplication(pcstr commandLine, xray::platform::Backend backend, GameModule* game,
+                 const std::array<RendererModule*, 1>& modules);
     ~CApplication();
 
     int Run();

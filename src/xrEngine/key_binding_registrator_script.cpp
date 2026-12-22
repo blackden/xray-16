@@ -347,6 +347,20 @@ void key_binding_registrator::script_register(lua_State* luaState)
 
                   value("DIK_EJECT", int(SDL_SCANCODE_MEDIA_EJECT)), value("DIK_SLEEP", int(SDL_SCANCODE_SLEEP)),
 
+                  // Keys SDL3 dropped stay defined for old scripts (no nil compares/indexes);
+                  // SDL_SCANCODE_UNKNOWN (0) never arrives as a key event, so they never match.
+                  value("DIK_NUMPAD_WWW", int(SDL_SCANCODE_UNKNOWN)),
+                  value("DIK_NUMPAD_MAIL", int(SDL_SCANCODE_UNKNOWN)),
+                  value("DIK_NUMPAD_CALCULATOR", int(SDL_SCANCODE_UNKNOWN)),
+                  value("DIK_NUMPAD_COMPUTER", int(SDL_SCANCODE_UNKNOWN)),
+                  value("DIK_BRIGHTNESSDOWN", int(SDL_SCANCODE_UNKNOWN)),
+                  value("DIK_BRIGHTNESSUP", int(SDL_SCANCODE_UNKNOWN)),
+                  value("DIK_DISPLAYSWITCH", int(SDL_SCANCODE_UNKNOWN)),
+                  value("DIK_KBDILLUMTOGGLE", int(SDL_SCANCODE_UNKNOWN)),
+                  value("DIK_KBDILLUMDOWN", int(SDL_SCANCODE_UNKNOWN)),
+                  value("DIK_KBDILLUMUP", int(SDL_SCANCODE_UNKNOWN)), value("DIK_APP1", int(SDL_SCANCODE_UNKNOWN)),
+                  value("DIK_APP2", int(SDL_SCANCODE_UNKNOWN)),
+
                   value("MOUSE_1", int(MOUSE_1)), value("MOUSE_2", int(MOUSE_2)), value("MOUSE_3", int(MOUSE_3)),
                   value("MOUSE_4", int(MOUSE_4)), value("MOUSE_5", int(MOUSE_5)),
 

@@ -65,6 +65,9 @@ private:
     xray::platform::IPlatform* m_platform{};
     // Main window; owned here, created in Initialize().
     std::unique_ptr<xray::platform::IWindow> m_window;
+    // Display the main window is on. SDL ids stay valid across hot-plug, while
+    // `psDeviceMode.Monitor` (an index) shifts when another display is removed.
+    SDL_DisplayID m_displayId{};
 
 public:
     // Main window backend handle (`m_window->GetNativeHandle()`), for legacy SDL3 callers until M3.

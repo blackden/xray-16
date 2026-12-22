@@ -162,7 +162,8 @@ bool SdlWindow::SetMode(WindowMode mode, const DisplayMode* fullscreen_mode)
         else
             GetSizeInPixels(width, height);
 
-        if (!SDL_GetClosestFullscreenDisplayMode(display, width, height, refresh, true, &closest))
+        if (!SDL_GetClosestFullscreenDisplayMode(display, width, height, refresh, fullscreen_includes_high_density,
+                                                 &closest))
             return false;
         return SDL_SetWindowFullscreenMode(m_window, &closest) && SDL_SetWindowFullscreen(m_window, true);
     }

@@ -41,6 +41,11 @@ struct DisplayMode
     float pixel_density = 1.0f;
 };
 
+// SDL3 `include_high_density_modes` for every closest-fullscreen-mode lookup
+// (`IWindow::SetMode(Fullscreen)` and the engine's resolution check): HiDPI
+// (Retina) modes count, matching the `w x h` tokens built from all display modes.
+inline constexpr bool fullscreen_includes_high_density = true;
+
 struct DisplayInfo
 {
     std::uint32_t id = 0; // backend id, stable while connected

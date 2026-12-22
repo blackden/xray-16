@@ -97,7 +97,25 @@ constexpr pcstr FRAME_MARK_APPLICATION_STARTUP = "Application startup";
 constexpr pcstr FRAME_MARK_APPLICATION_SHUTDOWN = "Application shutdown";
 constexpr pcstr FRAME_MARK_APPLICATION_RUN = "Application run";
 
-CApplication::CApplication(pcstr commandLine, GameModule* game, const std::array<RendererModule*, 1>& modules)
+std::optional<xray::platform::Backend> CApplication::SelectPlatform(pcstr commandLine)
+{
+    using namespace xray::platform;
+    const Backend backend = SelectBackend(commandLine);
+    if (backend != Backend::Null)
+        return backend;
+
+    // The renderer needs a window with a GL context; `null` has neither, and there is
+    // no headless renderer or dedicated-server build yet. Stop before any init.
+    std::fprintf(stderr,
+                 "OpenXRay: platform backend '%s' (-platform null, -headless, -dedicated) has no display;"
+                 " the engine needs a window. Use -platform %s.\n",
+                 BackendName(backend), BackendName(DefaultBackend()));
+    std::fflush(stderr);
+    return std::nullopt;
+}
+
+CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, GameModule* game,
+                           const std::array<RendererModule*, 1>& modules)
 {
     TracySetProgramName("OpenXRay");
     Threading::SetCurrentThreadName("Primary thread");
@@ -107,7 +125,7 @@ CApplication::CApplication(pcstr commandLine, GameModule* game, const std::array
     {
         ZoneScopedN("Platform init");
         using namespace xray::platform;
-        const Backend backend = SelectBackend(commandLine);
+        R_ASSERT2(backend != Backend::Null, "CApplication: 'null' backend has no display (see SelectPlatform)");
         m_platform = CreatePlatform(backend);
         R_ASSERT3(m_platform, "Platform backend is not available:", BackendName(backend));
 

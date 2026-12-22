@@ -808,6 +808,14 @@ void CInput::iRelease(IInputReceiver* p)
 
 void CInput::OnAppActivate(void)
 {
+    // EnableTextInput() may run before Device::Initialize created the window
+    // (console, -start scripts); start the per-window text input it skipped.
+    if (textInputCounter > 0)
+    {
+        if (const auto input = PlatformInput(); input && !input->IsTextInputActive(*input.window))
+            input->StartTextInput(*input.window);
+    }
+
     if (CurrentIR())
         CurrentIR()->IR_OnActivate();
 

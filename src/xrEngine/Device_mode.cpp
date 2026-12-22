@@ -100,6 +100,15 @@ void CRenderDevice::FillVideoModes()
 {
     ZoneScoped;
 
+    // `null` has no displays and never initialised SDL video (CApplication::SelectPlatform
+    // refuses it; this keeps the device safe anyway). Leave terminated, empty token lists.
+    if (!m_platform || m_platform->GetBackend() == xray::platform::Backend::Null)
+    {
+        vid_monitor_token.emplace_back(nullptr, -1);
+        vid_mode_token[0].emplace_back(nullptr, -1);
+        return;
+    }
+
     int displayCount = 0;
     SDL_DisplayID* displays = SDL_GetDisplays(&displayCount);
     R_ASSERT3(displays && displayCount > 0, "Failed to find display", SDL_GetError());
@@ -161,6 +170,7 @@ void CRenderDevice::UpdateWindowProps()
     SelectResolution(windowed);
 
     const SDL_DisplayID display = xray::sdl3::DisplayIdAt(psDeviceMode.Monitor);
+    m_displayId = display;
 
     // Changing monitor, unset fullscreen for the previous monitor
     // and move the window to the new monitor
@@ -254,7 +264,8 @@ void CRenderDevice::SelectResolution(const bool windowed)
             SDL_DisplayMode closest{};
             const bool found = SDL_GetClosestFullscreenDisplayMode(
                 display, static_cast<int>(psDeviceMode.Width), static_cast<int>(psDeviceMode.Height),
-                static_cast<float>(psDeviceMode.RefreshRate), false, &closest);
+                static_cast<float>(psDeviceMode.RefreshRate), xray::platform::fullscreen_includes_high_density,
+                &closest);
             if (!found)
             {
                 if (const SDL_DisplayMode* current = SDL_GetCurrentDisplayMode(display))
