@@ -28,7 +28,10 @@
 --]]
 
 local WARMUP_FRAMES = 15 -- minimum warmup frames (shader/texture uploads, scene setup)
-local WARMUP_TIMEOUT_FRAMES = 1200 -- scene setup must complete within this many frames
+local WARMUP_TIMEOUT_FRAMES = 1200 -- warmup fails only past both this many frames...
+local WARMUP_TIMEOUT_SECONDS = 20.0 -- ...and this much (clamped) real time
+local WARMUP_HARD_TIMEOUT_FRAMES = 6000 -- unconditional cap (e.g. dt stuck at 0)
+local MAX_ELAPSED_STEP = 0.1 -- seconds: one loading hitch cannot eat the startup wait
 local SAMPLE_FRAMES = 60 -- frames measured for FRAME_STATS (minimum; see sample_ready)
 local SAMPLE_MAX_FRAMES = 120 -- scene sample_ready() must turn true within this many sample frames
 local STARTUP_QUIET_SECONDS = 5.0 -- gen golden_01: let CoP startup popups/autosave fire and fade
@@ -48,7 +51,9 @@ local EXPLOSIVE_DISTANCE = 12 -- metres in front of the camera (minimum; see exp
 local EXPLOSIVE_BLAST_MARGIN = 4 -- metres kept between the blast radius and the actor
 local EXPLOSIVE_MAX_DISTANCE = 30 -- beyond this the fireball is too small on screen to compare
 local EXPLOSIVE_MAX_DRIFT = 3 -- metres the barrel may roll/settle before it is considered lost
-local EXPLODE_AT_SAMPLE_FRAME = 35 -- leaves >= 25 sample frames for the fireball to reach capture age
+-- Explode on the last measured frame; sample_ready() then holds capture until the fireball
+-- is EXPLODE_CAPTURE_AGE old, so the captured age does not depend on FPS.
+local EXPLODE_AT_SAMPLE_FRAME = SAMPLE_FRAMES
 local EXPLODE_CAPTURE_AGE = 0.16 -- seconds (real time) between explode and capture, FPS-independent
 local NIGHT_LIGHT_YAW_OFFSET = 0.45 -- radians: turn the actor toward nearby rocks/bushes for the torch beam
 local SAVE_READY_TIMEOUT_FRAMES = 120 -- scene save_ready() must turn true within this many frames
@@ -447,7 +452,8 @@ local function fail(reason)
 end
 
 local function step_warmup()
-    if state.frame > WARMUP_TIMEOUT_FRAMES then
+    if (state.frame > WARMUP_TIMEOUT_FRAMES and state.elapsed > WARMUP_TIMEOUT_SECONDS)
+        or state.frame > WARMUP_HARD_TIMEOUT_FRAMES then
         return fail("warmup_timeout")
     end
     keep_weather()
@@ -571,7 +577,7 @@ function on_frame(dt)
         return
     end
     state.frame = state.frame + 1
-    state.elapsed = state.elapsed + (dt or 0)
+    state.elapsed = state.elapsed + math.min(dt or 0, MAX_ELAPSED_STEP)
     local step = steps[state.phase]
     local ok, err = pcall(step, dt)
     if not ok then
