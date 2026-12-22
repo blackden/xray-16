@@ -15,8 +15,7 @@
 #include "object_item_abstract.h"
 #include "object_factory.h"
 
-template <typename _client_type, typename _server_type>
-class CObjectItemClientServer : public CObjectItemAbstract
+template <typename _client_type, typename _server_type> class CObjectItemClientServer : public CObjectItemAbstract
 {
 protected:
     typedef CObjectItemAbstract inherited;
@@ -25,18 +24,6 @@ protected:
 
 public:
     IC CObjectItemClientServer(const CLASS_ID& clsid, LPCSTR script_clsid);
-    virtual ObjectFactory::ClientObjectBaseClass* client_object() const;
-    virtual ObjectFactory::ServerObjectBaseClass* server_object(LPCSTR section) const;
-};
-
-template <typename _client_type_single, typename _client_type_mp, typename _server_type_single,
-    typename _server_type_mp>
-class CObjectItemClientServerSingleMp : public CObjectItemAbstract
-{
-    typedef CObjectItemAbstract inherited;
-
-public:
-    IC CObjectItemClientServerSingleMp(const CLASS_ID& clsid, LPCSTR script_clsid);
     virtual ObjectFactory::ClientObjectBaseClass* client_object() const;
     virtual ObjectFactory::ServerObjectBaseClass* server_object(LPCSTR section) const;
 };

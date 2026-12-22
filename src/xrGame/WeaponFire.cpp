@@ -13,8 +13,6 @@
 
 #include "Level_Bullet_Manager.h"
 
-#include "game_cl_mp.h"
-
 #define FLAME_TIME 0.05f
 
 float _nrand(float sigma)
@@ -49,7 +47,10 @@ void random_dir(Fvector& tgt_dir, const Fvector& src_dir, float dispersion)
     tgt_dir.add(src_dir, T).normalize();
 }
 
-float CWeapon::GetWeaponDeterioration() { return conditionDecreasePerShot; };
+float CWeapon::GetWeaponDeterioration()
+{
+    return conditionDecreasePerShot;
+};
 void CWeapon::FireTrace(const Fvector& P, const Fvector& D)
 {
     VERIFY(m_magazine.size());
@@ -66,7 +67,7 @@ void CWeapon::FireTrace(const Fvector& P, const Fvector& D)
     if (m_u8TracerColorID != u8(-1))
         l_cartridge.param_s.u8ColorID = m_u8TracerColorID;
     //-------------------------------------------------------------
-    //повысить изношенность оружия с учетом влияния конкретного патрона
+    // повысить изношенность оружия с учетом влияния конкретного патрона
     //	float Deterioration = GetWeaponDeterioration();
     //	Msg("Deterioration = %f", Deterioration);
     ChangeCondition(-GetWeaponDeterioration() * l_cartridge.param_s.impair);
@@ -101,7 +102,7 @@ void CWeapon::FireTrace(const Fvector& P, const Fvector& D)
     }
 
     bool SendHit = SendHitAllowed(H_Parent());
-    //выстерлить пулю (с учетом возможной стрельбы дробью)
+    // выстерлить пулю (с учетом возможной стрельбы дробью)
     for (int i = 0; i < l_cartridge.param_s.buckShot; ++i)
     {
         FireBullet(P, D, fire_disp, l_cartridge, H_Parent()->ID(), ID(), SendHit, iAmmoElapsed);
@@ -123,7 +124,7 @@ void CWeapon::StopShooting()
 {
     //	SetPending			(TRUE);
 
-    //принудительно останавливать зацикленные партиклы
+    // принудительно останавливать зацикленные партиклы
     if (m_pFlameParticles && m_pFlameParticles->IsLooped())
         StopFlameParticles();
 
@@ -140,7 +141,10 @@ void CWeapon::StartFlameParticles2()
 {
     CShootingObject::StartParticles(m_pFlameParticles2, m_sFlameParticles2.c_str(), get_LastFP2());
 }
-void CWeapon::StopFlameParticles2() { CShootingObject::StopParticles(m_pFlameParticles2); }
+void CWeapon::StopFlameParticles2()
+{
+    CShootingObject::StopParticles(m_pFlameParticles2);
+}
 void CWeapon::UpdateFlameParticles2()
 {
     if (m_pFlameParticles2)

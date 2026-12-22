@@ -36,8 +36,8 @@ void CPortal::OnRender()
         VERIFY(poly.size());
         // draw rect
         static xr_vector<FVF::L> V;
-        V.resize(poly.size()*3);
-        Fvector vCenter = { 0.0f, 0.0f, 0.0f };
+        V.resize(poly.size() * 3);
+        Fvector vCenter = {0.0f, 0.0f, 0.0f};
         static u32 portalColor = 0x800000FF;
         for (u32 k = 0; k < poly.size(); ++k)
         {
@@ -59,13 +59,13 @@ void CPortal::OnRender()
         // draw solid
         RCache.set_Shader(RImplementation.m_SelectionShader);
 #ifndef USE_DX9 // when we don't have FFP support
-        RCache.set_c("tfactor", float(color_get_R(portalColor)) / 255.f, float(color_get_G(portalColor)) / 255.f, \
-            float(color_get_B(portalColor)) / 255.f, float(color_get_A(portalColor)) / 255.f);
+        RCache.set_c("tfactor", float(color_get_R(portalColor)) / 255.f, float(color_get_G(portalColor)) / 255.f,
+                     float(color_get_B(portalColor)) / 255.f, float(color_get_A(portalColor)) / 255.f);
 #endif
         RCache.dbg_Draw(D3DPT_TRIANGLELIST, &*V.begin(), V.size() / 3);
 
         // draw wire
-        V.resize(poly.size()+1); // SkyLoader: change vertex array for wire
+        V.resize(poly.size() + 1); // SkyLoader: change vertex array for wire
         for (u32 k = 0; k < poly.size(); ++k)
             V[k].set(poly[k], portalColor);
         V.back().set(poly[0], portalColor);
@@ -77,8 +77,8 @@ void CPortal::OnRender()
 
         RCache.set_Shader(RImplementation.m_WireShader);
 #ifndef USE_DX9 // when we don't have FFP support
-        RCache.set_c("tfactor", float(color_get_R(portalColor)) / 255.f, float(color_get_G(portalColor)) / 255.f, \
-            float(color_get_B(portalColor)) / 255.f, float(color_get_A(portalColor)) / 255.f);
+        RCache.set_c("tfactor", float(color_get_R(portalColor)) / 255.f, float(color_get_G(portalColor)) / 255.f,
+                     float(color_get_B(portalColor)) / 255.f, float(color_get_A(portalColor)) / 255.f);
 #endif
         RCache.dbg_Draw(D3DPT_LINESTRIP, &*V.begin(), V.size() - 1);
         if (bDebug)
@@ -133,7 +133,7 @@ void CPortal::setup(const level_portal_data_t& data, const xr_vector<CSector*>& 
     */
 }
 
-void CSector::setup(const level_sector_data_t& data, const xr_vector<CPortal*> &portals)
+void CSector::setup(const level_sector_data_t& data, const xr_vector<CPortal*>& portals)
 {
     // Assign portal polygons
     const auto num_portals = data.portals_id.size();
@@ -144,12 +144,7 @@ void CSector::setup(const level_sector_data_t& data, const xr_vector<CPortal*> &
         m_portals[idx] = portals[ID];
     }
 
-    if (GEnv.isDedicatedServer)
-        m_root = nullptr;
-    else
-    {
-        // Assign visual
-        m_root = static_cast<dxRender_Visual*>(RImplementation.getVisual(data.root_id));
-    }
+    // Assign visual
+    m_root = static_cast<dxRender_Visual*>(RImplementation.getVisual(data.root_id));
 }
 } // namespace xray::render::RENDER_NAMESPACE

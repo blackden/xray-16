@@ -66,8 +66,8 @@ CInventoryItem::~CInventoryItem()
     delete_data(m_net_updateData);
 
 #ifndef MASTER_GOLD
-    bool B_GOOD = (!m_pInventory ||
-        (std::find(m_pInventory->m_all.begin(), m_pInventory->m_all.end(), this) == m_pInventory->m_all.end()));
+    bool B_GOOD = (!m_pInventory || (std::find(m_pInventory->m_all.begin(), m_pInventory->m_all.end(), this) ==
+                                     m_pInventory->m_all.end()));
     if (!B_GOOD)
     {
         IGameObject* p = object().H_Parent();
@@ -124,7 +124,8 @@ void CInventoryItem::Load(LPCSTR section)
     {
         m_flags.set(FRuckDefault, pSettings->read_if_exists<bool>(section, "default_to_ruck", true));
         m_flags.set(FAllowSprint, pSettings->read_if_exists<bool>(section, "sprint_allowed", true));
-        m_fControlInertionFactor = g_normalize_mouse_sens ? 1.0f : pSettings->read_if_exists<float>(section, "control_inertion_factor", 1.0f);
+        m_fControlInertionFactor =
+            g_normalize_mouse_sens ? 1.0f : pSettings->read_if_exists<float>(section, "control_inertion_factor", 1.0f);
     }
     m_icon_name = READ_IF_EXISTS(pSettings, r_string, section, "icon_name", NULL);
 }
@@ -156,8 +157,14 @@ void CInventoryItem::Hit(SHit* pHDS)
     ChangeCondition(-hit_power);
 }
 
-LPCSTR CInventoryItem::NameItem() { return m_name.c_str(); }
-LPCSTR CInventoryItem::NameShort() { return m_nameShort.c_str(); }
+LPCSTR CInventoryItem::NameItem()
+{
+    return m_name.c_str();
+}
+LPCSTR CInventoryItem::NameShort()
+{
+    return m_nameShort.c_str();
+}
 /*
 LPCSTR CInventoryItem::NameComplex()
 {
@@ -179,8 +186,14 @@ LPCSTR CInventoryItem::NameComplex()
     return *m_nameComplex;
 }
 */
-bool CInventoryItem::Useful() const { return CanTake(); }
-bool CInventoryItem::ActivateItem() { return false; }
+bool CInventoryItem::Useful() const
+{
+    return CanTake();
+}
+bool CInventoryItem::ActivateItem()
+{
+    return false;
+}
 void CInventoryItem::DeactivateItem() {}
 void CInventoryItem::OnH_B_Independent(bool just_before_destroy)
 {
@@ -195,8 +208,14 @@ void CInventoryItem::OnH_A_Independent()
     inherited::OnH_A_Independent();
 }
 
-void CInventoryItem::OnH_B_Chield() { Level().RemoveObject_From_4CrPr(m_object); }
-void CInventoryItem::OnH_A_Chield() { inherited::OnH_A_Chield(); }
+void CInventoryItem::OnH_B_Chield()
+{
+    Level().RemoveObject_From_4CrPr(m_object);
+}
+void CInventoryItem::OnH_A_Chield()
+{
+    inherited::OnH_A_Chield();
+}
 #ifdef DEBUG
 extern Flags32 dbg_net_Draw_Flags;
 #endif
@@ -263,9 +282,9 @@ void CInventoryItem::OnEvent(NET_Packet& P, u16 type)
     }
 }
 
-//процесс отсоединения вещи заключается в спауне новой вещи
-//в инвентаре и установке соответствующих флагов в родительском
-//объекте, поэтому функция должна быть переопределена
+// процесс отсоединения вещи заключается в спауне новой вещи
+// в инвентаре и установке соответствующих флагов в родительском
+// объекте, поэтому функция должна быть переопределена
 bool CInventoryItem::Detach(const char* item_section_name, bool b_spawn_item)
 {
     if (OnClient())
@@ -277,7 +296,7 @@ bool CInventoryItem::Detach(const char* item_section_name, bool b_spawn_item)
         CSE_ALifeDynamicObject* l_tpALifeDynamicObject = smart_cast<CSE_ALifeDynamicObject*>(D);
         R_ASSERT(l_tpALifeDynamicObject);
 
-        l_tpALifeDynamicObject->m_tNodeID = (GEnv.isDedicatedServer) ? u32(-1) : object().ai_location().level_vertex_id();
+        l_tpALifeDynamicObject->m_tNodeID = object().ai_location().level_vertex_id();
 
         // Fill
         D->s_name = item_section_name;
@@ -290,7 +309,7 @@ bool CInventoryItem::Detach(const char* item_section_name, bool b_spawn_item)
             D->ID_Parent = u16(object().H_Parent()->ID());
         }
         else // i'm not sure this is right
-        { // but it is simpliest way to avoid exception in MP BuyWnd... [Satan]
+        {    // but it is simpliest way to avoid exception in MP BuyWnd... [Satan]
             if (object().H_Parent())
                 D->ID_Parent = u16(object().H_Parent()->ID());
             else
@@ -352,7 +371,7 @@ void CInventoryItem::net_Destroy()
         VERIFY(std::find(m_pInventory->m_all.begin(), m_pInventory->m_all.end(), this) == m_pInventory->m_all.end());
     }
 
-    //инвентарь которому мы принадлежали
+    // инвентарь которому мы принадлежали
     //.	m_pInventory = NULL;
 }
 
@@ -772,7 +791,7 @@ void CInventoryItem::load(IReader& packet)
 }
 
 ///////////////////////////////////////////////
-void CInventoryItem::PH_B_CrPr(){
+void CInventoryItem::PH_B_CrPr() {
     /*net_updateData* p		= NetSync();
     //just set last update data for now
     if (object().CrPr_IsActivated()) return;
@@ -801,30 +820,30 @@ void CInventoryItem::PH_B_CrPr(){
 };
 
 void CInventoryItem::PH_I_CrPr() // actions & operations between two phisic prediction steps
-    {
-        /*net_updateData* p					= NetSync();
-        //store recalculated data, then we able to restore it after small future prediction
-        if (!object().CrPr_IsActivated())	return;
-        ////////////////////////////////////
-        CPHSynchronize* pSyncObj			= NULL;
-        pSyncObj = object().PHGetSyncItem	(0);
-        if (!pSyncObj)						return;
-        ////////////////////////////////////
-        pSyncObj->get_State					(p->RecalculatedState);
-        ///////////////////////////////////////////////
-        Fmatrix xformX;
-        pSyncObj->cv2obj_Xfrom(p->RecalculatedState.quaternion, p->RecalculatedState.position, xformX);
+{
+    /*net_updateData* p					= NetSync();
+    //store recalculated data, then we able to restore it after small future prediction
+    if (!object().CrPr_IsActivated())	return;
+    ////////////////////////////////////
+    CPHSynchronize* pSyncObj			= NULL;
+    pSyncObj = object().PHGetSyncItem	(0);
+    if (!pSyncObj)						return;
+    ////////////////////////////////////
+    pSyncObj->get_State					(p->RecalculatedState);
+    ///////////////////////////////////////////////
+    Fmatrix xformX;
+    pSyncObj->cv2obj_Xfrom(p->RecalculatedState.quaternion, p->RecalculatedState.position, xformX);
 
-        VERIFY2								(_valid(xformX),*object().cName());
-        pSyncObj->cv2obj_Xfrom				(p->RecalculatedState.quaternion, p->RecalculatedState.position, xformX);
+    VERIFY2								(_valid(xformX),*object().cName());
+    pSyncObj->cv2obj_Xfrom				(p->RecalculatedState.quaternion, p->RecalculatedState.position, xformX);
 
-        p->IRecRot.set(xformX);
-        p->IRecPos.set(xformX.c);
-        VERIFY2								(_valid(p->IRecPos),*object().cName());*/
-    };
+    p->IRecRot.set(xformX);
+    p->IRecPos.set(xformX.c);
+    VERIFY2								(_valid(p->IRecPos),*object().cName());*/
+};
 
 #ifdef DEBUG
-void CInventoryItem::PH_Ch_CrPr(){
+void CInventoryItem::PH_Ch_CrPr() {
     /*net_updateData* p					= NetSync();
     //restore recalculated data and get data for interpolation
     if (!object().CrPr_IsActivated())	return;
@@ -1152,8 +1171,8 @@ void CInventoryItem::Interpolate()
         pSyncObj->set_State(newState);
     }
 }
-float CInventoryItem::interpolate_states(
-    net_update_IItem const& first, net_update_IItem const& last, SPHNetState& current)
+float CInventoryItem::interpolate_states(net_update_IItem const& first, net_update_IItem const& last,
+                                         SPHNetState& current)
 {
     float ret_val = 0.f;
     u32 CurTime = Device.dwTimeGlobal;
@@ -1196,11 +1215,26 @@ void CInventoryItem::reinit()
     m_ItemCurrPlace.type = eItemPlaceUndefined;
 }
 
-bool CInventoryItem::can_kill() const { return (false); }
-CInventoryItem* CInventoryItem::can_kill(CInventory* inventory) const { return (0); }
-const CInventoryItem* CInventoryItem::can_kill(const xr_vector<const CGameObject*>& items) const { return (0); }
-CInventoryItem* CInventoryItem::can_make_killing(const CInventory* inventory) const { return (0); }
-bool CInventoryItem::ready_to_kill() const { return (false); }
+bool CInventoryItem::can_kill() const
+{
+    return (false);
+}
+CInventoryItem* CInventoryItem::can_kill(CInventory* inventory) const
+{
+    return (0);
+}
+const CInventoryItem* CInventoryItem::can_kill(const xr_vector<const CGameObject*>& items) const
+{
+    return (0);
+}
+CInventoryItem* CInventoryItem::can_make_killing(const CInventory* inventory) const
+{
+    return (0);
+}
+bool CInventoryItem::ready_to_kill() const
+{
+    return (false);
+}
 void CInventoryItem::activate_physic_shell()
 {
     CEntityAlive* E = smart_cast<CEntityAlive*>(object().H_Parent());
@@ -1441,10 +1475,22 @@ Irect CInventoryItem::GetUpgrIconRect() const
     return Irect().set(x, y, w, h);
 }
 
-bool CInventoryItem::IsNecessaryItem(CInventoryItem* item) { return IsNecessaryItem(item->object().cNameSect()); };
-BOOL CInventoryItem::IsInvalid() const { return object().getDestroy() || GetDropManual(); }
-u16 CInventoryItem::object_id() const { return object().ID(); }
-u16 CInventoryItem::parent_id() const { return (object().H_Parent()) ? object().H_Parent()->ID() : u16(-1); }
+bool CInventoryItem::IsNecessaryItem(CInventoryItem* item)
+{
+    return IsNecessaryItem(item->object().cNameSect());
+};
+BOOL CInventoryItem::IsInvalid() const
+{
+    return object().getDestroy() || GetDropManual();
+}
+u16 CInventoryItem::object_id() const
+{
+    return object().ID();
+}
+u16 CInventoryItem::parent_id() const
+{
+    return (object().H_Parent()) ? object().H_Parent()->ID() : u16(-1);
+}
 void CInventoryItem::SetDropManual(BOOL val)
 {
     m_flags.set(FdropManual, val);
@@ -1467,4 +1513,7 @@ void CInventoryItem::SetDropManual(BOOL val)
     }
 }
 
-bool CInventoryItem::has_network_synchronization() const { return false; }
+bool CInventoryItem::has_network_synchronization() const
+{
+    return false;
+}

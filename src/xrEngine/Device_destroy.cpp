@@ -62,6 +62,5 @@ void CRenderDevice::Reset(bool precache /*= true*/)
     if (dwWidth_before != dwWidth || dwHeight_before != dwHeight)
         seqUIReset.Process();
 
-    if (!GEnv.isDedicatedServer)
-        pInput->GrabInput(true);
+    pInput->GrabInput(true);
 }

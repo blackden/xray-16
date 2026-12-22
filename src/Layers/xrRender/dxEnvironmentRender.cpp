@@ -318,9 +318,6 @@ void dxEnvironmentRender::RenderClouds(CEnvironment& env)
 
 void dxEnvironmentRender::OnDeviceCreate()
 {
-    if (GEnv.isDedicatedServer)
-        return;
-
     if (RImplementation.o.ffp)
     {
         // XXX: We need better blender with multitexturing

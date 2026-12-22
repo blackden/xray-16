@@ -90,8 +90,6 @@ void CStats::Show()
     gTestTimer2.FrameEnd();
     gTestTimer3.FrameEnd();
 
-    if (GEnv.isDedicatedServer)
-        return;
     auto& font = *statsFont;
     auto engineTotal = Device.GetStats().EngineTotal.result;
     PerformanceAlert alertInstance(font.GetHeight(), {300, 300});
@@ -162,10 +160,7 @@ void CStats::Show()
         const auto fps = Device.GetStats().fFPS;
         const auto fpsMidThr = 30;
         const auto fpsMaxThr = 60;
-        fpsGraph->AppendItem(fps, color_xrgb(
-            fps <  fpsMaxThr ? 255 : 0,
-            fps >= fpsMidThr ? 255 : 0,
-            0));
+        fpsGraph->AppendItem(fps, color_xrgb(fps < fpsMaxThr ? 255 : 0, fps >= fpsMidThr ? 255 : 0, 0));
         fpsGraph->OnRender();
     }
     gTestTimer0.FrameStart();
@@ -178,25 +173,24 @@ void CStats::OnDeviceCreate()
 {
     g_bDisableRedText = !!strstr(Core.Params, "-xclsx");
 
-    if (!GEnv.isDedicatedServer)
-    {
-        statsFont = xr_new<CGameFont>("stat_font", CGameFont::fsDeviceIndependent);
-        fpsFont = xr_new<CGameFont>("hud_font_di", CGameFont::fsDeviceIndependent);
-        fpsFont->SetHeightI(0.025f);
-        fpsFont->SetColor(color_rgba(250, 250, 15, 180));
+    statsFont = xr_new<CGameFont>("stat_font", CGameFont::fsDeviceIndependent);
+    fpsFont = xr_new<CGameFont>("hud_font_di", CGameFont::fsDeviceIndependent);
+    fpsFont->SetHeightI(0.025f);
+    fpsFont->SetColor(color_rgba(250, 250, 15, 180));
 
-        fpsGraph = xr_make_unique<CStatGraph>(false);
-        fpsGraph->SetStyle(CStatGraph::EStyle::stBarLine);
-        fpsGraph->SetRect(Device.dwWidth - 390, 10 - Device.dwHeight, 300, 68, color_xrgb(255, 255, 255) , color_xrgb(50, 50, 50));
-        fpsGraph->AddMarker(CStatGraph::EStyle::stHor, 60, color_xrgb(128, 128, 128)); // Max
-        fpsGraph->AddMarker(CStatGraph::EStyle::stHor, 30, color_xrgb(70, 70, 70)); // Mid
-        fpsGraph->SetMinMax(0.0f, 100.0f, 500);
-    }
+    fpsGraph = xr_make_unique<CStatGraph>(false);
+    fpsGraph->SetStyle(CStatGraph::EStyle::stBarLine);
+    fpsGraph->SetRect(Device.dwWidth - 390, 10 - Device.dwHeight, 300, 68, color_xrgb(255, 255, 255),
+                      color_xrgb(50, 50, 50));
+    fpsGraph->AddMarker(CStatGraph::EStyle::stHor, 60, color_xrgb(128, 128, 128)); // Max
+    fpsGraph->AddMarker(CStatGraph::EStyle::stHor, 30, color_xrgb(70, 70, 70));    // Mid
+    fpsGraph->SetMinMax(0.0f, 100.0f, 500);
 
 #ifdef DEBUG
     if (!g_bDisableRedText)
     {
-        auto cb = [](void* ctx, const char* s) {
+        auto cb = [](void* ctx, const char* s)
+        {
             auto& stats = *static_cast<CStats*>(ctx);
             stats.FilteredLog(s);
         };
@@ -238,19 +232,19 @@ void CStats::OnRender()
             {
                 GEnv.DU->DrawCross(item.params.position, 0.5f, 0xFF0000FF, true);
                 if (g_stats_flags.is(st_sound_min_dist))
-                    GEnv.DU->DrawSphere(
-                        Fidentity, item.params.position, item.params.min_distance, 0x400000FF, 0xFF0000FF, true, true);
+                    GEnv.DU->DrawSphere(Fidentity, item.params.position, item.params.min_distance, 0x400000FF,
+                                        0xFF0000FF, true, true);
                 if (g_stats_flags.is(st_sound_max_dist))
-                    GEnv.DU->DrawSphere(
-                        Fidentity, item.params.position, item.params.max_distance, 0x4000FF00, 0xFF008000, true, true);
+                    GEnv.DU->DrawSphere(Fidentity, item.params.position, item.params.max_distance, 0x4000FF00,
+                                        0xFF008000, true, true);
 
                 xr_string out_txt = (out_txt.size() && g_stats_flags.is(st_sound_info_name)) ? item.name.c_str() : "";
 
                 if (item.game_object)
                 {
                     if (g_stats_flags.is(st_sound_ai_dist))
-                        GEnv.DU->DrawSphere(Fidentity, item.params.position, item.params.max_ai_distance,
-                            0x80FF0000, 0xFF800000, true, true);
+                        GEnv.DU->DrawSphere(Fidentity, item.params.position, item.params.max_ai_distance, 0x80FF0000,
+                                            0xFF800000, true, true);
                     if (g_stats_flags.is(st_sound_info_object))
                     {
                         out_txt += " (";

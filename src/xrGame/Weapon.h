@@ -85,7 +85,7 @@ public:
     virtual ALife::_TIME_ID TimePassedAfterIndependant() const;
 
 protected:
-    //время удаления оружия
+    // время удаления оружия
     ALife::_TIME_ID m_dwWeaponRemoveTime;
     ALife::_TIME_ID m_dwWeaponIndependencyTime;
 
@@ -126,6 +126,7 @@ public:
     BOOL AutoSpawnAmmo() const { return m_bAutoSpawnAmmo; };
     bool IsTriStateReload() const { return m_bTriStateReload; }
     EWeaponSubStates GetReloadState() const { return (EWeaponSubStates)m_sub_state; }
+
 protected:
     bool m_bTriStateReload;
 
@@ -150,13 +151,13 @@ public:
     ALife::EWeaponAddonStatus get_ScopeStatus() const { return m_eScopeStatus; }
     ALife::EWeaponAddonStatus get_SilencerStatus() const { return m_eSilencerStatus; }
     virtual bool UseScopeTexture() { return true; };
-    //обновление видимости для косточек аддонов
+    // обновление видимости для косточек аддонов
     void UpdateAddonsVisibility();
     void UpdateHUDAddonsVisibility();
-    //инициализация свойств присоединенных аддонов
+    // инициализация свойств присоединенных аддонов
     virtual void InitAddons();
 
-    //для отоброажения иконок апгрейдов в интерфейсе
+    // для отоброажения иконок апгрейдов в интерфейсе
     int GetScopeX() { return pSettings->r_s32(m_scopes[m_cur_scope], "scope_x"); }
     int GetScopeY() { return pSettings->r_s32(m_scopes[m_cur_scope], "scope_y"); }
     int GetSilencerX() { return m_iSilencerX; }
@@ -170,20 +171,20 @@ public:
     u8 GetAddonsState() const { return m_flagsAddOnState; };
     void SetAddonsState(u8 st) { m_flagsAddOnState = st; } // dont use!!! for buy menu only!!!
 protected:
-    //состояние подключенных аддонов
+    // состояние подключенных аддонов
     u8 m_flagsAddOnState;
 
-    //возможность подключения различных аддонов
+    // возможность подключения различных аддонов
     ALife::EWeaponAddonStatus m_eScopeStatus;
     ALife::EWeaponAddonStatus m_eSilencerStatus;
     ALife::EWeaponAddonStatus m_eGrenadeLauncherStatus;
 
-    //названия секций подключаемых аддонов
+    // названия секций подключаемых аддонов
     shared_str m_sScopeName;
     shared_str m_sSilencerName;
     shared_str m_sGrenadeLauncherName;
 
-    //смещение иконов апгрейдов в инвентаре
+    // смещение иконов апгрейдов в инвентаре
     int m_iScopeX, m_iScopeY;
     int m_iSilencerX, m_iSilencerY;
     int m_iGrenadeLauncherX, m_iGrenadeLauncherY;
@@ -191,16 +192,16 @@ protected:
 protected:
     struct SZoomParams
     {
-        bool m_bZoomEnabled; //разрешение режима приближения
+        bool m_bZoomEnabled; // разрешение режима приближения
         bool m_bHideCrosshairInZoom;
         bool m_bZoomDofEnabled;
 
-        bool m_bIsZoomModeNow; //когда режим приближения включен
-        float m_fCurrentZoomFactor; //текущий фактор приближения
-        float m_fZoomRotateTime; //время приближения
+        bool m_bIsZoomModeNow;      // когда режим приближения включен
+        float m_fCurrentZoomFactor; // текущий фактор приближения
+        float m_fZoomRotateTime;    // время приближения
 
-        float m_fIronSightZoomFactor; //коэффициент увеличения прицеливания
-        float m_fScopeZoomFactor; //коэффициент увеличения прицела
+        float m_fIronSightZoomFactor; // коэффициент увеличения прицеливания
+        float m_fScopeZoomFactor;     // коэффициент увеличения прицела
 
         float m_fZoomRotationFactor;
 
@@ -232,7 +233,7 @@ public:
     IC float GetZoomFactor() const { return m_zoom_params.m_fCurrentZoomFactor; }
     IC void SetZoomFactor(float f) { m_zoom_params.m_fCurrentZoomFactor = f; }
     virtual float CurrentZoomFactor();
-    //показывает, что оружие находится в соостоянии поворота для приближенного прицеливания
+    // показывает, что оружие находится в соостоянии поворота для приближенного прицеливания
     bool IsRotatingToZoom() const { return (m_zoom_params.m_fZoomRotationFactor < 1.f); }
     virtual u8 GetCurrentHudOffsetIdx();
 
@@ -242,11 +243,13 @@ public:
 public:
     virtual EHandDependence HandDependence() const { return eHandDependence; }
     bool IsSingleHanded() const { return m_bIsSingleHanded; }
+
 public:
     IC LPCSTR strap_bone0() const { return m_strap_bone0; }
     IC LPCSTR strap_bone1() const { return m_strap_bone1; }
     IC void strapped_mode(bool value) { m_strapped_mode = value; }
     IC bool strapped_mode() const { return m_strapped_mode; }
+
 protected:
     LPCSTR m_strap_bone0;
     LPCSTR m_strap_bone1;
@@ -260,7 +263,7 @@ protected:
     bool m_bIsSingleHanded;
 
 public:
-    //загружаемые параметры
+    // загружаемые параметры
     Fvector vLoadedFirePoint;
     Fvector vLoadedFirePoint2;
 
@@ -319,7 +322,7 @@ protected:
     virtual void OnStateSwitch(u32 S, u32 oldState);
     virtual void OnAnimationEnd(u32 state);
 
-    //трассирование полета пули
+    // трассирование полета пули
     virtual void FireTrace(const Fvector& P, const Fvector& D);
     virtual float GetWeaponDeterioration();
 
@@ -330,7 +333,7 @@ protected:
     void StopShooting();
 
     // обработка визуализации выстрела
-    virtual void OnShot(){};
+    virtual void OnShot() {};
     virtual void AddShotEffector();
     virtual void RemoveShotEffector();
     virtual void ClearShotEffector();
@@ -342,31 +345,31 @@ public:
     virtual float GetFireDispersion(float cartridge_k, bool for_crosshair = false);
     virtual int ShotsFired() { return 0; }
     virtual int GetCurrentFireMode() { return 1; }
-    //параметы оружия в зависимоти от его состояния исправности
+    // параметы оружия в зависимоти от его состояния исправности
     float GetConditionDispersionFactor() const;
     float GetConditionMisfireProbability() const;
     virtual float GetConditionToShow() const;
 
 public:
-    CameraRecoil cam_recoil; // simple mode (walk, run)
+    CameraRecoil cam_recoil;      // simple mode (walk, run)
     CameraRecoil zoom_cam_recoil; // using zoom =(ironsight or scope)
 
 protected:
-    //фактор увеличения дисперсии при максимальной изношености
+    // фактор увеличения дисперсии при максимальной изношености
     //(на сколько процентов увеличится дисперсия)
     float fireDispersionConditionFactor;
 
-    //вероятность осечки при максимальной изношености
+    // вероятность осечки при максимальной изношености
     float misfireProbability;
     float misfireConditionK;
     // modified by Peacemaker [17.10.08]
-    bool  misfireUseOldFormula{};
-    float misfireStartCondition; //изношенность, при которой появляется шанс осечки
-    float misfireEndCondition; //изношеность при которой шанс осечки становится константным
-    float misfireStartProbability; //шанс осечки при изношености больше чем misfireStartCondition
-    float misfireEndProbability; //шанс осечки при изношености больше чем misfireEndCondition
-    float conditionDecreasePerQueueShot; //увеличение изношености при выстреле очередью
-    float conditionDecreasePerShot; //увеличение изношености при одиночном выстреле
+    bool misfireUseOldFormula{};
+    float misfireStartCondition;         // изношенность, при которой появляется шанс осечки
+    float misfireEndCondition;           // изношеность при которой шанс осечки становится константным
+    float misfireStartProbability;       // шанс осечки при изношености больше чем misfireStartCondition
+    float misfireEndProbability;         // шанс осечки при изношености больше чем misfireEndCondition
+    float conditionDecreasePerQueueShot; // увеличение изношености при выстреле очередью
+    float conditionDecreasePerShot;      // увеличение изношености при одиночном выстреле
 
 public:
     float GetMisfireStartCondition() const { return misfireStartCondition; }
@@ -387,18 +390,18 @@ protected:
     first_bullet_controller m_first_bullet_controller;
 
 protected:
-    //для отдачи оружия
+    // для отдачи оружия
     Fvector m_vRecoilDeltaAngle;
 
 protected:
-    //для второго ствола
+    // для второго ствола
     void StartFlameParticles2();
     void StopFlameParticles2();
     void UpdateFlameParticles2();
 
 protected:
     shared_str m_sFlameParticles2;
-    //объект партиклов для стрельбы из 2-го ствола
+    // объект партиклов для стрельбы из 2-го ствола
     CParticlesObject* m_pFlameParticles2;
 
 protected:
@@ -422,13 +425,14 @@ public:
     virtual float Get_PDM_Crouch_NA() const { return m_pdm.m_fPDM_disp_crouch_no_acc; };
     virtual float GetCrosshairInertion() const { return m_crosshair_inertion; };
     float GetFirstBulletDisp() const { return m_first_bullet_controller.get_fire_dispertion(); };
+
 protected:
-    int iAmmoElapsed; // ammo in magazine, currently
+    int iAmmoElapsed;  // ammo in magazine, currently
     int iMagazineSize; // size (in bullets) of magazine
 
-    //для подсчета в GetSuitableAmmoTotal
+    // для подсчета в GetSuitableAmmoTotal
     mutable int m_iAmmoCurrentTotal;
-    mutable u32 m_BriefInfo_CalcFrame; //кадр на котором просчитали кол-во патронов
+    mutable u32 m_BriefInfo_CalcFrame; // кадр на котором просчитали кол-во патронов
     bool m_bAmmoWasSpawned;
 
     virtual bool IsNecessaryItem(const shared_str& item_sect);
@@ -476,7 +480,7 @@ public:
     virtual u32 ef_main_weapon_type() const;
     virtual u32 ef_weapon_type() const;
 
-    //Alundaio
+    // Alundaio
     int GetAmmoCount_forType(shared_str const& ammo_type) const;
     virtual void set_ef_main_weapon_type(u32 type) { m_ef_main_weapon_type = type; };
     virtual void set_ef_weapon_type(u32 type) { m_ef_weapon_type = type; };
@@ -526,9 +530,6 @@ public:
     virtual void SetActivationSpeedOverride(Fvector const& speed);
     bool GetRememberActorNVisnStatus() { return m_bRememberActorNVisnStatus; };
     virtual void EnableActorNVisnAfterZoom();
-
-    virtual void DumpActiveParams(shared_str const& section_name, CInifile& dst_ini) const;
-    virtual shared_str const GetAnticheatSectionName() const { return cNameSect(); };
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);

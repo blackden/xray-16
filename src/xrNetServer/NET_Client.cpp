@@ -6,8 +6,6 @@
 #include "NET_Log.h"
 #include "xrCore/Threading/Lock.hpp"
 
-#include "xrGameSpy/xrGameSpy_MainDefs.h"
-
 #include "xrCore/Debug/dxerr.h"
 
 #include <WINSOCK2.H>
@@ -49,10 +47,10 @@ static u32 LastTimeCreate = 0;
 NET_Packet* INetQueue::Create()
 {
     NET_Packet* P = nullptr;
-    //cs.Enter();
-//#ifdef _DEBUG
-    //Msg("- INetQueue::Create - ready %d, unused %d", ready.size(), unused.size());
-//#endif
+    // cs.Enter();
+    // #ifdef _DEBUG
+    // Msg("- INetQueue::Create - ready %d, unused %d", ready.size(), unused.size());
+    // #endif
     if (unused.empty())
     {
         ready.push_back(xr_new<NET_Packet>());
@@ -67,7 +65,7 @@ NET_Packet* INetQueue::Create()
         unused.pop_back();
         P = ready.back();
     }
-    //cs.Leave();
+    // cs.Leave();
     return P;
 }
 
@@ -75,9 +73,9 @@ NET_Packet* INetQueue::Create(const NET_Packet& _other)
 {
     NET_Packet* P = nullptr;
     cs.Enter();
-//#ifdef _DEBUG
-    //Msg("- INetQueue::Create - ready %d, unused %d", ready.size(), unused.size());
-//#endif
+    // #ifdef _DEBUG
+    // Msg("- INetQueue::Create - ready %d, unused %d", ready.size(), unused.size());
+    // #endif
     if (unused.empty())
     {
         ready.push_back(xr_new<NET_Packet>());
@@ -100,10 +98,10 @@ NET_Packet* INetQueue::Create(const NET_Packet& _other)
 NET_Packet* INetQueue::Retreive()
 {
     NET_Packet* P = nullptr;
-    //cs.Enter();
-//#ifdef _DEBUG
-    //Msg("INetQueue::Retreive - ready %d, unused %d", ready.size(), unused.size());
-//#endif
+    // cs.Enter();
+    // #ifdef _DEBUG
+    // Msg("INetQueue::Retreive - ready %d, unused %d", ready.size(), unused.size());
+    // #endif
     if (!ready.empty())
         P = ready.front();
     //---------------------------------------------
@@ -118,16 +116,16 @@ NET_Packet* INetQueue::Retreive()
         }
     }
     //---------------------------------------------
-    //cs.Leave();
+    // cs.Leave();
     return P;
 }
 
 void INetQueue::Release()
 {
-    //cs.Enter();
-//#ifdef _DEBUG
-    //Msg("INetQueue::Release - ready %d, unused %d", ready.size(), unused.size());
-//#endif
+    // cs.Enter();
+    // #ifdef _DEBUG
+    // Msg("INetQueue::Release - ready %d, unused %d", ready.size(), unused.size());
+    // #endif
     VERIFY(!ready.empty());
     //---------------------------------------------
     u32 tmp_time = CPU::GetTicks() - 60000;
@@ -141,7 +139,7 @@ void INetQueue::Release()
         unused.push_back(ready.front());
     //---------------------------------------------
     ready.pop_front();
-    //cs.Leave();
+    // cs.Leave();
 }
 
 const u32 syncQueueSize = 512;
@@ -249,7 +247,7 @@ void IPureClient::_Recieve(const void* data, u32 data_size, u32 /*param*/)
 IPureClient::IPureClient(CTimer* timer)
     : device_timer(timer), NET(nullptr), net_Address_device(nullptr), net_Address_server(nullptr),
 #ifdef CONFIG_PROFILE_LOCKS
-    , net_csEnumeration(MUTEX_PROFILE_ID(IPureClient::net_csEnumeration)),
+      , net_csEnumeration(MUTEX_PROFILE_ID(IPureClient::net_csEnumeration)),
 #endif // CONFIG_PROFILE_LOCKS
       net_Connected(EnmConnectionFails), net_Syncronised(false), net_Disconnected(true), net_Statistic(timer),
       net_Time_LastUpdate(0), net_TimeDelta(0), net_TimeDelta_Calculated(0), net_TimeDelta_User(0)
@@ -272,7 +270,7 @@ bool IPureClient::Connect(pcstr options)
     if (!psNET_direct_connect)
     {
         string256 server_name = "";
-        //xr_strcpy(server_name,options);
+        // xr_strcpy(server_name,options);
         if (strchr(options, '/'))
             strncpy_s(server_name, options, strchr(options, '/') - options);
         if (strchr(server_name, '/'))
@@ -331,7 +329,7 @@ bool IPureClient::Connect(pcstr options)
             clamp(psCL_Port, int(START_PORT), int(END_PORT));
             bPortWasSet = true;
         }
-        //Msg("* Client connect on port %d\n", psNET_Port);
+        // Msg("* Client connect on port %d\n", psNET_Port);
 
         //
         net_Connected = EnmConnectionWait;
@@ -340,16 +338,16 @@ bool IPureClient::Connect(pcstr options)
 
         //---------------------------
         string1024 tmp = "";
-        //HRESULT CoInitializeExRes = CoInitializeEx(nullptr, 0);
-        //if (CoInitializeExRes != S_OK && CoInitializeExRes != S_FALSE)
+        // HRESULT CoInitializeExRes = CoInitializeEx(nullptr, 0);
+        // if (CoInitializeExRes != S_OK && CoInitializeExRes != S_FALSE)
         //{
-        //    DXTRACE_ERR(tmp, CoInitializeExRes);
-        //    CHK_DX(CoInitializeExRes);
-        //}
+        //     DXTRACE_ERR(tmp, CoInitializeExRes);
+        //     CHK_DX(CoInitializeExRes);
+        // }
         //---------------------------
-        // Create the IDirectPlay8Client object.
-        HRESULT CoCreateInstanceRes = CoCreateInstance(
-            CLSID_DirectPlay8Client, nullptr, CLSCTX_INPROC_SERVER, IID_IDirectPlay8Client, (LPVOID*)&NET);
+        //  Create the IDirectPlay8Client object.
+        HRESULT CoCreateInstanceRes = CoCreateInstance(CLSID_DirectPlay8Client, nullptr, CLSCTX_INPROC_SERVER,
+                                                       IID_IDirectPlay8Client, (LPVOID*)&NET);
         //---------------------------
         if (CoCreateInstanceRes != S_OK)
         {
@@ -376,7 +374,7 @@ bool IPureClient::Connect(pcstr options)
         // Create our IDirectPlay8Address Device Address, --- Set the SP for our Device Address
         net_Address_device = nullptr;
         R_CHK(CoCreateInstance(CLSID_DirectPlay8Address, nullptr, CLSCTX_INPROC_SERVER, IID_IDirectPlay8Address,
-            (LPVOID*)&net_Address_device));
+                               (LPVOID*)&net_Address_device));
         R_CHK(net_Address_device->SetSP(bSimulator ? &CLSID_NETWORKSIMULATOR_DP8SP_TCPIP : &CLSID_DP8SP_TCPIP));
 
         // Create our IDirectPlay8Address Server Address, --- Set the SP for our Server Address
@@ -385,11 +383,11 @@ bool IPureClient::Connect(pcstr options)
 
         net_Address_server = nullptr;
         R_CHK(CoCreateInstance(CLSID_DirectPlay8Address, nullptr, CLSCTX_INPROC_SERVER, IID_IDirectPlay8Address,
-            (LPVOID*)&net_Address_server));
+                               (LPVOID*)&net_Address_server));
         R_CHK(net_Address_server->SetSP(bSimulator ? &CLSID_NETWORKSIMULATOR_DP8SP_TCPIP : &CLSID_DP8SP_TCPIP));
 
-        R_CHK(net_Address_server->AddComponent(DPNA_KEY_HOSTNAME,
-            ServerNameUNICODE, 2 * u32(wcslen(ServerNameUNICODE) + 1), DPNA_DATATYPE_STRING));
+        R_CHK(net_Address_server->AddComponent(DPNA_KEY_HOSTNAME, ServerNameUNICODE,
+                                               2 * u32(wcslen(ServerNameUNICODE) + 1), DPNA_DATATYPE_STRING));
 
         R_CHK(net_Address_server->AddComponent(DPNA_KEY_PORT, &psSV_Port, sizeof(psSV_Port), DPNA_DATATYPE_DWORD));
 
@@ -445,15 +443,15 @@ bool IPureClient::Connect(pcstr options)
             while (res != S_OK)
             {
                 R_CHK(net_Address_device->AddComponent(DPNA_KEY_PORT, &c_port, sizeof(c_port), DPNA_DATATYPE_DWORD));
-                res = NET->Connect(&dpAppDesc, // pdnAppDesc
-                    net_Address_server, // pHostAddr
-                    net_Address_device, // pDeviceInfo
-                    nullptr, // pdnSecurity
-                    nullptr, // pdnCredentials
-                    nullptr, 0, // pvUserConnectData/Size
-                    nullptr, // pvAsyncContext
-                    nullptr, // pvAsyncHandle
-                    DPNCONNECT_SYNC); // dwFlags
+                res = NET->Connect(&dpAppDesc,         // pdnAppDesc
+                                   net_Address_server, // pHostAddr
+                                   net_Address_device, // pDeviceInfo
+                                   nullptr,            // pdnSecurity
+                                   nullptr,            // pdnCredentials
+                                   nullptr, 0,         // pvUserConnectData/Size
+                                   nullptr,            // pvAsyncContext
+                                   nullptr,            // pvAsyncHandle
+                                   DPNCONNECT_SYNC);   // dwFlags
 
                 if (res != S_OK)
                 {
@@ -501,12 +499,12 @@ bool IPureClient::Connect(pcstr options)
                 return false;
             }
             CopyMemory(&m_game_description, dpServerDesc->pvApplicationReservedData,
-                dpServerDesc->dwApplicationReservedDataSize);
+                       dpServerDesc->dwApplicationReservedDataSize);
             if (dpServerDesc->pwszSessionName)
             {
                 string4096 dpSessionName;
-                R_CHK(WideCharToMultiByte(
-                    CP_ACP, 0, dpServerDesc->pwszSessionName, -1, dpSessionName, sizeof(dpSessionName), nullptr, nullptr));
+                R_CHK(WideCharToMultiByte(CP_ACP, 0, dpServerDesc->pwszSessionName, -1, dpSessionName,
+                                          sizeof(dpSessionName), nullptr, nullptr));
                 NODE.dpSessionName = (pstr)&dpSessionName[0];
             }
             net_Hosts.push_back(NODE);
@@ -524,21 +522,21 @@ bool IPureClient::Connect(pcstr options)
             {
                 R_CHK(net_Address_device->AddComponent(DPNA_KEY_PORT, &c_port, sizeof(c_port), DPNA_DATATYPE_DWORD));
 
-                res = NET->EnumHosts(&dpAppDesc, // pApplicationDesc - for unknown reason
-                    net_Address_server, // pdpaddrHost
-                    net_Address_device, // pdpaddrDeviceInfo
-                    EnumData, EnumSize, // pvUserEnumData, size
-                    10, // dwEnumCount
-                    1000, // dwRetryInterval
-                    1000, // dwTimeOut
-                    nullptr, // pvUserContext
-                    nullptr, // pAsyncHandle
-                    DPNENUMHOSTS_SYNC // dwFlags
+                res = NET->EnumHosts(&dpAppDesc,         // pApplicationDesc - for unknown reason
+                                     net_Address_server, // pdpaddrHost
+                                     net_Address_device, // pdpaddrDeviceInfo
+                                     EnumData, EnumSize, // pvUserEnumData, size
+                                     10,                 // dwEnumCount
+                                     1000,               // dwRetryInterval
+                                     1000,               // dwTimeOut
+                                     nullptr,            // pvUserContext
+                                     nullptr,            // pAsyncHandle
+                                     DPNENUMHOSTS_SYNC   // dwFlags
                 );
 
                 if (res != S_OK)
                 {
-                    //xr_string res = xrDebug::ErrorToString(HostSuccess);
+                    // xr_string res = xrDebug::ErrorToString(HostSuccess);
                     switch (res)
                     {
                     case DPNERR_INVALIDHOSTADDRESS:
@@ -562,7 +560,7 @@ bool IPureClient::Connect(pcstr options)
 #ifdef DEBUG
                     Msg("! IPureClient : port %d is BUSY!", c_port);
 
-                    //pcstr x = DXGetErrorString9(res);
+                    // pcstr x = DXGetErrorString9(res);
                     string1024 tmp2 = "";
                     DXTRACE_ERR(tmp2, res);
 #endif
@@ -595,20 +593,20 @@ bool IPureClient::Connect(pcstr options)
 
             R_CHK(net_Hosts.front().pHostAddress->Duplicate(&pHostAddress));
             // dump_URL		("! c2s ",	pHostAddress);
-            res = NET->Connect(&dpAppDesc, // pdnAppDesc
-                pHostAddress, // pHostAddr
-                net_Address_device, // pDeviceInfo
-                nullptr, // pdnSecurity
-                nullptr, // pdnCredentials
-                nullptr, 0, // pvUserConnectData/Size
-                nullptr, // pvAsyncContext
-                nullptr, // pvAsyncHandle
-                DPNCONNECT_SYNC); // dwFlags
-            //R_CHK(res);
+            res = NET->Connect(&dpAppDesc,         // pdnAppDesc
+                               pHostAddress,       // pHostAddr
+                               net_Address_device, // pDeviceInfo
+                               nullptr,            // pdnSecurity
+                               nullptr,            // pdnCredentials
+                               nullptr, 0,         // pvUserConnectData/Size
+                               nullptr,            // pvAsyncContext
+                               nullptr,            // pvAsyncHandle
+                               DPNCONNECT_SYNC);   // dwFlags
+            // R_CHK(res);
             net_csEnumeration.Leave();
             _RELEASE(pHostAddress);
 #ifdef DEBUG
-            //pcstr x = DXGetErrorString9(res);
+            // pcstr x = DXGetErrorString9(res);
             string1024 tmp2 = "";
             DXTRACE_ERR(tmp2, res);
 #endif
@@ -618,17 +616,17 @@ bool IPureClient::Connect(pcstr options)
             {
                 OnInvalidPassword();
             }
-                break;
+            break;
             case DPNERR_SESSIONFULL:
             {
                 OnSessionFull();
             }
-                break;
+            break;
             case DPNERR_CANTCREATEPLAYER:
             {
                 Msg("! Error: Can\'t create player");
             }
-                break;
+            break;
             }
             if (res != S_OK)
                 return false;
@@ -739,8 +737,8 @@ HRESULT IPureClient::net_Handler(u32 dwMessageType, PVOID pMessage)
             if (pDesc->pwszSessionName)
             {
                 string4096 dpSessionName;
-                R_CHK(WideCharToMultiByte(
-                    CP_ACP, 0, pDesc->pwszSessionName, -1, dpSessionName, sizeof(dpSessionName), nullptr, nullptr));
+                R_CHK(WideCharToMultiByte(CP_ACP, 0, pDesc->pwszSessionName, -1, dpSessionName, sizeof(dpSessionName),
+                                          nullptr, nullptr));
                 NODE.dpSessionName = (pstr)(&dpSessionName[0]);
             }
 
@@ -748,7 +746,7 @@ HRESULT IPureClient::net_Handler(u32 dwMessageType, PVOID pMessage)
         }
         net_csEnumeration.Leave();
     }
-        break;
+    break;
 
     case DPN_MSGID_RECEIVE:
     {
@@ -756,7 +754,7 @@ HRESULT IPureClient::net_Handler(u32 dwMessageType, PVOID pMessage)
 
         RecievePacket(pMsg->pReceiveData, pMsg->dwReceiveDataSize);
     }
-        break;
+    break;
     case DPN_MSGID_TERMINATE_SESSION:
     {
         PDPNMSG_TERMINATE_SESSION pMsg = (PDPNMSG_TERMINATE_SESSION)pMessage;
@@ -770,7 +768,7 @@ HRESULT IPureClient::net_Handler(u32 dwMessageType, PVOID pMessage)
         {
             OnSessionTerminate(m_data);
 #ifdef DEBUG
-            //Msg("- Session terminated : %s", m_data);
+            // Msg("- Session terminated : %s", m_data);
 #endif
         }
         else
@@ -781,24 +779,27 @@ HRESULT IPureClient::net_Handler(u32 dwMessageType, PVOID pMessage)
 #endif
         }
     }
-        break;
+    break;
     default:
     {
 #if 1
         pcstr msg = "";
         switch (dwMessageType)
         {
-        case DPN_MSGID_ADD_PLAYER_TO_GROUP: msg = "DPN_MSGID_ADD_PLAYER_TO_GROUP";
+        case DPN_MSGID_ADD_PLAYER_TO_GROUP:
+            msg = "DPN_MSGID_ADD_PLAYER_TO_GROUP";
             break;
-        case DPN_MSGID_ASYNC_OP_COMPLETE: msg = "DPN_MSGID_ASYNC_OP_COMPLETE";
+        case DPN_MSGID_ASYNC_OP_COMPLETE:
+            msg = "DPN_MSGID_ASYNC_OP_COMPLETE";
             break;
-        case DPN_MSGID_CLIENT_INFO: msg = "DPN_MSGID_CLIENT_INFO";
+        case DPN_MSGID_CLIENT_INFO:
+            msg = "DPN_MSGID_CLIENT_INFO";
             break;
         case DPN_MSGID_CONNECT_COMPLETE:
         {
             PDPNMSG_CONNECT_COMPLETE pMsg = (PDPNMSG_CONNECT_COMPLETE)pMessage;
 #ifdef DEBUG
-            //pcstr x = DXGetErrorString9(pMsg->hResultCode);
+            // pcstr x = DXGetErrorString9(pMsg->hResultCode);
             if (pMsg->hResultCode != S_OK)
             {
                 string1024 tmp = "";
@@ -814,44 +815,60 @@ HRESULT IPureClient::net_Handler(u32 dwMessageType, PVOID pMessage)
             else
                 msg = "DPN_MSGID_CONNECT_COMPLETE";
         }
+        break;
+        case DPN_MSGID_CREATE_GROUP:
+            msg = "DPN_MSGID_CREATE_GROUP";
             break;
-        case DPN_MSGID_CREATE_GROUP: msg = "DPN_MSGID_CREATE_GROUP";
+        case DPN_MSGID_CREATE_PLAYER:
+            msg = "DPN_MSGID_CREATE_PLAYER";
             break;
-        case DPN_MSGID_CREATE_PLAYER: msg = "DPN_MSGID_CREATE_PLAYER";
+        case DPN_MSGID_DESTROY_GROUP:
+            msg = "DPN_MSGID_DESTROY_GROUP";
             break;
-        case DPN_MSGID_DESTROY_GROUP: msg = "DPN_MSGID_DESTROY_GROUP";
+        case DPN_MSGID_DESTROY_PLAYER:
+            msg = "DPN_MSGID_DESTROY_PLAYER";
             break;
-        case DPN_MSGID_DESTROY_PLAYER: msg = "DPN_MSGID_DESTROY_PLAYER";
+        case DPN_MSGID_ENUM_HOSTS_QUERY:
+            msg = "DPN_MSGID_ENUM_HOSTS_QUERY";
             break;
-        case DPN_MSGID_ENUM_HOSTS_QUERY: msg = "DPN_MSGID_ENUM_HOSTS_QUERY";
+        case DPN_MSGID_GROUP_INFO:
+            msg = "DPN_MSGID_GROUP_INFO";
             break;
-        case DPN_MSGID_GROUP_INFO: msg = "DPN_MSGID_GROUP_INFO";
+        case DPN_MSGID_HOST_MIGRATE:
+            msg = "DPN_MSGID_HOST_MIGRATE";
             break;
-        case DPN_MSGID_HOST_MIGRATE: msg = "DPN_MSGID_HOST_MIGRATE";
+        case DPN_MSGID_INDICATE_CONNECT:
+            msg = "DPN_MSGID_INDICATE_CONNECT";
             break;
-        case DPN_MSGID_INDICATE_CONNECT: msg = "DPN_MSGID_INDICATE_CONNECT";
+        case DPN_MSGID_INDICATED_CONNECT_ABORTED:
+            msg = "DPN_MSGID_INDICATED_CONNECT_ABORTED";
             break;
-        case DPN_MSGID_INDICATED_CONNECT_ABORTED: msg = "DPN_MSGID_INDICATED_CONNECT_ABORTED";
+        case DPN_MSGID_PEER_INFO:
+            msg = "DPN_MSGID_PEER_INFO";
             break;
-        case DPN_MSGID_PEER_INFO: msg = "DPN_MSGID_PEER_INFO";
+        case DPN_MSGID_REMOVE_PLAYER_FROM_GROUP:
+            msg = "DPN_MSGID_REMOVE_PLAYER_FROM_GROUP";
             break;
-        case DPN_MSGID_REMOVE_PLAYER_FROM_GROUP: msg = "DPN_MSGID_REMOVE_PLAYER_FROM_GROUP";
+        case DPN_MSGID_RETURN_BUFFER:
+            msg = "DPN_MSGID_RETURN_BUFFER";
             break;
-        case DPN_MSGID_RETURN_BUFFER: msg = "DPN_MSGID_RETURN_BUFFER";
+        case DPN_MSGID_SEND_COMPLETE:
+            msg = "DPN_MSGID_SEND_COMPLETE";
             break;
-        case DPN_MSGID_SEND_COMPLETE: msg = "DPN_MSGID_SEND_COMPLETE";
+        case DPN_MSGID_SERVER_INFO:
+            msg = "DPN_MSGID_SERVER_INFO";
             break;
-        case DPN_MSGID_SERVER_INFO: msg = "DPN_MSGID_SERVER_INFO";
+        case DPN_MSGID_TERMINATE_SESSION:
+            msg = "DPN_MSGID_TERMINATE_SESSION";
             break;
-        case DPN_MSGID_TERMINATE_SESSION: msg = "DPN_MSGID_TERMINATE_SESSION";
-            break;
-        default: msg = "???";
+        default:
+            msg = "???";
             break;
         }
-        //Msg("! ************************************ : %s", msg);
+        // Msg("! ************************************ : %s", msg);
 #endif
     }
-        break;
+    break;
     }
 
     return S_OK;
@@ -910,7 +927,7 @@ void IPureClient::SendTo_LL(void* data, u32 size, u32 dwFlags, u32 dwTimeout)
     if (FAILED(hr))
     {
         Msg("! ERROR: Failed to send net-packet, reason: %s", xrDebug::ErrorToString(hr));
-        //pcstr x = DXGetErrorString9(hr);
+        // pcstr x = DXGetErrorString9(hr);
         string1024 tmp = "";
         DXTRACE_ERR(tmp, hr);
     }
@@ -923,7 +940,10 @@ void IPureClient::Send(NET_Packet& packet, u32 dwFlags, u32 dwTimeout)
     SendPacket(packet.B.data, packet.B.count, dwFlags, dwTimeout);
 }
 
-void IPureClient::Flush_Send_Buffer() { FlushSendBuffer(0); }
+void IPureClient::Flush_Send_Buffer()
+{
+    FlushSendBuffer(0);
+}
 
 bool IPureClient::net_HasBandwidth()
 {
@@ -1001,8 +1021,7 @@ void IPureClient::Sync_Thread()
         {
             R_CHK(NET->GetSendQueueInfo(&dwPending, nullptr, 0));
             Sleep(1);
-        }
-        while (dwPending);
+        } while (dwPending);
 
         // Construct message
         clPing.sign1 = 0x12071980;
@@ -1043,7 +1062,7 @@ void IPureClient::Sync_Thread()
             {
                 net_Syncronised = true;
                 net_TimeDelta = net_TimeDelta_Calculated;
-                //Msg("* CL_TimeSync: DELTA: %d", net_TimeDelta);
+                // Msg("* CL_TimeSync: DELTA: %d", net_TimeDelta);
             }
         }
     }
@@ -1075,10 +1094,7 @@ void IPureClient::net_Syncronize()
     net_Syncronised = false;
     net_DeltaArray.clear();
 
-    Threading::SpawnThread("network-time-sync", [this]
-    {
-        Sync_Thread();
-    });
+    Threading::SpawnThread("network-time-sync", [this] { Sync_Thread(); });
 }
 
 void IPureClient::ClearStatistic()
@@ -1086,20 +1102,16 @@ void IPureClient::ClearStatistic()
     net_Statistic.Clear();
 }
 
-IPureClient::HOST_NODE::HOST_NODE() :
-    pdpAppDesc(xr_new<DPN_APPLICATION_DESC>()),
-    pHostAddress(nullptr) {}
+IPureClient::HOST_NODE::HOST_NODE() : pdpAppDesc(xr_new<DPN_APPLICATION_DESC>()), pHostAddress(nullptr) {}
 
-IPureClient::HOST_NODE::HOST_NODE(const HOST_NODE& rhs) :
-    pdpAppDesc(xr_new<DPN_APPLICATION_DESC>())
+IPureClient::HOST_NODE::HOST_NODE(const HOST_NODE& rhs) : pdpAppDesc(xr_new<DPN_APPLICATION_DESC>())
 {
     *pdpAppDesc = *rhs.pdpAppDesc;
     pHostAddress = rhs.pHostAddress;
     dpSessionName = rhs.dpSessionName;
 }
 
-IPureClient::HOST_NODE::HOST_NODE(HOST_NODE&& rhs) noexcept :
-    pdpAppDesc(rhs.pdpAppDesc)
+IPureClient::HOST_NODE::HOST_NODE(HOST_NODE&& rhs) noexcept : pdpAppDesc(rhs.pdpAppDesc)
 {
     pHostAddress = rhs.pHostAddress;
     dpSessionName.swap(rhs.dpSessionName);
@@ -1133,10 +1145,10 @@ bool IPureClient::GetServerAddress(ip_address& pAddress, u32* pPort)
     localIP = inet_ntoa(*(struct in_addr*)*pHostEnt->h_addr_list);
     pAddress.set(localIP);
 
-    //pAddress[0] = (char)(*(struct in_addr *)*pHostEnt->h_addr_list).s_net;
-    //pAddress[1] = (char)(*(struct in_addr *)*pHostEnt->h_addr_list).s_host;
-    //pAddress[2] = (char)(*(struct in_addr *)*pHostEnt->h_addr_list).s_lh;
-    //pAddress[3] = (char)(*(struct in_addr *)*pHostEnt->h_addr_list).s_impno;
+    // pAddress[0] = (char)(*(struct in_addr *)*pHostEnt->h_addr_list).s_net;
+    // pAddress[1] = (char)(*(struct in_addr *)*pHostEnt->h_addr_list).s_host;
+    // pAddress[2] = (char)(*(struct in_addr *)*pHostEnt->h_addr_list).s_lh;
+    // pAddress[3] = (char)(*(struct in_addr *)*pHostEnt->h_addr_list).s_impno;
 
     u32 dwPort = 0;
     DWORD dwPortSize = sizeof(dwPort);

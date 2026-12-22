@@ -40,7 +40,6 @@
 #include "map_hint.h"
 #include "game_news.h"
 #include "static_cast_checked.hpp"
-#include "game_cl_capture_the_artefact.h"
 #include "UIHudStatesWnd.h"
 #include "UIActorMenu.h"
 #include "xrUICore/ProgressBar/UIProgressShape.h" // for g_MissileForceShape
@@ -54,8 +53,7 @@ using namespace InventoryUtilities;
 
 static constexpr pcstr MAININGAME_XML = "maingame.xml";
 
-CUIMainIngameWnd::CUIMainIngameWnd()
-    : CUIWindow(CUIMainIngameWnd::GetDebugType()), UIZoneMap(xr_new<CUIZoneMap>())
+CUIMainIngameWnd::CUIMainIngameWnd() : CUIWindow(CUIMainIngameWnd::GetDebugType()), UIZoneMap(xr_new<CUIZoneMap>())
 {
     AttachChild(UIZoneMap);
     UIZoneMap->SetAutoDelete(true);
@@ -82,7 +80,7 @@ void CUIMainIngameWnd::Init()
     uiXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, MAININGAME_XML);
 
     if (!CUIXmlInit::InitWindow(uiXml, "main", 0, this, false))
-        SetWndSize({ UI_BASE_WIDTH, UI_BASE_HEIGHT });
+        SetWndSize({UI_BASE_WIDTH, UI_BASE_HEIGHT});
 
     Enable(false);
 
@@ -90,7 +88,7 @@ void CUIMainIngameWnd::Init()
     UIMotionIcon->SetAutoDelete(true);
     const bool attachedToMinimap = UIMotionIcon->Init();
 
-    //индикаторы
+    // индикаторы
     UIZoneMap->Init(attachedToMinimap, uiXml);
 
     if (attachedToMinimap)
@@ -111,13 +109,13 @@ void CUIMainIngameWnd::Init()
     //	xml_init.InitStatic			(uiXml, "static_weapon", 0, &UIWeaponBack);
 
     /*	UIWeaponBack.AttachChild	(&UIWeaponSignAmmo);
-	xml_init.InitStatic			(uiXml, "static_ammo", 0, &UIWeaponSignAmmo);
-	UIWeaponSignAmmo.SetEllipsis	(CUIStatic::eepEnd, 2);
+    xml_init.InitStatic			(uiXml, "static_ammo", 0, &UIWeaponSignAmmo);
+    UIWeaponSignAmmo.SetEllipsis	(CUIStatic::eepEnd, 2);
 
-	UIWeaponBack.AttachChild	(&UIWeaponIcon);
-	xml_init.InitStatic			(uiXml, "static_wpn_icon", 0, &UIWeaponIcon);
-	UIWeaponIcon.SetShader		(GetEquipmentIconsShader());
-	UIWeaponIcon_rect			= UIWeaponIcon.GetWndRect();
+    UIWeaponBack.AttachChild	(&UIWeaponIcon);
+    xml_init.InitStatic			(uiXml, "static_wpn_icon", 0, &UIWeaponIcon);
+    UIWeaponIcon.SetShader		(GetEquipmentIconsShader());
+    UIWeaponIcon_rect			= UIWeaponIcon.GetWndRect();
 */ //---------------------------------------------------------
     UIPickUpItemIcon = UIHelper::CreateStatic(uiXml, "pick_up_item", this);
     UIPickUpItemIcon->SetShader(GetEquipmentIconsShader());
@@ -195,8 +193,8 @@ void CUIMainIngameWnd::Init()
         UIArtefactIcon->Show(false);
     }
 
-    const static shared_str warningStrings[7] = {"jammed", "radiation", "wounds", "starvation", "fatigue",
-        "invincible", "artefact"};
+    const static shared_str warningStrings[7] = {"jammed",  "radiation",  "wounds",  "starvation",
+                                                 "fatigue", "invincible", "artefact"};
 
     // Загружаем пороговые значения для индикаторов
     EWarningIcons j = ewiWeaponJammed;
@@ -340,29 +338,6 @@ void CUIMainIngameWnd::Update()
             SetWarningIconColor(ewiArtefact, 0x00ffffff);
         }
     }
-    else if (GameID() == eGameIDCaptureTheArtefact)
-    {
-        // this is a bad style... It left for backward compatibility
-        // need to move this logic into UIGameCTA class
-        // bool b_Artefact = (NULL != m_pActor->inventory().ItemFromSlot(ARTEFACT_SLOT));
-        game_cl_CaptureTheArtefact* cta_game = static_cast_checked<game_cl_CaptureTheArtefact*>(&Game());
-        R_ASSERT(cta_game);
-        R_ASSERT(lookat_player);
-
-        if ((actor->ID() == cta_game->GetGreenArtefactOwnerID()) ||
-            (actor->ID() == cta_game->GetBlueArtefactOwnerID()))
-        {
-            SetWarningIconColor(ewiArtefact, 0xffff0000);
-        }
-        else if (actor->inventory().ItemFromSlot(ARTEFACT_SLOT)) // own artefact
-        {
-            SetWarningIconColor(ewiArtefact, 0xff00ff00);
-        }
-        else
-        {
-            SetWarningIconColor(ewiArtefact, 0x00ffffff);
-        }
-    }
 } // update
 
 void SetActorVisibility(u16 who_id, float value)
@@ -380,7 +355,7 @@ void CUIMainIngameWnd::SetActorVisibility(const ALife::_OBJECT_ID who_id, float 
 
     if (it == m_npc_visibility.end() && !fis_zero(value))
     {
-        m_npc_visibility.push_back({ who_id, value });
+        m_npc_visibility.push_back({who_id, value});
     }
     else if (fis_zero(value))
     {
@@ -485,17 +460,23 @@ void CUIMainIngameWnd::SetWarningIconColor(EWarningIcons icon, const u32 cl)
         if (bMagicFlag)
             break;
         break;
-    case ewiArtefact: SetWarningIconColorUI(UIArtefactIcon, cl); break;
+    case ewiArtefact:
+        SetWarningIconColorUI(UIArtefactIcon, cl);
+        break;
 
-    default: R_ASSERT(!"Unknown warning icon type");
+    default:
+        R_ASSERT(!"Unknown warning icon type");
     }
 }
 
-void CUIMainIngameWnd::TurnOffWarningIcon(EWarningIcons icon) { SetWarningIconColor(icon, 0x00ffffff); }
+void CUIMainIngameWnd::TurnOffWarningIcon(EWarningIcons icon)
+{
+    SetWarningIconColor(icon, 0x00ffffff);
+}
 void CUIMainIngameWnd::SetFlashIconState_(EFlashingIcons type, bool enable)
 {
     // Включаем анимацию требуемой иконки
-    auto  icon = m_FlashingIcons.find(type);
+    auto icon = m_FlashingIcons.find(type);
     R_ASSERT2(icon != m_FlashingIcons.end(), "Flashing icon with this type not existed");
     icon->second->Show(enable);
 }
@@ -537,7 +518,7 @@ void CUIMainIngameWnd::InitFlashingIcons(CUIXml* node)
 
 void CUIMainIngameWnd::DestroyFlashingIcons()
 {
-    for (auto  it = m_FlashingIcons.begin(); it != m_FlashingIcons.end(); ++it)
+    for (auto it = m_FlashingIcons.begin(); it != m_FlashingIcons.end(); ++it)
     {
         DetachChild(it->second);
         xr_delete(it->second);
@@ -548,7 +529,7 @@ void CUIMainIngameWnd::DestroyFlashingIcons()
 
 void CUIMainIngameWnd::UpdateFlashingIcons()
 {
-    for (auto  it = m_FlashingIcons.begin(); it != m_FlashingIcons.end(); ++it)
+    for (auto it = m_FlashingIcons.begin(); it != m_FlashingIcons.end(); ++it)
         it->second->Update();
 }
 
@@ -560,7 +541,10 @@ void CUIMainIngameWnd::AnimateContacts(bool b_snd)
         HUD_SOUND_ITEM::PlaySound(m_contactSnd, Fvector().set(0, 0, 0), 0, true);
 }
 
-void CUIMainIngameWnd::SetPickUpItem(CInventoryItem* PickUpItem) { m_pPickUpItem = PickUpItem; };
+void CUIMainIngameWnd::SetPickUpItem(CInventoryItem* PickUpItem)
+{
+    m_pPickUpItem = PickUpItem;
+};
 void CUIMainIngameWnd::UpdatePickUpItem()
 {
     if (!m_pPickUpItem || !Level().CurrentViewEntity() || !smart_cast<CActor*>(Level().CurrentViewEntity()))
@@ -599,7 +583,7 @@ void CUIMainIngameWnd::UpdatePickUpItem()
 
     UIPickUpItemIcon->SetWndPos(
         Fvector2().set(m_iPickUpItemIconX + (m_iPickUpItemIconWidth - UIPickUpItemIcon->GetWidth()) / 2.0f,
-            m_iPickUpItemIconY + (m_iPickUpItemIconHeight - UIPickUpItemIcon->GetHeight()) / 2.0f));
+                       m_iPickUpItemIconY + (m_iPickUpItemIconHeight - UIPickUpItemIcon->GetHeight()) / 2.0f));
 
     UIPickUpItemIcon->SetTextureColor(color_rgba(255, 255, 255, 192));
     UIPickUpItemIcon->Show(true);
@@ -615,7 +599,10 @@ void CUIMainIngameWnd::OnConnected()
     }
 }
 
-void CUIMainIngameWnd::OnSectorChanged(IRender_Sector::sector_id_t sector) { UIZoneMap->OnSectorChanged(sector); }
+void CUIMainIngameWnd::OnSectorChanged(IRender_Sector::sector_id_t sector)
+{
+    UIZoneMap->OnSectorChanged(sector);
+}
 void CUIMainIngameWnd::reset_ui()
 {
     ZoneScoped;
@@ -915,7 +902,7 @@ void CUIMainIngameWnd::UpdateQuickSlots(const CActor* actor)
             {
                 wnd->Show(false);
                 slot->SetTextureColor(color_rgba(255, 255, 255, 0));
-                //slot->Show(false);
+                // slot->Show(false);
             }
         }
     }
@@ -1011,7 +998,7 @@ void CUIMainIngameWnd::UpdateBoosterIndicators(const CEntityCondition::BOOSTER_M
     flags |= LA_ONLYALPHA;
     flags |= LA_TEXTURECOLOR;
 
-    for(const auto& [_, booster] : influences)
+    for (const auto& [_, booster] : influences)
     {
         switch (booster.m_type)
         {

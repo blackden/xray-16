@@ -3,11 +3,10 @@
 #include "NET_Common.h"
 #include "NET_Server.h"
 #include <functional>
-//#include "xrCore/net_utils.h"
+// #include "xrCore/net_utils.h"
 #include <dplay/dplay8.h>
 #include "NET_Messages.h"
 #include "NET_Log.h"
-#include "xrGameSpy/xrGameSpy_MainDefs.h"
 #include "xrCore/buffer_vector.h"
 
 static INetLog* pSvNetLog = nullptr;
@@ -57,7 +56,7 @@ void IBannedClient::Load(CInifile& ini, const shared_str& sect)
     tm _tm_banned;
     const shared_str& time_to = ini.r_string(sect, "time_to");
     int res_t = sscanf(time_to.c_str(), "%02d.%02d.%d_%02d:%02d:%02d", &_tm_banned.tm_mday, &_tm_banned.tm_mon,
-        &_tm_banned.tm_year, &_tm_banned.tm_hour, &_tm_banned.tm_min, &_tm_banned.tm_sec);
+                       &_tm_banned.tm_year, &_tm_banned.tm_hour, &_tm_banned.tm_min, &_tm_banned.tm_sec);
     VERIFY(res_t == 6);
 
     _tm_banned.tm_mon -= 1;
@@ -78,7 +77,7 @@ xr_string IBannedClient::BannedTimeTo() const
     string256 res;
     tm* _tm_banned = _localtime64(&BanTime);
     xr_sprintf(res, sizeof(res), "%02d.%02d.%d_%02d:%02d:%02d", _tm_banned->tm_mday, _tm_banned->tm_mon + 1,
-        _tm_banned->tm_year + 1900, _tm_banned->tm_hour, _tm_banned->tm_min, _tm_banned->tm_sec);
+               _tm_banned->tm_year + 1900, _tm_banned->tm_hour, _tm_banned->tm_min, _tm_banned->tm_sec);
 
     return res;
 }
@@ -103,8 +102,7 @@ struct ClientStatisticImpl
     CTimer* device_timer;
 };
 
-IClientStatistic::IClientStatistic() :
-    m_pimpl(xr_new<ClientStatisticImpl>()) {}
+IClientStatistic::IClientStatistic() : m_pimpl(xr_new<ClientStatisticImpl>()) {}
 
 IClientStatistic::IClientStatistic(CTimer* timer)
 {
@@ -114,8 +112,7 @@ IClientStatistic::IClientStatistic(CTimer* timer)
     m_pimpl->dwBaseTime = TimeGlobal(m_pimpl->device_timer);
 }
 
-IClientStatistic::IClientStatistic(const IClientStatistic& rhs) :
-    m_pimpl(xr_new<ClientStatisticImpl>())
+IClientStatistic::IClientStatistic(const IClientStatistic& rhs) : m_pimpl(xr_new<ClientStatisticImpl>())
 {
     *m_pimpl = *rhs.m_pimpl;
 }
@@ -136,7 +133,7 @@ void IClientStatistic::Update(DPN_CONNECTION_INFO& CI)
         m_pimpl->mps_receive_base = CI.dwMessagesReceived;
 
         u32 cur_msend = CI.dwMessagesTransmittedHighPriority + CI.dwMessagesTransmittedNormalPriority +
-            CI.dwMessagesTransmittedLowPriority;
+                        CI.dwMessagesTransmittedLowPriority;
         m_pimpl->mps_send = cur_msend - m_pimpl->mps_send_base;
         m_pimpl->mps_send_base = cur_msend;
 
@@ -148,15 +145,42 @@ void IClientStatistic::Update(DPN_CONNECTION_INFO& CI)
     m_pimpl->ci_last = CI;
 }
 
-u32 IClientStatistic::getPing() const { return m_pimpl->ci_last.dwRoundTripLatencyMS; }
-u32 IClientStatistic::getBPS() const { return m_pimpl->ci_last.dwThroughputBPS; }
-u32 IClientStatistic::getPeakBPS() const { return m_pimpl->ci_last.dwPeakThroughputBPS; }
-u32 IClientStatistic::getDroppedCount() const { return m_pimpl->ci_last.dwPacketsDropped; }
-u32 IClientStatistic::getRetriedCount() const { return m_pimpl->ci_last.dwPacketsRetried; }
-u32 IClientStatistic::getMPS_Receive() const { return m_pimpl->mps_receive; }
-u32 IClientStatistic::getMPS_Send() const { return m_pimpl->mps_send; }
-u32 IClientStatistic::getReceivedPerSec() const { return dwBytesReceivedPerSec; }
-u32 IClientStatistic::getSendedPerSec() const { return dwBytesSendedPerSec; }
+u32 IClientStatistic::getPing() const
+{
+    return m_pimpl->ci_last.dwRoundTripLatencyMS;
+}
+u32 IClientStatistic::getBPS() const
+{
+    return m_pimpl->ci_last.dwThroughputBPS;
+}
+u32 IClientStatistic::getPeakBPS() const
+{
+    return m_pimpl->ci_last.dwPeakThroughputBPS;
+}
+u32 IClientStatistic::getDroppedCount() const
+{
+    return m_pimpl->ci_last.dwPacketsDropped;
+}
+u32 IClientStatistic::getRetriedCount() const
+{
+    return m_pimpl->ci_last.dwPacketsRetried;
+}
+u32 IClientStatistic::getMPS_Receive() const
+{
+    return m_pimpl->mps_receive;
+}
+u32 IClientStatistic::getMPS_Send() const
+{
+    return m_pimpl->mps_send;
+}
+u32 IClientStatistic::getReceivedPerSec() const
+{
+    return dwBytesReceivedPerSec;
+}
+u32 IClientStatistic::getSendedPerSec() const
+{
+    return dwBytesSendedPerSec;
+}
 
 void IClientStatistic::Clear()
 {
@@ -228,9 +252,9 @@ void IPureServer::_Recieve(const void* data, u32 data_size, u32 param)
 
 //==============================================================================
 #ifdef CONFIG_PROFILE_LOCKS
-IPureServer::IPureServer(CTimer* timer, bool Dedicated) : m_bDedicated(Dedicated),
-                                                          csPlayers(MUTEX_PROFILE_ID(IPureServer::csPlayers)),
-                                                          csMessage(MUTEX_PROFILE_ID(csMessage))
+IPureServer::IPureServer(CTimer* timer, bool Dedicated)
+    : m_bDedicated(Dedicated), csPlayers(MUTEX_PROFILE_ID(IPureServer::csPlayers)),
+      csMessage(MUTEX_PROFILE_ID(csMessage))
 #else
 IPureServer::IPureServer(CTimer* timer, bool Dedicated) : m_bDedicated(Dedicated)
 #endif
@@ -328,16 +352,16 @@ IPureServer::EConnect IPureServer::Connect(pcstr options, GameDescriptionData& g
 #ifdef DEBUG
         string1024 tmp;
 #endif // DEBUG
-        //HRESULT CoInitializeExRes = CoInitializeEx(nullptr, 0);
-        //if (CoInitializeExRes != S_OK && CoInitializeExRes != S_FALSE)
-        //{
-        //    DXTRACE_ERR(tmp, CoInitializeExRes);
-        //    CHK_DX(CoInitializeExRes);
-        //}
-        //---------------------------
-        // Create the IDirectPlay8Client object.
-        HRESULT CoCreateInstanceRes = CoCreateInstance(
-            CLSID_DirectPlay8Server, nullptr, CLSCTX_INPROC_SERVER, IID_IDirectPlay8Server, (LPVOID*)&NET);
+       // HRESULT CoInitializeExRes = CoInitializeEx(nullptr, 0);
+       // if (CoInitializeExRes != S_OK && CoInitializeExRes != S_FALSE)
+       //{
+       //    DXTRACE_ERR(tmp, CoInitializeExRes);
+       //    CHK_DX(CoInitializeExRes);
+       //}
+       //---------------------------
+       // Create the IDirectPlay8Client object.
+        HRESULT CoCreateInstanceRes = CoCreateInstance(CLSID_DirectPlay8Server, nullptr, CLSCTX_INPROC_SERVER,
+                                                       IID_IDirectPlay8Server, (LPVOID*)&NET);
         //---------------------------
         if (CoCreateInstanceRes != S_OK)
         {
@@ -363,7 +387,7 @@ IPureServer::EConnect IPureServer::Connect(pcstr options, GameDescriptionData& g
         if (strstr(Core.Params, "-netsim"))
             bSimulator = true;
 
-        //dump_URL("! sv ", net_Address_device);
+        // dump_URL("! sv ", net_Address_device);
 
         // Set server-player info
         DPN_APPLICATION_DESC dpAppDesc;
@@ -405,27 +429,28 @@ IPureServer::EConnect IPureServer::Connect(pcstr options, GameDescriptionData& g
 
         // Create our IDirectPlay8Address Device Address, --- Set the SP for our Device Address
         net_Address_device = nullptr;
-        CHK_DX(CoCreateInstance(CLSID_DirectPlay8Address, nullptr, CLSCTX_INPROC_SERVER,
-            IID_IDirectPlay8Address, (LPVOID*)&net_Address_device));
+        CHK_DX(CoCreateInstance(CLSID_DirectPlay8Address, nullptr, CLSCTX_INPROC_SERVER, IID_IDirectPlay8Address,
+                                (LPVOID*)&net_Address_device));
 
         CHK_DX(net_Address_device->SetSP(bSimulator ? &CLSID_NETWORKSIMULATOR_DP8SP_TCPIP : &CLSID_DP8SP_TCPIP));
 
         u32 dwTraversalMode = DPNA_TRAVERSALMODE_NONE;
-        CHK_DX(net_Address_device->AddComponent(DPNA_KEY_TRAVERSALMODE,
-            &dwTraversalMode, sizeof(dwTraversalMode), DPNA_DATATYPE_DWORD));
+        CHK_DX(net_Address_device->AddComponent(DPNA_KEY_TRAVERSALMODE, &dwTraversalMode, sizeof(dwTraversalMode),
+                                                DPNA_DATATYPE_DWORD));
 
         HRESULT HostSuccess = S_FALSE;
         // We are now ready to host the app and will try different ports
         psNET_Port = dwServerPort;
         while (HostSuccess != S_OK)
         {
-            CHK_DX(net_Address_device->AddComponent(DPNA_KEY_PORT, &psNET_Port, sizeof(psNET_Port), DPNA_DATATYPE_DWORD));
+            CHK_DX(
+                net_Address_device->AddComponent(DPNA_KEY_PORT, &psNET_Port, sizeof(psNET_Port), DPNA_DATATYPE_DWORD));
 
-            HostSuccess = NET->Host(&dpAppDesc, // AppDesc
-                &net_Address_device, 1, // Device Address
-                nullptr, nullptr, // Reserved
-                nullptr, // Player Context
-                0); // dwFlags
+            HostSuccess = NET->Host(&dpAppDesc,             // AppDesc
+                                    &net_Address_device, 1, // Device Address
+                                    nullptr, nullptr,       // Reserved
+                                    nullptr,                // Player Context
+                                    0);                     // dwFlags
 
             if (HostSuccess != S_OK)
             {
@@ -452,7 +477,7 @@ IPureServer::EConnect IPureServer::Connect(pcstr options, GameDescriptionData& g
         CHK_DX(HostSuccess);
     } // psNET_direct_connect
 
-    //config_Load();
+    // config_Load();
 
     if (!psNET_direct_connect)
     {
@@ -517,16 +542,16 @@ HRESULT IPureServer::net_Handler(u32 dwMessageType, PVOID pMessage)
         if (_hr == DPNERR_INVALIDPLAYER)
         {
             Assign_ServerType(res); // once
-            break; // server player
+            break;                  // server player
         }
 
         CHK_DX(_hr);
 
-        //string64 cname;
-        //CHK_DX(WideCharToMultiByte( CP_ACP, 0, Pinfo->pwszName, -1, cname, sizeof(cname) , nullptr, nullptr ) );
+        // string64 cname;
+        // CHK_DX(WideCharToMultiByte( CP_ACP, 0, Pinfo->pwszName, -1, cname, sizeof(cname) , nullptr, nullptr ) );
 
         SClientConnectData cl_data;
-        //xr_strcpy(cl_data.name, cname);
+        // xr_strcpy(cl_data.name, cname);
 
         if (Pinfo->pvData && Pinfo->dwDataSize == sizeof(cl_data))
         {
@@ -572,7 +597,7 @@ HRESULT IPureServer::net_Handler(u32 dwMessageType, PVOID pMessage)
                 m_ping->dwTime_Server = TimerAsync(device_timer);
                 ClientID ID;
                 ID.set(m_sender);
-                //IPureServer::SendTo_LL(ID, m_data, m_size, net_flags(false, false, true));
+                // IPureServer::SendTo_LL(ID, m_data, m_size, net_flags(false, false, true));
                 IPureServer::SendTo_Buf(ID, m_data, m_size, net_flags(false, false, true, true));
             }
         }
@@ -706,7 +731,9 @@ void IPureServer::SendBroadcast_LL(ClientID exclude, void* data, u32 size, u32 d
         u32 m_dwFlags;
 
         ClientSenderFunctor(IPureServer* owner, void* data, u32 size, u32 dwFlags)
-            : m_owner(owner), m_data(data), m_size(size), m_dwFlags(dwFlags) {}
+            : m_owner(owner), m_data(data), m_size(size), m_dwFlags(dwFlags)
+        {
+        }
 
         void operator()(IClient* client) { m_owner->SendTo_LL(client->ID, m_data, m_size, m_dwFlags); }
     };
@@ -741,8 +768,14 @@ u32 IPureServer::OnMessage(NET_Packet& P, ClientID sender) // Non-Zero means bro
     return 0;
 }
 
-void IPureServer::OnCL_Connected(IClient* CL) { Msg("* Player 0x%08x connected.\n", CL->ID.value()); }
-void IPureServer::OnCL_Disconnected(IClient* CL) { Msg("* Player 0x%08x disconnected.\n", CL->ID.value()); }
+void IPureServer::OnCL_Connected(IClient* CL)
+{
+    Msg("* Player 0x%08x connected.\n", CL->ID.value());
+}
+void IPureServer::OnCL_Disconnected(IClient* CL)
+{
+    Msg("* Player 0x%08x disconnected.\n", CL->ID.value());
+}
 
 bool IPureServer::HasBandwidth(IClient* C)
 {
@@ -844,9 +877,11 @@ bool IPureServer::DisconnectAddress(const ip_address& Address, pcstr reason)
         buffer_vector<IClient*>* dest;
         ip_address const* address_to_disconnect;
 
-        ToDisconnectFillerFunctor(
-            IPureServer* owner, buffer_vector<IClient*>* dest_disconnect, ip_address const* address)
-            : m_owner(owner), dest(dest_disconnect), address_to_disconnect(address) {}
+        ToDisconnectFillerFunctor(IPureServer* owner, buffer_vector<IClient*>* dest_disconnect,
+                                  ip_address const* address)
+            : m_owner(owner), dest(dest_disconnect), address_to_disconnect(address)
+        {
+        }
 
         void operator()(IClient* client)
         {
@@ -1047,4 +1082,7 @@ void IPureServer::UpdateBannedList()
     }
 }
 
-constexpr pcstr IPureServer::GetBannedListName() const { return "banned_list_ip.ltx"; }
+constexpr pcstr IPureServer::GetBannedListName() const
+{
+    return "banned_list_ip.ltx";
+}

@@ -1,12 +1,9 @@
 #include "StdAfx.h"
 #include "Level.h"
-#include "UIGameDM.h"
 #include "xrServer.h"
-#include "game_sv_mp.h"
 #include "Spectator.h"
 #include "Actor.h"
 #include "game_cl_base.h"
-#include "game_cl_mp.h"
 #include "xrCore/stream_reader.h"
 #include "Message_Filter.h"
 #include "DemoPlay_Control.h"
@@ -142,25 +139,6 @@ void CLevel::SaveDemoHeader(shared_str const& server_options)
     m_writer->seek(m_demo_info_file_pos + demo_info::max_demo_info_size);
 }
 
-void CLevel::SaveDemoInfo()
-{
-    game_cl_mp* tmp_game = smart_cast<game_cl_mp*>(&Game());
-    if (!tmp_game)
-        return;
-
-    R_ASSERT(m_writer);
-
-    u32 old_pos = m_writer->tell();
-    m_writer->seek(m_demo_info_file_pos);
-    if (!m_demo_info)
-    {
-        m_demo_info = xr_new<demo_info>();
-    }
-    m_demo_info->load_from_game();
-    m_demo_info->write_to_file(m_writer);
-    m_writer->seek(old_pos);
-}
-
 void CLevel::SavePacket(NET_Packet& packet)
 {
     m_writer->w_u32(Device.dwTimeGlobal - m_demo_header.m_time_global);
@@ -229,8 +207,8 @@ void CLevel::SpawnDemoSpectator()
 {
     R_ASSERT(Server && Server->GetGameState());
     m_current_spectator = NULL;
-    game_sv_mp* tmp_sv_game = smart_cast<game_sv_mp*>(Server->GetGameState());
-    game_cl_mp* mp_cl_game = smart_cast<game_cl_mp*>(Level().game);
+    game_sv_GameState* tmp_sv_game = smart_cast<game_sv_GameState*>(Server->GetGameState());
+    game_cl_GameState* mp_cl_game = Level().game;
 
     CSE_Spectator* specentity = smart_cast<CSE_Spectator*>(tmp_sv_game->spawn_begin("spectator"));
     R_ASSERT(specentity);

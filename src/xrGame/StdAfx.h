@@ -107,8 +107,6 @@
 #include "xrUICore/Buttons/UI3tButton.h"                 // ~60, very heavy to compile
 #include "xrGame/ui/UIActorMenu.h"
 #include "xrUICore/Buttons/UIButton.h" // ~80, very heavy to compile
-#include "xrGame/ui/UIBuyWndBase.h"
-#include "xrGame/ui/UIBuyWndShared.h"
 #include "xrGame/ui/UICellItem.h"
 #include "xrUICore/EditBox/UICustomEdit.h"
 #include "xrGame/ui/UIDialogWnd.h" // ~100
@@ -198,11 +196,10 @@
 #include "xrGame/stalker_base_action.h"                  // ~30, INCREDIBLY heavy to compile
 #include "xrGame/stalker_decision_space.h"               // ~60, only enum's
 #include "xrGame/Spectator.h"                            // ~60, INCREDIBLY heavy to compile
-#include "xrGame/game_cl_mp.h"                           // ~60, INCREDIBLY heavy to compile
-#include "xrGame/steering_behaviour.h"                   // ~30, measurable compile time
+#include "xrGame/game_cl_base.h"
+#include "xrGame/steering_behaviour.h" // ~30, measurable compile time
 #include "xrEngine/xr_level_controller.h"
 #include "xrGame/UIGameCustom.h" // ~85, quite heavy to compile
-#include "xrGame/UIGameMP.h"
 #include "xrGame/UIGameSP.h"
 #include "xrGame/wallmark_manager.h"   // ~60, measurable compile time
 #include "xrGame/WeaponCustomPistol.h" // ~30, INCREDIBLY heavy to compile

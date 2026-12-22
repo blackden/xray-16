@@ -1,6 +1,5 @@
 #include "StdAfx.h"
 #include "RegistryFuncs.h"
-#include "xrGameSpy/xrGameSpy_MainDefs.h"
 
 // Registry storage was Windows-only; on POSIX these are no-op stubs.
 

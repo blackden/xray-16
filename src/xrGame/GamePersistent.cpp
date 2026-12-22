@@ -114,10 +114,7 @@ void CGamePersistent::OnAppStart()
     GEnv.UI = xr_new<UICore>();
     GEnv.UI->Focus().RegisterDebuggable();
     m_pMainMenu = xr_new<CMainMenu>();
-    if (GEnv.isDedicatedServer)
-        m_pLoadingScreen = xr_new<NullLoadingScreen>();
-    else
-        m_pLoadingScreen = xr_new<UILoadingScreen>();
+    m_pLoadingScreen = xr_new<UILoadingScreen>();
 
     inherited::OnAppStart();
 }
@@ -223,7 +220,7 @@ void CGamePersistent::WeathersUpdate()
 {
     ZoneScoped;
 
-    if (g_pGameLevel && !GEnv.isDedicatedServer)
+    if (g_pGameLevel)
     {
         CActor* actor = smart_cast<CActor*>(Level().CurrentViewEntity());
         BOOL bIndoor = TRUE;
@@ -410,7 +407,7 @@ void CGamePersistent::start_logo_intro()
     if (Device.dwPrecacheFrame == 0)
     {
         m_intro_event = nullptr;
-        if (!GEnv.isDedicatedServer && notLoadingLevel)
+        if (notLoadingLevel)
         {
             VERIFY(NULL == m_intro);
             m_intro = xr_new<CUISequencer>();
@@ -505,15 +502,12 @@ void CGamePersistent::OnFrame()
 #ifdef DEBUG
     ++m_frame_counter;
 #endif
-    if (!GEnv.isDedicatedServer)
+    if (!m_intro_event.empty())
+        m_intro_event();
+    else if (!m_intro)
     {
-        if (!m_intro_event.empty())
-            m_intro_event();
-        else if (!m_intro)
-        {
-            if (Device.dwPrecacheFrame == 0)
-                load_screen_renderer.Stop();
-        }
+        if (Device.dwPrecacheFrame == 0)
+            load_screen_renderer.Stop();
     }
     if (!m_pMainMenu->IsActive())
         m_pMainMenu->DestroyInternal(false);

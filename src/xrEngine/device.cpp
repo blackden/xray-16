@@ -33,14 +33,12 @@ using namespace xray;
 
 bool CRenderDevice::RenderBegin()
 {
-    if (GEnv.isDedicatedServer)
-        return true;
-
     ZoneScoped;
 
     switch (GEnv.Render->GetDeviceState())
     {
-    case DeviceState::Normal: break;
+    case DeviceState::Normal:
+        break;
     case DeviceState::Lost:
         // If the device was lost, do not render until we get it back
         Sleep(33);
@@ -51,7 +49,8 @@ bool CRenderDevice::RenderBegin()
         Reset();
         return false;
 
-    default: R_ASSERT(0);
+    default:
+        R_ASSERT(0);
     }
     GEnv.Render->Begin();
     g_bRendering = true;
@@ -59,13 +58,13 @@ bool CRenderDevice::RenderBegin()
     return true;
 }
 
-void CRenderDevice::Clear() { GEnv.Render->Clear(); }
+void CRenderDevice::Clear()
+{
+    GEnv.Render->Clear();
+}
 
 void CRenderDevice::RenderEnd(void)
 {
-    if (GEnv.isDedicatedServer)
-        return;
-
     ZoneScoped;
     if (dwPrecacheFrame)
     {
@@ -109,9 +108,7 @@ void CRenderDevice::RenderEnd(void)
 
 void CRenderDevice::PreCache(u32 amount, bool wait_user_input)
 {
-    if (GEnv.isDedicatedServer)
-        amount = 0;
-    else if (GEnv.Render->GetForceGPU_REF())
+    if (GEnv.Render->GetForceGPU_REF())
         amount = 0;
 
     dwPrecacheFrame = dwPrecacheTotal = amount;
@@ -153,8 +150,6 @@ void CRenderDevice::CalcFrameStats()
     stats.RenderTotal.FrameStart();
 }
 
-int g_svDedicateServerUpdateReate = 100;
-
 ENGINE_API xr_list<LOADING_EVENT> g_loading_events;
 
 bool CRenderDevice::BeforeFrame()
@@ -185,7 +180,7 @@ bool CRenderDevice::BeforeFrame()
 
 void CRenderDevice::OnCameraUpdated()
 {
-    static u32 frame{ u32(-1) };
+    static u32 frame{u32(-1)};
     if (frame == dwFrame)
         return;
 
@@ -225,9 +220,6 @@ static void UpdateViewports()
 
 void CRenderDevice::DoRender()
 {
-    if (GEnv.isDedicatedServer)
-        return;
-
     ZoneScoped;
 
     CStatTimer renderTotalReal;
@@ -271,14 +263,15 @@ void CRenderDevice::ProcessFrame()
 
     OnCameraUpdated();
 
-    const auto& processSeqParallel = TaskScheduler->AddTask([this]
-    {
-        ZoneScopedN("ProcessParallelSequence");
-        for (u32 pit = 0; pit < seqParallel.size(); pit++)
-            seqParallel[pit]();
-        seqParallel.clear();
-        seqFrameMT.Process();
-    });
+    const auto& processSeqParallel = TaskScheduler->AddTask(
+        [this]
+        {
+            ZoneScopedN("ProcessParallelSequence");
+            for (u32 pit = 0; pit < seqParallel.size(); pit++)
+                seqParallel[pit]();
+            seqParallel.clear();
+            seqFrameMT.Process();
+        });
 
     DoRender();
 
@@ -289,10 +282,7 @@ void CRenderDevice::ProcessFrame()
 
     u32 updateDelta = 1000 / ps_fps_limit;
 
-    if (GEnv.isDedicatedServer)
-        updateDelta = 1000 / g_svDedicateServerUpdateReate;
-
-    else if (Paused() || g_pGameLevel == nullptr)
+    if (Paused() || g_pGameLevel == nullptr)
         updateDelta = 1000 / ps_fps_limit_in_menu;
 
     if (frameTime < updateDelta)
@@ -462,8 +452,9 @@ void CRenderDevice::FrameMove()
             fTimeDelta = 0.0f;
         else
         {
-            fTimeDelta = 0.1f * fTimeDelta + 0.9f * fTimeDeltaReal; // smooth random system activity - worst case ~7% error
-            clamp(fTimeDelta, EPS_S + EPS_S, .1f); // limit to 10fps minimum
+            fTimeDelta =
+                0.1f * fTimeDelta + 0.9f * fTimeDeltaReal; // smooth random system activity - worst case ~7% error
+            clamp(fTimeDelta, EPS_S + EPS_S, .1f);         // limit to 10fps minimum
         }
         fTimeGlobal = TimerGlobal.GetElapsed_sec();
         const u32 _old_global = dwTimeGlobal;
@@ -497,7 +488,7 @@ ENGINE_API bool bShowPauseString = true;
 void CRenderDevice::Pause(bool bOn, bool bTimer, bool bSound, [[maybe_unused]] pcstr reason)
 {
     static int snd_emitters_ = -1;
-    if (g_bBenchmark || GEnv.isDedicatedServer)
+    if (g_bBenchmark)
         return;
 
     if (bOn)
@@ -545,7 +536,10 @@ void CRenderDevice::Pause(bool bOn, bool bTimer, bool bSound, [[maybe_unused]] p
     }
 }
 
-bool CRenderDevice::Paused() { return g_pauseMngr().Paused(); }
+bool CRenderDevice::Paused()
+{
+    return g_pauseMngr().Paused();
+}
 
 void CRenderDevice::OnWindowActivate(SDL_Window* window, bool activated)
 {
@@ -563,7 +557,7 @@ void CRenderDevice::OnWindowActivate(SDL_Window* window, bool activated)
         return;
     }
 
-    if (!GEnv.isDedicatedServer && activated)
+    if (activated)
         pInput->GrabInput(true);
     else
         pInput->GrabInput(false);
@@ -613,54 +607,37 @@ void CRenderDevice::RemoveSeqFrame(pureFrame* f)
 void CRenderDevice::script_register(lua_State* luaState)
 {
     using namespace luabind;
-    module(luaState)
-    [
-        class_<CRenderDevice>("render_device")
-            .def_readonly("width", &CRenderDevice::dwWidth)
-            .def_readonly("height", &CRenderDevice::dwHeight)
-            .def_readonly("time_delta", &CRenderDevice::dwTimeDelta)
-            .def_readonly("f_time_delta", &CRenderDevice::fTimeDelta)
-            .def_readonly("cam_pos", &CRenderDevice::vCameraPosition)
-            .def_readonly("cam_dir", &CRenderDevice::vCameraDirection)
-            .def_readonly("cam_top", &CRenderDevice::vCameraTop)
-            .def_readonly("cam_right", &CRenderDevice::vCameraRight)
-            //			.def_readonly("view",					&CRenderDevice::mView)
-            //			.def_readonly("projection",				&CRenderDevice::mProject)
-            //			.def_readonly("full_transform",			&CRenderDevice::mFullTransform)
-            .def_readonly("fov", &CRenderDevice::fFOV)
-            .def_readonly("aspect_ratio", &CRenderDevice::fASPECT)
-            .def_readonly("precache_frame", &CRenderDevice::dwPrecacheFrame)
-            .def_readonly("frame", &CRenderDevice::dwFrame)
-            .def("time_global", +[](const CRenderDevice* self)
-            {
-                return (self->dwTimeGlobal);
-            })
-            .def("is_paused", +[](CRenderDevice* device)
-            {
-                return device->Paused();
-            })
-            .def("pause", +[](CRenderDevice* device, bool b)
-            {
-                device->Pause(b, TRUE, FALSE, "set_device_paused_script");
-            }),
+    module(luaState)[class_<CRenderDevice>("render_device")
+                         .def_readonly("width", &CRenderDevice::dwWidth)
+                         .def_readonly("height", &CRenderDevice::dwHeight)
+                         .def_readonly("time_delta", &CRenderDevice::dwTimeDelta)
+                         .def_readonly("f_time_delta", &CRenderDevice::fTimeDelta)
+                         .def_readonly("cam_pos", &CRenderDevice::vCameraPosition)
+                         .def_readonly("cam_dir", &CRenderDevice::vCameraDirection)
+                         .def_readonly("cam_top", &CRenderDevice::vCameraTop)
+                         .def_readonly("cam_right", &CRenderDevice::vCameraRight)
+                         //			.def_readonly("view",					&CRenderDevice::mView)
+                         //			.def_readonly("projection",				&CRenderDevice::mProject)
+                         //			.def_readonly("full_transform",			&CRenderDevice::mFullTransform)
+                         .def_readonly("fov", &CRenderDevice::fFOV)
+                         .def_readonly("aspect_ratio", &CRenderDevice::fASPECT)
+                         .def_readonly("precache_frame", &CRenderDevice::dwPrecacheFrame)
+                         .def_readonly("frame", &CRenderDevice::dwFrame)
+                         .def(
+                             "time_global", +[](const CRenderDevice* self) { return (self->dwTimeGlobal); })
+                         .def(
+                             "is_paused", +[](CRenderDevice* device) { return device->Paused(); })
+                         .def(
+                             "pause", +[](CRenderDevice* device, bool b)
+                                      { device->Pause(b, TRUE, FALSE, "set_device_paused_script"); }),
 
-        def("app_ready", +[]()
-        {
-            return g_pGamePersistent->IsLoaded();
-        }),
-        def("device", +[]()
-        {
-            return &Device;
-        }),
-        def("time_global", +[]()
-        {
-            return Device.dwTimeGlobal;
-        }),
-        def("time_global_async", +[]()
-        {
-            return Device.TimerAsync_MMT();
-        })
-    ];
+                     def(
+                         "app_ready", +[]() { return g_pGamePersistent->IsLoaded(); }),
+                     def(
+                         "device", +[]() { return &Device; }),
+                     def(
+                         "time_global", +[]() { return Device.dwTimeGlobal; }),
+                     def("time_global_async", +[]() { return Device.TimerAsync_MMT(); })];
 };
 
 void CLoadScreenRenderer::Start(bool b_user_input)

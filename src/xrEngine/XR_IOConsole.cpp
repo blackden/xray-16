@@ -15,16 +15,16 @@
 
 static u32 const cmd_history_max = 64;
 
-static Fcolor const prompt_font_color  = color_rgba(228, 228, 255, 255);
-static Fcolor const tips_font_color    = color_rgba(230, 250, 230, 255);
-static Fcolor const cmd_font_color     = color_rgba(138, 138, 245, 255);
-static Fcolor const total_font_color   = color_rgba(250, 250, 15, 180);
+static Fcolor const prompt_font_color = color_rgba(228, 228, 255, 255);
+static Fcolor const tips_font_color = color_rgba(230, 250, 230, 255);
+static Fcolor const cmd_font_color = color_rgba(138, 138, 245, 255);
+static Fcolor const total_font_color = color_rgba(250, 250, 15, 180);
 static Fcolor const default_font_color = color_rgba(250, 250, 250, 250);
 
-static Fcolor const back_color         = color_rgba(20, 20, 20, 200);
-static Fcolor const tips_back_color    = color_rgba(20, 20, 20, 200);
-static Fcolor const tips_select_color  = color_rgba(90, 90, 140, 230);
-static Fcolor const tips_word_color    = color_rgba(5, 100, 56, 200);
+static Fcolor const back_color = color_rgba(20, 20, 20, 200);
+static Fcolor const tips_back_color = color_rgba(20, 20, 20, 200);
+static Fcolor const tips_select_color = color_rgba(90, 90, 140, 230);
+static Fcolor const tips_word_color = color_rgba(5, 100, 56, 200);
 
 ENGINE_API CConsole* Console = NULL;
 
@@ -36,20 +36,47 @@ Fcolor CConsole::get_mark_color(Console_mark type)
     Fcolor color = default_font_color;
     switch (type)
     {
-    case no_mark: break;
-    case mark0: color = color_rgba(255, 255, 0, 255); break;
-    case mark1: color = color_rgba(255, 0, 0, 255); break;
-    case mark2: color = color_rgba(100, 100, 255, 255); break;
-    case mark3: color = color_rgba(0, 222, 205, 155); break;
-    case mark4: color = color_rgba(255, 0, 255, 255); break;
-    case mark5: color = color_rgba(155, 55, 170, 155); break;
-    case mark6: color = color_rgba(25, 200, 50, 255); break;
-    case mark7: color = color_rgba(255, 255, 0, 255); break;
-    case mark8: color = color_rgba(128, 128, 128, 255); break;
-    case mark9: color = color_rgba(0, 255, 0, 255); break;
-    case mark10: color = color_rgba(55, 155, 140, 255); break;
-    case mark11: color = color_rgba(205, 205, 105, 255); break;
-    case mark12: color = color_rgba(128, 128, 250, 255); break;
+    case no_mark:
+        break;
+    case mark0:
+        color = color_rgba(255, 255, 0, 255);
+        break;
+    case mark1:
+        color = color_rgba(255, 0, 0, 255);
+        break;
+    case mark2:
+        color = color_rgba(100, 100, 255, 255);
+        break;
+    case mark3:
+        color = color_rgba(0, 222, 205, 155);
+        break;
+    case mark4:
+        color = color_rgba(255, 0, 255, 255);
+        break;
+    case mark5:
+        color = color_rgba(155, 55, 170, 155);
+        break;
+    case mark6:
+        color = color_rgba(25, 200, 50, 255);
+        break;
+    case mark7:
+        color = color_rgba(255, 255, 0, 255);
+        break;
+    case mark8:
+        color = color_rgba(128, 128, 128, 255);
+        break;
+    case mark9:
+        color = color_rgba(0, 255, 0, 255);
+        break;
+    case mark10:
+        color = color_rgba(55, 155, 140, 255);
+        break;
+    case mark11:
+        color = color_rgba(205, 205, 105, 255);
+        break;
+    case mark12:
+        color = color_rgba(128, 128, 250, 255);
+        break;
     }
     return color;
 }
@@ -58,7 +85,8 @@ bool CConsole::is_mark(Console_mark type)
 {
     switch (type)
     {
-    case no_mark: break;
+    case no_mark:
+        break;
     case mark0:
     case mark1:
     case mark2:
@@ -122,7 +150,10 @@ void CConsole::Destroy()
     Engine.Event.Handler_Detach(eConsole, this);
 }
 
-void CConsole::AddCommand(IConsole_Command* cc) { Commands[cc->Name()] = cc; }
+void CConsole::AddCommand(IConsole_Command* cc)
+{
+    Commands[cc->Name()] = cc;
+}
 void CConsole::RemoveCommand(IConsole_Command* cc)
 {
     const auto it = Commands.find(cc->Name());
@@ -160,10 +191,6 @@ void CConsole::OnFrame()
     {
         bGame = true;
     }
-    if (GEnv.isDedicatedServer)
-    {
-        bGame = false;
-    }
 
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
 
@@ -180,11 +207,12 @@ void CConsole::OnFrame()
     ImGui::SetNextWindowPos(viewport->WorkPos);
     ImGui::SetNextWindowViewport(viewport->ID);
     ImGui::PushStyleColor(ImGuiCol_WindowBg, reinterpret_cast<const ImVec4&>(back_color));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, { padding.x, 0.0f }); // we want to disable padding for window bottom
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {padding.x, 0.0f}); // we want to disable padding for window bottom
 
-    constexpr ImGuiWindowFlags console_window_flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoDocking |
-        ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
-        ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav; //| ImGuiWindowFlags_NoMove;
+    constexpr ImGuiWindowFlags console_window_flags =
+        ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_AlwaysAutoResize |
+        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
+        ImGuiWindowFlags_NoNav; //| ImGuiWindowFlags_NoMove;
 
     if (ImGui::Begin("Console", nullptr, console_window_flags))
     {
@@ -196,7 +224,7 @@ void CConsole::OnFrame()
         static float prev_scroll_max = ImGui::GetScrollMaxY();
 
         // Log subwindow
-        if (ImGui::BeginChild("Log", { 0, -footer_height_to_reserve }))
+        if (ImGui::BeginChild("Log", {0, -footer_height_to_reserve}))
         {
             ImGuiListClipper clipper;
             clipper.Begin(static_cast<int>(amount));
@@ -235,9 +263,7 @@ void CConsole::OnFrame()
             ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_EscapeClearsAll;
 
         constexpr auto callback = [](ImGuiInputTextCallbackData* data)
-        {
-            return static_cast<CConsole*>(data->UserData)->InputCallback(data);
-        };
+        { return static_cast<CConsole*>(data->UserData)->InputCallback(data); };
 
         if (Device.editor().GetState() != xray::editor::ide::visible_state::full)
             ImGui::SetKeyboardFocusHere(0);
@@ -294,7 +320,7 @@ void CConsole::OnFrame()
         ImGui::PushStyleColor(ImGuiCol_Text, (ImVec4&)tips_font_color);
         ImGui::SetNextWindowPos(pos);
         ImGui::SetNextWindowViewport(viewport->ID);
-        ImGui::SetNextWindowSizeConstraints({ 300.f, 50.f }, { 500.f, size.y * 0.9f });
+        ImGui::SetNextWindowSizeConstraints({300.f, 50.f}, {500.f, size.y * 0.9f});
         if (ImGui::Begin("##tooltip", nullptr, tips_window_flags))
         {
             ImDrawList* draw_list = ImGui::GetWindowDrawList();
@@ -331,11 +357,9 @@ void CConsole::OnFrame()
                             const float text_height = ImGui::GetTextLineHeight();
                             const float rect_width = text_size_after.x;
 
-                            draw_list->AddRectFilled(
-                                ImVec2(char_pos.x, char_pos.y),
-                                ImVec2(char_pos.x + rect_width, char_pos.y + text_height),
-                                tips_word_color.get_windows()
-                            );
+                            draw_list->AddRectFilled(ImVec2(char_pos.x, char_pos.y),
+                                                     ImVec2(char_pos.x + rect_width, char_pos.y + text_height),
+                                                     tips_word_color.get_windows());
                         }
                     }
 
@@ -520,7 +544,7 @@ extern CInput* pInput;
 
 void CConsole::Hide()
 {
-    if (!bVisible || (g_pGamePersistent && GEnv.isDedicatedServer))
+    if (!bVisible)
         return;
 
     // if ( g_pGameLevel ||
@@ -549,7 +573,10 @@ void CConsole::SelectCommand()
     reset_selected_tip();
 }
 
-void CConsole::Execute(pcstr cmd) { ExecuteCommand(cmd, false); }
+void CConsole::Execute(pcstr cmd)
+{
+    ExecuteCommand(cmd, false);
+}
 void CConsole::ExecuteScript(pcstr str)
 {
     u32 str_size = xr_strlen(str);

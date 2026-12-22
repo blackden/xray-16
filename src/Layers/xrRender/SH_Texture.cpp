@@ -12,7 +12,10 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-void resptrcode_texture::create(LPCSTR _name) { _set(RImplementation.Resources->_CreateTexture(_name)); }
+void resptrcode_texture::create(LPCSTR _name)
+{
+    _set(RImplementation.Resources->_CreateTexture(_name));
+}
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
@@ -27,7 +30,7 @@ CTexture::CTexture()
     flags.bUser = false;
     flags.seqCycles = FALSE;
     m_material = 1.0f;
-    bind = fastdelegate::FastDelegate2<CBackend&,u32>(this, &CTexture::apply_load);
+    bind = fastdelegate::FastDelegate2<CBackend&, u32>(this, &CTexture::apply_load);
 }
 // XXX: render scripts should call this destructor before resource manager gets destroyed
 CTexture::~CTexture()
@@ -39,7 +42,7 @@ CTexture::~CTexture()
 
 void CTexture::surface_set(ID3DBaseTexture* surf)
 {
-#if 0//def DEBUG
+#if 0  // def DEBUG
     string_path msg_buff;
     xr_sprintf(msg_buff, "* Changing texture surface [%s] current pSurface RefCount =", cName.c_str());
     _SHOW_REF(msg_buff, pSurface);
@@ -63,13 +66,13 @@ ID3DBaseTexture* CTexture::surface_get() const
 void CTexture::PostLoad()
 {
     if (pTheora)
-        bind = fastdelegate::FastDelegate2<CBackend&,u32>(this, &CTexture::apply_theora);
+        bind = fastdelegate::FastDelegate2<CBackend&, u32>(this, &CTexture::apply_theora);
     else if (pAVI)
-        bind = fastdelegate::FastDelegate2<CBackend&,u32>(this, &CTexture::apply_avi);
+        bind = fastdelegate::FastDelegate2<CBackend&, u32>(this, &CTexture::apply_avi);
     else if (!seqDATA.empty())
-        bind = fastdelegate::FastDelegate2<CBackend&,u32>(this, &CTexture::apply_seq);
+        bind = fastdelegate::FastDelegate2<CBackend&, u32>(this, &CTexture::apply_seq);
     else
-        bind = fastdelegate::FastDelegate2<CBackend&,u32>(this, &CTexture::apply_normal);
+        bind = fastdelegate::FastDelegate2<CBackend&, u32>(this, &CTexture::apply_normal);
 }
 
 void CTexture::apply_load(CBackend& cmd_list, u32 dwStage)
@@ -178,122 +181,122 @@ void CTexture::Load()
     }
 
     Preload();
-    if (!GEnv.isDedicatedServer)
+    // Check for OGM
+    string_path fn;
+    if (FS.exist(fn, "$game_textures$", *cName, ".ogm"))
     {
-        // Check for OGM
-        string_path fn;
-        if (FS.exist(fn, "$game_textures$", *cName, ".ogm"))
+        // AVI
+        pTheora = xr_new<CTheoraSurface>();
+        m_play_time = 0xFFFFFFFF;
+
+        if (!pTheora->Load(fn))
         {
-            // AVI
-            pTheora = xr_new<CTheoraSurface>();
-            m_play_time = 0xFFFFFFFF;
-
-            if (!pTheora->Load(fn))
-            {
-                xr_delete(pTheora);
-                FATAL("Can't open video stream");
-            }
-            else
-            {
-                flags.MemoryUsage = pTheora->Width(true) * pTheora->Height(true) * 4;
-                BOOL bstop_at_end = (nullptr != strstr(cName.c_str(), "intro" DELIMITER)) || (nullptr != strstr(cName.c_str(), "outro" DELIMITER));
-                pTheora->Play(!bstop_at_end, Device.dwTimeContinual);
-
-                // Now create texture
-                u32 _w = pTheora->Width(false);
-                u32 _h = pTheora->Height(false);
-
-                const auto hr = HW.pDevice->CreateTexture(_w, _h, 1, 0,
-                    D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, reinterpret_cast<ID3DTexture2D**>(&pSurface), nullptr);
-                const auto hr2 = HW.pDevice->CreateTexture(_w, _h, 1, 0,
-                    D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, reinterpret_cast<ID3DTexture2D**>(&pTempSurface), nullptr);
-
-                if (FAILED(hr) || FAILED(hr2))
-                {
-                    FATAL("Invalid video stream");
-                    xr_delete(pTheora);
-                    _RELEASE(pSurface);
-                    _RELEASE(pTempSurface);
-                }
-            }
-        }
-        else if (FS.exist(fn, "$game_textures$", *cName, ".avi"))
-        {
-            // AVI
-            pAVI = xr_new<CAviPlayerCustom>();
-
-            if (!pAVI->Load(fn))
-            {
-                xr_delete(pAVI);
-                FATAL("Can't open video stream");
-            }
-            else
-            {
-                flags.MemoryUsage = pAVI->m_dwWidth * pAVI->m_dwHeight * 4;
-
-                // Now create texture
-                const auto hr = HW.pDevice->CreateTexture(pAVI->m_dwWidth, pAVI->m_dwHeight, 1, 0,
-                    D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, reinterpret_cast<ID3DTexture2D**>(&pSurface), nullptr);
-                const auto hr2 = HW.pDevice->CreateTexture(pAVI->m_dwWidth, pAVI->m_dwHeight, 1, 0,
-                    D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, reinterpret_cast<ID3DTexture2D**>(&pTempSurface), nullptr);
-
-                if (FAILED(hr) || FAILED(hr2))
-                {
-                    FATAL("Invalid video stream");
-                    xr_delete(pAVI);
-                    _RELEASE(pSurface);
-                    _RELEASE(pTempSurface);
-                }
-            }
-        }
-        else if (FS.exist(fn, "$game_textures$", *cName, ".seq"))
-        {
-            // Sequence
-            string256 buffer;
-            IReader* _fs = FS.r_open(fn);
-
-            flags.seqCycles = FALSE;
-            _fs->r_string(buffer, sizeof(buffer));
-            if (0 == xr_stricmp(buffer, "cycled"))
-            {
-                flags.seqCycles = TRUE;
-                _fs->r_string(buffer, sizeof(buffer));
-            }
-            u32 fps = atoi(buffer);
-            seqMSPF = 1000 / fps;
-
-            while (!_fs->eof())
-            {
-                _fs->r_string(buffer, sizeof(buffer));
-                _Trim(buffer);
-                if (buffer[0])
-                {
-                    // Load another texture
-                    u32 mem = 0;
-                    pSurface = RImplementation.texture_load(buffer, mem);
-                    if (pSurface)
-                    {
-                        // pSurface->SetPriority	(PRIORITY_LOW);
-                        seqDATA.push_back(pSurface);
-                        flags.MemoryUsage += mem;
-                    }
-                }
-            }
-            pSurface = nullptr;
-            FS.r_close(_fs);
+            xr_delete(pTheora);
+            FATAL("Can't open video stream");
         }
         else
         {
-            // Normal texture
-            u32 mem = 0;
-            pSurface = RImplementation.texture_load(*cName, mem);
+            flags.MemoryUsage = pTheora->Width(true) * pTheora->Height(true) * 4;
+            BOOL bstop_at_end = (nullptr != strstr(cName.c_str(), "intro" DELIMITER)) ||
+                                (nullptr != strstr(cName.c_str(), "outro" DELIMITER));
+            pTheora->Play(!bstop_at_end, Device.dwTimeContinual);
 
-            // Calc memory usage and preload into vid-mem
-            if (pSurface)
+            // Now create texture
+            u32 _w = pTheora->Width(false);
+            u32 _h = pTheora->Height(false);
+
+            const auto hr = HW.pDevice->CreateTexture(_w, _h, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT,
+                                                      reinterpret_cast<ID3DTexture2D**>(&pSurface), nullptr);
+            const auto hr2 = HW.pDevice->CreateTexture(_w, _h, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM,
+                                                       reinterpret_cast<ID3DTexture2D**>(&pTempSurface), nullptr);
+
+            if (FAILED(hr) || FAILED(hr2))
             {
-                // pSurface->SetPriority	(PRIORITY_NORMAL);
-                flags.MemoryUsage = mem;
+                FATAL("Invalid video stream");
+                xr_delete(pTheora);
+                _RELEASE(pSurface);
+                _RELEASE(pTempSurface);
             }
+        }
+    }
+    else if (FS.exist(fn, "$game_textures$", *cName, ".avi"))
+    {
+        // AVI
+        pAVI = xr_new<CAviPlayerCustom>();
+
+        if (!pAVI->Load(fn))
+        {
+            xr_delete(pAVI);
+            FATAL("Can't open video stream");
+        }
+        else
+        {
+            flags.MemoryUsage = pAVI->m_dwWidth * pAVI->m_dwHeight * 4;
+
+            // Now create texture
+            const auto hr =
+                HW.pDevice->CreateTexture(pAVI->m_dwWidth, pAVI->m_dwHeight, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT,
+                                          reinterpret_cast<ID3DTexture2D**>(&pSurface), nullptr);
+            const auto hr2 =
+                HW.pDevice->CreateTexture(pAVI->m_dwWidth, pAVI->m_dwHeight, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM,
+                                          reinterpret_cast<ID3DTexture2D**>(&pTempSurface), nullptr);
+
+            if (FAILED(hr) || FAILED(hr2))
+            {
+                FATAL("Invalid video stream");
+                xr_delete(pAVI);
+                _RELEASE(pSurface);
+                _RELEASE(pTempSurface);
+            }
+        }
+    }
+    else if (FS.exist(fn, "$game_textures$", *cName, ".seq"))
+    {
+        // Sequence
+        string256 buffer;
+        IReader* _fs = FS.r_open(fn);
+
+        flags.seqCycles = FALSE;
+        _fs->r_string(buffer, sizeof(buffer));
+        if (0 == xr_stricmp(buffer, "cycled"))
+        {
+            flags.seqCycles = TRUE;
+            _fs->r_string(buffer, sizeof(buffer));
+        }
+        u32 fps = atoi(buffer);
+        seqMSPF = 1000 / fps;
+
+        while (!_fs->eof())
+        {
+            _fs->r_string(buffer, sizeof(buffer));
+            _Trim(buffer);
+            if (buffer[0])
+            {
+                // Load another texture
+                u32 mem = 0;
+                pSurface = RImplementation.texture_load(buffer, mem);
+                if (pSurface)
+                {
+                    // pSurface->SetPriority	(PRIORITY_LOW);
+                    seqDATA.push_back(pSurface);
+                    flags.MemoryUsage += mem;
+                }
+            }
+        }
+        pSurface = nullptr;
+        FS.r_close(_fs);
+    }
+    else
+    {
+        // Normal texture
+        u32 mem = 0;
+        pSurface = RImplementation.texture_load(*cName, mem);
+
+        // Calc memory usage and preload into vid-mem
+        if (pSurface)
+        {
+            // pSurface->SetPriority	(PRIORITY_NORMAL);
+            flags.MemoryUsage = mem;
         }
     }
     PostLoad();
@@ -321,14 +324,13 @@ void CTexture::Unload()
     }
     flags.MemoryUsage = 0;
 
-
     _RELEASE(pSurface);
     _RELEASE(pTempSurface);
 
     xr_delete(pAVI);
     xr_delete(pTheora);
 
-    bind = fastdelegate::FastDelegate2<CBackend&,u32>(this, &CTexture::apply_load);
+    bind = fastdelegate::FastDelegate2<CBackend&, u32>(this, &CTexture::apply_load);
 }
 
 void CTexture::desc_update()

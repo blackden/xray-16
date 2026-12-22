@@ -41,18 +41,15 @@ void CAI_Space::init()
 
     R_ASSERT(!m_inited);
 
-    if (!GEnv.isDedicatedServer)
-    {
-        AISpaceBase::Initialize();
+    AISpaceBase::Initialize();
 
-        m_ef_storage = xr_make_unique<CEF_Storage>();
-        m_cover_manager = xr_make_unique<CCoverManager>();
-        m_moving_objects = xr_make_unique<::moving_objects>();
+    m_ef_storage = xr_make_unique<CEF_Storage>();
+    m_cover_manager = xr_make_unique<CCoverManager>();
+    m_moving_objects = xr_make_unique<::moving_objects>();
 
-        VERIFY(!GEnv.ScriptEngine);
-        GEnv.ScriptEngine = xr_new<CScriptEngine>(false, true);
-        RestartScriptEngine();
-    }
+    VERIFY(!GEnv.ScriptEngine);
+    GEnv.ScriptEngine = xr_new<CScriptEngine>(false, true);
+    RestartScriptEngine();
 
     m_inited = true;
 }
@@ -197,9 +194,6 @@ void CAI_Space::load(LPCSTR level_name)
 
 void CAI_Space::unload(bool reload)
 {
-    if (GEnv.isDedicatedServer)
-        return;
-
     ZoneScoped;
 
     GEnv.ScriptEngine->unload();

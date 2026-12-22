@@ -8,7 +8,6 @@
 #include "xrServer_Objects_ALife_All.h"
 #include "Level.h"
 #include "game_cl_base.h"
-#include "game_sv_mp.h"
 #include "game_cl_base_weapon_usage_statistic.h"
 #include "ai_space.h"
 #include "xrEngine/IGame_Persistent.h"
@@ -18,9 +17,6 @@
 #include "xrEngine/PerformanceAlert.hpp"
 #include "xrEngine/XR_IOConsole.h"
 #include "ui/UIInventoryUtilities.h"
-#include "file_transfer.h"
-#include "screenshot_server.h"
-#include "xrServer_info.h"
 #include "xrNetServer/NET_Messages.h"
 #include <functional>
 
@@ -41,13 +37,13 @@ void xrClientData::Clear()
     m_admin_rights.m_has_admin_rights = FALSE;
 };
 
-xrClientData::~xrClientData() { xr_delete(ps); }
-xrServer::xrServer() : IPureServer(Device.GetTimerGlobal(), GEnv.isDedicatedServer)
+xrClientData::~xrClientData()
 {
-    m_file_transfers = NULL;
+    xr_delete(ps);
+}
+xrServer::xrServer() : IPureServer(Device.GetTimerGlobal(), false)
+{
     m_aDelayedPackets.clear();
-    m_server_logo = NULL;
-    m_server_rules = NULL;
     m_last_updates_size = 0;
     m_last_update_time = 0;
 }
@@ -66,9 +62,6 @@ xrServer::~xrServer()
     }
     m_aDelayedPackets.clear();
     entities.clear();
-    delete_data(m_info_uploaders);
-    xr_delete(m_server_logo);
-    xr_delete(m_server_rules);
 }
 
 //--------------------------------------------------------------------
@@ -78,7 +71,7 @@ CSE_Abstract* xrServer::ID_to_entity(u16 ID)
     // XXX: research this situation. Do we need this?
     // game->entity_from_eid() calls this function anyway
 
-    #pragma todo("??? to all : ID_to_entity - must be replaced to 'game->entity_from_eid()'")
+#pragma todo("??? to all : ID_to_entity - must be replaced to 'game->entity_from_eid()'")
 
     if (0xffff == ID)
         return 0;
@@ -90,7 +83,10 @@ CSE_Abstract* xrServer::ID_to_entity(u16 ID)
 }
 
 //--------------------------------------------------------------------
-IClient* xrServer::client_Create() { return xr_new<xrClientData>(); }
+IClient* xrServer::client_Create()
+{
+    return xr_new<xrClientData>();
+}
 void xrServer::client_Replicate() {}
 IClient* xrServer::client_Find_Get(ClientID ID)
 {
@@ -126,7 +122,8 @@ void xrServer::client_Destroy(IClient* C)
     // Delete assosiated entity
     // xrClientData*	D = (xrClientData*)C;
     // CSE_Abstract* E = D->owner;
-    IClient* alife_client = net_players.FindAndEraseClient(std::bind(std::equal_to<IClient*>(), C, std::placeholders::_1));
+    IClient* alife_client =
+        net_players.FindAndEraseClient(std::bind(std::equal_to<IClient*>(), C, std::placeholders::_1));
     // VERIFY(alife_client);
     if (alife_client)
     {
@@ -257,7 +254,7 @@ void xrServer::SendGameUpdateTo(IClient* client)
 #ifdef DEBUG
         && !g_sv_SendUpdate
 #endif
-        )
+    )
     {
         return;
     }
@@ -358,15 +355,13 @@ void xrServer::SendUpdatesToAll()
         VERIFY(verify_entities());
         m_last_update_time = Device.dwTimeGlobal;
     }
-    if (m_file_transfers)
-    {
-        m_file_transfers->update_transfer();
-        m_file_transfers->stop_obsolete_receivers();
-    }
 }
 
 xr_vector<shared_str> _tmp_log;
-void console_log_cb(void* context, const char* text) { _tmp_log.push_back(text); }
+void console_log_cb(void* context, const char* text)
+{
+    _tmp_log.push_back(text);
+}
 u32 xrServer::OnDelayedMessage(NET_Packet& P, ClientID sender) // Non-Zero means broadcasting with "flags" as returned
 {
     u16 type;
@@ -419,9 +414,6 @@ u32 xrServer::OnDelayedMessage(NET_Packet& P, ClientID sender) // Non-Zero means
             P_answ.w_stringZ("you dont have admin rights");
             SendTo(sender, P_answ, net_flags(TRUE, TRUE));
         }
-    }
-    break;
-    case M_FILE_TRANSFER: { m_file_transfers->on_message(&P, sender);
     }
     break;
     }
@@ -573,7 +565,9 @@ u32 xrServer::OnMessage(NET_Packet& P, ClientID sender) // Non-Zero means broadc
         VERIFY(verify_entities());
     }
     break;
-    case M_CLIENT_REQUEST_CONNECTION_DATA: { AddDelayedPacket(P, sender);
+    case M_CLIENT_REQUEST_CONNECTION_DATA:
+    {
+        AddDelayedPacket(P, sender);
     }
     break;
     case M_CHAT_MESSAGE:
@@ -601,40 +595,23 @@ u32 xrServer::OnMessage(NET_Packet& P, ClientID sender) // Non-Zero means broadc
         SendBroadcast(CID, P, net_flags(TRUE, TRUE));
     }
     break;
-    case M_CL_AUTH: { game->AddDelayedEvent(P, GAME_EVENT_PLAYER_AUTH, 0, sender);
+    case M_CL_AUTH:
+    {
+        game->AddDelayedEvent(P, GAME_EVENT_PLAYER_AUTH, 0, sender);
     }
     break;
-    case M_CREATE_PLAYER_STATE: { game->AddDelayedEvent(P, GAME_EVENT_CREATE_PLAYER_STATE, 0, sender);
+    case M_CREATE_PLAYER_STATE:
+    {
+        game->AddDelayedEvent(P, GAME_EVENT_CREATE_PLAYER_STATE, 0, sender);
     }
     break;
-    case M_STATISTIC_UPDATE: { SendBroadcast(BroadcastCID, P, net_flags(TRUE, TRUE));
+    case M_STATISTIC_UPDATE:
+    {
+        SendBroadcast(BroadcastCID, P, net_flags(TRUE, TRUE));
     }
     break;
     case M_STATISTIC_UPDATE_RESPOND:
-    {
-        // client method for collecting statistics are called from two places : 1 - this, 2 -
-        // game_sv_mp::WritePlayerStats
-        if (GameID() != eGameIDSingle)
-        {
-            game_sv_mp* my_game = static_cast<game_sv_mp*>(game);
-            if (CL)
-            {
-                my_game->m_async_stats.set_responded(CL->ID);
-                if (static_cast<IClient*>(CL) != GetServerClient())
-                {
-                    game_PlayerState* tmp_ps = CL->ps;
-                    u32 tmp_pid = tmp_ps != NULL ? tmp_ps->m_account.profile_id() : 0;
-                    Game().m_WeaponUsageStatistic->OnUpdateRespond(&P, CL->m_cdkey_digest, tmp_pid);
-                }
-            }
-            else
-            {
-                Msg("! ERROR: SV: update respond received from unknown sender");
-            }
-        }
-        // if (SV_Client) SendTo	(SV_Client->ID, P, net_flags(TRUE, TRUE));
-    }
-    break;
+        break; // multiplayer statistics are gone
     case M_PLAYER_FIRE:
     {
         if (game)
@@ -681,19 +658,23 @@ u32 xrServer::OnMessage(NET_Packet& P, ClientID sender) // Non-Zero means broadc
     }
     break;
 
-    case M_REMOTE_CONTROL_CMD: { AddDelayedPacket(P, sender);
+    case M_REMOTE_CONTROL_CMD:
+    {
+        AddDelayedPacket(P, sender);
     }
     break;
-    case M_BATTLEYE: {
+    case M_BATTLEYE:
+    {
     }
     break;
-    case M_FILE_TRANSFER: { AddDelayedPacket(P, sender);
+    case M_SECURE_KEY_SYNC:
+    {
+        PerformSecretKeysSyncAck(CL, P);
     }
     break;
-    case M_SECURE_KEY_SYNC: { PerformSecretKeysSyncAck(CL, P);
-    }
-    break;
-    case M_SECURE_MESSAGE: { OnSecureMessage(P, CL);
+    case M_SECURE_MESSAGE:
+    {
+        OnSecureMessage(P, CL);
     }
     break;
     }
@@ -783,7 +764,10 @@ void xrServer::SendBroadcast(ClientID exclude, NET_Packet& P, u32 dwFlags)
     net_players.ForFoundClientsDo(ClientExcluderPredicate(exclude), temp_functor);
 }
 //--------------------------------------------------------------------
-CSE_Abstract* xrServer::entity_Create(pcstr name) { return F_entity_Create(name); }
+CSE_Abstract* xrServer::entity_Create(pcstr name)
+{
+    return F_entity_Create(name);
+}
 void xrServer::entity_Destroy(CSE_Abstract*& P)
 {
 #ifdef DEBUG
@@ -916,7 +900,7 @@ bool xrServer::verify_entities() const
         VERIFY2((*I).first != 0xffff, "SERVER : Invalid entity id as a map key - 0xffff");
         VERIFY2((*I).second, "SERVER : Null entity object in the map");
         VERIFY3((*I).first == (*I).second->ID,
-            "SERVER : ID mismatch - map key doesn't correspond to the real entity ID", (*I).second->name_replace());
+                "SERVER : ID mismatch - map key doesn't correspond to the real entity ID", (*I).second->name_replace());
         verify_entity((*I).second);
     }
     return (true);
@@ -929,12 +913,13 @@ void xrServer::verify_entity(const CSE_Abstract* entity) const
     {
         xrS_entities::const_iterator J = entities.find(entity->ID_Parent);
         VERIFY2(J != entities.end(),
-            make_string("SERVER : Cannot find parent in the map [%s][%s]", entity->name_replace(), entity->name())
-                .c_str());
+                make_string("SERVER : Cannot find parent in the map [%s][%s]", entity->name_replace(), entity->name())
+                    .c_str());
         VERIFY3((*J).second, "SERVER : Null entity object in the map", entity->name_replace());
         VERIFY3((*J).first == (*J).second->ID,
-            "SERVER : ID mismatch - map key doesn't correspond to the real entity ID", (*J).second->name_replace());
-        VERIFY3(std::find((*J).second->children.begin(), (*J).second->children.end(), entity->ID) !=
+                "SERVER : ID mismatch - map key doesn't correspond to the real entity ID", (*J).second->name_replace());
+        VERIFY3(
+            std::find((*J).second->children.begin(), (*J).second->children.end(), entity->ID) !=
                 (*J).second->children.end(),
             "SERVER : Parent/Children relationship mismatch - Object has parent, but corresponding parent doesn't have "
             "children",
@@ -950,8 +935,9 @@ void xrServer::verify_entity(const CSE_Abstract* entity) const
         VERIFY3(J != entities.end(), "SERVER : Cannot find children in the map", entity->name_replace());
         VERIFY3((*J).second, "SERVER : Null entity object in the map", entity->name_replace());
         VERIFY3((*J).first == (*J).second->ID,
-            "SERVER : ID mismatch - map key doesn't correspond to the real entity ID", (*J).second->name_replace());
-        VERIFY3((*J).second->ID_Parent == entity->ID,
+                "SERVER : ID mismatch - map key doesn't correspond to the real entity ID", (*J).second->name_replace());
+        VERIFY3(
+            (*J).second->ID_Parent == entity->ID,
             "SERVER : Parent/Children relationship mismatch - Object has children, but children doesn't have parent",
             (*J).second->name_replace());
     }
@@ -970,7 +956,10 @@ void xrServer::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     stats.FrameStart();
 }
 
-shared_str xrServer::level_name(const shared_str& server_options) const { return (game->level_name(server_options)); }
+shared_str xrServer::level_name(const shared_str& server_options) const
+{
+    return (game->level_name(server_options));
+}
 shared_str xrServer::level_version(const shared_str& server_options) const
 {
     return (game_sv_GameState::parse_level_version(server_options));
@@ -1158,59 +1147,6 @@ void xrServer::KickCheaters()
         Level().Server->SendBroadcast(tmp_client_id, P);
     }
     m_cheaters.clear();
-}
-
-void xrServer::MakeScreenshot(ClientID const& admin_id, ClientID const& cheater_id)
-{
-    Log("~ Server screenshot request is not supported.");
-    return;
-    if ((cheater_id == SV_Client->ID) && GEnv.isDedicatedServer)
-    {
-        return;
-    }
-    for (const auto& screenshot_proxy : m_screenshot_proxies)
-    {
-        if (!screenshot_proxy->is_active())
-        {
-            screenshot_proxy->make_screenshot(admin_id, cheater_id);
-            Msg("* admin [%d] is making screeshot of client [%d]", admin_id.value(), cheater_id.value());
-            return;
-        }
-    }
-    Msg("! ERROR: SV: not enough file transfer proxies for downloading screenshot, please try later ...");
-}
-void xrServer::MakeConfigDump(ClientID const& admin_id, ClientID const& cheater_id)
-{
-    if ((cheater_id == SV_Client->ID) && GEnv.isDedicatedServer)
-    {
-        return;
-    }
-    for (const auto& screenshot_proxy : m_screenshot_proxies)
-    {
-        if (!screenshot_proxy->is_active())
-        {
-            screenshot_proxy->make_config_dump(admin_id, cheater_id);
-            Msg("* admin [%d] is making config dump of client [%d]", admin_id.value(), cheater_id.value());
-            return;
-        }
-    }
-    Msg("! ERROR: SV: not enough file transfer proxies for downloading file, please try later ...");
-}
-
-void xrServer::initialize_screenshot_proxies()
-{
-    for (auto& screenshot_proxy : m_screenshot_proxies)
-    {
-        screenshot_proxy = xr_new<clientdata_proxy>(m_file_transfers);
-    }
-}
-
-void xrServer::deinitialize_screenshot_proxies()
-{
-    for (auto& screenshot_proxy : m_screenshot_proxies)
-    {
-        xr_delete(screenshot_proxy);
-    }
 }
 
 struct PlayerInfoWriter

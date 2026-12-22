@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "root_src_include_targets": 17,
+  "root_src_include_targets": 16,
   "forbidden_layer_includes": 224,
-  "global_singleton_refs_l0_l3": 1425,
-  "legacy_platform_macros": 469
+  "global_singleton_refs_l0_l3": 1379,
+  "legacy_platform_macros": 466
 }

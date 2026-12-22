@@ -36,14 +36,7 @@ game_PlayerState::game_PlayerState(NET_Packet* account_info)
     }
     else
     {
-        if (GEnv.isDedicatedServer)
-        {
-            setFlag(GAME_PLAYER_FLAG_SKIP);
-        }
-        else
-        {
-            m_account.load_account();
-        }
+        m_account.load_account();
     }
 }
 
@@ -80,9 +73,18 @@ game_PlayerState::~game_PlayerState()
     pSpawnPointsList.clear();
 };
 
-bool game_PlayerState::testFlag(u16 f) const { return !!(flags__ & f); }
-void game_PlayerState::setFlag(u16 f) { flags__ |= f; }
-void game_PlayerState::resetFlag(u16 f) { flags__ &= ~(f); }
+bool game_PlayerState::testFlag(u16 f) const
+{
+    return !!(flags__ & f);
+}
+void game_PlayerState::setFlag(u16 f)
+{
+    flags__ |= f;
+}
+void game_PlayerState::resetFlag(u16 f)
+{
+    flags__ &= ~(f);
+}
 void game_PlayerState::net_Export(NET_Packet& P, BOOL Full)
 {
     P.w_u8(Full ? 1 : 0);
@@ -149,14 +151,14 @@ void game_PlayerState::skip_Import(NET_Packet& P)
     P.r_s16(); //	m_iDeaths		);
 
     P.r_s32(); //	money_for_round	);
-    P.r_u8(); //	rank		);
-    P.r_u8(); //	af_count	);
+    P.r_u8();  //	rank		);
+    P.r_u8();  //	af_count	);
     P.r_u16(); //	flags__	);
     P.r_u16(); //	ping	);
 
     P.r_u16(); //	GameID	);
-    P.r_s8(); //	skin	);
-    P.r_u8(); //	m_bCurrentVoteAgreed	);
+    P.r_s8();  //	skin	);
+    P.r_u8();  //	m_bCurrentVoteAgreed	);
 
     P.r_u32(); // DeathTime
     if (bFullUpdate)
@@ -200,41 +202,26 @@ game_GameState::game_GameState()
 
 CLASS_ID game_GameState::getCLASS_ID(LPCSTR game_type_name, bool isServer)
 {
-    /*	if (!GEnv.isDedicatedServer)
-        {
-            string_path		S;
-            FS.update_path	(S,"$game_config$","script.ltx");
-            CInifile		*l_tpIniFile = xr_new<CInifile>(S);
-            R_ASSERT		(l_tpIniFile);
-
-            string256				I;
-            xr_strcpy(I,l_tpIniFile->r_string("common","game_type_clsid_factory"));
-
-            luabind::functor<LPCSTR>	result;
-            R_ASSERT					(GEnv.ScriptEngine->functor(I,result));
-            shared_str clsid = result		(game_type_name, isServer);
-
-            xr_delete			(l_tpIniFile);
-            if(clsid.size()==0)
-                xrDebug::Fatal		(DEBUG_INFO,"Unknown game type: %s",game_type_name);
-
-            return				(TEXT2CLSID(*clsid));
-        }*/
-
     EGameIDs gameID = ParseStringToGameType(game_type_name);
     switch (gameID)
     {
-    case eGameIDSingle: return isServer ? xray::make_clsid("SV_SINGL") : xray::make_clsid("CL_SINGL");
+    case eGameIDSingle:
+        return isServer ? xray::make_clsid("SV_SINGL") : xray::make_clsid("CL_SINGL");
 
-    case eGameIDDeathmatch: return isServer ? xray::make_clsid("SV_DM   ") : xray::make_clsid("CL_DM   ");
+    case eGameIDDeathmatch:
+        return isServer ? xray::make_clsid("SV_DM   ") : xray::make_clsid("CL_DM   ");
 
-    case eGameIDTeamDeathmatch: return isServer ? xray::make_clsid("SV_TDM  ") : xray::make_clsid("CL_TDM  ");
+    case eGameIDTeamDeathmatch:
+        return isServer ? xray::make_clsid("SV_TDM  ") : xray::make_clsid("CL_TDM  ");
 
-    case eGameIDArtefactHunt: return isServer ? xray::make_clsid("SV_AHUNT") : xray::make_clsid("CL_AHUNT");
+    case eGameIDArtefactHunt:
+        return isServer ? xray::make_clsid("SV_AHUNT") : xray::make_clsid("CL_AHUNT");
 
-    case eGameIDCaptureTheArtefact: return isServer ? xray::make_clsid("SV_CTA  ") : xray::make_clsid("CL_CTA  ");
+    case eGameIDCaptureTheArtefact:
+        return isServer ? xray::make_clsid("SV_CTA  ") : xray::make_clsid("CL_CTA  ");
 
-    default: return (xray::make_clsid("        "));
+    default:
+        return (xray::make_clsid("        "));
     }
 }
 
@@ -246,14 +233,20 @@ void game_GameState::switch_Phase(u32 new_phase)
     m_start_time = Level().timeServer();
 }
 
-ALife::_TIME_ID game_GameState::GetStartGameTime() { return (m_qwStartGameTime); }
+ALife::_TIME_ID game_GameState::GetStartGameTime()
+{
+    return (m_qwStartGameTime);
+}
 ALife::_TIME_ID game_GameState::GetGameTime()
 {
     return (m_qwStartGameTime +
-        ALife::_TIME_ID(m_fTimeFactor * float(Level().timeServer_Async() - m_qwStartProcessorTime)));
+            ALife::_TIME_ID(m_fTimeFactor * float(Level().timeServer_Async() - m_qwStartProcessorTime)));
 }
 
-float game_GameState::GetGameTimeFactor() { return (m_fTimeFactor); }
+float game_GameState::GetGameTimeFactor()
+{
+    return (m_fTimeFactor);
+}
 void game_GameState::SetGameTimeFactor(const float fTimeFactor)
 {
     m_qwStartGameTime = GetGameTime();
@@ -271,10 +264,13 @@ void game_GameState::SetGameTimeFactor(ALife::_TIME_ID GameTime, const float fTi
 ALife::_TIME_ID game_GameState::GetEnvironmentGameTime()
 {
     return (m_qwEStartGameTime +
-        ALife::_TIME_ID(m_fETimeFactor * float(Level().timeServer_Async() - m_qwEStartProcessorTime)));
+            ALife::_TIME_ID(m_fETimeFactor * float(Level().timeServer_Async() - m_qwEStartProcessorTime)));
 }
 
-float game_GameState::GetEnvironmentGameTimeFactor() { return (m_fETimeFactor); }
+float game_GameState::GetEnvironmentGameTimeFactor()
+{
+    return (m_fETimeFactor);
+}
 void game_GameState::SetEnvironmentGameTimeFactor(const float fTimeFactor)
 {
     m_qwEStartGameTime = GetEnvironmentGameTime();

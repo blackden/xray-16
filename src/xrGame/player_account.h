@@ -1,8 +1,6 @@
 #ifndef PLAYER_ACCOUNT_H
 #define PLAYER_ACCOUNT_H
 
-#include "profile_data_types.h"
-
 class player_account
 {
 public:
@@ -27,4 +25,4 @@ protected:
     bool m_online_account;
 }; // class player_account
 
-#endif //#ifndef PLAYER_ACCOUNT_H
+#endif // #ifndef PLAYER_ACCOUNT_H

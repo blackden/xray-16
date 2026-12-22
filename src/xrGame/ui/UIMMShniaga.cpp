@@ -11,9 +11,7 @@
 #include <math.h>
 #include "Actor.h"
 #include "saved_game_wrapper.h"
-#include "login_manager.h"
 #include "MainMenu.h"
-#include "xrGameSpy/GameSpy_Full.h"
 #include "UIHelper.h"
 
 extern string_path g_last_saved_game;
@@ -192,9 +190,15 @@ void CUIMMShniaga::SetPage(enum_page_id page_id, LPCSTR xml_file, LPCSTR xml_pat
     xr_vector<CUIStatic*>* lst = nullptr;
     switch (page_id)
     {
-    case epi_main:             lst = &m_buttons;             break;
-    case epi_new_game:         lst = &m_buttons_new;         break;
-    case epi_new_network_game: lst = &m_buttons_new_network; break;
+    case epi_main:
+        lst = &m_buttons;
+        break;
+    case epi_new_game:
+        lst = &m_buttons_new;
+        break;
+    case epi_new_network_game:
+        lst = &m_buttons_new_network;
+        break;
     }
     delete_data(*lst);
 
@@ -281,7 +285,9 @@ void CUIMMShniaga::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
     {
         switch (msg)
         {
-        case WINDOW_FOCUS_RECEIVED: SelectBtn(pWnd); break;
+        case WINDOW_FOCUS_RECEIVED:
+            SelectBtn(pWnd);
+            break;
         }
     }
 }
@@ -334,7 +340,10 @@ void CUIMMShniaga::SelectBtn(CUIWindow* btn)
     }
 }
 
-void CUIMMShniaga::Draw() { CUIWindow::Draw(); }
+void CUIMMShniaga::Draw()
+{
+    CUIWindow::Draw();
+}
 void CUIMMShniaga::Update()
 {
     if (m_start_time > Device.dwTimeContinual - m_run_time)
@@ -566,6 +575,8 @@ void CUIMMShniaga::ProcessEvent(EVENT ev)
             m_flags.set(fl_MovingStoped, TRUE);
         }
         break;
-    case E_Update: m_sound->music_Update(); break;
+    case E_Update:
+        m_sound->music_Update();
+        break;
     }
 }

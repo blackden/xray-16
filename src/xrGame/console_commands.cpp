@@ -45,8 +45,6 @@
 #include "character_hit_animations_params.h"
 #include "inventory_upgrade_manager.h"
 
-#include "xrGameSpy/GameSpy_Full.h"
-
 #include "ai_debug_variables.h"
 #include "xrPhysics/console_vars.h"
 #include "GametaskManager.h"
@@ -105,7 +103,7 @@ int g_keypress_on_start = 1;
 
 ENGINE_API extern float g_console_sensitive;
 
-//Alundaio
+// Alundaio
 extern BOOL g_ai_die_in_anomaly;
 int g_inv_highlight_equipped = 0;
 //-Alundaio
@@ -114,13 +112,12 @@ int g_first_person_death = 0;
 int g_normalize_mouse_sens = 0;
 int g_normalize_upgrade_mouse_sens = 0;
 
-void register_mp_console_commands();
 //-----------------------------------------------------------
 
 BOOL g_bCheckTime = FALSE;
 int net_cl_inputupdaterate = 50;
 Flags32 g_mt_config = {mtLevelPath | mtDetailPath | mtObjectHandler | mtSoundPlayer | mtAiVision | mtBullets |
-    mtLUA_GC | mtLevelSounds | mtALife | mtMap};
+                       mtLUA_GC | mtLevelSounds | mtALife | mtMap};
 #ifdef DEBUG
 Flags32 dbg_net_Draw_Flags{};
 #endif
@@ -150,14 +147,8 @@ enum E_COMMON_FLAGS
     flAiUseTorchDynamicLights = 1
 };
 
-const xr_token lua_gc_method_token[] =
-{
-    { "gc_disable", 0 },
-    { "gc_step", 1 },
-    { "gc_timeout", 2 },
-    { "gc_full", 3 },
-    { nullptr, -1 }
-};
+const xr_token lua_gc_method_token[] = {
+    {"gc_disable", 0}, {"gc_step", 1}, {"gc_timeout", 2}, {"gc_full", 3}, {nullptr, -1}};
 
 CUIOptConCom g_OptConCom;
 
@@ -194,19 +185,19 @@ public:
 class CCC_GameDifficulty : public CCC_Token
 {
 public:
-    CCC_GameDifficulty(LPCSTR N) : CCC_Token(N, (u32*)&g_SingleGameDifficulty, difficulty_type_token){};
+    CCC_GameDifficulty(LPCSTR N) : CCC_Token(N, (u32*)&g_SingleGameDifficulty, difficulty_type_token) {};
     virtual void Execute(LPCSTR args)
     {
         CCC_Token::Execute(args);
         if (g_pGameLevel && Level().game)
         {
-            //#ifndef	DEBUG
+            // #ifndef	DEBUG
             if (GameID() != eGameIDSingle)
             {
                 Msg("For this game type difficulty level is disabled.");
                 return;
             };
-            //#endif
+            // #endif
 
             game_cl_Single* game = smart_cast<game_cl_Single*>(Level().game);
             VERIFY(game);
@@ -245,7 +236,7 @@ public:
     const xr_token* GetToken() noexcept override
     {
         tokens = StringTable().GetLanguagesToken();
-        if(!tokens) // Prevent failure without usage Nifty counters
+        if (!tokens) // Prevent failure without usage Nifty counters
         {
             Msg("GetToken: token missing");
             StringTable().Destroy();
@@ -261,7 +252,7 @@ public:
 class CCC_ALifePath : public IConsole_Command
 {
 public:
-    CCC_ALifePath(LPCSTR N) : IConsole_Command(N){};
+    CCC_ALifePath(LPCSTR N) : IConsole_Command(N) {};
     virtual void Execute(LPCSTR args)
     {
         if (!ai().get_level_graph())
@@ -294,7 +285,7 @@ public:
 class CCC_ALifeTimeFactor : public IConsole_Command
 {
 public:
-    CCC_ALifeTimeFactor(LPCSTR N) : IConsole_Command(N){};
+    CCC_ALifeTimeFactor(LPCSTR N) : IConsole_Command(N) {};
     virtual void Execute(LPCSTR args)
     {
         float id1 = 0.0f;
@@ -310,7 +301,7 @@ public:
         }
     }
 
-    virtual void Save(IWriter* F){};
+    virtual void Save(IWriter* F) {};
     void GetStatus(TStatus& S) override
     {
         if (!g_pGameLevel)
@@ -344,7 +335,7 @@ public:
 class CCC_ALifeSwitchDistance : public IConsole_Command
 {
 public:
-    CCC_ALifeSwitchDistance(LPCSTR N) : IConsole_Command(N){};
+    CCC_ALifeSwitchDistance(LPCSTR N) : IConsole_Command(N) {};
     virtual void Execute(LPCSTR args)
     {
         if ((GameID() == eGameIDSingle) && ai().get_alife())
@@ -369,7 +360,7 @@ public:
 class CCC_ALifeProcessTime : public IConsole_Command
 {
 public:
-    CCC_ALifeProcessTime(LPCSTR N) : IConsole_Command(N){};
+    CCC_ALifeProcessTime(LPCSTR N) : IConsole_Command(N) {};
     virtual void Execute(LPCSTR args)
     {
         if ((GameID() == eGameIDSingle) && ai().get_alife())
@@ -391,7 +382,7 @@ public:
 class CCC_ALifeObjectsPerUpdate : public IConsole_Command
 {
 public:
-    CCC_ALifeObjectsPerUpdate(LPCSTR N) : IConsole_Command(N){};
+    CCC_ALifeObjectsPerUpdate(LPCSTR N) : IConsole_Command(N) {};
     virtual void Execute(LPCSTR args)
     {
         if ((GameID() == eGameIDSingle) && ai().get_alife())
@@ -410,7 +401,7 @@ public:
 class CCC_ALifeSwitchFactor : public IConsole_Command
 {
 public:
-    CCC_ALifeSwitchFactor(LPCSTR N) : IConsole_Command(N){};
+    CCC_ALifeSwitchFactor(LPCSTR N) : IConsole_Command(N) {};
     virtual void Execute(LPCSTR args)
     {
         if ((GameID() == eGameIDSingle) && ai().get_alife())
@@ -461,7 +452,7 @@ class CCC_DemoRecordSetPos : public CCC_Vector3
 
 public:
     CCC_DemoRecordSetPos(LPCSTR N)
-        : CCC_Vector3(N, &p, Fvector().set(-FLT_MAX, -FLT_MAX, -FLT_MAX), Fvector().set(FLT_MAX, FLT_MAX, FLT_MAX)){};
+        : CCC_Vector3(N, &p, Fvector().set(-FLT_MAX, -FLT_MAX, -FLT_MAX), Fvector().set(FLT_MAX, FLT_MAX, FLT_MAX)) {};
     virtual void Execute(LPCSTR args)
     {
 #ifndef DEBUG
@@ -540,10 +531,7 @@ public:
         Level().g_cl_Spawn(args, 0xff, M_SPAWN_OBJECT_LOCAL, pos);
     }
 
-    void Info(TInfo& I) override
-    {
-        xr_strcpy(I, "valid name of an entity or item that can be spawned");
-    }
+    void Info(TInfo& I) override { xr_strcpy(I, "valid name of an entity or item that can be spawned"); }
 };
 
 class CCC_SpawnToInventory : public IConsole_Command
@@ -571,10 +559,7 @@ public:
         Level().spawn_item(args, Actor()->Position(), false, Actor()->ID());
     }
 
-    void Info(TInfo& I) override
-    {
-        xr_strcpy(I, "valid name of an item that can be spawned");
-    }
+    void Info(TInfo& I) override { xr_strcpy(I, "valid name of an item that can be spawned"); }
 };
 // helper functions --------------------------------------------
 
@@ -881,7 +866,7 @@ public:
 class CCC_FloatBlock : public CCC_Float
 {
 public:
-    CCC_FloatBlock(LPCSTR N, float* V, float _min = 0, float _max = 1) : CCC_Float(N, V, _min, _max){};
+    CCC_FloatBlock(LPCSTR N, float* V, float _min = 0, float _max = 1) : CCC_Float(N, V, _min, _max) {};
 
     virtual void Execute(LPCSTR args)
     {
@@ -905,7 +890,7 @@ protected:
 
 public:
     CCC_Net_CL_InputUpdateRate(LPCSTR N, int* V, int _min = 0, int _max = 999)
-        : CCC_Integer(N, V, _min, _max), value_blin(V){};
+        : CCC_Integer(N, V, _min, _max), value_blin(V) {};
 
     virtual void Execute(LPCSTR args)
     {
@@ -1076,10 +1061,7 @@ class CCC_DebugFonts : public IConsole_Command
 public:
     CCC_DebugFonts(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
 
-    ~CCC_DebugFonts()
-    {
-        xr_free(m_ui);
-    }
+    ~CCC_DebugFonts() { xr_free(m_ui); }
 
     virtual void Execute(LPCSTR args)
     {
@@ -1096,7 +1078,7 @@ private:
 class CCC_DebugNode : public IConsole_Command
 {
 public:
-    CCC_DebugNode(LPCSTR N) : IConsole_Command(N){};
+    CCC_DebugNode(LPCSTR N) : IConsole_Command(N) {};
 
     virtual void Execute(LPCSTR args)
     {
@@ -1128,7 +1110,7 @@ public:
 class CCC_ShowMonsterInfo : public IConsole_Command
 {
 public:
-    CCC_ShowMonsterInfo(LPCSTR N) : IConsole_Command(N){};
+    CCC_ShowMonsterInfo(LPCSTR N) : IConsole_Command(N) {};
 
     virtual void Execute(LPCSTR args)
     {
@@ -1155,7 +1137,7 @@ extern string64 s_dbg_trace_obj_name;
 class CCC_DbgPhTrackObj : public CCC_String
 {
 public:
-    CCC_DbgPhTrackObj(LPCSTR N) : CCC_String(N, s_dbg_trace_obj_name, sizeof(s_dbg_trace_obj_name)){};
+    CCC_DbgPhTrackObj(LPCSTR N) : CCC_String(N, s_dbg_trace_obj_name, sizeof(s_dbg_trace_obj_name)) {};
     virtual void Execute(LPCSTR args)
     {
         CCC_String::Execute(args);
@@ -1184,7 +1166,7 @@ public:
 class CCC_PHIterations : public CCC_Integer
 {
 public:
-    CCC_PHIterations(LPCSTR N) : CCC_Integer(N, &phIterations, 15, 50){};
+    CCC_PHIterations(LPCSTR N) : CCC_Integer(N, &phIterations, 15, 50) {};
     virtual void Execute(LPCSTR args)
     {
         CCC_Integer::Execute(args);
@@ -1198,7 +1180,7 @@ public:
 class CCC_PHGravity : public IConsole_Command
 {
 public:
-    CCC_PHGravity(LPCSTR N) : IConsole_Command(N){};
+    CCC_PHGravity(LPCSTR N) : IConsole_Command(N) {};
     virtual void Execute(LPCSTR args)
     {
         if (!physics_world())
@@ -1237,7 +1219,7 @@ class CCC_PHFps : public CCC_Float
     float m_dummy = 1.f / ph_console::ph_step_time;
 
 public:
-    CCC_PHFps(pcstr name) : CCC_Float(name, &m_dummy, MIN_FPS, MAX_FPS) { }
+    CCC_PHFps(pcstr name) : CCC_Float(name, &m_dummy, MIN_FPS, MAX_FPS) {}
 
     void Execute(pcstr args) override
     {
@@ -1310,7 +1292,7 @@ struct CCC_ToggleNoClip : public IConsole_Command
 #include "xrAICore/Navigation/game_graph.h"
 struct CCC_JumpToLevel : public IConsole_Command
 {
-    CCC_JumpToLevel(LPCSTR N) : IConsole_Command(N){};
+    CCC_JumpToLevel(LPCSTR N) : IConsole_Command(N) {};
 
     virtual void Execute(LPCSTR level)
     {
@@ -1331,7 +1313,7 @@ struct CCC_JumpToLevel : public IConsole_Command
         Msg("! There is no level \"%s\" in the game graph!", level);
     }
 
-    virtual void Save(IWriter* F){};
+    virtual void Save(IWriter* F) {};
     virtual void fill_tips(vecTips& tips, u32 mode)
     {
         if (!ai().get_alife())
@@ -1349,7 +1331,7 @@ struct CCC_JumpToLevel : public IConsole_Command
     }
 };
 
-//#ifndef MASTER_GOLD
+// #ifndef MASTER_GOLD
 class CCC_Script : public IConsole_Command
 {
 public:
@@ -1380,7 +1362,11 @@ public:
 class CCC_ScriptCommand : public IConsole_Command
 {
 public:
-    CCC_ScriptCommand(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; bLowerCaseArgs = false; }
+    CCC_ScriptCommand(LPCSTR N) : IConsole_Command(N)
+    {
+        bEmptyArgsHandled = false;
+        bLowerCaseArgs = false;
+    }
     virtual void Execute(LPCSTR args)
     {
         if (!xr_strlen(args))
@@ -1412,7 +1398,10 @@ public:
         }
     } // void	Execute
 
-    void GetStatus(TStatus& S) override { xr_strcpy(S, "<script_name.function()> (Specify script and function name!)"); }
+    void GetStatus(TStatus& S) override
+    {
+        xr_strcpy(S, "<script_name.function()> (Specify script and function name!)");
+    }
     virtual void Save(IWriter* F) {}
     virtual void fill_tips(vecTips& tips, u32 mode)
     {
@@ -1507,7 +1496,7 @@ class CCC_UIStyle : public CCC_Token
     u32 m_id = 0;
 
 public:
-    CCC_UIStyle(pcstr name) : CCC_Token(name, &m_id, nullptr) { }
+    CCC_UIStyle(pcstr name) : CCC_Token(name, &m_id, nullptr) {}
 
     void Execute(pcstr args) override
     {
@@ -1526,15 +1515,12 @@ class CCC_UIRestart : public IConsole_Command
 public:
     CCC_UIRestart(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
 
-    void Execute(pcstr /*args*/) override
-    {
-        UIStyles->Reset();
-    }
+    void Execute(pcstr /*args*/) override { UIStyles->Reset(); }
 };
 
 struct CCC_StartTimeSingle : public IConsole_Command
 {
-    CCC_StartTimeSingle(LPCSTR N) : IConsole_Command(N){};
+    CCC_StartTimeSingle(LPCSTR N) : IConsole_Command(N) {};
     virtual void Execute(LPCSTR args)
     {
         u32 year = 1, month = 1, day = 1, hours = 0, mins = 0, secs = 0, milisecs = 0;
@@ -1566,7 +1552,7 @@ struct CCC_StartTimeSingle : public IConsole_Command
 
 struct CCC_TimeFactorSingle : public CCC_Float
 {
-    CCC_TimeFactorSingle(LPCSTR N, float* V, float _min = 0.f, float _max = 1.f) : CCC_Float(N, V, _min, _max){};
+    CCC_TimeFactorSingle(LPCSTR N, float* V, float _min = 0.f, float _max = 1.f) : CCC_Float(N, V, _min, _max) {};
 
     virtual void Execute(LPCSTR args)
     {
@@ -1631,23 +1617,21 @@ void CCC_RadioMask::Execute(LPCSTR args)
     group->Execute(*this, args);
 }
 
-#define CMD_RADIOGROUPMASK2(p1, p2, p3, p4, p5, p6)                                        \
-    \
-{                                                                                   \
-        \
-static CCC_RadioMask x##CCC_RadioMask1(p1, p2, p3);                                        \
-        Console->AddCommand(&x##CCC_RadioMask1);                                           \
-        \
-static CCC_RadioMask x##CCC_RadioMask2(p4, p5, p6);                                        \
-        Console->AddCommand(&x##CCC_RadioMask2);                                           \
-        \
-static CCC_RadioGroupMask2 x##CCC_RadioGroupMask2(&x##CCC_RadioMask1, &x##CCC_RadioMask2); \
-    \
-}
+#define CMD_RADIOGROUPMASK2(p1, p2, p3, p4, p5, p6)                                                                    \
+                                                                                                                       \
+    {                                                                                                                  \
+        static CCC_RadioMask x##CCC_RadioMask1(p1, p2, p3);                                                            \
+        Console->AddCommand(&x##CCC_RadioMask1);                                                                       \
+                                                                                                                       \
+        static CCC_RadioMask x##CCC_RadioMask2(p4, p5, p6);                                                            \
+        Console->AddCommand(&x##CCC_RadioMask2);                                                                       \
+                                                                                                                       \
+        static CCC_RadioGroupMask2 x##CCC_RadioGroupMask2(&x##CCC_RadioMask1, &x##CCC_RadioMask2);                     \
+    }
 
 struct CCC_DbgBullets : public CCC_Integer
 {
-    CCC_DbgBullets(LPCSTR N, int* V, int _min = 0, int _max = 999) : CCC_Integer(N, V, _min, _max){};
+    CCC_DbgBullets(LPCSTR N, int* V, int _min = 0, int _max = 999) : CCC_Integer(N, V, _min, _max) {};
 
     virtual void Execute(LPCSTR args)
     {
@@ -1666,7 +1650,7 @@ struct CCC_DbgBullets : public CCC_Integer
 class CCC_TuneAttachableItem : public IConsole_Command
 {
 public:
-    CCC_TuneAttachableItem(LPCSTR N) : IConsole_Command(N){};
+    CCC_TuneAttachableItem(LPCSTR N) : IConsole_Command(N) {};
     virtual void Execute(LPCSTR args)
     {
         if (CAttachableItem::m_dbgItem)
@@ -1702,7 +1686,8 @@ public:
 
     virtual void Info(TInfo& I)
     {
-        xr_sprintf(I,
+        xr_sprintf(
+            I,
             "allows to change bind rotation and position offsets for attached item, <section_name> given as arguments");
     }
 };
@@ -1849,42 +1834,6 @@ public:
     virtual void Execute(LPCSTR) { Level().Objects.dump_all_objects(); }
 };
 
-class CCC_GSCheckForUpdates : public IConsole_Command
-{
-    bool m_informNoPatch = true;
-
-    void SetupCallParams(pcstr args)
-    {
-        m_informNoPatch = true;
-        if (args && *args)
-        {
-            int bInfo = 1;
-            sscanf(args, "%d", &bInfo);
-            m_informNoPatch = (bInfo != 0);
-        }
-    }
-
-public:
-    CCC_GSCheckForUpdates(LPCSTR N) : IConsole_Command(N)
-    {
-        bEmptyArgsHandled = true;
-    };
-
-    virtual void Execute(LPCSTR arguments)
-    {
-        auto mm = MainMenu();
-        if (mm == nullptr)
-            return;
-
-        SetupCallParams(arguments);
-
-        if (m_informNoPatch)
-        {
-            mm->OnPatchCheck(false);
-        }
-    }
-};
-
 class CCC_Net_SV_GuaranteedPacketMode : public CCC_Integer
 {
 protected:
@@ -1892,7 +1841,7 @@ protected:
 
 public:
     CCC_Net_SV_GuaranteedPacketMode(LPCSTR N, int* V, int _min = 0, int _max = 2)
-        : CCC_Integer(N, V, _min, _max), value_blin(V){};
+        : CCC_Integer(N, V, _min, _max), value_blin(V) {};
 
     virtual void Execute(LPCSTR args) { CCC_Integer::Execute(args); }
 };
@@ -1902,6 +1851,7 @@ class CCC_DBGDrawCashedClear : public IConsole_Command
 {
 public:
     CCC_DBGDrawCashedClear(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+
 private:
     virtual void Execute(LPCSTR args) { DBG_CashedClear(); }
 };
@@ -1937,10 +1887,7 @@ class CCC_CleanupTasks : public IConsole_Command
 {
 public:
     CCC_CleanupTasks(pcstr name) : IConsole_Command(name) {}
-    void Execute(pcstr /*args*/) override
-    {
-        Level().GameTaskManager().CleanupTasks();
-    }
+    void Execute(pcstr /*args*/) override { Level().GameTaskManager().CleanupTasks(); }
 };
 
 class CCC_UI_Time_Dilation_Mode : public IConsole_Command
@@ -1967,15 +1914,9 @@ public:
             InvalidSyntax();
     }
 
-    void GetStatus(TStatus& status) override
-    {
-        xr_strcpy(status, isEnable ? "on" : "off");
-    }
+    void GetStatus(TStatus& status) override { xr_strcpy(status, isEnable ? "on" : "off"); }
 
-    void Info(TInfo& info) override
-    {
-        xr_strcpy(info, "'on/off' or '1/0'");
-    }
+    void Info(TInfo& info) override { xr_strcpy(info, "'on/off' or '1/0'"); }
 
     void fill_tips(vecTips& tips, u32 /*mode*/) override
     {
@@ -1990,7 +1931,7 @@ class CCC_UI_Time_Factor : public IConsole_Command
     float uiTimeFactor = 1.0;
 
 public:
-    CCC_UI_Time_Factor(pcstr name) : IConsole_Command(name){};
+    CCC_UI_Time_Factor(pcstr name) : IConsole_Command(name) {};
 
     void Execute(pcstr args) override
     {
@@ -2000,10 +1941,7 @@ public:
         uiTimeFactor = time_factor;
     }
 
-    void Info(TInfo& info) override
-    {
-        xr_strcpy(info, "[0.001 - 1.0]");
-    }
+    void Info(TInfo& info) override { xr_strcpy(info, "[0.001 - 1.0]"); }
 
     void fill_tips(vecTips& tips, u32 mode) override
     {
@@ -2012,10 +1950,7 @@ public:
         tips.push_back(str);
     }
 
-    void GetStatus(TStatus& status) override
-    {
-        xr_sprintf(status, sizeof(status), "%f", uiTimeFactor);
-    }
+    void GetStatus(TStatus& status) override { xr_sprintf(status, sizeof(status), "%f", uiTimeFactor); }
 };
 
 class CCC_LuaProfiler : public IConsole_Command
@@ -2092,7 +2027,8 @@ public:
         else if (strstr(cName, COMMAND_LUA_PROFILER_START_SAMPLING_MODE) == cName)
         {
             xr_sprintf(status_buffer, "%d (default) [1-%d] - sampling interval",
-                CScriptProfiler::PROFILE_SAMPLING_INTERVAL_DEFAULT, CScriptProfiler::PROFILE_SAMPLING_INTERVAL_MAX);
+                       CScriptProfiler::PROFILE_SAMPLING_INTERVAL_DEFAULT,
+                       CScriptProfiler::PROFILE_SAMPLING_INTERVAL_MAX);
             tips.emplace_back(status_buffer);
         }
         else if (strstr(cName, COMMAND_LUA_PROFILER_START) == cName)
@@ -2114,7 +2050,8 @@ public:
         else if (strstr(cName, COMMAND_LUA_PROFILER_LOG) == cName)
         {
             xr_sprintf(status_buffer, "%d (default) - count of profiling entries to print",
-                CScriptProfiler::PROFILE_ENTRIES_LOG_LIMIT_DEFAULT, CScriptProfiler::PROFILE_SAMPLING_INTERVAL_MAX);
+                       CScriptProfiler::PROFILE_ENTRIES_LOG_LIMIT_DEFAULT,
+                       CScriptProfiler::PROFILE_SAMPLING_INTERVAL_MAX);
             tips.emplace_back(status_buffer);
         }
         else if (strstr(cName, COMMAND_LUA_PROFILER_SAVE) == cName)
@@ -2130,7 +2067,8 @@ public:
         else if (strstr(cName, COMMAND_LUA_PROFILER_START_HOOK_MODE) == cName)
             xr_strcpy(info, "no arguments : start lua script profiling in hook mode");
         else if (strstr(cName, COMMAND_LUA_PROFILER_START_SAMPLING_MODE) == cName)
-            xr_strcpy(info,
+            xr_strcpy(
+                info,
                 "integer value in range [1,1000] : start lua script profiling in sampling mode with provided sampling "
                 "interval");
         else if (strstr(cName, COMMAND_LUA_PROFILER_START) == cName)
@@ -2171,20 +2109,20 @@ void CCC_RegisterCommands()
 
 #endif // DEBUG
 
-    CMD1(CCC_ALifeSave, "save"); // save game
-    CMD1(CCC_ALifeLoadFrom, "load"); // load game from ...
+    CMD1(CCC_ALifeSave, "save");              // save game
+    CMD1(CCC_ALifeLoadFrom, "load");          // load game from ...
     CMD1(CCC_LoadLastSave, "load_last_save"); // load last saved game from ...
 
     CMD1(CCC_FlushLog, "flush"); // flush log
     CMD1(CCC_ClearLog, "clear_log");
 
 #ifndef MASTER_GOLD
-    CMD1(CCC_ALifeTimeFactor, "al_time_factor"); // set time factor
-    CMD1(CCC_ALifeSwitchDistance, "al_switch_distance"); // set switch distance
-    CMD1(CCC_ALifeProcessTime, "al_process_time"); // set process time
+    CMD1(CCC_ALifeTimeFactor, "al_time_factor");              // set time factor
+    CMD1(CCC_ALifeSwitchDistance, "al_switch_distance");      // set switch distance
+    CMD1(CCC_ALifeProcessTime, "al_process_time");            // set process time
     CMD1(CCC_ALifeObjectsPerUpdate, "al_objects_per_update"); // set process time
-    CMD1(CCC_ALifeSwitchFactor, "al_switch_factor"); // set switch factor
-#endif // #ifndef MASTER_GOLD
+    CMD1(CCC_ALifeSwitchFactor, "al_switch_factor");          // set switch factor
+#endif                                                        // #ifndef MASTER_GOLD
 
     CMD3(CCC_Mask, "hud_weapon", &psHUD_Flags, HUD_WEAPON);
     CMD3(CCC_Mask, "hud_info", &psHUD_Flags, HUD_INFO);
@@ -2297,7 +2235,7 @@ void CCC_RegisterCommands()
     CMD4(CCC_Float, "hit_anims_reduce_blend", &ghit_anims_params.reduce_blend, 0.f, 1.f);
     CMD4(CCC_Float, "hit_anims_reduce_blend_factor", &ghit_anims_params.reduce_power_factor, 0.0f, 1.0f);
     CMD4(CCC_Integer, "hit_anims_tune", &tune_hit_anims, 0, 1);
-/////////////////////////////////////////////HIT ANIMATION END////////////////////////////////////////////////////
+    /////////////////////////////////////////////HIT ANIMATION END////////////////////////////////////////////////////
 
     CMD1(CCC_DumpModelBones, "debug_dump_model_bones");
 
@@ -2414,7 +2352,7 @@ void CCC_RegisterCommands()
     CMD3(CCC_Mask, "dbg_draw_ph_zbuffer_disable", &ph_dbg_draw_mask, phDbgDrawZDisable);
     CMD3(CCC_Mask, "dbg_ph_obj_collision_damage", &ph_dbg_draw_mask, phDbgDispObjCollisionDammage);
     CMD_RADIOGROUPMASK2("dbg_ph_ai_always_phmove", &ph_dbg_draw_mask, phDbgAlwaysUseAiPhMove, "dbg_ph_ai_never_phmove",
-        &ph_dbg_draw_mask, phDbgNeverUseAiPhMove);
+                        &ph_dbg_draw_mask, phDbgNeverUseAiPhMove);
     CMD3(CCC_Mask, "dbg_ph_ik", &ph_dbg_draw_mask, phDbgIK);
     CMD3(CCC_Mask, "dbg_ph_ik_off", &ph_dbg_draw_mask1, phDbgIKOff);
     CMD3(CCC_Mask, "dbg_draw_ph_ik_goal", &ph_dbg_draw_mask, phDbgDrawIKGoal);
@@ -2540,10 +2478,9 @@ void CCC_RegisterCommands()
 
 #ifndef MASTER_GOLD
     CMD4(CCC_Vector3, "psp_cam_offset", &CCameraLook2::m_cam_offset, Fvector().set(-1000, -1000, -1000),
-        Fvector().set(1000, 1000, 1000));
+         Fvector().set(1000, 1000, 1000));
 #endif // MASTER_GOLD
 
-    CMD1(CCC_GSCheckForUpdates, "check_for_updates");
 #ifdef DEBUG
     CMD1(CCC_Crash, "crash");
     CMD1(CCC_DumpObjects, "dump_all_objects");
@@ -2581,7 +2518,7 @@ void CCC_RegisterCommands()
 
     CMD4(CCC_Integer, "ai_use_old_vision", &g_ai_use_old_vision, 0, 1);
 
-    CMD4(CCC_Integer, "ai_die_in_anomaly", &g_ai_die_in_anomaly, 0, 1); //Alundaio
+    CMD4(CCC_Integer, "ai_die_in_anomaly", &g_ai_die_in_anomaly, 0, 1); // Alundaio
 
     CMD4(CCC_Float, "ai_aim_predict_time", &g_aim_predict_time, 0.f, 10.f);
 
@@ -2597,7 +2534,7 @@ void CCC_RegisterCommands()
     CMD4(CCC_Integer, "ai_dbg_sight", &g_ai_dbg_sight, 0, 1);
 #endif // #ifdef DEBUG
 
-    //Alundaio: Scoped outside DEBUG
+    // Alundaio: Scoped outside DEBUG
     extern BOOL g_ai_aim_use_smooth_aim;
     CMD4(CCC_Integer, "ai_aim_use_smooth_aim", &g_ai_aim_use_smooth_aim, 0, 1);
 
@@ -2626,6 +2563,4 @@ void CCC_RegisterCommands()
     CMD1(CCC_UI_Time_Factor, "ui_time_factor");
     CMD2(CCC_UI_Time_Dilation_Mode, "time_dilation_inventory", UITimeDilator::Inventory);
     CMD2(CCC_UI_Time_Dilation_Mode, "time_dilation_pda", UITimeDilator::Pda);
-
-    register_mp_console_commands();
 }

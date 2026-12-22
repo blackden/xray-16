@@ -33,7 +33,4 @@ protected:
     string64 m_serverName{};
     int m_iNetConSpectator{};
     float m_fNetWeatherRate{};
-
-    void ReadPlayerNameFromRegistry();
-    void WritePlayerNameToRegistry();
 };

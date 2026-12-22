@@ -88,7 +88,7 @@ void CLevel::g_sv_Spawn(CSE_Abstract* E)
 {
     ZoneScoped;
 
-//	CTimer		T(false);
+    //	CTimer		T(false);
 
 #ifdef DEBUG
 //	Msg					("* CLIENT: Spawn: %s, ID=%d", *E->s_name, E->ID);
@@ -103,21 +103,19 @@ void CLevel::g_sv_Spawn(CSE_Abstract* E)
     // Client spawn
     //	T.Start		();
     IGameObject* O = Objects.Create(E->s_name.c_str());
-// Msg				("--spawn--CREATE: %f ms",1000.f*T.GetAsync());
+    // Msg				("--spawn--CREATE: %f ms",1000.f*T.GetAsync());
 
-//	T.Start		();
+    //	T.Start		();
     if (0 == O || (!O->net_Spawn(E)))
     {
         O->net_Destroy();
-        if (!GEnv.isDedicatedServer)
-            client_spawn_manager().clear(O->ID());
+        client_spawn_manager().clear(O->ID());
         Objects.Destroy(O);
         Msg("! Failed to spawn entity '%s'", E->s_name.c_str());
     }
     else
     {
-        if (!GEnv.isDedicatedServer)
-            client_spawn_manager().callback(O);
+        client_spawn_manager().callback(O);
         // Msg			("--spawn--SPAWN: %f ms",1000.f*T.GetAsync());
 
         if ((E->s_flags.is(M_SPAWN_OBJECT_LOCAL)) && (E->s_flags.is(M_SPAWN_OBJECT_ASPLAYER)))
@@ -166,22 +164,22 @@ void CLevel::g_sv_Spawn(CSE_Abstract* E)
     }
 
     /*if (E->s_flags.is(M_SPAWN_UPDATE)) {
-		NET_Packet				temp;
-		temp.B.count			= 0;
-		E->UPDATE_Write			(temp);
-		if (temp.B.count > 0)
-		{
-			temp.r_seek				(0);
-			O->net_Import			(temp);
-		}
-		}*/ //:(
+        NET_Packet				temp;
+        temp.B.count			= 0;
+        E->UPDATE_Write			(temp);
+        if (temp.B.count > 0)
+        {
+            temp.r_seek				(0);
+            O->net_Import			(temp);
+        }
+        }*/ //:(
 
     //---------------------------------------------------------
     Game().OnSpawn(O);
 }
 
-CSE_Abstract* CLevel::spawn_item(
-    LPCSTR section, const Fvector& position, u32 level_vertex_id, u16 parent_id, bool return_item)
+CSE_Abstract* CLevel::spawn_item(LPCSTR section, const Fvector& position, u32 level_vertex_id, u16 parent_id,
+                                 bool return_item)
 {
     ZoneScoped;
 
@@ -195,7 +193,7 @@ CSE_Abstract* CLevel::spawn_item(
             dynamic_object->m_tGraphID = ai().cross_table().vertex(level_vertex_id).game_vertex_id();
     }
 
-    //оружие спавним с полным магазинои
+    // оружие спавним с полным магазинои
     CSE_ALifeItemWeapon* weapon = smart_cast<CSE_ALifeItemWeapon*>(abstract);
     if (weapon)
         weapon->a_elapsed = weapon->get_ammo_magsize();

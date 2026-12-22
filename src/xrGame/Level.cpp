@@ -40,7 +40,6 @@
 #include "Actor.h"
 #include "player_hud.h"
 #include "ui/UIGameTutorial.h"
-#include "file_transfer.h"
 #include "Message_Filter.h"
 #include "DemoPlay_Control.h"
 #include "DemoInfo.h"
@@ -84,25 +83,19 @@ CLevel::CLevel()
     eEnvironment = Engine.Event.Handler_Attach("LEVEL:Environment", this);
     eEntitySpawn = Engine.Event.Handler_Attach("LEVEL:spawn", this);
     m_pBulletManager = xr_new<CBulletManager>();
-    if (!GEnv.isDedicatedServer)
-    {
-        m_map_manager = xr_new<CMapManager>();
-        m_game_task_manager = xr_new<CGameTaskManager>();
-    }
+    m_map_manager = xr_new<CMapManager>();
+    m_game_task_manager = xr_new<CGameTaskManager>();
     m_dwDeltaUpdate = u32(fixed_step * 1000);
     m_seniority_hierarchy_holder = xr_new<CSeniorityHierarchyHolder>();
-    if (!GEnv.isDedicatedServer)
-    {
-        m_level_sound_manager = xr_new<CLevelSoundManager>();
-        m_space_restriction_manager = xr_new<CSpaceRestrictionManager>();
-        m_client_spawn_manager = xr_new<CClientSpawnManager>();
-        m_autosave_manager = xr_new<CAutosaveManager>();
+    m_level_sound_manager = xr_new<CLevelSoundManager>();
+    m_space_restriction_manager = xr_new<CSpaceRestrictionManager>();
+    m_client_spawn_manager = xr_new<CClientSpawnManager>();
+    m_autosave_manager = xr_new<CAutosaveManager>();
 #ifdef DEBUG
-        m_debug_renderer = xr_new<CDebugRenderer>();
-        levelGraphDebugRender = xr_new<LevelGraphDebugRender>();
-        m_level_debug = xr_new<CLevelDebug>();
+    m_debug_renderer = xr_new<CDebugRenderer>();
+    levelGraphDebugRender = xr_new<LevelGraphDebugRender>();
+    m_level_debug = xr_new<CLevelDebug>();
 #endif
-    }
     m_ph_commander = xr_new<CPHCommander>();
     m_ph_commander_scripts = xr_new<CPHCommander>();
     pObjects4CrPr.clear();
@@ -217,8 +210,7 @@ CLevel::~CLevel()
     xr_delete(levelGraphDebugRender);
     xr_delete(m_debug_renderer);
 #endif
-    if (!GEnv.isDedicatedServer)
-        GEnv.ScriptEngine->remove_script_process(ScriptProcessor::Level);
+    GEnv.ScriptEngine->remove_script_process(ScriptProcessor::Level);
     xr_delete(game);
     xr_delete(game_events);
     xr_delete(m_pBulletManager);
@@ -425,12 +417,6 @@ void CLevel::ProcessGameEvents()
                     Game().m_WeaponUsageStatistic->OnUpdateRequest(&P);
                 break;
             }
-            case M_FILE_TRANSFER:
-            {
-                if (m_file_transfer) // in case of net_Stop
-                    m_file_transfer->on_message(&P);
-                break;
-            }
             case M_GAMEMESSAGE:
             {
                 Game().OnGameMessage(P);
@@ -514,31 +500,28 @@ void CLevel::OnFrame()
     ProcessGameEvents();
     if (m_bNeed_CrPr)
         make_NetCorrectionPrediction();
-    if (!GEnv.isDedicatedServer)
+    if (g_mt_config.test(mtMap))
     {
-        if (g_mt_config.test(mtMap))
-        {
-            R_ASSERT(m_map_manager);
-            Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(m_map_manager, &CMapManager::Update));
-        }
-        else
-            MapManager().Update();
-        if (IsGameTypeSingle() && Device.dwPrecacheFrame == 0)
-        {
-            // XXX nitrocaster: was enabled in x-ray 1.5; to be restored or removed
-            // if (g_mt_config.test(mtMap))
-            //{
-            //    Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(
-            //    m_game_task_manager,&CGameTaskManager::UpdateTasks));
-            //}
-            // else
-            GameTaskManager().UpdateTasks();
-        }
+        R_ASSERT(m_map_manager);
+        Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(m_map_manager, &CMapManager::Update));
+    }
+    else
+        MapManager().Update();
+    if (IsGameTypeSingle() && Device.dwPrecacheFrame == 0)
+    {
+        // XXX nitrocaster: was enabled in x-ray 1.5; to be restored or removed
+        // if (g_mt_config.test(mtMap))
+        //{
+        //    Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(
+        //    m_game_task_manager,&CGameTaskManager::UpdateTasks));
+        //}
+        // else
+        GameTaskManager().UpdateTasks();
     }
     // Inherited update
     inherited::OnFrame();
     // Draw client/server stats
-    if (!GEnv.isDedicatedServer && psDeviceFlags.test(rsStatistic))
+    if (psDeviceFlags.test(rsStatistic))
     {
         CGameFont* F = UI().Font().pFontDI;
         if (!psNET_direct_connect)
@@ -614,8 +597,7 @@ void CLevel::OnFrame()
 #endif
     }
     g_pGamePersistent->Environment().SetGameTime(GetEnvironmentGameDayTimeSec(), game->GetEnvironmentGameTimeFactor());
-    if (!GEnv.isDedicatedServer)
-        GEnv.ScriptEngine->script_process(ScriptProcessor::Level)->update();
+    GEnv.ScriptEngine->script_process(ScriptProcessor::Level)->update();
     if (m_golden.requested)
         GoldenAutotestUpdate();
     m_ph_commander->update();
@@ -624,25 +606,21 @@ void CLevel::OnFrame()
     BulletManager().CommitRenderSet();
     stats.BulletManagerCommit.End();
     // update static sounds
-    if (!GEnv.isDedicatedServer)
+    if (g_mt_config.test(mtLevelSounds))
     {
-        if (g_mt_config.test(mtLevelSounds))
-        {
-            R_ASSERT(m_level_sound_manager);
-            Device.seqParallel.push_back(
-                fastdelegate::FastDelegate0<>(m_level_sound_manager, &CLevelSoundManager::Update));
-        }
-        else
-            m_level_sound_manager->Update();
-
-        // defer LUA-GC-STEP
-        if (g_mt_config.test(mtLUA_GC))
-        {
-            Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(this, &CLevel::script_gc));
-        }
-        else
-            script_gc();
+        R_ASSERT(m_level_sound_manager);
+        Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(m_level_sound_manager, &CLevelSoundManager::Update));
     }
+    else
+        m_level_sound_manager->Update();
+
+    // defer LUA-GC-STEP
+    if (g_mt_config.test(mtLUA_GC))
+    {
+        Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(this, &CLevel::script_gc));
+    }
+    else
+        script_gc();
     if (pStatGraphR)
     {
         static float fRPC_Mult = 10.0f;

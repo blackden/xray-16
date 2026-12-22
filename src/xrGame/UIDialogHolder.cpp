@@ -14,14 +14,23 @@ dlgItem::dlgItem(CUIWindow* pWnd)
     enabled = true;
 }
 
-bool dlgItem::operator<(const dlgItem& itm) const { return (int)enabled > (int)itm.enabled; }
-bool operator==(const dlgItem& i1, const dlgItem& i2) { return (i1.wnd == i2.wnd) && (i1.enabled == i2.enabled); }
+bool dlgItem::operator<(const dlgItem& itm) const
+{
+    return (int)enabled > (int)itm.enabled;
+}
+bool operator==(const dlgItem& i1, const dlgItem& i2)
+{
+    return (i1.wnd == i2.wnd) && (i1.enabled == i2.enabled);
+}
 recvItem::recvItem(CUIDialogWnd* r)
 {
     m_item = r;
     m_flags.zero();
 }
-bool operator==(const recvItem& i1, const recvItem& i2) { return i1.m_item == i2.m_item; }
+bool operator==(const recvItem& i1, const recvItem& i2)
+{
+    return i1.m_item == i2.m_item;
+}
 
 CDialogHolder::CDialogHolder()
 {
@@ -41,7 +50,7 @@ void CDialogHolder::StartMenu(CUIDialogWnd* pDialog, bool bDoHideIndicators)
     AddDialogToRender(pDialog);
     SetMainInputReceiver(pDialog, false);
 
-    if (UseIndicators() && !m_input_receivers.empty()) //Alundaio
+    if (UseIndicators() && !m_input_receivers.empty()) // Alundaio
     {
         bool b = !!psHUD_Flags.test(HUD_CROSSHAIR_RT);
         m_input_receivers.back().m_flags.set(recvItem::eCrosshair, b);
@@ -84,7 +93,7 @@ void CDialogHolder::StopMenu(CUIDialogWnd* pDialog)
 
     if (TopInputReceiver() == pDialog)
     {
-        if (UseIndicators() && !m_input_receivers.empty()) //Alundaio
+        if (UseIndicators() && !m_input_receivers.empty()) // Alundaio
         {
             bool b = !!m_input_receivers.back().m_flags.test(recvItem::eCrosshair);
             psHUD_Flags.set(HUD_CROSSHAIR_RT, b);
@@ -190,10 +199,10 @@ void CDialogHolder::SetMainInputReceiver(CUIDialogWnd* ir, bool _find_remove)
             for (; cnt > 0; --cnt)
                 if (m_input_receivers[cnt - 1].m_item == ir)
                 {
-                    m_input_receivers[cnt].m_flags.set(
-                        recvItem::eCrosshair, m_input_receivers[cnt - 1].m_flags.test(recvItem::eCrosshair));
-                    m_input_receivers[cnt].m_flags.set(
-                        recvItem::eIndicators, m_input_receivers[cnt - 1].m_flags.test(recvItem::eIndicators));
+                    m_input_receivers[cnt].m_flags.set(recvItem::eCrosshair,
+                                                       m_input_receivers[cnt - 1].m_flags.test(recvItem::eCrosshair));
+                    m_input_receivers[cnt].m_flags.set(recvItem::eIndicators,
+                                                       m_input_receivers[cnt - 1].m_flags.test(recvItem::eIndicators));
                     xr_vector<recvItem>::iterator it = m_input_receivers.begin();
                     std::advance(it, cnt - 1);
                     m_input_receivers.erase(it);
@@ -211,12 +220,15 @@ void CDialogHolder::StartDialog(CUIDialogWnd* pDialog, bool bDoHideIndicators)
 {
     if (pDialog && pDialog->NeedCenterCursor())
     {
-        GetUICursor().SetUICursorPosition({ UI_BASE_WIDTH / 2.0f, UI_BASE_HEIGHT / 2.0f });
+        GetUICursor().SetUICursorPosition({UI_BASE_WIDTH / 2.0f, UI_BASE_HEIGHT / 2.0f});
     }
     StartMenu(pDialog, bDoHideIndicators);
 }
 
-void CDialogHolder::StopDialog(CUIDialogWnd* pDialog) { StopMenu(pDialog); }
+void CDialogHolder::StopDialog(CUIDialogWnd* pDialog)
+{
+    StopMenu(pDialog);
+}
 
 void CDialogHolder::StartStopMenu(CUIDialogWnd* pDialog, bool bDoHideIndicators)
 {
@@ -273,7 +285,7 @@ void CDialogHolder::CleanInternals()
 
 void CDialogHolder::UpdateCursorVisibility()
 {
-    if (m_is_foremost && !GEnv.isDedicatedServer)
+    if (m_is_foremost)
     {
         auto& cursor = GetUICursor();
         const bool cursor_is_visible = cursor.IsVisible();
@@ -310,8 +322,9 @@ bool CDialogHolder::IR_UIOnKeyboardPress(int dik)
     if (dik == MOUSE_1 || dik == MOUSE_2 || dik == MOUSE_3)
     {
         Fvector2 cp = GetUICursor().GetCursorPosition();
-        EUIMessages action =
-            (dik == MOUSE_1) ? WINDOW_LBUTTON_DOWN : (dik == MOUSE_2) ? WINDOW_RBUTTON_DOWN : WINDOW_CBUTTON_DOWN;
+        EUIMessages action = (dik == MOUSE_1)   ? WINDOW_LBUTTON_DOWN
+                             : (dik == MOUSE_2) ? WINDOW_RBUTTON_DOWN
+                                                : WINDOW_CBUTTON_DOWN;
         if (TIR->OnMouseAction(cp.x, cp.y, action))
             return true;
     }
@@ -324,10 +337,18 @@ bool CDialogHolder::IR_UIOnKeyboardPress(int dik)
         FocusDirection direction = FocusDirection::Same;
         switch (GetBindedAction(dik, EKeyContext::UI))
         {
-        case kUI_MOVE_LEFT:  direction = FocusDirection::Left; break;
-        case kUI_MOVE_RIGHT: direction = FocusDirection::Right; break;
-        case kUI_MOVE_UP:    direction = FocusDirection::Up; break;
-        case kUI_MOVE_DOWN:  direction = FocusDirection::Down; break;
+        case kUI_MOVE_LEFT:
+            direction = FocusDirection::Left;
+            break;
+        case kUI_MOVE_RIGHT:
+            direction = FocusDirection::Right;
+            break;
+        case kUI_MOVE_UP:
+            direction = FocusDirection::Up;
+            break;
+        case kUI_MOVE_DOWN:
+            direction = FocusDirection::Down;
+            break;
         }
 
         if (direction != FocusDirection::Same)
@@ -378,8 +399,9 @@ bool CDialogHolder::IR_UIOnKeyboardRelease(int dik)
     if (dik == MOUSE_1 || dik == MOUSE_2 || dik == MOUSE_3)
     {
         Fvector2 cp = GetUICursor().GetCursorPosition();
-        EUIMessages action =
-            (dik == MOUSE_1) ? WINDOW_LBUTTON_UP : (dik == MOUSE_2) ? WINDOW_RBUTTON_UP : WINDOW_CBUTTON_UP;
+        EUIMessages action = (dik == MOUSE_1)   ? WINDOW_LBUTTON_UP
+                             : (dik == MOUSE_2) ? WINDOW_RBUTTON_UP
+                                                : WINDOW_CBUTTON_UP;
         if (TIR->OnMouseAction(cp.x, cp.y, action))
             return true;
     }
@@ -475,7 +497,7 @@ bool CDialogHolder::IR_UIOnMouseMove(int dx, int dy)
 
     if (GetUICursor().IsVisible())
     {
-        GetUICursor().UpdateCursorPosition({ (float)dx, (float)dy });
+        GetUICursor().UpdateCursorPosition({(float)dx, (float)dy});
         Fvector2 cPos = GetUICursor().GetCursorPosition();
         TIR->OnMouseAction(cPos.x, cPos.y, WINDOW_MOUSE_MOVE);
     }

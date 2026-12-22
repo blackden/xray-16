@@ -13,8 +13,7 @@
 ENGINE_API IGame_Level* g_pGameLevel = NULL;
 extern bool g_bLoaded;
 
-IGame_Level::IGame_Level()
-    : ObjectSpace(&g_pGamePersistent->SpatialSpace)
+IGame_Level::IGame_Level() : ObjectSpace(&g_pGamePersistent->SpatialSpace)
 {
     ZoneScoped;
 
@@ -129,11 +128,12 @@ bool IGame_Level::Load(u32 dwNum)
     g_pGamePersistent->SpatialSpacePhysic.initialize(ObjectSpace.GetBoundingVolume());
 
     Sound->set_geometry_occ(ObjectSpace.GetStaticModel(), ObjectSpace.GetBoundingVolume());
-    Sound->set_handler([](const ref_sound& S, float range)
-    {
-        if (g_pGameLevel && S && S->feedback)
-            g_pGameLevel->SoundEvent_Register(S, range);
-    });
+    Sound->set_handler(
+        [](const ref_sound& S, float range)
+        {
+            if (g_pGameLevel && S && S->feedback)
+                g_pGameLevel->SoundEvent_Register(S, range);
+        });
 
     // Render-level Load
     GEnv.Render->level_Load(LL_Stream);
@@ -150,26 +150,16 @@ bool IGame_Level::Load(u32 dwNum)
     FS.r_close(LL_Stream);
     bReady = true;
 
-    if (!GEnv.isDedicatedServer)
-    {
-        IR_Capture();
-        Device.seqRender.Add(this);
-    }
+    IR_Capture();
+    Device.seqRender.Add(this);
 
     Device.seqFrame.Add(this);
     return true;
 }
 
-int psNET_DedicatedSleep = 5;
 void IGame_Level::OnRender()
 {
     ZoneScoped;
-
-    if (GEnv.isDedicatedServer)
-    {
-        Sleep(psNET_DedicatedSleep);
-        return;
-    }
 
     // if (_abs(Device.fTimeDelta)<EPS_S) return;
 
@@ -212,7 +202,10 @@ void IGame_Level::OnFrame()
     }
 }
 
-void IGame_Level::DumpStatistics(IGameFont& font, IPerformanceAlert* alert) { Objects.DumpStatistics(font, alert); }
+void IGame_Level::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
+{
+    Objects.DumpStatistics(font, alert);
+}
 // ==================================================================================================
 
 void CServerInfo::AddItem(pcstr name_, pcstr value_, u32 color_)
@@ -339,8 +332,9 @@ void IGame_Level::SoundEvent_Dispatch()
         {
             D.dest->feel_sound_new(D.source->g_object, D.source->g_type, D.source->g_userdata,
 
-                D.source->feedback->is_2D() ? Device.vCameraPosition : D.source->feedback->get_params()->position,
-                D.power);
+                                   D.source->feedback->is_2D() ? Device.vCameraPosition
+                                                               : D.source->feedback->get_params()->position,
+                                   D.power);
         }
         snd_Events.pop_back();
     }
@@ -353,6 +347,7 @@ void IGame_Level::SoundEvent_OnDestDestroy(Feel::Sound* obj)
     {
         rem_pred(Feel::Sound* obj) : m_obj(obj) {}
         bool operator()(const _esound_delegate& d) { return d.dest == m_obj; }
+
     private:
         Feel::Sound* m_obj;
     };

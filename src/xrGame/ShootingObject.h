@@ -8,7 +8,6 @@
 
 #include "alife_space.h"
 #include "xrEngine/Render.h"
-#include "anticheat_dumpable_object.h"
 
 class CCartridge;
 class CParticlesObject;
@@ -18,15 +17,16 @@ extern const Fvector zero_vel;
 
 #define WEAPON_MATERIAL_NAME "objects" DELIMITER "bullet"
 
-class CShootingObject : public IAnticheatDumpable
+class CShootingObject
 {
     Lock render_lock{};
+
 protected:
     CShootingObject();
     virtual ~CShootingObject();
 
     void reinit();
-    void reload(LPCSTR section){};
+    void reload(LPCSTR section) {};
     void Load(LPCSTR section);
 
     Fvector m_vCurrentShootDir{};
@@ -37,16 +37,16 @@ private:
 
 protected:
     // ID персонажа который иницировал действие
-    u16 m_iCurrentParentID{ 0xFFFF };
+    u16 m_iCurrentParentID{0xFFFF};
 
     //////////////////////////////////////////////////////////////////////////
     // Fire Params
     //////////////////////////////////////////////////////////////////////////
 protected:
-    virtual void LoadFireParams(LPCSTR section); //сила выстрела
+    virtual void LoadFireParams(LPCSTR section); // сила выстрела
     virtual bool SendHitAllowed(IGameObject* pUser);
     virtual void FireBullet(const Fvector& pos, const Fvector& dir, float fire_disp, const CCartridge& cartridge,
-        u16 parent_id, u16 weapon_id, bool send_hit, int iShotNum = 0);
+                            u16 parent_id, u16 weapon_id, bool send_hit, int iShotNum = 0);
     void SetBulletSpeed(float new_speed) { m_fStartBulletSpeed = new_speed; }
     float GetBulletSpeed() { return m_fStartBulletSpeed; }
     virtual void FireStart();
@@ -56,6 +56,7 @@ public:
     IC BOOL IsWorking() const { return bWorking; }
     virtual BOOL ParentMayHaveAimBullet() { return FALSE; }
     virtual BOOL ParentIsActor() { return FALSE; }
+
 protected:
     // Weapon fires now
     bool bWorking{};
@@ -67,15 +68,15 @@ protected:
     Fvector4 fvHitPowerCritical{};
     float fHitImpulse;
 
-    //скорость вылета пули из ствола
+    // скорость вылета пули из ствола
     float m_fStartBulletSpeed;
-    //максимальное расстояние стрельбы
+    // максимальное расстояние стрельбы
     float fireDistance;
 
-    //рассеивание во время стрельбы
+    // рассеивание во время стрельбы
     float fireDispersionBase;
 
-    //счетчик времени, затрачиваемого на выстрел
+    // счетчик времени, затрачиваемого на выстрел
     float fShotTimeCounter{};
 
     struct SilencerKoeffs // value *= koef;
@@ -114,7 +115,7 @@ protected:
     float light_lifetime;
     u32 light_frame;
     float light_time;
-    //включение подсветки во время выстрела
+    // включение подсветки во время выстрела
     bool m_bLightShotEnabled;
 
 protected:
@@ -133,15 +134,15 @@ protected:
     // партикловая система
     //////////////////////////////////////////////////////////////////////////
 protected:
-    //функции родительского объекта
+    // функции родительского объекта
     virtual const Fvector& get_CurrentFirePoint() = 0;
     virtual const Fmatrix& get_ParticlesXFORM() = 0;
-    virtual void ForceUpdateFireParticles(){};
+    virtual void ForceUpdateFireParticles() {};
 
     ////////////////////////////////////////////////
-    //общие функции для работы с партиклами оружия
+    // общие функции для работы с партиклами оружия
     void StartParticles(CParticlesObject*& pParticles, LPCSTR particles_name, const Fvector& pos,
-        const Fvector& vel = zero_vel, bool auto_remove_flag = false);
+                        const Fvector& vel = zero_vel, bool auto_remove_flag = false);
     void StopParticles(CParticlesObject*& pParticles);
     void UpdateParticles(CParticlesObject*& pParticles, const Fvector& pos, const Fvector& vel = zero_vel);
 
@@ -149,23 +150,23 @@ protected:
     void LoadFlameParticles(LPCSTR section, LPCSTR prefix);
 
     ////////////////////////////////////////////////
-    //спецефические функции для партиклов
-    //партиклы огня
+    // спецефические функции для партиклов
+    // партиклы огня
     void StartFlameParticles();
     void StopFlameParticles();
     void UpdateFlameParticles();
 
-    //партиклы дыма
+    // партиклы дыма
     void StartSmokeParticles(const Fvector& play_pos, const Fvector& parent_vel);
 
-    //партиклы полосы от пули
+    // партиклы полосы от пули
     void StartShotParticles();
 
-    //партиклы гильз
+    // партиклы гильз
     void OnShellDrop(const Fvector& play_pos, const Fvector& parent_vel);
 
 protected:
-    //имя пратиклов для гильз
+    // имя пратиклов для гильз
     shared_str m_sShellParticles;
 
 public:
@@ -175,20 +176,17 @@ public:
     bool m_bUseAimBullet{};
 
 protected:
-    //имя пратиклов для огня
+    // имя пратиклов для огня
     shared_str m_sFlameParticlesCurrent;
-    //для выстрела 1м и 2м видом стрельбы
+    // для выстрела 1м и 2м видом стрельбы
     shared_str m_sFlameParticles;
-    //объект партиклов огня
+    // объект партиклов огня
     CParticlesObject* m_pFlameParticles;
 
-    //имя пратиклов для дыма
+    // имя пратиклов для дыма
     shared_str m_sSmokeParticlesCurrent;
     shared_str m_sSmokeParticles;
 
-    //имя партиклов следа от пули
+    // имя партиклов следа от пули
     shared_str m_sShotParticles;
-
-public:
-    virtual void DumpActiveParams(shared_str const& section_name, CInifile& dst_ini) const;
 };

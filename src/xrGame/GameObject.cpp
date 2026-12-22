@@ -26,7 +26,6 @@
 #include "xrScriptEngine/script_callback_ex.h"
 #include "xrPhysics/MathUtils.h"
 #include "game_cl_base_weapon_usage_statistic.h"
-#include "game_cl_mp.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "ai_obstacle.h"
 #include "magic_box3.h"
@@ -73,7 +72,7 @@ CGameObject::CGameObject() : SpatialBase(g_pGamePersistent->SpatialSpace), scrip
     m_bCrPr_Activated = false;
     m_dwCrPr_ActivationStep = 0;
     m_spawn_time = 0;
-    m_ai_location = !GEnv.isDedicatedServer ? xr_new<CAI_ObjectLocation>() : 0;
+    m_ai_location = xr_new<CAI_ObjectLocation>();
     m_server_flags.one();
 
     m_callbacks = xr_new<CALLBACK_MAP>();
@@ -114,8 +113,14 @@ void CGameObject::MakeMeCrow()
     }
 }
 
-void CGameObject::cName_set(shared_str N) { NameObject = N; }
-void CGameObject::cNameSect_set(shared_str N) { NameSection = N; }
+void CGameObject::cName_set(shared_str N)
+{
+    NameObject = N;
+}
+void CGameObject::cNameSect_set(shared_str N)
+{
+    NameSection = N;
+}
 void CGameObject::cNameVisual_set(shared_str N)
 {
     // check if equal
@@ -154,7 +159,8 @@ void CGameObject::cNameVisual_set(shared_str N)
 // flagging
 void CGameObject::processing_activate()
 {
-    VERIFY3(255 != Props.bActiveCounter, "Invalid sequence of processing enable/disable calls: overflow", cName().c_str());
+    VERIFY3(255 != Props.bActiveCounter, "Invalid sequence of processing enable/disable calls: overflow",
+            cName().c_str());
     Props.bActiveCounter++;
     if (!(Props.bActiveCounter - 1))
         g_pGameLevel->Objects.o_activate(this);
@@ -258,8 +264,7 @@ void CGameObject::init()
 void CGameObject::reinit()
 {
     m_visual_callback.clear();
-    if (!GEnv.isDedicatedServer)
-        ai_location().reinit();
+    ai_location().reinit();
 
     // clear callbacks
     for (auto it = m_callbacks->begin(); it != m_callbacks->end(); ++it)
@@ -454,11 +459,12 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
     }
     else
     {
-        //Alundaio:
-        //R_ASSERT(Level().Objects.net_Find(E->ID) == nullptr);
+        // Alundaio:
+        // R_ASSERT(Level().Objects.net_Find(E->ID) == nullptr);
         if (const auto obj = Level().Objects.net_Find(E->ID))
         {
-            Msg("! ERROR: CGameObject:net_spawn() Object with ID[%u] already exists! self=%s other=%s", E->ID, cName().c_str(), obj->cName().c_str());
+            Msg("! ERROR: CGameObject:net_spawn() Object with ID[%u] already exists! self=%s other=%s", E->ID,
+                cName().c_str(), obj->cName().c_str());
             return false;
         }
         //-Alundaio
@@ -519,12 +525,10 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
     }
 
     reload(cNameSect().c_str());
-    if (!GEnv.isDedicatedServer)
-        scriptBinder.reload(cNameSect().c_str());
+    scriptBinder.reload(cNameSect().c_str());
 
     reinit();
-    if (!GEnv.isDedicatedServer)
-        scriptBinder.reinit();
+    scriptBinder.reinit();
 #ifdef DEBUG
     if (ph_dbg_draw_mask1.test(ph_m1_DbgTrackObject) && xr_stricmp(PH_DBG_ObjectTrackName(), cName().c_str()) == 0)
     {
@@ -567,8 +571,8 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
             // validating position
             if (UsedAI_Locations() && ai().level_graph().inside(ai_location().level_vertex_id(), Position()) &&
                 can_validate_position_on_spawn())
-                Position().y = EPS_L +
-                    ai().level_graph().vertex_plane_y(*ai_location().level_vertex(), Position().x, Position().z);
+                Position().y = EPS_L + ai().level_graph().vertex_plane_y(*ai_location().level_vertex(), Position().x,
+                                                                         Position().z);
         }
         else
         {
@@ -709,7 +713,7 @@ void CGameObject::spawn_supplies()
     for (u32 k = 0, j; spawn_ini()->r_line("spawn", k, &N, &V); k++)
     {
         VERIFY(xr_strlen(N));
-        if (!pSettings->section_exist(N)) //Alundaio: Validate section exists
+        if (!pSettings->section_exist(N)) // Alundaio: Validate section exists
             continue;
 
         j = 1;
@@ -855,7 +859,10 @@ void CGameObject::spatial_register()
     SpatialBase::spatial_register();
 }
 
-void CGameObject::spatial_unregister() { SpatialBase::spatial_unregister(); }
+void CGameObject::spatial_unregister()
+{
+    SpatialBase::spatial_unregister();
+}
 void CGameObject::spatial_move()
 {
     if (H_Parent())
@@ -1010,7 +1017,10 @@ void CGameObject::OnH_B_Chield()
     /// PHSetPushOut();????
 }
 
-void CGameObject::OnH_A_Independent() { setVisible(true); }
+void CGameObject::OnH_A_Independent()
+{
+    setVisible(true);
+}
 void CGameObject::OnH_B_Independent(bool just_before_destroy)
 {
     setup_parent_ai_locations(false);
@@ -1034,7 +1044,7 @@ void CGameObject::setDestroy(bool _destroy)
 #endif
 #ifdef MP_LOGGING
         Msg("cl setDestroy [%d][%d]", ID(), Device.dwFrame);
-#endif //#ifdef MP_LOGGING
+#endif // #ifdef MP_LOGGING
     }
     else
         VERIFY(!g_pGameLevel->Objects.registered_object_to_destroy(this));
@@ -1100,11 +1110,20 @@ void CGameObject::u_EventGen(NET_Packet& P, u32 type, u32 dest)
     P.w_u16(u16(dest & 0xffff));
 }
 
-void CGameObject::u_EventSend(NET_Packet& P, u32 dwFlags) { Level().Send(P, dwFlags); }
+void CGameObject::u_EventSend(NET_Packet& P, u32 dwFlags)
+{
+    Level().Send(P, dwFlags);
+}
 #include "Bolt.h"
 
-bool CGameObject::UsedAI_Locations() { return (m_server_flags.test(CSE_ALifeObject::flUsedAI_Locations)); }
-bool CGameObject::TestServerFlag(u32 Flag) const { return (m_server_flags.test(Flag)); }
+bool CGameObject::UsedAI_Locations()
+{
+    return (m_server_flags.test(CSE_ALifeObject::flUsedAI_Locations));
+}
+bool CGameObject::TestServerFlag(u32 Flag) const
+{
+    return (m_server_flags.test(Flag));
+}
 void CGameObject::add_visual_callback(visual_callback callback)
 {
     VERIFY(smart_cast<IKinematics*>(Visual()));
@@ -1158,7 +1177,10 @@ CScriptGameObject* CGameObject::lua_game_object() const
     return (m_lua_game_object);
 }
 
-bool CGameObject::NeedToDestroyObject() const { return false; }
+bool CGameObject::NeedToDestroyObject() const
+{
+    return false;
+}
 void CGameObject::DestroyObject()
 {
     if (m_bObjectRemoved)
@@ -1177,7 +1199,7 @@ void CGameObject::DestroyObject()
 
 void CGameObject::shedule_Update(u32 dt)
 {
-    //уничтожить
+    // уничтожить
     if (NeedToDestroyObject())
     {
 #ifndef MASTER_GOLD
@@ -1199,13 +1221,18 @@ void CGameObject::shedule_Update(u32 dt)
     else if (Device.vCameraPosition.distance_to_sqr(Position()) < CROW_RADIUS*CROW_RADIUS) MakeMeCrow ();
     */
     // ~
-    if (!GEnv.isDedicatedServer)
-        scriptBinder.shedule_Update(dt);
+    scriptBinder.shedule_Update(dt);
 }
 
-bool CGameObject::net_SaveRelevant() { return scriptBinder.net_SaveRelevant(); }
-//игровое имя объекта
-LPCSTR CGameObject::Name() const { return (cName().c_str()); }
+bool CGameObject::net_SaveRelevant()
+{
+    return scriptBinder.net_SaveRelevant();
+}
+// игровое имя объекта
+LPCSTR CGameObject::Name() const
+{
+    return (cName().c_str());
+}
 u32 CGameObject::ef_creature_type() const
 {
     string16 temp;
@@ -1259,8 +1286,7 @@ u32 CGameObject::ef_detector_type() const
 
 void CGameObject::net_Relcase(IGameObject* O)
 {
-    if (!GEnv.isDedicatedServer)
-        scriptBinder.net_Relcase(O);
+    scriptBinder.net_Relcase(O);
 }
 
 CGameObject::CScriptCallbackExVoid& CGameObject::callback(GameObject::ECallbackType type) const
@@ -1301,14 +1327,20 @@ void CGameObject::update_animation_movement_controller()
     destroy_anim_mov_ctrl();
 }
 
-bool CGameObject::is_ai_obstacle() const { return (false); }
+bool CGameObject::is_ai_obstacle() const
+{
+    return (false);
+}
 void CGameObject::OnChangeVisual()
 {
     if (m_anim_mov_ctrl)
         destroy_anim_mov_ctrl();
 }
 
-bool CGameObject::shedule_Needed() { return (!getDestroy()); }
+bool CGameObject::shedule_Needed()
+{
+    return (!getDestroy());
+}
 void CGameObject::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation)
 {
     if (animation_movement_controlled())
@@ -1321,14 +1353,15 @@ void CGameObject::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool loca
         if (m_anim_mov_ctrl)
             destroy_anim_mov_ctrl();
 
-        VERIFY2(start_pose, make_string("start pose hasn't been specified for animation [%s][%s]",
-                                smart_cast<IKinematicsAnimated&>(*Visual()).LL_MotionDefName_dbg(b->motionID).first,
-                                smart_cast<IKinematicsAnimated&>(*Visual()).LL_MotionDefName_dbg(b->motionID).second));
+        VERIFY2(start_pose,
+                make_string("start pose hasn't been specified for animation [%s][%s]",
+                            smart_cast<IKinematicsAnimated&>(*Visual()).LL_MotionDefName_dbg(b->motionID).first,
+                            smart_cast<IKinematicsAnimated&>(*Visual()).LL_MotionDefName_dbg(b->motionID).second));
 
         VERIFY2(!animation_movement(),
-            make_string("start pose hasn't been specified for animation [%s][%s]",
-                smart_cast<IKinematicsAnimated&>(*Visual()).LL_MotionDefName_dbg(b->motionID).first,
-                smart_cast<IKinematicsAnimated&>(*Visual()).LL_MotionDefName_dbg(b->motionID).second));
+                make_string("start pose hasn't been specified for animation [%s][%s]",
+                            smart_cast<IKinematicsAnimated&>(*Visual()).LL_MotionDefName_dbg(b->motionID).first,
+                            smart_cast<IKinematicsAnimated&>(*Visual()).LL_MotionDefName_dbg(b->motionID).second));
 
         VERIFY(Visual());
         IKinematics* K = Visual()->dcast_PKinematics();
@@ -1338,7 +1371,10 @@ void CGameObject::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool loca
     }
 }
 
-void CGameObject::destroy_anim_mov_ctrl() { xr_delete(m_anim_mov_ctrl); }
+void CGameObject::destroy_anim_mov_ctrl()
+{
+    xr_delete(m_anim_mov_ctrl);
+}
 IC bool similar(const Fmatrix& _0, const Fmatrix& _1, const float& epsilon = EPS)
 {
     if (!_0.i.similar(_1.i, epsilon))
@@ -1381,7 +1417,7 @@ void CGameObject::UpdateCL()
         if (dist < CROW_RADIUS * CROW_RADIUS)
             MakeMeCrow();
         else if ((Visual() && Visual()->getVisData().hom_frame + 2 > Device.dwFrame) &&
-            dist < CROW_RADIUS2 * CROW_RADIUS2)
+                 dist < CROW_RADIUS2 * CROW_RADIUS2)
             MakeMeCrow();
     }
     // ~
@@ -1398,14 +1434,23 @@ void CGameObject::UpdateCL()
     m_previous_matrix = XFORM();
 }
 
-void CGameObject::PreUpdateCL() { m_client_updated = false; }
-void CGameObject::PostUpdateCL(bool /*bUpdateCL_disabled*/) { m_client_updated = true;}
+void CGameObject::PreUpdateCL()
+{
+    m_client_updated = false;
+}
+void CGameObject::PostUpdateCL(bool /*bUpdateCL_disabled*/)
+{
+    m_client_updated = true;
+}
 
-void CGameObject::on_matrix_change(const Fmatrix& previous) { obstacle().on_move(); }
+void CGameObject::on_matrix_change(const Fmatrix& previous)
+{
+    obstacle().on_move();
+}
 #ifdef DEBUG
 
-void render_box(
-    IRenderVisual* visual, const Fmatrix& xform, const Fvector& additional, bool draw_child_boxes, const u32& color)
+void render_box(IRenderVisual* visual, const Fmatrix& xform, const Fvector& additional, bool draw_child_boxes,
+                const u32& color)
 {
     CDebugRenderer& renderer = Level().debug_renderer();
     IKinematics* kinematics = smart_cast<IKinematics*>(visual);
@@ -1446,8 +1491,9 @@ void render_box(
             renderer.draw_obb(matrix, color);
 
         static const Fvector local_points[8] = {Fvector().set(-1.f, -1.f, -1.f), Fvector().set(-1.f, -1.f, +1.f),
-            Fvector().set(-1.f, +1.f, +1.f), Fvector().set(-1.f, +1.f, -1.f), Fvector().set(+1.f, +1.f, +1.f),
-            Fvector().set(+1.f, +1.f, -1.f), Fvector().set(+1.f, -1.f, +1.f), Fvector().set(+1.f, -1.f, -1.f)};
+                                                Fvector().set(-1.f, +1.f, +1.f), Fvector().set(-1.f, +1.f, -1.f),
+                                                Fvector().set(+1.f, +1.f, +1.f), Fvector().set(+1.f, +1.f, -1.f),
+                                                Fvector().set(+1.f, -1.f, +1.f), Fvector().set(+1.f, -1.f, -1.f)};
 
         for (u32 i = 0; i < 8; ++i, ++I)
             matrix.transform_tiny(*I, local_points[i]);
@@ -1526,8 +1572,23 @@ bool CGameObject::use(IGameObject* obj)
     return true;
 }
 
-LPCSTR CGameObject::tip_text() { return m_sTipText.c_str(); }
-void CGameObject::set_tip_text(LPCSTR new_text) { m_sTipText = new_text; }
-void CGameObject::set_tip_text_default() { m_sTipText = nullptr; }
-bool CGameObject::nonscript_usable() { return m_bNonscriptUsable; }
-void CGameObject::set_nonscript_usable(bool usable) { m_bNonscriptUsable = usable; }
+LPCSTR CGameObject::tip_text()
+{
+    return m_sTipText.c_str();
+}
+void CGameObject::set_tip_text(LPCSTR new_text)
+{
+    m_sTipText = new_text;
+}
+void CGameObject::set_tip_text_default()
+{
+    m_sTipText = nullptr;
+}
+bool CGameObject::nonscript_usable()
+{
+    return m_bNonscriptUsable;
+}
+void CGameObject::set_nonscript_usable(bool usable)
+{
+    m_bNonscriptUsable = usable;
+}

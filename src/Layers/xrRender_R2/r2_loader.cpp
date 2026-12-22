@@ -49,36 +49,33 @@ void CRender::level_Load(IReader* fs)
     Wallmarks = xr_new<CWallmarksEngine>();
     Details = xr_new<CDetailManager>();
 
-    if (!GEnv.isDedicatedServer)
+    // VB,IB,SWI
+    g_pGamePersistent->LoadTitle("st_loading_geometry");
     {
-        // VB,IB,SWI
-        g_pGamePersistent->LoadTitle("st_loading_geometry");
-        {
-            CStreamReader* geom = FS.rs_open("$level$", "level.geom");
-            R_ASSERT2(geom, "level.geom");
-            LoadBuffers(geom, false);
-            LoadSWIs(geom);
-            FS.r_close(geom);
-        }
-
-        //...and alternate/fast geometry
-        if (CStreamReader* geom = FS.rs_open("$level$", "level.geomX"))
-        {
-            LoadBuffers(geom, true);
-            FS.r_close(geom);
-            m_fast_geom_loaded = true;
-        }
-
-        // Visuals
-        g_pGamePersistent->LoadTitle("st_loading_spatial_db");
-        chunk = fs->open_chunk(fsL_VISUALS);
-        LoadVisuals(chunk);
-        chunk->close();
-
-        // Details
-        g_pGamePersistent->LoadTitle("st_loading_details");
-        Details->Load();
+        CStreamReader* geom = FS.rs_open("$level$", "level.geom");
+        R_ASSERT2(geom, "level.geom");
+        LoadBuffers(geom, false);
+        LoadSWIs(geom);
+        FS.r_close(geom);
     }
+
+    //...and alternate/fast geometry
+    if (CStreamReader* geom = FS.rs_open("$level$", "level.geomX"))
+    {
+        LoadBuffers(geom, true);
+        FS.r_close(geom);
+        m_fast_geom_loaded = true;
+    }
+
+    // Visuals
+    g_pGamePersistent->LoadTitle("st_loading_spatial_db");
+    chunk = fs->open_chunk(fsL_VISUALS);
+    LoadVisuals(chunk);
+    chunk->close();
+
+    // Details
+    g_pGamePersistent->LoadTitle("st_loading_details");
+    Details->Load();
 
     // Sectors
     g_pGamePersistent->LoadTitle("st_loading_sectors_portals");

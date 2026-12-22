@@ -13,7 +13,6 @@
 #include "ai_space.h"
 #include "saved_game_wrapper.h"
 #include "xrAICore/Navigation/level_graph.h"
-#include "file_transfer.h"
 #include "Message_Filter.h"
 #include "xrPhysics/IPHWorld.h"
 
@@ -136,7 +135,9 @@ void CLevel::ClientReceive()
             };
         }
         break;
-        case M_UPDATE: { game->net_import_update(*P);
+        case M_UPDATE:
+        {
+            game->net_import_update(*P);
         }
         break;
         case M_UPDATE_OBJECTS:
@@ -258,9 +259,15 @@ void CLevel::ClientReceive()
         }
         break;
         //---------------------------------------------------
-        case M_SV_CONFIG_NEW_CLIENT: InitializeClientGame(*P); break;
-        case M_SV_CONFIG_GAME: game->net_import_state(*P); break;
-        case M_SV_CONFIG_FINISHED: { game_configured = TRUE;
+        case M_SV_CONFIG_NEW_CLIENT:
+            InitializeClientGame(*P);
+            break;
+        case M_SV_CONFIG_GAME:
+            game->net_import_state(*P);
+            break;
+        case M_SV_CONFIG_FINISHED:
+        {
+            game_configured = TRUE;
 #ifdef DEBUG
             Msg("- Game configuring : Finished ");
 #endif // #ifdef DEBUG
@@ -308,7 +315,8 @@ void CLevel::ClientReceive()
         break;
         case M_RELOAD_GAME:
         case M_LOAD_GAME:
-        case M_CHANGE_LEVEL: {
+        case M_CHANGE_LEVEL:
+        {
 #ifdef DEBUG
             Msg("--- Changing level message received...");
 #endif // #ifdef DEBUG
@@ -330,10 +338,9 @@ void CLevel::ClientReceive()
             MakeReconnect();
         }
         break;
-        case M_SAVE_GAME: { ClientSave();
-        }
-        break;
-        case M_GAMESPY_CDKEY_VALIDATION_CHALLENGE: { OnGameSpyChallenge(P);
+        case M_SAVE_GAME:
+        {
+            ClientSave();
         }
         break;
         case M_AUTH_CHALLENGE:
@@ -342,7 +349,9 @@ void CLevel::ClientReceive()
             OnBuildVersionChallenge();
         }
         break;
-        case M_CLIENT_CONNECT_RESULT: { OnConnectResult(P);
+        case M_CLIENT_CONNECT_RESULT:
+        {
+            OnConnectResult(P);
         }
         break;
         case M_CHAT_MESSAGE:
@@ -365,13 +374,19 @@ void CLevel::ClientReceive()
         }
         break;
         case M_REMOTE_CONTROL_AUTH:
-        case M_REMOTE_CONTROL_CMD: { Game().OnRadminMessage(m_type, P);
+        case M_REMOTE_CONTROL_CMD:
+        {
+            Game().OnRadminMessage(m_type, P);
         }
         break;
-        case M_SV_MAP_NAME: { map_data.ReceiveServerMapSync(*P);
+        case M_SV_MAP_NAME:
+        {
+            map_data.ReceiveServerMapSync(*P);
         }
         break;
-        case M_SV_DIGEST: { SendClientDigestToServer();
+        case M_SV_DIGEST:
+        {
+            SendClientDigestToServer();
         }
         break;
         case M_CHANGE_LEVEL_GAME:
@@ -423,20 +438,22 @@ void CLevel::ClientReceive()
 
                 string4096 NewServerOptions = "";
                 xr_sprintf(NewServerOptions, "%s/%s/%s%s", LevelName.c_str(), GameType.c_str(), map_ver_string,
-                    LevelVersion.c_str());
+                           LevelVersion.c_str());
 
                 if (m_SO)
                 {
                     string4096 additional_options;
                     xr_strcat(NewServerOptions, sizeof(NewServerOptions),
-                        remove_version_option(m_SO, additional_options, sizeof(additional_options)));
+                              remove_version_option(m_SO, additional_options, sizeof(additional_options)));
                 }
                 m_caServerOptions = NewServerOptions;
                 MakeReconnect();
             };
         }
         break;
-        case M_CHANGE_SELF_NAME: { net_OnChangeSelfName(P);
+        case M_CHANGE_SELF_NAME:
+        {
+            net_OnChangeSelfName(P);
         }
         break;
         case M_BULLET_CHECK_RESPOND:
@@ -472,10 +489,14 @@ void CLevel::ClientReceive()
                 ProcessGameEvents();
         }
         break;
-        case M_SECURE_KEY_SYNC: { OnSecureKeySync(*P);
+        case M_SECURE_KEY_SYNC:
+        {
+            OnSecureKeySync(*P);
         }
         break;
-        case M_SECURE_MESSAGE: { OnSecureMessage(*P);
+        case M_SECURE_MESSAGE:
+        {
+            OnSecureMessage(*P);
         }
         break;
         }
@@ -488,4 +509,7 @@ void CLevel::ClientReceive()
         ProcessGameSpawns();
 }
 
-void CLevel::OnMessage(void* data, u32 size) { IPureClient::OnMessage(data, size); };
+void CLevel::OnMessage(void* data, u32 size)
+{
+    IPureClient::OnMessage(data, size);
+};

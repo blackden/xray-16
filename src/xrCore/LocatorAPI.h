@@ -154,9 +154,6 @@ private:
     files_set m_files;
     bool bNoRecurse{true};
 
-    Lock* m_auth_lock;
-    u64 m_auth_code{};
-
     const file* RegisterExternal(pcstr name);
     const file* Register(pcstr name, size_t vfs, u32 crc, u32 ptr, u32 size_real, u32 size_compressed, u32 modif);
     void ProcessArchive(pcstr path);
@@ -259,10 +256,6 @@ public:
     size_t file_list(FS_FileSet& dest, pcstr path, u32 flags = FS_ListFiles, pcstr mask = nullptr);
 
     void unload_archive(archive& A);
-
-    void auth_generate(xr_vector<shared_str>& ignore, xr_vector<shared_str>& important);
-    u64 auth_get();
-    void auth_runtime(void*);
 
     void rescan_path(pcstr full_path, bool bRecurse);
     // editor functions

@@ -382,7 +382,7 @@ target_sources(xrRender_GL PRIVATE
     ../../Include/xrRender/UISequenceVideoItem.h
     ../../Include/xrRender/UIShader.h
     ../../Include/xrRender/WallMarkArray.h
-    ../../utils/xrLC_Light/R_light.h
+    ../xrRender/R_light.h
     ../../../sdk/include/glad/gl.c
     ../../../sdk/include/glad/gl.h
     ../../../sdk/include/KHR/khrplatform.h

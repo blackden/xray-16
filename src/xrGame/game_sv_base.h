@@ -6,7 +6,6 @@
 #include "xrCore/client_id.h"
 #include "game_sv_base_console_vars.h"
 #include "game_sv_event_queue.h"
-#include "game_sv_item_respawner.h"
 #include "xrNetServer/empty/NET_Server.h"
 
 #define MAX_PLAYERS_COUNT 32
@@ -24,6 +23,7 @@ enum ERoundEnd_Result
 
 class CSE_Abstract;
 class xrServer;
+class xrClientData;
 // [OLES] Policy:
 // it_*     - means ordinal number of player
 // id_*     - means player-id
@@ -121,7 +121,6 @@ protected:
     xrServer* m_server;
 
     GameEventQueue* m_event_queue;
-    item_respawn_manager m_item_respawner;
 
     // Events
     virtual void OnEvent(NET_Packet& tNetPacket, u16 type, u32 time, ClientID sender);

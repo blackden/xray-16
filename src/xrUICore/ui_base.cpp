@@ -5,8 +5,14 @@
 #include "XML/UIXmlInitBase.h"
 #include "XML/UITextureMaster.h"
 
-CUICursor& GetUICursor() { return GEnv.UI->GetUICursor(); }
-UICore& UI() { return *GEnv.UI; }
+CUICursor& GetUICursor()
+{
+    return GEnv.UI->GetUICursor();
+}
+UICore& UI()
+{
+    return *GEnv.UI;
+}
 extern ENGINE_API Fvector2 g_current_font_scale;
 
 void S2DVert::rotate_pt(const Fvector2& pivot, const float cosA, const float sinA, const float kx)
@@ -204,16 +210,8 @@ void UICore::PopScissor()
 
 UICore::UICore()
 {
-    if (!GEnv.isDedicatedServer)
-    {
-        m_pUICursor = xr_new<CUICursor>();
-        m_pFontManager = xr_new<CFontManager>();
-    }
-    else
-    {
-        m_pUICursor = nullptr;
-        m_pFontManager = nullptr;
-    }
+    m_pUICursor = xr_new<CUICursor>();
+    m_pFontManager = xr_new<CFontManager>();
     m_bPostprocess = false;
 
     OnDeviceReset();
@@ -256,8 +254,7 @@ void UICore::ReadTextureInfo()
     const auto ParseFileSet = [&](pcstr path)
     {
         FS.file_list(files, "$game_config$", FS_ListFiles,
-            strconcat(sizeof(buf), buf, path, DELIMITER "textures_descr" DELIMITER "*.xml")
-        );
+                     strconcat(sizeof(buf), buf, path, DELIMITER "textures_descr" DELIMITER "*.xml"));
         for (const auto& file : files)
         {
             string_path path, name;
@@ -294,15 +291,13 @@ void UICore::pp_start()
 {
     m_bPostprocess = true;
 
-    m_pp_scale_.set(float(Device.dwWidth) / float(UI_BASE_WIDTH),
-        float(Device.dwHeight) / float(UI_BASE_HEIGHT));
-    m_2DFrustumPP.CreateFromRect(Frect().set(0.0f, 0.0f, float(Device.dwWidth),
-        float(Device.dwHeight)));
+    m_pp_scale_.set(float(Device.dwWidth) / float(UI_BASE_WIDTH), float(Device.dwHeight) / float(UI_BASE_HEIGHT));
+    m_2DFrustumPP.CreateFromRect(Frect().set(0.0f, 0.0f, float(Device.dwWidth), float(Device.dwHeight)));
 
     m_current_scale = &m_pp_scale_;
 
     g_current_font_scale.set(float(Device.dwWidth) / float(Device.dwWidth),
-        float(Device.dwHeight) / float(Device.dwHeight));
+                             float(Device.dwHeight) / float(Device.dwHeight));
 }
 
 void UICore::pp_stop()

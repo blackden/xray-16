@@ -33,7 +33,10 @@ SArtefactActivation::SArtefactActivation(CArtefact* af, u32 owner_id)
     m_owner_id = owner_id;
     m_in_process = false;
 }
-SArtefactActivation::~SArtefactActivation() { m_light.destroy(); }
+SArtefactActivation::~SArtefactActivation()
+{
+    m_light.destroy();
+}
 void SArtefactActivation::Load()
 {
     for (int i = 0; i < (int)eMax; ++i)
@@ -174,8 +177,7 @@ void SArtefactActivation::SpawnAnomaly()
 
     Fvector pos;
     m_af->Center(pos);
-    CSE_Abstract* object = Level().spawn_item(
-        zone_sect, pos, (GEnv.isDedicatedServer) ? u32(-1) : m_af->ai_location().level_vertex_id(), 0xffff, true);
+    CSE_Abstract* object = Level().spawn_item(zone_sect, pos, m_af->ai_location().level_vertex_id(), 0xffff, true);
     CSE_ALifeAnomalousZone* AlifeZone = smart_cast<CSE_ALifeAnomalousZone*>(object);
     VERIFY(AlifeZone);
     CShapeData::shape_def _shape;
@@ -237,4 +239,7 @@ void SArtefactActivation::SStateDef::Load(LPCSTR section, LPCSTR name)
     m_animation = clear_brackets(_GetItem(str, 7, tmp));
 }
 
-bool SArtefactActivation::IsInProgress() { return m_in_process; }
+bool SArtefactActivation::IsInProgress()
+{
+    return m_in_process;
+}

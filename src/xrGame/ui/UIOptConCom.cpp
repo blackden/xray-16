@@ -4,13 +4,12 @@
 #include "UIOptConCom.h"
 #include "xrCore/xrCore.h"
 #include "gametype_chooser.h"
-#include "RegistryFuncs.h"
-#include "xrGameSpy/xrGameSpy_MainDefs.h"
-#include "xrGameSpy/GameSpy_GP.h"
-#include "ui/UICDkey.h"
 
-xr_token g_GameModes[] = {{"st_deathmatch", eGameIDDeathmatch}, {"st_team_deathmatch", eGameIDTeamDeathmatch},
-    {"st_artefacthunt", eGameIDArtefactHunt}, {"st_capture_the_artefact", eGameIDCaptureTheArtefact}, {0, 0}};
+xr_token g_GameModes[] = {{"st_deathmatch", eGameIDDeathmatch},
+                          {"st_team_deathmatch", eGameIDTeamDeathmatch},
+                          {"st_artefacthunt", eGameIDArtefactHunt},
+                          {"st_capture_the_artefact", eGameIDCaptureTheArtefact},
+                          {0, 0}};
 
 class CCC_UserName : public CCC_String
 {
@@ -21,20 +20,17 @@ public:
         string512 str;
         xr_strcpy(str, arguments);
 
-        u32 const max_name_length = GP_UNIQUENICK_LEN - 1;
+        u32 const max_name_length = sizeof(string64) - 1;
         if (xr_strlen(str) > max_name_length)
             str[max_name_length] = 0;
 
         CCC_String::Execute(str);
-
-        WritePlayerName_ToRegistry(value);
     }
-    virtual void Save(IWriter* F){};
+    virtual void Save(IWriter* F) {};
 };
 
 void CUIOptConCom::Init()
 {
-    ReadPlayerNameFromRegistry();
     CMD3(CCC_UserName, "mm_net_player_name", m_playerName, 64);
 
     m_iMaxPlayers = 32;
@@ -65,6 +61,3 @@ void CUIOptConCom::Init()
     CMD3(CCC_Mask, "mm_net_filter_wo_ff", &m_uNetFilter, fl_wo_ff);
     CMD3(CCC_Mask, "mm_net_filter_listen", &m_uNetFilter, fl_listen);
 };
-
-void CUIOptConCom::ReadPlayerNameFromRegistry() { GetPlayerName_FromRegistry(m_playerName, sizeof(m_playerName)); };
-void CUIOptConCom::WritePlayerNameToRegistry() { WritePlayerName_ToRegistry(m_playerName); };

@@ -25,13 +25,13 @@
 
 extern ENGINE_API int ps_r__WallmarksOnSkeleton;
 
-//константы ShootFactor, определяющие
-//поведение пули при столкновении с объектом
-// XXX: review
+// константы ShootFactor, определяющие
+// поведение пули при столкновении с объектом
+//  XXX: review
 #define RICOCHET_THRESHOLD 0.1
 #define STUCK_THRESHOLD 0.4
 
-//расстояния не пролетев которого пуля не трогает того кто ее пустил
+// расстояния не пролетев которого пуля не трогает того кто ее пустил
 extern float gCheckHitK;
 
 // test callback функция
@@ -121,7 +121,7 @@ bool CBulletManager::test_callback(const collide::ray_defs& rd, IGameObject* obj
 #endif
                         if (Random.randF(0.f, 1.f) > (ahp * hpf))
                         {
-                            bRes = FALSE; // don't hit actor
+                            bRes = FALSE;      // don't hit actor
                             play_whine = true; // play whine sound
                         }
                         else
@@ -131,12 +131,12 @@ bool CBulletManager::test_callback(const collide::ray_defs& rd, IGameObject* obj
 
                             if (cform->_RayQuery(rd, Level().BulletManager().m_rq_results))
                             {
-                                bRes = TRUE; // hit actor
+                                bRes = TRUE;        // hit actor
                                 play_whine = false; // don't play whine sound
                             }
                             else
                             {
-                                bRes = FALSE; // don't hit actor
+                                bRes = FALSE;      // don't hit actor
                                 play_whine = true; // play whine sound
                             }
                         }
@@ -162,7 +162,7 @@ bool CBulletManager::test_callback(const collide::ray_defs& rd, IGameObject* obj
 }
 
 void CBulletManager::FireShotmark(SBullet* bullet, const Fvector& vDir, const Fvector& vEnd, collide::rq_result& R,
-    u16 target_material, const Fvector& vNormal, bool ShowMark)
+                                  u16 target_material, const Fvector& vNormal, bool ShowMark)
 {
     SGameMtlPair* mtl_pair = GMLib.GetMaterialPairByIndices(bullet->bullet_material_idx, target_material);
     Fvector particle_dir;
@@ -182,37 +182,32 @@ void CBulletManager::FireShotmark(SBullet* bullet, const Fvector& vDir, const Fv
 
         if (mtl_pair && !mtl_pair->CollideMarks->empty() && ShowMark && ps_r__WallmarksOnSkeleton)
         {
-            //добавить отметку на материале
+            // добавить отметку на материале
             Fvector p;
             p.mad(bullet->bullet_pos, bullet->dir, R.range - 0.01f);
-            if (!GEnv.isDedicatedServer)
-                GEnv.Render->add_SkeletonWallmark(&R.O->XFORM(),
-                                                  PKinematics(R.O->Visual()),
-                                                  &*mtl_pair->CollideMarks,
-                                                  p,
-                                                  bullet->dir,
-                                                  bullet->wallmark_size);
+            GEnv.Render->add_SkeletonWallmark(&R.O->XFORM(), PKinematics(R.O->Visual()), &*mtl_pair->CollideMarks, p,
+                                              bullet->dir, bullet->wallmark_size);
         }
     }
     else
     {
-        //вычислить нормаль к пораженной поверхности
+        // вычислить нормаль к пораженной поверхности
         particle_dir = vNormal;
         Fvector* pVerts = Level().ObjectSpace.GetStaticVerts();
         CDB::TRI* pTri = Level().ObjectSpace.GetStaticTris() + R.element;
 
         if (mtl_pair && !mtl_pair->CollideMarks->empty() && ShowMark)
         {
-            //добавить отметку на материале
+            // добавить отметку на материале
             GEnv.Render->add_StaticWallmark(&*mtl_pair->CollideMarks, vEnd, bullet->wallmark_size, pTri, pVerts);
         }
     }
 
-    ref_sound* pSound = (!mtl_pair || mtl_pair->CollideSounds.empty()) ?
-        NULL :
-        &mtl_pair->CollideSounds[::Random.randI(0, mtl_pair->CollideSounds.size())];
+    ref_sound* pSound = (!mtl_pair || mtl_pair->CollideSounds.empty())
+                            ? NULL
+                            : &mtl_pair->CollideSounds[::Random.randI(0, mtl_pair->CollideSounds.size())];
 
-    //проиграть звук
+    // проиграть звук
     if (pSound && ShowMark)
     {
         IGameObject* O = Level().Objects.net_Find(bullet->parent_id);
@@ -220,9 +215,9 @@ void CBulletManager::FireShotmark(SBullet* bullet, const Fvector& vDir, const Fv
         bullet->m_mtl_snd.play_at_pos(O, vEnd, 0);
     }
 
-    LPCSTR ps_name = (!mtl_pair || mtl_pair->CollideParticles.empty()) ?
-        NULL :
-        mtl_pair->CollideParticles[::Random.randI(0, mtl_pair->CollideParticles.size())].c_str();
+    LPCSTR ps_name = (!mtl_pair || mtl_pair->CollideParticles.empty())
+                         ? NULL
+                         : mtl_pair->CollideParticles[::Random.randI(0, mtl_pair->CollideParticles.size())].c_str();
 
     SGameMtl* tgt_mtl = GMLib.GetMaterialByIdx(target_material);
     BOOL bStatic = !tgt_mtl->Flags.test(SGameMtl::flDynamic);
@@ -230,15 +225,15 @@ void CBulletManager::FireShotmark(SBullet* bullet, const Fvector& vDir, const Fv
     if ((ps_name && ShowMark) || (bullet->flags.explosive && bStatic))
     {
         VERIFY2((particle_dir.x * particle_dir.x + particle_dir.y * particle_dir.y + particle_dir.z * particle_dir.z) >
-                flt_zero,
-            make_string("[%f][%f][%f]", VPUSH(particle_dir)));
+                    flt_zero,
+                make_string("[%f][%f][%f]", VPUSH(particle_dir)));
         Fmatrix pos;
         pos.k.normalize(particle_dir);
         Fvector::generate_orthonormal_basis(pos.k, pos.j, pos.i);
         pos.c.set(vEnd);
         if (ps_name && ShowMark)
         {
-            //отыграть партиклы попадания в материал
+            // отыграть партиклы попадания в материал
             CParticlesObject* ps = CParticlesObject::Create(ps_name, TRUE);
 
             ps->UpdateParent(pos, zero_vel);
@@ -262,7 +257,7 @@ void CBulletManager::StaticObjectHit(CBulletManager::_event& E)
 static bool g_clear = false;
 void CBulletManager::DynamicObjectHit(CBulletManager::_event& E)
 {
-    //только для динамических объектов
+    // только для динамических объектов
     VERIFY(E.R.O);
 
     if (CEntity* entity = smart_cast<CEntity*>(E.R.O))
@@ -292,7 +287,7 @@ void CBulletManager::DynamicObjectHit(CBulletManager::_event& E)
         NeedShootmark = monster->need_shotmark();
     }
 
-    //визуальное обозначение попадание на объекте
+    // визуальное обозначение попадание на объекте
     //	Fvector			hit_normal;
     FireShotmark(&E.bullet, E.bullet.dir, E.point, E.R, E.tgt_material, E.normal, NeedShootmark);
 
@@ -302,7 +297,7 @@ void CBulletManager::DynamicObjectHit(CBulletManager::_event& E)
     SBullet_Hit hit_param = E.hit_result;
 
     // object-space
-    //вычислить координаты попадания
+    // вычислить координаты попадания
     Fvector p_in_object_space, position_in_bone_space;
     Fmatrix m_inv;
     m_inv.invert(E.R.O->XFORM());
@@ -313,7 +308,8 @@ void CBulletManager::DynamicObjectHit(CBulletManager::_event& E)
 
     if (V)
     {
-        VERIFY3(V->LL_GetBoneVisible(u16(E.R.element)), E.R.O->cNameVisual().c_str(), V->LL_BoneName_dbg(u16(E.R.element)));
+        VERIFY3(V->LL_GetBoneVisible(u16(E.R.element)), E.R.O->cNameVisual().c_str(),
+                V->LL_BoneName_dbg(u16(E.R.element)));
         Fmatrix& m_bone = (V->LL_GetBoneInstance(u16(E.R.element))).mTransform;
         Fmatrix m_inv_bone;
         m_inv_bone.invert(m_bone);
@@ -324,7 +320,7 @@ void CBulletManager::DynamicObjectHit(CBulletManager::_event& E)
         position_in_bone_space.set(p_in_object_space);
     }
 
-    //отправить хит пораженному объекту
+    // отправить хит пораженному объекту
     if (E.bullet.flags.allow_sendhit && !E.Repeated)
     {
         //-------------------------------------------------
@@ -341,7 +337,7 @@ void CBulletManager::DynamicObjectHit(CBulletManager::_event& E)
         };
 
         SHit Hit = SHit(hit_param.power, original_dir, NULL, u16(E.R.element), position_in_bone_space,
-            hit_param.impulse, E.bullet.hit_type, E.bullet.armor_piercing, E.bullet.flags.aim_bullet);
+                        hit_param.impulse, E.bullet.hit_type, E.bullet.armor_piercing, E.bullet.flags.aim_bullet);
 
         Hit.GenHeader(u16((AddStatistic) ? GE_HIT_STATISTIC : GE_HIT) & 0xffff, E.R.O->ID());
         Hit.whoID = E.bullet.parent_id;
@@ -363,12 +359,12 @@ xr_vector<Fvector> g_hit[3];
 extern void random_dir(Fvector& tgt_dir, const Fvector& src_dir, float dispersion);
 
 bool CBulletManager::ObjectHit(SBullet_Hit* hit_res, SBullet* bullet, const Fvector& end_point, collide::rq_result& R,
-    u16 target_material, Fvector& hit_normal)
+                               u16 target_material, Fvector& hit_normal)
 {
     //----------- normal - start
     if (R.O)
     {
-        //вернуть нормаль по которой играть партиклы
+        // вернуть нормаль по которой играть партиклы
         if (CCF_Skeleton* skeleton = smart_cast<CCF_Skeleton*>(R.O->GetCForm()))
         {
             Fvector e_center;
@@ -384,7 +380,7 @@ bool CBulletManager::ObjectHit(SBullet_Hit* hit_res, SBullet* bullet, const Fvec
     }
     else
     {
-        //вычислить нормаль к поверхности
+        // вычислить нормаль к поверхности
         Fvector* pVerts = Level().ObjectSpace.GetStaticVerts();
         CDB::TRI* pTri = Level().ObjectSpace.GetStaticTris() + R.element;
         hit_normal.mknormal(pVerts[pTri->verts[0]], pVerts[pTri->verts[1]], pVerts[pTri->verts[2]]);
@@ -403,7 +399,7 @@ bool CBulletManager::ObjectHit(SBullet_Hit* hit_res, SBullet* bullet, const Fvec
             if (bullet->density_mode)
             {
                 //				Log("WARNING: Material in material found while bullet tracing. Incorrect behaviour of
-                //shooting
+                // shooting
                 // is possible.");
             }
             bullet->density_mode = true;
@@ -419,15 +415,15 @@ bool CBulletManager::ObjectHit(SBullet_Hit* hit_res, SBullet* bullet, const Fvec
     //----------- normal - end
     float old_speed = bullet->speed;
 
-    //коэффициент уменьшение силы с падением скорости
+    // коэффициент уменьшение силы с падением скорости
     float speed_factor = bullet->speed / bullet->max_speed;
-    //получить силу хита выстрела с учетом патрона
+    // получить силу хита выстрела с учетом патрона
     *hit_res = bullet->hit_param; // default param
 
     hit_res->power = bullet->hit_param.power * speed_factor;
 
     //(Если = 0, то пуля либо рикошетит(если контакт идёт по касательной), либо застряёт в текущем
-    //объекте, если больше 0, то пуля прошивает объект)
+    // объекте, если больше 0, то пуля прошивает объект)
 
     SGameMtl* mtl = GMLib.GetMaterialByIdx(target_material);
     float mtl_ap = mtl->fShootFactor;
@@ -436,7 +432,7 @@ bool CBulletManager::ObjectHit(SBullet_Hit* hit_res, SBullet* bullet, const Fvec
 
     if (ap > EPS && ap >= mtl_ap)
     {
-        //пуля пробила материал
+        // пуля пробила материал
         shoot_factor = ((ap - mtl_ap) / ap);
     }
 
@@ -449,7 +445,7 @@ bool CBulletManager::ObjectHit(SBullet_Hit* hit_res, SBullet* bullet, const Fvec
     int bullet_state = 0;
 #endif
 
-    if (fsimilar(mtl_ap, 0.0f)) //Если материал полностью простреливаемый (кусты)
+    if (fsimilar(mtl_ap, 0.0f)) // Если материал полностью простреливаемый (кусты)
     {
 #ifdef DEBUG
         bullet_state = 2;
@@ -467,7 +463,7 @@ bool CBulletManager::ObjectHit(SBullet_Hit* hit_res, SBullet* bullet, const Fvec
         return true;
     }
 
-    //рикошет
+    // рикошет
     Fvector new_dir;
     new_dir.reflect(bullet->dir, hit_normal);
     Fvector tgt_dir;
@@ -495,7 +491,7 @@ bool CBulletManager::ObjectHit(SBullet_Hit* hit_res, SBullet* bullet, const Fvec
     }
     else if (shoot_factor < EPS)
     {
-        //застрявание пули в материале
+        // застрявание пули в материале
         speed_scale = 0.0f;
 #ifdef DEBUG
         bullet_state = 1;
@@ -503,11 +499,11 @@ bool CBulletManager::ObjectHit(SBullet_Hit* hit_res, SBullet* bullet, const Fvec
     }
     else
     {
-        //пробивание материала
+        // пробивание материала
         speed_scale = shoot_factor; // mtl->fShootFactor;
 
         bullet->bullet_pos.mad(bullet->bullet_pos, bullet->dir, EPS); // fake
-        //ввести коэффициент случайности при простреливании
+        // ввести коэффициент случайности при простреливании
         Fvector rand_normal;
         rand_normal.random_dir(bullet->dir, deg2rad(2.0f), Random);
         bullet->dir.set(rand_normal);
@@ -516,11 +512,11 @@ bool CBulletManager::ObjectHit(SBullet_Hit* hit_res, SBullet* bullet, const Fvec
 #endif
     }
 
-    //уменьшить скорость в зависимости от простреливаемости
+    // уменьшить скорость в зависимости от простреливаемости
     bullet->speed *= speed_scale;
-    //сколько энергии в процентах потеряла пуля при столкновении
+    // сколько энергии в процентах потеряла пуля при столкновении
     float energy_lost = 1.0f - bullet->speed / old_speed;
-    //импульс переданный объекту равен прямопропорционален потерянной энергии
+    // импульс переданный объекту равен прямопропорционален потерянной энергии
     hit_res->impulse = bullet->hit_param.impulse * speed_factor * energy_lost;
 
 #ifdef DEBUG

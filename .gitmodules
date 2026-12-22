@@ -6,9 +6,6 @@
 	path = Externals/luabind
 	url = https://github.com/OpenXRay/luabind-deboostified.git
 	branch = xray
-[submodule "Externals/GameSpy"]
-	path = Externals/GameSpy
-	url = https://github.com/OpenXRay/GameSpy.git
 [submodule "Externals/gli"]
 	path = Externals/gli
 	url = https://github.com/g-truc/gli.git

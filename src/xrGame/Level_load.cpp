@@ -23,7 +23,7 @@ bool CLevel::Load_GameSpecific_Before()
         !net_Hosts.empty())
         ai().load(net_SessionName());
 
-    if (!GEnv.isDedicatedServer && !ai().get_alife() && ai().get_game_graph() && FS.exist(fn_game, "$level$", "level.game"))
+    if (!ai().get_alife() && ai().get_game_graph() && FS.exist(fn_game, "$level$", "level.game"))
     {
         IReader* stream = FS.r_open(fn_game);
         ai().patrol_path_storage_raw(*stream);
@@ -84,78 +84,72 @@ bool CLevel::Load_GameSpecific_After()
         FS.r_close(F);
     }
 
-    if (!GEnv.isDedicatedServer)
+    // loading static sounds
+    VERIFY(m_level_sound_manager);
+    m_level_sound_manager->Load();
+
+    // loading sound environment
+    if (FS.exist(fn_game, "$level$", "level.snd_env"))
     {
-        // loading static sounds
-        VERIFY(m_level_sound_manager);
-        m_level_sound_manager->Load();
+        IReader* F = FS.r_open(fn_game);
+        Sound->set_geometry_env(F);
+        FS.r_close(F);
+    }
+    // loading SOM
+    if (FS.exist(fn_game, "$level$", "level.som"))
+    {
+        IReader* F = FS.r_open(fn_game);
+        Sound->set_geometry_som(F);
+        FS.r_close(F);
+    }
 
-        // loading sound environment
-        if (FS.exist(fn_game, "$level$", "level.snd_env"))
+    // loading random (around player) sounds
+    if (pSettings->section_exist("sounds_random"))
+    {
+        ZoneScopedN("Load random sounds");
+
+        CInifile::Sect& S = pSettings->r_section("sounds_random");
+        Sounds_Random.reserve(S.Data.size());
+        for (const auto& I : S.Data)
         {
-            IReader* F = FS.r_open(fn_game);
-            Sound->set_geometry_env(F);
-            FS.r_close(F);
+            Sounds_Random.emplace_back().create(I.first.c_str(), st_Effect, sg_SourceType);
         }
-        // loading SOM
-        if (FS.exist(fn_game, "$level$", "level.som"))
-        {
-            IReader* F = FS.r_open(fn_game);
-            Sound->set_geometry_som(F);
-            FS.r_close(F);
-        }
+        Sounds_Random_dwNextTime = Device.TimerAsync() + 50000;
+        Sounds_Random_Enabled = FALSE;
+    }
 
-        // loading random (around player) sounds
-        if (pSettings->section_exist("sounds_random"))
+    if (FS.exist(fn_game, "$level$", "level.fog_vol"))
+    {
+        ZoneScopedN("Load fog volume");
+        IReader* F = FS.r_open(fn_game);
+        u16 version = F->r_u16();
+        if (version == 2)
         {
-            ZoneScopedN("Load random sounds");
+            u32 cnt = F->r_u32();
 
-            CInifile::Sect& S = pSettings->r_section("sounds_random");
-            Sounds_Random.reserve(S.Data.size());
-            for (const auto& I : S.Data)
+            Fmatrix volume_matrix;
+            for (u32 i = 0; i < cnt; ++i)
             {
-                Sounds_Random.emplace_back().create(I.first.c_str(), st_Effect, sg_SourceType);
-            }
-            Sounds_Random_dwNextTime = Device.TimerAsync() + 50000;
-            Sounds_Random_Enabled = FALSE;
-        }
-
-        if (FS.exist(fn_game, "$level$", "level.fog_vol"))
-        {
-            ZoneScopedN("Load fog volume");
-            IReader* F = FS.r_open(fn_game);
-            u16 version = F->r_u16();
-            if (version == 2)
-            {
-                u32 cnt = F->r_u32();
-
-                Fmatrix volume_matrix;
-                for (u32 i = 0; i < cnt; ++i)
+                F->r(&volume_matrix, sizeof(volume_matrix));
+                u32 sub_cnt = F->r_u32();
+                for (u32 is = 0; is < sub_cnt; ++is)
                 {
                     F->r(&volume_matrix, sizeof(volume_matrix));
-                    u32 sub_cnt = F->r_u32();
-                    for (u32 is = 0; is < sub_cnt; ++is)
-                    {
-                        F->r(&volume_matrix, sizeof(volume_matrix));
-                    }
                 }
             }
-            FS.r_close(F);
         }
+        FS.r_close(F);
     }
 
-    if (!GEnv.isDedicatedServer)
-    {
-        // loading scripts
-        auto& scriptEngine = *GEnv.ScriptEngine;
-        scriptEngine.remove_script_process(ScriptProcessor::Level);
-        shared_str scripts;
-        if (pLevel->section_exist("level_scripts") && pLevel->line_exist("level_scripts", "script"))
-            scripts = pLevel->r_string("level_scripts", "script");
-        else
-            scripts = "";
-        scriptEngine.add_script_process(ScriptProcessor::Level, scriptEngine.CreateScriptProcess("level", scripts));
-    }
+    // loading scripts
+    auto& scriptEngine = *GEnv.ScriptEngine;
+    scriptEngine.remove_script_process(ScriptProcessor::Level);
+    shared_str scripts;
+    if (pLevel->section_exist("level_scripts") && pLevel->line_exist("level_scripts", "script"))
+        scripts = pLevel->r_string("level_scripts", "script");
+    else
+        scripts = "";
+    scriptEngine.add_script_process(ScriptProcessor::Level, scriptEngine.CreateScriptProcess("level", scripts));
 
     BlockCheatLoad();
 
@@ -292,7 +286,8 @@ void CLevel::Load_GameSpecific_CFORM_SetMaterials(CDB::TRI* tris, u32 count, xr_
     CDB::TRI* E = tris + count;
     for (; I != E; ++I)
     {
-        auto it = std::find_if(translator.begin(), translator.end(), [=](const translation_struct& mat) { return mat.m_id == (u16)(*I).material; });
+        auto it = std::find_if(translator.begin(), translator.end(),
+                               [=](const translation_struct& mat) { return mat.m_id == (u16)(*I).material; });
         if (it != translator.end())
         {
             (*I).material = (*it).m_index;
@@ -303,7 +298,6 @@ void CLevel::Load_GameSpecific_CFORM_SetMaterials(CDB::TRI* tris, u32 count, xr_
             xrDebug::Fatal(DEBUG_INFO, "Game material '%d' not found", (*I).material);
     }
 }
-
 
 void CLevel::BlockCheatLoad()
 {

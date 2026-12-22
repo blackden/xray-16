@@ -44,10 +44,7 @@ static class CUIWpnScopeXmlManager : public pureUIReset, public pureAppEnd
     CUIXml m_xml;
     bool m_loaded{};
 
-    void Load()
-    {
-        m_loaded = m_xml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "scopes.xml");
-    }
+    void Load() { m_loaded = m_xml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "scopes.xml"); }
 
     void Clear()
     {
@@ -78,10 +75,7 @@ public:
             Load();
     }
 
-    CUIXml& operator*()
-    {
-        return m_xml;
-    }
+    CUIXml& operator*() { return m_xml; }
 } pWpnScopeXml;
 
 CWeapon::CWeapon()
@@ -137,7 +131,10 @@ CWeapon::~CWeapon()
     delete_data(m_scopes);
 }
 
-void CWeapon::Hit(SHit* pHDS) { inherited::Hit(pHDS); }
+void CWeapon::Hit(SHit* pHDS)
+{
+    inherited::Hit(pHDS);
+}
 void CWeapon::UpdateXForm()
 {
     if (Device.dwFrame == dwXF_Frame)
@@ -289,7 +286,7 @@ void CWeapon::Load(LPCSTR section)
     ////////////////////////////////////////////////////
     // дисперсия стрельбы
 
-    //подбрасывание камеры во время отдачи
+    // подбрасывание камеры во время отдачи
     u8 rm = READ_IF_EXISTS(pSettings, r_u8, section, "cam_return", 1);
     cam_recoil.ReturnMode = (rm == 1);
 
@@ -337,8 +334,8 @@ void CWeapon::Load(LPCSTR section)
 
     cam_recoil.DispersionFrac = _abs(READ_IF_EXISTS(pSettings, r_float, section, "cam_dispersion_frac", 0.7f));
 
-    //подбрасывание камеры во время отдачи в режиме zoom ==> ironsight or scope
-    // zoom_cam_recoil.Clone( cam_recoil ); ==== нельзя !!!!!!!!!!
+    // подбрасывание камеры во время отдачи в режиме zoom ==> ironsight or scope
+    //  zoom_cam_recoil.Clone( cam_recoil ); ==== нельзя !!!!!!!!!!
     zoom_cam_recoil.RelaxSpeed = cam_recoil.RelaxSpeed;
     zoom_cam_recoil.RelaxSpeed_AI = cam_recoil.RelaxSpeed_AI;
     zoom_cam_recoil.DispersionFrac = cam_recoil.DispersionFrac;
@@ -407,29 +404,29 @@ void CWeapon::Load(LPCSTR section)
     // modified by Peacemaker [17.10.08]
     if (pSettings->line_exist(section, "misfire_start_condition") ||
         pSettings->line_exist(section, "misfire_end_condition") ||
-        pSettings->line_exist(section, "misfire_start_prob") ||
-        pSettings->line_exist(section, "misfire_end_prob"))
+        pSettings->line_exist(section, "misfire_start_prob") || pSettings->line_exist(section, "misfire_end_prob"))
     {
-        misfireStartCondition   = pSettings->r_float(section, "misfire_start_condition");
-        misfireEndCondition     = pSettings->r_float(section, "misfire_end_condition");
+        misfireStartCondition = pSettings->r_float(section, "misfire_start_condition");
+        misfireEndCondition = pSettings->r_float(section, "misfire_end_condition");
         misfireStartProbability = pSettings->r_float(section, "misfire_start_prob");
-        misfireEndProbability   = pSettings->r_float(section, "misfire_end_prob");
+        misfireEndProbability = pSettings->r_float(section, "misfire_end_prob");
     }
     else
     {
-        misfireUseOldFormula    = true;
+        misfireUseOldFormula = true;
 
-        misfireProbability      = pSettings->r_float(section, "misfire_probability");
-        misfireConditionK       = pSettings->read_if_exists<float>(section, "misfire_condition_k", 1.0f);
+        misfireProbability = pSettings->r_float(section, "misfire_probability");
+        misfireConditionK = pSettings->read_if_exists<float>(section, "misfire_condition_k", 1.0f);
 
         // For UI indicators to work correctly, rough estimate values
-        misfireStartCondition   = 0.95f;
-        misfireEndCondition     = 0.0f;
+        misfireStartCondition = 0.95f;
+        misfireEndCondition = 0.0f;
         misfireStartProbability = misfireProbability;
-        misfireEndProbability   = (misfireProbability + misfireConditionK) * 0.25f;
+        misfireEndProbability = (misfireProbability + misfireConditionK) * 0.25f;
     }
     conditionDecreasePerShot = pSettings->r_float(section, "condition_shot_dec");
-    conditionDecreasePerQueueShot = pSettings->read_if_exists<float>(section, "condition_queue_shot_dec", conditionDecreasePerShot);
+    conditionDecreasePerQueueShot =
+        pSettings->read_if_exists<float>(section, "condition_queue_shot_dec", conditionDecreasePerShot);
 
     vLoadedFirePoint = pSettings->r_fvector3(section, "fire_point");
     vLoadedFirePoint2 = pSettings->read_if_exists<Fvector3>(section, "fire_point2", vLoadedFirePoint);
@@ -467,12 +464,9 @@ void CWeapon::Load(LPCSTR section)
     else if (m_eScopeStatus == ALife::eAddonPermanent)
     {
         m_zoom_params.m_fScopeZoomFactor = pSettings->r_float(cNameSect(), "scope_zoom_factor");
-        if (!GEnv.isDedicatedServer)
-        {
-            m_UIScope = xr_new<CUIWindow>("Scope UI");
-            shared_str scope_tex_name = pSettings->r_string(cNameSect(), "scope_texture");
-            LoadScope(scope_tex_name);
-        }
+        m_UIScope = xr_new<CUIWindow>("Scope UI");
+        shared_str scope_tex_name = pSettings->r_string(cNameSect(), "scope_texture");
+        LoadScope(scope_tex_name);
     }
 
     if (m_eSilencerStatus == ALife::eAddonAttachable)
@@ -507,11 +501,13 @@ void CWeapon::Load(LPCSTR section)
 
     Fvector def_dof;
     def_dof.set(-1, -1, -1);
-    m_zoom_params.m_ZoomDof = READ_IF_EXISTS(pSettings, r_fvector3, section, "zoom_dof",Fvector().set(-1, -1, -1));
+    m_zoom_params.m_ZoomDof = READ_IF_EXISTS(pSettings, r_fvector3, section, "zoom_dof", Fvector().set(-1, -1, -1));
     m_zoom_params.m_bZoomDofEnabled = !def_dof.similar(m_zoom_params.m_ZoomDof);
 
-    m_zoom_params.m_ReloadDof = READ_IF_EXISTS(pSettings, r_fvector4, section, "reload_dof",Fvector4().set(-1, -1, -1, -1));
-    m_zoom_params.m_ReloadEmptyDof = READ_IF_EXISTS(pSettings, r_fvector4, section, "reload_empty_dof", Fvector4().set(-1, -1, -1, -1));
+    m_zoom_params.m_ReloadDof =
+        READ_IF_EXISTS(pSettings, r_fvector4, section, "reload_dof", Fvector4().set(-1, -1, -1, -1));
+    m_zoom_params.m_ReloadEmptyDof =
+        READ_IF_EXISTS(pSettings, r_fvector4, section, "reload_empty_dof", Fvector4().set(-1, -1, -1, -1));
 
     m_bHasTracers = !!READ_IF_EXISTS(pSettings, r_bool, section, "tracers", true);
     m_u8TracerColorID = READ_IF_EXISTS(pSettings, r_u8, section, "tracers_color_ID", u8(-1));
@@ -605,7 +601,7 @@ void CWeapon::net_Destroy()
 {
     inherited::net_Destroy();
 
-    //удалить объекты партиклов
+    // удалить объекты партиклов
     StopFlameParticles();
     StopFlameParticles2();
     StopLight();
@@ -675,7 +671,8 @@ void CWeapon::net_Import(NET_Packet& P)
     case eFire:
     case eFire2:
     case eSwitch:
-    case eReload: {
+    case eReload:
+    {
     }
     break;
     default:
@@ -754,7 +751,9 @@ void CWeapon::OnEvent(NET_Packet& P, u16 type)
         OnStateSwitch(u32(state), GetState());
     }
     break;
-    default: { inherited::OnEvent(P, type);
+    default:
+    {
+        inherited::OnEvent(P, type);
     }
     break;
     }
@@ -810,7 +809,7 @@ void CWeapon::OnActiveItem()
     //-
 
     inherited::OnActiveItem();
-    //если мы занружаемся и оружие было в руках
+    // если мы занружаемся и оружие было в руках
     //.	SetState					(eIdle);
     //.	SetNextState				(eIdle);
 }
@@ -856,15 +855,18 @@ void CWeapon::OnH_B_Chield()
     m_set_next_ammoType_on_reload = undefined_ammo_type;
 }
 
-bool CWeapon::AllowBore() { return true; }
+bool CWeapon::AllowBore()
+{
+    return true;
+}
 void CWeapon::UpdateCL()
 {
     inherited::UpdateCL();
     UpdateHUDAddonsVisibility();
-    //подсветка от выстрела
+    // подсветка от выстрела
     UpdateLight();
 
-    //нарисовать партиклы
+    // нарисовать партиклы
     UpdateFlameParticles();
     UpdateFlameParticles2();
 
@@ -876,8 +878,9 @@ void CWeapon::UpdateCL()
         CActor* pActor = smart_cast<CActor*>(H_Parent());
         if (pActor && !pActor->AnyMove() && this == pActor->inventory().ActiveItem())
         {
-            if (!GamePersistent().GetHudTuner().is_active() && GetState() == eIdle && (Device.dwTimeGlobal - m_dw_curr_substate_time > 20000) &&
-                !IsZoomed() && g_player_hud->attached_item(1) == nullptr)
+            if (!GamePersistent().GetHudTuner().is_active() && GetState() == eIdle &&
+                (Device.dwTimeGlobal - m_dw_curr_substate_time > 20000) && !IsZoomed() &&
+                g_player_hud->attached_item(1) == nullptr)
             {
                 if (AllowBore())
                     SwitchState(eBore);
@@ -928,18 +931,21 @@ void CWeapon::EnableActorNVisnAfterZoom()
     }
 }
 
-bool CWeapon::need_renderable() { return !(IsZoomed() && ZoomTexture() && !IsRotatingToZoom()); }
+bool CWeapon::need_renderable()
+{
+    return !(IsZoomed() && ZoomTexture() && !IsRotatingToZoom());
+}
 void CWeapon::renderable_Render(u32 context_id, IRenderable* root)
 {
-    ScopeLock lock{ &render_lock };
+    ScopeLock lock{&render_lock};
 
     UpdateXForm();
 
-    //нарисовать подсветку
+    // нарисовать подсветку
 
     RenderLight();
 
-    //если мы в режиме снайперки, то сам HUD рисовать не надо
+    // если мы в режиме снайперки, то сам HUD рисовать не надо
     if (IsZoomed() && !IsRotatingToZoom() && ZoomTexture())
         RenderHud(FALSE);
     else
@@ -981,7 +987,7 @@ bool CWeapon::Action(u16 cmd, u32 flags)
     {
     case kWPN_FIRE:
     {
-        //если оружие чем-то занято, то ничего не делать
+        // если оружие чем-то занято, то ничего не делать
         {
             if (IsPending())
                 return false;
@@ -1005,7 +1011,9 @@ bool CWeapon::Action(u16 cmd, u32 flags)
         return false;
     }
 
-    case kWPN_NEXT: { return SwitchAmmoType(flags);
+    case kWPN_NEXT:
+    {
+        return SwitchAmmoType(flags);
     }
 
     case kWPN_ZOOM:
@@ -1049,7 +1057,7 @@ bool CWeapon::Action(u16 cmd, u32 flags)
 
     case kWPN_ZOOM_INC:
     case kWPN_ZOOM_DEC:
-        if (IsZoomEnabled() && IsZoomed() && (flags&CMD_START) )
+        if (IsZoomEnabled() && IsZoomed() && (flags & CMD_START))
         {
             if (cmd == kWPN_ZOOM_INC)
                 ZoomInc();
@@ -1127,7 +1135,7 @@ void CWeapon::SpawnAmmo(u32 boxCurr, LPCSTR ammoSect, u32 ParentID)
         D->ID_Phantom = 0xffff;
         D->s_flags.assign(M_SPAWN_OBJECT_LOCAL);
         D->RespawnTime = 0;
-        l_pA->m_tNodeID = GEnv.isDedicatedServer ? u32(-1) : ai_location().level_vertex_id();
+        l_pA->m_tNodeID = ai_location().level_vertex_id();
 
         if (boxCurr == 0xffffffff)
             boxCurr = l_pA->m_boxSize;
@@ -1156,7 +1164,7 @@ int CWeapon::GetSuitableAmmoTotal(bool use_item_to_spawn) const
         return ae_count;
     }
 
-    //чтоб не делать лишних пересчетов
+    // чтоб не делать лишних пересчетов
     if (m_pInventory->ModifyFrame() <= m_BriefInfo_CalcFrame)
     {
         return ae_count + m_iAmmoCurrentTotal;
@@ -1233,11 +1241,11 @@ float CWeapon::GetConditionMisfireProbability() const
         if (GetCondition() < misfireEndCondition)
             return misfireEndProbability;
         mis = misfireStartProbability +
-            ((misfireStartCondition - GetCondition()) * // condition goes from 1.f to 0.f
-                (misfireEndProbability - misfireStartProbability) / // probability goes from 0.f to 1.f
-                ((misfireStartCondition == misfireEndCondition) ? // !!!say "No" to devision by zero
-                    misfireStartCondition :
-                    (misfireStartCondition - misfireEndCondition)));
+              ((misfireStartCondition - GetCondition()) *          // condition goes from 1.f to 0.f
+               (misfireEndProbability - misfireStartProbability) / // probability goes from 0.f to 1.f
+               ((misfireStartCondition == misfireEndCondition) ?   // !!!say "No" to devision by zero
+                    misfireStartCondition
+                                                               : (misfireStartCondition - misfireEndCondition)));
     }
     clamp(mis, 0.0f, 0.99f);
     return mis;
@@ -1265,33 +1273,47 @@ BOOL CWeapon::CheckForMisfire()
     }
 }
 
-BOOL CWeapon::IsMisfire() const { return bMisfire; }
-void CWeapon::Reload() { OnZoomOut(); }
+BOOL CWeapon::IsMisfire() const
+{
+    return bMisfire;
+}
+void CWeapon::Reload()
+{
+    OnZoomOut();
+}
 bool CWeapon::IsGrenadeLauncherAttached() const
 {
     return (ALife::eAddonAttachable == m_eGrenadeLauncherStatus &&
-               0 != (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher)) ||
-        ALife::eAddonPermanent == m_eGrenadeLauncherStatus;
+            0 != (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher)) ||
+           ALife::eAddonPermanent == m_eGrenadeLauncherStatus;
 }
 
 bool CWeapon::IsScopeAttached() const
 {
     return (ALife::eAddonAttachable == m_eScopeStatus &&
-               0 != (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonScope)) ||
-        ALife::eAddonPermanent == m_eScopeStatus;
+            0 != (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonScope)) ||
+           ALife::eAddonPermanent == m_eScopeStatus;
 }
 
 bool CWeapon::IsSilencerAttached() const
 {
     return (ALife::eAddonAttachable == m_eSilencerStatus &&
-               0 != (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonSilencer)) ||
-        ALife::eAddonPermanent == m_eSilencerStatus;
+            0 != (m_flagsAddOnState & CSE_ALifeItemWeapon::eWeaponAddonSilencer)) ||
+           ALife::eAddonPermanent == m_eSilencerStatus;
 }
 
-bool CWeapon::GrenadeLauncherAttachable() { return (ALife::eAddonAttachable == m_eGrenadeLauncherStatus); }
-bool CWeapon::ScopeAttachable() { return (ALife::eAddonAttachable == m_eScopeStatus); }
-bool CWeapon::SilencerAttachable() { return (ALife::eAddonAttachable == m_eSilencerStatus); }
-
+bool CWeapon::GrenadeLauncherAttachable()
+{
+    return (ALife::eAddonAttachable == m_eGrenadeLauncherStatus);
+}
+bool CWeapon::ScopeAttachable()
+{
+    return (ALife::eAddonAttachable == m_eScopeStatus);
+}
+bool CWeapon::SilencerAttachable()
+{
+    return (ALife::eAddonAttachable == m_eSilencerStatus);
+}
 
 void CWeapon::UpdateHUDAddonsVisibility()
 {
@@ -1337,7 +1359,8 @@ void CWeapon::UpdateHUDAddonsVisibility()
 
     if (GrenadeLauncherAttachable())
     {
-        HudItemData()->set_bone_visible((use_soc_name ? wpn_grenade_launcher_soc : wpn_grenade_launcher), IsGrenadeLauncherAttached());
+        HudItemData()->set_bone_visible((use_soc_name ? wpn_grenade_launcher_soc : wpn_grenade_launcher),
+                                        IsGrenadeLauncherAttached());
     }
     if (m_eGrenadeLauncherStatus == ALife::eAddonDisabled)
     {
@@ -1364,8 +1387,8 @@ void CWeapon::UpdateAddonsVisibility()
 
     pWeaponVisual->CalculateBones_Invalidate();
 
-    const auto checkBone = [this, pWeaponVisual](const shared_str& bone,
-        const ALife::EWeaponAddonStatus status, const CSE_ALifeItemWeapon::EWeaponAddonState flag)
+    const auto checkBone = [this, pWeaponVisual](const shared_str& bone, const ALife::EWeaponAddonStatus status,
+                                                 const CSE_ALifeItemWeapon::EWeaponAddonState flag)
     {
         auto bone_id = pWeaponVisual->LL_BoneID(bone);
         if (bone_id == BI_NONE)
@@ -1498,7 +1521,10 @@ void CWeapon::SwitchState(u32 S)
     }
 }
 
-void CWeapon::OnMagazineEmpty() { VERIFY((u32)iAmmoElapsed == m_magazine.size()); }
+void CWeapon::OnMagazineEmpty()
+{
+    VERIFY((u32)iAmmoElapsed == m_magazine.size());
+}
 void CWeapon::reinit()
 {
     CShootingObject::reinit();
@@ -1564,7 +1590,10 @@ void CWeapon::reload(LPCSTR section)
     m_ef_weapon_type = READ_IF_EXISTS(pSettings, r_u32, section, "ef_weapon_type", u32(-1));
 }
 
-void CWeapon::create_physic_shell() { CPhysicsShellHolder::create_physic_shell(); }
+void CWeapon::create_physic_shell()
+{
+    CPhysicsShellHolder::create_physic_shell();
+}
 bool CWeapon::ActivationSpeedOverriden(Fvector& dest, bool clear_override)
 {
     if (m_activation_speed_is_overriden)
@@ -1593,7 +1622,10 @@ void CWeapon::activate_physic_shell()
     CPhysicsShellHolder::activate_physic_shell();
 }
 
-void CWeapon::setup_physic_shell() { CPhysicsShellHolder::setup_physic_shell(); }
+void CWeapon::setup_physic_shell()
+{
+    CPhysicsShellHolder::setup_physic_shell();
+}
 int g_iWeaponRemove = 1;
 
 bool CWeapon::NeedToDestroyObject() const
@@ -1676,16 +1708,16 @@ const CInventoryItem* CWeapon::can_kill(const xr_vector<const CGameObject*>& ite
 
 bool CWeapon::ready_to_kill() const
 {
-	//Alundaio
+    // Alundaio
     const auto io = smart_cast<const CInventoryOwner*>(H_Parent());
-	if (!io)
-		return false;
+    if (!io)
+        return false;
 
-	if (!io->inventory().ActiveItem() || io->inventory().ActiveItem()->object().ID() != ID())
-		return false;
-	//-Alundaio
-    return (
-        !IsMisfire() && ((GetState() == eIdle) || (GetState() == eFire) || (GetState() == eFire2)) && GetAmmoElapsed());
+    if (!io->inventory().ActiveItem() || io->inventory().ActiveItem()->object().ID() != ID())
+        return false;
+    //-Alundaio
+    return (!IsMisfire() && ((GetState() == eIdle) || (GetState() == eFire) || (GetState() == eFire2)) &&
+            GetAmmoElapsed());
 }
 
 void CWeapon::UpdateHudAdditonal(Fmatrix& trans)
@@ -1704,7 +1736,7 @@ void CWeapon::UpdateHudAdditonal(Fmatrix& trans)
         R_ASSERT(hi);
         Fvector curr_offs, curr_rot;
         curr_offs = hi->m_measures.m_hands_offset[0][idx]; // pos,aim
-        curr_rot = hi->m_measures.m_hands_offset[1][idx]; // rot,aim
+        curr_rot = hi->m_measures.m_hands_offset[1][idx];  // rot,aim
         curr_offs.mul(m_zoom_params.m_fZoomRotationFactor);
         curr_rot.mul(m_zoom_params.m_fZoomRotationFactor);
 
@@ -1853,8 +1885,14 @@ float CWeapon::Weight() const
     return res;
 }
 
-bool CWeapon::show_crosshair() { return !IsPending() && (!IsZoomed() || !ZoomHideCrosshair()); }
-bool CWeapon::show_indicators() { return !(IsZoomed() && ZoomTexture()); }
+bool CWeapon::show_crosshair()
+{
+    return !IsPending() && (!IsZoomed() || !ZoomHideCrosshair());
+}
+bool CWeapon::show_indicators()
+{
+    return !(IsZoomed() && ZoomTexture());
+}
 float CWeapon::GetConditionToShow() const
 {
     return (GetCondition()); // powf(GetCondition(),4.0f));
@@ -1903,7 +1941,10 @@ void CWeapon::OnStateSwitch(u32 S, u32 oldState)
     }
 }
 
-void CWeapon::OnAnimationEnd(u32 state) { inherited::OnAnimationEnd(state); }
+void CWeapon::OnAnimationEnd(u32 state)
+{
+    inherited::OnAnimationEnd(state);
+}
 u8 CWeapon::GetCurrentHudOffsetIdx()
 {
     CActor* pActor = smart_cast<CActor*>(H_Parent());
@@ -1911,7 +1952,7 @@ u8 CWeapon::GetCurrentHudOffsetIdx()
         return 0;
 
     bool b_aiming = ((IsZoomed() && m_zoom_params.m_fZoomRotationFactor <= 1.f) ||
-        (!IsZoomed() && m_zoom_params.m_fZoomRotationFactor > 0.f));
+                     (!IsZoomed() && m_zoom_params.m_fZoomRotationFactor > 0.f));
 
     if (!b_aiming)
         return 0;
@@ -1919,9 +1960,18 @@ u8 CWeapon::GetCurrentHudOffsetIdx()
         return 1;
 }
 
-void CWeapon::render_hud_mode() { RenderLight(); }
-bool CWeapon::MovingAnimAllowedNow() { return !IsZoomed(); }
-bool CWeapon::IsHudModeNow() { return (HudItemData() != nullptr); }
+void CWeapon::render_hud_mode()
+{
+    RenderLight();
+}
+bool CWeapon::MovingAnimAllowedNow()
+{
+    return !IsZoomed();
+}
+bool CWeapon::IsHudModeNow()
+{
+    return (HudItemData() != nullptr);
+}
 void CWeapon::ZoomInc()
 {
     if (!IsScopeAttached())
