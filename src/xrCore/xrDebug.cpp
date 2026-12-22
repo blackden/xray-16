@@ -12,41 +12,38 @@
 #include <csignal>
 
 #if defined(XR_PLATFORM_WINDOWS)
-#   include <dbghelp.h>
-#   include <direct.h>
-#   include <new.h> // for _set_new_mode
-#   include <errorrep.h> // ReportFault
+#include <dbghelp.h>
+#include <direct.h>
+#include <new.h>      // for _set_new_mode
+#include <errorrep.h> // ReportFault
 
-#   define USE_BUG_TRAP
-#   ifdef USE_BUG_TRAP
-#       include "BugTrap.h"
-#   endif
+#define USE_BUG_TRAP
+#ifdef USE_BUG_TRAP
+#include "BugTrap.h"
+#endif
 
-#   include "Debug/dxerr.h"
+#include "Debug/dxerr.h"
 #endif
 
 #if defined(XR_PLATFORM_LINUX) || defined(XR_PLATFORM_APPLE) || defined(XR_PLATFORM_BSD)
-#   if __has_include(<sys/ptrace.h>)
-#       include <sys/ptrace.h>
-#       define PTRACE_AVAILABLE
+#if __has_include(<sys/ptrace.h>)
+#include <sys/ptrace.h>
+#define PTRACE_AVAILABLE
 
-#       if defined(XR_PLATFORM_APPLE) || defined(XR_PLATFORM_BSD)
-#           define PTRACE_TRACEME PT_TRACE_ME
-#           define PTRACE_DETACH PT_DETACH
-#       endif
-#   endif
+#if defined(XR_PLATFORM_APPLE) || defined(XR_PLATFORM_BSD)
+#define PTRACE_TRACEME PT_TRACE_ME
+#define PTRACE_DETACH PT_DETACH
+#endif
+#endif
 #endif
 
-constexpr SDL_MessageBoxButtonData buttons[] =
-{
+constexpr SDL_MessageBoxButtonData buttons[] = {
     /* .flags, .buttonid, .text */
-    { 0, (int)AssertionResult::ignore, "Continue"  },
-    { 0, (int)AssertionResult::tryAgain, "Try again" },
+    {0, (int)AssertionResult::ignore, "Continue"},
+    {0, (int)AssertionResult::tryAgain, "Try again"},
 
-    { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT |
-      SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT,
-         (int)AssertionResult::abort, "Cancel" }
-};
+    {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, (int)AssertionResult::abort,
+     "Cancel"}};
 
 AssertionResult xrDebug::ShowMessage(pcstr title, pcstr message, bool simpleMode)
 {
@@ -61,15 +58,18 @@ AssertionResult xrDebug::ShowMessage(pcstr title, pcstr message, bool simpleMode
         return AssertionResult::ok;
     }
 
-    const int result = MessageBox(hwnd, message, title,
-        MB_CANCELTRYCONTINUE | MB_ICONERROR | MB_SYSTEMMODAL);
+    const int result = MessageBox(hwnd, message, title, MB_CANCELTRYCONTINUE | MB_ICONERROR | MB_SYSTEMMODAL);
 
     switch (result)
     {
-    case IDCANCEL: return AssertionResult::abort;
-    case IDTRYAGAIN: return AssertionResult::tryAgain;
-    case IDCONTINUE: return AssertionResult::ignore;
-    default: return AssertionResult::undefined;
+    case IDCANCEL:
+        return AssertionResult::abort;
+    case IDTRYAGAIN:
+        return AssertionResult::tryAgain;
+    case IDCONTINUE:
+        return AssertionResult::ignore;
+    default:
+        return AssertionResult::undefined;
     }
 #else
     if (simpleMode)
@@ -79,12 +79,13 @@ AssertionResult xrDebug::ShowMessage(pcstr title, pcstr message, bool simpleMode
         return AssertionResult::ok;
     }
 
-    SDL_MessageBoxData data =
-    {
-        SDL_MESSAGEBOX_ERROR,
-        windowHandler ? windowHandler->GetApplicationWindow() : nullptr,
-        title, message, SDL_arraysize(buttons), buttons, nullptr
-    };
+    SDL_MessageBoxData data = {SDL_MESSAGEBOX_ERROR,
+                               windowHandler ? windowHandler->GetApplicationWindow() : nullptr,
+                               title,
+                               message,
+                               SDL_arraysize(buttons),
+                               buttons,
+                               nullptr};
 
     int button = -1;
     SDL_ShowMessageBox(&data, &button);
@@ -92,8 +93,7 @@ AssertionResult xrDebug::ShowMessage(pcstr title, pcstr message, bool simpleMode
 #endif
 }
 
-SDL_AssertState SDLAssertionHandler(const SDL_AssertData* data,
-    void* /*userdata*/)
+SDL_AssertState SDLAssertionHandler(const SDL_AssertData* data, void* /*userdata*/)
 {
     if (data->always_ignore)
         return SDL_ASSERTION_ALWAYS_IGNORE;
@@ -101,9 +101,8 @@ SDL_AssertState SDLAssertionHandler(const SDL_AssertData* data,
     static constexpr pcstr desc = "SDL2 assertion triggered";
     bool alwaysIgnore = false;
 
-    const auto result = xrDebug::Fail(alwaysIgnore,
-        { data->filename, data->linenum, data->function },
-        data->condition, desc);
+    const auto result =
+        xrDebug::Fail(alwaysIgnore, {data->filename, data->linenum, data->function}, data->condition, desc);
 
     switch (result)
     {
@@ -137,7 +136,10 @@ Lock xrDebug::failLock(MUTEX_PROFILE_ID(xrDebug::Backend));
 Lock xrDebug::failLock;
 #endif
 
-void xrDebug::SetBugReportFile(const char* fileName) { xr_strcpy(BugReportFile, fileName); }
+void xrDebug::SetBugReportFile(const char* fileName)
+{
+    xr_strcpy(BugReportFile, fileName);
+}
 
 void xrDebug::LogStackTrace(const char* header)
 {
@@ -148,7 +150,6 @@ void xrDebug::LogStackTrace(const char* header)
         Msg("%s", frame.c_str());
     }
 }
-
 
 void xrDebug::GatherInfo(char* assertionInfo, size_t bufferSize, const ErrorLocation& loc, const char* expr,
                          const char* desc, const char* arg1, const char* arg2)
@@ -224,19 +225,20 @@ void xrDebug::Fatal(const ErrorLocation& loc, const char* format, ...)
     Fail(ignoreAlways, loc, nullptr, "fatal error", desc);
 }
 
-AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, const char* expr, long hresult, const char* arg1,
-                   const char* arg2)
+AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, const char* expr, long hresult,
+                              const char* arg1, const char* arg2)
 {
     return Fail(ignoreAlways, loc, expr, xrDebug::ErrorToString(hresult), arg1, arg2);
 }
 
-AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, const char* expr, const char* desc, const char* arg1,
-                   const char* arg2)
+AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, const char* expr, const char* desc,
+                              const char* arg1, const char* arg2)
 {
     ScopeLock lock(&failLock);
 
     if (windowHandler)
-        windowHandler->OnErrorDialog(true); // Call it only after locking so that multiple threads won't call this function simultaneously.
+        windowHandler->OnErrorDialog(
+            true); // Call it only after locking so that multiple threads won't call this function simultaneously.
 
     ErrorAfterDialog = true;
     string4096 assertionInfo;
@@ -244,12 +246,11 @@ AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, cons
 
     if (ShowErrorMessage)
     {
-        xr_strcat(assertionInfo,
-            "\r\n"
-            "Press CANCEL to abort execution\r\n"
-            "Press TRY AGAIN to continue execution\r\n"
-            "Press CONTINUE to continue execution and ignore all the errors of this type\r\n"
-            "\r\n");
+        xr_strcat(assertionInfo, "\r\n"
+                                 "Press CANCEL to abort execution\r\n"
+                                 "Press TRY AGAIN to continue execution\r\n"
+                                 "Press CONTINUE to continue execution and ignore all the errors of this type\r\n"
+                                 "\r\n");
     }
 
     FlushLog();
@@ -257,7 +258,7 @@ AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, cons
     bool resetFullscreen = false;
     AssertionResult result = AssertionResult::abort;
     if (Core.PluginMode)
-        /*result =*/ ShowMessage("X-Ray error", assertionInfo); // Do not assign 'result'
+        /*result =*/ShowMessage("X-Ray error", assertionInfo); // Do not assign 'result'
     else
     {
         if (ShowErrorMessage)
@@ -294,13 +295,14 @@ AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, cons
     }
 
     if (resetFullscreen)
-        windowHandler->OnErrorDialog(false); // Call it only before unlocking so that multiple threads won't call this function simultaneously.
+        windowHandler->OnErrorDialog(
+            false); // Call it only before unlocking so that multiple threads won't call this function simultaneously.
 
     return result;
 }
 
 AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, const char* expr, const std::string& desc,
-                   const char* arg1, const char* arg2)
+                              const char* arg1, const char* arg2)
 {
     return Fail(ignoreAlways, loc, expr, desc.c_str(), arg1, arg2);
 }
@@ -313,16 +315,19 @@ void xrDebug::DoExit(const std::string& message)
     if (windowHandler)
         windowHandler->OnErrorDialog(true);
 
-    FlushLog();
-
     if (ShowErrorMessage)
     {
+        FlushLog();
         const auto result = ShowMessage(Core.ApplicationName, message.c_str(), false);
         if (result != AssertionResult::abort && DebuggerIsPresent())
             DEBUG_BREAK;
     }
     else
-        ShowMessage(Core.ApplicationName, message.c_str());
+    {
+        // Silent mode (-silent_error_mode / MASTER_GOLD): no modal dialog, log the reason instead.
+        Msg("! %s", message.c_str());
+        FlushLog();
+    }
 
     if (windowHandler)
         windowHandler->OnFatalError();
@@ -421,22 +426,18 @@ void xrDebug::SetupExceptionHandler()
         BT_SetActivityType(BTA_SHOWUI);
     else
         BT_SetActivityType(BTA_SAVEREPORT);
-    BT_SetDialogMessage(BTDM_INTRO2,
-                        "This is OpenXRay crash reporting client. "
-                        "To help the development process, "
-                        "please Submit Bug or save report and email it manually (button More...)."
-                        "\r\n"
-                        "Many thanks in advance and sorry for the inconvenience.");
+    BT_SetDialogMessage(BTDM_INTRO2, "This is OpenXRay crash reporting client. "
+                                     "To help the development process, "
+                                     "please Submit Bug or save report and email it manually (button More...)."
+                                     "\r\n"
+                                     "Many thanks in advance and sorry for the inconvenience.");
     BT_SetPreErrHandler(PreErrorHandler, 0);
     BT_SetAppName("OpenXRay");
     BT_SetReportFormat(BTRF_TEXT);
     BT_SetFlags(BTF_DETAILEDMODE | BTF_ATTACHREPORT);
 
-    auto minidumpFlags = MiniDumpWithDataSegs|
-        MiniDumpWithIndirectlyReferencedMemory |
-        MiniDumpScanMemory |
-        MiniDumpWithProcessThreadData |
-        MiniDumpWithThreadInfo;
+    auto minidumpFlags = MiniDumpWithDataSegs | MiniDumpWithIndirectlyReferencedMemory | MiniDumpScanMemory |
+                         MiniDumpWithProcessThreadData | MiniDumpWithThreadInfo;
 
     if (strstr(commandLine, "-full_memory_dump"))
         minidumpFlags |= MiniDumpWithFullMemory | MiniDumpIgnoreInaccessibleMemory;
@@ -444,7 +445,7 @@ void xrDebug::SetupExceptionHandler()
         minidumpFlags |= MiniDumpWithIndirectlyReferencedMemory;
 
     BT_SetDumpType(minidumpFlags);
-    //BT_SetSupportEMail("cop-crash-report@stalker-game.com");
+    // BT_SetSupportEMail("cop-crash-report@stalker-game.com");
     BT_SetSupportEMail("openxray@yahoo.com");
     BT_SetSupportURL("https://github.com/OpenXRay/xray-16/issues");
 #endif
@@ -554,7 +555,7 @@ LONG WINAPI xrDebug::UnhandledFilter(EXCEPTION_POINTERS* exPtrs)
     if (!ErrorAfterDialog && ShowErrorMessage)
     {
         static constexpr pcstr msg = "Fatal error occurred\n\n"
-            "Press OK to abort program execution";
+                                     "Press OK to abort program execution";
         msgRes = ShowMessage(fatalError, msg);
     }
 
@@ -562,11 +563,10 @@ LONG WINAPI xrDebug::UnhandledFilter(EXCEPTION_POINTERS* exPtrs)
     BT_SaveSnapshotEx(exPtrs, nullptr);
 
     const auto reportRes = ReportFault(exPtrs, 0);
-    if (msgRes != AssertionResult::abort ||
-        reportRes == frrvLaunchDebugger)
+    if (msgRes != AssertionResult::abort || reportRes == frrvLaunchDebugger)
     {
         constexpr cpcstr debugger = "Please, attach the debugger to the process"
-            " if you want to debug this fatal error.";
+                                    " if you want to debug this fatal error.";
         ShowMessage("xrDebug", debugger);
         if (DebuggerIsPresent())
             DEBUG_BREAK;
@@ -597,12 +597,16 @@ void xr_terminate()
     if (strstr(GetCommandLine(), "-silent_error_mode"))
         exit(-1);
 #endif
-    //ScopeLock lock(&failLock);
+    // ScopeLock lock(&failLock);
 
     string4096 assertionInfo;
-    xrDebug::GatherInfo(assertionInfo,sizeof(assertionInfo), DEBUG_INFO, nullptr, "Unexpected application termination");
-    xr_strcat(assertionInfo, "Press OK to abort execution\r\n");
-    xrDebug::ShowMessage("Fatal Error", assertionInfo);
+    xrDebug::GatherInfo(assertionInfo, sizeof(assertionInfo), DEBUG_INFO, nullptr,
+                        "Unexpected application termination");
+    if (xrDebug::WouldShowErrorMessage())
+    {
+        xr_strcat(assertionInfo, "Press OK to abort execution\r\n");
+        xrDebug::ShowMessage("Fatal Error", assertionInfo);
+    }
     exit(-1);
 }
 #endif // USE_BUG_TRAP
@@ -644,51 +648,56 @@ static void invalid_parameter_handler(const wchar_t* expression, const wchar_t* 
 void xrDebug::OnThreadSpawn()
 {
 #ifndef __SANITIZE_ADDRESS__
-    std::signal(SIGINT,  nullptr);
-    std::signal(SIGILL,  +[](int signal) { handler_base("illegal instruction"); });
-    std::signal(SIGFPE,  +[](int signal) { handler_base("floating point error"); });
-#   ifdef DEBUG
+    std::signal(SIGINT, nullptr);
+    std::signal(SIGILL, +[](int signal) { handler_base("illegal instruction"); });
+    std::signal(SIGFPE, +[](int signal) { handler_base("floating point error"); });
+#ifdef DEBUG
     std::signal(SIGSEGV, +[](int signal) { handler_base("segmentation fault"); });
-#   endif
+#endif
     std::signal(SIGABRT, +[](int signal) { handler_base("application is aborting"); });
-    std::signal(SIGTERM, +[](int signal) { handler_base("termination with exit code 3"); });
+    // In silent mode an external SIGTERM (e.g. autotest timeout) must terminate the process
+    // normally instead of going through xrDebug::Fail (which traps when no dialog is shown).
+    if (ShowErrorMessage)
+        std::signal(SIGTERM, +[](int signal) { handler_base("termination with exit code 3"); });
+    else
+        std::signal(SIGTERM, SIG_DFL);
 
-#   if defined(XR_PLATFORM_WINDOWS)
+#if defined(XR_PLATFORM_WINDOWS)
     std::signal(SIGABRT_COMPAT, +[](int signal) { handler_base("application is aborting"); });
     _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
     _set_invalid_parameter_handler(&invalid_parameter_handler);
     _set_new_mode(1);
     _set_new_handler(&out_of_memory_handler);
     _set_purecall_handler(+[] { handler_base("pure virtual function call"); });
-#   endif
+#endif
 
-#   ifdef USE_BUG_TRAP
+#ifdef USE_BUG_TRAP
     BT_SetTerminate();
-#   else
+#else
     std::set_terminate(xr_terminate);
-#   endif
+#endif
 #endif
 }
 
 void xrDebug::OnThreadExit()
 {
 #ifndef __SANITIZE_ADDRESS__
-    std::signal(SIGINT,  nullptr);
-    std::signal(SIGILL,  nullptr);
-    std::signal(SIGFPE,  nullptr);
+    std::signal(SIGINT, nullptr);
+    std::signal(SIGILL, nullptr);
+    std::signal(SIGFPE, nullptr);
     std::signal(SIGSEGV, nullptr);
     std::signal(SIGABRT, nullptr);
     std::signal(SIGTERM, nullptr);
     std::set_terminate(nullptr);
 
-#   if defined(XR_PLATFORM_WINDOWS)
+#if defined(XR_PLATFORM_WINDOWS)
     std::signal(SIGABRT_COMPAT, nullptr);
     _set_abort_behavior(0, 0);
     _set_invalid_parameter_handler(nullptr);
     _set_new_mode(1);
     _set_new_handler(nullptr);
     _set_purecall_handler(nullptr);
-#   endif
+#endif
 #endif
 }
 
@@ -696,6 +705,9 @@ void xrDebug::Initialize(pcstr commandLine)
 {
     ZoneScoped;
     *BugReportFile = 0;
+    // Must precede OnThreadSpawn(): it decides the SIGTERM disposition from ShowErrorMessage.
+    if (commandLine && strstr(commandLine, "-silent_error_mode"))
+        ShowErrorMessage = false;
     OnThreadSpawn();
     SetupExceptionHandler();
     SDL_SetAssertionHandler(SDLAssertionHandler, nullptr);

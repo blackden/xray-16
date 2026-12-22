@@ -11,11 +11,8 @@ namespace xray::render::RENDER_NAMESPACE
 void fix_texture_name(pstr fn)
 {
     pstr _ext = strext(fn);
-    if (_ext &&
-        (0 == xr_stricmp(_ext, ".tga") ||
-            0 == xr_stricmp(_ext, ".dds") ||
-            0 == xr_stricmp(_ext, ".bmp") ||
-            0 == xr_stricmp(_ext, ".ogm")))
+    if (_ext && (0 == xr_stricmp(_ext, ".tga") || 0 == xr_stricmp(_ext, ".dds") || 0 == xr_stricmp(_ext, ".bmp") ||
+                 0 == xr_stricmp(_ext, ".ogm")))
         *_ext = 0;
 }
 
@@ -85,7 +82,7 @@ GLuint CRender::texture_load(pcstr fRName, u32& ret_msize, GLenum& ret_desc, u32
         {
             bool exist = false;
 
-            for (cpcstr folder : { "$level$", "$game_saves$", "$game_textures$" })
+            for (cpcstr folder : {"$level$", "$game_saves$", "$game_textures$"})
             {
                 exist = FS.exist(fn, folder, fname, ".dds");
                 if (exist)
@@ -111,6 +108,17 @@ GLuint CRender::texture_load(pcstr fRName, u32& ret_msize, GLenum& ret_desc, u32
     gli::texture texture = gli::load((char*)S->pointer(), img_size);
     R_ASSERT2(!texture.empty(), fn);
 
+#ifdef XR_PLATFORM_APPLE
+    // Apple OpenGL 4.1 (Metal) does not support S3TC/DXT compressed 3D textures
+    // (glTexStorage3D fails with GL_INVALID_OPERATION). Decompress on CPU to RGBA8.
+    if (texture.target() == gli::TARGET_3D && gli::is_compressed(texture.format()) &&
+        gli::has_decoder(texture.format()))
+    {
+        texture = gli::convert(gli::texture3d(texture), gli::is_srgb(texture.format()) ? gli::FORMAT_RGBA8_SRGB_PACK8
+                                                                                       : gli::FORMAT_RGBA8_UNORM_PACK8);
+    }
+#endif
+
     u32 mip_cnt = u32(-1); // XXX: write to it when reading with GLI!
 
 #ifdef XR_PLATFORM_WEB
@@ -122,7 +130,6 @@ GLuint CRender::texture_load(pcstr fRName, u32& ret_msize, GLenum& ret_desc, u32
     gli::gl::format const format = GL.translate(texture.format(), texture.swizzles());
     GLenum target = GL.translate(texture.target());
 
-
     const texture_upload_unit uploadUnit(target);
     glGenTextures(1, &pTexture);
     glBindTexture(target, pTexture);
@@ -131,8 +138,8 @@ GLuint CRender::texture_load(pcstr fRName, u32& ret_msize, GLenum& ret_desc, u32
     glTexParameteri(target, GL_TEXTURE_MAX_LEVEL, static_cast<GLint>(texture.levels() - 1));
 
 #ifdef XR_PLATFORM_WEB
-    const bool swapRedBlue = !gli::is_compressed(texture.format()) && gli::block_size(texture.format()) == 4
-        && format.Swizzles[gli::SWIZZLE_RED] == GL_BLUE;
+    const bool swapRedBlue = !gli::is_compressed(texture.format()) && gli::block_size(texture.format()) == 4 &&
+                             format.Swizzles[gli::SWIZZLE_RED] == GL_BLUE;
     xr_vector<u8> reordered;
     const auto texels = [&](size_t layer, size_t face, size_t level) -> const void*
     {
@@ -158,8 +165,7 @@ GLuint CRender::texture_load(pcstr fRName, u32& ret_msize, GLenum& ret_desc, u32
     {
     case gli::TARGET_2D:
     case gli::TARGET_CUBE:
-        glTexStorage2D(target, static_cast<GLint>(texture.levels()), format.Internal,
-                       tex_extent.x, tex_extent.y);
+        glTexStorage2D(target, static_cast<GLint>(texture.levels()), format.Internal, tex_extent.x, tex_extent.y);
         err = glGetError();
         if (err != GL_NO_ERROR)
         {
@@ -169,8 +175,8 @@ GLuint CRender::texture_load(pcstr fRName, u32& ret_msize, GLenum& ret_desc, u32
         break;
     case gli::TARGET_3D:
     case gli::TARGET_CUBE_ARRAY:
-        glTexStorage3D(target, static_cast<GLint>(texture.levels()), format.Internal,
-                       tex_extent.x, tex_extent.y, tex_extent.z);
+        glTexStorage3D(target, static_cast<GLint>(texture.levels()), format.Internal, tex_extent.x, tex_extent.y,
+                       tex_extent.z);
         err = glGetError();
         if (err != GL_NO_ERROR)
         {
@@ -191,8 +197,8 @@ GLuint CRender::texture_load(pcstr fRName, u32& ret_msize, GLenum& ret_desc, u32
             {
                 glm::tvec3<GLsizei> const tex_level_extent(texture.extent(level));
                 GLenum sub_target = gli::is_target_cube(texture.target())
-                         ? static_cast<GLenum>(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face)
-                         : target;
+                                        ? static_cast<GLenum>(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face)
+                                        : target;
 
                 switch (texture.target())
                 {
@@ -201,10 +207,10 @@ GLuint CRender::texture_load(pcstr fRName, u32& ret_msize, GLenum& ret_desc, u32
                 {
                     if (gli::is_compressed(texture.format()))
                     {
-                        glCompressedTexSubImage2D(sub_target, static_cast<GLint>(level),
-                                    0, 0, tex_level_extent.x, tex_level_extent.y,
-                                    format.Internal, static_cast<GLsizei>(texture.size(level)),
-                                    texture.data(layer, face, level));
+                        glCompressedTexSubImage2D(sub_target, static_cast<GLint>(level), 0, 0, tex_level_extent.x,
+                                                  tex_level_extent.y, format.Internal,
+                                                  static_cast<GLsizei>(texture.size(level)),
+                                                  texture.data(layer, face, level));
                         err = glGetError();
                         if (err != GL_NO_ERROR)
                         {
@@ -214,17 +220,14 @@ GLuint CRender::texture_load(pcstr fRName, u32& ret_msize, GLenum& ret_desc, u32
                     }
                     else
                     {
-                        glTexSubImage2D(sub_target, static_cast<GLint>(level),
-                                    0, 0, tex_level_extent.x, tex_level_extent.y,
-                                    format.External, format.Type,
-                                    texels(layer, face, level));
+                        glTexSubImage2D(sub_target, static_cast<GLint>(level), 0, 0, tex_level_extent.x,
+                                        tex_level_extent.y, format.External, format.Type, texels(layer, face, level));
                         err = glGetError();
                         if (err != GL_NO_ERROR)
                         {
                             VERIFY(err == GL_NO_ERROR);
                             Msg("! OpenGL: 0x%x: Invalid 2D subtexture: '%s'", err, fn);
                         }
-
                     }
                     break;
                 }
@@ -233,10 +236,10 @@ GLuint CRender::texture_load(pcstr fRName, u32& ret_msize, GLenum& ret_desc, u32
                 {
                     if (gli::is_compressed(texture.format()))
                     {
-                        glCompressedTexSubImage3D(target, static_cast<GLint>(level),
-                                    0, 0, 0, tex_level_extent.x, tex_level_extent.y, tex_level_extent.z,
-                                    format.Internal, static_cast<GLsizei>(texture.size(level)),
-                                    texture.data(layer, face, level));
+                        glCompressedTexSubImage3D(target, static_cast<GLint>(level), 0, 0, 0, tex_level_extent.x,
+                                                  tex_level_extent.y, tex_level_extent.z, format.Internal,
+                                                  static_cast<GLsizei>(texture.size(level)),
+                                                  texture.data(layer, face, level));
                         err = glGetError();
                         if (err != GL_NO_ERROR)
                         {
@@ -246,10 +249,9 @@ GLuint CRender::texture_load(pcstr fRName, u32& ret_msize, GLenum& ret_desc, u32
                     }
                     else
                     {
-                        glTexSubImage3D(target, static_cast<GLint>(level),
-                                    0, 0, 0, tex_level_extent.x, tex_level_extent.y, tex_level_extent.z,
-                                    format.External, format.Type,
-                                    texels(layer, face, level));
+                        glTexSubImage3D(target, static_cast<GLint>(level), 0, 0, 0, tex_level_extent.x,
+                                        tex_level_extent.y, tex_level_extent.z, format.External, format.Type,
+                                        texels(layer, face, level));
                         err = glGetError();
                         if (err != GL_NO_ERROR)
                         {

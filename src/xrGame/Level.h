@@ -62,14 +62,14 @@ class CLevel : public IGame_Level, public IPureClient
 public:
     struct AIStatistics
     {
-        CStatTimer Think; // thinking
-        CStatTimer Range; // query: range
-        CStatTimer Path; // query: path
-        CStatTimer Node; // query: node
-        CStatTimer Vis; // visibility detection - total
-        CStatTimer VisQuery; // visibility detection - portal traversal and frustum culling
+        CStatTimer Think;       // thinking
+        CStatTimer Range;       // query: range
+        CStatTimer Path;        // query: path
+        CStatTimer Node;        // query: node
+        CStatTimer Vis;         // visibility detection - total
+        CStatTimer VisQuery;    // visibility detection - portal traversal and frustum culling
         CStatTimer VisRayTests; // visibility detection - ray casting
-        CStatTimer LuaGC; // LuaJIT Garbage collector
+        CStatTimer LuaGC;       // LuaJIT Garbage collector
 
         AIStatistics() { FrameStart(); }
         void FrameStart()
@@ -102,6 +102,19 @@ public:
 
 protected:
     typedef IGame_Level inherited;
+
+    // Golden-scene autotest hook: `-golden <mode>:<scene_id>` drives res/gamedata/scripts/xr_golden.script.
+    // Parsed once in the constructor; when the flag is absent `requested` stays false and OnFrame skips it.
+    struct GoldenAutotest
+    {
+        bool requested{};
+        bool started{};
+        string16 mode{};
+        string128 scene_id{};
+    } m_golden;
+    void GoldenAutotestParse();
+    void GoldenAutotestUpdate();
+
     CLevelSoundManager* m_level_sound_manager = nullptr;
     CSpaceRestrictionManager* m_space_restriction_manager = nullptr;
     CSeniorityHierarchyHolder* m_seniority_hierarchy_holder = nullptr;
@@ -336,11 +349,11 @@ public:
     u32 Objects_net_Save(NET_Packet* _Packet, u32 start, u32 count);
     void Send(NET_Packet& P, u32 dwFlags = 0x0008 /*DPNSEND_GUARANTEED*/, u32 dwTimeout = 0) override;
     void g_cl_Spawn(LPCSTR name, u8 rp, u16 flags, Fvector pos); // only ask server
-    void g_sv_Spawn(CSE_Abstract* E); // server reply/command spawning
+    void g_sv_Spawn(CSE_Abstract* E);                            // server reply/command spawning
 
     // Save/Load/State
     void SLS_Load(LPCSTR name); // Game Load
-    void SLS_Default(); // Default/Editor Load
+    void SLS_Default();         // Default/Editor Load
     IC CSpaceRestrictionManager& space_restriction_manager();
     IC CSeniorityHierarchyHolder& seniority_holder();
     IC CClientSpawnManager& client_spawn_manager();
@@ -368,7 +381,7 @@ public:
     // возвращает время для энвайронмента в милисекундах относительно начала игры
     ALife::_TIME_ID GetEnvironmentGameTime() const override;
     static_assert(std::is_same_v<ALife::_TIME_ID, u64>,
-        "Please, change return type of GetEnvironmentGameTime in IGame_Level and CGameLevel accordingly");
+                  "Please, change return type of GetEnvironmentGameTime in IGame_Level and CGameLevel accordingly");
 
     // игровое время в отформатированном виде
     void GetGameDateTime(u32& year, u32& month, u32& day, u32& hours, u32& mins, u32& secs, u32& milisecs);
@@ -405,8 +418,8 @@ public:
     IC CBulletManager& BulletManager() { return *m_pBulletManager; }
     bool IsServer();
     bool IsClient();
-    CSE_Abstract* spawn_item(
-        LPCSTR section, const Fvector& position, u32 level_vertex_id, u16 parent_id, bool return_item = false);
+    CSE_Abstract* spawn_item(LPCSTR section, const Fvector& position, u32 level_vertex_id, u16 parent_id,
+                             bool return_item = false);
 
 protected:
     u32 m_dwCL_PingDeltaSend = 1000;
@@ -415,6 +428,7 @@ protected:
 
 public:
     virtual u32 GetRealPing() { return m_dwRealPing; }
+
 public:
     void remove_objects();
     void OnSessionTerminate(pcstr reason) override;
@@ -435,12 +449,21 @@ private:
 };
 
 // XXX nitrocaster: should not cast to inherited
-IC CLevel& Level() { return *(CLevel*)g_pGameLevel; }
-IC game_cl_GameState& Game() { return *Level().game; }
+IC CLevel& Level()
+{
+    return *(CLevel*)g_pGameLevel;
+}
+IC game_cl_GameState& Game()
+{
+    return *Level().game;
+}
 u32 GameID();
 
 #ifdef DEBUG
-IC CLevelDebug& DBG() { return *(CLevelDebug*)Level().m_level_debug; }
+IC CLevelDebug& DBG()
+{
+    return *(CLevelDebug*)Level().m_level_debug;
+}
 #endif
 
 IC CSpaceRestrictionManager& CLevel::space_restriction_manager()

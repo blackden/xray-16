@@ -1,9 +1,12 @@
 //! Command-line surface of `xr-dev` (clap derive).
 
+use std::path::PathBuf;
+
 use clap::{ArgGroup, Args, Parser, Subcommand, value_parser};
 
 use crate::air15::{DEFAULT_MAC_HOST, HOST as DEFAULT_AIR15_HOST, MAC_HOST_ENV};
 use crate::util::is_safe_host;
+use crate::verify::{DEFAULT_GAME_DIR, DEFAULT_GOLDEN_DIR, parse_remote_dir, parse_scene};
 
 /// Preset used by `xr-dev air15 build` / `xr-dev mac build` when `--preset` is omitted.
 pub const DEFAULT_AIR15_PRESET: &str = "macos-arm64-debug";
@@ -16,6 +19,22 @@ fn parse_host(s: &str) -> Result<String, String> {
         Err(format!(
             "invalid host name '{s}' (letters, digits, '_', '-', '.', '+'; no leading '-' or '.')"
         ))
+    }
+}
+
+/// `--min-fps` value parser: a finite number >= 0.
+fn parse_min_fps(s: &str) -> Result<f64, String> {
+    match s.parse::<f64>() {
+        Ok(v) if v.is_finite() && v >= 0.0 => Ok(v),
+        _ => Err(format!("invalid --min-fps '{s}' (a number >= 0)")),
+    }
+}
+
+/// `--min-ssim` value parser: a number within 0..=1.
+fn parse_min_ssim(s: &str) -> Result<f64, String> {
+    match s.parse::<f64>() {
+        Ok(v) if (0.0..=1.0).contains(&v) => Ok(v),
+        _ => Err(format!("invalid --min-ssim '{s}' (a number within 0..=1)")),
     }
 }
 
@@ -172,6 +191,8 @@ pub enum Air15Command {
         #[arg(long, default_value_t = 80, value_parser = value_parser!(u32).range(1..=2000))]
         lines: u32,
     },
+    /// Boot the 5 golden CoP scenes on the Mac and gate FPS, SSIM, logs, crashes
+    Verify(Air15VerifyArgs),
 }
 
 #[derive(Debug, Clone, Args)]
@@ -182,6 +203,42 @@ pub struct Air15BuildArgs {
 
     #[command(flatten)]
     pub opts: BuildOpts,
+}
+
+/// `verify` options (shared by `xr-dev mac verify` and `xr-dev air15 verify`).
+#[derive(Debug, Clone, Args)]
+pub struct Air15VerifyArgs {
+    /// Generate mode: new saves, reference screenshots and autotest.json in --golden-dir
+    #[arg(long)]
+    pub generate: bool,
+
+    /// Only this golden scene (repeatable; default: all 5)
+    #[arg(long, value_name = "ID", value_parser = parse_scene)]
+    pub scene: Vec<String>,
+
+    /// Frozen golden archive on the Mac
+    #[arg(long, value_name = "PATH", default_value = DEFAULT_GOLDEN_DIR, value_parser = parse_remote_dir)]
+    pub golden_dir: String,
+
+    /// Read-only CoP install on the Mac
+    #[arg(long, value_name = "PATH", default_value = DEFAULT_GAME_DIR, value_parser = parse_remote_dir)]
+    pub game_dir: String,
+
+    /// Local directory for autotest.json + screenshots [default: .xr-dev-logs/verify-<utc>/]
+    #[arg(long, value_name = "PATH")]
+    pub out_dir: Option<PathBuf>,
+
+    /// Per-scene engine timeout in seconds (cold Debug GL shader build + new game on M1)
+    #[arg(long, value_name = "SECS", default_value_t = 300, value_parser = value_parser!(u32).range(10..=600))]
+    pub timeout: u32,
+
+    /// Minimum average FPS per scene
+    #[arg(long, value_name = "F64", default_value_t = 15.0, value_parser = parse_min_fps)]
+    pub min_fps: f64,
+
+    /// Minimum luminance SSIM against the reference (verify mode)
+    #[arg(long, value_name = "F64", default_value_t = 0.85, value_parser = parse_min_ssim)]
+    pub min_ssim: f64,
 }
 
 #[cfg(test)]
@@ -450,5 +507,99 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(msg.contains("invalid host name '../bad'"), "{msg}");
+    }
+
+    fn verify_args(a: &[&str]) -> Result<(Option<String>, Air15VerifyArgs), clap::Error> {
+        match parse(a)?.command {
+            Command::Mac {
+                host,
+                command: Air15Command::Verify(v),
+            } => Ok((host, v)),
+            Command::Air15 {
+                host,
+                command: Air15Command::Verify(v),
+            } => Ok((Some(host), v)),
+            other => panic!("expected verify, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn verify_defaults() {
+        let (host, v) = verify_args(&["mac", "verify"]).unwrap();
+        assert_eq!(host, None);
+        assert!(!v.generate);
+        assert!(v.scene.is_empty());
+        assert_eq!(v.golden_dir, "$HOME/Games/STALKER-CoP-golden");
+        assert_eq!(v.game_dir, "$HOME/Games/STALKER-CoP");
+        assert_eq!(v.out_dir, None);
+        assert_eq!(v.timeout, 300);
+        assert_eq!(v.min_fps, 15.0);
+        assert_eq!(v.min_ssim, 0.85);
+        let (host, _) = verify_args(&["air15", "verify", "--json"]).unwrap();
+        assert_eq!(host.as_deref(), Some("air15"));
+    }
+
+    #[test]
+    fn verify_all_options() {
+        let (host, v) = verify_args(&[
+            "mac",
+            "--host",
+            "air15",
+            "verify",
+            "--generate",
+            "--scene",
+            "golden_01_zaton_day",
+            "--scene=golden_05_ui_pda",
+            "--golden-dir",
+            "~/g",
+            "--game-dir",
+            "/Volumes/CoP",
+            "--out-dir",
+            "/tmp/out",
+            "--timeout",
+            "600",
+            "--min-fps",
+            "20.5",
+            "--min-ssim",
+            "1",
+        ])
+        .unwrap();
+        assert_eq!(host.as_deref(), Some("air15"));
+        assert!(v.generate);
+        assert_eq!(v.scene, ["golden_01_zaton_day", "golden_05_ui_pda"]);
+        assert_eq!(v.golden_dir, "~/g");
+        assert_eq!(v.game_dir, "/Volumes/CoP");
+        assert_eq!(v.out_dir, Some(PathBuf::from("/tmp/out")));
+        assert_eq!(v.timeout, 600);
+        assert_eq!(v.min_fps, 20.5);
+        assert_eq!(v.min_ssim, 1.0);
+    }
+
+    #[test]
+    fn verify_rejects_bad_values_with_exit_2() {
+        for a in [
+            &["mac", "verify", "--scene", "golden_06_nope"][..],
+            &["mac", "verify", "--scene", "golden_01_zaton_day;id"],
+            &["mac", "verify", "--scene", "-x"],
+            &["mac", "verify", "--timeout", "9"],
+            &["mac", "verify", "--timeout", "601"],
+            &["mac", "verify", "--min-fps", "-1"],
+            &["mac", "verify", "--min-fps", "NaN"],
+            &["mac", "verify", "--min-fps", "inf"],
+            &["mac", "verify", "--min-ssim", "1.01"],
+            &["mac", "verify", "--min-ssim", "x"],
+            &["mac", "verify", "--golden-dir", "$HOME/../etc"],
+            &["mac", "verify", "--golden-dir", "relative"],
+            &["air15", "verify", "--game-dir", "/a b"],
+            &["air15", "verify", "--game-dir", "/a\nb"],
+            &["air15", "verify", "--generate=yes"],
+        ] {
+            let err = verify_args(a).unwrap_err();
+            assert_eq!(err.exit_code(), 2, "{a:?}");
+        }
+        let msg = verify_args(&["mac", "verify", "--scene", "x"])
+            .unwrap_err()
+            .to_string();
+        assert!(msg.contains("unknown golden scene 'x'"), "{msg}");
     }
 }

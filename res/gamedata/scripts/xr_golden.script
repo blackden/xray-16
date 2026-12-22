@@ -1,0 +1,586 @@
+--[[
+    xr_golden.script -- deterministic golden-scene autotest driver.
+
+    Driven from C++ (src/xrGame/Level.cpp) when the engine is started with
+        -golden <mode>:<scene_id>
+    where <mode> is "gen" (produce reference screenshot + save) or "verify"
+    (reproduce the scene from its save, measure frame times, capture screenshot).
+
+    C++ calls xr_golden.init(mode, scene_id) on the first ready level frame and
+    xr_golden.on_frame(dt_real_seconds) on every following ready frame.
+
+    State machine: warmup (>= WARMUP_FRAMES and scene ready) -> sample (>= SAMPLE_FRAMES and sample_ready)
+                   -> capture (screenshot [-> close UI -> save]) -> quit (flush + quit).
+
+    Log markers (parsed by `xr-dev mac verify`):
+        [GOLDEN] SCENE_START <scene_id> mode=<mode>
+        [GOLDEN] FRAME_STATS <scene_id> frames=<N> avg_fps=<F> min_fps=<F> max_fps=<F> avg_ms=<M> p95_ms=<M>
+        [GOLDEN] STRING_CHECK <scene_id> ok                      (golden_05_ui_pda)
+        [GOLDEN] EFX_SPAWN <scene_id> <section> dist=<m> blast_r=<m> (golden_04_combat_efx)
+        [GOLDEN] EFX_EXPLODE <scene_id>                          (golden_04_combat_efx)
+        [GOLDEN] SCREENSHOT <scene_id> <scene_id>.jpg
+        [GOLDEN] SCENE_DONE <scene_id>
+        [GOLDEN] ERROR <scene_id> <reason>
+
+    Screenshots read the engine back buffer, which holds the *previous* rendered
+    frame (on_frame runs in FrameMove, before DoRender). Every visual change is
+    therefore followed by at least SETTLE_FRAMES rendered frames before capture.
+--]]
+
+local WARMUP_FRAMES = 15 -- minimum warmup frames (shader/texture uploads, scene setup)
+local WARMUP_TIMEOUT_FRAMES = 1200 -- warmup fails only past both this many frames...
+local WARMUP_TIMEOUT_SECONDS = 20.0 -- ...and this much (clamped) real time
+local WARMUP_HARD_TIMEOUT_FRAMES = 6000 -- unconditional cap (e.g. dt stuck at 0)
+local MAX_ELAPSED_STEP = 0.1 -- seconds: one loading hitch cannot eat the startup wait
+local SAMPLE_FRAMES = 60 -- frames measured for FRAME_STATS (minimum; see sample_ready)
+local SAMPLE_MAX_FRAMES = 120 -- scene sample_ready() must turn true within this many sample frames
+local STARTUP_QUIET_SECONDS = 5.0 -- gen golden_01: let CoP startup popups/autosave fire and fade
+local SETTLE_FRAMES = 2 -- rendered frames required after any visual change before capture
+local SAVE_SETTLE_FRAMES = 2 -- frames to wait after `save` (M_SAVE_GAME loopback) before quit
+
+local TORCH_SLOT = 10 -- src/xrServerEntities/inventory_space.h
+local ACTOR_ID = 0
+
+-- Weather cycles are tried in order; the first one the engine accepts wins and is
+-- logged, so gen and verify always resolve to the same cycle on the same install.
+local WEATHER_CLEAR = { "default_clear", "w_clear1", "default" }
+local WEATHER_STORM = { "default_thunder", "default_groza", "default_storm", "w_storm1", "default_rain", "w_rain1" }
+
+local EXPLOSIVE_SECTIONS = { "explosive_barrel", "explosive_barrel_low", "explosive_tank", "explosive_fuelcan" }
+local EXPLOSIVE_DISTANCE = 12 -- metres in front of the camera (minimum; see explosive_distance())
+local EXPLOSIVE_BLAST_MARGIN = 4 -- metres kept between the blast radius and the actor
+local EXPLOSIVE_MAX_DISTANCE = 30 -- beyond this the fireball is too small on screen to compare
+local EXPLOSIVE_MAX_DRIFT = 3 -- metres the barrel may roll/settle before it is considered lost
+-- Explode on the last measured frame; sample_ready() then holds capture until the fireball
+-- is EXPLODE_CAPTURE_AGE old, so the captured age does not depend on FPS.
+local EXPLODE_AT_SAMPLE_FRAME = SAMPLE_FRAMES
+local EXPLODE_CAPTURE_AGE = 0.16 -- seconds (real time) between explode and capture, FPS-independent
+local NIGHT_LIGHT_YAW_OFFSET = 0.45 -- radians: turn the actor toward nearby rocks/bushes for the torch beam
+local SAVE_READY_TIMEOUT_FRAMES = 120 -- scene save_ready() must turn true within this many frames
+local INVALID_VERTEX_ID = 4294967295 -- u32(-1); level.vertex_id() returns it (+1) for "no AI node"
+
+-- Keys the engine itself translates (console `save`, PDA/inventory time and booster
+-- captions), so they exist in every CoP localisation. translate_string() returns the
+-- key unchanged when the string table is missing or not loaded.
+local STRING_CHECK_KEYS = { "st_game_saved", "ui_st_hours", "ui_inv_satiety" }
+
+local state = nil -- nil until init(); see init() for fields
+
+------------------------------------------------------------------------------
+-- helpers
+------------------------------------------------------------------------------
+
+-- log1 = plain Msg() (log() is compiled out in MASTER_GOLD and adds a script prefix).
+local function golden_log(fmt, ...)
+    log1(string.format("[GOLDEN] " .. fmt, ...))
+end
+
+local function console_exec(cmd)
+    get_console():execute(cmd)
+end
+
+local function get_actor_object()
+    local db_module = rawget(_G, "db")
+    local actor = db_module and db_module.actor
+    if actor then
+        return actor
+    end
+    return level.object_by_id(ACTOR_ID)
+end
+
+local function mark_visual_change()
+    state.last_change_frame = state.frame
+end
+
+local function settled()
+    return state.frame - state.last_change_frame >= SETTLE_FRAMES
+end
+
+-- Set absolute in-game time of day (hours:minutes) by advancing the clock forward.
+-- gen mode only: the clock only moves forward, so a save that landed even one minute
+-- past the target would be pushed ~24h ahead (full-day A-Life catch-up, possible surge).
+-- verify mode relies on the game time restored from the .scop save instead.
+local function set_time_of_day(hours, minutes)
+    if state.mode ~= "gen" then
+        return
+    end
+    local now = level.get_time_hours() * 60 + level.get_time_minutes()
+    local target = hours * 60 + minutes
+    local delta = (target - now) % (24 * 60)
+    if delta ~= 0 then
+        level.change_game_time(0, math.floor(delta / 60), delta % 60)
+    end
+    mark_visual_change()
+end
+
+-- level.set_weather() returns nothing and only logs on an unknown cycle, so the
+-- applied cycle is confirmed via level.get_weather().
+local function apply_weather(candidates)
+    for _, name in ipairs(candidates) do
+        level.set_weather(name, true)
+        if level.get_weather() == name then
+            state.weather = name
+            mark_visual_change()
+            golden_log("WEATHER %s %s", state.scene_id, name)
+            return true
+        end
+    end
+    return false
+end
+
+-- Scripted weather managers may switch the cycle on hour change; pin it back.
+local function keep_weather()
+    if state.weather and level.get_weather() ~= state.weather then
+        level.set_weather(state.weather, true)
+        mark_visual_change()
+    end
+end
+
+-- Returns the first key whose translation is empty or equal to the key itself, or nil.
+local function first_untranslated_key(keys)
+    for _, key in ipairs(keys) do
+        local text = game.translate_string(key)
+        if not text or text == "" or text == key then
+            return key
+        end
+    end
+    return nil
+end
+
+-- Spawn distance: at least EXPLOSIVE_DISTANCE and blast_r + margin from the actor, so
+-- the blast never reaches the camera (actor hit effects would break the comparison).
+local function explosive_distance(section)
+    local ini = system_ini()
+    local blast_r = 0
+    if ini:line_exist(section, "blast_r") then
+        blast_r = ini:r_float(section, "blast_r")
+    end
+    return math.max(EXPLOSIVE_DISTANCE, blast_r + EXPLOSIVE_BLAST_MARGIN), blast_r
+end
+
+local function first_existing_section(candidates)
+    local ini = system_ini()
+    for _, section in ipairs(candidates) do
+        if ini:section_exist(section) then
+            return section
+        end
+    end
+    return nil
+end
+
+------------------------------------------------------------------------------
+-- scenes
+--
+-- setup(ctx)            -- once, from init(); return false, reason on failure
+-- tick(ctx)             -- every warmup frame; return true when the scene is ready,
+--                          or false, reason to abort
+-- on_sample(ctx, i, dt) -- optional, every sample frame (i = 1..), dt = real seconds;
+--                          return a reason string to abort
+-- sample_ready(ctx)     -- optional: after SAMPLE_FRAMES, capture only once this is true
+--                          (abort after SAMPLE_MAX_FRAMES)
+-- before_save(ctx)      -- optional, gen mode only: close modal UI before `save`
+-- save_ready(ctx)       -- optional, gen mode only: return true once `save` may run
+-- cleanup(ctx)          -- optional, verify mode: undo transient UI before quit
+------------------------------------------------------------------------------
+
+-- gen: set the clock, then the weather. verify: the save already holds the exact game
+-- time, so only the weather cycle is re-applied (and later pinned by keep_weather()).
+local function day_scene(hours, minutes, weather)
+    return function()
+        if state.mode == "gen" then
+            set_time_of_day(hours, minutes)
+        end
+        if not apply_weather(weather) then
+            return false, "no_weather_cycle"
+        end
+        return true
+    end
+end
+
+local function always_ready()
+    return true
+end
+
+local scenes = {}
+
+scenes.golden_01_zaton_day = {
+    setup = day_scene(12, 0, WEATHER_CLEAR),
+    -- gen: CoP's startup quest popups and the first scenario_autosave fire during the first
+    -- seconds of a new game; wait them out so neither the screenshot nor the .scop (and
+    -- therefore every later scene loaded from it) carries them.
+    tick = function()
+        return state.mode ~= "gen" or state.elapsed >= STARTUP_QUIET_SECONDS
+    end,
+}
+
+scenes.golden_02_storm_rain = {
+    setup = day_scene(14, 0, WEATHER_STORM),
+    tick = always_ready,
+}
+
+scenes.golden_03_night_light = {
+    -- 22:30, not past midnight: CoP's first scripted emission starts at 00:31.
+    setup = day_scene(22, 30, WEATHER_CLEAR),
+    tick = function(ctx)
+        local actor = get_actor_object()
+        local torch = actor:item_in_slot(TORCH_SLOT)
+        if not torch then
+            if not ctx.torch_spawned then
+                alife():create("device_torch", actor:position(), actor:level_vertex_id(), actor:game_vertex_id(),
+                    actor:id())
+                ctx.torch_spawned = state.frame
+                golden_log("TORCH_SPAWN %s", state.scene_id)
+            elseif state.frame - ctx.torch_spawned > 60 then
+                return false, "torch_not_in_slot"
+            end
+            return false -- wait for the spawned torch to land in TORCH_SLOT
+        end
+        if not torch:torch_enabled() then
+            torch:enable_torch(true)
+            mark_visual_change()
+            return false -- re-check next frame
+        end
+        -- gen: turn toward the nearby rocks/bushes so the beam lights close geometry; the
+        -- direction is stored in the .scop, so verify restores it without re-aiming.
+        if state.mode == "gen" and not ctx.aimed then
+            if state.frame < 3 then
+                return false
+            end
+            actor:set_actor_direction(-device().cam_dir:getH() - NIGHT_LIGHT_YAW_OFFSET)
+            ctx.aimed = true
+            mark_visual_change()
+            return false
+        end
+        return true
+    end,
+}
+
+scenes.golden_04_combat_efx = {
+    setup = function(ctx)
+        local ok, reason = day_scene(12, 0, WEATHER_CLEAR)()
+        if not ok then
+            return false, reason
+        end
+        ctx.explosive_section = first_existing_section(EXPLOSIVE_SECTIONS)
+        if not ctx.explosive_section then
+            return false, "no_explosive_section"
+        end
+        return true
+    end,
+    tick = function(ctx)
+        -- Spawn once the camera has been stable for a couple of frames so device().cam_dir
+        -- reflects the restored view in both gen and verify.
+        if not ctx.explosive_id then
+            if state.frame < 3 then
+                return false
+            end
+            local actor = get_actor_object()
+            local dev = device()
+            local dir = vector():set(dev.cam_dir.x, 0, dev.cam_dir.z)
+            if dir:magnitude() < 0.001 then
+                dir = vector():set(0, 0, 1)
+            end
+            dir:normalize()
+            local dist, blast_r = explosive_distance(ctx.explosive_section)
+            if dist > EXPLOSIVE_MAX_DISTANCE then
+                return false, "explosive_blast_too_large"
+            end
+            local pos = vector():set(actor:position()):mad(dir, dist)
+            -- Drop the barrel onto the AI-mesh ground under the target point; spawning at the
+            -- actor's height buries it on an upward slope or leaves it falling on a downward one.
+            local lvid = level.vertex_id(pos)
+            if lvid < INVALID_VERTEX_ID then
+                pos.y = level.vertex_position(lvid).y + 0.5
+            else
+                lvid = actor:level_vertex_id()
+                pos.y = pos.y + 0.5
+            end
+            local se_obj = alife():create(ctx.explosive_section, pos, lvid, actor:game_vertex_id())
+            if not se_obj then
+                return false, "explosive_spawn_failed"
+            end
+            ctx.explosive_id = se_obj.id
+            ctx.explosive_pos = pos
+            ctx.explosive_spawned = state.frame
+            golden_log("EFX_SPAWN %s %s dist=%.1f blast_r=%.1f", state.scene_id, ctx.explosive_section, dist,
+                blast_r)
+            return false
+        end
+        if not level.object_by_id(ctx.explosive_id) then
+            if state.frame - ctx.explosive_spawned > 120 then
+                return false, "explosive_not_online"
+            end
+            return false
+        end
+        return true
+    end,
+    on_sample = function(ctx, i, dt)
+        if i == EXPLODE_AT_SAMPLE_FRAME and not ctx.exploded then
+            local obj = level.object_by_id(ctx.explosive_id)
+            if not obj then
+                return "explosive_lost"
+            end
+            -- Fell through the ground or rolled away: the fireball would be off-screen.
+            if obj:position():distance_to(ctx.explosive_pos) > EXPLOSIVE_MAX_DRIFT then
+                return "explosive_displaced"
+            end
+            obj:explode(0)
+            ctx.exploded = true
+            mark_visual_change()
+            golden_log("EFX_EXPLODE %s", state.scene_id)
+        elseif ctx.exploded then
+            ctx.explode_age = (ctx.explode_age or 0) + dt
+            if not get_actor_object():alive() then
+                return "actor_died"
+            end
+        end
+    end,
+    -- Capture at the same physical fireball age in gen and verify, whatever the FPS.
+    sample_ready = function(ctx)
+        return ctx.exploded and (ctx.explode_age or 0) >= EXPLODE_CAPTURE_AGE
+    end,
+    -- Remove the barrel (or what is left of it) from A-Life before `save`: otherwise the
+    -- .scop keeps an intact barrel and verify spawns a second one on top of it.
+    before_save = function(ctx)
+        local se_obj = ctx.explosive_id and alife():object(ctx.explosive_id, true)
+        if se_obj then
+            alife():release(se_obj, true)
+            mark_visual_change()
+        end
+    end,
+    save_ready = function(ctx)
+        return not (ctx.explosive_id and alife():object(ctx.explosive_id, true))
+    end,
+}
+
+local golden_05_day = day_scene(12, 0, WEATHER_CLEAR)
+
+scenes.golden_05_ui_pda = {
+    setup = function(ctx)
+        local ok, reason = golden_05_day()
+        if not ok then
+            return false, reason
+        end
+        -- Without the CoP string table the PDA renders raw keys; the screenshot diff
+        -- would only report "looks different", so fail here with an explicit reason.
+        local missing = first_untranslated_key(STRING_CHECK_KEYS)
+        if missing then
+            golden_log("STRING_CHECK %s missing %s", state.scene_id, missing)
+            return false, "string_table_missing"
+        end
+        golden_log("STRING_CHECK %s ok", state.scene_id)
+        return true
+    end,
+    tick = function(ctx)
+        -- Open the PDA a few frames into warmup so the HUD/actor state is settled.
+        if not ctx.pda_opened then
+            if state.frame < 3 then
+                return false
+            end
+            local pda = ActorMenu.get_pda_menu()
+            if not pda then
+                return false, "no_pda_menu"
+            end
+            pda:ShowDialog(true)
+            pda:SetActiveSubdialog("eptMap")
+            ctx.pda = pda
+            ctx.pda_opened = true
+            mark_visual_change()
+            golden_log("PDA_OPEN %s eptMap", state.scene_id)
+            return false
+        end
+        if not ctx.pda:IsShown() then
+            return false, "pda_not_shown"
+        end
+        return true
+    end,
+    before_save = function(ctx)
+        if ctx.pda and ctx.pda:IsShown() then
+            ctx.pda:HideDialog()
+            mark_visual_change()
+        end
+    end,
+}
+scenes.golden_05_ui_pda.cleanup = scenes.golden_05_ui_pda.before_save
+
+------------------------------------------------------------------------------
+-- frame statistics
+------------------------------------------------------------------------------
+
+local function format_stats()
+    local samples = state.samples
+    local n = #samples
+    local total, min_dt, max_dt = 0, math.huge, 0
+    for i = 1, n do
+        local dt = samples[i]
+        total = total + dt
+        if dt < min_dt then
+            min_dt = dt
+        end
+        if dt > max_dt then
+            max_dt = dt
+        end
+    end
+    local sorted = {}
+    for i = 1, n do
+        sorted[i] = samples[i]
+    end
+    table.sort(sorted)
+    local p95_dt = sorted[math.max(1, math.ceil(n * 0.95))]
+    local eps = 1e-6
+    return string.format("frames=%d avg_fps=%.2f min_fps=%.2f max_fps=%.2f avg_ms=%.3f p95_ms=%.3f", n,
+        n / math.max(total, eps), 1 / math.max(max_dt, eps), 1 / math.max(min_dt, eps), total * 1000 / n,
+        p95_dt * 1000)
+end
+
+------------------------------------------------------------------------------
+-- state machine
+------------------------------------------------------------------------------
+
+local function finish()
+    state.phase = "done"
+    console_exec("flush")
+    console_exec("quit")
+end
+
+local function fail(reason)
+    if state.phase == "done" then
+        return
+    end
+    golden_log("ERROR %s %s", state.scene_id, tostring(reason))
+    finish()
+end
+
+local function step_warmup()
+    if (state.frame > WARMUP_TIMEOUT_FRAMES and state.elapsed > WARMUP_TIMEOUT_SECONDS)
+        or state.frame > WARMUP_HARD_TIMEOUT_FRAMES then
+        return fail("warmup_timeout")
+    end
+    keep_weather()
+    local ready, reason = state.scene.tick(state.ctx)
+    if reason then
+        return fail(reason)
+    end
+    if ready and state.frame >= WARMUP_FRAMES and settled() then
+        state.phase = "sample"
+        state.samples = {}
+    end
+end
+
+local function step_sample(dt)
+    table.insert(state.samples, dt)
+    local i = #state.samples
+    if state.scene.on_sample then
+        local reason = state.scene.on_sample(state.ctx, i, dt)
+        if reason then
+            return fail(reason)
+        end
+    end
+    keep_weather()
+    if i >= SAMPLE_FRAMES and (not state.scene.sample_ready or state.scene.sample_ready(state.ctx)) then
+        golden_log("FRAME_STATS %s %s", state.scene_id, format_stats())
+        state.phase = "capture"
+    elseif i >= SAMPLE_MAX_FRAMES then
+        return fail("sample_not_ready")
+    end
+end
+
+local function step_capture()
+    if not settled() then
+        return -- a late visual change (e.g. weather pin) must reach the back buffer first
+    end
+    console_exec("screenshot " .. state.scene_id)
+    golden_log("SCREENSHOT %s %s.jpg", state.scene_id, state.scene_id)
+    if state.mode == "gen" then
+        if state.scene.before_save then
+            state.scene.before_save(state.ctx)
+        end
+        state.save_wait_frame = state.frame
+        state.phase = "save"
+    else
+        if state.scene.cleanup then
+            state.scene.cleanup(state.ctx)
+        end
+        golden_log("SCENE_DONE %s", state.scene_id)
+        finish()
+    end
+end
+
+local function step_save()
+    if not settled() then
+        return -- modal UI must be closed for at least one frame before saving
+    end
+    if state.scene.save_ready and not state.scene.save_ready(state.ctx) then
+        if state.frame - state.save_wait_frame > SAVE_READY_TIMEOUT_FRAMES then
+            return fail("save_not_ready")
+        end
+        return -- e.g. GE_DESTROY for a released object still in flight
+    end
+    console_exec("save " .. state.scene_id)
+    state.save_frame = state.frame
+    state.phase = "post_save"
+end
+
+local function step_post_save()
+    if state.frame - state.save_frame >= SAVE_SETTLE_FRAMES then
+        golden_log("SCENE_DONE %s", state.scene_id)
+        finish()
+    end
+end
+
+local steps = {
+    warmup = step_warmup,
+    sample = step_sample,
+    capture = step_capture,
+    save = step_save,
+    post_save = step_post_save,
+}
+
+------------------------------------------------------------------------------
+-- entry points (called from CLevel)
+------------------------------------------------------------------------------
+
+function init(mode, scene_id)
+    state = {
+        mode = mode,
+        scene_id = scene_id,
+        scene = scenes[scene_id],
+        ctx = {},
+        phase = "warmup",
+        frame = 0,
+        elapsed = 0, -- real seconds since init (sum of on_frame dt)
+        last_change_frame = 0,
+    }
+    golden_log("SCENE_START %s mode=%s", scene_id, tostring(mode))
+
+    if mode ~= "gen" and mode ~= "verify" then
+        return fail("unknown_mode")
+    end
+    if not state.scene then
+        return fail("unknown_scene")
+    end
+    if not get_actor_object() then
+        return fail("no_actor")
+    end
+
+    local ok, result, reason = pcall(state.scene.setup, state.ctx)
+    if not ok then
+        return fail("setup_exception:" .. tostring(result))
+    end
+    if not result then
+        return fail(reason or "setup_failed")
+    end
+end
+
+function on_frame(dt)
+    if not state or state.phase == "done" then
+        return
+    end
+    state.frame = state.frame + 1
+    state.elapsed = state.elapsed + math.min(dt or 0, MAX_ELAPSED_STEP)
+    local step = steps[state.phase]
+    local ok, err = pcall(step, dt)
+    if not ok then
+        fail("exception:" .. tostring(err))
+    end
+end
