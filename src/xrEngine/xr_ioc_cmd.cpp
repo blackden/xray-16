@@ -171,11 +171,13 @@ public:
         string_path cfg_full_name;
         if (!xray::vfs::ResolveConfigSavePath(args, Console->ConfigFile, cfg_full_name))
         {
-            Msg("! Cannot store config file: empty config file name");
+            Msg("! Cannot store config file: empty or invalid config file name (\"..\" is not allowed)");
             return;
         }
 
-        const bool b_abs_name = xr_strlen(cfg_full_name) > 2 && cfg_full_name[1] == ':';
+        // Absolute: POSIX "/x", UNC/root "\\x", or Windows drive "X:...".
+        const bool b_abs_name = cfg_full_name[0] == '/' || cfg_full_name[0] == '\\' ||
+                                (xr_strlen(cfg_full_name) > 2 && cfg_full_name[1] == ':');
         if (!b_abs_name)
             FS.update_path(cfg_full_name, "$app_data_root$", cfg_full_name);
         restore_path_separators(cfg_full_name); // FS-internal form, as VerifyPath()/rescan_path() expect

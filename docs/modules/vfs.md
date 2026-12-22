@@ -26,17 +26,23 @@ and saves console config safely (`ConfigSave`). CMake `STATIC` target `xrVfs`
   1. `-fsltx <path>` (no probe; a miss is reported by `setup_fs_ltx`);
   2. `$OPENXRAY_FSGAME_LTX`;
   3. `<cwd>/fsgame.ltx`;
-  4. `<dir of X.app>/STALKER-CoP/fsgame.ltx` (exe in `X.app/Contents/MacOS`);
+  4. `<dir of X.app>/STALKER-CoP/fsgame.ltx` — when `exe_dir`
+     (`SDL_GetBasePath`) ends in `X.app/Contents/MacOS` or
+     `X.app/Contents/Resources` (SDL returns the latter for bundles; a
+     trailing `/` is ignored). Pure string check, also runs on Linux (tests);
   5. `<home>/Games/STALKER-CoP/fsgame.ltx`;
-  6. `/Applications/STALKER-CoP/…`, then `<home>/Applications/STALKER-CoP/…`;
+  6. `/Applications/STALKER-CoP/…`, then `<home>/Applications/STALKER-CoP/…`
+     (probed on every platform; on Linux these normally do not exist);
   7. `<SDL pref dir>/fsgame.ltx` — legacy fallback: `chdir`, symlinks to
      `<datarootdir>/openxray/{fsgame.ltx,gamedata/shaders/gl}`.
   Shader overlay: first of `X.app/Contents/Resources/gamedata`,
   `<exe_dir>/gamedata`, `<cwd>/res/gamedata`, `<datarootdir>/openxray/gamedata`
-  that contains `shaders/gl`.
+  that contains `shaders/gl` (each dir probed once; with `exe_dir` =
+  `Contents/Resources` the first two coincide).
 - `ConfigSave.hpp` (#47): `ResolveConfigSavePath(args, default, out)` — trims,
   falls back to the default, forces `.ltx` on the last path component, returns
-  false for empty/whitespace/extension-only names (never `.ltx`);
+  false for empty/whitespace/extension-only names (never `.ltx`) and for any
+  `..` path component (`..`, `../x`, `a/../b`, `a\..\b`);
   `AtomicWriteFile(path, data, size)` — `<path>.tmp` + fflush + fsync + rename,
   `.tmp` removed on failure. Used by `cfg_save` (`xrEngine/xr_ioc_cmd.cpp`).
 - `xr_ini.h` (`CInifile`), `FileSystem.h` (`EFS_Utils`), `FS_internal.h`

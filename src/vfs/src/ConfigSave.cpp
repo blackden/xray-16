@@ -30,6 +30,23 @@ void trim_bounds(pcstr s, size_t& begin, size_t& end)
     while (end > begin && is_space(s[end - 1]))
         --end;
 }
+
+// True if any '/'- or '\\'-separated component is exactly "..": "..", "../x", "a/../b", "a\\..".
+bool has_parent_component(const std::string& path)
+{
+    size_t start = 0;
+    while (start <= path.size())
+    {
+        const size_t sep = path.find_first_of("/\\", start);
+        const size_t stop = sep == std::string::npos ? path.size() : sep;
+        if (path.compare(start, stop - start, "..") == 0)
+            return true;
+        if (sep == std::string::npos)
+            break;
+        start = sep + 1;
+    }
+    return false;
+}
 } // namespace
 
 bool ResolveConfigSavePath(pcstr args, pcstr defaultConfigFile, string_path& outRelOrAbsName)
@@ -48,6 +65,10 @@ bool ResolveConfigSavePath(pcstr args, pcstr defaultConfigFile, string_path& out
     }
 
     std::string name(src + begin, end - begin);
+
+    // No escaping `$app_data_root$` (or the absolute target dir) via "..".
+    if (has_parent_component(name))
+        return false;
 
     // Strip the extension of the file name only (a '.' in a directory name is not an extension).
     const size_t last_sep = name.find_last_of("/\\");

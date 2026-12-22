@@ -2,6 +2,7 @@
 
 #include "vfs/GameDataResolver.hpp"
 
+#include <algorithm>
 #include <utility>
 
 namespace xray::vfs
@@ -59,12 +60,14 @@ GameDataPaths ResolveGameData(const GameDataQuery& query)
     GameDataPaths out;
     out.appdata_root = has(query.pref_dir) ? query.pref_dir : "";
 
-    // macOS bundle: <parent>/X.app/Contents/MacOS/<exe>.
+    // macOS bundle: <parent>/X.app/Contents/{MacOS,Resources}. The executable lives in `MacOS`, but
+    // SDL_GetBasePath() (Core.ApplicationPath) returns `Contents/Resources/` for bundled apps.
+    // Kept platform-neutral on purpose: pure string logic, unit-testable on Linux.
     xr_string bundle_contents, bundle_parent;
     if (has(query.exe_dir))
     {
         const xr_string exe_dir = strip_trailing_slashes(query.exe_dir);
-        if (exe_dir.ends_with("/Contents/MacOS"))
+        if (exe_dir.ends_with("/Contents/MacOS") || exe_dir.ends_with("/Contents/Resources"))
         {
             const xr_string contents = ParentDir(exe_dir.c_str());
             const xr_string app = ParentDir(contents.c_str());
@@ -125,14 +128,20 @@ GameDataPaths ResolveGameData(const GameDataQuery& query)
 
     // OpenXRay GL shaders shipped next to the binary / in the source tree / in the install prefix.
     xr_vector<xr_string> overlays;
+    const auto add_overlay = [&overlays](xr_string dir)
+    {
+        // exe_dir == Contents/Resources yields the bundle overlay twice; probe each dir once.
+        if (std::find(overlays.begin(), overlays.end(), dir) == overlays.end())
+            overlays.push_back(std::move(dir));
+    };
     if (!bundle_contents.empty())
-        overlays.push_back(JoinPath(JoinPath(bundle_contents.c_str(), "Resources").c_str(), "gamedata"));
+        add_overlay(JoinPath(JoinPath(bundle_contents.c_str(), "Resources").c_str(), "gamedata"));
     if (has(query.exe_dir))
-        overlays.push_back(JoinPath(query.exe_dir, "gamedata"));
+        add_overlay(JoinPath(strip_trailing_slashes(query.exe_dir).c_str(), "gamedata"));
     if (has(query.cwd))
-        overlays.push_back(JoinPath(query.cwd, "res/gamedata"));
+        add_overlay(JoinPath(query.cwd, "res/gamedata"));
     if (has(query.install_dataroot_dir))
-        overlays.push_back(JoinPath(query.install_dataroot_dir, "openxray/gamedata"));
+        add_overlay(JoinPath(query.install_dataroot_dir, "openxray/gamedata"));
     for (const xr_string& overlay : overlays)
     {
         if (exists(JoinPath(overlay.c_str(), "shaders/gl")))

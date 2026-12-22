@@ -236,6 +236,15 @@ bool IsLogTimestamp(std::string_view s)
     }
     return true;
 }
+
+// VFS paths (`update_path`) use `\`; on POSIX std::filesystem treats it as a filename character.
+// `/` is accepted by every platform, so normalize before handing the path to std::filesystem.
+std::string ToGenericSeparators(std::string_view p)
+{
+    std::string out(p);
+    std::replace(out.begin(), out.end(), '\\', '/');
+    return out;
+}
 } // namespace
 
 void SetLogDirectory(pcstr dir)
@@ -251,7 +260,7 @@ void RotateLogs(pcstr logDir, pcstr baseFileName, size_t maxKeep)
         maxKeep = 1;
 
     std::error_code ec;
-    const stdfs::path dir = (logDir && logDir[0]) ? stdfs::path(logDir) : stdfs::path(".");
+    const stdfs::path dir = (logDir && logDir[0]) ? stdfs::path(ToGenericSeparators(logDir)) : stdfs::path(".");
     if (!stdfs::is_directory(dir, ec))
         return;
 
@@ -302,7 +311,10 @@ void RotateLogs(pcstr logDir, pcstr baseFileName, size_t maxKeep)
 void CreateLog(bool nl)
 {
     ZoneScoped;
-    LogFile.reserve(1000);
+    {
+        ScopeLock scope{&logCS};
+        LogFile.reserve(1000);
+    }
 
     no_log = nl;
 
@@ -341,25 +353,22 @@ void CreateLog(bool nl)
     if (no_log)
         return;
 
+    if (!hooks.w_open)
+        return; // no VFS registered (standalone `core`): keep the log in memory, do not touch files on disk
+
     {
-        const stdfs::path log_path(log_file_name);
+        const stdfs::path log_path(ToGenericSeparators(log_file_name));
         const std::string log_dir = log_path.has_parent_path() ? log_path.parent_path().string() : std::string(".");
         RotateLogs(log_dir.c_str(), base_name);
     }
 
-    if (!hooks.w_open)
-        return; // no VFS registered (standalone `core`): keep the log in memory only
-
     if (const auto w = core::vfs_access::w_open(log_file_name))
     {
-        for (u32 it = 0; it < LogFile.size(); it++)
-        {
-            cpcstr s = LogFile[it].c_str();
-            w->w_printf("%s\r\n", s ? s : "");
-        }
-        w->flush();
-
+        // Replay the in-memory backlog and publish the writer atomically w.r.t. AddOne() (logCS is recursive).
         ScopeLock scope{&logCS};
+        for (const xr_string& line : LogFile)
+            w->w_printf("%s\r\n", line.c_str());
+        w->flush();
         LogWriter = w;
     }
 

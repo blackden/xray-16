@@ -1903,9 +1903,9 @@ void CLocatorAPI::rescan_path(pcstr full_path, bool bRecurse)
 {
     file desc;
     desc.name = full_path;
+    // No early return on end(): the path may sort after every indexed file (or be empty in the index)
+    // while it has new files on disk. Recurse() is a no-op for a missing directory (glob() fails).
     files_it I = m_files.lower_bound(desc);
-    if (I == m_files.end())
-        return;
 
     size_t base_len = xr_strlen(full_path);
     for (; I != m_files.end();)

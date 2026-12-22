@@ -11,7 +11,8 @@ namespace xray::vfs
 // Name for `cfg_save [name]`: trims whitespace from `args`, falls back to `defaultConfigFile`
 // when `args` is empty, replaces the extension of the last path component with `.ltx`.
 // Returns false (and leaves `out` empty) for an empty / whitespace-only / extension-only name
-// or one that does not fit `string_path`, so a bare ".ltx" is never produced.
+// or one that does not fit `string_path`, so a bare ".ltx" is never produced. Also returns false
+// when any '/'- or '\\'-separated component is "..", so the name cannot escape its base directory.
 bool ResolveConfigSavePath(pcstr args, pcstr defaultConfigFile, string_path& outRelOrAbsName);
 
 // Writes `size` bytes to `<targetPath>.tmp`, flushes + fsyncs, closes, then rename()s it over

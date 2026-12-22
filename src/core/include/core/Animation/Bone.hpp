@@ -331,7 +331,7 @@ public:
 
 public:
     CBone();
-    virtual ~CBone() = default;
+    ~CBone() = default;
 
     void SetName(const char* p)
     {
@@ -464,7 +464,7 @@ public:
     ChildFacesVec child_faces; // shared
 
     explicit CBoneData(u16 ID) : SelfID(ID) { VERIFY(SelfID != BI_NONE); }
-    virtual ~CBoneData() = default;
+    ~CBoneData() = default;
 #ifdef DEBUG
     typedef svector<int, 128> BoneDebug;
     void DebugQuery(BoneDebug& L);
@@ -493,7 +493,7 @@ private:
     [[nodiscard]] float hi_limit(u8 k) const override { return IK_data.limits[k].limit.y; }
 
 public:
-    virtual size_t mem_usage()
+    size_t mem_usage()
     {
         size_t sz = sizeof(*this) + sizeof(vecBones::value_type) * children.size();
         for (const FacesVec& c : child_faces)

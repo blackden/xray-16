@@ -285,8 +285,9 @@ target_include_directories(xrCore
 
     PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
-    "${XRAY_SOURCE_DIR}/Externals"
-    "${XRAY_SOURCE_DIR}/Externals/mimalloc/include"
+    # Only the externals `core` really uses (no blanket Externals/: it would expose imgui, ode, ...).
+    # mimalloc headers come from the imported `mimalloc` target (find_package), not from Externals/.
+    "${XRAY_SOURCE_DIR}/Externals/sse2neon" # src/Threading/TaskManager.cpp, ARM64 only
 )
 
 target_link_libraries(xrCore
