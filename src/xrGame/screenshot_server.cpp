@@ -101,8 +101,8 @@ void clientdata_proxy::make_config_dump(ClientID const& admin_id, ClientID const
 
 bool clientdata_proxy::is_active()
 {
-    return (
-        m_ft_server->is_receiving_active(m_chearer_id) || m_ft_server->is_transfer_active(m_admin_id, m_chearer_id));
+    return (m_ft_server->is_receiving_active(m_chearer_id) ||
+            m_ft_server->is_transfer_active(m_admin_id, m_chearer_id));
 }
 
 void clientdata_proxy::notify_admin(clientdata_event_t event_for_admin, char const* reason)
@@ -135,8 +135,8 @@ void clientdata_proxy::save_proxy_screenshot()
 
     xr_string fname = clgame->generate_file_name(base_name);
 
-    clgame->decompress_and_save_screenshot(
-        fname.c_str(), my_proxy_mem_file.pointer(), my_proxy_mem_file.size(), m_receiver->get_user_param());
+    clgame->decompress_and_save_screenshot(fname.c_str(), my_proxy_mem_file.pointer(), my_proxy_mem_file.size(),
+                                           m_receiver->get_user_param());
 }
 
 void clientdata_proxy::save_proxy_config()
@@ -167,25 +167,19 @@ void clientdata_proxy::download_screenshot_callback(file_transfer::receiving_sta
             notify_admin(e_screenshot_response, "prepare for receive...");
             file_transfer::sending_state_callback_t sending_cb =
                 fastdelegate::MakeDelegate(this, &clientdata_proxy::upload_file_callback);
-            m_ft_server->start_transfer_file(
-                my_proxy_mem_file, total, m_admin_id, m_chearer_id, sending_cb, m_receiver->get_user_param());
+            m_ft_server->start_transfer_file(my_proxy_mem_file, total, m_admin_id, m_chearer_id, sending_cb,
+                                             m_receiver->get_user_param());
             m_first_receive = false;
         }
     }
     break;
-    case file_transfer::receiving_aborted_by_user: { FATAL("* download screenshot aborted by user...");
+    case file_transfer::receiving_aborted_by_user:
+    {
+        FATAL("* download screenshot aborted by user...");
     }
     break;
     case file_transfer::receiving_aborted_by_peer:
     {
-#ifdef XR_PLATFORM_WINDOWS // XXX: Port to other platforms
-        Msg("* download screenshot aborted by peer [%u]", m_chearer_id.value());
-        LPCSTR error_msg;
-        char bufforint[16];
-        STRCONCAT(
-            error_msg, "download screenshot terminated by peer [", ultoa(m_chearer_id.value(), bufforint, 10), "]");
-        notify_admin(e_screenshot_error_notif, error_msg);
-#endif
     }
     break;
     case file_transfer::receiving_timeout:
@@ -202,8 +196,8 @@ void clientdata_proxy::download_screenshot_callback(file_transfer::receiving_sta
             notify_admin(e_screenshot_response, "prepare for receive...");
             file_transfer::sending_state_callback_t sending_cb =
                 fastdelegate::MakeDelegate(this, &clientdata_proxy::upload_file_callback);
-            m_ft_server->start_transfer_file(
-                my_proxy_mem_file, total, m_admin_id, m_chearer_id, sending_cb, m_receiver->get_user_param());
+            m_ft_server->start_transfer_file(my_proxy_mem_file, total, m_admin_id, m_chearer_id, sending_cb,
+                                             m_receiver->get_user_param());
             m_first_receive = false;
         }
         if (g_sv_mp_save_proxy_screenshots)
@@ -227,24 +221,19 @@ void clientdata_proxy::download_config_callback(file_transfer::receiving_status_
             notify_admin(e_configs_response, "prepare for receive...");
             file_transfer::sending_state_callback_t sending_cb =
                 fastdelegate::MakeDelegate(this, &clientdata_proxy::upload_file_callback);
-            m_ft_server->start_transfer_file(
-                my_proxy_mem_file, total, m_admin_id, m_chearer_id, sending_cb, m_receiver->get_user_param());
+            m_ft_server->start_transfer_file(my_proxy_mem_file, total, m_admin_id, m_chearer_id, sending_cb,
+                                             m_receiver->get_user_param());
             m_first_receive = false;
         }
     }
     break;
-    case file_transfer::receiving_aborted_by_user: { FATAL("* download config aborted by user...");
+    case file_transfer::receiving_aborted_by_user:
+    {
+        FATAL("* download config aborted by user...");
     }
     break;
     case file_transfer::receiving_aborted_by_peer:
     {
-#ifdef XR_PLATFORM_WINDOWS // XXX: Port to other platforms
-        Msg("* download config aborted by peer [%u]", m_chearer_id.value());
-        LPCSTR error_msg;
-        char bufforint[16];
-        STRCONCAT(error_msg, "download config terminated by peer [", ultoa(m_chearer_id.value(), bufforint, 10), "]");
-        notify_admin(e_configs_error_notif, error_msg);
-#endif
     }
     break;
     case file_transfer::receiving_timeout:
@@ -261,8 +250,8 @@ void clientdata_proxy::download_config_callback(file_transfer::receiving_status_
             notify_admin(e_configs_response, "prepare for receive...");
             file_transfer::sending_state_callback_t sending_cb =
                 fastdelegate::MakeDelegate(this, &clientdata_proxy::upload_file_callback);
-            m_ft_server->start_transfer_file(
-                my_proxy_mem_file, total, m_admin_id, m_chearer_id, sending_cb, m_receiver->get_user_param());
+            m_ft_server->start_transfer_file(my_proxy_mem_file, total, m_admin_id, m_chearer_id, sending_cb,
+                                             m_receiver->get_user_param());
             m_first_receive = false;
         }
         if (g_sv_mp_save_proxy_configs)
@@ -278,16 +267,24 @@ void clientdata_proxy::upload_file_callback(file_transfer::sending_status_t stat
 {
     switch (status)
     {
-    case file_transfer::sending_data: { Msg("* uploaded %d from %d bytes to client [%d]", uploaded, total, m_admin_id.value());
+    case file_transfer::sending_data:
+    {
+        Msg("* uploaded %d from %d bytes to client [%d]", uploaded, total, m_admin_id.value());
     }
     break;
-    case file_transfer::sending_aborted_by_user: { FATAL("* upload file terminated by user ");
+    case file_transfer::sending_aborted_by_user:
+    {
+        FATAL("* upload file terminated by user ");
     }
     break;
-    case file_transfer::sending_rejected_by_peer: { Msg("* upload file terminated by peer [%d]", m_admin_id.value());
+    case file_transfer::sending_rejected_by_peer:
+    {
+        Msg("* upload file terminated by peer [%d]", m_admin_id.value());
     }
     break;
-    case file_transfer::sending_complete: { Msg("* upload file to admin [%d] complete !", m_admin_id.value());
+    case file_transfer::sending_complete:
+    {
+        Msg("* upload file to admin [%d] complete !", m_admin_id.value());
     }
     break;
     };

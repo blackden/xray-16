@@ -25,17 +25,13 @@ using cpstr = char* const;
 using cpcstr = const char* const;
 
 // Type limits
-template <typename T>
-constexpr auto type_max = std::numeric_limits<T>::max();
+template <typename T> constexpr auto type_max = std::numeric_limits<T>::max();
 
-template <typename T>
-constexpr auto type_min = -std::numeric_limits<T>::max();
+template <typename T> constexpr auto type_min = -std::numeric_limits<T>::max();
 
-template <typename T>
-constexpr auto type_zero = std::numeric_limits<T>::min();
+template <typename T> constexpr auto type_zero = std::numeric_limits<T>::min();
 
-template <typename T>
-constexpr auto type_epsilon = std::numeric_limits<T>::epsilon();
+template <typename T> constexpr auto type_epsilon = std::numeric_limits<T>::epsilon();
 
 constexpr int int_max = type_max<int>;
 constexpr int int_min = type_min<int>;
@@ -56,9 +52,7 @@ constexpr double dbl_min = type_min<double>;
 constexpr double dbl_zero = type_zero<double>;
 constexpr double dbl_eps = type_epsilon<double>;
 
-#if defined(XR_PLATFORM_WINDOWS)
-constexpr size_t max_path = MAX_PATH;
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
 constexpr size_t max_path = PATH_MAX;
 #else
 #error Define here lenght of the file paths strings for your platform

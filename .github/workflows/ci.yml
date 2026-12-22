@@ -22,8 +22,11 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install clang-format
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang-format
+      - name: Install clang-format-19
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-format-19
+          sudo ln -sf /usr/bin/clang-format-19 /usr/local/bin/clang-format
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable

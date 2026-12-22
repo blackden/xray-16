@@ -9,13 +9,13 @@ XRCORE_API CRandom Random;
 
 namespace CPU
 {
-XRCORE_API bool HasSSE     = SDL_HasSSE();
-XRCORE_API bool HasSSE2    = SDL_HasSSE2();
-XRCORE_API bool HasSSE42   = SDL_HasSSE42();
+XRCORE_API bool HasSSE = SDL_HasSSE();
+XRCORE_API bool HasSSE2 = SDL_HasSSE2();
+XRCORE_API bool HasSSE42 = SDL_HasSSE42();
 
-XRCORE_API bool HasAVX     = SDL_HasAVX();
+XRCORE_API bool HasAVX = SDL_HasAVX();
 
-XRCORE_API bool HasAVX2    = SDL_HasAVX2();
+XRCORE_API bool HasAVX2 = SDL_HasAVX2();
 
 XRCORE_API bool HasAVX512F = SDL_HasAVX512F();
 
@@ -59,25 +59,25 @@ void _initialize_cpu()
     };
 
     // x86
-    listFeature("RDTSC",   SDL_HasRDTSC());
-    listFeature("MMX",     SDL_HasMMX());
-    listFeature("3DNow!",  SDL_Has3DNow());
-    listFeature("SSE",     SDL_HasSSE());
-    listFeature("SSE2",    CPU::HasSSE2);
-    listFeature("SSE3",    SDL_HasSSE3());
-    listFeature("SSE41",   SDL_HasSSE41());
-    listFeature("SSE42",   CPU::HasSSE42);
-    listFeature("AVX",     CPU::HasAVX);
-    listFeature("AVX2",    CPU::HasAVX2);
+    listFeature("RDTSC", SDL_HasRDTSC());
+    listFeature("MMX", SDL_HasMMX());
+    listFeature("3DNow!", SDL_Has3DNow());
+    listFeature("SSE", SDL_HasSSE());
+    listFeature("SSE2", CPU::HasSSE2);
+    listFeature("SSE3", SDL_HasSSE3());
+    listFeature("SSE41", SDL_HasSSE41());
+    listFeature("SSE42", CPU::HasSSE42);
+    listFeature("AVX", CPU::HasAVX);
+    listFeature("AVX2", CPU::HasAVX2);
     listFeature("AVX512F", CPU::HasAVX512F);
 
     // Other architectures
     listFeature("AltiVec", SDL_HasAltiVec());
     listFeature("ARMSIMD", SDL_HasARMSIMD());
-    listFeature("NEON",    SDL_HasNEON());
+    listFeature("NEON", SDL_HasNEON());
 #if SDL_VERSION_ATLEAST(2, 24, 0)
-    listFeature("LSX",     SDL_HasLSX());
-    listFeature("LASX",    SDL_HasLASX());
+    listFeature("LSX", SDL_HasLSX());
+    listFeature("LASX", SDL_HasLASX());
 #endif
 
     Msg("* CPU features: %s", features);
@@ -93,7 +93,7 @@ void _initialize_cpu()
 }
 
 // per-thread initialization
-#if defined(XR_ARCHITECTURE_ARM) || defined(XR_ARCHITECTURE_ARM64) || defined(XR_ARCHITECTURE_PPC64)
+#if defined(XR_ARCHITECTURE_ARM64)
 #define _MM_SET_FLUSH_ZERO_MODE(mode)
 #define _MM_SET_DENORMALS_ZERO_MODE(mode)
 #else
@@ -113,16 +113,6 @@ void _initialize_cpu_thread()
         _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
         if (_denormals_are_zero_supported)
         {
-#if defined(XR_PLATFORM_WINDOWS)
-            __try
-            {
-                _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
-            }
-            __except (EXCEPTION_EXECUTE_HANDLER)
-            {
-                _denormals_are_zero_supported = FALSE;
-            }
-#else
             try
             {
                 _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
@@ -131,8 +121,6 @@ void _initialize_cpu_thread()
             {
                 _denormals_are_zero_supported = FALSE;
             }
-#endif
         }
-
     }
 }

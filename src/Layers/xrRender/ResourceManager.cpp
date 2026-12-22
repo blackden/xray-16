@@ -143,8 +143,8 @@ void CResourceManager::_DeleteElement(const ShaderElement* S)
     Msg("! ERROR: Failed to find compiled 'shader-element'");
 }
 
-Shader* CResourceManager::_cpp_Create(
-    IBlender* B, LPCSTR s_shader, LPCSTR s_textures, LPCSTR s_constants, LPCSTR s_matrices)
+Shader* CResourceManager::_cpp_Create(IBlender* B, LPCSTR s_shader, LPCSTR s_textures, LPCSTR s_constants,
+                                      LPCSTR s_matrices)
 {
     CBlender_Compile C;
     Shader S;
@@ -284,12 +284,12 @@ void CResourceManager::CompatibilityCheck()
             str.assign(begin, end);
             pcstr ptr = str.data();
 
-            if ((ptr = strstr(ptr, "12.")))     // 12.f or 12.0
+            if ((ptr = strstr(ptr, "12."))) // 12.f or 12.0
             {
-                if ((ptr = strstr(ptr, "/")))   // /
-                    if (strstr(ptr, "32768."))  // 32768.f or 32768.0
+                if ((ptr = strstr(ptr, "/")))  // /
+                    if (strstr(ptr, "32768.")) // 32768.f or 32768.0
                     {
-                        hq_skinning = false;    // found
+                        hq_skinning = false; // found
                         return true;
                     }
             }
@@ -361,13 +361,11 @@ void CResourceManager::DeferredUpload()
 
     ZoneScoped;
 
-#if defined(USE_DX11)
-    xr_parallel_for_each(m_textures, [&](auto m_tex) { m_tex.second->Load(); });
-#elif defined(USE_OGL) // XXX: OGL: Set additional contexts for all worker threads?
+#if defined(USE_OGL) // XXX: OGL: Set additional contexts for all worker threads?
     for (auto& texture : m_textures)
         texture.second->Load();
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
 }
 
@@ -378,13 +376,11 @@ void CResourceManager::DeferredUnload()
 
     ZoneScoped;
 
-#if defined(USE_DX11)
-    xr_parallel_for_each(m_textures, [&](auto m_tex) { m_tex.second->Unload(); });
-#elif defined(USE_OGL) // XXX: OGL: Set additional contexts for all worker threads?
+#if defined(USE_OGL) // XXX: OGL: Set additional contexts for all worker threads?
     for (auto& texture : m_textures)
         texture.second->Unload();
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
 }
 

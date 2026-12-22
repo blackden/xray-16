@@ -18,10 +18,7 @@ struct SoundProcessor final : public pureFrame
 
 struct SoundRenderer final : public pureFrame
 {
-    void OnFrame() override
-    {
-        GEnv.Sound->render();
-    }
+    void OnFrame() override { GEnv.Sound->render(); }
 } g_sound_renderer;
 
 CEngine Engine;
@@ -59,14 +56,9 @@ void CheckAndSetupRenderer()
     }
 }
 
-extern void msCreate(pcstr name);
-
-void CEngine::Initialize(GameModule* game, const std::array<RendererModule*, 2>& modules)
+void CEngine::Initialize(GameModule* game, const std::array<RendererModule*, 1>& modules)
 {
     ZoneScoped;
-#ifdef DEBUG
-    msCreate("game");
-#endif
 
     eQuit = Event.Handler_Attach("KERNEL:quit", this);
 
@@ -104,7 +96,7 @@ void CEngine::OnEvent(EVENT E, u64 P1, u64 P2)
         if (pInput != nullptr)
             pInput->GrabInput(false);
 
-        SDL_Event quit = { SDL_QUIT };
+        SDL_Event quit = {SDL_QUIT};
         SDL_PushEvent(&quit);
     }
 }

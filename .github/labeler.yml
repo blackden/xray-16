@@ -34,14 +34,6 @@ Renderer:
   - any-glob-to-any-file:
     - src/Layers/**/*
 
-DirectX:
-- changed-files:
-  - any-glob-to-any-file:
-    - src/Layers/xrRenderDX*
-    - src/Layers/xrRenderPC_R1
-    - src/Layers/xrRenderPC_R2
-    - src/Layers/xrRenderPC_R4
-
 OpenGL:
 - changed-files:
   - any-glob-to-any-file:

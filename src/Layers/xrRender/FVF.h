@@ -1,11 +1,9 @@
 #pragma once
 
-#if defined(USE_DX11)
-#   define FVF_COLOR(c) ((c & 0xff00ff00) | ((c >> 16) & 0xff) | ((c & 0xff) << 16u))
-#elif defined(USE_OGL)
-#   define FVF_COLOR(c) (c)
+#if defined(USE_OGL)
+#define FVF_COLOR(c) (c)
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
 
 namespace xray::render::RENDER_NAMESPACE

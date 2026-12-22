@@ -82,19 +82,7 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
             glPixelStorei(GL_PACK_ALIGNMENT, 1);
         }
 
-#ifdef XR_PLATFORM_WEB
-        xr_vector<u8> rgba;
-        rgba.resize(size_t(w) * h * 4);
-        glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
-        for (size_t i = 0, count = size_t(w) * h; i < count; ++i)
-        {
-            pixels[i * 3 + 0] = rgba[i * 4 + 0];
-            pixels[i * 3 + 1] = rgba[i * 4 + 1];
-            pixels[i * 3 + 2] = rgba[i * 4 + 2];
-        }
-#else
         glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
-#endif
 
         if (named)
         {

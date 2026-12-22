@@ -11,11 +11,14 @@
 namespace xray::render::RENDER_NAMESPACE
 {
 // matrices
-#define BIND_DECLARE(xf)\
-    class cl_xform_##xf : public R_constant_setup\
-    {\
-        void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.xforms.set_c_##xf(C); }\
-    };\
+#define BIND_DECLARE(xf)                                                                                               \
+    class cl_xform_##xf : public R_constant_setup                                                                      \
+    {                                                                                                                  \
+        void setup(CBackend& cmd_list, R_constant* C) override                                                         \
+        {                                                                                                              \
+            cmd_list.xforms.set_c_##xf(C);                                                                             \
+        }                                                                                                              \
+    };                                                                                                                 \
     static cl_xform_##xf binder_##xf
 BIND_DECLARE(w);
 BIND_DECLARE(invw);
@@ -25,11 +28,14 @@ BIND_DECLARE(wv);
 BIND_DECLARE(vp);
 BIND_DECLARE(wvp);
 
-#define DECLARE_TREE_BIND(c)\
-    class cl_tree_##c : public R_constant_setup\
-    {\
-        void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.tree.set_c_##c(C); }\
-    };\
+#define DECLARE_TREE_BIND(c)                                                                                           \
+    class cl_tree_##c : public R_constant_setup                                                                        \
+    {                                                                                                                  \
+        void setup(CBackend& cmd_list, R_constant* C) override                                                         \
+        {                                                                                                              \
+            cmd_list.tree.set_c_##c(C);                                                                                \
+        }                                                                                                              \
+    };                                                                                                                 \
     static cl_tree_##c tree_binder_##c
 
 DECLARE_TREE_BIND(m_xform_v);
@@ -68,24 +74,11 @@ class cl_texgen : public R_constant_setup
     {
         Fmatrix mTexgen;
 
-#if defined(USE_DX11)
-        Fmatrix mTexelAdjust =
-        {
-            0.5f, 0.0f, 0.0f, 0.0f,
-            0.0f, -0.5f, 0.0f, 0.0f,
-            0.0f, 0.0f, 1.0f, 0.0f,
-            0.5f, 0.5f, 0.0f, 1.0f
-        };
-#elif defined(USE_OGL)
-        Fmatrix mTexelAdjust =
-        {
-            0.5f, 0.0f, 0.0f, 0.0f,
-            0.0f, 0.5f, 0.0f, 0.0f,
-            0.0f, 0.0f, 1.0f, 0.0f,
-            0.5f, 0.5f, 0.0f, 1.0f
-        };
+#if defined(USE_OGL)
+        Fmatrix mTexelAdjust = {0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f,
+                                0.0f, 0.0f, 1.0f, 0.0f, 0.5f, 0.5f, 0.0f, 1.0f};
 #else
-#    error No graphics API selected or in use!
+#error No graphics API selected or in use!
 #endif
 
         mTexgen.mul(mTexelAdjust, cmd_list.xforms.m_wvp);
@@ -100,24 +93,11 @@ class cl_VPtexgen : public R_constant_setup
     {
         Fmatrix mTexgen;
 
-#if defined(USE_DX11)
-        Fmatrix mTexelAdjust =
-        {
-            0.5f, 0.0f, 0.0f, 0.0f,
-            0.0f, -0.5f, 0.0f, 0.0f,
-            0.0f, 0.0f, 1.0f, 0.0f,
-            0.5f, 0.5f, 0.0f, 1.0f
-        };
-#elif defined(USE_OGL)
-        Fmatrix mTexelAdjust =
-        {
-            0.5f, 0.0f, 0.0f, 0.0f,
-            0.0f, 0.5f, 0.0f, 0.0f,
-            0.0f, 0.0f, 1.0f, 0.0f,
-            0.5f, 0.5f, 0.0f, 1.0f
-        };
+#if defined(USE_OGL)
+        Fmatrix mTexelAdjust = {0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f,
+                                0.0f, 0.0f, 1.0f, 0.0f, 0.5f, 0.5f, 0.0f, 1.0f};
 #else
-#    error No graphics API selected or in use!
+#error No graphics API selected or in use!
 #endif
 
         mTexgen.mul(mTexelAdjust, cmd_list.xforms.m_vp);
@@ -327,29 +307,38 @@ static class cl_screen_res : public R_constant_setup
     void setup(CBackend& cmd_list, R_constant* C) override
     {
         cmd_list.set_c(C, (float)Device.dwWidth, (float)Device.dwHeight, 1.0f / (float)Device.dwWidth,
-            1.0f / (float)Device.dwHeight);
+                       1.0f / (float)Device.dwHeight);
     }
 } binder_screen_res;
 
 // SM_TODO: cmd_list.hemi заменить на более "логичное" место
 static class cl_hud_params : public R_constant_setup //--#SM+#--
 {
-    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, g_pGamePersistent->m_pGShaderConstants->hud_params); }
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, g_pGamePersistent->m_pGShaderConstants->hud_params);
+    }
 } binder_hud_params;
 
 static class cl_script_params : public R_constant_setup //--#SM+#--
 {
-    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, g_pGamePersistent->m_pGShaderConstants->m_script_params); }
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, g_pGamePersistent->m_pGShaderConstants->m_script_params);
+    }
 } binder_script_params;
 
 static class cl_blend_mode : public R_constant_setup //--#SM+#--
 {
-    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, g_pGamePersistent->m_pGShaderConstants->m_blender_mode); }
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, g_pGamePersistent->m_pGShaderConstants->m_blender_mode);
+    }
 } binder_blend_mode;
 
 class cl_camo_data : public R_constant_setup //--#SM+#--
 {
-    void setup(CBackend& cmd_list, R_constant* C) override  { cmd_list.hemi.c_camo_data = C; }
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.hemi.c_camo_data = C; }
 };
 static cl_camo_data binder_camo_data;
 
@@ -369,12 +358,12 @@ static cl_entity_data binder_entity_data;
 void CBlender_Compile::SetMapping()
 {
     // misc
-    r_Constant("m_hud_params", &binder_hud_params); //--#SM+#--
+    r_Constant("m_hud_params", &binder_hud_params);       //--#SM+#--
     r_Constant("m_script_params", &binder_script_params); //--#SM+#--
-    r_Constant("m_blender_mode", &binder_blend_mode); //--#SM+#--
+    r_Constant("m_blender_mode", &binder_blend_mode);     //--#SM+#--
 
     // objects data
-    r_Constant("m_obj_camo_data", &binder_camo_data); //--#SM+#--
+    r_Constant("m_obj_camo_data", &binder_camo_data);     //--#SM+#--
     r_Constant("m_obj_custom_data", &binder_custom_data); //--#SM+#--
     r_Constant("m_obj_entity_data", &binder_entity_data); //--#SM+#--
 
@@ -424,7 +413,7 @@ void CBlender_Compile::SetMapping()
     r_Constant("L_sun_color", &binder_sun0_color);
     r_Constant("L_sun_dir_w", &binder_sun0_dir_w);
     r_Constant("L_sun_dir_e", &binder_sun0_dir_e);
-    //r_Constant("L_lmap_color", &binder_lm_color);
+    // r_Constant("L_lmap_color", &binder_lm_color);
     r_Constant("L_hemi_color", &binder_hemi_color);
     r_Constant("L_ambient", &binder_amb_color);
 #endif

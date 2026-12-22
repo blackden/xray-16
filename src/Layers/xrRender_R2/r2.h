@@ -31,8 +31,7 @@ class dxRender_Visual;
 // TODO: move it into separate file.
 struct i_render_phase
 {
-    explicit i_render_phase(const xr_string& name_in)
-        : name(name_in)
+    explicit i_render_phase(const xr_string& name_in) : name(name_in)
     {
         o.active = false;
         o.mt_calc_enabled = false;
@@ -46,18 +45,16 @@ struct i_render_phase
         if (!o.active)
             return;
 
-        main_task = &TaskScheduler->CreateTask([this]
-        {
-            calculate();
-
-            if (o.mt_draw_enabled)
+        main_task = &TaskScheduler->CreateTask(
+            [this]
             {
-                draw_task = &TaskScheduler->AddTask(*main_task, [this]
+                calculate();
+
+                if (o.mt_draw_enabled)
                 {
-                    render();
-                });
-            }
-        });
+                    draw_task = &TaskScheduler->AddTask(*main_task, [this] { render(); });
+                }
+            });
 
         if (o.mt_calc_enabled)
         {
@@ -102,9 +99,9 @@ struct i_render_phase
         u32 mt_calc_enabled : 1;
         u32 mt_draw_enabled : 1;
     } o;
-    Task* main_task{ nullptr };
-    Task* draw_task{ nullptr };
-    xr_string name{ "<UNKNOWN>" };
+    Task* main_task{nullptr};
+    Task* draw_task{nullptr};
+    xr_string name{"<UNKNOWN>"};
 };
 
 struct render_main : public i_render_phase
@@ -126,8 +123,8 @@ struct render_rain : public i_render_phase
     void flush() override;
 
     light RainLight;
-    u32 context_id{ R_dsgraph_structure::INVALID_CONTEXT_ID };
-    float rain_factor{ 0.0f };
+    u32 context_id{R_dsgraph_structure::INVALID_CONTEXT_ID};
+    float rain_factor{0.0f};
 };
 
 struct render_sun : public i_render_phase
@@ -142,9 +139,9 @@ struct render_sun : public i_render_phase
     void accumulate_cascade(u32 cascade_ind);
 
     sun::cascade m_sun_cascades[R__NUM_SUN_CASCADES];
-    light* sun{ nullptr };
-    bool need_to_render_sunshafts{ false };
-    bool last_cascade_chain_mode{ false };
+    light* sun{nullptr};
+    bool need_to_render_sunshafts{false};
+    bool last_cascade_chain_mode{false};
 
     u32 contexts_ids[R__NUM_SUN_CASCADES];
 };
@@ -164,8 +161,8 @@ struct render_sun_old : public i_render_phase
 
     xr_vector<sun::cascade> m_sun_cascades;
     xr_vector<Fbox> s_casters;
-    light* sun{ nullptr };
-    u32 context_id{ R_dsgraph_structure::INVALID_CONTEXT_ID };
+    light* sun{nullptr};
+    u32 context_id{R_dsgraph_structure::INVALID_CONTEXT_ID};
 };
 //----
 
@@ -176,12 +173,12 @@ public:
     enum
     {
         PHASE_NORMAL = 0, // E[0]
-        PHASE_SMAP = 1, // E[1]
+        PHASE_SMAP = 1,   // E[1]
     };
 
     enum
     {
-        MSAA_ATEST_NONE = 0x0, //	Hi bit - DX10.1 mode
+        MSAA_ATEST_NONE = 0x0,        //	Hi bit - DX10.1 mode
         MSAA_ATEST_DX10_0_ATOC = 0x1, //	Lo bit - ATOC mode
         MSAA_ATEST_DX10_1_NATIVE = 0x2,
         MSAA_ATEST_DX10_1_ATOC = 0x3,
@@ -242,11 +239,11 @@ public:
         u32 advancedpp : 1; //	advanced post process (DOF, SSAO, volumetrics, etc.)
         u32 volumetricfog : 1;
 
-        u32 msaa : 1; // DX10.0 path
+        u32 msaa : 1;        // DX10.0 path
         u32 msaa_hybrid : 1; // DX10.0 main path with DX10.1 A-test msaa allowed
-        u32 msaa_opt : 1; // DX10.1 path
+        u32 msaa_opt : 1;    // DX10.1 path
         u32 gbuffer_opt : 1;
-        u32 dx11_sm4_1 : 1; // DX10.1 path
+        u32 dx11_sm4_1 : 1;     // DX10.1 path
         u32 msaa_alphatest : 2; //	A-test mode
         u32 msaa_samples : 4;
 
@@ -394,16 +391,12 @@ public:
     GenerationLevel GetGeneration() const override { return IRender::GENERATION_R2; }
     bool is_sun_static() override { return o.sunstatic; }
 
-#if defined(USE_DX11)
-    BackendAPI GetBackendAPI() const override { return IRender::BackendAPI::D3D11; }
-    u32 get_dx_level() override { return HW.FeatureLevel >= D3D_FEATURE_LEVEL_10_1 ? 0x000A0001 : 0x000A0000; }
-    pcstr getShaderPath() override { return "r3\\"; }
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
     BackendAPI GetBackendAPI() const override { return IRender::BackendAPI::OpenGL; }
-    u32 get_dx_level() override { return /*HW.pDevice1?0x000A0001:*/0x000A0000; }
+    u32 get_dx_level() override { return /*HW.pDevice1?0x000A0001:*/ 0x000A0000; }
     pcstr getShaderPath() override { return "gl\\"; }
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
 
     [[nodiscard]]
@@ -421,16 +414,14 @@ public:
     void level_Load(IReader*) override;
     void level_Unload() override;
 
-#if defined(USE_DX11)
-    ID3DBaseTexture* texture_load(pcstr fname, u32& msize);
-#elif defined(USE_OGL)
-    GLuint           texture_load(pcstr fname, u32& msize, GLenum& ret_desc, u32& ret_width, u32& ret_height);
+#if defined(USE_OGL)
+    GLuint texture_load(pcstr fname, u32& msize, GLenum& ret_desc, u32& ret_width, u32& ret_height);
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
 
-    HRESULT shader_compile(pcstr name, IReader* fs,
-        pcstr pFunctionName, pcstr pTarget, u32 Flags, void*& result) override;
+    HRESULT shader_compile(pcstr name, IReader* fs, pcstr pFunctionName, pcstr pTarget, u32 Flags,
+                           void*& result) override;
 
     // Information
     void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;
@@ -438,7 +429,8 @@ public:
     IRenderVisual* getVisual(int id) override;
 
     // Main
-    void add_Visual(u32 context_id, IRenderable* root, IRenderVisual* V, Fmatrix& m) override; // add visual leaf	(no culling performed at all)
+    void add_Visual(u32 context_id, IRenderable* root, IRenderVisual* V,
+                    Fmatrix& m) override; // add visual leaf	(no culling performed at all)
     // wallmarks
     void add_StaticWallmark(ref_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* V);
     void add_StaticWallmark(IWallMarkArray* pArray, const Fvector& P, float s, CDB::TRI* T, Fvector* V) override;
@@ -512,15 +504,13 @@ public:
     void clearAllShaderOptions() { m_ShaderOptions.clear(); }
 
 private:
-#if defined(USE_DX11)
-    xr_vector<D3D_SHADER_MACRO> m_ShaderOptions;
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
     xr_string m_ShaderOptions;
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
 
-    IRender_Sector::sector_id_t largest_sector_id{ IRender_Sector::INVALID_SECTOR_ID };
+    IRender_Sector::sector_id_t largest_sector_id{IRender_Sector::INVALID_SECTOR_ID};
 };
 
 extern CRender RImplementation;

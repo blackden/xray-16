@@ -69,16 +69,11 @@ CUIMapList::CUIMapList() : CUIWindow("CUIMapList")
 CUIMapList::~CUIMapList() {}
 void CUIMapList::StartDedicatedServer()
 {
-#ifdef XR_PLATFORM_WINDOWS
-    strconcat(g_sLaunchOnExit_app, Core.ApplicationPath, "xrEngine.exe");
-#else
     strconcat(g_sLaunchOnExit_app, Core.ApplicationPath, "xrEngine");
-#endif
     xr_strcpy(g_sLaunchWorkingFolder, Core.WorkingPath);
 
     cpcstr params = " -dedicated -i -nosound -";
     strconcat(g_sLaunchOnExit_params, g_sLaunchOnExit_app, params, GetCommandLine(""));
-
 
     Msg("Going to quit before starting dedicated server");
     Msg("Working folder is:%s", g_sLaunchWorkingFolder);
@@ -146,7 +141,10 @@ void CUIMapList::OnListItemClicked()
 
 extern xr_token g_GameModes[];
 
-void CUIMapList::OnModeChange() { UpdateMapList(GetCurGameType()); }
+void CUIMapList::OnModeChange()
+{
+    UpdateMapList(GetCurGameType());
+}
 EGameIDs CUIMapList::GetCurGameType()
 {
     LPCSTR text = "";
@@ -290,11 +288,26 @@ void CUIMapList::SaveMapList()
     FS.w_close(pW);
 }
 
-void CUIMapList::SetWeatherSelector(CUIComboBox* ws) { m_pWeatherSelector = ws; }
-void CUIMapList::SetModeSelector(CUIWindow* ms) { m_pModeSelector = ms; }
-void CUIMapList::SetMapPic(CUIStatic* map_pic) { m_pMapPic = map_pic; }
-void CUIMapList::SetMapInfo(CUIMapInfo* map_info) { m_pMapInfo = map_info; }
-void CUIMapList::SetServerParams(LPCSTR params) { m_srv_params = params; }
+void CUIMapList::SetWeatherSelector(CUIComboBox* ws)
+{
+    m_pWeatherSelector = ws;
+}
+void CUIMapList::SetModeSelector(CUIWindow* ms)
+{
+    m_pModeSelector = ms;
+}
+void CUIMapList::SetMapPic(CUIStatic* map_pic)
+{
+    m_pMapPic = map_pic;
+}
+void CUIMapList::SetMapInfo(CUIMapInfo* map_info)
+{
+    m_pMapInfo = map_info;
+}
+void CUIMapList::SetServerParams(LPCSTR params)
+{
+    m_srv_params = params;
+}
 
 void CUIMapList::InitFromXml(CUIXml& xml_doc, const char* path)
 {
@@ -383,7 +396,10 @@ void CUIMapList::OnBtnLeftClick()
         m_pList2->RemoveWindow(m_pList2->GetSelected());
 }
 
-void CUIMapList::Update() { CUIWindow::Update(); }
+void CUIMapList::Update()
+{
+    CUIWindow::Update();
+}
 void CUIMapList::OnBtnRightClick()
 {
     CUIListBoxItem* itm1 = m_pList1->GetSelectedItem();
@@ -393,9 +409,18 @@ void CUIMapList::OnBtnRightClick()
     itm2->SetData(itm1->GetData());
 }
 
-void CUIMapList::OnBtnUpClick() { m_pList2->MoveSelectedUp(); }
-void CUIMapList::OnBtnDownClick() { m_pList2->MoveSelectedDown(); }
-bool CUIMapList::IsEmpty() { return 0 == m_pList2->GetSize(); }
+void CUIMapList::OnBtnUpClick()
+{
+    m_pList2->MoveSelectedUp();
+}
+void CUIMapList::OnBtnDownClick()
+{
+    m_pList2->MoveSelectedDown();
+}
+bool CUIMapList::IsEmpty()
+{
+    return 0 == m_pList2->GetSize();
+}
 const MPLevelDesc& CUIMapList::GetMapNameInt(EGameIDs _type, u32 idx)
 {
     const SGameTypeMaps& M = gMapListHelper.GetMapListFor(_type);

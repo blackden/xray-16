@@ -31,7 +31,10 @@ void CResourceManager::reset_begin()
     RImplementation.Vertex.reset_begin();
 }
 
-bool cmp_rt(const CRT* A, const CRT* B) { return A->_order < B->_order; }
+bool cmp_rt(const CRT* A, const CRT* B)
+{
+    return A->_order < B->_order;
+}
 //  DX10 cut bool   cmp_rtc (const CRTC* A,const CRTC* B)   { return A->_order < B->_order; }
 
 void CResourceManager::reset_end()
@@ -80,11 +83,11 @@ void CResourceManager::reset_end()
     }
     {
         // RTc
-    //DX10 cut		const size_t buffer_size = m_rtargets_c.size() * sizeof(CRTC*);
-    //DX10 cut		buffer_vector<CRTC*> sorted_rtcs(xr_alloca(buffer_size), m_rtargets_c.size());
-    //DX10 cut		for (map_RTCIt rt_it=m_rtargets_c.begin(); rt_it!=m_rtargets_c.end(); rt_it++)	sorted_rtcs.push_back(rt_it->second);
-    //DX10 cut		std::sort(sorted_rtcs.begin(),sorted_rtcs.end(),cmp_rtc);
-    //DX10 cut		for (u32 _it=0; _it<sorted_rtcs.size(); _it++)	sorted_rtcs[_it]->reset_end	();
+        // DX10 cut		const size_t buffer_size = m_rtargets_c.size() * sizeof(CRTC*);
+        // DX10 cut		buffer_vector<CRTC*> sorted_rtcs(xr_alloca(buffer_size), m_rtargets_c.size());
+        // DX10 cut		for (map_RTCIt rt_it=m_rtargets_c.begin(); rt_it!=m_rtargets_c.end(); rt_it++)
+        // sorted_rtcs.push_back(rt_it->second); DX10 cut std::sort(sorted_rtcs.begin(),sorted_rtcs.end(),cmp_rtc); DX10
+        // cut		for (u32 _it=0; _it<sorted_rtcs.size(); _it++)	sorted_rtcs[_it]->reset_end	();
     }
 
     // create state-blocks
@@ -94,13 +97,12 @@ void CResourceManager::reset_end()
     }
 }
 
-template <class C>
-void mdump(C c)
+template <class C> void mdump(C c)
 {
     if (0 == c.size())
         return;
     for (auto I = c.begin(); I != c.end(); ++I)
-        Msg("*        : %3d: %s", I->second->ref_count.load() , I->second->cName.c_str());
+        Msg("*        : %3d: %s", I->second->ref_count.load(), I->second->cName.c_str());
 }
 
 CResourceManager::~CResourceManager()
@@ -129,17 +131,6 @@ void CResourceManager::Dump(bool bBrief)
     Msg("* RM_Dump: gs        : %d", m_gs.size());
     if (!bBrief)
         mdump(m_gs);
-#ifdef USE_DX11
-    Msg("* RM_Dump: cs        : %d", m_cs.size());
-    if (!bBrief)
-        mdump(m_cs);
-    Msg("* RM_Dump: hs        : %d", m_hs.size());
-    if (!bBrief)
-        mdump(m_hs);
-    Msg("* RM_Dump: ds        : %d", m_ds.size());
-    if (!bBrief)
-        mdump(m_ds);
-#endif
     Msg("* RM_Dump: dcl       : %d", v_declarations.size());
     Msg("* RM_Dump: states    : %d", v_states.size());
     Msg("* RM_Dump: tex_list  : %d", lst_textures.size());

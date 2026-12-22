@@ -5,20 +5,21 @@
 #include "base_client_classes_wrappers.h"
 
 LPCSTR get_file_age_str(CLocatorAPI* fs, LPCSTR nm);
-CLocatorAPI* getFS() { return &FS; }
+CLocatorAPI* getFS()
+{
+    return &FS;
+}
 LPCSTR update_path_script(CLocatorAPI* fs, LPCSTR initial, LPCSTR src)
 {
     string_path temp;
     shared_str temp_2;
     fs->update_path(temp, initial, src);
-#ifndef XR_PLATFORM_WINDOWS // XXX: replace with runtime case-sensitivity flag check
     convert_path_separators(temp);
-#endif
     temp_2 = temp;
     return temp_2.c_str();
 }
 
-//Alundaio: Set flag to rescan all files in path
+// Alundaio: Set flag to rescan all files in path
 void rescan_path_script(CLocatorAPI* fs, pcstr initial)
 {
     fs->get_path(initial)->m_Flags.set(FS_Path::flNeedRescan, true);
@@ -61,27 +62,24 @@ struct FS_item
         time_t t = modif;
         newtime = localtime(&t);
         xr_sprintf(buff, "%02d/%02d/%4d %02d:%02d", newtime->tm_mday, newtime->tm_mon + 1, newtime->tm_year + 1900,
-            newtime->tm_hour, newtime->tm_min);
+                   newtime->tm_hour, newtime->tm_min);
         return buff;
     }
 };
 
-template <bool b>
-bool sizeSorter(const FS_item& itm1, const FS_item& itm2)
+template <bool b> bool sizeSorter(const FS_item& itm1, const FS_item& itm2)
 {
     if constexpr (b)
         return (itm1.size < itm2.size);
     return (itm2.size < itm1.size);
 }
-template <bool b>
-bool modifSorter(const FS_item& itm1, const FS_item& itm2)
+template <bool b> bool modifSorter(const FS_item& itm1, const FS_item& itm2)
 {
     if constexpr (b)
         return (itm1.modif < itm2.modif);
     return (itm2.modif < itm1.modif);
 }
-template <bool b>
-bool nameSorter(const FS_item& itm1, const FS_item& itm2)
+template <bool b> bool nameSorter(const FS_item& itm1, const FS_item& itm2)
 {
     if constexpr (b)
         return (xr_strcmp(itm1.name, itm2.name) < 0);
@@ -168,7 +166,10 @@ void dir_delete_script_2(CLocatorAPI* fs, LPCSTR path, LPCSTR nm, int remove_fil
     fs->dir_delete(path, nm, remove_files);
 }
 
-void dir_delete_script(CLocatorAPI* fs, LPCSTR full_path, int remove_files) { fs->dir_delete(full_path, remove_files); }
+void dir_delete_script(CLocatorAPI* fs, LPCSTR full_path, int remove_files)
+{
+    fs->dir_delete(full_path, remove_files);
+}
 LPCSTR get_file_age_str(CLocatorAPI* fs, LPCSTR nm)
 {
     time_t t = fs->get_file_age(nm);
@@ -182,107 +183,95 @@ void fs_registrator::script_register(lua_State* luaState)
     using namespace luabind;
 
     module(luaState)
-    [
-        class_<FS_item>("FS_item")
-            .def("NameFull", &FS_item::NameFull)
-            .def("NameShort", &FS_item::NameShort)
-            .def("Size", &FS_item::Size)
-            .def("ModifDigitOnly", &FS_item::ModifDigitOnly)
-            .def("Modif", &FS_item::Modif),
+        [class_<FS_item>("FS_item")
+             .def("NameFull", &FS_item::NameFull)
+             .def("NameShort", &FS_item::NameShort)
+             .def("Size", &FS_item::Size)
+             .def("ModifDigitOnly", &FS_item::ModifDigitOnly)
+             .def("Modif", &FS_item::Modif),
 
-        class_<FS_file_list_ex>("FS_file_list_ex")
-            .def("Size", &FS_file_list_ex::Size)
-            .def("GetAt", &FS_file_list_ex::GetAt)
-            .def("Sort", &FS_file_list_ex::Sort),
+         class_<FS_file_list_ex>("FS_file_list_ex")
+             .def("Size", &FS_file_list_ex::Size)
+             .def("GetAt", &FS_file_list_ex::GetAt)
+             .def("Sort", &FS_file_list_ex::Sort),
 
-        class_<FS_file_list>("FS_file_list")
-            .def("Size", &FS_file_list::Size)
-            .def("GetAt", &FS_file_list::GetAt)
-            .def("Free", &FS_file_list::Free),
+         class_<FS_file_list>("FS_file_list")
+             .def("Size", &FS_file_list::Size)
+             .def("GetAt", &FS_file_list::GetAt)
+             .def("Free", &FS_file_list::Free),
 
-        class_<FS_Path>("FS_Path")
-            .def_readonly("m_Path", &FS_Path::m_Path)
-            .def_readonly("m_Root", &FS_Path::m_Root)
-            .def_readonly("m_Add", &FS_Path::m_Add)
-            .def_readonly("m_DefExt", &FS_Path::m_DefExt)
-            .def_readonly("m_FilterCaption", &FS_Path::m_FilterCaption),
+         class_<FS_Path>("FS_Path")
+             .def_readonly("m_Path", &FS_Path::m_Path)
+             .def_readonly("m_Root", &FS_Path::m_Root)
+             .def_readonly("m_Add", &FS_Path::m_Add)
+             .def_readonly("m_DefExt", &FS_Path::m_DefExt)
+             .def_readonly("m_FilterCaption", &FS_Path::m_FilterCaption),
 
-        class_<CLocatorAPI::file>("fs_file")
-            .def_readonly("name", &CLocatorAPI::file::name)
-            .def_readonly("vfs", &CLocatorAPI::file::vfs)
-            .def_readonly("ptr", &CLocatorAPI::file::ptr)
-            .def_readonly("size_real", &CLocatorAPI::file::size_real)
-            .def_readonly("size_compressed", &CLocatorAPI::file::size_compressed)
-            .def_readonly("modif", &CLocatorAPI::file::modif),
+         class_<CLocatorAPI::file>("fs_file")
+             .def_readonly("name", &CLocatorAPI::file::name)
+             .def_readonly("vfs", &CLocatorAPI::file::vfs)
+             .def_readonly("ptr", &CLocatorAPI::file::ptr)
+             .def_readonly("size_real", &CLocatorAPI::file::size_real)
+             .def_readonly("size_compressed", &CLocatorAPI::file::size_compressed)
+             .def_readonly("modif", &CLocatorAPI::file::modif),
 
-        class_<FileStatus>("FileStatus")
-            .def_readonly("Exists", &FileStatus::Exists)
-            .def_readonly("External", &FileStatus::External),
+         class_<FileStatus>("FileStatus")
+             .def_readonly("Exists", &FileStatus::Exists)
+             .def_readonly("External", &FileStatus::External),
 
-        class_<CLocatorAPI>("FS")
-            .enum_("FS_sort_mode")
-            [
-                value("FS_sort_by_name_up", int(FS_file_list_ex::eSortByNameUp)),
-                value("FS_sort_by_name_down", int(FS_file_list_ex::eSortByNameDown)),
-                value("FS_sort_by_size_up", int(FS_file_list_ex::eSortBySizeUp)),
-                value("FS_sort_by_size_down", int(FS_file_list_ex::eSortBySizeDown)),
-                value("FS_sort_by_modif_up", int(FS_file_list_ex::eSortByModifUp)),
-                value("FS_sort_by_modif_down", int(FS_file_list_ex::eSortByModifDown))
-            ]
-            .enum_("FS_List")
-            [
-                value("FS_ListFiles", int(FS_ListFiles)),
-                value("FS_ListFolders", int(FS_ListFolders)),
-                value("FS_ClampExt", int(FS_ClampExt)),
-                value("FS_RootOnly", int(FS_RootOnly))
-            ]
-            .enum_("FSType")
-            [
-                value("FSType_Virtual", int(FSType::Virtual)),
-                value("FSType_External", int(FSType::External)),
-                value("FSType_Any", int(FSType::Any))
-            ]
-            .def("path_exist", &CLocatorAPI::path_exist)
-            .def("update_path", &update_path_script)
-            .def("get_path", static_cast<FS_Path*(CLocatorAPI::*)(pcstr)>(&CLocatorAPI::get_path))
-            .def("get_path", static_cast<bool(CLocatorAPI::*)(pcstr, FS_Path**)>(&CLocatorAPI::get_path))
-            .def("append_path", &CLocatorAPI::append_path)
-            .def("rescan_path", &rescan_path_script) //Alundaio
+         class_<CLocatorAPI>("FS")
+             .enum_("FS_sort_mode")[value("FS_sort_by_name_up", int(FS_file_list_ex::eSortByNameUp)),
+                                    value("FS_sort_by_name_down", int(FS_file_list_ex::eSortByNameDown)),
+                                    value("FS_sort_by_size_up", int(FS_file_list_ex::eSortBySizeUp)),
+                                    value("FS_sort_by_size_down", int(FS_file_list_ex::eSortBySizeDown)),
+                                    value("FS_sort_by_modif_up", int(FS_file_list_ex::eSortByModifUp)),
+                                    value("FS_sort_by_modif_down", int(FS_file_list_ex::eSortByModifDown))]
+             .enum_("FS_List")[value("FS_ListFiles", int(FS_ListFiles)), value("FS_ListFolders", int(FS_ListFolders)),
+                               value("FS_ClampExt", int(FS_ClampExt)), value("FS_RootOnly", int(FS_RootOnly))]
+             .enum_("FSType")[value("FSType_Virtual", int(FSType::Virtual)),
+                              value("FSType_External", int(FSType::External)), value("FSType_Any", int(FSType::Any))]
+             .def("path_exist", &CLocatorAPI::path_exist)
+             .def("update_path", &update_path_script)
+             .def("get_path", static_cast<FS_Path* (CLocatorAPI::*)(pcstr)>(&CLocatorAPI::get_path))
+             .def("get_path", static_cast<bool (CLocatorAPI::*)(pcstr, FS_Path**)>(&CLocatorAPI::get_path))
+             .def("append_path", &CLocatorAPI::append_path)
+             .def("rescan_path", &rescan_path_script) // Alundaio
 
-            .def("file_delete", (void (CLocatorAPI::*)(LPCSTR, LPCSTR))(&CLocatorAPI::file_delete))
-            .def("file_delete", (void (CLocatorAPI::*)(LPCSTR))(&CLocatorAPI::file_delete))
+             .def("file_delete", (void(CLocatorAPI::*)(LPCSTR, LPCSTR))(&CLocatorAPI::file_delete))
+             .def("file_delete", (void(CLocatorAPI::*)(LPCSTR))(&CLocatorAPI::file_delete))
 
-            .def("dir_delete", &dir_delete_script)
-            .def("dir_delete", &dir_delete_script_2)
+             .def("dir_delete", &dir_delete_script)
+             .def("dir_delete", &dir_delete_script_2)
 
-            .def("file_rename", &CLocatorAPI::file_rename)
-            .def("file_length", &CLocatorAPI::file_length)
-            .def("file_copy", &CLocatorAPI::file_copy)
+             .def("file_rename", &CLocatorAPI::file_rename)
+             .def("file_length", &CLocatorAPI::file_length)
+             .def("file_copy", &CLocatorAPI::file_copy)
 
-            .def("exist", &CLocatorAPI::GetFileDesc)
-            .def("exist", +[](CLocatorAPI* fs, pcstr path, pcstr name)
-            {
-                string_path temp;
-                fs->update_path(temp, path, name);
-                return fs->GetFileDesc(temp);
-            })
-            .def("exist", (FileStatus(CLocatorAPI::*)(LPCSTR, FSType))(&CLocatorAPI::exist))
-            .def("exist", (FileStatus(CLocatorAPI::*)(LPCSTR, LPCSTR, FSType))(&CLocatorAPI::exist))
+             .def("exist", &CLocatorAPI::GetFileDesc)
+             .def(
+                 "exist",
+                 +[](CLocatorAPI* fs, pcstr path, pcstr name)
+                 {
+                     string_path temp;
+                     fs->update_path(temp, path, name);
+                     return fs->GetFileDesc(temp);
+                 })
+             .def("exist", (FileStatus(CLocatorAPI::*)(LPCSTR, FSType))(&CLocatorAPI::exist))
+             .def("exist", (FileStatus(CLocatorAPI::*)(LPCSTR, LPCSTR, FSType))(&CLocatorAPI::exist))
 
-            .def("get_file_age", &CLocatorAPI::get_file_age)
-            .def("get_file_age_str", &get_file_age_str)
-            .def("r_open", (IReader * (CLocatorAPI::*)(LPCSTR, LPCSTR))(&CLocatorAPI::r_open))
-            .def("r_open", (IReader * (CLocatorAPI::*)(LPCSTR))(&CLocatorAPI::r_open))
-            .def("r_close", (void (CLocatorAPI::*)(IReader*&))(&CLocatorAPI::r_close))
+             .def("get_file_age", &CLocatorAPI::get_file_age)
+             .def("get_file_age_str", &get_file_age_str)
+             .def("r_open", (IReader * (CLocatorAPI::*)(LPCSTR, LPCSTR))(&CLocatorAPI::r_open))
+             .def("r_open", (IReader * (CLocatorAPI::*)(LPCSTR))(&CLocatorAPI::r_open))
+             .def("r_close", (void(CLocatorAPI::*)(IReader*&))(&CLocatorAPI::r_close))
 
-            .def("w_open", (IWriter * (CLocatorAPI::*)(LPCSTR, LPCSTR))(&CLocatorAPI::w_open))
-            .def("w_open", (IWriter * (CLocatorAPI::*)(LPCSTR))(&CLocatorAPI::w_open))
-            .def("w_close", &CLocatorAPI::w_close)
+             .def("w_open", (IWriter * (CLocatorAPI::*)(LPCSTR, LPCSTR))(&CLocatorAPI::w_open))
+             .def("w_open", (IWriter * (CLocatorAPI::*)(LPCSTR))(&CLocatorAPI::w_open))
+             .def("w_close", &CLocatorAPI::w_close)
 
-            .def("file_list_open", &file_list_open_script)
-            .def("file_list_open", &file_list_open_script_2)
-            .def("file_list_open_ex", &file_list_open_ex),
+             .def("file_list_open", &file_list_open_script)
+             .def("file_list_open", &file_list_open_script_2)
+             .def("file_list_open_ex", &file_list_open_ex),
 
-        def("getFS", getFS)
-    ];
+         def("getFS", getFS)];
 }

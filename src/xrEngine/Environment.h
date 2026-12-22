@@ -28,10 +28,6 @@ class CLensFlareDescriptor;
 
 namespace xray::render
 {
-namespace render_r4
-{
-class dxEnvironmentRender;
-}
 namespace render_gl
 {
 class dxEnvironmentRender;
@@ -86,7 +82,10 @@ public:
         void load(const CInifile& config, pcstr sect, pcstr sectionToReadFrom = nullptr);
 
         [[nodiscard]]
-        ref_sound& get_rnd_sound() { return m_sounds[Random.randI(m_sounds.size())]; }
+        ref_sound& get_rnd_sound()
+        {
+            return m_sounds[Random.randI(m_sounds.size())];
+        }
 
         [[nodiscard]]
         u32 get_rnd_sound_time() const
@@ -107,7 +106,10 @@ public:
         }
 
         [[nodiscard]]
-        auto& sounds() { return m_sounds; }
+        auto& sounds()
+        {
+            return m_sounds;
+        }
 
     protected:
         xr_vector<ref_sound> m_sounds;
@@ -127,7 +129,7 @@ public:
     const shared_str& name() { return m_load_section; }
     const shared_str& get_ambients_config_filename() { return m_ambients_config_filename; }
     virtual void load(const CInifile& ambients_config, const CInifile& sound_channels_config,
-        const CInifile& effects_config, const shared_str& section);
+                      const CInifile& effects_config, const shared_str& section);
     SEffect* get_rnd_effect() { return effects().empty() ? 0 : effects()[Random.randI(effects().size())]; }
     u32 get_rnd_effect_time() { return Random.randI(m_effect_period.x, m_effect_period.y); }
     virtual SEffect* create_effect(const CInifile& config, pcstr id);
@@ -152,16 +154,16 @@ public:
 
     FactoryPtr<IEnvDescriptorRender> m_pDescriptor;
 
-    Fvector4 clouds_color{ 1.0f, 1.0f, 1.0f, 1.0f };
+    Fvector4 clouds_color{1.0f, 1.0f, 1.0f, 1.0f};
     float clouds_rotation{};
-    Fvector3 sky_color{ 1.0f, 1.0f, 1.0f };
+    Fvector3 sky_color{1.0f, 1.0f, 1.0f};
     float sky_rotation{};
 
-    float far_plane{ 400.0f };
+    float far_plane{400.0f};
 
-    Fvector3 fog_color{ 1.0f, 1.0f, 1.0f };
+    Fvector3 fog_color{1.0f, 1.0f, 1.0f};
     float fog_density{};
-    float fog_distance{ 400.0f };
+    float fog_distance{400.0f};
 
     float rain_density{};
     Fvector3 rain_color{};
@@ -173,20 +175,20 @@ public:
     float wind_direction{};
 
     Fvector3 ambient{};
-    Fvector4 hemi_color{ 1.0f, 1.0f, 1.0f, 1.0f }; // w = R2 correction
-    Fvector3 sun_color{ 1.0f, 1.0f, 1.0f };
-    Fvector3 sun_dir{ 0.0f, -1.0f, 0.0f };
+    Fvector4 hemi_color{1.0f, 1.0f, 1.0f, 1.0f}; // w = R2 correction
+    Fvector3 sun_color{1.0f, 1.0f, 1.0f};
+    Fvector3 sun_dir{0.0f, -1.0f, 0.0f};
     float sun_azimuth{}; // for dynamic sun dir
-    bool use_dynamic_sun_dir{ true };
+    bool use_dynamic_sun_dir{true};
 
     float m_fSunShaftsIntensity{};
-    float m_fWaterIntensity{ 1.0f };
+    float m_fWaterIntensity{1.0f};
 
     // SkyLoader: trees wave
-    float m_fTreeAmplitude { 0.005f };
-    float m_fTreeSpeed     { 1.00f };
-    float m_fTreeRotation  { 10.0f };
-    Fvector3 m_fTreeWave   { 0.1f, 0.01f, 0.11f };
+    float m_fTreeAmplitude{0.005f};
+    float m_fTreeSpeed{1.00f};
+    float m_fTreeRotation{10.0f};
+    Fvector3 m_fTreeWave{0.1f, 0.01f, 0.11f};
 
     CLensFlareDescriptor* lens_flare{};
     SThunderboltCollection* thunderbolt{};
@@ -228,8 +230,8 @@ public:
 public:
     CEnvDescriptorMixer();
 
-    virtual void lerp(CEnvironment& parent, CEnvDescriptor& A, CEnvDescriptor& B,
-        float f, CEnvModifier& M, float m_power);
+    virtual void lerp(CEnvironment& parent, CEnvDescriptor& A, CEnvDescriptor& B, float f, CEnvModifier& M,
+                      float m_power);
 
     static std::pair<Fvector3, float> calculate_dynamic_sun_dir(float fGameTime, float azimuth);
 
@@ -238,7 +240,6 @@ public:
 
 class ENGINE_API CEnvironment : public xray::editor::ide_tool
 {
-    friend class xray::render::render_r4::dxEnvironmentRender;
     friend class xray::render::render_gl::dxEnvironmentRender;
 
     struct str_pred
@@ -357,10 +358,7 @@ public:
     void OnDeviceDestroy();
 
     float GetGameTime() { return fGameTime; }
-    void GetGameTime(u32& hours, u32& minutes, u32& seconds) const
-    {
-        SplitTime(fGameTime, hours, minutes, seconds);
-    }
+    void GetGameTime(u32& hours, u32& minutes, u32& seconds) const { SplitTime(fGameTime, hours, minutes, seconds); }
 
     void SplitTime(float time, u32& hours, u32& minutes, u32& seconds) const;
 
@@ -372,7 +370,8 @@ public:
     CInifile* m_effects_config{};
 
 protected:
-    virtual CEnvDescriptor* create_descriptor(shared_str const& identifier, CInifile const* config, pcstr section = nullptr);
+    virtual CEnvDescriptor* create_descriptor(shared_str const& identifier, CInifile const* config,
+                                              pcstr section = nullptr);
     virtual void load_weathers();
     virtual void load_weather_effects();
 

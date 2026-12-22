@@ -11,7 +11,6 @@ class CUICursor;
 class CParticlesObject;
 class CUISequencer;
 class UICore;
-class AnselManager;
 
 class CGamePersistent : public IGame_Persistent
 {
@@ -33,8 +32,6 @@ private:
 
     bool m_bPickableDOF{};
 
-    AnselManager* ansel{};
-
     CUISequencer* m_intro{};
     EVENT eQuickLoad;
     Fvector m_dof[4]; // 0-dest 1-current 2-from 3-original
@@ -55,7 +52,7 @@ private:
 
 #ifdef DEBUG
     u32 m_frame_counter{};
-    u32 m_last_stats_frame{ u32(-2) };
+    u32 m_last_stats_frame{u32(-2)};
 #endif
 
     void WeathersUpdate();
@@ -70,7 +67,7 @@ public:
     ~CGamePersistent() override;
 
     IGame_Level* CreateLevel() override;
-    void         DestroyLevel(IGame_Level*& lvl) override;
+    void DestroyLevel(IGame_Level*& lvl) override;
 
     void PreStart(LPCSTR op) override;
     virtual void Start(LPCSTR op);
@@ -109,5 +106,8 @@ public:
     CHudTuner GetHudTuner() { return m_hudTuner; }
 };
 
-IC CGamePersistent& GamePersistent() { return *((CGamePersistent*)g_pGamePersistent); }
+IC CGamePersistent& GamePersistent()
+{
+    return *((CGamePersistent*)g_pGamePersistent);
+}
 #endif // GamePersistentH

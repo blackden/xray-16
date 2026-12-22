@@ -20,13 +20,10 @@
 
 #include "xrCore/Threading/TaskManager.hpp"
 
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K) \
-    || defined(XR_ARCHITECTURE_PPC64) || defined(XR_ARCHITECTURE_WASM64) || defined(XR_ARCHITECTURE_WASM32)
+#if defined(XR_ARCHITECTURE_X64)
 #include <xmmintrin.h>
-#elif defined(XR_ARCHITECTURE_ARM) || defined(XR_ARCHITECTURE_ARM64)
+#elif defined(XR_ARCHITECTURE_ARM64)
 #include "sse2neon/sse2neon.h"
-#elif defined(XR_ARCHITECTURE_RISCV)
-#include "sse2rvv/sse2rvv.h"
 #else
 #error Add your platform here
 #endif
@@ -115,16 +112,16 @@ CDetailManager::CDetailManager() : xrc("detail manager")
     {
         cache_level1[i] = (CacheSlot1*)xr_malloc(dm_cache1_line * sizeof(CacheSlot1));
         for (u32 j = 0; j < dm_cache1_line; ++j)
-            new(&cache_level1[i][j]) CacheSlot1();
+            new (&cache_level1[i][j]) CacheSlot1();
     }
     cache = (Slot***)xr_malloc(dm_cache_line * sizeof(Slot**));
     for (u32 i = 0; i < dm_cache_line; ++i)
         cache[i] = (Slot**)xr_malloc(dm_cache_line * sizeof(Slot*));
 
-    cache_pool = (Slot *)xr_malloc(dm_cache_size * sizeof(Slot));
+    cache_pool = (Slot*)xr_malloc(dm_cache_size * sizeof(Slot));
 
     for (u32 i = 0; i < dm_cache_size; ++i)
-        new(&cache_pool[i]) Slot();
+        new (&cache_pool[i]) Slot();
     /*
     CacheSlot1 cache_level1[dm_cache1_line][dm_cache1_line];
     Slot* cache [dm_cache_line][dm_cache_line]; // grid-cache itself
@@ -306,8 +303,8 @@ void CDetailManager::UpdateVisibleM()
                 Slot* PS = *MS.slots[_i];
                 Slot& S = *PS;
 
-                //if (_i+1<dwCC);
-                //    _mm_prefetch((char*)*MS.slots[_i+1], _MM_HINT_T1);
+                // if (_i+1<dwCC);
+                //     _mm_prefetch((char*)*MS.slots[_i+1], _MM_HINT_T1);
 
                 // if slot empty - continue
                 if (S.empty)
@@ -356,7 +353,7 @@ void CDetailManager::UpdateVisibleM()
                         float R = objects[sp.id]->bv_sphere.R;
                         float Rq_drcp = R * R * dist_sq_rcp; // reordered expression for 'ssa' calc
 
-                        for(auto& siIT : sp.items)
+                        for (auto& siIT : sp.items)
                         {
                             SlotItem& Item = *siIT;
                             float scale = Item.scale_calculated = Item.scale * alpha_i;
@@ -382,15 +379,15 @@ void CDetailManager::UpdateVisibleM()
                         continue;
                     if (!sp.r_items[0].empty())
                     {
-                        m_visibles[0][sp.id].push_back({ &sp.r_items[0], &S.vis.sphere });
+                        m_visibles[0][sp.id].push_back({&sp.r_items[0], &S.vis.sphere});
                     }
                     if (!sp.r_items[1].empty())
                     {
-                        m_visibles[1][sp.id].push_back({ &sp.r_items[1], &S.vis.sphere });
+                        m_visibles[1][sp.id].push_back({&sp.r_items[1], &S.vis.sphere});
                     }
                     if (!sp.r_items[2].empty())
                     {
-                        m_visibles[2][sp.id].push_back({ &sp.r_items[2], &S.vis.sphere });
+                        m_visibles[2][sp.id].push_back({&sp.r_items[2], &S.vis.sphere});
                     }
                 }
             }
@@ -419,7 +416,8 @@ void CDetailManager::Render(CBackend& cmd_list, const Fsphere* bounds)
         TaskScheduler->Wait(*m_calc_task);
 
     RImplementation.BasicStats.DetailRender.Begin();
-    g_pGamePersistent->m_pGShaderConstants->m_blender_mode.w = 1.0f; //--#SM+#-- Флаг начала рендера травы [begin of grass render]
+    g_pGamePersistent->m_pGShaderConstants->m_blender_mode.w =
+        1.0f; //--#SM+#-- Флаг начала рендера травы [begin of grass render]
 
 #ifndef _EDITOR
     float factor = g_pGamePersistent->Environment().wind_strength_factor;
@@ -436,7 +434,8 @@ void CDetailManager::Render(CBackend& cmd_list, const Fsphere* bounds)
         soft_Render(bounds);
     cmd_list.set_CullMode(CULL_CCW);
 
-    g_pGamePersistent->m_pGShaderConstants->m_blender_mode.w = 0.0f; //--#SM+#-- Флаг конца рендера травы [end of grass render]
+    g_pGamePersistent->m_pGShaderConstants->m_blender_mode.w =
+        0.0f; //--#SM+#-- Флаг конца рендера травы [end of grass render]
     RImplementation.BasicStats.DetailRender.End();
 }
 
@@ -444,29 +443,30 @@ void CDetailManager::DispatchMTCalc()
 {
     R_ASSERT1_CURE(!m_calc_task || m_calc_task->IsFinished(), { return; });
 
-    m_calc_task = &TaskScheduler->AddTask([this]
-    {
+    m_calc_task = &TaskScheduler->AddTask(
+        [this]
+        {
 #ifndef _EDITOR
-        if (nullptr == RImplementation.Details)
-            return; // possibly deleted
-        if (nullptr == dtFS)
-            return;
-        if (!psDeviceFlags.is(rsDrawDetails))
-            return;
+            if (nullptr == RImplementation.Details)
+                return; // possibly deleted
+            if (nullptr == dtFS)
+                return;
+            if (!psDeviceFlags.is(rsDrawDetails))
+                return;
 #endif
 
-        ZoneScoped;
+            ZoneScoped;
 
-        EYE = Device.vCameraPosition;
+            EYE = Device.vCameraPosition;
 
-        const int s_x = iFloor(EYE.x / dm_slot_size + .5f);
-        const int s_z = iFloor(EYE.z / dm_slot_size + .5f);
+            const int s_x = iFloor(EYE.x / dm_slot_size + .5f);
+            const int s_z = iFloor(EYE.z / dm_slot_size + .5f);
 
-        RImplementation.BasicStats.DetailCache.Begin();
-        cache_Update(s_x, s_z, EYE);
-        RImplementation.BasicStats.DetailCache.End();
+            RImplementation.BasicStats.DetailCache.Begin();
+            cache_Update(s_x, s_z, EYE);
+            RImplementation.BasicStats.DetailCache.End();
 
-        UpdateVisibleM();
-    });
+            UpdateVisibleM();
+        });
 }
 } // namespace xray::render::RENDER_NAMESPACE

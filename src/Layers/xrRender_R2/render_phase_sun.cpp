@@ -78,19 +78,13 @@ void render_sun::calculate()
 
     // build viewport xform
     float view_dim = float(RImplementation.o.smapsize);
-    Fmatrix m_viewport =
-    {
-        view_dim / 2.f, 0.0f, 0.0f, 0.0f,
-        0.0f, -view_dim / 2.f, 0.0f, 0.0f,
-        0.0f, 0.0f, 1.0f, 0.0f,
-        view_dim / 2.f, view_dim / 2.f, 0.0f, 1.0f
-    };
+    Fmatrix m_viewport = {view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f,           -view_dim / 2.f, 0.0f, 0.0f,
+                          0.0f,           0.0f, 1.0f, 0.0f, view_dim / 2.f, view_dim / 2.f,  0.0f, 1.0f};
     Fmatrix m_viewport_inv;
 #if defined(USE_OGL)
     XRMatrixInverse(&m_viewport_inv, nullptr, m_viewport);
 #else
-    XMStoreFloat4x4((XMFLOAT4X4*)&m_viewport_inv,
-        XMMatrixInverse(nullptr, XMLoadFloat4x4((XMFLOAT4X4*)&m_viewport)));
+    XMStoreFloat4x4((XMFLOAT4X4*)&m_viewport_inv, XMMatrixInverse(nullptr, XMLoadFloat4x4((XMFLOAT4X4*)&m_viewport)));
 #endif
 
     // Compute volume(s) - something like a frustum for infinite directional light
@@ -144,13 +138,12 @@ void render_sun::calculate()
 
         float map_size = m_sun_cascades[cascade_ind].size;
 #if defined(USE_OGL)
-        XRMatrixOrthoOffCenterLH(&mdir_Project, -map_size * 0.5f, map_size * 0.5f, -map_size * 0.5f,
-                                   map_size * 0.5f, 0.1f, dist + /*sqrt(2)*/1.41421f * map_size);
+        XRMatrixOrthoOffCenterLH(&mdir_Project, -map_size * 0.5f, map_size * 0.5f, -map_size * 0.5f, map_size * 0.5f,
+                                 0.1f, dist + /*sqrt(2)*/ 1.41421f * map_size);
 #else
-        XMStoreFloat4x4((XMFLOAT4X4*)&mdir_Project, XMMatrixOrthographicOffCenterLH(
-            -map_size * 0.5f, map_size * 0.5f, -map_size * 0.5f,
-            map_size * 0.5f, 0.1f, dist + /*sqrt(2)*/ 1.41421f * map_size)
-        );
+        XMStoreFloat4x4((XMFLOAT4X4*)&mdir_Project,
+                        XMMatrixOrthographicOffCenterLH(-map_size * 0.5f, map_size * 0.5f, -map_size * 0.5f,
+                                                        map_size * 0.5f, 0.1f, dist + /*sqrt(2)*/ 1.41421f * map_size));
 #endif
         //////////////////////////////////////////////////////////////////////////
         // snap view-position to pixel
@@ -175,11 +168,8 @@ void render_sun::calculate()
         }
 
         Fvector lightXZshift;
-        light_cuboid.compute_caster_model_fixed(
-            cull_planes, lightXZshift,
-            m_sun_cascades[cascade_ind].size,
-            m_sun_cascades[cascade_ind].reset_chain
-        );
+        light_cuboid.compute_caster_model_fixed(cull_planes, lightXZshift, m_sun_cascades[cascade_ind].size,
+                                                m_sun_cascades[cascade_ind].reset_chain);
 
         // Initialize rays for the next cascade
         if (cascade_ind < R__NUM_SUN_CASCADES - 1)
@@ -299,15 +289,11 @@ void render_sun::render()
     {
         for (u32 cascade_ind = range.begin(); cascade_ind != range.end(); ++cascade_ind)
         {
-#if defined(USE_DX11)
-            //TracyD3D11Zone(HW.profiler_ctx, "render_sun::render_cascade");
-#endif
-
             auto& dsgraph = RImplementation.get_context(contexts_ids[cascade_ind]);
 
             bool bNormal = !dsgraph.mapNormalPasses[0][0].empty() || !dsgraph.mapMatrixPasses[0][0].empty();
             bool bSpecial = !dsgraph.mapNormalPasses[1][0].empty() || !dsgraph.mapMatrixPasses[1][0].empty() ||
-                !dsgraph.mapSorted.empty();
+                            !dsgraph.mapSorted.empty();
             if (bNormal || bSpecial)
             {
                 RImplementation.Target->phase_smap_direct(dsgraph.cmd_list, sun, cascade_ind);
@@ -358,7 +344,7 @@ void render_sun::flush()
         }
     }
 
-    auto &cmd_list_imm = RImplementation.get_imm_context().cmd_list;
+    auto& cmd_list_imm = RImplementation.get_imm_context().cmd_list;
     cmd_list_imm.Invalidate();
 
     // Restore XForms
@@ -369,11 +355,7 @@ void render_sun::flush()
 
 void render_sun::accumulate_cascade(u32 cascade_ind)
 {
-#if defined(USE_DX11)
-    //TracyD3D11Zone(HW.profiler_ctx, "render_sun::accumulate_cascade");
-#endif
-
-    auto* target  = RImplementation.Target;
+    auto* target = RImplementation.Target;
     auto& dsgraph = RImplementation.get_context(contexts_ids[cascade_ind]);
 
     if ((cascade_ind == SE_SUN_NEAR) && target->use_minmax_sm_this_frame())
@@ -388,19 +370,19 @@ void render_sun::accumulate_cascade(u32 cascade_ind)
     {
         PIX_EVENT_CTX(dsgraph.cmd_list, SE_SUN_NEAR);
         target->accum_direct_cascade(dsgraph.cmd_list, SE_SUN_NEAR, m_sun_cascades[cascade_ind].xform,
-                                                     m_sun_cascades[cascade_ind].xform, m_sun_cascades[cascade_ind].bias);
+                                     m_sun_cascades[cascade_ind].xform, m_sun_cascades[cascade_ind].bias);
     }
     else if (cascade_ind < R__NUM_SUN_CASCADES - 1)
     {
         PIX_EVENT_CTX(dsgraph.cmd_list, SE_SUN_MIDDLE);
         target->accum_direct_cascade(dsgraph.cmd_list, SE_SUN_MIDDLE, m_sun_cascades[cascade_ind].xform,
-                                                     m_sun_cascades[cascade_ind - 1].xform, m_sun_cascades[cascade_ind].bias);
+                                     m_sun_cascades[cascade_ind - 1].xform, m_sun_cascades[cascade_ind].bias);
     }
     else
     {
         PIX_EVENT_CTX(dsgraph.cmd_list, SE_SUN_FAR);
         target->accum_direct_cascade(dsgraph.cmd_list, SE_SUN_FAR, m_sun_cascades[cascade_ind].xform,
-                                                     m_sun_cascades[cascade_ind - 1].xform, m_sun_cascades[cascade_ind].bias);
+                                     m_sun_cascades[cascade_ind - 1].xform, m_sun_cascades[cascade_ind].bias);
     }
 
     dsgraph.cmd_list.submit(); // TODO: move into release (rename to submit?)

@@ -5,12 +5,6 @@
 #include "stdafx.h"
 #pragma hdrstop
 
-#if defined(XR_PLATFORM_WINDOWS)
-#include "cderr.h"
-#include "commdlg.h"
-#include "vfw.h"
-#endif
-
 xr_unique_ptr<EFS_Utils> xr_EFS;
 //----------------------------------------------------
 
@@ -61,7 +55,10 @@ xr_string EFS_Utils::ChangeFileExt(pcstr src, pcstr ext)
     return tmp;
 }
 
-xr_string EFS_Utils::ChangeFileExt(const xr_string& src, pcstr ext) { return ChangeFileExt(src.c_str(), ext); }
+xr_string EFS_Utils::ChangeFileExt(const xr_string& src, pcstr ext)
+{
+    return ChangeFileExt(src.c_str(), ext);
+}
 //----------------------------------------------------
 void MakeFilter(string1024& dest, pcstr info, pcstr ext)
 {
@@ -111,175 +108,18 @@ void MakeFilter(string1024& dest, pcstr info, pcstr ext)
 // start_flt_ext = -1-all 0..n-indices
 //------------------------------------------------------------------------------
 
-#if defined(XR_PLATFORM_WINDOWS)
-
-// Vista uses this hook for old-style save dialog
-UINT_PTR CALLBACK OFNHookProcOldStyle(HWND, UINT, WPARAM, LPARAM)
-{
-    // let default hook work on this message
-    return 0;
-}
-#endif
-
-bool EFS_Utils::GetOpenNameInternal(
-    pcstr initial, pstr buffer, size_t sz_buf, bool bMulti /*= false*/, pcstr offset /*= 0*/, int start_flt_ext /*= -1*/)
+bool EFS_Utils::GetOpenNameInternal(pcstr initial, pstr buffer, size_t sz_buf, bool bMulti /*= false*/,
+                                    pcstr offset /*= 0*/, int start_flt_ext /*= -1*/)
 {
     VERIFY(buffer && (sz_buf > 0));
-#if defined(XR_PLATFORM_WINDOWS)
-    FS_Path& P = *FS.get_path(initial);
-    string1024 flt;
-    MakeFilter(flt, P.m_FilterCaption ? P.m_FilterCaption : "", P.m_DefExt);
-
-    OPENFILENAME ofn;
-    memset(&ofn, 0, sizeof(ofn));
-
-    if (xr_strlen(buffer))
-    {
-        string_path dr;
-        if (!(buffer[0] == _DELIMITER && buffer[1] == _DELIMITER)) // if !network
-        {
-            _splitpath(buffer, dr, 0, 0, 0);
-
-            if (0 == dr[0])
-            {
-                string_path bb;
-                P._update(bb, buffer);
-                xr_strcpy(buffer, sz_buf, bb);
-            }
-        }
-    }
-    ofn.lStructSize = sizeof(OPENFILENAME);
-    ofn.hwndOwner = GetForegroundWindow();
-    ofn.lpstrDefExt = P.m_DefExt;
-    ofn.lpstrFile = buffer;
-    ofn.nMaxFile = sz_buf;
-    ofn.lpstrFilter = flt;
-    ofn.nFilterIndex = start_flt_ext + 2;
-    ofn.lpstrTitle = "Open a File";
-    string512 path;
-    xr_strcpy(path, (offset && offset[0]) ? offset : P.m_Path);
-    ofn.lpstrInitialDir = path;
-    ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR |
-        (bMulti ? OFN_ALLOWMULTISELECT | OFN_EXPLORER : 0);
-
-    ofn.FlagsEx = OFN_EX_NOPLACESBAR;
-
-    /*
-     unsigned int dwVersion = GetVersion();
-     unsigned int dwWindowsMajorVersion = (DWORD)(LOBYTE(LOWORD(dwVersion)));
-     if ( dwWindowsMajorVersion == 6 )
-     {
-     ofn.Flags |= OFN_ENABLEHOOK;
-     ofn.lpfnHook = OFNHookProcOldStyle;
-     }
-     */
-
-    bool bRes = !!GetOpenFileName(&ofn);
-    if (!bRes)
-    {
-        u32 err = CommDlgExtendedError();
-        switch (err)
-        {
-        case FNERR_BUFFERTOOSMALL: Log("Too many files selected."); break;
-        }
-    }
-
-    if (bRes && bMulti)
-    {
-        Log("buff=", buffer);
-        int cnt = _GetItemCount(buffer, 0x0);
-        if (cnt > 1)
-        {
-            char dir[255 * 255];
-            char buf[255 * 255];
-            char fns[255 * 255];
-
-            xr_strcpy(dir, buffer);
-            xr_strcpy(fns, dir);
-            xr_strcat(fns, DELIMITER);
-            xr_strcat(fns, _GetItem(buffer, 1, buf, 0x0));
-
-            for (int i = 2; i < cnt; i++)
-            {
-                xr_strcat(fns, ",");
-                xr_strcat(fns, dir);
-                xr_strcat(fns, DELIMITER);
-                xr_strcat(fns, _GetItem(buffer, i, buf, 0x0));
-            }
-            xr_strcpy(buffer, sz_buf, fns);
-        }
-    }
-    xr_strlwr(buffer);
-    return bRes;
-#else
     return true;
-#endif
 }
 
 bool EFS_Utils::GetSaveName(pcstr initial, string_path& buffer, pcstr offset, int start_flt_ext)
 {
     // unsigned int dwVersion = GetVersion();
     // unsigned int dwWindowsMajorVersion = (DWORD)(LOBYTE(LOWORD(dwVersion)));
-#if defined(XR_PLATFORM_WINDOWS)
-    FS_Path& P = *FS.get_path(initial);
-    string1024 flt;
-
-    pcstr def_ext = P.m_DefExt;
-    if (false) //&& dwWindowsMajorVersion == 6 )
-    {
-        if (strstr(P.m_DefExt, "*."))
-            def_ext = strstr(P.m_DefExt, "*.") + 2;
-    }
-
-    MakeFilter(flt, P.m_FilterCaption ? P.m_FilterCaption : "", def_ext);
-    OPENFILENAME ofn;
-    memset(&ofn, 0, sizeof(ofn));
-    if (xr_strlen(buffer))
-    {
-        string_path dr;
-        if (!(buffer[0] == _DELIMITER && buffer[1] == _DELIMITER)) // if !network
-        {
-            _splitpath(buffer, dr, 0, 0, 0);
-            if (0 == dr[0])
-                P._update(buffer, buffer);
-        }
-    }
-    ofn.hwndOwner = GetForegroundWindow();
-    ofn.lpstrDefExt = def_ext;
-    ofn.lpstrFile = buffer;
-    ofn.lpstrFilter = flt;
-    ofn.lStructSize = sizeof(ofn);
-    ofn.nMaxFile = sizeof(buffer);
-    ofn.nFilterIndex = start_flt_ext + 2;
-    ofn.lpstrTitle = "Save a File";
-    string512 path;
-    xr_strcpy(path, (offset && offset[0]) ? offset : P.m_Path);
-    ofn.lpstrInitialDir = path;
-    ofn.Flags = OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT | OFN_NOCHANGEDIR;
-    ofn.FlagsEx = OFN_EX_NOPLACESBAR;
-
-    /*
-     if ( dwWindowsMajorVersion == 6 )
-     {
-     ofn.Flags |= OFN_ENABLEHOOK;
-     ofn.lpfnHook = OFNHookProcOldStyle;
-     }
-     */
-
-    bool bRes = !!GetSaveFileName(&ofn);
-    if (!bRes)
-    {
-        u32 err = CommDlgExtendedError();
-        switch (err)
-        {
-        case FNERR_BUFFERTOOSMALL: Log("Too many file selected."); break;
-        }
-    }
-    xr_strlwr(buffer);
-    return bRes;
-#else
     return true;
-#endif
 }
 //----------------------------------------------------
 pcstr EFS_Utils::AppendFolderToName(pstr tex_name, size_t const tex_name_size, int depth, BOOL full_name)
@@ -289,8 +129,8 @@ pcstr EFS_Utils::AppendFolderToName(pstr tex_name, size_t const tex_name_size, i
     return tex_name;
 }
 
-pcstr EFS_Utils::AppendFolderToName(
-    pcstr src_name, pstr dest_name, size_t const dest_name_size, int depth, BOOL full_name)
+pcstr EFS_Utils::AppendFolderToName(pcstr src_name, pstr dest_name, size_t const dest_name_size, int depth,
+                                    BOOL full_name)
 {
     shared_str tmp = src_name;
     pcstr s = src_name;
@@ -323,8 +163,8 @@ pcstr EFS_Utils::AppendFolderToName(
     return dest_name;
 }
 
-pcstr EFS_Utils::GenerateName(
-    pcstr base_path, pcstr base_name, pcstr def_ext, pstr out_name, size_t const out_name_size)
+pcstr EFS_Utils::GenerateName(pcstr base_path, pcstr base_name, pcstr def_ext, pstr out_name,
+                              size_t const out_name_size)
 {
     int cnt = 0;
     string_path fn;
@@ -344,4 +184,4 @@ pcstr EFS_Utils::GenerateName(
     return out_name;
 }
 
-//#endif
+// #endif

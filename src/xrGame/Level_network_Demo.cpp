@@ -18,16 +18,9 @@ void CLevel::PrepareToSaveDemo()
     R_ASSERT(!m_DemoPlay);
     string_path demo_name = "";
     string_path demo_path;
-#ifdef XR_PLATFORM_WINDOWS
-    SYSTEMTIME Time;
-    GetLocalTime(&Time);
-    xr_sprintf(demo_name, "xray_%02d-%02d-%02d_%02d-%02d-%02d.demo", Time.wMonth, Time.wDay, Time.wYear, Time.wHour,
-        Time.wMinute, Time.wSecond);
-#else
     time_t Time;
     time(&Time);
     xr_sprintf(demo_name, "xray_%s.demo", ctime(&Time));
-#endif
     Msg("Demo would be stored in - %s", demo_name);
     FS.update_path(demo_path, "$logs$", demo_name);
     m_writer = FS.w_open(demo_path);
@@ -82,7 +75,7 @@ void CLevel::StartPlayDemo()
         FS.update_path(demo_msg_path, "$logs$", "dbg_msg.log");
         tmp_msg_filter->dbg_set_message_log_file(demo_msg_path);
     }
-#endif //#ifdef MP_LOGGING
+#endif // #ifdef MP_LOGGING
 }
 
 void CLevel::RestartPlayDemo()
@@ -203,8 +196,8 @@ bool CLevel::LoadPacket(NET_Packet& dest_packet, u32 global_time_delta)
     m_prev_packet_dtime = tmp_hdr.m_time_global_delta;
 
     if (map_data.m_sended_map_name_request ? /// ???
-            (tmp_hdr.m_time_global_delta <= global_time_delta) :
-            (tmp_hdr.m_time_global_delta < global_time_delta))
+            (tmp_hdr.m_time_global_delta <= global_time_delta)
+                                           : (tmp_hdr.m_time_global_delta < global_time_delta))
     {
         R_ASSERT2(tmp_hdr.m_packet_size < NET_PacketSizeLimit, "bad demo packet");
         m_reader->r(dest_packet.B.data, tmp_hdr.m_packet_size);
@@ -245,7 +238,8 @@ void CLevel::SpawnDemoSpectator()
     // mp_cl_game->local_player		= mp_cl_game->createPlayerState();
     // xr_strcpy						(mp_cl_game->local_player->name, "demo_spectator");
     specentity->set_name_replace(mp_cl_game->local_player->getName());
-    specentity->s_flags.assign(M_SPAWN_OBJECT_LOCAL | M_SPAWN_OBJECT_ASPLAYER |
+    specentity->s_flags.assign(
+        M_SPAWN_OBJECT_LOCAL | M_SPAWN_OBJECT_ASPLAYER |
         M_SPAWN_OBJECT_PHANTOM); // M_SPAWN_OBJECT_PHANTOM is ONLY to indicate thath this is a fake spectator
     tmp_sv_game->assign_RP(specentity, Level().game->local_player);
 
@@ -327,7 +321,10 @@ void CLevel::SetDemoPlayPos(float const pos)
     m_reader->seek		(old_file_pos);
 }*/
 
-float CLevel::GetDemoPlaySpeed() const { return Device.time_factor(); }
+float CLevel::GetDemoPlaySpeed() const
+{
+    return Device.time_factor();
+}
 #define MAX_PLAY_SPEED 8.f
 void CLevel::SetDemoPlaySpeed(float const time_factor)
 {
@@ -365,4 +362,7 @@ void CLevel::MSpawnsCatchCallback(u32 message, u32 subtype, NET_Packet& packet)
     tmp_msg_filter->remove_filter(M_SPAWN, fake_sub_msg);
 }
 
-IGameObject* CLevel::GetDemoSpectator() { return smart_cast<CGameObject*>(m_current_spectator); };
+IGameObject* CLevel::GetDemoSpectator()
+{
+    return smart_cast<CGameObject*>(m_current_spectator);
+};

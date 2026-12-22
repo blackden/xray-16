@@ -1,7 +1,7 @@
 #include "stdafx.h"
 
 #ifdef IMGUI_ENABLE_VIEWPORTS
-#   include <SDL_syswm.h>
+#include <SDL_syswm.h>
 #endif
 
 #include <imgui_internal.h>
@@ -15,23 +15,14 @@ void CRenderDevice::InitializeImGui()
 
     IMGUI_CHECKVERSION();
 
-    ImGui::SetAllocatorFunctions(
-        [](size_t size, void* /*user_data*/)
-        {
-            return xr_malloc(size);
-        },
-        [](void* ptr, void* /*user_data*/)
-        {
-            xr_free(ptr);
-        }
-    );
+    ImGui::SetAllocatorFunctions([](size_t size, void* /*user_data*/) { return xr_malloc(size); },
+                                 [](void* ptr, void* /*user_data*/) { xr_free(ptr); });
     m_imgui_context = ImGui::CreateContext();
 
     ImGuiIO& io = ImGui::GetIO();
 
-    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard |
-                      ImGuiConfigFlags_NavEnableGamepad |
-                      ImGuiConfigFlags_DockingEnable;
+    io.ConfigFlags |=
+        ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad | ImGuiConfigFlags_DockingEnable;
 
     io.ConfigNavMoveSetMousePos = true;
 
@@ -47,23 +38,20 @@ void CRenderDevice::InitializeImGui()
 
     io.ConfigDebugIsDebuggerPresent = xrDebug::DebuggerIsPresent();
 #ifdef DEBUG
-    io.ConfigErrorRecoveryEnableAssert  = true;
+    io.ConfigErrorRecoveryEnableAssert = true;
     io.ConfigErrorRecoveryEnableTooltip = true;
-    io.ConfigDebugHighlightIdConflicts  = true;
+    io.ConfigDebugHighlightIdConflicts = true;
 #else
-    io.ConfigErrorRecoveryEnableAssert  = false;
+    io.ConfigErrorRecoveryEnableAssert = false;
     io.ConfigErrorRecoveryEnableTooltip = false;
-    io.ConfigDebugHighlightIdConflicts  = false;
+    io.ConfigDebugHighlightIdConflicts = false;
 #endif
 
     // Register platform interface (will be coupled with a renderer interface)
     ImGuiPlatformIO& platform_io = ImGui::GetPlatformIO();
 
     // Clipboard functionality
-    platform_io.Platform_SetClipboardTextFn = [](ImGuiContext*, const char* text)
-    {
-        SDL_SetClipboardText(text);
-    };
+    platform_io.Platform_SetClipboardTextFn = [](ImGuiContext*, const char* text) { SDL_SetClipboardText(text); };
 
     platform_io.Platform_GetClipboardTextFn = [](ImGuiContext* ctx) -> const char*
     {
@@ -82,8 +70,7 @@ void CRenderDevice::InitializeImGui()
     {
         if (data->WantVisible)
         {
-            const SDL_Rect r
-            {
+            const SDL_Rect r{
                 .x = (int)(data->InputPos.x - viewport->Pos.x),
                 .y = (int)(data->InputPos.y - viewport->Pos.y + data->InputLineHeight),
                 .w = 1,
@@ -99,20 +86,15 @@ void CRenderDevice::InitializeImGui()
         Uint32 sdl_flags{};
         GEnv.Render->ObtainRequiredWindowFlags(sdl_flags);
 
-        //sdl_flags |= SDL_GetWindowFlags(bd->Window) & SDL_WINDOW_ALLOW_HIGHDPI; // XXX: high DPI
+        // sdl_flags |= SDL_GetWindowFlags(bd->Window) & SDL_WINDOW_ALLOW_HIGHDPI; // XXX: high DPI
         sdl_flags |= SDL_WINDOW_HIDDEN;
         sdl_flags |= (viewport->Flags & ImGuiViewportFlags_NoDecoration) ? SDL_WINDOW_BORDERLESS : 0;
         sdl_flags |= (viewport->Flags & ImGuiViewportFlags_NoDecoration) ? 0 : SDL_WINDOW_RESIZABLE;
-#if !defined(XR_PLATFORM_WINDOWS)
         // See SDL hack in ImGui_ImplSDL2_ShowWindow().
         sdl_flags |= (viewport->Flags & ImGuiViewportFlags_NoTaskBarIcon) ? SDL_WINDOW_SKIP_TASKBAR : 0;
-#endif
         sdl_flags |= (viewport->Flags & ImGuiViewportFlags_TopMost) ? SDL_WINDOW_ALWAYS_ON_TOP : 0;
 
-        const auto vd = IM_NEW(ImGuiViewportData)
-        {
-            viewport->Pos, viewport->Size, sdl_flags
-        };
+        const auto vd = IM_NEW(ImGuiViewportData){viewport->Pos, viewport->Size, sdl_flags};
         viewport->PlatformUserData = vd;
 
         viewport->PlatformHandle = vd->Window;
@@ -122,9 +104,7 @@ void CRenderDevice::InitializeImGui()
         SDL_VERSION(&info.version);
         if (SDL_GetWindowWMInfo(vd->Window, &info))
         {
-#if defined(XR_PLATFORM_WINDOWS) && defined(SDL_VIDEO_DRIVER_WINDOWS)
-            viewport->PlatformHandleRaw = info.info.win.window;
-#elif defined(__APPLE__) && defined(SDL_VIDEO_DRIVER_COCOA)
+#if defined(__APPLE__) && defined(SDL_VIDEO_DRIVER_COCOA)
             viewport->PlatformHandleRaw = (void*)info.info.cocoa.window;
 #endif
         }
@@ -150,26 +130,6 @@ void CRenderDevice::InitializeImGui()
     platform_io.Platform_ShowWindow = [](ImGuiViewport* viewport)
     {
         const auto vd = static_cast<ImGuiViewportData*>(viewport->PlatformUserData);
-#if defined(XR_PLATFORM_WINDOWS)
-        const HWND hwnd = static_cast<HWND>(viewport->PlatformHandleRaw);
-
-        // SDL hack: Hide icon from task bar
-        // Note: SDL 2.0.6+ has a SDL_WINDOW_SKIP_TASKBAR flag which is supported under Windows but the way it create the window breaks our seamless transition.
-        if (viewport->Flags & ImGuiViewportFlags_NoTaskBarIcon)
-        {
-            LONG ex_style = ::GetWindowLong(hwnd, GWL_EXSTYLE);
-            ex_style &= ~WS_EX_APPWINDOW;
-            ex_style |= WS_EX_TOOLWINDOW;
-            ::SetWindowLong(hwnd, GWL_EXSTYLE, ex_style);
-        }
-
-        // SDL hack: SDL always activate/focus windows :/
-        if (viewport->Flags & ImGuiViewportFlags_NoFocusOnAppearing)
-        {
-            ::ShowWindow(hwnd, SW_SHOWNA);
-            return;
-        }
-#endif
         SDL_ShowWindow(vd->Window);
     };
 
@@ -184,7 +144,7 @@ void CRenderDevice::InitializeImGui()
         const auto vd = static_cast<ImGuiViewportData*>(viewport->PlatformUserData);
         int x = 0, y = 0;
         SDL_GetWindowPosition(vd->Window, &x, &y);
-        return ImVec2{ (float)x, (float)y };
+        return ImVec2{(float)x, (float)y};
     };
 
     platform_io.Platform_SetWindowSize = [](ImGuiViewport* viewport, ImVec2 size)
@@ -198,7 +158,7 @@ void CRenderDevice::InitializeImGui()
         const auto vd = static_cast<ImGuiViewportData*>(viewport->PlatformUserData);
         int w = 0, h = 0;
         SDL_GetWindowSize(vd->Window, &w, &h);
-        return ImVec2{ (float)w, (float)h };
+        return ImVec2{(float)w, (float)h};
     };
 
     platform_io.Platform_SetWindowFocus = [](ImGuiViewport* viewport)

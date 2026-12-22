@@ -63,30 +63,62 @@ SPP* CResourceManager::_CreatePP(pcstr vs, pcstr ps, pcstr gs, pcstr hs, pcstr d
     pcstr skinning{}, samples{};
     switch (RImplementation.m_skinning)
     {
-    case -1: skinning = "";   break;
-    case  0: skinning = "_0"; break;
-    case  1: skinning = "_1"; break;
-    case  2: skinning = "_2"; break;
-    case  3: skinning = "_3"; break;
-    case  4: skinning = "_4"; break;
-    default: NODEFAULT;
+    case -1:
+        skinning = "";
+        break;
+    case 0:
+        skinning = "_0";
+        break;
+    case 1:
+        skinning = "_1";
+        break;
+    case 2:
+        skinning = "_2";
+        break;
+    case 3:
+        skinning = "_3";
+        break;
+    case 4:
+        skinning = "_4";
+        break;
+    default:
+        NODEFAULT;
     }
     switch (RImplementation.m_MSAASample)
     {
-    case -1: samples = "";   break;
-    case  0: samples = "_0"; break;
-    case  1: samples = "_1"; break;
-    case  2: samples = "_2"; break;
-    case  3: samples = "_3"; break;
-    case  4: samples = "_4"; break;
-    case  5: samples = "_5"; break;
-    case  6: samples = "_6"; break;
-    case  7: samples = "_7"; break;
-    default: NODEFAULT;
+    case -1:
+        samples = "";
+        break;
+    case 0:
+        samples = "_0";
+        break;
+    case 1:
+        samples = "_1";
+        break;
+    case 2:
+        samples = "_2";
+        break;
+    case 3:
+        samples = "_3";
+        break;
+    case 4:
+        samples = "_4";
+        break;
+    case 5:
+        samples = "_5";
+        break;
+    case 6:
+        samples = "_6";
+        break;
+    case 7:
+        samples = "_7";
+        break;
+    default:
+        NODEFAULT;
     }
 
     string256 name{};
-    strconcat(name, vs, skinning, "|", ps, samples, "|", gs/*, "|", hs, "|", ds*/); // XXX: Tesselation
+    strconcat(name, vs, skinning, "|", ps, samples, "|", gs /*, "|", hs, "|", ds*/); // XXX: Tesselation
 
     const auto iterator = m_pp.find(name);
 
@@ -112,12 +144,7 @@ bool CResourceManager::_LinkPP(SPass& pass)
     else
     {
         pp.pp = GLLinkMonolithicProgram(pp.cName.c_str(), pass.ps->sh, pass.vs->sh, pass.gs->sh);
-#ifdef XR_PLATFORM_WEB
-        if (pp.pp)
-            pp.constants.parse(&pp.pp, RC_dest_all);
-#else
         pp.constants.parse(&pp.pp, RC_dest_all);
-#endif
 
         pass.ps = nullptr;
         pass.vs = nullptr;
@@ -174,7 +201,10 @@ SVS* CResourceManager::_CreateVS(cpcstr shader, u32 flags /*= 0*/)
     return CreateShader<SVS>(name, shader, flags);
 }
 
-void CResourceManager::_DeleteVS(const SVS* vs) { DestroyShader(vs); }
+void CResourceManager::_DeleteVS(const SVS* vs)
+{
+    DestroyShader(vs);
+}
 
 //--------------------------------------------------------------------------------------------------------------
 SPS* CResourceManager::_CreatePS(LPCSTR _name)
@@ -212,20 +242,47 @@ SPS* CResourceManager::_CreatePS(LPCSTR _name)
     return CreateShader<SPS>(name, _name);
 }
 
-void CResourceManager::_DeletePS(const SPS* ps) { DestroyShader(ps); }
+void CResourceManager::_DeletePS(const SPS* ps)
+{
+    DestroyShader(ps);
+}
 
 //--------------------------------------------------------------------------------------------------------------
-SGS* CResourceManager::_CreateGS(LPCSTR Name) { return CreateShader<SGS>(Name); }
-void CResourceManager::_DeleteGS(const SGS* gs) { DestroyShader(gs); }
+SGS* CResourceManager::_CreateGS(LPCSTR Name)
+{
+    return CreateShader<SGS>(Name);
+}
+void CResourceManager::_DeleteGS(const SGS* gs)
+{
+    DestroyShader(gs);
+}
 
-SHS* CResourceManager::_CreateHS(LPCSTR Name) { return CreateShader<SHS>(Name); }
-void CResourceManager::_DeleteHS(const SHS* HS) { DestroyShader(HS); }
+SHS* CResourceManager::_CreateHS(LPCSTR Name)
+{
+    return CreateShader<SHS>(Name);
+}
+void CResourceManager::_DeleteHS(const SHS* HS)
+{
+    DestroyShader(HS);
+}
 
-SDS* CResourceManager::_CreateDS(LPCSTR Name) { return CreateShader<SDS>(Name); }
-void CResourceManager::_DeleteDS(const SDS* DS) { DestroyShader(DS); }
+SDS* CResourceManager::_CreateDS(LPCSTR Name)
+{
+    return CreateShader<SDS>(Name);
+}
+void CResourceManager::_DeleteDS(const SDS* DS)
+{
+    DestroyShader(DS);
+}
 
-SCS* CResourceManager::_CreateCS(LPCSTR Name) { return CreateShader<SCS>(Name); }
-void CResourceManager::_DeleteCS(const SCS* CS) { DestroyShader(CS); }
+SCS* CResourceManager::_CreateCS(LPCSTR Name)
+{
+    return CreateShader<SCS>(Name);
+}
+void CResourceManager::_DeleteCS(const SCS* CS)
+{
+    DestroyShader(CS);
+}
 
 //--------------------------------------------------------------------------------------------------------------
 } // namespace xray::render::RENDER_NAMESPACE

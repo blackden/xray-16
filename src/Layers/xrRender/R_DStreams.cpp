@@ -9,14 +9,10 @@ namespace xray::render::RENDER_NAMESPACE
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
 
-int rsDVB_Size = 4096; //Fixed: (bytes_need<=mSize) && vl_Count
+int rsDVB_Size = 4096; // Fixed: (bytes_need<=mSize) && vl_Count
 int rsDIB_Size = 512;
 
-#ifdef XR_PLATFORM_WEB
-constexpr bool DiscardOnEveryLock = true;
-#else
 constexpr bool DiscardOnEveryLock = false;
-#endif
 
 void _VertexStream::Create()
 {
@@ -50,7 +46,7 @@ void* _VertexStream::Lock(u32 vl_Count, u32 Stride, u32& vOffset)
     // Ensure there is enough space in the VB for this data
     const u32 bytes_need = vl_Count * Stride;
     R_ASSERT2((bytes_need <= mSize) && vl_Count,
-        make_string("bytes_need = %d, mSize = %d, vl_Count = %d", bytes_need, mSize, vl_Count));
+              make_string("bytes_need = %d, mSize = %d, vl_Count = %d", bytes_need, mSize, vl_Count));
 
     // Vertex-local info
     const u32 vl_mSize = mSize / Stride;
@@ -86,11 +82,7 @@ void _VertexStream::Unlock(u32 Count, u32 Stride)
 #endif
     mPosition += Count * Stride;
 
-#ifdef XR_PLATFORM_WEB
-    pVB.Unmap(Count * Stride);
-#else
     pVB.Unmap();
-#endif
 }
 
 void _VertexStream::reset_begin()
@@ -101,13 +93,13 @@ void _VertexStream::reset_begin()
 void _VertexStream::reset_end()
 {
     Create();
-    //old_pVB = NULL;
+    // old_pVB = NULL;
 }
 
 //////////////////////////////////////////////////////////////////////////
 void _IndexStream::Create()
 {
-    //dxRenderDeviceRender::Instance().Resources->Evict();
+    // dxRenderDeviceRender::Instance().Resources->Evict();
     RImplementation.Resources->Evict();
 
     mSize = rsDIB_Size * 1024;
@@ -155,11 +147,7 @@ void _IndexStream::Unlock(u32 RealCount)
 {
     PGO(Msg("PGO:IB_UNLOCK:%d", RealCount));
     mPosition += RealCount;
-#ifdef XR_PLATFORM_WEB
-    pIB.Unmap(RealCount * sizeof(u16));
-#else
     pIB.Unmap();
-#endif
 }
 
 void _IndexStream::reset_begin()
@@ -170,6 +158,6 @@ void _IndexStream::reset_begin()
 void _IndexStream::reset_end()
 {
     Create();
-    //old_pIB = NULL;
+    // old_pIB = NULL;
 }
 } // namespace xray::render::RENDER_NAMESPACE

@@ -352,7 +352,10 @@ void PAPI::PAAvoid::Execute(ParticleEffect* effect, const float dt, float& tm_ma
     break;
     }
 }
-void PAPI::PAAvoid::Transform(const Fmatrix& m) { position.transform(positionL, m); }
+void PAPI::PAAvoid::Transform(const Fmatrix& m)
+{
+    position.transform(positionL, m);
+}
 //-------------------------------------------------------------------------------------------------
 
 void PABounce::Execute(ParticleEffect* effect, const float dt, float& tm_max)
@@ -430,7 +433,7 @@ void PABounce::Execute(ParticleEffect* effect, const float dt, float& tm_max)
 
             // Compute tangential and normal components of velocity
             pVector vn(position.p2 * nv); // Normal Vn = (V.N)N
-            pVector vt(m.vel - vn); // Tangent Vt = V - Vn
+            pVector vt(m.vel - vn);       // Tangent Vt = V - Vn
 
             // Compute new velocity heading out:
             // Don't apply friction if tangential velocity < cutoff
@@ -494,7 +497,7 @@ void PABounce::Execute(ParticleEffect* effect, const float dt, float& tm_max)
 
             // Compute tangential and normal components of velocity
             pVector vn(position.p2 * nv); // Normal Vn = (V.N)N
-            pVector vt(m.vel - vn); // Tangent Vt = V - Vn
+            pVector vt(m.vel - vn);       // Tangent Vt = V - Vn
 
             // Compute new velocity heading out:
             // Don't apply friction if tangential velocity < cutoff
@@ -529,7 +532,7 @@ void PABounce::Execute(ParticleEffect* effect, const float dt, float& tm_max)
             // Compute tangential and normal components of velocity
             float nmag = m.vel * position.p2;
             pVector vn(position.p2 * nmag); // Normal Vn = (V.N)N
-            pVector vt(m.vel - vn); // Tangent Vt = V - Vn
+            pVector vt(m.vel - vn);         // Tangent Vt = V - Vn
 
             // Compute new velocity heading out:
             // Don't apply friction if tangential velocity < cutoff
@@ -606,7 +609,7 @@ void PABounce::Execute(ParticleEffect* effect, const float dt, float& tm_max)
             // Compute tangential and normal components of velocity
             float nmag = m.vel * position.p2;
             pVector vn(position.p2 * nmag); // Normal Vn = (V.N)N
-            pVector vt(m.vel - vn); // Tangent Vt = V - Vn
+            pVector vt(m.vel - vn);         // Tangent Vt = V - Vn
 
             // Compute new velocity heading out:
             // Don't apply friction if tangential velocity < cutoff
@@ -643,7 +646,7 @@ void PABounce::Execute(ParticleEffect* effect, const float dt, float& tm_max)
                 // Compute tangential and normal components of velocity
                 const float nmag = m.vel * n;
 
-                const pVector vn(n * nmag); // Normal Vn = (V.N)N
+                const pVector vn(n * nmag);    // Normal Vn = (V.N)N
                 const pVector vt = m.vel - vn; // Tangent Vt = V - Vn
 
                 if (pinside)
@@ -673,7 +676,10 @@ void PABounce::Execute(ParticleEffect* effect, const float dt, float& tm_max)
     }
     }
 }
-void PABounce::Transform(const Fmatrix& m) { position.transform(positionL, m); }
+void PABounce::Transform(const Fmatrix& m)
+{
+    position.transform(positionL, m);
+}
 //-------------------------------------------------------------------------------------------------
 
 // Set the secondary position of each particle to be its position.
@@ -698,7 +704,10 @@ void PACopyVertexB::Execute(ParticleEffect* effect, const float dt, float& tm_ma
     }
     */
 }
-void PACopyVertexB::Transform(const Fmatrix&) { ; }
+void PACopyVertexB::Transform(const Fmatrix&)
+{
+    ;
+}
 //-------------------------------------------------------------------------------------------------
 
 // Dampen velocities
@@ -721,7 +730,10 @@ void PADamping::Execute(ParticleEffect* effect, const float dt, float& tm_max)
         }
     }
 }
-void PADamping::Transform(const Fmatrix&) { ; }
+void PADamping::Transform(const Fmatrix&)
+{
+    ;
+}
 //-------------------------------------------------------------------------------------------------
 
 // Exert force on each particle away from explosion center
@@ -750,7 +762,10 @@ void PAExplosion::Execute(ParticleEffect* effect, const float dt, float& tm_max)
 
     age += dt;
 }
-void PAExplosion::Transform(const Fmatrix& m) { m.transform_tiny(center, centerL); }
+void PAExplosion::Transform(const Fmatrix& m)
+{
+    m.transform_tiny(center, centerL);
+}
 //-------------------------------------------------------------------------------------------------
 
 // Follow the next particle in the list
@@ -791,7 +806,10 @@ void PAFollow::Execute(ParticleEffect* effect, const float dt, float& tm_max)
         }
     }
 }
-void PAFollow::Transform(const Fmatrix&) { ; }
+void PAFollow::Transform(const Fmatrix&)
+{
+    ;
+}
 //-------------------------------------------------------------------------------------------------
 
 // Inter-particle gravitation
@@ -848,7 +866,10 @@ void PAGravitate::Execute(ParticleEffect* effect, const float dt, float& tm_max)
         }
     }
 }
-void PAGravitate::Transform(const Fmatrix&) { ; }
+void PAGravitate::Transform(const Fmatrix&)
+{
+    ;
+}
 //-------------------------------------------------------------------------------------------------
 
 // Acceleration in a constant direction
@@ -862,7 +883,10 @@ void PAGravity::Execute(ParticleEffect* effect, const float dt, float& tm_max)
         effect->particles[i].vel += ddir;
     }
 }
-void PAGravity::Transform(const Fmatrix&) { ; }
+void PAGravity::Transform(const Fmatrix&)
+{
+    ;
+}
 //-------------------------------------------------------------------------------------------------
 
 // Accelerate particles along a line
@@ -945,7 +969,7 @@ void PAScatter::Execute(ParticleEffect* effect, const float dt, float& tm_max)
             {
                 pVector accel = dir / _sqrt(rSqr);
 
-                //acc.Generate(accel);
+                // acc.Generate(accel);
 
                 // Step velocity with acceleration
                 m.vel += accel * (magdt / (rSqr + epsilon));
@@ -972,7 +996,10 @@ void PAScatter::Execute(ParticleEffect* effect, const float dt, float& tm_max)
         }
     }
 }
-void PAScatter::Transform(const Fmatrix& m) { m.transform_tiny(center, centerL); }
+void PAScatter::Transform(const Fmatrix& m)
+{
+    m.transform_tiny(center, centerL);
+}
 //-------------------------------------------------------------------------------------------------
 
 // Get rid of older particles
@@ -988,7 +1015,10 @@ void PAKillOld::Execute(ParticleEffect* effect, const float dt, float& tm_max)
             effect->Remove(i);
     }
 }
-void PAKillOld::Transform(const Fmatrix&) { ; }
+void PAKillOld::Transform(const Fmatrix&)
+{
+    ;
+}
 //-------------------------------------------------------------------------------------------------
 
 // Match velocity to near neighbors
@@ -1045,7 +1075,10 @@ void PAMatchVelocity::Execute(ParticleEffect* effect, const float dt, float& tm_
         }
     }
 }
-void PAMatchVelocity::Transform(const Fmatrix&) { ; }
+void PAMatchVelocity::Transform(const Fmatrix&)
+{
+    ;
+}
 //-------------------------------------------------------------------------------------------------
 
 void PAMove::Execute(ParticleEffect* effect, const float dt, float& tm_max)
@@ -1061,7 +1094,10 @@ void PAMove::Execute(ParticleEffect* effect, const float dt, float& tm_max)
         m.pos += m.vel * dt;
     }
 }
-void PAMove::Transform(const Fmatrix&) { ; }
+void PAMove::Transform(const Fmatrix&)
+{
+    ;
+}
 //-------------------------------------------------------------------------------------------------
 
 // Accelerate particles towards a line
@@ -1167,7 +1203,10 @@ void PAOrbitPoint::Execute(ParticleEffect* effect, const float dt, float& tm_max
         }
     }
 }
-void PAOrbitPoint::Transform(const Fmatrix& m) { m.transform_tiny(center, centerL); }
+void PAOrbitPoint::Transform(const Fmatrix& m)
+{
+    m.transform_tiny(center, centerL);
+}
 //-------------------------------------------------------------------------------------------------
 
 // Accelerate in random direction each time step
@@ -1186,7 +1225,10 @@ void PARandomAccel::Execute(ParticleEffect* effect, const float dt, float& tm_ma
         m.vel += acceleration * dt;
     }
 }
-void PARandomAccel::Transform(const Fmatrix& m) { gen_acc.transform_dir(gen_accL, m); }
+void PARandomAccel::Transform(const Fmatrix& m)
+{
+    gen_acc.transform_dir(gen_accL, m);
+}
 //-------------------------------------------------------------------------------------------------
 
 // Immediately displace position randomly
@@ -1205,7 +1247,10 @@ void PARandomDisplace::Execute(ParticleEffect* effect, const float dt, float& tm
         m.pos += displacement * dt;
     }
 }
-void PARandomDisplace::Transform(const Fmatrix& m) { gen_disp.transform_dir(gen_dispL, m); }
+void PARandomDisplace::Transform(const Fmatrix& m)
+{
+    gen_disp.transform_dir(gen_dispL, m);
+}
 //-------------------------------------------------------------------------------------------------
 
 // Immediately assign a random velocity
@@ -1223,7 +1268,10 @@ void PARandomVelocity::Execute(ParticleEffect* effect, const float dt, float& tm
         m.vel = velocity;
     }
 }
-void PARandomVelocity::Transform(const Fmatrix& m) { gen_vel.transform_dir(gen_velL, m); }
+void PARandomVelocity::Transform(const Fmatrix& m)
+{
+    gen_vel.transform_dir(gen_velL, m);
+}
 //-------------------------------------------------------------------------------------------------
 
 #if 0
@@ -1318,7 +1366,10 @@ void PARestore::Execute(ParticleEffect* effect, const float dt, float& tm_max)
 
     time_left -= dt;
 }
-void PARestore::Transform(const Fmatrix&) { ; }
+void PARestore::Transform(const Fmatrix&)
+{
+    ;
+}
 //-------------------------------------------------------------------------------------------------
 
 // Kill particles with positions on wrong side of the specified domain
@@ -1334,7 +1385,10 @@ void PASink::Execute(ParticleEffect* effect, const float dt, float& tm_max)
             effect->Remove(i);
     }
 }
-void PASink::Transform(const Fmatrix& m) { position.transform(positionL, m); }
+void PASink::Transform(const Fmatrix& m)
+{
+    position.transform(positionL, m);
+}
 //-------------------------------------------------------------------------------------------------
 
 // Kill particles with velocities on wrong side of the specified domain
@@ -1350,7 +1404,10 @@ void PASinkVelocity::Execute(ParticleEffect* effect, const float dt, float& tm_m
             effect->Remove(i);
     }
 }
-void PASinkVelocity::Transform(const Fmatrix& m) { velocity.transform_dir(velocityL, m); }
+void PASinkVelocity::Transform(const Fmatrix& m)
+{
+    velocity.transform_dir(velocityL, m);
+}
 //-------------------------------------------------------------------------------------------------
 
 // Randomly add particles to the system
@@ -1434,7 +1491,10 @@ void PASpeedLimit::Execute(ParticleEffect* effect, const float dt, float& tm_max
         }
     }
 }
-void PASpeedLimit::Transform(const Fmatrix&) { ; }
+void PASpeedLimit::Transform(const Fmatrix&)
+{
+    ;
+}
 //-------------------------------------------------------------------------------------------------
 
 // Change color of all particles toward the specified color
@@ -1451,11 +1511,14 @@ void PATargetColor::Execute(ParticleEffect* effect, const float dt, float& tm_ma
 
         c_p.set(m.color);
         c_t.set(c_p.r + (color.x - c_p.r) * scaleFac, c_p.g + (color.y - c_p.g) * scaleFac,
-            c_p.b + (color.z - c_p.b) * scaleFac, c_p.a + (alpha - c_p.a) * scaleFac);
+                c_p.b + (color.z - c_p.b) * scaleFac, c_p.a + (alpha - c_p.a) * scaleFac);
         m.color = c_t.get();
     }
 }
-void PATargetColor::Transform(const Fmatrix&) { ; }
+void PATargetColor::Transform(const Fmatrix&)
+{
+    ;
+}
 //-------------------------------------------------------------------------------------------------
 
 // Change sizes of all particles toward the specified size
@@ -1475,7 +1538,10 @@ void PATargetSize::Execute(ParticleEffect* effect, const float dt, float& tm_max
         m.size += dif;
     }
 }
-void PATargetSize::Transform(const Fmatrix&) { ; }
+void PATargetSize::Transform(const Fmatrix&)
+{
+    ;
+}
 //-------------------------------------------------------------------------------------------------
 
 // Change rotation of all particles toward the specified velocity
@@ -1493,7 +1559,10 @@ void PATargetRotate::Execute(ParticleEffect* effect, const float dt, float& tm_m
         m.rot.x += dif;
     }
 }
-void PATargetRotate::Transform(const Fmatrix&) { ; }
+void PATargetRotate::Transform(const Fmatrix&)
+{
+    ;
+}
 //-------------------------------------------------------------------------------------------------
 
 // Change velocity of all particles toward the specified velocity
@@ -1507,7 +1576,10 @@ void PATargetVelocity::Execute(ParticleEffect* effect, const float dt, float& tm
         m.vel += (velocity - m.vel) * scaleFac;
     }
 }
-void PATargetVelocity::Transform(const Fmatrix& m) { m.transform_dir(velocity, velocityL); }
+void PATargetVelocity::Transform(const Fmatrix& m)
+{
+    m.transform_dir(velocity, velocityL);
+}
 //-------------------------------------------------------------------------------------------------
 
 // Immediately displace position using vortex
@@ -1545,7 +1617,7 @@ void PAVortex::Execute(ParticleEffect* effect, const float dt, float& tm_max)
 
             // Components of offset perpendicular and parallel to axis
             pVector w(axis * axisProj); // parallel component
-            pVector u(offnorm - w); // perpendicular component
+            pVector u(offnorm - w);     // perpendicular component
 
             // Perpendicular component completing frame:
             pVector v(axis ^ u);
@@ -1585,7 +1657,7 @@ void PAVortex::Execute(ParticleEffect* effect, const float dt, float& tm_max)
 
             // Components of offset perpendicular and parallel to axis
             pVector w(axis * axisProj); // parallel component
-            pVector u(offnorm - w); // perpendicular component
+            pVector u(offnorm - w);     // perpendicular component
 
             // Perpendicular component completing frame:
             pVector v(axis ^ u);
@@ -1616,12 +1688,10 @@ void PAVortex::Transform(const Fmatrix& m)
 static int noise_start = 1;
 extern void noise3Init();
 
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K) || defined(XR_ARCHITECTURE_PPC64)
+#if defined(XR_ARCHITECTURE_X64)
 #include <xmmintrin.h>
-#elif defined(XR_ARCHITECTURE_ARM) || defined(XR_ARCHITECTURE_ARM64)
+#elif defined(XR_ARCHITECTURE_ARM64)
 #include "sse2neon/sse2neon.h"
-#elif defined(XR_ARCHITECTURE_RISCV)
-#include "sse2rvv/sse2rvv.h"
 #else
 #error Add your platform here
 #endif
@@ -1632,9 +1702,9 @@ ICF __m128 _mm_load_fvector(const Fvector& v)
 
     R1 = _mm_load_ss((float*)&v.x); // R1 = 0 | 0 | 0 | v.x
     R2 = _mm_load_ss((float*)&v.y); // R2 = 0 | 0 | 0 | v.y
-    R1 = _mm_unpacklo_ps(R1, R2); // R1 = 0 | 0 | v.y | v.x
+    R1 = _mm_unpacklo_ps(R1, R2);   // R1 = 0 | 0 | v.y | v.x
     R2 = _mm_load_ss((float*)&v.z); // R2 = 0 | 0 | 0 | v.z
-    R1 = _mm_movelh_ps(R1, R2); // R1 = 0 | v.z | v.y | v.x
+    R1 = _mm_movelh_ps(R1, R2);     // R1 = 0 | v.z | v.y | v.x
 
     return R1;
 }
@@ -1645,7 +1715,7 @@ ICF void _mm_store_fvector(Fvector& v, const __m128 R1)
 
     _mm_store_ss((float*)&v.x, R1);
     R2 = _mm_unpacklo_ps(R1, R1); // R2 = v.y | v.y | v.x | v.x
-    R2 = _mm_movehl_ps(R2, R2); // R2 = v.y | v.y | v.y | v.y
+    R2 = _mm_movehl_ps(R2, R2);   // R2 = v.y | v.y | v.y | v.y
     _mm_store_ss((float*)&v.y, R2);
     R2 = _mm_movehl_ps(R1, R1); // R2 = 0 | v.z | 0 | v.z
     _mm_store_ss((float*)&v.z, R2);
@@ -1700,23 +1770,23 @@ void PATurbulence::Execute(ParticleEffect* effect, const float dt, float& tm_max
         _D = _mm_sub_ps(_D, _d);
         _D = _mm_mul_ps(_D, _magnitude);
 
-        __m128 _vmo = _mm_mul_ps(_mvel, _mvel); // _vmo = 00 | zz | yy | xx
+        __m128 _vmo = _mm_mul_ps(_mvel, _mvel);  // _vmo = 00 | zz | yy | xx
         __m128 _tmp = _mm_movehl_ps(_vmo, _vmo); // _tmp = 00 | zz | 00 | zz
-        _vmo = _mm_add_ss(_vmo, _tmp); // _vmo = 00 | zz | yy | xx + zz
-        _tmp = _mm_unpacklo_ps(_vmo, _vmo); // _tmp = yy | yy | xx + zz | xx + zz
-        _tmp = _mm_movehl_ps(_tmp, _tmp); // _tmp = yy | yy | yy | yy
-        _vmo = _mm_add_ss(_vmo, _tmp); // _vmo = 00 | zz | yy | xx + yy + zz
-        _vmo = _mm_sqrt_ss(_vmo); // _vmo = 00 | zz | yy | vmo
+        _vmo = _mm_add_ss(_vmo, _tmp);           // _vmo = 00 | zz | yy | xx + zz
+        _tmp = _mm_unpacklo_ps(_vmo, _vmo);      // _tmp = yy | yy | xx + zz | xx + zz
+        _tmp = _mm_movehl_ps(_tmp, _tmp);        // _tmp = yy | yy | yy | yy
+        _vmo = _mm_add_ss(_vmo, _tmp);           // _vmo = 00 | zz | yy | xx + yy + zz
+        _vmo = _mm_sqrt_ss(_vmo);                // _vmo = 00 | zz | yy | vmo
 
         _mvel = _mm_add_ps(_mvel, _D);
 
         __m128 _vmn = _mm_mul_ps(_mvel, _mvel); // _vmn = 00 | zz | yy | xx
-        _tmp = _mm_movehl_ps(_vmn, _vmn); // _tmp = 00 | zz | 00 | zz
-        _vmn = _mm_add_ss(_vmn, _tmp); // _vmn = 00 | zz | yy | xx + zz
-        _tmp = _mm_unpacklo_ps(_vmn, _vmn); // _tmp = yy | yy | xx + zz | xx + zz
-        _tmp = _mm_movehl_ps(_tmp, _tmp); // _tmp = yy | yy | yy | yy
-        _vmn = _mm_add_ss(_vmn, _tmp); // _vmn = 00 | zz | yy | xx + yy + zz
-        _vmn = _mm_sqrt_ss(_vmn); // _vmn = 00 | zz | yy | vmn
+        _tmp = _mm_movehl_ps(_vmn, _vmn);       // _tmp = 00 | zz | 00 | zz
+        _vmn = _mm_add_ss(_vmn, _tmp);          // _vmn = 00 | zz | yy | xx + zz
+        _tmp = _mm_unpacklo_ps(_vmn, _vmn);     // _tmp = yy | yy | xx + zz | xx + zz
+        _tmp = _mm_movehl_ps(_tmp, _tmp);       // _tmp = yy | yy | yy | yy
+        _vmn = _mm_add_ss(_vmn, _tmp);          // _vmn = 00 | zz | yy | xx + yy + zz
+        _vmn = _mm_sqrt_ss(_vmn);               // _vmn = 00 | zz | yy | vmn
 
         _vmo = _mm_div_ss(_vmo, _vmn); // _vmo = 00 | zz | yy | scale
 

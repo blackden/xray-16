@@ -5,7 +5,10 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-R_occlusion::~R_occlusion(void) { occq_destroy(); }
+R_occlusion::~R_occlusion(void)
+{
+    occq_destroy();
+}
 void R_occlusion::occq_create(u32 limit)
 {
     ZoneScoped;
@@ -39,7 +42,7 @@ u32 R_occlusion::occq_begin(u32& ID)
     if (!enabled)
         return 0;
 
-    ScopeLock lock{ &render_lock };
+    ScopeLock lock{&render_lock};
 
     if (pool.empty())
     {
@@ -83,7 +86,7 @@ void R_occlusion::occq_end(u32& ID)
     if (!enabled || ID == iInvalidHandle)
         return;
 
-    ScopeLock lock{ &render_lock };
+    ScopeLock lock{&render_lock};
 
     CHK_DX(EndQuery(used[ID].Q));
 }
@@ -92,17 +95,13 @@ R_occlusion::occq_result R_occlusion::occq_get(u32& ID)
     if (!enabled || ID == iInvalidHandle)
         return 0xffffffff;
 
-    ScopeLock lock{ &render_lock };
+    ScopeLock lock{&render_lock};
 
     occq_result fragments = 0;
     HRESULT hr;
     CTimer T;
     T.Start();
     RImplementation.BasicStats.Wait.Begin();
-#ifdef XR_PLATFORM_WEB
-    if ((hr = GetData(used[ID].Q, &fragments, sizeof(fragments))) == S_FALSE)
-        fragments = (occq_result)-1;
-#else
     while ((hr = GetData(used[ID].Q, &fragments, sizeof(fragments))) == S_FALSE)
     {
         if (!SwitchToThread())
@@ -114,7 +113,6 @@ R_occlusion::occq_result R_occlusion::occq_get(u32& ID)
             break;
         }
     }
-#endif
     RImplementation.BasicStats.Wait.End();
 
     if (0 == fragments)

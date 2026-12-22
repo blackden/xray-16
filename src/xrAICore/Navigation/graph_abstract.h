@@ -13,12 +13,10 @@
 #include "Common/object_broker.h"
 #include "xrCommon/xr_map.h"
 
-#ifndef XR_PLATFORM_WINDOWS // XXX: remove
 #include "xrCore/FS.h"
-#endif
 
 template <typename _data_type = Loki::EmptyType, typename _edge_weight_type = float, typename _vertex_id_type = u32,
-    typename _edge_data_type = Loki::EmptyType>
+          typename _edge_data_type = Loki::EmptyType>
 class CGraphAbstract
 {
 public:
@@ -48,10 +46,10 @@ public:
     IC void clear();
     IC void add_vertex(const _data_type& data, const _vertex_id_type& vertex_id);
     IC void remove_vertex(const _vertex_id_type& vertex_id);
-    IC void add_edge(
-        const _vertex_id_type& vertex_id0, const _vertex_id_type& vertex_id1, const _edge_weight_type& edge_weight);
     IC void add_edge(const _vertex_id_type& vertex_id0, const _vertex_id_type& vertex_id1,
-        const _edge_weight_type& edge_weight0, const _edge_weight_type& edge_weight1);
+                     const _edge_weight_type& edge_weight);
+    IC void add_edge(const _vertex_id_type& vertex_id0, const _vertex_id_type& vertex_id1,
+                     const _edge_weight_type& edge_weight0, const _edge_weight_type& edge_weight1);
     IC void remove_edge(const _vertex_id_type& vertex_id0, const _vertex_id_type& vertex_id1);
     IC u32 vertex_count() const;
     IC u32 edge_count() const;
@@ -63,8 +61,8 @@ public:
     IC const CEdge* edge(const _vertex_id_type& vertex_id0, const _vertex_id_type& vertex_id1) const;
     IC CEdge* edge(const _vertex_id_type& vertex_id0, const _vertex_id_type& vertex_id1);
     IC const CGraphAbstract& header() const;
-    IC const _edge_weight_type get_edge_weight(
-        const _vertex_id_type vertex_index0, const _vertex_id_type vertex_index1, const_iterator i) const;
+    IC const _edge_weight_type get_edge_weight(const _vertex_id_type vertex_index0, const _vertex_id_type vertex_index1,
+                                               const_iterator i) const;
     IC bool is_accessible(const _vertex_id_type vertex_index) const;
     IC _vertex_id_type const& value(_vertex_id_type const& vertex_index, const_iterator i) const;
     IC void begin(const CVertex* vertex, const_iterator& b, const_iterator& e) const;

@@ -12,9 +12,6 @@ namespace xray::render::RENDER_NAMESPACE
 {
 void CRender::RenderMenu()
 {
-#if defined(USE_DX11)
-    TracyD3D11Zone(HW.profiler_ctx, "render_menu");
-#endif
     PIX_EVENT(render_menu);
     //	Globals
     RCache.set_CullMode(CULL_CCW);
@@ -24,11 +21,12 @@ void CRender::RenderMenu()
     // Main Render
     {
         Target->u_setrt(RCache, Target->rt_Generic_0, nullptr, nullptr, Target->rt_Base_Depth); // LDR RT
-        g_pGamePersistent->OnRenderPPUI_main(); // PP-UI
+        g_pGamePersistent->OnRenderPPUI_main();                                                 // PP-UI
     }
     // Distort
     {
-        Target->u_setrt(RCache, Target->rt_Generic_1, nullptr, nullptr, Target->rt_Base_Depth); // Now RT is a distortion mask
+        Target->u_setrt(RCache, Target->rt_Generic_1, nullptr, nullptr,
+                        Target->rt_Base_Depth); // Now RT is a distortion mask
         RCache.ClearRT(Target->rt_Generic_1, color_rgba(127, 127, 0, 127));
         g_pGamePersistent->OnRenderPPUI_PP(); // PP-UI
     }
@@ -49,16 +47,7 @@ void CRender::RenderMenu()
     p1.set((_w + .5f) / _w, (_h + .5f) / _h);
 
     FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, Target->g_menu->vb_stride, Offset);
-#if defined(USE_DX11)
-    pv->set(EPS, float(_h + EPS), d_Z, d_W, C, p0.x, p1.y);
-    pv++;
-    pv->set(EPS, EPS, d_Z, d_W, C, p0.x, p0.y);
-    pv++;
-    pv->set(float(_w + EPS), float(_h + EPS), d_Z, d_W, C, p1.x, p1.y);
-    pv++;
-    pv->set(float(_w + EPS), EPS, d_Z, d_W, C, p1.x, p0.y);
-    pv++;
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
     pv->set(EPS, EPS, d_Z, d_W, C, p0.x, p0.y);
     pv++;
     pv->set(EPS, float(_h + EPS), d_Z, d_W, C, p0.x, p1.y);
@@ -68,7 +57,7 @@ void CRender::RenderMenu()
     pv->set(float(_w + EPS), float(_h + EPS), d_Z, d_W, C, p1.x, p1.y);
     pv++;
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
     RImplementation.Vertex.Unlock(4, Target->g_menu->vb_stride);
     RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
@@ -78,9 +67,6 @@ extern u32 g_r;
 void CRender::Render()
 {
     ZoneScoped;
-#if defined(USE_DX11)
-    TracyD3D11Zone(HW.profiler_ctx, "Render");
-#endif
     PIX_EVENT(CRender_Render);
 
     g_r = 1;
@@ -115,7 +101,7 @@ void CRender::Render()
         float z_distance = ps_r2_zfill;
         Fmatrix m_zfill, m_project;
         m_project.build_projection(deg2rad(Device.fFOV /* *Device.fASPECT*/), Device.fASPECT, VIEWPORT_NEAR,
-            z_distance * g_pGamePersistent->Environment().CurrentEnv.far_plane);
+                                   z_distance * g_pGamePersistent->Environment().CurrentEnv.far_plane);
         m_zfill.mul(m_project, Device.mView);
 
         if (last_sector_id != IRender_Sector::INVALID_SECTOR_ID)
@@ -126,7 +112,8 @@ void CRender::Render()
             dsgraph.o.use_hom = true;
             dsgraph.o.is_main_pass = true;
             dsgraph.o.sector_id = last_sector_id;
-            dsgraph.o.portal_traverse_flags = CPortalTraverser::VQ_HOM | CPortalTraverser::VQ_SSA | CPortalTraverser::VQ_FADE;
+            dsgraph.o.portal_traverse_flags =
+                CPortalTraverser::VQ_HOM | CPortalTraverser::VQ_SSA | CPortalTraverser::VQ_FADE;
             dsgraph.o.spatial_traverse_flags = ISpatial_DB::O_ORDERED;
             dsgraph.o.spatial_types = STYPE_RENDERABLE | STYPE_LIGHTSOURCE;
             dsgraph.o.view_pos = Device.vCameraPosition;
@@ -204,9 +191,7 @@ void CRender::Render()
     LP_pending.clear();
     if (o.msaa)
     {
-#if defined(USE_DX11)
-        dsgraph.cmd_list.set_ZB(Target->rt_MSAADepth->pZRT[dsgraph.cmd_list.context_id]);
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
         dsgraph.cmd_list.set_ZB(Target->rt_MSAADepth->pZRT);
 #endif
     }
@@ -265,7 +250,8 @@ void CRender::Render()
         // skybox can be drawn here
         if (false)
         {
-            Target->u_setrt(dsgraph.cmd_list, Target->rt_Generic_0_r, Target->rt_Generic_1_r, nullptr, Target->rt_MSAADepth);
+            Target->u_setrt(dsgraph.cmd_list, Target->rt_Generic_0_r, Target->rt_Generic_1_r, nullptr,
+                            Target->rt_MSAADepth);
             dsgraph.cmd_list.set_CullMode(CULL_NONE);
             dsgraph.cmd_list.set_Stencil(FALSE);
 
@@ -350,13 +336,13 @@ void CRender::Render()
         // Stencil - write 0x1 at pixel pos -
         if (!o.msaa)
         {
-            dsgraph.cmd_list.set_Stencil(TRUE, D3DCMP_ALWAYS, 0x01, 0xff, 0xff,
-                D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+            dsgraph.cmd_list.set_Stencil(TRUE, D3DCMP_ALWAYS, 0x01, 0xff, 0xff, D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE,
+                                         D3DSTENCILOP_KEEP);
         }
         else
         {
-            dsgraph.cmd_list.set_Stencil(TRUE, D3DCMP_ALWAYS, 0x01, 0xff, 0x7f,
-                D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+            dsgraph.cmd_list.set_Stencil(TRUE, D3DCMP_ALWAYS, 0x01, 0xff, 0x7f, D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE,
+                                         D3DSTENCILOP_KEEP);
         }
         dsgraph.cmd_list.set_CullMode(CULL_CCW);
         dsgraph.cmd_list.set_ColorWriteEnable();
@@ -394,9 +380,9 @@ void CRender::render_forward()
     {
         //	Igor: we don't want to render old lods on next frame.
         dsgraph.mapLOD.clear();
-        dsgraph.render_graph(1); // normal level, secondary priority
-        dsgraph.PortalTraverser.fade_render(); // faded-portals
-        dsgraph.render_sorted(); // strict-sorted geoms
+        dsgraph.render_graph(1);                       // normal level, secondary priority
+        dsgraph.PortalTraverser.fade_render();         // faded-portals
+        dsgraph.render_sorted();                       // strict-sorted geoms
         g_pGamePersistent->Environment().RenderLast(); // rain/thunder-bolts
     }
 }

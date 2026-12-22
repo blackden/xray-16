@@ -9,10 +9,10 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-constexpr pcstr RENDERER_R2_MODE   = "renderer_r2";   // id 2
+constexpr pcstr RENDERER_R2_MODE = "renderer_r2";     // id 2
 constexpr pcstr RENDERER_R2_5_MODE = "renderer_r2.5"; // id 3
-constexpr pcstr RENDERER_R3_MODE   = "renderer_r3";   // id 4
-constexpr pcstr RENDERER_R4_MODE   = "renderer_r4";   // id 5
+constexpr pcstr RENDERER_R3_MODE = "renderer_r3";     // id 4
+constexpr pcstr RENDERER_R4_MODE = "renderer_r4";     // id 5
 constexpr pcstr RENDERER_RGL_MODE = "renderer_rgl";   // id 6
 
 class RGLRendererModule final : public RendererModule
@@ -36,14 +36,10 @@ public:
 
         if (CheckCanAddMode())
         {
-#ifdef XR_PLATFORM_WINDOWS
-            modes.emplace_back(RENDERER_RGL_MODE, 6);
-#else
-            //modes.emplace_back(RENDERER_R2_MODE, 2);
-            //modes.emplace_back(RENDERER_R2_5_MODE, 3);
+            // modes.emplace_back(RENDERER_R2_MODE, 2);
+            // modes.emplace_back(RENDERER_R2_5_MODE, 3);
             modes.emplace_back(RENDERER_R3_MODE, 4);
-            //modes.emplace_back(RENDERER_R4_MODE, 5);
-#endif
+            // modes.emplace_back(RENDERER_R4_MODE, 5);
         }
         return modes;
     }
@@ -68,9 +64,9 @@ public:
 
         switch (strhash(mode))
         {
-        //case strhash(RENDERER_R2A_MODE):
-        //    //ps_r2_sun_static = true;
-        //    [[fallthrough]];
+            // case strhash(RENDERER_R2A_MODE):
+            //     //ps_r2_sun_static = true;
+            //     [[fallthrough]];
 
         case strhash(RENDERER_R2_MODE):
             ps_r2_advanced_pp = false;

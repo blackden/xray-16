@@ -6,19 +6,19 @@
 #include "xrCore/FTimer.h"
 
 #ifdef XRAY_STATIC_BUILD
-#   define XRNETSERVER_API
+#define XRNETSERVER_API
 #else
-#   ifdef XR_NETSERVER_EXPORTS
-#      define XRNETSERVER_API XR_EXPORT
-#   else
-#      define XRNETSERVER_API XR_IMPORT
-#   endif
+#ifdef XR_NETSERVER_EXPORTS
+#define XRNETSERVER_API XR_EXPORT
+#else
+#define XRNETSERVER_API XR_IMPORT
+#endif
 #endif
 
 // XXX: review and delete
-//#include "xrCore/net_utils.h"
-//#include <dplay/dplay8.h>
-//#include "NET_Messages.h"
+// #include "xrCore/net_utils.h"
+// #include <dplay/dplay8.h>
+// #include "NET_Messages.h"
 
 #include "NET_Compressor.h"
 
@@ -43,16 +43,14 @@ enum
     NETFLAG_LOG_CL_PACKETS = 1 << 3,
 };
 
-IC u32 TimeGlobal(CTimer* timer) { return timer->GetElapsed_ms(); }
-IC u32 TimerAsync(CTimer* timer) { return TimeGlobal(timer); }
-
-#if defined(XR_PLATFORM_WINDOWS)
-// DPlay
-extern "C"
+IC u32 TimeGlobal(CTimer* timer)
 {
-    typedef struct _DPN_CONNECTION_INFO DPN_CONNECTION_INFO;
+    return timer->GetElapsed_ms();
 }
-#endif
+IC u32 TimerAsync(CTimer* timer)
+{
+    return TimeGlobal(timer);
+}
 
 class XRNETSERVER_API IClientStatistic
 {
@@ -63,10 +61,6 @@ public:
     IClientStatistic(CTimer* timer);
     IClientStatistic(const IClientStatistic& rhs); // Required due to probable bug in CLevel::ProcessCompressedUpdate
     ~IClientStatistic();
-
-#if defined(XR_PLATFORM_WINDOWS)
-    void Update(DPN_CONNECTION_INFO& CI);
-#endif
 
     u32 getPing() const;
     u32 getBPS() const;

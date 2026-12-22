@@ -2,9 +2,6 @@
 #include "EventAPI.h"
 #include "XR_IOConsole.h"
 
-extern void msRead();
-extern void msCreate(pcstr name);
-
 //---------------------------------------------------------------------
 class ENGINE_API CEvent
 {
@@ -46,9 +43,15 @@ CEvent::CEvent(const char* S)
     xr_strupr(Name);
     dwRefCount = 1;
 }
-CEvent::~CEvent() { xr_free(Name); }
+CEvent::~CEvent()
+{
+    xr_free(Name);
+}
 //-----------------------------------------
-IC bool ev_sort(CEvent* E1, CEvent* E2) { return E1->GetFull() < E2->GetFull(); }
+IC bool ev_sort(CEvent* E1, CEvent* E2)
+{
+    return E1->GetFull() < E2->GetFull();
+}
 void CEventAPI::Dump()
 {
     std::sort(Events.begin(), Events.end(), ev_sort);
@@ -141,30 +144,10 @@ void CEventAPI::Defer(pcstr N, u64 P1, u64 P2)
     CS.Leave();
 }
 
-#ifdef DEBUG
-void msParse(pcstr c)
-{
-    if (0 == xr_stricmp(c, "exit"))
-    {
-        Console->Execute("quit");
-    }
-    if (0 == xr_stricmp(c, "quit"))
-    {
-#ifdef XR_PLATFORM_WINDOWS // XXX: fix
-        TerminateProcess(GetCurrentProcess(), 0);
-        Console->Execute("quit");
-#endif
-    }
-}
-#endif
-
 void CEventAPI::OnFrame()
 {
     ZoneScoped;
 
-#ifdef DEBUG
-    msRead();
-#endif
     CS.Enter();
     if (Events_Deferred.empty())
     {

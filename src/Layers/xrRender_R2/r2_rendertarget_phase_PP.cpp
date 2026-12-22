@@ -7,12 +7,10 @@ void CRenderTarget::u_calc_tc_noise(Fvector2& p0, Fvector2& p1)
     R_constant* C = RCache.get_c(c_snoise)._get(); // get texture
     VERIFY2(C, "s_noise texture in noise shader should be set");
     VERIFY(RC_dest_sampler == C->destination);
-#if defined(USE_DX11)
-    VERIFY(RC_dx11texture == C->type);
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
     VERIFY(RC_sampler == C->type);
 #else
-#   error Select correct check for your graphics API
+#error Select correct check for your graphics API
 #endif
 
     CTexture* T = RCache.get_ActiveTexture(u32(C->samp.index));
@@ -143,9 +141,10 @@ void CRenderTarget::phase_pp()
     u32 p_gray = subst_alpha(param_color_gray, gblend);
     Fvector p_brightness = param_color_add;
     // Msg				("param_gray:%f(%d),param_noise:%f(%d)",param_gray,gblend,param_noise,nblend);
-    // Msg				("base: %d,%d,%d",	color_get_R(p_color),		color_get_G(p_color),		color_get_B(p_color));
-    // Msg				("gray: %d,%d,%d",	color_get_R(p_gray),		color_get_G(p_gray),		color_get_B(p_gray));
-    // Msg				("add:  %d,%d,%d",	color_get_R(p_brightness),	color_get_G(p_brightness),	color_get_B(p_brightness));
+    // Msg				("base: %d,%d,%d",	color_get_R(p_color),		color_get_G(p_color),
+    // color_get_B(p_color)); Msg				("gray: %d,%d,%d",	color_get_R(p_gray),		color_get_G(p_gray),
+    // color_get_B(p_gray)); Msg				("add:  %d,%d,%d",	color_get_R(p_brightness),
+    // color_get_G(p_brightness),	color_get_B(p_brightness));
 
     // Draw full-screen quad textured with our scene image
     u32 Offset;
@@ -159,16 +158,7 @@ void CRenderTarget::phase_pp()
     // Fill vertex buffer
     float du = ps_r1_pps_u, dv = ps_r1_pps_v;
     TL_2c3uv* pv = (TL_2c3uv*)RImplementation.Vertex.Lock(4, g_postprocess.stride(), Offset);
-#if defined(USE_DX11)
-    pv->set(du + 0, dv + float(_h), p_color, p_gray, r0.x, r1.y, l0.x, l1.y, n0.x, n1.y);
-    pv++;
-    pv->set(du + 0, dv + 0, p_color, p_gray, r0.x, r0.y, l0.x, l0.y, n0.x, n0.y);
-    pv++;
-    pv->set(du + float(_w), dv + float(_h), p_color, p_gray, r1.x, r1.y, l1.x, l1.y, n1.x, n1.y);
-    pv++;
-    pv->set(du + float(_w), dv + 0, p_color, p_gray, r1.x, r0.y, l1.x, l0.y, n1.x, n0.y);
-    pv++;
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
     pv->set(du + 0, dv + 0, p_color, p_gray, r0.x, r0.y, l0.x, l0.y, n0.x, n0.y);
     pv++;
     pv->set(du + 0, dv + float(_h), p_color, p_gray, r0.x, r1.y, l0.x, l1.y, n0.x, n1.y);
@@ -178,7 +168,7 @@ void CRenderTarget::phase_pp()
     pv->set(du + float(_w), dv + float(_h), p_color, p_gray, r1.x, r1.y, l1.x, l1.y, n1.x, n1.y);
     pv++;
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
     RImplementation.Vertex.Unlock(4, g_postprocess.stride());
 

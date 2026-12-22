@@ -3,19 +3,23 @@
 
 #include "LocatorAPI_defs.h"
 
-#if defined(XR_PLATFORM_WINDOWS)
-#include <io.h>
-#include <direct.h>
-#include <sys/stat.h>
-#endif
 #include <fcntl.h>
 
 //////////////////////////////////////////////////////////////////////
 // FS_File
 //////////////////////////////////////////////////////////////////////
-FS_File::FS_File(const xr_string& nm, long sz, time_t modif, unsigned attr) { set(nm, sz, modif, attr); }
-FS_File::FS_File(const xr_string& nm) { set(nm, 0, 0, 0); }
-FS_File::FS_File(const _FINDDATA_T& f) { set(f.name, f.size, f.time_write, (f.attrib & _A_SUBDIR) ? flSubDir : 0); }
+FS_File::FS_File(const xr_string& nm, long sz, time_t modif, unsigned attr)
+{
+    set(nm, sz, modif, attr);
+}
+FS_File::FS_File(const xr_string& nm)
+{
+    set(nm, 0, 0, 0);
+}
+FS_File::FS_File(const _FINDDATA_T& f)
+{
+    set(f.name, f.size, f.time_write, (f.attrib & _A_SUBDIR) ? flSubDir : 0);
+}
 FS_File::FS_File(const xr_string& nm, const _FINDDATA_T& f)
 {
     set(nm, f.size, f.time_write, (f.attrib & _A_SUBDIR) ? flSubDir : 0);
@@ -104,7 +108,6 @@ pcstr FS_Path::_update(string_path& dest, pcstr src) const
     string_path temp;
     xr_strcpy(temp, sizeof(temp), src);
 
-#if !defined(XR_PLATFORM_WINDOWS) // XXX: replace with runtime check for case-sensitivity
     string_path fullPath;
     strconcat(fullPath, m_Path, temp);
     if (FS.exist(fullPath, FSType::External) || FS.exist(fullPath, FSType::Virtual))
@@ -112,7 +115,6 @@ pcstr FS_Path::_update(string_path& dest, pcstr src) const
         xr_strcpy(dest, fullPath);
         return dest;
     }
-#endif
 
     xr_strlwr(temp);
     strconcat(sizeof(dest), dest, m_Path, temp);

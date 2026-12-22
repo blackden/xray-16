@@ -71,11 +71,6 @@ private:
     xr_vector<SGeometry*> v_geoms;
     xr_vector<R_constant_table*> v_constant_tables;
 
-#if defined(USE_DX11)
-    xr_vector<dx11ConstantBuffer*> v_constant_buffer[R__NUM_CONTEXTS];
-    xr_vector<SInputSignature*> v_input_signature;
-#endif
-
     // lists
     xr_vector<STextureList*> lst_textures;
     xr_vector<SMatrixList*> lst_matrices;
@@ -137,19 +132,11 @@ public:
     R_constant_table* _CreateConstantTable(R_constant_table& C);
     void _DeleteConstantTable(const R_constant_table* C);
 
-#if defined(USE_DX11)
-    dx11ConstantBuffer* _CreateConstantBuffer(u32 context_id, ID3DShaderReflectionConstantBuffer* pTable);
-    void _DeleteConstantBuffer(u32 context_id, const dx11ConstantBuffer* pBuffer);
-
-    SInputSignature* _CreateInputSignature(ID3DBlob* pBlob);
-    void _DeleteInputSignature(const SInputSignature* pSignature);
-#endif
-
     CRT* _CreateRT(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount = 1, u32 slices_num = 1, Flags32 flags = {});
     void _DeleteRT(const CRT* RT);
 
-//	DX10 cut CRTC*							_CreateRTC			(LPCSTR Name, u32 size,	D3DFORMAT f);
-//	DX10 cut void							_DeleteRTC			(const CRTC*	RT	);
+    //	DX10 cut CRTC*							_CreateRTC			(LPCSTR Name, u32 size,	D3DFORMAT f);
+    //	DX10 cut void							_DeleteRTC			(const CRTC*	RT	);
 
 #if defined(USE_OGL)
     SPP* _CreatePP(pcstr vs, pcstr ps, pcstr gs, pcstr hs, pcstr ds);
@@ -197,9 +184,10 @@ public:
     ShaderElement* _CreateElement(ShaderElement&& L);
     void _DeleteElement(const ShaderElement* L);
 
-    Shader* _cpp_Create(LPCSTR s_shader, LPCSTR s_textures = nullptr, LPCSTR s_constants = nullptr, LPCSTR s_matrices = nullptr);
-    Shader* _cpp_Create(
-        IBlender* B, LPCSTR s_shader = nullptr, LPCSTR s_textures = nullptr, LPCSTR s_constants = nullptr, LPCSTR s_matrices = nullptr);
+    Shader* _cpp_Create(LPCSTR s_shader, LPCSTR s_textures = nullptr, LPCSTR s_constants = nullptr,
+                        LPCSTR s_matrices = nullptr);
+    Shader* _cpp_Create(IBlender* B, LPCSTR s_shader = nullptr, LPCSTR s_textures = nullptr,
+                        LPCSTR s_constants = nullptr, LPCSTR s_matrices = nullptr);
     Shader* _lua_Create(LPCSTR s_shader, LPCSTR s_textures);
     BOOL _lua_HasShader(LPCSTR s_shader);
 
@@ -224,14 +212,12 @@ public:
     void CompatibilityCheck();
 
     // Creation/Destroying
-    Shader* Create(LPCSTR s_shader = nullptr, LPCSTR s_textures = nullptr, LPCSTR s_constants = nullptr, LPCSTR s_matrices = nullptr);
-    Shader* Create(
-        IBlender* B, LPCSTR s_shader = nullptr, LPCSTR s_textures = nullptr, LPCSTR s_constants = nullptr, LPCSTR s_matrices = nullptr);
+    Shader* Create(LPCSTR s_shader = nullptr, LPCSTR s_textures = nullptr, LPCSTR s_constants = nullptr,
+                   LPCSTR s_matrices = nullptr);
+    Shader* Create(IBlender* B, LPCSTR s_shader = nullptr, LPCSTR s_textures = nullptr, LPCSTR s_constants = nullptr,
+                   LPCSTR s_matrices = nullptr);
     void Delete(const Shader* S);
-    void RegisterConstantSetup(LPCSTR name, R_constant_setup* s)
-    {
-        v_constant_setup.emplace_back(shared_str(name), s);
-    }
+    void RegisterConstantSetup(LPCSTR name, R_constant_setup* s) { v_constant_setup.emplace_back(shared_str(name), s); }
 
     SGeometry* CreateGeom(const VertexElement* decl, VertexBufferHandle vb, IndexBufferHandle ib);
     SGeometry* CreateGeom(u32 FVF, VertexBufferHandle vb, IndexBufferHandle ib);
@@ -246,17 +232,13 @@ public:
     void Dump(bool bBrief);
 
 private:
-    template <typename T>
-    T& GetShaderMap();
+    template <typename T> T& GetShaderMap();
 
-    template <typename T>
-    T* CreateShader(cpcstr name, pcstr filename = nullptr, u32 flags = 0);
+    template <typename T> T* CreateShader(cpcstr name, pcstr filename = nullptr, u32 flags = 0);
 
-    template <typename T>
-    bool DestroyShader(const T* sh);
+    template <typename T> bool DestroyShader(const T* sh);
 
-    template <typename T>
-    bool reclaim(xr_vector<T*>& vec, const T* ptr)
+    template <typename T> bool reclaim(xr_vector<T*>& vec, const T* ptr)
     {
         auto it = vec.begin();
         const auto end = vec.cend();

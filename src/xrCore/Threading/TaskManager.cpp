@@ -27,14 +27,10 @@
 
 #include <random>
 
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K)
+#if defined(XR_ARCHITECTURE_X64)
 #include <immintrin.h>
-#elif defined(XR_ARCHITECTURE_ARM) || defined(XR_ARCHITECTURE_ARM64)
+#elif defined(XR_ARCHITECTURE_ARM64)
 #include "sse2neon/sse2neon.h"
-#elif defined(XR_ARCHITECTURE_RISCV)
-#include "sse2rvv/sse2rvv.h"
-#elif defined(XR_ARCHITECTURE_PPC64)
-#include <xmmintrin.h>
 #else
 #error Add your platform here
 #endif
@@ -51,18 +47,13 @@ class TaskStorageSize
         static constexpr size_t value = 2 * PowerOfTwo<E - 1>::value;
     };
 
-    template <typename Dummy>
-    struct PowerOfTwo<0, Dummy>
+    template <typename Dummy> struct PowerOfTwo<0, Dummy>
     {
         static constexpr size_t value = 1;
     };
 
 public:
-    template <size_t Power>
-    static constexpr size_t Get()
-    {
-        return PowerOfTwo<Power>::value;
-    }
+    template <size_t Power> static constexpr size_t Get() { return PowerOfTwo<Power>::value; }
 };
 
 static constexpr size_t TASK_STORAGE_SIZE = TaskStorageSize::Get<12>(); // 4096 tasks
@@ -71,7 +62,7 @@ static constexpr size_t TASK_STORAGE_MASK = TASK_STORAGE_SIZE - 1;
 class TaskAllocator
 {
     size_t m_allocated{};
-    Task   m_storage[TASK_STORAGE_SIZE];
+    Task m_storage[TASK_STORAGE_SIZE];
 
 public:
     Task* allocate() noexcept
@@ -86,9 +77,9 @@ public:
 // Multi consumer
 class TaskQueue
 {
-    std::atomic_size_t  m_head_pos{};
-    std::atomic_size_t  m_tail_pos{};
-    Task*               m_storage[TASK_STORAGE_SIZE]{};
+    std::atomic_size_t m_head_pos{};
+    std::atomic_size_t m_tail_pos{};
+    Task* m_storage[TASK_STORAGE_SIZE]{};
 
 public:
     void push(Task* task) noexcept
@@ -114,20 +105,11 @@ public:
         return nullptr;
     }
 
-    Task* steal() noexcept
-    {
-        return pop();
-    }
+    Task* steal() noexcept { return pop(); }
 
-    size_t size() const noexcept
-    {
-        return m_head_pos - m_tail_pos;
-    }
+    size_t size() const noexcept { return m_head_pos - m_tail_pos; }
 
-    bool empty() const noexcept
-    {
-        return size() == 0;
-    }
+    bool empty() const noexcept { return size() == 0; }
 };
 
 struct TaskWorkerStats
@@ -140,8 +122,8 @@ struct TaskWorkerStats
 class TaskWorker : public TaskQueue, public TaskWorkerStats
 {
 public:
-    fast_lc16        random{ this };
-    size_t           id    { size_t(-1) };
+    fast_lc16 random{this};
+    size_t id{size_t(-1)};
 } static thread_local s_tl_worker;
 
 TaskManager::TaskManager()
@@ -197,10 +179,10 @@ TaskManager::~TaskManager()
 void TaskManager::RegisterThisThreadAsWorker()
 {
     ZoneScoped;
-    std::lock_guard guard{ workersLock };
+    std::lock_guard guard{workersLock};
 
     R_ASSERT2(workers.size() < std::thread::hardware_concurrency(),
-        "You must change OTHER_THREADS_COUNT if you want to register more custom threads.");
+              "You must change OTHER_THREADS_COUNT if you want to register more custom threads.");
 
     s_tl_worker.id = workers.size();
     workers.emplace_back(&s_tl_worker);
@@ -209,7 +191,7 @@ void TaskManager::RegisterThisThreadAsWorker()
 void TaskManager::UnregisterThisThreadAsWorker()
 {
     ZoneScoped;
-    std::lock_guard guard{ workersLock };
+    std::lock_guard guard{workersLock};
 
     shouldPause.store(true, std::memory_order_release);
     while (activeWorkersCount.load(std::memory_order_relaxed))
@@ -269,7 +251,7 @@ void TaskManager::TaskWorkerStart()
 
 Task* TaskManager::TryToSteal() const
 {
-    std::uniform_int_distribution<u16> dist{ 0, static_cast<u16>(workers.size() - 1) };
+    std::uniform_int_distribution<u16> dist{0, static_cast<u16>(workers.size() - 1)};
 
     int steal_attempts = 5;
     while (steal_attempts > 0)
@@ -354,7 +336,7 @@ size_t TaskManager::GetCurrentWorkerID() noexcept
 
 void TaskManager::GetStats(size_t& allocated, size_t& pushed, size_t& finished)
 {
-    std::lock_guard guard{ workersLock };
+    std::lock_guard guard{workersLock};
     for (const TaskWorker* worker : workers)
     {
         allocated += worker->allocatedTasks;

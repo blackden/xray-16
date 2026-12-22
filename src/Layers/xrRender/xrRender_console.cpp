@@ -12,99 +12,48 @@
 #include "r__pixel_calculator.h"
 #endif
 
-#if defined(USE_DX11)
-#include "Layers/xrRenderDX11/StateManager/dx11SamplerStateCache.h"
-#endif
-
-#if (RENDER == R_R3) || (RENDER == R_R4)
-#   ifndef MASTER_GOLD
-#   include "Layers/xrRenderDX11/3DFluid/dx113DFluidManager.h"
-#   endif // MASTER_GOLD
-#endif // (RENDER == R_R3) || (RENDER == R_R4)
-
-
 namespace xray::render::RENDER_NAMESPACE
 {
 u32 ps_Preset = 2;
-const xr_token qpreset_token[] =
-{
-    { "Minimum", 0 },
-    { "Low", 1 },
-    { "Default", 2 },
-    { "High", 3 },
-    { "Extreme", 4 },
-    { nullptr, 0 }
-};
+const xr_token qpreset_token[] = {{"Minimum", 0}, {"Low", 1},     {"Default", 2},
+                                  {"High", 3},    {"Extreme", 4}, {nullptr, 0}};
 
 u32 ps_r2_smapsize = 2048;
-const xr_token qsmapsize_token[] =
-{
+const xr_token qsmapsize_token[] = {
 #if !defined(MASTER_GOLD) || RENDER == R_R1
-    { "256", 256 }, // Too bad for R2+
-    { "512", 512 }, // But works
+    {"256", 256}, // Too bad for R2+
+    {"512", 512}, // But works
 #endif
-    { "1024", 1024 },
-    { "1032", 1032 },
-    { "1536", 1536 },
-    { "2048", 2048 },
-    { "2560", 2560 },
-    { "3072", 3072 },
-    { "3584", 3584 },
-    { "4096", 4096 }, // XXX: runtime check for maximum smap-size on OpenGL
-    { "5120", 5120 },
-    { "6144", 6144 },
-    { "7168", 7168 },
-    { "8192", 8192 },
-    { "9216", 9216 },
-    { "10240", 10240 },
-    { "11264", 11264 },
-    { "12288", 12288 },
-    { "13312", 13312 },
-    { "14336", 14336 },
-    { "15360", 15360 },
-    { "16384", 16384 },
-    { nullptr, 0 }
-};
+    {"1024", 1024},   {"1032", 1032},   {"1536", 1536},   {"2048", 2048},   {"2560", 2560},
+    {"3072", 3072},   {"3584", 3584},   {"4096", 4096}, // XXX: runtime check for maximum smap-size on OpenGL
+    {"5120", 5120},   {"6144", 6144},   {"7168", 7168},   {"8192", 8192},   {"9216", 9216},
+    {"10240", 10240}, {"11264", 11264}, {"12288", 12288}, {"13312", 13312}, {"14336", 14336},
+    {"15360", 15360}, {"16384", 16384}, {nullptr, 0}};
 
 u32 ps_r_ssao_mode = ssao_mode_default;
-const xr_token qssao_mode_token[] =
-{
-    { "disabled", ssao_mode_off },
-    { "default",  ssao_mode_default },
-    { "hdao",     ssao_mode_hdao },
-    { "hbao",     ssao_mode_hbao },
-    { nullptr,    0 }
-};
+const xr_token qssao_mode_token[] = {{"disabled", ssao_mode_off},
+                                     {"default", ssao_mode_default},
+                                     {"hdao", ssao_mode_hdao},
+                                     {"hbao", ssao_mode_hbao},
+                                     {nullptr, 0}};
 
 u32 ps_r_sun_shafts = 2;
-const xr_token qsun_shafts_token[] = {{"st_opt_off", 0}, {"st_opt_low", 1}, {"st_opt_medium", 2}, {"st_opt_high", 3}, {nullptr, 0}};
+const xr_token qsun_shafts_token[] = {
+    {"st_opt_off", 0}, {"st_opt_low", 1}, {"st_opt_medium", 2}, {"st_opt_high", 3}, {nullptr, 0}};
 
 u32 ps_r_ssao = 3;
-const xr_token qssao_token[] = {{"st_opt_off", 0}, {"st_opt_low", 1}, {"st_opt_medium", 2}, {"st_opt_high", 3},
-    {"st_opt_ultra", 4},
-{nullptr, 0}};
+const xr_token qssao_token[] = {{"st_opt_off", 0},  {"st_opt_low", 1},   {"st_opt_medium", 2},
+                                {"st_opt_high", 3}, {"st_opt_ultra", 4}, {nullptr, 0}};
 
 u32 ps_r_sun_quality = 1; // = 0;
-const xr_token qsun_quality_token[] = {{"st_opt_low", 0}, {"st_opt_medium", 1}, {"st_opt_high", 2},
-#if defined(USE_DX11) // TODO: OGL: fix ultra and extreme settings
-    {"st_opt_ultra", 3}, {"st_opt_extreme", 4},
-#endif // USE_DX11
-    {nullptr, 0}};
+const xr_token qsun_quality_token[] = {{"st_opt_low", 0}, {"st_opt_medium", 1}, {"st_opt_high", 2}, {nullptr, 0}};
 
 u32 ps_r_water_reflection = 3;
-const xr_token qwater_reflection_quality_token[] =
-{
-    { "st_opt_off", 0 },
-    { "st_opt_low", 1 },
-    { "st_opt_medium", 2 },
-    { "st_opt_high", 3 },
-    { "st_opt_ultra", 4 },
-    { nullptr, -1 }
-};
+const xr_token qwater_reflection_quality_token[] = {{"st_opt_off", 0},  {"st_opt_low", 1},   {"st_opt_medium", 2},
+                                                    {"st_opt_high", 3}, {"st_opt_ultra", 4}, {nullptr, -1}};
 
 u32 ps_r3_msaa = 0; // = 0;
-const xr_token qmsaa_token[] = {{"st_opt_off", 0}, {"2x", 1}, {"4x", 2}, {"8x", 3},
-    {nullptr, 0}};
+const xr_token qmsaa_token[] = {{"st_opt_off", 0}, {"2x", 1}, {"4x", 2}, {"8x", 3}, {nullptr, 0}};
 
 u32 ps_r3_msaa_atest = 0; // = 0;
 const xr_token qmsaa__atest_token[] = {
@@ -121,9 +70,9 @@ const xr_token qminmax_sm_token[] = {{"off", 0}, {"on", 1}, {"auto", 2}, {"autod
 extern int psSkeletonUpdate;
 extern float r__dtex_range;
 
-Flags32 ps_r__common_flags = { RFLAG_ACTOR_SHADOW }; // All renders
+Flags32 ps_r__common_flags = {RFLAG_ACTOR_SHADOW}; // All renders
 
-//int ps_r__Supersample = 1;
+// int ps_r__Supersample = 1;
 int ps_r__LightSleepFrames = 10;
 
 float ps_r__Detail_l_ambient = 0.9f;
@@ -141,8 +90,8 @@ float ps_r__WallmarkSHIFT_V = 0.0001f;
 float ps_r__GLOD_ssa_start = 256.f;
 float ps_r__GLOD_ssa_end = 64.f;
 float ps_r__LOD = 0.75f;
-//float ps_r__LOD_Power = 1.5f;
-float ps_r__ssaDISCARD = 3.5f; // RO
+// float ps_r__LOD_Power = 1.5f;
+float ps_r__ssaDISCARD = 3.5f;  // RO
 float ps_r__ssaDONTSORT = 32.f; // RO
 float ps_r__ssaHZBvsTEX = 96.f; // RO
 
@@ -162,9 +111,9 @@ float ps_r1_pps_v = 0.f;
 int ps_r1_force_geomx = 0;
 
 // R1-specific
-int ps_r1_GlowsPerFrame = 16; // r1-only
+int ps_r1_GlowsPerFrame = 16;     // r1-only
 float ps_r1_fog_luminance = 1.1f; // r1-only
-int ps_r1_SoftwareSkinning = 0; // r1-only
+int ps_r1_SoftwareSkinning = 0;   // r1-only
 
 // R2
 bool ps_r2_sun_static = false;
@@ -175,13 +124,15 @@ float ps_r2_ssaLOD_B = 48.f;
 
 // R2-specific
 Flags32 ps_r2_ls_flags = {R2FLAG_SUN
-    //| R2FLAG_SUN_IGNORE_PORTALS
-    | R2FLAG_EXP_DONT_TEST_UNSHADOWED | R2FLAG_USE_NVSTENCIL | R2FLAG_EXP_SPLIT_SCENE | R2FLAG_EXP_MT_CALC |
-    R3FLAG_DYN_WET_SURF | R3FLAG_VOLUMETRIC_SMOKE
-    //| R3FLAG_MSAA
-    //| R3FLAG_MSAA_OPT
-    | R3FLAG_GBUFFER_OPT | R2FLAG_DETAIL_BUMP | R2FLAG_DOF | R2FLAG_SOFT_PARTICLES | R2FLAG_SOFT_WATER |
-    R2FLAG_STEEP_PARALLAX | R2FLAG_SUN_FOCUS | R2FLAG_SUN_TSM | R2FLAG_TONEMAP | R2FLAG_VOLUMETRIC_LIGHTS}; // r2-only
+                          //| R2FLAG_SUN_IGNORE_PORTALS
+                          | R2FLAG_EXP_DONT_TEST_UNSHADOWED | R2FLAG_USE_NVSTENCIL | R2FLAG_EXP_SPLIT_SCENE |
+                          R2FLAG_EXP_MT_CALC | R3FLAG_DYN_WET_SURF |
+                          R3FLAG_VOLUMETRIC_SMOKE
+                          //| R3FLAG_MSAA
+                          //| R3FLAG_MSAA_OPT
+                          | R3FLAG_GBUFFER_OPT | R2FLAG_DETAIL_BUMP | R2FLAG_DOF | R2FLAG_SOFT_PARTICLES |
+                          R2FLAG_SOFT_WATER | R2FLAG_STEEP_PARALLAX | R2FLAG_SUN_FOCUS | R2FLAG_SUN_TSM |
+                          R2FLAG_TONEMAP | R2FLAG_VOLUMETRIC_LIGHTS}; // r2-only
 
 Flags32 ps_r2_ls_flags_ext = {
     /*R2FLAGEXT_SSAO_OPT_DATA |*/ R2FLAGEXT_SSAO_HALF_DATA | R2FLAGEXT_ENABLE_TESSELLATION | R3FLAGEXT_SSR_HALF_DEPTH |
@@ -189,43 +140,43 @@ Flags32 ps_r2_ls_flags_ext = {
 
 float ps_r2_df_parallax_h = 0.02f;
 float ps_r2_df_parallax_range = 75.f;
-float ps_r2_tonemap_middlegray = 1.f; // r2-only
-float ps_r2_tonemap_adaptation = 1.f; // r2-only
-float ps_r2_tonemap_low_lum = 0.0001f; // r2-only
-float ps_r2_tonemap_amount = 0.7f; // r2-only
-float ps_r2_ls_bloom_kernel_g = 3.f; // r2-only
-float ps_r2_ls_bloom_kernel_b = .7f; // r2-only
-float ps_r2_ls_bloom_speed = 100.f; // r2-only
-float ps_r2_ls_bloom_kernel_scale = .7f; // r2-only // gauss
-float ps_r2_ls_dsm_kernel = .7f; // r2-only
-float ps_r2_ls_psm_kernel = .7f; // r2-only
-float ps_r2_ls_ssm_kernel = .7f; // r2-only
-float ps_r2_ls_bloom_threshold = .00001f; // r2-only
-Fvector ps_r2_aa_barier = {.8f, .1f, 0}; // r2-only
+float ps_r2_tonemap_middlegray = 1.f;      // r2-only
+float ps_r2_tonemap_adaptation = 1.f;      // r2-only
+float ps_r2_tonemap_low_lum = 0.0001f;     // r2-only
+float ps_r2_tonemap_amount = 0.7f;         // r2-only
+float ps_r2_ls_bloom_kernel_g = 3.f;       // r2-only
+float ps_r2_ls_bloom_kernel_b = .7f;       // r2-only
+float ps_r2_ls_bloom_speed = 100.f;        // r2-only
+float ps_r2_ls_bloom_kernel_scale = .7f;   // r2-only // gauss
+float ps_r2_ls_dsm_kernel = .7f;           // r2-only
+float ps_r2_ls_psm_kernel = .7f;           // r2-only
+float ps_r2_ls_ssm_kernel = .7f;           // r2-only
+float ps_r2_ls_bloom_threshold = .00001f;  // r2-only
+Fvector ps_r2_aa_barier = {.8f, .1f, 0};   // r2-only
 Fvector ps_r2_aa_weight = {.25f, .25f, 0}; // r2-only
-float ps_r2_aa_kernel = .5f; // r2-only
-float ps_r2_mblur = .0f; // .5f
-int ps_r2_GI_depth = 1; // 1..5
-int ps_r2_GI_photons = 16; // 8..64
-float ps_r2_GI_clip = EPS_L; // EPS
-float ps_r2_GI_refl = .9f; // .9f
-float ps_r2_ls_depth_scale = 1.00001f; // 1.00001f
-float ps_r2_ls_depth_bias = -0.0003f; // -0.0001f
-float ps_r2_ls_squality = 1.0f; // 1.00f
-float ps_r2_sun_tsm_projection = 0.3f; // 0.18f
+float ps_r2_aa_kernel = .5f;               // r2-only
+float ps_r2_mblur = .0f;                   // .5f
+int ps_r2_GI_depth = 1;                    // 1..5
+int ps_r2_GI_photons = 16;                 // 8..64
+float ps_r2_GI_clip = EPS_L;               // EPS
+float ps_r2_GI_refl = .9f;                 // .9f
+float ps_r2_ls_depth_scale = 1.00001f;     // 1.00001f
+float ps_r2_ls_depth_bias = -0.0003f;      // -0.0001f
+float ps_r2_ls_squality = 1.0f;            // 1.00f
+float ps_r2_sun_tsm_projection = 0.3f;     // 0.18f
 float ps_r2_sun_tsm_bias = -0.2f;
-float ps_r2_sun_near = 20.f; // 12.0f
-float ps_r2_sun_near_border = 0.75f; // 1.0f
-float ps_r2_sun_far = 100.f; // 180.f
+float ps_r2_sun_near = 20.f;                // 12.0f
+float ps_r2_sun_near_border = 0.75f;        // 1.0f
+float ps_r2_sun_far = 100.f;                // 180.f
 float ps_r2_sun_depth_far_scale = 1.00000f; // 1.00001f
 float ps_r2_sun_depth_far_bias = -0.00002f; // -0.0000f
 float ps_r2_sun_depth_near_scale = 1.0000f; // 1.00001f
 float ps_r2_sun_depth_near_bias = 0.00001f; // -0.00005f
-float ps_r2_sun_lumscale = 1.0f; // 1.0f
-float ps_r2_sun_lumscale_hemi = 1.0f; // 1.0f
+float ps_r2_sun_lumscale = 1.0f;            // 1.0f
+float ps_r2_sun_lumscale_hemi = 1.0f;       // 1.0f
 float ps_r2_sun_lumscale_amb = 1.0f;
 float ps_r2_gmaterial = 2.2f; //
-float ps_r2_zfill = 0.25f; // .1f
+float ps_r2_zfill = 0.25f;    // .1f
 
 float ps_r2_dhemi_sky_scale = 0.08f; // 1.5f
 float ps_r2_dhemi_light_scale = 0.2f;
@@ -234,12 +185,12 @@ int ps_r2_dhemi_count = 5; // 5
 int ps_r2_wait_sleep = 0;
 int ps_r2_wait_timeout = 500;
 
-float ps_r2_lt_smooth = 1.f; // 1.f
+float ps_r2_lt_smooth = 1.f;    // 1.f
 float ps_r2_slight_fade = 0.5f; // 1.f
 
 //  x - min (0), y - focus (1.4), z - max (100)
 Fvector3 ps_r2_dof = Fvector3().set(-1.25f, 1.4f, 600.f);
-float ps_r2_dof_sky = 30; //    distance to sky
+float ps_r2_dof_sky = 30;           //    distance to sky
 float ps_r2_dof_kernel_size = 5.0f; //  7.0f
 
 float ps_r3_dyn_wet_surf_near = 5.f; // 10.0f
@@ -250,15 +201,15 @@ u32 ps_steep_parallax = 0;
 int ps_r__detail_radius = 49;
 
 u32 dm_size = 24;
-u32 dm_cache1_line = 12; //dm_size*2/dm_cache1_count
-u32 dm_cache_line = 49; //dm_size+1+dm_size
-u32 dm_cache_size = 2401; //dm_cache_line*dm_cache_line
-float dm_fade = 47.5; //float(2*dm_size)-.5f;
+u32 dm_cache1_line = 12;  // dm_size*2/dm_cache1_count
+u32 dm_cache_line = 49;   // dm_size+1+dm_size
+u32 dm_cache_size = 2401; // dm_cache_line*dm_cache_line
+float dm_fade = 47.5;     // float(2*dm_size)-.5f;
 u32 dm_current_size = 24;
-u32 dm_current_cache1_line = 12; //dm_current_size*2/dm_cache1_count
-u32 dm_current_cache_line = 49; //dm_current_size+1+dm_current_size
-u32 dm_current_cache_size = 2401; //dm_current_cache_line*dm_current_cache_line
-float dm_current_fade = 47.5; //float(2*dm_current_size)-.5f;
+u32 dm_current_cache1_line = 12;  // dm_current_size*2/dm_cache1_count
+u32 dm_current_cache_line = 49;   // dm_current_size+1+dm_current_size
+u32 dm_current_cache_size = 2401; // dm_current_cache_line*dm_current_cache_line
+float dm_current_fade = 47.5;     // float(2*dm_current_size)-.5f;
 
 float ps_current_detail_density = 0.6f;
 float ps_current_detail_height = 1.f;
@@ -266,15 +217,15 @@ float ps_current_detail_height = 1.f;
 int ps_r2_mt_calculate = 1;
 int ps_r2_mt_render = 1;
 
-xr_token ext_quality_token[] = {{"qt_off", 0}, {"qt_low", 1}, {"qt_medium", 2},
-    {"qt_high", 3}, {"qt_extreme", 4}, {nullptr, 0}};
+xr_token ext_quality_token[] = {{"qt_off", 0},  {"qt_low", 1},     {"qt_medium", 2},
+                                {"qt_high", 3}, {"qt_extreme", 4}, {nullptr, 0}};
 //-AVO
 
 //- Mad Max
 float ps_r2_gloss_factor = 4.0f;
 //- Mad Max
 
-//AVO: detail draw radius
+// AVO: detail draw radius
 class CCC_detail_radius : public CCC_Integer
 {
 public:
@@ -295,10 +246,7 @@ public:
         apply();
     }
 
-    void GetStatus(TStatus& S) override
-    {
-        CCC_Integer::GetStatus(S);
-    }
+    void GetStatus(TStatus& S) override { CCC_Integer::GetStatus(S); }
 };
 //-AVO
 
@@ -307,21 +255,15 @@ class CCC_tf_Aniso : public CCC_Integer
 public:
     void apply()
     {
-#if defined(USE_DX11)
-        if (nullptr == HW.pDevice)
-            return;
-#endif
         int val = *value;
         clamp(val, 1, 16);
-#if defined(USE_DX11)
-        SSManager.SetMaxAnisotropy(val);
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
         // OGL: don't set aniso here because it will be updated after vid restart
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
     }
-    CCC_tf_Aniso(LPCSTR N, int* v) : CCC_Integer(N, v, 1, 16){};
+    CCC_tf_Aniso(LPCSTR N, int* v) : CCC_Integer(N, v, 1, 16) {};
     virtual void Execute(LPCSTR args)
     {
         CCC_Integer::Execute(args);
@@ -336,15 +278,7 @@ public:
 class CCC_tf_MipBias : public CCC_Float
 {
 public:
-    void apply()
-    {
-#if defined(USE_DX11)
-        if (nullptr == HW.pDevice)
-            return;
-
-        SSManager.SetMipLODBias(*value);
-#endif
-    }
+    void apply() {}
 
     CCC_tf_MipBias(LPCSTR N, float* v) : CCC_Float(N, v, -3.f, +3.f) {}
     virtual void Execute(LPCSTR args)
@@ -390,7 +324,7 @@ public:
 class CCC_Screenshot : public IConsole_Command
 {
 public:
-    CCC_Screenshot(LPCSTR N) : IConsole_Command(N){};
+    CCC_Screenshot(LPCSTR N) : IConsole_Command(N) {};
     virtual void Execute(LPCSTR args)
     {
         if (GEnv.isDedicatedServer)
@@ -414,7 +348,7 @@ public:
 class CCC_SSAO_Mode : public CCC_Token
 {
 public:
-    CCC_SSAO_Mode(LPCSTR N, u32* V, const xr_token* T) : CCC_Token(N, V, T){};
+    CCC_SSAO_Mode(LPCSTR N, u32* V, const xr_token* T) : CCC_Token(N, V, T) {};
 
     virtual void Execute(LPCSTR args)
     {
@@ -471,7 +405,7 @@ public:
 class CCC_Preset : public CCC_Token
 {
 public:
-    CCC_Preset(LPCSTR N, u32* V, const xr_token* T) : CCC_Token(N, V, T){};
+    CCC_Preset(LPCSTR N, u32* V, const xr_token* T) : CCC_Token(N, V, T) {};
 
     virtual void Execute(LPCSTR args)
     {
@@ -481,11 +415,21 @@ public:
 
         switch (*value)
         {
-        case 0: xr_strcpy(_cfg, "rspec_minimum.ltx"); break;
-        case 1: xr_strcpy(_cfg, "rspec_low.ltx"); break;
-        case 2: xr_strcpy(_cfg, "rspec_default.ltx"); break;
-        case 3: xr_strcpy(_cfg, "rspec_high.ltx"); break;
-        case 4: xr_strcpy(_cfg, "rspec_extreme.ltx"); break;
+        case 0:
+            xr_strcpy(_cfg, "rspec_minimum.ltx");
+            break;
+        case 1:
+            xr_strcpy(_cfg, "rspec_low.ltx");
+            break;
+        case 2:
+            xr_strcpy(_cfg, "rspec_default.ltx");
+            break;
+        case 3:
+            xr_strcpy(_cfg, "rspec_high.ltx");
+            break;
+        case 4:
+            xr_strcpy(_cfg, "rspec_extreme.ltx");
+            break;
         }
         FS.update_path(_cfg, "$game_config$", _cfg);
         strconcat(sizeof(cmd), cmd, "cfg_load", " ", _cfg);
@@ -500,41 +444,6 @@ public:
     virtual void Execute(LPCSTR /*args*/)
     {
         // TODO: OGL: Implement memory usage statistics.
-#if defined(USE_DX11)
-        u32 m_base = 0;
-        u32 c_base = 0;
-        u32 m_lmaps = 0;
-        u32 c_lmaps = 0;
-
-        RImplementation.ResourcesGetMemoryUsage(m_base, c_base, m_lmaps, c_lmaps);
-
-        Msg("memory usage  mb \t \t video    \t managed      \t system \n");
-
-        const float MiB = 1024*1024; // XXX: use it as common enum value (like in X-Ray 2.0)
-        const u32* mem_usage = HW.stats_manager.memory_usage_summary[enum_stats_buffer_type_vertex];
-
-        float vb_video = mem_usage[D3DPOOL_DEFAULT] / MiB;
-        float vb_managed = mem_usage[D3DPOOL_MANAGED] / MiB;
-        float vb_system = mem_usage[D3DPOOL_SYSTEMMEM] / MiB;
-        Msg("vertex buffer      \t \t %f \t %f \t %f ", vb_video, vb_managed, vb_system);
-
-        float ib_video = mem_usage[D3DPOOL_DEFAULT] / MiB;
-        float ib_managed = mem_usage[D3DPOOL_MANAGED] / MiB;
-        float ib_system = mem_usage[D3DPOOL_SYSTEMMEM] / MiB;
-        Msg("index buffer      \t \t %f \t %f \t %f ", ib_video, ib_managed, ib_system);
-
-        float textures_video = (m_base+m_lmaps)/MiB;
-        Msg("textures          \t \t %f \t %f \t %f ", textures_video, 0.f, 0.f);
-
-        mem_usage = HW.stats_manager.memory_usage_summary[enum_stats_buffer_type_rtarget];
-        float rt_video = mem_usage[D3DPOOL_DEFAULT] / MiB;
-        float rt_managed = mem_usage[D3DPOOL_MANAGED] / MiB;
-        float rt_system = mem_usage[D3DPOOL_SYSTEMMEM] / MiB;
-        Msg("R-Targets         \t \t %f \t %f \t %f ", rt_video, rt_managed, rt_system);
-
-        Msg("\nTotal             \t \t %f \t %f \t %f ", vb_video + ib_video + textures_video + rt_video,
-            vb_managed + ib_managed + rt_managed, vb_system + ib_system + rt_system);
-#endif // !USE_OGL
     }
 };
 
@@ -555,10 +464,7 @@ class CCC_MotionsStat final : public IConsole_Command
 public:
     CCC_MotionsStat(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
 
-    void Execute(pcstr /*args*/) override
-    {
-        g_pMotionsContainer->dump();
-    }
+    void Execute(pcstr /*args*/) override { g_pMotionsContainer->dump(); }
 };
 
 class CCC_TexturesStat final : public IConsole_Command
@@ -566,10 +472,7 @@ class CCC_TexturesStat final : public IConsole_Command
 public:
     CCC_TexturesStat(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
 
-    void Execute(pcstr /*args*/) override
-    {
-        RImplementation.Resources->_DumpMemoryUsage();
-    }
+    void Execute(pcstr /*args*/) override { RImplementation.Resources->_DumpMemoryUsage(); }
 };
 
 #if RENDER != R_R1
@@ -708,14 +611,14 @@ public:
 
 //  Allow real-time fog config reload
 #if (RENDER == R_R3) || (RENDER == R_R4)
-#   ifndef MASTER_GOLD
+#ifndef MASTER_GOLD
 class CCC_Fog_Reload : public IConsole_Command
 {
 public:
     CCC_Fog_Reload(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
     virtual void Execute(LPCSTR /*args*/) { FluidManager.UpdateProfiles(); }
 };
-#   endif // MASTER_GOLD
+#endif // MASTER_GOLD
 #endif // (RENDER == R_R3) || (RENDER == R_R4)
 
 //-----------------------------------------------------------------------
@@ -753,9 +656,9 @@ void xrRender_initconsole()
     CMD4(CCC_Integer, "r__supersample", &ps_r__Supersample, 1, 8);
 
     CMD4(CCC_Float, "r__geometry_lod", &ps_r__LOD, 0.1f, 2.f);
-    //CMD4(CCC_Float, "r__geometry_lod_pow", &ps_r__LOD_Power, 0, 2);
+    // CMD4(CCC_Float, "r__geometry_lod_pow", &ps_r__LOD_Power, 0, 2);
 
-    CMD4(CCC_Float, "r__detail_density", &ps_current_detail_density/*&ps_r__Detail_density*/, 0.1f, 0.99f);
+    CMD4(CCC_Float, "r__detail_density", &ps_current_detail_density /*&ps_r__Detail_density*/, 0.1f, 0.99f);
     CMD4(CCC_detail_radius, "r__detail_radius", &ps_r__detail_radius, 49, 300);
     CMD4(CCC_Float, "r__detail_height", &ps_r__Detail_height, 1, 2);
 
@@ -825,7 +728,7 @@ void xrRender_initconsole()
 
     //- Mad Max
     CMD4(CCC_Float, "r2_gloss_factor", &ps_r2_gloss_factor, .0f, 10.f);
-//- Mad Max
+    //- Mad Max
 
 #ifdef DEBUG
     CMD3(CCC_Mask, "r2_use_nvdbt", &ps_r2_ls_flags, R2FLAG_USE_NVDBT);
@@ -835,15 +738,15 @@ void xrRender_initconsole()
     CMD3(CCC_Mask, "r2_sun", &ps_r2_ls_flags, R2FLAG_SUN);
     CMD3(CCC_Mask, "r2_sun_details", &ps_r2_ls_flags, R2FLAG_SUN_DETAILS);
     CMD3(CCC_Mask, "r2_sun_focus", &ps_r2_ls_flags, R2FLAG_SUN_FOCUS);
-    //CMD3(CCC_Mask, "r2_sun_static", &ps_r2_ls_flags, R2FLAG_SUN_STATIC);
-    //CMD3(CCC_Mask, "r2_exp_splitscene", &ps_r2_ls_flags, R2FLAG_EXP_SPLIT_SCENE);
-    //CMD3(CCC_Mask, "r2_exp_donttest_uns", &ps_r2_ls_flags, R2FLAG_EXP_DONT_TEST_UNSHADOWED);
+    // CMD3(CCC_Mask, "r2_sun_static", &ps_r2_ls_flags, R2FLAG_SUN_STATIC);
+    // CMD3(CCC_Mask, "r2_exp_splitscene", &ps_r2_ls_flags, R2FLAG_EXP_SPLIT_SCENE);
+    // CMD3(CCC_Mask, "r2_exp_donttest_uns", &ps_r2_ls_flags, R2FLAG_EXP_DONT_TEST_UNSHADOWED);
     CMD3(CCC_Mask, "r2_exp_donttest_shad", &ps_r2_ls_flags, R2FLAG_EXP_DONT_TEST_SHADOWED);
 
     CMD3(CCC_Mask, "r2_sun_tsm", &ps_r2_ls_flags, R2FLAG_SUN_TSM);
     CMD4(CCC_Float, "r2_sun_tsm_proj", &ps_r2_sun_tsm_projection, .001f, 0.8f);
     CMD4(CCC_Float, "r2_sun_tsm_bias", &ps_r2_sun_tsm_bias, -0.5, +0.5);
-    CMD4(CCC_Float, "r2_sun_near", &ps_r2_sun_near, 1.f, 150.f); //AVO: extended from 50.f to 150.f
+    CMD4(CCC_Float, "r2_sun_near", &ps_r2_sun_near, 1.f, 150.f); // AVO: extended from 50.f to 150.f
 #if RENDER != R_R1
     CMD4(CCC_Float, "r2_sun_far", &ps_r2_sun_far, 51.f, 180.f);
 #endif
@@ -911,27 +814,27 @@ void xrRender_initconsole()
     CMD4(CCC_Float, "r2_dof_sky", &ps_r2_dof_sky, -10000.f, 10000.f);
     CMD3(CCC_Mask, "r2_dof_enable", &ps_r2_ls_flags, R2FLAG_DOF);
 
-    //float ps_r2_dof_near = 0.f; // 0.f
-    //float ps_r2_dof_focus = 1.4f; // 1.4f
+    // float ps_r2_dof_near = 0.f; // 0.f
+    // float ps_r2_dof_focus = 1.4f; // 1.4f
 
     CMD3(CCC_Mask, "r2_volumetric_lights", &ps_r2_ls_flags, R2FLAG_VOLUMETRIC_LIGHTS);
-    //CMD3(CCC_Mask, "r2_sun_shafts", &ps_r2_ls_flags, R2FLAG_SUN_SHAFTS);
+    // CMD3(CCC_Mask, "r2_sun_shafts", &ps_r2_ls_flags, R2FLAG_SUN_SHAFTS);
     CMD3(CCC_Token, "r2_sun_shafts", &ps_r_sun_shafts, qsun_shafts_token);
     CMD3(CCC_SSAO_Mode, "r2_ssao_mode", &ps_r_ssao_mode, qssao_mode_token);
     CMD3(CCC_Token, "r2_ssao", &ps_r_ssao, qssao_token);
-    CMD3(CCC_Mask, "r2_ssao_blur", &ps_r2_ls_flags_ext, R2FLAGEXT_SSAO_BLUR); // Need restart
-    CMD3(CCC_Mask, "r2_ssao_opt_data", &ps_r2_ls_flags_ext, R2FLAGEXT_SSAO_OPT_DATA); // Need restart
-    CMD3(CCC_Mask, "r2_ssao_half_data", &ps_r2_ls_flags_ext, R2FLAGEXT_SSAO_HALF_DATA); // Need restart
-    CMD3(CCC_Mask, "r2_ssao_hbao", &ps_r2_ls_flags_ext, R2FLAGEXT_SSAO_HBAO); // Need restart
-    CMD3(CCC_Mask, "r2_ssao_hdao", &ps_r2_ls_flags_ext, R2FLAGEXT_SSAO_HDAO); // Need restart
+    CMD3(CCC_Mask, "r2_ssao_blur", &ps_r2_ls_flags_ext, R2FLAGEXT_SSAO_BLUR);                     // Need restart
+    CMD3(CCC_Mask, "r2_ssao_opt_data", &ps_r2_ls_flags_ext, R2FLAGEXT_SSAO_OPT_DATA);             // Need restart
+    CMD3(CCC_Mask, "r2_ssao_half_data", &ps_r2_ls_flags_ext, R2FLAGEXT_SSAO_HALF_DATA);           // Need restart
+    CMD3(CCC_Mask, "r2_ssao_hbao", &ps_r2_ls_flags_ext, R2FLAGEXT_SSAO_HBAO);                     // Need restart
+    CMD3(CCC_Mask, "r2_ssao_hdao", &ps_r2_ls_flags_ext, R2FLAGEXT_SSAO_HDAO);                     // Need restart
     CMD3(CCC_Mask, "r4_enable_tessellation", &ps_r2_ls_flags_ext, R2FLAGEXT_ENABLE_TESSELLATION); // Need restart
-    CMD3(CCC_Mask, "r4_wireframe", &ps_r2_ls_flags_ext, R2FLAGEXT_WIREFRAME); // Need restart
+    CMD3(CCC_Mask, "r4_wireframe", &ps_r2_ls_flags_ext, R2FLAGEXT_WIREFRAME);                     // Need restart
     CMD3(CCC_Mask, "r2_steep_parallax", &ps_r2_ls_flags, R2FLAG_STEEP_PARALLAX);
     CMD3(CCC_Mask, "r2_detail_bump", &ps_r2_ls_flags, R2FLAG_DETAIL_BUMP);
 
     CMD3(CCC_Token, "r2_sun_quality", &ps_r_sun_quality, qsun_quality_token);
 
-    //Igor: need restart
+    // Igor: need restart
     CMD3(CCC_Mask, "r2_soft_water", &ps_r2_ls_flags, R2FLAG_SOFT_WATER);
     CMD3(CCC_Mask, "r2_soft_particles", &ps_r2_ls_flags, R2FLAG_SOFT_PARTICLES);
 
@@ -939,21 +842,21 @@ void xrRender_initconsole()
     CMD3(CCC_Mask, "r3_water_refl_half_depth", &ps_r2_ls_flags_ext, R3FLAGEXT_SSR_HALF_DEPTH);
     CMD3(CCC_Mask, "r3_water_refl_jitter", &ps_r2_ls_flags_ext, R3FLAGEXT_SSR_JITTER);
 
-    //CMD3(CCC_Mask, "r3_msaa", &ps_r2_ls_flags, R3FLAG_MSAA);
+    // CMD3(CCC_Mask, "r3_msaa", &ps_r2_ls_flags, R3FLAG_MSAA);
     CMD3(CCC_Token, "r3_msaa", &ps_r3_msaa, qmsaa_token);
-    //CMD3(CCC_Mask, "r3_msaa_hybrid", &ps_r2_ls_flags, R3FLAG_MSAA_HYBRID);
-    //CMD3(CCC_Mask, "r3_msaa_opt", &ps_r2_ls_flags, R3FLAG_MSAA_OPT);
+    // CMD3(CCC_Mask, "r3_msaa_hybrid", &ps_r2_ls_flags, R3FLAG_MSAA_HYBRID);
+    // CMD3(CCC_Mask, "r3_msaa_opt", &ps_r2_ls_flags, R3FLAG_MSAA_OPT);
     CMD3(CCC_Mask, "r3_gbuffer_opt", &ps_r2_ls_flags, R3FLAG_GBUFFER_OPT);
     CMD3(CCC_Mask, "r3_use_dx10_1", &ps_r2_ls_flags, (u32)R3FLAG_USE_DX10_1);
-    //CMD3(CCC_Mask, "r3_msaa_alphatest", &ps_r2_ls_flags, (u32)R3FLAG_MSAA_ALPHATEST);
+    // CMD3(CCC_Mask, "r3_msaa_alphatest", &ps_r2_ls_flags, (u32)R3FLAG_MSAA_ALPHATEST);
     CMD3(CCC_Token, "r3_msaa_alphatest", &ps_r3_msaa_atest, qmsaa__atest_token);
     CMD3(CCC_Token, "r3_minmax_sm", &ps_r3_minmax_sm, qminmax_sm_token);
 
 //  Allow real-time fog config reload
 #if (RENDER == R_R3) || (RENDER == R_R4)
-#   ifndef MASTER_GOLD
+#ifndef MASTER_GOLD
     CMD1(CCC_Fog_Reload, "r3_fog_reload");
-#   endif
+#endif
 #endif // (RENDER == R_R3) || (RENDER == R_R4)
 
     CMD3(CCC_Mask, "r3_dynamic_wet_surfaces", &ps_r2_ls_flags, R3FLAG_DYN_WET_SURF);
@@ -964,11 +867,11 @@ void xrRender_initconsole()
     CMD3(CCC_Mask, "r3_volumetric_smoke", &ps_r2_ls_flags, R3FLAG_VOLUMETRIC_SMOKE);
     CMD1(CCC_memory_stats, "render_memory_stats");
 
-    //CMD3(CCC_Mask, "r2_sun_ignore_portals", &ps_r2_ls_flags, R2FLAG_SUN_IGNORE_PORTALS);
+    // CMD3(CCC_Mask, "r2_sun_ignore_portals", &ps_r2_ls_flags, R2FLAG_SUN_IGNORE_PORTALS);
 
-    CMD4(CCC_Integer, "r2_mt_calculate",    &ps_r2_mt_calculate, 0, 1);
+    CMD4(CCC_Integer, "r2_mt_calculate", &ps_r2_mt_calculate, 0, 1);
 #if RENDER == R_R4
-    CMD4(CCC_Integer, "r2_mt_render",       &ps_r2_mt_render,    0, 1);
+    CMD4(CCC_Integer, "r2_mt_render", &ps_r2_mt_render, 0, 1);
 #endif
 }
 } // namespace xray::render::RENDER_NAMESPACE

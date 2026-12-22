@@ -45,13 +45,13 @@ void CRenderTarget::accum_point(CBackend& cmd_list, light* L)
     cmd_list.set_CullMode(CULL_CW);
     if (!RImplementation.o.msaa)
     {
-        cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0x01, 0xff,
-            D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE);
+        cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0x01, 0xff, D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP,
+                             D3DSTENCILOP_REPLACE);
     }
     else
     {
-        cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0x01, 0x7f,
-            D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE);
+        cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0x01, 0x7f, D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP,
+                             D3DSTENCILOP_REPLACE);
     }
     draw_volume(cmd_list, L);
 
@@ -59,13 +59,13 @@ void CRenderTarget::accum_point(CBackend& cmd_list, light* L)
     cmd_list.set_CullMode(CULL_CCW);
     if (!RImplementation.o.msaa)
     {
-        cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, 0x01, 0xff, 0xff,
-            D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE);
+        cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, 0x01, 0xff, 0xff, D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP,
+                             D3DSTENCILOP_REPLACE);
     }
     else
     {
-        cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, 0x01, 0x7f, 0x7f,
-            D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE);
+        cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, 0x01, 0x7f, 0x7f, D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP,
+                             D3DSTENCILOP_REPLACE);
     }
     draw_volume(cmd_list, L);
 
@@ -117,7 +117,7 @@ void CRenderTarget::accum_point(CBackend& cmd_list, light* L)
         // Fetch4 : enable
         //		if (RImplementation.o.HW_smap_FETCH4)	{
         //. we hacked the shader to force smap on S0
-        //#			define FOURCC_GET4  MAKEFOURCC('G','E','T','4')
+        // #			define FOURCC_GET4  MAKEFOURCC('G','E','T','4')
         //			HW.pDevice->SetSamplerState	( 0, D3DSAMP_MIPMAPLODBIAS, FOURCC_GET4 );
         //		}
 
@@ -144,20 +144,10 @@ void CRenderTarget::accum_point(CBackend& cmd_list, light* L)
             }
             else // checked Holger
             {
-#if defined(USE_DX11)
-                for (u32 i = 0; i < RImplementation.o.msaa_samples; ++i)
-                {
-                    cmd_list.set_Element(shader_msaa[i]->E[_id]);
-                    cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID | 0x80, 0xff, 0x00);
-                    cmd_list.set_CullMode(D3DCULL_CW);
-                    draw_volume(cmd_list, L);
-                }
-                cmd_list.StateManager.SetSampleMask(0xffffffff);
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
                 VERIFY(!"Only optimized MSAA is supported in OpenGL");
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
             }
             cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID, 0xff, 0x00);
@@ -166,7 +156,7 @@ void CRenderTarget::accum_point(CBackend& cmd_list, light* L)
         // Fetch4 : disable
         //		if (RImplementation.o.HW_smap_FETCH4)	{
         //. we hacked the shader to force smap on S0
-        //#			define FOURCC_GET1  MAKEFOURCC('G','E','T','1')
+        // #			define FOURCC_GET1  MAKEFOURCC('G','E','T','1')
         //			HW.pDevice->SetSamplerState	( 0, D3DSAMP_MIPMAPLODBIAS, FOURCC_GET1 );
         //		}
     }
@@ -198,20 +188,10 @@ void CRenderTarget::accum_point(CBackend& cmd_list, light* L)
             }
             else // checked Holger
             {
-#if defined(USE_DX11)
-                for (u32 i = 0; i < RImplementation.o.msaa_samples; ++i)
-                {
-                    cmd_list.set_Element(s_accum_mask_msaa[i]->E[SE_MASK_ACCUM_VOL]);
-                    cmd_list.set_CullMode(D3DCULL_CW);
-                    cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID | 0x80, 0xff, 0x00);
-                    draw_volume(cmd_list, L);
-                }
-                cmd_list.StateManager.SetSampleMask(0xffffffff);
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
                 VERIFY(!"Only optimized MSAA is supported in OpenGL");
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
             }
             cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);

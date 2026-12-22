@@ -21,7 +21,10 @@ public:
 };
 
 inline IFactoryObject::~IFactoryObject() = default;
-inline IFactoryObject* IFactoryObject::_construct() { return this; }
+inline IFactoryObject* IFactoryObject::_construct()
+{
+    return this;
+}
 
 class ENGINE_API XR_NOVTABLE FactoryObjectBase : public virtual IFactoryObject
 {
@@ -35,9 +38,10 @@ public:
 };
 
 // Class creation/destroying interface
-extern "C" {
-using Factory_Create = IFactoryObject* __cdecl(CLASS_ID CLS_ID);
-using Factory_Destroy = void __cdecl(IFactoryObject* O);
+extern "C"
+{
+    using Factory_Create = IFactoryObject* __cdecl(CLASS_ID CLS_ID);
+    using Factory_Destroy = void __cdecl(IFactoryObject* O);
 }
 
 class XR_NOVTABLE GameModule
@@ -70,7 +74,7 @@ class ENGINE_API CEngineAPI
     void SelectRenderer();
 
 public:
-    Factory_Create*  pCreate;
+    Factory_Create* pCreate;
     Factory_Destroy* pDestroy;
 
 public:
@@ -78,7 +82,7 @@ public:
     ~CEngineAPI();
 
     // Call it in the main thread
-    void CreateRendererList(const std::array<RendererModule*, 2>& modules);
+    void CreateRendererList(const std::array<RendererModule*, 1>& modules);
     void Initialize(GameModule* game);
     void Destroy();
 };
@@ -86,8 +90,8 @@ public:
 ENGINE_API bool is_enough_address_space_available();
 
 #define NEW_INSTANCE(a) Engine.External.pCreate(a)
-#define DEL_INSTANCE(a)\
-    {\
-        Engine.External.pDestroy(a);\
-        a = NULL;\
+#define DEL_INSTANCE(a)                                                                                                \
+    {                                                                                                                  \
+        Engine.External.pDestroy(a);                                                                                   \
+        a = NULL;                                                                                                      \
     }

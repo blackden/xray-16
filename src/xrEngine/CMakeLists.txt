@@ -50,7 +50,6 @@ target_sources_grouped(
     EngineAPI.h
     EventAPI.cpp
     EventAPI.h
-    mailSlot.cpp
 )
 
 target_sources_grouped(
@@ -223,7 +222,6 @@ target_sources_grouped(
     TARGET xrEngine
     NAME "General"
     FILES
-    AccessibilityShortcuts.hpp
     defines.cpp
     defines.h
     embedded_resources_management.h
@@ -341,15 +339,6 @@ target_sources_grouped(
     xrTheora_Surface.h
 )
 
-#target_sources_grouped(
-#    TARGET xrEngine
-#    NAME "Render\\Execution & 3D\\TextConsole"
-#    FILES
-#    Text_Console.cpp
-#    Text_Console.h
-#    Text_Console_WndProc.cpp
-#)
-
 target_sources_grouped(
     TARGET xrEngine
     NAME "Render\\Font output"
@@ -412,7 +401,6 @@ target_include_directories(xrEngine
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${XRAY_SOURCE_DIR}/src"
     "${XRAY_SOURCE_DIR}/Externals/imgui"
-    "${XRAY_SOURCE_DIR}/Externals/OpenAutomate/inc"
 )
 
 target_link_libraries(xrEngine

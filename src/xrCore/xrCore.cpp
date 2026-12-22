@@ -3,11 +3,7 @@
 #include "stdafx.h"
 #pragma hdrstop
 
-#if defined(XR_PLATFORM_WINDOWS)
-#include <mmsystem.h>
-#include <objbase.h>
-#pragma comment(lib, "winmm.lib")
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <pwd.h>
@@ -101,10 +97,7 @@ void SanitizeString(pcstr str)
 }
 
 xrCore::xrCore()
-    : ApplicationName{}, ApplicationPath{},
-      WorkingPath{},
-      UserName{}, CompName{},
-      Params(nullptr), dwFrame(0),
+    : ApplicationName{}, ApplicationPath{}, WorkingPath{}, UserName{}, CompName{}, Params(nullptr), dwFrame(0),
       PluginMode(false)
 {
     CalculateBuildId();
@@ -115,8 +108,8 @@ void xrCore::CalculateBuildId()
     const int startDay = 31;
     const int startMonth = 1;
     const int startYear = 1999;
-    const char* monthId[12] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
-    const int daysInMonth[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+    const char* monthId[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+    const int daysInMonth[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
     int days;
     int months = 0;
     int years;
@@ -140,31 +133,32 @@ void xrCore::CalculateBuildId()
 
 void xrCore::PrintBuildInfo()
 {
-    Msg("%s %s build %d, %s (%s)", ApplicationName, XRAY_BUILD_CONFIGURATION, buildId, buildDate, XRAY_BUILD_CONFIGURATION2);
+    Msg("%s %s build %d, %s (%s)", ApplicationName, XRAY_BUILD_CONFIGURATION, buildId, buildDate,
+        XRAY_BUILD_CONFIGURATION2);
 
-    pcstr name      = "Custom";
+    pcstr name = "Custom";
     pcstr buildUniqueId = nullptr;
-    pcstr buildId   = nullptr;
-    pcstr builder   = nullptr;
-    pcstr commit    = GetBuildCommit();
-    pcstr branch    = GetBuildBranch();
+    pcstr buildId = nullptr;
+    pcstr builder = nullptr;
+    pcstr commit = GetBuildCommit();
+    pcstr branch = GetBuildBranch();
 
 #if defined(CI)
-#   if defined(APPVEYOR)
-    name            = "AppVeyor";
-    buildUniqueId   = APPVEYOR_BUILD_ID;
-    buildId         = APPVEYOR_BUILD_VERSION;
-    builder         = APPVEYOR_ACCOUNT_NAME;
-#   elif defined(GITHUB_ACTIONS)
-    name            = "GitHub Actions";
-    buildUniqueId   = GITHUB_RUN_ID;
-    buildId         = GITHUB_RUN_NUMBER;
-    builder         = GITHUB_REPOSITORY;
+#if defined(APPVEYOR)
+    name = "AppVeyor";
+    buildUniqueId = APPVEYOR_BUILD_ID;
+    buildId = APPVEYOR_BUILD_VERSION;
+    builder = APPVEYOR_ACCOUNT_NAME;
+#elif defined(GITHUB_ACTIONS)
+    name = "GitHub Actions";
+    buildUniqueId = GITHUB_RUN_ID;
+    buildId = GITHUB_RUN_NUMBER;
+    builder = GITHUB_REPOSITORY;
 #else
-#   pragma TODO("PrintBuildInfo for other CIs")
-    name            = "CI";
-    builder         = "Unknown CI";
-#   endif
+#pragma TODO("PrintBuildInfo for other CIs")
+    name = "CI";
+    builder = "Unknown CI";
+#endif
 #endif
 
     string512 buf;
@@ -178,7 +172,7 @@ void xrCore::PrintBuildInfo()
     }
 
     strconcat(buf, buf, "from commit[", commit, "]"); // "from commit[hash]"
-    strconcat(buf, buf, " branch[", branch, "]"); // " branch[name]"
+    strconcat(buf, buf, " branch[", branch, "]");     // " branch[name]"
 
     if (builder)
         strconcat(buf, buf, " (built by ", builder, ")"); // " (built by builder)"
@@ -194,7 +188,7 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
 
     if (0 == init_counter)
     {
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64)
+#if defined(XR_ARCHITECTURE_X64)
         R_ASSERT2(CPU::HasSSE2, "Your CPU must support SSE2.");
 #endif
 
@@ -204,17 +198,7 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
         else
             Params = xr_strdup("");
 
-#if defined(XR_PLATFORM_WINDOWS)
-        timeBeginPeriod(1);
-        CoInitializeEx(nullptr, COINIT_MULTITHREADED); // needed for OpenAL initialization
-
-        string_path fn, dr, di;
-
-        // application path
-        GetModuleFileName(GetModuleHandle("xrCore"), fn, sizeof(fn));
-        _splitpath(fn, dr, di, nullptr, nullptr);
-        strconcat(sizeof(ApplicationPath), ApplicationPath, dr, di);
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
         char* base_path = SDL_GetBasePath();
         if (!base_path)
         {
@@ -228,7 +212,7 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
         SDL_strlcpy(ApplicationPath, base_path, sizeof(ApplicationPath));
         SDL_free(base_path);
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
 
 #ifdef _EDITOR
@@ -241,24 +225,15 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
         }
 #endif
 
-#if defined(XR_PLATFORM_WINDOWS)
-        GetCurrentDirectory(sizeof(WorkingPath), WorkingPath);
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
         getcwd(WorkingPath, sizeof(WorkingPath));
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
 
-#if defined(XR_PLATFORM_WINDOWS)
-        // User/Comp Name
-        DWORD sz_user = sizeof(UserName);
-        GetUserName(UserName, &sz_user);
-
-        DWORD sz_comp = sizeof(CompName);
-        GetComputerName(CompName, &sz_comp);
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
         uid_t uid = geteuid();
-        struct passwd *pw = getpwuid(uid);
+        struct passwd* pw = getpwuid(uid);
         if (pw)
         {
             strncpy(UserName, pw->pw_gecos, sizeof(UserName) - 1);
@@ -273,7 +248,7 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
         else
             Msg("! Failed to get computer name");
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
 
         SanitizeString(UserName);
@@ -329,16 +304,14 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
             flags |= CLocatorAPI::flCacheFiles;
         else
             flags &= ~CLocatorAPI::flCacheFiles;
-#endif // DEBUG
+#endif         // DEBUG
 #ifdef _EDITOR // for EDITORS - no cache
         flags &= ~CLocatorAPI::flCacheFiles;
 #endif // _EDITOR
 
-// TODO Add proper check for CMake Windows build
-#if !defined(XR_PLATFORM_WINDOWS)
+        // TODO Add proper check for CMake Windows build
         if (xr_stricmp(ApplicationPath, CMAKE_INSTALL_FULL_DATAROOTDIR) != 0)
             flags |= CLocatorAPI::flScanAppRoot;
-#endif
 
 #ifndef _EDITOR
 #ifndef ELocatorAPIH
@@ -372,10 +345,6 @@ void xrCore::_destroy()
         TaskScheduler = nullptr;
         xr_free(Params);
         Memory._destroy();
-#ifdef XR_PLATFORM_WINDOWS
-        CoUninitialize();
-        timeEndPeriod(1);
-#endif
     }
 }
 
@@ -384,30 +353,73 @@ void SDLLogOutput(void* /*userdata*/, int category, SDL_LogPriority priority, co
     pcstr from;
     switch (category)
     {
-    case SDL_LOG_CATEGORY_APPLICATION:  from = "application"; break;
-    case SDL_LOG_CATEGORY_ERROR:        from = "error"; break;
-    case SDL_LOG_CATEGORY_ASSERT:       from = "assert"; break;
-    case SDL_LOG_CATEGORY_SYSTEM:       from = "system"; break;
-    case SDL_LOG_CATEGORY_AUDIO:        from = "audio"; break;
-    case SDL_LOG_CATEGORY_VIDEO:        from = "video"; break;
-    case SDL_LOG_CATEGORY_RENDER:       from = "render"; break;
-    case SDL_LOG_CATEGORY_INPUT:        from = "input"; break;
-    case SDL_LOG_CATEGORY_TEST:         from = "test"; break;
-    case SDL_LOG_CATEGORY_CUSTOM:       from = "custom"; break;
-    default:                            from = "unknown"; break;
+    case SDL_LOG_CATEGORY_APPLICATION:
+        from = "application";
+        break;
+    case SDL_LOG_CATEGORY_ERROR:
+        from = "error";
+        break;
+    case SDL_LOG_CATEGORY_ASSERT:
+        from = "assert";
+        break;
+    case SDL_LOG_CATEGORY_SYSTEM:
+        from = "system";
+        break;
+    case SDL_LOG_CATEGORY_AUDIO:
+        from = "audio";
+        break;
+    case SDL_LOG_CATEGORY_VIDEO:
+        from = "video";
+        break;
+    case SDL_LOG_CATEGORY_RENDER:
+        from = "render";
+        break;
+    case SDL_LOG_CATEGORY_INPUT:
+        from = "input";
+        break;
+    case SDL_LOG_CATEGORY_TEST:
+        from = "test";
+        break;
+    case SDL_LOG_CATEGORY_CUSTOM:
+        from = "custom";
+        break;
+    default:
+        from = "unknown";
+        break;
     }
 
     char mark;
     pcstr type;
     switch (priority)
     {
-    case SDL_LOG_PRIORITY_VERBOSE:      mark = '%'; type = "verbose"; break;
-    case SDL_LOG_PRIORITY_DEBUG:        mark = '#'; type = "debug"; break;
-    case SDL_LOG_PRIORITY_INFO:         mark = '='; type = "info"; break;
-    case SDL_LOG_PRIORITY_WARN:         mark = '~'; type = "warn"; break;
-    case SDL_LOG_PRIORITY_ERROR:        mark = '!'; type = "error"; break;
-    case SDL_LOG_PRIORITY_CRITICAL:     mark = '$'; type = "critical"; break;
-    default:                            mark = ' '; type = "unknown"; break;
+    case SDL_LOG_PRIORITY_VERBOSE:
+        mark = '%';
+        type = "verbose";
+        break;
+    case SDL_LOG_PRIORITY_DEBUG:
+        mark = '#';
+        type = "debug";
+        break;
+    case SDL_LOG_PRIORITY_INFO:
+        mark = '=';
+        type = "info";
+        break;
+    case SDL_LOG_PRIORITY_WARN:
+        mark = '~';
+        type = "warn";
+        break;
+    case SDL_LOG_PRIORITY_ERROR:
+        mark = '!';
+        type = "error";
+        break;
+    case SDL_LOG_PRIORITY_CRITICAL:
+        mark = '$';
+        type = "critical";
+        break;
+    default:
+        mark = ' ';
+        type = "unknown";
+        break;
     }
 
     static constexpr pcstr format = "%c [sdl][%s][%s]: %s";

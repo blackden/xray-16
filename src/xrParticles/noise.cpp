@@ -2,20 +2,24 @@
 
 #include "noise.h"
 
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K) || defined(XR_ARCHITECTURE_PPC64)
+#if defined(XR_ARCHITECTURE_X64)
 #include <xmmintrin.h>
-#elif defined(XR_ARCHITECTURE_ARM) || defined(XR_ARCHITECTURE_ARM64)
+#elif defined(XR_ARCHITECTURE_ARM64)
 #include "sse2neon/sse2neon.h"
-#elif defined(XR_ARCHITECTURE_RISCV)
-#include "sse2rvv/sse2rvv.h"
 #else
 #error Add your platform here
 #endif
 
-#if defined(XR_ARCHITECTURE_ARM) || defined(XR_ARCHITECTURE_ARM64)
-ICF int iFloor_SSE(float const x) { return floor(x); }
+#if defined(XR_ARCHITECTURE_ARM64)
+ICF int iFloor_SSE(float const x)
+{
+    return floor(x);
+}
 #else
-ICF int iFloor_SSE(float const x) { return _mm_cvtt_ss2si(_mm_set_ss(x)); }
+ICF int iFloor_SSE(float const x)
+{
+    return _mm_cvtt_ss2si(_mm_set_ss(x));
+}
 #endif
 
 //==============================================================================
@@ -27,12 +31,12 @@ ICF int iFloor_SSE(float const x) { return _mm_cvtt_ss2si(_mm_set_ss(x)); }
 #define S_CURVE(t) (t * t * (3.f - 2.f * t))
 #define LERP(t, a, b) (a + t * (b - a))
 
-#define PN_SETUP(i, b0, b1, r0, r1) \
-    t = vec[i] + 10000.f;           \
-    tt = iFloor_SSE(t);             \
-    b0 = tt & (B - 1);              \
-    b1 = (b0 + 1) & (B - 1);        \
-    r0 = t - float(tt);             \
+#define PN_SETUP(i, b0, b1, r0, r1)                                                                                    \
+    t = vec[i] + 10000.f;                                                                                              \
+    tt = iFloor_SSE(t);                                                                                                \
+    b0 = tt & (B - 1);                                                                                                 \
+    b1 = (b0 + 1) & (B - 1);                                                                                           \
+    r0 = t - float(tt);                                                                                                \
     r1 = r0 - 1.f;
 
 static int p[B + B + 2];
@@ -57,8 +61,7 @@ void noise3Init()
                 v[j] = float((rnd % (B + B)) - B) / B;
             }
             s = DOT(v, v);
-        }
-        while (s > 1.0);
+        } while (s > 1.0);
         s = _sqrt(s);
         for (j = 0; j < 3; j++)
             g[i][j] = v[j] / s;

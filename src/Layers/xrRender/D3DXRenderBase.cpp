@@ -6,10 +6,10 @@
 #include "xrEngine/GameFont.h"
 #include "xrEngine/PerformanceAlert.hpp"
 
-#if defined(XR_PLATFORM_WINDOWS) || defined(XR_PLATFORM_LINUX) || defined(XR_PLATFORM_APPLE)
-#   ifndef MASTER_GOLD
-#       define USE_RENDERDOC
-#   endif
+#if defined(XR_PLATFORM_LINUX) || defined(XR_PLATFORM_APPLE)
+#ifndef MASTER_GOLD
+#define USE_RENDERDOC
+#endif
 #endif
 
 #ifdef USE_RENDERDOC
@@ -82,9 +82,6 @@ void D3DXRenderBase::Destroy()
 void D3DXRenderBase::Reset(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& fWidth_2, float& fHeight_2)
 {
     ZoneScoped;
-#if defined(DEBUG) && defined(USE_DX11)
-    _SHOW_REF("*ref -CRenderDevice::ResetTotal: DeviceREF:", HW.pDevice);
-#endif // DEBUG
 
     reset_begin();
     Memory.mem_compact();
@@ -102,10 +99,6 @@ void D3DXRenderBase::Reset(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float&
 
 #ifndef MASTER_GOLD
     Resources->Dump(true);
-#endif
-
-#if defined(DEBUG) && defined(USE_DX11)
-    _SHOW_REF("*ref +CRenderDevice::ResetTotal: DeviceREF:", HW.pDevice);
 #endif
 }
 
@@ -166,45 +159,6 @@ void D3DXRenderBase::OnDeviceCreate(const char* shName)
 void D3DXRenderBase::Create(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& fWidth_2, float& fHeight_2)
 {
     ZoneScoped;
-
-#if defined(USE_RENDERDOC) && defined(USE_DX11)
-    if (!g_renderdoc_api)
-    {
-        HMODULE hModule = GetModuleHandleA("renderdoc.dll");
-        if (hModule == 0)
-        {
-            hModule = LoadLibraryA("renderdoc.dll");
-        }
-
-        if (hModule)
-        {
-            auto const RENDERDOC_GetAPI =
-                reinterpret_cast<pRENDERDOC_GetAPI>(GetProcAddress(hModule, "RENDERDOC_GetAPI"));
-            auto const Result =
-                RENDERDOC_GetAPI(eRENDERDOC_API_Version_1_0_0, reinterpret_cast<void**>(&g_renderdoc_api));
-            if (Result == 1)
-            {
-                g_renderdoc_api->UnloadCrashHandler();
-
-                string_path FolderName;
-                FS.update_path(FolderName, "$app_data_root$", "captures\\openxray");
-                g_renderdoc_api->SetCaptureFilePathTemplate(FolderName);
-
-                RENDERDOC_InputButton CaptureButton[] = {eRENDERDOC_Key_PrtScrn};
-                g_renderdoc_api->SetCaptureKeys(CaptureButton, ARRAYSIZE(CaptureButton));
-
-                g_renderdoc_api->SetCaptureOptionU32(eRENDERDOC_Option_AllowVSync, 0);
-                g_renderdoc_api->SetCaptureOptionU32(eRENDERDOC_Option_DebugOutputMute, 0);
-
-                g_renderdoc_api->SetCaptureOptionU32(eRENDERDOC_Option_RefAllResources, 1);
-                g_renderdoc_api->SetCaptureOptionU32(eRENDERDOC_Option_CaptureCallstacks, 1);
-                g_renderdoc_api->SetCaptureOptionU32(eRENDERDOC_Option_VerifyBufferAccess, 1);
-                g_renderdoc_api->SetCaptureOptionU32(eRENDERDOC_Option_APIValidation, 1);
-                g_renderdoc_api->SetCaptureOptionU32(eRENDERDOC_Option_CaptureAllCmdLists, 1);
-            }
-        }
-    }
-#endif
 
     HW.CreateDevice(hWnd);
 
@@ -298,7 +252,7 @@ void D3DXRenderBase::End()
 {
     if (HW.Caps.SceneMode)
         overdrawEnd();
- #if RENDER == R_R4
+#if RENDER == R_R4
     for (int id = 0; id < R__NUM_CONTEXTS; ++id)
     {
         contexts_pool[id].cmd_list.OnFrameEnd();
@@ -354,14 +308,7 @@ void D3DXRenderBase::OnAssetsChanged()
 xrImTextureData D3DXRenderBase::GetImGuiTextureId(pcstr texture_name)
 {
     const auto texture = Resources->_CreateTexture(texture_name);
-    return
-    {
-        texture->GetImTextureID(),
-        {
-            (float)texture->get_Width(),
-            (float)texture->get_Height()
-        }
-    };
+    return {texture->GetImTextureID(), {(float)texture->get_Width(), (float)texture->get_Height()}};
 }
 
 void D3DXRenderBase::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
@@ -380,7 +327,7 @@ void D3DXRenderBase::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     font.OutNext("DT_Render:    %2.2fms", BasicStats.DetailRender.result);
     font.OutNext("DT_Cache:     %2.2fms", BasicStats.DetailCache.result);
     font.OutNext("Wallmarks:    %2.2fms, %d/%d - %d", BasicStats.Wallmarks.result, BasicStats.StaticWMCount,
-        BasicStats.DynamicWMCount, BasicStats.WMTriCount);
+                 BasicStats.DynamicWMCount, BasicStats.WMTriCount);
     font.OutNext("Glows:        %2.2fms", BasicStats.Glows.result);
     font.OutNext("Lights:       %2.2fms, %d", BasicStats.Lights.result, BasicStats.Lights.count);
     font.OutNext("RT:           %2.2fms, %d", BasicStats.RenderTargets.result, BasicStats.RenderTargets.count);
@@ -395,11 +342,14 @@ void D3DXRenderBase::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
 #undef PPP
     font.OutSkip();
     const auto& rcstats = RCache.stat;
-    font.OutNext("Vertices:     %d/%d", rcstats.render.verts, rcstats.render.calls ? rcstats.render.verts / rcstats.render.calls : 0);
-    font.OutNext("Polygons:     %d/%d", rcstats.render.polys, rcstats.render.calls ? rcstats.render.polys / rcstats.render.calls : 0);
+    font.OutNext("Vertices:     %d/%d", rcstats.render.verts,
+                 rcstats.render.calls ? rcstats.render.verts / rcstats.render.calls : 0);
+    font.OutNext("Polygons:     %d/%d", rcstats.render.polys,
+                 rcstats.render.calls ? rcstats.render.polys / rcstats.render.calls : 0);
     font.OutNext("DIP/DP:       %d", rcstats.render.calls);
     font.OutNext("Compute:      %d", rcstats.compute.calls);
-    font.OutNext("- Groups:     %d/%d/%d", rcstats.compute.groups_x, rcstats.compute.groups_y, rcstats.compute.groups_z);
+    font.OutNext("- Groups:     %d/%d/%d", rcstats.compute.groups_x, rcstats.compute.groups_y,
+                 rcstats.compute.groups_z);
     font.OutNext("S/T/M/C:      %d/%d/%d/%d", rcstats.states, rcstats.textures, rcstats.matrices, rcstats.constants);
     font.OutNext("RT/ZB/PP:     %d/%d/%d", rcstats.target_rt, rcstats.target_zb, rcstats.pp);
     font.OutNext("PS/VS/GS:     %d/%d/%d", rcstats.ps, rcstats.vs, rcstats.gs);

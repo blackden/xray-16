@@ -6,16 +6,7 @@
 #include "SoundRender_Source.h"
 #include "SoundRender_Emitter.h"
 
-// XXX: old SDK functionality
-//#if defined(XR_PLATFORM_WINDOWS)
-//#define OPENAL
-//#include <eax/eax.h>
-//#endif
-
-XRSOUND_API Flags32 psSoundFlags =
-{
-    ss_Hardware | ss_EFX | ss_UseFloat32
-};
+XRSOUND_API Flags32 psSoundFlags = {ss_Hardware | ss_EFX | ss_UseFloat32};
 
 XRSOUND_API int psSoundTargets = 32;
 XRSOUND_API float psSoundOcclusionScale = 0.5f;
@@ -31,8 +22,7 @@ XRSOUND_API int psSoundCacheSizeMB = 32;
 
 CSoundRender_Core* SoundRender = nullptr;
 
-CSoundRender_Core::CSoundRender_Core(CSoundManager& p)
-    : Parent(p)
+CSoundRender_Core::CSoundRender_Core(CSoundManager& p) : Parent(p)
 {
     bPresent = false;
     s_emitters_u = 0;
@@ -181,7 +171,8 @@ void CSoundRender_Core::env_apply()
     bListenerMoved = true;
 }
 
-void CSoundRender_Core::update_listener(const Fvector& P, const Fvector& D, const Fvector& N, const Fvector& R, float dt)
+void CSoundRender_Core::update_listener(const Fvector& P, const Fvector& D, const Fvector& N, const Fvector& R,
+                                        float dt)
 {
     if (!Listener.position.similar(P))
     {

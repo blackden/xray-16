@@ -23,12 +23,6 @@ void ConvertVertexDeclaration(const xr_vector<VertexElement>& declIn, xr_vector<
 
 #ifdef USE_OGL
 void SetGLVertexPointer(SDeclaration* decl, u32 baseOffset = 0);
-#   ifdef XR_PLATFORM_WEB
-GLuint GetVertexArray(SDeclaration* decl, u32 baseVertex);
-bool IsStreamVertexBuffer(GLuint buffer);
-void ForgetVertexArrays(GLuint buffer);
-void ForgetVertexArrays(const SDeclaration* decl);
-#   endif
 #endif
 
 namespace BufferUtils
@@ -64,10 +58,7 @@ public:
     VertexBufferHandle GetBufferHandle() const;
     void DiscardHostBuffer();
 
-    void AddRef()
-    {
-        ++m_RefCounter;
-    }
+    void AddRef() { ++m_RefCounter; }
 
     u32 Release()
     {
@@ -78,19 +69,10 @@ public:
         return m_RefCounter;
     }
 
-    operator VertexBufferHandle() const
-    {
-        return m_DeviceBuffer;
-    }
+    operator VertexBufferHandle() const { return m_DeviceBuffer; }
 
-    bool operator==(VertexBufferHandle other) const
-    {
-        return other == m_DeviceBuffer;
-    }
-    bool operator==(const VertexStagingBuffer& other) const
-    {
-        return other.m_DeviceBuffer == m_DeviceBuffer;
-    }
+    bool operator==(VertexBufferHandle other) const { return other == m_DeviceBuffer; }
+    bool operator==(const VertexStagingBuffer& other) const { return other.m_DeviceBuffer == m_DeviceBuffer; }
 
     size_t GetSystemMemoryUsage() const;
     size_t GetVideoMemoryUsage() const;
@@ -117,10 +99,7 @@ public:
     IndexBufferHandle GetBufferHandle() const;
     void DiscardHostBuffer();
 
-    void AddRef()
-    {
-        ++m_RefCounter;
-    }
+    void AddRef() { ++m_RefCounter; }
 
     u32 Release()
     {
@@ -131,19 +110,10 @@ public:
         return m_RefCounter;
     }
 
-    operator IndexBufferHandle() const
-    {
-        return m_DeviceBuffer;
-    }
+    operator IndexBufferHandle() const { return m_DeviceBuffer; }
 
-    bool operator==(IndexBufferHandle other) const
-    {
-        return other == m_DeviceBuffer;
-    }
-    bool operator==(const IndexStagingBuffer& other) const
-    {
-        return other.m_DeviceBuffer == m_DeviceBuffer;
-    }
+    bool operator==(IndexBufferHandle other) const { return other == m_DeviceBuffer; }
+    bool operator==(const IndexStagingBuffer& other) const { return other.m_DeviceBuffer == m_DeviceBuffer; }
 
     size_t GetSystemMemoryUsage() const;
     size_t GetVideoMemoryUsage() const;
@@ -177,15 +147,9 @@ public:
 
     void* Map(size_t offset, size_t size, bool flush = false);
     void Unmap();
-#ifdef XR_PLATFORM_WEB
-    void Unmap(size_t writtenSize);
-#endif
     bool IsValid() const;
 
-    void AddRef()
-    {
-        ++m_RefCounter;
-    }
+    void AddRef() { ++m_RefCounter; }
 
     u32 Release()
     {
@@ -198,21 +162,13 @@ public:
         return m_RefCounter;
     }
 
-    operator VertexBufferHandle() const
-    {
-        return m_DeviceBuffer;
-    }
+    operator VertexBufferHandle() const { return m_DeviceBuffer; }
 
 private:
     void Destroy();
 
     VertexBufferHandle m_DeviceBuffer{};
     u32 m_RefCounter{};
-#ifdef XR_PLATFORM_WEB
-    xr_vector<u8> m_HostBuffer;
-    size_t m_MappedOffset{};
-    size_t m_MappedSize{};
-#endif
 };
 
 class IndexStreamBuffer
@@ -224,15 +180,9 @@ public:
 
     void* Map(size_t offset, size_t size, bool flush = false);
     void Unmap();
-#ifdef XR_PLATFORM_WEB
-    void Unmap(size_t writtenSize);
-#endif
     bool IsValid() const;
 
-    void AddRef()
-    {
-        ++m_RefCounter;
-    }
+    void AddRef() { ++m_RefCounter; }
 
     u32 Release()
     {
@@ -245,20 +195,12 @@ public:
         return m_RefCounter;
     }
 
-    operator IndexBufferHandle() const
-    {
-        return m_DeviceBuffer;
-    }
+    operator IndexBufferHandle() const { return m_DeviceBuffer; }
 
 private:
     void Destroy();
 
     IndexBufferHandle m_DeviceBuffer{};
     u32 m_RefCounter{};
-#ifdef XR_PLATFORM_WEB
-    xr_vector<u8> m_HostBuffer;
-    size_t m_MappedOffset{};
-    size_t m_MappedSize{};
-#endif
 };
 } // namespace xray::render::RENDER_NAMESPACE

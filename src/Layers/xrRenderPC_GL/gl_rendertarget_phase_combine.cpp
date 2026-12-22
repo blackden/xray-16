@@ -7,7 +7,10 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-float hclip(float v, float dim) { return 2.f * v / dim - 1.f; }
+float hclip(float v, float dim)
+{
+    return 2.f * v / dim - 1.f;
+}
 
 void CRenderTarget::phase_combine()
 {
@@ -28,8 +31,8 @@ void CRenderTarget::phase_combine()
 
     if (RImplementation.o.ssao_hdao)
     {
-        //phase_downsamp();
-        //phase_ssao();
+        // phase_downsamp();
+        // phase_ssao();
     }
     else
     {
@@ -54,7 +57,7 @@ void CRenderTarget::phase_combine()
     RCache.set_CullMode(CULL_NONE);
     RCache.set_Stencil(FALSE);
 
-    //bool split_the_scene_to_minimize_wait = ps_r2_ls_flags.test(R2FLAG_EXP_SPLIT_SCENE);
+    // bool split_the_scene_to_minimize_wait = ps_r2_ls_flags.test(R2FLAG_EXP_SPLIT_SCENE);
 
     // draw skybox
     if (1)
@@ -103,13 +106,8 @@ void CRenderTarget::phase_combine()
         // Compute params
         const auto& envdesc = g_pGamePersistent->Environment().CurrentEnv;
         const float minamb = 0.001f;
-        Fvector4 ambclr =
-        {
-            std::max(envdesc.ambient.x * 2.f, minamb),
-            std::max(envdesc.ambient.y * 2.f, minamb),
-            std::max(envdesc.ambient.z * 2.f, minamb),
-            0
-        };
+        Fvector4 ambclr = {std::max(envdesc.ambient.x * 2.f, minamb), std::max(envdesc.ambient.y * 2.f, minamb),
+                           std::max(envdesc.ambient.z * 2.f, minamb), 0};
         ambclr.mul(ps_r2_sun_lumscale_amb);
 
         Fvector4 envclr = envdesc.env_color;
@@ -219,12 +217,7 @@ void CRenderTarget::phase_combine()
     // Forward rendering
     {
         PIX_EVENT(Forward_rendering);
-#ifdef XR_PLATFORM_WEB
-        rt_Generic_0_r->copy_into(*rt_Forward);
-        u_setrt(RCache, rt_Forward, nullptr, nullptr, rt_MSAADepth);
-#else
         u_setrt(RCache, rt_Generic_0_r, nullptr, nullptr, rt_MSAADepth); // LDR RT
-#endif
         RCache.set_CullMode(CULL_CCW);
         RCache.set_Stencil(FALSE);
         RCache.set_ColorWriteEnable();
@@ -233,9 +226,6 @@ void CRenderTarget::phase_combine()
         RImplementation.render_forward();
         if (g_pGamePersistent)
             g_pGamePersistent->OnRenderPPUI_main(); // PP-UI
-#ifdef XR_PLATFORM_WEB
-        rt_Forward->copy_into(*rt_Generic_0_r);
-#endif
     }
 
     //	Igor: for volumetric lights
@@ -436,34 +426,42 @@ void CRenderTarget::phase_combine()
         saved_dbg_planes = dbg_planes;
     else
         dbg_planes = saved_dbg_planes;
-    if (1) for (u32 it=0; it<dbg_planes.size(); it++)
-	{
-		Fplane&		P	=	dbg_planes[it];
-		Fvector		zero	;
-		zero.mul	(P.n,P.d);
+    if (1)
+        for (u32 it = 0; it < dbg_planes.size(); it++)
+        {
+            Fplane& P = dbg_planes[it];
+            Fvector zero;
+            zero.mul(P.n, P.d);
 
-		Fvector             L_dir,L_up=P.n,L_right;
-		L_dir.set           (0,0,1);                if (_abs(L_up.dotproduct(L_dir))>.99f)  L_dir.set(1,0,0);
-		L_right.crossproduct(L_up,L_dir);           L_right.normalize       ();
-		L_dir.crossproduct  (L_right,L_up);         L_dir.normalize         ();
+            Fvector L_dir, L_up = P.n, L_right;
+            L_dir.set(0, 0, 1);
+            if (_abs(L_up.dotproduct(L_dir)) > .99f)
+                L_dir.set(1, 0, 0);
+            L_right.crossproduct(L_up, L_dir);
+            L_right.normalize();
+            L_dir.crossproduct(L_right, L_up);
+            L_dir.normalize();
 
-		Fvector				p0,p1,p2,p3;
-		float				sz	= 100.f;
-		p0.mad				(zero,L_right,sz).mad	(L_dir,sz);
-		p1.mad				(zero,L_right,sz).mad	(L_dir,-sz);
-		p2.mad				(zero,L_right,-sz).mad	(L_dir,-sz);
-		p3.mad				(zero,L_right,-sz).mad	(L_dir,+sz);
-		RCache.dbg_DrawTRI	(Fidentity,p0,p1,p2,0xffffffff);
-		RCache.dbg_DrawTRI	(Fidentity,p2,p3,p0,0xffffffff);
-	}
+            Fvector p0, p1, p2, p3;
+            float sz = 100.f;
+            p0.mad(zero, L_right, sz).mad(L_dir, sz);
+            p1.mad(zero, L_right, sz).mad(L_dir, -sz);
+            p2.mad(zero, L_right, -sz).mad(L_dir, -sz);
+            p3.mad(zero, L_right, -sz).mad(L_dir, +sz);
+            RCache.dbg_DrawTRI(Fidentity, p0, p1, p2, 0xffffffff);
+            RCache.dbg_DrawTRI(Fidentity, p2, p3, p0, 0xffffffff);
+        }
 
-	static	xr_vector<dbg_line_t>	saved_dbg_lines;
-	if (bDebug)		saved_dbg_lines	= dbg_lines;
-	else			dbg_lines		= saved_dbg_lines;
-	if (1) for (u32 it=0; it<dbg_lines.size(); it++)
-	{
-		RCache.dbg_DrawLINE		(Fidentity,dbg_lines[it].P0,dbg_lines[it].P1,dbg_lines[it].color);
-	}
+    static xr_vector<dbg_line_t> saved_dbg_lines;
+    if (bDebug)
+        saved_dbg_lines = dbg_lines;
+    else
+        dbg_lines = saved_dbg_lines;
+    if (1)
+        for (u32 it = 0; it < dbg_lines.size(); it++)
+        {
+            RCache.dbg_DrawLINE(Fidentity, dbg_lines[it].P0, dbg_lines[it].P1, dbg_lines[it].color);
+        }
 #endif
 
     // ********************* Debug

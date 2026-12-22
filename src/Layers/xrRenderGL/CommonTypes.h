@@ -1,22 +1,20 @@
 #pragma once
 
 // TODO: Get rid of D3D types.
-#if defined(XR_PLATFORM_WINDOWS)
-#include <d3d9types.h>
-#else
 #include "Common/d3d9compat.hpp"
-#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
 class glState;
 
-typedef enum D3D_CLEAR_FLAG {
+typedef enum D3D_CLEAR_FLAG
+{
     D3D_CLEAR_DEPTH = 0x1L,
     D3D_CLEAR_STENCIL = 0x2L
 } D3D_CLEAR_FLAG;
 
-typedef enum D3D_COMPARISON_FUNC {
+typedef enum D3D_COMPARISON_FUNC
+{
     D3D_COMPARISON_NEVER = GL_NEVER,
     D3D_COMPARISON_LESS = GL_LESS,
     D3D_COMPARISON_EQUAL = GL_EQUAL,
@@ -42,22 +40,21 @@ struct D3D_VIEWPORT : XR_GL_VIEWPORT
     template <typename TopLeftCoords, typename Dimensions>
     D3D_VIEWPORT(TopLeftCoords x, TopLeftCoords y, Dimensions w, Dimensions h, float minZ, float maxZ)
         : XR_GL_VIEWPORT{
-            static_cast<GLint>(x), static_cast<GLint>(y),
-            static_cast<GLsizei>(w), static_cast<GLsizei>(h),
-            static_cast<GLclampf>(minZ), static_cast<GLclampf>(maxZ),
-        }
-    {}
+              static_cast<GLint>(x),   static_cast<GLint>(y),       static_cast<GLsizei>(w),
+              static_cast<GLsizei>(h), static_cast<GLclampf>(minZ), static_cast<GLclampf>(maxZ),
+          }
+    {
+    }
 };
 
-using D3D_QUERY = enum XR_GL_QUERY
-{
-    D3D_QUERY_EVENT,
-    D3D_QUERY_OCCLUSION
-};
+using D3D_QUERY = enum XR_GL_QUERY { D3D_QUERY_EVENT, D3D_QUERY_OCCLUSION };
 
 using ID3DState = glState;
 
-#define DX11_ONLY(expr)			do {} while (0)
+#define DX11_ONLY(expr)                                                                                                \
+    do                                                                                                                 \
+    {                                                                                                                  \
+    } while (0)
 
 using unused_t = int[0];
 

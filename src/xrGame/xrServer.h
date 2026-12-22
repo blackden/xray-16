@@ -7,11 +7,7 @@
 #define AFX_XRSERVER_H__65728A25_16FC_4A7B_8CCE_D798CA5EC64E__INCLUDED_
 #pragma once
 
-#if defined(XR_PLATFORM_WINDOWS)
-#include "xrNetServer/NET_Server.h"
-#else // XXX: multiplayer on Linux
 #include "xrNetServer/empty/NET_Server.h"
-#endif
 #include "game_sv_base.h"
 #include "id_generator.h"
 #include "xrEngine/mp_logging.h"
@@ -28,17 +24,11 @@ class CSE_Abstract;
 
 constexpr u32 NET_Latency = 50; // time in (ms)
 
-// XXX: check if u16 used for entity's id. If true, then this must be changed, if we want to increase the number of ID's.
-#ifdef XR_PLATFORM_WINDOWS
-using xrS_entities = xr_unordered_map<u16, CSE_Abstract*>;
-#elif defined(XR_PLATFORM_POSIX)
-// XXX: For the game engine to work correctly, the actor must always load first, the xr_unordered_map implementation for win
-// provides this, but the CPP standard order of elements in the container is not defined, which leads to crashes when
-// loading saved game under UNIX
+// XXX: check if u16 used for entity's id. If true, then this must be changed, if we want to increase the number of
+// ID's.
+// XXX: For the game engine to work correctly, the actor must always load first. The C++ standard does not define the
+// element order of an unordered container, which leads to crashes when loading a saved game, so an ordered map is used.
 using xrS_entities = xr_map<u16, CSE_Abstract*>;
-#else
-#error add your platform-specific extension here
-#endif
 
 class xrClientData : public IClient
 {
@@ -77,7 +67,10 @@ struct svs_respawn
     u32 timestamp;
     u16 phantom;
 };
-IC bool operator<(const svs_respawn& A, const svs_respawn& B) { return A.timestamp < B.timestamp; }
+IC bool operator<(const svs_respawn& A, const svs_respawn& B)
+{
+    return A.timestamp < B.timestamp;
+}
 struct CheaterToKick
 {
     shared_str reason;
@@ -144,16 +137,16 @@ private:
     void SendGameUpdateTo(IClient* client);
 
 private:
-    typedef CID_Generator<u32, // time identifier type
-        u8, // compressed id type
-        u16, // id type
-        u8, // block id type
-        u16, // chunk id type
-        0, // min value
-        u16(-2), // max value
-        256, // block size
-        u16(-1) // invalid id
-        >
+    typedef CID_Generator<u32,     // time identifier type
+                          u8,      // compressed id type
+                          u16,     // id type
+                          u8,      // block id type
+                          u16,     // chunk id type
+                          0,       // min value
+                          u16(-2), // max value
+                          256,     // block size
+                          u16(-1)  // invalid id
+                          >
         id_generator_type;
 
 private:
@@ -191,16 +184,16 @@ public:
     virtual void Perform_destroy(CSE_Abstract* tpSE_Abstract, u32 mode) override;
 
     CSE_Abstract* Process_spawn(NET_Packet& P, ClientID sender, bool bSpawnWithClientsMainEntityAsParent = false,
-        CSE_Abstract* tpExistedEntity = nullptr) override;
+                                CSE_Abstract* tpExistedEntity = nullptr) override;
     void Process_update(NET_Packet& P, ClientID sender);
     void Process_save(NET_Packet& P, ClientID sender);
     void Process_event(NET_Packet& P, ClientID sender);
     void Process_event_ownership(NET_Packet& P, ClientID sender, u32 time, u16 ID, BOOL bForced = FALSE);
     bool Process_event_reject(NET_Packet& P, const ClientID sender, const u32 time, const u16 id_parent,
-        const u16 id_entity, bool send_message = true);
+                              const u16 id_entity, bool send_message = true);
     void Process_event_destroy(NET_Packet& P, ClientID sender, u32 time, u16 ID, NET_Packet* pEPack);
     void Process_event_activate(NET_Packet& P, const ClientID sender, const u32 time, const u16 id_parent,
-        const u16 id_entity, bool send_message = true);
+                                const u16 id_entity, bool send_message = true);
 
     xrClientData* SelectBestClientToMigrateTo(CSE_Abstract* E, BOOL bForceAnother = FALSE);
     void SendConnectResult(IClient* CL, u8 res, u8 res1, pcstr ResultStr);
@@ -246,15 +239,17 @@ public:
     virtual void OnCL_Connected(IClient* CL);
     virtual void OnCL_Disconnected(IClient* CL);
     virtual bool OnCL_QueryHost();
-    virtual void SendTo_LL(ClientID ID, void* data, u32 size, u32 dwFlags = 0x0008 /*DPNSEND_GUARANTEED*/, u32 dwTimeout = 0);
-    void SecureSendTo(xrClientData* xrCL, NET_Packet& P, u32 dwFlags = 0x0008 /*DPNSEND_GUARANTEED*/, u32 dwTimeout = 0);
+    virtual void SendTo_LL(ClientID ID, void* data, u32 size, u32 dwFlags = 0x0008 /*DPNSEND_GUARANTEED*/,
+                           u32 dwTimeout = 0);
+    void SecureSendTo(xrClientData* xrCL, NET_Packet& P, u32 dwFlags = 0x0008 /*DPNSEND_GUARANTEED*/,
+                      u32 dwTimeout = 0);
     virtual void SendBroadcast(ClientID exclude, NET_Packet& P, u32 dwFlags = 0x0008 /*DPNSEND_GUARANTEED*/);
     void GetPooledState(xrClientData* xrCL);
     void ClearDisconnectedPool() { m_disconnected_clients.Clear(); };
-    virtual IClient* client_Create(); // create client info
-    virtual void client_Replicate(); // replicate current state to client
+    virtual IClient* client_Create();              // create client info
+    virtual void client_Replicate();               // replicate current state to client
     virtual IClient* client_Find_Get(ClientID ID); // Find earlier disconnected client
-    virtual void client_Destroy(IClient* C); // destroy client info
+    virtual void client_Destroy(IClient* C);       // destroy client info
 
     // utilities
     virtual CSE_Abstract* entity_Create(pcstr name) override;
@@ -282,7 +277,7 @@ public:
 
     void create_direct_client();
     BOOL IsDedicated() const { return m_bDedicated; };
-    virtual void Assign_ServerType(string512& res){};
+    virtual void Assign_ServerType(string512& res) {};
     virtual bool HasPassword() { return false; }
     virtual bool HasProtected() { return false; }
     void AddCheater(shared_str const& reason, ClientID const& cheaterID);

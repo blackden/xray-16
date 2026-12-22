@@ -32,32 +32,10 @@ configs_dumper::configs_dumper()
 
 configs_dumper::~configs_dumper()
 {
-#ifdef XR_PLATFORM_WINDOWS // XXX: use Event class, enable on other platforms
-    if (m_make_start_event)
-    {
-        SetEvent(m_make_start_event);
-        WaitForSingleObject(m_make_done_event, INFINITE); // thread stoped
-        CloseHandle(m_make_done_event);
-        CloseHandle(m_make_start_event);
-    }
-#endif
     xr_free(m_buffer_for_compress);
 }
 
-void configs_dumper::shedule_Update(u32 dt)
-{
-#ifdef XR_PLATFORM_WINDOWS // XXX: use Event class, enable on other platforms
-    u32 thread_result = WaitForSingleObject(m_make_done_event, 0);
-    R_ASSERT((thread_result != WAIT_ABANDONED) && (thread_result != WAIT_FAILED));
-    R_ASSERT(m_state == ds_active);
-    if (thread_result == WAIT_OBJECT_0)
-    {
-        m_complete_cb(m_buffer_for_compress, m_buffer_for_compress_size, m_dump_result.size());
-        m_state = ds_not_active;
-        Engine.Sheduler.Unregister(this);
-    }
-#endif
-}
+void configs_dumper::shedule_Update(u32 dt) {}
 
 struct ExistDumpPredicate
 {
@@ -140,8 +118,8 @@ void configs_dumper::write_configs()
         };
     }
     CInifile active_params_dumper(NULL, FALSE, FALSE, FALSE);
-    active_objects_t active_objects(
-        xr_alloca(sizeof(active_objects_t::value_type) * max_active_objects), max_active_objects);
+    active_objects_t active_objects(xr_alloca(sizeof(active_objects_t::value_type) * max_active_objects),
+                                    max_active_objects);
     active_objects_t::size_type aobjs_count = get_active_objects(active_objects);
     string16 tmp_strbuff;
     for (active_objects_t::size_type i = 0; i < aobjs_count; ++i)
@@ -166,7 +144,7 @@ void configs_dumper::sign_configs()
     game_cl_mp* tmp_cl_game = smart_cast<game_cl_mp*>(&Game());
     R_ASSERT(tmp_cl_game);
     STRCONCAT(tmp_player_name, "\"",
-        tmp_cl_game->local_player ? tmp_cl_game->local_player->getName() : "unknown_just_connected", "\"");
+              tmp_cl_game->local_player ? tmp_cl_game->local_player->getName() : "unknown_just_connected", "\"");
     LPCSTR tmp_cdkey_digest = Level().get_cdkey_digest().c_str();
     if (!tmp_cdkey_digest)
         tmp_cdkey_digest = "null";
@@ -206,55 +184,6 @@ void configs_dumper::dump_config(complete_callback_t complete_cb)
 #endif
         return;
     }
-
-#ifdef XR_PLATFORM_WINDOWS // XXX: use Event class, enable on other platforms
-    ULONG_PTR process_affinity_mask, tmp_dword;
-    GetProcessAffinityMask(GetCurrentProcess(), &process_affinity_mask, &tmp_dword);
-    bool single_core = (btwCount1(static_cast<u32>(process_affinity_mask)) == 1);
-    if (single_core)
-    {
-        m_yield_cb.bind(this, &configs_dumper::yield_cb);
-    }
-    else
-    {
-        m_yield_cb.clear();
-    }
-
-    m_complete_cb = complete_cb;
-    m_state = ds_active;
-    if (m_make_start_event)
-    {
-        SetEvent(m_make_start_event);
-        Engine.Sheduler.Register(this, TRUE);
-        return;
-    }
-    m_make_start_event = CreateEvent(NULL, FALSE, TRUE, NULL);
-    m_make_done_event = CreateEvent(NULL, FALSE, FALSE, NULL);
-
-    Threading::SpawnThread("configs_dumper", [this]
-    {
-        u32 wait_result = WaitForSingleObject(m_make_start_event, INFINITE);
-        while ((wait_result != WAIT_ABANDONED) || (wait_result != WAIT_FAILED))
-        {
-            if (!is_active())
-                break; // error
-            timer_begin("writing configs");
-            write_configs();
-            timer_end();
-            timer_begin("signing configs");
-            sign_configs();
-            timer_end();
-            timer_begin("compressing data");
-            compress_configs();
-            timer_end();
-            SetEvent(m_make_done_event);
-            wait_result = WaitForSingleObject(m_make_start_event, INFINITE);
-        }
-        SetEvent(m_make_done_event);
-    });
-
-    Engine.Sheduler.Register(this, TRUE);
-#endif
 }
 
 void configs_dumper::compress_configs()
@@ -265,8 +194,8 @@ void configs_dumper::compress_configs()
     {
         ts_cb.bind(this, &configs_dumper::switch_thread);
     }
-    m_buffer_for_compress_size = ppmd_compress_mt(
-        m_buffer_for_compress, m_buffer_for_compress_capacity, m_dump_result.pointer(), m_dump_result.size(), ts_cb);
+    m_buffer_for_compress_size = ppmd_compress_mt(m_buffer_for_compress, m_buffer_for_compress_capacity,
+                                                  m_dump_result.pointer(), m_dump_result.size(), ts_cb);
 }
 
 void configs_dumper::yield_cb(long progress)
@@ -302,12 +231,18 @@ void configs_dumper::timer_begin(LPCSTR comment)
     m_debug_timer.Start();
 }
 
-void configs_dumper::timer_end() { Msg("* %s : %u ms", m_timer_comment.c_str(), m_debug_timer.GetElapsed_ms()); }
-#endif //#ifdef DEBUG
+void configs_dumper::timer_end()
+{
+    Msg("* %s : %u ms", m_timer_comment.c_str(), m_debug_timer.GetElapsed_ms());
+}
+#endif // #ifdef DEBUG
 
 // dump_signer
 
-dump_signer::dump_signer() : xr_dsa_signer(p_number, q_number, g_number) { feel_private_dsa_key(); };
+dump_signer::dump_signer() : xr_dsa_signer(p_number, q_number, g_number)
+{
+    feel_private_dsa_key();
+};
 dump_signer::~dump_signer() {}
 void dump_signer::feel_private_dsa_key()
 {

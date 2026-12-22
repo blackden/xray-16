@@ -5,30 +5,16 @@ namespace xray::render::RENDER_NAMESPACE
 void CRenderTarget::phase_smap_spot_clear(CBackend& cmd_list)
 {
     rt_smap_depth->set_slice_write(cmd_list.context_id, 0);
-    cmd_list.set_pass_targets(
-        rt_smap_surf,
-        nullptr,
-        nullptr,
-        rt_smap_depth
-    );
+    cmd_list.set_pass_targets(rt_smap_surf, nullptr, nullptr, rt_smap_depth);
     cmd_list.ClearZB(rt_smap_depth, 1.0f);
-
-#if defined(USE_DX11)
-    HW.get_context(CHW::IMM_CTX_ID)->ClearState();
-#endif
 }
 
 void CRenderTarget::phase_smap_spot(CBackend& cmd_list, light* L)
 {
     rt_smap_depth->set_slice_write(cmd_list.context_id, 0); // TODO: it is possible to increase lights batch size
                                                             // by rendering into different smap array slices in parallel
-    cmd_list.set_pass_targets(
-        rt_smap_surf,
-        nullptr,
-        nullptr,
-        rt_smap_depth
-    );
-    const D3D_VIEWPORT viewport = { L->X.S.posX, L->X.S.posY, L->X.S.size, L->X.S.size, 0.f, 1.f };
+    cmd_list.set_pass_targets(rt_smap_surf, nullptr, nullptr, rt_smap_depth);
+    const D3D_VIEWPORT viewport = {L->X.S.posX, L->X.S.posY, L->X.S.size, L->X.S.size, 0.f, 1.f};
     cmd_list.SetViewport(viewport);
 
     // Misc		- draw only front-faces //back-faces
@@ -48,7 +34,7 @@ void CRenderTarget::phase_smap_spot_tsh(CBackend& cmd_list, light* L)
     if (IRender_Light::OMNIPART == L->flags.type)
     {
         // omni-part
-        cmd_list.ClearRT(cmd_list.get_RT(), { 1.0f, 1.0f, 1.0f, 1.0f });
+        cmd_list.ClearRT(cmd_list.get_RT(), {1.0f, 1.0f, 1.0f, 1.0f});
     }
     else
     {
@@ -71,16 +57,7 @@ void CRenderTarget::phase_smap_spot_tsh(CBackend& cmd_list, light* L)
         p1.set((_w + .5f) / _w, (_h + .5f) / _h);
 
         FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, g_combine->vb_stride, Offset);
-#if defined(USE_DX11)
-        pv->set(EPS, float(_h + EPS), d_Z, d_W, C, p0.x, p1.y);
-        pv++;
-        pv->set(EPS, EPS, d_Z, d_W, C, p0.x, p0.y);
-        pv++;
-        pv->set(float(_w + EPS), float(_h + EPS), d_Z, d_W, C, p1.x, p1.y);
-        pv++;
-        pv->set(float(_w + EPS), EPS, d_Z, d_W, C, p1.x, p0.y);
-        pv++;
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
         pv->set(EPS, EPS, d_Z, d_W, C, p0.x, p0.y);
         pv++;
         pv->set(EPS, float(_h + EPS), d_Z, d_W, C, p0.x, p1.y);
@@ -90,7 +67,7 @@ void CRenderTarget::phase_smap_spot_tsh(CBackend& cmd_list, light* L)
         pv->set(float(_w + EPS), float(_h + EPS), d_Z, d_W, C, p1.x, p1.y);
         pv++;
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
         RImplementation.Vertex.Unlock(4, g_combine->vb_stride);
         cmd_list.set_Geometry(g_combine);

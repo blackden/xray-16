@@ -6,18 +6,14 @@
 #include "xrEngine/IRenderable.h"
 #include "Layers/xrRender/FBasicVisual.h"
 
-#if defined(USE_DX11)
-#include "DirectXMath.h"
-
-using namespace DirectX;
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
 namespace xray::render::RENDER_NAMESPACE
 {
 void XRMatrixOrthoOffCenterLH(Fmatrix* pout, float l, float r, float b, float t, float zn, float zf);
-void XRMatrixInverse(Fmatrix* pout, float *pdeterminant, const Fmatrix& pm);
+void XRMatrixInverse(Fmatrix* pout, float* pdeterminant, const Fmatrix& pm);
 } // namespace xray::render::RENDER_NAMESPACE
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
 
 namespace xray::render::RENDER_NAMESPACE
@@ -33,29 +29,21 @@ Fvector3 wform(Fmatrix const& m, Fvector3 const& v);
 // note: D3D uses [0..1] range for Z
 namespace rain
 {
-static Fvector3 corners[8] =
-{
-    {-1, -1, 0}, {-1, -1, +1},
-    {-1, +1, +1}, {-1, +1, 0},
-    {+1, +1, +1}, {+1, +1, 0},
-    {+1, -1, +1}, {+1, -1, 0}
+static Fvector3 corners[8] = {{-1, -1, 0},  {-1, -1, +1}, {-1, +1, +1}, {-1, +1, 0},
+                              {+1, +1, +1}, {+1, +1, 0},  {+1, -1, +1}, {+1, -1, 0}};
+static int facetable[6][4] = {
+    {0, 3, 5, 7}, {1, 2, 3, 0}, {6, 7, 5, 4}, {4, 2, 1, 6}, {3, 2, 4, 5}, {1, 0, 7, 6},
 };
-static int facetable[6][4] =
-{
-    {0, 3, 5, 7}, {1, 2, 3, 0},
-    {6, 7, 5, 4}, {4, 2, 1, 6},
-    {3, 2, 4, 5}, {1, 0, 7, 6},
-};
-}
+} // namespace rain
 
 void render_rain::init()
 {
     rain_factor = g_pGamePersistent->Environment().CurrentEnv.rain_density;
 
-    o.active  = ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF);
+    o.active = ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF);
     o.active &= rain_factor >= EPS_L;
     o.active &= !Device.vCameraPositionSaved.similar(Device.vCameraPosition, EPS_L) ||
-        !Device.vCameraDirectionSaved.similar(Device.vCameraDirection, EPS_L);
+                !Device.vCameraDirectionSaved.similar(Device.vCameraDirection, EPS_L);
 
     if (!o.active)
         return;
@@ -78,7 +66,7 @@ void render_rain::calculate()
     static const float source_offset = 10000.f;
     RainLight.direction.set(0.0f, -1.0f, 0.0f);
     RainLight.position.set(Device.vCameraPosition.x, Device.vCameraPosition.y + source_offset,
-                            Device.vCameraPosition.z);
+                           Device.vCameraPosition.z);
 
     float fBoundingSphereRadius = 0;
 
@@ -86,15 +74,13 @@ void render_rain::calculate()
     Fmatrix ex_project, ex_full, ex_full_inverse;
     {
         const float fRainFar = ps_r3_dyn_wet_surf_far;
-        ex_project.build_projection(deg2rad(Device.fFOV /* * Device.fASPECT*/), Device.fASPECT, VIEWPORT_NEAR, fRainFar);
+        ex_project.build_projection(deg2rad(Device.fFOV /* * Device.fASPECT*/), Device.fASPECT, VIEWPORT_NEAR,
+                                    fRainFar);
         ex_full.mul(ex_project, Device.mView);
-#if defined(USE_DX11)
-        XMStoreFloat4x4(reinterpret_cast<XMFLOAT4X4*>(&ex_full_inverse),
-            XMMatrixInverse(nullptr, XMLoadFloat4x4(reinterpret_cast<XMFLOAT4X4*>(&ex_full))));
-#elif defined(USE_OGL)
+#if defined(USE_OGL)
         XRMatrixInverse(&ex_full_inverse, nullptr, ex_full);
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
 
         //	Calculate view frustum were we can see dynamic rain radius
@@ -190,33 +176,19 @@ void render_rain::calculate()
         // bb.vMax.y = 50;
 
         //	Offset RainLight position to center rain shadowmap
-        Fvector3 vRectOffset =
-        {
-            fBoundingSphereRadius * Device.vCameraDirection.x,
-            0,
-            fBoundingSphereRadius * Device.vCameraDirection.z
-        };
+        Fvector3 vRectOffset = {fBoundingSphereRadius * Device.vCameraDirection.x, 0,
+                                fBoundingSphereRadius * Device.vCameraDirection.z};
         bb.vMin.x = -fBoundingSphereRadius + vRectOffset.x;
         bb.vMax.x = fBoundingSphereRadius + vRectOffset.x;
         bb.vMin.y = -fBoundingSphereRadius + vRectOffset.z;
         bb.vMax.y = fBoundingSphereRadius + vRectOffset.z;
 
-#if defined(USE_DX11)
-        XMStoreFloat4x4(reinterpret_cast<XMFLOAT4X4*>(&mdir_Project),
-            XMMatrixOrthographicOffCenterLH(
-                bb.vMin.x, bb.vMax.x, bb.vMin.y, bb.vMax.y,
-                bb.vMin.z - tweak_rain_ortho_xform_initial_offs,
-                bb.vMin.z + 2 * tweak_rain_ortho_xform_initial_offs
-            )
-        );
-#elif defined(USE_OGL)
-        XRMatrixOrthoOffCenterLH(&mdir_Project,
-            bb.vMin.x, bb.vMax.x, bb.vMin.y, bb.vMax.y,
-            bb.vMin.z - tweak_rain_ortho_xform_initial_offs,
-            bb.vMin.z + 2 * tweak_rain_ortho_xform_initial_offs
-        );
+#if defined(USE_OGL)
+        XRMatrixOrthoOffCenterLH(&mdir_Project, bb.vMin.x, bb.vMax.x, bb.vMin.y, bb.vMax.y,
+                                 bb.vMin.z - tweak_rain_ortho_xform_initial_offs,
+                                 bb.vMin.z + 2 * tweak_rain_ortho_xform_initial_offs);
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
 
         cull_xform.mul(mdir_Project, mdir_View);
@@ -226,29 +198,27 @@ void render_rain::calculate()
         // build viewport xform
         float view_dim = float(limit);
         float fTexelOffs = .5f / RImplementation.o.rain_smapsize;
-#if defined(USE_DX11)
-        Fmatrix m_viewport =
-        {
-            view_dim / 2.f, 0.0f, 0.0f, 0.0f,
-            0.0f, -view_dim / 2.f, 0.0f, 0.0f,
-            0.0f, 0.0f, 1.0f, 0.0f,
-            view_dim / 2.f + fTexelOffs, view_dim / 2.f + fTexelOffs, 0.0f, 1.0f
-        };
-        Fmatrix m_viewport_inv;
-        XMStoreFloat4x4(reinterpret_cast<XMFLOAT4X4*>(&m_viewport_inv),
-            XMMatrixInverse(nullptr, XMLoadFloat4x4(reinterpret_cast<XMFLOAT4X4*>(&m_viewport))));
-#elif defined(USE_OGL)
-        Fmatrix m_viewport =
-        {
-            view_dim / 2.f, 0.0f, 0.0f, 0.0f,
-            0.0f, view_dim / 2.f, 0.0f, 0.0f,
-            0.0f, 0.0f, 1.0f, 0.0f,
-            view_dim / 2.f + fTexelOffs, view_dim / 2.f + fTexelOffs, 0.0f, 1.0f
-        };
+#if defined(USE_OGL)
+        Fmatrix m_viewport = {view_dim / 2.f,
+                              0.0f,
+                              0.0f,
+                              0.0f,
+                              0.0f,
+                              view_dim / 2.f,
+                              0.0f,
+                              0.0f,
+                              0.0f,
+                              0.0f,
+                              1.0f,
+                              0.0f,
+                              view_dim / 2.f + fTexelOffs,
+                              view_dim / 2.f + fTexelOffs,
+                              0.0f,
+                              1.0f};
         Fmatrix m_viewport_inv;
         XRMatrixInverse(&m_viewport_inv, nullptr, m_viewport);
 #else
-#   error No graphics API selected or enabled!
+#error No graphics API selected or enabled!
 #endif
 
         // snap view-position to pixel
@@ -295,10 +265,6 @@ void render_rain::render()
 {
     if (o.active)
     {
-#if defined(USE_DX11)
-        //TracyD3D11Zone(HW.profiler_ctx, "render_rain::render");
-#endif
-
         auto& dsgraph = RImplementation.get_context(context_id);
 
         // Render shadow-map
@@ -322,9 +288,6 @@ void render_rain::flush()
 {
     if (o.active)
     {
-#if defined(USE_DX11)
-    //TracyD3D11Zone(HW.profiler_ctx, "render_rain::flush - submit and release");
-#endif
         auto& dsgraph = RImplementation.get_context(context_id);
 
         dsgraph.cmd_list.submit();
@@ -339,10 +302,6 @@ void render_rain::flush()
 
     auto& cmd_list_imm = RImplementation.get_imm_context().cmd_list;
 
-#if defined(USE_DX11)
-    //TracyD3D11Zone(HW.profiler_ctx, "render_rain::flush - accumulate");
-#endif
-
     cmd_list_imm.Invalidate();
 
     // Restore XForms
@@ -353,12 +312,8 @@ void render_rain::flush()
     // Accumulate
     PIX_EVENT_CTX(cmd_list_imm, RainApply);
 
-    cmd_list_imm.set_pass_targets(
-        RImplementation.Target->rt_Color, /*rt_Normal*/
-        nullptr,
-        nullptr,
-        RImplementation.Target->rt_MSAADepth
-    );
+    cmd_list_imm.set_pass_targets(RImplementation.Target->rt_Color, /*rt_Normal*/
+                                  nullptr, nullptr, RImplementation.Target->rt_MSAADepth);
     RImplementation.Target->draw_rain(cmd_list_imm, RainLight);
     RainLight.frame_render = Device.dwFrame;
 }

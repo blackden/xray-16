@@ -16,10 +16,6 @@ class ENGINE_API CEnvDescriptorMixer;
 
 namespace xray::render
 {
-namespace render_r4
-{
-class dxThunderboltRender;
-}
 namespace render_gl
 {
 class dxThunderboltRender;
@@ -49,10 +45,7 @@ struct ENGINE_API SThunderboltDesc
         {
             m_pFlare->CreateShader(shader.c_str(), texture.c_str());
         }
-        ~SFlare()
-        {
-            m_pFlare->DestroyShader();
-        }
+        ~SFlare() { m_pFlare->DestroyShader(); }
 
         void ed_show_params(); // ImGui editor
         void save(CInifile* config) const;
@@ -92,7 +85,6 @@ struct ENGINE_API SThunderboltCollection
 //
 class ENGINE_API CEffect_Thunderbolt
 {
-    friend class xray::render::render_r4::dxThunderboltRender;
     friend class xray::render::render_gl::dxThunderboltRender;
 
 protected:
@@ -152,7 +144,10 @@ public:
     SThunderboltCollection* AppendDef(const shared_str& sect);
 
     [[nodiscard]]
-    auto& GetCollections() { return collections; }
+    auto& GetCollections()
+    {
+        return collections;
+    }
 
     void ED_ShowParams(); // ImGui editor
     void save();

@@ -8,12 +8,10 @@ class CFileStreamReader : public CStreamReader
     using inherited = CStreamReader;
 
 private:
-#if defined(XR_PLATFORM_WINDOWS)
-    HANDLE m_file_handle;
-#elif defined(XR_PLATFORM_POSIX)
+#if defined(XR_PLATFORM_POSIX)
     int m_file_handle;
 #else
-#   error Select or add implementation for your platform
+#error Select or add implementation for your platform
 #endif
 
 public:

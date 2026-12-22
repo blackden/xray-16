@@ -21,15 +21,10 @@ extern xr_vector<xr_token> VidQualityToken;
 
 CEngineAPI::CEngineAPI()
 {
-    pCreate = [](CLASS_ID) -> IFactoryObject*
-    {
-        return nullptr;
-    };
+    pCreate = [](CLASS_ID) -> IFactoryObject* { return nullptr; };
 
     pDestroy = [](IFactoryObject* p)
-    {
-        R_ASSERT2(p == nullptr, "Attempting to release an object that shouldn't be allocated");
-    };
+    { R_ASSERT2(p == nullptr, "Attempting to release an object that shouldn't be allocated"); };
 }
 
 CEngineAPI::~CEngineAPI()
@@ -39,13 +34,7 @@ CEngineAPI::~CEngineAPI()
 
 bool is_enough_address_space_available()
 {
-#if defined(XR_PLATFORM_WINDOWS)
-    SYSTEM_INFO system_info;
-    GetSystemInfo(&system_info);
-    return (*(u32*)&system_info.lpMaximumApplicationAddress) > 0x90000000;
-#else
     return true; // In Linux allocated memory limited only by pointer size
-#endif
 }
 
 void CEngineAPI::SelectRenderer()
@@ -55,9 +44,7 @@ void CEngineAPI::SelectRenderer()
     // User has some renderer selected, find it
     pcstr selected_mode = Console->GetString("renderer");
     const auto it = std::find_if(renderModes.begin(), renderModes.end(), [selected_mode](const auto& pair)
-    {
-        return xr_strcmp(selected_mode, pair.first) == 0;
-    });
+                                 { return xr_strcmp(selected_mode, pair.first) == 0; });
 
     // Check if we can use it
     if (it != renderModes.end())
@@ -123,7 +110,7 @@ void CEngineAPI::Destroy()
     XRC.r_clear_compact();
 }
 
-void CEngineAPI::CreateRendererList(const std::array<RendererModule*, 2>& modules)
+void CEngineAPI::CreateRendererList(const std::array<RendererModule*, 1>& modules)
 {
     if (!VidQualityToken.empty())
         return;
@@ -183,9 +170,6 @@ struct CEngineAPIExport
 void CEngineAPIExport::script_register(lua_State* luaState)
 {
     using namespace luabind;
-    module(luaState)
-    [
-        def("is_enough_address_space_available", &is_enough_address_space_available),
-        def("xrRender_test_r2_hw", +[](){ return true; })
-    ];
+    module(luaState)[def("is_enough_address_space_available", &is_enough_address_space_available),
+                     def("xrRender_test_r2_hw", +[]() { return true; })];
 }

@@ -9,11 +9,6 @@
 struct SDL_Window;
 struct SDL_Surface;
 
-namespace discord
-{
-class Core;
-}
-
 // definition
 class ENGINE_API CApplication final
 {
@@ -24,10 +19,6 @@ class ENGINE_API CApplication final
     SDL_Surface* m_surface;
 
 private:
-    std::mutex m_discord_lock;
-    discord::Core* m_discord_core{};
-
-private:
     GameModule* m_game_module{};
 
 private:
@@ -36,12 +27,9 @@ private:
     void ShowSplash(bool topmost);
     void HideSplash();
 
-    void InitializeDiscord();
-    void UpdateDiscordStatus();
-
 public:
     // Other
-    CApplication(pcstr commandLine, GameModule* game, const std::array<RendererModule*, 2>& modules);
+    CApplication(pcstr commandLine, GameModule* game, const std::array<RendererModule*, 1>& modules);
     ~CApplication();
 
     int Run();
