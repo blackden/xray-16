@@ -38,6 +38,7 @@
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_OSX_ARCHITECTURES": "arm64",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "14.0",
         "CMAKE_FIND_FRAMEWORK": "LAST",
         "CMAKE_PREFIX_PATH": "/opt/homebrew/opt/openal-soft;/opt/homebrew/opt/jpeg-turbo;/opt/homebrew"
       }

@@ -2,11 +2,29 @@ include_guard()
 
 if (APPLE)
     if (NOT CMAKE_OSX_DEPLOYMENT_TARGET)
-        if ($ENV{MACOSX_DEPLOYMENT_TARGET})
-            set(CMAKE_OSX_DEPLOYMENT_TARGET $ENV{MACOSX_DEPLOYMENT_TARGET})
+        if (NOT "$ENV{MACOSX_DEPLOYMENT_TARGET}" STREQUAL "")
+            set(CMAKE_OSX_DEPLOYMENT_TARGET "$ENV{MACOSX_DEPLOYMENT_TARGET}")
         else()
-            message(NOTICE "CMAKE_OSX_DEPLOYMENT_TARGET is not set, defaulting it to your system's version: ${CMAKE_SYSTEM_VERSION}")
-            set(CMAKE_OSX_DEPLOYMENT_TARGET ${CMAKE_SYSTEM_VERSION})
+            # CMAKE_SYSTEM_VERSION on macOS is the Darwin kernel version (e.g. 25.5.0
+            # on macOS 26.5), which Apple Clang rejects as a deployment target.
+            # Ask sw_vers for the real macOS version and keep major.minor.
+            execute_process(
+                COMMAND sw_vers -productVersion
+                OUTPUT_VARIABLE XRAY_MACOS_PRODUCT_VERSION
+                OUTPUT_STRIP_TRAILING_WHITESPACE
+                RESULT_VARIABLE XRAY_SW_VERS_RESULT
+                ERROR_QUIET
+            )
+            if (XRAY_SW_VERS_RESULT EQUAL 0 AND XRAY_MACOS_PRODUCT_VERSION MATCHES "^([0-9]+)(\\.([0-9]+))?")
+                if ("${CMAKE_MATCH_3}" STREQUAL "")
+                    set(CMAKE_OSX_DEPLOYMENT_TARGET "${CMAKE_MATCH_1}.0")
+                else()
+                    set(CMAKE_OSX_DEPLOYMENT_TARGET "${CMAKE_MATCH_1}.${CMAKE_MATCH_3}")
+                endif()
+                message(NOTICE "CMAKE_OSX_DEPLOYMENT_TARGET is not set, defaulting it to host macOS version: ${CMAKE_OSX_DEPLOYMENT_TARGET}")
+            else()
+                message(NOTICE "CMAKE_OSX_DEPLOYMENT_TARGET is not set and sw_vers failed; leaving it unset (SDK default)")
+            endif()
         endif()
     endif()
     message(STATUS "CMAKE_OSX_DEPLOYMENT_TARGET: ${CMAKE_OSX_DEPLOYMENT_TARGET}")
