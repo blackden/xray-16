@@ -93,7 +93,7 @@ private:
         value_type* newNodes = allocator::allocate(newLimit);
         R_ASSERT(newNodes);
 
-        if constexpr (std::is_pod<T>::value)
+        if constexpr (std::is_trivial_v<T> && std::is_standard_layout_v<T>) // == C++20-deprecated std::is_pod
         {
             ZeroMemory(newNodes, sizeof(value_type) * newLimit);
             if (pool)
