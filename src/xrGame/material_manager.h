@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "xrMaterialSystem/GameMtlLib.h"
+#include "materials/GameMtlLib.h"
 #include "PHMovementControl.h"
 class CPHMovementControl;
 

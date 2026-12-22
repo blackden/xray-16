@@ -2,7 +2,7 @@
 
 #include "script_game_object.h"
 #include "script_game_object_impl.h"
-#include "xrCDB/xr_collide_defs.h"
+#include "cdb/xr_collide_defs.h"
 
 struct script_rq_result
 {
@@ -49,7 +49,8 @@ struct CRayPick
     void set_flags(collide::rq_target F) { flags = F; };
     void set_ignore_object(CScriptGameObject* I)
     {
-        if (I) ignore = smart_cast<IGameObject*>(&(I->object()));
+        if (I)
+            ignore = smart_cast<IGameObject*>(&(I->object()));
     }
 
     bool query();

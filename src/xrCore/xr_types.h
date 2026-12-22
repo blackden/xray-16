@@ -1,56 +1,14 @@
 #pragma once
 
-#include <cstdint>
-#include <limits>
+#include <cstddef>
 
-// Type defs
-using s8 = std::int8_t;
-using u8 = std::uint8_t;
-
-using s16 = std::int16_t;
-using u16 = std::uint16_t;
-
-using s32 = std::int32_t;
-using u32 = std::uint32_t;
-
-using s64 = std::int64_t;
-using u64 = std::uint64_t;
-
-using f32 = float;
-using f64 = double;
+// s8..u64, f32/f64, BOOL, type limits, flt_*/dbl_* and IC/ICF/ICN live in L0 `math`.
+#include "math/math_types.h"
 
 using pstr = char*;
 using pcstr = const char*;
 using cpstr = char* const;
 using cpcstr = const char* const;
-
-// Type limits
-template <typename T> constexpr auto type_max = std::numeric_limits<T>::max();
-
-template <typename T> constexpr auto type_min = -std::numeric_limits<T>::max();
-
-template <typename T> constexpr auto type_zero = std::numeric_limits<T>::min();
-
-template <typename T> constexpr auto type_epsilon = std::numeric_limits<T>::epsilon();
-
-constexpr int int_max = type_max<int>;
-constexpr int int_min = type_min<int>;
-constexpr int int_zero = type_zero<int>;
-
-constexpr float flt_max = type_max<float>;
-constexpr float flt_min = type_min<float>;
-constexpr float flt_zero = type_zero<float>;
-constexpr float flt_eps = type_epsilon<float>;
-
-#undef FLT_MAX
-#undef FLT_MIN
-#define FLT_MAX flt_max
-#define FLT_MIN flt_min
-
-constexpr double dbl_max = type_max<double>;
-constexpr double dbl_min = type_min<double>;
-constexpr double dbl_zero = type_zero<double>;
-constexpr double dbl_eps = type_epsilon<double>;
 
 #if defined(XR_PLATFORM_POSIX)
 constexpr size_t max_path = PATH_MAX;

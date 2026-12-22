@@ -1,8 +1,8 @@
 #pragma once
 
-#include "xrCDB/ISpatial.h"
+#include "cdb/ISpatial.h"
 
-#if (RENDER == R_R2) || (RENDER == R_R3) || (RENDER == R_R4) || (RENDER==R_GL)
+#if (RENDER == R_R2) || (RENDER == R_R3) || (RENDER == R_R4) || (RENDER == R_GL)
 #include "Light_Package.h"
 #include "light_smapvis.h"
 #include "light_gi.h"
@@ -41,7 +41,7 @@ public:
 #if RENDER == R_R1
     Flight ldata;
 #else
-    float falloff; // precalc to make light equal to zero at light range
+    float falloff;      // precalc to make light equal to zero at light range
     float attenuation0; // Constant attenuation
     float attenuation1; // Linear attenuation
     float attenuation2; // Quadratic attenuation
@@ -67,11 +67,11 @@ public:
 
     struct _vis
     {
-        u32 frame2test; // frame the test is sheduled to
-        u32 query_id; // ID of occlusion query
+        u32 frame2test;  // frame the test is sheduled to
+        u32 query_id;    // ID of occlusion query
         u32 query_order; // order of occlusion query
-        bool visible; // visible/invisible
-        bool pending; // test is still pending
+        bool visible;    // visible/invisible
+        bool pending;    // test is still pending
         u16 smap_ID;
     } vis;
 
@@ -105,15 +105,15 @@ public:
 #endif //	(RENDER==R_R2) || (RENDER==R_R3) || (RENDER==R_R4) || (RENDER==R_GL)
 
 public:
-    void set_type(LT type) override
-    {
-        flags.type = type;
-    }
+    void set_type(LT type) override { flags.type = type; }
 
     void set_active(bool b) override;
 
     [[nodiscard]]
-    bool get_active() override { return flags.bActive; }
+    bool get_active() override
+    {
+        return flags.bActive;
+    }
 
     void set_shadow(bool b) override { flags.bShadow = b; }
 
@@ -135,21 +135,18 @@ public:
 
     void set_virtual_size(float R) override { virtual_size = R; }
 
-    void set_color(const Fcolor& C) override
-    {
-        color.set(C);
-    }
+    void set_color(const Fcolor& C) override { color.set(C); }
 
-    void set_color(float r, float g, float b) override
-    {
-        color.set(r, g, b, 1);
-    }
+    void set_color(float r, float g, float b) override { color.set(r, g, b, 1); }
 
     void set_texture(LPCSTR name) override;
 
     void set_hud_mode(bool b) override { flags.bHudMode = b; }
     [[nodiscard]]
-    bool get_hud_mode() override { return flags.bHudMode; }
+    bool get_hud_mode() override
+    {
+        return flags.bHudMode;
+    }
 
     void spatial_move() override;
     Fvector spatial_sector_point() override;

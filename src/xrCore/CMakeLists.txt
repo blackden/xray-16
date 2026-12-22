@@ -307,15 +307,6 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrCore
-    NAME "Math\\RNG"
-    FILES
-    Math/fast_lc16.cpp
-    Math/fast_lc16.hpp
-    Math/Random32.hpp
-)
-
-target_sources_grouped(
-    TARGET xrCore
     NAME "Math\\STLext"
     FILES
     FixedVector.h
@@ -441,10 +432,11 @@ target_sources_grouped(
 target_include_directories(xrCore
     PUBLIC
     "${XRAY_SOURCE_DIR}/Externals/tracy/public"
+    # TODO(M2.2 #24): revert to core/include + vfs/include
+    "${XRAY_SOURCE_DIR}/src"
 
     PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
-    "${XRAY_SOURCE_DIR}/src"
     "${XRAY_SOURCE_DIR}/Externals"
     "${XRAY_SOURCE_DIR}/Externals/mimalloc/include"
 )
@@ -454,9 +446,9 @@ target_link_libraries(xrCore
     $<$<NOT:$<PLATFORM_ID:Android>>:pthread>
     $<$<PLATFORM_ID:FreeBSD,OpenBSD,NetBSD,DragonFlyBSD>:execinfo>
     SDL2::SDL2
+    xrMiscMath
 
     PRIVATE
-    xrMiscMath
     $<$<STREQUAL:${MEMORY_ALLOCATOR},mimalloc>:mimalloc>
     $<$<BOOL:${JPEG_FOUND}>:JPEG::JPEG>
     LZO::LZO

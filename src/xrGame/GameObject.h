@@ -49,8 +49,7 @@ class ai_obstacle;
 
 class IKinematics;
 
-template <typename _return_type>
-class CScriptCallbackEx;
+template <typename _return_type> class CScriptCallbackEx;
 
 #pragma pack(push, 4)
 class CGameObject : public IGameObject,
@@ -153,6 +152,7 @@ public:
     virtual void spatial_move() override;
     virtual void spatial_update(float eps_P, float eps_R) override;
     virtual IGameObject* dcast_GameObject() override { return this; }
+    virtual ICollisionForm* dcast_CForm() override { return GetCForm(); }
     virtual IRenderable* dcast_Renderable() override { return this; }
     virtual Fvector& Direction() override { return renderable.xform.k; }
     virtual const Fvector& Direction() const override { return renderable.xform.k; }
@@ -178,7 +178,7 @@ public:
     virtual void cNameVisual_set(shared_str N) override;
     virtual shared_str shedule_Name() const override { return cName(); };
     // Properties
-    virtual void processing_activate() override; // request to enable UpdateCL
+    virtual void processing_activate() override;   // request to enable UpdateCL
     virtual void processing_deactivate() override; // request to disable UpdateCL
     virtual bool processing_enabled() override { return !!Props.bActiveCounter; }
     virtual void setVisible(bool _visible) override;
@@ -225,7 +225,7 @@ public:
     virtual void Load(LPCSTR section) override;
     void PostLoad(LPCSTR section) override; //--#SM+#--
     void PreUpdateCL() override;
-    virtual void UpdateCL() override; // Called each frame, so no need for dt
+    virtual void UpdateCL() override;                    // Called each frame, so no need for dt
     void PostUpdateCL(bool bUpdateCL_disabled) override; //--#SM+#--
     virtual void OnChangeVisual() override;
     // object serialization
@@ -251,15 +251,15 @@ public:
     void ForceTransformAndDirection(const Fmatrix& m) override { ForceTransform(m); }
 
     void OnHUDDraw(u32 context_id, CCustomHUD* /*hud*/, IRenderable* /*root*/) override {}
-    void OnRenderHUD(IGameObject* pCurViewEntity) override {} //--#SM+#--
-    void OnOwnedCameraMove(CCameraBase* pCam, float fOldYaw, float fOldPitch) override  {} //--#SM+#--
+    void OnRenderHUD(IGameObject* pCurViewEntity) override {}                             //--#SM+#--
+    void OnOwnedCameraMove(CCameraBase* pCam, float fOldYaw, float fOldPitch) override {} //--#SM+#--
     virtual bool Ready() override { return getReady(); } // update only if active and fully initialized by/for network
     void renderable_Render(u32 context_id, IRenderable* root) override;
     virtual void OnEvent(NET_Packet& P, u16 type) override;
     virtual void Hit(SHit* pHDS) override {}
     virtual void SetHitInfo(IGameObject* who, IGameObject* weapon, s16 element, Fvector Pos, Fvector Dir) override {}
     virtual bool BonePassBullet(int boneID) override { return FALSE; }
-    //игровое имя объекта
+    // игровое имя объекта
     virtual LPCSTR Name() const override;
     // Active/non active
     virtual void OnH_B_Chield() override; // before
@@ -295,8 +295,8 @@ public:
     ///////////////////// network /////////////////////////////////////////
     virtual bool object_removed() const override { return m_bObjectRemoved; }
     virtual void make_Interpolation() override {} // interpolation from last visible to corrected position/rotation
-    virtual void PH_B_CrPr() override {} // actions & operations before physic correction-prediction steps
-    virtual void PH_I_CrPr() override {} // actions & operations after correction before prediction steps
+    virtual void PH_B_CrPr() override {}          // actions & operations before physic correction-prediction steps
+    virtual void PH_I_CrPr() override {}          // actions & operations after correction before prediction steps
 #ifdef DEBUG
     virtual void PH_Ch_CrPr() override {}
     virtual void dbg_DrawSkeleton() override;
@@ -332,10 +332,7 @@ public:
         VERIFY(m_ai_location);
         return *m_ai_location;
     }
-    virtual bool is_spawned() const override
-    {
-        return m_spawned;
-    }
+    virtual bool is_spawned() const override { return m_spawned; }
     virtual u32 spawn_time() const override
     {
         VERIFY(m_spawned);
@@ -369,12 +366,12 @@ public:
     // UsableScriptObject functions
     virtual bool use(IGameObject* obj) override;
 
-    //строчка появляющаяся при наведении на объект (если NULL, то нет)
+    // строчка появляющаяся при наведении на объект (если NULL, то нет)
     virtual LPCSTR tip_text() override;
     virtual void set_tip_text(LPCSTR new_text) override;
     virtual void set_tip_text_default() override;
 
-    //можно ли использовать объект стандартным (не скриптовым) образом
+    // можно ли использовать объект стандартным (не скриптовым) образом
     virtual bool nonscript_usable() override;
     virtual void set_nonscript_usable(bool usable) override;
     virtual CScriptBinderObject* GetScriptBinderObject() override { return scriptBinder.object(); }

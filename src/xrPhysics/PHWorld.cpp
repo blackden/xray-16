@@ -22,7 +22,7 @@
 
 #include "xrCore/FS_internal.h"
 
-#include "xrCDB/xr_area.h"
+#include "cdb/xr_area.h"
 #include "xrEngine/defines.h"
 #include "xrEngine/device.h"
 #include "xrEngine/GameFont.h"
@@ -44,9 +44,11 @@
 // BOOL		g_bDebugDumpPhysicsStep				= 0;
 CPHWorld* ph_world = 0;
 
-IPHWorld* physics_world() { return ph_world; }
-void create_physics_world(
-    bool mt, CObjectSpace* os, CObjectList* lo)
+IPHWorld* physics_world()
+{
+    return ph_world;
+}
+void create_physics_world(bool mt, CObjectSpace* os, CObjectList* lo)
 {
     ZoneScoped;
     ph_world = xr_new<CPHWorld>();
@@ -62,7 +64,10 @@ void destroy_physics_world()
     xr_delete(ph_world);
 }
 
-void destroy_object_space(CObjectSpace*& os) { xr_delete(os); }
+void destroy_object_space(CObjectSpace*& os)
+{
+    xr_delete(os);
+}
 void CPHMesh::Create(dSpaceID space, dWorldID world)
 {
     Geom = dCreateTriList(space, 0, 0);
@@ -81,19 +86,22 @@ void CPHMesh::Destroy()
 ////////////////////////////////////////////////////////////////////////////
 ///////////CPHWorld/////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////
-//#define PH_PLAIN
+// #define PH_PLAIN
 #ifdef PH_PLAIN
 dGeomID plane;
 #endif
 
 #ifdef DEBUG
 
-void CPHWorld::OnRender() { debug_output().PH_DBG_Render(); }
+void CPHWorld::OnRender()
+{
+    debug_output().PH_DBG_Render();
+}
 #endif
 
 CPHWorld::CPHWorld()
-    : m_object_space(0), m_level_objects(0), m_default_contact_shotmark(0),
-      m_default_character_contact_shotmark(0), physics_step_time_callback(0)
+    : m_object_space(0), m_level_objects(0), m_default_contact_shotmark(0), m_default_character_contact_shotmark(0),
+      physics_step_time_callback(0)
 {
     disable_count = 0;
     m_frame_time = 0.f;
@@ -138,22 +146,22 @@ void CPHWorld::Create(bool mt, CObjectSpace* os, CObjectList* lo)
     Device.AddSeqFrame(this, mt);
     m_commander = xr_new<CPHCommander>();
 
-// dVector3 extensions={2048,256,2048};
-/*
-Fbox	level_box		=	Level().ObjectSpace.GetBoundingVolume();
-Fvector level_size,level_center;
-level_box				.	getsize		(level_size);
-level_box				.	getcenter	(level_center);
-dVector3 extensions		=	{ level_size.x ,256.f,level_size.z};
-dVector3 center			=	{level_center.x,0.f,level_center.z};
-*/
+    // dVector3 extensions={2048,256,2048};
+    /*
+    Fbox	level_box		=	Level().ObjectSpace.GetBoundingVolume();
+    Fvector level_size,level_center;
+    level_box				.	getsize		(level_size);
+    level_box				.	getcenter	(level_center);
+    dVector3 extensions		=	{ level_size.x ,256.f,level_size.z};
+    dVector3 center			=	{level_center.x,0.f,level_center.z};
+    */
 
 #ifdef ODE_SLOW_SOLVER
 #else
 
     dWorldSetAutoEnableDepthSF1(phWorld, 100000000);
-/// dWorldSetContactSurfaceLayer(phWorld,0.f);
-// phWorld->contactp.min_depth =0.f;
+    /// dWorldSetContactSurfaceLayer(phWorld,0.f);
+    // phWorld->contactp.min_depth =0.f;
 
 #endif
     ContactGroup = dJointGroupCreate(0);
@@ -218,7 +226,7 @@ void CPHWorld::OnFrame()
     ZoneScoped;
     stats.FrameStart();
 // Msg									("------------- physics: %d / %d",u32(Device.dwFrame),u32(m_steps_num));
-//calculate the flight of bullets
+// calculate the flight of bullets
 /*
 Device.Statistic->TEST0.Begin		();
 Level().BulletManager().Update		();
@@ -232,7 +240,7 @@ Device.Statistic->TEST0.End			();
     FrameStep(Device.fTimeDelta);
     stats.MovCollision.End();
 #ifdef DEBUG
-// DBG_DrawStatAfterFrameStep();
+    // DBG_DrawStatAfterFrameStep();
 
 #endif
     stats.FrameEnd();
@@ -511,18 +519,36 @@ void CPHWorld::AddObject(CPHObject* object)
     // xr_list <CPHObject*> ::iterator i= m_objects.end();
     // return (--m_objects.end());
 };
-void CPHWorld::AddRecentlyDisabled(CPHObject* object) { m_recently_disabled_objects.push_back(object); }
-void CPHWorld::RemoveFromRecentlyDisabled(PH_OBJECT_I i) { m_recently_disabled_objects.erase(i); }
+void CPHWorld::AddRecentlyDisabled(CPHObject* object)
+{
+    m_recently_disabled_objects.push_back(object);
+}
+void CPHWorld::RemoveFromRecentlyDisabled(PH_OBJECT_I i)
+{
+    m_recently_disabled_objects.erase(i);
+}
 void CPHWorld::AddUpdateObject(CPHUpdateObject* object)
 {
     //.	if(object->IsFreezed())m_freezed_update_objects.erase(i);
     m_update_objects.push_back(object);
 }
 
-void CPHWorld::RemoveUpdateObject(PH_UPDATE_OBJECT_I i) { m_update_objects.erase(i); }
-void CPHWorld::RemoveObject(PH_OBJECT_I i) { m_objects.erase((i)); };
-void CPHWorld::AddFreezedObject(CPHObject* obj) { m_freezed_objects.push_back(obj); }
-void CPHWorld::RemoveFreezedObject(PH_OBJECT_I i) { m_freezed_objects.erase(i); }
+void CPHWorld::RemoveUpdateObject(PH_UPDATE_OBJECT_I i)
+{
+    m_update_objects.erase(i);
+}
+void CPHWorld::RemoveObject(PH_OBJECT_I i)
+{
+    m_objects.erase((i));
+};
+void CPHWorld::AddFreezedObject(CPHObject* obj)
+{
+    m_freezed_objects.push_back(obj);
+}
+void CPHWorld::RemoveFreezedObject(PH_OBJECT_I i)
+{
+    m_freezed_objects.erase(i);
+}
 void CPHWorld::Freeze()
 {
     R_ASSERT2(!b_world_freezed, "already freezed!!!");
@@ -549,7 +575,10 @@ void CPHWorld::UnFreeze()
     m_update_objects.move_items(m_freezed_update_objects);
     b_world_freezed = false;
 }
-bool CPHWorld::IsFreezed() { return b_world_freezed; }
+bool CPHWorld::IsFreezed()
+{
+    return b_world_freezed;
+}
 void CPHWorld::CutVelocity(float l_limit, float a_limit)
 {
     PH_OBJECT_I i_object;
@@ -575,13 +604,19 @@ void CPHWorld::NetRelcase(CPhysicsShell* s)
     }
 }
 
-void CPHWorld::AddCall(CPHCondition* c,CPHAction* a)
+void CPHWorld::AddCall(CPHCondition* c, CPHAction* a)
 {
     m_commander->add_call_threadsafety(c, a);
 }
 
-u16 CPHWorld::ObjectsNumber() { return m_objects.count(); }
-u16 CPHWorld::UpdateObjectsNumber() { return m_update_objects.count(); }
+u16 CPHWorld::ObjectsNumber()
+{
+    return m_objects.count();
+}
+u16 CPHWorld::UpdateObjectsNumber()
+{
+    return m_update_objects.count();
+}
 void CPHWorld::GetState(V_PH_WORLD_STATE& state)
 {
     state.clear();
@@ -601,4 +636,7 @@ void CPHWorld::GetState(V_PH_WORLD_STATE& state)
     }
 }
 
-void CPHWorld::StepNumIterations(int num_it) { dWorldSetQuickStepNumIterations(NULL, num_it); }
+void CPHWorld::StepNumIterations(int num_it)
+{
+    dWorldSetQuickStepNumIterations(NULL, num_it);
+}

@@ -1,6 +1,6 @@
 #include "stdafx.h"
 #include "trivial_encryptor.h"
-#include "Math/Random32.hpp"
+#include "math/Random32.hpp"
 
 trivial_encryptor g_trivial_encryptor;
 
@@ -11,20 +11,13 @@ class random32
 public:
     random32() = delete;
 
-    explicit random32(u32 seed)
-    {
-        generator.seed(seed);
-    }
+    explicit random32(u32 seed) { generator.seed(seed); }
 
-    u32 random(u32 range)
-    {
-        return generator.random(range);
-    }
+    u32 random(u32 range) { return generator.random(range); }
 };
 
 trivial_encryptor::trivial_encryptor()
-    : m_key_russian({ 2048, 20091958, 20031955 }),
-      m_key_worldwide({ 1024, 6011979, 24031979 })
+    : m_key_russian({2048, 20091958, 20031955}), m_key_worldwide({1024, 6011979, 24031979})
 {
     initialize(key_flag::worldwide);
 }
@@ -59,7 +52,8 @@ void trivial_encryptor::initialize(key_flag what)
         m_alphabet_back[m_alphabet[i]] = (type)i;
 }
 
-void trivial_encryptor::encode(pcvoid source, const u32& source_size, pvoid destination, key_flag what /*= key_flag::worldwide*/)
+void trivial_encryptor::encode(pcvoid source, const u32& source_size, pvoid destination,
+                               key_flag what /*= key_flag::worldwide*/)
 {
     if (what != m_current_key)
     {
@@ -75,7 +69,8 @@ void trivial_encryptor::encode(pcvoid source, const u32& source_size, pvoid dest
         *J = m_alphabet[*I] ^ type(temp.random(alphabet_size) & 0xff);
 }
 
-void trivial_encryptor::decode(pcvoid source, const u32& source_size, pvoid destination, key_flag what /*= key_flag::worldwide*/)
+void trivial_encryptor::decode(pcvoid source, const u32& source_size, pvoid destination,
+                               key_flag what /*= key_flag::worldwide*/)
 {
     if (what != m_current_key)
     {

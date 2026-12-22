@@ -2,7 +2,8 @@
 #include "GamePersistent.h"
 #include "xrCore/FMesh.hpp"
 #include "xrEngine/XR_IOConsole.h"
-#include "xrMaterialSystem/GameMtlLib.h"
+#include "materials/GameMtlLib.h"
+#include "GameMtlMedia.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrEngine/profiler.h"
 #include "MainMenu.h"
@@ -107,6 +108,7 @@ void CGamePersistent::OnAppStart()
     // load game materials
     GMLib.Load(); // XXX: not ready to be loaded in parallel. Crashes on Linux, rare crashes on Windows and bugs with
                   // water became mercury on Windows.
+    GMLibMedia.Load(GMLib); // sounds and wallmarks for material pairs (L0 materials holds only names)
 
     // init game globals
     init_game_globals();
@@ -133,6 +135,7 @@ void CGamePersistent::OnAppEnd()
 
     xr_delete(GEnv.UI);
 
+    GMLibMedia.Unload(); // must release pair media before the pairs themselves
     GMLib.Unload();
 }
 

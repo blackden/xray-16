@@ -7,10 +7,10 @@
 #include "Layers/xrRender/BufferUtils.h"
 #include "xrEngine/EnnumerateVertices.h"
 #include "xrCore/xrDebug_macros.h"
-#include "xrCDB/Intersect.hpp"
+#include "cdb/Intersect.hpp"
 
 // XXX: test the parallel code in the load_hw()
-//#define PARALLEL_BONE_VERTICES_PROCESSING
+// #define PARALLEL_BONE_VERTICES_PROCESSING
 
 #ifdef PARALLEL_BONE_VERTICES_PROCESSING
 #include <xrCore/Threading/ParallelFor.hpp>
@@ -51,10 +51,19 @@ void CSkeletonX_PM::Render(CBackend& cmd_list, float LOD, bool use_fast_geo)
     FSlideWindow& SW = nSWI.sw[lod_id];
     _Render(cmd_list, rm_geom, SW.num_verts, SW.offset, SW.num_tris);
 }
-void CSkeletonX_ST::Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo) { _Render(cmd_list, rm_geom, vCount, 0, dwPrimitives); }
+void CSkeletonX_ST::Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo)
+{
+    _Render(cmd_list, rm_geom, vCount, 0, dwPrimitives);
+}
 //////////////////////////////////////////////////////////////////////
-void CSkeletonX_PM::Release() { inherited1::Release(); }
-void CSkeletonX_ST::Release() { inherited1::Release(); }
+void CSkeletonX_PM::Release()
+{
+    inherited1::Release();
+}
+void CSkeletonX_ST::Release()
+{
+    inherited1::Release();
+}
 //////////////////////////////////////////////////////////////////////
 void CSkeletonX_PM::Load(const char* N, IReader* data, u32 dwFlags)
 {
@@ -75,40 +84,34 @@ void CSkeletonX_ST::Load(const char* N, IReader* data, u32 dwFlags)
     _Load_hw(*this, _verts_);
 }
 
-template <typename T>
-ICF void set_vertice_hw(vertHW_1W<T>* dst, const vertBoned1W* src)
+template <typename T> ICF void set_vertice_hw(vertHW_1W<T>* dst, const vertBoned1W* src)
 {
     Fvector2 uv;
     uv.set(src->u, src->v);
     dst->set(src->P, src->N, src->T, src->B, uv, src->matrix * 3);
 }
 
-template <typename T>
-ICF void set_vertice_hw(vertHW_2W<T>* dst, const vertBoned2W* src)
+template <typename T> ICF void set_vertice_hw(vertHW_2W<T>* dst, const vertBoned2W* src)
 {
     Fvector2 uv;
     uv.set(src->u, src->v);
     dst->set(src->P, src->N, src->T, src->B, uv, int(src->matrix0) * 3, int(src->matrix1) * 3, src->w);
 }
 
-template <typename T>
-ICF void set_vertice_hw(vertHW_3W<T>* dst, const vertBoned3W* src)
+template <typename T> ICF void set_vertice_hw(vertHW_3W<T>* dst, const vertBoned3W* src)
 {
     Fvector2 uv;
     uv.set(src->u, src->v);
-    dst->set(src->P, src->N, src->T, src->B, uv, int(src->m[0]) * 3,
-        int(src->m[1]) * 3, int(src->m[2]) * 3,
-        src->w[0], src->w[1]);
+    dst->set(src->P, src->N, src->T, src->B, uv, int(src->m[0]) * 3, int(src->m[1]) * 3, int(src->m[2]) * 3, src->w[0],
+             src->w[1]);
 }
 
-template <typename T>
-ICF void set_vertice_hw(vertHW_4W<T>* dst, const vertBoned4W* src)
+template <typename T> ICF void set_vertice_hw(vertHW_4W<T>* dst, const vertBoned4W* src)
 {
     Fvector2 uv;
     uv.set(src->u, src->v);
-    dst->set(src->P, src->N, src->T, src->B, uv, int(src->m[0]) * 3,
-        int(src->m[1]) * 3, int(src->m[2]) * 3,
-        int(src->m[3]) * 3, src->w[0], src->w[1], src->w[2]);
+    dst->set(src->P, src->N, src->T, src->B, uv, int(src->m[0]) * 3, int(src->m[1]) * 3, int(src->m[2]) * 3,
+             int(src->m[3]) * 3, src->w[0], src->w[1], src->w[2]);
 }
 
 // If vertex count is bigger than this value,
@@ -116,8 +119,7 @@ ICF void set_vertice_hw(vertHW_4W<T>* dst, const vertBoned4W* src)
 // XXX: determine value dynamically, it should be different for different CPUs
 constexpr auto PARALLEL_BONE_VERTICES_PROCESSING_MIN_VERTICES = 10000; // XXX: rough value
 
-template <typename TDst, typename TSrc>
-void load_hw(Fvisual& V, const TSrc* src)
+template <typename TDst, typename TSrc> void load_hw(Fvisual& V, const TSrc* src)
 {
     V.vStride = GetDeclVertexSize(get_decl<TDst>(), 0);
     VERIFY(nullptr == V.p_rm_Vertices);
@@ -168,7 +170,7 @@ void CSkeletonX_ext::_Load_hw(Fvisual& V, void* _verts_)
     switch (RenderMode)
     {
     case RM_SKINNING_SOFT:
-        //Msg("skinning: software");
+        // Msg("skinning: software");
         V.rm_geom.create(vertRenderFVF, RImplementation.Vertex.Buffer(), *V.p_rm_Indices);
         break;
 
@@ -215,7 +217,7 @@ void CSkeletonX_ext::_Load_hw(Fvisual& V, void* _verts_)
 
 template <typename vertex_type>
 static void verify_vertex(const vertex_type& v, const Fvisual* V, const CKinematics* Parent, u32 iBase, u32 iCount,
-    const u16* indices, u32 vertex_idx, u32 idx)
+                          const u16* indices, u32 vertex_idx, u32 idx)
 {
     VERIFY(Parent);
 #ifndef _EDITOR
@@ -237,15 +239,13 @@ static void verify_vertex(const vertex_type& v, const Fvisual* V, const CKinemat
 }
 #endif
 
-template <typename T>
-ICF void append_bone_faces(CKinematics* Parent, vertHW_1W<T>& v, u16 ChildIDX, u32 idx)
+template <typename T> ICF void append_bone_faces(CKinematics* Parent, vertHW_1W<T>& v, u16 ChildIDX, u32 idx)
 {
     CBoneData& BD = Parent->LL_GetData(v.get_bone());
     BD.AppendFace(ChildIDX, (u16)(idx / 3));
 }
 
-template <typename T>
-ICF void append_bone_faces(CKinematics* Parent, vertHW_2W<T>& v, u16 ChildIDX, u32 idx)
+template <typename T> ICF void append_bone_faces(CKinematics* Parent, vertHW_2W<T>& v, u16 ChildIDX, u32 idx)
 {
     CBoneData& BD0 = Parent->LL_GetData(v.get_bone(0));
     BD0.AppendFace(ChildIDX, (u16)(idx / 3));
@@ -253,8 +253,7 @@ ICF void append_bone_faces(CKinematics* Parent, vertHW_2W<T>& v, u16 ChildIDX, u
     BD1.AppendFace(ChildIDX, (u16)(idx / 3));
 }
 
-template <typename T>
-ICF void append_bone_faces(CKinematics* Parent, vertHW_3W<T>& v, u16 ChildIDX, u32 idx)
+template <typename T> ICF void append_bone_faces(CKinematics* Parent, vertHW_3W<T>& v, u16 ChildIDX, u32 idx)
 {
     CBoneData& BD0 = Parent->LL_GetData(v.get_bone(0));
     BD0.AppendFace(ChildIDX, (u16)(idx / 3));
@@ -264,8 +263,7 @@ ICF void append_bone_faces(CKinematics* Parent, vertHW_3W<T>& v, u16 ChildIDX, u
     BD2.AppendFace(ChildIDX, (u16)(idx / 3));
 }
 
-template <typename T>
-ICF void append_bone_faces(CKinematics* Parent, vertHW_4W<T>& v, u16 ChildIDX, u32 idx)
+template <typename T> ICF void append_bone_faces(CKinematics* Parent, vertHW_4W<T>& v, u16 ChildIDX, u32 idx)
 {
     CBoneData& BD0 = Parent->LL_GetData(v.get_bone(0));
     BD0.AppendFace(ChildIDX, (u16)(idx / 3));
@@ -277,8 +275,7 @@ ICF void append_bone_faces(CKinematics* Parent, vertHW_4W<T>& v, u16 ChildIDX, u
     BD3.AppendFace(ChildIDX, (u16)(idx / 3));
 }
 
-template <typename T>
-void CSkeletonX_ext::_CollectBoneFacesHW(u16* indices, Fvisual* V, u32 iCount)
+template <typename T> void CSkeletonX_ext::_CollectBoneFacesHW(u16* indices, Fvisual* V, u32 iCount)
 {
     VERIFY(V->vStride == sizeof(T));
     T* vertices = static_cast<T*>(V->p_rm_Vertices->Map(V->vBase, V->vCount * V->vStride, true));
@@ -420,15 +417,14 @@ void CSkeletonX_PM::AfterLoad(CKinematics* parent, u16 child_idx)
     inherited2::_CollectBoneFaces(this, iBase + SW.offset, SW.num_tris * 3);
 }
 
-template <typename T>
-void get_pos_bones(const T& v, Fvector& p, CKinematics* Parent)
+template <typename T> void get_pos_bones(const T& v, Fvector& p, CKinematics* Parent)
 {
     v.get_pos_bones(p, Parent);
 }
 
 template <typename T>
 BOOL pick_bone(CKinematics* Parent, IKinematics::pick_result& r, float dist, const Fvector& S, const Fvector& D,
-    Fvisual* V, u16* indices, CBoneData::FacesVec& faces)
+               Fvisual* V, u16* indices, CBoneData::FacesVec& faces)
 {
     void* data = static_cast<u8*>(V->p_rm_Vertices->Map(V->vBase, V->vCount * V->vStride, true)); // read-back
     T* vertices = static_cast<T*>(data);
@@ -438,7 +434,7 @@ BOOL pick_bone(CKinematics* Parent, IKinematics::pick_result& r, float dist, con
 }
 
 BOOL CSkeletonX_ext::_PickBone(IKinematics::pick_result& r, float dist, const Fvector& start, const Fvector& dir,
-    Fvisual* V, u16 bone_id, u32 iBase, u32 /*iCount*/)
+                               Fvisual* V, u16 bone_id, u32 iBase, u32 /*iCount*/)
 {
     VERIFY(Parent && ChildIDX != u16(-1));
     CBoneData& BD = Parent->LL_GetData(bone_id);
@@ -495,20 +491,21 @@ BOOL CSkeletonX_ext::_PickBone(IKinematics::pick_result& r, float dist, const Fv
         result = pick_bone<vertHW_4W<float>>(Parent, r, dist, start, dir, V, indices, faces);
         break;
 
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
     V->p_rm_Indices->Unmap();
 
     return result;
 }
 
-BOOL CSkeletonX_ST::PickBone(
-    IKinematics::pick_result& r, float dist, const Fvector& start, const Fvector& dir, u16 bone_id)
+BOOL CSkeletonX_ST::PickBone(IKinematics::pick_result& r, float dist, const Fvector& start, const Fvector& dir,
+                             u16 bone_id)
 {
     return inherited2::_PickBone(r, dist, start, dir, this, bone_id, iBase, iCount);
 }
-BOOL CSkeletonX_PM::PickBone(
-    IKinematics::pick_result& r, float dist, const Fvector& start, const Fvector& dir, u16 bone_id)
+BOOL CSkeletonX_PM::PickBone(IKinematics::pick_result& r, float dist, const Fvector& start, const Fvector& dir,
+                             u16 bone_id)
 {
     FSlideWindow& SW = nSWI.sw[0];
     return inherited2::_PickBone(r, dist, start, dir, this, bone_id, iBase + SW.offset, SW.num_tris * 3);
@@ -592,7 +589,7 @@ ICF void fill_face(CKinematics* parent, Fvector p[3], CSkeletonWallmark::WMFace&
 
 template <typename T>
 void fill_vertices_hw(CKinematics* parent, const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal,
-    float size, Fvisual* V, u16* indices, CBoneData::FacesVec& faces)
+                      float size, Fvisual* V, u16* indices, CBoneData::FacesVec& faces)
 {
     VERIFY(V->vStride == sizeof(T));
     T* vertices = static_cast<T*>(V->p_rm_Vertices->Map(V->vBase, V->vCount * V->vStride, true));
@@ -631,8 +628,8 @@ void fill_vertices_hw(CKinematics* parent, const Fmatrix& view, CSkeletonWallmar
     V->p_rm_Vertices->Unmap();
 }
 
-void CSkeletonX_ext::_FillVertices(const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal,
-                                   float size, Fvisual* V, u16 bone_id, u32 iBase, u32 /*iCount*/)
+void CSkeletonX_ext::_FillVertices(const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size,
+                                   Fvisual* V, u16 bone_id, u32 iBase, u32 /*iCount*/)
 {
     VERIFY(Parent && ChildIDX != u16(-1));
     CBoneData& BD = Parent->LL_GetData(bone_id);
@@ -642,9 +639,12 @@ void CSkeletonX_ext::_FillVertices(const Fmatrix& view, CSkeletonWallmark& wm, c
     switch (RenderMode)
     {
     case RM_SKINNING_SOFT:
-        if (*Vertices1W) _FillVerticesSoft1W(view, wm, normal, size, indices + iBase, *faces);
-        else if (*Vertices2W) _FillVerticesSoft2W(view, wm, normal, size, indices + iBase, *faces);
-        else if (*Vertices3W) _FillVerticesSoft3W(view, wm, normal, size, indices + iBase, *faces);
+        if (*Vertices1W)
+            _FillVerticesSoft1W(view, wm, normal, size, indices + iBase, *faces);
+        else if (*Vertices2W)
+            _FillVerticesSoft2W(view, wm, normal, size, indices + iBase, *faces);
+        else if (*Vertices3W)
+            _FillVerticesSoft3W(view, wm, normal, size, indices + iBase, *faces);
         else
         {
             VERIFY(!!*Vertices4W);
@@ -689,21 +689,20 @@ void CSkeletonX_ext::_FillVertices(const Fmatrix& view, CSkeletonWallmark& wm, c
     V->p_rm_Indices->Unmap();
 }
 
-void CSkeletonX_ST::FillVertices(
-    const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size, u16 bone_id)
+void CSkeletonX_ST::FillVertices(const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size,
+                                 u16 bone_id)
 {
     inherited2::_FillVertices(view, wm, normal, size, this, bone_id, iBase, iCount);
 }
-void CSkeletonX_PM::FillVertices(
-    const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size, u16 bone_id)
+void CSkeletonX_PM::FillVertices(const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size,
+                                 u16 bone_id)
 {
     FSlideWindow& SW = nSWI.sw[0];
     inherited2::_FillVertices(view, wm, normal, size, this, bone_id, iBase + SW.offset, SW.num_tris * 3);
 }
 
 template <typename vertex_buffer_type>
-void TEnumBoneVertices(
-    vertex_buffer_type vertices, u16* indices, CBoneData::FacesVec& faces, SEnumVerticesCallback& C)
+void TEnumBoneVertices(vertex_buffer_type vertices, u16* indices, CBoneData::FacesVec& faces, SEnumVerticesCallback& C)
 {
     for (u16 face : faces)
     {
@@ -717,7 +716,8 @@ void TEnumBoneVertices(
     }
 }
 
-void CSkeletonX_ext::_EnumBoneVertices(SEnumVerticesCallback& C, Fvisual* V, u16 bone_id, u32 iBase, u32 /*iCount*/) const
+void CSkeletonX_ext::_EnumBoneVertices(SEnumVerticesCallback& C, Fvisual* V, u16 bone_id, u32 iBase,
+                                       u32 /*iCount*/) const
 {
     VERIFY(Parent && ChildIDX != u16(-1));
     CBoneData& BD = Parent->LL_GetData(bone_id);
@@ -746,28 +746,32 @@ void CSkeletonX_ext::_EnumBoneVertices(SEnumVerticesCallback& C, Fvisual* V, u16
     case RM_SKINNING_1B:
     {
         VERIFY(V->vStride == sizeof(vertHW_1W<s16>));
-        vertHW_1W<s16>* vertices = static_cast<vertHW_1W<s16>*>(V->p_rm_Vertices->Map(V->vBase, V->vCount * V->vStride, true));
+        vertHW_1W<s16>* vertices =
+            static_cast<vertHW_1W<s16>*>(V->p_rm_Vertices->Map(V->vBase, V->vCount * V->vStride, true));
         TEnumBoneVertices(vertices, indices + iBase, *faces, C);
         break;
     }
     case RM_SKINNING_2B:
     {
         VERIFY(V->vStride == sizeof(vertHW_2W<s16>));
-        vertHW_2W<s16>* vertices = static_cast<vertHW_2W<s16>*>(V->p_rm_Vertices->Map(V->vBase, V->vCount * V->vStride, true));
+        vertHW_2W<s16>* vertices =
+            static_cast<vertHW_2W<s16>*>(V->p_rm_Vertices->Map(V->vBase, V->vCount * V->vStride, true));
         TEnumBoneVertices(vertices, indices + iBase, *faces, C);
         break;
     }
     case RM_SKINNING_3B:
     {
         VERIFY(V->vStride == sizeof(vertHW_3W<s16>));
-        vertHW_3W<s16>* vertices = static_cast<vertHW_3W<s16>*>(V->p_rm_Vertices->Map(V->vBase, V->vCount * V->vStride, true));
+        vertHW_3W<s16>* vertices =
+            static_cast<vertHW_3W<s16>*>(V->p_rm_Vertices->Map(V->vBase, V->vCount * V->vStride, true));
         TEnumBoneVertices(vertices, indices + iBase, *faces, C);
         break;
     }
     case RM_SKINNING_4B:
     {
         VERIFY(V->vStride == sizeof(vertHW_4W<s16>));
-        vertHW_4W<s16>* vertices = static_cast<vertHW_4W<s16>*>(V->p_rm_Vertices->Map(V->vBase, V->vCount * V->vStride, true));
+        vertHW_4W<s16>* vertices =
+            static_cast<vertHW_4W<s16>*>(V->p_rm_Vertices->Map(V->vBase, V->vCount * V->vStride, true));
         TEnumBoneVertices(vertices, indices + iBase, *faces, C);
         break;
     }
@@ -775,32 +779,37 @@ void CSkeletonX_ext::_EnumBoneVertices(SEnumVerticesCallback& C, Fvisual* V, u16
     case RM_SKINNING_1B_HQ:
     {
         VERIFY(V->vStride == sizeof(vertHW_1W<float>));
-        vertHW_1W<float>* vertices = static_cast<vertHW_1W<float>*>(V->p_rm_Vertices->Map(V->vBase, V->vCount * V->vStride, true));
+        vertHW_1W<float>* vertices =
+            static_cast<vertHW_1W<float>*>(V->p_rm_Vertices->Map(V->vBase, V->vCount * V->vStride, true));
         TEnumBoneVertices(vertices, indices + iBase, *faces, C);
         break;
     }
     case RM_SKINNING_2B_HQ:
     {
         VERIFY(V->vStride == sizeof(vertHW_2W<float>));
-        vertHW_2W<float>* vertices = static_cast<vertHW_2W<float>*>(V->p_rm_Vertices->Map(V->vBase, V->vCount * V->vStride, true));
+        vertHW_2W<float>* vertices =
+            static_cast<vertHW_2W<float>*>(V->p_rm_Vertices->Map(V->vBase, V->vCount * V->vStride, true));
         TEnumBoneVertices(vertices, indices + iBase, *faces, C);
         break;
     }
     case RM_SKINNING_3B_HQ:
     {
         VERIFY(V->vStride == sizeof(vertHW_3W<float>));
-        vertHW_3W<float>* vertices = static_cast<vertHW_3W<float>*>(V->p_rm_Vertices->Map(V->vBase, V->vCount * V->vStride, true));
+        vertHW_3W<float>* vertices =
+            static_cast<vertHW_3W<float>*>(V->p_rm_Vertices->Map(V->vBase, V->vCount * V->vStride, true));
         TEnumBoneVertices(vertices, indices + iBase, *faces, C);
         break;
     }
     case RM_SKINNING_4B_HQ:
     {
         VERIFY(V->vStride == sizeof(vertHW_4W<float>));
-        vertHW_4W<float>* vertices = static_cast<vertHW_4W<float>*>(V->p_rm_Vertices->Map(V->vBase, V->vCount * V->vStride, true));
+        vertHW_4W<float>* vertices =
+            static_cast<vertHW_4W<float>*>(V->p_rm_Vertices->Map(V->vBase, V->vCount * V->vStride, true));
         TEnumBoneVertices(vertices, indices + iBase, *faces, C);
         break;
     }
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
     if (RenderMode != RM_SKINNING_SOFT)
         V->p_rm_Vertices->Unmap();

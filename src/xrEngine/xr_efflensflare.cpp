@@ -9,9 +9,9 @@
 // Instead of SkeletonCustom:
 #include "xrCore/Animation/Bone.hpp"
 #include "Include/xrRender/Kinematics.h"
-#include "xrCDB/Intersect.hpp"
+#include "cdb/Intersect.hpp"
 #include "Common/object_broker.h"
-#include "xrMaterialSystem/GameMtlLib.h"
+#include "materials/GameMtlLib.h"
 
 #ifdef _EDITOR
 #include "ui_toolscustom.h"
@@ -25,7 +25,7 @@
 
 #define FAR_DIST g_pGamePersistent->Environment().CurrentEnv.far_plane
 
-//#define MAX_Flares 24
+// #define MAX_Flares 24
 //////////////////////////////////////////////////////////////////////////////
 // Globals ///////////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////////////////////
@@ -53,8 +53,7 @@ void CLensFlareDescriptor::SetGradient(float fMaxRadius, float fOpacity, pcstr t
 
 void CLensFlareDescriptor::AddFlare(float fRadius, float fOpacity, float fPosition, pcstr tex_name, pcstr sh_name)
 {
-    m_Flares.emplace_back(SFlare
-    {
+    m_Flares.emplace_back(SFlare{
         .fOpacity = fOpacity,
         .fRadius = fRadius,
         .fPosition = fPosition,
@@ -67,7 +66,7 @@ bool CLensFlareDescriptor::SFlare::ed_show_params()
 {
 #ifndef MASTER_GOLD
     using namespace xray::imgui;
-    ScopeID scope{ this };
+    ScopeID scope{this};
     bool result{};
     result |= ImGui::DragFloat("Opacity", &fOpacity);
     result |= ImGui::DragFloat("Radius", &fRadius);
@@ -93,7 +92,7 @@ bool CLensFlareDescriptor::SSource::ed_show_params()
 #ifndef MASTER_GOLD
     using namespace xray::imgui;
     bool result = SFlare::ed_show_params();
-    ScopeID scope{ this };
+    ScopeID scope{this};
     result |= ImGui::Checkbox("Ignore color", &ignore_color);
     return result;
 #endif
@@ -108,15 +107,10 @@ struct FlareDescriptorFields
     pcstr ignore_color;
 };
 
-FlareDescriptorFields SourceFields =
-{
-    "source", "source_shader", "source_texture", "source_radius", "source_ignore_color"
-};
+FlareDescriptorFields SourceFields = {"source", "source_shader", "source_texture", "source_radius",
+                                      "source_ignore_color"};
 
-FlareDescriptorFields SunFields =
-{
-    "sun", "sun_shader", "sun_texture", "sun_radius", "sun_ignore_color"
-};
+FlareDescriptorFields SunFields = {"sun", "sun_shader", "sun_texture", "sun_radius", "sun_ignore_color"};
 
 CLensFlareDescriptor::CLensFlareDescriptor(const shared_str& sect, CInifile const* pIni)
 {
@@ -219,8 +213,8 @@ void CLensFlareDescriptor::ed_show_params()
     if (ImGui::Checkbox("Source", &v))
         m_Flags.set(flSource, v);
     ItemHelp("Name in configs: \n"
-        "CS/COP: sun\n"
-        "   SOC: source");
+             "CS/COP: sun\n"
+             "   SOC: source");
 
     ImGui::SameLine();
     v = m_Flags.is(flFlare);
@@ -429,12 +423,14 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
             m_State = lfsHide;
         break;
     case lfsShow:
-        m_StateBlend = m_Current ? (m_StateBlend + m_Current->m_StateBlendUpSpeed * Device.fTimeDelta * time_factor) : 1.f + EPS;
+        m_StateBlend =
+            m_Current ? (m_StateBlend + m_Current->m_StateBlendUpSpeed * Device.fTimeDelta * time_factor) : 1.f + EPS;
         if (m_StateBlend >= 1.f)
             m_State = lfsIdle;
         break;
     case lfsHide:
-        m_StateBlend = m_Current ? (m_StateBlend - m_Current->m_StateBlendDnSpeed * Device.fTimeDelta * time_factor) : 0.f - EPS;
+        m_StateBlend =
+            m_Current ? (m_StateBlend - m_Current->m_StateBlendDnSpeed * Device.fTimeDelta * time_factor) : 0.f - EPS;
         if (m_StateBlend <= 0.f)
         {
             m_State = lfsShow;
@@ -700,9 +696,7 @@ void CLensFlare::OnDeviceDestroy()
     m_pRender->OnDeviceDestroy();
 }
 
-void CLensFlareDescriptor::save(CInifile* config) const
-{
-}
+void CLensFlareDescriptor::save(CInifile* config) const {}
 
 void CLensFlare::save(bool soc_style) const
 {

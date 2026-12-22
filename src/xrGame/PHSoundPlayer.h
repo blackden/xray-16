@@ -1,5 +1,5 @@
 #pragma once
-#include "xrMaterialSystem/GameMtlLib.h"
+#include "materials/GameMtlLib.h"
 
 class CPhysicsShellHolder;
 

@@ -14,7 +14,7 @@
 #include "SleepEffector.h"
 #include "ActorEffector.h"
 #include "Level.h"
-#include "xrCDB/Intersect.hpp"
+#include "cdb/Intersect.hpp"
 
 #include "CharacterPhysicsSupport.h"
 #include "EffectorShot.h"
@@ -123,7 +123,7 @@ ICF void calc_gl_point(Fvector& pt, const Fmatrix& xform, float radius, float an
 }
 ICF BOOL test_point(const Fvector& pt, xrXRC& xrc, const Fmatrix33& mat, const Fvector& ext)
 {
-    for (auto &it : *xrc.r_get())
+    for (auto& it : *xrc.r_get())
     {
         CDB::RESULT& O = it;
         if (GMLib.GetMaterialByIdx(O.material)->Flags.is(SGameMtl::flPassable))
@@ -147,8 +147,7 @@ IC bool test_point(const Fvector& pt, const Fmatrix33& mat, const Fvector& ext, 
 }
 
 #ifdef DEBUG
-template <typename T>
-void dbg_draw_viewport(const T& cam_info, float _viewport_near)
+template <typename T> void dbg_draw_viewport(const T& cam_info, float _viewport_near)
 {
     VERIFY(_viewport_near > 0.f);
     const Fvector near_plane_center = Fvector().mad(cam_info.Position(), cam_info.Direction(), _viewport_near);
@@ -194,7 +193,7 @@ IC void get_q_box(Fbox& xf, float c, float alpha, float radius)
 }
 
 IC void get_cam_oob(Fvector& bc, Fvector& bd, Fmatrix33& mat, const Fmatrix& xform, const SRotation& r_torso,
-    float alpha, float radius, float c)
+                    float alpha, float radius, float c)
 {
     get_box_mat(mat, alpha, r_torso);
     Fbox xf;
@@ -203,8 +202,8 @@ IC void get_cam_oob(Fvector& bc, Fvector& bd, Fmatrix33& mat, const Fmatrix& xfo
     // query
     xf.get_CD(bc, bd);
 }
-IC void get_cam_oob(
-    Fvector& bd, Fmatrix& mat, const Fmatrix& xform, const SRotation& r_torso, float alpha, float radius, float c)
+IC void get_cam_oob(Fvector& bd, Fmatrix& mat, const Fmatrix& xform, const SRotation& r_torso, float alpha,
+                    float radius, float c)
 {
     Fmatrix33 mat3;
     Fvector bc;
@@ -319,7 +318,7 @@ void CActor::cam_Update(float dt, float fFOV)
         CurrentHeight = (CurrentHeight * (1.0f - dti)) + (targetHeight * dti);
     }
 
-    Fvector point = { 0, CurrentHeight + current_ik_cam_shift, 0 };
+    Fvector point = {0, CurrentHeight + current_ik_cam_shift, 0};
 
     Fvector dangle = {0, 0, 0};
     Fmatrix xform;

@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "Car.h"
-//#if 0
+// #if 0
 
 #include "ParticlesObject.h"
 
@@ -24,7 +24,7 @@
 #include "ui/UIMainIngameWnd.h"
 #include "CarWeapon.h"
 #include "game_object_space.h"
-#include "xrMaterialSystem/GameMtlLib.h"
+#include "materials/GameMtlLib.h"
 
 #include "CharacterPhysicsSupport.h"
 #include "car_memory.h"
@@ -73,7 +73,7 @@ CCar::CCar()
     m_exhaust_particles = "vehiclefx" DELIMITER "exhaust_1";
     m_car_sound = xr_new<SCarSound>(this);
 
-    //у машины слотов в инвентаре нет
+    // у машины слотов в инвентаре нет
     inventory = xr_new<CInventory>();
     inventory->SetSlotsUseful(false);
     m_doors_torque_factor = 2.f;
@@ -209,7 +209,7 @@ void CCar::SpawnInitPhysics(CSE_Abstract* D)
     CSE_PHSkeleton* so = smart_cast<CSE_PHSkeleton*>(D);
     R_ASSERT(so);
     ParseDefinitions(); // parse ini filling in m_driving_wheels,m_steering_wheels,m_breaking_wheels
-    CreateSkeleton(D); // creates m_pPhysicsShell & fill in bone_map
+    CreateSkeleton(D);  // creates m_pPhysicsShell & fill in bone_map
     IKinematics* K = smart_cast<IKinematics*>(Visual());
     K->CalculateBones_Invalidate(); // this need to call callbacks
     K->CalculateBones(TRUE);
@@ -415,7 +415,10 @@ void CCar::UpdateEx(float fov)
     }
 }
 
-bool CCar::AlwaysTheCrow() { return (m_car_weapon && m_car_weapon->IsActive()); }
+bool CCar::AlwaysTheCrow()
+{
+    return (m_car_weapon && m_car_weapon->IsActive());
+}
 void CCar::UpdateCL()
 {
     inherited::UpdateCL();
@@ -424,8 +427,8 @@ void CCar::UpdateCL()
     {
         m_car_weapon->UpdateCL();
         if (m_memory)
-            m_memory->set_camera(
-                m_car_weapon->ViewCameraPos(), m_car_weapon->ViewCameraDir(), m_car_weapon->ViewCameraNorm());
+            m_memory->set_camera(m_car_weapon->ViewCameraPos(), m_car_weapon->ViewCameraDir(),
+                                 m_car_weapon->ViewCameraNorm());
     }
     ASCUpdate();
     if (Owner())
@@ -582,7 +585,9 @@ void CCar::ApplyDamage(u16 level)
     CDamagableItem::ApplyDamage(level);
     switch (level)
     {
-    case 1: m_damage_particles.Play1(this); break;
+    case 1:
+        m_damage_particles.Play1(this);
+        break;
     case 2:
     {
         if (!CDelayedActionFuse::isActive())
@@ -592,7 +597,8 @@ void CCar::ApplyDamage(u16 level)
         m_damage_particles.Play2(this);
     }
     break;
-    case 3: m_fuel = 0.f;
+    case 3:
+        m_fuel = 0.f;
     }
 }
 void CCar::detach_Actor()
@@ -856,7 +862,7 @@ void CCar::Init()
     if (ini->section_exist("air_resistance"))
     {
         PPhysicsShell()->SetAirResistance(default_k_l * ini->r_float("air_resistance", "linear_factor"),
-            default_k_w * ini->r_float("air_resistance", "angular_factor"));
+                                          default_k_w * ini->r_float("air_resistance", "angular_factor"));
     }
     if (ini->line_exist("car_definition", "steer"))
     {
@@ -965,7 +971,10 @@ void CCar::Init()
     Transmission(1);
 }
 
-void CCar::Revert() { m_pPhysicsShell->applyForce(0, 1.5f * EffectiveGravity() * m_pPhysicsShell->getMass(), 0); }
+void CCar::Revert()
+{
+    m_pPhysicsShell->applyForce(0, 1.5f * EffectiveGravity() * m_pPhysicsShell->getMass(), 0);
+}
 void CCar::NeutralDrive()
 {
     xr_vector<SWheelDrive>::iterator i, e;
@@ -1039,7 +1048,7 @@ void CCar::ReleasePedals()
 {
     Clutch();
     NeutralDrive(); // set zero speed
-    UpdatePower(); // set engine friction;
+    UpdatePower();  // set engine friction;
 }
 
 void CCar::SwitchEngine()
@@ -1049,8 +1058,14 @@ void CCar::SwitchEngine()
     else
         StartEngine();
 }
-void CCar::Clutch() { b_clutch = true; }
-void CCar::Unclutch() { b_clutch = false; }
+void CCar::Clutch()
+{
+    b_clutch = true;
+}
+void CCar::Unclutch()
+{
+    b_clutch = false;
+}
 void CCar::Starter()
 {
     b_starting = true;
@@ -1332,8 +1347,14 @@ float CCar::EffectiveGravity()
         g *= 0.5f;
     return g;
 }
-float CCar::AntiGravityAccel() { return physics_world()->Gravity() - EffectiveGravity(); }
-float CCar::GravityFactorImpulse() { return _sqrt(EffectiveGravity() / physics_world()->Gravity()); }
+float CCar::AntiGravityAccel()
+{
+    return physics_world()->Gravity() - EffectiveGravity();
+}
+float CCar::GravityFactorImpulse()
+{
+    return _sqrt(EffectiveGravity() / physics_world()->Gravity());
+}
 void CCar::UpdateBack()
 {
     if (b_breaks)
@@ -1626,7 +1647,7 @@ void CCar::OnEvent(NET_Packet& P, u16 type)
     inherited::OnEvent(P, type);
     CExplosive::OnEvent(P, type);
 
-    //обработка сообщений, нужных для работы с багажником машины
+    // обработка сообщений, нужных для работы с багажником машины
     u16 id;
     switch (type)
     {
@@ -1678,7 +1699,10 @@ void CCar::OnEvent(NET_Packet& P, u16 type)
     }
 }
 
-void CCar::ResetScriptData(void* P) { CScriptEntity::ResetScriptData(P); }
+void CCar::ResetScriptData(void* P)
+{
+    CScriptEntity::ResetScriptData(P);
+}
 void CCar::PhDataUpdate(float step)
 {
     if (m_repairing)
@@ -1719,10 +1743,19 @@ void CCar::PhDataUpdate(float step)
     VERIFY(_valid(m_steer_angle));
 }
 
-bool CCar::UsedAI_Locations() { return (FALSE); }
-u16 CCar::DriverAnimationType() { return m_driver_anim_type; }
+bool CCar::UsedAI_Locations()
+{
+    return (FALSE);
+}
+u16 CCar::DriverAnimationType()
+{
+    return m_driver_anim_type;
+}
 void CCar::OnAfterExplosion() {}
-void CCar::OnBeforeExplosion() { setEnabled(FALSE); }
+void CCar::OnBeforeExplosion()
+{
+    setEnabled(FALSE);
+}
 void CCar::CarExplode()
 {
     if (b_exploded)
@@ -1796,8 +1829,7 @@ void CCar::CarExplode()
 //	}
 //}
 
-template <class T>
-IC void CCar::fill_wheel_vector(LPCSTR S, xr_vector<T>& type_wheels)
+template <class T> IC void CCar::fill_wheel_vector(LPCSTR S, xr_vector<T>& type_wheels)
 {
     IKinematics* pKinematics = smart_cast<IKinematics*>(Visual());
     string64 S1;
@@ -1888,15 +1920,24 @@ u16 CCar::Initiator()
         return ID();
 }
 
-float CCar::RefWheelMaxSpeed() const { return m_max_rpm / m_current_gear_ratio; }
-float CCar::EngineCurTorque() const { return m_current_engine_power / m_current_rpm; }
+float CCar::RefWheelMaxSpeed() const
+{
+    return m_max_rpm / m_current_gear_ratio;
+}
+float CCar::EngineCurTorque() const
+{
+    return m_current_engine_power / m_current_rpm;
+}
 float CCar::RefWheelCurTorque()
 {
     if (b_transmission_switching)
         return 0.f;
     return EngineCurTorque() * ((m_current_gear_ratio < 0.f) ? -m_current_gear_ratio : m_current_gear_ratio);
 }
-void CCar::GetRayExplosionSourcePos(Fvector& pos) { random_point_in_object_box(pos, this); }
+void CCar::GetRayExplosionSourcePos(Fvector& pos)
+{
+    random_point_in_object_box(pos, this);
+}
 void CCar::net_Relcase(IGameObject* O)
 {
     CExplosive::net_Relcase(O);
@@ -1920,15 +1961,28 @@ void CCar::ASCUpdate(EAsyncCalls c)
     async_calls.set(u16(c), FALSE);
     switch (c)
     {
-    case ascSndTransmission: m_car_sound->TransmissionSwitch(); break;
-    case ascSndStall: m_car_sound->Stop(); break;
-    case ascExhoustStop: StopExhausts(); break;
-    default: NODEFAULT;
+    case ascSndTransmission:
+        m_car_sound->TransmissionSwitch();
+        break;
+    case ascSndStall:
+        m_car_sound->Stop();
+        break;
+    case ascExhoustStop:
+        StopExhausts();
+        break;
+    default:
+        NODEFAULT;
     }
 }
 
-void CCar::AscCall(EAsyncCalls c) { async_calls.set(u16(c), TRUE); }
-bool CCar::CanRemoveObject() { return CExplosive::IsExploded() && !CExplosive::IsSoundPlaying(); }
+void CCar::AscCall(EAsyncCalls c)
+{
+    async_calls.set(u16(c), TRUE);
+}
+bool CCar::CanRemoveObject()
+{
+    return CExplosive::IsExploded() && !CExplosive::IsSoundPlaying();
+}
 void CCar::SetExplodeTime(u32 et)
 {
     CDelayedActionFuse::Initialize(float(et) / 1000.f, CDamagableItem::DamageLevelToHealth(2));
@@ -1996,13 +2050,13 @@ void CCar::SetfFuelConsumption(float fuel_consumption)
 // прибавить или убавить количество топлива
 void CCar::ChangefFuel(float fuel)
 {
-    if(m_fuel + fuel < 0)
+    if (m_fuel + fuel < 0)
     {
         m_fuel = 0;
         return;
     }
 
-    if(fuel < m_fuel_tank - m_fuel)
+    if (fuel < m_fuel_tank - m_fuel)
         m_fuel += fuel;
     else
         m_fuel = m_fuel_tank;
@@ -2012,15 +2066,15 @@ void CCar::ChangefFuel(float fuel)
 void CCar::ChangefHealth(float health)
 {
     float current_health = GetfHealth();
-    if(current_health + health < 0)
+    if (current_health + health < 0)
     {
         SetfHealth(0);
         return;
     }
 
-    if(health < 1 - current_health)
+    if (health < 1 - current_health)
         SetfHealth(current_health + health);
-	else
+    else
         SetfHealth(1);
 }
 

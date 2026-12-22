@@ -6,7 +6,7 @@
 #include "ExtendedGeom.h"
 #include "IPhysicsShellHolder.h"
 
-#include "xrCDB/Intersect.hpp"
+#include "cdb/Intersect.hpp"
 
 #include "tri-colliderknoopc/__aabb_tri.h"
 #include "ode/ode/src/util.h"
@@ -143,9 +143,18 @@ const Fmatrix& CPHCharacter::XFORM() const
 {
     return m_phys_ref_object->ObjectXFORM(); //>renderable.xform;
 }
-void CPHCharacter::get_LinearVel(Fvector& velocity) const { GetVelocity(velocity); }
-void CPHCharacter::get_AngularVel(Fvector& velocity) const { velocity.set(0, 0, 0); }
-const Fvector& CPHCharacter::mass_Center() const { return cast_fv(dBodyGetLinearVel(m_body)); }
+void CPHCharacter::get_LinearVel(Fvector& velocity) const
+{
+    GetVelocity(velocity);
+}
+void CPHCharacter::get_AngularVel(Fvector& velocity) const
+{
+    velocity.set(0, 0, 0);
+}
+const Fvector& CPHCharacter::mass_Center() const
+{
+    return cast_fv(dBodyGetLinearVel(m_body));
+}
 void CPHCharacter::get_body_position(Fvector& p)
 {
     VERIFY(b_exist);
@@ -200,5 +209,11 @@ void CPHCharacter::fix_body_rotation()
     }
 }
 
-CPHCharacter* create_ai_character() { return xr_new<CPHAICharacter>(); }
-CPHCharacter* create_actor_character(bool single_game) { return xr_new<CPHActorCharacter>(single_game); }
+CPHCharacter* create_ai_character()
+{
+    return xr_new<CPHAICharacter>();
+}
+CPHCharacter* create_actor_character(bool single_game)
+{
+    return xr_new<CPHActorCharacter>(single_game);
+}

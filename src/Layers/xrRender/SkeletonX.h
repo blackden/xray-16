@@ -6,7 +6,7 @@
 
 #include "SkeletonCustom.h"
 #include "SkeletonXVertRender.h"
-#include "xrCDB/Intersect.hpp"
+#include "cdb/Intersect.hpp"
 
 struct SEnumVerticesCallback;
 
@@ -39,12 +39,12 @@ protected:
         RM_SKINNING_4B_HQ
     };
 
-    CKinematics* Parent; // setted up by parent
+    CKinematics* Parent;              // setted up by parent
     ref_smem<vertBoned1W> Vertices1W; // shared
     ref_smem<vertBoned2W> Vertices2W; // shared
     ref_smem<vertBoned3W> Vertices3W; // shared
     ref_smem<vertBoned4W> Vertices4W; // shared
-    ref_smem<u16> BonesUsed; // actual bones which have influence on vertices
+    ref_smem<u16> BonesUsed;          // actual bones which have influence on vertices
 
     u16 RenderMode;
     u16 ChildIDX;
@@ -58,7 +58,7 @@ protected:
             u32 cache_vCount;
             u32 cache_vOffset;
         };
-        u32 RMS_boneid; // single-bone-rendering
+        u32 RMS_boneid;    // single-bone-rendering
         u32 RMS_bonecount; // skinning, maximal bone ID
     };
 
@@ -83,19 +83,19 @@ protected:
                              u16* indices, CBoneData::FacesVec& faces);
 
     virtual void _FillVertices(const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size,
-        Fvisual* V, u16 bone_id, u32 iBase, u32 iCount) = 0;
+                               Fvisual* V, u16 bone_id, u32 iBase, u32 iCount) = 0;
 
     BOOL _PickBoneSoft1W(IKinematics::pick_result& r, float range, const Fvector& S, const Fvector& D, u16* indices,
-        CBoneData::FacesVec& faces);
+                         CBoneData::FacesVec& faces);
     BOOL _PickBoneSoft2W(IKinematics::pick_result& r, float range, const Fvector& S, const Fvector& D, u16* indices,
-        CBoneData::FacesVec& faces);
+                         CBoneData::FacesVec& faces);
     BOOL _PickBoneSoft3W(IKinematics::pick_result& r, float range, const Fvector& S, const Fvector& D, u16* indices,
-        CBoneData::FacesVec& faces);
+                         CBoneData::FacesVec& faces);
     BOOL _PickBoneSoft4W(IKinematics::pick_result& r, float range, const Fvector& S, const Fvector& D, u16* indices,
-        CBoneData::FacesVec& faces);
+                         CBoneData::FacesVec& faces);
 
     virtual BOOL _PickBone(IKinematics::pick_result& r, float range, const Fvector& S, const Fvector& D, Fvisual* V,
-        u16 bone_id, u32 iBase, u32 iCount) = 0;
+                           u16 bone_id, u32 iBase, u32 iCount) = 0;
 
 public:
     BOOL has_visible_bones();
@@ -108,15 +108,15 @@ public:
     virtual void SetParent(CKinematics* K) { Parent = K; }
     virtual void AfterLoad(CKinematics* parent, u16 child_idx) = 0;
     virtual void EnumBoneVertices(SEnumVerticesCallback& C, u16 bone_id) = 0;
-    virtual BOOL PickBone(
-        IKinematics::pick_result& r, float dist, const Fvector& start, const Fvector& dir, u16 bone_id) = 0;
-    virtual void FillVertices(
-        const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size, u16 bone_id) = 0;
+    virtual BOOL PickBone(IKinematics::pick_result& r, float dist, const Fvector& start, const Fvector& dir,
+                          u16 bone_id) = 0;
+    virtual void FillVertices(const Fmatrix& view, CSkeletonWallmark& wm, const Fvector& normal, float size,
+                              u16 bone_id) = 0;
 };
 
 template <typename T_vertex, typename T_buffer>
 BOOL pick_bone(T_buffer vertices, CKinematics* Parent, IKinematics::pick_result& r, float dist, const Fvector& S,
-    const Fvector& D, u16* indices, CBoneData::FacesVec& faces)
+               const Fvector& D, u16* indices, CBoneData::FacesVec& faces)
 {
     for (auto it = faces.begin(); it != faces.end(); ++it)
     {

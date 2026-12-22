@@ -5,12 +5,12 @@
 #include "xrPhysics/MathUtils.h"
 #include "dcTriListCollider.h"
 #include "xrPhysics/PHWorld.h"
-#include "xrCDB/xr_area.h"
+#include "cdb/xr_area.h"
 
 /*(lp+t*lv-cp)^2=r^2 => t1,t2 =>O1=lp+t1*lv;O2=lp+t2*lv */
 // O1,O2 seems to be sphere line intersections
-bool dcTriListCollider::circleLineIntersection(
-    const dReal* cn, const dReal* cp, dReal r, const dReal* lv, const dReal* lp, dReal sign, dVector3 point)
+bool dcTriListCollider::circleLineIntersection(const dReal* cn, const dReal* cp, dReal r, const dReal* lv,
+                                               const dReal* lp, dReal sign, dVector3 point)
 {
     dVector3 LC = {lp[0] - cp[0], lp[1] - cp[1], lp[2] - cp[2]};
 
@@ -64,10 +64,11 @@ bool dcTriListCollider::circleLineIntersection(
 }
 
 int dcTriListCollider::dSortedTriCyl(const dReal* triSideAx0, const dReal* triSideAx1, const dReal* triAx,
-    // const dReal* v0,
-    // const dReal* v1,
-    // const dReal* v2,
-    CDB::TRI* T, dReal dist, dxGeom* o1, dxGeom* o2, int flags, dContactGeom* contact, int skip)
+                                     // const dReal* v0,
+                                     // const dReal* v1,
+                                     // const dReal* v2,
+                                     CDB::TRI* T, dReal dist, dxGeom* o1, dxGeom* o2, int flags, dContactGeom* contact,
+                                     int skip)
 {
     VERIFY(dGeomGetClass(o1) == dCylinderClassUser);
 
@@ -222,8 +223,8 @@ int dcTriListCollider::dSortedTriCyl(const dReal* triSideAx0, const dReal* triSi
 //////////////////////////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////////////////////////
 
-IC bool dcTriListCollider::cylinderCrossesLine(
-    const dReal* p, const dReal* R, dReal hlz, const dReal* v0, const dReal* v1, const dReal* l, dVector3 pos)
+IC bool dcTriListCollider::cylinderCrossesLine(const dReal* p, const dReal* R, dReal hlz, const dReal* v0,
+                                               const dReal* v1, const dReal* l, dVector3 pos)
 {
     dReal _cos = dDOT14(l, R);
 
@@ -257,16 +258,19 @@ IC bool dcTriListCollider::cylinderCrossesLine(
 /////////////////////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////////////
-//#define CHECK_EXIT
+// #define CHECK_EXIT
 #ifdef CHECK_EXIT
-int Check(int check) { return check; }
+int Check(int check)
+{
+    return check;
+}
 #define RETURN0 return Check(0)
 #else
 #define RETURN0 return 0
 #endif
 
 int dcTriListCollider::dTriCyl(const dReal* v0, const dReal* v1, const dReal* v2, Triangle* T, dxGeom* o1, dxGeom* o2,
-    int flags, dContactGeom* contact, int skip)
+                               int flags, dContactGeom* contact, int skip)
 {
     // VERIFY (skip >= (int)sizeof(dContactGeom));
     VERIFY(dGeomGetClass(o1) == dCylinderClassUser);
@@ -406,55 +410,54 @@ int dcTriListCollider::dTriCyl(const dReal* v0, const dReal* v1, const dReal* v2
     dReal posProj;
     dReal pointDepth = 0.f;
 
-#define TEST(vx, ox1, ox2, c)                                             \
-    {                                                                     \
-        posProj = dDOT14(v##vx, R + 1) - dDOT14(p, R + 1);                \
-                                                                          \
-        axis[0] = v##vx[0] - p[0] - R[1] * posProj;                       \
-        axis[1] = v##vx[1] - p[1] - R[5] * posProj;                       \
-        axis[2] = v##vx[2] - p[2] - R[9] * posProj;                       \
-                                                                          \
-        accurate_normalize(axis);                                         \
-                                                                          \
-        dist0 = dDOT(v0, axis) - dDOT(p, axis);                           \
-        dist1 = dDOT(v1, axis) - dDOT(p, axis);                           \
-        dist2 = dDOT(v2, axis) - dDOT(p, axis);                           \
-                                                                          \
-        isPdist0 = dist0 > 0.f;                                           \
-        isPdist1 = dist1 > 0.f;                                           \
-        isPdist2 = dist2 > 0.f;                                           \
-                                                                          \
-        depth0 = radius - dFabs(dist0);                                   \
-        depth1 = radius - dFabs(dist1);                                   \
-        depth2 = radius - dFabs(dist2);                                   \
-                                                                          \
-        sideTestV##vx##0 = depth0 > 0.f;                                  \
-        sideTestV##vx##1 = depth1 > 0.f;                                  \
-        sideTestV##vx##2 = depth2 > 0.f;                                  \
-                                                                          \
-        if (isPdist0 == isPdist1 && isPdist1 == isPdist2)                 \
-                                                                          \
-        {                                                                 \
-            if (sideTestV##vx##0 || sideTestV##vx##1 || sideTestV##vx##2) \
-            {                                                             \
-                if (!(depth##vx < depth##ox1 || depth##vx < depth##ox2))  \
-                {                                                         \
-                    if (depth##vx < outDepth && depth##vx > pointDepth)   \
-                    {                                                     \
-                        pointDepth = depth##vx;                           \
-                        signum = isPdist##vx ? 1.f : -1.f;                \
-                        outAx[0] = axis[0];                               \
-                        outAx[1] = axis[1];                               \
-                        outAx[2] = axis[2];                               \
-                        code = c;                                         \
-                    }                                                     \
-                }                                                         \
-            }                                                             \
-            else                                                          \
-                RETURN0;                                                  \
-        }                                                                 \
-    \
-}
+#define TEST(vx, ox1, ox2, c)                                                                                          \
+    {                                                                                                                  \
+        posProj = dDOT14(v##vx, R + 1) - dDOT14(p, R + 1);                                                             \
+                                                                                                                       \
+        axis[0] = v##vx[0] - p[0] - R[1] * posProj;                                                                    \
+        axis[1] = v##vx[1] - p[1] - R[5] * posProj;                                                                    \
+        axis[2] = v##vx[2] - p[2] - R[9] * posProj;                                                                    \
+                                                                                                                       \
+        accurate_normalize(axis);                                                                                      \
+                                                                                                                       \
+        dist0 = dDOT(v0, axis) - dDOT(p, axis);                                                                        \
+        dist1 = dDOT(v1, axis) - dDOT(p, axis);                                                                        \
+        dist2 = dDOT(v2, axis) - dDOT(p, axis);                                                                        \
+                                                                                                                       \
+        isPdist0 = dist0 > 0.f;                                                                                        \
+        isPdist1 = dist1 > 0.f;                                                                                        \
+        isPdist2 = dist2 > 0.f;                                                                                        \
+                                                                                                                       \
+        depth0 = radius - dFabs(dist0);                                                                                \
+        depth1 = radius - dFabs(dist1);                                                                                \
+        depth2 = radius - dFabs(dist2);                                                                                \
+                                                                                                                       \
+        sideTestV##vx##0 = depth0 > 0.f;                                                                               \
+        sideTestV##vx##1 = depth1 > 0.f;                                                                               \
+        sideTestV##vx##2 = depth2 > 0.f;                                                                               \
+                                                                                                                       \
+        if (isPdist0 == isPdist1 && isPdist1 == isPdist2)                                                              \
+                                                                                                                       \
+        {                                                                                                              \
+            if (sideTestV##vx##0 || sideTestV##vx##1 || sideTestV##vx##2)                                              \
+            {                                                                                                          \
+                if (!(depth##vx < depth##ox1 || depth##vx < depth##ox2))                                               \
+                {                                                                                                      \
+                    if (depth##vx < outDepth && depth##vx > pointDepth)                                                \
+                    {                                                                                                  \
+                        pointDepth = depth##vx;                                                                        \
+                        signum = isPdist##vx ? 1.f : -1.f;                                                             \
+                        outAx[0] = axis[0];                                                                            \
+                        outAx[1] = axis[1];                                                                            \
+                        outAx[2] = axis[2];                                                                            \
+                        code = c;                                                                                      \
+                    }                                                                                                  \
+                }                                                                                                      \
+            }                                                                                                          \
+            else                                                                                                       \
+                RETURN0;                                                                                               \
+        }                                                                                                              \
+    }
 
     if (testV0)
         TEST(0, 1, 2, 4)
@@ -480,47 +483,43 @@ int dcTriListCollider::dTriCyl(const dReal* v0, const dReal* v1, const dReal* v2
 //////////////////////////////////////////////////////////////////////////////
 /// crosses between triangle sides and cylinder axis//////////////////////////
 /////////////////////////////////////////////////////////////////////////////
-#define TEST(ax, nx, ox, c)                                                    \
-    if (cylinderCrossesLine(p, R + 1, hlz, v##ax, v##nx, triSideAx##ax, tpos)) \
-    {                                                                          \
-        dCROSS114(axis, =, triSideAx##ax, R + 1);                              \
-        accurate_normalize(axis);                                              \
-        dist##ax = dDOT(v##ax, axis) - dDOT(p, axis);                          \
-        dist##ox = dDOT(v##ox, axis) - dDOT(p, axis);                          \
-                                                                               \
-        isPdist##ax = dist##ax > 0.f;                                          \
-        isPdist##ox = dist##ox > 0.f;                                          \
-                                                                               \
-        if (isPdist##ax == isPdist##ox)                                        \
-        \
-{                                                                   \
-            \
-depth##ax = radius - dFabs(dist##ax);                                          \
-            \
-depth##ox = radius - dFabs(dist##ox);                                          \
-                                                                               \
-            if (depth##ax > 0.f)                                               \
-            {                                                                  \
-                if (depth##ax <= outDepth && depth##ax >= depth##ox)           \
-                {                                                              \
-                    outDepth = depth##ax;                                      \
-                    signum = isPdist##ax ? 1.f : -1.f;                         \
-                    outAx[0] = axis[0];                                        \
-                    outAx[1] = axis[1];                                        \
-                    outAx[2] = axis[2];                                        \
-                    pos[0] = tpos[0];                                          \
-                    pos[1] = tpos[1];                                          \
-                    pos[2] = tpos[2];                                          \
-                    code = c;                                                  \
-                }                                                              \
-            }                                                                  \
-            else if (depth##ox < 0.f)                                          \
-                RETURN0;                                                       \
-        \
-\
-}                                                                \
-    \
-}
+#define TEST(ax, nx, ox, c)                                                                                            \
+    if (cylinderCrossesLine(p, R + 1, hlz, v##ax, v##nx, triSideAx##ax, tpos))                                         \
+    {                                                                                                                  \
+        dCROSS114(axis, =, triSideAx##ax, R + 1);                                                                      \
+        accurate_normalize(axis);                                                                                      \
+        dist##ax = dDOT(v##ax, axis) - dDOT(p, axis);                                                                  \
+        dist##ox = dDOT(v##ox, axis) - dDOT(p, axis);                                                                  \
+                                                                                                                       \
+        isPdist##ax = dist##ax > 0.f;                                                                                  \
+        isPdist##ox = dist##ox > 0.f;                                                                                  \
+                                                                                                                       \
+        if (isPdist##ax == isPdist##ox)                                                                                \
+                                                                                                                       \
+        {                                                                                                              \
+            depth##ax = radius - dFabs(dist##ax);                                                                      \
+                                                                                                                       \
+            depth##ox = radius - dFabs(dist##ox);                                                                      \
+                                                                                                                       \
+            if (depth##ax > 0.f)                                                                                       \
+            {                                                                                                          \
+                if (depth##ax <= outDepth && depth##ax >= depth##ox)                                                   \
+                {                                                                                                      \
+                    outDepth = depth##ax;                                                                              \
+                    signum = isPdist##ax ? 1.f : -1.f;                                                                 \
+                    outAx[0] = axis[0];                                                                                \
+                    outAx[1] = axis[1];                                                                                \
+                    outAx[2] = axis[2];                                                                                \
+                    pos[0] = tpos[0];                                                                                  \
+                    pos[1] = tpos[1];                                                                                  \
+                    pos[2] = tpos[2];                                                                                  \
+                    code = c;                                                                                          \
+                }                                                                                                      \
+            }                                                                                                          \
+            else if (depth##ox < 0.f)                                                                                  \
+                RETURN0;                                                                                               \
+        }                                                                                                              \
+    }
 
     accurate_normalize(triSideAx0);
     if (outV0 && outV1)
@@ -543,117 +542,96 @@ depth##ox = radius - dFabs(dist##ox);                                          \
     dReal sign;
     bool cs;
 
-#define TEST(ax, nx, ox, c)                                                         \
-    \
-{                                                                            \
-        \
-posProj = dDOT(p, triSideAx##ax) - dDOT(v##ax, triSideAx##ax);                      \
-        \
-axis[0] = p[0] - v0[0] - triSideAx##ax[0] * posProj;                                \
-        \
-axis[1] = p[1] - v0[1] - triSideAx##ax[1] * posProj;                                \
-        \
-axis[2] = p[2] - v0[2] - triSideAx##ax[2] * posProj;                                \
-        \
-sign = dDOT14(axis, R + 1) > 0.f ? 1.f : -1.f;                                      \
-        \
-cen[0] = p[0] - sign * R[1] * hlz;                                                  \
-        \
-cen[1] = p[1] - sign * R[5] * hlz;                                                  \
-        \
-cen[2] = p[2] - sign * R[9] * hlz;                                                  \
-        \
-\
-cs = circleLineIntersection(R + 1, cen, radius, triSideAx##ax, v##ax, -sign, tpos); \
-        \
-\
-axis[0] = tpos[0] - cen[0];                                                         \
-        \
-axis[1] = tpos[1] - cen[1];                                                         \
-        \
-axis[2] = tpos[2] - cen[2];                                                         \
-        \
-\
-if(cs)                                                                              \
-        {                                                                           \
-            \
-\
-cos0 = dDOT14(axis, R + 0);                                                         \
-            \
-cos2 = dDOT14(axis, R + 2);                                                         \
-            \
-tAx[0] = R[2] * cos0 - R[0] * cos2;                                                 \
-            \
-tAx[1] = R[6] * cos0 - R[4] * cos2;                                                 \
-            \
-tAx[2] = R[10] * cos0 - R[8] * cos2;                                                \
-            \
-\
-dCROSS(axis, =, triSideAx##ax, tAx);                                                \
-        \
-\
-}                                                                     \
-        \
-accurate_normalize(axis);                                                           \
-        \
-dist##ax = dDOT(v##ax, axis) - dDOT(p, axis);                                       \
-        \
-if(dist##ax* dDOT(axis, triSideAx##nx) > 0.f)                                       \
-        {                                                                           \
-            \
-\
-cos0 = dDOT14(axis, R + 0);                                                         \
-            \
-cos1 = dFabs(dDOT14(axis, R + 1));                                                  \
-            \
-cos2 = dDOT14(axis, R + 2);                                                         \
-            \
-\
-\
-sin1 = _sqrt(cos0 * cos0 + cos2 * cos2);                                            \
-            \
-\
-sidePr = cos1 * hlz + sin1 * radius;                                                \
-                                                                                    \
-            dist##ox = dDOT(v##ox, axis) - dDOT(p, axis);                           \
-                                                                                    \
-            isPdist##ax = dist##ax > 0.f;                                           \
-            isPdist##ox = dist##ox > 0.f;                                           \
-                                                                                    \
-            if (isPdist##ax == isPdist##ox)                                         \
-            \
-\
-{                                                                 \
-                \
-depth##ax = sidePr - dFabs(dist##ax);                                               \
-                \
-depth##ox = sidePr - dFabs(dist##ox);                                               \
-                                                                                    \
-                if (depth##ax > 0.f)                                                \
-                {                                                                   \
-                    if (depth##ax < outDepth)                                       \
-                    {                                                               \
-                        outDepth = depth##ax;                                       \
-                        signum = isPdist##ax ? 1.f : -1.f;                          \
-                        outAx[0] = axis[0];                                         \
-                        outAx[1] = axis[1];                                         \
-                        outAx[2] = axis[2];                                         \
-                        pos[0] = tpos[0];                                           \
-                        pos[1] = tpos[1];                                           \
-                        pos[2] = tpos[2];                                           \
-                        code = c;                                                   \
-                    }                                                               \
-                }                                                                   \
-                else if (depth##ox < 0.f)                                           \
-                    RETURN0;                                                        \
-            \
-\
-\
-}                                                              \
-        \
-}                                                                        \
-    \
-}
+#define TEST(ax, nx, ox, c)                                                                                            \
+                                                                                                                       \
+    {                                                                                                                  \
+        posProj = dDOT(p, triSideAx##ax) - dDOT(v##ax, triSideAx##ax);                                                 \
+                                                                                                                       \
+        axis[0] = p[0] - v0[0] - triSideAx##ax[0] * posProj;                                                           \
+                                                                                                                       \
+        axis[1] = p[1] - v0[1] - triSideAx##ax[1] * posProj;                                                           \
+                                                                                                                       \
+        axis[2] = p[2] - v0[2] - triSideAx##ax[2] * posProj;                                                           \
+                                                                                                                       \
+        sign = dDOT14(axis, R + 1) > 0.f ? 1.f : -1.f;                                                                 \
+                                                                                                                       \
+        cen[0] = p[0] - sign * R[1] * hlz;                                                                             \
+                                                                                                                       \
+        cen[1] = p[1] - sign * R[5] * hlz;                                                                             \
+                                                                                                                       \
+        cen[2] = p[2] - sign * R[9] * hlz;                                                                             \
+                                                                                                                       \
+        cs = circleLineIntersection(R + 1, cen, radius, triSideAx##ax, v##ax, -sign, tpos);                            \
+                                                                                                                       \
+        axis[0] = tpos[0] - cen[0];                                                                                    \
+                                                                                                                       \
+        axis[1] = tpos[1] - cen[1];                                                                                    \
+                                                                                                                       \
+        axis[2] = tpos[2] - cen[2];                                                                                    \
+                                                                                                                       \
+        if (cs)                                                                                                        \
+        {                                                                                                              \
+            cos0 = dDOT14(axis, R + 0);                                                                                \
+                                                                                                                       \
+            cos2 = dDOT14(axis, R + 2);                                                                                \
+                                                                                                                       \
+            tAx[0] = R[2] * cos0 - R[0] * cos2;                                                                        \
+                                                                                                                       \
+            tAx[1] = R[6] * cos0 - R[4] * cos2;                                                                        \
+                                                                                                                       \
+            tAx[2] = R[10] * cos0 - R[8] * cos2;                                                                       \
+                                                                                                                       \
+            dCROSS(axis, =, triSideAx##ax, tAx);                                                                       \
+        }                                                                                                              \
+                                                                                                                       \
+        accurate_normalize(axis);                                                                                      \
+                                                                                                                       \
+        dist##ax = dDOT(v##ax, axis) - dDOT(p, axis);                                                                  \
+                                                                                                                       \
+        if (dist##ax * dDOT(axis, triSideAx##nx) > 0.f)                                                                \
+        {                                                                                                              \
+            cos0 = dDOT14(axis, R + 0);                                                                                \
+                                                                                                                       \
+            cos1 = dFabs(dDOT14(axis, R + 1));                                                                         \
+                                                                                                                       \
+            cos2 = dDOT14(axis, R + 2);                                                                                \
+                                                                                                                       \
+            sin1 = _sqrt(cos0 * cos0 + cos2 * cos2);                                                                   \
+                                                                                                                       \
+            sidePr = cos1 * hlz + sin1 * radius;                                                                       \
+                                                                                                                       \
+            dist##ox = dDOT(v##ox, axis) - dDOT(p, axis);                                                              \
+                                                                                                                       \
+            isPdist##ax = dist##ax > 0.f;                                                                              \
+            isPdist##ox = dist##ox > 0.f;                                                                              \
+                                                                                                                       \
+            if (isPdist##ax == isPdist##ox)                                                                            \
+                                                                                                                       \
+            {                                                                                                          \
+                depth##ax = sidePr - dFabs(dist##ax);                                                                  \
+                                                                                                                       \
+                depth##ox = sidePr - dFabs(dist##ox);                                                                  \
+                                                                                                                       \
+                if (depth##ax > 0.f)                                                                                   \
+                {                                                                                                      \
+                    if (depth##ax < outDepth)                                                                          \
+                    {                                                                                                  \
+                        outDepth = depth##ax;                                                                          \
+                        signum = isPdist##ax ? 1.f : -1.f;                                                             \
+                        outAx[0] = axis[0];                                                                            \
+                        outAx[1] = axis[1];                                                                            \
+                        outAx[2] = axis[2];                                                                            \
+                        pos[0] = tpos[0];                                                                              \
+                        pos[1] = tpos[1];                                                                              \
+                        pos[2] = tpos[2];                                                                              \
+                        code = c;                                                                                      \
+                    }                                                                                                  \
+                }                                                                                                      \
+                else if (depth##ox < 0.f)                                                                              \
+                    RETURN0;                                                                                           \
+            }                                                                                                          \
+        }                                                                                                              \
+    }
 
     if (7 != code)
         TEST(0, 1, 2, 10)
@@ -699,7 +677,7 @@ depth##ox = sidePr - dFabs(dist##ox);                                           
         }
 
         dReal A1 = radius * C1; // cosinus
-        dReal A2 = hlz; // Q2
+        dReal A2 = hlz;         // Q2
         dReal A3 = radius * C3; // sinus
 
         if (factor > 0.f)

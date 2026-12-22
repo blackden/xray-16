@@ -8,7 +8,7 @@
 #include "GraviArtifact.h"
 #include "xrEngine/Feel_Touch.h"
 #include "PhysicsShellHolder.h"
-#include "xrCDB/xr_collide_defs.h"
+#include "cdb/xr_collide_defs.h"
 
 using GAME_OBJECT_LIST = xr_vector<CPhysicsShellHolder*>;
 
@@ -38,20 +38,20 @@ protected:
     virtual void net_Relcase(IGameObject* O);
     virtual void UpdateCLChild();
 
-    //гравитационный удар по всем объектам в зоне досягаемости
+    // гравитационный удар по всем объектам в зоне досягаемости
     void GraviStrike();
 
     GAME_OBJECT_LIST m_GameObjectList;
 
-    //которого артефакт активизируется
+    // которого артефакт активизируется
     float m_fImpulseThreshold;
-    //радиус действия артефакта
+    // радиус действия артефакта
     float m_fRadius;
-    //импульс передаваемый окружающим предметам
+    // импульс передаваемый окружающим предметам
     float m_fStrikeImpulse;
 
-    //флаг, того что артефакт получил хит
-    //и теперь может совершить бросок
+    // флаг, того что артефакт получил хит
+    // и теперь может совершить бросок
     bool m_bStrike;
 
     shared_str m_sParticleName;

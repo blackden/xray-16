@@ -5,7 +5,7 @@
 #include "xrPhysics/PHCharacter.h"
 #include "xrPhysics/MathUtils.h"
 #include "xrPhysics/ExtendedGeom.h"
-#include "xrMaterialSystem/GameMtlLib.h"
+#include "materials/GameMtlLib.h"
 #ifdef DEBUG
 #include "debug_renderer.h"
 #include "Level.h"
@@ -51,7 +51,10 @@ IC void OrientToNorm(const Fvector& normal, Fmatrix& form, Fobb& box)
 
 CClimableObject::CClimableObject() : m_pStaticShell(nullptr), m_radius(0), m_material(u16(-1)) {}
 CClimableObject::~CClimableObject() {}
-void CClimableObject::Load(LPCSTR section) { inherited::Load(section); }
+void CClimableObject::Load(LPCSTR section)
+{
+    inherited::Load(section);
+}
 bool CClimableObject::net_Spawn(CSE_Abstract* DC)
 {
     CSE_Abstract* e = (CSE_Abstract*)(DC);
@@ -124,8 +127,14 @@ void CClimableObject::UpdateCL() // Called each frame, so no need for d
     inherited::UpdateCL();
 }
 
-void CClimableObject::Center(Fvector& C) const { C.set(XFORM().c); }
-float CClimableObject::Radius() const { return m_radius; }
+void CClimableObject::Center(Fvector& C) const
+{
+    C.set(XFORM().c);
+}
+float CClimableObject::Radius() const
+{
+    return m_radius;
+}
 float CClimableObject::DDLowerP(CPHCharacter* actor, Fvector& out_dir) const
 {
     VERIFY(actor);
@@ -253,8 +262,8 @@ bool CClimableObject::InTouch(CPHCharacter* actor) const
     const float normal_tolerance = 0.05f;
     float foot_radius = actor->FootRadius();
     return (DDToPlain(actor, dir) < foot_radius + m_norm.magnitude() + normal_tolerance &&
-               DDSideToAxis(actor, dir) < m_side.magnitude()) &&
-        InRange(actor);
+            DDSideToAxis(actor, dir) < m_side.magnitude()) &&
+           InRange(actor);
 }
 
 float CClimableObject::AxDistToUpperP(CPHCharacter* actor) const
@@ -284,7 +293,7 @@ bool CClimableObject::InRange(CPHCharacter* actor) const
 {
     VERIFY(actor);
     return AxDistToLowerP(actor) > -down_leader_extension_tolerance &&
-        AxDistToUpperP(actor) + actor->FootRadius() > -up_leader_extension_tolerance;
+           AxDistToUpperP(actor) + actor->FootRadius() > -up_leader_extension_tolerance;
 }
 
 bool CClimableObject::BeforeLadder(CPHCharacter* actor, float tolerance /*=0.f*/) const
@@ -298,9 +307,12 @@ bool CClimableObject::BeforeLadder(CPHCharacter* actor, float tolerance /*=0.f*/
     return d.dotproduct(n) < -(width + actor->FootRadius() / 2.f + tolerance);
 }
 
-bool CClimableObject::UsedAI_Locations() { return FALSE; }
-void CClimableObject::ObjectContactCallback(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
+bool CClimableObject::UsedAI_Locations()
+{
+    return FALSE;
+}
+void CClimableObject::ObjectContactCallback(bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/,
+                                            SGameMtl* /*material_2*/)
 {
     dxGeomUserData* usr_data_1 = PHRetrieveGeomUserData(c.geom.g1);
     dxGeomUserData* usr_data_2 = PHRetrieveGeomUserData(c.geom.g2);
@@ -308,16 +320,16 @@ void CClimableObject::ObjectContactCallback(
     dxGeomUserData* usr_data_lad = NULL;
     CClimableObject* this_object = NULL;
     CPHCharacter* ch = nullptr;
-    //float norm_sign = 0.f;
+    // float norm_sign = 0.f;
     if (bo1)
     {
         usr_data_ch = usr_data_2;
         usr_data_lad = usr_data_1;
-        //norm_sign = -1.f;
+        // norm_sign = -1.f;
     }
     else
     {
-        //norm_sign = 1.f;
+        // norm_sign = 1.f;
         usr_data_ch = usr_data_1;
         usr_data_lad = usr_data_2;
     }

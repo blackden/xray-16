@@ -7,36 +7,32 @@
 #include "xrPhysics/MathUtils.h"
 #include "xrPhysics/console_vars.h"
 #include "xrPhysics/PHWorld.h"
-#include "xrCDB/xr_area.h"
+#include "cdb/xr_area.h"
 
 #ifdef DEBUG
 #include "xrPhysics/debug_output.h"
 #endif
 
-
-IC bool negative_tri_set_ignored_by_positive_tri(
-    const Triangle& neg_tri, const Triangle& pos_tri, const Fvector* V_array)
+IC bool negative_tri_set_ignored_by_positive_tri(const Triangle& neg_tri, const Triangle& pos_tri,
+                                                 const Fvector* V_array)
 {
-    bool common0 =  (neg_tri.T->verts[0] == pos_tri.T->verts[0]) ||
-                    (neg_tri.T->verts[0] == pos_tri.T->verts[1]) ||
-                    (neg_tri.T->verts[0] == pos_tri.T->verts[2]);
+    bool common0 = (neg_tri.T->verts[0] == pos_tri.T->verts[0]) || (neg_tri.T->verts[0] == pos_tri.T->verts[1]) ||
+                   (neg_tri.T->verts[0] == pos_tri.T->verts[2]);
 
-    bool common1 =  (neg_tri.T->verts[1] == pos_tri.T->verts[0]) ||
-                    (neg_tri.T->verts[1] == pos_tri.T->verts[1]) ||
-                    (neg_tri.T->verts[1] == pos_tri.T->verts[2]);
+    bool common1 = (neg_tri.T->verts[1] == pos_tri.T->verts[0]) || (neg_tri.T->verts[1] == pos_tri.T->verts[1]) ||
+                   (neg_tri.T->verts[1] == pos_tri.T->verts[2]);
 
-    bool common2 =  (neg_tri.T->verts[2] == pos_tri.T->verts[0]) ||
-                    (neg_tri.T->verts[2] == pos_tri.T->verts[1]) ||
-                    (neg_tri.T->verts[2] == pos_tri.T->verts[2]);
+    bool common2 = (neg_tri.T->verts[2] == pos_tri.T->verts[0]) || (neg_tri.T->verts[2] == pos_tri.T->verts[1]) ||
+                   (neg_tri.T->verts[2] == pos_tri.T->verts[2]);
 
     return (common0 && common1 && common2) ||
-        (!common0 && !(dDOT(neg_tri.norm, (dReal*)&V_array[pos_tri.T->verts[0]]) > neg_tri.pos)) ||
-        (!common1 && !(dDOT(neg_tri.norm, (dReal*)&V_array[pos_tri.T->verts[1]]) > neg_tri.pos)) ||
-        (!common2 && !(dDOT(neg_tri.norm, (dReal*)&V_array[pos_tri.T->verts[2]]) > neg_tri.pos));
+           (!common0 && !(dDOT(neg_tri.norm, (dReal*)&V_array[pos_tri.T->verts[0]]) > neg_tri.pos)) ||
+           (!common1 && !(dDOT(neg_tri.norm, (dReal*)&V_array[pos_tri.T->verts[1]]) > neg_tri.pos)) ||
+           (!common2 && !(dDOT(neg_tri.norm, (dReal*)&V_array[pos_tri.T->verts[2]]) > neg_tri.pos));
 }
 
-int SetBackTrajectoryCnt(
-    const dReal* p, const dReal* last_pos, Triangle& neg_tri, dxGeom* o1, dxGeom* o2, dContactGeom* Contacts)
+int SetBackTrajectoryCnt(const dReal* p, const dReal* last_pos, Triangle& neg_tri, dxGeom* o1, dxGeom* o2,
+                         dContactGeom* Contacts)
 {
     Contacts->g1 = const_cast<dxGeom*>(o2);
     Contacts->g2 = const_cast<dxGeom*>(o1);
@@ -73,8 +69,8 @@ int SetBackTrajectoryCnt(
 }
 
 template <class T>
-IC int dcTriListCollider::dSortTriPrimitiveCollide(
-    T primitive, dxGeom* o1, dxGeom* o2, int flags, dContactGeom* contact, int skip, const Fvector& AABB)
+IC int dcTriListCollider::dSortTriPrimitiveCollide(T primitive, dxGeom* o1, dxGeom* o2, int flags,
+                                                   dContactGeom* contact, int skip, const Fvector& AABB)
 {
     dxGeomUserData* data = dGeomGetUserData(o1);
     dReal* last_pos = data->last_pos;
@@ -104,7 +100,7 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide(
 #endif
         data->cashed_tries.clear();
 
-        for (auto &Res : *XRC.r_get())
+        for (auto& Res : *XRC.r_get())
             data->cashed_tries.push_back(Res.id);
 
 #ifdef DEBUG
@@ -134,16 +130,16 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide(
     bool* pushing_b_neg = &data->pushing_b_neg;
     bool spushing_neg = *pushing_neg;
     bool spushing_b_neg = *pushing_b_neg;
-    Triangle neg_tri; //=&(data->neg_tri);
+    Triangle neg_tri;   //=&(data->neg_tri);
     Triangle b_neg_tri; //=&(data->b_neg_tri);
     bool neg_tri_contains_point = true;
     if (*pushing_neg)
     {
         CalculateTri(data->neg_tri, p, neg_tri, V_array);
         const dReal* neg_vertices[3] = {cast_fp(V_array[neg_tri.T->verts[0]]), cast_fp(V_array[neg_tri.T->verts[1]]),
-            cast_fp(V_array[neg_tri.T->verts[2]])};
-        neg_tri_contains_point = TriContainPoint(
-            neg_vertices[0], neg_vertices[1], neg_vertices[2], neg_tri.norm, neg_tri.side0, neg_tri.side1, p);
+                                        cast_fp(V_array[neg_tri.T->verts[2]])};
+        neg_tri_contains_point = TriContainPoint(neg_vertices[0], neg_vertices[1], neg_vertices[2], neg_tri.norm,
+                                                 neg_tri.side0, neg_tri.side1, p);
         bool b_neg_dist = neg_tri.dist < 0.f;
         if (b_neg_dist || (!neg_tri_contains_point && !no_last_pos))
         {
@@ -193,18 +189,18 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide(
         debug_output().dbg_saved_tries_for_active_objects()++;
 #endif
         // if(ignored_tries[I-B])continue;
-		CDB::TRI* Tr = T_array + *I;
-		const Point vertices[3] = {Point((dReal*)&V_array[Tr->verts[0]]), Point((dReal*)&V_array[Tr->verts[1]]),
-			Point((dReal*)&V_array[Tr->verts[2]])};
+        CDB::TRI* Tr = T_array + *I;
+        const Point vertices[3] = {Point((dReal*)&V_array[Tr->verts[0]]), Point((dReal*)&V_array[Tr->verts[1]]),
+                                   Point((dReal*)&V_array[Tr->verts[2]])};
         if (!aabb_tri_aabb(Point(p), Point((float*)&AABB), vertices))
             continue;
 #ifdef DEBUG
         if (debug_output().ph_dbg_draw_mask().test(phDBgDrawIntersectedTries))
-			debug_output().DBG_DrawTri(Tr, V_array, color_xrgb(0, 255, 0));
+            debug_output().DBG_DrawTri(Tr, V_array, color_xrgb(0, 255, 0));
         debug_output().dbg_tries_num()++;
 #endif
         Triangle tri;
-		CalculateTri(Tr, p, tri, vertices);
+        CalculateTri(Tr, p, tri, vertices);
         if (tri.dist < 0.f)
         {
 #ifdef DEBUG
@@ -217,9 +213,9 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide(
                 {
 #ifdef DEBUG
                     if (debug_output().ph_dbg_draw_mask().test(phDBgDrawTriesChangesSign))
-						debug_output().DBG_DrawTri(Tr, V_array, color_xrgb(0, 255, 0));
+                        debug_output().DBG_DrawTri(Tr, V_array, color_xrgb(0, 255, 0));
 #endif
-					SGameMtl* material = GMLib.GetMaterialByIdx(Tr->material);
+                    SGameMtl* material = GMLib.GetMaterialByIdx(Tr->material);
                     VERIFY(material);
                     bool b_passable = !!material->Flags.test(SGameMtl::flPassable);
                     bool contain_pos =
@@ -241,7 +237,7 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide(
 #endif
                             bool was_intersect = intersect;
                             intersect = intersect || TriContainPoint(vertices[0], vertices[1], vertices[2], tri.norm,
-                                                         tri.side0, tri.side1, tri_point);
+                                                                     tri.side0, tri.side1, tri_point);
                             b_pased = intersect && !was_intersect;
                             gb_pased = b_pased || gb_pased;
 #ifdef DEBUG
@@ -272,7 +268,7 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide(
                         if (neg_depth > tri.depth &&
                             (!(*pushing_neg || spushing_neg) || dDOT(neg_tri.norm, tri.norm) > -M_SQRT1_2) &&
                             (!(*pushing_b_neg || spushing_b_neg) ||
-                                dDOT(b_neg_tri.norm, tri.norm) > -M_SQRT1_2)) // exclude switching on opposite side
+                             dDOT(b_neg_tri.norm, tri.norm) > -M_SQRT1_2)) // exclude switching on opposite side
                         // &&(!*pushing_b_neg||dDOT(b_neg_tri->norm,tri.norm)>-M_SQRT1_2)
                         {
                             neg_depth = tri.depth;
@@ -306,20 +302,20 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide(
         {
 #ifdef DEBUG
             if (debug_output().ph_dbg_draw_mask().test(phDBgDrawPositiveTries))
-				debug_output().DBG_DrawTri(Tr, V_array, color_xrgb(255, 0, 0));
+                debug_output().DBG_DrawTri(Tr, V_array, color_xrgb(255, 0, 0));
 #endif
             if (ret > flags - 10)
                 continue;
             if (!b_pushing && (!intersect || no_last_pos))
-                ret += primitive.Collide(
-                    vertices[0], vertices[1], vertices[2], &tri, o1, o2, 3, CONTACT(contact, ret * skip), skip);
+                ret += primitive.Collide(vertices[0], vertices[1], vertices[2], &tri, o1, o2, 3,
+                                         CONTACT(contact, ret * skip), skip);
             if (no_last_pos)
                 pos_tries.push_back(tri);
         }
-	}
+    }
 
     // if(intersect) ret=0;
-    //xr_vector<Triangle>::iterator i;
+    // xr_vector<Triangle>::iterator i;
 
     if (intersect)
     {
@@ -332,7 +328,7 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide(
                 {
                     VERIFY(neg_tri.T);
                     if (TriContainPoint((dReal*)&V_array[it.T->verts[0]], (dReal*)&V_array[it.T->verts[1]],
-                        (dReal*)&V_array[it.T->verts[2]], it.norm, it.side0, it.side1, p))
+                                        (dReal*)&V_array[it.T->verts[2]], it.norm, it.side0, it.side1, p))
                         if (negative_tri_set_ignored_by_positive_tri(neg_tri, it, V_array))
                         {
                             include = false;
@@ -352,7 +348,7 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide(
                 if (neg_tri_contains_point)
                 {
                     int bret = primitive.CollidePlain(neg_tri.side0, neg_tri.side1, neg_tri.norm, neg_tri.T,
-                        neg_tri.dist, o1, o2, flags, CONTACT(contact, 0), skip);
+                                                      neg_tri.dist, o1, o2, flags, CONTACT(contact, 0), skip);
                     *pushing_neg = !!bret;
                     if (*pushing_neg)
                         ret = bret;
@@ -399,7 +395,8 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide(
             int bret = 0;
             if (ret < flags - 10)
                 bret = primitive.CollidePlain(b_neg_tri.side0, b_neg_tri.side1, b_neg_tri.norm, b_neg_tri.T,
-                    b_neg_tri.dist, o1, o2, flags, CONTACT(contact, *pushing_neg ? ret * skip : 0), skip);
+                                              b_neg_tri.dist, o1, o2, flags,
+                                              CONTACT(contact, *pushing_neg ? ret * skip : 0), skip);
             *pushing_b_neg = !!bret;
             if (*pushing_neg)
                 ret += bret;

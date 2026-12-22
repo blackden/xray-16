@@ -8,6 +8,7 @@
 
 #include "StdAfx.h"
 #include "material_manager.h"
+#include "GameMtlMedia.h"
 #include "alife_space.h"
 #include "PHMovementControl.h"
 #include "entity_alive.h"
@@ -33,8 +34,8 @@ BOOL debug_character_material_load = FALSE;
 
 void CMaterialManager::Load(LPCSTR section)
 {
-    R_ASSERT3(
-        pSettings->line_exist(section, "material"), "Material not found in the section ", m_object->cNameSect().c_str());
+    R_ASSERT3(pSettings->line_exist(section, "material"), "Material not found in the section ",
+              m_object->cNameSect().c_str());
     m_my_material_idx = GMLib.GetMaterialIdx(pSettings->r_string(section, "material"));
 
 #ifdef DEBUG
@@ -97,10 +98,11 @@ void CMaterialManager::update(float time_delta, float volume, float step_time, b
     {
         if (m_time_to_step < 0)
         {
-            auto& snd_array = mtl_pair->StepSounds;
+            auto& media = GMLibMedia.Get(*mtl_pair);
+            auto& snd_array = media.StepSounds;
 
-            if (m_run_mode && mtl_pair->BreakingSounds.size() > 0)
-                snd_array = mtl_pair->BreakingSounds;
+            if (m_run_mode && media.BreakingSounds.size() > 0)
+                snd_array = media.BreakingSounds;
 
             if (snd_array.size() > 0)
             {
@@ -124,4 +126,7 @@ void CMaterialManager::update(float time_delta, float volume, float step_time, b
         }
 }
 
-void CMaterialManager::set_run_mode(bool run_mode) { m_run_mode = run_mode; }
+void CMaterialManager::set_run_mode(bool run_mode)
+{
+    m_run_mode = run_mode;
+}

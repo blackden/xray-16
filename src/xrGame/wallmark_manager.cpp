@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "wallmark_manager.h"
 #include "Level.h"
-#include "xrMaterialSystem/GameMtlLib.h"
+#include "materials/GameMtlLib.h"
 #include "xrPhysics/CalculateTriangle.h"
 #include "xrEngine/profiler.h"
 #ifdef DEBUG
@@ -9,20 +9,26 @@
 #endif
 
 CWalmarkManager::CWalmarkManager() {}
-CWalmarkManager::~CWalmarkManager() { Clear(); }
-void CWalmarkManager::Clear() { m_wallmarks->clear(); }
+CWalmarkManager::~CWalmarkManager()
+{
+    Clear();
+}
+void CWalmarkManager::Clear()
+{
+    m_wallmarks->clear();
+}
 void CWalmarkManager::AddWallmark(const Fvector& dir, const Fvector& start_pos, float range, float wallmark_size,
-    IWallMarkArray& wallmarks_vector, int t)
+                                  IWallMarkArray& wallmarks_vector, int t)
 {
     CDB::TRI* pTri = Level().ObjectSpace.GetStaticTris() + t; // result.element;
     SGameMtl* pMaterial = GMLib.GetMaterialByIdx(pTri->material);
 
     if (pMaterial->Flags.is(SGameMtl::flBloodmark))
     {
-        //вычислить нормаль к пораженной поверхности
+        // вычислить нормаль к пораженной поверхности
         Fvector* pVerts = Level().ObjectSpace.GetStaticVerts();
 
-        //вычислить точку попадания
+        // вычислить точку попадания
         Fvector end_point;
         end_point.set(0, 0, 0);
         end_point.mad(start_pos, dir, range);
@@ -82,8 +88,8 @@ void CWalmarkManager::PlaceWallmarks(const Fvector& start_pos)
     StartWorkflow();
 }
 
-float Distance(
-    const Fvector& rkPoint, const Fvector rkTri[3], float& pfSParam, float& pfTParam, Fvector& closest, Fvector& dir);
+float Distance(const Fvector& rkPoint, const Fvector rkTri[3], float& pfSParam, float& pfTParam, Fvector& closest,
+               Fvector& dir);
 
 void CWalmarkManager::StartWorkflow()
 {
@@ -92,7 +98,8 @@ void CWalmarkManager::StartWorkflow()
     float m_wallmark_size = pSettings->r_float(sect, "size");
     u32 max_wallmarks_count = pSettings->r_u32(sect, "max_count");
 
-    XRC.box_query(0, Level().ObjectSpace.GetStaticModel(), m_pos, Fvector().set(m_trace_dist, m_trace_dist, m_trace_dist));
+    XRC.box_query(0, Level().ObjectSpace.GetStaticModel(), m_pos,
+                  Fvector().set(m_trace_dist, m_trace_dist, m_trace_dist));
 
     CDB::TRI* T_array = Level().ObjectSpace.GetStaticTris();
     Fvector* V_array = Level().ObjectSpace.GetStaticVerts();
@@ -112,7 +119,7 @@ void CWalmarkManager::StartWorkflow()
 
         CTimer T; T.Start();
     */
-    for (auto &Res : *XRC.r_get())
+    for (auto& Res : *XRC.r_get())
     {
         //.		DBG_DrawTri(Res, color_xrgb(0,255,0) );
 
@@ -185,7 +192,7 @@ void CWalmarkManager::StartWorkflow()
 
 void CWalmarkManager::Load(LPCSTR section)
 {
-    //кровавые отметки на стенах
+    // кровавые отметки на стенах
     string256 tmp;
     pcstr wallmarks_name = pSettings->r_string(section, "wallmarks");
     const int cnt = _GetItemCount(wallmarks_name);
@@ -195,8 +202,8 @@ void CWalmarkManager::Load(LPCSTR section)
         m_wallmarks->AppendMark(_GetItem(wallmarks_name, k, tmp));
 }
 
-float Distance(
-    const Fvector& rkPoint, const Fvector rkTri[3], float& pfSParam, float& pfTParam, Fvector& closest, Fvector& dir)
+float Distance(const Fvector& rkPoint, const Fvector rkTri[3], float& pfSParam, float& pfTParam, Fvector& closest,
+               Fvector& dir)
 {
     //.    Fvector kDiff = rkTri.Origin() - rkPoint;
     Fvector kDiff;

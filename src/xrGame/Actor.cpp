@@ -45,7 +45,7 @@
 #include "game_cl_base.h"
 #include "game_cl_single.h"
 #include "xrMessages.h"
-#include "xrCDB/Intersect.hpp"
+#include "cdb/Intersect.hpp"
 
 #include "alife_registry_wrappers.h"
 #include "Include/xrRender/Kinematics.h"

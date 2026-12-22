@@ -12,7 +12,7 @@
 #include "xr_object.h"
 #include "xr_object_list.h"
 
-#include "xrCDB/ISpatial.h"
+#include "cdb/ISpatial.h"
 
 xr_vector<xr_token> VidQualityToken;
 

@@ -58,6 +58,7 @@
 #include "PHDebug.h"
 #include "debug_text_tree.h"
 #include "LevelGraphDebugRender.hpp"
+#include "Include/xrRender/ObjectSpaceRender.h"
 #endif
 
 extern CUISequencer* g_tutorial;
@@ -95,6 +96,11 @@ CLevel::CLevel()
     m_debug_renderer = xr_new<CDebugRenderer>();
     levelGraphDebugRender = xr_new<LevelGraphDebugRender>();
     m_level_debug = xr_new<CLevelDebug>();
+    if (GEnv.RenderFactory)
+    {
+        m_object_space_render = xr_new<FactoryPtr<IObjectSpaceRender>>();
+        ObjectSpace.SetDebugRender(object_space_render());
+    }
 #endif
     m_ph_commander = xr_new<CPHCommander>();
     m_ph_commander_scripts = xr_new<CPHCommander>();
@@ -209,6 +215,8 @@ CLevel::~CLevel()
 #ifdef DEBUG
     xr_delete(levelGraphDebugRender);
     xr_delete(m_debug_renderer);
+    ObjectSpace.SetDebugRender(nullptr);
+    xr_delete(m_object_space_render);
 #endif
     GEnv.ScriptEngine->remove_script_process(ScriptProcessor::Level);
     xr_delete(game);

@@ -6,7 +6,7 @@
 #pragma hdrstop
 
 #include "DetailManager.h"
-#include "xrCDB/Intersect.hpp"
+#include "cdb/Intersect.hpp"
 
 #ifdef _EDITOR
 #include "ESceneClassList.h"

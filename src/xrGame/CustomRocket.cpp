@@ -13,7 +13,7 @@
 
 #include "Level.h"
 #include "xrMessages.h"
-#include "xrMaterialSystem/GameMtlLib.h"
+#include "materials/GameMtlLib.h"
 
 #include "Include/xrRender/RenderVisual.h"
 
@@ -23,23 +23,23 @@
 #include "game_base_space.h"
 #endif
 
-#define CHOOSE_MAX(x, inst_x, y, inst_y, z, inst_z) \
-    if (x > y)                                      \
-        if (x > z)                                  \
-        {                                           \
-            inst_x;                                 \
-        }                                           \
-        else                                        \
-        {                                           \
-            inst_z;                                 \
-        }                                           \
-    else if (y > z)                                 \
-    {                                               \
-        inst_y;                                     \
-    }                                               \
-    else                                            \
-    {                                               \
-        inst_z;                                     \
+#define CHOOSE_MAX(x, inst_x, y, inst_y, z, inst_z)                                                                    \
+    if (x > y)                                                                                                         \
+        if (x > z)                                                                                                     \
+        {                                                                                                              \
+            inst_x;                                                                                                    \
+        }                                                                                                              \
+        else                                                                                                           \
+        {                                                                                                              \
+            inst_z;                                                                                                    \
+        }                                                                                                              \
+    else if (y > z)                                                                                                    \
+    {                                                                                                                  \
+        inst_y;                                                                                                        \
+    }                                                                                                                  \
+    else                                                                                                               \
+    {                                                                                                                  \
+        inst_z;                                                                                                        \
     }
 CCustomRocket::CCustomRocket()
 {
@@ -57,7 +57,10 @@ CCustomRocket::CCustomRocket()
     m_bLaunched = false;
 }
 
-CCustomRocket::~CCustomRocket() { m_pTrailLight.destroy(); }
+CCustomRocket::~CCustomRocket()
+{
+    m_pTrailLight.destroy();
+}
 void CCustomRocket::reinit()
 {
     inherited::reinit();
@@ -186,8 +189,8 @@ void CCustomRocket::create_physic_shell()
 // The warning happens on line 241: l_pMYU->last_pos[0] != -dInfinity
 #pragma warning(disable : 4756)
 
-void CCustomRocket::ObjectContactCallback(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+void CCustomRocket::ObjectContactCallback(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1,
+                                          SGameMtl* material_2)
 {
     do_colide = false;
 
@@ -323,7 +326,7 @@ void CCustomRocket::reload(LPCSTR section)
     if (m_bLightsEnabled)
     {
         sscanf(pSettings->r_string(section, "trail_light_color"), "%f,%f,%f", &m_TrailLightColor.r,
-            &m_TrailLightColor.g, &m_TrailLightColor.b);
+               &m_TrailLightColor.g, &m_TrailLightColor.b);
         m_fTrailLightRange = pSettings->r_float(section, "trail_light_range");
     }
 
@@ -356,7 +359,7 @@ void CCustomRocket::PlayContact()
 
     m_eState = eCollide;
 
-    //дективировать физическую оболочку,чтоб ракета не летела дальше
+    // дективировать физическую оболочку,чтоб ракета не летела дальше
     if (m_pPhysicsShell)
     {
         m_pPhysicsShell->set_LinearVel(zero_vel);
@@ -412,9 +415,9 @@ void CCustomRocket::UpdateCL()
     {
     case eInactive:
         break;
-    //состояния eEngine и eFlying отличаются, тем
-    //что вызывается UpdateEngine у eEngine, остальные
-    //функции общие
+    // состояния eEngine и eFlying отличаются, тем
+    // что вызывается UpdateEngine у eEngine, остальные
+    // функции общие
     case eEngine:
         UpdateEngine();
         [[fallthrough]];
@@ -520,7 +523,7 @@ void CCustomRocket::StartLights()
     if (!m_bLightsEnabled)
         return;
 
-    //включить световую подсветку от двигателя
+    // включить световую подсветку от двигателя
     m_pTrailLight->set_color(m_TrailLightColor.r, m_TrailLightColor.g, m_TrailLightColor.b);
 
     m_pTrailLight->set_range(m_fTrailLightRange);
@@ -543,7 +546,10 @@ void CCustomRocket::UpdateLights()
 }
 
 void CCustomRocket::PhDataUpdate(float step) {}
-void CCustomRocket::PhTune(float step) { UpdateEnginePh(); }
+void CCustomRocket::PhTune(float step)
+{
+    UpdateEnginePh();
+}
 //////////////////////////////////////////////////////////////////////////
 //	Particles
 //////////////////////////////////////////////////////////////////////////
@@ -614,7 +620,8 @@ void CCustomRocket::StartFlyParticles()
     m_pFlyParticles->Play(false);
 
     VERIFY(m_pFlyParticles);
-    VERIFY3(m_pFlyParticles->IsLooped(), "must be a looped particle system for rocket fly: %s", m_sFlyParticles.c_str());
+    VERIFY3(m_pFlyParticles->IsLooped(), "must be a looped particle system for rocket fly: %s",
+            m_sFlyParticles.c_str());
 }
 void CCustomRocket::StopFlyParticles()
 {

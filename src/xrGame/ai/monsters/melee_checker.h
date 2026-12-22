@@ -1,5 +1,5 @@
 #pragma once
-#include "xrCDB/xr_collide_defs.h"
+#include "cdb/xr_collide_defs.h"
 
 class CBaseMonster;
 class CEntityAlive;

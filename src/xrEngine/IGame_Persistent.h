@@ -9,7 +9,7 @@
 
 #include "xrCore/xr_trims.h"
 
-#include "xrCDB/ISpatial.h"
+#include "cdb/ISpatial.h"
 
 #include "pure.h"
 #ifndef _EDITOR

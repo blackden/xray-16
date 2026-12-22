@@ -4,7 +4,7 @@
 #include "MathUtils.h"
 #include "ElevatorState.h"
 #include "IColisiondamageInfo.h"
-#include "xrCDB/xr_collide_defs.h"
+#include "cdb/xr_collide_defs.h"
 
 namespace ALife
 {
@@ -162,6 +162,7 @@ public:
     virtual void GroundNormal(Fvector& norm);
     virtual const ICollisionDamageInfo* CollisionDamageInfo() const { return this; }
     virtual ICollisionDamageInfo* CollisionDamageInfo() { return this; }
+
 private:
     virtual float ContactVelocity() const { return m_collision_damage_info.ContactVelocity(); }
     virtual void HitDir(Fvector& dir) const { return m_collision_damage_info.HitDir(dir); }
@@ -175,6 +176,7 @@ private:
     virtual void SetHitType(ALife::EHitType type) { m_collision_damage_info.m_hit_type = type; };
     virtual ICollisionHitCallback* HitCallback() const;
     virtual void Reinit() { m_collision_damage_info.Reinit(); };
+
 public:
     // Creating
     virtual void Create(dVector3 sizes);
@@ -192,8 +194,8 @@ public:
 private:
     void RemoveObjectContactCallback(ObjectContactCallbackFun* callback);
     void AddObjectContactCallback(ObjectContactCallbackFun* callback);
-    static void TestRestrictorContactCallbackFun(
-        bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
+    static void TestRestrictorContactCallbackFun(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1,
+                                                 SGameMtl* material_2);
 
 public:
     virtual ObjectContactCallbackFun* ObjectContactCallBack();
@@ -271,8 +273,8 @@ private:
     void UpdateDynamicDamage(dContact* c, u16 obj_material_idx, dBodyID b, bool bo1);
     IC void FootProcess(dContact* c, bool& do_collide, bool bo);
     IC void foot_material_update(u16 tri_material, u16 foot_material_idx);
-    static void TestPathCallback(
-        bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/);
+    static void TestPathCallback(bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/,
+                                 SGameMtl* /*material_2*/);
     virtual void Collide();
     void OnStartCollidePhase();
 

@@ -1,7 +1,7 @@
 #include "stdafx.h"
 
 #include "Common/LevelStructure.hpp"
-#include "xrCDB/Intersect.hpp"
+#include "cdb/Intersect.hpp"
 
 #include "SoundRender_Core.h"
 #include "SoundRender_Scene.h"

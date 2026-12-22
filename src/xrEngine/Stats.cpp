@@ -2,7 +2,7 @@
 #include "GameFont.h"
 #pragma hdrstop
 
-#include "xrCDB/ISpatial.h"
+#include "cdb/ISpatial.h"
 #include "IGame_Persistent.h"
 #include "IGame_Level.h"
 #include "Render.h"

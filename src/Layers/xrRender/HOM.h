@@ -6,9 +6,14 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Render.h"
 
+class xrXRC;
+
 namespace xray::render::RENDER_NAMESPACE
 {
 class occTri;
+
+// Prints per-frame collider timings of an L0 xrXRC (cdb has no font/alert dependency) and resets them.
+void DumpXrcStatistics(IGameFont& font, xrXRC& xrc);
 
 class CHOM
 #ifdef DEBUG

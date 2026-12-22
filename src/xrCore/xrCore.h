@@ -1,5 +1,8 @@
 #pragma once
 
+// Self-contained: XR_PLATFORM_*/XR_ARCHITECTURE_*, BOOL, DEBUG/MIXED mapping.
+#include "Common/Platform.hpp"
+
 #define MACRO_TO_STRING_HELPER(a) #a
 #define MACRO_TO_STRING(a) MACRO_TO_STRING_HELPER(a)
 

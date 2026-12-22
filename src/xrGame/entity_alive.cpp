@@ -3,7 +3,7 @@
 #include "InventoryOwner.h"
 #include "Inventory.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "xrMaterialSystem/GameMtlLib.h"
+#include "materials/GameMtlLib.h"
 #include "PHMovementControl.h"
 #include "Wound.h"
 #include "xrMessages.h"
@@ -24,25 +24,25 @@
 #define SMALL_ENTITY_RADIUS 0.6f
 #define BLOOD_MARKS_SECT "bloody_marks"
 
-//отметки крови на стенах
+// отметки крови на стенах
 FactoryPtr<IWallMarkArray>* CEntityAlive::m_pBloodMarksVector = NULL;
 float CEntityAlive::m_fBloodMarkSizeMin = 0.f;
 float CEntityAlive::m_fBloodMarkSizeMax = 0.f;
 float CEntityAlive::m_fBloodMarkDistance = 0.f;
 float CEntityAlive::m_fNominalHit = 0.f;
 
-//капание крови
+// капание крови
 FactoryPtr<IWallMarkArray>* CEntityAlive::m_pBloodDropsVector = NULL;
 float CEntityAlive::m_fStartBloodWoundSize = 0.3f;
 float CEntityAlive::m_fStopBloodWoundSize = 0.1f;
 float CEntityAlive::m_fBloodDropSize = 0.03f;
 
-//минимальный размер ожега, после которого горят партиклы
-//минимальное время горения
+// минимальный размер ожега, после которого горят партиклы
+// минимальное время горения
 u32 CEntityAlive::m_dwMinBurnTime = 10000;
-//размер раны, чтоб запустить партиклы
+// размер раны, чтоб запустить партиклы
 float CEntityAlive::m_fStartBurnWoundSize = 0.3f;
-//размер раны, чтоб остановить партиклы
+// размер раны, чтоб остановить партиклы
 float CEntityAlive::m_fStopBurnWoundSize = 0.1f;
 
 STR_VECTOR* CEntityAlive::m_pFireParticlesVector = nullptr;
@@ -51,8 +51,7 @@ STR_VECTOR* CEntityAlive::m_pFireParticlesVector = nullptr;
 // CEntityAlive
 /////////////////////////////////////////////
 CEntityAlive::CEntityAlive()
-    : m_bMobility(false), m_fAccuracy(0), m_fIntelligence(0),
-      m_entity_condition(nullptr), m_ef_creature_type(0),
+    : m_bMobility(false), m_fAccuracy(0), m_fIntelligence(0), m_entity_condition(nullptr), m_ef_creature_type(0),
       m_hit_bone_surface_areas_actual(false)
 {
     monster_community = xr_new<MONSTER_COMMUNITY>();
@@ -90,7 +89,7 @@ void CEntityAlive::Load(LPCSTR section)
     if (0 == m_pFireParticlesVector)
         LoadFireParticles("entity_fire_particles");
 
-    //биолог. вид к торому принадлежит монстр или персонаж
+    // биолог. вид к торому принадлежит монстр или персонаж
     monster_community->set(pSettings->r_string(section, "species"));
 }
 
@@ -101,7 +100,7 @@ void CEntityAlive::LoadBloodyWallmarks(LPCSTR section)
     m_pBloodMarksVector = xr_new<FactoryPtr<IWallMarkArray>>();
     m_pBloodDropsVector = xr_new<FactoryPtr<IWallMarkArray>>();
 
-    //кровавые отметки на стенах
+    // кровавые отметки на стенах
     string256 tmp;
     LPCSTR wallmarks_name = pSettings->r_string(section, "wallmarks");
 
@@ -115,7 +114,7 @@ void CEntityAlive::LoadBloodyWallmarks(LPCSTR section)
     m_fBloodMarkDistance = pSettings->r_float(section, "dist");
     m_fNominalHit = pSettings->r_float(section, "nominal_hit");
 
-    //капли крови с открытых ран
+    // капли крови с открытых ран
     wallmarks_name = pSettings->r_string(section, "blood_drops");
     cnt = _GetItemCount(wallmarks_name);
 
@@ -207,14 +206,14 @@ void CEntityAlive::shedule_Update(u32 dt)
     // condition update with the game time pass
     conditions().UpdateConditionTime();
     conditions().UpdateCondition();
-    //Обновление партиклов огня
+    // Обновление партиклов огня
     UpdateFireParticles();
-    //капли крови
+    // капли крови
     UpdateBloodDrops();
-    //обновить раны
+    // обновить раны
     conditions().UpdateWounds();
 
-    //убить сущность
+    // убить сущность
     if (Local() && !g_Alive() && !AlreadyDie())
     {
         if (conditions().GetWhoHitLastTime())
@@ -233,7 +232,7 @@ void CEntityAlive::shedule_Update(u32 dt)
 
 bool CEntityAlive::net_Spawn(CSE_Abstract* DC)
 {
-    //установить команду в соответствии с community
+    // установить команду в соответствии с community
     /*	if(monster_community->team() != 255)
             id_Team = monster_community->team();*/
 
@@ -243,7 +242,7 @@ bool CEntityAlive::net_Spawn(CSE_Abstract* DC)
     m_BloodWounds.clear();
     m_ParticleWounds.clear();
 
-    //добавить кровь и огонь на партиклы, если нужно
+    // добавить кровь и огонь на партиклы, если нужно
     for (WOUND_VECTOR::const_iterator it = conditions().wounds().begin(); conditions().wounds().end() != it; ++it)
     {
         CWound* pWound = *it;
@@ -254,7 +253,10 @@ bool CEntityAlive::net_Spawn(CSE_Abstract* DC)
     return (TRUE);
 }
 
-void CEntityAlive::net_Destroy() { inherited::net_Destroy(); }
+void CEntityAlive::net_Destroy()
+{
+    inherited::net_Destroy();
+}
 void CEntityAlive::HitImpulse(float /**amount**/, Fvector& /**vWorldDir**/, Fvector& /**vLocalDir**/)
 {
     //	float Q					= 2*float(amount)/m_PhysicMovementControl->GetMass();
@@ -268,10 +270,10 @@ void CEntityAlive::Hit(SHit* pHDS)
     if (HDS.hit_type == ALife::eHitTypeWound_2)
         HDS.hit_type = ALife::eHitTypeWound;
     //-------------------------------------------------------------------
-    CDamageManager::HitScale(
-        HDS.boneID, conditions().hit_bone_scale(), conditions().wound_bone_scale(), pHDS->aim_bullet);
+    CDamageManager::HitScale(HDS.boneID, conditions().hit_bone_scale(), conditions().wound_bone_scale(),
+                             pHDS->aim_bullet);
 
-    //изменить состояние, перед тем как родительский класс обработает хит
+    // изменить состояние, перед тем как родительский класс обработает хит
     CWound* pWound = conditions().ConditionHit(&HDS);
 
     if (pWound)
@@ -284,7 +286,7 @@ void CEntityAlive::Hit(SHit* pHDS)
 
     if (HDS.hit_type != ALife::eHitTypeTelepatic)
     {
-        //добавить кровь на стены
+        // добавить кровь на стены
         BloodyWallmarks(HDS.damage(), HDS.dir, HDS.bone(), HDS.p_in_bone_space);
     }
 
@@ -329,7 +331,7 @@ void CEntityAlive::Die(IGameObject* who)
         character_physics_support()->in_Die();
 }
 
-//вывзывает при подсчете хита
+// вывзывает при подсчете хита
 float CEntityAlive::CalcCondition(float /**hit**/)
 {
     conditions().UpdateCondition();
@@ -339,8 +341,14 @@ float CEntityAlive::CalcCondition(float /**hit**/)
 }
 
 ///////////////////////////////////////////////////////////////////////
-u16 CEntityAlive::PHGetSyncItemsNumber() { return character_physics_support()->PHGetSyncItemsNumber(); }
-CPHSynchronize* CEntityAlive::PHGetSyncItem(u16 item) { return character_physics_support()->PHGetSyncItem(item); }
+u16 CEntityAlive::PHGetSyncItemsNumber()
+{
+    return character_physics_support()->PHGetSyncItemsNumber();
+}
+CPHSynchronize* CEntityAlive::PHGetSyncItem(u16 item)
+{
+    return character_physics_support()->PHGetSyncItem(item);
+}
 void CEntityAlive::PHUnFreeze()
 {
     if (character_physics_support()->movement()->CharacterExist())
@@ -357,13 +365,13 @@ void CEntityAlive::PHFreeze()
 }
 //////////////////////////////////////////////////////////////////////
 
-//добавление кровавых отметок на стенах, после получения хита
+// добавление кровавых отметок на стенах, после получения хита
 void CEntityAlive::BloodyWallmarks(float P, const Fvector& dir, s16 element, const Fvector& position_in_object_space)
 {
     if (BI_NONE == (u16)element)
         return;
 
-    //вычислить координаты попадания
+    // вычислить координаты попадания
     IKinematics* V = smart_cast<IKinematics*>(Visual());
 
     Fvector start_pos = position_in_object_space;
@@ -388,13 +396,13 @@ void CEntityAlive::BloodyWallmarks(float P, const Fvector& dir, s16 element, con
 }
 
 void CEntityAlive::PlaceBloodWallmark(const Fvector& dir, const Fvector& start_pos, float trace_dist,
-    float wallmark_size, IWallMarkArray* pwallmarks_vector)
+                                      float wallmark_size, IWallMarkArray* pwallmarks_vector)
 {
     collide::rq_result result;
     BOOL reach_wall =
         Level().ObjectSpace.RayPick(start_pos, dir, trace_dist, collide::rqtBoth, result, this) && !result.O;
 
-    //если кровь долетела до статического объекта
+    // если кровь долетела до статического объекта
     if (reach_wall)
     {
         CDB::TRI* pTri = Level().ObjectSpace.GetStaticTris() + result.element;
@@ -402,10 +410,10 @@ void CEntityAlive::PlaceBloodWallmark(const Fvector& dir, const Fvector& start_p
 
         if (pMaterial->Flags.is(SGameMtl::flBloodmark))
         {
-            //вычислить нормаль к пораженной поверхности
+            // вычислить нормаль к пораженной поверхности
             Fvector* pVerts = Level().ObjectSpace.GetStaticVerts();
 
-            //вычислить точку попадания
+            // вычислить точку попадания
             Fvector end_point;
             end_point.set(0, 0, 0);
             end_point.mad(start_pos, dir, result.range);
@@ -413,8 +421,8 @@ void CEntityAlive::PlaceBloodWallmark(const Fvector& dir, const Fvector& start_p
             // ref_shader wallmarkShader = wallmarks_vector[::Random.randI(wallmarks_vector.size())];
             VERIFY(!pwallmarks_vector->empty());
             {
-                //добавить отметку на материале
-                // GlobalEnv.Render->add_StaticWallmark(wallmarkShader, end_point, wallmark_size, pTri, pVerts);
+                // добавить отметку на материале
+                //  GlobalEnv.Render->add_StaticWallmark(wallmarkShader, end_point, wallmark_size, pTri, pVerts);
                 GEnv.Render->add_StaticWallmark(pwallmarks_vector, end_point, wallmark_size, pTri, pVerts);
             }
         }
@@ -441,12 +449,13 @@ void CEntityAlive::StartFireParticles(CWound* pWound)
         if (BI_NONE != particle_bone)
         {
             CParticlesPlayer::StartParticles(pWound->GetParticleName(), pWound->GetParticleBoneNum(),
-                Fvector().set(0, 1, 0), ID(), u32(float(m_dwMinBurnTime) * ::Random.randF(0.5f, 1.5f)), false);
+                                             Fvector().set(0, 1, 0), ID(),
+                                             u32(float(m_dwMinBurnTime) * ::Random.randF(0.5f, 1.5f)), false);
         }
         else
         {
             CParticlesPlayer::StartParticles(pWound->GetParticleName(), Fvector().set(0, 1, 0), ID(),
-                u32(float(m_dwMinBurnTime) * ::Random.randF(0.5f, 1.5f)), false);
+                                             u32(float(m_dwMinBurnTime) * ::Random.randF(0.5f, 1.5f)), false);
         }
     }
 }
@@ -466,7 +475,7 @@ void CEntityAlive::UpdateFireParticles()
         if (pWound->GetDestroy() || (burn_size > 0 && (burn_size < m_fStopBurnWoundSize || !g_Alive())))
         {
             CParticlesPlayer::AutoStopParticles(pWound->GetParticleName(), pWound->GetParticleBoneNum(),
-                u32(float(m_dwMinBurnTime) * ::Random.randF(0.5f, 1.5f)));
+                                                u32(float(m_dwMinBurnTime) * ::Random.randF(0.5f, 1.5f)));
             it = m_ParticleWounds.erase(it);
             continue;
         }
@@ -481,19 +490,29 @@ ALife::ERelationType CEntityAlive::tfGetRelationType(const CEntityAlive* tpEntit
 
     switch (relation)
     {
-    case 1: return (ALife::eRelationTypeFriend); break;
-    case 0: return (ALife::eRelationTypeNeutral); break;
-    case -1: return (ALife::eRelationTypeEnemy); break;
-    case -2: return (ALife::eRelationTypeWorstEnemy); break;
+    case 1:
+        return (ALife::eRelationTypeFriend);
+        break;
+    case 0:
+        return (ALife::eRelationTypeNeutral);
+        break;
+    case -1:
+        return (ALife::eRelationTypeEnemy);
+        break;
+    case -2:
+        return (ALife::eRelationTypeWorstEnemy);
+        break;
 
-    default: return (ALife::eRelationTypeDummy); break;
+    default:
+        return (ALife::eRelationTypeDummy);
+        break;
     }
 };
 
 bool CEntityAlive::is_relation_enemy(const CEntityAlive* tpEntityAlive) const
 {
     return ((tfGetRelationType(tpEntityAlive) == ALife::eRelationTypeEnemy) ||
-        (tfGetRelationType(tpEntityAlive) == ALife::eRelationTypeWorstEnemy));
+            (tfGetRelationType(tpEntityAlive) == ALife::eRelationTypeWorstEnemy));
 }
 
 void CEntityAlive::StartBloodDrops(CWound* pWound)
@@ -539,7 +558,8 @@ void CEntityAlive::UpdateBloodDrops()
         {
             float size_k = blood_size - m_fStopBloodWoundSize;
             size_k = size_k < 1.f ? size_k : 1.f;
-            pWound->m_fDropTime = Device.fTimeGlobal +
+            pWound->m_fDropTime =
+                Device.fTimeGlobal +
                 (m_fBloodDropTimeMax - (m_fBloodDropTimeMax - m_fBloodDropTimeMin) * size_k) * Random.randF(0.8f, 1.2f);
             VERIFY(m_pBloodDropsVector);
             if (pWound->GetBoneNum() != BI_NONE)
@@ -550,8 +570,8 @@ void CEntityAlive::UpdateBloodDrops()
                 pos_distort.mul(0.15f);
                 CParticlesPlayer::GetBonePos(this, pWound->GetBoneNum(), Fvector().set(0, 0, 0), pos);
                 pos.add(pos_distort);
-                PlaceBloodWallmark(
-                    Fvector().set(0.f, -1.f, 0.f), pos, m_fBloodMarkDistance, m_fBloodDropSize, &**m_pBloodDropsVector);
+                PlaceBloodWallmark(Fvector().set(0.f, -1.f, 0.f), pos, m_fBloodMarkDistance, m_fBloodDropSize,
+                                   &**m_pBloodDropsVector);
             }
         }
         ++it;
@@ -570,7 +590,10 @@ void CEntityAlive::load(IReader& input_packet)
     conditions().load(input_packet);
 }
 
-bool CEntityAlive::net_SaveRelevant() { return (TRUE); }
+bool CEntityAlive::net_SaveRelevant()
+{
+    return (TRUE);
+}
 CEntityConditionSimple* CEntityAlive::create_entity_condition(CEntityConditionSimple* ec)
 {
     if (!ec)
@@ -608,7 +631,10 @@ float CEntityAlive::g_MaxHealth	() const
     return conditions().GetMaxHealth()*100.f;
 }
 */
-float CEntityAlive::g_Radiation() const { return conditions().GetRadiation() * 100.f; }
+float CEntityAlive::g_Radiation() const
+{
+    return conditions().GetRadiation() * 100.f;
+}
 IFactoryObject* CEntityAlive::_construct()
 {
     inherited::_construct();
@@ -617,7 +643,10 @@ IFactoryObject* CEntityAlive::_construct()
     return (this);
 }
 
-u32 CEntityAlive::ef_creature_type() const { return (m_ef_creature_type); }
+u32 CEntityAlive::ef_creature_type() const
+{
+    return (m_ef_creature_type);
+}
 u32 CEntityAlive::ef_weapon_type() const
 {
     VERIFY(m_ef_weapon_type != u32(-1));
@@ -706,8 +735,14 @@ void CEntityAlive::net_Relcase(IGameObject* object)
     conditions().remove_links(object);
 }
 
-Fvector CEntityAlive::predict_position(const float& time_to_check) const { return (Position()); }
-Fvector CEntityAlive::target_position() const { return (Position()); }
+Fvector CEntityAlive::predict_position(const float& time_to_check) const
+{
+    return (Position());
+}
+Fvector CEntityAlive::target_position() const
+{
+    return (Position());
+}
 void CEntityAlive::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation)
 {
     bool b_animation_movement_controlled = animation_movement_controlled();
@@ -791,8 +826,9 @@ void CEntityAlive::fill_hit_bone_surface_areas() const
         }
         default:
         {
-          Msg("! CEntityAlive::fill_hit_bone_surface_areas: unknown bone shape type %d for bone %s", shape.type, kinematics->LL_BoneName_dbg(i));
-          continue;
+            Msg("! CEntityAlive::fill_hit_bone_surface_areas: unknown bone shape type %d for bone %s", shape.type,
+                kinematics->LL_BoneName_dbg(i));
+            continue;
         }
         }
 
@@ -920,7 +956,8 @@ Fvector CEntityAlive::get_new_local_point_on_mesh(u16& bone_id) const
         result.add(shape.cylinder.m_center);
         break;
     }
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
 
     return result;

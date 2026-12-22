@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "xrCDB/xrCDB.h"
+#include "cdb/xrCDB.h"
 #include "xrSound/Sound.h"
 
 #include "xrServerEntities/xrEProps.h"
@@ -35,23 +35,22 @@ public:
     ButtonValue* CreateButton(PropItemVec* items, pcstr key, pcstr val, u32 flags);
 
     ChooseValue* CreateChoose(PropItemVec* items, pcstr key, luabind::object object, pcstr name, u32 mode);
-    ChooseValue* CreateChoose(
-        PropItemVec* items, pcstr key, luabind::object object, pcstr name, u32 mode, pcstr path);
-    ChooseValue* CreateChoose(
-        PropItemVec* items, pcstr key, luabind::object object, pcstr name, u32 mode, pcstr path, pcstr fill_param);
-    ChooseValue* CreateChoose(PropItemVec* items, pcstr key, luabind::object object, pcstr name, u32 mode,
-        pcstr path, pcstr fill_param, u32 sub_item_cnt);
+    ChooseValue* CreateChoose(PropItemVec* items, pcstr key, luabind::object object, pcstr name, u32 mode, pcstr path);
+    ChooseValue* CreateChoose(PropItemVec* items, pcstr key, luabind::object object, pcstr name, u32 mode, pcstr path,
+                              pcstr fill_param);
+    ChooseValue* CreateChoose(PropItemVec* items, pcstr key, luabind::object object, pcstr name, u32 mode, pcstr path,
+                              pcstr fill_param, u32 sub_item_cnt);
 
     //			S8Value* 			CreateS8		    (PropItemVec* items, pcstr key, luabind::object object, pcstr
     // name);
-    //			S8Value* 			CreateS8		    (PropItemVec* items, pcstr key, luabind::object object, pcstr name,
-    //s8
+    //			S8Value* 			CreateS8		    (PropItemVec* items, pcstr key, luabind::object object, pcstr
+    // name, s8
     // mn);
-    //			S8Value* 			CreateS8		    (PropItemVec* items, pcstr key, luabind::object object, pcstr name, s8
-    //mn,
+    //			S8Value* 			CreateS8		    (PropItemVec* items, pcstr key, luabind::object object, pcstr
+    // name, s8 mn,
     // s8 mx);
-    //			S8Value* 			CreateS8		    (PropItemVec* items, pcstr key, luabind::object object, pcstr name, s8
-    //mn,
+    //			S8Value* 			CreateS8		    (PropItemVec* items, pcstr key, luabind::object object, pcstr
+    // name, s8 mn,
     // s8 mx, s8 inc);
 
     S16Value* CreateS16(PropItemVec* items, pcstr key, luabind::object object, pcstr name);
@@ -82,62 +81,62 @@ public:
     FloatValue* CreateFloat(PropItemVec* items, pcstr key, luabind::object object, pcstr name);
     FloatValue* CreateFloat(PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn);
     FloatValue* CreateFloat(PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn, float mx);
-    FloatValue* CreateFloat(
-        PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn, float mx, float inc);
-    FloatValue* CreateFloat(
-        PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn, float mx, float inc, int decim);
+    FloatValue* CreateFloat(PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn, float mx,
+                            float inc);
+    FloatValue* CreateFloat(PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn, float mx,
+                            float inc, int decim);
 
     BOOLValue* CreateBOOL(PropItemVec* items, pcstr key, luabind::object object, luabind::object table, pcstr name);
 
     VectorValue* CreateVector(PropItemVec* items, pcstr key, luabind::object object, pcstr name);
     VectorValue* CreateVector(PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn);
     VectorValue* CreateVector(PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn, float mx);
-    VectorValue* CreateVector(
-        PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn, float mx, float inc);
-    VectorValue* CreateVector(
-        PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn, float mx, float inc, int decim);
+    VectorValue* CreateVector(PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn, float mx,
+                              float inc);
+    VectorValue* CreateVector(PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn, float mx,
+                              float inc, int decim);
 
     Flag8Value* CreateFlag8(PropItemVec* items, pcstr key, luabind::object object, pcstr name, u8 mask);
     Flag8Value* CreateFlag8(PropItemVec* items, pcstr key, luabind::object object, pcstr name, u8 mask, pcstr c0);
-    Flag8Value* CreateFlag8(
-        PropItemVec* items, pcstr key, luabind::object object, pcstr name, u8 mask, pcstr c0, pcstr c1);
-    Flag8Value* CreateFlag8(
-        PropItemVec* items, pcstr key, luabind::object object, pcstr name, u8 mask, pcstr c0, pcstr c1, u32 flags);
+    Flag8Value* CreateFlag8(PropItemVec* items, pcstr key, luabind::object object, pcstr name, u8 mask, pcstr c0,
+                            pcstr c1);
+    Flag8Value* CreateFlag8(PropItemVec* items, pcstr key, luabind::object object, pcstr name, u8 mask, pcstr c0,
+                            pcstr c1, u32 flags);
 
     Flag16Value* CreateFlag16(PropItemVec* items, pcstr key, luabind::object object, pcstr name, u16 mask);
     Flag16Value* CreateFlag16(PropItemVec* items, pcstr key, luabind::object object, pcstr name, u16 mask, pcstr c0);
-    Flag16Value* CreateFlag16(
-        PropItemVec* items, pcstr key, luabind::object object, pcstr name, u16 mask, pcstr c0, pcstr c1);
-    Flag16Value* CreateFlag16(
-        PropItemVec* items, pcstr key, luabind::object object, pcstr name, u16 mask, pcstr c0, pcstr c1, u32 flags);
+    Flag16Value* CreateFlag16(PropItemVec* items, pcstr key, luabind::object object, pcstr name, u16 mask, pcstr c0,
+                              pcstr c1);
+    Flag16Value* CreateFlag16(PropItemVec* items, pcstr key, luabind::object object, pcstr name, u16 mask, pcstr c0,
+                              pcstr c1, u32 flags);
 
     Flag32Value* CreateFlag32(PropItemVec* items, pcstr key, luabind::object object, pcstr name, u32 mask);
     Flag32Value* CreateFlag32(PropItemVec* items, pcstr key, luabind::object object, pcstr name, u32 mask, pcstr c0);
-    Flag32Value* CreateFlag32(
-        PropItemVec* items, pcstr key, luabind::object object, pcstr name, u32 mask, pcstr c0, pcstr c1);
-    Flag32Value* CreateFlag32(
-        PropItemVec* items, pcstr key, luabind::object object, pcstr name, u32 mask, pcstr c0, pcstr c1, u32 flags);
+    Flag32Value* CreateFlag32(PropItemVec* items, pcstr key, luabind::object object, pcstr name, u32 mask, pcstr c0,
+                              pcstr c1);
+    Flag32Value* CreateFlag32(PropItemVec* items, pcstr key, luabind::object object, pcstr name, u32 mask, pcstr c0,
+                              pcstr c1, u32 flags);
 
-    Token8Value* CreateToken8(
-        PropItemVec* items, pcstr key, luabind::object object, pcstr name, CScriptTokenList* token);
-    Token16Value* CreateToken16(
-        PropItemVec* items, pcstr key, luabind::object object, pcstr name, CScriptTokenList* token);
-    Token32Value* CreateToken32(
-        PropItemVec* items, pcstr key, luabind::object object, pcstr name, CScriptTokenList* token);
+    Token8Value* CreateToken8(PropItemVec* items, pcstr key, luabind::object object, pcstr name,
+                              CScriptTokenList* token);
+    Token16Value* CreateToken16(PropItemVec* items, pcstr key, luabind::object object, pcstr name,
+                                CScriptTokenList* token);
+    Token32Value* CreateToken32(PropItemVec* items, pcstr key, luabind::object object, pcstr name,
+                                CScriptTokenList* token);
     //			RToken8Value* 		CreateRToken8	    (PropItemVec* items, pcstr key, luabind::object object, pcstr
-    //name,
+    // name,
     // xr_vector<xr_rtoken>* token);
     //			RToken16Value* 		CreateRToken16	    (PropItemVec* items, pcstr key, luabind::object object, pcstr
-    //name,
+    // name,
     // xr_vector<xr_rtoken>* token);
     //			RToken32Value* 		CreateRToken32	    (PropItemVec* items, pcstr key, luabind::object object, pcstr
-    //name,
+    // name,
     // xr_vector<xr_rtoken>* token);
     //			TokenValueSH*   	CreateTokenSH	    (PropItemVec* items, pcstr key, luabind::object object, pcstr
-    //name,
+    // name,
     // u32 cnt, const TokenValueSH::Item* lst);
-    RListValue* CreateRList(
-        PropItemVec* items, pcstr key, luabind::object object, pcstr name, CScriptRTokenList* tokens);
+    RListValue* CreateRList(PropItemVec* items, pcstr key, luabind::object object, pcstr name,
+                            CScriptRTokenList* tokens);
     U32Value* CreateColor(PropItemVec* items, pcstr key, luabind::object object, pcstr name);
     ColorValue* CreateFColor(PropItemVec* items, pcstr key, luabind::object object, pcstr name);
     VectorValue* CreateVColor(PropItemVec* items, pcstr key, luabind::object object, pcstr name);
@@ -150,23 +149,23 @@ public:
     FloatValue* CreateAngle(PropItemVec* items, pcstr key, luabind::object object, pcstr name);
     FloatValue* CreateAngle(PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn);
     FloatValue* CreateAngle(PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn, float mx);
-    FloatValue* CreateAngle(
-        PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn, float mx, float inc);
-    FloatValue* CreateAngle(
-        PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn, float mx, float inc, int decim);
+    FloatValue* CreateAngle(PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn, float mx,
+                            float inc);
+    FloatValue* CreateAngle(PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn, float mx,
+                            float inc, int decim);
 
     VectorValue* CreateAngle3(PropItemVec* items, pcstr key, luabind::object object, pcstr name);
     VectorValue* CreateAngle3(PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn);
     VectorValue* CreateAngle3(PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn, float mx);
-    VectorValue* CreateAngle3(
-        PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn, float mx, float inc);
-    VectorValue* CreateAngle3(
-        PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn, float mx, float inc, int decim);
+    VectorValue* CreateAngle3(PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn, float mx,
+                              float inc);
+    VectorValue* CreateAngle3(PropItemVec* items, pcstr key, luabind::object object, pcstr name, float mn, float mx,
+                              float inc, int decim);
     //			RTextValue* 		CreateName		    (PropItemVec* items, pcstr key, luabind::object object, pcstr
-    //name,
+    // name,
     // ListItem* owner);
     //			RTextValue* 		CreateNameCB		(PropItemVec* items, pcstr key, luabind::object object, pcstr
-    //name,
+    // name,
     // TOnDrawTextEvent=0, RTextValue::TOnBeforeEditEvent=0, RTextValue::TOnAfterEditEvent=0
 
 private:

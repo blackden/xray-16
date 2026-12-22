@@ -1,5 +1,5 @@
 #include "stdafx.h"
-#include "xrCDB/Intersect.hpp"
+#include "cdb/Intersect.hpp"
 #include "Layers/xrRender/du_cone.h"
 
 namespace xray::render::RENDER_NAMESPACE
@@ -64,9 +64,12 @@ void CRenderTarget::u_DBT_disable()
     if (RImplementation.o.nvdbt && ps_r2_ls_flags.test(R2FLAG_USE_NVDBT))
         HW.pDevice->SetRenderState(D3DRS_ADAPTIVETESS_X, 0);
 }
-#else // TODO: DX11: Check if DX11 supports this feature
-bool CRenderTarget::u_DBT_enable(float /*zMin*/, float /*zMax*/) { return false; }
-void CRenderTarget::u_DBT_disable() { }
+#else  // TODO: DX11: Check if DX11 supports this feature
+bool CRenderTarget::u_DBT_enable(float /*zMin*/, float /*zMax*/)
+{
+    return false;
+}
+void CRenderTarget::u_DBT_disable() {}
 #endif // USE_DX9
 
 bool CRenderTarget::enable_scissor(light* L) // true if intersects near plane

@@ -12,7 +12,7 @@
 #include "ui_toolscustom.h"
 #else
 #include "IGame_Level.h"
-#include "xrCDB/xr_area.h"
+#include "cdb/xr_area.h"
 #include "xr_object.h"
 #endif
 
@@ -20,7 +20,7 @@
 
 SThunderboltDesc::SThunderboltDesc(const CInifile& pIni, shared_str const& sect)
 {
-    m_GradientTop    = create_gradient("gradient_top", pIni, sect);
+    m_GradientTop = create_gradient("gradient_top", pIni, sect);
     m_GradientCenter = create_gradient("gradient_center", pIni, sect);
 
     name = sect;
@@ -37,15 +37,14 @@ SThunderboltDesc::SThunderboltDesc(const CInifile& pIni, shared_str const& sect)
         snd.create(sound, st_Effect, sg_Undefined);
 }
 
-SThunderboltDesc::SFlare* SThunderboltDesc::create_gradient(pcstr gradient_name, const CInifile& config, shared_str const& sect)
+SThunderboltDesc::SFlare* SThunderboltDesc::create_gradient(pcstr gradient_name, const CInifile& config,
+                                                            shared_str const& sect)
 {
     string64 temp;
-    return xr_new<SFlare>(
-        config.r_float(sect, strconcat(temp, gradient_name, "_opacity")),
-        config.r_fvector2(sect, strconcat(temp, gradient_name, "_radius")),
-        config.r_string(sect, strconcat(temp, gradient_name, "_shader")),
-        config.r_string(sect, strconcat(temp, gradient_name, "_texture"))
-    );
+    return xr_new<SFlare>(config.r_float(sect, strconcat(temp, gradient_name, "_opacity")),
+                          config.r_fvector2(sect, strconcat(temp, gradient_name, "_radius")),
+                          config.r_string(sect, strconcat(temp, gradient_name, "_shader")),
+                          config.r_string(sect, strconcat(temp, gradient_name, "_texture")));
 }
 
 SThunderboltDesc::~SThunderboltDesc()
@@ -61,7 +60,8 @@ SThunderboltDesc::~SThunderboltDesc()
 //----------------------------------------------------------------------------------------------
 // collection
 //----------------------------------------------------------------------------------------------
-SThunderboltCollection::SThunderboltCollection(const shared_str& sect, CInifile const* pIni, CInifile const* thunderbolts)
+SThunderboltCollection::SThunderboltCollection(const shared_str& sect, CInifile const* pIni,
+                                               CInifile const* thunderbolts)
 {
     section = sect;
     const int tb_count = pIni->line_count(sect);
@@ -109,7 +109,8 @@ CEffect_Thunderbolt::CEffect_Thunderbolt()
     {
         for (const auto& section : m_thunderbolt_collections_config->sections())
         {
-            auto* result = xr_new<SThunderboltCollection>(section->Name, m_thunderbolt_collections_config, m_thunderbolts_config);
+            auto* result =
+                xr_new<SThunderboltCollection>(section->Name, m_thunderbolt_collections_config, m_thunderbolts_config);
             collections.emplace_back(result);
         }
     }
@@ -142,7 +143,7 @@ CEffect_Thunderbolt::CEffect_Thunderbolt()
     p_fog_color = config->r_float(section, "fog_color");
 
     if (config != pSettings)
-        xr_delete(const_cast<CInifile *>(config));
+        xr_delete(const_cast<CInifile*>(config));
 }
 
 CEffect_Thunderbolt::~CEffect_Thunderbolt()
@@ -253,7 +254,7 @@ void CEffect_Thunderbolt::Bolt(const CEnvDescriptorMixer& currentEnv)
     dev.z = Random.randF(-p_tilt, p_tilt);
     XF.setXYZi(dev);
 
-    Fvector light_dir = { 0.f, -1.f, 0.f };
+    Fvector light_dir = {0.f, -1.f, 0.f};
     XF.transform_dir(light_dir);
     lightning_size = far_dist * 2.f;
     RayPick(pos, light_dir, lightning_size);
@@ -304,7 +305,7 @@ void CEffect_Thunderbolt::OnFrame(CEnvDescriptorMixer& currentEnv)
         int frame;
         u32 uClr = current->color_anim->CalculateRGB(current_time / life_time, frame);
         fClr.set(clampr(float(color_get_R(uClr) / 255.f), 0.f, 1.f), clampr(float(color_get_G(uClr) / 255.f), 0.f, 1.f),
-            clampr(float(color_get_B(uClr) / 255.f), 0.f, 1.f));
+                 clampr(float(color_get_B(uClr) / 255.f), 0.f, 1.f));
 
         lightning_phase = 1.5f * (current_time / life_time);
         clamp(lightning_phase, 0.f, 1.f);
@@ -322,8 +323,7 @@ void CEffect_Thunderbolt::OnFrame(CEnvDescriptorMixer& currentEnv)
         {
             R_ASSERT(_valid(current_direction));
             currentEnv.sun_dir = current_direction;
-            VERIFY2(currentEnv.sun_dir.y < 0,
-                "Invalid sun direction settings while CEffect_Thunderbolt");
+            VERIFY2(currentEnv.sun_dir.y < 0, "Invalid sun direction settings while CEffect_Thunderbolt");
         }
     }
 }
@@ -340,9 +340,9 @@ void CEffect_Thunderbolt::ED_ShowParams()
     using namespace xray::imgui;
 
     ImGui::SeparatorText("Common");
-    float altitude[2] = { rad2deg(p_var_alt.x) , rad2deg(p_var_alt.y) };
+    float altitude[2] = {rad2deg(p_var_alt.x), rad2deg(p_var_alt.y)};
     if (ImGui::DragFloat2("altitude", altitude, 0.5f, -360.0f, 360.f))
-        p_var_alt = { rad2deg(altitude[0]) , rad2deg(altitude[1]) };
+        p_var_alt = {rad2deg(altitude[0]), rad2deg(altitude[1])};
 
     float deltalongitude = rad2deg(p_var_long);
     if (ImGui::DragFloat("wind direction", &deltalongitude, 0.5f, -360.0f, 360.f))
@@ -366,7 +366,7 @@ void SThunderboltDesc::SFlare::ed_show_params()
 {
 #ifndef MASTER_GOLD
     using namespace xray::imgui;
-    ScopeID scope{ this };
+    ScopeID scope{this};
     ImGui::DragFloat("Opacity", &fOpacity);
     ImGui::DragFloat2("Radius", reinterpret_cast<float*>(&fRadius));
     if (InputText("Shader", shader))
@@ -407,24 +407,18 @@ void SThunderboltCollection::ed_show_params()
             }
         }
         // XXX: add new thunderbolt
-        //if (ImGui::TabItemButton("+", ImGuiTabItemFlags_Trailing | ImGuiTabItemFlags_NoTooltip))
+        // if (ImGui::TabItemButton("+", ImGuiTabItemFlags_Trailing | ImGuiTabItemFlags_NoTooltip))
         //    ;
         ImGui::EndTabBar();
     }
 #endif
 }
 
-void SThunderboltDesc::SFlare::save(CInifile* config) const
-{
-}
+void SThunderboltDesc::SFlare::save(CInifile* config) const {}
 
-void SThunderboltDesc::save(CInifile* config) const
-{
-}
+void SThunderboltDesc::save(CInifile* config) const {}
 
-void SThunderboltCollection::save(CInifile* config) const
-{
-}
+void SThunderboltCollection::save(CInifile* config) const {}
 
 void CEffect_Thunderbolt::save()
 {

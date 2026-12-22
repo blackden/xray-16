@@ -6,7 +6,7 @@
 #include "xrScriptEngine/script_engine.hpp"
 #include "Level.h"
 #include "game_cl_base.h"
-#include "xrMaterialSystem/GameMtlLib.h"
+#include "materials/GameMtlLib.h"
 #include "xrPhysics/PhysicsCommon.h"
 #include "level_sounds.h"
 #include "GamePersistent.h"

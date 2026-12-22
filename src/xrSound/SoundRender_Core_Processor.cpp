@@ -3,7 +3,7 @@
 #include "xrEngine/Engine.h"
 #include "xrEngine/GameFont.h"
 #include "xrEngine/PerformanceAlert.hpp"
-#include "xrCDB/Intersect.hpp"
+#include "cdb/Intersect.hpp"
 #include "SoundRender_Core.h"
 #include "SoundRender_Emitter.h"
 #include "SoundRender_Target.h"
