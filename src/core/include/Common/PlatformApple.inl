@@ -378,9 +378,9 @@ inline int vsnprintf_s(char* buffer, size_t size, size_t, const char* format, va
     // TODO add bound check
     return vsnprintf(buffer, size, format, list);
 }
-#define vsprintf_s(dest, size, format, args) vsprintf(dest, format, args)
+#define vsprintf_s(dest, size, format, args) vsnprintf(dest, size, format, args)
 #define _snprintf snprintf
-#define sprintf_s(buffer, buffer_size, stringbuffer, ...) sprintf(buffer, stringbuffer, ##__VA_ARGS__)
+#define sprintf_s(buffer, buffer_size, stringbuffer, ...) snprintf(buffer, buffer_size, stringbuffer, ##__VA_ARGS__)
 // #define GetProcAddress(handle, name) dlsym(handle, name)
 #define _chdir chdir
 #define _strnicmp strnicmp
