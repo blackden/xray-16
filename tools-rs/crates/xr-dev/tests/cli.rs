@@ -274,3 +274,197 @@ fn graph_needs_exactly_one_mode() {
     assert!(json(&out)["error"].as_str().unwrap().contains("no src/"));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn verify_rejects_bad_scene_dir_and_thresholds_before_ssh() {
+    let dir = temp_dir("verifyusage");
+    for args in [
+        &["mac", "verify", "--scene", "golden_06_nope", "--json"][..],
+        &[
+            "mac",
+            "verify",
+            "--scene",
+            "golden_01_zaton_day;touch /tmp/x",
+            "--json",
+        ],
+        &[
+            "air15",
+            "verify",
+            "--golden-dir",
+            "$HOME/../../etc",
+            "--json",
+        ],
+        &["mac", "verify", "--game-dir", "Games/rel", "--json"],
+        &["mac", "verify", "--timeout", "5", "--json"],
+        &["mac", "verify", "--min-ssim", "2", "--json"],
+        &["mac", "--host", "-oProxyCommand=x", "verify", "--json"],
+    ] {
+        let out = xr_dev(&dir, args);
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        assert_eq!(json(&out)["exit_code"], 2, "{args:?}");
+    }
+    let out = Command::new(env!("CARGO_BIN_EXE_xr-dev"))
+        .args(["mac", "verify", "--json"])
+        .current_dir(&dir)
+        .env("XR_DEV_MAC_HOST", "-oProxyCommand=touch /tmp/pwned")
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert_eq!(json(&out)["command"], "verify");
+    assert!(!dir.join(".xr-dev-logs").exists(), "no ssh attempted");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// `verify` round trip with fake `ssh` (prints the script markers) and fake
+/// `scp` (copies from a local "remote" tree): pass → 0, gate failure → 1,
+/// scp failure → 1, missing remote prerequisite (exit 3) → 2.
+#[cfg(unix)]
+#[test]
+fn verify_copies_results_and_maps_exit_codes() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = temp_dir("verifyrt");
+    let bin = dir.join("bin");
+    let remote = dir.join("remote/g");
+    let shots = remote.join("_appdata_/screenshots");
+    fs::create_dir_all(&bin).unwrap();
+    fs::create_dir_all(&shots).unwrap();
+    let exe = |name: &str, body: &str| {
+        let p = bin.join(name);
+        fs::write(&p, body).unwrap();
+        fs::set_permissions(&p, fs::Permissions::from_mode(0o755)).unwrap();
+    };
+    exe(
+        "ssh",
+        "#!/bin/sh\n\
+         printf '%s\\n' \"$@\" > \"$XR_FAKE_DIR/ssh-args\"\n\
+         [ \"$XR_FAKE_SSH_EXIT\" = 3 ] && { echo 'xr-dev: reference missing' >&2; exit 3; }\n\
+         printf '@@autotest\\n%s/autotest.json\\n@@out_dir\\n%s\\n@@screenshots\\n%s/golden_01_zaton_day.jpg\\n@@end\\n' \
+           \"$XR_FAKE_REMOTE\" \"$XR_FAKE_SHOTS\" \"$XR_FAKE_SHOTS\"\n\
+         exit \"${XR_FAKE_SSH_EXIT:-0}\"\n",
+    );
+    exe(
+        "scp",
+        "#!/bin/sh\n\
+         printf '%s\\n' \"$@\" > \"$XR_FAKE_DIR/scp-args\"\n\
+         [ \"${XR_FAKE_SCP_EXIT:-0}\" = 0 ] || exit \"$XR_FAKE_SCP_EXIT\"\n\
+         for a; do dest=$a; done\n\
+         for a; do case \"$a\" in air13:*) cp \"${a#air13:}\" \"$dest\" || exit 1 ;; esac; done\n",
+    );
+    fs::write(shots.join("golden_01_zaton_day.jpg"), b"jpg").unwrap();
+    let scene = |avg_fps: f64| {
+        serde_json::json!({
+            "version": 1, "mode": "verify", "host": "air13", "git_sha": "3293c7512",
+            "preset": "macos-arm64-debug", "timestamp_utc": "2026-12-22T08:00:00Z",
+            "overall_pass": true,
+            "thresholds": {"min_fps": 15.0, "min_ssim": 0.85, "max_quit_ms": 15000, "max_new_gl_errors": 0},
+            "scenes": [{
+                "id": "golden_01_zaton_day", "pass": true, "exit_code": 0, "timed_out": false,
+                "scene_done": true, "quit_duration_ms": 420, "frames_measured": 60,
+                "avg_fps": avg_fps, "fatal_errors": 0, "lua_errors": 0, "lua_panics": 0,
+                "gl_errors_count": 0, "gl_error_lines": [], "black_frame": false,
+                "mean_luma": 104.3, "ssim": 0.991, "mean_abs_diff": 1.24,
+                "screenshot": "golden_01_zaton_day.jpg", "failed_checks": []
+            }]
+        })
+        .to_string()
+    };
+    let path = format!("{}:/usr/bin:/bin", bin.display());
+    let run = |extra: &[&str], ssh_exit: &str, scp_exit: &str| {
+        let out_dir = dir.join(format!("out-{ssh_exit}-{scp_exit}-{}", extra.len()));
+        let mut args = vec!["mac", "verify", "--scene", "golden_01_zaton_day", "--json"];
+        let od = out_dir.display().to_string();
+        args.extend(["--out-dir", od.as_str()]);
+        args.extend(extra);
+        let out = Command::new(env!("CARGO_BIN_EXE_xr-dev"))
+            .args(&args)
+            .current_dir(&dir)
+            .env("PATH", &path)
+            .env("XR_FAKE_DIR", &dir)
+            .env("XR_FAKE_REMOTE", &remote)
+            .env("XR_FAKE_SHOTS", &shots)
+            .env("XR_FAKE_SSH_EXIT", ssh_exit)
+            .env("XR_FAKE_SCP_EXIT", scp_exit)
+            .env_remove("XR_DEV_MAC_HOST")
+            .output()
+            .unwrap();
+        (out.status.code(), json(&out), out_dir)
+    };
+
+    fs::write(remote.join("autotest.json"), scene(58.4)).unwrap();
+    let (code, v, out_dir) = run(&[], "0", "0");
+    assert_eq!(code, Some(0), "{v}");
+    assert_eq!(v["command"], "air13 verify");
+    assert_eq!(v["host"], "air13");
+    assert_eq!(v["mode"], "verify");
+    assert_eq!(v["golden_dir"], "$HOME/Games/STALKER-CoP-golden");
+    assert_eq!(v["overall_pass"], true);
+    assert_eq!(v["git_sha"], "3293c7512");
+    assert_eq!(v["scenes"][0]["id"], "golden_01_zaton_day");
+    assert_eq!(v["scenes"][0]["pass"], true);
+    let local_json = out_dir.join("autotest.json");
+    assert_eq!(v["autotest_json"], local_json.display().to_string());
+    assert!(local_json.is_file());
+    assert_eq!(
+        v["screenshots"],
+        serde_json::json!([out_dir
+            .join("golden_01_zaton_day.jpg")
+            .display()
+            .to_string()])
+    );
+    // The remote script went through the hardened ssh, the copy through scp
+    // with the same options.
+    let ssh_args = fs::read_to_string(dir.join("ssh-args")).unwrap();
+    assert!(ssh_args.contains("ControlMaster=no\n") && ssh_args.contains("BatchMode=yes\n"));
+    assert!(ssh_args.contains("/bin/sh -c "));
+    assert!(ssh_args.contains("-golden"));
+    let scp_args = fs::read_to_string(dir.join("scp-args")).unwrap();
+    let scp_args: Vec<&str> = scp_args.lines().collect();
+    for o in [
+        "ControlMaster=no",
+        "ControlPath=none",
+        "ConnectTimeout=5",
+        "ServerAliveInterval=4",
+        "BatchMode=yes",
+    ] {
+        assert!(scp_args.contains(&o), "scp -o {o}");
+    }
+    assert!(scp_args.contains(&format!("air13:{}/autotest.json", remote.display()).as_str()));
+
+    // Remote said pass, but FPS is below --min-fps: exit 1.
+    let (code, v, _) = run(&["--min-fps", "60"], "0", "0");
+    assert_eq!(code, Some(1), "{v}");
+    assert_eq!(v["overall_pass"], false);
+    assert_eq!(
+        v["scenes"][0]["failed_checks"],
+        serde_json::json!(["min_fps"])
+    );
+    assert!(v["error"].as_str().unwrap().contains("golden_01_zaton_day"));
+
+    // Remote gate failure (python exit 1) with a failing autotest.json: exit 1.
+    fs::write(remote.join("autotest.json"), scene(3.0)).unwrap();
+    let (code, v, _) = run(&[], "1", "0");
+    assert_eq!(code, Some(1), "{v}");
+    assert_eq!(v["overall_pass"], false);
+
+    // scp failure: exit 1.
+    let (code, v, _) = run(&[], "0", "1");
+    assert_eq!(code, Some(1), "{v}");
+    assert!(
+        v["error"]
+            .as_str()
+            .unwrap()
+            .contains("scp from air13 failed")
+    );
+
+    // Missing prerequisite on the Mac: exit 2, nothing copied.
+    let (code, v, out_dir) = run(&[], "3", "0");
+    assert_eq!(code, Some(2), "{v}");
+    assert!(
+        v["error"]
+            .as_str()
+            .unwrap()
+            .contains("missing prerequisite")
+    );
+    assert!(!out_dir.exists());
+    fs::remove_dir_all(&dir).unwrap();
+}

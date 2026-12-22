@@ -11,20 +11,26 @@
 //! `~/build/openxray`. Sources reach the Mac through git (`sync` clones or
 //! fast-forwards `~/openxray` to a pushed branch), never by copying files.
 //! Both directories carry `.metadata_never_index` so Spotlight skips them.
+//! `verify` boots the golden scenes there (see `verify.rs`) and copies
+//! `autotest.json` + screenshots back with `scp` under the same ssh options.
 
 use std::collections::{HashMap, HashSet};
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use serde_json::{Map, Value};
 
-use crate::cli::{Air15BuildArgs, Air15Command, BuildOpts};
+use crate::cli::{Air15BuildArgs, Air15Command, Air15VerifyArgs, BuildOpts};
 use crate::diag::{self, MAX_DIAGNOSTICS};
 use crate::git;
 use crate::presets::{self, ResolvedPreset};
 use crate::report::{EXIT_FAILURE, EXIT_USAGE, Report};
-use crate::runner::{LogSession, child_lines};
-use crate::util::{find_presets_root, find_repo_root, is_safe_host, is_safe_name, sh_quote};
+use crate::runner::{LOG_DIR, LogSession, child_lines};
+use crate::util::{
+    find_presets_root, find_repo_root, is_safe_host, is_safe_name, sh_quote, utc_timestamp,
+};
+use crate::verify::{self, RemoteTools};
 
 /// Default host of `xr-dev air15`.
 pub const HOST: &str = "air15";
@@ -48,7 +54,7 @@ pub const SSH_OPTIONS: [&str; 5] = [
 ];
 const PATH_EXPORT: &str = r#"export PATH="/opt/homebrew/bin:$PATH""#;
 /// Remote scripts exit with this code when a prerequisite is missing.
-const EXIT_PREREQ: i32 = 3;
+pub const EXIT_PREREQ: i32 = 3;
 /// Below this much free space on the Mac `status` flags `disk_low`.
 const MIN_FREE_GIB: f64 = 20.0;
 const FAILURE_TAIL: usize = 10;
@@ -81,6 +87,20 @@ pub fn ssh_argv(host: &str, script: &str) -> Vec<String> {
     v.extend(ssh_option_args());
     v.push(host.to_string());
     v.push(format!("/bin/sh -c {}", sh_quote(script)));
+    v
+}
+
+/// `scp <options> -q -- <host>:<src>… <dest>` with exactly [`SSH_OPTIONS`].
+/// `host` must pass [`is_safe_host`] and every source
+/// [`verify::is_safe_remote_file`] (checked in `run_verify`).
+pub fn scp_argv(host: &str, sources: &[String], dest: &Path) -> Vec<String> {
+    debug_assert!(is_safe_host(host), "unchecked scp host '{host}'");
+    let mut v = vec!["scp".to_string()];
+    v.extend(ssh_option_args());
+    v.push("-q".into());
+    v.push("--".into());
+    v.extend(sources.iter().map(|s| format!("{host}:{s}")));
+    v.push(dest.display().to_string());
     v
 }
 
@@ -388,6 +408,7 @@ fn subcommand_name(cmd: &Air15Command) -> &'static str {
         Air15Command::Sync { .. } => "sync",
         Air15Command::Build(_) => "build",
         Air15Command::Logs { .. } => "logs",
+        Air15Command::Verify(_) => "verify",
     }
 }
 
@@ -501,7 +522,149 @@ pub fn run(
             }
             r
         }
+        Air15Command::Verify(args) => run_verify(cwd, &root, host, &label, args),
     }
+}
+
+/// `@@autotest` path and `@@screenshots` list printed by the verify script.
+pub fn parse_verify(log: &str) -> (Option<String>, Vec<String>) {
+    let s = sections(log);
+    let autotest = s
+        .get("autotest")
+        .and_then(|v| v.first())
+        .map(|l| l.trim().to_string());
+    let shots = s
+        .get("screenshots")
+        .map(|v| {
+            v.iter()
+                .map(|l| l.trim().to_string())
+                .filter(|l| !l.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
+    (autotest, shots)
+}
+
+/// `verify`: validate, one ssh run, scp of the results, local verdict.
+fn run_verify(cwd: &Path, root: &Path, host: &str, label: &str, args: &Air15VerifyArgs) -> Report {
+    let plan = match verify::validate(host, args) {
+        Ok(p) => p,
+        Err(msg) => {
+            let mut r = Report::usage(label, msg);
+            r.set("host", host);
+            return r;
+        }
+    };
+    let out_dir: PathBuf = match &args.out_dir {
+        Some(p) => cwd.join(p),
+        None => root
+            .join(LOG_DIR)
+            .join(format!("verify-{}", utc_timestamp(SystemTime::now()))),
+    };
+    let mut r = Report::new(label);
+    r.set("host", host);
+    r.set("mode", plan.mode());
+    r.set("golden_dir", plan.golden_dir.as_str());
+    r.set("out_dir", out_dir.display().to_string());
+    r.set("requested_scenes", plan.scenes.clone());
+    r.set("thresholds", plan.thresholds.to_json());
+    let log = match LogSession::create(root, &label.replace(' ', "-")) {
+        Ok(l) => l,
+        Err(e) => {
+            r.fail(
+                EXIT_USAGE,
+                format!("cannot create log under {}: {e}", root.display()),
+            );
+            return r;
+        }
+    };
+    r.log_path = Some(log.path.clone());
+    let script = verify::verify_script(&plan, &RemoteTools::default(), PATH_EXPORT);
+    let argv = ssh_argv(host, &script);
+    let remote = match log.run(root, &argv, &[]) {
+        Ok(status) => ssh_exit(host, status.code()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            Some((EXIT_USAGE, format!("{} not found in PATH", argv[0])))
+        }
+        Err(e) => Some((EXIT_FAILURE, format!("failed to start {}: {e}", argv[0]))),
+    };
+    let fail_with_tail = |mut r: Report, code: i32, msg: String| {
+        r.fail(code, msg);
+        r.output = tail(&log.read(), FAILURE_TAIL);
+        r
+    };
+    // Unreachable host or missing prerequisite: nothing ran, nothing to copy.
+    if let Some((EXIT_USAGE, msg)) = &remote {
+        return fail_with_tail(r, EXIT_USAGE, msg.clone());
+    }
+    let (autotest, shots) = parse_verify(&log.read());
+    let Some(autotest) = autotest else {
+        let why = remote.map_or_else(|| "remote exit 0".to_string(), |(_, m)| m);
+        return fail_with_tail(
+            r,
+            EXIT_FAILURE,
+            format!("no autotest.json reported ({why})"),
+        );
+    };
+    let sources: Vec<String> = std::iter::once(autotest).chain(shots).collect();
+    if let Some(bad) = sources.iter().find(|p| !verify::is_safe_remote_file(p)) {
+        return fail_with_tail(r, EXIT_FAILURE, format!("unsafe remote path '{bad}'"));
+    }
+    if let Err(e) = std::fs::create_dir_all(&out_dir) {
+        r.fail(
+            EXIT_FAILURE,
+            format!("cannot create {}: {e}", out_dir.display()),
+        );
+        return r;
+    }
+    let scp = scp_argv(host, &sources, &out_dir);
+    match log.run(root, &scp, &[]) {
+        Ok(st) if st.success() => {}
+        Ok(st) => {
+            let code = st.code().map_or("signal".into(), |c| c.to_string());
+            return fail_with_tail(
+                r,
+                EXIT_FAILURE,
+                format!("scp from {host} failed (exit {code})"),
+            );
+        }
+        Err(e) => return fail_with_tail(r, EXIT_FAILURE, format!("failed to start scp: {e}")),
+    }
+    let local = |remote: &str| out_dir.join(remote.rsplit('/').next().unwrap_or(remote));
+    let json_path = local(&sources[0]);
+    r.set("autotest_json", json_path.display().to_string());
+    let screenshots: Vec<String> = sources[1..]
+        .iter()
+        .map(|s| local(s))
+        .filter(|p| p.is_file())
+        .map(|p| p.display().to_string())
+        .collect();
+    r.set("screenshots", screenshots);
+    let doc = std::fs::read_to_string(&json_path)
+        .map_err(|e| e.to_string())
+        .and_then(|t| serde_json::from_str::<Value>(&t).map_err(|e| e.to_string()));
+    let eval = doc.and_then(|d| {
+        r.set("git_sha", d.get("git_sha").cloned().unwrap_or(Value::Null));
+        verify::evaluate(&d, plan.mode(), &plan.scenes, &plan.thresholds)
+    });
+    let eval = match eval {
+        Ok(e) => e,
+        Err(e) => {
+            r.set("overall_pass", false);
+            return fail_with_tail(r, EXIT_FAILURE, format!("bad autotest.json: {e}"));
+        }
+    };
+    r.set("overall_pass", eval.overall_pass);
+    r.set("scenes", eval.scenes);
+    if !eval.overall_pass {
+        r.fail(
+            EXIT_FAILURE,
+            format!("golden scenes failed: {}", eval.failed.join(", ")),
+        );
+    } else if let Some((code, msg)) = remote {
+        return fail_with_tail(r, code, msg);
+    }
+    r
 }
 
 #[cfg(test)]
@@ -1026,5 +1189,104 @@ present\n\
         let err = validate_build(&root, &args("macos-arm64-tracy"), &env).unwrap_err();
         assert!(err.contains("not found"), "{err}");
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn scp_uses_the_same_hardened_options() {
+        let srcs = vec![
+            "/Users/r/Games/STALKER-CoP-golden/autotest.json".to_string(),
+            "/Users/r/Games/STALKER-CoP-golden/_appdata_/screenshots/golden_01_zaton_day.jpg"
+                .to_string(),
+        ];
+        let argv = scp_argv(DEFAULT_MAC_HOST, &srcs, Path::new("/tmp/out"));
+        assert_eq!(argv[0], "scp");
+        assert_eq!(opt_pairs(&argv), SSH_OPTIONS);
+        assert_eq!(opt_pairs(&ssh_argv(DEFAULT_MAC_HOST, "true")), SSH_OPTIONS);
+        let dashdash = argv.iter().position(|a| a == "--").unwrap();
+        assert!(
+            argv[1..dashdash]
+                .iter()
+                .all(|a| a.starts_with('-') || a.contains('='))
+        );
+        assert_eq!(
+            &argv[dashdash + 1..],
+            [
+                "air13:/Users/r/Games/STALKER-CoP-golden/autotest.json",
+                "air13:/Users/r/Games/STALKER-CoP-golden/_appdata_/screenshots/golden_01_zaton_day.jpg",
+                "/tmp/out",
+            ]
+        );
+    }
+
+    #[test]
+    fn verify_markers_parse() {
+        let log = "[xr-dev] $ ssh air13 x\nxr-dev: golden_01_zaton_day: PASS \n@@autotest\n/U/g/autotest.json\n\
+@@out_dir\n/U/g/_appdata_/screenshots\n@@screenshots\n/U/g/_appdata_/screenshots/a.jpg\n\
+/U/g/_appdata_/screenshots/b.jpg\n@@overall_pass\ntrue\n@@end\n[xr-dev] exit: 0\n";
+        let (autotest, shots) = parse_verify(log);
+        assert_eq!(autotest.as_deref(), Some("/U/g/autotest.json"));
+        assert_eq!(
+            shots,
+            [
+                "/U/g/_appdata_/screenshots/a.jpg",
+                "/U/g/_appdata_/screenshots/b.jpg"
+            ]
+        );
+        assert_eq!(parse_verify("prereq failed\n"), (None, vec![]));
+    }
+
+    #[test]
+    fn verify_rejects_bad_input_before_ssh() {
+        let cwd = std::env::temp_dir().join(format!("xr-dev-air15-verify-{}", std::process::id()));
+        std::fs::create_dir_all(&cwd).unwrap();
+        let env = |_: &str| None;
+        let ok = crate::verify::tests::args();
+        let r = run(
+            &cwd,
+            "-oProxyCommand=x",
+            &Air15Command::Verify(ok.clone()),
+            &env,
+        );
+        assert_eq!(r.exit_code, EXIT_USAGE);
+        assert_eq!(r.command, "verify");
+        for bad in [
+            Air15VerifyArgs {
+                scene: vec!["golden_01_zaton_day;id".into()],
+                ..ok.clone()
+            },
+            Air15VerifyArgs {
+                scene: vec!["golden_06".into()],
+                ..ok.clone()
+            },
+            Air15VerifyArgs {
+                golden_dir: "$HOME/../../etc".into(),
+                ..ok.clone()
+            },
+            Air15VerifyArgs {
+                game_dir: "/x\ny".into(),
+                ..ok.clone()
+            },
+            Air15VerifyArgs {
+                timeout: 5,
+                ..ok.clone()
+            },
+        ] {
+            let r = run(&cwd, "air13", &Air15Command::Verify(bad.clone()), &env);
+            assert_eq!(r.exit_code, EXIT_USAGE, "{bad:?}");
+            assert_eq!(r.command, "air13 verify");
+            assert_eq!(r.details["host"], "air13");
+        }
+        assert!(!cwd.join(LOG_DIR).exists(), "no log, no ssh");
+        std::fs::remove_dir_all(&cwd).unwrap();
+    }
+
+    #[test]
+    fn verify_script_is_posix_and_starts_with_homebrew_path() {
+        let plan = crate::verify::validate("air13", &crate::verify::tests::args()).unwrap();
+        let s = verify::verify_script(&plan, &RemoteTools::default(), PATH_EXPORT);
+        assert!(s.starts_with(PATH_EXPORT));
+        let ok = Command::new("sh").args(["-n", "-c", &s]).status().unwrap();
+        assert!(ok.success());
+        assert!(without_homebrew_path(&s).starts_with("\nprereq() {"));
     }
 }
