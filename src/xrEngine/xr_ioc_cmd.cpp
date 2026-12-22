@@ -167,29 +167,46 @@ public:
     CCC_SaveCFG(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
     virtual void Execute(pcstr args)
     {
+        // #47: an empty name used to produce "<app_data_root>/.ltx"; reject it instead.
         string_path cfg_full_name;
-        xr_strcpy(cfg_full_name, (xr_strlen(args) > 0) ? args : Console->ConfigFile);
+        if (!xray::vfs::ResolveConfigSavePath(args, Console->ConfigFile, cfg_full_name))
+        {
+            Msg("! Cannot store config file: empty or invalid config file name (\"..\" is not allowed)");
+            return;
+        }
 
-        bool b_abs_name = xr_strlen(cfg_full_name) > 2 && cfg_full_name[1] == ':';
-
+        // Absolute: POSIX "/x", UNC/root "\\x", or Windows drive "X:...".
+        const bool b_abs_name = cfg_full_name[0] == '/' || cfg_full_name[0] == '\\' ||
+                                (xr_strlen(cfg_full_name) > 2 && cfg_full_name[1] == ':');
         if (!b_abs_name)
             FS.update_path(cfg_full_name, "$app_data_root$", cfg_full_name);
+        restore_path_separators(cfg_full_name); // FS-internal form, as VerifyPath()/rescan_path() expect
 
-        if (strext(cfg_full_name))
-            *strext(cfg_full_name) = 0;
-        xr_strcat(cfg_full_name, ".ltx");
+        CMemoryWriter buffer;
+        for (const auto [name, command] : Console->Commands)
+            command->Save(&buffer);
 
-        bool b_allow = true;
-        if (b_allow)
+        // #47: write to "<name>.tmp" and rename over the target, so a crash mid-save cannot
+        // leave a truncated user.ltx behind.
+        VerifyPath(cfg_full_name);
+        string_path os_name;
+        xr_strcpy(os_name, cfg_full_name);
+        convert_path_separators(os_name);
+        if (!xray::vfs::AtomicWriteFile(os_name, buffer.pointer(), buffer.size()))
         {
-            IWriter* F = FS.w_open(cfg_full_name);
-            for (const auto [name, command] : Console->Commands)
-                command->Save(F);
-            FS.w_close(F);
-            Msg("Config-file [%s] saved successfully", cfg_full_name);
+            Msg("! Cannot store config file [%s]", os_name);
+            return;
         }
-        else
-            Msg("! Cannot store config file [%s]", cfg_full_name);
+
+        // The file was replaced behind CLocatorAPI's back: refresh its index entry (size/mtime).
+        string_path cfg_dir;
+        xr_strcpy(cfg_dir, cfg_full_name);
+        if (pstr sep = strrchr(cfg_dir, _DELIMITER))
+        {
+            sep[1] = 0;
+            FS.rescan_path(cfg_dir, false);
+        }
+        Msg("Config-file [%s] saved successfully", os_name);
     }
 };
 CCC_LoadCFG::CCC_LoadCFG(pcstr N) : IConsole_Command(N) {};

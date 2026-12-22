@@ -8,9 +8,9 @@ int __cdecl main(int argc, char* argv[])
     cpcstr params = GetCommandLine();
 
     xrDebug::Initialize(params);
+    xray::vfs::RegisterCoreHooks(); // creates FS/EFS objects; mounted below via FS._initialize
     Core.Initialize("xrCompress", nullptr, false);
     printf("\n\n");
-
 
     if (strstr(params, "-diff"))
     {
@@ -26,7 +26,8 @@ int __cdecl main(int argc, char* argv[])
             printf("-fast	- fast compression.\n");
             printf("-store	- store files. No compression.\n");
             printf("-max_size <MB>       - set maximum archive size. Default: [%zu MB]\n", xrCompressor::XRP_MAX_SIZE);
-            printf("-filename <file_name.xdb> - full name of the archive (with extension) to be created by the compressor");
+            printf("-filename <file_name.xdb> - full name of the archive (with extension) to be created by the "
+                   "compressor");
             printf("-ltx <file_name.ltx> - pathes to compress.\n");
             printf("\n");
             printf("LTX format:\n");

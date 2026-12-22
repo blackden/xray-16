@@ -5,7 +5,8 @@
 #include "xrCore/xr_resource.h"
 #include "xrCore/_vector3d.h"
 #include "xrCore/xr_token.h"
-#include "xrCommon/xr_vector.h" // DEFINE_VECTOR
+#include "xrCommon/xr_vector.h"  // DEFINE_VECTOR
+#include "Include/xrAPI/xrAPI.h" // GEnv.Sound in inline members (was implicit via Common.hpp before M2.2 #24)
 
 constexpr pcstr SNDENV_FILENAME = "sEnvironment.xr";
 #define OGG_COMMENT_VERSION 0x0003

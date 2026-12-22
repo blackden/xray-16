@@ -89,6 +89,9 @@ if (CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NOT XRAY_USE_DEFAULT_CXX_LIB)
 endif()
 
 add_compile_options(-Wno-attributes)
+# Canary on functions with local arrays / address-taken locals (#64): catches
+# overruns of fixed `string_path`/`string512` buffers at return instead of silent corruption.
+add_compile_options(-fstack-protector-strong)
 if (APPLE)
     add_compile_options(-Wl,-undefined,error)
 else()

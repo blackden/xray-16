@@ -407,6 +407,7 @@ target_link_libraries(xrRender_GL
     xrAPI
     xrCDB
     xrCore
+    xrVfs
     xrEngine
     xrMaterialSystem
     xrParticles

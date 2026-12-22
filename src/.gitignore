@@ -1,4 +1,4 @@
-xrCore/.GitInfo.hpp
+core/src/.GitInfo.hpp
 
 # exclude binaries and temporary files
 packages/

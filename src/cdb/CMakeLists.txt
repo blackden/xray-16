@@ -56,6 +56,7 @@ target_link_libraries(xrCDB
     PUBLIC
     xrMiscMath
     xrCore
+    xrVfs
 
     PRIVATE
     xrOPCODE

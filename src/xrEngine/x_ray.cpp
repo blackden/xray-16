@@ -134,6 +134,7 @@ CApplication::CApplication(pcstr commandLine, GameModule* game, const std::array
         sscanf(strstr(commandLine, fsltx) + sz, "%[^ ] ", fsgame);
     }
 
+    xray::vfs::RegisterCoreHooks(); // core mounts CLocatorAPI/EFS_Utils through core::VfsHooks
     Core.Initialize("OpenXRay", commandLine, true, *fsgame ? fsgame : nullptr);
 
     InitSettings();

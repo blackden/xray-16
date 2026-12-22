@@ -99,6 +99,7 @@ target_link_libraries(xrScriptEngine
     PRIVATE
     xrAPI
     xrCore
+    xrVfs
     xrLuaFix
 )
 

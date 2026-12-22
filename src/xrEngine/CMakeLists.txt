@@ -407,6 +407,7 @@ target_link_libraries(xrEngine
     PUBLIC
     xrMiscMath
     xrCDB
+    xrVfs
 
     PRIVATE
     xrAPI

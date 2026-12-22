@@ -2287,6 +2287,7 @@ target_include_directories(xrGame
 target_link_libraries(xrGame
     PRIVATE
     xrCore
+    xrVfs
     xrEngine
     xrMaterialSystem
     xrMiscMath

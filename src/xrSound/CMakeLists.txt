@@ -127,6 +127,7 @@ target_include_directories(xrSound
 target_link_libraries(xrSound
     PRIVATE
     xrCore
+    xrVfs
     xrMiscMath
     xrAPI
     xrCDB
