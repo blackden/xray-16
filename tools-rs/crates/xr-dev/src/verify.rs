@@ -49,6 +49,7 @@ vid_mode 1280x720 (60Hz)
 rs_v_sync off
 rs_always_active on
 keypress_on_start 0
+debug_show_red_text 0
 ";
 
 /// `res/fsgame.ltx` layout with `$fs_root$` = the golden dir (`-fsltx`), so
@@ -1142,7 +1143,7 @@ pub(crate) mod tests {
                 "for d in resources localization levels patches mp; do",
                 r#"link "$GAMEDATA" "$GOLDEN_DIR/gamedata""#,
                 r#": > "$GOLDEN_DIR/.metadata_never_index""#,
-                "keypress_on_start 0\nXR_LTX_EOF",
+                "keypress_on_start 0\ndebug_show_red_text 0\nXR_LTX_EOF",
                 "$app_data_root$         = true|  false| $fs_root$|            _appdata_\\",
                 "$game_saves$            = true|  false| $app_data_root$|      savedgames\\",
             ] {
