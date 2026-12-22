@@ -10,7 +10,7 @@ struct SDL_Window;
 struct SDL_Surface;
 
 // definition
-class ENGINE_API CApplication final
+class CApplication final
 {
     SDL_Window* m_window{};
     std::thread m_splash_thread;

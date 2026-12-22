@@ -33,7 +33,7 @@ struct sh_pair
     }
 };
 
-class XRUICORE_API CUITextureMaster final
+class CUITextureMaster final
 {
 public:
     static void ParseShTexInfo(pcstr xml_file);
@@ -42,10 +42,10 @@ public:
     static void FreeTexInfo();
     static void FreeCachedShaders();
 
-    static bool InitTexture(
-        const shared_str& texture_name, CUIStaticItem* tc, const shared_str& shader_name = "hud" DELIMITER "default");
-    static bool InitTexture(
-        const shared_str& texture_name, const shared_str& shader_name, ui_shader& out_shader, Frect& out_rect);
+    static bool InitTexture(const shared_str& texture_name, CUIStaticItem* tc,
+                            const shared_str& shader_name = "hud" DELIMITER "default");
+    static bool InitTexture(const shared_str& texture_name, const shared_str& shader_name, ui_shader& out_shader,
+                            Frect& out_rect);
     static float GetTextureHeight(const shared_str& texture_name);
     static float GetTextureWidth(const shared_str& texture_name);
     static bool GetTextureHeight(const shared_str& texture_name, float& outValue);

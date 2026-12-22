@@ -39,7 +39,7 @@ class CPHWorld final : public IPHWorld,
                        public pureFrame,
                        private Noncopyable
 #ifdef DEBUG
-                       ,
+    ,
                        public pureRender
 #endif
 {
@@ -142,7 +142,7 @@ public:
         return *m_level_objects;
     }
 
-	void AddCall(CPHCondition* c, CPHAction* a) override;
+    void AddCall(CPHCondition* c, CPHAction* a) override;
 
 #ifdef DEBUG
     virtual void OnRender();
@@ -159,5 +159,8 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
-extern XRPHYSICS_API CPHWorld* ph_world;
-IC CPHWorld& inl_ph_world() { return *ph_world; }
+extern CPHWorld* ph_world;
+IC CPHWorld& inl_ph_world()
+{
+    return *ph_world;
+}

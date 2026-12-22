@@ -12,7 +12,7 @@
 #include "Include/xrRender/UIRender.h"
 #include "xrUICore/Cursor/UICursor.h"
 
-extern ENGINE_API bool bShowPauseString;
+extern bool bShowPauseString;
 
 //-----------------------------------------------------------------------------
 // Tutorial Item
@@ -37,7 +37,10 @@ CUISequenceVideoItem::~CUISequenceVideoItem()
     delete_data(m_wnd_bg);
 }
 
-bool CUISequenceVideoItem::IsPlaying() { return (!!m_flags.test(etiPlaying)); }
+bool CUISequenceVideoItem::IsPlaying()
+{
+    return (!!m_flags.test(etiPlaying));
+}
 void CUISequenceVideoItem::Load(CUIXml* xml, int idx)
 {
     CUISequenceItem::Load(xml, idx);
@@ -73,7 +76,7 @@ void CUISequenceVideoItem::Load(CUIXml* xml, int idx)
     bool bFullScreen = (1 == xml->ReadAttribInt("video_wnd", 0, "fullscreen", 0));
     if (!bFullScreen)
     {
-        m_wnd->SetWndPos({ UI_BASE_WIDTH / 2.0f, UI_BASE_HEIGHT / 2.0f });
+        m_wnd->SetWndPos({UI_BASE_WIDTH / 2.0f, UI_BASE_HEIGHT / 2.0f});
         m_wnd->SetAlignment(waCenter);
         Frect texture_coords = m_wnd->GetUIStaticItem().GetTextureRect();
 
@@ -135,8 +138,9 @@ void CUISequenceVideoItem::Update()
     else
         return;
 
-    const u32 sync_tm = (0 == m_sound[0]._handle()) ? Device.dwTimeContinual :
-                                             (m_sound[0]._feedback() ? m_sound[0]._feedback()->play_time() : m_sync_time);
+    const u32 sync_tm = (0 == m_sound[0]._handle())
+                            ? Device.dwTimeContinual
+                            : (m_sound[0]._feedback() ? m_sound[0]._feedback()->play_time() : m_sync_time);
     m_sync_time = sync_tm;
     // processing A&V
 

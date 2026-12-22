@@ -70,7 +70,6 @@ extern void release_smart_cast_stats();
 extern u64 g_qwStartGameTime;
 extern u64 g_qwEStartGameTime;
 
-ENGINE_API
 extern float psHUD_FOV;
 extern float psSqueezeVelocity;
 extern int psLUA_GCSTEP;
@@ -101,7 +100,7 @@ extern BOOL g_ai_use_old_vision;
 float g_aim_predict_time = 0.40f;
 int g_keypress_on_start = 1;
 
-ENGINE_API extern float g_console_sensitive;
+extern float g_console_sensitive;
 
 // Alundaio
 extern BOOL g_ai_die_in_anomaly;
@@ -2397,10 +2396,10 @@ void CCC_RegisterCommands()
     CMD4(CCC_Integer, "debug_step_info_load", &debug_step_info_load, FALSE, TRUE);
     extern BOOL debug_character_material_load;
     CMD4(CCC_Integer, "debug_character_material_load", &debug_character_material_load, FALSE, TRUE);
-    extern XRPHYSICS_API BOOL dbg_draw_camera_collision;
+    extern BOOL dbg_draw_camera_collision;
     CMD4(CCC_Integer, "dbg_draw_camera_collision", &dbg_draw_camera_collision, FALSE, TRUE);
-    extern XRPHYSICS_API float camera_collision_character_skin_depth;
-    extern XRPHYSICS_API float camera_collision_character_shift_z;
+    extern float camera_collision_character_skin_depth;
+    extern float camera_collision_character_shift_z;
     CMD4(CCC_FloatBlock, "camera_collision_character_shift_z", &camera_collision_character_shift_z, 0.f, 1.f);
     CMD4(CCC_FloatBlock, "camera_collision_character_skin_depth", &camera_collision_character_skin_depth, 0.f, 1.f);
     extern BOOL dbg_draw_animation_movement_controller;

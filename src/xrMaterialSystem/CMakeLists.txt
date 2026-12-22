@@ -24,11 +24,6 @@ target_link_libraries(xrMaterialSystem
     xrCore
 )
 
-target_compile_definitions(xrMaterialSystem
-    PRIVATE
-    XRMTL_LIB_EXPORTS
-)
-
 set_target_properties(xrMaterialSystem PROPERTIES
     PREFIX ""
 )
@@ -37,9 +32,3 @@ target_precompile_headers(xrMaterialSystem
     PRIVATE
     stdafx.h
 )
-
-if (BUILD_SHARED_LIBS)
-    install(TARGETS xrMaterialSystem LIBRARY
-        DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-    )
-endif()

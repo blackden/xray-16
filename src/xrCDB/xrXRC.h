@@ -8,7 +8,7 @@
 class IGameFont;
 class IPerformanceAlert;
 
-class XRCDB_API xrXRC
+class xrXRC
 {
     CDB::COLLIDER CL;
     const char* name;
@@ -16,8 +16,8 @@ class XRCDB_API xrXRC
 public:
     struct ColliderStatistics
     {
-        CStatTimer RayQuery; // total: ray-testing
-        CStatTimer BoxQuery; // total: box query
+        CStatTimer RayQuery;     // total: ray-testing
+        CStatTimer BoxQuery;     // total: box query
         CStatTimer FrustumQuery; // total: frustum query
         float RayPs = 0;
         float BoxPs = 0;
@@ -47,7 +47,8 @@ public:
     };
     ColliderStatistics Stats;
 
-    IC void ray_query(u32 options, const CDB::MODEL* m_def, const Fvector& r_start, const Fvector& r_dir, float r_range = 10000.f)
+    IC void ray_query(u32 options, const CDB::MODEL* m_def, const Fvector& r_start, const Fvector& r_dir,
+                      float r_range = 10000.f)
     {
         Stats.RayQuery.Begin();
         CL.ray_query(options, m_def, r_start, r_dir, r_range);
@@ -69,15 +70,18 @@ public:
     }
 
     IC CDB::RESULT* r_begin() { return CL.r_begin(); };
-    //IC CDB::RESULT* r_end() { return CL.r_end(); };
+    // IC CDB::RESULT* r_end() { return CL.r_end(); };
     IC xr_vector<CDB::RESULT>* r_get() { return CL.r_get(); };
     IC void r_free() { CL.r_free(); }
     [[nodiscard]]
-    IC size_t r_count() { return CL.r_count(); }
+    IC size_t r_count()
+    {
+        return CL.r_count();
+    }
     IC void r_clear() { CL.r_clear(); };
     IC void r_clear_compact() { CL.r_clear_compact(); };
     void DumpStatistics(IGameFont& font, IPerformanceAlert* alert);
 
     xrXRC(const char* name = "<unknown>") : name(name) {}
 };
-XRCDB_API extern xrXRC XRC;
+extern xrXRC XRC;

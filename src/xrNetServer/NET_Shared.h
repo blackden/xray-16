@@ -5,24 +5,14 @@
 #include "xrCore/client_id.h"
 #include "xrCore/FTimer.h"
 
-#ifdef XRAY_STATIC_BUILD
-#define XRNETSERVER_API
-#else
-#ifdef XR_NETSERVER_EXPORTS
-#define XRNETSERVER_API XR_EXPORT
-#else
-#define XRNETSERVER_API XR_IMPORT
-#endif
-#endif
+extern ClientID BroadcastCID;
 
-XRNETSERVER_API extern ClientID BroadcastCID;
-
-XRNETSERVER_API extern Flags32 psNET_Flags;
-XRNETSERVER_API extern int psNET_ClientUpdate;
-XRNETSERVER_API extern int psNET_ServerUpdate;
+extern Flags32 psNET_Flags;
+extern int psNET_ClientUpdate;
+extern int psNET_ServerUpdate;
 
 // Raised by IPureServer::Connect() for '/single' sessions: client and server share the process.
-XRNETSERVER_API extern bool psNET_direct_connect;
+extern bool psNET_direct_connect;
 
 enum
 {
@@ -38,7 +28,7 @@ IC u32 TimerAsync(CTimer* timer)
     return TimeGlobal(timer);
 }
 
-class XRNETSERVER_API IClientStatistic
+class IClientStatistic
 {
     struct ClientStatisticImpl* m_pimpl;
 

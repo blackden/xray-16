@@ -14,7 +14,7 @@ class CUIStatic;
 class CUIFrameWindow;
 class CUIXml;
 
-class XRUICORE_API UIHint final : public CUIWindow
+class UIHint final : public CUIWindow
 {
 private:
     typedef CUIWindow inherited;
@@ -47,7 +47,7 @@ protected:
 
 // =================================================================================================
 // UIHintWindow = Owner of UIHint
-class XRUICORE_API UIHintWindow : public CUIWindow
+class UIHintWindow : public CUIWindow
 {
     typedef CUIWindow inherited;
 

@@ -3,11 +3,11 @@
 
 namespace text_editor
 {
-class ENGINE_API line_edit_control;
+class line_edit_control;
 enum init_mode : u32;
-};
+}; // namespace text_editor
 
-class XRUICORE_API CUICustomEdit : public CUIStatic
+class CUICustomEdit : public CUIStatic
 {
 protected:
     using inherited = CUIStatic;

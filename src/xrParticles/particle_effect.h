@@ -3,12 +3,12 @@
 namespace PAPI
 {
 // A effect of particles - Info and an array of Particles
-struct PARTICLES_API ParticleEffect
+struct ParticleEffect
 {
-    u32 p_count; // Number of particles currently existing.
-    u32 max_particles; // Max particles allowed in effect.
+    u32 p_count;             // Number of particles currently existing.
+    u32 max_particles;       // Max particles allowed in effect.
     u32 particles_allocated; // Actual allocated size.
-    Particle* particles; // Actually, num_particles in size
+    Particle* particles;     // Actually, num_particles in size
     OnBirthParticleCB b_cb;
     OnDeadParticleCB d_cb;
     void* owner;

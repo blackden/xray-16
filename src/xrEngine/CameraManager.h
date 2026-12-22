@@ -11,7 +11,7 @@ using EffectorPPVec = xr_vector<CEffectorPP*>;
 #define effCustomEffectorStartID 10000
 
 struct SCamEffectorInfo;
-class ENGINE_API CCameraManager
+class CCameraManager
 {
 protected:
     SCamEffectorInfo m_cam_info;
@@ -54,7 +54,7 @@ public:
     IC float Aspect() const { return m_cam_info.fAspect; }
     IC void camera_Matrix(Fmatrix& M) { M.set(m_cam_info.r, m_cam_info.n, m_cam_info.d, m_cam_info.p); }
     void Update(const Fvector& P, const Fvector& D, const Fvector& N, float fFOV_Dest, float fASPECT_Dest,
-        float fFAR_Dest, u32 flags);
+                float fFAR_Dest, u32 flags);
     void UpdateFromCamera(const CCameraBase* C);
 
     void ApplyDevice();
@@ -63,8 +63,8 @@ public:
     CCameraManager(bool bApplyOnUpdate);
     virtual ~CCameraManager();
 };
-ENGINE_API extern SPPInfo pp_identity;
-ENGINE_API extern SPPInfo pp_zero;
+extern SPPInfo pp_identity;
+extern SPPInfo pp_zero;
 
-ENGINE_API extern float psCamInert;
-ENGINE_API extern float psCamSlideInert;
+extern float psCamInert;
+extern float psCamSlideInert;

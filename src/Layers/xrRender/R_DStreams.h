@@ -4,11 +4,11 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-class ECORE_API _VertexStream
+class _VertexStream
 {
     VertexStreamBuffer pVB;
-    u32 mSize{}; // size in bytes
-    u32 mPosition{}; // position in bytes
+    u32 mSize{};      // size in bytes
+    u32 mPosition{};  // position in bytes
     u32 mDiscardID{}; // ID of discard - usually for caching
 #ifdef DEBUG
     u32 dbg_lock{};
@@ -45,7 +45,7 @@ private:
     }
 };
 
-class ECORE_API _IndexStream
+class _IndexStream
 {
     IndexStreamBuffer pIB;
     u32 mSize{}; // real size (usually mCount, aligned on 512b boundary)

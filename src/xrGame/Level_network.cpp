@@ -294,7 +294,7 @@ void CLevel::ClientSave()
     }
 }
 
-// extern	XRPHYSICS_API	float		phTimefactor;
+// extern	float		phTimefactor;
 
 void CLevel::Send(NET_Packet& P, u32 dwFlags, u32 dwTimeout)
 {

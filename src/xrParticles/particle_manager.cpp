@@ -8,21 +8,24 @@ using namespace PAPI;
 
 // system
 CParticleManager PM;
-PARTICLES_API IParticleManager* PAPI::ParticleManager() { return &PM; }
+IParticleManager* PAPI::ParticleManager()
+{
+    return &PM;
+}
 //
 CParticleManager::CParticleManager() {}
 CParticleManager::~CParticleManager() {}
 
 ParticleEffect* CParticleManager::GetEffectPtr(int effect_id)
 {
-    ScopeLock lock{ &pm_lock };
+    ScopeLock lock{&pm_lock};
     R_ASSERT(effect_id >= 0 && effect_id < (int)effect_vec.size());
     return effect_vec[effect_id];
 }
 
 ParticleActions* CParticleManager::GetActionListPtr(int a_list_num)
 {
-    ScopeLock lock{ &pm_lock };
+    ScopeLock lock{&pm_lock};
     R_ASSERT(a_list_num >= 0 && a_list_num < (int)m_alist_vec.size());
     return m_alist_vec[a_list_num];
 }
@@ -30,7 +33,7 @@ ParticleActions* CParticleManager::GetActionListPtr(int a_list_num)
 // create
 int CParticleManager::CreateEffect(u32 max_particles)
 {
-    ScopeLock lock{ &pm_lock };
+    ScopeLock lock{&pm_lock};
     int eff_id = -1;
     for (int i = 0; i < (int)effect_vec.size(); i++)
     {
@@ -55,14 +58,14 @@ int CParticleManager::CreateEffect(u32 max_particles)
 
 void CParticleManager::DestroyEffect(int effect_id)
 {
-    ScopeLock lock{ &pm_lock };
+    ScopeLock lock{&pm_lock};
     R_ASSERT(effect_id >= 0 && effect_id < (int)effect_vec.size());
     xr_delete(effect_vec[effect_id]);
 }
 
 int CParticleManager::CreateActionList()
 {
-    ScopeLock lock{ &pm_lock };
+    ScopeLock lock{&pm_lock};
     int list_id = -1;
     for (u32 i = 0; i < m_alist_vec.size(); ++i)
         if (!m_alist_vec[i])
@@ -85,7 +88,7 @@ int CParticleManager::CreateActionList()
 
 void CParticleManager::DestroyActionList(int alist_id)
 {
-    ScopeLock lock{ &pm_lock };
+    ScopeLock lock{&pm_lock};
     R_ASSERT(alist_id >= 0 && alist_id < (int)m_alist_vec.size());
     xr_delete(m_alist_vec[alist_id]);
 }
@@ -94,7 +97,7 @@ void CParticleManager::DestroyActionList(int alist_id)
 void CParticleManager::PlayEffect(int effect_id, int alist_id)
 {
     // effect
-    //ParticleEffect* pe = GetEffectPtr(effect_id);
+    // ParticleEffect* pe = GetEffectPtr(effect_id);
     // Execute the specified action list.
     ParticleActions* pa = GetActionListPtr(alist_id);
     VERIFY(pa);
@@ -107,11 +110,14 @@ void CParticleManager::PlayEffect(int effect_id, int alist_id)
         VERIFY(it);
         switch (it->type)
         {
-        case PASourceID: static_cast<PASource*>(it)->m_Flags.set(PASource::flSilent, false);
+        case PASourceID:
+            static_cast<PASource*>(it)->m_Flags.set(PASource::flSilent, false);
             break;
-        case PAExplosionID: static_cast<PAExplosion*>(it)->age = 0.f;
+        case PAExplosionID:
+            static_cast<PAExplosion*>(it)->age = 0.f;
             break;
-        case PATurbulenceID: static_cast<PATurbulence*>(it)->age = 0.f;
+        case PATurbulenceID:
+            static_cast<PATurbulence*>(it)->age = 0.f;
             break;
         }
     }
@@ -132,7 +138,8 @@ void CParticleManager::StopEffect(int effect_id, int alist_id, bool deffered)
     {
         switch (it->type)
         {
-        case PASourceID: static_cast<PASource*>(it)->m_Flags.set(PASource::flSilent, true);
+        case PASourceID:
+            static_cast<PASource*>(it)->m_Flags.set(PASource::flSilent, true);
             break;
         }
     }
@@ -244,69 +251,101 @@ ParticleAction* CParticleManager::CreateAction(PActionEnum type)
     ParticleAction* pa = nullptr;
     switch (type)
     {
-    case PAAvoidID: pa = xr_new<PAAvoid>();
+    case PAAvoidID:
+        pa = xr_new<PAAvoid>();
         break;
-    case PABounceID: pa = xr_new<PABounce>();
+    case PABounceID:
+        pa = xr_new<PABounce>();
         break;
-    case PACopyVertexBID: pa = xr_new<PACopyVertexB>();
+    case PACopyVertexBID:
+        pa = xr_new<PACopyVertexB>();
         break;
-    case PADampingID: pa = xr_new<PADamping>();
+    case PADampingID:
+        pa = xr_new<PADamping>();
         break;
-    case PAExplosionID: pa = xr_new<PAExplosion>();
+    case PAExplosionID:
+        pa = xr_new<PAExplosion>();
         break;
-    case PAFollowID: pa = xr_new<PAFollow>();
+    case PAFollowID:
+        pa = xr_new<PAFollow>();
         break;
-    case PAGravitateID: pa = xr_new<PAGravitate>();
+    case PAGravitateID:
+        pa = xr_new<PAGravitate>();
         break;
-    case PAGravityID: pa = xr_new<PAGravity>();
+    case PAGravityID:
+        pa = xr_new<PAGravity>();
         break;
-    case PAJetID: pa = xr_new<PAJet>();
+    case PAJetID:
+        pa = xr_new<PAJet>();
         break;
-    case PAKillOldID: pa = xr_new<PAKillOld>();
+    case PAKillOldID:
+        pa = xr_new<PAKillOld>();
         break;
-    case PAMatchVelocityID: pa = xr_new<PAMatchVelocity>();
+    case PAMatchVelocityID:
+        pa = xr_new<PAMatchVelocity>();
         break;
-    case PAMoveID: pa = xr_new<PAMove>();
+    case PAMoveID:
+        pa = xr_new<PAMove>();
         break;
-    case PAOrbitLineID: pa = xr_new<PAOrbitLine>();
+    case PAOrbitLineID:
+        pa = xr_new<PAOrbitLine>();
         break;
-    case PAOrbitPointID: pa = xr_new<PAOrbitPoint>();
+    case PAOrbitPointID:
+        pa = xr_new<PAOrbitPoint>();
         break;
-    case PARandomAccelID: pa = xr_new<PARandomAccel>();
+    case PARandomAccelID:
+        pa = xr_new<PARandomAccel>();
         break;
-    case PARandomDisplaceID: pa = xr_new<PARandomDisplace>();
+    case PARandomDisplaceID:
+        pa = xr_new<PARandomDisplace>();
         break;
-    case PARandomVelocityID: pa = xr_new<PARandomVelocity>();
+    case PARandomVelocityID:
+        pa = xr_new<PARandomVelocity>();
         break;
-    case PARestoreID: pa = xr_new<PARestore>();
+    case PARestoreID:
+        pa = xr_new<PARestore>();
         break;
-    case PASinkID: pa = xr_new<PASink>();
+    case PASinkID:
+        pa = xr_new<PASink>();
         break;
-    case PASinkVelocityID: pa = xr_new<PASinkVelocity>();
+    case PASinkVelocityID:
+        pa = xr_new<PASinkVelocity>();
         break;
-    case PASourceID: pa = xr_new<PASource>();
+    case PASourceID:
+        pa = xr_new<PASource>();
         break;
-    case PASpeedLimitID: pa = xr_new<PASpeedLimit>();
+    case PASpeedLimitID:
+        pa = xr_new<PASpeedLimit>();
         break;
-    case PATargetColorID: pa = xr_new<PATargetColor>();
+    case PATargetColorID:
+        pa = xr_new<PATargetColor>();
         break;
-    case PATargetSizeID: pa = xr_new<PATargetSize>();
+    case PATargetSizeID:
+        pa = xr_new<PATargetSize>();
         break;
-    case PATargetRotateID: pa = xr_new<PATargetRotate>();
+    case PATargetRotateID:
+        pa = xr_new<PATargetRotate>();
         break;
-    case PATargetRotateDID: pa = xr_new<PATargetRotate>();
+    case PATargetRotateDID:
+        pa = xr_new<PATargetRotate>();
         break;
-    case PATargetVelocityID: pa = xr_new<PATargetVelocity>();
+    case PATargetVelocityID:
+        pa = xr_new<PATargetVelocity>();
         break;
-    case PATargetVelocityDID: pa = xr_new<PATargetVelocity>();
+    case PATargetVelocityDID:
+        pa = xr_new<PATargetVelocity>();
         break;
-    case PAVortexID: pa = xr_new<PAVortex>();
+    case PAVortexID:
+        pa = xr_new<PAVortex>();
         break;
-    case PATurbulenceID: pa = xr_new<PATurbulence>();
+    case PATurbulenceID:
+        pa = xr_new<PATurbulence>();
         break;
-    case PAScatterID: pa = xr_new<PAScatter>();
+    case PAScatterID:
+        pa = xr_new<PAScatter>();
         break;
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
     pa->type = type;
     return pa;

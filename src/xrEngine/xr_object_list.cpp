@@ -19,11 +19,11 @@ class fClassEQ
     CLASS_ID cls;
 
 public:
-    fClassEQ(CLASS_ID C) : cls(C){};
+    fClassEQ(CLASS_ID C) : cls(C) {};
     IC bool operator()(IGameObject* O) { return cls == O->GetClassId(); }
 };
 #ifdef DEBUG
-ENGINE_API BOOL debug_destroy = true;
+BOOL debug_destroy = true;
 #endif
 
 void CObjectList::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
@@ -66,7 +66,10 @@ IGameObject* CObjectList::FindObjectByName(shared_str name)
 
     return nullptr;
 }
-IGameObject* CObjectList::FindObjectByName(pcstr name) { return FindObjectByName(shared_str(name)); }
+IGameObject* CObjectList::FindObjectByName(pcstr name)
+{
+    return FindObjectByName(shared_str(name));
+}
 IGameObject* CObjectList::FindObjectByCLS_ID(CLASS_ID cls)
 {
     {
@@ -151,8 +154,8 @@ void CObjectList::SingleUpdate(IGameObject* O)
     if (O->H_Parent() && (O->H_Parent()->getDestroy() || O->H_Root()->getDestroy()))
     {
         // Push to destroy-queue if it isn't here already
-        Msg("! ERROR: incorrect destroy sequence for object[%d:%s], section[%s], parent[%d:%s]", O->ID(), O->cName().c_str(),
-            O->cNameSect().c_str(), O->H_Parent()->ID(), O->H_Parent()->cName().c_str());
+        Msg("! ERROR: incorrect destroy sequence for object[%d:%s], section[%s], parent[%d:%s]", O->ID(),
+            O->cName().c_str(), O->cNameSect().c_str(), O->H_Parent()->ID(), O->H_Parent()->cName().c_str());
     }
 #if 0 // ndef DEBUG
     }
@@ -340,8 +343,8 @@ void CObjectList::Update(bool bForce)
 // Msg ("Object [%x]", O);
 #ifdef DEBUG
             if (debug_destroy)
-                Msg("Destroying object[%x][%x] [%d][%s] frame[%d]", dynamic_cast<void*>(O), O, O->ID(), O->cName().c_str(),
-                    Device.dwFrame);
+                Msg("Destroying object[%x][%x] [%d][%s] frame[%d]", dynamic_cast<void*>(O), O, O->ID(),
+                    O->cName().c_str(), Device.dwFrame);
 #endif // DEBUG
             O->net_Destroy();
             Destroy(O);
@@ -399,8 +402,9 @@ u32 CObjectList::net_Export(NET_Packet* _Packet, u32 start, u32 max_object_size)
                 u32 size = u32(Packet.w_tell() - position) - sizeof(u8);
                 if (size >= 256)
                 {
-                    xrDebug::Fatal(DEBUG_INFO, "Object [%s][%d] exceed network-data limit\n size=%d, Pend=%d, Pstart=%d",
-                    P->cName().c_str(), P->ID(), size, Packet.w_tell(), position);
+                    xrDebug::Fatal(DEBUG_INFO,
+                                   "Object [%s][%d] exceed network-data limit\n size=%d, Pend=%d, Pstart=%d",
+                                   P->cName().c_str(), P->ID(), size, Packet.w_tell(), position);
                 }
             }
 #endif
@@ -546,7 +550,6 @@ void CObjectList::Destroy(IGameObject* game_obj)
         if (iter == objects_sleeping.end())
             FATAL("! Unregistered object being destroyed");
         objects_sleeping.erase(iter);
-
     }
 
     g_pGamePersistent->ObjectPool.destroy(game_obj);
@@ -575,7 +578,7 @@ void CObjectList::dump_list(Objects& v, pcstr reason)
 #ifdef DEBUG
     for (auto& it : v)
         Msg("%x - name [%s] ID[%d] parent[%s] getDestroy()=[%s]", it, it->cName().c_str(), it->ID(),
-        it->H_Parent() ? it->H_Parent()->cName().c_str() : "", it->getDestroy() ? "yes" : "no");
+            it->H_Parent() ? it->H_Parent()->cName().c_str() : "", it->getDestroy() ? "yes" : "no");
 #endif // #ifdef DEBUG
 }
 

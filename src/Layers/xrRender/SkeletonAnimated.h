@@ -30,7 +30,7 @@ public:
     u32 mem_usage()
     {
         u32 sz = sizeof(*this);
-        for (auto &it : Blend)
+        for (auto& it : Blend)
             sz += it->mem_usage();
         return sz;
     }
@@ -40,7 +40,7 @@ public:
 // typedef void	( * MotionMarkCallback)		(CBlend*		P);
 
 //*** The visual itself ***************************************************************************
-class ECORE_API CKinematicsAnimated : public CKinematics, public IKinematicsAnimated
+class CKinematicsAnimated : public CKinematics, public IKinematicsAnimated
 {
     typedef CKinematics inherited;
     friend class CBoneData;
@@ -50,7 +50,7 @@ class ECORE_API CKinematicsAnimated : public CKinematics, public IKinematicsAnim
 private:
     // Motion control
     void Bone_Motion_Start(CBoneData* bd, CBlend* handle); // with recursion
-    void Bone_Motion_Stop(CBoneData* bd, CBlend* handle); // with recursion
+    void Bone_Motion_Stop(CBoneData* bd, CBlend* handle);  // with recursion
 
     void Bone_Motion_Start_IM(CBoneData* bd, CBlend* handle);
     void Bone_Motion_Stop_IM(CBoneData* bd, CBlend* handle);
@@ -60,12 +60,12 @@ public:
 private:
     void LL_BuldBoneMatrixDequatize(const CBoneData* bd, u8 channel_mask, SKeyTable& keys);
     void LL_BoneMatrixBuild(CBoneInstance& bi, const Fmatrix* parent, const SKeyTable& keys);
-    virtual void BuildBoneMatrix(
-        const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 mask_channel = (1 << 0));
+    virtual void BuildBoneMatrix(const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent,
+                                 u8 mask_channel = (1 << 0));
 
 public:
     virtual void LL_AddTransformToBone(KinematicsABT::additional_bone_transform& offset); //--#SM+#--
-    virtual void LL_ClearAdditionalTransform(u16 bone_id = BI_NONE); //--#SM+#--
+    virtual void LL_ClearAdditionalTransform(u16 bone_id = BI_NONE);                      //--#SM+#--
 
     virtual void OnCalculateBones();
 
@@ -108,9 +108,9 @@ protected:
 
 private:
     void IBlendSetup(CBlend& B, u16 part, u8 channel, MotionID motion_ID, BOOL bMixing, float blendAccrue,
-        float blendFalloff, float Speed, BOOL noloop, PlayCallback Callback, LPVOID CallbackParam);
-    void IFXBlendSetup(
-        CBlend& B, MotionID motion_ID, float blendAccrue, float blendFalloff, float Power, float Speed, u16 bone);
+                     float blendFalloff, float Speed, BOOL noloop, PlayCallback Callback, LPVOID CallbackParam);
+    void IFXBlendSetup(CBlend& B, MotionID motion_ID, float blendAccrue, float blendFalloff, float Power, float Speed,
+                       u16 bone);
     //.	bool						LoadMotions				(LPCSTR N, IReader *data);
 public:
 #if (defined DEBUG || defined _EDITOR)
@@ -123,7 +123,7 @@ public:
 
     void SetUpdateTracksCalback(IUpdateTracksCallback* callback);
     IUpdateTracksCallback* GetUpdateTracksCalback() { return m_update_tracks_callback; }
-//	LPCSTR						LL_MotionDefName_dbg	(LPVOID		ptr);
+    //	LPCSTR						LL_MotionDefName_dbg	(LPVOID		ptr);
 
 #ifdef _EDITOR
     u32 LL_CycleCount()
@@ -156,9 +156,9 @@ public:
 
     CBlend* LL_PlayFX(u16 bone, MotionID motion, float blendAccrue, float blendFalloff, float Speed, float Power);
     CBlend* LL_PlayCycle(u16 partition, MotionID motion, BOOL bMixing, float blendAccrue, float blendFalloff,
-        float Speed, BOOL noloop, PlayCallback Callback, LPVOID CallbackParam, u8 channel = 0);
-    CBlend* LL_PlayCycle(
-        u16 partition, MotionID motion, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam, u8 channel = 0);
+                         float Speed, BOOL noloop, PlayCallback Callback, LPVOID CallbackParam, u8 channel = 0);
+    CBlend* LL_PlayCycle(u16 partition, MotionID motion, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam,
+                         u8 channel = 0);
     void LL_FadeCycle(u16 partition, float falloff, u8 mask_channel = (1 << 0));
     void LL_CloseCycle(u16 partition, u8 mask_channel = (1 << 0));
     void LL_SetChannelFactor(u16 channel, float factor);
@@ -169,7 +169,7 @@ public:
     }
 
     // Main functionality
-    void UpdateTracks(); // Update motions
+    void UpdateTracks();                                             // Update motions
     void LL_UpdateTracks(float dt, bool b_force, bool leave_blends); // Update motions
     void LL_UpdateFxTracks(float dt);
     void DestroyCycle(CBlend& B);
@@ -179,12 +179,12 @@ public:
     MotionID ID_Cycle_Safe(LPCSTR N);
     MotionID ID_Cycle(shared_str N);
     MotionID ID_Cycle_Safe(shared_str N);
-    CBlend* PlayCycle(
-        LPCSTR N, BOOL bMixIn = TRUE, PlayCallback Callback = nullptr, LPVOID CallbackParam = nullptr, u8 channel = 0);
-    CBlend* PlayCycle(
-        MotionID M, BOOL bMixIn = TRUE, PlayCallback Callback = nullptr, LPVOID CallbackParam = nullptr, u8 channel = 0);
+    CBlend* PlayCycle(LPCSTR N, BOOL bMixIn = TRUE, PlayCallback Callback = nullptr, LPVOID CallbackParam = nullptr,
+                      u8 channel = 0);
+    CBlend* PlayCycle(MotionID M, BOOL bMixIn = TRUE, PlayCallback Callback = nullptr, LPVOID CallbackParam = nullptr,
+                      u8 channel = 0);
     CBlend* PlayCycle(u16 partition, MotionID M, BOOL bMixIn = TRUE, PlayCallback Callback = nullptr,
-        LPVOID CallbackParam = nullptr, u8 channel = 0);
+                      LPVOID CallbackParam = nullptr, u8 channel = 0);
     // fx'es
     MotionID ID_FX(LPCSTR N);
     MotionID ID_FX_Safe(LPCSTR N);
@@ -208,7 +208,7 @@ public:
     virtual u32 mem_usage(bool bInstance)
     {
         u32 sz = CKinematics::mem_usage(bInstance) + sizeof(*this) +
-            (bInstance && blend_instances ? blend_instances->mem_usage() : 0);
+                 (bInstance && blend_instances ? blend_instances->mem_usage() : 0);
         return sz;
     }
 

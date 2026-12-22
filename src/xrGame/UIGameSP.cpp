@@ -71,15 +71,16 @@ void CUIGameSP::OnFrame()
     if (m_game_objective)
     {
         bool keyPressed = false;
-        ForAllActionKeys(kSCORES, [&](size_t /*keyboard_index*/, int key)
-        {
-            if (pInput->iGetAsyncKeyState(key))
-            {
-                keyPressed = true;
-                return true;
-            }
-            return false;
-        });
+        ForAllActionKeys(kSCORES,
+                         [&](size_t /*keyboard_index*/, int key)
+                         {
+                             if (pInput->iGetAsyncKeyState(key))
+                             {
+                                 keyPressed = true;
+                                 return true;
+                             }
+                             return false;
+                         });
 
         if (!keyPressed)
         {
@@ -247,9 +248,10 @@ void CUIGameSP::StartCarBody(CInventoryOwner* pActorInv, CInventoryBox* pBox) //
     ActorMenu->ShowDialog(true);
 }
 
-extern ENGINE_API bool bShowPauseString;
+extern bool bShowPauseString;
 void CUIGameSP::ChangeLevel(GameGraph::_GRAPH_ID game_vert_id, u32 level_vert_id, Fvector pos, Fvector ang,
-    Fvector pos2, Fvector ang2, bool b_use_position_cancel, const shared_str& message_str, bool b_allow_change_level)
+                            Fvector pos2, Fvector ang2, bool b_use_position_cancel, const shared_str& message_str,
+                            bool b_allow_change_level)
 {
     if (TopInputReceiver() != UIChangeLevelWnd)
     {
@@ -359,7 +361,6 @@ void CUIGameSP::FillDebugInfo()
 
     if (ImGui::CollapsingHeader(CUIGameSP::GetDebugType()))
     {
-
     }
 #endif
 }
@@ -390,8 +391,8 @@ void CChangeLevelWnd::Show(bool status)
     inherited::Show(status);
     if (status)
     {
-        m_messageBox->InitMessageBox(
-            m_b_allow_change_level ? "message_box_change_level" : "message_box_change_level_disabled");
+        m_messageBox->InitMessageBox(m_b_allow_change_level ? "message_box_change_level"
+                                                            : "message_box_change_level_disabled");
         SetWndPos(m_messageBox->GetWndPos());
         m_messageBox->SetWndPos(Fvector2().set(0.0f, 0.0f));
         SetWndSize(m_messageBox->GetWndSize());
@@ -411,9 +412,8 @@ void CChangeLevelWnd::Show(bool status)
 
 void CChangeLevelWnd::ShowDialog(bool bDoHideIndicators)
 {
-    m_messageBox->InitMessageBox(m_b_allow_change_level
-        ? "message_box_change_level"
-        : "message_box_change_level_disabled");
+    m_messageBox->InitMessageBox(m_b_allow_change_level ? "message_box_change_level"
+                                                        : "message_box_change_level_disabled");
 
     SetWndPos(m_messageBox->GetWndPos());
     m_messageBox->SetWndPos(Fvector2().set(0.0f, 0.0f));

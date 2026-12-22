@@ -4,10 +4,10 @@
 #include "HudSound.h"
 #include "ai_sounds.h"
 
-class ENGINE_API CMotionDef;
+class CMotionDef;
 
-//размер очереди считается бесконечность
-//заканчиваем стрельбу, только, если кончились патроны
+// размер очереди считается бесконечность
+// заканчиваем стрельбу, только, если кончились патроны
 #define WEAPON_ININITE_QUEUE -1
 
 class CWeaponMagazined : public CWeapon
@@ -16,10 +16,10 @@ private:
     typedef CWeapon inherited;
 
 protected:
-    //звук текущего выстрела
+    // звук текущего выстрела
     shared_str m_sSndShotCurrent;
 
-    //дополнительная информация о глушителе
+    // дополнительная информация о глушителе
     LPCSTR m_sSilencerFlameParticles;
     LPCSTR m_sSilencerSmokeParticles;
 
@@ -33,7 +33,7 @@ protected:
 
     bool m_sounds_enabled;
     // General
-    //кадр момента пересчета UpdateSounds
+    // кадр момента пересчета UpdateSounds
     u32 dwUpdateSounds_Frame;
 
 protected:
@@ -110,31 +110,31 @@ public:
     virtual float GetFireDispersion(float cartridge_k, bool for_crosshair = false);
 
 protected:
-    //максимальный размер очереди, которой можно стрельнуть
+    // максимальный размер очереди, которой можно стрельнуть
     int m_iQueueSize;
-    //количество реально выстреляных патронов
+    // количество реально выстреляных патронов
     int m_iShotNum;
-    //после какого патрона, при непрерывной стрельбе, начинается отдача (сделано из-за Абакана)
+    // после какого патрона, при непрерывной стрельбе, начинается отдача (сделано из-за Абакана)
     int m_iBaseDispersionedBulletsCount;
-    //скорость вылета патронов, на которые не влияет отдача (сделано из-за Абакана)
+    // скорость вылета патронов, на которые не влияет отдача (сделано из-за Абакана)
     float m_fBaseDispersionedBulletsSpeed;
-    //скорость вылета остальных патронов
+    // скорость вылета остальных патронов
     float m_fOldBulletSpeed;
     Fvector m_vStartPos, m_vStartDir;
-    //флаг того, что мы остановились после того как выстреляли
-    //ровно столько патронов, сколько было задано в m_iQueueSize
+    // флаг того, что мы остановились после того как выстреляли
+    // ровно столько патронов, сколько было задано в m_iQueueSize
     bool m_bStopedAfterQueueFired;
-    //флаг того, что хотя бы один выстрел мы должны сделать
+    // флаг того, что хотя бы один выстрел мы должны сделать
     //(даже если очень быстро нажали на курок и вызвалось FireEnd)
     bool m_bFireSingleShot;
-    //режимы стрельбы
+    // режимы стрельбы
     bool m_bHasDifferentFireModes;
     xr_vector<s8> m_aFireModes;
     int m_iCurFireMode;
     int m_iPrefferedFireMode;
 
-    //переменная блокирует использование
-    //только разных типов патронов
+    // переменная блокирует использование
+    // только разных типов патронов
     bool m_bLockType;
 
 public:
@@ -146,7 +146,8 @@ public:
 
     int GetCurrentFireMode() override
     {
-        //AVO: fixed crash due to original GSC assumption that CWeaponMagazined will always have firemodes specified in configs.
+        // AVO: fixed crash due to original GSC assumption that CWeaponMagazined will always have firemodes specified in
+        // configs.
         if (HasFireModes())
             return m_aFireModes[m_iCurFireMode];
         return 1;
@@ -159,7 +160,7 @@ protected:
     virtual bool install_upgrade_impl(LPCSTR section, bool test);
 
     virtual bool AllowFireWhileWorking() { return false; }
-    //виртуальные функции для проигрывания анимации HUD
+    // виртуальные функции для проигрывания анимации HUD
     virtual void PlayAnimShow();
     virtual void PlayAnimHide();
     virtual void PlayAnimReload();
@@ -172,12 +173,12 @@ protected:
     virtual float GetWeaponDeterioration();
 
     virtual void FireBullet(const Fvector& pos, const Fvector& dir, float fire_disp, const CCartridge& cartridge,
-        u16 parent_id, u16 weapon_id, bool send_hit);
+                            u16 parent_id, u16 weapon_id, bool send_hit);
 
-    //AVO: for custom added sounds check if sound exists
+    // AVO: for custom added sounds check if sound exists
     bool WeaponSoundExist(pcstr section, pcstr sound_name) const;
 
-    //Alundaio: LAYERED_SND_SHOOT
+    // Alundaio: LAYERED_SND_SHOOT
     HUD_SOUND_COLLECTION_LAYERED m_layered_sounds;
     //-Alundaio
 

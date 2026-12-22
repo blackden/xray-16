@@ -1,7 +1,6 @@
 #pragma once
 
 #include "Layers/xrRender/HWCaps.h"
-#include "xrCore/ModuleLookup.hpp"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -66,5 +65,5 @@ struct texture_upload_unit
     explicit texture_upload_unit(GLenum) {}
 };
 
-extern ECORE_API CHW HW;
+extern CHW HW;
 } // namespace xray::render::RENDER_NAMESPACE

@@ -11,7 +11,7 @@ enum FS_List : u32
     FS_RootOnly = (1 << 3),
 };
 
-class XRCORE_API FS_Path
+class FS_Path
 {
 public:
     enum
@@ -42,7 +42,7 @@ public:
 struct _finddata64i32_t;
 #define _FINDDATA_T _finddata64i32_t
 
-struct XRCORE_API FS_File
+struct FS_File
 {
     enum
     {
@@ -65,6 +65,6 @@ public:
 };
 using FS_FileSet = xr_set<FS_File>;
 
-extern bool XRCORE_API PatternMatch(pcstr s, pcstr mask);
+extern bool PatternMatch(pcstr s, pcstr mask);
 
 #endif // LocatorAPI_defsH

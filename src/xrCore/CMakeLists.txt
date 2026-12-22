@@ -227,8 +227,6 @@ target_sources_grouped(
     cdecl_cast.hpp
     FTimer.cpp
     FTimer.h
-    ModuleLookup.cpp
-    ModuleLookup.hpp
     resource.h
     xr_shortcut.h
     xrCore.cpp
@@ -464,16 +462,8 @@ target_link_libraries(xrCore
     LZO::LZO
 )
 
-if (NOT CMAKE_SYSTEM_NAME STREQUAL "OpenBSD" AND NOT CMAKE_SYSTEM_NAME STREQUAL "NetBSD" AND NOT WIN32 AND NOT HAIKU)
-    target_link_libraries(xrCore
-        PRIVATE
-        dl
-    )
-endif()
-
 target_compile_definitions(xrCore
     PRIVATE
-    XRCORE_EXPORTS
     CMAKE_INSTALL_FULL_LIBDIR=\"${CMAKE_INSTALL_FULL_LIBDIR}\"
     CMAKE_INSTALL_FULL_DATAROOTDIR=\"${CMAKE_INSTALL_FULL_DATAROOTDIR}\"
     CI=$ENV{CI}
@@ -500,9 +490,3 @@ target_precompile_headers(xrCore
     PRIVATE
     stdafx.h
 )
-
-if (BUILD_SHARED_LIBS)
-    install(TARGETS xrCore LIBRARY
-        DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-    )
-endif()

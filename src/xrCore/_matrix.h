@@ -6,24 +6,24 @@
 #include "_vector4.h"
 #include "_std_extensions.h" // _valid<float>
 /*
-* DirectX-compliant, ie row-column order, ie m[Row][Col].
-* Same as:
-* m11 m12 m13 m14 first row.
-* m21 m22 m23 m24 second row.
-* m31 m32 m33 m34 third row.
-* m41 m42 m43 m44 fourth row.
-* Translation is (m41, m42, m43), (m14, m24, m34, m44) = (0, 0, 0, 1).
-* Stored in memory as m11 m12 m13 m14 m21...
-*
-* Multiplication rules:
-*
-* [x'y'z'1] = [xyz1][M]
-*
-* x' = x*m11 + y*m21 + z*m31 + m41
-* y' = x*m12 + y*m22 + z*m32 + m42
-* z' = x*m13 + y*m23 + z*m33 + m43
-* 1' = 0 + 0 + 0 + m44
-*/
+ * DirectX-compliant, ie row-column order, ie m[Row][Col].
+ * Same as:
+ * m11 m12 m13 m14 first row.
+ * m21 m22 m23 m24 second row.
+ * m31 m32 m33 m34 third row.
+ * m41 m42 m43 m44 fourth row.
+ * Translation is (m41, m42, m43), (m14, m24, m34, m44) = (0, 0, 0, 1).
+ * Stored in memory as m11 m12 m13 m14 m21...
+ *
+ * Multiplication rules:
+ *
+ * [x'y'z'1] = [xyz1][M]
+ *
+ * x' = x*m11 + y*m21 + z*m31 + m41
+ * y' = x*m12 + y*m22 + z*m32 + m42
+ * z' = x*m13 + y*m23 + z*m33 + m43
+ * 1' = 0 + 0 + 0 + m44
+ */
 
 // NOTE_1: positive angle means clockwise rotation
 // NOTE_2: mul(A,B) means transformation B, followed by A
@@ -34,9 +34,9 @@ struct Fquaternion;
 
 struct Fmatrix
 {
-    using TYPE     = float;
-    using Self     = Fmatrix;
-    using SelfRef  = Self&;
+    using TYPE = float;
+    using Self = Fmatrix;
+    using SelfRef = Self&;
     using SelfCRef = const Self&;
 
     union
@@ -131,7 +131,7 @@ struct Fmatrix
     };
 
     SelfRef invert(const Self& a); // important: this is 4x3 invert, not the 4x4 one
-    bool invert_b(const Self& a); // important: this is 4x3 invert, not the 4x4 one
+    bool invert_b(const Self& a);  // important: this is 4x3 invert, not the 4x4 one
     SelfRef invert_44(const Self& a);
 
     IC SelfRef invert() // slower than invert other matrix
@@ -526,10 +526,10 @@ struct Fmatrix
 
 inline bool _valid(const Fmatrix& m)
 {
-    return _valid(m.i) && _valid(m._14_) && _valid(m.j) && _valid(m._24_)
-        && _valid(m.k) && _valid(m._34_) && _valid(m.c) && _valid(m._44_);
+    return _valid(m.i) && _valid(m._14_) && _valid(m.j) && _valid(m._24_) && _valid(m.k) && _valid(m._34_) &&
+           _valid(m.c) && _valid(m._44_);
 }
 
-extern XRCORE_API Fmatrix Fidentity;
+extern Fmatrix Fidentity;
 
 #endif

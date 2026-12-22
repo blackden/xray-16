@@ -4,33 +4,33 @@
 #include <SDL.h>
 
 // Initialized on startup
-XRCORE_API Fmatrix Fidentity;
-XRCORE_API CRandom Random;
+Fmatrix Fidentity;
+CRandom Random;
 
 namespace CPU
 {
-XRCORE_API bool HasSSE = SDL_HasSSE();
-XRCORE_API bool HasSSE2 = SDL_HasSSE2();
-XRCORE_API bool HasSSE42 = SDL_HasSSE42();
+bool HasSSE = SDL_HasSSE();
+bool HasSSE2 = SDL_HasSSE2();
+bool HasSSE42 = SDL_HasSSE42();
 
-XRCORE_API bool HasAVX = SDL_HasAVX();
+bool HasAVX = SDL_HasAVX();
 
-XRCORE_API bool HasAVX2 = SDL_HasAVX2();
+bool HasAVX2 = SDL_HasAVX2();
 
-XRCORE_API bool HasAVX512F = SDL_HasAVX512F();
+bool HasAVX512F = SDL_HasAVX512F();
 
-XRCORE_API u64 qpc_freq = SDL_GetPerformanceFrequency();
+u64 qpc_freq = SDL_GetPerformanceFrequency();
 
-XRCORE_API u32 qpc_counter = 0;
+u32 qpc_counter = 0;
 
-XRCORE_API u64 QPC() noexcept
+u64 QPC() noexcept
 {
     u64 _dest = SDL_GetPerformanceCounter();
     qpc_counter++;
     return _dest;
 }
 
-XRCORE_API u32 GetTicks()
+u32 GetTicks()
 {
     return SDL_GetTicks();
 }

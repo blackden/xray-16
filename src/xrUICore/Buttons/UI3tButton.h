@@ -13,7 +13,7 @@
 #include "xrUICore/InteractiveBackground/UI_IB_Static.h"
 #include "xrSound/Sound.h"
 
-class XRUICORE_API CUI3tButton : public CUIButton
+class CUI3tButton : public CUIButton
 {
     typedef CUIButton inherited;
     friend class CUIXmlInitBase;
@@ -24,7 +24,8 @@ public:
 
     virtual void InitButton(Fvector2 pos, Fvector2 size);
     bool InitTexture(pcstr texture, bool fatal = true) override;
-    virtual bool InitTexture(pcstr tex_enabled, pcstr tex_disabled, pcstr tex_touched, pcstr tex_highlighted, bool fatal = true);
+    virtual bool InitTexture(pcstr tex_enabled, pcstr tex_disabled, pcstr tex_touched, pcstr tex_highlighted,
+                             bool fatal = true);
 
     //.			void 	SetTextColor				(u32 color);
     virtual void SetTextureOffset(float x, float y);

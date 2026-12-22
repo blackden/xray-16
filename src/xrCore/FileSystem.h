@@ -7,11 +7,11 @@
 
 #define BACKUP_FILE_LEVEL 5
 
-class XRCORE_API EFS_Utils
+class EFS_Utils
 {
 protected:
-    bool GetOpenNameInternal(
-        pcstr initial, pstr buffer, size_t sz_buf, bool bMulti = false, pcstr offset = 0, int start_flt_ext = -1);
+    bool GetOpenNameInternal(pcstr initial, pstr buffer, size_t sz_buf, bool bMulti = false, pcstr offset = 0,
+                             int start_flt_ext = -1);
 
 public:
     void _initialize() {}
@@ -19,7 +19,7 @@ public:
     pcstr GenerateName(pcstr base_path, pcstr base_name, pcstr def_ext, pstr out_name, size_t const out_name_size);
 
     bool GetOpenName(pcstr initial, string_path& buffer, int sz_buf, bool bMulti = false, pcstr offset = 0,
-        int start_flt_ext = -1);
+                     int start_flt_ext = -1);
     bool GetOpenName(pcstr initial, xr_string& buf, bool bMulti = false, pcstr offset = 0, int start_flt_ext = -1);
 
     bool GetSaveName(pcstr initial, string_path& buffer, pcstr offset = 0, int start_flt_ext = -1);
@@ -40,7 +40,7 @@ public:
     static xr_string ExtractFileExt(pcstr src);
     static xr_string ExcludeBasePath(pcstr full_path, pcstr excl_path);
 };
-extern XRCORE_API xr_unique_ptr<EFS_Utils> xr_EFS;
+extern xr_unique_ptr<EFS_Utils> xr_EFS;
 #define EFS (*xr_EFS)
 
 #endif /*_INCDEF_FileSystem_H_*/

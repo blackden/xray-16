@@ -2,7 +2,7 @@
 #ifndef xrsharedmemH
 #define xrsharedmemH
 
-//#include "_stl_extensions.h"
+// #include "_stl_extensions.h"
 #include "xrCommon/xr_vector.h"
 #include "Common/Noncopyable.hpp"
 
@@ -13,7 +13,7 @@ class Lock;
 //////////////////////////////////////////////////////////////////////////
 #pragma warning(push)
 #pragma warning(disable : 4200)
-struct XRCORE_API smem_value
+struct smem_value
 {
     u32 dwReference;
     u32 dwCRC;
@@ -57,9 +57,8 @@ IC bool smem_equal(const smem_value* A, u32 dwCRC, u32 dwLength, u8* ptr)
 #pragma warning(pop)
 
 //////////////////////////////////////////////////////////////////////////
-class XRCORE_API smem_container : Noncopyable
+class smem_container : Noncopyable
 {
-
 public:
     smem_container();
     ~smem_container();
@@ -76,11 +75,10 @@ private:
     mutable Lock lock;
     cdb container;
 };
-XRCORE_API extern smem_container* g_pSharedMemoryContainer;
+extern smem_container* g_pSharedMemoryContainer;
 
 //////////////////////////////////////////////////////////////////////////
-template <class T>
-class ref_smem
+template <class T> class ref_smem
 {
 private:
     smem_value* p_;
@@ -107,7 +105,11 @@ public:
     }
 
     [[nodiscard]]
-    const smem_value* _get() const { return p_; }
+    const smem_value* _get() const
+    {
+        return p_;
+    }
+
 public:
     // construction
     ref_smem() { p_ = 0; }
@@ -174,30 +176,25 @@ public:
 // res_ptr < res_ptr
 // res_ptr > res_ptr
 // XXX: Make these comparison operators complete (if they are even required). Missing <= and >=.
-template <class T>
-IC bool operator==(ref_smem<T> const& a, ref_smem<T> const& b)
+template <class T> IC bool operator==(ref_smem<T> const& a, ref_smem<T> const& b)
 {
     return a._get() == b._get();
 }
-template <class T>
-IC bool operator!=(ref_smem<T> const& a, ref_smem<T> const& b)
+template <class T> IC bool operator!=(ref_smem<T> const& a, ref_smem<T> const& b)
 {
-    return !(a==b);
+    return !(a == b);
 }
-template <class T>
-IC bool operator<(ref_smem<T> const& a, ref_smem<T> const& b)
+template <class T> IC bool operator<(ref_smem<T> const& a, ref_smem<T> const& b)
 {
     return a._get() < b._get();
 }
-template <class T>
-IC bool operator>(ref_smem<T> const& a, ref_smem<T> const& b)
+template <class T> IC bool operator>(ref_smem<T> const& a, ref_smem<T> const& b)
 {
     return a._get() > b._get();
 }
 
 // externally visible standard functionality
-template <class T>
-IC void swap(ref_smem<T>& lhs, ref_smem<T>& rhs)
+template <class T> IC void swap(ref_smem<T>& lhs, ref_smem<T>& rhs)
 {
     lhs.swap(rhs);
 }

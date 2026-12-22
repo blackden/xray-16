@@ -4,7 +4,7 @@
 // fwd. decl.
 struct xr_token;
 
-class XRUICORE_API CUIOptionsItem
+class CUIOptionsItem
 {
 public:
     enum ESystemDepends : u8
@@ -25,10 +25,10 @@ public:
     static CUIOptionsManager* GetOptionsManager() { return &m_optionsManager; }
     virtual void OnMessage(LPCSTR message);
 
-    virtual void SetCurrentOptValue() {} // opt->current
-    virtual void SaveBackUpOptValue() {} // current->backup
-    virtual void SaveOptValue(); // current->opt
-    virtual void UndoOptValue(); // backup->current
+    virtual void SetCurrentOptValue() {}        // opt->current
+    virtual void SaveBackUpOptValue() {}        // current->backup
+    virtual void SaveOptValue();                // current->opt
+    virtual void UndoOptValue();                // backup->current
     virtual bool IsChangedOptValue() const = 0; // backup!=current
     void OnChangedOptValue();
 

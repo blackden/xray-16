@@ -21,7 +21,7 @@
 class IGameFont;
 
 #ifdef CONFIG_PROFILE_LOCKS
-extern void add_profile_portion(pcstr id, const u64 &time);
+extern void add_profile_portion(pcstr id, const u64& time);
 #endif
 
 #pragma pack(push, 4)
@@ -36,8 +36,9 @@ struct CProfilePortion : public CProfileResultPortion
 {
 private:
     bool enabled = false;
+
 public:
-    inline CProfilePortion(const char *id, bool enableIf = true);
+    inline CProfilePortion(const char* id, bool enableIf = true);
     inline ~CProfilePortion();
 };
 
@@ -55,13 +56,15 @@ struct CProfileStats
     inline CProfileStats();
 };
 
-class ENGINE_API CProfiler
+class CProfiler
 {
 private:
     struct pred_rstr
     {
-        bool operator()(const shared_str &lhs, const shared_str &rhs) const
-        { return xr_strcmp(lhs.c_str(), rhs.c_str()) < 0; }
+        bool operator()(const shared_str& lhs, const shared_str& rhs) const
+        {
+            return xr_strcmp(lhs.c_str(), rhs.c_str()) < 0;
+        }
     };
 
 protected:
@@ -76,25 +79,25 @@ protected:
     u32 m_call_count;
 
 protected:
-    void setup_timer(pcstr timer_id, const u64 &timer_time, const u32 &call_count);
-    inline void convert_string(pcstr str, shared_str &out, u32 max_string_size);
+    void setup_timer(pcstr timer_id, const u64& timer_time, const u32& call_count);
+    inline void convert_string(pcstr str, shared_str& out, u32 max_string_size);
 
 public:
     CProfiler();
     ~CProfiler();
-    void show_stats(IGameFont &font, bool show);
+    void show_stats(IGameFont& font, bool show);
     void clear();
-    void add_profile_portion(const CProfileResultPortion &profile_portion);
+    void add_profile_portion(const CProfileResultPortion& profile_portion);
 };
 
-extern ENGINE_API CProfiler* g_profiler;
+extern CProfiler* g_profiler;
 
 inline CProfiler& profiler();
 
 #include "profiler_inline.h"
 
-#define START_PROFILE(...) \
-    {                      \
+#define START_PROFILE(...)                                                                                             \
+    {                                                                                                                  \
         CProfilePortion __profile_portion__(__VA_ARGS__);
 #define STOP_PROFILE }
 

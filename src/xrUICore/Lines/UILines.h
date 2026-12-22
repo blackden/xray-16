@@ -11,7 +11,7 @@
 #include "xrUICore/Lines/UILine.h"
 #include "xrUICore/uiabstract.h"
 
-class XRUICORE_API CUILines final : public CDeviceResetNotifier
+class CUILines final : public CDeviceResetNotifier
 {
     friend class CUICustomEdit;
 
@@ -73,11 +73,11 @@ protected:
     };
 
     Flags8 uFlags{};
-    ETextAlignment m_eTextAlign{ CGameFont::alLeft };
-    EVTextAlignment m_eVTextAlign{ valTop };
-    u32 m_dwTextColor{ 0xffffffff };
+    ETextAlignment m_eTextAlign{CGameFont::alLeft};
+    EVTextAlignment m_eVTextAlign{valTop};
+    u32 m_dwTextColor{0xffffffff};
 
     xr_vector<CUILine> m_lines; // parsed text
-    shared_str m_text{ "" };
+    shared_str m_text{""};
     CGameFont* m_pFont{};
 };

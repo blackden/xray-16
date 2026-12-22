@@ -48,7 +48,7 @@ public:
     virtual bool obsolete() const { return false; }
 };
 
-class XRPHYSICS_API CPHCall
+class CPHCall
 {
     CPHAction* m_action;
     CPHCondition* m_condition;
@@ -69,18 +69,18 @@ public:
 using PHCALL_STORAGE = xr_vector<CPHCall*>;
 using PHCALL_I = PHCALL_STORAGE::iterator;
 
-class XRPHYSICS_API CPHCommander
+class CPHCommander
 {
-    Lock                             lock;
-    PHCALL_STORAGE                   m_calls;
+    Lock lock;
+    PHCALL_STORAGE m_calls;
     xr_unordered_map<CPHCall*, bool> m_callsUpdateDeferred;
 
 public:
     ~CPHCommander();
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    bool add_call_unique(
-        CPHCondition* condition, CPHReqComparerV* cmp_condition, CPHAction* action, CPHReqComparerV* cmp_action);
+    bool add_call_unique(CPHCondition* condition, CPHReqComparerV* cmp_condition, CPHAction* action,
+                         CPHReqComparerV* cmp_action);
     void add_call(CPHCondition* condition, CPHAction* action);
     void add_call_threadsafety(CPHCondition* condition, CPHAction* action);
     void AddCallDeferred(CPHCondition* condition, CPHAction* action);

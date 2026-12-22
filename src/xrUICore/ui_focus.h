@@ -36,7 +36,7 @@ enum class FocusDirection : u8
 };
 
 // Doesn't own CUIWindow* pointers it holds
-class XRUICORE_API CUIFocusSystem : public CUIDebuggable
+class CUIFocusSystem : public CUIDebuggable
 {
     xr_list<const CUIWindow*> m_valuable;
     xr_list<const CUIWindow*> m_non_valuable;
@@ -61,7 +61,7 @@ public:
     void Unlock() { LockToWindow(nullptr); }
     auto GetLocker() const { return const_cast<CUIWindow*>(m_focus_locker); }
 
-    auto GetFocused() const { return const_cast<CUIWindow*>(m_current_focused);}
+    auto GetFocused() const { return const_cast<CUIWindow*>(m_current_focused); }
     void SetFocused(const CUIWindow* window);
 
     std::pair<CUIWindow*, CUIWindow*> FindClosestFocusable(const Fvector2& from, FocusDirection direction) const;

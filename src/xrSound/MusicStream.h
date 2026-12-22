@@ -7,8 +7,8 @@
 #pragma once
 
 // refs
-class ENGINE_API CSoundStream;
-class ENGINE_API CInifile;
+class CSoundStream;
+class CInifile;
 
 class CMusicStream
 {

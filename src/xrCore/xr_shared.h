@@ -1,19 +1,18 @@
 #ifndef xr_sharedH
 #define xr_sharedH
 #pragma once
-//#include "_stl_extensions.h"
+// #include "_stl_extensions.h"
 #include "xrstring.h"
 #include "xrCommon/xr_map.h"
 
-class XRCORE_API shared_value
+class shared_value
 {
 public:
     int m_ref_cnt;
     virtual ~shared_value() = default;
 };
 
-template <class T>
-class shared_container
+template <class T> class shared_container
 {
 protected:
     typedef xr_map<shared_str, T*> SharedMap;
@@ -23,8 +22,7 @@ protected:
 public:
     shared_container() {}
     virtual ~shared_container() { VERIFY(container.empty()); }
-    template <typename _on_new>
-    T* dock(shared_str key, const _on_new& p)
+    template <typename _on_new> T* dock(shared_str key, const _on_new& p)
     {
         T* result = 0;
         SharedMapIt I = container.find(key);
@@ -47,7 +45,7 @@ public:
         SharedMapIt _E = container.end();
         if (force_destroy)
         {
-            for (auto& [k,v] : container)
+            for (auto& [k, v] : container)
                 xr_delete(v);
             container.clear();
         }
@@ -73,8 +71,7 @@ public:
     }
 };
 
-template <class T>
-class shared_item
+template <class T> class shared_item
 {
 protected:
     T* p_;
@@ -115,8 +112,7 @@ public:
     }
     const T* get_value() { return p_; }
     // creating
-    template <typename _on_new>
-    void create(shared_str key, shared_container<T>* container, const _on_new& p)
+    template <typename _on_new> void create(shared_str key, shared_container<T>* container, const _on_new& p)
     {
         T* v = container->dock(key, p);
         if (0 != v)

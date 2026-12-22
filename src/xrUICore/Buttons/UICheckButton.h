@@ -5,7 +5,7 @@
 
 class UIHint;
 
-class XRUICORE_API CUICheckButton final : public CUI3tButton, public CUIOptionsItem
+class CUICheckButton final : public CUI3tButton, public CUIOptionsItem
 {
     typedef CUI3tButton inherited;
 
@@ -15,10 +15,10 @@ public:
     virtual void Update();
 
     // CUIOptionsItem
-    virtual void SetCurrentOptValue(); // opt->current
-    virtual void SaveBackUpOptValue(); // current->backup
-    virtual void SaveOptValue(); // current->opt
-    virtual void UndoOptValue(); // backup->current
+    virtual void SetCurrentOptValue();      // opt->current
+    virtual void SaveBackUpOptValue();      // current->backup
+    virtual void SaveOptValue();            // current->opt
+    virtual void UndoOptValue();            // backup->current
     virtual bool IsChangedOptValue() const; // backup!=current
 
     virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
@@ -26,7 +26,7 @@ public:
 
     void InitCheckButton(Fvector2 pos, Fvector2 size, LPCSTR texture_name);
 
-    //состояние кнопки
+    // состояние кнопки
     IC bool GetCheck() const { return GetButtonState() == BUTTON_PUSHED; }
     IC void SetCheck(bool ch) { SetButtonState(ch ? BUTTON_PUSHED : BUTTON_NORMAL); }
     void SetDependControl(CUIWindow* pWnd);

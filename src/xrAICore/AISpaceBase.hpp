@@ -2,23 +2,13 @@
 
 #include "xrCore/xrCore.h"
 
-#ifdef XRAY_STATIC_BUILD
-#   define XRAICORE_API
-#else
-#   ifdef XRAICORE_EXPORTS
-#      define XRAICORE_API XR_EXPORT
-#   else
-#      define XRAICORE_API XR_IMPORT
-#   endif
-#endif
-
 class CGameGraph;
 class CGameLevelCrossTable;
 class CLevelGraph;
 class CGraphEngine;
 class CPatrolPathStorage;
 
-class XRAICORE_API AISpaceBase
+class AISpaceBase
 {
 protected:
     CGameGraph* m_game_graph = nullptr; // not owned by AISpaceBase
@@ -54,14 +44,20 @@ inline CGameGraph& AISpaceBase::game_graph() const
     return *m_game_graph;
 }
 
-inline CGameGraph* AISpaceBase::get_game_graph() const { return m_game_graph; }
+inline CGameGraph* AISpaceBase::get_game_graph() const
+{
+    return m_game_graph;
+}
 inline CLevelGraph& AISpaceBase::level_graph() const
 {
     VERIFY(m_level_graph);
     return *m_level_graph;
 }
 
-inline const CLevelGraph* AISpaceBase::get_level_graph() const { return m_level_graph; }
+inline const CLevelGraph* AISpaceBase::get_level_graph() const
+{
+    return m_level_graph;
+}
 inline CGraphEngine& AISpaceBase::graph_engine() const
 {
     VERIFY(m_graph_engine);

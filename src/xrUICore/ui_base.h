@@ -14,7 +14,7 @@
 class CUICursor;
 class CUIGameCustom;
 
-class XRUICORE_API UICore : public CDeviceResetNotifier, public CUIResetNotifier
+class UICore : public CDeviceResetNotifier, public CUIResetNotifier
 {
     C2DFrustum m_2DFrustum;
     C2DFrustum m_2DFrustumPP;
@@ -67,5 +67,5 @@ public:
     IUIRender::ePointType m_currentPointType;
 };
 
-XRUICORE_API extern CUICursor& GetUICursor();
-XRUICORE_API extern UICore& UI();
+extern CUICursor& GetUICursor();
+extern UICore& UI();

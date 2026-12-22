@@ -6,7 +6,7 @@ struct SCallbackInfo;
 class CUIWindow;
 class shared_str;
 
-class XRUICORE_API CUIWndCallback
+class CUIWndCallback
 {
 public:
     typedef fastdelegate::FastDelegate2<CUIWindow*, void*, void> void_function;

@@ -13,7 +13,6 @@
 #include "xrCommon/xr_list.h"
 #include "xrCore/Threading/Event.hpp"
 #include "xrCore/fastdelegate.h"
-#include "xrCore/ModuleLookup.hpp"
 
 #define DEVICE_RESET_PRECACHE_FRAME_COUNT 10
 
@@ -31,7 +30,7 @@ class Task;
 constexpr float VIEWPORT_NEAR = 0.2f;
 constexpr float HUD_VIEWPORT_NEAR = 0.05f;
 
-class ENGINE_API CRenderDevice : public IWindowHandler
+class CRenderDevice : public IWindowHandler
 {
 public:
     // Main objects used for creating and rendering the 3D scene
@@ -105,8 +104,8 @@ public:
 private:
     struct RenderDeviceStatistics
     {
-        CStatTimer RenderTotal; // pureRender
-        CStatTimer EngineTotal; // pureFrame
+        CStatTimer RenderTotal;  // pureRender
+        CStatTimer EngineTotal;  // pureFrame
         float fFPS, fRFPS, fTPS; // FPS, RenderFPS, TPS
 
         RenderDeviceStatistics()
@@ -157,10 +156,7 @@ public:
     bool m_allowWindowDrag{}; // For windowed mode
     bool IsAnselActive{};
 
-    CRenderDevice()
-    {
-        Timer.Start();
-    }
+    CRenderDevice() { Timer.Start(); }
 
     void Pause(bool bOn, bool bTimer, bool bSound, pcstr reason);
     bool Paused();
@@ -268,26 +264,35 @@ private:
 
 public:
     [[nodiscard]]
-    auto& editor() { return m_editor; }
+    auto& editor()
+    {
+        return m_editor;
+    }
 
     [[nodiscard]]
-    auto editor_mode() const { return m_editor.is_shown(); }
+    auto editor_mode() const
+    {
+        return m_editor.is_shown();
+    }
 
     [[nodiscard]]
-    auto GetImGuiContext() const { return m_imgui_context; }
+    auto GetImGuiContext() const
+    {
+        return m_imgui_context;
+    }
 
 public:
     struct ImGuiViewportData
     {
         SDL_Window* Window;
-        bool        WindowOwned;
+        bool WindowOwned;
 
         ImGuiViewportData(SDL_Window* window) : Window(window), WindowOwned(false) {}
 
         ImGuiViewportData(ImVec2 pos, ImVec2 size, Uint32 flags)
         {
-            Window = SDL_CreateWindow("ImGui Viewport (no title yet)",
-                (int)pos.x, (int)pos.y, (int)size.x, (int)size.y, flags);
+            Window = SDL_CreateWindow("ImGui Viewport (no title yet)", (int)pos.x, (int)pos.y, (int)size.x, (int)size.y,
+                                      flags);
             WindowOwned = true;
         }
 
@@ -310,14 +315,14 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
-extern ENGINE_API CRenderDevice Device;
+extern CRenderDevice Device;
 
-extern ENGINE_API bool g_bBenchmark;
+extern bool g_bBenchmark;
 
 typedef fastdelegate::FastDelegate0<bool> LOADING_EVENT;
-extern ENGINE_API xr_list<LOADING_EVENT> g_loading_events;
+extern xr_list<LOADING_EVENT> g_loading_events;
 
-class ENGINE_API CLoadScreenRenderer : public pureFrame, public pureRender
+class CLoadScreenRenderer : public pureFrame, public pureRender
 {
 public:
     void OnFrame() override;
@@ -333,7 +338,7 @@ private:
     bool m_registered{};
     bool m_need_user_input{};
 };
-extern ENGINE_API CLoadScreenRenderer load_screen_renderer;
+extern CLoadScreenRenderer load_screen_renderer;
 
 class CDeviceResetNotifier : public pureDeviceReset
 {
@@ -345,15 +350,9 @@ public:
 class CUIResetNotifier : public pureUIReset
 {
 public:
-    CUIResetNotifier(const int uiResetPrio = REG_PRIORITY_NORMAL)
-    {
-        Device.seqUIReset.Add(this, uiResetPrio);
-    }
+    CUIResetNotifier(const int uiResetPrio = REG_PRIORITY_NORMAL) { Device.seqUIReset.Add(this, uiResetPrio); }
 
-    virtual ~CUIResetNotifier()
-    {
-        Device.seqUIReset.Remove(this);
-    }
+    virtual ~CUIResetNotifier() { Device.seqUIReset.Remove(this); }
 };
 
 #endif

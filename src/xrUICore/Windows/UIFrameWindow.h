@@ -4,14 +4,14 @@
 
 class CUIStatic;
 
-class XRUICORE_API CUIFrameWindow : public CUIWindow, public ITextureOwner
+class CUIFrameWindow : public CUIWindow, public ITextureOwner
 {
     typedef CUIWindow inherited;
 
 public:
     CUIFrameWindow(pcstr window_name);
 
-    virtual void SetTextureRect(const Frect& r){};
+    virtual void SetTextureRect(const Frect& r) {};
     virtual const Frect& GetTextureRect() const { return m_tex_rect[fmBK]; }
     virtual void SetWndSize(const Fvector2& size);
 
@@ -29,7 +29,6 @@ public:
     pcstr GetDebugType() override { return "CUIFrameWindow"; }
 
 protected:
-
     enum EFramePart
     {
         fmBK = 0,

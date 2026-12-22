@@ -2,10 +2,10 @@
 
 #include "_vector3d.h"
 
-struct XRCORE_API Fcylinder
+struct Fcylinder
 {
     Fvector3 m_center;
-	Fvector3 m_direction;
+    Fvector3 m_direction;
     float m_height;
     float m_radius;
 

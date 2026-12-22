@@ -2,13 +2,13 @@
 #define __XR_OBJECT_LIST_H__
 
 #ifdef DEBUG
-extern ENGINE_API BOOL debug_destroy;
+extern BOOL debug_destroy;
 #endif
 
 class IGameObject;
 class NET_Packet;
 
-class ENGINE_API CObjectList
+class CObjectList
 {
 public:
     struct ObjectUpdateStatistics

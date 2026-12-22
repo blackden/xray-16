@@ -16,7 +16,7 @@
 class CPatrolPath;
 class CPatrolPathStorage;
 
-class XRAICORE_API CPatrolPathParams
+class CPatrolPathParams
 {
 public:
     const CPatrolPath* m_path;
@@ -28,7 +28,8 @@ public:
 
 public:
     CPatrolPathParams(LPCSTR caPatrolPathToGo, EPatrolStartType tPatrolPathStart = ePatrolStartTypeNearest,
-        EPatrolRouteType tPatrolPathStop = ePatrolRouteTypeContinue, bool bRandom = true, u32 index = u32(-1));
+                      EPatrolRouteType tPatrolPathStop = ePatrolRouteTypeContinue, bool bRandom = true,
+                      u32 index = u32(-1));
     virtual ~CPatrolPathParams();
     u32 count() const;
     const Fvector& point(u32 index) const;

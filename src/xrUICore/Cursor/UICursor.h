@@ -3,7 +3,7 @@
 class CUIWindow;
 class CUIStatic;
 
-class XRUICORE_API CUICursor : public pureRender, public CDeviceResetNotifier, public CUIResetNotifier
+class CUICursor : public pureRender, public CDeviceResetNotifier, public CUIResetNotifier
 {
     Fvector2 vPos{};
     CUIStatic* m_static{};
@@ -22,7 +22,10 @@ public:
     void Hide() { bVisible = false; }
 
     [[nodiscard]]
-    bool IsVisible() const { return bVisible; }
+    bool IsVisible() const
+    {
+        return bVisible;
+    }
 
     void OnRender() override;
     void OnDeviceReset() override;

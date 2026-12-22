@@ -16,7 +16,10 @@
 #include "PHDebug.h"
 #endif
 
-extern CUIGameCustom* CurrentGameUI() { return HUD().GetGameUI(); }
+extern CUIGameCustom* CurrentGameUI()
+{
+    return HUD().GetGameUI();
+}
 
 //--------------------------------------------------------------------
 CHUDManager::CHUDManager() : m_pHUDTarget(xr_new<CHUDTarget>()) {}
@@ -69,7 +72,7 @@ void CHUDManager::Render_First(u32 context_id)
     // On R2+ render everything
     {
         const auto root = O->H_Root();
-        ScopeLock lock{ &render_lock };
+        ScopeLock lock{&render_lock};
         root->renderable_Invisible(GEnv.Render->GenerationIsR1());
         O->renderable_Render(context_id, root);
         root->renderable_Invisible(false);
@@ -111,7 +114,7 @@ void CHUDManager::Render_Last(u32 context_id)
     // hud itself
     {
         const auto root = O->H_Root();
-        ScopeLock lock{ &render_lock };
+        ScopeLock lock{&render_lock};
         root->renderable_HUD(true);
         O->OnHUDDraw(context_id, this, root);
         root->renderable_HUD(false);
@@ -141,8 +144,8 @@ void CHUDManager::RenderActiveItemUI()
     g_player_hud->render_item_ui();
 }
 
-extern ENGINE_API bool bShowPauseString;
-//отрисовка элементов интерфейса
+extern bool bShowPauseString;
+// отрисовка элементов интерфейса
 void CHUDManager::RenderUI()
 {
     ZoneScoped;
@@ -180,7 +183,10 @@ void CHUDManager::RenderUI()
 }
 
 void CHUDManager::OnEvent(EVENT E, u64 P1, u64 P2) {}
-collide::rq_result& CHUDManager::GetCurrentRayQuery() { return m_pHUDTarget->GetRQ(); }
+collide::rq_result& CHUDManager::GetCurrentRayQuery()
+{
+    return m_pHUDTarget->GetRQ();
+}
 void CHUDManager::SetCrosshairDisp(float dispf, float disps)
 {
     m_pHUDTarget->GetHUDCrosshair().SetDispersion(psHUD_Flags.test(HUD_CROSSHAIR_DYNAMIC) ? dispf : disps);
@@ -193,16 +199,31 @@ void CHUDManager::SetFirstBulletCrosshairDisp(float fbdispf)
 }
 #endif
 
-void CHUDManager::ShowCrosshair(bool show) { m_pHUDTarget->ShowCrosshair(show); }
+void CHUDManager::ShowCrosshair(bool show)
+{
+    m_pHUDTarget->ShowCrosshair(show);
+}
 void CHUDManager::HitMarked(const Fvector& dir)
 {
     HitMarker.Hit(dir);
 }
 
-bool CHUDManager::AddGrenade_ForMark(CGrenade* grn) { return HitMarker.AddGrenade_ForMark(grn); }
-void CHUDManager::Update_GrenadeView(Fvector& pos_actor) { HitMarker.Update_GrenadeView(pos_actor); }
-void CHUDManager::SetHitmarkType(LPCSTR tex_name) { HitMarker.InitShader(tex_name); }
-void CHUDManager::SetGrenadeMarkType(LPCSTR tex_name) { HitMarker.InitShader_Grenade(tex_name); }
+bool CHUDManager::AddGrenade_ForMark(CGrenade* grn)
+{
+    return HitMarker.AddGrenade_ForMark(grn);
+}
+void CHUDManager::Update_GrenadeView(Fvector& pos_actor)
+{
+    HitMarker.Update_GrenadeView(pos_actor);
+}
+void CHUDManager::SetHitmarkType(LPCSTR tex_name)
+{
+    HitMarker.InitShader(tex_name);
+}
+void CHUDManager::SetGrenadeMarkType(LPCSTR tex_name)
+{
+    HitMarker.InitShader_Grenade(tex_name);
+}
 // ------------------------------------------------------------------------------------
 
 void CHUDManager::Load()

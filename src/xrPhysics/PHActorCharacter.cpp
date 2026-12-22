@@ -5,13 +5,12 @@
 
 #include "IPhysicsShellHolder.h"
 
-
 // const float JUMP_HIGHT=0.5;
 const float JUMP_UP_VELOCITY = 6.0f; // 5.6f;
 const float JUMP_INCREASE_VELOCITY_RATE = 1.2f;
-//#ifdef DEBUG
-// XRPHYSICS_API BOOL use_controllers_separation = TRUE;
-//#endif
+// #ifdef DEBUG
+//  BOOL use_controllers_separation = TRUE;
+// #endif
 CPHActorCharacter::CPHActorCharacter(bool single_game) : b_single_game(single_game)
 {
     SetRestrictionType(rtActor);
@@ -28,7 +27,10 @@ CPHActorCharacter::CPHActorCharacter(bool single_game) : b_single_game(single_ga
     }
 }
 
-CPHActorCharacter::~CPHActorCharacter(void) { ClearRestrictors(); }
+CPHActorCharacter::~CPHActorCharacter(void)
+{
+    ClearRestrictors();
+}
 static u16 slide_material_index = GAMEMTL_NONE_IDX;
 void CPHActorCharacter::Create(dVector3 sizes)
 {
@@ -84,10 +86,17 @@ void SPHCharacterRestrictor::Create(CPHCharacter* ch, dVector3 sizes)
     dGeomUserDataSetPhObject(m_restrictor, (CPHObject*)m_character);
     switch (m_type)
     {
-    case rtStalker: static_cast<CPHActorCharacter::stalker_restrictor*>(this)->Create(ch, sizes); break;
-    case rtStalkerSmall: static_cast<CPHActorCharacter::stalker_small_restrictor*>(this)->Create(ch, sizes); break;
-    case rtMonsterMedium: static_cast<CPHActorCharacter::medium_monster_restrictor*>(this)->Create(ch, sizes); break;
-    default: NODEFAULT;
+    case rtStalker:
+        static_cast<CPHActorCharacter::stalker_restrictor*>(this)->Create(ch, sizes);
+        break;
+    case rtStalkerSmall:
+        static_cast<CPHActorCharacter::stalker_small_restrictor*>(this)->Create(ch, sizes);
+        break;
+    case rtMonsterMedium:
+        static_cast<CPHActorCharacter::medium_monster_restrictor*>(this)->Create(ch, sizes);
+        break;
+    default:
+        NODEFAULT;
     }
 }
 
@@ -174,7 +183,10 @@ void CPHActorCharacter::SetMaterial(u16 material)
         (*i)->SetMaterial(material);
     }
 }
-void SPHCharacterRestrictor::SetMaterial(u16 material) { dGeomGetUserData(m_restrictor)->material = material; }
+void SPHCharacterRestrictor::SetMaterial(u16 material)
+{
+    dGeomGetUserData(m_restrictor)->material = material;
+}
 void CPHActorCharacter::SetAcceleration(Fvector accel)
 {
     Fvector cur_a, input_a;
@@ -193,7 +205,7 @@ void CPHActorCharacter::SetAcceleration(Fvector accel)
 bool CPHActorCharacter::CanJump()
 {
     return !b_lose_control && LastMaterialIDX() != slide_material_index &&
-        (m_ground_contact_normal[1] > 0.5f || m_elevator_state.ClimbingState());
+           (m_ground_contact_normal[1] > 0.5f || m_elevator_state.ClimbingState());
 }
 void CPHActorCharacter::Jump(const Fvector& accel)
 {
@@ -215,7 +227,7 @@ void CPHActorCharacter::Jump(const Fvector& accel)
         else
         {
             m_jump_accel.set(vel[0] * JUMP_INCREASE_VELOCITY_RATE + m_acceleration.x / amag * 0.2f, jump_up_velocity,
-                vel[2] * JUMP_INCREASE_VELOCITY_RATE + m_acceleration.z / amag * 0.2f);
+                             vel[2] * JUMP_INCREASE_VELOCITY_RATE + m_acceleration.z / amag * 0.2f);
         }
         Enable();
     }
@@ -225,7 +237,10 @@ void CPHActorCharacter::SetObjectContactCallback(ObjectContactCallbackFun* callb
     inherited::SetObjectContactCallback(callback);
 }
 
-void CPHActorCharacter::Disable() { inherited::Disable(); }
+void CPHActorCharacter::Disable()
+{
+    inherited::Disable();
+}
 struct SFindPredicate
 {
     SFindPredicate(const dContact* ac, bool* b)
@@ -315,8 +330,8 @@ void CPHActorCharacter::InitContact(dContact* c, bool& do_collide, u16 material_
         else
             inherited::InitContact(c, do_collide, material_idx_1, material_idx_2);
         if (b_restrictor && do_collide &&
-            !(b1 ? static_cast<CPHCharacter*>(retrieveGeomUserData(c->geom.g2)->ph_object)->ActorMovable() :
-                   static_cast<CPHCharacter*>(retrieveGeomUserData(c->geom.g1)->ph_object)->ActorMovable()))
+            !(b1 ? static_cast<CPHCharacter*>(retrieveGeomUserData(c->geom.g2)->ph_object)->ActorMovable()
+                 : static_cast<CPHCharacter*>(retrieveGeomUserData(c->geom.g1)->ph_object)->ActorMovable()))
         {
             dJointID contact_joint = dJointCreateContactSpecial(0, ContactGroup, c);
             Enable();
@@ -385,7 +400,8 @@ void CPHActorCharacter::ChooseRestrictionType(ERestrictionType my_type, float my
             Enable();
         }
         break;
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
 }
 

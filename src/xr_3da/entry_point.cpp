@@ -13,10 +13,10 @@
 extern "C"
 {
     // https://docs.nvidia.com/gameworks/content/technologies/desktop/optimus.htm
-    XR_EXPORT u32 NvOptimusEnablement = 0x00000001; // NVIDIA Optimus
+    u32 NvOptimusEnablement = 0x00000001; // NVIDIA Optimus
 
     // https://gpuopen.com/amdpowerxpressrequesthighperformance/
-    XR_EXPORT u32 AmdPowerXpressRequestHighPerformance = 0x00000001; // PowerXpress or Hybrid Graphics
+    u32 AmdPowerXpressRequestHighPerformance = 0x00000001; // PowerXpress or Hybrid Graphics
 }
 
 std::array<RendererModule*, 1> s_render_modules = {

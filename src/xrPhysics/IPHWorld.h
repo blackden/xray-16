@@ -16,8 +16,8 @@ class IPHWorld
 public:
     struct PHWorldStatistics
     {
-        CStatTimer Collision; // collision
-        CStatTimer Core; // integrate
+        CStatTimer Collision;    // collision
+        CStatTimer Core;         // integrate
         CStatTimer MovCollision; // movement+collision
 
         PHWorldStatistics() { FrameStart(); }
@@ -62,7 +62,7 @@ public:
 #endif
 };
 
-XRPHYSICS_API IPHWorld* physics_world();
-XRPHYSICS_API void create_physics_world(bool mt, CObjectSpace* os, CObjectList* lo);
-XRPHYSICS_API void destroy_physics_world();
-XRPHYSICS_API void destroy_object_space(CObjectSpace*& os);
+IPHWorld* physics_world();
+void create_physics_world(bool mt, CObjectSpace* os, CObjectList* lo);
+void destroy_physics_world();
+void destroy_object_space(CObjectSpace*& os);

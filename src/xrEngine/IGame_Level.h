@@ -12,16 +12,16 @@
 #include "pure.h"
 
 // refs
-class ENGINE_API CCameraManager;
-class ENGINE_API CCursor;
-class ENGINE_API CCustomHUD;
-class ENGINE_API ISpatial;
+class CCameraManager;
+class CCursor;
+class CCustomHUD;
+class ISpatial;
 namespace Feel
 {
-class ENGINE_API Sound;
+class Sound;
 }
 
-class ENGINE_API CServerInfo
+class CServerInfo
 {
 private:
     struct SItem_ServerInfo
@@ -47,15 +47,12 @@ public:
         return data[id];
     }
 
-    CServerInfo(){};
-    ~CServerInfo(){};
+    CServerInfo() {};
+    ~CServerInfo() {};
 };
 
 //-----------------------------------------------------------------------------------------------------------
-class ENGINE_API IGame_Level : public IInputReceiver,
-                               public pureRender,
-                               public pureFrame,
-                               public IEventReceiver
+class IGame_Level : public IInputReceiver, public pureRender, public pureFrame, public IEventReceiver
 {
     bool m_world_rendered;
 
@@ -109,7 +106,7 @@ public:
 
     virtual bool Load(u32 dwNum);
     virtual bool Load_GameSpecific_Before() { return true; }; // before object loading
-    virtual bool Load_GameSpecific_After() { return true; }; // after object loading
+    virtual bool Load_GameSpecific_After() { return true; };  // after object loading
     virtual void Load_GameSpecific_CFORM(CDB::TRI* T, u32 count) = 0;
     virtual void Load_GameSpecific_CFORM_Serialize(IWriter& writer) = 0;
     virtual bool Load_GameSpecific_CFORM_Deserialize(IReader& reader) = 0;
@@ -128,7 +125,7 @@ public:
     // Main interface
     IGameObject* CurrentEntity(void) const { return pCurrentEntity; }
     IGameObject* CurrentViewEntity(void) const { return pCurrentViewEntity; }
-    void SetEntity(IGameObject* O); // { pCurrentEntity=pCurrentViewEntity=O; }
+    void SetEntity(IGameObject* O);     // { pCurrentEntity=pCurrentViewEntity=O; }
     void SetViewEntity(IGameObject* O); // { pCurrentViewEntity=O; }
 
     void SoundEvent_Register(const ref_sound& S, float range);
@@ -140,19 +137,19 @@ public:
     void LL_CheckTextures();
 
     [[nodiscard]]
-    virtual u64   GetEnvironmentGameTime() const = 0;
+    virtual u64 GetEnvironmentGameTime() const = 0;
 
     [[nodiscard]]
     virtual float GetEnvironmentTimeFactor() const = 0;
-    virtual void  SetEnvironmentTimeFactor(float fTimeFactor) = 0;
+    virtual void SetEnvironmentTimeFactor(float fTimeFactor) = 0;
 
-    virtual void  SetEnvironmentGameTimeFactor(u64 const& GameTime, float const& fTimeFactor) = 0;
+    virtual void SetEnvironmentGameTimeFactor(u64 const& GameTime, float const& fTimeFactor) = 0;
 
     [[nodiscard]]
     virtual float GetEnvironmentGameDayTimeSec() const = 0;
 };
 
 //-----------------------------------------------------------------------------------------------------------
-extern ENGINE_API IGame_Level* g_pGameLevel;
+extern IGame_Level* g_pGameLevel;
 
 #endif

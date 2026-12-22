@@ -26,7 +26,7 @@ enum
 struct CKey
 {
     Fquaternion Q; // rotation
-    Fvector T; // translation
+    Fvector T;     // translation
 };
 struct CKeyQR
 {
@@ -50,7 +50,7 @@ s16 x1,y1,z1;
 #pragma pack(pop)
 
 //*** Motion Data *********************************************************************************
-class XRCORE_API CMotion
+class CMotion
 {
     struct
     {
@@ -66,10 +66,7 @@ public:
     Fvector _sizeT;
 
 public:
-    void set_flags(u8 val)
-    {
-        _flags = val;
-    }
+    void set_flags(u8 val) { _flags = val; }
 
     void set_flag(u8 mask, u8 val)
     {
@@ -104,7 +101,7 @@ public:
     }
 };
 
-class XRCORE_API motion_marks
+class motion_marks
 {
 public:
     typedef std::pair<float, float> interval;
@@ -130,14 +127,14 @@ public:
 };
 
 const float fQuantizerRangeExt = 1.5f;
-class XRCORE_API CMotionDef
+class CMotionDef
 {
 public:
     u16 bone_or_part;
     u16 motion;
-    u16 speed; // quantized: 0..10
-    u16 power; // quantized: 0..10
-    u16 accrue; // quantized: 0..10
+    u16 speed;   // quantized: 0..10
+    u16 power;   // quantized: 0..10
+    u16 accrue;  // quantized: 0..10
     u16 falloff; // quantized: 0..10
     u16 flags;
     xr_vector<motion_marks> marks;
@@ -170,17 +167,20 @@ using BoneMotionsVec = xr_vector<MotionVec*>;
 using BoneMotionMap = xr_map<shared_str, MotionVec>;
 
 // partition
-class XRCORE_API CPartDef
+class CPartDef
 {
 public:
     shared_str Name;
     xr_vector<u32> bones;
-    CPartDef() : Name(0){};
+    CPartDef() : Name(0) {};
 
     [[nodiscard]]
-    u32 mem_usage() const { return sizeof(*this) + bones.size() * sizeof(u32) + sizeof(Name); }
+    u32 mem_usage() const
+    {
+        return sizeof(*this) + bones.size() * sizeof(u32) + sizeof(Name);
+    }
 };
-class XRCORE_API CPartition
+class CPartition
 {
     CPartDef P[MAX_PARTS];
 
@@ -202,11 +202,11 @@ public:
 };
 
 // shared motions
-struct XRCORE_API motions_value
+struct motions_value
 {
     accel_map m_motion_map; // motion associations
-    accel_map m_cycle; // motion data itself (shared)
-    accel_map m_fx; // motion data itself (shared)
+    accel_map m_cycle;      // motion data itself (shared)
+    accel_map m_fx;         // motion data itself (shared)
     CPartition m_partition; // partition
     u32 m_dwReference;
     BoneMotionMap m_motions;
@@ -229,7 +229,7 @@ struct XRCORE_API motions_value
     }
 };
 
-class XRCORE_API motions_container
+class motions_container
 {
     using SharedMotionsMap = xr_map<shared_str, motions_value*>;
     SharedMotionsMap container;
@@ -243,9 +243,9 @@ public:
     void clean(bool force_destroy);
 };
 
-extern XRCORE_API motions_container* g_pMotionsContainer;
+extern motions_container* g_pMotionsContainer;
 
-class XRCORE_API shared_motions
+class shared_motions
 {
     motions_value* p_;
 

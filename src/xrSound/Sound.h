@@ -7,16 +7,6 @@
 #include "xrCore/xr_token.h"
 #include "xrCommon/xr_vector.h" // DEFINE_VECTOR
 
-#ifdef XRAY_STATIC_BUILD
-#   define XRSOUND_API
-#else
-#   ifdef XRSOUND_EXPORTS
-#      define XRSOUND_API XR_EXPORT
-#   else
-#      define XRSOUND_API XR_IMPORT
-#   endif
-#endif
-
 constexpr pcstr SNDENV_FILENAME = "sEnvironment.xr";
 #define OGG_COMMENT_VERSION 0x0003
 
@@ -25,40 +15,39 @@ class IGameObject;
 struct CSound;
 struct resptrcode_sound;
 class ISoundScene;
-class XRSOUND_API CSound_params;
-class XRSOUND_API CSound_source;
-class XRSOUND_API CSound_emitter;
-class XRSOUND_API CSound_stream_interface;
-class XRSOUND_API CSound_environment;
-class XRSOUND_API SoundEnvironment_LIB; // editor only ref
-class XRSOUND_API CSound_stats_ext;
+class CSound_params;
+class CSound_source;
+class CSound_emitter;
+class CSound_stream_interface;
+class CSound_environment;
+class SoundEnvironment_LIB; // editor only ref
+class CSound_stats_ext;
 struct xr_token;
 class IReader;
-template <class T>
-struct _vector2;
+template <class T> struct _vector2;
 using Fvector2 = _vector2<float>;
 struct Fbox3;
 using Fbox = Fbox3;
 
-XRSOUND_API extern u32 psSoundModel;
-XRSOUND_API extern float psSoundVEffects;
-XRSOUND_API extern float psSoundVFactor;
-XRSOUND_API extern float psSoundVMusic;
-XRSOUND_API extern float psSoundRolloff;
-XRSOUND_API extern float psSoundOcclusionScale;
-XRSOUND_API extern float psSoundTimeFactor; //--#SM+#--
-XRSOUND_API extern Flags32 psSoundFlags;
-XRSOUND_API extern int psSoundTargets;
-XRSOUND_API extern int psSoundCacheSizeMB;
-XRSOUND_API extern u32 snd_device_id;
+extern u32 psSoundModel;
+extern float psSoundVEffects;
+extern float psSoundVFactor;
+extern float psSoundVMusic;
+extern float psSoundRolloff;
+extern float psSoundOcclusionScale;
+extern float psSoundTimeFactor; //--#SM+#--
+extern Flags32 psSoundFlags;
+extern int psSoundTargets;
+extern int psSoundCacheSizeMB;
+extern u32 snd_device_id;
 
-XRSOUND_API extern ISoundScene* DefaultSoundScene;
+extern ISoundScene* DefaultSoundScene;
 
 // Flags
 enum : u32
 {
-    ss_Hardware = 1ul << 1ul, //!< Use hardware mixing only
-    ss_EFX = 1ul << 2ul, //!< Use efx
+    ss_Hardware = 1ul << 1ul,   //!< Use hardware mixing only
+    ss_EFX = 1ul << 2ul,        //!< Use efx
     ss_UseFloat32 = 1ul << 3ul, //!< Use 32-bit float sound instead of 16-bit
 };
 
@@ -79,7 +68,7 @@ enum : u32
 enum : u32
 {
     sm_Looped = 1ul << 0ul, //!< Looped
-    sm_2D = 1ul << 1ul, //!< 2D mode
+    sm_2D = 1ul << 1ul,     //!< 2D mode
     sm_IgnoreTimeFactor = 1ul << 2ul
 };
 
@@ -90,7 +79,7 @@ enum esound_type : u32
 };
 
 /// definition (Sound Source)
-class XRSOUND_API XR_NOVTABLE CSound_source
+class XR_NOVTABLE CSound_source
 {
 public:
     virtual ~CSound_source() = 0;
@@ -104,11 +93,12 @@ public:
 inline CSound_source::~CSound_source() = default;
 
 /// definition (Sound Source)
-class XRSOUND_API CSound_environment
-{};
+class CSound_environment
+{
+};
 
 /// definition (Sound Params)
-class XRSOUND_API CSound_params
+class CSound_params
 {
 public:
     Fvector position;
@@ -121,7 +111,7 @@ public:
 };
 
 /// definition (Sound Interface)
-class XRSOUND_API XR_NOVTABLE CSound_emitter
+class XR_NOVTABLE CSound_emitter
 {
 public:
     virtual ~CSound_emitter() = 0;
@@ -144,11 +134,12 @@ public:
 inline CSound_emitter::~CSound_emitter() = default;
 
 /// definition (Sound Stream Interface)
-class XRSOUND_API CSound_stream_interface
-{};
+class CSound_stream_interface
+{
+};
 
 /// definition (Sound Stream Interface)
-class XRSOUND_API CSound_stats
+class CSound_stats
 {
 public:
     u32 _rendered;
@@ -163,10 +154,10 @@ typedef void sound_event(const ref_sound& S, float range);
 
 namespace CDB
 {
-    class MODEL;
+class MODEL;
 }
 
-class XRSOUND_API XR_NOVTABLE ISoundScene
+class XR_NOVTABLE ISoundScene
 {
 protected:
     friend struct resptrcode_sound;
@@ -176,8 +167,9 @@ public:
 
     virtual void play(ref_sound& S, IGameObject* O, u32 flags = 0, float delay = 0.f) = 0;
     virtual void play_at_pos(ref_sound& S, IGameObject* O, const Fvector& pos, u32 flags = 0, float delay = 0.f) = 0;
-    virtual void play_no_feedback(ref_sound& S, IGameObject* O, u32 flags = 0, float delay = 0.f, Fvector* pos = nullptr,
-        float* vol = nullptr, float* freq = nullptr, Fvector2* range = nullptr) = 0;
+    virtual void play_no_feedback(ref_sound& S, IGameObject* O, u32 flags = 0, float delay = 0.f,
+                                  Fvector* pos = nullptr, float* vol = nullptr, float* freq = nullptr,
+                                  Fvector2* range = nullptr) = 0;
 
     virtual void stop_emitters() const = 0;
     virtual int pause_emitters(bool pauseState) = 0;
@@ -201,7 +193,7 @@ public:
 inline ISoundScene::~ISoundScene() = default;
 
 /// definition (Sound Manager Interface)
-class XRSOUND_API XR_NOVTABLE ISoundManager
+class XR_NOVTABLE ISoundManager
 {
 protected:
     friend struct CSound;
@@ -236,14 +228,14 @@ public:
     virtual void refresh_sources() = 0;
 };
 
-class XRSOUND_API CSoundManager
+class CSoundManager
 {
     xr_vector<xr_token> soundDevices;
 
     SoundEnvironment_LIB* soundEnvironment{};
 
 public:
-    void  CreateDevicesList();
+    void CreateDevicesList();
     auto& GetDevicesList() { return soundDevices; }
 
     void Create();
@@ -273,11 +265,11 @@ using CSound_UserDataPtr = resptr_core<CSound_UserData, resptr_base<CSound_UserD
 struct CSound final : public xr_resource
 {
 public:
-    //shared_str nm;
-    CSound_source* handle{}; //!< Pointer to wave-source interface
+    // shared_str nm;
+    CSound_source* handle{};    //!< Pointer to wave-source interface
     CSound_emitter* feedback{}; //!< Pointer to emitter, automatically clears on emitter-stop
 
-    esound_type s_type{ st_Effect };
+    esound_type s_type{st_Effect};
     int g_type{}; //!< Sound type, usually for AI
 
     IGameObject* g_object{}; //!< Game object that emits ref_sound
@@ -301,22 +293,44 @@ specific sub-systems
 struct resptrcode_sound : public resptr_base<CSound>
 {
     [[nodiscard]]
-    ICF CSound_source*     _handle()     const { return p_ ? p_->handle   : nullptr; }
+    ICF CSound_source* _handle() const
+    {
+        return p_ ? p_->handle : nullptr;
+    }
 
     [[nodiscard]]
-    ICF CSound_emitter*    _feedback()   const { return p_ ? p_->feedback : nullptr; }
+    ICF CSound_emitter* _feedback() const
+    {
+        return p_ ? p_->feedback : nullptr;
+    }
 
     [[nodiscard]]
-    ICF IGameObject*       _g_object()   const { VERIFY(p_); return p_ ? p_->g_object : nullptr; }
+    ICF IGameObject* _g_object() const
+    {
+        VERIFY(p_);
+        return p_ ? p_->g_object : nullptr;
+    }
 
     [[nodiscard]]
-    ICF int                _g_type()     const { VERIFY(p_); return p_ ? p_->g_type : 0; }
+    ICF int _g_type() const
+    {
+        VERIFY(p_);
+        return p_ ? p_->g_type : 0;
+    }
 
     [[nodiscard]]
-    ICF esound_type        _sound_type() const { VERIFY(p_); return p_ ? p_->s_type : st_Effect; }
+    ICF esound_type _sound_type() const
+    {
+        VERIFY(p_);
+        return p_ ? p_->s_type : st_Effect;
+    }
 
     [[nodiscard]]
-    ICF CSound_UserDataPtr _g_userdata() const { VERIFY(p_); return p_ ? p_->g_userdata : nullptr; }
+    ICF CSound_UserDataPtr _g_userdata() const
+    {
+        VERIFY(p_);
+        return p_ ? p_->g_userdata : nullptr;
+    }
 
     ICF bool create(pcstr name, esound_type sound_type, u32 game_type)
     {
@@ -325,10 +339,7 @@ struct resptrcode_sound : public resptr_base<CSound>
         return _get();
     }
 
-    ICF void destroy()
-    {
-        _set(nullptr);
-    }
+    ICF void destroy() { _set(nullptr); }
 
     ICF void attach_tail(pcstr name) const
     {
@@ -367,7 +378,8 @@ struct resptrcode_sound : public resptr_base<CSound>
         DefaultSoundScene->play_at_pos(static_cast<ref_sound&>(*this), O, pos, flags, delay);
     }
 
-    ICF void play_no_feedback(IGameObject* O, u32 flags = 0, float delay = 0.f, Fvector* pos = nullptr, float* vol = nullptr, float* freq = nullptr, Fvector2* range = nullptr)
+    ICF void play_no_feedback(IGameObject* O, u32 flags = 0, float delay = 0.f, Fvector* pos = nullptr,
+                              float* vol = nullptr, float* freq = nullptr, Fvector2* range = nullptr)
     {
         if (!p_ || !DefaultSoundScene)
             return;
@@ -375,15 +387,55 @@ struct resptrcode_sound : public resptr_base<CSound>
         DefaultSoundScene->play_no_feedback(static_cast<ref_sound&>(*this), O, flags, delay, pos, vol, freq, range);
     }
 
-    ICF void stop()                           const { VerSndUnlocked(); if (_feedback()) _feedback()->stop(false); }
-    ICF void stop_deferred()                  const { VerSndUnlocked(); if (_feedback()) _feedback()->stop(true ); }
+    ICF void stop() const
+    {
+        VerSndUnlocked();
+        if (_feedback())
+            _feedback()->stop(false);
+    }
+    ICF void stop_deferred() const
+    {
+        VerSndUnlocked();
+        if (_feedback())
+            _feedback()->stop(true);
+    }
 
-    ICF void set_position(const Fvector& pos) const { VerSndUnlocked(); if (_feedback()) _feedback()->set_position(pos); }
-    ICF void set_frequency(float freq)        const { VerSndUnlocked(); if (_feedback()) _feedback()->set_frequency(freq); }
-    ICF void set_range(float min, float max)  const { VerSndUnlocked(); if (_feedback()) _feedback()->set_range(min, max); }
-    ICF void set_volume(float vol)            const { VerSndUnlocked(); if (_feedback()) _feedback()->set_volume(vol); }
-    ICF void set_priority(float p)            const { VerSndUnlocked(); if (_feedback()) _feedback()->set_priority(p); }
-    ICF void set_time(float t)                const { VerSndUnlocked(); if (_feedback()) _feedback()->set_time(t); }; //--#SM+#--
+    ICF void set_position(const Fvector& pos) const
+    {
+        VerSndUnlocked();
+        if (_feedback())
+            _feedback()->set_position(pos);
+    }
+    ICF void set_frequency(float freq) const
+    {
+        VerSndUnlocked();
+        if (_feedback())
+            _feedback()->set_frequency(freq);
+    }
+    ICF void set_range(float min, float max) const
+    {
+        VerSndUnlocked();
+        if (_feedback())
+            _feedback()->set_range(min, max);
+    }
+    ICF void set_volume(float vol) const
+    {
+        VerSndUnlocked();
+        if (_feedback())
+            _feedback()->set_volume(vol);
+    }
+    ICF void set_priority(float p) const
+    {
+        VerSndUnlocked();
+        if (_feedback())
+            _feedback()->set_priority(p);
+    }
+    ICF void set_time(float t) const
+    {
+        VerSndUnlocked();
+        if (_feedback())
+            _feedback()->set_time(t);
+    }; //--#SM+#--
 
     [[nodiscard]]
     ICF const CSound_params* get_params() const
@@ -405,15 +457,15 @@ struct resptrcode_sound : public resptr_base<CSound>
     }
 
     [[nodiscard]]
-    ICF float get_length_sec() const { return p_ ? p_->fTimeTotal : 0.0f; }
-
-    static void VerSndUnlocked()
+    ICF float get_length_sec() const
     {
-        VERIFY(!GEnv.Sound->i_locked());
+        return p_ ? p_->fTimeTotal : 0.0f;
     }
+
+    static void VerSndUnlocked() { VERIFY(!GEnv.Sound->i_locked()); }
 };
 
-class XRSOUND_API CSound_stats_ext
+class CSound_stats_ext
 {
 public:
     struct SItem

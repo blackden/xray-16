@@ -23,7 +23,7 @@ struct lanim_cont_xf : public lanim_cont
     void set_defaults();
 };
 
-class XRUICORE_API CUIStatic : public CUIWindow, public ITextureOwner, public CUILightAnimColorConrollerImpl
+class CUIStatic : public CUIWindow, public ITextureOwner, public CUILightAnimColorConrollerImpl
 {
     friend class CUIXmlInitBase;
 
@@ -112,7 +112,7 @@ protected:
     CUIStaticItem m_UIStaticItem;
     Fvector2 m_TextureOffset;
     bool m_bStretchTexture{};
-    bool m_bTextureEnable{ true };
+    bool m_bTextureEnable{true};
 
     bool m_bHeading{};
     bool m_bConstHeading{};

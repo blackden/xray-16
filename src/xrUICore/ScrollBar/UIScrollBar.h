@@ -5,7 +5,7 @@ class CUI3tButton;
 class CUIScrollBox;
 class CUIFrameLineWnd;
 
-class XRUICORE_API CUIScrollBar : public CUIWindow
+class CUIScrollBar : public CUIWindow
 {
 private:
     typedef CUIWindow inherited;
@@ -16,19 +16,19 @@ protected:
     CUIScrollBox* m_ScrollBox;
     CUIFrameLineWnd* m_FrameBackground;
 
-    float m_hold_delay{ 50.0f };
+    float m_hold_delay{50.0f};
     int m_iScrollPos{};
 
-    int m_iStepSize{ 1 };
+    int m_iStepSize{1};
 
-    int m_iMinPos{ 1 };
-    int m_iMaxPos{ 1 };
+    int m_iMinPos{1};
+    int m_iMaxPos{1};
 
-    int m_iPageSize{ 1 };
+    int m_iPageSize{1};
 
     int m_ScrollWorkArea;
-    bool m_b_enabled{ true };
-    bool m_bIsHorizontal{ false };
+    bool m_b_enabled{true};
+    bool m_bIsHorizontal{false};
 
     u8 m_mouse_state{};
 

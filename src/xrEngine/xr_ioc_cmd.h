@@ -1,36 +1,36 @@
 #pragma once
 
-#define CMD0(cls)                     \
-    {                                 \
-        static cls x##cls();          \
-        Console->AddCommand(&x##cls); \
+#define CMD0(cls)                                                                                                      \
+    {                                                                                                                  \
+        static cls x##cls();                                                                                           \
+        Console->AddCommand(&x##cls);                                                                                  \
     }
-#define CMD1(cls, p1)                 \
-    {                                 \
-        static cls x##cls(p1);        \
-        Console->AddCommand(&x##cls); \
+#define CMD1(cls, p1)                                                                                                  \
+    {                                                                                                                  \
+        static cls x##cls(p1);                                                                                         \
+        Console->AddCommand(&x##cls);                                                                                  \
     }
-#define CMD2(cls, p1, p2)             \
-    {                                 \
-        static cls x##cls(p1, p2);    \
-        Console->AddCommand(&x##cls); \
+#define CMD2(cls, p1, p2)                                                                                              \
+    {                                                                                                                  \
+        static cls x##cls(p1, p2);                                                                                     \
+        Console->AddCommand(&x##cls);                                                                                  \
     }
-#define CMD3(cls, p1, p2, p3)          \
-    {                                  \
-        static cls x##cls(p1, p2, p3); \
-        Console->AddCommand(&x##cls);  \
+#define CMD3(cls, p1, p2, p3)                                                                                          \
+    {                                                                                                                  \
+        static cls x##cls(p1, p2, p3);                                                                                 \
+        Console->AddCommand(&x##cls);                                                                                  \
     }
-#define CMD4(cls, p1, p2, p3, p4)          \
-    {                                      \
-        static cls x##cls(p1, p2, p3, p4); \
-        Console->AddCommand(&x##cls);      \
+#define CMD4(cls, p1, p2, p3, p4)                                                                                      \
+    {                                                                                                                  \
+        static cls x##cls(p1, p2, p3, p4);                                                                             \
+        Console->AddCommand(&x##cls);                                                                                  \
     }
 
 #include "xrCore/xr_token.h"
 
-extern ENGINE_API bool renderer_allow_override; // allows to change renderer setting
+extern bool renderer_allow_override; // allows to change renderer setting
 
-class ENGINE_API IConsole_Command
+class IConsole_Command
 {
 public:
     friend class CConsole;
@@ -53,6 +53,7 @@ protected:
     };
 
     IC bool EQ(pcstr S1, pcstr S2) { return xr_strcmp(S1, S2) == 0; }
+
 public:
     IConsole_Command(pcstr N) : cName(N), bEnabled(true), bLowerCaseArgs(false), bEmptyArgsHandled(false)
     {
@@ -85,14 +86,14 @@ public:
 
 }; // class IConsole_Command
 
-class ENGINE_API CCC_Mask : public IConsole_Command
+class CCC_Mask : public IConsole_Command
 {
 protected:
     Flags32* value;
     u32 mask;
 
 public:
-    CCC_Mask(pcstr N, Flags32* V, u32 M) : IConsole_Command(N), value(V), mask(M){};
+    CCC_Mask(pcstr N, Flags32* V, u32 M) : IConsole_Command(N), value(V), mask(M) {};
     bool GetValue() const { return value->test(mask); }
     virtual void Execute(pcstr args)
     {
@@ -117,7 +118,7 @@ public:
     }
 };
 
-class ENGINE_API CCC_ToggleMask : public IConsole_Command
+class CCC_ToggleMask : public IConsole_Command
 {
 protected:
     Flags32* value;
@@ -143,14 +144,14 @@ public:
     }
 };
 
-class ENGINE_API CCC_Token : public IConsole_Command
+class CCC_Token : public IConsole_Command
 {
 protected:
     u32* value;
     const xr_token* tokens;
 
 public:
-    CCC_Token(pcstr N, u32* V, const xr_token* T) : IConsole_Command(N), value(V), tokens(T){}
+    CCC_Token(pcstr N, u32* V, const xr_token* T) : IConsole_Command(N), value(V), tokens(T) {}
 
     virtual void Execute(pcstr args)
     {
@@ -240,15 +241,16 @@ public:
     }
 };
 
-class ENGINE_API CCC_Float : public IConsole_Command
+class CCC_Float : public IConsole_Command
 {
 protected:
     float* value;
     float min, max;
 
 public:
-    CCC_Float(pcstr N, float* V, float _min = 0, float _max = 1)
-        : IConsole_Command(N), value(V), min(_min), max(_max){}
+    CCC_Float(pcstr N, float* V, float _min = 0, float _max = 1) : IConsole_Command(N), value(V), min(_min), max(_max)
+    {
+    }
     float GetValue() const { return *value; }
     void GetBounds(float& fmin, float& fmax) const
     {
@@ -280,7 +282,7 @@ public:
     }
 };
 
-class ENGINE_API CCC_Vector3 : public IConsole_Command
+class CCC_Vector3 : public IConsole_Command
 {
 protected:
     Fvector* value;
@@ -326,7 +328,7 @@ public:
     {
         TStatus str;
         xr_sprintf(str, sizeof(str), "(%e, %e, %e) (current) [(%e,%e,%e)-(%e,%e,%e)]", value->x, value->y, value->z,
-            min.x, min.y, min.z, max.x, max.y, max.z);
+                   min.x, min.y, min.z, max.x, max.y, max.z);
         tips.push_back(str);
         IConsole_Command::fill_tips(tips, mode);
     }
@@ -340,13 +342,21 @@ protected:
 
 public:
     CCC_Vector4(pcstr name, Fvector4* val, const Fvector4 _min, const Fvector4 _max)
-        : IConsole_Command(name), value(val), min(_min), max(_max) {}
+        : IConsole_Command(name), value(val), min(_min), max(_max)
+    {
+    }
 
     [[nodiscard]]
-    Fvector4 GetValue() const { return *value; }
+    Fvector4 GetValue() const
+    {
+        return *value;
+    }
 
     [[nodiscard]]
-    Fvector4* GetValuePtr() const { return value; }
+    Fvector4* GetValuePtr() const
+    {
+        return value;
+    }
 
     void Execute(pcstr args) override
     {
@@ -373,29 +383,25 @@ public:
         value->set(v);
     }
 
-    void GetStatus(TStatus& S) override
-    {
-        xr_sprintf(S, "(%f, %f, %f, %f)", value->x, value->y, value->z, value->w);
-    }
+    void GetStatus(TStatus& S) override { xr_sprintf(S, "(%f, %f, %f, %f)", value->x, value->y, value->z, value->w); }
 
     void Info(TInfo& I) override
     {
-        xr_sprintf(I, "vector4 in range [%e,%e,%e,%e]-[%e,%e,%e,%e]", min.x, min.y, min.z, min.w, max.x,
-            max.y, max.z, max.w);
+        xr_sprintf(I, "vector4 in range [%e,%e,%e,%e]-[%e,%e,%e,%e]", min.x, min.y, min.z, min.w, max.x, max.y, max.z,
+                   max.w);
     }
 
     void fill_tips(vecTips& tips, u32 mode) override
     {
         TStatus str;
-        xr_sprintf(str, "(%e, %e, %e, %e) (current) [(%e,%e,%e,%e)-(%e,%e,%e,%e)]",
-            value->x, value->y, value->z, value->w,
-            min.x, min.y, min.z, min.w, max.x, max.y, max.z, max.w);
+        xr_sprintf(str, "(%e, %e, %e, %e) (current) [(%e,%e,%e,%e)-(%e,%e,%e,%e)]", value->x, value->y, value->z,
+                   value->w, min.x, min.y, min.z, min.w, max.x, max.y, max.z, max.w);
         tips.emplace_back(str);
         IConsole_Command::fill_tips(tips, mode);
     }
 };
 
-class ENGINE_API CCC_Integer : public IConsole_Command
+class CCC_Integer : public IConsole_Command
 {
 protected:
     int* value;
@@ -409,7 +415,7 @@ public:
         imax = max;
     }
 
-    CCC_Integer(pcstr N, int* V, int _min = 0, int _max = 999) : IConsole_Command(N), value(V), min(_min), max(_max){}
+    CCC_Integer(pcstr N, int* V, int _min = 0, int _max = 999) : IConsole_Command(N), value(V), min(_min), max(_max) {}
 
     virtual void Execute(pcstr args)
     {
@@ -430,7 +436,7 @@ public:
     }
 };
 
-class ENGINE_API CCC_String : public IConsole_Command
+class CCC_String : public IConsole_Command
 {
 protected:
     pstr value;
@@ -454,7 +460,7 @@ public:
     }
 };
 
-class ENGINE_API CCC_LoadCFG : public IConsole_Command
+class CCC_LoadCFG : public IConsole_Command
 {
 public:
     virtual bool allow(pcstr /*cmd*/) { return true; }
@@ -462,7 +468,7 @@ public:
     virtual void Execute(pcstr args);
 };
 
-class ENGINE_API CCC_LoadCFG_custom : public CCC_LoadCFG
+class CCC_LoadCFG_custom : public CCC_LoadCFG
 {
     string64 m_cmd;
 

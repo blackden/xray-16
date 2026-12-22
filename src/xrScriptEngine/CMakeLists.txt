@@ -105,9 +105,6 @@ target_link_libraries(xrScriptEngine
 target_compile_definitions(xrScriptEngine
     PUBLIC
     XRAY_USE_LUAJIT=$<BOOL:${XRAY_USE_LUAJIT}>
-
-    PRIVATE
-    XRSCRIPTENGINE_EXPORTS
 )
 
 set_target_properties(xrScriptEngine PROPERTIES
@@ -118,9 +115,3 @@ target_precompile_headers(xrScriptEngine
     PRIVATE
     pch.hpp
 )
-
-if (BUILD_SHARED_LIBS)
-    install(TARGETS xrScriptEngine LIBRARY
-        DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-    )
-endif()

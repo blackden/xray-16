@@ -32,7 +32,7 @@ enum EFC_Visible : u32
 typedef svector<Fvector, FRUSTUM_SAFE> sPoly;
 extern u32 frustum_aabb_remap[8][6];
 
-class XRCDB_API CFrustum
+class CFrustum
 {
 public:
     struct fplane : public Fplane
@@ -70,8 +70,8 @@ public:
     void SimplifyPoly_AABB(sPoly* P, Fplane& plane);
 
     void CreateOccluder(Fvector* p, size_t count, Fvector& vBase, CFrustum& clip);
-    bool CreateFromClipPoly(
-        Fvector* p, size_t count, Fvector& vBase, CFrustum& clip); // returns 'false' if creation failed
+    bool CreateFromClipPoly(Fvector* p, size_t count, Fvector& vBase,
+                            CFrustum& clip); // returns 'false' if creation failed
     void CreateFromPoints(Fvector* p, size_t count, Fvector& vBase);
     void CreateFromMatrix(Fmatrix& M, u32 mask);
     void CreateFromPortal(sPoly* P, Fvector& vPN, Fvector& vBase, Fmatrix& mFullXFORM);

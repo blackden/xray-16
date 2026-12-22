@@ -2,7 +2,7 @@
 
 #include "xrUICore/Static/UIStatic.h"
 
-class XRUICORE_API CUIButton : public CUIStatic
+class CUIButton : public CUIStatic
 {
 protected:
     using inherited = CUIStatic;
@@ -14,7 +14,7 @@ public:
     virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
     virtual void OnClick();
 
-    //прорисовка окна
+    // прорисовка окна
     virtual void DrawTexture();
     virtual void DrawText();
 
@@ -23,15 +23,15 @@ public:
     virtual bool OnKeyboardAction(int dik, EUIMessages keyboard_action);
     virtual void OnFocusLost();
 
-    //состояния в которых находится кнопка
+    // состояния в которых находится кнопка
     enum E_BUTTON_STATE : u8
     {
-        BUTTON_NORMAL, //кнопка никак не затрагивается
-        BUTTON_PUSHED, //в нажатом сотоянии
-        BUTTON_UP //при удерживаемой кнопки мыши
+        BUTTON_NORMAL, // кнопка никак не затрагивается
+        BUTTON_PUSHED, // в нажатом сотоянии
+        BUTTON_UP      // при удерживаемой кнопки мыши
     };
 
-    //заново подготовить состояние
+    // заново подготовить состояние
     virtual void Reset();
 
     // Установка состояния кнопки: утоплена, не утоплена
@@ -53,7 +53,7 @@ public:
 protected:
     struct alignas(2) ButtonAccelerator
     {
-        s16  accel : 15;
+        s16 accel : 15;
         bool isKey : 1;
     };
 

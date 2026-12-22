@@ -420,7 +420,6 @@ target_link_libraries(xrPhysics
 
 target_compile_definitions(xrPhysics
     PRIVATE
-    XRPHYSICS_EXPORTS
     PURE_DYNAMIC_CAST
 )
 
@@ -432,9 +431,3 @@ target_precompile_headers(xrPhysics
     PRIVATE
     StdAfx.h
 )
-
-if (BUILD_SHARED_LIBS)
-    install(TARGETS xrPhysics LIBRARY
-        DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-    )
-endif()

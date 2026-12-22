@@ -3,5 +3,5 @@
   "root_src_include_targets": 16,
   "forbidden_layer_includes": 224,
   "global_singleton_refs_l0_l3": 1379,
-  "legacy_platform_macros": 370
+  "legacy_platform_macros": 0
 }

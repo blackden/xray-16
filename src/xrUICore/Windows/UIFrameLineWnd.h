@@ -4,7 +4,7 @@
 
 class CUIStatic;
 
-class XRUICORE_API CUIFrameLineWnd : public CUIWindow, public ITextureOwner
+class CUIFrameLineWnd : public CUIWindow, public ITextureOwner
 {
     typedef CUIWindow inherited;
 
@@ -12,8 +12,8 @@ public:
     enum RectSegment : u8
     {
         flFirst = 0, // Left or top
-        flBack, // Center texture
-        flSecond, // Right or bottom
+        flBack,      // Center texture
+        flSecond,    // Right or bottom
         flMax
     };
 
@@ -37,15 +37,12 @@ public:
         // we don't mess with it
     }
 
-    const Frect& GetTextureRect() const override
-    {
-        return m_tex_rect[flFirst];
-    }
+    const Frect& GetTextureRect() const override { return m_tex_rect[flFirst]; }
 
     void SetTextureColor(u32 cl) override { m_texture_color = cl; }
     u32 GetTextureColor() const override { return m_texture_color; }
 
-    void SetStretchTexture(bool stretch) override { m_bStretchTexture = stretch;}
+    void SetStretchTexture(bool stretch) override { m_bStretchTexture = stretch; }
     bool GetStretchTexture() override { return m_bStretchTexture; }
 
     void SetTextureVisible(bool value) { m_bTextureVisible = value; }
@@ -67,10 +64,10 @@ public:
 protected:
     void DrawElements() const;
 
-    u32 m_texture_color{ color_argb(255, 255, 255, 255) };
-    bool m_bTextureVisible{ false };
-    bool m_bStretchTexture{ true };
-    bool bHorizontal{ true };
+    u32 m_texture_color{color_argb(255, 255, 255, 255)};
+    bool m_bTextureVisible{false};
+    bool m_bStretchTexture{true};
+    bool bHorizontal{true};
 
     Frect m_tex_rect[flMax]{};
     ui_shader m_shader[flMax]{};

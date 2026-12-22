@@ -1,6 +1,6 @@
 #pragma once
 
-//#if 0
+// #if 0
 
 #include "Entity.h"
 
@@ -21,7 +21,7 @@
 #include "PHDestroyable.h"
 #include "DelayedActionFuse.h"
 // refs
-class ENGINE_API CBoneInstance;
+class CBoneInstance;
 class CActor;
 class CInventory;
 class CSE_PHSkeleton;
@@ -82,15 +82,15 @@ private:
     virtual bool CanRemoveObject();
     ////////////////////////////////////////////////////////////////////////
     static BONE_P_MAP bone_map; // interface for PhysicsShell
-    static void ActorObstacleCallback(
-        bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
+    static void ActorObstacleCallback(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1,
+                                      SGameMtl* material_2);
     virtual void PhDataUpdate(float step);
     virtual void PhTune(float step);
     /////////////////////////////////////////////////////////////////////////
     virtual void ApplyDamage(u16 level);
     virtual float Health() { return GetfHealth(); }
     virtual void ChangeCondition(float fDeltaCondition);
-    virtual void StartTimerEffects(){};
+    virtual void StartTimerEffects() {};
     //////////////////////////////////////////////////////////////////////////////////////////////////////////////
     virtual CPhysicsShellHolder* PPhysicsShellHolder() { return static_cast<CPhysicsShellHolder*>(this); }
     virtual ICollisionDamageReceiver* PHCollisionDamageReceiver() { return this; }
@@ -163,10 +163,10 @@ public:
             SWheelCollisionParams();
         } collision_params;
 
-        IC static void applywheelCollisionParams(
-            const dxGeomUserData* ud, bool& do_colide, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
-        static void WheellCollisionCallback(
-            bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
+        IC static void applywheelCollisionParams(const dxGeomUserData* ud, bool& do_colide, dContact& c,
+                                                 SGameMtl* material_1, SGameMtl* material_2);
+        static void WheellCollisionCallback(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1,
+                                            SGameMtl* material_2);
 
         void Init(); // asumptions: bone_map is 1. ini parsed 2. filled in 3. bone_id is set
         void Load(LPCSTR section);
@@ -318,10 +318,7 @@ public:
             broken
         };
         eState state;
-        SDoor(CCar* acar)
-            : update(false), pos_open(0),
-              opened_angle(0), closed_angle(0),
-              open_time(0)
+        SDoor(CCar* acar) : update(false), pos_open(0), opened_angle(0), closed_angle(0), open_time(0)
         {
             bone_id = BI_NONE;
             pcar = acar;
@@ -371,7 +368,7 @@ public:
         u32 engine_start_delay; // snd_engine starts after engine_start_delay ms by snd_engine_start
         u32 time_state_start;
         CCar* pcar;
-    } * m_car_sound;
+    }* m_car_sound;
 
 private:
     typedef CEntity inherited;
@@ -425,7 +422,7 @@ private:
     float m_fSaveMaxRPM;
     float m_max_rpm;
     float m_min_rpm;
-    float m_power_rpm; // max power
+    float m_power_rpm;  // max power
     float m_torque_rpm; // max torque
 
     float m_steering_speed;
@@ -436,7 +433,7 @@ private:
     ////////////////////////////////////////////////////
     /////////////////////////////////////////////////
 
- public:
+public:
     void InitParabola();
     float Parabola(float rpm);
     // float GetSteerAngle();
@@ -512,9 +509,9 @@ public:
     void SetfFuelTank(float fuel_tank);
 
     float GetfFuelConsumption();
-    void SetfFuelConsumption	(float fuel_consumption);
+    void SetfFuelConsumption(float fuel_consumption);
 
-    void ChangefFuel	(float fuel);
+    void ChangefFuel(float fuel);
     void ChangefHealth(float health);
 
     void PlayDamageParticles()
@@ -523,18 +520,17 @@ public:
         m_damage_particles.Play2(this);
     }
 
-    void StopDamageParticles	()
+    void StopDamageParticles()
     {
         m_damage_particles.Stop1(this);
         m_damage_particles.Stop2(this);
     }
 
-    bool isActiveEngine	();
+    bool isActiveEngine();
 
     float GetRPM() const { return m_current_rpm; }
     void SetRPM(float val) { m_current_rpm = val; }
     /***** added by Ray Twitty (aka Shadows) END *****/
-
 
 private:
     void OnCameraChange(int type);
@@ -580,8 +576,8 @@ public:
     virtual bool bfAssignObject(CScriptEntityAction* tpEntityAction);
 
     // Network
-    virtual void net_Export(NET_Packet& P); // export to server
-    virtual void net_Import(NET_Packet& P); // import from server
+    virtual void net_Export(NET_Packet& P);             // export to server
+    virtual void net_Import(NET_Packet& P);             // import from server
     virtual bool net_Relevant() { return getLocal(); }; // relevant for export to server
     virtual bool UsedAI_Locations();
     virtual void net_Relcase(IGameObject* O);
@@ -606,7 +602,7 @@ public:
     virtual void OnAfterExplosion();
     virtual void OnBeforeExplosion();
     virtual void GetRayExplosionSourcePos(Fvector& pos);
-    virtual void ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos){};
+    virtual void ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos) {};
     virtual void ResetScriptData(void* P = 0);
 
     virtual void Action(u16 id, u32 flags);
@@ -620,10 +616,10 @@ public:
     virtual float GetfHealth() const { return CEntity::GetfHealth(); };
     virtual float SetfHealth(float value) { return CEntity::SetfHealth(value); };
     // Hits
-    virtual void HitSignal(
-        float /**HitAmount**/, Fvector& /**local_dir**/, IGameObject* /**who**/, s16 /**element**/){};
-    virtual void HitImpulse(float /**amount**/, Fvector& /**vWorldDir**/, Fvector& /**vLocalDir**/){};
-    virtual void g_fireParams(const CHudItem* /**pHudItem**/, Fvector& /**P**/, Fvector& /**D**/){};
+    virtual void HitSignal(float /**HitAmount**/, Fvector& /**local_dir**/, IGameObject* /**who**/, s16 /**element**/) {
+    };
+    virtual void HitImpulse(float /**amount**/, Fvector& /**vWorldDir**/, Fvector& /**vLocalDir**/) {};
+    virtual void g_fireParams(const CHudItem* /**pHudItem**/, Fvector& /**P**/, Fvector& /**D**/) {};
     virtual u16 Initiator();
     // HUD
     void OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root) override;
@@ -644,6 +640,7 @@ protected:
     void SetDefaultNetState(CSE_PHSkeleton* po);
 
     virtual bool IsHudModeNow() { return false; };
+
 public:
     CCar(void);
     virtual ~CCar(void);
@@ -651,9 +648,9 @@ public:
 
 public:
     virtual CEntity* cast_entity() { return this; }
+
 private:
-    template <class T>
-    IC void fill_wheel_vector(LPCSTR S, xr_vector<T>& type_wheels);
+    template <class T> IC void fill_wheel_vector(LPCSTR S, xr_vector<T>& type_wheels);
     IC void fill_exhaust_vector(LPCSTR S, xr_vector<SExhaust>& exhausts);
     IC void fill_doors_map(LPCSTR S, xr_map<u16, SDoor>& doors);
 
@@ -669,6 +666,7 @@ private:
     virtual CScriptEntity* cast_script_entity() { return this; }
     virtual IDamageSource* cast_IDamageSource() { return this; }
     virtual CHolderCustom* cast_holder_custom() { return this; }
+
 private:
     car_memory* m_memory;
 

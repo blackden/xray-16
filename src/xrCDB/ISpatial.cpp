@@ -13,7 +13,7 @@
 #include "xrEngine/PS_instance.h"
 #endif
 
-XRCDB_API float ps_r__sector_update_distance = 1.f;
+float ps_r__sector_update_distance = 1.f;
 
 Fvector c_spatial_offset[8] = {{-1, -1, -1}, {1, -1, -1}, {-1, 1, -1}, {1, 1, -1},
                                {-1, -1, 1},  {1, -1, 1},  {-1, 1, 1},  {1, 1, 1}};

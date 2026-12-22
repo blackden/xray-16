@@ -26,19 +26,22 @@ extern float g_fTimeFactor;
 
 extern "C"
 {
-XRGAME_API IFactoryObject* __cdecl xrFactory_Create(CLASS_ID clsid)
-{
-    IFactoryObject* object = object_factory().client_object(clsid);
+    IFactoryObject* __cdecl xrFactory_Create(CLASS_ID clsid)
+    {
+        IFactoryObject* object = object_factory().client_object(clsid);
 #ifdef DEBUG
-    if (!object)
-        return (0);
+        if (!object)
+            return (0);
 #endif
-    // XXX nitrocaster XRFACTORY: set clsid during factory initialization
-    object->GetClassId() = clsid;
-    return (object);
-}
+        // XXX nitrocaster XRFACTORY: set clsid during factory initialization
+        object->GetClassId() = clsid;
+        return (object);
+    }
 
-XRGAME_API void __cdecl xrFactory_Destroy(IFactoryObject* O) { xr_delete(O); }
+    void __cdecl xrFactory_Destroy(IFactoryObject* O)
+    {
+        xr_delete(O);
+    }
 }
 
 void xrGameModule::initialize(Factory_Create*& pCreate, Factory_Destroy*& pDestroy)
@@ -62,16 +65,8 @@ void xrGameModule::initialize(Factory_Create*& pCreate, Factory_Destroy*& pDestr
     g_profiler = xr_new<CProfiler>();
 #endif
 
-    ImGui::SetAllocatorFunctions(
-        [](size_t size, void* /*user_data*/)
-        {
-            return xr_malloc(size);
-        },
-        [](void* ptr, void* /*user_data*/)
-        {
-            xr_free(ptr);
-        }
-    );
+    ImGui::SetAllocatorFunctions([](size_t size, void* /*user_data*/) { return xr_malloc(size); },
+                                 [](void* ptr, void* /*user_data*/) { xr_free(ptr); });
     ImGui::SetCurrentContext(Device.GetImGuiContext());
 }
 

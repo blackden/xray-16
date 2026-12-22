@@ -106,8 +106,12 @@ public:
         {
             switch (result)
             {
-            case Fsphere::rpOriginInside: dist = afT[0] < dist ? afT[0] : dist; break;
-            case Fsphere::rpOriginOutside: dist = afT[0]; break;
+            case Fsphere::rpOriginInside:
+                dist = afT[0] < dist ? afT[0] : dist;
+                break;
+            case Fsphere::rpOriginOutside:
+                dist = afT[0];
+                break;
             }
         }
         return result;
@@ -191,4 +195,4 @@ inline bool _valid(const Fsphere& s)
     return _valid(s.P) && _valid(s.R);
 }
 
-void XRCORE_API Fsphere_compute(Fsphere& dest, const Fvector* verts, int count);
+void Fsphere_compute(Fsphere& dest, const Fvector* verts, int count);

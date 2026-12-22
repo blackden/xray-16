@@ -10,17 +10,21 @@
 #include "GamePersistent.h"
 
 player_hud* g_player_hud = nullptr;
-extern ENGINE_API shared_str current_player_hud_sect;
+extern shared_str current_player_hud_sect;
 
 // --#SM+# Begin--
-constexpr float PITCH_OFFSET_R    = 0.0f;   // Насколько сильно ствол смещается вбок (влево) при вертикальных поворотах камеры
-constexpr float PITCH_OFFSET_N    = 0.0f;   // Насколько сильно ствол поднимается\опускается при вертикальных поворотах камеры
-constexpr float PITCH_OFFSET_D    = 0.02f;  // Насколько сильно ствол приближается\отдаляется при вертикальных поворотах камеры
-constexpr float PITCH_LOW_LIMIT   = -PI;    // Минимальное значение pitch при использовании совместно с PITCH_OFFSET_N
-constexpr float ORIGIN_OFFSET     = -0.05f; // Фактор влияния инерции на положение ствола (чем меньше, тем масштабней инерция)
+constexpr float PITCH_OFFSET_R =
+    0.0f; // Насколько сильно ствол смещается вбок (влево) при вертикальных поворотах камеры
+constexpr float PITCH_OFFSET_N =
+    0.0f; // Насколько сильно ствол поднимается\опускается при вертикальных поворотах камеры
+constexpr float PITCH_OFFSET_D =
+    0.02f; // Насколько сильно ствол приближается\отдаляется при вертикальных поворотах камеры
+constexpr float PITCH_LOW_LIMIT = -PI; // Минимальное значение pitch при использовании совместно с PITCH_OFFSET_N
+constexpr float ORIGIN_OFFSET =
+    -0.05f; // Фактор влияния инерции на положение ствола (чем меньше, тем масштабней инерция)
 constexpr float ORIGIN_OFFSET_AIM = -0.03f; // (Для прицеливания)
-constexpr float TENDTO_SPEED      = 5.f;    // Скорость нормализации положения ствола
-constexpr float TENDTO_SPEED_AIM  = 8.f;    // (Для прицеливания)
+constexpr float TENDTO_SPEED = 5.f;         // Скорость нормализации положения ствола
+constexpr float TENDTO_SPEED_AIM = 8.f;     // (Для прицеливания)
 // --#SM+# End--
 
 float CalcMotionSpeed(const shared_str& anim_name, const float anim_speed)
@@ -45,7 +49,7 @@ void player_hud_motion_container::load(IKinematicsAnimated* model, const shared_
 
     for (const auto& [name, anm] : _sect.Data)
     {
-        if (0 == strncmp(name.c_str(), "anm_",  sizeof("anm_")  - 1) ||
+        if (0 == strncmp(name.c_str(), "anm_", sizeof("anm_") - 1) ||
             0 == strncmp(name.c_str(), "anim_", sizeof("anim_") - 1))
         {
             player_hud_motion pm;
@@ -82,7 +86,7 @@ void player_hud_motion_container::load(IKinematicsAnimated* model, const shared_
                 MotionID motion_ID = model->ID_Cycle_Safe(buff);
                 if (motion_ID.valid())
                 {
-                    pm.m_animations.emplace_back(motion_descr{ std::move(motion_ID), buff });
+                    pm.m_animations.emplace_back(motion_descr{std::move(motion_ID), buff});
 #ifdef DEBUG
 //					Msg(" alias=[%s] base=[%s] name=[%s]",pm.m_alias_name.c_str(), pm.m_base_name.c_str(), buff);
 #endif // #ifdef DEBUG
@@ -95,8 +99,14 @@ void player_hud_motion_container::load(IKinematicsAnimated* model, const shared_
     }
 }
 
-Fvector& attachable_hud_item::hands_attach_pos() { return m_measures.m_hands_attach[0]; }
-Fvector& attachable_hud_item::hands_attach_rot() { return m_measures.m_hands_attach[1]; }
+Fvector& attachable_hud_item::hands_attach_pos()
+{
+    return m_measures.m_hands_attach[0];
+}
+Fvector& attachable_hud_item::hands_attach_rot()
+{
+    return m_measures.m_hands_attach[1];
+}
 
 Fvector& attachable_hud_item::hands_offset_pos()
 {
@@ -175,8 +185,8 @@ void attachable_hud_item::setup_firedeps(firedeps& fd)
 
         fd.m_FireParticlesXForm.identity();
         fd.m_FireParticlesXForm.k.set(fd.vLastFD);
-        Fvector::generate_orthonormal_basis_normalized(
-            fd.m_FireParticlesXForm.k, fd.m_FireParticlesXForm.j, fd.m_FireParticlesXForm.i);
+        Fvector::generate_orthonormal_basis_normalized(fd.m_FireParticlesXForm.k, fd.m_FireParticlesXForm.j,
+                                                       fd.m_FireParticlesXForm.i);
         VERIFY(_valid(fd.m_FireParticlesXForm));
     }
 
@@ -199,7 +209,10 @@ void attachable_hud_item::setup_firedeps(firedeps& fd)
     }
 }
 
-bool attachable_hud_item::need_renderable() const { return m_parent_hud_item->need_renderable(); }
+bool attachable_hud_item::need_renderable() const
+{
+    return m_parent_hud_item->need_renderable();
+}
 
 void attachable_hud_item::render(u32 context_id, IRenderable* root)
 {
@@ -207,8 +220,14 @@ void attachable_hud_item::render(u32 context_id, IRenderable* root)
     m_parent_hud_item->render_hud_mode();
 }
 
-bool attachable_hud_item::render_item_ui_query() const { return m_parent_hud_item->render_item_3d_ui_query(); }
-void attachable_hud_item::render_item_ui() const { m_parent_hud_item->render_item_3d_ui(); }
+bool attachable_hud_item::render_item_ui_query() const
+{
+    return m_parent_hud_item->render_item_3d_ui_query();
+}
+void attachable_hud_item::render_item_ui() const
+{
+    m_parent_hud_item->render_item_3d_ui();
+}
 
 Fmatrix hud_item_measures::load(const shared_str& sect_name, IKinematics* K)
 {
@@ -273,11 +292,11 @@ Fmatrix hud_item_measures::load(const shared_str& sect_name, IKinematics* K)
     m_hands_offset[1][2] = pSettings->r_fvector3(sect_name, val_name);
 
     R_ASSERT2(pSettings->line_exist(sect_name, "fire_point") == pSettings->line_exist(sect_name, "fire_bone"),
-        sect_name.c_str());
+              sect_name.c_str());
     R_ASSERT2(pSettings->line_exist(sect_name, "fire_point2") == pSettings->line_exist(sect_name, "fire_bone2"),
-        sect_name.c_str());
+              sect_name.c_str());
     R_ASSERT2(pSettings->line_exist(sect_name, "shell_point") == pSettings->line_exist(sect_name, "shell_bone"),
-        sect_name.c_str());
+              sect_name.c_str());
 
     load_inertion_params(sect_name);
     m_prop_flags.set(e_16x9_mode_now, is_16x9);
@@ -322,7 +341,8 @@ Fmatrix hud_item_measures::load_monolithic(const shared_str& sect_name, IKinemat
                 position = pSettings->r_fvector3(sect_name, strconcat(full_name, prefix, "zoom_offset"));
                 rotation.x = pSettings->r_float(sect_name, strconcat(full_name, prefix, "zoom_rotate_x"));
                 rotation.y = pSettings->r_float(sect_name, strconcat(full_name, prefix, "zoom_rotate_y"));
-                rotation.z = pSettings->read_if_exists<float>(sect_name, strconcat(full_name, prefix, "zoom_rotate_z"), 0.f);
+                rotation.z =
+                    pSettings->read_if_exists<float>(sect_name, strconcat(full_name, prefix, "zoom_rotate_z"), 0.f);
             };
             load_zoom_offsets("", m_hands_offset[0][1], m_hands_offset[1][1]);
             if (smart_cast<CWeaponMagazinedWGrenade*>(wpn))
@@ -335,11 +355,11 @@ Fmatrix hud_item_measures::load_monolithic(const shared_str& sect_name, IKinemat
     }
     else
     {
-        m_fire_bone  = BI_NONE;
+        m_fire_bone = BI_NONE;
         m_fire_bone2 = BI_NONE;
         m_shell_bone = BI_NONE;
 
-        m_fire_point_offset  = {};
+        m_fire_point_offset = {};
         m_fire_point2_offset = {};
         m_shell_point_offset = {};
     }
@@ -352,16 +372,24 @@ Fmatrix hud_item_measures::load_monolithic(const shared_str& sect_name, IKinemat
 
 void hud_item_measures::load_inertion_params(const shared_str& sect_name)
 {
-    //Загрузка параметров инерции --#SM+# Begin--
-    m_inertion_params.m_pitch_offset_r = READ_IF_EXISTS(pSettings, r_float, sect_name, "pitch_offset_right", PITCH_OFFSET_R);
-    m_inertion_params.m_pitch_offset_n = READ_IF_EXISTS(pSettings, r_float, sect_name, "pitch_offset_up", PITCH_OFFSET_N);
-    m_inertion_params.m_pitch_offset_d = READ_IF_EXISTS(pSettings, r_float, sect_name, "pitch_offset_forward", PITCH_OFFSET_D);
-    m_inertion_params.m_pitch_low_limit = READ_IF_EXISTS(pSettings, r_float, sect_name, "pitch_offset_up_low_limit", PITCH_LOW_LIMIT);
+    // Загрузка параметров инерции --#SM+# Begin--
+    m_inertion_params.m_pitch_offset_r =
+        READ_IF_EXISTS(pSettings, r_float, sect_name, "pitch_offset_right", PITCH_OFFSET_R);
+    m_inertion_params.m_pitch_offset_n =
+        READ_IF_EXISTS(pSettings, r_float, sect_name, "pitch_offset_up", PITCH_OFFSET_N);
+    m_inertion_params.m_pitch_offset_d =
+        READ_IF_EXISTS(pSettings, r_float, sect_name, "pitch_offset_forward", PITCH_OFFSET_D);
+    m_inertion_params.m_pitch_low_limit =
+        READ_IF_EXISTS(pSettings, r_float, sect_name, "pitch_offset_up_low_limit", PITCH_LOW_LIMIT);
 
-    m_inertion_params.m_origin_offset = READ_IF_EXISTS(pSettings, r_float, sect_name, "inertion_origin_offset", ORIGIN_OFFSET);
-    m_inertion_params.m_origin_offset_aim = READ_IF_EXISTS(pSettings, r_float, sect_name, "inertion_origin_aim_offset", ORIGIN_OFFSET_AIM);
-    m_inertion_params.m_tendto_speed = READ_IF_EXISTS(pSettings, r_float, sect_name, "inertion_tendto_speed", TENDTO_SPEED);
-    m_inertion_params.m_tendto_speed_aim = READ_IF_EXISTS(pSettings, r_float, sect_name, "inertion_tendto_aim_speed", TENDTO_SPEED_AIM);
+    m_inertion_params.m_origin_offset =
+        READ_IF_EXISTS(pSettings, r_float, sect_name, "inertion_origin_offset", ORIGIN_OFFSET);
+    m_inertion_params.m_origin_offset_aim =
+        READ_IF_EXISTS(pSettings, r_float, sect_name, "inertion_origin_aim_offset", ORIGIN_OFFSET_AIM);
+    m_inertion_params.m_tendto_speed =
+        READ_IF_EXISTS(pSettings, r_float, sect_name, "inertion_tendto_speed", TENDTO_SPEED);
+    m_inertion_params.m_tendto_speed_aim =
+        READ_IF_EXISTS(pSettings, r_float, sect_name, "inertion_tendto_aim_speed", TENDTO_SPEED_AIM);
     //--#SM+# End--
 }
 
@@ -379,7 +407,8 @@ attachable_hud_item::~attachable_hud_item()
     GEnv.Render->model_Delete(v);
 }
 
-attachable_hud_item::attachable_hud_item(player_hud* parent, const shared_str& sect_name, IKinematicsAnimated* hands_model)
+attachable_hud_item::attachable_hud_item(player_hud* parent, const shared_str& sect_name,
+                                         IKinematicsAnimated* hands_model)
     : m_parent(parent), m_sect_name(sect_name)
 {
     // Visual
@@ -424,10 +453,11 @@ u32 attachable_hud_item::anim_play(const shared_str& anm_name_b, BOOL bMixIn, co
     xr_sprintf(anim_name_r, "%s%s", anm_name_b.c_str(), m_attach_place_idx == 1 && is_16x9 ? "_16x9" : "");
 
     const player_hud_motion* anm = m_hand_motions.find_motion(anim_name_r);
-    R_ASSERT2(anm, make_string("model [%s] has no motion alias defined [%s]", m_sect_name.c_str(), anim_name_r).c_str());
-    R_ASSERT2(anm->m_animations.size(), make_string("model [%s] has no motion defined in motion_alias [%s]",
-                                            m_visual_name.c_str(), anim_name_r)
-                                            .c_str());
+    R_ASSERT2(anm,
+              make_string("model [%s] has no motion alias defined [%s]", m_sect_name.c_str(), anim_name_r).c_str());
+    R_ASSERT2(anm->m_animations.size(),
+              make_string("model [%s] has no motion defined in motion_alias [%s]", m_visual_name.c_str(), anim_name_r)
+                  .c_str());
 
     const float speed = CalcMotionSpeed(anm->m_base_name, anm->m_anim_speed);
 
@@ -548,7 +578,8 @@ void player_hud::load(const shared_str& player_hud_sect)
     const shared_str& model_name = pSettings->r_string(m_sect_name, "visual");
     m_model = smart_cast<IKinematicsAnimated*>(GEnv.Render->model_Create(model_name.c_str()));
     load_ancors();
-    // Msg("hands visual changed to [%s] [%s] [%s]", model_name.c_str(), b_reload ? "R" : "", m_attached_items[0] ? "Y" : "");
+    // Msg("hands visual changed to [%s] [%s] [%s]", model_name.c_str(), b_reload ? "R" : "", m_attached_items[0] ? "Y"
+    // : "");
 
     if (!b_reload)
     {
@@ -633,13 +664,15 @@ u32 player_hud::motion_length(const shared_str& anim_name, const shared_str& hud
 
     if (!pm)
         return 100; // ms TEMPORARY
-    R_ASSERT2(pm,
+    R_ASSERT2(
+        pm,
         make_string("hudItem model [%s] has no motion with alias [%s]", hud_name.c_str(), anim_name.c_str()).c_str());
     IKinematicsAnimated* model = pi->m_monolithic ? smart_cast<IKinematicsAnimated*>(pi->m_model) : nullptr;
     return motion_length(pm->m_animations[0].mid, md, speed, model);
 }
 
-u32 player_hud::motion_length(const MotionID& M, const CMotionDef*& md, float speed, IKinematicsAnimated* itemModel) const
+u32 player_hud::motion_length(const MotionID& M, const CMotionDef*& md, float speed,
+                              IKinematicsAnimated* itemModel) const
 {
     IKinematicsAnimated* model = itemModel ? itemModel : m_model;
     md = model->LL_GetMotionDef(M);
@@ -705,7 +738,8 @@ void player_hud::update(const Fmatrix& cam_trans)
         item1->update(true);
 }
 
-u32 player_hud::anim_play(u16 part, const MotionID& M, BOOL bMixIn, const CMotionDef*& md, float speed, IKinematicsAnimated* itemModel)
+u32 player_hud::anim_play(u16 part, const MotionID& M, BOOL bMixIn, const CMotionDef*& md, float speed,
+                          IKinematicsAnimated* itemModel)
 {
     if (!itemModel && m_model)
     {
@@ -796,9 +830,10 @@ void player_hud::update_inertion(Fmatrix& trans) const
         if (pMainHud != NULL && pMainHud->m_parent_hud_item->GetCurrentHudOffsetIdx() > 0)
         { // Худ в режиме "Прицеливание"
             float factor = pMainHud->m_parent_hud_item->GetInertionFactor();
-            _tendto_speed = inertion_data.m_tendto_speed_aim - (inertion_data.m_tendto_speed_aim - inertion_data.m_tendto_speed) * factor;
-            _origin_offset =
-                inertion_data.m_origin_offset_aim - (inertion_data.m_origin_offset_aim - inertion_data.m_origin_offset) * factor;
+            _tendto_speed = inertion_data.m_tendto_speed_aim -
+                            (inertion_data.m_tendto_speed_aim - inertion_data.m_tendto_speed) * factor;
+            _origin_offset = inertion_data.m_origin_offset_aim -
+                             (inertion_data.m_origin_offset_aim - inertion_data.m_origin_offset) * factor;
         }
         else
         { // Худ в режиме "От бедра"

@@ -15,8 +15,6 @@
 #include "xrCore/xrCore.h"
 #include "xrCore/_std_extensions.h"
 
-#define ECORE_API
-
 // Our headers
 #include "Engine.h"
 #include "defines.h"
@@ -30,6 +28,6 @@
 
 #include "xrSound/Sound.h"
 
-extern ENGINE_API CInifile* pGameIni;
+extern CInifile* pGameIni;
 
 #endif // _EDITOR

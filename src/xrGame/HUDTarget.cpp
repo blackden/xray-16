@@ -36,10 +36,10 @@ static constexpr float recon_maxdist = 50.f;
 static constexpr float recon_minspeed = 0.5f;
 static constexpr float recon_maxspeed = 10.f;
 
-static constexpr u32 C_ON_ENEMY   = color_rgba(0xff, 0, 0, 0x80);
+static constexpr u32 C_ON_ENEMY = color_rgba(0xff, 0, 0, 0x80);
 static constexpr u32 C_ON_NEUTRAL = color_rgba(0xff, 0xff, 0x80, 0x80);
-static constexpr u32 C_ON_FRIEND  = color_rgba(0, 0xff, 0, 0x80);
-}
+static constexpr u32 C_ON_FRIEND = color_rgba(0, 0xff, 0, 0x80);
+} // namespace detail::hud_target
 
 CHUDTarget::CHUDTarget()
 {
@@ -54,8 +54,14 @@ CHUDTarget::CHUDTarget()
 }
 
 CHUDTarget::~CHUDTarget() {}
-void CHUDTarget::Load() { HUDCrosshair.Load(); }
-void CHUDTarget::ShowCrosshair(bool b) { m_bShowCrosshair = b; }
+void CHUDTarget::Load()
+{
+    HUDCrosshair.Load();
+}
+void CHUDTarget::ShowCrosshair(bool b)
+{
+    m_bShowCrosshair = b;
+}
 //. fVisTransparencyFactor
 float fCurrentPickPower;
 ICF static bool pick_trace_callback(collide::rq_result& result, LPVOID params)
@@ -71,7 +77,7 @@ ICF static bool pick_trace_callback(collide::rq_result& result, LPVOID params)
     }
     else
     {
-        //получить треугольник и узнать его материал
+        // получить треугольник и узнать его материал
         CDB::TRI* T = Level().ObjectSpace.GetStaticTris() + result.element;
 
         SGameMtl* mtl = GMLib.GetMaterialByIdx(T->material);
@@ -113,7 +119,7 @@ void CHUDTarget::CursorOnFrame()
     }
 }
 
-extern ENGINE_API bool g_bRendering;
+extern bool g_bRendering;
 void CHUDTarget::Render()
 {
     using namespace ::detail::hud_target;
@@ -178,16 +184,24 @@ void CHUDTarget::Render()
                     {
                         switch (RELATION_REGISTRY().GetRelationType(others_inv_owner, our_inv_owner))
                         {
-                        case ALife::eRelationTypeEnemy: C = C_ON_ENEMY; break;
-                        case ALife::eRelationTypeNeutral: C = C_ON_NEUTRAL; break;
-                        case ALife::eRelationTypeFriend: C = C_ON_FRIEND; break;
+                        case ALife::eRelationTypeEnemy:
+                            C = C_ON_ENEMY;
+                            break;
+                        case ALife::eRelationTypeNeutral:
+                            C = C_ON_NEUTRAL;
+                            break;
+                        case ALife::eRelationTypeFriend:
+                            C = C_ON_FRIEND;
+                            break;
                         }
 
                         if (fuzzyShowInfo > 0.5f)
                         {
                             F->SetColor(subst_alpha(C, u8(iFloor(255.f * (fuzzyShowInfo - 0.5f) * 2.f))));
                             F->OutNext("%s", StringTable().translate(others_inv_owner->Name()).c_str());
-                            F->OutNext("%s", StringTable().translate(others_inv_owner->CharacterInfo().Community().id()).c_str());
+                            F->OutNext(
+                                "%s",
+                                StringTable().translate(others_inv_owner->CharacterInfo().Community().id()).c_str());
                         }
                     }
 
@@ -262,7 +276,7 @@ void CHUDTarget::Render()
 #endif
     }
 
-    //отрендерить кружочек или крестик
+    // отрендерить кружочек или крестик
     if (!m_bShowCrosshair)
     {
         GEnv.UIRender->StartPrimitive(6, IUIRender::ptTriList, UI().m_currentPointType);
@@ -297,7 +311,7 @@ void CHUDTarget::Render()
     }
     else
     {
-        //отрендерить прицел
+        // отрендерить прицел
         HUDCrosshair.cross_color = C;
         HUDCrosshair.OnRender();
     }

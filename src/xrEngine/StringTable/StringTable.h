@@ -23,7 +23,7 @@ struct STRING_TABLE_DATA
     STRING_TABLE_MAP m_StringTable;
 };
 
-class ENGINE_API CStringTable final
+class CStringTable final
 {
 public:
     void Init();
@@ -33,7 +33,8 @@ public:
     STRING_VALUE translate(const STRING_ID& str_id) const;
 
     [[nodiscard]]
-    STRING_VALUE translate(const STRING_ID& str_id, const STRING_ID& str_id2) const; // returns str_id if no translation found
+    STRING_VALUE translate(const STRING_ID& str_id,
+                           const STRING_ID& str_id2) const; // returns str_id if no translation found
 
     bool translate(const STRING_ID& str_id, STRING_VALUE& out) const;
 
@@ -63,4 +64,4 @@ private:
     static xr_vector<xr_token> languagesToken;
 };
 
-ENGINE_API CStringTable& StringTable();
+CStringTable& StringTable();

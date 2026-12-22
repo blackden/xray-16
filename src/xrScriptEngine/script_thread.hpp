@@ -17,9 +17,9 @@
 #define LUABIND_HAS_BUGS_WITH_LUA_THREADS
 
 #ifdef DEBUG
-class XRSCRIPTENGINE_API CScriptThread : public CScriptStackTracker
+class CScriptThread : public CScriptStackTracker
 #else
-class XRSCRIPTENGINE_API CScriptThread
+class CScriptThread
 #endif
 {
     friend class CScriptEngine;

@@ -13,7 +13,7 @@ enum class CScriptProfilerType : u32
     Sampling = 2,
 };
 
-class XRSCRIPTENGINE_API CScriptProfiler
+class CScriptProfiler
 {
 public:
     // List of command line args for startup profiler attach:

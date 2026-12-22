@@ -9,7 +9,7 @@ struct ParticleEffect;
 struct PAHeader;
 struct ParticleAction;
 using PAVec = xr_vector<ParticleAction*>;
-}
+} // namespace PAPI
 struct EParticleAction;
 
 namespace xray::render::RENDER_NAMESPACE
@@ -18,8 +18,8 @@ namespace PS
 {
 class CParticleEffect;
 
-typedef BOOL (*CollisionCallback)(
-    CParticleEffect* E, PAPI::Particle& P, const Fvector& pt, const Fvector& norm); // TRUE-continue collision exec
+typedef BOOL (*CollisionCallback)(CParticleEffect* E, PAPI::Particle& P, const Fvector& pt,
+                                  const Fvector& norm); // TRUE-continue collision exec
 typedef void (*DestroyCallback)(CParticleEffect* E, PAPI::Particle& P);
 
 class PFunction;
@@ -48,13 +48,13 @@ struct SFrame
     }
 };
 
-class ECORE_API CPEDef
+class CPEDef
 {
 public:
     enum
     {
         dfSprite = 1 << 0,
-        //dfObject = (1 << 1),
+        // dfObject = (1 << 1),
         dfFramed = 1 << 10,
         dfAnimated = 1 << 11,
         dfRandomFrame = 1 << 12,
@@ -80,9 +80,9 @@ public:
     // compiled actions
     CMemoryWriter m_Actions;
     // def
-    float m_fTimeLimit; // time limit
-    int m_MaxParticles; // max particle count
-    Fvector m_VelocityScale; // velocity scale
+    float m_fTimeLimit;          // time limit
+    int m_MaxParticles;          // max particle count
+    Fvector m_VelocityScale;     // velocity scale
     Fvector m_APDefaultRotation; // align to path
     // collision
     float m_fCollideOneMinusFriction;
@@ -93,7 +93,8 @@ public:
     BOOL LoadActionList(IReader& F);
     // execute
     void ExecuteAnimate(PAPI::Particle* particles, u32 p_cnt, float dt);
-    void ExecuteCollision(PAPI::Particle* particles, u32 p_cnt, float dt, CParticleEffect* owner, CollisionCallback cb) const;
+    void ExecuteCollision(PAPI::Particle* particles, u32 p_cnt, float dt, CParticleEffect* owner,
+                          CollisionCallback cb) const;
 
     CPEDef();
     ~CPEDef();
@@ -141,7 +142,7 @@ public:
     void Compile(EPAVec& v);
 #endif
 };
-};
+}; // namespace PS
 #define PED_VERSION 0x0001
 #define PED_CHUNK_VERSION 0x0001
 #define PED_CHUNK_NAME 0x0002

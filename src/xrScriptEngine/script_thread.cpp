@@ -23,7 +23,7 @@ const LPCSTR main_function = "console_command_run_string_main_thread_function";
 //		Msg("%2d : %s",-i-1,lua_typename(L, lua_type(L, -i-1)));
 //}
 
-// extern "C" XR_IMPORT lua_State *lua_newcthread(lua_State *OL, int cstacksize);
+// extern "C" lua_State *lua_newcthread(lua_State *OL, int cstacksize);
 
 CScriptThread::CScriptThread(CScriptEngine* scriptEngine, LPCSTR caNamespaceName, bool do_string, bool reload)
 #ifdef DEBUG
@@ -88,7 +88,10 @@ CScriptThread::CScriptThread(CScriptEngine* scriptEngine, LPCSTR caNamespaceName
     }
 }
 
-CScriptThread::~CScriptThread() { scriptEngine->DestroyScriptThread(this); }
+CScriptThread::~CScriptThread()
+{
+    scriptEngine->DestroyScriptThread(this);
+}
 bool CScriptThread::update()
 {
     if (!m_active)

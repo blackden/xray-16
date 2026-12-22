@@ -23,7 +23,7 @@
 
 class TaskWorker;
 
-class XRCORE_API TaskManager final
+class TaskManager final
 {
 private:
     xr_vector<TaskWorker*> workers;
@@ -58,15 +58,13 @@ public:
 
 public:
     // Create a task, but don't run it yet
-    template <typename Invokable>
-    [[nodiscard]] static Task& CreateTask(Invokable func)
+    template <typename Invokable> [[nodiscard]] static Task& CreateTask(Invokable func)
     {
         return *new (AllocateTask()) Task(func);
     }
 
     // Create a task as child, but don't run it yet
-    template <typename Invokable>
-    [[nodiscard]] static Task& CreateTask(Task& parent, Invokable func)
+    template <typename Invokable> [[nodiscard]] static Task& CreateTask(Task& parent, Invokable func)
     {
         return *new (AllocateTask()) Task(func, &parent);
     }
@@ -78,8 +76,7 @@ public:
     static void RunTask(Task& task);
 
     // Shortcut: create a task and run it immediately
-    template <typename Invokable>
-    static Task& AddTask(Invokable func)
+    template <typename Invokable> static Task& AddTask(Invokable func)
     {
         Task& task = CreateTask(func);
         PushTask(task);
@@ -87,8 +84,7 @@ public:
     }
 
     // Shortcut: create task and run it immediately
-    template <typename Invokable>
-    static Task& AddTask(Task& parent, Invokable func)
+    template <typename Invokable> static Task& AddTask(Task& parent, Invokable func)
     {
         Task& task = CreateTask(parent, func);
         PushTask(task);
@@ -107,4 +103,4 @@ public:
     void GetStats(size_t& allocated, size_t& pushed, size_t& finished);
 };
 
-extern XRCORE_API xr_unique_ptr<TaskManager> TaskScheduler;
+extern xr_unique_ptr<TaskManager> TaskScheduler;

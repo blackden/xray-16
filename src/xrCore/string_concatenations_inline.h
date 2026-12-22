@@ -7,7 +7,7 @@ namespace core
 {
 namespace detail
 {
-class XRCORE_API string_tupples
+class string_tupples
 {
     template <size_t... Ind, typename... Args>
     void process_args(const std::tuple<Args...>& args, std::index_sequence<Ind...>)
@@ -16,8 +16,7 @@ class XRCORE_API string_tupples
     }
 
 public:
-    template <typename... Args>
-    string_tupples(const Args... args) : m_count(sizeof...(Args))
+    template <typename... Args> string_tupples(const Args... args) : m_count(sizeof...(Args))
     {
         process_args(std::make_tuple(args...), std::index_sequence_for<Args...>{});
     }
@@ -61,8 +60,7 @@ private:
     static const u32 MAX_CONCAT_RESULT_SIZE = static_cast<u32>(512 * 1024);
     static const u32 MAX_ITEM_COUNT = static_cast<u32>(6);
 
-    template <u32 index>
-    struct helper
+    template <u32 index> struct helper
     {
         static size_t get_length(pcstr string) { return string ? xr_strlen(string) : 0; }
         static pcstr get_cstr(pcstr string) { return string; }
@@ -71,8 +69,7 @@ private:
         static size_t get_length(xr_string const& string) { return string.size(); }
         static pcstr get_cstr(xr_string const& string) { return string.c_str(); }
 
-        template <typename TType>
-        static void add_string(string_tupples& self, TType p)
+        template <typename TType> static void add_string(string_tupples& self, TType p)
         {
             static_assert(index < MAX_ITEM_COUNT, "Error invalid string index specified.");
 
@@ -88,7 +85,7 @@ private:
     u32 m_count;
 };
 
-void XRCORE_API check_stack_overflow(u32 stack_increment);
+void check_stack_overflow(u32 stack_increment);
 
 } // namespace detail
 } // namespace core

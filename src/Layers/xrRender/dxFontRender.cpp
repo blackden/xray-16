@@ -5,8 +5,8 @@
 #include "xrEngine/GameFont.h"
 #include "xrCore/Text/StringConversion.hpp"
 
-extern ENGINE_API bool g_bRendering;
-extern ENGINE_API Fvector2 g_current_font_scale;
+extern bool g_bRendering;
+extern Fvector2 g_current_font_scale;
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -75,7 +75,8 @@ void dxFontRender::OnRender(CGameFont& owner)
             CGameFont::String& PS = owner.strings[i];
             xr_wide_char wsStr[MAX_MB_CHARS];
 
-            const u16 len = owner.IsMultibyte() ? mbhMulti2Wide(wsStr, nullptr, MAX_MB_CHARS, PS.string) : xr_strlen(PS.string);
+            const u16 len =
+                owner.IsMultibyte() ? mbhMulti2Wide(wsStr, nullptr, MAX_MB_CHARS, PS.string) : xr_strlen(PS.string);
 
             if (len)
             {
@@ -90,8 +91,12 @@ void dxFontRender::OnRender(CGameFont& owner)
 
                 switch (PS.align)
                 {
-                case CGameFont::alCenter: X -= (iFloor(fSize * 0.5f)) * g_current_font_scale.x; break;
-                case CGameFont::alRight: X -= iFloor(fSize); break;
+                case CGameFont::alCenter:
+                    X -= (iFloor(fSize * 0.5f)) * g_current_font_scale.x;
+                    break;
+                case CGameFont::alRight:
+                    X -= iFloor(fSize);
+                    break;
                 }
 
                 const u32 clr = PS.c;
@@ -177,7 +182,8 @@ void dxFontRender::OnRender(CGameFont& owner)
     }
 }
 
-inline void dxFontRender::ImprintChar(Fvector l, const CGameFont& owner, FVF::TL*& v, float& X, float Y2, u32 clr2, float Y, u32 clr, xr_wide_char* wsStr, int j)
+inline void dxFontRender::ImprintChar(Fvector l, const CGameFont& owner, FVF::TL*& v, float& X, float Y2, u32 clr2,
+                                      float Y, u32 clr, xr_wide_char* wsStr, int j)
 {
     float scw = l.z * g_current_font_scale.x;
 
@@ -185,8 +191,8 @@ inline void dxFontRender::ImprintChar(Fvector l, const CGameFont& owner, FVF::TL
 
     if (!fis_zero(l.z))
     {
-        //float tu = (l.x / owner.vTS.x) + (0.5f / owner.vTS.x);
-        //float tv = (l.y / owner.vTS.y) + (0.5f / owner.vTS.y);
+        // float tu = (l.x / owner.vTS.x) + (0.5f / owner.vTS.x);
+        // float tv = (l.y / owner.vTS.y) + (0.5f / owner.vTS.y);
         float tu = (l.x / owner.vTS.x);
         float tv = (l.y / owner.vTS.y);
 

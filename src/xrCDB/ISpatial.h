@@ -3,7 +3,7 @@
 #include "Common/Noncopyable.hpp"
 
 #include "xrCore/xrPool.h"
-//#include "xr_collide_defs.h"
+// #include "xr_collide_defs.h"
 #include "xrCore/xr_types.h"
 #include "xrCore/_vector3d.h"
 #include "xrCore/_sphere.h"
@@ -13,7 +13,7 @@
 
 // Distance in meters an object may drift from the point where its sector was last detected before the cached
 // sector is invalidated. Exposed as the "r__sector_update_distance" console command; 0 re-detects on any move.
-XRCDB_API extern float ps_r__sector_update_distance;
+extern float ps_r__sector_update_distance;
 
 #pragma pack(push, 4)
 
@@ -109,14 +109,14 @@ class SpatialData
 public:
     u32 type = 0; // STYPE_
     Fsphere sphere;
-    Fvector node_center; // Cached node center for TBV optimization
-    float node_radius; // Cached node bounds for TBV optimization
+    Fvector node_center;     // Cached node center for TBV optimization
+    float node_radius;       // Cached node bounds for TBV optimization
     ISpatial_NODE* node_ptr; // Cached parent node for "empty-members" optimization
     IRender_Sector::sector_id_t sector_id;
     ISpatial_DB* space; // allow different spaces
 };
 
-class XRCDB_API XR_NOVTABLE ISpatial
+class XR_NOVTABLE ISpatial
 {
 public:
     virtual ~ISpatial() = 0;
@@ -135,7 +135,7 @@ public:
 
 inline ISpatial::~ISpatial() = default;
 
-class XRCDB_API XR_NOVTABLE SpatialBase : public virtual ISpatial
+class XR_NOVTABLE SpatialBase : public virtual ISpatial
 {
 public:
     SpatialData spatial;
@@ -172,7 +172,7 @@ public:
 class ISpatial_NODE
 {
 public:
-    ISpatial_NODE* parent; // parent node for "empty-members" optimization
+    ISpatial_NODE* parent;      // parent node for "empty-members" optimization
     ISpatial_NODE* children[8]; // children nodes
     xr_vector<ISpatial*> items; // own items
 
@@ -182,14 +182,12 @@ public:
     bool _empty()
     {
         return items.empty() &&
-            0 == (uintptr_t(children[0]) | uintptr_t(children[1]) |
-                  uintptr_t(children[2]) | uintptr_t(children[3]) |
-                  uintptr_t(children[4]) | uintptr_t(children[5]) |
-                  uintptr_t(children[6]) | uintptr_t(children[7]));
+               0 == (uintptr_t(children[0]) | uintptr_t(children[1]) | uintptr_t(children[2]) | uintptr_t(children[3]) |
+                     uintptr_t(children[4]) | uintptr_t(children[5]) | uintptr_t(children[6]) | uintptr_t(children[7]));
     }
 };
 
-class XRCDB_API ISpatial_DB : private Noncopyable
+class ISpatial_DB : private Noncopyable
 {
 public:
     struct SpatialDBStatistics
@@ -286,8 +284,8 @@ public:
     };
 
     // query
-    void q_ray(
-        xr_vector<ISpatial*>& R, u32 _o, u32 _mask_and, const Fvector& _start, const Fvector& _dir, float _range);
+    void q_ray(xr_vector<ISpatial*>& R, u32 _o, u32 _mask_and, const Fvector& _start, const Fvector& _dir,
+               float _range);
     void q_box(xr_vector<ISpatial*>& R, u32 _o, u32 _mask_or, const Fvector& _center, const Fvector& _size);
     void q_sphere(xr_vector<ISpatial*>& R, u32 _o, u32 _mask_or, const Fvector& _center, const float _radius);
     void q_frustum(xr_vector<ISpatial*>& R, u32 _o, u32 _mask_or, const CFrustum& _frustum);

@@ -6,19 +6,19 @@
 #include "SoundRender_Source.h"
 #include "SoundRender_Emitter.h"
 
-XRSOUND_API Flags32 psSoundFlags = {ss_Hardware | ss_EFX | ss_UseFloat32};
+Flags32 psSoundFlags = {ss_Hardware | ss_EFX | ss_UseFloat32};
 
-XRSOUND_API int psSoundTargets = 32;
-XRSOUND_API float psSoundOcclusionScale = 0.5f;
-XRSOUND_API float psSoundTimeFactor = 1.0f;
-XRSOUND_API float psSoundCull = 0.01f;
-XRSOUND_API float psSoundRolloff = 0.75f;
-XRSOUND_API u32 psSoundModel = 0;
-XRSOUND_API float psSoundVEffects = 1.0f;
-XRSOUND_API float psSoundVFactor = 1.0f;
+int psSoundTargets = 32;
+float psSoundOcclusionScale = 0.5f;
+float psSoundTimeFactor = 1.0f;
+float psSoundCull = 0.01f;
+float psSoundRolloff = 0.75f;
+u32 psSoundModel = 0;
+float psSoundVEffects = 1.0f;
+float psSoundVFactor = 1.0f;
 
-XRSOUND_API float psSoundVMusic = 1.f;
-XRSOUND_API int psSoundCacheSizeMB = 32;
+float psSoundVMusic = 1.f;
+int psSoundCacheSizeMB = 32;
 
 CSoundRender_Core* SoundRender = nullptr;
 

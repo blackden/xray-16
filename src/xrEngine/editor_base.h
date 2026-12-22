@@ -7,7 +7,7 @@
 
 namespace xray::editor
 {
-class XR_NOVTABLE ENGINE_API ide_tool
+class XR_NOVTABLE ide_tool
 {
     bool is_opened{};
 
@@ -32,11 +32,7 @@ public:
     virtual size_t estimate_settings_size() const { return 0; }
 };
 
-class ENGINE_API ide final :
-    public pureFrame,
-    public pureAppActivate,
-    public pureAppDeactivate,
-    public IInputReceiver
+class ide final : public pureFrame, public pureAppActivate, public pureAppDeactivate, public IInputReceiver
 {
     friend class ide_tool;
 
@@ -60,7 +56,10 @@ public:
     bool is_shown() const;
 
     [[nodiscard]]
-    auto GetState() const { return m_state; }
+    auto GetState() const
+    {
+        return m_state;
+    }
     void SetState(visible_state state);
     void SwitchToNextState();
     bool IsActiveState() const { return m_state == visible_state::full; }
@@ -113,9 +112,9 @@ private:
     struct ImGuiBackend
     {
         Uint32 mouse_window_id{};
-        int    mouse_last_leave_frame{};
-        bool   mouse_can_report_hovered_viewport{};
-        bool   text_input_enabled{};
+        int mouse_last_leave_frame{};
+        bool mouse_can_report_hovered_viewport{};
+        bool text_input_enabled{};
     };
     ImGuiBackend m_imgui_backend{};
 

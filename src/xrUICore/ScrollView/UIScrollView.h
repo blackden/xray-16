@@ -6,7 +6,7 @@
 class CUIScrollBar;
 class CUIFixedScrollBar;
 
-class XRUICORE_API CUIScrollView : public CUIWindow, public CUIWndCallback
+class CUIScrollView : public CUIWindow, public CUIWndCallback
 {
     typedef CUIWindow inherited;
     friend class CUIXmlInitBase; // for init
@@ -31,7 +31,7 @@ protected:
 
     Flags16 m_flags{};
     shared_str m_scrollbar_profile;
-    Ivector2 m_visible_rgn{ -1, -1 };
+    Ivector2 m_visible_rgn{-1, -1};
 
     virtual void RecalcSize();
     void UpdateScroll();
@@ -79,10 +79,10 @@ public:
     void SetScrollPos(int value);
     void SetScrollBarProfile(LPCSTR profile);
     IC bool NeedShowScrollBar() const; // no comment
-    float GetHorizIndent() const; // left + right indent
-    float GetVertIndent() const; // top + bottom indent
-    void UpdateChildrenLenght(); // set default width for all children
-    float Scroll2ViewV() const; // calculate scale for scroll position
+    float GetHorizIndent() const;      // left + right indent
+    float GetVertIndent() const;       // top + bottom indent
+    void UpdateChildrenLenght();       // set default width for all children
+    float Scroll2ViewV() const;        // calculate scale for scroll position
     CUIScrollBar* ScrollBar() { return m_VScrollBar; }
 
     pcstr GetDebugType() override { return "CUIScrollView"; }
@@ -95,15 +95,15 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CUIWindow);
 };
 
-#define ADD_TEXT_TO_VIEW3(txt, st, view)              \
-    st = xr_new<CUIStatic>("Text");                   \
-    st->SetFont(UI().Font().pFontLetterica16Russian); \
-    st->SetText(txt);                                 \
-    st->SetTextComplexMode(true);                     \
-    st->SetWidth(view->GetDesiredChildWidth());       \
-    st->AdjustHeightToText();                         \
+#define ADD_TEXT_TO_VIEW3(txt, st, view)                                                                               \
+    st = xr_new<CUIStatic>("Text");                                                                                    \
+    st->SetFont(UI().Font().pFontLetterica16Russian);                                                                  \
+    st->SetText(txt);                                                                                                  \
+    st->SetTextComplexMode(true);                                                                                      \
+    st->SetWidth(view->GetDesiredChildWidth());                                                                        \
+    st->AdjustHeightToText();                                                                                          \
     view->AddWindow(st, true)
 
-#define ADD_TEXT_TO_VIEW2(txt, view) \
-    CUIStatic* pSt;                 \
+#define ADD_TEXT_TO_VIEW2(txt, view)                                                                                   \
+    CUIStatic* pSt;                                                                                                    \
     ADD_TEXT_TO_VIEW3(txt, pSt, view)

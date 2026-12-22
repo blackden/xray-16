@@ -13,7 +13,7 @@ enum class ImageDataFormat : u32
     RGBA8 = 2,
 };
 
-class XRCORE_API Image final
+class Image final
 {
 private:
 #pragma pack(push, 1)
@@ -56,8 +56,7 @@ public:
     bool SaveJPEG(IWriter& writer, int quality, bool invert = false);
 
 private:
-    template <typename TWriter>
-    void SaveTGA(TWriter& writer, ImageDataFormat format, bool align);
+    template <typename TWriter> void SaveTGA(TWriter& writer, ImageDataFormat format, bool align);
 };
-}
-}
+} // namespace Media
+} // namespace XRay

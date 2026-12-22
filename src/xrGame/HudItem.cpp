@@ -39,7 +39,7 @@ IFactoryObject* CHudItem::_construct()
 CHudItem::~CHudItem() {}
 void CHudItem::Load(cpcstr section)
 {
-    //загрузить hud, если он нужен
+    // загрузить hud, если он нужен
     hud_sect = pSettings->read_if_exists<pcstr>(section, "hud", nullptr);
 
     if (m_animation_slot != u32(-1)) // if it has default hardcoded slot, then don't crash
@@ -55,7 +55,7 @@ void CHudItem::PlaySound(LPCSTR alias, const Fvector& position)
     m_sounds.PlaySound(alias, position, object().H_Root(), !!GetHUDmode());
 }
 
-//Alundaio: Play at index
+// Alundaio: Play at index
 void CHudItem::PlaySound(pcstr alias, const Fvector& position, u8 index)
 {
     m_sounds.PlaySound(alias, position, object().H_Root(), !!GetHUDmode(), false, index);
@@ -145,28 +145,42 @@ void CHudItem::OnAnimationEnd(u32 state)
 {
     if (const auto actor = smart_cast<CActor*>(object().H_Parent()))
     {
-        actor->callback(GameObject::eActorHudAnimationEnd)(
-            smart_cast<CGameObject*>(this)->lua_game_object(),
-            hud_sect.c_str(), m_current_motion.c_str(), state, animation_slot());
+        actor->callback(GameObject::eActorHudAnimationEnd)(smart_cast<CGameObject*>(this)->lua_game_object(),
+                                                           hud_sect.c_str(), m_current_motion.c_str(), state,
+                                                           animation_slot());
     }
     switch (state)
     {
-    case eBore: { SwitchState(eIdle);
+    case eBore:
+    {
+        SwitchState(eIdle);
     }
     break;
     }
 }
 
-void CHudItem::PlayAnimBore() { PlayHUDMotion("anm_bore", "anim_idle", TRUE, this, GetState()); }
+void CHudItem::PlayAnimBore()
+{
+    PlayHUDMotion("anm_bore", "anim_idle", TRUE, this, GetState());
+}
 bool CHudItem::ActivateItem()
 {
     OnActiveItem();
     return true;
 }
 
-void CHudItem::DeactivateItem() { OnHiddenItem(); }
-void CHudItem::OnMoveToRuck(const SInvItemPlace& prev) { SwitchState(eHidden); }
-void CHudItem::SendDeactivateItem() { SendHiddenItem(); }
+void CHudItem::DeactivateItem()
+{
+    OnHiddenItem();
+}
+void CHudItem::OnMoveToRuck(const SInvItemPlace& prev)
+{
+    SwitchState(eHidden);
+}
+void CHudItem::SendDeactivateItem()
+{
+    SendHiddenItem();
+}
 void CHudItem::SendHiddenItem()
 {
     if (!object().getDestroy())
@@ -223,7 +237,10 @@ void CHudItem::UpdateCL()
 }
 
 void CHudItem::OnH_A_Chield() {}
-void CHudItem::OnH_B_Chield() { StopCurrentAnimWithoutCallback(); }
+void CHudItem::OnH_B_Chield()
+{
+    StopCurrentAnimWithoutCallback();
+}
 void CHudItem::OnH_B_Independent(bool just_before_destroy)
 {
     m_sounds.StopAllSounds();
@@ -251,7 +268,10 @@ void CHudItem::OnH_A_Independent()
     StopCurrentAnimWithoutCallback();
 }
 
-void CHudItem::on_b_hud_detach() { m_sounds.StopAllSounds(); }
+void CHudItem::on_b_hud_detach()
+{
+    m_sounds.StopAllSounds();
+}
 void CHudItem::on_a_hud_attach()
 {
     if (m_current_motion_def)
@@ -378,7 +398,7 @@ bool CHudItem::TryPlayAnimIdle()
     return false;
 }
 
-//AVO: check if animation exists
+// AVO: check if animation exists
 bool CHudItem::isHUDAnimationExist(pcstr anim_name, bool silent) const
 {
     if (const auto* data = HudItemData()) // First person
@@ -414,8 +434,14 @@ pcstr CHudItem::WhichHUDAnimationExist(pcstr anim_name, pcstr anim_name2, bool s
     return nullptr;
 }
 
-void CHudItem::PlayAnimIdleMovingCrouch() { PlayHUDMotion("anm_idle_moving_crouch", "anim_idle", true, nullptr, GetState()); }
-void CHudItem::PlayAnimIdleMoving() { PlayHUDMotion("anm_idle_moving", "anim_idle", true, nullptr, GetState()); }
+void CHudItem::PlayAnimIdleMovingCrouch()
+{
+    PlayHUDMotion("anm_idle_moving_crouch", "anim_idle", true, nullptr, GetState());
+}
+void CHudItem::PlayAnimIdleMoving()
+{
+    PlayHUDMotion("anm_idle_moving", "anim_idle", true, nullptr, GetState());
+}
 
 void CHudItem::PlayAnimIdleSprint()
 {
@@ -437,7 +463,7 @@ void CHudItem::OnMovementChanged(ACTOR_DEFS::EMoveCommand cmd)
     }
 }
 
-extern ENGINE_API float psHUD_FOV;
+extern float psHUD_FOV;
 void CHudItem::TransformPosFromWorldToHud(Fvector& worldPos)
 {
     CActor* actor = smart_cast<CActor*>(object().H_Parent());
@@ -453,7 +479,7 @@ void CHudItem::TransformPosFromWorldToHud(Fvector& worldPos)
 
     Fmatrix hud_project;
     hud_project.build_projection(deg2rad(psHUD_FOV * Device.fFOV), Device.fASPECT, HUD_VIEWPORT_NEAR,
-        g_pGamePersistent->Environment().CurrentEnv.far_plane);
+                                 g_pGamePersistent->Environment().CurrentEnv.far_plane);
 
     mView.transform_tiny(worldPos);
     hud_project.transform_tiny(worldPos);
@@ -477,7 +503,7 @@ void CHudItem::TransformDirFromWorldToHud(Fvector& worldDir)
 
     Fmatrix hud_project;
     hud_project.build_projection(deg2rad(psHUD_FOV * Device.fFOV), Device.fASPECT, HUD_VIEWPORT_NEAR,
-        g_pGamePersistent->Environment().CurrentEnv.far_plane);
+                                 g_pGamePersistent->Environment().CurrentEnv.far_plane);
 
     mView.transform_dir(worldDir);
     hud_project.transform_dir(worldDir);

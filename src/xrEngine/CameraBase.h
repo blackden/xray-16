@@ -13,7 +13,7 @@ class IGameObject;
 // XXX: refactor:
 // 1. tag and style are used for the same purpose,
 // 2. Convert remaining bools to flags
-class ENGINE_API CCameraBase
+class CCameraBase
 {
 protected:
     IGameObject* parent;
@@ -21,28 +21,28 @@ protected:
 public:
     enum : u8
     {
-        flRelativeLink   = 1 << 0,
-        flPositionRigid  = 1 << 1,
+        flRelativeLink = 1 << 0,
+        flPositionRigid = 1 << 1,
         flDirectionRigid = 1 << 2,
     };
     Flags8 m_Flags;
 
     u8 tag{};
-    bool bClampYaw   : 1 {};
+    bool bClampYaw : 1 {};
     bool bClampPitch : 1 {};
-    bool bClampRoll  : 1 {};
+    bool bClampRoll : 1 {};
 
     float yaw{}, pitch{}, roll{};
 
     Fvector2 lim_yaw{}, lim_pitch{}, lim_roll{};
     Fvector rot_speed{};
 
-    Fvector vPosition { 0, 0, 0 };
-    Fvector vDirection{ 0, 0, 1 };
-    Fvector vNormal   { 0, 1, 0 };
+    Fvector vPosition{0, 0, 0};
+    Fvector vDirection{0, 0, 1};
+    Fvector vNormal{0, 1, 0};
 
-    float f_fov   { 90.0f };
-    float f_aspect{ 1.0f };
+    float f_fov{90.0f};
+    float f_aspect{1.0f};
 
     Fvector Position() const { return vPosition; }
     Fvector Direction() const { return vDirection; }
@@ -52,11 +52,7 @@ public:
     float Aspect() const { return f_aspect; }
 
 public:
-    CCameraBase(IGameObject* p, u8 flags)
-        : parent(p), m_Flags{ flags }
-    {
-        VERIFY(p);
-    }
+    CCameraBase(IGameObject* p, u8 flags) : parent(p), m_Flags{flags} { VERIFY(p); }
 
     virtual ~CCameraBase() = 0;
 
@@ -127,8 +123,7 @@ public: //--#SM+#--
 
 inline CCameraBase::~CCameraBase() = default;
 
-template <typename T>
-IC void viewport_size(float _viewport_near, const T& cam_info, float& h_w, float& h_h)
+template <typename T> IC void viewport_size(float _viewport_near, const T& cam_info, float& h_w, float& h_h)
 {
     h_h = _viewport_near * tan(deg2rad(cam_info.Fov()) / 2.f);
     VERIFY2(_valid(h_h), make_string("invalide viewporrt params fov: %f ", cam_info.Fov()));

@@ -141,7 +141,6 @@ target_link_libraries(xrUICore
 
 target_compile_definitions(xrUICore
     PRIVATE
-    XRUICORE_EXPORTS
     PURE_DYNAMIC_CAST
 )
 
@@ -153,9 +152,3 @@ target_precompile_headers(xrUICore
     PRIVATE
     pch.hpp
 )
-
-if (BUILD_SHARED_LIBS)
-    install(TARGETS xrUICore LIBRARY
-        DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-    )
-endif()

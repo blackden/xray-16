@@ -2,7 +2,7 @@
 
 struct CUIDebugState;
 
-class XR_NOVTABLE XRUICORE_API CUIDebuggable
+class XR_NOVTABLE CUIDebuggable
 {
 public:
     virtual ~CUIDebuggable();
@@ -17,7 +17,10 @@ public:
     virtual void FillDebugInfo() = 0;
 };
 
-inline pcstr CUIDebuggable::GetDebugType() { return "CUIDebuggable"; }
+inline pcstr CUIDebuggable::GetDebugType()
+{
+    return "CUIDebuggable";
+}
 
 struct CUIDebuggerSettings
 {
@@ -66,7 +69,7 @@ struct CUIDebugState
     }
 };
 
-class XRUICORE_API CUIDebugger final : public xray::editor::ide_tool, public CUIResetNotifier
+class CUIDebugger final : public xray::editor::ide_tool, public CUIResetNotifier
 {
     xr_vector<CUIDebuggable*> m_root_windows;
     CUIDebugState m_state;
@@ -80,11 +83,17 @@ public:
     void on_tool_frame() override;
 
     [[nodiscard]]
-    CUIDebuggable* GetSelected() const { return m_state.selected; }
+    CUIDebuggable* GetSelected() const
+    {
+        return m_state.selected;
+    }
     void SetSelected(CUIDebuggable* debuggable);
 
     [[nodiscard]]
-    bool ShouldDrawRects() const { return m_state.settings.drawWndRects; }
+    bool ShouldDrawRects() const
+    {
+        return m_state.settings.drawWndRects;
+    }
 
     void OnUIReset() override;
 

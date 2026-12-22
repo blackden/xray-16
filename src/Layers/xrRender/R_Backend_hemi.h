@@ -4,13 +4,13 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-class ECORE_API R_hemi
+class R_hemi
 {
 public:
     R_constant* c_pos_faces;
     R_constant* c_neg_faces;
     R_constant* c_material;
-    R_constant* c_camo_data; //--#SM+#--
+    R_constant* c_camo_data;   //--#SM+#--
     R_constant* c_custom_data; //--#SM+#--
     R_constant* c_entity_data; //--#SM+#--
 

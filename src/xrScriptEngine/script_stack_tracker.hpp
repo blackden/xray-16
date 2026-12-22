@@ -12,7 +12,7 @@
 
 class CScriptEngine;
 
-class XRSCRIPTENGINE_API CScriptStackTracker
+class CScriptStackTracker
 {
 protected:
     static constexpr size_t max_stack_size = 256;

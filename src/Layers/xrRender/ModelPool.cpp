@@ -28,7 +28,7 @@
 #include "IGame_Persistent.h"
 #endif
 
-extern bool ENGINE_API g_bRendering;
+extern bool g_bRendering;
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -42,22 +42,44 @@ dxRender_Visual* CModelPool::Instance_Create(u32 type)
     case MT_NORMAL: // our base visual
         V = xr_new<Fvisual>();
         break;
-    case MT_HIERRARHY: V = xr_new<FHierrarhyVisual>(); break;
+    case MT_HIERRARHY:
+        V = xr_new<FHierrarhyVisual>();
+        break;
     case MT_PROGRESSIVE: // dynamic-resolution visual
         V = xr_new<FProgressive>();
         break;
-    case MT_SKELETON_ANIM: V = xr_new<CKinematicsAnimated>(); break;
-    case MT_SKELETON_RIGID: V = xr_new<CKinematics>(); break;
-    case MT_SKELETON_GEOMDEF_PM: V = xr_new<CSkeletonX_PM>(); break;
-    case MT_SKELETON_GEOMDEF_ST: V = xr_new<CSkeletonX_ST>(); break;
-    case MT_PARTICLE_EFFECT: V = xr_new<PS::CParticleEffect>(); break;
-    case MT_PARTICLE_GROUP: V = xr_new<PS::CParticleGroup>(); break;
+    case MT_SKELETON_ANIM:
+        V = xr_new<CKinematicsAnimated>();
+        break;
+    case MT_SKELETON_RIGID:
+        V = xr_new<CKinematics>();
+        break;
+    case MT_SKELETON_GEOMDEF_PM:
+        V = xr_new<CSkeletonX_PM>();
+        break;
+    case MT_SKELETON_GEOMDEF_ST:
+        V = xr_new<CSkeletonX_ST>();
+        break;
+    case MT_PARTICLE_EFFECT:
+        V = xr_new<PS::CParticleEffect>();
+        break;
+    case MT_PARTICLE_GROUP:
+        V = xr_new<PS::CParticleGroup>();
+        break;
 #ifndef _EDITOR
-    case MT_LOD: V = xr_new<FLOD>(); break;
-    case MT_TREE_ST: V = xr_new<FTreeVisual_ST>(); break;
-    case MT_TREE_PM: V = xr_new<FTreeVisual_PM>(); break;
+    case MT_LOD:
+        V = xr_new<FLOD>();
+        break;
+    case MT_TREE_ST:
+        V = xr_new<FTreeVisual_ST>();
+        break;
+    case MT_TREE_PM:
+        V = xr_new<FTreeVisual_PM>();
+        break;
 #endif
-    default: FATAL("Unknown visual type"); break;
+    default:
+        FATAL("Unknown visual type");
+        break;
     }
     R_ASSERT(V);
     V->Type = type;
@@ -141,7 +163,7 @@ dxRender_Visual* CModelPool::Instance_Load(const char* N, BOOL allow_register)
             {
                 bd.game_mtl_idx = GMLib.GetMaterialIdx(bd.game_mtl_name.c_str());
                 R_ASSERT2(GMLib.GetMaterialByIdx(bd.game_mtl_idx)->Flags.is(SGameMtl::flDynamic),
-                    "Required dynamic game material");
+                          "Required dynamic game material");
             }
             else
             {
@@ -525,15 +547,15 @@ IC bool _IsValidShader(dxRender_Visual* visual, u32 priority, bool strictB2F)
 {
     if (visual->shader)
         return (priority == visual->shader->E[0]->flags.iPriority) &&
-            (strictB2F == visual->shader->E[0]->flags.bStrictB2F);
+               (strictB2F == visual->shader->E[0]->flags.bStrictB2F);
     return false;
 }
 
-void CModelPool::Render(
-    dxRender_Visual* m_pVisual, const Fmatrix& mTransform, int priority, bool strictB2F, float m_fLOD)
+void CModelPool::Render(dxRender_Visual* m_pVisual, const Fmatrix& mTransform, int priority, bool strictB2F,
+                        float m_fLOD)
 {
     // render visual
-    xr_vector<dxRender_Visual *>::iterator I, E;
+    xr_vector<dxRender_Visual*>::iterator I, E;
     switch (m_pVisual->Type)
     {
     case MT_SKELETON_ANIM:
@@ -641,6 +663,9 @@ void CModelPool::RenderSingle(dxRender_Visual* m_pVisual, const Fmatrix& mTransf
         Render(m_pVisual, mTransform, p, true, m_fLOD);
     }
 }
-void CModelPool::OnDeviceDestroy() { Destroy(); }
+void CModelPool::OnDeviceDestroy()
+{
+    Destroy();
+}
 #endif
 } // namespace xray::render::RENDER_NAMESPACE

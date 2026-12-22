@@ -16,22 +16,22 @@ CHUDCrosshair::CHUDCrosshair()
 CHUDCrosshair::~CHUDCrosshair() {}
 void CHUDCrosshair::Load()
 {
-    //все размеры в процентах от длины экрана
-    //длина крестика
+    // все размеры в процентах от длины экрана
+    // длина крестика
     cross_length_perc = pSettings->r_float(HUD_CURSOR_SECTION, "cross_length");
     min_radius_perc = pSettings->r_float(HUD_CURSOR_SECTION, "min_radius");
     max_radius_perc = pSettings->r_float(HUD_CURSOR_SECTION, "max_radius");
     cross_color = pSettings->r_fcolor(HUD_CURSOR_SECTION, "cross_color").get();
 }
 
-//выставляет radius от min_radius до max_radius
+// выставляет radius от min_radius до max_radius
 void CHUDCrosshair::SetDispersion(float disp)
 {
     Fvector4 r;
     Fvector R = {VIEWPORT_NEAR * _sin(disp), 0.f, VIEWPORT_NEAR};
     Device.mProject.transform(r, R);
 
-    Fvector2 scr_size{ float(Device.dwWidth), float(Device.dwHeight) };
+    Fvector2 scr_size{float(Device.dwWidth), float(Device.dwHeight)};
     float radius_pixels = _abs(r.x) * scr_size.x / 2.0f;
     target_radius = radius_pixels;
 }
@@ -43,7 +43,7 @@ void CHUDCrosshair::SetFirstBulletDispertion(float fbdisp)
     Fvector R = {VIEWPORT_NEAR * _sin(fbdisp), 0.f, VIEWPORT_NEAR};
     Device.mProject.transform(r, R);
 
-    Fvector2 scr_size{ float(Device.dwWidth), float(Device.dwHeight) };
+    Fvector2 scr_size{float(Device.dwWidth), float(Device.dwHeight)};
     fb_radius = _abs(r.x) * scr_size.x / 2.0f;
 }
 
@@ -53,8 +53,8 @@ void CHUDCrosshair::OnRenderFirstBulletDispertion()
 {
     VERIFY(g_bRendering);
 
-    Fvector2 scr_size{ float(Device.dwWidth), float(Device.dwHeight) };
-    Fvector2 center{ scr_size.x / 2.0f, scr_size.y / 2.0f };
+    Fvector2 scr_size{float(Device.dwWidth), float(Device.dwHeight)};
+    Fvector2 center{scr_size.x / 2.0f, scr_size.y / 2.0f};
 
     GEnv.UIRender->StartPrimitive(10, IUIRender::ptLineList, UI().m_currentPointType);
 
@@ -95,13 +95,13 @@ void CHUDCrosshair::OnRenderFirstBulletDispertion()
 }
 #endif
 
-extern ENGINE_API bool g_bRendering;
+extern bool g_bRendering;
 void CHUDCrosshair::OnRender()
 {
     VERIFY(g_bRendering);
 
-    Fvector2 scr_size{ float(Device.dwWidth), float(Device.dwHeight) };
-    Fvector2 center{ scr_size.x / 2.0f, scr_size.y / 2.0f };
+    Fvector2 scr_size{float(Device.dwWidth), float(Device.dwHeight)};
+    Fvector2 center{scr_size.x / 2.0f, scr_size.y / 2.0f};
 
     GEnv.UIRender->StartPrimitive(10, IUIRender::ptLineList, UI().m_currentPointType);
 

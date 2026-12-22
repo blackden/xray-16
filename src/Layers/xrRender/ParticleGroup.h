@@ -8,7 +8,7 @@ namespace PS
 {
 class CParticleEffect;
 
-class ECORE_API CPGDef
+class CPGDef
 {
 public:
     shared_str m_Name;
@@ -72,7 +72,7 @@ public:
 #endif
 };
 
-class ECORE_API CParticleGroup : public dxParticleCustom
+class CParticleGroup : public dxParticleCustom
 {
     const CPGDef* m_Def{};
     float m_CurrentTime{};
@@ -160,7 +160,7 @@ public:
 
     virtual u32 ParticlesCount();
 };
-}
+} // namespace PS
 //----------------------------------------------------
 #define PGD_VERSION 0x0003
 #define PGD_CHUNK_VERSION 0x0001

@@ -9,7 +9,7 @@ struct SPath
     string_path path;
 };
 
-class XRSCRIPTENGINE_API CScriptCallStack
+class CScriptCallStack
 {
 public:
     CScriptDebugger* m_debugger;

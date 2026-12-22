@@ -3,18 +3,20 @@
 #include <string>
 
 // fwd. decl.
-template <class T> struct _vector3; typedef _vector3<float> Fvector;
+template <class T> struct _vector3;
+typedef _vector3<float> Fvector;
 struct Fmatrix;
-struct Fbox3; using Fbox = Fbox3;
+struct Fbox3;
+using Fbox = Fbox3;
 
-XRCORE_API std::string get_string(bool v);
-XRCORE_API std::string get_string(const Fvector& v);
-XRCORE_API std::string get_string(const Fmatrix& dop);
-XRCORE_API std::string get_string(const Fbox& box);
+std::string get_string(bool v);
+std::string get_string(const Fvector& v);
+std::string get_string(const Fmatrix& dop);
+std::string get_string(const Fbox& box);
 
-XRCORE_API std::string dump_string(const char* name, const Fvector& v);
-XRCORE_API std::string dump_string(const char* name, const Fmatrix& form);
-XRCORE_API void dump(const char* name, const Fmatrix& form);
-XRCORE_API void dump(const char* name, const Fvector& v);
+std::string dump_string(const char* name, const Fvector& v);
+std::string dump_string(const char* name, const Fmatrix& form);
+void dump(const char* name, const Fmatrix& form);
+void dump(const char* name, const Fvector& v);
 
 #endif

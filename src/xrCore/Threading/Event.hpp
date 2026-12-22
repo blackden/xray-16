@@ -3,10 +3,10 @@
 #include "xrCore/xr_types.h"
 
 #if defined(XR_PLATFORM_POSIX)
-#   include <pthread.h>
+#include <pthread.h>
 #endif
 
-class XRCORE_API Event
+class Event
 {
     void* handle;
 #if defined(XR_PLATFORM_POSIX)

@@ -11,32 +11,23 @@
 #include "xrCore/xrCore.h"
 #include "xrScriptEngine/ScriptExporter.hpp"
 
-template <typename _condition_type, typename _value_type>
-class COperatorConditionAbstract;
+template <typename _condition_type, typename _value_type> class COperatorConditionAbstract;
 
-template <typename _world_property>
-class CConditionState;
+template <typename _world_property> class CConditionState;
 
-template <typename _world_property, typename _edge_value_type>
-class COperatorAbstract;
+template <typename _world_property, typename _edge_value_type> class COperatorAbstract;
 
-template <typename _dist_type, typename _index_type, typename _iteration_type>
-struct SBaseParameters;
+template <typename _dist_type, typename _index_type, typename _iteration_type> struct SBaseParameters;
 
-template <typename _dist_type, typename _index_type, typename _iteration_type>
-struct SFlooder;
+template <typename _dist_type, typename _index_type, typename _iteration_type> struct SFlooder;
 
-template <typename _dist_type, typename _index_type, typename _iteration_type>
-struct SStraightLineParams;
+template <typename _dist_type, typename _index_type, typename _iteration_type> struct SStraightLineParams;
 
-template <typename _dist_type, typename _index_type, typename _iteration_type>
-struct SNearestVertex;
+template <typename _dist_type, typename _index_type, typename _iteration_type> struct SNearestVertex;
 
-template <typename _dist_type, typename _index_type, typename _iteration_type>
-struct SGameLevel;
+template <typename _dist_type, typename _index_type, typename _iteration_type> struct SGameLevel;
 
-template <typename _dist_type, typename _index_type, typename _iteration_type>
-struct SGameVertex;
+template <typename _dist_type, typename _index_type, typename _iteration_type> struct SGameVertex;
 
 namespace GraphEngineSpace
 {
@@ -86,12 +77,12 @@ using CGameLevelParams = SGameLevel<_dist_type, _index_type, _iteration_type>;
 
 using CGameVertexParams = SGameVertex<_dist_type, _index_type, _iteration_type>;
 
-class XRAICORE_API CScriptWorldProperty
+class CScriptWorldProperty
 {
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
-class XRAICORE_API CScriptWorldState
+class CScriptWorldState
 {
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };

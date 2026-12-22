@@ -2,7 +2,7 @@
 
 #include "xrUICore/SpinBox/UICustomSpin.h"
 
-class XRUICORE_API CUISpinNum final : public CUICustomSpin
+class CUISpinNum final : public CUICustomSpin
 {
 public:
     CUISpinNum() = default;
@@ -10,10 +10,10 @@ public:
     virtual void InitSpin(Fvector2 pos, Fvector2 size);
 
     // CUIOptionsItem
-    virtual void SetCurrentOptValue(); // opt->current
-    virtual void SaveBackUpOptValue(); // current->backup
-    virtual void SaveOptValue(); // current->opt
-    virtual void UndoOptValue(); // backup->current
+    virtual void SetCurrentOptValue();      // opt->current
+    virtual void SaveBackUpOptValue();      // current->backup
+    virtual void SaveOptValue();            // current->opt
+    virtual void UndoOptValue();            // backup->current
     virtual bool IsChangedOptValue() const; // backup!=current
 
     virtual void OnBtnUpClick();
@@ -33,13 +33,13 @@ protected:
     virtual void DecVal();
 
     int m_iMin{};
-    int m_iMax{ 100 };
-    int m_iStep{ 1 };
+    int m_iMax{100};
+    int m_iStep{1};
     int m_iVal{};
     int m_opt_backup_value{};
 };
 
-class XRUICORE_API CUISpinFlt final : public CUICustomSpin
+class CUISpinFlt final : public CUICustomSpin
 {
 public:
     CUISpinFlt() = default;
@@ -47,10 +47,10 @@ public:
     virtual void InitSpin(Fvector2 pos, Fvector2 size);
 
     // CUIOptionsItem
-    virtual void SetCurrentOptValue(); // opt->current
-    virtual void SaveBackUpOptValue(); // current->backup
-    virtual void SaveOptValue(); // current->opt
-    virtual void UndoOptValue(); // backup->current
+    virtual void SetCurrentOptValue();      // opt->current
+    virtual void SaveBackUpOptValue();      // current->backup
+    virtual void SaveOptValue();            // current->opt
+    virtual void UndoOptValue();            // backup->current
     virtual bool IsChangedOptValue() const; // backup!=current
 
     virtual void OnBtnUpClick();
@@ -69,8 +69,8 @@ protected:
     virtual void DecVal();
 
     float m_fMin{};
-    float m_fMax{ 100.0f };
-    float m_fStep{ 0.1f };
+    float m_fMax{100.0f};
+    float m_fStep{0.1f};
     float m_fVal{};
     float m_opt_backup_value{};
 };

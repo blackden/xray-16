@@ -5,7 +5,7 @@ struct xr_token;
 namespace xray::render::RENDER_NAMESPACE
 {
 #pragma pack(push, 1)
-struct ECORE_API STextureParams
+struct STextureParams
 {
     enum ETType
     {
@@ -157,8 +157,10 @@ struct ECORE_API STextureParams
         case tfDXT5:
         case tf4444:
         case tf1555:
-        case tfRGBA: return TRUE;
-        default: return FALSE;
+        case tfRGBA:
+            return TRUE;
+        default:
+            return FALSE;
         }
     }
     void Load(IReader& F);

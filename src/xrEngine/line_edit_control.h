@@ -46,7 +46,7 @@ enum init_mode : u32
     im_count
 }; // init_mode
 
-class ENGINE_API line_edit_control
+class line_edit_control
 {
     using Base = text_editor::base;
     using Callback = fastdelegate::FastDelegate0<void>;
@@ -64,7 +64,7 @@ public:
     void on_key_press(int dik);
     void on_key_hold(int dik);
     void on_key_release(int dik);
-    void on_text_input(const char *text);
+    void on_text_input(const char* text);
 
     void on_frame();
 

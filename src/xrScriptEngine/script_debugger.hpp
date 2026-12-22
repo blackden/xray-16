@@ -13,7 +13,7 @@ class CMailSlotMsg;
 #define DMOD_STEP_OVER 2
 #define DMOD_STEP_OUT 3
 #define DMOD_RUN_TO_CURSOR 4
-//#define DMOD_SHOW_STACK_LEVEL 5
+// #define DMOD_SHOW_STACK_LEVEL 5
 #define DMOD_BREAK 10
 #define DMOD_STOP 11
 
@@ -32,7 +32,7 @@ struct SBreakPoint
     }
 };
 
-class XRSCRIPTENGINE_API CScriptDebugger
+class CScriptDebugger
 {
 public:
     void Connect(LPCSTR mslot_name);
@@ -88,9 +88,9 @@ protected:
     CScriptCallStack* m_callStack;
     // static CScriptDebugger *m_pDebugger;
     int m_nMode;
-    int m_nLevel; // for step into/over/out
+    int m_nLevel;              // for step into/over/out
     string_path m_strPathName; // for run_to_line_number
-    int m_nLine; // for run_to_line_number
+    int m_nLine;               // for run_to_line_number
     HANDLE m_mailSlot;
     BOOL m_bIdePresent;
     xr_vector<SBreakPoint> m_breakPoints;

@@ -24,33 +24,34 @@ typedef ObjectMap::iterator ObjectPairIt;
 #else
 const int dm_max_decompress = 7;
 #endif
-//const int dm_size = 24;
+// const int dm_size = 24;
 const int dm_cache1_count = 4;
-//const int dm_cache1_line = dm_size * 2 / dm_cache1_count; //! dm_size*2 must be div dm_cache1_count
+// const int dm_cache1_line = dm_size * 2 / dm_cache1_count; //! dm_size*2 must be div dm_cache1_count
 const int dm_max_objects = 64;
 const int dm_obj_in_slot = 4;
-//const int dm_cache_line = dm_size + 1 + dm_size;
-//const int dm_cache_size = dm_cache_line * dm_cache_line;
-//const float dm_fade = float(2 * dm_size) - .5f;
+// const int dm_cache_line = dm_size + 1 + dm_size;
+// const int dm_cache_size = dm_cache_line * dm_cache_line;
+// const float dm_fade = float(2 * dm_size) - .5f;
 const float dm_slot_size = DETAIL_SLOT_SIZE;
 
-//AVO: detail radius
-//const u32 dm_max_cache_size = 62001; // assuming max dm_size = 124
+// AVO: detail radius
+// const u32 dm_max_cache_size = 62001; // assuming max dm_size = 124
 constexpr auto dm_max_cache_size = 62001 * 2; // assuming max dm_size = 248
 extern u32 dm_size;
 extern u32 dm_cache1_line;
 extern u32 dm_cache_line;
 extern u32 dm_cache_size;
 extern float dm_fade;
-extern u32 dm_current_size;// = iFloor((float)ps_r__detail_radius/4)*2; //!
-extern u32 dm_current_cache1_line;// = dm_current_size*2/dm_cache1_count; //! dm_current_size*2 must be div dm_cache1_count
-extern u32 dm_current_cache_line;// = dm_current_size+1+dm_current_size;
-extern u32 dm_current_cache_size;// = dm_current_cache_line*dm_current_cache_line;
-extern float dm_current_fade;// = float(2*dm_current_size)-.5f;
+extern u32 dm_current_size; // = iFloor((float)ps_r__detail_radius/4)*2; //!
+extern u32
+    dm_current_cache1_line; // = dm_current_size*2/dm_cache1_count; //! dm_current_size*2 must be div dm_cache1_count
+extern u32 dm_current_cache_line; // = dm_current_size+1+dm_current_size;
+extern u32 dm_current_cache_size; // = dm_current_cache_line*dm_current_cache_line;
+extern float dm_current_fade;     // = float(2*dm_current_size)-.5f;
 extern float ps_current_detail_density;
 extern float ps_current_detail_height;
 
-class ECORE_API CDetailManager
+class CDetailManager
 {
 public:
     struct SlotItem
@@ -74,23 +75,20 @@ public:
         SlotItemVec* items;
         const Fsphere* sphere;
 
-        bool intersects(const Fsphere* bounds) const
-        {
-            return !bounds || sphere->intersect(*bounds);
-        }
+        bool intersects(const Fsphere* bounds) const { return !bounds || sphere->intersect(*bounds); }
     };
 
     struct SlotPart
-    { //
-        u32 id; // ID модельки
-        SlotItemVec items; // список кустиков
+    {                           //
+        u32 id;                 // ID модельки
+        SlotItemVec items;      // список кустиков
         SlotItemVec r_items[3]; // список кустиков for render
     };
 
     enum SlotType : u32
     {
         stReady = 0, // Ready to use
-        stPending, // Pending for decompression
+        stPending,   // Pending for decompression
     };
 
     struct Slot
@@ -101,8 +99,8 @@ public:
             u32 type : 1;
             u32 frame : 30;
         };
-        int sx, sz; // координаты слота X x Y
-        vis_data vis; //
+        int sx, sz;                 // координаты слота X x Y
+        vis_data vis;               //
         SlotPart G[dm_obj_in_slot]; //
 
         Slot()
@@ -162,11 +160,11 @@ public:
 #ifndef _EDITOR
     xrXRC xrc;
 #endif
-    //AVO: detail draw radius
+    // AVO: detail draw radius
     CacheSlot1** cache_level1;
-    Slot*** cache; // grid-cache itself
+    Slot*** cache;                                // grid-cache itself
     svector<Slot*, dm_max_cache_size> cache_task; // non-unpacked slots
-    Slot* cache_pool; // just memory for slots
+    Slot* cache_pool;                             // just memory for slots
 
     int cache_cx;
     int cache_cz;
@@ -209,8 +207,8 @@ public:
     void hw_Load_Shaders();
     void hw_Unload();
     void hw_Render(CBackend& cmd_list, const Fsphere* bounds);
-    void hw_Render_dump(CBackend& cmd_list, const Fvector4& consts, const Fvector4& wave, const Fvector4& wind, u32 var_id, u32 lod_id,
-        const Fsphere* bounds);
+    void hw_Render_dump(CBackend& cmd_list, const Fvector4& consts, const Fvector4& wave, const Fvector4& wind,
+                        u32 var_id, u32 lod_id, const Fsphere* bounds);
 
     // get unpacked slot
     DetailSlot& QueryDB(int sx, int sz);

@@ -11,7 +11,7 @@ using LIST_ITEM_LIST_it = LIST_ITEM_LIST::iterator;
 class CUIScrollBar;
 class CUIFrameLineWnd;
 
-class XRUICORE_API CUIListWnd final : public CUIWindow
+class CUIListWnd final : public CUIWindow
 {
 private:
     typedef CUIWindow inherited;
@@ -37,15 +37,14 @@ public:
 
     // Добавление элементов в листбокс
     template <class Element>
-    bool AddItem(const char* str, const float shift = 0.0f, void* pData = NULL,
-                 int value = 0, int insertBeforeIdx = -1);
+    bool AddItem(const char* str, const float shift = 0.0f, void* pData = NULL, int value = 0,
+                 int insertBeforeIdx = -1);
 
-    template <class Element>
-    bool AddItem(Element* pItem, int insertBeforeIdx = -1);
+    template <class Element> bool AddItem(Element* pItem, int insertBeforeIdx = -1);
 
     void RemoveItem(int index);
     void RemoveAll();
-    //находит первый элемент с заданной pData, иначе -1
+    // находит первый элемент с заданной pData, иначе -1
     int FindItem(void* pData);
     int FindItemWithValue(int iValue);
     CUIListItem* GetItem(int index);
@@ -62,10 +61,9 @@ public:
     void SetAlwaysShowScroll(bool flag = true) { m_bAlwaysShowScroll = flag; }
     void EnableAlwaysShowScroll(bool flag) { m_bAlwaysShowScroll_enable = flag; }
 
-
     int GetItemsCount() { return m_ItemList.size(); }
 
-    //подготовить все элементы заново
+    // подготовить все элементы заново
     void Reset();
 
     void EnableScrollBar(bool enable);
@@ -84,7 +82,7 @@ public:
     void SetTextColor(u32 color) { m_dwFontColor = color; }
     u32 GetTextColor() { return m_dwFontColor; }
 
-    //делает активными (как кнопки) элементы списка
+    // делает активными (как кнопки) элементы списка
     void ActivateList(bool activity);
     bool IsListActive() { return m_bListActivity; }
 
@@ -110,24 +108,24 @@ protected:
 
     CUIScrollBar* m_ScrollBar;
 
-    //обновления елементов списка, вызвается
-    //если произошли изменения
+    // обновления елементов списка, вызвается
+    // если произошли изменения
     void UpdateList();
 
-    //список элементов листа
+    // список элементов листа
     LIST_ITEM_LIST m_ItemList;
 
-    //размеры элемента списка
+    // размеры элемента списка
     float m_iItemHeight;
     float m_iItemWidth;
 
-    //количество рядов для элементов
+    // количество рядов для элементов
     int m_iRowNum;
 
-    //индекс первого показанного элемента
+    // индекс первого показанного элемента
     int m_iFirstShownIndex;
 
-    //элемент над которым курсор в данный момент или -1, если такого нет
+    // элемент над которым курсор в данный момент или -1, если такого нет
     int m_iFocusedItem;
     int m_iFocusedItemGroupID;
     int m_iSelectedItem;
@@ -140,14 +138,14 @@ protected:
     // Если хотим принудительно выставлять фокус, то поднять этот флаг
     bool m_bForceFocusedItem;
 
-    //подсветка активного элемента
+    // подсветка активного элемента
     CUIFrameLineWnd* m_ActiveBackgroundFrame;
 
-    //текущий цвет текста
+    // текущий цвет текста
     u32 m_dwFontColor;
     bool m_bListActivity;
 
-    //переворот списка по вертикали
+    // переворот списка по вертикали
     bool m_bVertFlip;
 
     // Признак того, что мышь подвинули
