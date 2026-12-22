@@ -567,6 +567,7 @@ fn run_verify(cwd: &Path, root: &Path, host: &str, label: &str, args: &Air15Veri
     r.set("golden_dir", plan.golden_dir.as_str());
     r.set("out_dir", out_dir.display().to_string());
     r.set("requested_scenes", plan.scenes.clone());
+    r.set("timeout_s", plan.timeout);
     r.set("thresholds", plan.thresholds.to_json());
     let log = match LogSession::create(root, &label.replace(' ', "-")) {
         Ok(l) => l,

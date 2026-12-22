@@ -298,6 +298,14 @@ fn verify_rejects_bad_scene_dir_and_thresholds_before_ssh() {
         &["mac", "verify", "--timeout", "5", "--json"],
         &["mac", "verify", "--min-ssim", "2", "--json"],
         &["mac", "--host", "-oProxyCommand=x", "verify", "--json"],
+        &[
+            "mac",
+            "verify",
+            "--golden-dir",
+            "$HOME/Games/CoP-cs",
+            "--json",
+        ],
+        &["mac", "verify", "--game-dir", "/Volumes/x-nogame", "--json"],
     ] {
         let out = xr_dev(&dir, args);
         assert_eq!(out.status.code(), Some(2), "{args:?}");
@@ -396,6 +404,7 @@ fn verify_copies_results_and_maps_exit_codes() {
     assert_eq!(v["command"], "air13 verify");
     assert_eq!(v["host"], "air13");
     assert_eq!(v["mode"], "verify");
+    assert_eq!(v["timeout_s"], 300, "default per-scene timeout");
     assert_eq!(v["golden_dir"], "$HOME/Games/STALKER-CoP-golden");
     assert_eq!(v["overall_pass"], true);
     assert_eq!(v["git_sha"], "3293c7512");

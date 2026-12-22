@@ -164,16 +164,41 @@ pub fn parse_remote_dir(s: &str) -> Result<String, String> {
     remote_dir_word(s).map(|_| s.to_string())
 }
 
+/// Engine flags matched with a bare `strstr(Core.Params, "-flag")` (no
+/// trailing space): inside the `-fsltx` path they would switch the game
+/// (`-cs`/`-soc`/`-shoc`), drop xrGame (`-nogame`), change the renderer
+/// (`-r1`/`-r2`/`-r4`/`-rgl`) or silence the log and sound the gates read.
+pub const FLAG_COLLISIONS: [&str; 12] = [
+    "-cs",
+    "-soc",
+    "-shoc",
+    "-nogame",
+    "-cache",
+    "-r1",
+    "-r2",
+    "-r4",
+    "-rgl",
+    "-nolog",
+    "-nosound",
+    "-designer",
+];
+
 /// Shell word for a remote directory: `$HOME/x`, `~/x` or `/abs/x`.
 ///
 /// `$HOME` / `~` stay a remote expansion (`"$HOME"/x`), the rest is
 /// [`sh_quote`]d. Rejected: relative paths (they depend on the ssh cwd), `..`,
-/// whitespace (the engine splits `-fsltx` at spaces), control characters and
-/// any other `$`, backtick or backslash.
+/// whitespace (the engine splits `-fsltx` at spaces), control characters,
+/// any other `$`, backtick or backslash, and [`FLAG_COLLISIONS`] substrings
+/// (the engine scans the whole command line, `-fsltx` path included).
 pub fn remote_dir_word(s: &str) -> Result<String, String> {
     let bad = |why: &str| Err(format!("invalid remote directory '{s}': {why}"));
     if s.is_empty() {
         return bad("empty");
+    }
+    if let Some(flag) = FLAG_COLLISIONS.iter().find(|f| s.contains(*f)) {
+        return bad(&format!(
+            "contains '{flag}', which the engine would read as its {flag} command-line flag"
+        ));
     }
     if s.contains("..") {
         return bad("'..' is not allowed");
@@ -309,6 +334,7 @@ pub fn python_config(plan: &VerifyPlan, tools: &RemoteTools) -> Value {
         })
         .collect();
     json!({
+        "base": BASE_SCENE,
         "load": load,
         "start": start,
         "mode": plan.mode(),
@@ -394,6 +420,8 @@ LOGS, SHOTS = os.path.join(APP, "logs"), os.path.join(APP, "screenshots")
 SAVES, REF = os.path.join(APP, "savedgames"), os.path.join(GOLDEN, "reference")
 DEVNULL = subprocess.DEVNULL
 QUIT_GRACE_S = 5.0
+POLL_S = 0.1  # proc.poll() interval
+LOG_POLL_TICKS = 5  # scan the log every 5 polls (0.5 s), not every 0.1 s
 RE_FATAL = re.compile(r"FATAL ERROR|Assertion failed")
 RE_LUA = re.compile(r"LUA error|SCRIPT RUNTIME ERROR|SCRIPT ERROR")
 RE_PANIC = re.compile(r"PANIC!")
@@ -420,9 +448,39 @@ def read_logs():
     return lines
 
 
-def scene_done_seen(scene):
-    needle = "[GOLDEN] SCENE_DONE " + scene
-    return any(needle in l for l in read_logs())
+class LogTail(object):
+    """Has `needle` appeared in the logs? Reads only bytes appended since the
+    last call (per-file offsets), no decoding; a needle split across two reads
+    is caught through the carried tail of the previous chunk."""
+
+    def __init__(self, needle):
+        self.needle = needle.encode("utf-8")
+        self.pos, self.carry, self.found = {}, {}, False
+
+    def seen(self):
+        if self.found:
+            return True
+        keep = len(self.needle) - 1
+        for f in log_files():
+            try:
+                size = os.path.getsize(f)
+            except OSError:
+                continue
+            pos = self.pos.get(f, 0)
+            if size < pos:  # truncated or replaced: rescan
+                pos, self.carry[f] = 0, b""
+            if size == pos:
+                continue
+            with open(f, "rb") as fh:
+                fh.seek(pos)
+                chunk = fh.read(size - pos)
+            self.pos[f] = pos + len(chunk)
+            buf = self.carry.get(f, b"") + chunk
+            if self.needle in buf:
+                self.found = True
+                return True
+            self.carry[f] = buf[-keep:] if keep else b""
+        return False
 
 
 def kill_group(proc):
@@ -585,18 +643,28 @@ def failed_checks(r):
     return f
 
 
-def run_scene(scene, tmp):
-    r = {"id": scene, "pass": False, "exit_code": None, "timed_out": False, "scene_done": False,
+def new_result(scene):
+    return {"id": scene, "pass": False, "exit_code": None, "timed_out": False, "scene_done": False,
          "quit_duration_ms": None, "frames_measured": 0, "avg_fps": None, "min_fps": None,
          "max_fps": None, "avg_frametime_ms": None, "p95_frametime_ms": None, "fatal_errors": 0,
          "lua_errors": 0, "lua_panics": 0, "gl_errors_count": 0, "gl_error_lines": [],
          "black_frame": None, "mean_luma": None, "ssim": None, "mean_abs_diff": None,
          "screenshot": None, "golden_errors": [], "failed_checks": []}
+
+
+def skipped(scene, why):
+    """Scene not launched: a `prereq_*` check explains why."""
+    r = new_result(scene)
+    r["failed_checks"] = [why]
+    return r
+
+
+def run_scene(scene, tmp):
+    r = new_result(scene)
     save = lambda s: os.path.join(SAVES, s + ".scop")
     load, start = CFG["load"][scene], CFG["start"][scene]
     if load is not None and not os.path.isfile(save(load)):
-        r["failed_checks"] = ["prereq_save_missing"]
-        return r
+        return skipped(scene, "prereq_save_missing")
     shutil.copyfile(os.path.join(GOLDEN, "user_golden.ltx"), os.path.join(APP, "user_golden.ltx"))
     for f in glob.glob(os.path.join(LOGS, "*")):
         if os.path.isfile(f) or os.path.islink(f):
@@ -626,11 +694,14 @@ def run_scene(scene, tmp):
     hold = subprocess.Popen([CFG["caffeinate"], "-di", "-w", str(proc.pid)], stdin=DEVNULL, stdout=DEVNULL, stderr=DEVNULL)
     t0 = time.monotonic()
     done_at = None
+    tail = LogTail("[GOLDEN] SCENE_DONE " + scene)
+    tick = 0
     while True:
         rc = proc.poll()
         now = time.monotonic()
-        if done_at is None and scene_done_seen(scene):
+        if done_at is None and tick % LOG_POLL_TICKS == 0 and tail.seen():
             done_at = now
+        tick += 1
         if rc is not None:
             break
         if now - t0 >= CFG["timeout"]:
@@ -641,7 +712,7 @@ def run_scene(scene, tmp):
             r["quit_hung"] = True
             kill_group(proc)
             break
-        time.sleep(0.1)
+        time.sleep(POLL_S)
     end = time.monotonic()
     out.close()
     for p in (hold, wake):
@@ -650,7 +721,7 @@ def run_scene(scene, tmp):
         except subprocess.TimeoutExpired:
             p.kill()
     r["exit_code"] = proc.returncode
-    if done_at is None and scene_done_seen(scene):
+    if done_at is None and tail.seen():
         done_at = end
     if done_at is not None and not r["timed_out"] and not r.get("quit_hung"):
         r["quit_duration_ms"] = int(round((end - done_at) * 1000))
@@ -688,9 +759,15 @@ def run_scene(scene, tmp):
 def main():
     scenes = []
     tmp = tempfile.mkdtemp(prefix="xr-dev-verify-")
+    base_failed = False
     try:
         for s in CFG["scenes"]:
-            r = run_scene(s, tmp)
+            if base_failed:
+                # Never generate on top of a failed (or stale, older) base save.
+                r = skipped(s, "prereq_base_failed")
+            else:
+                r = run_scene(s, tmp)
+                base_failed = MODE == "gen" and s == CFG["base"] and not r["pass"]
             log("%s: %s %s" % (s, "PASS" if r["pass"] else "FAIL", ",".join(r["failed_checks"])))
             scenes.append(r)
     finally:
@@ -831,9 +908,12 @@ pub fn evaluate(
                     .collect()
             })
             .unwrap_or_default();
-        for c in scene_failures(s, plan_mode, t) {
-            if !checks.contains(&c) {
-                checks.push(c);
+        // A `prereq_*` scene never launched: its empty metrics explain nothing.
+        if !checks.iter().any(|c| c.starts_with("prereq_")) {
+            for c in scene_failures(s, plan_mode, t) {
+                if !checks.contains(&c) {
+                    checks.push(c);
+                }
             }
         }
         let remote_pass = s.get("pass").and_then(Value::as_bool) == Some(true);
@@ -877,7 +957,7 @@ pub(crate) mod tests {
             golden_dir: DEFAULT_GOLDEN_DIR.into(),
             game_dir: DEFAULT_GAME_DIR.into(),
             out_dir: None,
-            timeout: 120,
+            timeout: 300,
             min_fps: 15.0,
             min_ssim: 0.85,
         }
@@ -939,6 +1019,29 @@ pub(crate) mod tests {
             assert!(remote_dir_word(bad).is_err(), "{bad:?}");
             assert!(parse_remote_dir(bad).is_err(), "{bad:?}");
         }
+        // strstr(Core.Params, "-cs") etc. would match inside the -fsltx path.
+        for (bad, flag) in [
+            ("$HOME/Games/STALKER-cs", "-cs"),
+            ("/Volumes/my-csgo/g", "-cs"),
+            ("~/x-soc/g", "-soc"),
+            ("/g/x-shoc", "-shoc"),
+            ("/g/x-nogame", "-nogame"),
+            ("/g-cache/x", "-cache"),
+            ("/g/old-r2a", "-r2"),
+            ("/g/x-nolog", "-nolog"),
+        ] {
+            let e = remote_dir_word(bad).unwrap_err();
+            assert!(
+                e.contains(&format!("contains '{flag}'")) && e.contains("command-line flag"),
+                "{bad}: {e}"
+            );
+        }
+        // -golden is parsed with a trailing space ("-golden "): the default is fine.
+        assert!(remote_dir_word("$HOME/Games/STALKER-CoP-golden-2").is_ok());
+        assert!(
+            remote_dir_word("/Volumes/CoP-SHOC-backup").is_ok(),
+            "strstr is case-sensitive"
+        );
         // Quoted words survive the shell: `printf %s <word>` with HOME=/h.
         for (input, want) in [("$HOME/Games/x", "/h/Games/x"), ("/abs/y-1", "/abs/y-1")] {
             let w = remote_dir_word(input).unwrap();
@@ -1117,6 +1220,7 @@ pub(crate) mod tests {
         let c = python_config(&validate("air13", &a).unwrap(), &RemoteTools::default());
         assert_eq!(c["mode"], "verify");
         assert_eq!(c["host"], "air13");
+        assert_eq!(c["base"], BASE_SCENE);
         assert_eq!(c["timeout"], 30);
         assert_eq!(c["thresholds"]["min_fps"], 20.5);
         assert_eq!(c["thresholds"]["min_ssim"], 0.9);
@@ -1262,6 +1366,85 @@ pub(crate) mod tests {
                 .overall_pass,
             "nothing ran"
         );
+
+        // Scenes skipped remotely (prereq_*) keep only that reason.
+        let skipped = json!({"id": ids[1], "pass": false, "exit_code": null, "scene_done": false,
+            "failed_checks": ["prereq_base_failed"]});
+        let e = evaluate(
+            &doc(vec![passing_scene(ids[0]), skipped]),
+            "verify",
+            &ids,
+            &th(),
+        )
+        .unwrap();
+        assert_eq!(e.failed, ["golden_02_storm_rain"]);
+        assert_eq!(e.scenes[1]["failed_checks"], json!(["prereq_base_failed"]));
+    }
+
+    /// `LogTail` from the embedded program: only appended bytes are read, a
+    /// needle split across two appends is found, truncation rescans.
+    #[test]
+    fn log_tail_reads_only_appended_bytes() {
+        use std::path::Path;
+        if !Path::new("/usr/bin/python3").is_file() {
+            eprintln!("skipped: /usr/bin/python3 not available");
+            return;
+        }
+        let start = VERIFY_PY.find("class LogTail").unwrap();
+        let end = start + VERIFY_PY[start..].find("\n\n\ndef ").unwrap();
+        let class = &VERIFY_PY[start..end];
+        let dir = std::env::temp_dir().join(format!("xr-dev-logtail-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let harness = format!(
+            r#"import os, sys
+D = sys.argv[1]
+F = os.path.join(D, "openxray_t.log")
+reads = []
+_open = open
+def open(path, mode="r"):
+    fh = _open(path, mode)
+    reads.append(fh)
+    return fh
+def log_files():
+    return [F] if os.path.exists(F) else []
+{class}
+def app(b):
+    with _open(F, "ab") as fh:
+        fh.write(b)
+t = LogTail("[GOLDEN] SCENE_DONE golden_01_zaton_day")
+assert not t.seen()                       # no log yet
+app(b"* loading\n" * 1000)
+assert not t.seen()
+assert t.pos[F] == 10000
+app(b"\xff\xfe junk [GOLDEN] SCENE_DO")   # invalid UTF-8 + half a needle
+assert not t.seen()
+n = len(reads)
+assert not t.seen() and len(reads) == n  # unchanged size: file not reopened
+app(b"NE golden_01_zaton_day\n")
+assert t.seen() and t.seen()
+u = LogTail("[GOLDEN] SCENE_DONE golden_02_storm_rain")
+assert not u.seen()
+with _open(F, "wb") as fh:                # engine restarted the log
+    fh.write(b"[GOLDEN] SCENE_DONE golden_02_storm_rain\n")
+assert u.seen()
+print("ok")
+"#
+        );
+        let out = Command::new("/usr/bin/python3")
+            .args(["-I", "-c", &harness])
+            .arg(&dir)
+            .output()
+            .unwrap();
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).trim(),
+            "ok",
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(VERIFY_PY.contains("tick % LOG_POLL_TICKS == 0 and tail.seen()"));
+        assert!(VERIFY_PY.contains("LOG_POLL_TICKS = 5"));
+        assert!(VERIFY_PY.contains("POLL_S = 0.1"));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// 24-bit bottom-up BMP (what a fake `sips` "converts" by copying).
@@ -1497,6 +1680,44 @@ exit 0
         assert_eq!(sections(&out, "overall_pass"), ["true"]);
         let user = std::fs::read_to_string(golden.join("user_golden.ltx")).unwrap();
         assert_eq!(user, USER_GOLDEN_LTX, "frozen copy untouched by cfg_save");
+
+        // Regenerate with a crashing base: 02..05 must not run on the stale
+        // golden_01 save left by the previous run.
+        std::fs::remove_file(home.join("xr.calls")).unwrap();
+        let (code, out, err) = run(&a, 30, &[("XR_FAKE_01", "crash")]);
+        assert_eq!(code, Some(1), "{out}\n{err}");
+        let at = autotest();
+        assert_eq!(at["overall_pass"], false);
+        assert!(
+            at["scenes"][0]["failed_checks"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("crash"))
+        );
+        for i in 1..5 {
+            assert_eq!(
+                at["scenes"][i]["failed_checks"],
+                json!(["prereq_base_failed"]),
+                "{i}"
+            );
+            assert_eq!(at["scenes"][i]["exit_code"], Value::Null);
+        }
+        let calls = std::fs::read_to_string(home.join("xr.calls")).unwrap();
+        assert_eq!(
+            calls.lines().count(),
+            1,
+            "only the base scene launched:\n{calls}"
+        );
+        assert!(
+            err.contains("golden_05_ui_pda: FAIL prereq_base_failed"),
+            "{err}"
+        );
+        for s in SCENES {
+            assert!(
+                golden.join(format!("reference/{s}.jpg")).is_file(),
+                "old reference kept"
+            );
+        }
 
         // Verify: 01 pass, 02 shifted (ssim < 1 but ok), 03 SIGILL, 04 hang, 05 black;
         // a second run makes 02 noisy.
