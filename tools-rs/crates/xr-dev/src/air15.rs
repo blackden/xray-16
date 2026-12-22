@@ -461,6 +461,16 @@ mod tests {
             .collect()
     }
 
+    /// Drops the leading `PATH_EXPORT` so a script run under local `sh` uses
+    /// exactly the PATH the test passes. On macOS runners `/opt/homebrew/bin`
+    /// exists and would otherwise shadow test stubs (e.g. a fake `cmake`).
+    #[cfg(unix)]
+    fn without_homebrew_path(script: &str) -> &str {
+        script
+            .strip_prefix(PATH_EXPORT)
+            .expect("remote scripts start with PATH_EXPORT")
+    }
+
     #[test]
     fn ssh_command_is_hardened() {
         let argv = ssh_argv("echo hi");
@@ -566,7 +576,7 @@ mod tests {
         let run = || {
             let script = sync_script("m0/01-x").replace(REPO_URL, &url);
             let out = Command::new("sh")
-                .args(["-c", &script])
+                .args(["-c", without_homebrew_path(&script)])
                 .env("HOME", &home)
                 .env("GIT_CONFIG_GLOBAL", "/dev/null")
                 .env("GIT_CONFIG_SYSTEM", "/dev/null")
@@ -602,8 +612,9 @@ mod tests {
         std::fs::remove_dir_all(home.join("openxray")).unwrap();
         std::fs::create_dir_all(home.join("openxray")).unwrap();
         std::fs::write(home.join("openxray/keep.txt"), "x").unwrap();
+        let script = sync_script("m0/01-x").replace(REPO_URL, &url);
         let st = Command::new("sh")
-            .args(["-c", &sync_script("m0/01-x").replace(REPO_URL, &url)])
+            .args(["-c", without_homebrew_path(&script)])
             .env("HOME", &home)
             .stderr(std::process::Stdio::null())
             .status()
@@ -688,7 +699,7 @@ mod tests {
         let run = |preset: &str| {
             let script = build_script(preset, &BuildOpts::default(), &env);
             let st = Command::new("sh")
-                .args(["-c", &script])
+                .args(["-c", without_homebrew_path(&script)])
                 .env("HOME", &home)
                 .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
                 .stdout(std::process::Stdio::null())

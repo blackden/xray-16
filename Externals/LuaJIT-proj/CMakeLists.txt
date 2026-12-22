@@ -15,7 +15,21 @@ set(RELVER 5)
 set(ABIVER 5.1)
 set(NODOTABIVER 51)
 
-set(CMAKE_OSX_SYSROOT "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk")
+# macOS SDK: rely on CMake's auto-detected CMAKE_OSX_SYSROOT (works for both
+# Xcode.app and Command Line Tools). Newer CMake may leave it empty and defer
+# to the compiler default, so resolve it via xcrun for SDKROOT consumers below.
+if (APPLE AND NOT CMAKE_OSX_SYSROOT)
+    execute_process(
+        COMMAND xcrun --sdk macosx --show-sdk-path
+        OUTPUT_VARIABLE _XRLUAJIT_SDK_PATH
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        ERROR_QUIET
+        RESULT_VARIABLE _XRLUAJIT_XCRUN_RESULT
+    )
+    if (_XRLUAJIT_XCRUN_RESULT EQUAL 0 AND _XRLUAJIT_SDK_PATH)
+        set(CMAKE_OSX_SYSROOT "${_XRLUAJIT_SDK_PATH}")
+    endif()
+endif()
 set(LUAJIT_DIR ${XRAY_SOURCE_DIR}/Externals/LuaJIT/src CACHE PATH "Location of luajit sources")
 
 option(BUILD_SHARED_LIBS "Build as shared library" ON)
@@ -63,8 +77,12 @@ set(LUA_CPATH "LUA_CPATH" CACHE STRING "Environment variable to use as package.c
 set(LUA_INIT "LUA_INIT" CACHE STRING "Environment variable for initial script")
 
 if (APPLE)
-    set(ENV{SDKROOT} ${CMAKE_OSX_SYSROOT})
-    set(ENV{MACOSX_DEPLOYMENT_TARGET} ${CMAKE_OSX_DEPLOYMENT_TARGET})
+    if (CMAKE_OSX_SYSROOT)
+        set(ENV{SDKROOT} "${CMAKE_OSX_SYSROOT}")
+    endif()
+    if (CMAKE_OSX_DEPLOYMENT_TARGET)
+        set(ENV{MACOSX_DEPLOYMENT_TARGET} "${CMAKE_OSX_DEPLOYMENT_TARGET}")
+    endif()
 endif()
 
 # Clean unnecessary files in LuaJIT source directory
@@ -321,6 +339,13 @@ target_compile_options(xrLuaJIT
     ${TARGET_XCFLAGS}
 )
 
+# Forward the macOS SDK to host tool sub-builds (minilua, buildvm); they are
+# configured at build time, so ENV{SDKROOT} set above does not reach them.
+set(HOST_TOOLS_OSX_ARGS "")
+if (APPLE AND CMAKE_OSX_SYSROOT)
+    list(APPEND HOST_TOOLS_OSX_ARGS "-DCMAKE_OSX_SYSROOT=${CMAKE_OSX_SYSROOT}")
+endif()
+
 set(DASM_DASC "${LUAJIT_DIR}/vm_${DASM_ARCH}.dasc")
 set(DASM "${LUAJIT_DIR}/../dynasm/dynasm.lua")
 set(BUILDVM_ARCH "${CMAKE_CURRENT_BINARY_DIR}/buildvm_arch.h")
@@ -335,6 +360,7 @@ add_custom_command(
         -B${MINILUA_BINARY_DIR}
         -G${CMAKE_GENERATOR}
         -S${CMAKE_CURRENT_SOURCE_DIR}/HostBuildTools/minilua
+        ${HOST_TOOLS_OSX_ARGS}
         -DCMAKE_OSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}
         -DCMAKE_VERBOSE_MAKEFILE=${CMAKE_VERBOSE_MAKEFILE}
         -DCMAKE_BUILD_TYPE=Release
@@ -368,6 +394,7 @@ add_custom_command(
         -B${BUILDVM_BINARY_DIR}
         -G${CMAKE_GENERATOR}
         -S${CMAKE_CURRENT_SOURCE_DIR}/HostBuildTools/buildvm
+        ${HOST_TOOLS_OSX_ARGS}
         -DCMAKE_VERBOSE_MAKEFILE=${CMAKE_VERBOSE_MAKEFILE}
         -DCMAKE_BUILD_TYPE=Release
         -DLUAJIT_DIR=${LUAJIT_DIR}
