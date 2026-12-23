@@ -3,7 +3,7 @@
 # ALifeInspector, BuildInfo, and the Archive.hpp + xrCompress / xrUnpack round trip on temp files.
 xr_add_l0_test(devtools_service
     SOURCES devtools_test.cpp
-    LIBS xrDevTools xrDevToolsArchive xrCore xrVfs xrMiscMath
+    LIBS xrDevTools xrDevToolsArchive xrCore xrMiscMath
     LABELS devtools
     LAYER l2
 )

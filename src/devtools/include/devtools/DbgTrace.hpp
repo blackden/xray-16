@@ -16,6 +16,9 @@
 #include <vector>
 
 #if defined(TRACY_ENABLE)
+// Common/Platform.hpp (via xrCore.h) must precede Tracy: on Apple, Tracy pulls <arm/param.h> and
+// <mach/boolean.h>, whose ALIGN / TRUE / FALSE Platform.hpp would then redefine (-Werror).
+#include "core/xrCore.h"
 #include <tracy/Tracy.hpp>
 #define DBG_ZONE(name) ZoneScopedN(name)
 #else

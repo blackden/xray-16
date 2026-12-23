@@ -1124,6 +1124,37 @@ void test_archive_limits(const fs::path& base)
         CHECK(reader.Open(base / "ok_name.db", error));
     }
 
+    // Reader: an LZ-packed file table whose 4-byte size header claims 2 / 2.5 / 4 GiB (or 0, or a
+    // truncated header) is refused before the LZ decoder allocates anything. 0x80000000+ is negative
+    // as int, which the decoder's own check let through.
+    for (const std::uint32_t declared : {0x7FFFFFFFu, 0x80000000u, 0xA0000000u, 0xFFFFFFFFu, 0u})
+    {
+        std::string file;
+        std::string chunk;
+        put_le32(chunk, declared);
+        chunk += std::string(12, '\x5a'); // a few bytes of "LZ stream"
+        put_le32(file, ar::chunk_file_table | ar::compress_mark);
+        put_le32(file, static_cast<std::uint32_t>(chunk.size()));
+        file += chunk;
+        const fs::path archive = base / ("lz_header_" + std::to_string(declared) + ".db");
+        xr_test::WriteFile(archive, file);
+        ar::Reader reader;
+        std::string error;
+        CHECK(!reader.Open(archive, error));
+        CHECK(error.find("corrupt LZ chunk") != std::string::npos);
+    }
+    {
+        std::string file;
+        put_le32(file, ar::chunk_file_table | ar::compress_mark);
+        put_le32(file, 2);
+        file += std::string("\x10\x00", 2); // 2 bytes: not even a size header
+        xr_test::WriteFile(base / "lz_short.db", file);
+        ar::Reader reader;
+        std::string error;
+        CHECK(!reader.Open(base / "lz_short.db", error));
+        CHECK(error.find("corrupt LZ chunk") != std::string::npos);
+    }
+
     // Reader: a "compressed" entry claiming ~3.75 GB unpacked fails before allocating; a stored
     // entry claiming more bytes than the archive holds fails on the range check.
     {

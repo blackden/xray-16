@@ -674,11 +674,21 @@ bool Reader::Open(const fs::path& path, std::string& error)
             }
             if ((id & compress_mark) && size != 0)
             {
+                // The LZ stream starts with its u32 unpacked size; Decode() allocates it up front
+                // and its own check compares it as int (0x80000000+ passes). Bound it here, unsigned.
+                // Not by the archive size: a table of folders / empty files / aliases unpacks to
+                // more than the archive itself.
+                const std::uint32_t declared_size = raw.size() >= 4 ? get_u32(raw.data()) : 0;
+                if (declared_size == 0 || declared_size > max_lz_chunk_size)
+                {
+                    error = path.string() + ": corrupt LZ chunk " + std::to_string(kind) + " (declared size " +
+                            std::to_string(declared_size) + ", limit " + std::to_string(max_lz_chunk_size) + ")";
+                    return false;
+                }
                 u8* unpacked = nullptr;
                 size_t unpacked_size = 0;
-                // No total_size bound: a file table of folders / empty files / aliases unpacks to
-                // more than the archive size itself.
-                if (!_decompressLZ(&unpacked, &unpacked_size, raw.data(), raw.size()))
+                if (!_decompressLZ(&unpacked, &unpacked_size, raw.data(), raw.size(),
+                                   static_cast<size_t>(max_lz_chunk_size)))
                 {
                     xr_free(unpacked);
                     error = path.string() + ": corrupt LZ chunk " + std::to_string(kind);

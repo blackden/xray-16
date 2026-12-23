@@ -35,6 +35,9 @@ inline constexpr std::size_t max_entry_name = 520;
 // bytes up front, a corrupt header must not turn into a multi-GB allocation. Writer stores larger
 // files uncompressed (stored entries are bounded by the archive size instead).
 inline constexpr std::uint32_t max_unpacked_size = 512u * 1024u * 1024u;
+// Upper bound on the declared unpacked size of an LZ-packed header / file-table chunk: the LZ
+// decoder allocates it before decoding. A 64 MiB table is ~1M entries, far above any real archive.
+inline constexpr std::uint32_t max_lz_chunk_size = 64u * 1024u * 1024u;
 
 enum class Compression : std::uint8_t
 {
