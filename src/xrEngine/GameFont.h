@@ -92,6 +92,8 @@ public:
     virtual void OnRender() override;
     virtual void Clear() override { strings.clear(); }
 #ifdef DEBUG
+    pcstr GetFontName() const override { return m_font_name.size() ? m_font_name.c_str() : ""; }
+
     shared_str m_font_name;
 #endif
 };

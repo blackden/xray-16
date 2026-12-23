@@ -54,8 +54,9 @@ engine service the UI needs is injected through `xray::ui::UIContext`. CMake
 - `ui_core/IUIRenderBackend.hpp`: opaque `IUIShaderResource` behind the value
   handle `ShaderHandle` (legacy `ui_shader`): lazily created on first use, so
   handles may exist before `InstallContext()`; copy = deep copy.
-- `ui_core/IUIFont.hpp`: `IUIFont` (`xrEngine/IGameFont.hpp` aliases
-  `IGameFont` to it; Lua still sees it as `CGameFont`), `IUIFontFactory`.
+- `ui_core/IUIFont.hpp`: `IUIFont` (`xrEngine/IGameFont.hpp` derives
+  `IGameFont` from it; Lua still sees it as `CGameFont`), `IUIFontFactory`.
+  `GetFontName()` is a non-pure debug hook (`""` unless DEBUG `CGameFont`).
   `SetScale()`/`GetScale()` scale glyph quads, advances, `SizeOf_()`,
   wrapping and `GetHeight()`; `Initialize()` resets the scale to 1.
 - `ui_core/IUIInputSource.hpp`, `ui_core/IUIDebugInspector.hpp`: see table.

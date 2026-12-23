@@ -1,8 +1,8 @@
 #pragma once
 
 // L2 `ui_core` (M3.5 #37): font contract. The engine font (`CGameFont`, L3) implements it;
-// widgets and the font manager only see `IUIFont`. `xrEngine/IGameFont.hpp` aliases
-// `IGameFont` to this type, so `CGameFont::alCenter` / `CGameFont::fsDeviceIndependent` keep
+// widgets and the font manager only see `IUIFont`. `xrEngine/IGameFont.hpp` derives
+// `IGameFont` from this type, so `CGameFont::alCenter` / `CGameFont::fsDeviceIndependent` keep
 // working for L3/L4 callers.
 
 #include "xrCore/xr_types.h"
@@ -71,6 +71,9 @@ public:
     virtual void OutSkip(float val = 1.f) = 0;
     virtual void OnRender() = 0;
     virtual void Clear() = 0;
+    // Debug name (font section in the game settings); never null, "" when unknown or in
+    // non-DEBUG builds. Not pure, so test doubles need not override it.
+    [[nodiscard]] virtual pcstr GetFontName() const { return ""; }
 };
 
 inline IUIFont::~IUIFont() = default;
