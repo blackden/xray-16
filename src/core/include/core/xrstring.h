@@ -7,15 +7,14 @@
 
 #include <cstring>
 
-#pragma pack(push, 4)
 #pragma warning(push)
 #pragma warning(disable : 4200)
 struct str_value
 {
+    str_value* next;
     u32 dwReference;
     u32 dwLength;
     u32 dwCRC;
-    str_value* next;
     char value[];
 };
 
@@ -298,5 +297,4 @@ IC void xr_strlwr(shared_str& src)
     }
 }
 
-#pragma pack(pop)
 ////

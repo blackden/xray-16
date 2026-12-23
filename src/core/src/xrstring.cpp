@@ -160,14 +160,13 @@ str_value* str_container::dock(pcstr value) const
     const auto s_len_with_zero = s_len + 1;
 
     // setup find structure
-    char header[sizeof(str_value)];
-    str_value* sv = (str_value*)header;
-    sv->dwReference = 0;
-    sv->dwLength = static_cast<u32>(s_len);
-    sv->dwCRC = crc32(value, s_len);
+    str_value sv{};
+    sv.dwReference = 0;
+    sv.dwLength = static_cast<u32>(s_len);
+    sv.dwCRC = crc32(value, s_len);
 
     // search
-    result = impl->find(sv, value);
+    result = impl->find(&sv, value);
 
 #ifdef DEBUG
     const bool is_leaked_string = !xr_strcmp(value, "enter leaked string here");
@@ -192,8 +191,8 @@ str_value* str_container::dock(pcstr value) const
 #endif // DEBUG
 
         result->dwReference = 0;
-        result->dwLength = sv->dwLength;
-        result->dwCRC = sv->dwCRC;
+        result->dwLength = sv.dwLength;
+        result->dwCRC = sv.dwCRC;
         CopyMemory(result->value, value, s_len_with_zero);
 
         impl->insert(result);
@@ -293,23 +292,22 @@ str_value* str_container::dock(str_c value)
     VERIFY(sizeof(str_value) + s_len_with_zero < 4096);
 
     // setup find structure
-    char header[sizeof(str_value)];
-    str_value* sv = (str_value*)header;
-    sv->dwReference = 0;
-    sv->dwLength = s_len;
-    sv->dwCRC = crc32(value, s_len);
-    sv->next = NULL;
+    str_value sv{};
+    sv.dwReference = 0;
+    sv.dwLength = s_len;
+    sv.dwCRC = crc32(value, s_len);
+    sv.next = NULL;
 
     // search
-    str_container_impl::cdb::iterator I = impl->container.find(sv); // only integer compares :)
+    str_container_impl::cdb::iterator I = impl->container.find(&sv); // only integer compares :)
     if (I != impl->container.end())
     {
         // something found - verify, it is exactly our string
         str_container_impl::cdb::iterator save = I;
-        for (; I != impl->container.end() && (*I)->dwCRC == sv->dwCRC; ++I)
+        for (; I != impl->container.end() && (*I)->dwCRC == sv.dwCRC; ++I)
         {
             str_value* V = (*I);
-            if (V->dwLength != sv->dwLength)
+            if (V->dwLength != sv.dwLength)
                 continue;
             if (0 != memcmp(V->value, value, s_len))
                 continue;
@@ -341,8 +339,8 @@ str_value* str_container::dock(str_c value)
         }
 
         result->dwReference = 0;
-        result->dwLength = sv->dwLength;
-        result->dwCRC = sv->dwCRC;
+        result->dwLength = sv.dwLength;
+        result->dwCRC = sv.dwCRC;
         result->next = NULL;
 
         CopyMemory(result->value, value, s_len_with_zero);
