@@ -186,14 +186,6 @@ CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, G
     }
 
     // SDL3: text input starts disabled (SDL2 needed SDL_StopTextInput here).
-    // Waited for below, before this constructor returns: `this` stays valid.
-    const auto& inputTask = TaskManager::AddTask(
-        [this]
-        {
-            const bool captureInput = !strstr(Core.Params, "-i");
-            m_input = std::make_unique<CInput>(captureInput);
-        });
-
     // L2 audio: `null` for -nosound / -headless / -platform null (or a null platform), else OpenAL.
     {
         using xray::audio::AudioBackend;
@@ -224,7 +216,8 @@ CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, G
     }
 
     device.FillVideoModes();
-    TaskScheduler->Wait(inputTask);
+    const bool captureInput = !strstr(Core.Params, "-i");
+    m_input = std::make_unique<CInput>(captureInput);
     context.engine_input = m_input.get();
     InitConsole();
 

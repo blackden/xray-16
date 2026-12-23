@@ -98,22 +98,28 @@ CInput::CInput(const bool exclusive)
     //===================== Dummy pack
     iCapture(&dummyController);
 
-    SDL_SetHint(SDL_HINT_WINDOWS_CLOSE_ON_ALT_F4, "0"); // We need to handle it manually
-
     xray::engine::GetDevice().seqAppActivate.Add(this);
     xray::engine::GetDevice().seqAppDeactivate.Add(this, REG_PRIORITY_HIGH);
     xray::engine::GetDevice().seqFrame.Add(this, REG_PRIORITY_HIGH);
 
-    // SDL3 renamed the system cursors (ARROW→DEFAULT, IBEAM→TEXT, HAND→POINTER, ...);
-    // the enum stays dense, so create all of them.
-    for (int i = 0; i < SDL_SYSTEM_CURSOR_COUNT; ++i)
-        mouseCursors[i] = SDL_CreateSystemCursor(static_cast<SDL_SystemCursor>(i));
+    if (SDL_WasInit(SDL_INIT_VIDEO))
+    {
+        SDL_SetHint(SDL_HINT_WINDOWS_CLOSE_ON_ALT_F4, "0"); // We need to handle it manually
 
-    int gamepadCount = 0;
-    SDL_JoystickID* gamepads = SDL_GetGamepads(&gamepadCount);
-    for (int i = 0; gamepads && i < gamepadCount; ++i)
-        OpenController(gamepads[i]);
-    SDL_free(gamepads);
+        // SDL3 renamed the system cursors (ARROW→DEFAULT, IBEAM→TEXT, HAND→POINTER, ...);
+        // the enum stays dense, so create all of them.
+        for (int i = 0; i < SDL_SYSTEM_CURSOR_COUNT; ++i)
+            mouseCursors[i] = SDL_CreateSystemCursor(static_cast<SDL_SystemCursor>(i));
+    }
+
+    if (SDL_WasInit(SDL_INIT_GAMEPAD))
+    {
+        int gamepadCount = 0;
+        SDL_JoystickID* gamepads = SDL_GetGamepads(&gamepadCount);
+        for (int i = 0; gamepads && i < gamepadCount; ++i)
+            OpenController(gamepads[i]);
+        SDL_free(gamepads);
+    }
 }
 
 CInput::~CInput()
@@ -123,12 +129,18 @@ CInput::~CInput()
     GrabInput(false);
 
     for (auto& controller : controllers)
-        SDL_CloseGamepad(controller);
+    {
+        if (controller)
+            SDL_CloseGamepad(controller);
+    }
 
     for (auto& cursor : mouseCursors)
     {
-        SDL_DestroyCursor(cursor);
-        cursor = nullptr;
+        if (cursor)
+        {
+            SDL_DestroyCursor(cursor);
+            cursor = nullptr;
+        }
     }
     lastCursor = nullptr;
 
@@ -185,7 +197,8 @@ void CInput::SetCurrentInputType(InputType type)
     // Always flush it. On the first controller invocation,
     // prefer to receive sensor updates "from scratch",
     // on the next frame.
-    SDL_FlushEvent(SDL_EVENT_GAMEPAD_SENSOR_UPDATE);
+    if (SDL_WasInit(SDL_INIT_GAMEPAD))
+        SDL_FlushEvent(SDL_EVENT_GAMEPAD_SENSOR_UPDATE);
 }
 
 void CInput::MouseUpdate()
@@ -753,16 +766,19 @@ void CInput::ShowCursor(const bool show)
 {
     if (const auto input = PlatformInput())
         input->ShowCursor(show);
-    else if (show)
-        SDL_ShowCursor();
-    else
-        SDL_HideCursor();
+    else if (SDL_WasInit(SDL_INIT_VIDEO))
+    {
+        if (show)
+            SDL_ShowCursor();
+        else
+            SDL_HideCursor();
+    }
 }
 
 void CInput::SetCursor(const SDL_SystemCursor cursor)
 {
     SDL_Cursor* expected_cursor = mouseCursors[cursor] ? mouseCursors[cursor] : mouseCursors[ImGuiMouseCursor_Arrow];
-    if (lastCursor != expected_cursor) // SDL function doesn't have an early out
+    if (expected_cursor && lastCursor != expected_cursor && SDL_WasInit(SDL_INIT_VIDEO))
     {
         SDL_SetCursor(expected_cursor);
         lastCursor = expected_cursor;
@@ -890,6 +906,13 @@ void CInput::OnFrame(void)
 
     stats.FrameStart();
     stats.FrameTime.Begin();
+
+    if (!SDL_WasInit(SDL_INIT_VIDEO))
+    {
+        stats.FrameTime.End();
+        stats.FrameEnd();
+        return;
+    }
 
     if (grabPending && CanGrabNow())
         GrabInput(true);
