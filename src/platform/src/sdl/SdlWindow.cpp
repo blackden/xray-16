@@ -1,3 +1,5 @@
+#include "core/xrCore.h"
+
 #include "sdl/SdlWindow.hpp"
 
 #include "platform/DisplayMath.hpp"
@@ -142,6 +144,11 @@ void SdlWindow::SetMinimumSize(int width, int height)
 
 bool SdlWindow::SetMode(WindowMode mode, const DisplayMode* fullscreen_mode)
 {
+#if defined(XR_PLATFORM_APPLE)
+    // No exclusive CGDisplayMode switch on macOS from any caller: fullscreen is the
+    // desktop Space (an exclusive 2560x1600 switch froze the display, #27).
+    mode = ResolveWindowMode(Backend::MacOS, mode);
+#endif
     switch (mode)
     {
     case WindowMode::Windowed:

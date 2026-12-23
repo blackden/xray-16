@@ -300,9 +300,17 @@ private:
 
     // Main-window move / resize / display / scale events (M2.5 #27).
     void OnMainWindowEvent(const SDL_Event& event);
-    // Resets the device when the window's logical size no longer matches the
-    // render size (title-bar zoom, Spaces, display moves, OS size clamps).
+    // Resets the device when the window's logical size no longer matches
+    // `psDeviceMode` or its drawable no longer matches dwWidth x dwHeight (title-bar
+    // zoom, Spaces, display moves, OS size clamps, Retina <-> 1x moves).
     void ReconcileWindowSize();
+
+    // Two units (#27): psDeviceMode.Width/Height and m_rcWindowClient are logical points
+    // (window size, mouse, UI cursor, ImGui DisplaySize); dwWidth/dwHeight are physical
+    // drawable pixels (render targets, CHW::GetSurfaceSize). False when there is no window.
+    bool GetDrawableSize(int& width, int& height) const;
+    // macOS: fullscreen is a desktop Space (`platform::WindowPolicy::fullscreen_space`).
+    [[nodiscard]] bool FullscreenIsSpace() const;
 
 public:
     [[nodiscard]]

@@ -39,6 +39,59 @@ constexpr bool IsMainWindowId(std::uint32_t main_window_id, std::uint32_t window
     return main_window_id != 0 && window_id == main_window_id;
 }
 
+// Logical window size (points).
+struct WindowSize
+{
+    int width = 0;
+    int height = 0;
+};
+
+// Clamps a windowed size to the display's usable area (logical points, menu bar
+// and Dock excluded), each axis on its own: macOS silently shrinks a window
+// larger than that (2560x1600 on a 1440x900-point panel), and the render size
+// would then disagree with the window. Never grows; a non-positive bound
+// (unknown display) leaves that axis unchanged.
+constexpr WindowSize ClampWindowSizeToBounds(WindowSize requested, WindowSize bounds) noexcept
+{
+    if (bounds.width > 0 && requested.width > bounds.width)
+        requested.width = bounds.width;
+    if (bounds.height > 0 && requested.height > bounds.height)
+        requested.height = bounds.height;
+    return requested;
+}
+
+// Per-backend window rules (#27 Owner test of PR #32 on macOS).
+struct WindowPolicy
+{
+    // SDL_WINDOW_BORDERLESS at creation. Never on macOS: Cocoa then pins the
+    // window to NSWindowCollectionBehaviorFullScreenNone for good (no Space);
+    // windowed-borderless drops the border at runtime instead.
+    bool create_borderless = false;
+    // SDL_WINDOW_HIGH_PIXEL_DENSITY: the drawable is in physical pixels
+    // (Retina 2x), sizes and mouse stay in logical points.
+    bool high_pixel_density = false;
+    // Fullscreen is a desktop Space: no exclusive display-mode switch (a
+    // CGDisplayMode change froze 2560x1600), the window stays resizable and
+    // bordered so Cocoa keeps FullScreenPrimary.
+    bool fullscreen_space = false;
+};
+
+constexpr WindowPolicy WindowPolicyFor(Backend backend) noexcept
+{
+    if (backend == Backend::MacOS)
+        return {false, true, true};
+    return {true, false, false}; // SDL2 parity: drawable == window size, exclusive fullscreen
+}
+
+// The mode a backend really applies for `requested`: exclusive fullscreen
+// becomes desktop fullscreen where fullscreen is a Space.
+constexpr WindowMode ResolveWindowMode(Backend backend, WindowMode requested) noexcept
+{
+    if (requested == WindowMode::Fullscreen && WindowPolicyFor(backend).fullscreen_space)
+        return WindowMode::Borderless;
+    return requested;
+}
+
 // Whether a fullscreen window should be minimized when the app loses focus.
 // macOS fullscreen lives in its own Space: minimizing it fights Cmd-Tab and
 // Space switching, so never there. Elsewhere only fullscreen modes minimize.

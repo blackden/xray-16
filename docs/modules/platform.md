@@ -62,7 +62,12 @@ lists on `null` instead of calling `SDL_GetDisplays()`.
   `IsMainWindow`/`IsMainWindowId` (null/0 main window never matches);
   `MinimizeOnFocusLoss(backend, mode)` (never on `macos`/`null`, never
   windowed); `CanGrabMouseNow(mode, focus, minimized, buttons, in_client)`
-  (windowed waits for released buttons and cursor in client area).
+  (windowed waits for released buttons and cursor in client area);
+  `ClampWindowSizeToBounds(size, usable)` (per axis, never grows, bound <= 0 =
+  unknown); `WindowPolicyFor(backend)` — `macos`: never borderless at creation
+  (Cocoa pins FullScreenNone), high pixel density, fullscreen = desktop Space;
+  `linux`/`null`: SDL2 parity; `ResolveWindowMode` (macOS `Fullscreen` →
+  `Borderless`; `SdlWindow::SetMode` applies it, no exclusive CGDisplayMode).
 - `TextInput.hpp` (#27): `ScrollAccumulator` (fractional wheel deltas → whole
   steps, reversal drops the remainder); `SanitizeTextInput` (drops ASCII
   control bytes); `Utf8ToCp1251(utf8, fallback)` (locale-independent, unmapped
@@ -83,6 +88,10 @@ lists on `null` instead of calling `SDL_GetDisplays()`.
   event draining (`SDL_PeepEvents`) and gamepads stay SDL3-direct in
   `xrEngine` until M3 moves events behind `platform`. Text input requested
   before the window exists is started on the next `OnAppActivate`.
+- Two units: `psDeviceMode` and `m_rcWindowClient` are logical points (window,
+  mouse, UI cursor, ImGui); `dwWidth/dwHeight` and `CHW::GetSurfaceSize()` are
+  drawable pixels, set at the end of `UpdateWindowProps()`. macOS windows stay
+  resizable; windowed sizes clamp to the usable display area.
 - `xrEngine` links `PUBLIC xrPlatform SDL3::SDL3`: L2–L4 legacy code
   (`xrUICore`, `xrGame`, `xrRender*`) still sees SDL3 headers through it.
 

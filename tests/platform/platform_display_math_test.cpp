@@ -1,6 +1,7 @@
 // CTest `platform_display_math` (M2.5 #27): pure display / window rules from
 // `platform/DisplayMath.hpp` — refresh-rate rounding, closest-mode selection,
-// Retina framebuffer scale, main-window filters, focus-loss minimize and mouse grab.
+// Retina framebuffer scale, main-window filters, focus-loss minimize, mouse grab,
+// usable-area window clamp and per-backend window policy (macOS Spaces / Retina).
 
 #include "common/xr_test.hpp"
 
@@ -203,6 +204,85 @@ void test_minimize_on_focus_loss()
     CHECK(!MinimizeOnFocusLoss(Backend::Null, WindowMode::Windowed));
 }
 
+void test_clamp_window_size_to_bounds()
+{
+    // Air M1 (#27 Owner test): a 2560x1600 vid_mode on a 1440x875-point usable area.
+    WindowSize s = ClampWindowSizeToBounds({2560, 1600}, {1440, 875});
+    CHECK_EQ(s.width, 1440);
+    CHECK_EQ(s.height, 875);
+
+    // 2560x1600 on a 1680x1050-point usable area (scaled "more space" Retina setting).
+    s = ClampWindowSizeToBounds({2560, 1600}, {1680, 1050});
+    CHECK_EQ(s.width, 1680);
+    CHECK_EQ(s.height, 1050);
+
+    // Fits: unchanged, never grown.
+    s = ClampWindowSizeToBounds({1280, 720}, {1680, 1050});
+    CHECK_EQ(s.width, 1280);
+    CHECK_EQ(s.height, 720);
+
+    // Each axis on its own: only the height is too large.
+    s = ClampWindowSizeToBounds({1600, 1200}, {1680, 1000});
+    CHECK_EQ(s.width, 1600);
+    CHECK_EQ(s.height, 1000);
+
+    // Unknown bounds (0 / negative) leave that axis unchanged.
+    s = ClampWindowSizeToBounds({2560, 1600}, {0, 1050});
+    CHECK_EQ(s.width, 2560);
+    CHECK_EQ(s.height, 1050);
+    s = ClampWindowSizeToBounds({2560, 1600}, {-1, -1});
+    CHECK_EQ(s.width, 2560);
+    CHECK_EQ(s.height, 1600);
+
+    // Exactly the usable size stays.
+    s = ClampWindowSizeToBounds({1440, 875}, {1440, 875});
+    CHECK_EQ(s.width, 1440);
+    CHECK_EQ(s.height, 875);
+
+    static_assert(ClampWindowSizeToBounds({2560, 1600}, {1680, 1050}).width == 1680);
+    static_assert(ClampWindowSizeToBounds({800, 600}, {1680, 1050}).height == 600);
+}
+
+void test_window_policy()
+{
+    // macOS: never borderless at creation (Cocoa pins FullScreenNone), Retina drawable,
+    // fullscreen = desktop Space (no exclusive CGDisplayMode switch, stays resizable).
+    constexpr WindowPolicy mac = WindowPolicyFor(Backend::MacOS);
+    static_assert(!mac.create_borderless && mac.high_pixel_density && mac.fullscreen_space);
+    CHECK(!mac.create_borderless);
+    CHECK(mac.high_pixel_density);
+    CHECK(mac.fullscreen_space);
+
+    // Linux / null: SDL2 parity — borderless at creation, drawable == window, exclusive mode.
+    for (const Backend backend : {Backend::Linux, Backend::Null})
+    {
+        const WindowPolicy policy = WindowPolicyFor(backend);
+        CHECK(policy.create_borderless);
+        CHECK(!policy.high_pixel_density);
+        CHECK(!policy.fullscreen_space);
+    }
+}
+
+void test_resolve_window_mode()
+{
+    // macOS: no code path reaches an exclusive mode switch.
+    CHECK(ResolveWindowMode(Backend::MacOS, WindowMode::Fullscreen) == WindowMode::Borderless);
+    CHECK(ResolveWindowMode(Backend::MacOS, WindowMode::Borderless) == WindowMode::Borderless);
+    CHECK(ResolveWindowMode(Backend::MacOS, WindowMode::Windowed) == WindowMode::Windowed);
+    static_assert(ResolveWindowMode(Backend::MacOS, WindowMode::Fullscreen) == WindowMode::Borderless);
+
+    // Linux keeps exclusive fullscreen; every other mode is passed through.
+    for (const Backend backend : {Backend::Linux, Backend::Null})
+    {
+        for (const WindowMode mode : {WindowMode::Windowed, WindowMode::Borderless, WindowMode::Fullscreen})
+            CHECK(ResolveWindowMode(backend, mode) == mode);
+    }
+
+    // The resolved macOS fullscreen never minimizes on focus loss either (Cmd-Tab in a Space).
+    CHECK(!MinimizeOnFocusLoss(Backend::MacOS, ResolveWindowMode(Backend::MacOS, WindowMode::Fullscreen)));
+    CHECK(MinimizeOnFocusLoss(Backend::Linux, ResolveWindowMode(Backend::Linux, WindowMode::Fullscreen)));
+}
+
 void test_can_grab_mouse_now()
 {
     // Arguments: mode, has_focus, minimized, buttons_down, cursor_in_client.
@@ -239,5 +319,8 @@ int main()
     test_main_window_filters();
     test_minimize_on_focus_loss();
     test_can_grab_mouse_now();
+    test_clamp_window_size_to_bounds();
+    test_window_policy();
+    test_resolve_window_mode();
     return xr_test::finish("platform_display_math");
 }

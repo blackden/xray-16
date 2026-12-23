@@ -409,32 +409,44 @@ void CRenderDevice::ReconcileWindowSize()
     if (!b_is_Ready || !m_window || m_window->IsMinimized())
         return;
 
+    // Two units: the window in logical points, the render targets in drawable pixels.
     const int w = m_rcWindowClient.w;
     const int h = m_rcWindowClient.h;
     if (w <= 0 || h <= 0)
         return;
+    int pxW = 0, pxH = 0;
+    if (!GetDrawableSize(pxW, pxH))
+        return;
+    const bool drawableMatches = dwWidth == static_cast<u32>(pxW) && dwHeight == static_cast<u32>(pxH);
 
     switch (psDeviceMode.WindowStyle)
     {
     case rsWindowed:
     case rsWindowedBorderless:
-        // A user / OS resize is the new windowed resolution.
-        if (psDeviceMode.Width == static_cast<u32>(w) && psDeviceMode.Height == static_cast<u32>(h) &&
-            dwWidth == static_cast<u32>(w) && dwHeight == static_cast<u32>(h))
+        // A user / OS resize (points) is the new windowed resolution; a Retina <-> 1x move
+        // changes only the drawable.
+        if (psDeviceMode.Width == static_cast<u32>(w) && psDeviceMode.Height == static_cast<u32>(h) && drawableMatches)
             return;
         psDeviceMode.Width = w;
         psDeviceMode.Height = h;
         break;
 
+    case rsFullscreen:
+        // Exclusive fullscreen renders at the chosen mode (Present scales to the drawable);
+        // where fullscreen is a Space (macOS) it follows the Space's drawable like borderless.
+        if (!FullscreenIsSpace() || drawableMatches)
+            return;
+        break;
+
     case rsFullscreenBorderless:
-        // Render at the Space's window size (it can differ from the display mode, e.g. below
-        // a notch); `vid_mode` keeps the windowed choice.
-        if (dwWidth == static_cast<u32>(w) && dwHeight == static_cast<u32>(h))
+        // Render at the Space's drawable (it can differ from the display mode, e.g. below a
+        // notch); `vid_mode` keeps the windowed choice.
+        if (drawableMatches)
             return;
         break;
 
     default:
-        return; // exclusive fullscreen renders at the chosen mode; Present scales to the drawable
+        return;
     }
 
     Reset();

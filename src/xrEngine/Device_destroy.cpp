@@ -61,6 +61,12 @@ void CRenderDevice::Reset(bool precache /*= true*/)
     // size, not the one UpdateWindowProps() just computed it from.
     UpdateImGuiDisplay();
 
+    int pxW = 0, pxH = 0;
+    GetDrawableSize(pxW, pxH);
+    Msg("* Window/GL sync: mode=%ux%u style=%u client_pt=%dx%d drawable_px=%dx%d dw=%ux%u", psDeviceMode.Width,
+        psDeviceMode.Height, psDeviceMode.WindowStyle, m_rcWindowClient.w, m_rcWindowClient.h, pxW, pxH, dwWidth,
+        dwHeight);
+
     SetupStates();
 
     if (precache)

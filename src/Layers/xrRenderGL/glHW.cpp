@@ -250,8 +250,8 @@ void CHW::Present()
 #if 0 // kept for historical reasons
     RImplementation.Target->phase_flip();
 #else
-    // The render size follows the window's logical size; the drawable can differ (Retina,
-    // a display move or Space switch not yet reconciled). Stretch to the whole drawable
+    // The render size is the drawable in pixels (GetSurfaceSize); it can lag behind it for a
+    // frame (a display move or Space switch not yet reconciled). Stretch to the whole drawable
     // instead of copying 1:1 into its corner (#212, #100).
     const GLint width = static_cast<GLint>(Device.dwWidth);
     const GLint height = static_cast<GLint>(Device.dwHeight);
@@ -263,10 +263,19 @@ void CHW::Present()
     }
     const bool scaled = drawableW != width || drawableH != height;
 
+    // glBlitFramebuffer honours the scissor test: a scissor rect left over from ImGui / UI
+    // clipped the whole frame into the bottom-left corner (#27). Off for the blit, then restored.
+    const GLboolean scissorWas = glIsEnabled(GL_SCISSOR_TEST);
+    if (scissorWas)
+        glDisable(GL_SCISSOR_TEST);
+
     glBindFramebuffer(GL_READ_FRAMEBUFFER, pFB);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
     glBlitFramebuffer(0, 0, width, height, 0, 0, drawableW, drawableH, GL_COLOR_BUFFER_BIT,
                       scaled ? GL_LINEAR : GL_NEAREST);
+
+    if (scissorWas)
+        glEnable(GL_SCISSOR_TEST);
 #endif
 
     SDL_GL_SwapWindow(m_window); // on the web the frame is presented when the loop callback returns
@@ -281,6 +290,11 @@ DeviceState CHW::GetDeviceState() const
 
 std::pair<u32, u32> CHW::GetSurfaceSize()
 {
+    // Physical drawable pixels (Retina 2x), the render size the engine sets dwWidth/dwHeight
+    // to; psDeviceMode holds logical points and is only the fallback (no window yet, zero size).
+    int w = 0, h = 0;
+    if (HW.m_window && SDL_GetWindowSizeInPixels(HW.m_window, &w, &h) && w > 0 && h > 0)
+        return {static_cast<u32>(w), static_cast<u32>(h)};
     return {psDeviceMode.Width, psDeviceMode.Height};
 }
 
