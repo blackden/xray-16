@@ -44,6 +44,9 @@ public:
     using map_PS = xr_map<const char*, SPS*, str_pred>;
     using map_TD = xr_map<const char*, texture_detail, str_pred>;
 
+    // Named render targets, for the dev tools RT picker (M3.6 #38).
+    [[nodiscard]] const map_RT& GetRenderTargets() const { return m_rtargets; }
+
 private:
     // data
     map_Blender m_blenders;

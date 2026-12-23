@@ -59,6 +59,14 @@ private:
     void RenewItem(Item& dest, float height, bool bHit) override;
 
 public:
+    // Dev tools "Weather Gate" (M3.6 #38): what gated the rain at the camera.
+    struct DebugStats
+    {
+        float hemi_visibility{}; // smoothed sky visibility at the camera (m_hemi_factor), 0..1
+        bool working{};          // rain state machine is running (drops and ambient sound)
+        u32 born_attempts{};     // drop spawns since ResetDebugCounters()
+    };
+
     CEffect_Rain();
     ~CEffect_Rain() override;
 
@@ -68,6 +76,12 @@ public:
     [[nodiscard]] float GetSkyVisibility() const { return m_hemi_factor; }
     [[nodiscard]] u32 GetBornAttempts() const { return m_dbg_born_attempts; }
     [[nodiscard]] u32 GetBornRejected() const { return m_dbg_born_rejected; }
+
+    [[nodiscard]] const DebugStats& GetDebugStats() const { return m_debug; }
+    void ResetDebugCounters() { m_debug.born_attempts = 0; }
+
+private:
+    DebugStats m_debug;
 };
 
 #endif // RainH

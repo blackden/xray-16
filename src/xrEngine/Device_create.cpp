@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "DevToolsHost.h"
 #include "Include/xrRender/DrawUtils.h"
 #include "Render.h"
 #include "cdb/xrXRC.h"
@@ -42,8 +43,7 @@ void CRenderDevice::Create()
     string_path fname;
     FS.update_path(fname, "$game_data$", "shaders.xr");
     GEnv.Render->OnDeviceCreate(fname);
-    m_imgui_render = GEnv.RenderFactory->CreateImGuiRender();
-    m_imgui_render->OnDeviceCreate(GetImGuiContext());
+    m_devtools->OnDeviceCreate(); // renderer ImGui backend (IImGuiRender)
     Statistic->OnDeviceCreate();
     dwFrame = 0;
 }

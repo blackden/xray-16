@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 
 #ifndef MASTER_GOLD
-#include "xrEngine/editor_helper.h"
+#include "devtools/ImGuiHelpers.hpp"
 
 #include "object_factory.h"
 #include "object_factory_spawner.h"

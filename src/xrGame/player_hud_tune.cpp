@@ -11,6 +11,7 @@
 #include "xrUICore/ui_base.h"
 #include "debug_renderer.h"
 #include "xrEngine/GameFont.h"
+#include "xrEngine/DevToolsHost.h"
 #include "player_hud_tune.h"
 
 extern float psHUD_FOV;
@@ -19,6 +20,7 @@ CHudTuner::CHudTuner()
 {
     ImGui::SetCurrentContext(Device.GetImGuiContext());
     paused = fsimilar(Device.time_factor(), EPS);
+    Device.editor().RegisterTool(*this); // the legacy ide_tool registered itself the same way
 }
 
 bool CHudTuner::is_active() const
@@ -85,7 +87,7 @@ void CHudTuner::on_tool_frame()
         ResetToDefaultValues();
     }
 
-    if (ImGui::Begin(tool_name(), &get_open_state(), get_default_window_flags()))
+    if (ImGui::Begin(tool_name(), &get_open_state(), Device.editor().GetToolWindowFlags()))
     {
         if (ImGui::BeginMenuBar())
         {

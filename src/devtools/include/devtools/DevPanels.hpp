@@ -183,9 +183,3 @@ private:
     static constexpr double refresh_period = 0.5; // seconds
 };
 } // namespace xray::devtools
-
-namespace xray::editor
-{
-// Legacy name kept for the `xrEngine` tools that move onto devtools in M3.6 part 2.
-using ide_tool = devtools::DevTool;
-} // namespace xray::editor

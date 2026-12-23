@@ -78,30 +78,7 @@ void FillResolutionsForMonitor(const u32 monitorIndex, const SDL_DisplayID displ
 
     tokens.emplace_back(nullptr, -1);
 }
-
-void FillImGuiMonitorData(const u32 monitorIndex, const SDL_DisplayID display)
-{
-    ImGuiPlatformIO& platform_io = ImGui::GetPlatformIO();
-
-    ImGuiPlatformMonitor monitor;
-    SDL_Rect r{};
-    SDL_GetDisplayBounds(display, &r);
-    monitor.MainPos = monitor.WorkPos = ImVec2((float)r.x, (float)r.y);
-    monitor.MainSize = monitor.WorkSize = ImVec2((float)r.w, (float)r.h);
-
-    if (SDL_GetDisplayUsableBounds(display, &r))
-    {
-        monitor.WorkPos = ImVec2((float)r.x, (float)r.y);
-        monitor.WorkSize = ImVec2((float)r.w, (float)r.h);
-    }
-
-    // SDL3 dropped SDL_GetDisplayDPI; the content scale is the OS UI scale (1.0 = 96 DPI).
-    if (const float scale = SDL_GetDisplayContentScale(display); scale > 0.0f)
-        monitor.DpiScale = scale;
-
-    monitor.PlatformHandle = (void*)(intptr_t)monitorIndex;
-    platform_io.Monitors.push_back(monitor);
-}
+// ImGui monitors come from `IPlatform::GetDisplays()` through the dev tools host (M3.6 #38).
 } // namespace
 
 void CRenderDevice::FillVideoModes()
@@ -128,7 +105,6 @@ void CRenderDevice::FillVideoModes()
         vid_monitor_token.emplace_back(xr_strdup(buf), i);
 
         FillResolutionsForMonitor(static_cast<u32>(i), displays[i]);
-        FillImGuiMonitorData(static_cast<u32>(i), displays[i]);
     }
     SDL_free(displays);
     vid_monitor_token.emplace_back(nullptr, -1);
@@ -155,8 +131,6 @@ void CRenderDevice::CleanupVideoModes()
         xr_free(tokenName);
     }
     vid_monitor_token.clear();
-
-    ImGui::GetPlatformIO().Monitors.resize(0);
 }
 
 void CRenderDevice::SetWindowDraggable(bool draggable)
@@ -268,24 +242,7 @@ void CRenderDevice::UpdateWindowProps(const bool updateRenderSize /*= true*/)
         dwWidth = static_cast<u32>(pxW);
         dwHeight = static_cast<u32>(pxH);
     }
-    UpdateImGuiDisplay();
-}
-
-void CRenderDevice::UpdateImGuiDisplay()
-{
-    ImGuiIO& io = ImGui::GetIO();
-
-    // ImGui works in logical window points (mouse coordinates are logical) and draws into the
-    // dwWidth x dwHeight render target that CHW::Present then scales to the drawable. So the
-    // framebuffer scale is render pixels per point: float division, guarded (was an integer
-    // division of mismatched sizes: 0 or a wrong factor, #212).
-    const int logicalW = m_rcWindowClient.w > 0 ? m_rcWindowClient.w : static_cast<int>(dwWidth);
-    const int logicalH = m_rcWindowClient.h > 0 ? m_rcWindowClient.h : static_cast<int>(dwHeight);
-    io.DisplaySize = {static_cast<float>(logicalW), static_cast<float>(logicalH)};
-    io.DisplayFramebufferScale = {
-        xray::platform::ComputeFramebufferScale(static_cast<int>(dwWidth), logicalW),
-        xray::platform::ComputeFramebufferScale(static_cast<int>(dwHeight), logicalH),
-    };
+    // ImGui display size / framebuffer scale: computed per frame in FrameMove (DevToolsHost).
 }
 
 void CRenderDevice::UpdateWindowRects()

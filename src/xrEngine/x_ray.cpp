@@ -15,6 +15,7 @@
 
 #include "platform/Platform.hpp"
 
+#include "DevToolsHost.h"
 #include "IGame_Persistent.h"
 #include "LightAnimLibrary.h"
 #include "UIHost.h"
@@ -191,7 +192,6 @@ CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, G
         xr_strcpy(Core.CompName, sizeof(Core.CompName), "Computer");
     }
 
-    device.InitializeImGui();
     device.FillVideoModes();
     TaskScheduler->Wait(inputTask);
     InitConsole();
@@ -200,6 +200,10 @@ CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, G
     engine.Initialize(game, modules); // syncs render services only (sound list task may still run)
     device.Initialize();
     context.main_window = device.GetWindow();
+    // L2 dev tools (M3.6 #38): the ImGui platform layer needs the main window; the renderer's
+    // ImGui backend is created later by device.Create().
+    device.InitializeDevTools();
+    context.devtools = &device.editor().Service();
 
     Console->OnDeviceInitialize();
 
@@ -273,8 +277,9 @@ CApplication::~CApplication()
     destroyConsole();
 
     device.CleanupVideoModes();
-    device.DestroyImGui();
-    context.ClearSound(); // clears GEnv.Sound too; IAudio::Shutdown() then closes the device
+    context.devtools = nullptr;
+    device.DestroyDevTools(); // before device.Destroy(): viewport windows and the main window die there
+    context.ClearSound();     // clears GEnv.Sound too; IAudio::Shutdown() then closes the device
     engine.Sound.Destroy();
 
     context.main_window = nullptr;

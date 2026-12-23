@@ -2298,6 +2298,7 @@ target_link_libraries(xrGame
     xrMaterialSystem
     xrMiscMath
     xrImGui
+    xrDevTools # L2 devtools (M3.6 #38): DevTool panels, ImGui helpers, BuildInfo (GetGSVer)
     xrAPI
     xrAICore
     xrUICore

@@ -10,6 +10,7 @@ target_sources(xrRenderFrontend PRIVATE
     ../include/render/IRenderFrontend.hpp
     ../include/render/RenderBackendNull.hpp
     ../include/render/RendererModule.hpp
+    ../include/render/RenderDebug.hpp
     ../include/render/RenderTypes.hpp
     ../include/render/vis_common.h
     ../include/render/vis_object_data.h
@@ -22,6 +23,7 @@ target_sources(xrRenderFrontend PRIVATE
     src/pch.hpp
     src/occRasterizer.cpp
     src/occRasterizer_core.cpp
+    src/RenderDebug.cpp
     src/RenderFrontend.cpp
     src/RenderFactory.cpp
 )

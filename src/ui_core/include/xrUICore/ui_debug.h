@@ -75,7 +75,7 @@ struct CUIDebugState
 
 // UI debugger state of L2 `ui_core` (M3.5 #37): registered root windows, selection and display
 // settings. The engine shows it in its developer tools (L3 `xrEngine/UIHost.cpp`, an ImGui
-// `ide_tool`) after UICore attaches it through UIEngineHooks::AttachDebugger().
+// `devtools::DevTool`) after UICore attaches it through UIEngineHooks::AttachDebugger().
 class CUIDebugger final : public xray::ui::UIResetListener
 {
     xr_vector<CUIDebuggable*> m_root_windows;

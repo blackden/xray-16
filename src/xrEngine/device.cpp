@@ -1,6 +1,7 @@
 #include "stdafx.h"
 
 #include "Render.h"
+#include "DevToolsHost.h"
 
 #include "xrCore/FS_impl.h"
 #include "xrCore/Threading/TaskManager.hpp"
@@ -78,6 +79,23 @@ void ValidateRenderContextAfterWake(CRenderDevice& device)
     s_wakeValidationActive = false;
 }
 } // namespace
+
+CRenderDevice::CRenderDevice() : m_devtools(std::make_unique<engine::DevToolsHost>())
+{
+    Timer.Start();
+}
+
+CRenderDevice::~CRenderDevice() = default;
+
+bool CRenderDevice::editor_mode() const
+{
+    return m_devtools->is_shown();
+}
+
+ImGuiContext* CRenderDevice::GetImGuiContext() const
+{
+    return m_devtools->GetImGuiContext();
+}
 
 bool CRenderDevice::RenderBegin()
 {
@@ -255,16 +273,6 @@ void CRenderDevice::OnCameraUpdated()
     frame = dwFrame;
 }
 
-static void UpdateViewports()
-{
-    // Update and Render additional Platform Windows
-    if (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
-    {
-        ImGui::UpdatePlatformWindows();
-        ImGui::RenderPlatformWindowsDefault();
-    }
-}
-
 void CRenderDevice::DoRender()
 {
     ZoneScoped;
@@ -282,15 +290,14 @@ void CRenderDevice::DoRender()
         CalcFrameStats();
         Statistic->Show();
 
-        ImGui::Render();
-        m_imgui_render->Render(ImGui::GetDrawData());
-        UpdateViewports();
+        // Dev tools draw data (built by DevToolsHost::EndFrame in FrameMove), then viewports.
+        m_devtools->RenderDrawData(true);
 
         RenderEnd(); // Present goes here
     }
     else
     {
-        UpdateViewports();
+        m_devtools->RenderDrawData(false);
     }
     renderTotalReal.End();
     renderTotalReal.FrameEnd();
@@ -395,24 +402,12 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
         // move, display change and close (#212, #116, #48).
         if (IsMainWindowEventId(event.window.windowID))
             OnMainWindowEvent(event);
-
-        // nullptr would match ImGui's main viewport (its PlatformHandle is nullptr too).
-        SDL_Window* window = SDL_GetWindowFromID(event.window.windowID);
-        ImGuiViewport* viewport = window ? ImGui::FindViewportByPlatformHandle(window) : nullptr;
-        if (!viewport)
-            break;
-
-        if (event.type == SDL_EVENT_WINDOW_MOVED)
-            viewport->PlatformRequestMove = true;
-        else if (event.type == SDL_EVENT_WINDOW_RESIZED)
-            viewport->PlatformRequestResize = true;
-        else if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
-            viewport->PlatformRequestClose = true;
+        // Secondary ImGui viewport windows: DevToolsHost::ProcessEvent below.
         break;
     }
     } // switch (event.type)
 
-    editor().ProcessEvent(event);
+    m_devtools->ProcessEvent(event);
 }
 
 bool CRenderDevice::IsMainWindowEvent(const SDL_Window* window) const noexcept
@@ -624,10 +619,14 @@ void CRenderDevice::FrameMove()
         dwTimeGlobal = TimerGlobal.GetElapsed_ms();
         dwTimeDelta = dwTimeGlobal - _old_global;
     }
-    ImGui::GetIO().DeltaTime = fTimeDeltaReal;
-
-    m_imgui_render->Frame();
-    ImGui::NewFrame();
+    // Dev tools frame: ImGui works in logical window points and draws into the dwWidth x dwHeight
+    // render target, so the framebuffer scale is render pixels per point (#212).
+    {
+        const int logicalW = m_rcWindowClient.w > 0 ? m_rcWindowClient.w : static_cast<int>(dwWidth);
+        const int logicalH = m_rcWindowClient.h > 0 ? m_rcWindowClient.h : static_cast<int>(dwHeight);
+        const float framebufferScale = platform::ComputeFramebufferScale(static_cast<int>(dwWidth), logicalW);
+        m_devtools->BeginFrame(fTimeDeltaReal, logicalW, logicalH, framebufferScale);
+    }
 
     // Frame move
     stats.EngineTotal.FrameStart();
@@ -643,7 +642,7 @@ void CRenderDevice::FrameMove()
     stats.EngineTotal.End();
     stats.EngineTotal.FrameEnd();
 
-    ImGui::EndFrame();
+    m_devtools->EndFrame(); // ImGui::Render + secondary viewport update; drawn in DoRender
 }
 
 bool bShowPauseString = true;
@@ -708,14 +707,14 @@ void CRenderDevice::OnWindowActivate(SDL_Window* window, bool activated)
 {
     ZoneScoped;
 
-    if (editor().GetState() == editor::ide::visible_state::full)
+    if (m_devtools->IsActiveState())
     {
         if (!IsMainWindowEvent(window))
         {
             if (activated)
-                editor().OnAppActivate();
+                m_devtools->OnAppActivate();
             else
-                editor().OnAppDeactivate();
+                m_devtools->OnAppDeactivate();
         }
         return;
     }

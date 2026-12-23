@@ -86,7 +86,8 @@ bool CEffect_Rain::Born(Item& dest, float radius)
 {
     ZoneScoped;
 
-    ++m_dbg_born_attempts;
+    ++m_dbg_born_attempts;   // per frame (reset in OnFrame)
+    ++m_debug.born_attempts; // since ResetDebugCounters() (Weather Gate panel)
 
     Fvector axis;
     axis.set(0, -1, 0);
@@ -209,6 +210,8 @@ void CEffect_Rain::OnFrame()
         m_hemi_factor = m_hemi_factor * (1.0f - t) + target * t;
     }
 #endif
+    m_debug.hemi_visibility = m_hemi_factor;
+    m_debug.working = state == stWorking && factor >= EPS_L;
 
     switch (state)
     {
@@ -216,6 +219,7 @@ void CEffect_Rain::OnFrame()
         if (factor < EPS_L)
             return;
         state = stWorking;
+        m_debug.working = true;
         snd_Ambient.play(0, sm_Looped);
         snd_Ambient.set_position(Fvector().set(0, 0, 0));
         snd_Ambient.set_range(source_offset, source_offset * 2.f);

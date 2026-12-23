@@ -16,7 +16,7 @@
 #include "xr_object.h"
 #endif
 
-#include "editor_helper.h"
+#include "devtools/ImGuiHelpers.hpp"
 
 SThunderboltDesc::SThunderboltDesc(const CInifile& pIni, shared_str const& sect)
 {

@@ -21,7 +21,7 @@
 #include "IGame_Level.h"
 #endif
 
-#include "editor_helper.h"
+#include "devtools/ImGuiHelpers.hpp"
 
 #define FAR_DIST g_pGamePersistent->Environment().CurrentEnv.far_plane
 

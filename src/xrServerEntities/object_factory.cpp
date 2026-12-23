@@ -10,6 +10,10 @@
 #include "object_factory.h"
 #include "Common/object_broker.h"
 
+#ifndef MASTER_GOLD
+#include "xrEngine/DevToolsHost.h"
+#endif
+
 CObjectFactory* g_object_factory = nullptr;
 
 CObjectFactory::CObjectFactory()
@@ -17,9 +21,15 @@ CObjectFactory::CObjectFactory()
     ZoneScoped;
     m_actual = false;
     register_classes();
+#ifndef MASTER_GOLD
+    Device.editor().RegisterTool(*this); // the legacy ide_tool registered itself the same way
+#endif
 }
 
-CObjectFactory::~CObjectFactory() { delete_data(m_clsids); }
+CObjectFactory::~CObjectFactory()
+{
+    delete_data(m_clsids);
+}
 void CObjectFactory::init()
 {
     ZoneScoped;

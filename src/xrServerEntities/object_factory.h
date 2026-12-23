@@ -8,14 +8,18 @@
 
 #pragma once
 
-#include "xrEngine/editor_base.h"
+#ifndef MASTER_GOLD
+#include "devtools/DevPanels.hpp"
+#endif
 
 #include "object_item_abstract.h"
 #include "object_factory_spawner.h"
 
+// Outside MASTER_GOLD it is also the "Object Spawner" dev tool, registered with Device.editor()
+// by the constructor (M3.6 #38).
 class CObjectFactory
 #ifndef MASTER_GOLD
-    : public xray::editor::ide_tool
+    : public xray::devtools::DevTool
 #endif
 {
 public:
@@ -60,11 +64,9 @@ protected:
     IC const OBJECT_ITEM_STORAGE& clsids() const;
     IC void actualize() const;
 
-    template <typename _unknown_type>
-    IC void add(const CLASS_ID& clsid, LPCSTR script_clsid);
+    template <typename _unknown_type> IC void add(const CLASS_ID& clsid, LPCSTR script_clsid);
 
-    template <typename _client_type, typename _server_type>
-    IC void add(const CLASS_ID& clsid, LPCSTR script_clsid);
+    template <typename _client_type, typename _server_type> IC void add(const CLASS_ID& clsid, LPCSTR script_clsid);
 
     IC const CObjectItemAbstract& item(const CLASS_ID& clsid) const;
     IC const CObjectItemAbstract* item(const CLASS_ID& clsid, bool no_assert) const;

@@ -8,7 +8,13 @@
 #include "xrCommon/xr_vector.h"
 #include "xrCommon/xr_map.h"
 #include "xrSound/Sound.h"
-#include "editor_base.h"
+
+namespace xray::devtools
+{
+class DevTool;
+class IWeatherDebugSource;
+struct WeatherGateSnapshot;
+} // namespace xray::devtools
 
 // refs
 class IRender_Visual;
@@ -187,7 +193,10 @@ public:
     void ed_show_params(const CEnvironment& env); // ImGui editor
 };
 
-class CEnvironment : public xray::editor::ide_tool, public xray::render::IEnvironmentSource
+// Owns the "Weather Editor" dev tool (registered with Device.editor() on construction) and feeds
+// the "Weather Gate" panel (M3.6 #38). Both through a private adapter (Environment_editor.cpp):
+// this header is read by the render backend, which must not see `devtools/` headers.
+class CEnvironment : public xray::render::IEnvironmentSource
 {
     struct str_pred
     {
@@ -283,7 +292,7 @@ public:
     void mods_unload();
 
     void OnFrame();
-    void on_tool_frame() override;
+    void on_tool_frame(); // "Weather Editor" window (Environment_editor.cpp)
     void lerp();
 
     void RenderSky() override;
@@ -320,6 +329,11 @@ public:
     // editor-related
     void ED_Reload();
 
+    // "Weather Gate" data (Environment_editor.cpp); false: no level / rain effect.
+    bool GetWeatherGateSnapshot(xray::devtools::WeatherGateSnapshot& out) const;
+    void ResetWeatherGateCounters();
+    [[nodiscard]] xray::devtools::IWeatherDebugSource& GetWeatherDebugSource() const;
+
     CInifile* m_ambients_config{};
     CInifile* m_sound_channels_config{};
     CInifile* m_effects_config{};
@@ -336,7 +350,10 @@ protected:
     void save_weather_effects(CInifile* environment_config = nullptr) const;
 
 private:
-    pcstr tool_name() const override { return "Weather Editor"; }
+    class EditorTool;            // DevTool + IWeatherDebugSource adapter (Environment_editor.cpp)
+    EditorTool* m_editor_tool{}; // owned: Create/DestroyEditorTool (complete type lives there)
+    void CreateEditorTool();
+    void DestroyEditorTool();
 };
 
 extern Flags32 psEnvFlags;
