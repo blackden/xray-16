@@ -131,7 +131,11 @@ public:
     void EndFrame() override { RImplementation.End(); } // GL presents (swaps) in End()
     void Present(uint32_t, uint32_t) override {}
     void Clear(const RenderClearDesc&) override { RImplementation.Clear(); }
-    void OnFrame() override { RImplementation.TickFrame(); }
+    void OnFrame() override
+    {
+        ::xray::render::GetGLErrorRing().AdvanceFrame();
+        RImplementation.TickFrame();
+    }
 
     void SetColorGrading(float gamma, float brightness, float contrast, const Fcolor& balance) override
     {
@@ -188,6 +192,53 @@ public:
     void DestroyRenderTarget(RenderHandle target) override { DestroyImage(target); }
 
     std::unique_ptr<IImGuiRender> CreateImGuiRender() override { return std::make_unique<dxImGuiRender>(); }
+
+    RenderDebugSnapshot GetDebugSnapshot() const override
+    {
+        RenderDebugSnapshot snapshot;
+        if (!IsCreated())
+            return snapshot;
+        const auto& stat = RCache.stat.render;
+        snapshot.draw_calls = stat.calls;
+        snapshot.vertices = stat.verts;
+        snapshot.polygons = stat.polys;
+
+        GLint value = 0;
+        glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &value);
+        snapshot.vao = static_cast<uint32_t>(value);
+        glGetIntegerv(GL_CURRENT_PROGRAM, &value);
+        snapshot.program = static_cast<uint32_t>(value);
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &value);
+        snapshot.draw_fbo = static_cast<uint32_t>(value);
+        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &value);
+        snapshot.read_fbo = static_cast<uint32_t>(value);
+        return snapshot;
+    }
+
+    GLErrorRing* GetGLErrorRing() noexcept override { return &::xray::render::GetGLErrorRing(); }
+    RenderDebugToggles* GetDebugToggles() noexcept override { return &::xray::render::GetRenderDebugToggles(); }
+
+    void EnumerateDebugRenderTargets(std::vector<RenderTargetDebugInfo>& out) const override
+    {
+        out.clear();
+        if (!IsCreated() || !RImplementation.Resources)
+            return;
+        for (const auto& [name, rt] : RImplementation.Resources->GetRenderTargets())
+        {
+            // ImGui::Image samples GL_TEXTURE_2D only: multisample / array targets are skipped.
+            if (!rt || rt->target != GL_TEXTURE_2D)
+                continue;
+            RenderTargetDebugInfo info;
+            info.name = name;
+            info.width = rt->dwWidth;
+            info.height = rt->dwHeight;
+            info.color_texture = rt->pRT;
+            info.depth_texture = rt->pZRT;
+            info.has_color = rt->pRT != 0;
+            info.has_depth = rt->pZRT != 0;
+            out.push_back(std::move(info));
+        }
+    }
 
 private:
     struct BufferRecord

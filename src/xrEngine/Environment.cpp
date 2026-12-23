@@ -70,10 +70,15 @@ CEnvironment::CEnvironment() : PerlinNoise1D(xr_new<CPerlinNoise1D>(Random.randI
     m_ambients_config = load_config("environment\\ambients.ltx");
     m_sound_channels_config = load_config("environment\\sound_channels.ltx");
     m_effects_config = load_config("environment\\effects.ltx");
+
+    // "Weather Editor" (M3.6 #38): explicit registration with Device.editor().
+    CreateEditorTool();
 }
 
 CEnvironment::~CEnvironment()
 {
+    DestroyEditorTool(); // the DevTool unregisters itself
+
     xr_delete(PerlinNoise1D);
     OnDeviceDestroy();
 

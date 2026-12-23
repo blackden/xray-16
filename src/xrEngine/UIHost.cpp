@@ -14,8 +14,8 @@
 #include "xr_input.h"
 #include "xr_level_controller.h"
 #include "line_edit_control.h"
-#include "editor_base.h"
-#include "editor_helper.h"
+#include "DevToolsHost.h"
+#include "devtools/ImGuiHelpers.hpp"
 #include "StringTable/StringTable.h"
 
 #include "Include/xrRender/FactoryPtr.h"
@@ -356,7 +356,7 @@ public:
 };
 
 // The "UI Debugger" developer tool over the ui_core debugger state (was CUIDebugger itself).
-class UIDebuggerTool final : public editor::ide_tool
+class UIDebuggerTool final : public devtools::DevTool
 {
 public:
     explicit UIDebuggerTool(CUIDebugger& debugger) : m_debugger(debugger) {}
@@ -387,7 +387,7 @@ void UIDebuggerTool::on_tool_frame()
 
     auto& state = m_debugger.State();
 
-    if (ImGui::Begin(tool_name(), &get_open_state(), get_default_window_flags()))
+    if (ImGui::Begin(tool_name(), &get_open_state(), Device.editor().GetToolWindowFlags()))
     {
         if (ImGui::BeginMenuBar())
         {
@@ -565,7 +565,10 @@ public:
     {
         m_tool.reset();
         if (debugger)
+        {
             m_tool = std::make_unique<UIDebuggerTool>(*debugger);
+            Device.editor().RegisterTool(*m_tool); // unregisters itself on destruction
+        }
     }
 
     void Shutdown()

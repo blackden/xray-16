@@ -164,7 +164,7 @@ void CRender::Render()
         dsgraph.render_hud();
         dsgraph.render_graph(0);
         dsgraph.render_lods(true, true);
-        if (Details)
+        if (Details && GetRenderDebugToggles().details)
             Details->Render(dsgraph.cmd_list);
         Target->phase_scene_end();
     }
@@ -262,7 +262,7 @@ void CRender::Render()
         Target->phase_scene_begin();
         dsgraph.render_hud();
         dsgraph.render_lods(true, true);
-        if (Details)
+        if (Details && GetRenderDebugToggles().details)
             Details->Render(dsgraph.cmd_list);
         Target->phase_scene_end();
     }
@@ -274,7 +274,7 @@ void CRender::Render()
     }
 
     // Wall marks
-    if (Wallmarks)
+    if (Wallmarks && GetRenderDebugToggles().wallmarks)
     {
         PIX_EVENT(DEFER_WALLMARKS);
         Target->phase_wallmarks();
@@ -345,16 +345,32 @@ void CRender::Render()
         dsgraph.render_emissive();
     }
 
-    // Lighting, non dependant on OCCQ
+    if (GetRenderDebugToggles().lights)
     {
-        PIX_EVENT(DEFER_LIGHT_NO_OCCQ);
-        render_lights(LP_normal);
-    }
+        // Lighting, non dependant on OCCQ
+        {
+            PIX_EVENT(DEFER_LIGHT_NO_OCCQ);
+            render_lights(LP_normal);
+        }
 
-    // Lighting, dependant on OCCQ
+        // Lighting, dependant on OCCQ
+        {
+            PIX_EVENT(DEFER_LIGHT_OCCQ);
+            render_lights(LP_pending);
+        }
+    }
+    else
     {
-        PIX_EVENT(DEFER_LIGHT_OCCQ);
-        render_lights(LP_pending);
+        // Dev tools gated the lights off (M3.6 #38): still read back the occlusion queries
+        // issued by vis_prepare(), or they stay pending and leak query slots.
+        for (light_Package* LP : {&LP_normal, &LP_pending})
+        {
+            for (xr_vector<light*>* lights : {&LP->v_point, &LP->v_spot, &LP->v_shadowed})
+            {
+                for (light* L : *lights)
+                    L->vis_update();
+            }
+        }
     }
 
     // Postprocess

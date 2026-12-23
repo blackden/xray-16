@@ -5,10 +5,12 @@
 // No SDL / OpenGL / ImGui headers here: the window is an opaque native handle.
 
 #include "render/ColorGrading.hpp" // ColorGrading (viewport post-process, #214)
+#include "render/RenderDebug.hpp"
 #include "render/RenderTypes.hpp"
 #include "Include/xrRender/ImGuiRender.h"
 
 #include <memory>
+#include <vector>
 
 namespace xray::render
 {
@@ -108,5 +110,18 @@ public:
 
     // Dev UI renderer for this API (no-op object on the null backend).
     virtual std::unique_ptr<IImGuiRender> CreateImGuiRender() = 0;
+
+    // Developer diagnostics (M3.6 #38), bridged to the dev tools by L3. Main thread, with the
+    // backend's context current. The defaults expose nothing (null backend, tests).
+    [[nodiscard]] virtual RenderDebugSnapshot GetDebugSnapshot() const { return {}; }
+    // nullptr: the backend does not capture API errors.
+    [[nodiscard]] virtual GLErrorRing* GetGLErrorRing() noexcept { return nullptr; }
+    // nullptr: the backend has no pipeline toggles.
+    [[nodiscard]] virtual RenderDebugToggles* GetDebugToggles() noexcept { return nullptr; }
+    // Named render targets the backend can preview (2D textures only).
+    virtual void EnumerateDebugRenderTargets(std::vector<RenderTargetDebugInfo>& out) const { out.clear(); }
+    // Live shader reload; false: unsupported or refused.
+    [[nodiscard]] virtual bool SupportsShaderHotReload() const noexcept { return false; }
+    virtual bool RequestShaderReload() { return false; }
 };
 } // namespace xray::render

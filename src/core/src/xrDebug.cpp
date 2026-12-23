@@ -11,16 +11,15 @@
 
 #include <csignal>
 
-#if defined(XR_PLATFORM_LINUX) || defined(XR_PLATFORM_APPLE)
-#if __has_include(<sys/ptrace.h>)
-#include <sys/ptrace.h>
-#define PTRACE_AVAILABLE
-
-#if defined(XR_PLATFORM_APPLE)
-#define PTRACE_TRACEME PT_TRACE_ME
-#define PTRACE_DETACH PT_DETACH
-#endif
-#endif
+#if defined(XR_PLATFORM_LINUX)
+#include <cerrno>
+#include <cstdlib>
+#include <cstring>
+#include <fcntl.h>
+#include <unistd.h>
+#elif defined(XR_PLATFORM_APPLE)
+#include <sys/sysctl.h>
+#include <unistd.h>
 #endif
 
 AssertionResult xrDebug::ShowMessage(pcstr title, pcstr message, bool simpleMode)
@@ -311,13 +310,43 @@ void xrDebug::OnFilesystemInitialized()
 #endif
 }
 
+// Read-only probe. The former `ptrace(PTRACE_TRACEME)` check made the parent process (shell,
+// ctest, `timeout`) the tracer for good (a tracee cannot PTRACE_DETACH itself): every later signal,
+// e.g. SIGCHLD from std::system, then stopped the process, and no real debugger could attach.
+// Called from the crash / assert path: plain syscalls and a stack buffer, no heap allocation.
 bool xrDebug::DebuggerIsPresent()
 {
-#if defined(PTRACE_AVAILABLE)
-    if (ptrace(PTRACE_TRACEME, 0, 0, 0) == -1)
-        return true;
-    ptrace(PTRACE_DETACH, 0, 0, 0);
-    return false;
+#if defined(XR_PLATFORM_LINUX)
+    const int fd = ::open("/proc/self/status", O_RDONLY | O_CLOEXEC);
+    if (fd < 0)
+        return false;
+    // TracerPid is within the first ~10 lines (well under 1 KiB); the rest of the file is not needed.
+    char buffer[2048];
+    size_t used = 0;
+    while (used < sizeof(buffer) - 1)
+    {
+        const ssize_t got = ::read(fd, buffer + used, sizeof(buffer) - 1 - used);
+        if (got < 0 && errno == EINTR)
+            continue;
+        if (got <= 0)
+            break;
+        used += static_cast<size_t>(got);
+    }
+    ::close(fd);
+    buffer[used] = '\0';
+
+    static constexpr char key[] = "\nTracerPid:"; // never the first line ("Name:" is)
+    const char* found = std::strstr(buffer, key);
+    if (!found)
+        return false;
+    return std::strtol(found + sizeof(key) - 1, nullptr, 10) != 0;
+#elif defined(XR_PLATFORM_APPLE)
+    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()};
+    kinfo_proc info{};
+    size_t size = sizeof(info);
+    if (sysctl(mib, 4, &info, &size, nullptr, 0) != 0)
+        return false;
+    return (info.kp_proc.p_flag & P_TRACED) != 0;
 #else
     return false;
 #endif

@@ -32,6 +32,40 @@
 #include <SDL3/SDL_opengl.h>
 #include <SDL3/SDL_opengl_glext.h>
 
+// M3.6 #38: CHK_GL also records failures into the backend-neutral GL error ring
+// (`render/RenderDebug.hpp`, dev tools "Renderer Playground" event log). Redefined before any
+// backend header so their inline bodies expand this version. DEBUG keeps the assert and always
+// captures; other builds call glGetError only while L3 enables capture (dev tools visible).
+#include "render/RenderDebug.hpp"
+#undef CHK_GL
+#ifdef DEBUG
+#define CHK_GL(expr)                                                                                                   \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        static bool ignoreAlways = false;                                                                              \
+        expr;                                                                                                          \
+        const GLenum chk_gl_err_ = glGetError();                                                                       \
+        if (chk_gl_err_ != GL_NO_ERROR)                                                                                \
+        {                                                                                                              \
+            ::xray::render::GetGLErrorRing().Push(chk_gl_err_, #expr, __FILE__, __LINE__);                             \
+            if (!ignoreAlways)                                                                                         \
+                xrDebug::Fail(ignoreAlways, DEBUG_INFO, #expr, (long)chk_gl_err_);                                     \
+        }                                                                                                              \
+    } while (false)
+#else
+#define CHK_GL(expr)                                                                                                   \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        expr;                                                                                                          \
+        if (::xray::render::GetGLErrorRing().IsCaptureEnabled())                                                       \
+        {                                                                                                              \
+            const GLenum chk_gl_err_ = glGetError();                                                                   \
+            if (chk_gl_err_ != GL_NO_ERROR)                                                                            \
+                ::xray::render::GetGLErrorRing().Push(chk_gl_err_, #expr, __FILE__, __LINE__);                         \
+        }                                                                                                              \
+    } while (false)
+#endif
+
 #define R_GL 0
 #define R_R1 1
 #define R_R2 2

@@ -2,13 +2,10 @@ add_library(xrEngine)
 
 target_sources_grouped(
     TARGET xrEngine
-    NAME "editor"
+    NAME "devtools"
     FILES
-    editor_base.cpp
-    editor_base.h
-    editor_base_input.cpp
-    editor_helper.cpp
-    editor_helper.h
+    DevToolsHost.cpp
+    DevToolsHost.h
 )
 
 target_sources_grouped(
@@ -311,7 +308,6 @@ target_sources_grouped(
     device.h
     Device_create.cpp
     Device_destroy.cpp
-    Device_imgui.cpp
     Device_Initialize.cpp
     Device_mode.cpp
     Device_overdraw.cpp
@@ -432,6 +428,7 @@ target_link_libraries(xrEngine
     xrScriptEngine
     xrNetServer
     xrImGui
+    xrDevTools # L2 devtools service, owned by DevToolsHost (M3.6 #38)
     OpenAL::OpenAL
     Ogg::Ogg
     Theora::Theora

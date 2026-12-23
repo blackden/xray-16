@@ -3,6 +3,7 @@
 
 #include "stdafx.h"
 #include "XR_IOConsole.h"
+#include "DevToolsHost.h"
 #include "line_edit_control.h"
 
 #include "IGame_Level.h"
@@ -265,7 +266,7 @@ void CConsole::OnFrame()
         constexpr auto callback = [](ImGuiInputTextCallbackData* data)
         { return static_cast<CConsole*>(data->UserData)->InputCallback(data); };
 
-        if (Device.editor().GetState() != xray::editor::ide::visible_state::full)
+        if (!Device.editor().IsActiveState())
             ImGui::SetKeyboardFocusHere(0);
 
         if (ImGui::InputText("##input", m_edit_string, std::size(m_edit_string), input_text_flags, callback, this))

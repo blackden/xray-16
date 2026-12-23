@@ -86,7 +86,8 @@ bool CEffect_Rain::Born(Item& dest, float radius)
 {
     ZoneScoped;
 
-    ++m_dbg_born_attempts;
+    ++m_dbg_born_attempts;   // per frame (reset in OnFrame)
+    ++m_debug.born_attempts; // since ResetDebugCounters() (Weather Gate panel)
 
     Fvector axis;
     axis.set(0, -1, 0);
@@ -123,7 +124,8 @@ bool CEffect_Rain::Born(Item& dest, float radius)
         IGameObject* E = g_pGameLevel->CurrentViewEntity();
         if (g_pGameLevel->ObjectSpace.RayTest(start, back, path, collide::rqtStatic, &cache, E))
         {
-            ++m_dbg_born_rejected;
+            ++m_dbg_born_rejected;   // per frame (reset in OnFrame)
+            ++m_debug.born_rejected; // since ResetDebugCounters() (Weather Gate panel)
             // Park the item for 150-300 ms instead of retrying next frame: indoors nearly every
             // spawn point is covered, and up to 2500 items would be raycast again every frame.
             // A parked item is neither drawn nor splashed (dxRainRender skips parked()).
@@ -209,6 +211,8 @@ void CEffect_Rain::OnFrame()
         m_hemi_factor = m_hemi_factor * (1.0f - t) + target * t;
     }
 #endif
+    m_debug.hemi_visibility = m_hemi_factor;
+    m_debug.working = state == stWorking && factor >= EPS_L;
 
     switch (state)
     {
@@ -216,6 +220,7 @@ void CEffect_Rain::OnFrame()
         if (factor < EPS_L)
             return;
         state = stWorking;
+        m_debug.working = true;
         snd_Ambient.play(0, sm_Looped);
         snd_Ambient.set_position(Fvector().set(0, 0, 0));
         snd_Ambient.set_range(source_offset, source_offset * 2.f);

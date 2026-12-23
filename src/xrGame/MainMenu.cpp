@@ -19,6 +19,11 @@
 #include "Common/object_broker.h"
 
 #include "xrEngine/xr_input.h"
+#include "xrEngine/DevToolsHost.h"
+
+#include "devtools/BuildInfo.hpp"
+
+#include <string>
 
 // fwd. decl.
 extern bool bShowPauseString;
@@ -657,10 +662,13 @@ void CMainMenu::OnUIReset()
     m_Flags.set(flNeedUIRestart, true);
 }
 
-// Main menu version label (formerly GAME_VERSION from xrGameSpy_MainDefs.h)
+// Main menu version label (formerly GAME_VERSION from xrGameSpy_MainDefs.h): fork version + git
+// sha7 + build id (#183). Lua keeps the returned pointer only for the SetText call, but the string
+// is built once into a function-local static, so the pointer stays valid for the process lifetime.
 LPCSTR CMainMenu::GetGSVer()
 {
-    return "1.6.02";
+    static const std::string version = xray::devtools::GetBuildVersionString();
+    return version.c_str();
 }
 
 demo_info const* CMainMenu::GetDemoInfo(LPCSTR file_name)

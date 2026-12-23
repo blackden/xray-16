@@ -1,5 +1,6 @@
 #include "stdafx.h"
 
+#include "DevToolsHost.h"
 #include "Render.h"
 #include "xr_input.h"
 
@@ -44,12 +45,12 @@ void CRenderDevice::Reset(bool precache /*= true*/)
 
     const auto tm_start = TimerAsync();
 
-    m_imgui_render->OnDeviceResetBegin();
+    m_devtools->OnDeviceResetBegin();
 
     UpdateWindowProps();
     GEnv.Render->Reset(m_sdlWnd, dwWidth, dwHeight, fWidth_2, fHeight_2);
 
-    m_imgui_render->OnDeviceResetEnd();
+    m_devtools->OnDeviceResetEnd();
 
     // hack: re-apply window state. The render targets now have the size above; if the window
     // settled elsewhere meanwhile (macOS Space animation), its RESIZED event resets again.
@@ -57,9 +58,7 @@ void CRenderDevice::Reset(bool precache /*= true*/)
     UpdateWindowProps();
     dwWidth = renderWidth;
     dwHeight = renderHeight;
-    // ImGui draws into the render targets above: its framebuffer scale must follow the restored
-    // size, not the one UpdateWindowProps() just computed it from.
-    UpdateImGuiDisplay();
+    // ImGui display size / framebuffer scale follow dwWidth x dwHeight on the next FrameMove.
 
     int pxW = 0, pxH = 0;
     GetDrawableSize(pxW, pxH);

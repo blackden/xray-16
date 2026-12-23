@@ -6,6 +6,7 @@
 #include "alife_simulator_header.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrEngine/FDemoRecord.h"
+#include "xrEngine/DevToolsHost.h"
 #include "Level.h"
 #include "xrEngine/xr_level_controller.h"
 #include "game_cl_base.h"
@@ -73,9 +74,18 @@ void CLevel::IR_OnMouseWheel(float x, float y)
     }
 }
 
-void CLevel::IR_OnMousePress(int btn) { IR_OnKeyboardPress(btn); }
-void CLevel::IR_OnMouseRelease(int btn) { IR_OnKeyboardRelease(btn); }
-void CLevel::IR_OnMouseHold(int btn) { IR_OnKeyboardHold(btn); }
+void CLevel::IR_OnMousePress(int btn)
+{
+    IR_OnKeyboardPress(btn);
+}
+void CLevel::IR_OnMouseRelease(int btn)
+{
+    IR_OnKeyboardRelease(btn);
+}
+void CLevel::IR_OnMouseHold(int btn)
+{
+    IR_OnKeyboardHold(btn);
+}
 
 void CLevel::IR_OnMouseMove(int dx, int dy)
 {
@@ -583,7 +593,6 @@ void CLevel::IR_OnControllerPress(int key, const ControllerAxisState& state)
         if (IR)
             IR->IR_OnControllerPress(GetBindedAction(key), state);
     }
-
 }
 
 void CLevel::IR_OnControllerRelease(int key, const ControllerAxisState& state)

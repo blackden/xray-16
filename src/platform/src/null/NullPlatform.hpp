@@ -42,6 +42,14 @@ public:
     void SetMouseGrab(bool) override {}
     void SetKeyboardGrab(bool) override {}
 
+    // Bookkeeping only: lets headless tests observe what a caller asked for.
+    bool SetOpacity(float alpha) override;
+    float GetOpacity() const override { return m_opacity; }
+    bool SetParent(IWindow* parent) override;
+    IWindow* GetParent() const { return m_parent; }
+    bool IsVisible() const { return m_visible; }
+    bool SkipsTaskbar() const { return m_skip_taskbar; }
+
     bool CreateGLContext(const GLContextDesc&) override { return false; }
     void DestroyGLContext() override {}
     void* GetGLContext() const override { return nullptr; }
@@ -54,7 +62,10 @@ private:
     std::uint32_t m_id;
     int m_x{}, m_y{}, m_width{}, m_height{};
     WindowMode m_mode{WindowMode::Windowed};
+    IWindow* m_parent{};
+    float m_opacity{1.0f};
     bool m_visible{};
+    bool m_skip_taskbar{};
 };
 
 class NullInput final : public IInput
@@ -73,15 +84,32 @@ public:
     void WarpMouse(IWindow&, float, float) override {}
     void ShowCursor(bool show) override { m_cursor_visible = show; }
     bool IsCursorVisible() const override { return m_cursor_visible; }
+    bool SetSystemCursor(SystemCursor cursor) override { return m_cursor = cursor, true; }
+    SystemCursor GetSystemCursor() const override { return m_cursor; }
+    bool CaptureMouse(bool enabled) override { return m_captured = enabled, true; }
+    void SetMouseFocusClickthrough(bool enabled) override { m_clickthrough = enabled; }
 
     void StartTextInput(IWindow&) override { m_text_input = true; }
     void StopTextInput(IWindow&) override { m_text_input = false; }
     bool IsTextInputActive(const IWindow&) const override { return m_text_input; }
+    bool SetTextInputArea(IWindow&, int x, int y, int w, int h, int cursor) override;
+
+    struct TextInputArea
+    {
+        int x, y, w, h, cursor;
+    };
+    TextInputArea GetTextInputArea() const { return m_text_area; }
+    bool IsMouseCaptured() const { return m_captured; }
+    bool IsMouseFocusClickthrough() const { return m_clickthrough; }
 
 private:
+    TextInputArea m_text_area{};
+    SystemCursor m_cursor{SystemCursor::Arrow};
     bool m_relative{};
     bool m_cursor_visible{true};
     bool m_text_input{};
+    bool m_captured{};
+    bool m_clickthrough{};
 };
 
 class NullPlatform final : public IPlatform

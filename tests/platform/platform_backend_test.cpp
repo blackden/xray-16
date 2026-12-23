@@ -111,6 +111,57 @@ void test_null_window_bookkeeping()
     platform->Shutdown();
 }
 
+// M3.6 #38: host extensions used by devtools (ImGui viewports, IME, cursor, mouse capture).
+void test_null_host_extensions()
+{
+    static_assert(static_cast<int>(SystemCursor::Arrow) == 0);
+    static_assert(static_cast<int>(SystemCursor::NotAllowed) == 10, "SystemCursor order is part of the L1 contract");
+    CHECK(!WindowDesc{}.skip_taskbar);
+
+    const auto platform = CreatePlatform(Backend::Null);
+    if (!platform)
+    {
+        CHECK(false);
+        return;
+    }
+    WindowDesc desc;
+    desc.skip_taskbar = true;
+    const auto main = platform->CreateWindow({});
+    const auto child = platform->CreateWindow(desc);
+    CHECK(main && child);
+    if (!main || !child)
+        return;
+
+    CHECK_NEAR(child->GetOpacity(), 1.0, 1e-6);
+    CHECK(child->SetOpacity(0.25f));
+    CHECK_NEAR(child->GetOpacity(), 0.25, 1e-6);
+    CHECK(child->SetOpacity(7.0f)); // clamped
+    CHECK_NEAR(child->GetOpacity(), 1.0, 1e-6);
+    CHECK(child->SetOpacity(-1.0f));
+    CHECK_NEAR(child->GetOpacity(), 0.0, 1e-6);
+
+    CHECK(!child->SetParent(child.get())); // never its own parent
+    CHECK(child->SetParent(main.get()));
+    CHECK(child->SetParent(nullptr));
+
+    IInput& input = platform->GetInput();
+    CHECK(input.GetSystemCursor() == SystemCursor::Arrow);
+    for (const SystemCursor cursor :
+         {SystemCursor::TextInput, SystemCursor::Wait, SystemCursor::Crosshair, SystemCursor::Progress,
+          SystemCursor::ResizeNWSE, SystemCursor::ResizeNESW, SystemCursor::ResizeEW, SystemCursor::ResizeNS,
+          SystemCursor::ResizeAll, SystemCursor::NotAllowed, SystemCursor::Arrow})
+    {
+        CHECK(input.SetSystemCursor(cursor));
+        CHECK(input.GetSystemCursor() == cursor);
+    }
+    CHECK(input.SetTextInputArea(*main, 10, 20, 1, 16, 0));
+    CHECK(!input.SetTextInputArea(*main, 0, 0, -1, 16, 0)); // negative size rejected
+    CHECK(input.CaptureMouse(true));
+    CHECK(input.CaptureMouse(false));
+    input.SetMouseFocusClickthrough(true);
+    input.SetMouseFocusClickthrough(false);
+}
+
 void test_null_clipboard_roundtrip()
 {
     const auto platform = CreatePlatform(Backend::Null);
@@ -136,5 +187,6 @@ int main()
     test_select_backend_flags();
     test_null_window_bookkeeping();
     test_null_clipboard_roundtrip();
+    test_null_host_extensions();
     return xr_test::finish("platform_backend");
 }

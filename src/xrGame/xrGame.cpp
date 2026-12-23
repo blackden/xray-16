@@ -71,10 +71,9 @@ void xrGameModule::initialize(Factory_Create*& pCreate, Factory_Destroy*& pDestr
 #ifdef DEBUG
     g_profiler = xr_new<CProfiler>();
 #endif
-
-    ImGui::SetAllocatorFunctions([](size_t size, void* /*user_data*/) { return xr_malloc(size); },
-                                 [](void* ptr, void* /*user_data*/) { xr_free(ptr); });
-    ImGui::SetCurrentContext(Device.GetImGuiContext());
+    // ImGui context and allocator: owned by the engine dev tools host (DevToolsHost::Initialize,
+    // M3.6 #38), which runs after this module is initialised. Static single binary
+    // (BUILD_SHARED_LIBS OFF): one ImGui global state, nothing to re-bind per module.
 }
 
 void xrGameModule::finalize()

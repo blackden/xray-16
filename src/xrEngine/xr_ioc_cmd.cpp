@@ -6,6 +6,7 @@
 #include "xr_ioc_cmd.h"
 
 #include "CameraManager.h"
+#include "DevToolsHost.h"
 #include "Environment.h"
 #include "xr_input.h"
 #include "CustomHUD.h"
@@ -705,7 +706,7 @@ class CCC_Editor : public IConsole_Command
 {
 public:
     CCC_Editor(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
-    void Execute(pcstr args) override { Device.editor().SetState(xray::editor::ide::visible_state::full); }
+    void Execute(pcstr args) override { Device.editor().SetState(xray::devtools::DevToolsState::Full); }
 };
 
 float g_fov = 67.5f;

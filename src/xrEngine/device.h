@@ -16,7 +16,10 @@
 
 #define DEVICE_RESET_PRECACHE_FRAME_COUNT 10
 
-#include "editor_base.h"
+// Were reached through the legacy `editor_base.h`; engine and game code still expects them here.
+#include "IInputReceiver.h"
+#include <imgui.h>
+
 #include "Include/xrRender/FactoryPtr.h"
 #include "Render.h"
 
@@ -39,6 +42,12 @@ int RefreshRateOf(const SDL_DisplayMode& mode);
 
 // refs
 class Task;
+struct ImGuiContext;
+
+namespace xray::engine
+{
+class DevToolsHost; // DevToolsHost.h (M3.6 #38): include it to call Device.editor()
+} // namespace xray::engine
 
 // VIEWPORT_NEAR, HUD_VIEWPORT_NEAR: Include/xrRender/DeviceFlags.h (via pure.h)
 
@@ -176,7 +185,8 @@ public:
     bool m_allowWindowDrag{}; // For windowed mode
     bool IsAnselActive{};
 
-    CRenderDevice() { Timer.Start(); }
+    CRenderDevice();
+    ~CRenderDevice() override;
 
     void Pause(bool bOn, bool bTimer, bool bSound, pcstr reason);
     bool Paused();
@@ -226,8 +236,6 @@ public:
     // Reset); elsewhere they must keep matching the render targets (HW.pFB).
     void UpdateWindowProps(bool updateRenderSize = true);
     void UpdateWindowRects();
-    // ImGui display size / framebuffer scale from dwWidth x dwHeight and m_rcWindowClient.
-    void UpdateImGuiDisplay();
     void SelectResolution(bool windowed, bool updateRenderSize = true);
 
     void Initialize();
@@ -239,8 +247,10 @@ public:
     // Color grading is a post-process pass in the render backend (#214), not a gamma ramp.
     [[nodiscard]] pcstr GetPlatformLastError() const;
 
-    void InitializeImGui();
-    void DestroyImGui();
+    // Dev tools (M3.6 #38): ImGui context + platform layer over the main window. Initialize after
+    // Initialize() (the window exists), Destroy before Destroy().
+    void InitializeDevTools();
+    void DestroyDevTools();
 
     void FillVideoModes();
     void CleanupVideoModes();
@@ -313,54 +323,17 @@ private:
     [[nodiscard]] bool FullscreenIsSpace() const;
 
 public:
-    [[nodiscard]]
-    auto& editor()
-    {
-        return m_editor;
-    }
-
-    [[nodiscard]]
-    auto editor_mode() const
-    {
-        return m_editor.is_shown();
-    }
-
-    [[nodiscard]]
-    auto GetImGuiContext() const
-    {
-        return m_imgui_context;
-    }
-
-public:
-    struct ImGuiViewportData
-    {
-        SDL_Window* Window;
-        bool WindowOwned;
-
-        ImGuiViewportData(SDL_Window* window) : Window(window), WindowOwned(false) {}
-
-        ImGuiViewportData(ImVec2 pos, ImVec2 size, SDL_WindowFlags flags)
-        {
-            Window = SDL_CreateWindow("ImGui Viewport (no title yet)", (int)size.x, (int)size.y, flags);
-            if (Window)
-                SDL_SetWindowPosition(Window, (int)pos.x, (int)pos.y);
-            WindowOwned = true;
-        }
-
-        ~ImGuiViewportData()
-        {
-            if (Window && WindowOwned)
-            {
-                SDL_DestroyWindow(Window);
-            }
-        }
-    };
+    // Engine side of the L2 dev tools service (was `xray::editor::ide`); its service is
+    // `EngineContext::devtools`. Secondary ImGui viewport windows are `platform::IWindow`s
+    // created through it, not raw SDL windows.
+    [[nodiscard]] xray::engine::DevToolsHost& editor() const { return *m_devtools; }
+    // Any dev tool window open (the legacy `ide::is_shown()`).
+    [[nodiscard]] bool editor_mode() const;
+    // nullptr until InitializeDevTools() / after DestroyDevTools().
+    [[nodiscard]] ImGuiContext* GetImGuiContext() const;
 
 private:
-    xray::editor::ide m_editor;
-
-    ImGuiContext* m_imgui_context{};
-    IImGuiRender* m_imgui_render{};
+    std::unique_ptr<xray::engine::DevToolsHost> m_devtools;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();

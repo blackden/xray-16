@@ -2,6 +2,7 @@
 #pragma hdrstop
 
 #include "xr_input.h"
+#include "DevToolsHost.h"
 #include "IInputReceiver.h"
 #include "GameFont.h"
 #include "XR_IOConsole.h"

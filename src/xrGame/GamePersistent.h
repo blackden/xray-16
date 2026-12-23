@@ -103,7 +103,8 @@ public:
     virtual void OnSectorChanged(IRender_Sector::sector_id_t sector);
     virtual void OnAssetsChanged();
 
-    CHudTuner GetHudTuner() { return m_hudTuner; }
+    // By reference: a dev tool is registered by address and is not copyable (M3.6 #38).
+    [[nodiscard]] const CHudTuner& GetHudTuner() const { return m_hudTuner; }
 };
 
 IC CGamePersistent& GamePersistent()

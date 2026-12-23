@@ -4,6 +4,7 @@
 
 #include "GameFont.h"
 #include "FDemoRecord.h"
+#include "DevToolsHost.h"
 #include "XR_IOConsole.h"
 #include "xr_input.h"
 #include "xr_object.h"

@@ -1,6 +1,8 @@
 #include "stdafx.h"
 #include "embedded_resources_management.h"
 
+#include "DevToolsHost.h"
+
 #include "xr_input.h"
 #include "GameFont.h"
 #include "PerformanceAlert.hpp"
@@ -73,25 +75,20 @@ void CRenderDevice::Initialize()
         TracySetProgramName(title);
     }
 
-#ifdef IMGUI_ENABLE_VIEWPORTS
-    // Register main window handle (which is owned by the main application, not by us)
-    // This is mostly for consistency, so that our code can use same logic for main and secondary viewports.
-    {
-        ImGuiViewport* main_viewport = ImGui::GetMainViewport();
-        main_viewport->PlatformUserData = IM_NEW(ImGuiViewportData){m_sdlWnd};
-        main_viewport->PlatformHandle = m_sdlWnd;
-        main_viewport->PlatformHandleRaw = nullptr;
-        // SDL3: native handles are window properties (SDL_syswm.h is gone).
-        const SDL_PropertiesID props = SDL_GetWindowProperties(m_sdlWnd);
-#if defined(XR_PLATFORM_APPLE)
-        main_viewport->PlatformHandleRaw = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr);
-#else
-        (void)props;
-#endif
-    }
-#endif
+    // The dev tools service sets the main ImGui viewport to this window (`platform::IWindow`) in
+    // InitializeDevTools(); it draws its tools from this frame slot.
+    seqFrame.Add(m_devtools.get(), -5);
+}
 
-    seqFrame.Add(&m_editor, -5);
+void CRenderDevice::InitializeDevTools()
+{
+    R_ASSERT2(m_window, "CRenderDevice::InitializeDevTools: call after Initialize() (no main window)");
+    m_devtools->Initialize();
+}
+
+void CRenderDevice::DestroyDevTools()
+{
+    m_devtools->Shutdown();
 }
 
 pcstr CRenderDevice::GetPlatformLastError() const

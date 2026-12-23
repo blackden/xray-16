@@ -420,7 +420,7 @@ target_link_libraries(xrRender_GL
     xrParticles
     xrPlatform # L1: pure window rules (DisplayMath.hpp), DefaultBackend()
     xrLuabind
-    xrImGui
+    xrImGuiGL # ImGui core + imgui_impl_opengl3 (dxImGuiRender.cpp), M3.6 #38
     SDL3::SDL3
 )
 

@@ -5,8 +5,69 @@
 #include "xr_efflensflare.h"
 
 #include "IGame_Level.h"
+#include "Rain.h"
 
-#include "editor_helper.h"
+#include "DevToolsHost.h"
+#include "devtools/ImGuiHelpers.hpp"
+
+// "Weather Editor" dev tool + "Weather Gate" data source over CEnvironment (M3.6 #38).
+class CEnvironment::EditorTool final : public xray::devtools::DevTool, public xray::devtools::IWeatherDebugSource
+{
+public:
+    explicit EditorTool(CEnvironment& env) : m_env(env) {}
+
+    void on_tool_frame() override { m_env.on_tool_frame(); }
+    const char* tool_name() const override { return "Weather Editor"; }
+
+    bool GetWeatherGateSnapshot(xray::devtools::WeatherGateSnapshot& out) const override
+    {
+        return m_env.GetWeatherGateSnapshot(out);
+    }
+    void ResetCounters() override { m_env.ResetWeatherGateCounters(); }
+
+private:
+    CEnvironment& m_env;
+};
+
+void CEnvironment::CreateEditorTool()
+{
+    m_editor_tool = xr_new<EditorTool>(*this);
+    Device.editor().RegisterTool(*m_editor_tool);
+}
+
+void CEnvironment::DestroyEditorTool()
+{
+    xr_delete(m_editor_tool); // ~DevTool unregisters it
+}
+
+xray::devtools::IWeatherDebugSource& CEnvironment::GetWeatherDebugSource() const
+{
+    return *m_editor_tool;
+}
+
+bool CEnvironment::GetWeatherGateSnapshot(xray::devtools::WeatherGateSnapshot& out) const
+{
+    out = {};
+    if (!g_pGameLevel || !eff_Rain)
+        return false;
+    out.weather = CurrentWeatherName.c_str() ? CurrentWeatherName.c_str() : "";
+    out.rain_density = CurrentEnv.rain_density;
+    const CEffect_Rain::DebugStats& rain = eff_Rain->GetDebugStats();
+    out.hemi_visibility = rain.hemi_visibility;
+    // m_hemi_factor is the smoothed upward static-ray sky probe (Rain.cpp OnFrame), so it feeds
+    // both fields. This build has no falling leaves: leaves_visible stays false.
+    out.sky_probe = rain.hemi_visibility;
+    out.rain_visible = rain.working;
+    out.born_attempts = rain.born_attempts;
+    out.born_rejected = rain.born_rejected;
+    return true;
+}
+
+void CEnvironment::ResetWeatherGateCounters()
+{
+    if (eff_Rain)
+        eff_Rain->ResetDebugCounters();
+}
 
 #ifndef MASTER_GOLD
 namespace
@@ -30,7 +91,8 @@ bool TimeFrameCombo(pcstr label, CEnvDescriptor*& descriptor, const CEnvironment
         {
             for (const auto& desc : *currentWeather)
             {
-                if (ImGui::Selectable(desc->m_identifier.c_str(), descriptor ? descriptor->m_identifier == desc->m_identifier : false))
+                if (ImGui::Selectable(desc->m_identifier.c_str(),
+                                      descriptor ? descriptor->m_identifier == desc->m_identifier : false))
                 {
                     descriptor = desc;
                     return true;
@@ -43,14 +105,13 @@ bool TimeFrameCombo(pcstr label, CEnvDescriptor*& descriptor, const CEnvironment
 
 bool ConfigStyleSelector(pcstr label, bool& soc_style)
 {
-    constexpr pcstr styles[] =
-    {
+    constexpr pcstr styles[] = {
         "CS/COP",
         "SOC",
     };
     return xray::imgui::Selector(label, soc_style, styles, std::size(styles),
-        "This affects how environment color will be calculated in the mixer. "
-        "(look at the environment color in the mixer category)");
+                                 "This affects how environment color will be calculated in the mixer. "
+                                 "(look at the environment color in the mixer category)");
 }
 } // namespace
 #endif
@@ -91,7 +152,8 @@ void CEnvDescriptor::ed_show_params(const CEnvironment& env)
         ImGui::ColorEdit3("sun color", reinterpret_cast<float*>(&sun_color));
 
         ImGui::Checkbox("Dynamic sun direction", &use_dynamic_sun_dir);
-        ItemHelp("If enabled, engine will automatically calculate sun direction (and ignore your values) on full dynamic lighting renderers.\n"
+        ItemHelp("If enabled, engine will automatically calculate sun direction (and ignore your values) on full "
+                 "dynamic lighting renderers.\n"
                  "You still need to provide sun altitude and longitude for static and (not full) dynamic lighting.");
 
         if (ImGui::Button("Calculate sun direction"))
@@ -104,10 +166,10 @@ void CEnvDescriptor::ed_show_params(const CEnvironment& env)
         if (ImGui::DragFloat("azimuth", &azimuth, 0.5f, -360.0f, 360.f))
             sun_azimuth = deg2rad(azimuth);
         ItemHelp("Dynamic sun direction correction.\n"
-            "Name in configs: \n"
-            "sun_azimuth");
+                 "Name in configs: \n"
+                 "sun_azimuth");
 
-        float altitude  = rad2deg(sun_dir.getH());
+        float altitude = rad2deg(sun_dir.getH());
         float longitude = rad2deg(sun_dir.getP());
 
         if (ImGui::DragFloat("altitude", &altitude, 0.5f, -360.0f, 360.f))
@@ -266,12 +328,13 @@ void CEnvDescriptorMixer::ed_show_params(const CEnvironment& env)
 void CEnvironment::on_tool_frame()
 {
 #ifndef MASTER_GOLD
-    if (!get_open_state())
+    if (!m_editor_tool || !m_editor_tool->get_open_state())
         return;
 
     using namespace xray::imgui;
 
-    if (ImGui::Begin(tool_name(), &get_open_state(), get_default_window_flags()))
+    if (ImGui::Begin(m_editor_tool->tool_name(), &m_editor_tool->get_open_state(),
+                     Device.editor().GetToolWindowFlags()))
     {
         if (ImGui::BeginMenuBar())
         {
@@ -291,9 +354,15 @@ void CEnvironment::on_tool_frame()
             }
             if (ImGui::BeginMenu("Windows"))
             {
-                if (ImGui::MenuItem("Weather cycles", nullptr, &window_weather_cycle)) {}
-                if (ImGui::MenuItem("Ambients", nullptr, &window_ambients)) {}
-                if (ImGui::MenuItem("Level weathers", nullptr, &window_level_weathers)) {}
+                if (ImGui::MenuItem("Weather cycles", nullptr, &window_weather_cycle))
+                {
+                }
+                if (ImGui::MenuItem("Ambients", nullptr, &window_ambients))
+                {
+                }
+                if (ImGui::MenuItem("Level weathers", nullptr, &window_level_weathers))
+                {
+                }
 
                 ImGui::EndMenu();
             }
@@ -344,7 +413,9 @@ void CEnvironment::on_tool_frame()
 
                 if (ImGui::BeginCombo("Weather cycle", CurrentCycleName.c_str()))
                 {
-                    if (ImGui::Selectable("<edit>", false)) {}
+                    if (ImGui::Selectable("<edit>", false))
+                    {
+                    }
                     for (const auto& [identifier, env_descriptors] : WeatherCycles)
                     {
                         if (ImGui::Selectable(identifier.c_str(), CurrentCycleName == identifier))
@@ -352,14 +423,16 @@ void CEnvironment::on_tool_frame()
                     }
                     ImGui::EndCombo();
                 }
-                //ImGui::SameLine();
+                // ImGui::SameLine();
                 if (ConfigStyleSelector("Weather config style", CurrentWeather->soc_style))
                     CurrentEnv.soc_style = CurrentWeather->soc_style;
 
                 ImGui::TableNextColumn();
                 if (ImGui::BeginCombo("Effect", IsWFXPlaying() ? CurrentWeatherName.c_str() : ""))
                 {
-                    if (ImGui::Selectable("<edit>", false)) {}
+                    if (ImGui::Selectable("<edit>", false))
+                    {
+                    }
 
                     if (ImGui::Selectable("##", !IsWFXPlaying()))
                         StopWFX();
@@ -375,7 +448,7 @@ void CEnvironment::on_tool_frame()
                     }
                     ImGui::EndCombo();
                 }
-                //ImGui::SameLine();
+                // ImGui::SameLine();
                 ImGui::BeginDisabled(!IsWFXPlaying());
                 if (ConfigStyleSelector("Effect config style", CurrentWeather->soc_style))
                     CurrentEnv.soc_style = CurrentWeather->soc_style;
@@ -389,7 +462,7 @@ void CEnvironment::on_tool_frame()
         if (ImGui::CollapsingHeader("Live edit##header", ImGuiTreeNodeFlags_DefaultOpen))
         {
             constexpr ImGuiTableFlags flags = ImGuiTableFlags_Resizable | ImGuiTableFlags_Reorderable |
-                ImGuiTableFlags_Hideable | ImGuiTableFlags_BordersInner;
+                                              ImGuiTableFlags_Hideable | ImGuiTableFlags_BordersInner;
 
             if (ImGui::BeginTable("Environment lerp", 3, flags))
             {
@@ -422,10 +495,10 @@ void CEnvironment::on_tool_frame()
                 const float current1_time = Current[1] ? Current[1]->exec_time : CurrentEnv.exec_time;
 
                 ImGui::BeginDisabled(!Current[0] || !Current[1]);
-                if (ImGui::SliderFloat(temp, &CurrentEnv.exec_time,
-                    current0_time, current1_time, "", ImGuiSliderFlags_NoInput))
+                if (ImGui::SliderFloat(temp, &CurrentEnv.exec_time, current0_time, current1_time, "",
+                                       ImGuiSliderFlags_NoInput))
                 {
-                    //Invalidate();
+                    // Invalidate();
                     if (g_pGameLevel)
                         g_pGameLevel->SetEnvironmentGameTimeFactor(iFloor(CurrentEnv.exec_time * 1000.f), time_factor);
                     SetGameTime(CurrentEnv.exec_time, time_factor);

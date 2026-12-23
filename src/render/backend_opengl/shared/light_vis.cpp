@@ -41,6 +41,8 @@ void light::vis_prepare(CBackend& cmd_list)
         skiptest = true;
     if (ps_r2_ls_flags.test(R2FLAG_EXP_DONT_TEST_SHADOWED) && flags.bShadow)
         skiptest = true;
+    if (!GetRenderDebugToggles().occlusion) // dev tools pipeline toggle (M3.6 #38)
+        skiptest = true;
 
     if (skiptest || RDevice().vCameraPosition.distance_to(spatial.sphere.P) <= (spatial.sphere.R * 1.01f + safe_area))
     { // small error
