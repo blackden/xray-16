@@ -9,6 +9,7 @@
 #pragma once
 #include "xrCommon/xr_vector.h"
 #include "xrCommon/xr_map.h"
+#include "xrEngine/ObjectSpaceDefs.hpp" // ALife::_STORY_ID alias (L3, M3.7 #39)
 
 // ALife objects, events and tasks
 #define ALIFE_VERSION 0x0007
@@ -36,14 +37,14 @@ class CGameGraph;
 
 namespace ALife
 {
-typedef u64 _CLASS_ID; // Class ID
-typedef u16 _OBJECT_ID; // Object ID
-typedef u64 _TIME_ID; // Time  ID
-typedef u32 _EVENT_ID; // Event ID
-typedef u32 _TASK_ID; // Event ID
-typedef u16 _SPAWN_ID; // Spawn ID
-typedef u16 _TERRAIN_ID; // Terrain ID
-typedef u32 _STORY_ID; // Story ID
+typedef u64 _CLASS_ID;       // Class ID
+typedef u16 _OBJECT_ID;      // Object ID
+typedef u64 _TIME_ID;        // Time  ID
+typedef u32 _EVENT_ID;       // Event ID
+typedef u32 _TASK_ID;        // Event ID
+typedef u16 _SPAWN_ID;       // Spawn ID
+typedef u16 _TERRAIN_ID;     // Terrain ID
+typedef u32 _STORY_ID;       // Story ID
 typedef u32 _SPAWN_STORY_ID; // Spawn Story ID
 
 struct SSumStackCell
@@ -162,12 +163,18 @@ constexpr EInfluenceType g_tfHitType2InfluenceType(EHitType tHitType)
 {
     switch (tHitType)
     {
-    case eHitTypeBurn:         return infl_fire;
-    case eHitTypeShock:        return infl_electra;
-    case eHitTypeChemicalBurn: return infl_acid;
-    case eHitTypeRadiation:    return infl_rad;
-    case eHitTypeTelepatic:    return infl_psi;
-    case eHitTypeLightBurn:    return infl_fire;
+    case eHitTypeBurn:
+        return infl_fire;
+    case eHitTypeShock:
+        return infl_electra;
+    case eHitTypeChemicalBurn:
+        return infl_acid;
+    case eHitTypeRadiation:
+        return infl_rad;
+    case eHitTypeTelepatic:
+        return infl_psi;
+    case eHitTypeLightBurn:
+        return infl_fire;
     }
     return infl_max_count;
 }
@@ -176,11 +183,16 @@ constexpr EHitType g_tfInfluenceType2HitType(EInfluenceType tInfluenceType)
 {
     switch (tInfluenceType)
     {
-    case infl_rad:     return eHitTypeRadiation;
-    case infl_fire:    return eHitTypeBurn;
-    case infl_acid:    return eHitTypeChemicalBurn;
-    case infl_psi:     return eHitTypeTelepatic;
-    case infl_electra: return eHitTypeShock;
+    case infl_rad:
+        return eHitTypeRadiation;
+    case infl_fire:
+        return eHitTypeBurn;
+    case infl_acid:
+        return eHitTypeChemicalBurn;
+    case infl_psi:
+        return eHitTypeTelepatic;
+    case infl_electra:
+        return eHitTypeShock;
     }
     return eHitTypeMax;
 }
@@ -194,4 +206,4 @@ using SCHEDULE_P_VECTOR = xr_vector<CSE_ALifeSchedulable*>;
 
 using D_OBJECT_P_MAP = xr_map<_OBJECT_ID, CSE_ALifeDynamicObject*>;
 using STORY_P_MAP = xr_map<_STORY_ID, CSE_ALifeDynamicObject*>;
-}
+} // namespace ALife

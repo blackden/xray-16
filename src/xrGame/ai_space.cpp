@@ -48,7 +48,7 @@ void CAI_Space::init()
     m_moving_objects = xr_make_unique<::moving_objects>();
 
     VERIFY(!GEnv.ScriptEngine);
-    GEnv.ScriptEngine = xr_new<CScriptEngine>(false, true);
+    xray::game::legacy::PublishScriptEngine(xr_new<CScriptEngine>(false, true)); // GEnv + EngineContext
     RestartScriptEngine();
 
     m_inited = true;
@@ -64,7 +64,8 @@ CAI_Space::~CAI_Space()
     }
 
     unload();
-    xr_delete(GEnv.ScriptEngine); // XXX: wrapped into try..catch(...) in vanilla source
+    xr_delete(GEnv.ScriptEngine);                     // XXX: wrapped into try..catch(...) in vanilla source
+    xray::game::legacy::PublishScriptEngine(nullptr); // EngineContext too
 }
 
 void CAI_Space::RegisterScriptClasses()

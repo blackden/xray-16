@@ -16,7 +16,9 @@
 #include "game_cl_base.h"
 
 #include "ui/UICellItem.h" //Alundaio
-//#include "script_game_object.h" //Alundaio
+// #include "script_game_object.h" //Alundaio
+
+#include <imgui.h>
 
 EGameIDs ParseStringToGameType(const char* str);
 
@@ -62,8 +64,8 @@ void CUIGameCustom::OnFrame()
     CDialogHolder::OnFrame();
     for (auto item : CustomStatics)
         item->Update();
-    auto comparer = [](
-        const StaticDrawableWrapper* s1, const StaticDrawableWrapper* s2) { return s1->IsActual() > s2->IsActual(); };
+    auto comparer = [](const StaticDrawableWrapper* s1, const StaticDrawableWrapper* s2)
+    { return s1->IsActual() > s2->IsActual(); };
     std::sort(CustomStatics.begin(), CustomStatics.end(), comparer);
     while (!CustomStatics.empty() && !CustomStatics.back()->IsActual())
     {
@@ -183,7 +185,7 @@ void CUIGameCustom::HideActorMenu()
         ActorMenu->HideDialog();
 }
 
-//Alundaio:
+// Alundaio:
 void CUIGameCustom::UpdateActorMenu()
 {
     if (ActorMenu->IsShown())
@@ -242,7 +244,10 @@ void CUIGameCustom::HidePdaMenu()
         PdaMenu->HideDialog();
 }
 
-void CUIGameCustom::SetClGame(game_cl_GameState* gameState) { gameState->SetGameUI(this); }
+void CUIGameCustom::SetClGame(game_cl_GameState* gameState)
+{
+    gameState->SetGameUI(this);
+}
 void CUIGameCustom::UnLoad()
 {
     xr_delete(MsgConfig);
@@ -288,8 +293,14 @@ void CUIGameCustom::OnConnected()
     UIMainIngameWnd->OnConnected();
 }
 
-void CUIGameCustom::CommonMessageOut(LPCSTR text) { m_pMessagesWnd->AddLogMessage(text); }
-void CUIGameCustom::UpdatePda() { GetPdaMenu().UpdatePda(); }
+void CUIGameCustom::CommonMessageOut(LPCSTR text)
+{
+    m_pMessagesWnd->AddLogMessage(text);
+}
+void CUIGameCustom::UpdatePda()
+{
+    GetPdaMenu().UpdatePda();
+}
 void CUIGameCustom::update_fake_indicators(u8 type, float power)
 {
     if (CActor* actor = smart_cast<CActor*>(Level().CurrentViewEntity()))
@@ -353,7 +364,10 @@ StaticDrawableWrapper::StaticDrawableWrapper()
     m_endTime = -1.0f;
 }
 
-void StaticDrawableWrapper::destroy() { delete_data(m_static); }
+void StaticDrawableWrapper::destroy()
+{
+    delete_data(m_static);
+}
 bool StaticDrawableWrapper::IsActual() const
 {
     if (m_endTime < 0)
@@ -403,7 +417,8 @@ void CMapListHelper::LoadMapInfo(const char* cfgName, const xr_string& levelName
             if (!suitableLevels)
             {
                 Msg("--unknown game type-%s", gameType.c_str());
-                suitableLevels = &m_storage.emplace_back(SGameTypeMaps{ gameType, ParseStringToGameType(gameType.c_str()) });
+                suitableLevels =
+                    &m_storage.emplace_back(SGameTypeMaps{gameType, ParseStringToGameType(gameType.c_str())});
             }
             MPLevelDesc levelDesc;
             levelDesc.map_name = shLevelName;
@@ -475,7 +490,7 @@ void CMapListHelper::Load()
     m_weathers.reserve(weatherCfg.Data.size());
     for (const auto& weatherDesc : weatherCfg.Data)
     {
-        m_weathers.emplace_back(MPWeatherDesc{ weatherDesc.first, weatherDesc.second });
+        m_weathers.emplace_back(MPWeatherDesc{weatherDesc.first, weatherDesc.second});
     }
 
     if (m_weathers.empty())

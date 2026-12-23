@@ -6,20 +6,29 @@
 #include "core/os_clipboard.h"
 #include "core/log.h"
 #include "core/Threading/ScopeLock.hpp"
+#include "core/Threading/ThreadUtil.h"
 
 #include "core/PlatformHooks.h"
 
+#include <atomic>
+#include <cerrno>
+#include <chrono>
+#include <condition_variable>
 #include <csignal>
+#include <mutex>
+#include <thread>
+
+#if defined(XR_PLATFORM_POSIX)
+#include <pthread.h>
+#include <unistd.h>
+#endif
 
 #if defined(XR_PLATFORM_LINUX)
-#include <cerrno>
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
-#include <unistd.h>
 #elif defined(XR_PLATFORM_APPLE)
 #include <sys/sysctl.h>
-#include <unistd.h>
 #endif
 
 AssertionResult xrDebug::ShowMessage(pcstr title, pcstr message, bool simpleMode)
@@ -240,6 +249,7 @@ void xrDebug::DoExit(const std::string& message)
     if (windowHandler)
         windowHandler->OnFatalError();
 
+    StopWatchdog();
     exit(1);
     // if you're under debugger, you can jump here manually
     if (windowHandler)
@@ -422,9 +432,178 @@ void xrDebug::OnThreadExit()
 #endif
 }
 
+namespace
+{
+// Main-thread hang watchdog state. The heartbeat is a counter: only "did it move" matters.
+std::atomic<u64> s_heartbeat{0};
+
+#if defined(XR_PLATFORM_POSIX)
+pthread_t s_mainThread{};
+std::atomic<bool> s_mainThreadSet{false};
+
+// SIGUSR1 only interrupts the main thread's blocking syscall (EINTR); async-signal-safe.
+void WatchdogWakeHandler(int)
+{
+    const int savedErrno = errno;
+    static const char msg[] = "==> WATCHDOG: SIGUSR1 delivered to the main thread\n";
+    [[maybe_unused]] const auto written = ::write(STDERR_FILENO, msg, sizeof(msg) - 1);
+    errno = savedErrno;
+}
+
+void WatchdogWrite(const char* msg, size_t size)
+{
+    [[maybe_unused]] const auto written = ::write(STDERR_FILENO, msg, size);
+}
+
+constexpr auto WATCHDOG_GRACE = std::chrono::seconds(2);
+#endif
+
+struct WatchdogState
+{
+    std::mutex lifecycleMutex;
+    std::mutex wakeMutex;
+    std::condition_variable wakeCv;
+    bool stop = false; // guarded by wakeMutex
+    std::thread thread;
+
+    ~WatchdogState() { Stop(); }
+
+#if defined(XR_PLATFORM_POSIX)
+    void Start(u32 timeoutSec);
+    bool Wait(std::chrono::steady_clock::duration duration);
+#endif
+    void Stop();
+};
+
+WatchdogState s_watchdog;
+
+#if defined(XR_PLATFORM_POSIX)
+// Returns true when stopped while waiting.
+bool WatchdogState::Wait(std::chrono::steady_clock::duration duration)
+{
+    std::unique_lock lock(wakeMutex);
+    return wakeCv.wait_for(lock, duration, [this] { return stop; });
+}
+
+void WatchdogLoop(u32 timeoutSec)
+{
+    using clock = std::chrono::steady_clock;
+    const auto timeout = std::chrono::seconds(timeoutSec);
+    const auto poll = std::min<clock::duration>(timeout, std::chrono::seconds(1));
+    u64 lastSeen = s_heartbeat.load(std::memory_order_relaxed);
+    auto lastSeenAt = clock::now();
+
+    while (!s_watchdog.Wait(poll))
+    {
+        const u64 current = s_heartbeat.load(std::memory_order_relaxed);
+        const auto now = clock::now();
+        if (current != lastSeen)
+        {
+            lastSeen = current;
+            lastSeenAt = now;
+            continue;
+        }
+        if (now - lastSeenAt < timeout)
+            continue;
+
+        static const char stalled[] = "==> WATCHDOG: main thread stalled, waking it with SIGUSR1\n";
+        WatchdogWrite(stalled, sizeof(stalled) - 1);
+        if (s_mainThreadSet.load(std::memory_order_acquire))
+            pthread_kill(s_mainThread, SIGUSR1);
+
+        if (s_watchdog.Wait(WATCHDOG_GRACE))
+            return;
+        if (s_heartbeat.load(std::memory_order_relaxed) != lastSeen)
+        {
+            // The main thread recovered: keep watching.
+            lastSeen = s_heartbeat.load(std::memory_order_relaxed);
+            lastSeenAt = clock::now();
+            continue;
+        }
+        static const char killed[] = "==> WATCHDOG: main thread still stalled, exiting\n";
+        WatchdogWrite(killed, sizeof(killed) - 1);
+        _exit(128 + SIGKILL);
+    }
+}
+
+void WatchdogState::Start(u32 timeoutSec)
+{
+    if (timeoutSec == 0)
+        return;
+    std::lock_guard lifecycleLock(lifecycleMutex);
+    if (thread.joinable())
+        return;
+    {
+        std::lock_guard wakeLock(wakeMutex);
+        stop = false;
+    }
+    xrDebug::Heartbeat();
+    thread = std::thread(
+        [timeoutSec]
+        {
+            Threading::SetCurrentThreadName("watchdog");
+            WatchdogLoop(timeoutSec);
+        });
+    Msg("* WATCHDOG: main thread hang timeout %u s", timeoutSec);
+}
+#endif
+
+void WatchdogState::Stop()
+{
+    std::lock_guard lifecycleLock(lifecycleMutex);
+    if (!thread.joinable())
+        return;
+    {
+        std::lock_guard wakeLock(wakeMutex);
+        stop = true;
+    }
+    wakeCv.notify_all();
+    if (thread.get_id() == std::this_thread::get_id())
+    {
+        thread.detach();
+        return;
+    }
+    thread.join();
+}
+} // namespace
+
+void xrDebug::SetMainThread()
+{
+#if defined(XR_PLATFORM_POSIX)
+    s_mainThread = pthread_self();
+    s_mainThreadSet.store(true, std::memory_order_release);
+
+    struct sigaction action{};
+    action.sa_handler = &WatchdogWakeHandler;
+    sigemptyset(&action.sa_mask);
+    action.sa_flags = 0; // no SA_RESTART: interrupted syscalls return EINTR
+    sigaction(SIGUSR1, &action, nullptr);
+#endif
+}
+
+void xrDebug::Heartbeat()
+{
+    s_heartbeat.fetch_add(1, std::memory_order_relaxed);
+}
+
+void xrDebug::StartWatchdog(u32 timeoutSec)
+{
+#if defined(XR_PLATFORM_POSIX)
+    s_watchdog.Start(timeoutSec);
+#else
+    (void)timeoutSec;
+#endif
+}
+
+void xrDebug::StopWatchdog()
+{
+    s_watchdog.Stop();
+}
+
 void xrDebug::Initialize(pcstr commandLine)
 {
     ZoneScoped;
+    SetMainThread();
     *BugReportFile = 0;
     // Must precede OnThreadSpawn(): it decides the SIGTERM disposition from ShowErrorMessage.
     if (commandLine && strstr(commandLine, "-silent_error_mode"))
@@ -439,6 +618,7 @@ void xrDebug::Initialize(pcstr commandLine)
 
 void xrDebug::Finalize()
 {
+    StopWatchdog();
     OnThreadExit();
 #ifdef MASTER_GOLD
     ShowErrorMessage = false;

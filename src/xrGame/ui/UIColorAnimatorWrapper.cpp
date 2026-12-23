@@ -12,7 +12,7 @@
 
 #include "StdAfx.h"
 #include "UIColorAnimatorWrapper.h"
-#include "../../xrEngine/LightAnimLibrary.h"
+#include "xrEngine/LightAnimLibrary.h"
 
 //////////////////////////////////////////////////////////////////////////
 
@@ -33,8 +33,8 @@ CUIColorAnimatorWrapper::CUIColorAnimatorWrapper(u32* colorToModify)
 //////////////////////////////////////////////////////////////////////////
 
 CUIColorAnimatorWrapper::CUIColorAnimatorWrapper(const shared_str& animationName)
-    : colorAnimation(LALib.FindItem(animationName.c_str())), animationTime(0), color(NULL), isDone(false), reverse(false),
-      kRev(0.0f)
+    : colorAnimation(LALib.FindItem(animationName.c_str())), animationTime(0), color(NULL), isDone(false),
+      reverse(false), kRev(0.0f)
 {
     VERIFY(colorAnimation);
     prevGlobalTime = Device.dwTimeContinual / 1000.0f;
@@ -56,7 +56,10 @@ void CUIColorAnimatorWrapper::SetColorAnimation(const shared_str& animationName)
 
 //////////////////////////////////////////////////////////////////////////
 
-void CUIColorAnimatorWrapper::SetColorToModify(u32* colorToModify) { color = colorToModify; }
+void CUIColorAnimatorWrapper::SetColorToModify(u32* colorToModify)
+{
+    color = colorToModify;
+}
 //////////////////////////////////////////////////////////////////////////
 
 void CUIColorAnimatorWrapper::Update()
@@ -69,8 +72,8 @@ void CUIColorAnimatorWrapper::Update()
             {
                 currColor = colorAnimation->CalculateBGR(std::abs(animationTime - kRev), currFrame);
                 // Msg("name: %s, color: %x, frame: %d", *colorAnimation->cName,currColor, currFrame);
-                currColor = color_rgba(
-                    color_get_B(currColor), color_get_G(currColor), color_get_R(currColor), color_get_A(currColor));
+                currColor = color_rgba(color_get_B(currColor), color_get_G(currColor), color_get_R(currColor),
+                                       color_get_A(currColor));
                 // обновим время
                 animationTime += Device.dwTimeContinual / 1000.0f - prevGlobalTime;
             }
@@ -79,8 +82,8 @@ void CUIColorAnimatorWrapper::Update()
                 // В любом случае (при любом ФПС) последним кадром должен быть последний кадр анимации
                 currColor = colorAnimation->CalculateBGR(
                     (colorAnimation->iFrameCount - 1) / colorAnimation->fFPS - kRev, currFrame);
-                currColor = color_rgba(
-                    color_get_B(currColor), color_get_G(currColor), color_get_R(currColor), color_get_A(currColor));
+                currColor = color_rgba(color_get_B(currColor), color_get_G(currColor), color_get_R(currColor),
+                                       color_get_A(currColor));
                 // Индицируем конец анимации
                 isDone = true;
             }
@@ -88,8 +91,8 @@ void CUIColorAnimatorWrapper::Update()
         else
         {
             currColor = colorAnimation->CalculateBGR(Device.dwTimeContinual / 1000.0f, currFrame);
-            currColor = color_rgba(
-                color_get_B(currColor), color_get_G(currColor), color_get_R(currColor), color_get_A(currColor));
+            currColor = color_rgba(color_get_B(currColor), color_get_G(currColor), color_get_R(currColor),
+                                   color_get_A(currColor));
         }
 
         if (color)

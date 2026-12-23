@@ -1,8 +1,9 @@
 #include "stdafx.h"
 
 #include "xrEngine/x_ray.h"
-#include "xrGame/xrGame.h"
+#include "xrEngine/GameModule.hpp" // xray_get_game_module() (defined by the game, L4)
 #include "Include/xrRender/xrRender.h"
+#include "render/RenderBackendNull.hpp" // `renderer_null` for the headless boot (M3.7 #39)
 
 #include <unistd.h>
 #include <stdlib.h>
@@ -21,6 +22,11 @@ extern "C"
 
 std::array<RendererModule*, 1> s_render_modules = {
     xray::render::render_gl::GetRendererModule(),
+};
+
+// `-platform null -nogame`: no window, no GL context.
+std::array<RendererModule*, 1> s_headless_render_modules = {
+    xray::render::GetNullRendererModule(),
 };
 
 struct tracy_raii
@@ -44,9 +50,10 @@ int entry_point(pcstr commandLine)
     if (!backend)
         return EXIT_FAILURE;
 
-    auto* game = strstr(commandLine, "-nogame") ? nullptr : &xrGame;
+    GameModule* game = strstr(commandLine, "-nogame") ? nullptr : xray_get_game_module();
+    const bool headless = *backend == xray::platform::Backend::Null;
 
-    CApplication app{commandLine, *backend, game, s_render_modules};
+    CApplication app{commandLine, *backend, game, headless ? s_headless_render_modules : s_render_modules};
 
     return app.Run();
 }

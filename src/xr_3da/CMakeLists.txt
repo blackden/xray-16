@@ -19,18 +19,17 @@ set_property(
     VS_STARTUP_PROJECT xr_3da
 )
 
-target_include_directories(xr_3da
-    PRIVATE
-    "${XRAY_SOURCE_DIR}/src"
-)
+target_compile_features(xr_3da PRIVATE cxx_std_20)
+
+target_compile_options(xr_3da PRIVATE -Wall -Wextra -Werror)
 
 target_link_libraries(xr_3da
     PRIVATE
     xrCore
     xrVfs
-    xrAPI
     xrEngine
     xrRender_GL
+    xrRenderNull # `renderer_null` for `-platform null -nogame` (M3.7 #39)
     xrGame
 )
 

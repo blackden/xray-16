@@ -22,6 +22,8 @@
 #include "ui/UITalkWnd.h"
 #include "xrUICore/MessageBox/UIMessageBox.h"
 
+#include <imgui.h>
+
 CUIGameSP::CUIGameSP() : m_game(NULL), m_game_objective(NULL)
 {
     TalkMenu = xr_new<CUITalkWnd>();

@@ -9,12 +9,14 @@
 #include "xrUICore/MessageBox/UIMessageBox.h"
 #include "xrUICore/PropertiesBox/UIPropertiesBox.h"
 
+#include <imgui.h>
+
 #if LUA_VERSION_NUM < 502
-#   define lua_getuservalue lua_getfenv
-#   define lua_setuservalue lua_setfenv
+#define lua_getuservalue lua_getfenv
+#define lua_setuservalue lua_setfenv
 #endif
 
-//UI-controls
+// UI-controls
 class CUIStatic;
 class CUIEditBox;
 class CUIDialogWnd;
@@ -25,8 +27,7 @@ class CUITabControl;
 class CUIListWnd;
 class CUIListBox;
 
-template <typename T>
-T* CUIDialogWndEx::GetControl(pcstr name)
+template <typename T> T* CUIDialogWndEx::GetControl(pcstr name)
 {
     shared_str n = name;
     CUIWindow* pWnd = FindChild(n);
@@ -51,20 +52,11 @@ struct CUIDialogWndExWrapperBase final : public CUIDialogWndEx, public luabind::
         return ptr->self_type::inherited::OnKeyboardAction(dik, keyboard_action);
     }
 
-    void Update() override
-    {
-        luabind::call_member<void>(this, "Update");
-    }
+    void Update() override { luabind::call_member<void>(this, "Update"); }
 
-    static void Update_static(inherited* ptr)
-    {
-        ptr->self_type::inherited::Update();
-    }
+    static void Update_static(inherited* ptr) { ptr->self_type::inherited::Update(); }
 
-    bool Dispatch(int cmd, int param) override
-    {
-        return luabind::call_member<bool>(this, "Dispatch", cmd, param);
-    }
+    bool Dispatch(int cmd, int param) override { return luabind::call_member<bool>(this, "Dispatch", cmd, param); }
 
     static bool Dispatch_static(inherited* ptr, int cmd, int param)
     {
@@ -78,10 +70,7 @@ struct CUIDialogWndExWrapperBase final : public CUIDialogWndEx, public luabind::
         return inherited::NeedCursor();
     }
 
-    static bool NeedCursor_static(inherited* ptr)
-    {
-        return ptr->self_type::inherited::NeedCursor();
-    }
+    static bool NeedCursor_static(inherited* ptr) { return ptr->self_type::inherited::NeedCursor(); }
 
     pcstr GetDebugType() override { return "CUIScriptWnd"; }
 
@@ -100,7 +89,7 @@ struct CUIDialogWndExWrapperBase final : public CUIDialogWndEx, public luabind::
         const int prev = lua_gettop(ls);
         {
             wrap_ref.get(ls);
-            luabind::detail::stack_pop pop{ ls, 1 };
+            luabind::detail::stack_pop pop{ls, 1};
 
             const auto* obj = static_cast<luabind::detail::object_rep*>(lua_touserdata(ls, -1));
 
@@ -112,14 +101,14 @@ struct CUIDialogWndExWrapperBase final : public CUIDialogWndEx, public luabind::
             if (open)
             {
                 lua_getuservalue(ls, -1);
-                luabind::detail::stack_pop pop2{ ls, 1 };
+                luabind::detail::stack_pop pop2{ls, 1};
 
                 luabind::table members(luabind::from_stack(ls, -1));
                 for (luabind::iterator it(members), end; it != end; ++it)
                 {
                     auto proxy = *it;
                     proxy.push(ls);
-                    luabind::detail::stack_pop pop3{ ls, 1 };
+                    luabind::detail::stack_pop pop3{ls, 1};
 
                     if (luabind::type(proxy) == LUA_TUSERDATA)
                     {
@@ -158,7 +147,7 @@ struct CUIDialogWndExWrapperBase final : public CUIDialogWndEx, public luabind::
         const int prev = lua_gettop(ls);
         {
             wrap_ref.get(ls);
-            luabind::detail::stack_pop pop{ ls, 1 };
+            luabind::detail::stack_pop pop{ls, 1};
             const auto* obj = static_cast<luabind::detail::object_rep*>(lua_touserdata(ls, -1));
 
             if (ImGui::CollapsingHeader(obj->crep()->name()))
@@ -166,14 +155,14 @@ struct CUIDialogWndExWrapperBase final : public CUIDialogWndEx, public luabind::
                 ImGui::BeginDisabled();
 
                 lua_getuservalue(ls, -1);
-                luabind::detail::stack_pop pop2{ ls, 1 };
+                luabind::detail::stack_pop pop2{ls, 1};
 
                 luabind::table members(luabind::from_stack(ls, -1));
                 for (luabind::iterator it(members), end; it != end; ++it)
                 {
                     auto proxy = *it;
                     proxy.push(ls);
-                    luabind::detail::stack_pop pop3{ ls, 1 };
+                    luabind::detail::stack_pop pop3{ls, 1};
 
                     auto str = luabind::detail::stack_content_by_name(ls, prev);
                     cpcstr name = lua_tostring(ls, -2);
@@ -215,38 +204,39 @@ void CUIDialogWndEx::script_register(lua_State* luaState)
     using BaseType = CUIDialogWndEx;
     using WrapType = CUIDialogWndExWrapperBase;
 
-    module(luaState)
-    [
-        class_<CUIDialogWndEx, luabind::bases<CUIDialogWnd, IFactoryObject>, luabind::default_holder, WrapType>("CUIScriptWnd")
-            .def(constructor<>())
+    module(luaState)[class_<CUIDialogWndEx, luabind::bases<CUIDialogWnd, IFactoryObject>, luabind::default_holder,
+                            WrapType>("CUIScriptWnd")
+                         .def(constructor<>())
 
-            .def("AddCallback",     (void(BaseType::*)(pcstr, s16, const luabind::functor<void>&)) &BaseType::AddCallback)
-            .def("AddCallback",     (void(BaseType::*)(pcstr, s16, const luabind::functor<void>&, const luabind::object&)) &BaseType::AddCallback)
+                         .def("AddCallback",
+                              (void(BaseType::*)(pcstr, s16, const luabind::functor<void>&)) & BaseType::AddCallback)
+                         .def("AddCallback",
+                              (void(BaseType::*)(pcstr, s16, const luabind::functor<void>&, const luabind::object&)) &
+                                  BaseType::AddCallback)
 
-            .def("Register",        (void (BaseType::*)(CUIWindow*)) &BaseType::Register)
-            .def("Register",        (void (BaseType::*)(CUIWindow*, pcstr)) &BaseType::Register)
+                         .def("Register", (void(BaseType::*)(CUIWindow*)) & BaseType::Register)
+                         .def("Register", (void(BaseType::*)(CUIWindow*, pcstr)) & BaseType::Register)
 
-            .def("OnKeyboard",      &BaseType::OnKeyboardAction, &WrapType::OnKeyboard_static)
-            .def("Update",          &BaseType::Update, &WrapType::Update_static)
-            .def("Dispatch",        &BaseType::Dispatch, &WrapType::Dispatch_static)
-            .def("Load",            &BaseType::Load)
+                         .def("OnKeyboard", &BaseType::OnKeyboardAction, &WrapType::OnKeyboard_static)
+                         .def("Update", &BaseType::Update, &WrapType::Update_static)
+                         .def("Dispatch", &BaseType::Dispatch, &WrapType::Dispatch_static)
+                         .def("Load", &BaseType::Load)
 
-            .def("NeedCursor",      &BaseType::NeedCursor, &WrapType::NeedCursor_static)
+                         .def("NeedCursor", &BaseType::NeedCursor, &WrapType::NeedCursor_static)
 
-            .def("GetButton",       &BaseType::GetControl<CUIButton>)
-            .def("GetMessageBox",   &BaseType::GetControl<CUIMessageBox>)
-            .def("GetPropertiesBox",&BaseType::GetControl<CUIPropertiesBox>)
-            .def("GetCheckButton",  &BaseType::GetControl<CUICheckButton>)
-            .def("GetRadioButton",  &BaseType::GetControl<CUIRadioButton>)
-            // .def("GetRadioGroup",   &BaseType::GetControl<CUIRadioGroup>)
-            .def("GetStatic",       &BaseType::GetControl<CUIStatic>)
-            .def("GetEditBox",      &BaseType::GetControl<CUIEditBox>)
-            .def("GetDialogWnd",    &BaseType::GetControl<CUIDialogWnd>)
-            .def("GetFrameWindow",  &BaseType::GetControl<CUIFrameWindow>)
-            .def("GetFrameLineWnd", &BaseType::GetControl<CUIFrameLineWnd>)
-            .def("GetProgressBar",  &BaseType::GetControl<CUIProgressBar>)
-            .def("GetTabControl",   &BaseType::GetControl<CUITabControl>)
-            .def("GetListBox",      &BaseType::GetControl<CUIListBox>)
-            .def("GetListWnd",      &BaseType::GetControl<CUIListWnd>)
-    ];
+                         .def("GetButton", &BaseType::GetControl<CUIButton>)
+                         .def("GetMessageBox", &BaseType::GetControl<CUIMessageBox>)
+                         .def("GetPropertiesBox", &BaseType::GetControl<CUIPropertiesBox>)
+                         .def("GetCheckButton", &BaseType::GetControl<CUICheckButton>)
+                         .def("GetRadioButton", &BaseType::GetControl<CUIRadioButton>)
+                         // .def("GetRadioGroup",   &BaseType::GetControl<CUIRadioGroup>)
+                         .def("GetStatic", &BaseType::GetControl<CUIStatic>)
+                         .def("GetEditBox", &BaseType::GetControl<CUIEditBox>)
+                         .def("GetDialogWnd", &BaseType::GetControl<CUIDialogWnd>)
+                         .def("GetFrameWindow", &BaseType::GetControl<CUIFrameWindow>)
+                         .def("GetFrameLineWnd", &BaseType::GetControl<CUIFrameLineWnd>)
+                         .def("GetProgressBar", &BaseType::GetControl<CUIProgressBar>)
+                         .def("GetTabControl", &BaseType::GetControl<CUITabControl>)
+                         .def("GetListBox", &BaseType::GetControl<CUIListBox>)
+                         .def("GetListWnd", &BaseType::GetControl<CUIListWnd>)];
 }
