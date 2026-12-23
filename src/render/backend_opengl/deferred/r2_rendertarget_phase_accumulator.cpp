@@ -5,7 +5,7 @@ namespace xray::render::RENDER_NAMESPACE
 void CRenderTarget::phase_accumulator(CBackend& cmd_list)
 {
     // Targets
-    if (dwAccumulatorClearMark == Device.dwFrame)
+    if (dwAccumulatorClearMark == RDevice().dwFrame)
     {
         // normal operation - setup
         if (RImplementation.o.fp16_blend)
@@ -16,7 +16,7 @@ void CRenderTarget::phase_accumulator(CBackend& cmd_list)
     else
     {
         // initial setup
-        dwAccumulatorClearMark = Device.dwFrame;
+        dwAccumulatorClearMark = RDevice().dwFrame;
 
         // clear
         u_setrt(cmd_list, rt_Accumulator, nullptr, nullptr, rt_MSAADepth);
@@ -28,8 +28,8 @@ void CRenderTarget::phase_accumulator(CBackend& cmd_list)
         //	render this after sun to avoid troubles with sun
         /*
         // Render emissive geometry, stencil - write 0x0 at pixel pos
-        RCache.set_xform_project					(Device.mProject);
-        RCache.set_xform_view						(Device.mView);
+        RCache.set_xform_project					(RDevice().mProject);
+        RCache.set_xform_view						(RDevice().mView);
         // Stencil - write 0x1 at pixel pos -
         RCache.set_Stencil							(
         TRUE,D3DCMP_ALWAYS,0x01,0xff,0xff,D3DSTENCILOP_KEEP,D3DSTENCILOP_REPLACE,D3DSTENCILOP_KEEP);

@@ -28,12 +28,12 @@ void dxObjectSpaceRender::dbgReserveSphere(size_t count)
 }
 void dxObjectSpaceRender::dbgRender()
 {
-    R_ASSERT(bDebug);
+    R_ASSERT(RHost().IsDebugMode());
 
     RCache.set_Shader(m_shDebug);
-    for (u32 i = 0; i < q_debug.boxes.size(); i++)
+    for (u32 i = 0; i < dbg_boxes.size(); i++)
     {
-        Fobb& obb = q_debug.boxes[i];
+        Fobb& obb = dbg_boxes[i];
         Fmatrix X, S, R;
         obb.xform_get(X);
         RCache.dbg_DrawOBB(X, obb.m_halfsize, color_xrgb(255, 0, 0));
@@ -41,7 +41,7 @@ void dxObjectSpaceRender::dbgRender()
         R.mul(X, S);
         RCache.dbg_DrawEllipse(R, color_xrgb(0, 0, 255));
     }
-    q_debug.boxes.clear();
+    dbg_boxes.clear();
 
     for (u32 i = 0; i < dbg_S.size(); i++)
     {

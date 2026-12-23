@@ -2,7 +2,6 @@
 
 #ifdef DEBUG
 #include "Include/xrRender/ObjectSpaceRender.h"
-#include "xrEngine/xr_collide_form.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -20,7 +19,7 @@ public:
 
 private:
     ref_shader m_shDebug;
-    clQueryCollision q_debug;                 // MT: dangerous
+    xr_vector<Fobb> dbg_boxes;                // MT: dangerous
     xr_vector<std::pair<Fsphere, u32>> dbg_S; // MT: dangerous
 };
 

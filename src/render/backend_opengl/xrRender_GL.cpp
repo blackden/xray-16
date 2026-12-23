@@ -12,6 +12,9 @@ namespace xray::render::RENDER_NAMESPACE
 {
 IRenderBackend& GetRenderBackendGL(); // RenderBackendGL.cpp
 
+IRenderEngineHost* g_engine_host = nullptr;
+RenderDeviceState* g_device_state = nullptr;
+
 constexpr pcstr RENDERER_R2_MODE = "renderer_r2";     // id 2
 constexpr pcstr RENDERER_R2_5_MODE = "renderer_r2.5"; // id 3
 constexpr pcstr RENDERER_R3_MODE = "renderer_r3";     // id 4
@@ -83,35 +86,50 @@ public:
             break;
         }
 
-        GEnv.Render = &RImplementation;
-        GEnv.RenderFactory = &RenderFactoryImpl;
-        GEnv.DU = &DUImpl;
-        GEnv.UIRender = &UIRenderImpl;
 #ifdef DEBUG
-        GEnv.DRender = &DebugRenderImpl;
         rdebug_render->Register();
 #endif
         xrRender_initconsole();
+        m_env_ready = true;
     }
 
     void ClearEnv() override
     {
         modes.clear();
 
-        if (GEnv.Render == &RImplementation)
-        {
-            GEnv.Render = nullptr;
-            GEnv.RenderFactory = nullptr;
-            GEnv.DU = nullptr;
-            GEnv.UIRender = nullptr;
-            GEnv.DRender = nullptr;
 #ifdef DEBUG
+        if (m_env_ready)
             rdebug_render->Unregister();
 #endif
-        }
+        m_env_ready = false;
     }
 
     IRenderBackend* GetRenderBackend() noexcept override { return &GetRenderBackendGL(); }
+
+    void BindEngineHost(IRenderEngineHost* host) noexcept override
+    {
+        g_engine_host = host;
+        g_device_state = host ? &host->State() : nullptr;
+    }
+
+    // L3 publishes these (GEnv) after SetupEnv(); the module no longer writes engine globals.
+    RendererModuleServices GetServices() noexcept override
+    {
+        if (!m_env_ready)
+            return {};
+        RendererModuleServices services;
+        services.render = &RImplementation;
+        services.factory = &RenderFactoryImpl;
+        services.draw_utils = &DUImpl;
+        services.ui = &UIRenderImpl;
+#ifdef DEBUG
+        services.debug = &DebugRenderImpl;
+#endif
+        return services;
+    }
+
+private:
+    bool m_env_ready{};
 } static s_rgl_module;
 
 RendererModule* GetRendererModule()

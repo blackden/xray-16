@@ -5,8 +5,7 @@
 #include "Blender.h"
 #include "ResourceManager.h"
 
-#include "xrEngine/Environment.h"
-#include "xrEngine/xr_efflensflare.h"
+#include "render/RenderEnvironment.hpp"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -50,7 +49,7 @@ struct v_clouds
     Fvector3 p;
     u32 color;
     u32 intensity;
-    void set(Fvector3& _p, u32 _c, u32 _i)
+    void set(const Fvector3& _p, u32 _c, u32 _i)
     {
         p = _p;
         color = _c;
@@ -96,7 +95,7 @@ particles_systems::library_interface const& dxEnvironmentRender::particles_syste
     return (RImplementation.PSLibrary);
 }
 
-void dxEnvDescriptorRender::OnDeviceCreate(CEnvDescriptor& owner)
+void dxEnvDescriptorRender::OnDeviceCreate(const EnvDescriptorData& owner)
 {
     if (owner.sky_texture_name.size())
         sky_texture.create(owner.sky_texture_name.c_str());
@@ -138,7 +137,7 @@ void dxEnvironmentRender::Clear()
     clouds_r_textures.push_back(zero);
 }
 
-void dxEnvironmentRender::lerp(CEnvDescriptorMixer& currentEnv, IEnvDescriptorRender* inA, IEnvDescriptorRender* inB)
+void dxEnvironmentRender::lerp(IEnvDescriptorRender* inA, IEnvDescriptorRender* inB)
 {
     dxEnvDescriptorRender* pA = static_cast<dxEnvDescriptorRender*>(inA);
     dxEnvDescriptorRender* pB = static_cast<dxEnvDescriptorRender*>(inB);
@@ -168,7 +167,7 @@ void dxEnvironmentRender::lerp(CEnvDescriptorMixer& currentEnv, IEnvDescriptorRe
     _RELEASE(e1);
 #endif // USE_OGL
 
-    const bool menu_pp = g_pGamePersistent->OnRenderPPUI_query();
+    const bool menu_pp = RHost().OnRenderPPUI_query();
     e0 = menu_pp ? 0 : pA->sky_texture_env->surface_get();
     e1 = menu_pp ? 0 : pB->sky_texture_env->surface_get();
 #ifdef USE_OGL
@@ -180,35 +179,20 @@ void dxEnvironmentRender::lerp(CEnvDescriptorMixer& currentEnv, IEnvDescriptorRe
     t_envmap_1->surface_set(e1);
     _RELEASE(e1);
 #endif // USE_OGL
-
-    // ******************** Environment params (setting)
-#if defined(USE_DX9)
-#if RENDER == R_R1
-    Fvector3 fog_color = currentEnv.fog_color;
-    fog_color.mul(ps_r1_fog_luminance);
-#else
-    Fvector3& fog_color = currentEnv.fog_color;
-#endif
-    CHK_DX(HW.pDevice->SetRenderState(D3DRS_FOGCOLOR, color_rgba_f(fog_color.x, fog_color.y, fog_color.z, 0)));
-    CHK_DX(HW.pDevice->SetRenderState(D3DRS_FOGSTART, *(u32*)(&currentEnv.fog_near)));
-    CHK_DX(HW.pDevice->SetRenderState(D3DRS_FOGEND, *(u32*)(&currentEnv.fog_far)));
-#else
-    //	TODO: DX11: Implement environment parameters setting for DX11 (if necessary)
-#endif
 }
 
-void dxEnvironmentRender::RenderSky(CEnvironment& env)
+void dxEnvironmentRender::RenderSky(IEnvironmentSource& env)
 {
     RImplementation.rmFar(RCache);
 
     // draw sky box
     Fmatrix mSky;
-    mSky.rotateY(env.CurrentEnv.sky_rotation);
-    mSky.translate_over(Device.vCameraPosition);
+    mSky.rotateY(env.CurrentDesc().sky_rotation);
+    mSky.translate_over(RDevice().vCameraPosition);
 
     u32 i_offset, v_offset;
-    u32 C = color_rgba(iFloor(env.CurrentEnv.sky_color.x * 255.f), iFloor(env.CurrentEnv.sky_color.y * 255.f),
-                       iFloor(env.CurrentEnv.sky_color.z * 255.f), iFloor(env.CurrentEnv.weight * 255.f));
+    u32 C = color_rgba(iFloor(env.CurrentDesc().sky_color.x * 255.f), iFloor(env.CurrentDesc().sky_color.y * 255.f),
+                       iFloor(env.CurrentDesc().sky_color.z * 255.f), iFloor(env.CurrentMix().weight * 255.f));
 
     // Fill index buffer
     u16* pib = RImplementation.Index.Lock(20 * 3, i_offset);
@@ -253,10 +237,10 @@ void dxEnvironmentRender::RenderSky(CEnvironment& env)
     //
     RCache.set_Z(FALSE);
     RCache.set_Z(TRUE);
-    env.eff_LensFlare->Render(TRUE, FALSE, FALSE);
+    env.RenderSunFlare();
     RCache.set_Z(FALSE);
 #else  // RENDER != R_R1
-    env.eff_LensFlare->Render(TRUE, FALSE, FALSE);
+    env.RenderSunFlare();
 #endif // RENDER != R_R1
 
 #ifdef USE_OGL
@@ -272,7 +256,7 @@ void dxEnvironmentRender::RenderSky(CEnvironment& env)
 #endif // USE_OGL
 }
 
-void dxEnvironmentRender::RenderClouds(CEnvironment& env)
+void dxEnvironmentRender::RenderClouds(IEnvironmentSource& env)
 {
     if (!clouds_sh)
         return;
@@ -281,9 +265,9 @@ void dxEnvironmentRender::RenderClouds(CEnvironment& env)
 
     Fmatrix mXFORM, mScale;
     mScale.scale(10, 0.4f, 10);
-    mXFORM.rotateY(env.CurrentEnv.clouds_rotation);
+    mXFORM.rotateY(env.CurrentDesc().clouds_rotation);
     mXFORM.mulB_43(mScale);
-    mXFORM.translate_over(Device.vCameraPosition);
+    mXFORM.translate_over(RDevice().vCameraPosition);
 
     Fvector wd0, wd1;
     Fvector4 wind_dir;
@@ -292,26 +276,27 @@ void dxEnvironmentRender::RenderClouds(CEnvironment& env)
     wind_dir.set(wd0.x, wd0.z, wd1.x, wd1.z).mul(0.5f).add(0.5f).mul(255.f);
     u32 i_offset, v_offset;
     u32 C0 = color_rgba(iFloor(wind_dir.x), iFloor(wind_dir.y), iFloor(wind_dir.w), iFloor(wind_dir.z));
-    u32 C1 = color_rgba(iFloor(env.CurrentEnv.clouds_color.x * 255.f), iFloor(env.CurrentEnv.clouds_color.y * 255.f),
-                        iFloor(env.CurrentEnv.clouds_color.z * 255.f), iFloor(env.CurrentEnv.clouds_color.w * 255.f));
+    u32 C1 =
+        color_rgba(iFloor(env.CurrentDesc().clouds_color.x * 255.f), iFloor(env.CurrentDesc().clouds_color.y * 255.f),
+                   iFloor(env.CurrentDesc().clouds_color.z * 255.f), iFloor(env.CurrentDesc().clouds_color.w * 255.f));
 
     // Fill index buffer
-    u16* pib = RImplementation.Index.Lock(env.CloudsIndices.size(), i_offset);
-    CopyMemory(pib, &env.CloudsIndices.front(), env.CloudsIndices.size() * sizeof(u16));
-    RImplementation.Index.Unlock(env.CloudsIndices.size());
+    u16* pib = RImplementation.Index.Lock(env.CloudsIndices().size(), i_offset);
+    CopyMemory(pib, &env.CloudsIndices().front(), env.CloudsIndices().size() * sizeof(u16));
+    RImplementation.Index.Unlock(env.CloudsIndices().size());
 
     // Fill vertex buffer
-    v_clouds* pv = (v_clouds*)RImplementation.Vertex.Lock(env.CloudsVerts.size(), clouds_geom.stride(), v_offset);
-    for (auto it = env.CloudsVerts.begin(); it != env.CloudsVerts.end(); ++it, pv++)
+    v_clouds* pv = (v_clouds*)RImplementation.Vertex.Lock(env.CloudsVerts().size(), clouds_geom.stride(), v_offset);
+    for (auto it = env.CloudsVerts().begin(); it != env.CloudsVerts().end(); ++it, pv++)
         pv->set(*it, C0, C1);
-    RImplementation.Vertex.Unlock(env.CloudsVerts.size(), clouds_geom.stride());
+    RImplementation.Vertex.Unlock(env.CloudsVerts().size(), clouds_geom.stride());
 
     // Render
     RCache.set_xform_world(mXFORM);
     RCache.set_Geometry(clouds_geom);
     RCache.set_Shader(clouds_sh);
     RCache.set_Textures(&clouds_r_textures);
-    RCache.Render(D3DPT_TRIANGLELIST, v_offset, 0, env.CloudsVerts.size(), i_offset, env.CloudsIndices.size() / 3);
+    RCache.Render(D3DPT_TRIANGLELIST, v_offset, 0, env.CloudsVerts().size(), i_offset, env.CloudsIndices().size() / 3);
 
     RImplementation.rmNormal(RCache);
 }

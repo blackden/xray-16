@@ -5,9 +5,6 @@
 #include "Blender_Recorder.h"
 #include "Blender.h"
 
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/Environment.h"
-
 namespace xray::render::RENDER_NAMESPACE
 {
 // matrices
@@ -75,8 +72,8 @@ class cl_texgen : public R_constant_setup
         Fmatrix mTexgen;
 
 #if defined(USE_OGL)
-        Fmatrix mTexelAdjust = {0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f,
-                                0.0f, 0.0f, 1.0f, 0.0f, 0.5f, 0.5f, 0.0f, 1.0f};
+        Fmatrix mTexelAdjust = {
+            { {0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.5f, 0.5f, 0.0f, 1.0f} }};
 #else
 #error No graphics API selected or in use!
 #endif
@@ -94,8 +91,8 @@ class cl_VPtexgen : public R_constant_setup
         Fmatrix mTexgen;
 
 #if defined(USE_OGL)
-        Fmatrix mTexelAdjust = {0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f,
-                                0.0f, 0.0f, 1.0f, 0.0f, 0.5f, 0.5f, 0.0f, 1.0f};
+        Fmatrix mTexelAdjust = {
+            { {0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.5f, 0.5f, 0.0f, 1.0f} }};
 #else
 #error No graphics API selected or in use!
 #endif
@@ -114,11 +111,11 @@ class cl_fog_plane : public R_constant_setup
     Fvector4 result;
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        if (marker != Device.dwFrame)
+        if (marker != RDevice().dwFrame)
         {
             // Plane
             Fvector4 plane;
-            Fmatrix& M = Device.mFullTransform;
+            Fmatrix& M = RDevice().mFullTransform;
             plane.x = -(M._14 + M._13);
             plane.y = -(M._24 + M._23);
             plane.z = -(M._34 + M._33);
@@ -127,8 +124,8 @@ class cl_fog_plane : public R_constant_setup
             plane.mul(denom);
 
             // Near/Far
-            float A = g_pGamePersistent->Environment().CurrentEnv.fog_near;
-            float B = 1 / (g_pGamePersistent->Environment().CurrentEnv.fog_far - A);
+            float A = REnv().CurrentMix().fog_near;
+            float B = 1 / (REnv().CurrentMix().fog_far - A);
             result.set(-plane.x * B, -plane.y * B, -plane.z * B, 1 - (plane.w - A) * B); // view-plane
         }
         cmd_list.set_c(C, result);
@@ -143,11 +140,11 @@ class cl_fog_params : public R_constant_setup
     Fvector4 result;
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        if (marker != Device.dwFrame)
+        if (marker != RDevice().dwFrame)
         {
             // Near/Far
-            float n = g_pGamePersistent->Environment().CurrentEnv.fog_near;
-            float f = g_pGamePersistent->Environment().CurrentEnv.fog_far;
+            float n = REnv().CurrentMix().fog_near;
+            float f = REnv().CurrentMix().fog_far;
             float r = 1 / (f - n);
             result.set(-n * r, r, r, r);
         }
@@ -163,9 +160,9 @@ class cl_fog_color : public R_constant_setup
     Fvector4 result;
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        if (marker != Device.dwFrame)
+        if (marker != RDevice().dwFrame)
         {
-            const auto& desc = g_pGamePersistent->Environment().CurrentEnv;
+            const auto& desc = REnv().CurrentDesc();
             result.set(desc.fog_color.x, desc.fog_color.y, desc.fog_color.z, 0);
         }
         cmd_list.set_c(C, result);
@@ -179,7 +176,7 @@ class cl_times : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        float t = Device.fTimeGlobal;
+        float t = RDevice().fTimeGlobal;
         cmd_list.set_c(C, t, t * 10, t / 10, _sin(t));
     }
 };
@@ -190,7 +187,7 @@ class cl_eye_P : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        Fvector& V = Device.vCameraPosition;
+        Fvector& V = RDevice().vCameraPosition;
         cmd_list.set_c(C, V.x, V.y, V.z, 1.f);
     }
 };
@@ -201,7 +198,7 @@ class cl_eye_D : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        Fvector& V = Device.vCameraDirection;
+        Fvector& V = RDevice().vCameraDirection;
         cmd_list.set_c(C, V.x, V.y, V.z, 0.f);
     }
 };
@@ -212,7 +209,7 @@ class cl_eye_N : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        Fvector& V = Device.vCameraTop;
+        Fvector& V = RDevice().vCameraTop;
         cmd_list.set_c(C, V.x, V.y, V.z, 0.f);
     }
 };
@@ -226,9 +223,9 @@ class cl_sun0_color : public R_constant_setup
     Fvector4 result;
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        if (marker != Device.dwFrame)
+        if (marker != RDevice().dwFrame)
         {
-            const auto& desc = g_pGamePersistent->Environment().CurrentEnv;
+            const auto& desc = REnv().CurrentDesc();
             result.set(desc.sun_color.x, desc.sun_color.y, desc.sun_color.z, 0);
         }
         cmd_list.set_c(C, result);
@@ -241,9 +238,9 @@ class cl_sun0_dir_w : public R_constant_setup
     Fvector4 result;
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        if (marker != Device.dwFrame)
+        if (marker != RDevice().dwFrame)
         {
-            const auto& desc = g_pGamePersistent->Environment().CurrentEnv;
+            const auto& desc = REnv().CurrentDesc();
             result.set(desc.sun_dir.x, desc.sun_dir.y, desc.sun_dir.z, 0);
         }
         cmd_list.set_c(C, result);
@@ -256,11 +253,11 @@ class cl_sun0_dir_e : public R_constant_setup
     Fvector4 result;
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        if (marker != Device.dwFrame)
+        if (marker != RDevice().dwFrame)
         {
             Fvector D;
-            const auto& desc = g_pGamePersistent->Environment().CurrentEnv;
-            Device.mView.transform_dir(D, desc.sun_dir);
+            const auto& desc = REnv().CurrentDesc();
+            RDevice().mView.transform_dir(D, desc.sun_dir);
             D.normalize();
             result.set(D.x, D.y, D.z, 0);
         }
@@ -276,10 +273,10 @@ class cl_amb_color : public R_constant_setup
     Fvector4 result;
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        if (marker != Device.dwFrame)
+        if (marker != RDevice().dwFrame)
         {
-            const auto& desc = g_pGamePersistent->Environment().CurrentEnv;
-            result.set(desc.ambient.x, desc.ambient.y, desc.ambient.z, desc.weight);
+            const auto& desc = REnv().CurrentDesc();
+            result.set(desc.ambient.x, desc.ambient.y, desc.ambient.z, REnv().CurrentMix().weight);
         }
         cmd_list.set_c(C, result);
     }
@@ -291,9 +288,9 @@ class cl_hemi_color : public R_constant_setup
     Fvector4 result;
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        if (marker != Device.dwFrame)
+        if (marker != RDevice().dwFrame)
         {
-            const auto& desc = g_pGamePersistent->Environment().CurrentEnv;
+            const auto& desc = REnv().CurrentDesc();
             result.set(desc.hemi_color.x, desc.hemi_color.y, desc.hemi_color.z, desc.hemi_color.w);
         }
         cmd_list.set_c(C, result);
@@ -306,25 +303,22 @@ static class cl_screen_res : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        cmd_list.set_c(C, (float)Device.dwWidth, (float)Device.dwHeight, 1.0f / (float)Device.dwWidth,
-                       1.0f / (float)Device.dwHeight);
+        cmd_list.set_c(C, (float)RDevice().dwWidth, (float)RDevice().dwHeight, 1.0f / (float)RDevice().dwWidth,
+                       1.0f / (float)RDevice().dwHeight);
     }
 } binder_screen_res;
 
 // SM_TODO: cmd_list.hemi заменить на более "логичное" место
 static class cl_hud_params : public R_constant_setup //--#SM+#--
 {
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        cmd_list.set_c(C, g_pGamePersistent->m_pGShaderConstants->hud_params);
-    }
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, RHost().ShaderConstants().hud_params); }
 } binder_hud_params;
 
 static class cl_script_params : public R_constant_setup //--#SM+#--
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        cmd_list.set_c(C, g_pGamePersistent->m_pGShaderConstants->m_script_params);
+        cmd_list.set_c(C, RHost().ShaderConstants().m_script_params);
     }
 } binder_script_params;
 
@@ -332,7 +326,7 @@ static class cl_blend_mode : public R_constant_setup //--#SM+#--
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        cmd_list.set_c(C, g_pGamePersistent->m_pGShaderConstants->m_blender_mode);
+        cmd_list.set_c(C, RHost().ShaderConstants().m_blender_mode);
     }
 } binder_blend_mode;
 

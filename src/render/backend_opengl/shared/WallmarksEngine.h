@@ -3,7 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 #pragma once
 #include "xrCore/intrusive_ptr.h"
-#include "xrEngine/Render.h"
+#include "Include/xrRender/IRender.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {

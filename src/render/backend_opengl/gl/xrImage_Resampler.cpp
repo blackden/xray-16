@@ -12,10 +12,10 @@
 typedef u32 Pixel;
 struct Image
 {
-    int xsize; /* horizontal size of the image in Pixels */
-    int ysize; /* vertical size of the image in Pixels */
+    int xsize;   /* horizontal size of the image in Pixels */
+    int ysize;   /* vertical size of the image in Pixels */
     Pixel* data; /* pointer to first scanline of image */
-    int span; /* byte offset between two scanlines */
+    int span;    /* byte offset between two scanlines */
 };
 
 /*
@@ -190,7 +190,7 @@ float Mitchell_filter(float t)
     else if (t < 2.0f)
     {
         t = (((-1.0f * B - 6.0f * C) * (t * tt)) + ((6.0f * B + 30.0f * C) * tt) + ((-12.0f * B - 48.0f * C) * t) +
-            (8.0f * B + 24.f * C));
+             (8.0f * B + 24.f * C));
         return (t / 6.0f);
     }
     return (0.0);
@@ -208,7 +208,7 @@ struct CONTRIB
 
 struct CLIST
 {
-    int n; /* number of contributors */
+    int n;      /* number of contributors */
     CONTRIB* p; /* pointer to _list_ of contributions */
 };
 
@@ -280,14 +280,14 @@ void imf_Process(u32* dstI, u32 dstW, u32 dstH, u32* srcI, u32 srcW, u32 srcH, E
     }
 
     //
-    Image* tmp = 0; /* intermediate image */
+    Image* tmp = 0;               /* intermediate image */
     float xscale = 0, yscale = 0; /* zoom scale factors */
-    int i, j, k; /* loop variables */
-    int n; /* pixel number */
-    float center, left, right; /* filter calculation variables */
-    float width, fscale, weight; /* filter calculation variables */
-    Pixel* raster = 0; /* a row or column of pixels */
-    CLIST* contrib = 0; /* array of contribution lists */
+    int i, j, k;                  /* loop variables */
+    int n;                        /* pixel number */
+    float center, left, right;    /* filter calculation variables */
+    float width, fscale, weight;  /* filter calculation variables */
+    Pixel* raster = 0;            /* a row or column of pixels */
+    CLIST* contrib = 0;           /* array of contribution lists */
 
     /* create intermediate image to hold horizontal zoom */
     try

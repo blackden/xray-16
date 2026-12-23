@@ -19,7 +19,7 @@
 #include "shared/LightTrack.h"
 #include "shared/r_sun_cascades.h"
 
-#include "xrEngine/IRenderable.h"
+#include "Include/xrRender/IRenderable.h"
 #include "xrCore/Threading/TaskManager.hpp"
 #include "xrCore/FMesh.hpp"
 
@@ -122,7 +122,14 @@ struct render_rain : public i_render_phase
     void render() override;
     void flush() override;
 
-    light RainLight;
+    // render_rain lives in the global RImplementation, but a light reaches the game session in its
+    // constructor (RHost().SpatialSpace()) and the renderer in its destructor. RainLight is
+    // created on the first rendered frame (init(), idempotent OnDeviceCreate()) and destroyed by
+    // CRender::destroy(): never before main(), before g_pGamePersistent, or after the host unbinds.
+    void OnDeviceCreate();
+    void OnDeviceDestroy();
+
+    light* RainLight{nullptr};
     u32 context_id{R_dsgraph_structure::INVALID_CONTEXT_ID};
     float rain_factor{0.0f};
 };

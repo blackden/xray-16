@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Include/xrRender/DrawUtils.h"
+#include "Include/xrRender/IGameFont.hpp"
 
 #ifdef _EDITOR
 #define DU_DRAW_DIP EDevice.DIP
@@ -35,7 +36,7 @@ struct SPrimitiveBuffer
 //----------------------------------------------------
 // Utilities
 //----------------------------------------------------
-class CDrawUtilities : public CDUInterface, public pureRender
+class CDrawUtilities : public CDUInterface, public IRenderPhaseCallback
 {
     SPrimitiveBuffer m_SolidCone;
     SPrimitiveBuffer m_WireCone;
@@ -47,7 +48,7 @@ class CDrawUtilities : public CDUInterface, public pureRender
     SPrimitiveBuffer m_WireCylinder;
     SPrimitiveBuffer m_SolidBox;
     SPrimitiveBuffer m_WireBox;
-    CGameFont* m_Font;
+    IGameFont* m_Font{}; // engine font, created through RHost()
 
 public:
     ref_geom vs_L;
@@ -183,7 +184,7 @@ public:
 
     virtual void OutText(const Fvector& pos, LPCSTR text, u32 color = 0xFF000000, u32 shadow_color = 0xFF909090);
 
-    virtual void OnRender();
+    void OnRenderPhase() override;
 };
 extern CDrawUtilities DUImpl;
 //----------------------------------------------------

@@ -229,10 +229,161 @@ std::pair<u32, u32> CGameFont::get_actions_text_length(pcstr s)
 
 void CGameFont::OnRender()
 {
-    if (!strings.empty())
+    if (strings.empty())
+        return;
+
+    // Layout moved here from the backend font renderer (M3.4 #36): the backend only draws quads.
+    VERIFY(g_bRendering);
+    pFontRender->SetShader();
+
+    if (!(uFlags & fsValid))
     {
-        pFontRender->OnRender(*this);
-        strings.clear();
+        vTS = pFontRender->GetTextureSize();
+        fTCHeight = fHeight / float(vTS.y);
+        uFlags |= fsValid;
+    }
+
+    for (u32 i = 0; i < strings.size();)
+    {
+        // calculate first-fit
+        int count = 1;
+
+        u32 length = smart_strlen(strings[i].string);
+        auto [actionsCount, actionsLength] = get_actions_text_length(strings[i].string);
+        length += actionsLength - actionsCount * 2;
+
+        while ((i + count) < strings.size())
+        {
+            u32 L = smart_strlen(strings[i + count].string);
+            auto [aC, aL] = get_actions_text_length(strings[i].string);
+            L += aL - aC * 2;
+
+            if ((L + length) < MAX_MB_CHARS)
+            {
+                count++;
+                length += L;
+            }
+            else
+                break;
+        }
+
+        m_quads.clear();
+        m_quads.reserve(length * 4);
+
+        // fill vertices
+        const u32 last = i + count;
+        for (; i < last; i++)
+        {
+            String& PS = strings[i];
+            xr_wide_char wsStr[MAX_MB_CHARS];
+
+            const u16 len =
+                IsMultibyte() ? mbhMulti2Wide(wsStr, nullptr, MAX_MB_CHARS, PS.string) : xr_strlen(PS.string);
+            if (!len)
+                continue;
+
+            float X = float(iFloor(PS.x));
+            float Y = float(iFloor(PS.y));
+            const float S = PS.height * g_current_font_scale.y;
+            float Y2 = Y + S;
+            float fSize = 0;
+
+            if (PS.align)
+                fSize = IsMultibyte() ? SizeOf_(wsStr) : SizeOf_(PS.string);
+
+            switch (PS.align)
+            {
+            case alCenter:
+                X -= (iFloor(fSize * 0.5f)) * g_current_font_scale.x;
+                break;
+            case alRight:
+                X -= iFloor(fSize);
+                break;
+            default:
+                break;
+            }
+
+            const u32 clr = PS.c;
+            u32 clr2 = PS.c;
+
+            if (uFlags & fsGradient)
+            {
+                const u32 r = color_get_R(clr) / 2;
+                const u32 g = color_get_G(clr) / 2;
+                const u32 b = color_get_B(clr) / 2;
+                const u32 a = color_get_A(clr);
+                clr2 = color_rgba(r, g, b, a);
+            }
+
+            // The vertex shader cancels the D3D9 half-pixel correction, so make a fake offset
+            X -= 0.5f;
+            Y -= 0.5f;
+            Y2 -= 0.5f;
+
+            for (u16 j = 0; j < len; j++)
+            {
+                if (IsMultibyte())
+                {
+                    if (wsStr[1 + j] == GAME_ACTION_MARK)
+                    {
+                        static_assert(kLASTACTION < type_max<u8>, "Modify the code to have more than 255 actions.");
+                        ++j;
+                        const EGameActions actionId = static_cast<EGameActions>(wsStr[1 + j]);
+                        cpcstr binding = GetActionBinding(actionId);
+
+                        xr_wide_char wideBinding[MAX_MB_CHARS];
+                        const auto bindingLen = mbhMulti2Wide(wideBinding, nullptr, MAX_MB_CHARS, binding);
+                        for (size_t k = 0; k < bindingLen; ++k)
+                            ImprintChar(GetCharTC(wideBinding[1 + k]), X, Y, Y2, clr, clr2, wsStr, j);
+                    }
+                    else
+                        ImprintChar(GetCharTC(wsStr[1 + j]), X, Y, Y2, clr, clr2, wsStr, j);
+                }
+                else
+                {
+                    if (PS.string[j] == GAME_ACTION_MARK)
+                    {
+                        static_assert(kLASTACTION < type_max<u8>, "Modify the code to have more than 255 actions.");
+                        ++j;
+                        const EGameActions actionId = static_cast<EGameActions>(PS.string[j]);
+                        for (pcstr binding = GetActionBinding(actionId); binding[0]; ++binding)
+                            ImprintChar(GetCharTC((u16)(u8)binding[0]), X, Y, Y2, clr, clr2, wsStr, j);
+                    }
+                    else
+                        ImprintChar(GetCharTC((u16)(u8)PS.string[j]), X, Y, Y2, clr, clr2, wsStr, j);
+                }
+            }
+        }
+
+        pFontRender->DrawQuads(m_quads.data(), static_cast<u32>(m_quads.size()));
+    }
+
+    strings.clear();
+}
+
+void CGameFont::ImprintChar(const Fvector& l, float& X, float Y, float Y2, u32 clr, u32 clr2, const xr_wide_char* wsStr,
+                            int j)
+{
+    // IUIFont::SetScale (HiDPI #101): quads and advances follow the font scale, like SizeOf_().
+    const float scw = l.z * g_current_font_scale.x * fScale;
+    const float fTCWidth = l.z / vTS.x;
+
+    if (!fis_zero(l.z))
+    {
+        const float tu = (l.x / vTS.x);
+        const float tv = (l.y / vTS.y);
+
+        m_quads.push_back({X, Y2, clr2, tu, tv + fTCHeight});
+        m_quads.push_back({X, Y, clr, tu, tv});
+        m_quads.push_back({X + scw, Y2, clr2, tu + fTCWidth, tv + fTCHeight});
+        m_quads.push_back({X + scw, Y, clr, tu + fTCWidth, tv});
+    }
+    X += scw * vInterval.x;
+    if (IsMultibyte())
+    {
+        X -= 2 * fScale;
+        if (IsNeedSpaceCharacter(wsStr[1 + j]))
+            X += fXStep * fScale;
     }
 }
 

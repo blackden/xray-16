@@ -1,18 +1,32 @@
 #pragma once
 
-#pragma warning(disable : 4995)
-#include "xrEngine/stdafx.h"
-#pragma warning(default : 4995)
-#pragma warning(disable : 4714)
-#pragma warning(4 : 4018)
-#pragma warning(4 : 4244)
-#pragma warning(disable : 4237)
+// L2 `render` / backend_opengl precompiled header. L0 + render contracts only (M3.4 #36): the L3
+// engine reaches the backend through RenderHost.h (IRenderEngineHost), never through its headers.
+#include "Common/Common.hpp"
+#include "xrCore/xrCore.h"
+#include "xrCore/_std_extensions.h"
+#include "xrCore/log.h"
+#include "xrCore/FS.h"
+#include "vfs/vfs.h"
+#include "cdb/xrXRC.h"
+#include "cdb/xr_collide_defs.h"
+#include "cdb/xr_area.h"
+#include "xrCore/_obb.h"
+#include "xrCommon/xr_list.h"
+#include "xrCore/Threading/Task.hpp"
+
+#include <SDL3/SDL.h>
+#include <imgui.h>
 
 #include "render/vis_common.h"
-#include "xrEngine/Render.h"
-#include "xrEngine/IGame_Level.h"
+#include "Include/xrRender/IRender.h"
+#include "Include/xrRender/IRenderable.h"
+#include "Include/xrRender/DeviceFlags.h"
+#include "Include/xrRender/ShadersExternalData.h"
 
 #include "xrParticles/psystem.h"
+
+#include "RenderHost.h"
 
 #include "glad/gl.h"
 #include <SDL3/SDL_opengl.h>

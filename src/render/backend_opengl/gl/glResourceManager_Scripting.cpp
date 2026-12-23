@@ -6,8 +6,14 @@
 #include "shared/Blender.h"
 #include "shared/Blender_Recorder.h"
 //	adopt_compiler don't have = operator And it can't have = operator
-#include "xrScriptEngine/script_engine.hpp"
-#include "xrScriptEngine/script_space.hpp"
+#include "lua.hpp"
+#include <luabind/luabind.hpp>
+#include <luabind/class.hpp>
+#include <luabind/object.hpp>
+#include <luabind/operator.hpp>
+#include <luabind/adopt_policy.hpp>
+#include <luabind/return_reference_to_policy.hpp>
+#include "render/RenderTypes.hpp" // IShaderScriptRegistrar (L3 owns the Lua state, M3.4 #36)
 #include "xrCore/Threading/ScopeLock.hpp"
 
 #ifdef DEBUG
@@ -346,8 +352,10 @@ void CResourceManager::LS_Load()
         using namespace luabind;
         using namespace luabind::policy;
 
+        // Registrations inside `[...]` are wrapped in parentheses: a bare top-level comma in a
+        // subscript is deprecated in C++20 (-Wdeprecated-comma-subscript).
         module(luaState)
-        [
+        [(
             class_<adopt_dx10options>("_dx10options")
                 .def("dx10_msaa_alphatest_atoc", &adopt_dx10options::_dx10_msaa_alphatest_atoc)
             //.def("",					&adopt_dx10options::_dx10Options		),	// returns options-object
@@ -402,7 +410,7 @@ void CResourceManager::LS_Load()
 
             class_<adopt_blend>("blend")
                 .enum_("blend")
-                [
+                [(
                     value("zero",         int(D3DBLEND_ZERO)),
                     value("one",          int(D3DBLEND_ONE)),
                     value("srccolor",     int(D3DBLEND_SRCCOLOR)),
@@ -414,11 +422,11 @@ void CResourceManager::LS_Load()
                     value("destcolor",    int(D3DBLEND_DESTCOLOR)),
                     value("invdestcolor", int(D3DBLEND_INVDESTCOLOR)),
                     value("srcalphasat",  int(D3DBLEND_SRCALPHASAT))
-                ],
+                )],
 
             class_<adopt_cmp_func>("cmp_func")
                 .enum_("cmp_func")
-                [
+                [(
                     value("never",        int(D3DCMP_NEVER)),
                     value("less",         int(D3DCMP_LESS)),
                     value("equal",        int(D3DCMP_EQUAL)),
@@ -427,11 +435,11 @@ void CResourceManager::LS_Load()
                     value("notequal",     int(D3DCMP_NOTEQUAL)),
                     value("greaterequal", int(D3DCMP_GREATEREQUAL)),
                     value("always",       int(D3DCMP_ALWAYS))
-                ],
+                )],
 
             class_<adopt_stencil_op>("stencil_op")
                 .enum_("stencil_op")
-                [
+                [(
                     value("keep",    int(D3DSTENCILOP_KEEP)),
                     value("zero",    int(D3DSTENCILOP_ZERO)),
                     value("replace", int(D3DSTENCILOP_REPLACE)),
@@ -440,12 +448,13 @@ void CResourceManager::LS_Load()
                     value("invert",  int(D3DSTENCILOP_INVERT)),
                     value("incr",    int(D3DSTENCILOP_INCR)),
                     value("decr",    int(D3DSTENCILOP_DECR))
-                ]
-        ];
+                )]
+        )];
     };
     // clang-format on
 
-    ScriptEngine.init(exporterFunc, false);
+    IShaderScriptRegistrar& scripts = RHost().ShaderScripts();
+    R_ASSERT2(scripts.Initialize(exporterFunc), "Shader script engine failed to start");
     // load shaders
     const char* shaderPath = RImplementation.getShaderPath();
     xr_vector<char*>* folder = FS.file_list_open("$game_shaders$", shaderPath, FS_ListFiles | FS_RootOnly);
@@ -458,17 +467,17 @@ void CResourceManager::LS_Load()
             continue;
         *strext(namesp) = 0;
         if (0 == namesp[0])
-            xr_strcpy(namesp, ScriptEngine.GlobalNamespace);
+            xr_strcpy(namesp, scripts.GlobalNamespace());
         strconcat(sizeof fn, fn, shaderPath, (*folder)[it]);
         FS.update_path(fn, "$game_shaders$", fn);
-        ScriptEngine.load_file_into_namespace(fn, namesp);
+        scripts.LoadFileIntoNamespace(fn, namesp);
     }
     FS.file_list_close(folder);
 }
 
 void CResourceManager::LS_Unload()
 {
-    ScriptEngine.unload();
+    RHost().ShaderScripts().Shutdown();
 }
 
 BOOL CResourceManager::_lua_HasShader(LPCSTR s_shader)
@@ -479,10 +488,10 @@ BOOL CResourceManager::_lua_HasShader(LPCSTR s_shader)
 
     ScopeLock scope(&ScriptEngineLock);
 #ifdef _EDITOR
-    return ScriptEngine.object(undercorated, "editor", LUA_TFUNCTION);
+    return RHost().ShaderScripts().HasFunction(undercorated, "editor");
 #else
-    return ScriptEngine.object(undercorated, "normal", LUA_TFUNCTION) ||
-           ScriptEngine.object(undercorated, "l_special", LUA_TFUNCTION);
+    return RHost().ShaderScripts().HasFunction(undercorated, "normal") ||
+           RHost().ShaderScripts().HasFunction(undercorated, "l_special");
 #endif
 }
 
@@ -507,9 +516,10 @@ Shader* CResourceManager::_lua_Create(LPCSTR d_shader, LPCSTR s_textures)
     C.detail_texture = nullptr;
     C.detail_scaler = nullptr;
 
+    IShaderScriptRegistrar& scripts = RHost().ShaderScripts();
     ScriptEngineLock.Enter();
     // Compile element	(LOD0 - HQ)
-    if (ScriptEngine.object(s_shader, "normal_hq", LUA_TFUNCTION))
+    if (scripts.HasFunction(s_shader, "normal_hq"))
     {
         // Analyze possibility to detail this shader
         C.iElement = 0;
@@ -522,7 +532,7 @@ Shader* CResourceManager::_lua_Create(LPCSTR d_shader, LPCSTR s_textures)
     }
     else
     {
-        if (ScriptEngine.object(s_shader, "normal", LUA_TFUNCTION))
+        if (scripts.HasFunction(s_shader, "normal"))
         {
             C.iElement = 0;
             C.bDetail = m_textures_description.GetDetailTexture(C.L_textures[0], C.detail_texture, C.detail_scaler);
@@ -531,7 +541,7 @@ Shader* CResourceManager::_lua_Create(LPCSTR d_shader, LPCSTR s_textures)
     }
 
     // Compile element	(LOD1)
-    if (ScriptEngine.object(s_shader, "normal", LUA_TFUNCTION))
+    if (scripts.HasFunction(s_shader, "normal"))
     {
         C.iElement = 1;
         C.bDetail = m_textures_description.GetDetailTexture(C.L_textures[0], C.detail_texture, C.detail_scaler);
@@ -539,7 +549,7 @@ Shader* CResourceManager::_lua_Create(LPCSTR d_shader, LPCSTR s_textures)
     }
 
     // Compile element
-    if (ScriptEngine.object(s_shader, "l_point", LUA_TFUNCTION))
+    if (scripts.HasFunction(s_shader, "l_point"))
     {
         C.iElement = 2;
         C.bDetail = false;
@@ -547,7 +557,7 @@ Shader* CResourceManager::_lua_Create(LPCSTR d_shader, LPCSTR s_textures)
     }
 
     // Compile element
-    if (ScriptEngine.object(s_shader, "l_spot", LUA_TFUNCTION))
+    if (scripts.HasFunction(s_shader, "l_spot"))
     {
         C.iElement = 3;
         C.bDetail = false;
@@ -555,7 +565,7 @@ Shader* CResourceManager::_lua_Create(LPCSTR d_shader, LPCSTR s_textures)
     }
 
     // Compile element
-    if (ScriptEngine.object(s_shader, "l_special", LUA_TFUNCTION))
+    if (scripts.HasFunction(s_shader, "l_special"))
     {
         C.iElement = 4;
         C.bDetail = false;
@@ -587,11 +597,26 @@ ShaderElement* CBlender_Compile::_lua_Compile(LPCSTR namesp, LPCSTR name)
     pcstr t_0 = L_textures[0].c_str() ? L_textures[0].c_str() : "null";
     pcstr t_1 = L_textures.size() > 1 ? L_textures[1].c_str() : "null";
     pcstr t_d = detail_texture ? detail_texture : "null";
-    object shader = RImplementation.Resources->ScriptEngine.name_space(namesp);
-    functor<void> element = object_cast<functor<void>>(shader[name]);
+    // Walk "a.b.c" down from the globals (was CScriptEngine::name_space)
+    object shader = globals(RHost().ShaderScripts().GetLuaState());
+    {
+        string256 path;
+        xr_strcpy(path, namesp);
+        pstr part = path;
+        while (part && *part)
+        {
+            const pstr dot = strchr(part, '.');
+            if (dot)
+                *dot = 0;
+            shader = shader[(pcstr)part];
+            part = dot ? dot + 1 : nullptr;
+        }
+    }
+    // Plain luabind call (was `luabind::functor<void>` from xrScriptEngine/Functor.hpp, a peer L2)
+    const object element = shader[name];
     bool bFirstPass = false;
     adopt_compiler ac = adopt_compiler(this, bFirstPass);
-    element(ac, t_0, t_1, t_d);
+    call_function<void>(element, ac, t_0, t_1, t_d);
     r_End();
     ShaderElement* _r = RImplementation.Resources->_CreateElement(std::move(E));
     return _r;

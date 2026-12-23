@@ -137,7 +137,7 @@ void CRenderTarget::phase_luminance()
     }
 
     // 222: Perform LUM-SAT, pass 2, 8x8 => 1x1
-    u32 gpu_id = Device.dwFrame % HW.Caps.iGPUNum;
+    u32 gpu_id = RDevice().dwFrame % HW.Caps.iGPUNum;
     u_setrt(RCache, rt_LUM_pool[gpu_id * 2 + 1], 0, 0, 0);
     {
         // Build filter-kernel
@@ -176,7 +176,7 @@ void CRenderTarget::phase_luminance()
 #endif
         RImplementation.Vertex.Unlock(4, g_bloom_filter->vb_stride);
 
-        f_luminance_adapt = .9f * f_luminance_adapt + .1f * Device.fTimeDelta * ps_r2_tonemap_adaptation;
+        f_luminance_adapt = .9f * f_luminance_adapt + .1f * RDevice().fTimeDelta * ps_r2_tonemap_adaptation;
         float amount = ps_r2_ls_flags.test(R2FLAG_TONEMAP) ? ps_r2_tonemap_amount : 0;
         Fvector3 _none, _full, _result;
         _none.set(1, 0, 1);

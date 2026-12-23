@@ -8,7 +8,7 @@ namespace xray::render::RENDER_NAMESPACE
 {
 void CResourceManager::OnDeviceDestroy(BOOL)
 {
-    if (Device.b_is_Ready)
+    if (RDevice().b_is_Ready)
         return;
     m_textures_description.UnLoad();
 
@@ -51,7 +51,7 @@ void CResourceManager::OnDeviceDestroy(BOOL)
 
 void CResourceManager::OnDeviceCreate(IReader* F)
 {
-    if (!Device.b_is_Ready)
+    if (!RDevice().b_is_Ready)
         return;
 
     ZoneScoped;

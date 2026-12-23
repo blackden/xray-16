@@ -1,4 +1,5 @@
-#ifndef	SSAO_QUALITY
+// SSAO_QUALITY is always defined by rgl_shaders.cpp, 0 when SSAO is off.
+#if !defined(SSAO_QUALITY) || (SSAO_QUALITY == 0)
 
 float4 calc_hbao(float z, float3 N, float2 tc0, float4 pos2d)
 {

@@ -52,10 +52,41 @@ CEffect_Rain::~CEffect_Rain()
     p_destroy();
 }
 
-// Born
-void CEffect_Rain::Born(Item& dest, float radius)
+namespace
+{
+// Indoor gate of one spawn point: the drop is born source_offset above the camera, so the cover
+// test starts just above camera height, where the drop path crosses it, and runs back up the path
+// to the spawn point. Any static ceiling, roof or awning above the camera height on that path
+// rejects the drop.
+constexpr float spawn_cover_lift = 0.1f;
+
+// Camera sky probe: straight up plus four rays tilted 15 degrees (E, W, N, S).
+// CObjectSpace::RayTest VERIFYs |dir| == 1 within EPS (1e-5): sin/cos(15 deg) must be exact
+// (4-digit 0.2588/0.9659 give |dir| = 0.99997 and assert); OnFrame() also renormalizes.
+constexpr float sky_probe_range = 80.f;
+constexpr u32 sky_probe_count = 5;
+constexpr float sky_probe_sin = 0.258819045f; // sin(15 deg)
+constexpr float sky_probe_cos = 0.965925826f; // cos(15 deg)
+const Fvector sky_probe_dirs[sky_probe_count] = {
+    {0.f, 1.f, 0.f},
+    {sky_probe_sin, sky_probe_cos, 0.f},
+    {-sky_probe_sin, sky_probe_cos, 0.f},
+    {0.f, sky_probe_cos, sky_probe_sin},
+    {0.f, sky_probe_cos, -sky_probe_sin},
+};
+
+// Ambient rain stays audible under cover, only dimmed: the ray probe is close to binary.
+constexpr float covered_volume_floor = 0.3f;
+} // namespace
+
+// Born: pick a spawn point for one rain streak. Spawn points under static cover are rejected
+// per point (not per camera): rain over open sky stays visible through a door or past an awning
+// edge while the camera itself is under a roof.
+bool CEffect_Rain::Born(Item& dest, float radius)
 {
     ZoneScoped;
+
+    ++m_dbg_born_attempts;
 
     Fvector axis;
     axis.set(0, -1, 0);
@@ -76,8 +107,37 @@ void CEffect_Rain::Born(Item& dest, float radius)
     // dest.P.set (x+view.x,height+view.y,z+view.z);
     dest.fSpeed = ::Random.randF(drop_speed_min, drop_speed_max);
 
+#ifndef _EDITOR
+    if (g_pGameLevel)
+    {
+        // dest.D points down (pitch near -90 deg, wind tilt <= 13 deg): the path reaches
+        // view.y + spawn_cover_lift after `path` metres. Without wind this is the vertical
+        // column at (dest.P.x, dest.P.z) from view.y + 0.1 up to dest.P.y.
+        const float fall = _max(-dest.D.y, 0.1f);
+        const float path = (source_offset - spawn_cover_lift) / fall;
+        Fvector start, back;
+        start.mad(dest.P, dest.D, path);
+        back.invert(dest.D);
+        back.normalize_safe(); // RayTest VERIFYs a unit direction
+        collide::ray_cache cache;
+        IGameObject* E = g_pGameLevel->CurrentViewEntity();
+        if (g_pGameLevel->ObjectSpace.RayTest(start, back, path, collide::rqtStatic, &cache, E))
+        {
+            ++m_dbg_born_rejected;
+            // Park the item for 150-300 ms instead of retrying next frame: indoors nearly every
+            // spawn point is covered, and up to 2500 items would be raycast again every frame.
+            // A parked item is neither drawn nor splashed (dxRainRender skips parked()).
+            dest.Phit.set(dest.P);
+            dest.uv_set = 0;
+            dest.park(Device.dwTimeGlobal + ::Random.randI(150, 300));
+            return false;
+        }
+    }
+#endif
+
     float height = max_distance;
     RenewItem(dest, height, RayPick(dest.P, dest.D, height, collide::rqtBoth));
+    return true;
 }
 
 bool CEffect_Rain::RayPick(const Fvector& s, const Fvector& d, float& range, collide::rq_target tgt)
@@ -118,6 +178,9 @@ void CEffect_Rain::OnFrame()
 {
     ZoneScoped;
 
+    m_dbg_born_attempts = 0;
+    m_dbg_born_rejected = 0;
+
 #ifndef _EDITOR
     if (!g_pGameLevel)
         return;
@@ -125,23 +188,25 @@ void CEffect_Rain::OnFrame()
 
     // Parse states
     float factor = g_pGamePersistent->Environment().CurrentEnv.rain_density;
-    static float hemi_factor = 0.f;
 #ifndef _EDITOR
-    IGameObject* E = g_pGameLevel->CurrentViewEntity();
-    if (E && E->renderable_ROS())
+    // Sky visibility: fraction of upward static rays from the camera that reach open sky. The old
+    // source, the view entity's hemi cube, includes dynamic point lights (LightTrack), so lit
+    // interiors read as "open" and indoor rain audio never faded.
+    if (IGameObject* E = g_pGameLevel->CurrentViewEntity())
     {
-        // hemi_factor = 1.f-2.0f*(0.3f-_min(_min(1.f,E->renderable_ROS()->get_luminocity_hemi()),0.3f));
-        float* hemi_cube = E->renderable_ROS()->get_luminocity_hemi_cube();
-        float hemi_val = _max(hemi_cube[0], hemi_cube[1]);
-        hemi_val = _max(hemi_val, hemi_cube[2]);
-        hemi_val = _max(hemi_val, hemi_cube[3]);
-        hemi_val = _max(hemi_val, hemi_cube[5]);
-
-        // float f = 0.9f*hemi_factor + 0.1f*hemi_val;
-        float f = hemi_val;
+        const Fvector& cam = Device.vCameraPosition;
+        u32 open = 0;
+        for (const Fvector& probe : sky_probe_dirs)
+        {
+            const Fvector dir = Fvector().normalize(probe); // RayTest VERIFYs a unit direction
+            collide::ray_cache cache;
+            if (!g_pGameLevel->ObjectSpace.RayTest(cam, dir, sky_probe_range, collide::rqtStatic, &cache, E))
+                ++open;
+        }
+        const float target = float(open) / float(sky_probe_count);
         float t = Device.fTimeDelta;
         clamp(t, 0.001f, 1.0f);
-        hemi_factor = hemi_factor * (1.0f - t) + f * t;
+        m_hemi_factor = m_hemi_factor * (1.0f - t) + target * t;
     }
 #endif
 
@@ -171,7 +236,7 @@ void CEffect_Rain::OnFrame()
         // Fvector sndP;
         // sndP.mad (Device.vCameraPosition,Fvector().set(0,1,0),source_offset);
         // snd_Ambient.set_position(sndP);
-        snd_Ambient.set_volume(_max(0.1f, factor) * hemi_factor);
+        snd_Ambient.set_volume(_max(0.1f, factor) * _max(covered_volume_floor, m_hemi_factor));
     }
 }
 

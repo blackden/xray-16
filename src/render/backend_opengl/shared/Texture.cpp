@@ -45,28 +45,28 @@ int get_texture_load_lod(LPCSTR fn)
     {
         if (strstr(fn, it->first.c_str()))
         {
-            if (psTextureLOD < 1)
+            if (RDevice().texture_lod < 1)
             {
                 if (enough_address_space_available || RImplementation.GenerationIsR1())
                     return 0;
                 else
                     return 1;
             }
-            else if (psTextureLOD < 3)
+            else if (RDevice().texture_lod < 3)
                 return 1;
             else
                 return 2;
         }
     }
 
-    if (psTextureLOD < 2)
+    if (RDevice().texture_lod < 2)
     {
         // if (enough_address_space_available || RImplementation.GenerationIsR1())
         return 0;
         // else
         //     return 1;
     }
-    else if (psTextureLOD < 4)
+    else if (RDevice().texture_lod < 4)
         return 1;
     else
         return 2;

@@ -5,7 +5,6 @@
 #pragma hdrstop
 
 #include "glHW.h"
-#include "xrEngine/XR_IOConsole.h"
 
 #include "platform/DisplayMath.hpp"
 #include "platform/Platform.hpp"
@@ -25,7 +24,7 @@ static_assert(std::is_same_v<decltype(&OnDebugCallback), GLDEBUGPROC>);
 
 void UpdateVSync()
 {
-    if (psDeviceFlags.test(rsVSync))
+    if (RDevice().device_flags.test(rsVSync))
     {
         // Try adaptive vsync first (SDL3: false on failure)
         if (!SDL_GL_SetSwapInterval(-1))
@@ -35,24 +34,6 @@ void UpdateVSync()
     {
         SDL_GL_SetSwapInterval(0);
     }
-}
-
-CHW::CHW()
-{
-    if (!ThisInstanceIsGlobal())
-        return;
-
-    Device.seqAppActivate.Add(this);
-    Device.seqAppDeactivate.Add(this);
-}
-
-CHW::~CHW()
-{
-    if (!ThisInstanceIsGlobal())
-        return;
-
-    Device.seqAppActivate.Remove(this);
-    Device.seqAppDeactivate.Remove(this);
 }
 
 void CHW::OnAppActivate()
@@ -70,9 +51,9 @@ void CHW::OnAppDeactivate()
 
     using namespace xray::platform;
     WindowMode mode = WindowMode::Windowed;
-    if (psDeviceMode.WindowStyle == rsFullscreen)
+    if (RDevice().device_mode.WindowStyle == rsFullscreen)
         mode = WindowMode::Fullscreen;
-    else if (psDeviceMode.WindowStyle == rsFullscreenBorderless)
+    else if (RDevice().device_mode.WindowStyle == rsFullscreenBorderless)
         mode = WindowMode::Borderless;
 
     // macOS fullscreen is a Space: minimizing it on Cmd-Tab fights the Space switch (#99).
@@ -155,12 +136,26 @@ void CHW::CreateDevice(SDL_Window* hWnd)
 
     ComputeShadersSupported = false; // XXX: Implement compute shaders support
 
+    // Core profile requires a non-zero VAO for every draw. Per-format VAOs come from
+    // CBackend::set_Format(); a draw issued before the first one, or with a null declaration,
+    // hit a GL_INVALID_OPERATION storm on Apple GL 4.1. The persistent default VAO is the
+    // known-good fallback for the lifetime of the context.
+    glGenVertexArrays(1, &m_defaultVAO);
+    CHK_GL(glBindVertexArray(m_defaultVAO));
+
     if (glGenFramebuffers && glBindFramebuffer)
         UpdateViews();
 }
 
 void CHW::DestroyDevice()
 {
+    if (m_defaultVAO)
+    {
+        glBindVertexArray(0);
+        glDeleteVertexArrays(1, &m_defaultVAO);
+        m_defaultVAO = 0;
+    }
+
     CHK_GL(glDeleteFramebuffers(1, &pFB));
     pFB = 0;
 
@@ -179,7 +174,34 @@ void CHW::Reset()
 {
     ZoneScoped;
 
-    CHK_GL(glDeleteFramebuffers(1, &pFB));
+    // Reset is also the wake-recovery path (#168): the context may have been detached or may
+    // have lost its objects while asleep.
+    // No GL call below may run without a current context: give up, the wake validation reports it.
+    if (!m_context)
+    {
+        Log("! OpenGL: no context to reset");
+        return;
+    }
+    if (GetCurrentContext() != IRender::PrimaryContext && MakeContextCurrent(IRender::PrimaryContext) != 0)
+    {
+        Log("! OpenGL: could not make context current on reset:", SDL_GetError());
+        return;
+    }
+    // Errors left from before the reset belong to no call below.
+    for (int i = 0; i < 32 && glGetError() != GL_NO_ERROR; ++i)
+    {
+    }
+
+    if (m_defaultVAO == 0 || !glIsVertexArray(m_defaultVAO))
+    {
+        m_defaultVAO = 0;
+        glGenVertexArrays(1, &m_defaultVAO);
+    }
+    CHK_GL(glBindVertexArray(m_defaultVAO));
+
+    // A framebuffer name the context no longer knows must not be passed back to it.
+    if (pFB != 0 && glIsFramebuffer(pFB))
+        CHK_GL(glDeleteFramebuffers(1, &pFB));
     pFB = 0;
     UpdateViews();
 
@@ -253,8 +275,8 @@ void CHW::Present()
     // The render size is the drawable in pixels (GetSurfaceSize); it can lag behind it for a
     // frame (a display move or Space switch not yet reconciled). Stretch to the whole drawable
     // instead of copying 1:1 into its corner (#212, #100).
-    const GLint width = static_cast<GLint>(Device.dwWidth);
-    const GLint height = static_cast<GLint>(Device.dwHeight);
+    const GLint width = static_cast<GLint>(RDevice().dwWidth);
+    const GLint height = static_cast<GLint>(RDevice().dwHeight);
     int drawableW = 0, drawableH = 0;
     if (!SDL_GetWindowSizeInPixels(m_window, &drawableW, &drawableH) || drawableW <= 0 || drawableH <= 0)
     {
@@ -288,14 +310,47 @@ DeviceState CHW::GetDeviceState() const
     return DeviceState::Normal;
 }
 
+ContextWakeProbe CHW::ProbeContextAfterWake() const
+{
+    ContextWakeProbe probe;
+    probe.context_present = m_context != nullptr;
+    if (!probe.context_present)
+        return probe;
+
+    probe.context_current =
+        GetCurrentContext() == IRender::PrimaryContext || MakeContextCurrent(IRender::PrimaryContext) == 0;
+    if (!probe.context_current)
+        return probe;
+
+    // Errors raised while asleep belong to no frame: drop them so the next CHK_GL is honest.
+    for (int i = 0; i < 32 && glGetError() != GL_NO_ERROR; ++i)
+    {
+    }
+
+    // Robustness (GL 4.5 / KHR_robustness) is absent on Apple GL 4.1: the remaining checks
+    // still catch a context that lost its objects.
+    if (glGetGraphicsResetStatus)
+        probe.reset_reported = glGetGraphicsResetStatus() != GL_NO_ERROR;
+
+    GLint drawFramebuffer = 0;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFramebuffer);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    const GLenum status = glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, static_cast<GLuint>(drawFramebuffer));
+    probe.framebuffer_ok = status == GL_FRAMEBUFFER_COMPLETE || status == GL_FRAMEBUFFER_UNDEFINED;
+
+    probe.objects_alive = (pFB == 0 || glIsFramebuffer(pFB)) && (m_defaultVAO == 0 || glIsVertexArray(m_defaultVAO));
+    return probe;
+}
+
 std::pair<u32, u32> CHW::GetSurfaceSize()
 {
     // Physical drawable pixels (Retina 2x), the render size the engine sets dwWidth/dwHeight
-    // to; psDeviceMode holds logical points and is only the fallback (no window yet, zero size).
+    // to; RDevice().device_mode holds logical points and is only the fallback (no window yet, zero size).
     int w = 0, h = 0;
     if (HW.m_window && SDL_GetWindowSizeInPixels(HW.m_window, &w, &h) && w > 0 && h > 0)
         return {static_cast<u32>(w), static_cast<u32>(h)};
-    return {psDeviceMode.Width, psDeviceMode.Height};
+    return {RDevice().device_mode.Width, RDevice().device_mode.Height};
 }
 
 bool CHW::ThisInstanceIsGlobal() const

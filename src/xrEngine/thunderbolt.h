@@ -14,14 +14,6 @@ class IRender_DetailModel;
 class CLAItem;
 class CEnvDescriptorMixer;
 
-namespace xray::render
-{
-namespace render_gl
-{
-class dxThunderboltRender;
-}
-} // namespace xray::render
-
 struct SThunderboltDesc
 {
     // geom
@@ -85,8 +77,6 @@ struct SThunderboltCollection
 //
 class CEffect_Thunderbolt
 {
-    friend class xray::render::render_gl::dxThunderboltRender;
-
 protected:
     xr_vector<SThunderboltCollection*> collections;
     SThunderboltDesc* current;

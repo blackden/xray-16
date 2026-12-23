@@ -8,8 +8,6 @@
 #include "tss_def.h"
 #include "TextureDescrManager.h"
 
-#include "xrScriptEngine/script_engine.hpp"
-
 namespace xray::render::RENDER_NAMESPACE
 {
 class dx11ConstantBuffer;
@@ -90,8 +88,7 @@ public:
     xr_vector<std::pair<shared_str, R_constant_setup*>> v_constant_setup;
     BOOL bDeferredLoad;
     bool m_shader_fallback_allowed;
-    CScriptEngine ScriptEngine;
-    Lock ScriptEngineLock;
+    Lock ScriptEngineLock; // serialises calls into the L3 shader script state
 
 private:
     void LS_Load();

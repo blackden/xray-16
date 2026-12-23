@@ -99,7 +99,7 @@ IC bool CBackend::ClearRTRect(GLuint rt, const Fcolor& color, size_t numRects, c
     {
         // The window space is inverted compared to DX
         // so we have to invert our vertical coordinates
-        const u32 bottom = Device.dwHeight - rects->bottom;
+        const u32 bottom = RDevice().dwHeight - rects->bottom;
 
         // The origin of the scissor box is lower-left
         CHK_GL(glScissor(rects->left, bottom, rects->width(), rects->height()));
@@ -127,7 +127,7 @@ IC bool CBackend::ClearZBRect(GLuint zb, float depth, size_t numRects, const Ire
     {
         // The window space is inverted compared to DX
         // so we have to invert our vertical coordinates
-        const u32 bottom = Device.dwHeight - rects->bottom;
+        const u32 bottom = RDevice().dwHeight - rects->bottom;
 
         // The origin of the scissor box is lower-left
         CHK_GL(glScissor(rects->left, bottom, rects->width(), rects->height()));
@@ -152,9 +152,17 @@ ICF void CBackend::set_Format(SDeclaration* _decl)
         stat.decl++;
 #endif
         decl = _decl;
-        CHK_GL(glBindVertexArray(_decl->dcl));
+        // Core profile needs a VAO for every draw: a null declaration falls back to the
+        // persistent default VAO created with the device.
+        CHK_GL(glBindVertexArray(_decl ? _decl->dcl : HW.m_defaultVAO));
 
-        // Clear cached index buffer
+        // The element buffer, the vertex attribute pointers (GL 4.1) and the binding-0 vertex
+        // buffer (ARB_vertex_attrib_binding) are VAO state: forget the cached ones so the next
+        // set_Vertices()/set_Indices() re-specify them for this VAO. Skipping that when two
+        // geometries shared a vertex buffer drew from a VAO with no buffer bound to its enabled
+        // attributes: GL_INVALID_OPERATION (0x502) on Apple GL 4.1 (#46).
+        vb = 0;
+        vb_stride = 0;
         ib = 0;
     }
 }
@@ -254,7 +262,8 @@ ICF void CBackend::set_Vertices(GLuint _vb, u32 _vb_stride)
         else
         {
             CHK_GL(glBindBuffer(GL_ARRAY_BUFFER, vb));
-            SetGLVertexPointer(decl);
+            if (decl) // the default VAO has no attributes to point
+                SetGLVertexPointer(decl);
         }
     }
 }
@@ -359,7 +368,7 @@ IC void CBackend::set_Scissor(const Irect* R)
 
         // The window space is inverted compared to DX,
         // so we have to invert our vertical coordinates
-        u32 bottom = Device.dwHeight - R->bottom;
+        u32 bottom = RDevice().dwHeight - R->bottom;
 
         // The origin of the scissor box is lower-left
         CHK_GL(glScissor(R->left, bottom, R->width(), R->height()));

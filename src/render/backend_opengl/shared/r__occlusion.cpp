@@ -51,7 +51,7 @@ u32 R_occlusion::occq_begin(u32& ID)
         q.order = static_cast<u32>(sz);
         if (FAILED(CreateQuery(&q.Q, D3D_QUERY_OCCLUSION)))
         {
-            if ((Device.dwFrame % 40) == 0)
+            if ((RDevice().dwFrame % 40) == 0)
                 Msg(" RENDER [Warning]: Too many occlusion queries were issued (>%zu)!!!", sz);
             ID = iInvalidHandle;
             return 0;

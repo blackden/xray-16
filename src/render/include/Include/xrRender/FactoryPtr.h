@@ -7,7 +7,7 @@
 #define FACTORY_PTR_INSTANCIATE(Class)                                                                                 \
     template <> inline void FactoryPtr<I##Class>::CreateObject(void)                                                   \
     {                                                                                                                  \
-        m_pObject = GEnv.RenderFactory->Create##Class();                                                               \
+        m_pObject = xray::render::ActiveRenderFactory()->Create##Class();                                              \
     }                                                                                                                  \
     template <> inline void FactoryPtr<I##Class>::DestroyObject(void)                                                  \
     {                                                                                                                  \
@@ -17,11 +17,11 @@
 #define FACTORY_PTR_INSTANCIATE(Class)                                                                                 \
     template <> inline void FactoryPtr<I##Class>::CreateObject(void)                                                   \
     {                                                                                                                  \
-        m_pObject = GEnv.RenderFactory->Create##Class();                                                               \
+        m_pObject = xray::render::ActiveRenderFactory()->Create##Class();                                              \
     }                                                                                                                  \
     template <> inline void FactoryPtr<I##Class>::DestroyObject(void)                                                  \
     {                                                                                                                  \
-        GEnv.RenderFactory->Destroy##Class(m_pObject);                                                                 \
+        xray::render::ActiveRenderFactory()->Destroy##Class(m_pObject);                                                \
         m_pObject = NULL;                                                                                              \
     }
 #endif

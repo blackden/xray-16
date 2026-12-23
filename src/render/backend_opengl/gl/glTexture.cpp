@@ -24,17 +24,17 @@ int get_texture_load_lod(LPCSTR fn)
     {
         if (strstr(fn, item.first.c_str()))
         {
-            if (psTextureLOD < 1)
+            if (RDevice().texture_lod < 1)
                 return 0;
-            if (psTextureLOD < 3)
+            if (RDevice().texture_lod < 3)
                 return 1;
             return 2;
         }
     }
 
-    if (psTextureLOD < 2)
+    if (RDevice().texture_lod < 2)
         return 0;
-    if (psTextureLOD < 4)
+    if (RDevice().texture_lod < 4)
         return 1;
     return 2;
 }
@@ -108,16 +108,20 @@ GLuint CRender::texture_load(pcstr fRName, u32& ret_msize, GLenum& ret_desc, u32
     gli::texture texture = gli::load((char*)S->pointer(), img_size);
     R_ASSERT2(!texture.empty(), fn);
 
-#ifdef XR_PLATFORM_APPLE
-    // Apple OpenGL 4.1 (Metal) does not support S3TC/DXT compressed 3D textures
-    // (glTexStorage3D fails with GL_INVALID_OPERATION). Decompress on CPU to RGBA8.
-    if (texture.target() == gli::TARGET_3D && gli::is_compressed(texture.format()) &&
-        gli::has_decoder(texture.format()))
+    // S3TC/DXT is a 2D format in GL (EXT_texture_compression_s3tc): a compressed 3D texture
+    // (water_sbumpvolume.dds, #194) fails glTexStorage3D with GL_INVALID_OPERATION on Apple GL
+    // 4.1 and is not guaranteed elsewhere. Decode it on the CPU to RGBA8 on every platform.
+    if (texture.target() == gli::TARGET_3D && gli::is_compressed(texture.format()))
     {
+        if (!gli::has_decoder(texture.format()))
+        {
+            Msg("! OpenGL: compressed 3D texture format %d has no CPU decoder: '%s'", int(texture.format()), fn);
+            FS.r_close(S);
+            return 0;
+        }
         texture = gli::convert(gli::texture3d(texture), gli::is_srgb(texture.format()) ? gli::FORMAT_RGBA8_SRGB_PACK8
                                                                                        : gli::FORMAT_RGBA8_UNORM_PACK8);
     }
-#endif
 
     u32 mip_cnt = u32(-1); // XXX: write to it when reading with GLI!
 
@@ -213,7 +217,7 @@ GLuint CRender::texture_load(pcstr fRName, u32& ret_msize, GLenum& ret_desc, u32
                 case gli::TARGET_3D:
                 case gli::TARGET_CUBE_ARRAY:
                 {
-                    if (gli::is_compressed(texture.format()))
+                    if (gli::is_compressed(texture.format())) // cube arrays only: 3D was decoded above
                     {
                         glCompressedTexSubImage3D(target, static_cast<GLint>(level), 0, 0, 0, tex_level_extent.x,
                                                   tex_level_extent.y, tex_level_extent.z, format.Internal,

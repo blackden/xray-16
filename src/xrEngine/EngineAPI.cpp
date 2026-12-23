@@ -7,9 +7,11 @@
 
 #include "EngineAPI.h"
 #include "EngineContext.hpp"
+#include "RenderEngineHost.h"
 #include "XR_IOConsole.h"
 
 #include "render/IRenderFrontend.hpp"
+#include "Include/xrRender/RenderFactory.h"
 
 #include "xrCore/xr_token.h"
 
@@ -77,8 +79,17 @@ void CEngineAPI::SelectRenderer()
 
     R_ASSERT2(selectedRenderer, "Can't setup renderer");
 
-    // Ask current renderer to setup GEnv
+    // Ask current renderer to set up, then publish its services (the module writes no globals).
     selectedRenderer->SetupEnv(selected_mode);
+    {
+        const RendererModuleServices services = selectedRenderer->GetServices();
+        GEnv.Render = services.render;
+        GEnv.RenderFactory = services.factory;
+        GEnv.DU = services.draw_utils;
+        GEnv.UIRender = services.ui;
+        GEnv.DRender = services.debug;
+        xray::render::SetActiveRenderFactory(services.factory); // FactoryPtr<I*> (L2)
+    }
     if (m_context)
     {
         m_context->SyncRenderFromLegacy(); // render fields only: GEnv.Sound is being written by a worker
@@ -126,6 +137,13 @@ void CEngineAPI::Destroy()
     pCreate = nullptr;
     pDestroy = nullptr;
 
+    // The device (and with it every renderer) is destroyed before CEngine::Destroy(): no backend
+    // code needs the host any more. Static destructors in the module see nullptr, not a host
+    // that static teardown may already have destroyed.
+    for (RendererModule* module : m_hostBoundModules)
+        module->BindEngineHost(nullptr);
+    m_hostBoundModules.clear();
+
     XRC.r_clear_compact();
 }
 
@@ -140,6 +158,10 @@ void CEngineAPI::CreateRendererList(const std::array<RendererModule*, 1>& module
     {
         if (!module)
             return false;
+
+        // The backend reads device state and engine services only through this host (M3.4 #36).
+        module->BindEngineHost(&xray::engine::GetRenderEngineHost());
+        m_hostBoundModules.push_back(module);
 
         const auto& modes = module->ObtainSupportedModes(); // Performs HW tests, may take time
         if (modes.empty())

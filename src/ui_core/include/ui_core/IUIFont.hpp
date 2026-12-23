@@ -1,9 +1,9 @@
 #pragma once
 
 // L2 `ui_core` (M3.5 #37): font contract. The engine font (`CGameFont`, L3) implements it;
-// widgets and the font manager only see `IUIFont`. `xrEngine/IGameFont.hpp` derives
-// `IGameFont` from this type, so `CGameFont::alCenter` / `CGameFont::fsDeviceIndependent` keep
-// working for L3/L4 callers.
+// widgets and the font manager only see `IUIFont`. `CGameFont` also implements the L2 `render`
+// font `IGameFont` (M3.4 #36; rule L2->L2 keeps the two types apart) and re-exports the
+// constants below, so `CGameFont::alCenter` / `CGameFont::fsDeviceIndependent` keep working.
 
 #include "xrCore/xr_types.h"
 #include "xrCore/_vector2.h"

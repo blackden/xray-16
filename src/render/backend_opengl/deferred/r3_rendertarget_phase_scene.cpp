@@ -11,7 +11,7 @@ void CRenderTarget::phase_scene_prepare()
     // CHK_DX	( HW.pDevice->Clear	( 0L, NULL, D3DCLEAR_ZBUFFER|D3DCLEAR_STENCIL, 0x0, 1.0f, 0L) );
     //	Igor: soft particles
 
-    const auto& env = g_pGamePersistent->Environment().CurrentEnv;
+    const auto& env = REnv().CurrentDesc();
     const float fValue = env.m_fSunShaftsIntensity;
     //	TODO: add multiplication by sun color here
     // if (fValue<0.0001) FlagSunShafts = 0;
@@ -22,7 +22,7 @@ void CRenderTarget::phase_scene_prepare()
                                          ((ps_r_sun_shafts > 0) && (fValue >= 0.0001)) || (ps_r_ssao > 0)))
     {
         //	TODO: DX11: Check if we need to set RT here.
-        u_setrt(RCache, Device.dwWidth, Device.dwHeight, rt_Position->pRT, 0, 0, rt_MSAADepth);
+        u_setrt(RCache, RDevice().dwWidth, RDevice().dwHeight, rt_Position->pRT, 0, 0, rt_MSAADepth);
 
         const Fcolor color{}; // black
         RCache.ClearRT(rt_Position, color);
@@ -41,7 +41,7 @@ void CRenderTarget::phase_scene_prepare()
     else
     {
         //	TODO: DX11: Check if we need to set RT here.
-        u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), 0, 0, rt_MSAADepth);
+        u_setrt(RCache, RDevice().dwWidth, RDevice().dwHeight, get_base_rt(), 0, 0, rt_MSAADepth);
         RCache.ClearZB(rt_MSAADepth, 1.0f, 0);
     }
 
@@ -109,8 +109,8 @@ void CRenderTarget::phase_scene_end()
     // common calc for quad-rendering
     u32 Offset;
     u32 C = color_rgba(255, 255, 255, 255);
-    float _w = float(Device.dwWidth);
-    float _h = float(Device.dwHeight);
+    float _w = float(RDevice().dwWidth);
+    float _h = float(RDevice().dwHeight);
     Fvector2 p0, p1;
     p0.set(.5f / _w, .5f / _h);
     p1.set((_w + .5f) / _w, (_h + .5f) / _h);

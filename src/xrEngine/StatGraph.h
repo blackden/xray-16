@@ -6,74 +6,12 @@
 #include "Include/xrRender/StatGraphRender.h"
 #include "xrCommon/xr_deque.h"
 
-namespace xray::render
-{
-namespace render_gl
-{
-class dxStatGraphRender;
-}
-} // namespace xray::render
-
 //---------------------------------------------------------------------------
-class CStatGraph : public pureRender
+// Graph data (styles, elements, markers, layout) live in xray::render::StatGraphData (M3.4 #36).
+class CStatGraph : public pureRender, public xray::render::StatGraphData
 {
-    friend class xray::render::render_gl::dxStatGraphRender;
-
-public:
-    enum EStyle
-    {
-        stBar,
-        stCurve,
-        stBarLine,
-        stPoint,
-        stVert,
-        stHor,
-    };
-
 protected:
-    struct SElement
-    {
-        u32 color;
-        float data;
-        SElement(float d, u32 clr)
-        {
-            color = clr;
-            data = d;
-        }
-    };
-    using ElementsDeq = xr_deque<SElement>;
-
-    struct SSubGraph
-    {
-        EStyle style;
-        ElementsDeq elements;
-        SSubGraph(EStyle s) { style = s; };
-        void SetStyle(EStyle s) { style = s; };
-    };
-    using SubGraphVec = xr_vector<SSubGraph>;
-    SubGraphVec subgraphs;
-
-    float mn, mx;
-    u32 max_item_count;
-    Fvector2 lt, rb;
-    Ivector2 grid;
-    Fvector2 grid_step;
-    u32 grid_color;
-    u32 base_color;
-    u32 rect_color;
-    u32 back_color;
     FactoryPtr<IStatGraphRender> m_pRender;
-    // ref_geom hGeomTri;
-    // ref_geom hGeomLine;
-
-    struct SMarker
-    {
-        EStyle m_eStyle;
-        float m_fPos;
-        u32 m_dwColor;
-    };
-    using MarkersDeq = xr_deque<SMarker>;
-    MarkersDeq m_Markers;
 
 protected:
     // virtual void RenderBack ();

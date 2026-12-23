@@ -50,6 +50,12 @@ void CEnvironment::RenderFlares()
     eff_LensFlare->Render(false, true, true);
 }
 
+void CEnvironment::RenderSunFlare()
+{
+    // The sun disc, drawn by the backend inside its sky pass
+    eff_LensFlare->Render(true, false, false);
+}
+
 void CEnvironment::RenderLast()
 {
 #ifndef _EDITOR

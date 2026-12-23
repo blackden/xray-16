@@ -1,7 +1,6 @@
 #include "stdafx.h"
 #include "dxThunderboltRender.h"
 
-#include "xrEngine/thunderbolt.h"
 #include "dxThunderboltDescRender.h"
 #include "dxLensFlareRender.h"
 
@@ -25,9 +24,9 @@ void dxThunderboltRender::Copy(IThunderboltRender& _in)
 {
     *this = *(dxThunderboltRender*)&_in;
 }
-void dxThunderboltRender::Render(CEffect_Thunderbolt& owner)
+void dxThunderboltRender::Render(const ThunderboltFrame& owner)
 {
-    VERIFY(owner.current);
+    VERIFY(owner.model);
 
     // lightning model
     float dv = owner.lightning_phase * 0.5f;
@@ -36,7 +35,7 @@ void dxThunderboltRender::Render(CEffect_Thunderbolt& owner)
     RCache.set_CullMode(CULL_NONE);
     u32 v_offset, i_offset;
 
-    dxThunderboltDescRender* pThRen = (dxThunderboltDescRender*)&*owner.current->m_pRender;
+    dxThunderboltDescRender* pThRen = static_cast<dxThunderboltDescRender*>(owner.model);
 
     u32 vCount_Lock = pThRen->l_model->number_vertices;
     u32 iCount_Lock = pThRen->l_model->number_indices;
@@ -44,7 +43,8 @@ void dxThunderboltRender::Render(CEffect_Thunderbolt& owner)
         (IRender_DetailModel::fvfVertexOut*)RImplementation.Vertex.Lock(vCount_Lock, hGeom_model->vb_stride, v_offset);
     u16* i_ptr = RImplementation.Index.Lock(iCount_Lock, i_offset);
     // XForm verts
-    pThRen->l_model->transfer(owner.current_xform, v_ptr, 0xffffffff, i_ptr, 0, 0.f, dv);
+    Fmatrix xform = owner.xform; // transfer() takes a mutable matrix
+    pThRen->l_model->transfer(xform, v_ptr, 0xffffffff, i_ptr, 0, 0.f, dv);
     // Flush if needed
     RImplementation.Vertex.Unlock(vCount_Lock, hGeom_model->vb_stride);
     RImplementation.Index.Unlock(iCount_Lock);
@@ -60,29 +60,29 @@ void dxThunderboltRender::Render(CEffect_Thunderbolt& owner)
     FVF::LIT* pv = (FVF::LIT*)RImplementation.Vertex.Lock(8, hGeom_gradient.stride(), VS_Offset);
     // top
     {
-        u32 c_val = iFloor(owner.current->m_GradientTop->fOpacity * owner.lightning_phase * 255.f);
+        u32 c_val = iFloor(owner.gradient_opacity * owner.lightning_phase * 255.f);
         u32 c = color_rgba(c_val, c_val, c_val, c_val);
-        vecSx.mul(Device.vCameraRight, owner.current->m_GradientTop->fRadius.x * owner.lightning_size);
-        vecSy.mul(Device.vCameraTop, -owner.current->m_GradientTop->fRadius.y * owner.lightning_size);
-        pv->set(owner.current_xform.c.x + vecSx.x - vecSy.x, owner.current_xform.c.y + vecSx.y - vecSy.y,
-                owner.current_xform.c.z + vecSx.z - vecSy.z, c, 0, 0);
+        vecSx.mul(RDevice().vCameraRight, owner.top_radius.x * owner.lightning_size);
+        vecSy.mul(RDevice().vCameraTop, -owner.top_radius.y * owner.lightning_size);
+        pv->set(owner.xform.c.x + vecSx.x - vecSy.x, owner.xform.c.y + vecSx.y - vecSy.y,
+                owner.xform.c.z + vecSx.z - vecSy.z, c, 0, 0);
         pv++;
-        pv->set(owner.current_xform.c.x + vecSx.x + vecSy.x, owner.current_xform.c.y + vecSx.y + vecSy.y,
-                owner.current_xform.c.z + vecSx.z + vecSy.z, c, 0, 1);
+        pv->set(owner.xform.c.x + vecSx.x + vecSy.x, owner.xform.c.y + vecSx.y + vecSy.y,
+                owner.xform.c.z + vecSx.z + vecSy.z, c, 0, 1);
         pv++;
-        pv->set(owner.current_xform.c.x - vecSx.x - vecSy.x, owner.current_xform.c.y - vecSx.y - vecSy.y,
-                owner.current_xform.c.z - vecSx.z - vecSy.z, c, 1, 0);
+        pv->set(owner.xform.c.x - vecSx.x - vecSy.x, owner.xform.c.y - vecSx.y - vecSy.y,
+                owner.xform.c.z - vecSx.z - vecSy.z, c, 1, 0);
         pv++;
-        pv->set(owner.current_xform.c.x - vecSx.x + vecSy.x, owner.current_xform.c.y - vecSx.y + vecSy.y,
-                owner.current_xform.c.z - vecSx.z + vecSy.z, c, 1, 1);
+        pv->set(owner.xform.c.x - vecSx.x + vecSy.x, owner.xform.c.y - vecSx.y + vecSy.y,
+                owner.xform.c.z - vecSx.z + vecSy.z, c, 1, 1);
         pv++;
     }
     // center
     {
-        u32 c_val = iFloor(owner.current->m_GradientTop->fOpacity * owner.lightning_phase * 255.f);
+        u32 c_val = iFloor(owner.gradient_opacity * owner.lightning_phase * 255.f);
         u32 c = color_rgba(c_val, c_val, c_val, c_val);
-        vecSx.mul(Device.vCameraRight, owner.current->m_GradientCenter->fRadius.x * owner.lightning_size);
-        vecSy.mul(Device.vCameraTop, -owner.current->m_GradientCenter->fRadius.y * owner.lightning_size);
+        vecSx.mul(RDevice().vCameraRight, owner.center_radius.x * owner.lightning_size);
+        vecSy.mul(RDevice().vCameraTop, -owner.center_radius.y * owner.lightning_size);
         pv->set(owner.lightning_center.x + vecSx.x - vecSy.x, owner.lightning_center.y + vecSx.y - vecSy.y,
                 owner.lightning_center.z + vecSx.z - vecSy.z, c, 0, 0);
         pv++;
@@ -99,10 +99,10 @@ void dxThunderboltRender::Render(CEffect_Thunderbolt& owner)
     RImplementation.Vertex.Unlock(8, hGeom_gradient.stride());
     RCache.set_xform_world(Fidentity);
     RCache.set_Geometry(hGeom_gradient);
-    RCache.set_Shader(((dxFlareRender*)&*owner.current->m_GradientTop->m_pFlare)->hShader);
+    RCache.set_Shader(static_cast<dxFlareRender*>(owner.top_flare)->hShader);
     RCache.Render(D3DPT_TRIANGLELIST, VS_Offset, 0, 4, 0, 2);
 
-    RCache.set_Shader(((dxFlareRender*)&*owner.current->m_GradientCenter->m_pFlare)->hShader);
+    RCache.set_Shader(static_cast<dxFlareRender*>(owner.center_flare)->hShader);
     RCache.Render(D3DPT_TRIANGLELIST, VS_Offset + 4, 0, 4, 0, 2);
 }
 } // namespace xray::render::RENDER_NAMESPACE

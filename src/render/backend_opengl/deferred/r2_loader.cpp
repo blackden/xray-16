@@ -4,7 +4,6 @@
 #include "shared/FBasicVisual.h"
 #include "xrCore/FMesh.hpp"
 #include "Common/LevelStructure.hpp"
-#include "xrEngine/IGame_Persistent.h"
 #include "xrCore/stream_reader.h"
 
 namespace xray::render::RENDER_NAMESPACE
@@ -13,16 +12,16 @@ void CRender::level_Load(IReader* fs)
 {
     ZoneScoped;
 
-    R_ASSERT(g_pGameLevel);
+    R_ASSERT(RHost().IsLevelLoaded());
     R_ASSERT(!b_loaded);
 
     // Begin
-    g_pGamePersistent->LoadBegin();
+    RHost().LoadBegin();
     Resources->DeferredLoad(TRUE);
     IReader* chunk;
 
     // Shaders
-    g_pGamePersistent->LoadTitle("st_loading_shaders");
+    RHost().LoadTitle("st_loading_shaders");
     {
         ZoneScopedN("Load shaders");
         chunk = fs->open_chunk(fsL_SHADERS);
@@ -50,7 +49,7 @@ void CRender::level_Load(IReader* fs)
     Details = xr_new<CDetailManager>();
 
     // VB,IB,SWI
-    g_pGamePersistent->LoadTitle("st_loading_geometry");
+    RHost().LoadTitle("st_loading_geometry");
     {
         CStreamReader* geom = FS.rs_open("$level$", "level.geom");
         R_ASSERT2(geom, "level.geom");
@@ -68,28 +67,28 @@ void CRender::level_Load(IReader* fs)
     }
 
     // Visuals
-    g_pGamePersistent->LoadTitle("st_loading_spatial_db");
+    RHost().LoadTitle("st_loading_spatial_db");
     chunk = fs->open_chunk(fsL_VISUALS);
     LoadVisuals(chunk);
     chunk->close();
 
     // Details
-    g_pGamePersistent->LoadTitle("st_loading_details");
+    RHost().LoadTitle("st_loading_details");
     Details->Load();
 
     // Sectors
-    g_pGamePersistent->LoadTitle("st_loading_sectors_portals");
+    RHost().LoadTitle("st_loading_sectors_portals");
     LoadSectors(fs);
 
     // HOM
     HOM.Load();
 
     // Lights
-    g_pGamePersistent->LoadTitle("st_loading_lights");
+    RHost().LoadTitle("st_loading_lights");
     LoadLights(fs);
 
     // End
-    g_pGamePersistent->LoadEnd();
+    RHost().LoadEnd();
 
     // signal loaded
     b_loaded = TRUE;
@@ -99,7 +98,7 @@ void CRender::level_Unload()
 {
     ZoneScoped;
 
-    if (!g_pGameLevel)
+    if (!RHost().IsLevelLoaded())
         return;
     if (!b_loaded)
         return;
@@ -114,7 +113,7 @@ void CRender::level_Unload()
     // 1.
     xr_delete(rmPortals);
     last_sector_id = IRender_Sector::INVALID_SECTOR_ID;
-    Device.vCameraPositionSaved.set(0, 0, 0);
+    RDevice().vCameraPositionSaved.set(0, 0, 0);
 
     // 2.
     cleanup_contexts();

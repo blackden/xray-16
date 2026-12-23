@@ -23,18 +23,18 @@ void CRenderTarget::phase_ssao()
     // Compute params
     float fSSAONoise = 2.0f;
     fSSAONoise *= tan(deg2rad(67.5f));
-    fSSAONoise /= tan(deg2rad(Device.fFOV));
+    fSSAONoise /= tan(deg2rad(RDevice().fFOV));
 
     float fSSAOKernelSize = 150.0f;
     fSSAOKernelSize *= tan(deg2rad(67.5f));
-    fSSAOKernelSize /= tan(deg2rad(Device.fFOV));
+    fSSAOKernelSize /= tan(deg2rad(RDevice().fFOV));
 
     // Fill VB
-    float scale_X = float(Device.dwWidth) * 0.5f / float(TEX_jitter);
-    float scale_Y = float(Device.dwHeight) * 0.5f / float(TEX_jitter);
+    float scale_X = float(RDevice().dwWidth) * 0.5f / float(TEX_jitter);
+    float scale_Y = float(RDevice().dwHeight) * 0.5f / float(TEX_jitter);
 
-    float _w = float(Device.dwWidth) * 0.5f;
-    float _h = float(Device.dwHeight) * 0.5f;
+    float _w = float(RDevice().dwWidth) * 0.5f;
+    float _h = float(RDevice().dwHeight) * 0.5f;
 
     RCache.SetViewport({0.f, 0.f, _w, _h, 0.f, 1.f});
 
@@ -54,7 +54,7 @@ void CRenderTarget::phase_ssao()
     RCache.set_Element(s_ssao->E[0]);
     RCache.set_Geometry(g_combine);
 
-    RCache.set_c("m_v2w", Device.mInvView);
+    RCache.set_c("m_v2w", RDevice().mInvView);
     RCache.set_c("ssao_noise_tile_factor", fSSAONoise);
     RCache.set_c("ssao_kernel_size", fSSAOKernelSize);
     RCache.set_c("resolution", _w, _h, 1.0f / _w, 1.0f / _h);
@@ -86,7 +86,7 @@ void CRenderTarget::phase_ssao()
         // RCache.set_Stencil( FALSE, D3DCMP_EQUAL, 0x01, 0xff, 0 );
     }
 
-    RCache.SetViewport({0.f, 0.f, float(Device.dwWidth), float(Device.dwHeight), 0.f, 1.f});
+    RCache.SetViewport({0.f, 0.f, float(RDevice().dwWidth), float(RDevice().dwHeight), 0.f, 1.f});
 
     RCache.set_Stencil(FALSE);
 }
@@ -104,12 +104,12 @@ void CRenderTarget::phase_downsamp()
 
     u_setrt(RCache, rt_half_depth, nullptr, nullptr, nullptr /*rt_MSAADepth*/);
     RCache.ClearRT(rt_half_depth, {}); // black
-    u32 w = Device.dwWidth;
-    u32 h = Device.dwHeight;
+    u32 w = RDevice().dwWidth;
+    u32 h = RDevice().dwHeight;
 
     if (RImplementation.o.ssao_half_data)
     {
-        RCache.SetViewport({0.f, 0.f, float(Device.dwWidth) * 0.5f, float(Device.dwHeight) * 0.5f, 0.f, 1.f});
+        RCache.SetViewport({0.f, 0.f, float(RDevice().dwWidth) * 0.5f, float(RDevice().dwHeight) * 0.5f, 0.f, 1.f});
         w /= 2;
         h /= 2;
     }
@@ -136,12 +136,12 @@ void CRenderTarget::phase_downsamp()
         // Draw
         RCache.set_Element(s_ssao->E[1]);
         RCache.set_Geometry(g_combine);
-        RCache.set_c("m_v2w", Device.mInvView);
+        RCache.set_c("m_v2w", RDevice().mInvView);
 
         RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }
 
     if (RImplementation.o.ssao_half_data)
-        RCache.SetViewport({0.f, 0.f, float(Device.dwWidth), float(Device.dwHeight), 0.f, 1.f});
+        RCache.SetViewport({0.f, 0.f, float(RDevice().dwWidth), float(RDevice().dwHeight), 0.f, 1.f});
 }
 } // namespace xray::render::RENDER_NAMESPACE

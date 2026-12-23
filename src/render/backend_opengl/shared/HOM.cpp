@@ -8,8 +8,8 @@
 
 #include "HOM.h"
 #include "render/frontend/occRasterizer.h"
-#include "xrEngine/GameFont.h"
-#include "xrEngine/PerformanceAlert.hpp"
+#include "Include/xrRender/IGameFont.hpp"
+#include "Include/xrRender/IPerformanceAlert.hpp"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -24,15 +24,34 @@ CHOM::CHOM() : xrc("HOM")
     bEnabled = FALSE;
     m_pModel = nullptr;
     m_pTris = nullptr;
-#ifdef DEBUG
-    Device.seqRender.Add(this, REG_PRIORITY_LOW - 1000);
-#endif
 }
 
 CHOM::~CHOM()
 {
+    // Static teardown: the host is normally unbound already (BindEngineHost(nullptr)), and
+    // CRender::destroy() has unregistered us; only a still-bound host is told.
+    if (g_engine_host)
+        OnDeviceDestroy();
+}
+
+void CHOM::OnDeviceCreate()
+{
 #ifdef DEBUG
-    Device.seqRender.Remove(this);
+    if (m_render_phase_registered)
+        return;
+    RHost().AddRenderPhaseCallback(this, REG_PRIORITY_LOW - 1000);
+    m_render_phase_registered = true;
+#endif
+}
+
+void CHOM::OnDeviceDestroy()
+{
+#ifdef DEBUG
+    if (!m_render_phase_registered)
+        return;
+    m_render_phase_registered = false;
+    if (g_engine_host)
+        g_engine_host->RemoveRenderPhaseCallback(this);
 #endif
 }
 
@@ -172,17 +191,15 @@ void CHOM::Render_DB(CFrustum& base)
     // Update projection matrices on every frame to ensure valid HOM culling
     float view_dim = occ_dim_0;
 #if defined(USE_OGL)
-    Fmatrix m_viewport = {view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, -view_dim / 2.f,        0.0f,
-                          0.0f,           0.0f, 0.0f, 1.0f, 0.0f, view_dim / 2.f + 0 + 0, view_dim / 2.f + 0 + 0,
-                          0.0f,           1.0f};
-    Fmatrix m_viewport_01 = {1.f / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, -1.f / 2.f,        0.0f,
-                             0.0f,      0.0f, 0.0f, 1.0f, 0.0f, 1.f / 2.f + 0 + 0, 1.f / 2.f + 0 + 0,
-                             0.0f,      1.0f};
+    Fmatrix m_viewport = {{{view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, -view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f,
+                            view_dim / 2.f + 0 + 0, view_dim / 2.f + 0 + 0, 0.0f, 1.0f}}};
+    Fmatrix m_viewport_01 = {{{1.f / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, -1.f / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f,
+                               1.f / 2.f + 0 + 0, 1.f / 2.f + 0 + 0, 0.0f, 1.0f}}};
 #else
 #error No graphics API selected or enabled!
 #endif
-    m_xform.mul(m_viewport, Device.mFullTransform);
-    m_xform_01.mul(m_viewport_01, Device.mFullTransform);
+    m_xform.mul(m_viewport, RDevice().mFullTransform);
+    m_xform_01.mul(m_viewport_01, RDevice().mFullTransform);
 
     // Query DB
     xrc.frustum_query(0, m_pModel, base);
@@ -193,12 +210,12 @@ void CHOM::Render_DB(CFrustum& base)
     auto it = xrc.r_get()->begin();
     auto end = xrc.r_get()->end();
 
-    Fvector COP = Device.vCameraPosition;
+    Fvector COP = RDevice().vCameraPosition;
     end = std::remove_if(it, end,
                          [this](const CDB::RESULT& _1)
                          {
                              const occTri& T = m_pTris[_1.id];
-                             return T.skip > Device.dwFrame;
+                             return T.skip > RDevice().dwFrame;
                          });
     std::sort(it, end,
               [this, &COP](const CDB::RESULT& _1, const CDB::RESULT& _2)
@@ -210,9 +227,9 @@ void CHOM::Render_DB(CFrustum& base)
 
     // Build frustum with near plane only
     CFrustum clip;
-    clip.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_NEAR);
+    clip.CreateFromMatrix(RDevice().mFullTransform, FRUSTUM_P_NEAR);
     sPoly src, dst;
-    u32 _frame = Device.dwFrame;
+    u32 _frame = RDevice().dwFrame;
     stats.FrustumTriangleCount = static_cast<u32>(xrc.r_count());
     stats.VisibleTriangleCount = 0;
 
@@ -284,7 +301,7 @@ Task& CHOM::DispatchMTRender()
         {
             ZoneScoped;
             CFrustum ViewBase;
-            ViewBase.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
+            ViewBase.CreateFromMatrix(RDevice().mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
             Enable();
             Render(ViewBase);
         });
@@ -352,7 +369,7 @@ BOOL CHOM::visible(const Fbox3& B) const
 {
     if (!bEnabled)
         return TRUE;
-    if (B.contains(Device.vCameraPosition))
+    if (B.contains(RDevice().vCameraPosition))
         return TRUE;
     return _visible(B, m_xform_01);
 }
@@ -366,7 +383,7 @@ BOOL CHOM::visible(const Fbox2& B, float depth) const
 
 BOOL CHOM::visible(vis_data& vis) const
 {
-    if (Device.dwFrame < vis.hom_frame)
+    if (RDevice().dwFrame < vis.hom_frame)
         return TRUE; // not at this time :)
     if (!bEnabled)
         return TRUE; // return - everything visible
@@ -380,7 +397,7 @@ BOOL CHOM::visible(vis_data& vis) const
     // false;
     // 1. The object was visible, but we must to re-check it		- test		| frame-new, tested-???, hom_res = true;
     // 2. New object slides into view								- delay test| frame-old, tested-old, hom_res = ???;
-    const u32 frame_current = Device.dwFrame;
+    const u32 frame_current = RDevice().dwFrame;
     // u32	frame_prev		= frame_current-1;
 
     const BOOL result = _visible(vis.box, m_xform_01);
@@ -447,20 +464,20 @@ void DumpXrcStatistics(IGameFont& font, xrXRC& xrc)
 }
 
 #ifdef DEBUG
-void CHOM::OnRender()
+void CHOM::OnRenderPhase()
 {
     Raster.on_dbg_render();
 
-    if (psDeviceFlags.is(rsOcclusionDraw))
+    if (RDevice().device_flags.is(rsOcclusionDraw))
     {
         if (m_pModel)
         {
-            DEFINE_VECTOR(FVF::L, LVec, LVecIt);
+            using LVec = xr_vector<FVF::L>;
             static LVec poly;
             poly.resize(m_pModel->get_tris_count() * 3);
             static LVec line;
             line.resize(m_pModel->get_tris_count() * 6);
-            for (int it = 0; it < m_pModel->get_tris_count(); it++)
+            for (u32 it = 0; it < m_pModel->get_tris_count(); it++)
             {
                 CDB::TRI* T = m_pModel->get_tris() + it;
                 Fvector* verts = m_pModel->get_verts();
@@ -476,35 +493,35 @@ void CHOM::OnRender()
             }
             RCache.set_xform_world(Fidentity);
             // draw solid
-            Device.SetNearer(TRUE);
+            RHost().SetNearer(TRUE);
             RCache.set_Shader(RImplementation.m_SelectionShader);
 #ifndef USE_DX9 // when we don't have FFP support
             RCache.set_c("tfactor", float(color_get_R(0x80FFFFFF)) / 255.f, float(color_get_G(0x80FFFFFF)) / 255.f,
                          float(color_get_B(0x80FFFFFF)) / 255.f, float(color_get_A(0x80FFFFFF)) / 255.f);
 #endif
             RCache.dbg_Draw(D3DPT_TRIANGLELIST, &*poly.begin(), poly.size() / 3);
-            Device.SetNearer(FALSE);
+            RHost().SetNearer(FALSE);
             // draw wire
-            if (bDebug)
+            if (RHost().IsDebugMode())
             {
                 RImplementation.rmNear(RCache);
             }
             else
             {
-                Device.SetNearer(TRUE);
+                RHost().SetNearer(TRUE);
             }
             RCache.set_Shader(RImplementation.m_SelectionShader);
 #ifndef USE_DX9 // when we don't have FFP support
             RCache.set_c("tfactor", 1.f, 1.f, 1.f, 1.f);
 #endif
             RCache.dbg_Draw(D3DPT_LINELIST, &*line.begin(), line.size() / 2);
-            if (bDebug)
+            if (RHost().IsDebugMode())
             {
                 RImplementation.rmNormal(RCache);
             }
             else
             {
-                Device.SetNearer(FALSE);
+                RHost().SetNearer(FALSE);
             }
         }
     }

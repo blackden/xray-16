@@ -330,8 +330,22 @@ void CEffect_Thunderbolt::OnFrame(CEnvDescriptorMixer& currentEnv)
 
 void CEffect_Thunderbolt::Render()
 {
-    if (state == stWorking)
-        m_pRender->Render(*this);
+    if (state != stWorking)
+        return;
+
+    VERIFY(current);
+    ThunderboltFrame frame;
+    frame.model = &*current->m_pRender;
+    frame.xform = current_xform;
+    frame.lightning_center = lightning_center;
+    frame.lightning_size = lightning_size;
+    frame.lightning_phase = lightning_phase;
+    frame.gradient_opacity = current->m_GradientTop->fOpacity; // both glows, as before
+    frame.top_radius = current->m_GradientTop->fRadius;
+    frame.center_radius = current->m_GradientCenter->fRadius;
+    frame.top_flare = &*current->m_GradientTop->m_pFlare;
+    frame.center_flare = &*current->m_GradientCenter->m_pFlare;
+    m_pRender->Render(frame);
 }
 
 void CEffect_Thunderbolt::ED_ShowParams()

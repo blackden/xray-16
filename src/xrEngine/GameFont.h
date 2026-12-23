@@ -7,19 +7,25 @@
 #include "xrCore/xrstring.h"
 #endif
 
-namespace xray::render
-{
-namespace render_gl
-{
-class dxFontRender;
-}
-} // namespace xray::render
+#include "Include/xrRender/FontRender.h" // IFontRender, FontVertex
+#include "ui_core/IUIFont.hpp"
 
-class IFontRender;
-
-class CGameFont final : public IGameFont
+// Engine font: the L2 `render` font (`IGameFont`, stats / debug text) and the L2 `ui_core` font
+// contract (`IUIFont`, widgets and the UI font manager) are one object. The two interfaces
+// declare the same members; one override below implements both.
+class CGameFont final : public IGameFont, public IUIFont
 {
-    friend class xray::render::render_gl::dxFontRender;
+public:
+    // Both bases define the alignment and flag constants; the UI ones are the class's own so that
+    // `CGameFont::alCenter` / `CGameFont::fsDeviceIndependent` stay unambiguous.
+    using EAligment = IUIFont::EAligment;
+    using IUIFont::alCenter;
+    using IUIFont::alLeft;
+    using IUIFont::alRight;
+    using IUIFont::fsDeviceIndependent;
+    using IUIFont::fsGradient;
+    using IUIFont::fsMultibyte;
+    using IUIFont::fsValid;
 
 private:
     struct String
@@ -49,9 +55,12 @@ protected:
     xr_vector<String> strings;
     Fvector* TCMap{};
     IFontRender* pFontRender;
+    xr_vector<FontVertex> m_quads; // one draw batch, reused between frames
 
 protected:
     const Fvector& GetCharTC(u16 c) const { return TCMap[c]; }
+    void ImprintChar(const Fvector& l, float& X, float Y, float Y2, u32 clr, u32 clr2, const xr_wide_char* wsStr,
+                     int j);
 
 public:
     CGameFont(pcstr section, u8 flags = 0);
@@ -69,6 +78,10 @@ public:
     virtual void SetInterval(float x, float y) override { vInterval.set(x, y); };
     virtual void SetInterval(const Fvector2& v) override { vInterval.set(v); };
     virtual void SetAligment(EAligment aligment) override { eCurrentAlignment = aligment; }
+    virtual void SetAligment(IGameFont::EAligment aligment) override
+    {
+        eCurrentAlignment = static_cast<EAligment>(aligment);
+    }
     virtual float SizeOf_(pcstr s) override;
     virtual float SizeOf_(const xr_wide_char* wsStr) override;
     virtual float SizeOf_(const char cChar); // only ANSII
@@ -97,3 +110,11 @@ public:
     shared_str m_font_name;
 #endif
 };
+
+// SetAligment(IGameFont::EAligment) casts and uFlags mixes both flag sets: keep the values equal.
+static_assert(int(IGameFont::alLeft) == int(IUIFont::alLeft) && int(IGameFont::alRight) == int(IUIFont::alRight) &&
+              int(IGameFont::alCenter) == int(IUIFont::alCenter));
+static_assert(int(IGameFont::fsGradient) == int(IUIFont::fsGradient) &&
+              int(IGameFont::fsDeviceIndependent) == int(IUIFont::fsDeviceIndependent) &&
+              int(IGameFont::fsValid) == int(IUIFont::fsValid) &&
+              int(IGameFont::fsMultibyte) == int(IUIFont::fsMultibyte));

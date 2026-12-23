@@ -5,7 +5,7 @@ namespace xray::render::RENDER_NAMESPACE
 {
 static constexpr float RSQRTDIV2 = 0.70710678118654752440084436210485f;
 
-light::light() : SpatialBase(g_pGamePersistent->SpatialSpace)
+light::light() : SpatialBase(RHost().SpatialSpace())
 {
     spatial.type = STYPE_LIGHTSOURCE;
     flags.type = POINT;
@@ -240,9 +240,9 @@ Fvector light::spatial_sector_point()
 void light::xform_calc()
 {
     ZoneScoped;
-    if (Device.dwFrame == m_xform_frame)
+    if (RDevice().dwFrame == m_xform_frame)
         return;
-    m_xform_frame = Device.dwFrame;
+    m_xform_frame = RDevice().dwFrame;
 
     // build final rotation / translation
     Fvector L_dir, L_up, L_right;
@@ -423,7 +423,7 @@ float light::get_LOD() const
 {
     if (!flags.bShadow)
         return 1;
-    const float distSQ = Device.vCameraPosition.distance_to_sqr(spatial.sphere.P) + EPS;
+    const float distSQ = RDevice().vCameraPosition.distance_to_sqr(spatial.sphere.P) + EPS;
     const float ssa = ps_r2_slight_fade * spatial.sphere.R / distSQ;
     const float lod = _sqrt(clampr((ssa - r_ssaGLOD_end) / (r_ssaGLOD_start - r_ssaGLOD_end), 0.f, 1.f));
     return lod;

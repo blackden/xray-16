@@ -25,6 +25,8 @@
 
 #define FAR_DIST g_pGamePersistent->Environment().CurrentEnv.far_plane
 
+constexpr size_t MAX_FLARE_QUADS = 24; // vertex budget of the backend flare renderer
+
 // #define MAX_Flares 24
 //////////////////////////////////////////////////////////////////////////////
 // Globals ///////////////////////////////////////////////////////////////////
@@ -652,7 +654,70 @@ void CLensFlare::Render(bool bSun, bool bFlares, bool bGradient)
         return;
     VERIFY(m_Current);
 
-    m_pRender->Render(*this, bSun, bFlares, bGradient);
+    // Sprite geometry (was computed by the backend renderer until M3.4 #36)
+    svector<LensFlareQuad, MAX_FLARE_QUADS> quads;
+    const auto push = [&quads](const Fvector& c, const Fvector& sx, const Fvector& sy, u32 color, IFlareRender* flare)
+    {
+        if (quads.size() >= MAX_FLARE_QUADS)
+            return;
+        // svector::last() is the slot *past* the end (array[count]), not back();
+        // grow first, then take back() so quads[size-1] is the slot we fill.
+        quads.resize(quads.size() + 1);
+        LensFlareQuad& q = quads.back();
+        q.corners[0].set(c.x + sx.x - sy.x, c.y + sx.y - sy.y, c.z + sx.z - sy.z);
+        q.corners[1].set(c.x + sx.x + sy.x, c.y + sx.y + sy.y, c.z + sx.z + sy.z);
+        q.corners[2].set(c.x - sx.x - sy.x, c.y - sx.y - sy.y, c.z - sx.z - sy.z);
+        q.corners[3].set(c.x - sx.x + sy.x, c.y - sx.y + sy.y, c.z - sx.z + sy.z);
+        q.color = color;
+        q.flare = flare;
+    };
+
+    Fcolor dwLight;
+    Fcolor color;
+    Fvector vec, vecSx, vecSy;
+    Fvector vecDx, vecDy;
+    dwLight.set(LightColor);
+    const float fDistance = FAR_DIST * 0.75f;
+
+    if (bSun && m_Current->m_Flags.is(CLensFlareDescriptor::flSource))
+    {
+        vecSx.mul(vecX, m_Current->m_Source.fRadius * fDistance);
+        vecSy.mul(vecY, m_Current->m_Source.fRadius * fDistance);
+        if (m_Current->m_Source.ignore_color)
+            color.set(1.f, 1.f, 1.f, 1.f);
+        else
+            color.set(dwLight);
+        color.a *= m_StateBlend;
+        push(vecLight, vecSx, vecSy, color.get(), &*m_Current->m_Source.m_pRender);
+    }
+    if (fBlend >= EPS_L)
+    {
+        if (bFlares && m_Current->m_Flags.is(CLensFlareDescriptor::flFlare))
+        {
+            vecDx.normalize(vecAxis);
+            vecDy.crossproduct(vecDx, vecDir);
+            for (auto& F : m_Current->m_Flares)
+            {
+                vec.mul(vecAxis, F.fPosition);
+                vec.add(vecCenter);
+                vecSx.mul(vecDx, F.fRadius * fDistance);
+                vecSy.mul(vecDy, F.fRadius * fDistance);
+                color.set(dwLight);
+                color.mul_rgba(F.fOpacity * fBlend * m_StateBlend);
+                push(vec, vecSx, vecSy, color.get(), &*F.m_pRender);
+            }
+        }
+        if (bGradient && fGradientValue >= EPS_L && m_Current->m_Flags.is(CLensFlareDescriptor::flGradient))
+        {
+            vecSx.mul(vecX, m_Current->m_Gradient.fRadius * fGradientValue * fDistance);
+            vecSy.mul(vecY, m_Current->m_Gradient.fRadius * fGradientValue * fDistance);
+            color.set(dwLight);
+            color.mul_rgba(fGradientValue * m_StateBlend);
+            push(vecLight, vecSx, vecSy, color.get(), &*m_Current->m_Gradient.m_pRender);
+        }
+    }
+
+    m_pRender->Render(quads.begin(), static_cast<u32>(quads.size()));
 }
 
 CLensFlareDescriptor* CLensFlare::AppendDef(shared_str sect)

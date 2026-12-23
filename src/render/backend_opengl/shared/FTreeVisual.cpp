@@ -1,8 +1,5 @@
 #include "stdafx.h"
 
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/IGame_Level.h"
-#include "xrEngine/Environment.h"
 #include "xrCore/FMesh.hpp"
 #include "FTreeVisual.h"
 #include "Common/OGF_GContainer_Vertices.hpp"
@@ -119,11 +116,11 @@ struct FTreeVisual_setup
 
     void calculate()
     {
-        dwFrame = Device.dwFrame;
-        CEnvDescriptor& desc = g_pGamePersistent->Environment().CurrentEnv;
+        dwFrame = RDevice().dwFrame;
+        const auto& desc = REnv().CurrentDesc();
 
         // Calc wind-vector3, scale
-        float tm_rot = PI_MUL_2 * Device.fTimeGlobal / desc.m_fTreeRotation;
+        float tm_rot = PI_MUL_2 * RDevice().fTimeGlobal / desc.m_fTreeRotation;
 
         wind.set(_sin(tm_rot), 0, _cos(tm_rot), 0);
         wind.normalize();
@@ -133,7 +130,7 @@ struct FTreeVisual_setup
 
         // setup constants
         wave.set(desc.m_fTreeWave.x, desc.m_fTreeWave.y, desc.m_fTreeWave.z,
-                 Device.fTimeGlobal * desc.m_fTreeSpeed); // wave
+                 RDevice().fTimeGlobal * desc.m_fTreeSpeed); // wave
         wave.div(PI_MUL_2);
     }
 };
@@ -141,7 +138,7 @@ struct FTreeVisual_setup
 void FTreeVisual::Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo)
 {
     static FTreeVisual_setup tvs;
-    if (tvs.dwFrame != Device.dwFrame)
+    if (tvs.dwFrame != RDevice().dwFrame)
         tvs.calculate();
 // setup constants
 #if RENDER != R_R1
@@ -159,7 +156,7 @@ void FTreeVisual::Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo)
     cmd_list.tree.set_c_scale(s * c_scale.rgb.x, s * c_scale.rgb.y, s * c_scale.rgb.z, s * c_scale.hemi); // scale
     cmd_list.tree.set_c_bias(s * c_bias.rgb.x, s * c_bias.rgb.y, s * c_bias.rgb.z, s * c_bias.hemi);      // bias
 #else
-    const auto& desc = g_pGamePersistent->Environment().CurrentEnv;
+    const auto& desc = REnv().CurrentDesc();
     cmd_list.tree.set_c_scale(s * c_scale.rgb.x, s * c_scale.rgb.y, s * c_scale.rgb.z, s * c_scale.hemi); // scale
     cmd_list.tree.set_c_bias(s * c_bias.rgb.x + desc.ambient.x, s * c_bias.rgb.y + desc.ambient.y,
                              s * c_bias.rgb.z + desc.ambient.z, s * c_bias.hemi); // bias

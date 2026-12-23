@@ -253,10 +253,10 @@ void CBackend::dbg_OverdrawEnd()
         u32 c = color_xrgb(_c, _c, _c);
         u32 vBase;
         FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, vs_L->vb_stride, vBase);
-        pv[0].set(float(0), float(Device.dwHeight), c, 0, 0);
+        pv[0].set(float(0), float(RDevice().dwHeight), c, 0, 0);
         pv[1].set(float(0), float(0), c, 0, 0);
-        pv[2].set(float(Device.dwWidth), float(Device.dwHeight), c, 0, 0);
-        pv[3].set(float(Device.dwWidth), float(0), c, 0, 0);
+        pv[2].set(float(RDevice().dwWidth), float(RDevice().dwHeight), c, 0, 0);
+        pv[3].set(float(RDevice().dwWidth), float(0), c, 0, 0);
         RImplementation.Vertex.Unlock(4, vs_L->vb_stride);
         // Set up the stencil states
         set_Stencil(TRUE, D3DCMP_EQUAL, I, 0xff, 0xffffffff, D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP);

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "xrEngine/WaveForm.h"
+#include "Include/xrRender/WaveForm.h"
 
 class IReader;
 class IWriter;

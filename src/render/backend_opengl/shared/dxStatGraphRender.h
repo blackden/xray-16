@@ -1,7 +1,6 @@
 #pragma once
 
 #include "Include/xrRender/StatGraphRender.h"
-#include "xrEngine/StatGraph.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -12,14 +11,14 @@ public:
 
     virtual void OnDeviceCreate();
     virtual void OnDeviceDestroy();
-    virtual void OnRender(CStatGraph& owner);
+    virtual void OnRender(StatGraphData& owner);
 
 private:
-    void RenderBack(CStatGraph& owner);
-    static void RenderBars(CStatGraph& owner, FVF::L** ppv, CStatGraph::ElementsDeq& pelements);
-    void RenderBarLines(CStatGraph& owner, FVF::L** ppv, CStatGraph::ElementsDeq& pelements) const;
-    void RenderLines(CStatGraph& owner, FVF::L** ppv, CStatGraph::ElementsDeq& pelements) const;
-    static void RenderMarkers(CStatGraph& owner, FVF::L** ppv, CStatGraph::MarkersDeq& pmarkers);
+    void RenderBack(StatGraphData& owner);
+    static void RenderBars(StatGraphData& owner, FVF::L** ppv, StatGraphData::ElementsDeq& pelements);
+    void RenderBarLines(StatGraphData& owner, FVF::L** ppv, StatGraphData::ElementsDeq& pelements) const;
+    void RenderLines(StatGraphData& owner, FVF::L** ppv, StatGraphData::ElementsDeq& pelements) const;
+    static void RenderMarkers(StatGraphData& owner, FVF::L** ppv, StatGraphData::MarkersDeq& pmarkers);
 
 private:
     ref_geom hGeomTri;

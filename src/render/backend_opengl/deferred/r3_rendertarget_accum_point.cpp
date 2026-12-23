@@ -23,13 +23,13 @@ void CRenderTarget::accum_point(CBackend& cmd_list, light* L)
     Fvector L_clr;
     L_clr.set(L->color.r, L->color.g, L->color.b);
     L_spec = u_diffuse2s(L_clr);
-    Device.mView.transform_tiny(L_pos, L->position);
+    RDevice().mView.transform_tiny(L_pos, L->position);
 
     // Xforms
     L->xform_calc();
     cmd_list.set_xform_world(L->m_xform);
-    cmd_list.set_xform_view(Device.mView);
-    cmd_list.set_xform_project(Device.mProject);
+    cmd_list.set_xform_view(RDevice().mView);
+    cmd_list.set_xform_project(RDevice().mProject);
     enable_scissor(L);
     enable_dbt_bounds(L);
 
