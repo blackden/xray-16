@@ -35,10 +35,10 @@ struct WindowDesc
 
 struct DisplayMode
 {
-    int width = 0;             // logical (SDL3 points); pixels = width * pixel_density
-    int height = 0;            // logical
-    float refresh_rate = 0.0f; // Hz, 0 = unknown / desktop rate
-    float pixel_density = 1.0f;
+    int width = 0;              // logical (SDL3 points); pixels = width * pixel_density
+    int height = 0;             // logical
+    float refresh_rate = 0.0f;  // Hz, 0 = unknown / desktop rate
+    float pixel_density = 1.0f; // as a lookup target: <= 0 = native (highest density, Retina 2x)
 };
 
 // SDL3 `include_high_density_modes` for every closest-fullscreen-mode lookup

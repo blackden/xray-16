@@ -109,8 +109,30 @@ void test_select_closest_density_tie_break()
         Mode(1440, 900, 60.0f, 1.0f),
         Mode(1440, 900, 60.0f, 2.0f),
     };
+    // Retina desktop (density 2): native 2x wins over the 1x duplicate listed first.
     CHECK_EQ(SelectClosestDisplayMode(modes, Mode(1440, 900, 60.0f, 2.0f)), 1);
+    // Only an explicit 1x target picks the 1x mode.
     CHECK_EQ(SelectClosestDisplayMode(modes, Mode(1440, 900, 60.0f, 1.0f)), 0);
+
+    // Native target (density <= 0 or NaN, desktop unknown): the highest density wins
+    // in either list order.
+    const std::vector<DisplayMode> retina_first = {
+        Mode(1440, 900, 60.0f, 2.0f),
+        Mode(1440, 900, 60.0f, 1.0f),
+    };
+    for (const float native : {0.0f, -1.0f, std::numeric_limits<float>::quiet_NaN()})
+    {
+        CHECK_EQ(SelectClosestDisplayMode(modes, Mode(1440, 900, 60.0f, native)), 1);
+        CHECK_EQ(SelectClosestDisplayMode(retina_first, Mode(1440, 900, 60.0f, native)), 0);
+    }
+    CHECK_EQ(SelectClosestDisplayMode(retina_first, Mode(1440, 900, 60.0f, 1.0f)), 1);
+    // Native never outranks size or refresh.
+    const std::vector<DisplayMode> sized = {
+        Mode(1280, 800, 60.0f, 2.0f),
+        Mode(1440, 900, 120.0f, 2.0f),
+        Mode(1440, 900, 60.0f, 1.0f),
+    };
+    CHECK_EQ(SelectClosestDisplayMode(sized, Mode(1440, 900, 60.0f, 0.0f)), 2);
 
     // Density never outranks refresh.
     const std::vector<DisplayMode> mixed = {

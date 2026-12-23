@@ -18,8 +18,9 @@ int NormalizeRefreshRate(float hz) noexcept;
 // Index of the mode in `modes` closest to `target`, -1 when `modes` is empty.
 // Keys, in order: |dw| + |dh|; then |refresh - target refresh| on normalized Hz
 // (skipped when the target rate is below 1 Hz: "any rate"); then
-// |pixel_density - target density|. Ties keep the earlier mode (SDL lists the
-// best mode first).
+// |pixel_density - target density|, or, when the target density is not
+// positive ("native"), the highest density (Retina 2x before 1x). Ties keep the
+// earlier mode (SDL lists the best mode first).
 int SelectClosestDisplayMode(std::span<const DisplayMode> modes, const DisplayMode& target) noexcept;
 
 // Render-target pixels per logical window point (ImGui `DisplayFramebufferScale`);

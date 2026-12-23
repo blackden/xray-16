@@ -16,6 +16,7 @@ int SelectClosestDisplayMode(std::span<const DisplayMode> modes, const DisplayMo
 {
     const bool match_refresh = target.refresh_rate >= 1.0f;
     const int target_hz = NormalizeRefreshRate(target.refresh_rate);
+    const bool native_density = !(target.pixel_density > 0.0f); // also catches NaN
 
     int best = -1;
     long best_size = 0;
@@ -28,7 +29,9 @@ int SelectClosestDisplayMode(std::span<const DisplayMode> modes, const DisplayMo
         const long size_delta = std::labs(static_cast<long>(mode.width) - target.width) +
                                 std::labs(static_cast<long>(mode.height) - target.height);
         const int hz_delta = match_refresh ? std::abs(NormalizeRefreshRate(mode.refresh_rate) - target_hz) : 0;
-        const float density_delta = std::fabs(mode.pixel_density - target.pixel_density);
+        // Native: a higher density is a smaller key (2x beats 1x).
+        const float density_delta =
+            native_density ? -mode.pixel_density : std::fabs(mode.pixel_density - target.pixel_density);
 
         const bool better =
             best < 0 || size_delta < best_size ||

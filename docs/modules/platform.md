@@ -55,7 +55,9 @@ lists on `null` instead of calling `SDL_GetDisplays()`.
 - `DisplayMath.hpp` (#27; pure, no SDL, no state): `NormalizeRefreshRate(hz)`
   (whole Hz for `vid_mode`, rounds 59.94 → 60, below 1 Hz → 60);
   `SelectClosestDisplayMode(modes, target)` (index or -1; keys |dw|+|dh|, then
-  refresh, then pixel density; ties keep the earlier mode);
+  refresh, then pixel density — target density <= 0 = native, highest wins
+  (Retina 2x); `SetMode` and the engine pass the desktop density; ties keep
+  the earlier mode);
   `ComputeFramebufferScale(pixels, logical)` (1 when a size is not positive);
   `IsMainWindow`/`IsMainWindowId` (null/0 main window never matches);
   `MinimizeOnFocusLoss(backend, mode)` (never on `macos`/`null`, never

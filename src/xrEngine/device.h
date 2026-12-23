@@ -225,6 +225,8 @@ public:
 
     void UpdateWindowProps();
     void UpdateWindowRects();
+    // ImGui display size / framebuffer scale from dwWidth x dwHeight and m_rcWindowClient.
+    void UpdateImGuiDisplay();
     void SelectResolution(bool windowed);
 
     void Initialize();

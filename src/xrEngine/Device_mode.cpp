@@ -213,6 +213,7 @@ void CRenderDevice::UpdateWindowProps()
         mode.width = static_cast<int>(psDeviceMode.Width);
         mode.height = static_cast<int>(psDeviceMode.Height);
         mode.refresh_rate = static_cast<float>(psDeviceMode.RefreshRate);
+        mode.pixel_density = 0.0f; // native: the desktop density (Retina 2x), not the 1x duplicate
         if (!m_window->SetMode(WindowMode::Fullscreen, &mode))
             Msg("! Failed to switch to fullscreen %ux%u: %s", psDeviceMode.Width, psDeviceMode.Height, SDL_GetError());
     }
@@ -220,7 +221,11 @@ void CRenderDevice::UpdateWindowProps()
     SDL_SyncWindow(m_sdlWnd); // SDL3 applies window state asynchronously
     SDL_PumpEvents();
     UpdateWindowRects();
+    UpdateImGuiDisplay();
+}
 
+void CRenderDevice::UpdateImGuiDisplay()
+{
     ImGuiIO& io = ImGui::GetIO();
 
     // ImGui works in logical window points (mouse coordinates are logical) and draws into the
@@ -287,9 +292,13 @@ void CRenderDevice::SelectResolution(const bool windowed)
             target.width = static_cast<int>(psDeviceMode.Width);
             target.height = static_cast<int>(psDeviceMode.Height);
             target.refresh_rate = static_cast<float>(psDeviceMode.RefreshRate);
+            target.pixel_density = 0.0f; // native unless the desktop says otherwise
             const SDL_DisplayMode* current = SDL_GetCurrentDisplayMode(display);
             if (target.refresh_rate < 1.0f && current) // 0 Hz = keep the desktop rate
                 target.refresh_rate = current->refresh_rate;
+            if (const SDL_DisplayMode* desktop = SDL_GetDesktopDisplayMode(display);
+                desktop && desktop->pixel_density > 0.0f)
+                target.pixel_density = desktop->pixel_density;
 
             int count = 0;
             SDL_DisplayMode** sdlModes = SDL_GetFullscreenDisplayModes(display, &count);

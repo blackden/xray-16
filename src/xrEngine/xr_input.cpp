@@ -5,9 +5,9 @@
 #include "IInputReceiver.h"
 #include "GameFont.h"
 #include "XR_IOConsole.h"
-#include "xrCore/Text/StringConversion.hpp"
 
-#include <locale>
+#include "platform/DisplayMath.hpp"
+#include "platform/TextInput.hpp"
 
 CInput* pInput = nullptr;
 
@@ -571,14 +571,14 @@ void CInput::ControllerUpdate()
 
 bool KbdKeyToButtonName(const int dik, xr_string& result)
 {
-    static std::locale locale("");
-
     if (dik >= 0)
     {
         cpcstr name = SDL_GetKeyName(SDL_GetKeyFromScancode((SDL_Scancode)dik, SDL_KMOD_NONE, false));
         if (name && name[0])
         {
-            result = StringFromUTF8(name, locale);
+            // SDL key names are UTF-8; the UI font is CP1251. `std::locale("")` was the user's
+            // UTF-8 locale on macOS / Linux, so Cyrillic names came out as mojibake.
+            result = xray::platform::Utf8ToCp1251(name).c_str();
             return true;
         }
     }

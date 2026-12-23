@@ -57,6 +57,9 @@ void CRenderDevice::Reset(bool precache /*= true*/)
     UpdateWindowProps();
     dwWidth = renderWidth;
     dwHeight = renderHeight;
+    // ImGui draws into the render targets above: its framebuffer scale must follow the restored
+    // size, not the one UpdateWindowProps() just computed it from.
+    UpdateImGuiDisplay();
 
     SetupStates();
 

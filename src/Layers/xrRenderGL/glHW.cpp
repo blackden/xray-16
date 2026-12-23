@@ -76,6 +76,9 @@ void CHW::OnAppDeactivate()
         mode = WindowMode::Borderless;
 
     // macOS fullscreen is a Space: minimizing it on Cmd-Tab fights the Space switch (#99).
+    // DefaultBackend() is the running backend here: only the native backend creates an SDL
+    // window (`null` has none, so `m_window` is nullptr and we returned above), and a binary
+    // holds just the native backend plus `null` (Platform.cpp `available_backends`).
     if (MinimizeOnFocusLoss(DefaultBackend(), mode))
         SDL_MinimizeWindow(m_window);
 }

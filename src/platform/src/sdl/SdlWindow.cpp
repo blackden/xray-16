@@ -158,12 +158,20 @@ bool SdlWindow::SetMode(WindowMode mode, const DisplayMode* fullscreen_mode)
         if (fullscreen_mode)
             target = *fullscreen_mode;
         else
-            GetSize(target.width, target.height);
-        // 0 Hz = the desktop rate (SDL3 semantics), then refresh breaks size ties.
-        if (target.refresh_rate < 1.0f)
         {
-            if (const SDL_DisplayMode* desktop = SDL_GetDesktopDisplayMode(display))
+            GetSize(target.width, target.height);
+            target.pixel_density = 0.0f; // native
+        }
+        // 0 Hz = the desktop rate (SDL3 semantics), then refresh breaks size ties.
+        // Density <= 0 = native: the desktop density (Retina 2x), so the 1x duplicate
+        // of the same size does not win; without a desktop mode the selector itself
+        // prefers the highest density.
+        if (const SDL_DisplayMode* desktop = SDL_GetDesktopDisplayMode(display))
+        {
+            if (target.refresh_rate < 1.0f)
                 target.refresh_rate = desktop->refresh_rate;
+            if (!(target.pixel_density > 0.0f) && desktop->pixel_density > 0.0f)
+                target.pixel_density = desktop->pixel_density;
         }
 
         int count = 0;
