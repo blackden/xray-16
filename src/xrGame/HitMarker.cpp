@@ -8,9 +8,6 @@
 
 #include "Grenade.h"
 
-#include "Include/xrRender/UIRender.h"
-#include "Include/xrRender/UIShader.h"
-
 //--------------------------------------------------------------------
 CHitMarker::CHitMarker()
 {
@@ -18,7 +15,10 @@ CHitMarker::CHitMarker()
     InitShader_Grenade(READ_IF_EXISTS(pSettings, r_string, "hud_hitmark", "grenade_mark_texture", nullptr));
 }
 
-void CHitMarker::InitShader(LPCSTR tex_name) { hShader2->create("hud" DELIMITER "default", tex_name); }
+void CHitMarker::InitShader(LPCSTR tex_name)
+{
+    hShader2->create("hud" DELIMITER "default", tex_name);
+}
 void CHitMarker::InitShader_Grenade(LPCSTR tex_name)
 {
     hShader_Grenade->create("hud" DELIMITER "default", tex_name); // "hud" DELIMITER "default2"
@@ -155,9 +155,9 @@ void CHitMarker::net_Relcase(IGameObject* obj)
 
 SHitMark::SHitMark(const ui_shader& sh, const Fvector& dir)
 {
-    constexpr Fvector2 SIZE = { UI_BASE_WIDTH / 2.0f, UI_BASE_WIDTH / 2.0f };
-    constexpr float POS_X   = { (UI_BASE_WIDTH  - SIZE.x) / 2.0f };
-    constexpr float POS_Y   = { (UI_BASE_HEIGHT - SIZE.y) / 2.0f };
+    constexpr Fvector2 SIZE = {UI_BASE_WIDTH / 2.0f, UI_BASE_WIDTH / 2.0f};
+    constexpr float POS_X = {(UI_BASE_WIDTH - SIZE.x) / 2.0f};
+    constexpr float POS_Y = {(UI_BASE_HEIGHT - SIZE.y) / 2.0f};
 
     m_StartTime = Device.fTimeGlobal;
     m_lanim = LALib.FindItem("hud_hit_mark");
@@ -168,8 +168,14 @@ SHitMark::SHitMark(const ui_shader& sh, const Fvector& dir)
     m_UIStaticItem->SetSize(SIZE);
 }
 
-SHitMark::~SHitMark() { xr_delete(m_UIStaticItem); }
-bool SHitMark::IsActive() { return ((Device.fTimeGlobal - m_StartTime) < m_lanim->Length_sec()); }
+SHitMark::~SHitMark()
+{
+    xr_delete(m_UIStaticItem);
+}
+bool SHitMark::IsActive()
+{
+    return ((Device.fTimeGlobal - m_StartTime) < m_lanim->Length_sec());
+}
 void SHitMark::Draw(float cam_dir)
 {
     int frame;
@@ -197,14 +203,20 @@ SGrenadeMark::SGrenadeMark(const ui_shader& sh, CGrenade* grn)
     m_UIStaticItem->SetSize(Fvector2().set(xs, ys));
 }
 
-SGrenadeMark::~SGrenadeMark() { xr_delete(m_UIStaticItem); }
+SGrenadeMark::~SGrenadeMark()
+{
+    xr_delete(m_UIStaticItem);
+}
 void SGrenadeMark::Update(float angle)
 {
     m_Angle = angle;
     m_LastTime = Device.fTimeGlobal;
 }
 
-bool SGrenadeMark::IsActive() const { return (2.0f * (Device.fTimeGlobal - m_LastTime) < m_LightAnim->Length_sec()); }
+bool SGrenadeMark::IsActive() const
+{
+    return (2.0f * (Device.fTimeGlobal - m_LastTime) < m_LightAnim->Length_sec());
+}
 void SGrenadeMark::Draw(float cam_dir)
 {
     int frame;
