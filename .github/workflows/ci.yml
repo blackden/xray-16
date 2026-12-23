@@ -46,11 +46,11 @@ jobs:
         run: ./tools-rs/target/release/xr-dev check
 
   linux-cpp:
-    name: Linux Clean-VM C++ Build (manual)
+    name: Linux C++ Build & Tests (Debug + ASan/UBSan)
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch'
     env:
-      CCACHE_MAXSIZE: 2G
+      CCACHE_MAXSIZE: 4G
+      CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
 
     steps:
       - name: Checkout repository
@@ -71,9 +71,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ccache
-          key: linux-ccache-${{ hashFiles('CMakePresets.json', 'CMakeLists.txt') }}-${{ github.sha }}
+          key: linux-ccache-${{ hashFiles('CMakePresets.json', 'CMakeLists.txt', 'cmake/**') }}-${{ github.sha }}
           restore-keys: |
-            linux-ccache-${{ hashFiles('CMakePresets.json', 'CMakeLists.txt') }}-
+            linux-ccache-${{ hashFiles('CMakePresets.json', 'CMakeLists.txt', 'cmake/**') }}-
             linux-ccache-
 
       # SDL3 (M2.4 #26): Ubuntu 24.04 has no libsdl3-dev, so CMake builds the pinned
@@ -82,13 +82,14 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            cmake ninja-build clang lld clang-format ccache pkg-config \
+            cmake ninja-build clang lld clang-format-19 ccache pkg-config \
             liblzo2-dev libjpeg-dev libopenal-dev \
             libogg-dev libvorbis-dev libtheora-dev libgl-dev \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
             libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \
             libwayland-dev wayland-protocols libegl-dev libdrm-dev libgbm-dev \
             libudev-dev libdbus-1-dev
+          sudo ln -sf /usr/bin/clang-format-19 /usr/local/bin/clang-format
 
       - name: Run xr-dev unit tests
         run: cargo test --manifest-path tools-rs/Cargo.toml
@@ -96,11 +97,24 @@ jobs:
       - name: Build xr-dev CLI
         run: cargo build --release --manifest-path tools-rs/Cargo.toml
 
-      - name: Run architecture ratchet and format checks
-        run: ./tools-rs/target/release/xr-dev check
+      - name: Check xr-dev binary & architecture ratchet
+        run: |
+          ./tools-rs/target/release/xr-dev --version
+          ./tools-rs/target/release/xr-dev check
 
       - name: Build C++ baseline (linux-headless-debug)
         run: ./tools-rs/target/release/xr-dev build linux-headless-debug --jobs 4 --errors-only
 
       - name: Run CTest suite (headless)
         run: ./tools-rs/target/release/xr-dev test --headless
+
+      - name: Configure C++ sanitizer suite (linux-asan-ubsan)
+        run: |
+          cmake -S . -B build/linux-asan-ubsan --preset linux-asan-ubsan \
+            -DFETCHCONTENT_SOURCE_DIR_SDL3="${{ github.workspace }}/build/linux-headless-debug/_deps/sdl3-src"
+
+      - name: Build C++ sanitizer tests (linux-asan-ubsan)
+        run: cmake --build build/linux-asan-ubsan --target l0_tests l1_tests l2_tests l3_tests --parallel 4
+
+      - name: Run CTest suite (ASan + UBSan)
+        run: ./tools-rs/target/release/xr-dev test --asan

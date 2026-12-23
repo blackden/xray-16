@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0-m3] - 2026-12-23
+
+### M3 — Layer 2 Services & Layer 3 `engine`
+- **M3.1 (`#33`, PR #42, `c9e7902fa`):** Introduced `xray::engine::EngineContext` (`src/xrEngine/EngineContext.hpp`) as the non-owning L3 service table bridging engine, renderer, sound, input, console, and game level pointers across initialization and teardown (`docs/modules/engine.md`).
+- **M3.2 (`#34`, PR #43, `ab916397f`):** Isolated L2 `audio` (`src/audio/`, `docs/modules/audio.md`) behind `IAudio` with OpenAL Soft (`EFX` + `HRTF`) and headless `audio/null`, deleted legacy `xr_cda`/`xr_streamsnd`/`MusicStream`/`EAX` dead code, and added `tests/audio/audio_null_test.cpp`.
+- **M3.3 (`#35`, PR #44, `97ce06608`):** Split L2 `render` (`src/render/`, `docs/modules/render.md`) into `xrRenderFrontend` (`IRenderFrontend`), `IRenderBackend`, `xrRenderNull`, `xrRender_GL`, and L0-only `xrParticles`; deleted `src/Layers/xrRender_R2/` and legacy `src/Include/xrRender/R_light.h`; added `tests/render/render_null_test.cpp`.
+- **M3.4 (`#36`, PR #45, `fecc862b2`):** Isolated `xrRender_GL` (`backend_opengl`) behind `IRenderEngineHost` with zero L3/L4/peer-L2 or root `src/` includes; ported Apple GL 4.1 fixes (persistent `m_defaultVAO`, CPU RGBA8 decoding for compressed 3D textures, explicit `*_QUALITY` macros, post-process color grading, wake context validation, raycast rain cover rejection, and texel-snapped near sun map); added `tests/render/render_color_grading_test.cpp`.
+- **M3.5 (`#37`, PR #46, `77d2e3743`):** Isolated L2 `physics` (`src/physics/`, `IPhysics`), `scripting` (`src/scripting/`, `IScriptEngine`, disabled ASan/UBSan on vendored `xrLuaJIT`), and `ui_core` (`src/ui_core/`, `IUICore` + `UIContext`, Retina HiDPI `ui_scale`, and `PhysicsScriptExport` static-link anchor); added `docs/modules/{physics,scripting,ui_core}.md` and `tests/{physics,scripting,ui_core}/`.
+- **M3.6 (`#38`, PR #47, `c71cf459a`):** Isolated L2 `devtools` (`src/devtools/`, `IDevTools`/`IDevToolsHost`, `RendererPlayground`, `WeatherGatePanel`, `ALifeInspector`, `GLErrorRing`, `DBG_TRACE`, `BuildInfo` `XRAY_FORK_VERSION`), split ImGui into `xrImGui` core + `xrImGuiGL`, and ported `xrCompress`/`xrUnpack` (`xrDevToolsArchive`) without `CLocatorAPI`; added `docs/modules/devtools.md` and `tests/devtools/devtools_test.cpp`.
+- **M3.7 (`#39`, PR #48, `8bc683c16`):** Completed L3 `engine` (`src/engine/`, moving `xrEngine` and `xrNetServer` loopback to C++20 `-Wall -Wextra -Werror` with zero root `src/` includes), removed `src/Layers/xrAPI/` and all L0–L3 global singletons (`EngineRuntime`, L4 mirror in `xrServerEntities/legacy/EngineGlobals.hpp` + `xrGame/legacy_globals.cpp`), and added 3-layer deterministic shutdown plus the POSIX `SIGUSR1` main-thread hang watchdog.
+- **M3.8 (`#40`, PR pending):** Forced `MEMORY_ALLOCATOR=standard` whenever `XRAY_USE_ASAN=ON` (`cmake/XRay.Compiler.GNULike.cmake` and `linux-asan-ubsan` preset) to prevent mimalloc + ASan/LSan conflicts, promoted Linux `linux-headless-debug` and `linux-asan-ubsan` (`l0_tests`–`l3_tests`) CI builds plus `xr-dev test --headless`/`--asan` runs to automatic `push`/`pull_request` triggers, expanded M3 CTest coverage, and locked the M3 architecture ratchet baseline (`tools/ratchet_baseline.json`).
+
+### M3 Architecture Ratchet Delta (`M2 -> M3`)
+- `root_src_include_targets`: `12 -> 2` (`-10`; L4 `xrGame` and `xrAICore` only)
+- `forbidden_layer_includes`: `207 -> 0` (`-100%`)
+- `global_singleton_refs_l0_l3`: `1363 -> 0` (`-100%`)
+- `legacy_platform_macros`: `0 -> 0`
+
+### M3 Retrospective
+- **What accelerated us:** Strict per-module L2/L3 passports (`docs/modules/`), isolated `xrDevTools`/`xrRenderNull`/`audio/null` headless backends for CTest, and `hal9000` + `air13` parallel verification catching macOS `ld64` dead-stripping and ASan/UBSan defects immediately.
+- **What slowed us:** Static-library dead-stripping on Apple `ld64` (`PhysicsScriptExport`), vendored `xrLuaJIT` + `mimalloc` sanitizer incompatibilities under `linux-asan-ubsan`, and cross-layer header leakage through `xrAPI` / `Engine.h` before `EngineRuntime` drained L0–L3 singletons.
+- **WORKFLOW.md / Process Tweak:** Require every L2/L3 isolation PR to verify both `linux-headless-debug` and `linux-asan-ubsan` CTest runs in CI (`--no-tests=error`) and keep L4 static script-export objects explicitly anchored in `xrGameModule::initialize()`.
+
 ## [0.2.0-m2] - 2026-12-23
 
 ### M2 — Layer 0 & Layer 1 (`platform` + SDL3)
