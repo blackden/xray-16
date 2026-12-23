@@ -176,20 +176,24 @@ public:
     virtual IRender_ObjectSpecific* GetObjectSpecific() = 0;
 };
 
-// Video texture decoder (replaces `xrTheora_Surface` / `tntQAVI` includes in textures).
+// Video texture decoder (L3 `CTheoraSurface`), created through IRenderEngineHost::CreateVideoSource()
+// (replaces `xrTheora_Surface.h` in the texture code).
 class XR_NOVTABLE IRenderVideoSource
 {
 public:
     virtual ~IRenderVideoSource() = default;
     virtual bool Load(const char* file_name) = 0;
-    virtual bool IsValid() const = 0;
-    virtual uint32_t Width() const = 0;
-    virtual uint32_t Height() const = 0;
-    virtual bool Update(uint32_t time_ms) = 0;
-    virtual void DecompressFrame(uint32_t* dst, uint32_t pitch_bytes) = 0;
-    virtual void Play(bool looped, uint32_t time_ms) = 0;
+    virtual bool Valid() = 0;
+    // Real size: the decoded frame; otherwise the size of the texture to allocate.
+    virtual u32 Width(bool real_size) = 0;
+    virtual u32 Height(bool real_size) = 0;
+    // True when a new frame is ready for DecompressFrame().
+    virtual bool Update(u32 time_ms) = 0;
+    virtual void DecompressFrame(u32* dst, u32 width, int& count) = 0;
+    virtual void Play(bool looped, u32 time_ms) = 0;
     virtual void Pause(bool paused) = 0;
-    virtual bool IsPlaying() const = 0;
+    virtual void Stop() = 0;
+    virtual bool IsPlaying() = 0;
 };
 
 // Console access for render code (replaces `XR_IOConsole.h` / `xr_ioc_cmd.h` includes).

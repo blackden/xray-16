@@ -19,7 +19,7 @@
 #include "shared/LightTrack.h"
 #include "shared/r_sun_cascades.h"
 
-#include "xrEngine/IRenderable.h"
+#include "Include/xrRender/IRenderable.h"
 #include "xrCore/Threading/TaskManager.hpp"
 #include "xrCore/FMesh.hpp"
 

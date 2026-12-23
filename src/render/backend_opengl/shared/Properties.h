@@ -14,9 +14,9 @@
 enum xrProperties : u32
 {
     xrPID_MARKER = 0,
-    xrPID_MATRIX, // really only name(stringZ) is written into stream
+    xrPID_MATRIX,   // really only name(stringZ) is written into stream
     xrPID_CONSTANT, // really only name(stringZ) is written into stream
-    xrPID_TEXTURE, // really only name(stringZ) is written into stream
+    xrPID_TEXTURE,  // really only name(stringZ) is written into stream
     xrPID_INTEGER,
     xrPID_FLOAT,
     xrPID_BOOL,
@@ -102,13 +102,15 @@ IC void xrPWRITE(IWriter& fs, u32 ID, pcstr name, const void* data, size_t size)
     if (data && size)
         fs.w(data, size);
 }
-IC void xrPWRITE_MARKER(IWriter& fs, pcstr name) { xrPWRITE(fs, xrPID_MARKER, name, 0, 0); }
-#define xrPWRITE_PROP(FS, name, ID, data)            \
-    \
-{                                             \
-        xrPWRITE(fs, ID, name, &data, sizeof(data)); \
-    \
+IC void xrPWRITE_MARKER(IWriter& fs, pcstr name)
+{
+    xrPWRITE(fs, xrPID_MARKER, name, 0, 0);
 }
+#define xrPWRITE_PROP(FS, name, ID, data)                                                                              \
+                                                                                                                       \
+    {                                                                                                                  \
+        xrPWRITE(fs, ID, name, &data, sizeof(data));                                                                   \
+    }
 
 // Readers
 IC u32 xrPREAD(IReader& fs)
@@ -117,19 +119,21 @@ IC u32 xrPREAD(IReader& fs)
     fs.skip_stringZ();
     return T;
 }
-IC void xrPREAD_MARKER(IReader& fs) { R_ASSERT(xrPID_MARKER == xrPREAD(fs)); }
-#define xrPREAD_PROP(fs, ID, data)                                                                 \
-    \
-{                                                                                           \
-        R_ASSERT(ID == xrPREAD(fs));                                                               \
-        fs.r(&data, sizeof(data));                                                                 \
-        switch (ID)                                                                                \
-        {                                                                                          \
-        case xrPID_TOKEN: fs.advance(((xrP_TOKEN*)&data)->Count * sizeof(xrP_TOKEN::Item)); break; \
-        case xrPID_CLSID: fs.advance(((xrP_CLSID*)&data)->Count * sizeof(CLASS_ID)); break;        \
-        };                                                                                         \
-    \
+IC void xrPREAD_MARKER(IReader& fs)
+{
+    R_ASSERT(xrPID_MARKER == xrPREAD(fs));
 }
+#define xrPREAD_PROP(fs, ID, data)                                                                                     \
+                                                                                                                       \
+    {                                                                                                                  \
+        R_ASSERT(ID == xrPREAD(fs));                                                                                   \
+        fs.r(&data, sizeof(data));                                                                                     \
+        /* ID is always a constant: `switch` on it warned "no case matching constant switch condition" */              \
+        if constexpr ((ID) == xrPID_TOKEN)                                                                             \
+            fs.advance(((xrP_TOKEN*)&data)->Count * sizeof(xrP_TOKEN::Item));                                          \
+        else if constexpr ((ID) == xrPID_CLSID)                                                                        \
+            fs.advance(((xrP_CLSID*)&data)->Count * sizeof(CLASS_ID));                                                 \
+    }
 
 // template <class T>
 // IC void xrPWRITE_PROP (IWriter& FS, pcstr name, u32 ID, T& data)

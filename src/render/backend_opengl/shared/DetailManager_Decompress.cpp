@@ -85,10 +85,10 @@ void CDetailManager::cache_Decompress(Slot* S)
     Fvector bC, bD;
     D.vis.box.get_CD(bC, bD);
 
-    xrc.box_query(CDB::OPT_FULL_TEST, g_pGameLevel->ObjectSpace.GetStaticModel(), bC, bD);
+    xrc.box_query(CDB::OPT_FULL_TEST, RHost().ObjectSpace().GetStaticModel(), bC, bD);
     const auto triCount = xrc.r_count();
-    CDB::TRI* tris = g_pGameLevel->ObjectSpace.GetStaticTris();
-    Fvector* verts = g_pGameLevel->ObjectSpace.GetStaticVerts();
+    CDB::TRI* tris = RHost().ObjectSpace().GetStaticTris();
+    Fvector* verts = RHost().ObjectSpace().GetStaticVerts();
 
     if (0 == triCount)
         return;

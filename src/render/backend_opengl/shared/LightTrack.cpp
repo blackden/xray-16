@@ -5,14 +5,11 @@
 #include "stdafx.h"
 #include "LightTrack.h"
 #include "Include/xrRender/RenderVisual.h"
-#include "xrEngine/xr_object.h"
 
 #ifdef _EDITOR
 #include "IGame_Persistent.h"
 #include "Environment.h"
 #else
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/Environment.h"
 #endif
 
 namespace xray::render::RENDER_NAMESPACE
@@ -55,14 +52,14 @@ void CROS_impl::add(light* source)
     for (xr_vector<Item>::iterator I = track.begin(); I != track.end(); ++I)
         if (source == I->source)
         {
-            I->frame_touched = Device.dwFrame;
+            I->frame_touched = RDevice().dwFrame;
             return;
         }
 
     // Register _new_
     track.push_back(Item());
     Item& L = track.back();
-    L.frame_touched = Device.dwFrame;
+    L.frame_touched = RDevice().dwFrame;
     L.source = source;
     L.cache.verts[0].set(0, 0, 0);
     L.cache.verts[1].set(0, 0, 0);
@@ -164,9 +161,9 @@ void CROS_impl::update(IRenderable* O)
     ZoneScoped;
 
     // clip & verify
-    if (dwFrame == Device.dwFrame)
+    if (dwFrame == RDevice().dwFrame)
         return;
-    dwFrame = Device.dwFrame;
+    dwFrame = RDevice().dwFrame;
     if (nullptr == O)
         return;
     if (nullptr == O->GetRenderData().visual)
@@ -174,7 +171,7 @@ void CROS_impl::update(IRenderable* O)
     VERIFY(dynamic_cast<CROS_impl*>(O->renderable_ROS()));
     // float	dt			=	Device.fTimeDelta;
 
-    IGameObject* _object = dynamic_cast<IGameObject*>(O);
+    IGameObject* _object = RHost().AsGameObject(O); // ray-query ignore handle
 
     // select sample, randomize position inside object
     vis_data& vis = O->GetRenderData().visual->getVisData();
@@ -200,7 +197,7 @@ void CROS_impl::update(IRenderable* O)
 
     // Process ambient lighting and approximate average lighting
     // Process our lights to find average luminescences
-    const auto& desc = g_pGamePersistent->Environment().CurrentEnv;
+    const auto& desc = REnv().CurrentDesc();
     Fvector accum = {desc.ambient.x, desc.ambient.y, desc.ambient.z};
     Fvector hemi = {desc.hemi_color.x, desc.hemi_color.y, desc.hemi_color.z};
     Fvector sun_ = {desc.sun_color.x, desc.sun_color.y, desc.sun_color.z};
@@ -343,10 +340,10 @@ extern float ps_r2_lt_smooth;
 // hemi & sun: update and smooth
 void CROS_impl::update_smooth(IRenderable* O)
 {
-    if (dwFrameSmooth == Device.dwFrame)
+    if (dwFrameSmooth == RDevice().dwFrame)
         return;
 
-    dwFrameSmooth = Device.dwFrame;
+    dwFrameSmooth = RDevice().dwFrame;
 
 #if RENDER == R_R1
     if (O && (0 == result_count))
@@ -355,7 +352,7 @@ void CROS_impl::update_smooth(IRenderable* O)
     smart_update(O);
 #endif             //	RENDER!=R_R1
 
-    float l_f = Device.fTimeDelta * ps_r2_lt_smooth;
+    float l_f = RDevice().fTimeDelta * ps_r2_lt_smooth;
     clamp(l_f, 0.f, 1.f);
     float l_i = 1.f - l_f;
     hemi_smooth = hemi_value * l_f + hemi_smooth * l_i;
@@ -378,7 +375,7 @@ void CROS_impl::calc_sun_value(Fvector& position, IGameObject* _object)
             Fvector direction;
             direction.set(sun->direction).invert().normalize();
             sun_value =
-                !(g_pGameLevel->ObjectSpace.RayTest(position, direction, 500.f, collide::rqtBoth, &cache_sun, _object))
+                !(RHost().ObjectSpace().RayTest(position, direction, 500.f, collide::rqtBoth, &cache_sun, _object))
                     ? 1.f
                     : 0.f;
         }
@@ -413,9 +410,9 @@ void CROS_impl::calc_sky_hemi_value(Fvector& position, IGameObject* _object)
             Fvector direction;
             direction.set(hdir[sample][0], hdir[sample][1], hdir[sample][2]).normalize();
             //.			result[sample]	=
-            //! g_pGameLevel->ObjectSpace.RayTest(position,direction,50.f,collide::rqtBoth,&cache[sample],_object);
-            result[sample] = !g_pGameLevel->ObjectSpace.RayTest(position, direction, 50.f, collide::rqtStatic,
-                                                                &cache[sample], _object);
+            //! RHost().ObjectSpace().RayTest(position,direction,50.f,collide::rqtBoth,&cache[sample],_object);
+            result[sample] =
+                !RHost().ObjectSpace().RayTest(position, direction, 50.f, collide::rqtStatic, &cache[sample], _object);
             //	Msg				("%d:-- %s",sample,result[sample]?"true":"false");
         }
     }
@@ -440,8 +437,8 @@ void CROS_impl::calc_sky_hemi_value(Fvector& position, IGameObject* _object)
 
 void CROS_impl::prepare_lights(Fvector& position, IRenderable* O)
 {
-    IGameObject* _object = dynamic_cast<IGameObject*>(O);
-    float dt = Device.fTimeDelta;
+    IGameObject* _object = RHost().AsGameObject(O); // ray-query ignore handle
+    float dt = RDevice().fTimeDelta;
 
     vis_data& vis = O->GetRenderData().visual->getVisData();
     float radius;
@@ -457,9 +454,9 @@ void CROS_impl::prepare_lights(Fvector& position, IRenderable* O)
 
         static xr_vector<ISpatial*> lstSpatial;
 #if RENDER != R_R1
-        g_pGamePersistent->SpatialSpace.q_box(lstSpatial, 0, STYPE_LIGHTSOURCEHEMI, position, bb_size);
+        RHost().SpatialSpace().q_box(lstSpatial, 0, STYPE_LIGHTSOURCEHEMI, position, bb_size);
 #else
-        g_pGamePersistent->SpatialSpace.q_box(lstSpatial, 0, STYPE_LIGHTSOURCE, position, bb_size);
+        RHost().SpatialSpace().q_box(lstSpatial, 0, STYPE_LIGHTSOURCE, position, bb_size);
 #endif
         for (u32 o_it = 0; o_it < lstSpatial.size(); o_it++)
         {
@@ -484,7 +481,7 @@ void CROS_impl::prepare_lights(Fvector& position, IRenderable* O)
         {
             // remove untouched lights
             xr_vector<CROS_impl::Item>::iterator I = track.begin() + id;
-            if (I->frame_touched != Device.dwFrame)
+            if (I->frame_touched != RDevice().dwFrame)
             {
                 track.erase(I);
                 id--;
@@ -504,7 +501,7 @@ void CROS_impl::prepare_lights(Fvector& position, IRenderable* O)
 
             // point/spot
             float f = D.sub(P, LP).magnitude();
-            if (g_pGameLevel->ObjectSpace.RayTest(LP, D.div(f), f, collide::rqtStatic, &I->cache, _object))
+            if (RHost().ObjectSpace().RayTest(LP, D.div(f), f, collide::rqtStatic, &I->cache, _object))
                 amount -= lt_dec;
             else
                 amount += lt_inc;

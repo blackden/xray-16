@@ -19,14 +19,14 @@ void dxStatGraphRender::OnDeviceDestroy()
     hGeomTri.destroy();
 }
 
-void dxStatGraphRender::OnRender(CStatGraph& owner)
+void dxStatGraphRender::OnRender(StatGraphData& owner)
 {
     PIX_EVENT(StatGraph);
 
     Fmatrix ViewM;
     ViewM.identity();
-    ViewM._11 = 1.f / Device.dwWidth;
-    ViewM._22 = -1.f / Device.dwHeight;
+    ViewM._11 = 1.f / RDevice().dwWidth;
+    ViewM._22 = -1.f / RDevice().dwHeight;
 
     RCache.set_xform_world(Fidentity);
     RCache.set_xform_view(ViewM);
@@ -45,16 +45,16 @@ void dxStatGraphRender::OnRender(CStatGraph& owner)
     {
         switch (it->style)
         {
-        case CStatGraph::stBar:
+        case StatGraphData::stBar:
             TriElem += it->elements.size() * 4;
             break;
-        case CStatGraph::stCurve:
+        case StatGraphData::stCurve:
             LineElem += it->elements.size() * 2;
             break;
-        case CStatGraph::stBarLine:
+        case StatGraphData::stBarLine:
             LineElem += it->elements.size() * 4;
             break;
-        case CStatGraph::stPoint:
+        case StatGraphData::stPoint:
             // TriElem += it->elements.size() * 4;
             break;
         };
@@ -76,7 +76,7 @@ void dxStatGraphRender::OnRender(CStatGraph& owner)
         {
             switch (it->style)
             {
-            case CStatGraph::stBar:
+            case StatGraphData::stBar:
                 RenderBars(owner, &pv_Tri, it->elements);
                 break;
             };
@@ -96,10 +96,10 @@ void dxStatGraphRender::OnRender(CStatGraph& owner)
         {
             switch (it->style)
             {
-            case CStatGraph::stCurve:
+            case StatGraphData::stCurve:
                 RenderLines(owner, &pv_Line, it->elements);
                 break;
-            case CStatGraph::stBarLine:
+            case StatGraphData::stBarLine:
                 RenderBarLines(owner, &pv_Line, it->elements);
                 break;
             };
@@ -128,7 +128,7 @@ void dxStatGraphRender::OnRender(CStatGraph& owner)
     }
 }
 
-void dxStatGraphRender::RenderBack(CStatGraph& owner)
+void dxStatGraphRender::RenderBack(StatGraphData& owner)
 {
     // draw back
     u32 dwOffset, dwCount;
@@ -226,7 +226,7 @@ void dxStatGraphRender::RenderBack(CStatGraph& owner)
     RCache.Render(D3DPT_LINELIST, dwOffset, dwCount / 2);
 }
 
-void dxStatGraphRender::RenderBars(CStatGraph& owner, FVF::L** ppv, CStatGraph::ElementsDeq& pelements)
+void dxStatGraphRender::RenderBars(StatGraphData& owner, FVF::L** ppv, StatGraphData::ElementsDeq& pelements)
 {
     float elem_offs = float(owner.rb.x - owner.lt.x) / owner.max_item_count;
     float elem_factor = float(owner.rb.y - owner.lt.y) / float(owner.mx - owner.mn);
@@ -266,7 +266,7 @@ void dxStatGraphRender::RenderBars(CStatGraph& owner, FVF::L** ppv, CStatGraph::
     };
 }
 
-void dxStatGraphRender::RenderLines(CStatGraph& owner, FVF::L** ppv, CStatGraph::ElementsDeq& pelements) const
+void dxStatGraphRender::RenderLines(StatGraphData& owner, FVF::L** ppv, StatGraphData::ElementsDeq& pelements) const
 {
     if (pelements.size() <= 1)
         return;
@@ -289,7 +289,7 @@ void dxStatGraphRender::RenderLines(CStatGraph& owner, FVF::L** ppv, CStatGraph:
     }
 };
 
-void dxStatGraphRender::RenderBarLines(CStatGraph& owner, FVF::L** ppv, CStatGraph::ElementsDeq& pelements) const
+void dxStatGraphRender::RenderBarLines(StatGraphData& owner, FVF::L** ppv, StatGraphData::ElementsDeq& pelements) const
 {
     if (pelements.size() <= 1)
         return;
@@ -317,18 +317,18 @@ void dxStatGraphRender::RenderBarLines(CStatGraph& owner, FVF::L** ppv, CStatGra
     }
 };
 
-void dxStatGraphRender::RenderMarkers(CStatGraph& owner, FVF::L** ppv, CStatGraph::MarkersDeq& pmarkers)
+void dxStatGraphRender::RenderMarkers(StatGraphData& owner, FVF::L** ppv, StatGraphData::MarkersDeq& pmarkers)
 {
     float elem_offs = float(owner.rb.x - owner.lt.x) / owner.max_item_count;
     float elem_factor = float(owner.rb.y - owner.lt.y) / float(owner.mx - owner.mn);
     float base_y = float(owner.rb.y) + (owner.mn * elem_factor);
 
-    for (CStatGraph::SMarker& CurMarker : pmarkers)
+    for (StatGraphData::SMarker& CurMarker : pmarkers)
     {
         float X0 = 0, Y0 = 0, X1 = 0, Y1 = 0;
         switch (CurMarker.m_eStyle)
         {
-        case CStatGraph::stVert:
+        case StatGraphData::stVert:
         {
             X0 = CurMarker.m_fPos * elem_offs + owner.lt.x;
             clamp(X0, float(owner.lt.x), float(owner.rb.x));
@@ -337,7 +337,7 @@ void dxStatGraphRender::RenderMarkers(CStatGraph& owner, FVF::L** ppv, CStatGrap
             Y1 = float(owner.rb.y);
             break;
         }
-        case CStatGraph::stHor:
+        case StatGraphData::stHor:
         {
             X0 = float(owner.lt.x);
             X1 = float(owner.rb.x);

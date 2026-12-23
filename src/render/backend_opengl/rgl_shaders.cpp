@@ -334,20 +334,27 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName, pc
         appendShaderOption(softWater, "USE_SOFT_WATER", "1");
     }
 
+    // Quality levels are always defined, 0 when off: shaders test them with `#if X_QUALITY > N`
+    // and Apple GL 4.10 rejects `#if` on an undefined identifier ("incorrect preprocessor
+    // directive") instead of reading it as 0, which broke accum_sun / accum_omni / combine_1.
+    const auto addQualityOption = [&](pcstr macro, u32 quality, pstr buffer, size_t buffer_size)
+    {
+        xr_sprintf(buffer, buffer_size, "%u", quality);
+        options.add(macro, buffer);
+        sh_name.append(quality);
+    };
+
     // Water reflections
-    if (RImplementation.o.advancedpp && ps_r_water_reflection)
     {
-        xr_sprintf(c_water_reflection, "%d", ps_r_water_reflection);
-        options.add("SSR_QUALITY", c_water_reflection);
-        sh_name.append(ps_r_water_reflection);
-        const bool sshHalfDepth = ps_r2_ls_flags_ext.test(R3FLAGEXT_SSR_HALF_DEPTH);
-        appendShaderOption(sshHalfDepth, "SSR_HALF_DEPTH", "1");
-        const bool ssrJitter = ps_r2_ls_flags_ext.test(R3FLAGEXT_SSR_JITTER);
-        appendShaderOption(ssrJitter, "SSR_JITTER", "1");
-    }
-    else
-    {
-        sh_name.append(static_cast<u32>(0));
+        const u32 q = RImplementation.o.advancedpp ? ps_r_water_reflection : 0;
+        addQualityOption("SSR_QUALITY", q, c_water_reflection, sizeof(c_water_reflection));
+        if (q)
+        {
+            const bool sshHalfDepth = ps_r2_ls_flags_ext.test(R3FLAGEXT_SSR_HALF_DEPTH);
+            appendShaderOption(sshHalfDepth, "SSR_HALF_DEPTH", "1");
+            const bool ssrJitter = ps_r2_ls_flags_ext.test(R3FLAGEXT_SSR_JITTER);
+            appendShaderOption(ssrJitter, "SSR_JITTER", "1");
+        }
     }
 
     // Soft particles
@@ -362,34 +369,12 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName, pc
         appendShaderOption(dof, "USE_DOF", "1");
     }
 
-    // Sun shafts
-    if (RImplementation.o.advancedpp && ps_r_sun_shafts)
-    {
-        xr_sprintf(c_sun_shafts, "%d", ps_r_sun_shafts);
-        options.add("SUN_SHAFTS_QUALITY", c_sun_shafts);
-        sh_name.append(ps_r_sun_shafts);
-    }
-    else
-        sh_name.append(static_cast<u32>(0));
-
-    if (RImplementation.o.advancedpp && ps_r_ssao)
-    {
-        xr_sprintf(c_ssao, "%d", ps_r_ssao);
-        options.add("SSAO_QUALITY", c_ssao);
-        sh_name.append(ps_r_ssao);
-    }
-    else
-        sh_name.append(static_cast<u32>(0));
-
-    // Sun quality
-    if (RImplementation.o.advancedpp && ps_r_sun_quality)
-    {
-        xr_sprintf(c_sun_quality, "%d", ps_r_sun_quality);
-        options.add("SUN_QUALITY", c_sun_quality);
-        sh_name.append(ps_r_sun_quality);
-    }
-    else
-        sh_name.append(static_cast<u32>(0));
+    // Sun shafts, SSAO, sun quality (always defined, see SSR_QUALITY)
+    addQualityOption("SUN_SHAFTS_QUALITY", RImplementation.o.advancedpp ? ps_r_sun_shafts : 0, c_sun_shafts,
+                     sizeof(c_sun_shafts));
+    addQualityOption("SSAO_QUALITY", RImplementation.o.advancedpp ? ps_r_ssao : 0, c_ssao, sizeof(c_ssao));
+    addQualityOption("SUN_QUALITY", RImplementation.o.advancedpp ? ps_r_sun_quality : 0, c_sun_quality,
+                     sizeof(c_sun_quality));
 
     // Steep parallax
     {

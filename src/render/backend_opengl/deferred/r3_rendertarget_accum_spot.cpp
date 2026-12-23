@@ -39,8 +39,8 @@ void CRenderTarget::accum_spot(CBackend& cmd_list, light* L)
         // setup xform
         L->xform_calc();
         cmd_list.set_xform_world(L->m_xform);
-        cmd_list.set_xform_view(Device.mView);
-        cmd_list.set_xform_project(Device.mProject);
+        cmd_list.set_xform_view(RDevice().mView);
+        cmd_list.set_xform_project(RDevice().mProject);
         enable_scissor(L);
         enable_dbt_bounds(L);
 
@@ -106,22 +106,9 @@ void CRenderTarget::accum_spot(CBackend& cmd_list, light* L)
         float fRange = float(1.f) * ps_r2_ls_depth_scale;
         float fBias = ps_r2_ls_depth_bias;
 #if defined(USE_OGL)
-        Fmatrix m_TexelAdjust = {view_dim / 2.f,
-                                 0.0f,
-                                 0.0f,
-                                 0.0f,
-                                 0.0f,
-                                 view_dim / 2.f,
-                                 0.0f,
-                                 0.0f,
-                                 0.0f,
-                                 0.0f,
-                                 0.5f * fRange,
-                                 0.0f,
-                                 view_dim / 2.f + view_sx + fTexelOffs,
-                                 view_dim / 2.f + view_sy + fTexelOffs,
-                                 0.5f + fBias,
-                                 1.0f};
+        Fmatrix m_TexelAdjust = {
+            {{view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f * fRange, 0.0f,
+              view_dim / 2.f + view_sx + fTexelOffs, view_dim / 2.f + view_sy + fTexelOffs, 0.5f + fBias, 1.0f}}};
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -129,7 +116,7 @@ void CRenderTarget::accum_spot(CBackend& cmd_list, light* L)
         Fmatrix xf_view = L->X.S.view;
         Fmatrix xf_project;
         xf_project.mul(m_TexelAdjust, L->X.S.project);
-        m_Shadow.mul(xf_view, Device.mInvView);
+        m_Shadow.mul(xf_view, RDevice().mInvView);
         m_Shadow.mulA_44(xf_project);
 
         // lmap
@@ -137,29 +124,16 @@ void CRenderTarget::accum_spot(CBackend& cmd_list, light* L)
         view_sx = 0.f;
         view_sy = 0.f;
 #if defined(USE_OGL)
-        Fmatrix m_TexelAdjust2 = {view_dim / 2.f,
-                                  0.0f,
-                                  0.0f,
-                                  0.0f,
-                                  0.0f,
-                                  view_dim / 2.f,
-                                  0.0f,
-                                  0.0f,
-                                  0.0f,
-                                  0.0f,
-                                  0.5f * fRange,
-                                  0.0f,
-                                  view_dim / 2.f + view_sx + fTexelOffs,
-                                  view_dim / 2.f + view_sy + fTexelOffs,
-                                  0.5f + fBias,
-                                  1.0f};
+        Fmatrix m_TexelAdjust2 = {
+            {{view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f * fRange, 0.0f,
+              view_dim / 2.f + view_sx + fTexelOffs, view_dim / 2.f + view_sy + fTexelOffs, 0.5f + fBias, 1.0f}}};
 #else
 #error No graphics API selected or enabled!
 #endif
 
         // compute xforms
         xf_project.mul(m_TexelAdjust2, L->X.S.project);
-        m_Lmap.mul(xf_view, Device.mInvView);
+        m_Lmap.mul(xf_view, RDevice().mInvView);
         m_Lmap.mulA_44(xf_project);
     }
 
@@ -169,8 +143,8 @@ void CRenderTarget::accum_spot(CBackend& cmd_list, light* L)
     L_clr.set(L->color.r, L->color.g, L->color.b);
     L_clr.mul(L->get_LOD());
     L_spec = u_diffuse2s(L_clr);
-    Device.mView.transform_tiny(L_pos, L->position);
-    Device.mView.transform_dir(L_dir, L->direction);
+    RDevice().mView.transform_tiny(L_pos, L->position);
+    RDevice().mView.transform_dir(L_dir, L->direction);
     L_dir.normalize();
 
     // Draw volume with projective texgen
@@ -323,8 +297,8 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
         // setup xform
         L->xform_calc();
         cmd_list.set_xform_world(L->m_xform);
-        cmd_list.set_xform_view(Device.mView);
-        cmd_list.set_xform_project(Device.mProject);
+        cmd_list.set_xform_view(RDevice().mView);
+        cmd_list.set_xform_project(RDevice().mProject);
         enable_scissor(L);
 
         // enable_dbt_bounds				(L);
@@ -352,22 +326,9 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
         float fRange = float(1.f) * ps_r2_ls_depth_scale;
         float fBias = ps_r2_ls_depth_bias;
 #if defined(USE_OGL)
-        Fmatrix m_TexelAdjust = {view_dim / 2.f,
-                                 0.0f,
-                                 0.0f,
-                                 0.0f,
-                                 0.0f,
-                                 view_dim / 2.f,
-                                 0.0f,
-                                 0.0f,
-                                 0.0f,
-                                 0.0f,
-                                 0.5f * fRange,
-                                 0.0f,
-                                 view_dim / 2.f + view_sx + fTexelOffs,
-                                 view_dim / 2.f + view_sy + fTexelOffs,
-                                 0.5f + fBias,
-                                 1.0f};
+        Fmatrix m_TexelAdjust = {
+            {{view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f * fRange, 0.0f,
+              view_dim / 2.f + view_sx + fTexelOffs, view_dim / 2.f + view_sy + fTexelOffs, 0.5f + fBias, 1.0f}}};
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -376,7 +337,7 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
         Fmatrix xf_view = L->X.S.view;
         Fmatrix xf_project;
         xf_project.mul(m_TexelAdjust, L->X.S.project);
-        m_Shadow.mul(xf_view, Device.mInvView);
+        m_Shadow.mul(xf_view, RDevice().mInvView);
         m_Shadow.mulA_44(xf_project);
 
         // lmap
@@ -384,29 +345,16 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
         view_sx = 0.f;
         view_sy = 0.f;
 #if defined(USE_OGL)
-        Fmatrix m_TexelAdjust2 = {view_dim / 2.f,
-                                  0.0f,
-                                  0.0f,
-                                  0.0f,
-                                  0.0f,
-                                  view_dim / 2.f,
-                                  0.0f,
-                                  0.0f,
-                                  0.0f,
-                                  0.0f,
-                                  0.5f * fRange,
-                                  0.0f,
-                                  view_dim / 2.f + view_sx + fTexelOffs,
-                                  view_dim / 2.f + view_sy + fTexelOffs,
-                                  0.5f + fBias,
-                                  1.0f};
+        Fmatrix m_TexelAdjust2 = {
+            {{view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f * fRange, 0.0f,
+              view_dim / 2.f + view_sx + fTexelOffs, view_dim / 2.f + view_sy + fTexelOffs, 0.5f + fBias, 1.0f}}};
 #else
 #error No graphics API selected or enabled!
 #endif
 
         // compute xforms
         xf_project.mul(m_TexelAdjust2, L->X.S.project);
-        m_Lmap.mul(xf_view, Device.mInvView);
+        m_Lmap.mul(xf_view, RDevice().mInvView);
         m_Lmap.mulA_44(xf_project);
 
         // Compute light frustum in world space
@@ -429,7 +377,7 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
         Fvector		pt;
         BB.getpoint	(i,pt);
         //Device.mFullTransform.transform	(pt);
-        Device.mFullTransform.transform	(mView);
+        RDevice().mFullTransform.transform	(mView);
         bbp.modify	(pt);
     }
     */
@@ -449,14 +397,14 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
     // float	scaledRadius = L->spatial.sphere.R;
     // Fvector	rr = Fvector().set(scaledRadius,scaledRadius,scaledRadius);
     // Fvector pt = L->spatial.sphere.P;
-    Device.mView.transform(pt);
+    RDevice().mView.transform(pt);
     aabb.setb(pt, rr);
     /*
         //	Calculate presise AABB assuming we are drawing for the spot light
         {
             aabb.invalidate();
             Fmatrix	transform;
-            transform.mul( Device.mView, L->m_xform);
+            transform.mul( RDevice().mView, L->m_xform);
             for (u32 i=0; i<DU_CONE_NUMVERTEX; ++i)
             {
                 Fvector		pt = du_cone_vertices[i];
@@ -480,8 +428,8 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
     L_clr.mul(1 / fQuality);
     L_clr.mul(L->get_LOD());
     L_spec = u_diffuse2s(L_clr);
-    Device.mView.transform_tiny(L_pos, L->position);
-    Device.mView.transform_dir(L_dir, L->direction);
+    RDevice().mView.transform_tiny(L_pos, L->position);
+    RDevice().mView.transform_dir(L_dir, L->direction);
     L_dir.normalize();
 
     // Draw volume with projective texgen
@@ -525,7 +473,7 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
 
             //	Transform frustum to clip space
             Fmatrix PlaneTransform;
-            PlaneTransform.transpose(Device.mInvFullTransform);
+            PlaneTransform.transpose(RDevice().mInvFullTransform);
             // HW.pDevice->SetRenderState(D3DRS_CLIPPLANEENABLE, 0x3F);
 
             for (int i = 0; i < 6; ++i)
@@ -550,7 +498,7 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
             /*
             //	Transform frustum to clip space
             Fmatrix PlaneTransform;
-            PlaneTransform.transpose(Device.mInvFullTransform);
+            PlaneTransform.transpose(RDevice().mInvFullTransform);
             HW.pDevice->SetRenderState(D3DRS_CLIPPLANEENABLE, 0x3F);
 
             for ( int i=0; i<6; ++i)

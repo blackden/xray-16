@@ -56,7 +56,7 @@ void render_sun::calculate()
         m_sun_cascades[R__NUM_SUN_CASCADES - 1].reset_chain = true;
 
     // Lets begin from base frustum
-    Fmatrix fullxform_inv = Device.mInvFullTransform;
+    Fmatrix fullxform_inv = RDevice().mInvFullTransform;
 
     // Create approximate ortho-xform
     // view: auto find 'up' and 'right' vectors
@@ -74,12 +74,12 @@ void render_sun::calculate()
     // THIS NEED TO BE A CONSTATNT
     Fplane light_top_plane;
     light_top_plane.build_unit_normal(L_pos, L_dir);
-    float dist = light_top_plane.classify(Device.vCameraPosition);
+    float dist = light_top_plane.classify(RDevice().vCameraPosition);
 
     // build viewport xform
     float view_dim = float(RImplementation.o.smapsize);
-    Fmatrix m_viewport = {view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f,           -view_dim / 2.f, 0.0f, 0.0f,
-                          0.0f,           0.0f, 1.0f, 0.0f, view_dim / 2.f, view_dim / 2.f,  0.0f, 1.0f};
+    Fmatrix m_viewport = {{{view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, -view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f,
+                            view_dim / 2.f, view_dim / 2.f, 0.0f, 1.0f}}};
     Fmatrix m_viewport_inv;
 #if defined(USE_OGL)
     XRMatrixInverse(&m_viewport_inv, nullptr, m_viewport);
@@ -101,7 +101,7 @@ void render_sun::calculate()
 
         //******************************* Need to be placed after cuboid built **************************
         // COP - 100 km away
-        cull_COP[cascade_ind].mad(Device.vCameraPosition, sun->direction, -tweak_COP_initial_offs);
+        cull_COP[cascade_ind].mad(RDevice().vCameraPosition, sun->direction, -tweak_COP_initial_offs);
 
 #ifdef _DEBUG
         typedef FixedConvexVolume<true> t_cuboid;
@@ -130,8 +130,8 @@ void render_sun::calculate()
             else
                 light_cuboid.view_frustum_rays = m_sun_cascades[cascade_ind].rays;
 
-            light_cuboid.view_ray.P = Device.vCameraPosition;
-            light_cuboid.view_ray.D = Device.vCameraDirection;
+            light_cuboid.view_ray.P = RDevice().vCameraPosition;
+            light_cuboid.view_ray.D = RDevice().vCameraDirection;
             light_cuboid.light_ray.P = L_pos;
             light_cuboid.light_ray.D = L_dir;
         }
@@ -198,7 +198,7 @@ void render_sun::calculate()
             cull_frustum[cascade_ind]._add(cull_plane);
 
         {
-            Fvector cam_proj = Device.vCameraPosition;
+            Fvector cam_proj = RDevice().vCameraPosition;
             const float align_aim_step_coef = 4.f;
             cam_proj.set(floorf(cam_proj.x / align_aim_step_coef) + align_aim_step_coef / 2,
                          floorf(cam_proj.y / align_aim_step_coef) + align_aim_step_coef / 2,
@@ -349,8 +349,8 @@ void render_sun::flush()
 
     // Restore XForms
     cmd_list_imm.set_xform_world(Fidentity);
-    cmd_list_imm.set_xform_view(Device.mView);
-    cmd_list_imm.set_xform_project(Device.mProject);
+    cmd_list_imm.set_xform_view(RDevice().mView);
+    cmd_list_imm.set_xform_project(RDevice().mProject);
 }
 
 void render_sun::accumulate_cascade(u32 cascade_ind)

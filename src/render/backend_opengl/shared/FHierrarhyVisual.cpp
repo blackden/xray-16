@@ -8,7 +8,6 @@
 #include "FHierrarhyVisual.h"
 #include "xrCore/FMesh.hpp"
 #ifdef _EDITOR
-#include "Include/xrAPI/xrAPI.h"
 #endif
 
 namespace xray::render::RENDER_NAMESPACE

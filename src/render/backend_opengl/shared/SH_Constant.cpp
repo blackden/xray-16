@@ -28,13 +28,13 @@ namespace xray::render::RENDER_NAMESPACE
 {
 void CConstant::Calculate()
 {
-    if (dwFrame == Device.dwFrame)
+    if (dwFrame == RDevice().dwFrame)
         return;
-    dwFrame = Device.dwFrame;
+    dwFrame = RDevice().dwFrame;
     if (modeProgrammable == dwMode)
         return;
 
-    float t = Device.fTimeGlobal;
+    float t = RDevice().fTimeGlobal;
     set_float(R.Calculate(t), G.Calculate(t), B.Calculate(t), A.Calculate(t));
 }
 

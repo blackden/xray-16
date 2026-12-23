@@ -88,7 +88,8 @@ void CRT::reset_begin()
 
 void CRT::reset_end()
 {
-    create(cName.c_str(), dwWidth, dwHeight, fmt, sampleCount, {dwFlags});
+    // CRT::create() takes slices before flags: `{dwFlags}` alone landed in slices_num (-Wbraced-scalar-init)
+    create(cName.c_str(), dwWidth, dwHeight, fmt, sampleCount, n_slices, {dwFlags});
 }
 
 void CRT::resolve_into(CRT& destination) const

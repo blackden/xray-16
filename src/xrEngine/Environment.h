@@ -2,6 +2,7 @@
 
 #include "Include/xrRender/FactoryPtr.h"
 #include "Include/xrRender/EnvironmentRender.h"
+#include "render/RenderEnvironment.hpp" // EnvDescriptorData, EnvMixerData, IEnvironmentSource (M3.4 #36)
 #include "xrCore/_vector3d.h"
 #include "xrCore/_quaternion.h"
 #include "xrCommon/xr_vector.h"
@@ -25,14 +26,6 @@ class CPerlinNoise1D;
 struct SThunderboltDesc;
 struct SThunderboltCollection;
 class CLensFlareDescriptor;
-
-namespace xray::render
-{
-namespace render_gl
-{
-class dxEnvironmentRender;
-}
-} // namespace xray::render
 
 #define DAY_LENGTH 86400.f
 
@@ -140,7 +133,8 @@ public:
     virtual SSndChannelVec& get_snd_channels() { return m_sound_channels; }
 };
 
-class CEnvDescriptor
+// Render-visible fields live in xray::render::EnvDescriptorData (L2 render contract, M3.4 #36).
+class CEnvDescriptor : public xray::render::EnvDescriptorData
 {
 public:
     bool dont_save{}; // oh
@@ -148,47 +142,7 @@ public:
     float exec_time{};
     float exec_time_loaded{};
 
-    shared_str sky_texture_name;
-    shared_str sky_texture_env_name;
-    shared_str clouds_texture_name;
-
     FactoryPtr<IEnvDescriptorRender> m_pDescriptor;
-
-    Fvector4 clouds_color{1.0f, 1.0f, 1.0f, 1.0f};
-    float clouds_rotation{};
-    Fvector3 sky_color{1.0f, 1.0f, 1.0f};
-    float sky_rotation{};
-
-    float far_plane{400.0f};
-
-    Fvector3 fog_color{1.0f, 1.0f, 1.0f};
-    float fog_density{};
-    float fog_distance{400.0f};
-
-    float rain_density{};
-    Fvector3 rain_color{};
-
-    float bolt_period{};
-    float bolt_duration{};
-
-    float wind_velocity{};
-    float wind_direction{};
-
-    Fvector3 ambient{};
-    Fvector4 hemi_color{1.0f, 1.0f, 1.0f, 1.0f}; // w = R2 correction
-    Fvector3 sun_color{1.0f, 1.0f, 1.0f};
-    Fvector3 sun_dir{0.0f, -1.0f, 0.0f};
-    float sun_azimuth{}; // for dynamic sun dir
-    bool use_dynamic_sun_dir{true};
-
-    float m_fSunShaftsIntensity{};
-    float m_fWaterIntensity{1.0f};
-
-    // SkyLoader: trees wave
-    float m_fTreeAmplitude{0.005f};
-    float m_fTreeSpeed{1.00f};
-    float m_fTreeRotation{10.0f};
-    Fvector3 m_fTreeWave{0.1f, 0.01f, 0.11f};
 
     CLensFlareDescriptor* lens_flare{};
     SThunderboltCollection* thunderbolt{};
@@ -216,15 +170,10 @@ public:
     shared_str m_identifier;
 };
 
-class CEnvDescriptorMixer : public CEnvDescriptor
+// weight, modif_power, fog_near, fog_far, env_color: xray::render::EnvMixerData (M3.4 #36).
+class CEnvDescriptorMixer : public CEnvDescriptor, public xray::render::EnvMixerData
 {
 public:
-    float weight{};
-    float modif_power{};
-    float fog_near{};
-    float fog_far{};
-    Fvector4 env_color{};
-
     bool soc_style;
 
 public:
@@ -238,10 +187,8 @@ public:
     void ed_show_params(const CEnvironment& env); // ImGui editor
 };
 
-class CEnvironment : public xray::editor::ide_tool
+class CEnvironment : public xray::editor::ide_tool, public xray::render::IEnvironmentSource
 {
-    friend class xray::render::render_gl::dxEnvironmentRender;
-
     struct str_pred
     {
         bool operator()(const shared_str& x, const shared_str& y) const { return xr_strcmp(x, y) < 0; }
@@ -257,8 +204,8 @@ public:
 
 private:
     // clouds
-    xr_vector<Fvector> CloudsVerts;
-    xr_vector<u16> CloudsIndices;
+    xr_vector<Fvector> CloudsVerts_;
+    xr_vector<u16> CloudsIndices_;
 
     float NormalizeTime(float tm);
     float TimeDiff(float prev, float cur);
@@ -339,10 +286,18 @@ public:
     void on_tool_frame() override;
     void lerp();
 
-    void RenderSky();
-    void RenderClouds();
-    void RenderFlares();
-    void RenderLast();
+    void RenderSky() override;
+    void RenderClouds() override;
+    void RenderFlares() override;
+    void RenderLast() override;
+
+    // xray::render::IEnvironmentSource (what render backends read, M3.4 #36)
+    [[nodiscard]] const xray::render::EnvDescriptorData& CurrentDesc() const override { return CurrentEnv; }
+    [[nodiscard]] const xray::render::EnvMixerData& CurrentMix() const override { return CurrentEnv; }
+    [[nodiscard]] float WindStrengthFactor() const override { return wind_strength_factor; }
+    [[nodiscard]] const xr_vector<Fvector>& CloudsVerts() const override { return CloudsVerts_; }
+    [[nodiscard]] const xr_vector<u16>& CloudsIndices() const override { return CloudsIndices_; }
+    void RenderSunFlare() override;
 
     bool SetWeatherFX(shared_str name);
     bool StartWeatherFXFromTime(shared_str name, float time);

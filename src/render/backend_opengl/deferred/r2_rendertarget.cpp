@@ -36,8 +36,8 @@ void CRenderTarget::u_stencil_optimize(CBackend& cmd_list, eStencilOptimizeMode 
 void CRenderTarget::u_compute_texgen_screen(CBackend& cmd_list, Fmatrix& m_Texgen)
 {
 #if defined(USE_OGL)
-    Fmatrix m_TexelAdjust = {0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f,
-                             0.0f, 0.0f, 1.0f, 0.0f, 0.5f, 0.5f, 0.0f, 1.0f};
+    Fmatrix m_TexelAdjust = {
+        {{0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.5f, 0.5f, 0.0f, 1.0f}}};
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -49,18 +49,18 @@ void CRenderTarget::u_compute_texgen_screen(CBackend& cmd_list, Fmatrix& m_Texge
 void CRenderTarget::u_compute_texgen_jitter(CBackend& cmd_list, Fmatrix& m_Texgen_J)
 {
     // place into 0..1 space
-    Fmatrix m_TexelAdjust = {0.5f, 0.0f, 0.0f, 0.0f,
+    Fmatrix m_TexelAdjust = {{{0.5f, 0.0f, 0.0f, 0.0f,
 #if defined(USE_OGL)
-                             0.0f, 0.5f, 0.0f, 0.0f,
+                               0.0f, 0.5f, 0.0f, 0.0f,
 #else
 #error No graphics API selected or enabled!
 #endif
-                             0.0f, 0.0f, 1.0f, 0.0f, 0.5f, 0.5f, 0.0f, 1.0f};
+                               0.0f, 0.0f, 1.0f, 0.0f, 0.5f, 0.5f, 0.0f, 1.0f}}};
     m_Texgen_J.mul(m_TexelAdjust, cmd_list.xforms.m_wvp);
 
     // rescale - tile it
-    float scale_X = float(Device.dwWidth) / float(TEX_jitter);
-    float scale_Y = float(Device.dwHeight) / float(TEX_jitter);
+    float scale_X = float(RDevice().dwWidth) / float(TEX_jitter);
+    float scale_Y = float(RDevice().dwHeight) / float(TEX_jitter);
     m_TexelAdjust.scale(scale_X, scale_Y, 1.f);
     m_Texgen_J.mulA_44(m_TexelAdjust);
 }
@@ -201,7 +201,7 @@ CRenderTarget::CRenderTarget()
 
     // NORMAL
     {
-        u32 w = Device.dwWidth, h = Device.dwHeight;
+        u32 w = RDevice().dwWidth, h = RDevice().dwHeight;
         rt_Base.resize(HW.BackBufferCount);
         for (u32 i = 0; i < HW.BackBufferCount; i++)
         {
@@ -507,13 +507,13 @@ CRenderTarget::CRenderTarget()
         u32 h = 0;
         if (options.ssao_half_data)
         {
-            w = Device.dwWidth / 2;
-            h = Device.dwHeight / 2;
+            w = RDevice().dwWidth / 2;
+            h = RDevice().dwHeight / 2;
         }
         else
         {
-            w = Device.dwWidth;
-            h = Device.dwHeight;
+            w = RDevice().dwWidth;
+            h = RDevice().dwHeight;
         }
 
         D3DFORMAT fmt = HW.Caps.id_vendor == 0x10DE ? D3DFMT_R32F : D3DFMT_R16F;
@@ -529,7 +529,7 @@ CRenderTarget::CRenderTarget()
 
     if (ssao_blur_on || ssao_hdao_ultra)
     {
-        const u32 w = Device.dwWidth, h = Device.dwHeight;
+        const u32 w = RDevice().dwWidth, h = RDevice().dwHeight;
 
         if (ssao_hdao_ultra)
         {
@@ -572,7 +572,7 @@ CRenderTarget::CRenderTarget()
             rt_LUM_pool[it].create(name, 1, 1, D3DFMT_R32F);
             RCache.ClearRT(rt_LUM_pool[it], 0x7f7f7f7f);
         }
-        u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), 0, 0, get_base_zb());
+        u_setrt(RCache, RDevice().dwWidth, RDevice().dwHeight, get_base_rt(), 0, 0, get_base_zb());
     }
 
     // COMBINE
@@ -630,8 +630,8 @@ CRenderTarget::CRenderTarget()
 #endif
 
     //
-    dwWidth[RCache.context_id] = Device.dwWidth;
-    dwHeight[RCache.context_id] = Device.dwHeight;
+    dwWidth[RCache.context_id] = RDevice().dwWidth;
+    dwHeight[RCache.context_id] = RDevice().dwHeight;
 }
 
 CRenderTarget::~CRenderTarget()
@@ -685,8 +685,8 @@ void CRenderTarget::reset_light_marker(CBackend& cmd_list, bool bResetStencil)
     if (bResetStencil)
     {
         u32 Offset;
-        float _w = float(Device.dwWidth);
-        float _h = float(Device.dwHeight);
+        float _w = float(RDevice().dwWidth);
+        float _h = float(RDevice().dwHeight);
         u32 C = color_rgba(255, 255, 255, 255);
         float eps = 0;
         float _dw = 0.5f;
@@ -723,7 +723,7 @@ bool CRenderTarget::need_to_render_sunshafts()
         return false;
 
     {
-        const auto& env = g_pGamePersistent->Environment().CurrentEnv;
+        const auto& env = REnv().CurrentDesc();
         const float fValue = env.m_fSunShaftsIntensity;
         // TODO: add multiplication by sun color here
         if (fValue < 0.0001)

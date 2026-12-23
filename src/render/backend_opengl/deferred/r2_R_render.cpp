@@ -2,10 +2,6 @@
 
 #include "xrCore/Threading/TaskManager.hpp"
 
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/CustomHUD.h"
-#include "xrEngine/xr_object.h"
-
 #include "shared/FBasicVisual.h"
 
 namespace xray::render::RENDER_NAMESPACE
@@ -21,26 +17,26 @@ void CRender::RenderMenu()
     // Main Render
     {
         Target->u_setrt(RCache, Target->rt_Generic_0, nullptr, nullptr, Target->rt_Base_Depth); // LDR RT
-        g_pGamePersistent->OnRenderPPUI_main();                                                 // PP-UI
+        RHost().OnRenderPPUI_main();                                                            // PP-UI
     }
     // Distort
     {
         Target->u_setrt(RCache, Target->rt_Generic_1, nullptr, nullptr,
                         Target->rt_Base_Depth); // Now RT is a distortion mask
         RCache.ClearRT(Target->rt_Generic_1, color_rgba(127, 127, 0, 127));
-        g_pGamePersistent->OnRenderPPUI_PP(); // PP-UI
+        RHost().OnRenderPPUI_PP(); // PP-UI
     }
 
     // Actual Display
-    Target->u_setrt(RCache, Device.dwWidth, Device.dwHeight, Target->get_base_rt(), 0, 0, Target->get_base_zb());
+    Target->u_setrt(RCache, RDevice().dwWidth, RDevice().dwHeight, Target->get_base_rt(), 0, 0, Target->get_base_zb());
     RCache.set_Shader(Target->s_menu);
     RCache.set_Geometry(Target->g_menu);
 
     Fvector2 p0, p1;
     u32 Offset;
     u32 C = color_rgba(255, 255, 255, 255);
-    float _w = float(Device.dwWidth);
-    float _h = float(Device.dwHeight);
+    float _w = float(RDevice().dwWidth);
+    float _h = float(RDevice().dwHeight);
     float d_Z = EPS_S;
     float d_W = 1.f;
     p0.set(.5f / _w, .5f / _h);
@@ -73,14 +69,14 @@ void CRender::Render()
 
     rmNormal(RCache);
 
-    IMainMenu* pMainMenu = g_pGamePersistent ? g_pGamePersistent->m_pMainMenu : 0;
-    bool bMenu = pMainMenu ? pMainMenu->CanSkipSceneRendering() : false;
+    const bool bMenu = RHost().MainMenuCanSkipScene();
 
     // XXX: do we need to handle case when there is level, but HUD isn't loaded yet?
     // if (!(g_pGameLevel && g_hud) || bMenu)
-    if (!g_pGameLevel || bMenu)
+    if (!RHost().IsLevelLoaded() || bMenu)
     {
-        Target->u_setrt(RCache, Device.dwWidth, Device.dwHeight, Target->get_base_rt(), 0, 0, Target->get_base_zb());
+        Target->u_setrt(RCache, RDevice().dwWidth, RDevice().dwHeight, Target->get_base_rt(), 0, 0,
+                        Target->get_base_zb());
         return;
     }
 
@@ -100,9 +96,9 @@ void CRender::Render()
         BasicStats.Culling.Begin();
         float z_distance = ps_r2_zfill;
         Fmatrix m_zfill, m_project;
-        m_project.build_projection(deg2rad(Device.fFOV /* *Device.fASPECT*/), Device.fASPECT, VIEWPORT_NEAR,
-                                   z_distance * g_pGamePersistent->Environment().CurrentEnv.far_plane);
-        m_zfill.mul(m_project, Device.mView);
+        m_project.build_projection(deg2rad(RDevice().fFOV /* *RDevice().fASPECT*/), RDevice().fASPECT, VIEWPORT_NEAR,
+                                   z_distance * REnv().CurrentDesc().far_plane);
+        m_zfill.mul(m_project, RDevice().mView);
 
         if (last_sector_id != IRender_Sector::INVALID_SECTOR_ID)
         {
@@ -116,7 +112,7 @@ void CRender::Render()
                 CPortalTraverser::VQ_HOM | CPortalTraverser::VQ_SSA | CPortalTraverser::VQ_FADE;
             dsgraph.o.spatial_traverse_flags = ISpatial_DB::O_ORDERED;
             dsgraph.o.spatial_types = STYPE_RENDERABLE | STYPE_LIGHTSOURCE;
-            dsgraph.o.view_pos = Device.vCameraPosition;
+            dsgraph.o.view_pos = RDevice().vCameraPosition;
             dsgraph.o.xform = m_zfill;
             dsgraph.o.view_frustum = ViewBase;
             dsgraph.o.query_box_side = VIEWPORT_NEAR + EPS_L;
@@ -157,7 +153,7 @@ void CRender::Render()
 
     //******* Main render :: PART-0	-- first
 #ifdef USE_OGL
-    if (psDeviceFlags.test(rsWireframe))
+    if (RDevice().device_flags.test(rsWireframe))
         glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
 #endif
     if (!split_the_scene_to_minimize_wait)
@@ -181,7 +177,7 @@ void CRender::Render()
         Target->disable_aniso();
     }
 #ifdef USE_OGL
-    if (psDeviceFlags.test(rsWireframe))
+    if (RDevice().device_flags.test(rsWireframe))
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 #endif
 
@@ -258,7 +254,7 @@ void CRender::Render()
             // draw skybox
             dsgraph.cmd_list.set_ColorWriteEnable();
             dsgraph.cmd_list.set_Z(false);
-            g_pGamePersistent->Environment().RenderSky();
+            REnv().RenderSky();
             dsgraph.cmd_list.set_Z(true);
         }
 
@@ -271,7 +267,7 @@ void CRender::Render()
         Target->phase_scene_end();
     }
 
-    if (g_pGameLevel->pHUD && g_pGameLevel->pHUD->RenderActiveItemUIQuery())
+    if (RHost().HUD() && RHost().HUD()->RenderActiveItemUIQuery())
     {
         Target->phase_wallmarks();
         dsgraph.render_hud_ui();
@@ -331,8 +327,8 @@ void CRender::Render()
         PIX_EVENT(DEFER_SELF_ILLUM);
         Target->phase_accumulator(dsgraph.cmd_list);
         // Render emissive geometry, stencil - write 0x0 at pixel pos
-        dsgraph.cmd_list.set_xform_project(Device.mProject);
-        dsgraph.cmd_list.set_xform_view(Device.mView);
+        dsgraph.cmd_list.set_xform_project(RDevice().mProject);
+        dsgraph.cmd_list.set_xform_view(RDevice().mView);
         // Stencil - write 0x1 at pixel pos -
         if (!o.msaa)
         {
@@ -380,10 +376,10 @@ void CRender::render_forward()
     {
         //	Igor: we don't want to render old lods on next frame.
         dsgraph.mapLOD.clear();
-        dsgraph.render_graph(1);                       // normal level, secondary priority
-        dsgraph.PortalTraverser.fade_render();         // faded-portals
-        dsgraph.render_sorted();                       // strict-sorted geoms
-        g_pGamePersistent->Environment().RenderLast(); // rain/thunder-bolts
+        dsgraph.render_graph(1);               // normal level, secondary priority
+        dsgraph.PortalTraverser.fade_render(); // faded-portals
+        dsgraph.render_sorted();               // strict-sorted geoms
+        REnv().RenderLast();                   // rain/thunder-bolts
     }
 }
 

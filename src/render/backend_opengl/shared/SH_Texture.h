@@ -3,7 +3,10 @@
 #include "xrCore/xr_resource.h"
 
 class CAviPlayerCustom;
-class CTheoraSurface;
+namespace xray::render
+{
+class IRenderVideoSource; // render/RenderTypes.hpp, decoder owned by L3
+} // namespace xray::render
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -120,7 +123,7 @@ public: //	Public class members (must be encapsulated further)
     fastdelegate::FastDelegate2<CBackend&, u32> bind;
 
     CAviPlayerCustom* pAVI;
-    CTheoraSurface* pTheora;
+    xray::render::IRenderVideoSource* pTheora;
     float m_material;
     shared_str m_bumpmap;
 

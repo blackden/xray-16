@@ -60,6 +60,8 @@ public:
     bool IsCreated() const noexcept override { return m_created; }
     DeviceState GetDeviceState() const override { return m_created ? DeviceState::Normal : DeviceState::Lost; }
     bool ValidateContextAfterWake() override { return m_created; }
+    void OnAppActivate() override {}
+    void OnAppDeactivate() override {}
 
     bool BeginFrame() override
     {
@@ -186,6 +188,8 @@ public:
     void SetupEnv(pcstr) override {}
     void ClearEnv() override { m_modes.clear(); }
     IRenderBackend* GetRenderBackend() noexcept override { return &m_backend; }
+    void BindEngineHost(IRenderEngineHost*) noexcept override {} // headless: needs no engine state
+    RendererModuleServices GetServices() noexcept override { return {}; }
 
 private:
     xr_vector<std::pair<pcstr, int>> m_modes;

@@ -4,8 +4,7 @@
 
 #include "stdafx.h"
 #include "WallmarksEngine.h"
-#include "xrEngine/xr_object.h"
-#include "xrEngine/GameFont.h"
+#include "Include/xrRender/IGameFont.hpp"
 #include "SkeletonCustom.h"
 
 namespace xray::render::RENDER_NAMESPACE
@@ -29,9 +28,6 @@ struct wm_slot
 };
 } // namespace WallmarksEngine
 
-const float W_DIST_FADE = 15.f;
-const float W_DIST_FADE_SQR = W_DIST_FADE * W_DIST_FADE;
-const float I_DIST_FADE_SQR = 1.f / W_DIST_FADE_SQR;
 const int MAX_TRIS = 1024 * 16; // Prevent crash when explode on burer
 
 IC bool operator==(const CWallmarksEngine::wm_slot* slot, const ref_shader& shader)
@@ -216,12 +212,12 @@ void CWallmarksEngine::AddWallmark_internal(CDB::TRI* pTri, const Fvector* pVert
         bb_query.set(contact_point, contact_point);
         bb_query.grow(sz * 2.5f);
         bb_query.get_CD(bbc, bbd);
-        xrc.box_query(CDB::OPT_FULL_TEST, g_pGameLevel->ObjectSpace.GetStaticModel(), bbc, bbd);
+        xrc.box_query(CDB::OPT_FULL_TEST, RHost().ObjectSpace().GetStaticModel(), bbc, bbd);
         const auto triCount = xrc.r_count();
         if (0 == triCount)
             return;
 
-        CDB::TRI* tris = g_pGameLevel->ObjectSpace.GetStaticTris();
+        CDB::TRI* tris = RHost().ObjectSpace().GetStaticTris();
         sml_collector.clear();
         sml_collector.add_face_packed_D(pVerts[pTri->verts[0]], pVerts[pTri->verts[1]], pVerts[pTri->verts[2]], 0);
         for (size_t t = 0; t < triCount; t++)
@@ -301,7 +297,7 @@ void CWallmarksEngine::AddStaticWallmark(CDB::TRI* pTri, const Fvector* pVerts, 
                                          const ref_shader& hShader, float sz)
 {
     // optimization cheat: don't allow wallmarks more than 100 m from viewer/actor
-    if (contact_point.distance_to_sqr(Device.vCameraPosition) > _sqr(100.f))
+    if (contact_point.distance_to_sqr(RDevice().vCameraPosition) > _sqr(100.f))
         return;
 
     // Physics may add wallmarks in parallel with rendering
@@ -315,7 +311,7 @@ void CWallmarksEngine::AddSkeletonWallmark(const Fmatrix* xf, CKinematics* obj, 
 {
     // optimization cheat: don't allow wallmarks more than 50 m from viewer/actor
     // XXX: Make console command for this
-    if (xf->c.distance_to_sqr(Device.vCameraPosition) > _sqr(50.f))
+    if (xf->c.distance_to_sqr(RDevice().vCameraPosition) > _sqr(50.f))
         return;
 
     VERIFY(obj && xf && (size > EPS_L));
@@ -334,7 +330,7 @@ void CWallmarksEngine::AddSkeletonWallmark(intrusive_ptr<CSkeletonWallmark> wm)
     // no similar - register _new_
     slot->skeleton_items.push_back(wm);
 #ifdef DEBUG
-    wm->used_in_render = Device.dwFrame;
+    wm->used_in_render = RDevice().dwFrame;
 #endif
     lock.Leave();
 }
@@ -372,15 +368,15 @@ void CWallmarksEngine::Render()
 
     //	if (marks.empty())			return;
     // Projection and xform
-    Fmatrix proj = Device.mProject;
+    Fmatrix proj = RDevice().mProject;
     proj._43 -= ps_r__WallmarkSHIFT;
     cmd_list.set_xform_world(Fidentity);
     cmd_list.set_xform_project(proj);
 
     Fvector mViewPos;
-    mViewPos.mad(Device.vCameraPosition, Device.vCameraDirection, ps_r__WallmarkSHIFT_V);
+    mViewPos.mad(RDevice().vCameraPosition, RDevice().vCameraDirection, ps_r__WallmarkSHIFT_V);
     Fmatrix view;
-    view.build_camera_dir(mViewPos, Device.vCameraDirection, Device.vCameraTop);
+    view.build_camera_dir(mViewPos, RDevice().vCameraDirection, RDevice().vCameraTop);
     cmd_list.set_xform_view(view);
 
     RImplementation.BasicStats.Wallmarks.Begin();
@@ -406,7 +402,7 @@ void CWallmarksEngine::Render()
             if (RImplementation.ViewBase.testSphere_dirty(W->bounds.P, W->bounds.R))
             {
                 RImplementation.BasicStats.StaticWMCount++;
-                float dst = Device.vCameraPosition.distance_to_sqr(W->bounds.P);
+                float dst = RDevice().vCameraPosition.distance_to_sqr(W->bounds.P);
                 float ssa = W->bounds.R * W->bounds.R / dst;
                 if (ssa >= ssaCLIP)
                 {
@@ -419,11 +415,11 @@ void CWallmarksEngine::Render()
                     }
                     static_wm_render(W, w_verts);
                 }
-                W->ttl -= 0.1f * Device.fTimeDelta; // visible wallmarks fade much slower
+                W->ttl -= 0.1f * RDevice().fTimeDelta; // visible wallmarks fade much slower
             }
             else
             {
-                W->ttl -= Device.fTimeDelta;
+                W->ttl -= RDevice().fTimeDelta;
             }
             if (W->ttl <= EPS)
             {
@@ -448,15 +444,15 @@ void CWallmarksEngine::Render()
             }
 
 #ifdef DEBUG
-            if (W->used_in_render != Device.dwFrame)
+            if (W->used_in_render != RDevice().dwFrame)
             {
                 Log("W->used_in_render", W->used_in_render);
-                Log("Device.dwFrame", Device.dwFrame);
-                VERIFY(W->used_in_render == Device.dwFrame);
+                Log("RDevice().dwFrame", RDevice().dwFrame);
+                VERIFY(W->used_in_render == RDevice().dwFrame);
             }
 #endif
 
-            float dst = Device.vCameraPosition.distance_to_sqr(W->m_Bounds.P);
+            float dst = RDevice().vCameraPosition.distance_to_sqr(W->m_Bounds.P);
             float ssa = W->m_Bounds.R * W->m_Bounds.R / dst;
             if (ssa >= ssaCLIP)
             {
@@ -495,7 +491,7 @@ void CWallmarksEngine::Render()
     dsgraph.render_wmarks();
     RImplementation.BasicStats.Wallmarks.End();
 
-    cmd_list.set_xform_view(Device.mView);
-    cmd_list.set_xform_project(Device.mProject);
+    cmd_list.set_xform_view(RDevice().mView);
+    cmd_list.set_xform_project(RDevice().mProject);
 }
 } // namespace xray::render::RENDER_NAMESPACE

@@ -1,7 +1,5 @@
 #include "stdafx.h"
 #include "shared/DetailManager.h"
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/Environment.h"
 #include "shared/BufferUtils.h"
 
 namespace xray::render::RENDER_NAMESPACE
@@ -35,10 +33,10 @@ void CDetailManager::hw_Render(CBackend& cmd_list, const Fsphere* bounds)
     // Render-prepare
     //	Update timer
     //	Can't use Device.fTimeDelta since it is smoothed! Don't know why, but smoothed value looks more choppy!
-    float fDelta = Device.fTimeGlobal - m_global_time_old;
+    float fDelta = RDevice().fTimeGlobal - m_global_time_old;
     if (fDelta < 0 || fDelta > 1)
         fDelta = 0.03f;
-    m_global_time_old = Device.fTimeGlobal;
+    m_global_time_old = RDevice().fTimeGlobal;
 
     m_time_rot_1 += PI_MUL_2 * fDelta / swing_current.rot1;
     m_time_rot_2 += PI_MUL_2 * fDelta / swing_current.rot2;
@@ -101,7 +99,7 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list, const Fvector4& consts, 
 
     vis_list& list = m_visibles[var_id];
 
-    const auto& desc = g_pGamePersistent->Environment().CurrentEnv;
+    const auto& desc = REnv().CurrentDesc();
     Fvector c_sun, c_ambient, c_hemi;
     c_sun.set(desc.sun_color.x, desc.sun_color.y, desc.sun_color.z);
     c_sun.mul(.5f);
@@ -129,7 +127,7 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list, const Fvector4& consts, 
                 cmd_list.set_c(strConsts, consts);
                 cmd_list.set_c(strWave, wave);
                 cmd_list.set_c(strDir2D, wind);
-                cmd_list.set_c(strXForm, Device.mFullTransform);
+                cmd_list.set_c(strXForm, RDevice().mFullTransform);
 
                 ref_constant constArray = cmd_list.get_c(strArray);
                 VERIFY(constArray);

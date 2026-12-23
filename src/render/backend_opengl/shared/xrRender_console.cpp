@@ -5,8 +5,7 @@
 #include "xrCore/xr_token.h"
 #include "xrCore/Animation/SkeletonMotions.hpp"
 
-#include "xrEngine/XR_IOConsole.h"
-#include "xrEngine/xr_ioc_cmd.h"
+#include "render/RenderConsole.hpp"
 
 #if RENDER != R_R1
 #include "r__pixel_calculator.h"
@@ -321,10 +320,10 @@ public:
         }
     }
 };
-class CCC_Screenshot : public IConsole_Command
+class CCC_Screenshot : public RenderConsoleCommand
 {
 public:
-    CCC_Screenshot(LPCSTR N) : IConsole_Command(N) {};
+    CCC_Screenshot(LPCSTR N) : RenderConsoleCommand(N) {};
     virtual void Execute(LPCSTR args)
     {
         string_path name;
@@ -335,10 +334,10 @@ public:
     }
 };
 
-class CCC_ModelPoolStat : public IConsole_Command
+class CCC_ModelPoolStat : public RenderConsoleCommand
 {
 public:
-    CCC_ModelPoolStat(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
+    CCC_ModelPoolStat(LPCSTR N) : RenderConsoleCommand(N) { bEmptyArgsHandled = TRUE; };
     virtual void Execute(LPCSTR /*args*/) { RImplementation.Models->dump(); }
 };
 
@@ -430,24 +429,24 @@ public:
         }
         FS.update_path(_cfg, "$game_config$", _cfg);
         strconcat(sizeof(cmd), cmd, "cfg_load", " ", _cfg);
-        Console->Execute(cmd);
+        RHost().ExecuteConsole(cmd);
     }
 };
 
-class CCC_memory_stats : public IConsole_Command
+class CCC_memory_stats : public RenderConsoleCommand
 {
 public:
-    CCC_memory_stats(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
+    CCC_memory_stats(LPCSTR N) : RenderConsoleCommand(N) { bEmptyArgsHandled = true; };
     virtual void Execute(LPCSTR /*args*/)
     {
         // TODO: OGL: Implement memory usage statistics.
     }
 };
 
-class CCC_DumpResources final : public IConsole_Command
+class CCC_DumpResources final : public RenderConsoleCommand
 {
 public:
-    CCC_DumpResources(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+    CCC_DumpResources(pcstr name) : RenderConsoleCommand(name) { bEmptyArgsHandled = true; }
 
     void Execute(pcstr /*args*/) override
     {
@@ -456,27 +455,27 @@ public:
     }
 };
 
-class CCC_MotionsStat final : public IConsole_Command
+class CCC_MotionsStat final : public RenderConsoleCommand
 {
 public:
-    CCC_MotionsStat(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+    CCC_MotionsStat(pcstr name) : RenderConsoleCommand(name) { bEmptyArgsHandled = true; }
 
     void Execute(pcstr /*args*/) override { g_pMotionsContainer->dump(); }
 };
 
-class CCC_TexturesStat final : public IConsole_Command
+class CCC_TexturesStat final : public RenderConsoleCommand
 {
 public:
-    CCC_TexturesStat(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+    CCC_TexturesStat(pcstr name) : RenderConsoleCommand(name) { bEmptyArgsHandled = true; }
 
     void Execute(pcstr /*args*/) override { RImplementation.Resources->_DumpMemoryUsage(); }
 };
 
 #if RENDER != R_R1
-class CCC_BuildSSA : public IConsole_Command
+class CCC_BuildSSA : public RenderConsoleCommand
 {
 public:
-    CCC_BuildSSA(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
+    CCC_BuildSSA(LPCSTR N) : RenderConsoleCommand(N) { bEmptyArgsHandled = TRUE; };
     virtual void Execute(LPCSTR /*args*/)
     {
         r_pixel_calculator c;
@@ -499,18 +498,17 @@ public:
             _snprintf(pBuf, sizeof(pBuf) / sizeof(pBuf[0]), "float value greater or equal to r2_dof_focus+0.1");
             Msg("~ Invalid syntax in call to '%s'", cName);
             Msg("~ Valid arguments: %s", pBuf);
-            Console->Execute("r2_dof_focus");
+            RHost().ExecuteConsole("r2_dof_focus");
         }
         else
         {
             CCC_Float::Execute(args);
-            if (g_pGamePersistent)
-                g_pGamePersistent->SetBaseDof(ps_r2_dof);
+            RHost().SetBaseDof(ps_r2_dof);
         }
     }
 
     //  CCC_Dof should save all data as well as load from config
-    virtual void Save(IWriter* /*F*/) { ; }
+    bool Savable() const override { return false; }
 };
 
 class CCC_DofNear : public CCC_Float
@@ -527,18 +525,17 @@ public:
             _snprintf(pBuf, sizeof(pBuf) / sizeof(pBuf[0]), "float value less or equal to r2_dof_focus-0.1");
             Msg("~ Invalid syntax in call to '%s'", cName);
             Msg("~ Valid arguments: %s", pBuf);
-            Console->Execute("r2_dof_focus");
+            RHost().ExecuteConsole("r2_dof_focus");
         }
         else
         {
             CCC_Float::Execute(args);
-            if (g_pGamePersistent)
-                g_pGamePersistent->SetBaseDof(ps_r2_dof);
+            RHost().SetBaseDof(ps_r2_dof);
         }
     }
 
     // CCC_Dof should save all data as well as load from config
-    virtual void Save(IWriter* /*F*/) { ; }
+    bool Savable() const override { return false; }
 };
 
 class CCC_DofFocus : public CCC_Float
@@ -555,7 +552,7 @@ public:
             _snprintf(pBuf, sizeof(pBuf) / sizeof(pBuf[0]), "float value less or equal to r2_dof_far-0.1");
             Msg("~ Invalid syntax in call to '%s'", cName);
             Msg("~ Valid arguments: %s", pBuf);
-            Console->Execute("r2_dof_far");
+            RHost().ExecuteConsole("r2_dof_far");
         }
         else if (v < ps_r2_dof.x + 0.1f)
         {
@@ -563,18 +560,17 @@ public:
             _snprintf(pBuf, sizeof(pBuf) / sizeof(pBuf[0]), "float value greater or equal to r2_dof_far-0.1");
             Msg("~ Invalid syntax in call to '%s'", cName);
             Msg("~ Valid arguments: %s", pBuf);
-            Console->Execute("r2_dof_near");
+            RHost().ExecuteConsole("r2_dof_near");
         }
         else
         {
             CCC_Float::Execute(args);
-            if (g_pGamePersistent)
-                g_pGamePersistent->SetBaseDof(ps_r2_dof);
+            RHost().SetBaseDof(ps_r2_dof);
         }
     }
 
     //  CCC_Dof should save all data as well as load from config
-    virtual void Save(IWriter* /*F*/) { ; }
+    bool Savable() const override { return false; }
 };
 
 class CCC_Dof : public CCC_Vector3
@@ -595,8 +591,7 @@ public:
         else
         {
             CCC_Vector3::Execute(args);
-            if (g_pGamePersistent)
-                g_pGamePersistent->SetBaseDof(ps_r2_dof);
+            RHost().SetBaseDof(ps_r2_dof);
         }
     }
     virtual void GetStatus(TStatus& S) { xr_sprintf(S, "%f,%f,%f", value->x, value->y, value->z); }
@@ -609,14 +604,36 @@ public:
 //  Allow real-time fog config reload
 #if (RENDER == R_R3) || (RENDER == R_R4)
 #ifndef MASTER_GOLD
-class CCC_Fog_Reload : public IConsole_Command
+class CCC_Fog_Reload : public RenderConsoleCommand
 {
 public:
-    CCC_Fog_Reload(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
+    CCC_Fog_Reload(LPCSTR N) : RenderConsoleCommand(N) { bEmptyArgsHandled = TRUE; };
     virtual void Execute(LPCSTR /*args*/) { FluidManager.UpdateProfiles(); }
 };
 #endif // MASTER_GOLD
 #endif // (RENDER == R_R3) || (RENDER == R_R4)
+
+// Console registration through the L3 engine host (was CMDn of xrEngine/xr_ioc_cmd.h).
+#define CMD1(cls, p1)                                                                                                  \
+    {                                                                                                                  \
+        static cls x##cls(p1);                                                                                         \
+        RHost().AddConsoleCommand(&x##cls);                                                                            \
+    }
+#define CMD2(cls, p1, p2)                                                                                              \
+    {                                                                                                                  \
+        static cls x##cls(p1, p2);                                                                                     \
+        RHost().AddConsoleCommand(&x##cls);                                                                            \
+    }
+#define CMD3(cls, p1, p2, p3)                                                                                          \
+    {                                                                                                                  \
+        static cls x##cls(p1, p2, p3);                                                                                 \
+        RHost().AddConsoleCommand(&x##cls);                                                                            \
+    }
+#define CMD4(cls, p1, p2, p3, p4)                                                                                      \
+    {                                                                                                                  \
+        static cls x##cls(p1, p2, p3, p4);                                                                             \
+        RHost().AddConsoleCommand(&x##cls);                                                                            \
+    }
 
 //-----------------------------------------------------------------------
 void xrRender_initconsole()

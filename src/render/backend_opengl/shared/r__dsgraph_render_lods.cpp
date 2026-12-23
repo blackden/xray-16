@@ -6,8 +6,6 @@
 #include "IGame_Persistent.h"
 #include "Environment.h"
 #else
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/Environment.h"
 #endif
 
 namespace xray::render::RENDER_NAMESPACE
@@ -85,7 +83,7 @@ void R_dsgraph_structure::render_lods(bool _setup_zb, bool _clear)
             // calculate direction and shift
             FLOD* lodV = (FLOD*)P.pVisual;
             Fvector Ldir, shift;
-            Ldir.sub(lodV->vis.sphere.P, Device.vCameraPosition).normalize();
+            Ldir.sub(lodV->vis.sphere.P, RDevice().vCameraPosition).normalize();
             shift.mul(Ldir, -.5f * lodV->vis.sphere.R);
 
             // gen geometry

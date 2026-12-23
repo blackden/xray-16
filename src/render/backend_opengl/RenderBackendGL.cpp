@@ -10,6 +10,7 @@
 // the device. Resource entry points create plain GL objects on the current context.
 #include "stdafx.h"
 
+#include "render/ContextValidation.hpp"
 #include "render/IRenderBackend.hpp"
 #include "shared/dxImGuiRender.h"
 
@@ -104,8 +105,23 @@ public:
 
     bool IsCreated() const noexcept override { return RImplementation.IsRendererCreated(); }
     DeviceState GetDeviceState() const override { return RImplementation.GetDeviceState(); }
-    // Full context re-validation after sleep/wake lands with #36 (#168).
-    bool ValidateContextAfterWake() override { return GetDeviceState() == DeviceState::Normal; }
+    bool ValidateContextAfterWake() override
+    {
+        if (!IsCreated())
+            return false; // no device: it has to be created, as on the null backend
+        const ContextWakeProbe probe = HW.ProbeContextAfterWake();
+        const bool usable = IsContextUsableAfterWake(probe) && GetDeviceState() == DeviceState::Normal;
+        if (!usable)
+        {
+            Msg("! OpenGL: context after wake: present=%d current=%d reset=%d framebuffer=%d objects=%d",
+                probe.context_present, probe.context_current, probe.reset_reported, probe.framebuffer_ok,
+                probe.objects_alive);
+        }
+        return usable;
+    }
+
+    void OnAppActivate() override { HW.OnAppActivate(); }
+    void OnAppDeactivate() override { HW.OnAppDeactivate(); }
 
     bool BeginFrame() override
     {
@@ -119,13 +135,16 @@ public:
 
     void SetColorGrading(float gamma, float brightness, float contrast, const Fcolor& balance) override
     {
-        m_grading = ColorGrading{gamma, brightness, contrast, balance};
-        RImplementation.setGamma(gamma);
-        RImplementation.setBrightness(brightness);
-        RImplementation.setContrast(contrast);
-        RImplementation.updateGamma();
+        // Post-process pass in combine_2 (#214), not the OS gamma ramp.
+        CGammaControl& control = RImplementation.GetGammaControl();
+        control.Gamma(gamma);
+        control.Brightness(brightness);
+        control.Contrast(contrast);
+        control.Balance(balance);
+        control.Update();
     }
-    ColorGrading GetColorGrading() const override { return m_grading; }
+    // One source of truth with the legacy IRender::setGamma()/updateGamma() console path.
+    ColorGrading GetColorGrading() const override { return RImplementation.GetGammaControl().Settings(); }
 
     RenderHandle CreateBuffer(RenderBufferKind kind, uint32_t size_bytes, const void* initial_data) override
     {
@@ -228,7 +247,6 @@ private:
     }
 
     SDL_Window* m_window{};
-    ColorGrading m_grading{};
     std::unordered_map<RenderHandle, BufferRecord> m_buffers;
     std::unordered_map<RenderHandle, GLImage> m_images;
 };

@@ -33,7 +33,7 @@ public:
 
     void resetoccq();
 
-    IC bool sleep() { return Device.dwFrame > frame_sleep; }
+    IC bool sleep() { return RDevice().dwFrame > frame_sleep; }
     virtual void rfeedback_static(dxRender_Visual* V) override;
 };
 } // namespace xray::render::RENDER_NAMESPACE

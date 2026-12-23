@@ -1,6 +1,4 @@
 #include "stdafx.h"
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/Environment.h"
 #include "FVF.h"
 
 namespace xray::render::RENDER_NAMESPACE
@@ -17,9 +15,8 @@ void CPortalTraverser::traverse(IRender_Sector* start, CFrustum& F, Fvector& vBa
 {
     ZoneScoped;
 
-    Fmatrix m_viewport_01 = {1.f / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, -1.f / 2.f,        0.0f,
-                             0.0f,      0.0f, 0.0f, 1.0f, 0.0f, 1.f / 2.f + 0 + 0, 1.f / 2.f + 0 + 0,
-                             0.0f,      1.0f};
+    Fmatrix m_viewport_01 = {{{1.f / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, -1.f / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f,
+                               1.f / 2.f + 0 + 0, 1.f / 2.f + 0 + 0, 0.0f, 1.0f}}};
 
     if (options & VQ_FADE)
     {
@@ -88,7 +85,7 @@ void CPortalTraverser::fade_render()
     u32 _offset = 0;
     FVF::L* _v = (FVF::L*)RImplementation.Vertex.Lock(_pcount * 3, RImplementation.m_PortalFadeGeom.stride(), _offset);
     float ssaRange = r_ssaLOD_A - r_ssaLOD_B;
-    Fvector _ambient_f = g_pGamePersistent->Environment().CurrentEnv.ambient;
+    Fvector _ambient_f = REnv().CurrentDesc().ambient;
     u32 _ambient = color_rgba_f(_ambient_f.x, _ambient_f.y, _ambient_f.z, 0);
     for (u32 _it = 0; _it < f_portals.size(); _it++)
     {

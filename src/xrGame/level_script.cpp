@@ -779,8 +779,8 @@ void CLevel::script_register(lua_State* luaState)
     using namespace luabind::policy;
 
     class_<CEnvDescriptor>("CEnvDescriptor")
-        .def_readonly("fog_density", &CEnvDescriptor::fog_density)
-        .def_readonly("far_plane", &CEnvDescriptor::far_plane),
+        .def_readonly("fog_density", static_cast<float CEnvDescriptor::*>(&CEnvDescriptor::fog_density))
+        .def_readonly("far_plane", static_cast<float CEnvDescriptor::*>(&CEnvDescriptor::far_plane)),
 
         class_<CEnvironment>("CEnvironment").def("current", current_environment);
 

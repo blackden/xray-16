@@ -1,8 +1,6 @@
 #include "stdafx.h"
 #include "Common/_d3d_extensions.h"
 #include "Common/LevelStructure.hpp"
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/Environment.h"
 #include "render/frontend/R_light.h"
 #include "Light_DB.h"
 
@@ -147,9 +145,9 @@ light* CLight_DB::Create()
 
 void CLight_DB::add_light(light* L)
 {
-    if (Device.dwFrame == L->frame_render)
+    if (RDevice().dwFrame == L->frame_render)
         return;
-    L->frame_render = Device.dwFrame;
+    L->frame_render = RDevice().dwFrame;
 #if RENDER == R_R1
     if (L->flags.bStatic)
     {
@@ -173,7 +171,7 @@ void CLight_DB::Update()
     if (sun)
     {
         light* _sun = (light*)sun._get();
-        const auto& E = g_pGamePersistent->Environment().CurrentEnv;
+        const auto& E = REnv().CurrentDesc();
         VERIFY(_valid(E.sun_dir));
 #ifdef DEBUG
         if (E.sun_dir.y >= 0)
@@ -214,7 +212,7 @@ void CLight_DB::Update()
             }
             dir.normalize();
         }
-        pos.mad(Device.vCameraPosition, dir, -500.f);
+        pos.mad(RDevice().vCameraPosition, dir, -500.f);
 
         sun->set_rotation(dir, _sun->right);
         sun->set_position(pos);

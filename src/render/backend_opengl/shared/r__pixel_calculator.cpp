@@ -17,12 +17,12 @@ void r_pixel_calculator::begin()
     RCache.set_ZB(zb->pRT);
 #endif
 
-    R_ASSERT(Device.RenderBegin());
+    R_ASSERT(RHost().RenderBegin());
 }
 
 void r_pixel_calculator::end()
 {
-    Device.RenderEnd();
+    RHost().RenderEnd();
 
     RCache.set_RT(RImplementation.Target->get_base_rt());
     RCache.set_ZB(RImplementation.Target->get_base_zb());

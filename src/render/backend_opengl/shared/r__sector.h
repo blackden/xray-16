@@ -19,7 +19,7 @@ struct _scissor : public Fbox2
 class CPortal : public IRender_Portal
 #ifdef DEBUG
     ,
-                public pureRender
+                public IRenderPhaseCallback
 #endif
 {
 public:
@@ -66,7 +66,7 @@ public:
     virtual ~CPortal();
 
 #ifdef DEBUG
-    virtual void OnRender();
+    void OnRenderPhase() override;
 #endif
 };
 

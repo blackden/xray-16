@@ -84,7 +84,7 @@ void FLOD::Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo)
 {
     /*
     Fvector				Ldir;
-    Ldir.sub			(vis.sphere.P,Device.vCameraPosition);
+    Ldir.sub			(vis.sphere.P,RDevice().vCameraPosition);
     Ldir.normalize		();
 
     int					best_id		= 0;

@@ -2,9 +2,8 @@
 
 #include "xrCore/PostProcess/PPInfo.hpp"
 
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/GameFont.h"
-#include "xrEngine/PerformanceAlert.hpp"
+#include "Include/xrRender/IGameFont.hpp"
+#include "Include/xrRender/IPerformanceAlert.hpp"
 
 #include "shared/FBasicVisual.h"
 #include "shared/SkeletonCustom.h"
@@ -70,13 +69,13 @@ static class cl_pos_decompress_params : public R_constant_setup
     void setup(CBackend& cmd_list, R_constant* C) override
     {
 #if defined(USE_OGL)
-        const float VertTan = tanf(deg2rad(Device.fFOV / 2.0f));
-        const float HorzTan = VertTan / Device.fASPECT;
+        const float VertTan = tanf(deg2rad(RDevice().fFOV / 2.0f));
+        const float HorzTan = VertTan / RDevice().fASPECT;
 #else
 #error No graphics API selected or enabled!
 #endif
-        cmd_list.set_c(C, HorzTan, VertTan, (2.0f * HorzTan) / (float)Device.dwWidth,
-                       (2.0f * VertTan) / (float)Device.dwHeight);
+        cmd_list.set_c(C, HorzTan, VertTan, (2.0f * HorzTan) / (float)RDevice().dwWidth,
+                       (2.0f * VertTan) / (float)RDevice().dwHeight);
     }
 } binder_pos_decompress_params;
 
@@ -84,8 +83,8 @@ static class cl_pos_decompress_params2 : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        cmd_list.set_c(C, (float)Device.dwWidth, (float)Device.dwHeight, 1.0f / (float)Device.dwWidth,
-                       1.0f / (float)Device.dwHeight);
+        cmd_list.set_c(C, (float)RDevice().dwWidth, (float)RDevice().dwHeight, 1.0f / (float)RDevice().dwWidth,
+                       1.0f / (float)RDevice().dwHeight);
     }
 } binder_pos_decompress_params2;
 
@@ -93,7 +92,7 @@ static class cl_water_intensity : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& env = g_pGamePersistent->Environment().CurrentEnv;
+        const auto& env = REnv().CurrentDesc();
         const float fValue = env.m_fWaterIntensity;
         cmd_list.set_c(C, fValue, fValue, fValue, 0.f);
     }
@@ -103,7 +102,7 @@ static class cl_sun_shafts_intensity : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const auto& env = g_pGamePersistent->Environment().CurrentEnv;
+        const auto& env = REnv().CurrentDesc();
         const float fValue = env.m_fSunShaftsIntensity;
         cmd_list.set_c(C, fValue, fValue, fValue, 0.f);
     }
@@ -554,9 +553,9 @@ void CRender::OnCameraUpdated()
     ZoneScoped;
 
     // Frustum
-    ViewBase.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
+    ViewBase.CreateFromMatrix(RDevice().mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
 
-    if (g_pGamePersistent->MainMenuActiveOrLevelNotExist())
+    if (RHost().MainMenuActiveOrLevelNotExist())
         return;
 
     ProcessHOMTask = &HOM.DispatchMTRender();
@@ -570,7 +569,7 @@ void CRender::OnFrame()
 
     Models->DeleteQueue();
 
-    if (g_pGamePersistent->MainMenuActiveOrLevelNotExist())
+    if (RHost().MainMenuActiveOrLevelNotExist())
         return;
 }
 

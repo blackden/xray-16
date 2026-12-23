@@ -24,24 +24,23 @@ void occRasterizer::on_dbg_render()
     {
         for (int j = 0; j < occ_dim_0; ++j)
         {
-            if (bDebug)
+            if (RHost().IsDebugMode())
             {
                 Fvector quad, left_top, right_bottom, box_center, box_r;
                 quad.set((float)j - occ_dim_0 / 2.f, -((float)i - occ_dim_0 / 2.f), (float)bufDepth_0[i][j] / occQ_s32);
-                Device.mProject;
 
-                float z = -Device.mProject._43 / (float)(Device.mProject._33 - quad.z);
-                left_top.set(quad.x * z / Device.mProject._11 / (occ_dim_0 / 2.f),
-                             quad.y * z / Device.mProject._22 / (occ_dim_0 / 2.f), z);
-                right_bottom.set((quad.x + 1) * z / Device.mProject._11 / (occ_dim_0 / 2.f),
-                                 (quad.y + 1) * z / Device.mProject._22 / (occ_dim_0 / 2.f), z);
+                float z = -RDevice().mProject._43 / (float)(RDevice().mProject._33 - quad.z);
+                left_top.set(quad.x * z / RDevice().mProject._11 / (occ_dim_0 / 2.f),
+                             quad.y * z / RDevice().mProject._22 / (occ_dim_0 / 2.f), z);
+                right_bottom.set((quad.x + 1) * z / RDevice().mProject._11 / (occ_dim_0 / 2.f),
+                                 (quad.y + 1) * z / RDevice().mProject._22 / (occ_dim_0 / 2.f), z);
 
                 box_center.set((right_bottom.x + left_top.x) / 2, (right_bottom.y + left_top.y) / 2, z);
                 box_r = right_bottom;
                 box_r.sub(box_center);
 
-                Device.mInvView.transform(box_center);
-                Device.mInvView.transform_dir(box_r);
+                RDevice().mInvView.transform(box_center);
+                RDevice().mInvView.transform_dir(box_r);
 
                 pixel_box& tmp = dbg_pixel_boxes[i * occ_dim_0 + j];
                 tmp.center = box_center;
@@ -59,12 +58,12 @@ void occRasterizer::on_dbg_render()
             Transform.translate(tmp.center);
 
             // draw wire
-            Device.SetNearer(TRUE);
+            RHost().SetNearer(TRUE);
 
             RCache.set_Shader(RImplementation.m_SelectionShader);
             RCache.dbg_DrawOBB(Transform, tmp.radius,
                                color_xrgb(u32(255 * pow(tmp.z, 20.f)), u32(255 * (1 - pow(tmp.z, 20.f))), 0));
-            Device.SetNearer(FALSE);
+            RHost().SetNearer(FALSE);
         }
     }
 #endif

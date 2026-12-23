@@ -135,6 +135,7 @@ target_sources(xrRender_GL PRIVATE
     shared/ParticleEffect.h
     shared/ParticleGroup.cpp
     shared/ParticleGroup.h
+    shared/Properties.h
     shared/PSLibrary.cpp
     shared/PSLibrary.h
     shared/QueryHelper.h
@@ -163,7 +164,6 @@ target_sources(xrRender_GL PRIVATE
     shared/ResourceManager_Loader.cpp
     shared/ResourceManager_Reset.cpp
     shared/ResourceManager_Resources.cpp
-    #shared/ResourceManager_Scripting.cpp
     shared/r__occlusion.cpp
     shared/r__occlusion.h
     shared/r__pixel_calculator.cpp
@@ -185,7 +185,6 @@ target_sources(xrRender_GL PRIVATE
     shared/SH_Matrix.cpp
     shared/SH_Matrix.h
     shared/SH_RT.h
-    #shared/SH_Texture.cpp
     shared/SH_Texture.h
     shared/SkeletonAnimated.cpp
     shared/SkeletonAnimated.h
@@ -210,7 +209,6 @@ target_sources(xrRender_GL PRIVATE
     shared/VertexCache.h
     shared/WallmarksEngine.cpp
     shared/WallmarksEngine.h
-    shared/xr_effgamma.cpp
     shared/xr_effgamma.h
     shared/xrRender_console.cpp
     shared/xrRender_console.h
@@ -344,6 +342,8 @@ target_sources(xrRender_GL PRIVATE
     gl/glr_constants.cpp
     gl/glr_constants_cache.h
     gl/glr_screenshot.cpp
+    gl/xrImage_Resampler.cpp
+    gl/xrImage_Resampler.h
     gl/glResourceManager_Resources.cpp
     gl/glResourceManager_Scripting.cpp
     gl/glSH_RT.cpp
@@ -385,10 +385,10 @@ target_sources(xrRender_GL PRIVATE
     ../../../sdk/include/KHR/khrplatform.h
 )
 
-# L2 `render` / backend_opengl (M3.3 #35). Transitional: still reads the legacy engine
-# (Device/GEnv via xrEngine, xrAPI) and keeps the root src/ include and the legacy warning
-# set until M3.4 #36 isolates it. Shared scene code that is already engine-free lives in
-# xrRenderFrontend; the null backend lives in xrRenderNull.
+# L2 `render` / backend_opengl (M3.3 #35, isolated in M3.4 #36): OpenGL 4.1 Core backend.
+# L0 + render contracts only: the L3 engine is reached through IRenderEngineHost
+# (render/RenderEngineHost.hpp), bound by L3 via RendererModule::BindEngineHost(); shader scripts
+# run on an L3-owned Lua state (IShaderScriptRegistrar), bound here with luabind directly.
 target_include_directories(xrRender_GL
     PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -396,10 +396,14 @@ target_include_directories(xrRender_GL
     "${CMAKE_CURRENT_SOURCE_DIR}/deferred"
     "${CMAKE_CURRENT_SOURCE_DIR}/gl"
     "${CMAKE_CURRENT_SOURCE_DIR}/../include/Include/xrRender"
-    "${XRAY_SOURCE_DIR}/src" # TODO(#36): drop once backend_opengl stops reading xrEngine
     "${XRAY_SOURCE_DIR}/sdk/include" # glad (gl.c is compiled here, PRIVATE to the backend)
     "${XRAY_SOURCE_DIR}/sdk/include/DirectXMesh" # FlexibleVertexFormat.h (D3DFVF_* decoding)
     "${XRAY_SOURCE_DIR}/Externals"
+)
+
+# Third-party headers: their own warnings must not trip -Werror below.
+target_include_directories(xrRender_GL
+    SYSTEM PRIVATE
     "${XRAY_SOURCE_DIR}/Externals/gli"
     "${XRAY_SOURCE_DIR}/Externals/gli/external"
 )
@@ -409,16 +413,20 @@ target_link_libraries(xrRender_GL
     xrRenderFrontend
 
     PRIVATE
-    xrAPI # TODO(#36)
     xrCDB
     xrCore
     xrVfs
-    xrEngine # TODO(#36)
     xrMaterialSystem
     xrParticles
-    xrScriptEngine
+    xrPlatform # L1: pure window rules (DisplayMath.hpp), DefaultBackend()
+    xrLuabind
     xrImGui
+    SDL3::SDL3
 )
+
+target_compile_features(xrRender_GL PUBLIC cxx_std_20)
+
+target_compile_options(xrRender_GL PRIVATE -Wall -Wextra -Werror)
 
 target_compile_definitions(xrRender_GL
     PRIVATE

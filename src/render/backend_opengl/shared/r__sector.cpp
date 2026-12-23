@@ -5,9 +5,7 @@
 #include "stdafx.h"
 #include "r__sector.h"
 #include "Common/LevelStructure.hpp"
-#include "xrEngine/xr_object.h"
 #include "FBasicVisual.h"
-#include "xrEngine/IGame_Persistent.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -17,21 +15,21 @@ namespace xray::render::RENDER_NAMESPACE
 CPortal::CPortal()
 {
 #ifdef DEBUG
-    Device.seqRender.Add(this, REG_PRIORITY_LOW - 1000);
+    RHost().AddRenderPhaseCallback(this, REG_PRIORITY_LOW - 1000);
 #endif
 }
 
 CPortal::~CPortal()
 {
 #ifdef DEBUG
-    Device.seqRender.Remove(this);
+    RHost().RemoveRenderPhaseCallback(this);
 #endif
 }
 
 #ifdef DEBUG
-void CPortal::OnRender()
+void CPortal::OnRenderPhase()
 {
-    if (psDeviceFlags.is(rsOcclusionDraw))
+    if (RDevice().device_flags.is(rsOcclusionDraw))
     {
         VERIFY(poly.size());
         // draw rect
@@ -70,10 +68,10 @@ void CPortal::OnRender()
             V[k].set(poly[k], portalColor);
         V.back().set(poly[0], portalColor);
 
-        if (bDebug)
+        if (RHost().IsDebugMode())
             RImplementation.rmNear(RCache);
         else
-            Device.SetNearer(TRUE);
+            RHost().SetNearer(TRUE);
 
         RCache.set_Shader(RImplementation.m_WireShader);
 #ifndef USE_DX9 // when we don't have FFP support
@@ -81,10 +79,10 @@ void CPortal::OnRender()
                      float(color_get_B(portalColor)) / 255.f, float(color_get_A(portalColor)) / 255.f);
 #endif
         RCache.dbg_Draw(D3DPT_LINESTRIP, &*V.begin(), V.size() - 1);
-        if (bDebug)
+        if (RHost().IsDebugMode())
             RImplementation.rmNormal(RCache);
         else
-            Device.SetNearer(FALSE);
+            RHost().SetNearer(FALSE);
     }
 }
 #endif

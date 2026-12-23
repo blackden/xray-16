@@ -145,7 +145,7 @@ void CPEDef::ExecuteCollision(PAPI::Particle* particles, u32 p_cnt, float dt, CP
 #else
                 collide::rq_result RQ;
                 collide::rq_target RT = m_Flags.is(dfCollisionDyn) ? collide::rqtBoth : collide::rqtStatic;
-                if (g_pGameLevel->ObjectSpace.RayPick(m.posB, dir, dist, RT, RQ, nullptr))
+                if (RHost().ObjectSpace().RayPick(m.posB, dir, dist, RT, RQ, nullptr))
                 {
                     pt.mad(m.posB, dir, RQ.range);
                     if (RQ.O)
@@ -154,8 +154,8 @@ void CPEDef::ExecuteCollision(PAPI::Particle* particles, u32 p_cnt, float dt, CP
                     }
                     else
                     {
-                        CDB::TRI* T = g_pGameLevel->ObjectSpace.GetStaticTris() + RQ.element;
-                        Fvector* verts = g_pGameLevel->ObjectSpace.GetStaticVerts();
+                        CDB::TRI* T = RHost().ObjectSpace().GetStaticTris() + RQ.element;
+                        Fvector* verts = RHost().ObjectSpace().GetStaticVerts();
                         n.mknormal(verts[T->verts[0]], verts[T->verts[1]], verts[T->verts[2]]);
                     }
 #endif

@@ -115,7 +115,7 @@ inline std::pair<char, GLuint> GLUseBinary(pcstr* buffer, size_t size, const GLe
     return {'p', program};
 }
 
-static GLuint GLLinkMonolithicProgram(pcstr name, GLuint ps, GLuint vs, GLuint gs)
+inline GLuint GLLinkMonolithicProgram(pcstr name, GLuint ps, GLuint vs, GLuint gs)
 {
     const GLuint program = glCreateProgram();
     R_ASSERT(program);
@@ -150,7 +150,7 @@ static GLuint GLLinkMonolithicProgram(pcstr name, GLuint ps, GLuint vs, GLuint g
     return program;
 }
 
-static GLuint GLGeneratePipeline(pcstr name, GLuint ps, GLuint vs, GLuint gs)
+inline GLuint GLGeneratePipeline(pcstr name, GLuint ps, GLuint vs, GLuint gs)
 {
     GLuint pp;
     CHK_GL(glGenProgramPipelines(1, &pp));

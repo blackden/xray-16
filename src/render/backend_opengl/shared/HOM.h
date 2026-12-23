@@ -3,8 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 #pragma once
 
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/Render.h"
+#include "Include/xrRender/IRender.h"
 
 class xrXRC;
 
@@ -21,7 +20,7 @@ void DumpXrcStatistics(IGameFont& font, xrXRC& xrc);
 
 class CHOM
 #ifdef DEBUG
-    : public pureRender
+    : public IRenderPhaseCallback
 #endif
 {
 private:
@@ -74,7 +73,7 @@ public:
 
     void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert);
 #ifdef DEBUG
-    virtual void OnRender();
+    void OnRenderPhase() override;
 #endif
 };
 } // namespace xray::render::RENDER_NAMESPACE

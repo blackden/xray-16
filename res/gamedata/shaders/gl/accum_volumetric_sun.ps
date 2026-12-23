@@ -9,7 +9,8 @@
 
 #define	JITTER_SUN_SHAFTS
 
-#ifdef	SUN_SHAFTS_QUALITY
+// SUN_SHAFTS_QUALITY is always defined by rgl_shaders.cpp, 0 when sun shafts are off.
+#if defined(SUN_SHAFTS_QUALITY) && (SUN_SHAFTS_QUALITY > 0)
 	#if SUN_SHAFTS_QUALITY==1
 		#define	FILTER_LOW
 		#define RAY_SAMPLES	20
@@ -53,7 +54,7 @@ float4 	_main (v2p_volume  I)
 	
 	gbuffer_data gbd = gbuffer_load_data( GLD_P(tc, pos2d, ISAMPLE) );
 
-#ifndef	SUN_SHAFTS_QUALITY
+#if !defined(SUN_SHAFTS_QUALITY) || (SUN_SHAFTS_QUALITY == 0)
 	return float4(0,0,0,0);
 #else	//	SUN_SHAFTS_QUALITY
 

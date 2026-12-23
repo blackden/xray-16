@@ -40,8 +40,7 @@ int RefreshRateOf(const SDL_DisplayMode& mode);
 // refs
 class Task;
 
-constexpr float VIEWPORT_NEAR = 0.2f;
-constexpr float HUD_VIEWPORT_NEAR = 0.05f;
+// VIEWPORT_NEAR, HUD_VIEWPORT_NEAR: Include/xrRender/DeviceFlags.h (via pure.h)
 
 class CRenderDevice : public IWindowHandler
 {
@@ -237,8 +236,7 @@ public:
     [[nodiscard]] xray::platform::IPlatform* GetPlatform() const { return m_platform; }
     [[nodiscard]] xray::platform::IWindow* GetWindow() const { return m_window.get(); }
 
-    // Hardware gamma ramp through the platform backend; false when unsupported.
-    bool SetGammaRamp(const u16* red, const u16* green, const u16* blue, int size) const;
+    // Color grading is a post-process pass in the render backend (#214), not a gamma ramp.
     [[nodiscard]] pcstr GetPlatformLastError() const;
 
     void InitializeImGui();

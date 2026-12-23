@@ -1,7 +1,6 @@
 #include "stdafx.h"
 
-#include "xrEngine/IRenderable.h"
-#include "xrEngine/CustomHUD.h"
+#include "Include/xrRender/IRenderable.h"
 
 #include "FBasicVisual.h"
 #include "SkeletonCustom.h"
@@ -141,7 +140,7 @@ public:
     explicit hud_transform_helper(CBackend& cmd_list_in) : cmd_list(cmd_list_in)
     {
         // Change projection
-        Pold = Device.mProject;
+        Pold = RDevice().mProject;
 
         // XXX: Xottab_DUTY: custom FOV. Implement it someday
         // It should be something like this:
@@ -152,7 +151,7 @@ public:
         //     customFOV = psHUD_FOV * Device.fFOV;
         //
         // Device.mProject.build_projection(deg2rad(customFOV), Device.fASPECT,
-        //    VIEWPORT_NEAR, g_pGamePersistent->Environment().CurrentEnv.far_plane);
+        //    VIEWPORT_NEAR, REnv().CurrentDesc().far_plane);
         //
         // Look at the function:
         // void __fastcall sorted_L1_HUD(mapSorted_Node* N)
@@ -160,8 +159,8 @@ public:
         // https://github.com/ShokerStlk/xray-16-SWM/commit/869de0b6e74ac05990f541e006894b6fe78bd2a5#diff-4199ef700b18ce4da0e2b45dee1924d0R83
 
         Fmatrix prj_new;
-        prj_new.build_projection(deg2rad(psHUD_FOV * Device.fFOV /* *Device.fASPECT*/), Device.fASPECT,
-                                 HUD_VIEWPORT_NEAR, g_pGamePersistent->Environment().CurrentEnv.far_plane);
+        prj_new.build_projection(deg2rad(psHUD_FOV * RDevice().fFOV /* *RDevice().fASPECT*/), RDevice().fASPECT,
+                                 HUD_VIEWPORT_NEAR, REnv().CurrentDesc().far_plane);
         cmd_list.set_xform_project(prj_new);
 
         RImplementation.rmNear(cmd_list);
@@ -184,7 +183,7 @@ public:
 
     static void apply_custom_state(CBackend& cmd_list)
     {
-        if (!isActive || !psHUD_Flags.test(HUD_LEFT_HANDED))
+        if (!isActive || !RDevice().hud_flags.test(HUD_LEFT_HANDED))
             return;
 
         // Change culling mode if HUD meshes were flipped
@@ -240,7 +239,7 @@ void R_dsgraph_structure::render_hud()
     }
 
 #if RENDER == R_R1
-    if (g_pGameLevel->pHUD && g_pGameLevel->pHUD->RenderActiveItemUIQuery())
+    if (RHost().HUD() && RHost().HUD()->RenderActiveItemUIQuery())
         render_hud_ui(); // hud ui
 #endif
 }
@@ -248,7 +247,7 @@ void R_dsgraph_structure::render_hud()
 void R_dsgraph_structure::render_hud_ui()
 {
     ZoneScoped;
-    CCustomHUD* levelHud = g_pGameLevel->pHUD;
+    IRenderHud* levelHud = RHost().HUD();
     VERIFY(levelHud && levelHud->RenderActiveItemUIQuery());
 
     PIX_EVENT_CTX(cmd_list, dsgraph_render_hud_ui);

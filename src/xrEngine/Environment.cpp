@@ -46,11 +46,11 @@ CEnvironment::CEnvironment() : PerlinNoise1D(xr_new<CPerlinNoise1D>(Random.randI
 
     // fill clouds hemi verts & faces
     const Fvector* verts;
-    CloudsVerts.resize(xrHemisphereVertices(2, verts));
-    CopyMemory(&CloudsVerts.front(), verts, CloudsVerts.size() * sizeof(Fvector));
+    CloudsVerts_.resize(xrHemisphereVertices(2, verts));
+    CopyMemory(&CloudsVerts_.front(), verts, CloudsVerts_.size() * sizeof(Fvector));
     const u16* indices;
-    CloudsIndices.resize(xrHemisphereIndices(2, indices));
-    CopyMemory(&CloudsIndices.front(), indices, CloudsIndices.size() * sizeof(u16));
+    CloudsIndices_.resize(xrHemisphereIndices(2, indices));
+    CopyMemory(&CloudsIndices_.front(), indices, CloudsIndices_.size() * sizeof(u16));
 
     // perlin noise
     PerlinNoise1D->SetOctaves(2);
@@ -395,7 +395,7 @@ void CEnvironment::lerp()
     // final lerp
     const float current_weight = TimeWeight(fGameTime, Current[0]->exec_time, Current[1]->exec_time);
     CurrentEnv.lerp(*this, *Current[0], *Current[1], current_weight, EM, mpower);
-    m_pRender->lerp(CurrentEnv, &*Current[0]->m_pDescriptor, &*Current[1]->m_pDescriptor);
+    m_pRender->lerp(&*Current[0]->m_pDescriptor, &*Current[1]->m_pDescriptor);
 }
 
 void CEnvironment::OnFrame()

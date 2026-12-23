@@ -9,14 +9,6 @@ class CInifile;
 class CEnvDescriptorMixer;
 class CEnvironment;
 
-namespace xray::render
-{
-namespace render_gl
-{
-class dxLensFlareRender;
-}
-} // namespace xray::render
-
 class CLensFlareDescriptor
 {
 public:
@@ -76,8 +68,6 @@ public:
 
 class CLensFlare
 {
-    friend class xray::render::render_gl::dxLensFlareRender;
-
 public:
     enum
     {
