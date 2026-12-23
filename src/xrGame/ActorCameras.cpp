@@ -371,7 +371,10 @@ void CActor::cam_Update(float dt, float fFOV)
     }
     if (Level().CurrentEntity() == this)
     {
-        collide_camera(*cameras[eacFirstEye], _viewport_near, this);
+        CCameraBase& eye = *cameras[eacFirstEye];
+        ActorCameraFrame frame{eye.Position(), eye.Direction(), eye.Up(), eye.Right(), eye.Fov(), Device.fASPECT};
+        collide_camera(frame, _viewport_near, this);
+        eye.vPosition = frame.position;
     }
     Cameras().UpdateFromCamera(C);
 

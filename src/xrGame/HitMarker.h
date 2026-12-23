@@ -2,12 +2,10 @@
 #ifndef __XR_HITMARKER_H__
 #define __XR_HITMARKER_H__
 
-#include "Include/xrRender/FactoryPtr.h"
 #include "xrUICore/ui_defs.h"
 #include "Common/Noncopyable.hpp"
 #include "xrCommon/xr_deque.h"
 
-class IUIShader;
 class CUIStaticItem;
 class CLAItem;
 class CGrenade;
@@ -47,8 +45,8 @@ struct SGrenadeMark
 class CHitMarker : private Noncopyable
 {
 public:
-    FactoryPtr<IUIShader> hShader2;
-    FactoryPtr<IUIShader> hShader_Grenade;
+    ui_shader hShader2;
+    ui_shader hShader_Grenade;
 
     typedef xr_deque<SHitMark*> HITMARKS;
     typedef xr_deque<SGrenadeMark*> GRENADEMARKS;

@@ -22,6 +22,11 @@ xrGameModule xrGame;
 
 void CCC_RegisterCommands();
 
+namespace xray::physics_script
+{
+void LinkScriptExports(); // PhysicsScriptExport.cpp: keeps its export nodes in the static link
+}
+
 extern float g_fTimeFactor;
 
 extern "C"
@@ -57,6 +62,8 @@ void xrGameModule::initialize(Factory_Create*& pCreate, Factory_Destroy*& pDestr
     UIStyles = xr_new<UIStyleManager>();
     // register console commands
     CCC_RegisterCommands();
+    // anchor Lua export nodes of L2 physics (otherwise dropped from libxrGame.a on macOS)
+    xray::physics_script::LinkScriptExports();
     // register localization
     StringTable().Init();
     // keyboard binding

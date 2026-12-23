@@ -9,6 +9,7 @@
 #include "xrPhysics/ExtendedGeom.h"
 #include "xrPhysics/IPHWorld.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "physics/IPhysicsDebugSink.hpp"
 
 #include "Level.h"
 
@@ -1093,7 +1094,7 @@ class CPHDebugOutput : public IDebugOutput
     virtual void DBG_ObjBeforeCollision(CPHObject* obj) { ::DBG_ObjBeforeCollision(obj); }
 
 public:
-    CPHDebugOutput() { ph_debug_output = this; }
+    CPHDebugOutput() { xray::physics::SetDebugSink(this); }
 } ph_debug_output_impl;
 
 #endif

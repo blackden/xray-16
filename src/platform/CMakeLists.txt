@@ -6,6 +6,8 @@ add_library(xrPlatform STATIC)
 target_sources(xrPlatform PRIVATE
     include/platform/DisplayMath.hpp
     include/platform/IInput.hpp
+    include/platform/InputActions.hpp
+    include/platform/InputCodes.hpp
     include/platform/IPlatform.hpp
     include/platform/IWindow.hpp
     include/platform/Platform.hpp
@@ -50,6 +52,14 @@ target_link_libraries(xrPlatform
 )
 
 target_compile_features(xrPlatform PUBLIC cxx_std_20)
+
+# Header-only view of the platform data headers (InputCodes / InputActions) for L2 modules
+# that must not link the SDL backend (`ui_core`).
+add_library(xrPlatformHeaders INTERFACE)
+target_include_directories(xrPlatformHeaders
+    INTERFACE
+    "${CMAKE_CURRENT_SOURCE_DIR}/include"
+)
 
 target_compile_options(xrPlatform PRIVATE -Wall -Wextra -Werror)
 

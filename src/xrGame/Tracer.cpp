@@ -6,8 +6,8 @@
 #include "Include/xrRender/UIRender.h"
 #include "xrCore/_fbox2.h"
 
-//const u32 MAX_TRACERS = (1024 * 5);
-//const float TRACER_SIZE = 0.13f;
+// const u32 MAX_TRACERS = (1024 * 5);
+// const float TRACER_SIZE = 0.13f;
 
 CTracer::CTracer()
 {
@@ -56,19 +56,13 @@ IC void FillSprite_Circle(const Fvector& pos, const float width, const float len
 
     //	TODO: return code back to indexed rendering since we use quads
     //	Tri 1
-    GEnv.UIRender->PushPoint(
-        d.x + pos.x, d.y + pos.y, d.z + pos.z, color, t_crcl.min.x, t_crcl.max.y); // 0.f,1.f);
-    GEnv.UIRender->PushPoint(
-        a.x + pos.x, a.y + pos.y, a.z + pos.z, color, t_crcl.min.x, t_crcl.min.y); // 0.f,0.f);
-    GEnv.UIRender->PushPoint(
-        c.x + pos.x, c.y + pos.y, c.z + pos.z, color, t_crcl.max.x, t_crcl.max.y); // 1.f,1.f);
+    UIRender().PushPoint(d.x + pos.x, d.y + pos.y, d.z + pos.z, color, t_crcl.min.x, t_crcl.max.y); // 0.f,1.f);
+    UIRender().PushPoint(a.x + pos.x, a.y + pos.y, a.z + pos.z, color, t_crcl.min.x, t_crcl.min.y); // 0.f,0.f);
+    UIRender().PushPoint(c.x + pos.x, c.y + pos.y, c.z + pos.z, color, t_crcl.max.x, t_crcl.max.y); // 1.f,1.f);
     //	Tri 2
-    GEnv.UIRender->PushPoint(
-        c.x + pos.x, c.y + pos.y, c.z + pos.z, color, t_crcl.max.x, t_crcl.max.y); // 1.f,1.f);
-    GEnv.UIRender->PushPoint(
-        a.x + pos.x, a.y + pos.y, a.z + pos.z, color, t_crcl.min.x, t_crcl.min.y); // 0.f,0.f);
-    GEnv.UIRender->PushPoint(
-        b.x + pos.x, b.y + pos.y, b.z + pos.z, color, t_crcl.max.x, t_crcl.min.y); // 1.f,0.f);
+    UIRender().PushPoint(c.x + pos.x, c.y + pos.y, c.z + pos.z, color, t_crcl.max.x, t_crcl.max.y); // 1.f,1.f);
+    UIRender().PushPoint(a.x + pos.x, a.y + pos.y, a.z + pos.z, color, t_crcl.min.x, t_crcl.min.y); // 0.f,0.f);
+    UIRender().PushPoint(b.x + pos.x, b.y + pos.y, b.z + pos.z, color, t_crcl.max.x, t_crcl.min.y); // 1.f,0.f);
 
     // pv->set         (d.x+pos.x,d.y+pos.y,d.z+pos.z, color, 0.f,1.f);        pv++;
     // pv->set         (a.x+pos.x,a.y+pos.y,a.z+pos.z, color, 0.f,0.f);        pv++;
@@ -103,13 +97,13 @@ IC void FillSprite_Line(const Fvector& pos, const Fvector& dir, const float widt
 
     //	TODO: return code back to indexed rendering since we use quads
     //	Tri 1
-    GEnv.UIRender->PushPoint(d.x + pos.x, d.y + pos.y, d.z + pos.z, color, t_tracer.min.x, t_tracer.max.y);
-    GEnv.UIRender->PushPoint(a.x + pos.x, a.y + pos.y, a.z + pos.z, color, t_tracer.min.x, t_tracer.min.y);
-    GEnv.UIRender->PushPoint(c.x + pos.x, c.y + pos.y, c.z + pos.z, color, t_tracer.max.x, t_tracer.max.y);
+    UIRender().PushPoint(d.x + pos.x, d.y + pos.y, d.z + pos.z, color, t_tracer.min.x, t_tracer.max.y);
+    UIRender().PushPoint(a.x + pos.x, a.y + pos.y, a.z + pos.z, color, t_tracer.min.x, t_tracer.min.y);
+    UIRender().PushPoint(c.x + pos.x, c.y + pos.y, c.z + pos.z, color, t_tracer.max.x, t_tracer.max.y);
     //	Tri 2
-    GEnv.UIRender->PushPoint(c.x + pos.x, c.y + pos.y, c.z + pos.z, color, t_tracer.max.x, t_tracer.max.y);
-    GEnv.UIRender->PushPoint(a.x + pos.x, a.y + pos.y, a.z + pos.z, color, t_tracer.min.x, t_tracer.min.y);
-    GEnv.UIRender->PushPoint(b.x + pos.x, b.y + pos.y, b.z + pos.z, color, t_tracer.max.x, t_tracer.min.y);
+    UIRender().PushPoint(c.x + pos.x, c.y + pos.y, c.z + pos.z, color, t_tracer.max.x, t_tracer.max.y);
+    UIRender().PushPoint(a.x + pos.x, a.y + pos.y, a.z + pos.z, color, t_tracer.min.x, t_tracer.min.y);
+    UIRender().PushPoint(b.x + pos.x, b.y + pos.y, b.z + pos.z, color, t_tracer.max.x, t_tracer.min.y);
 
     // pv->set         (d.x+pos.x,d.y+pos.y,d.z+pos.z, color, 0.f,1.f);        pv++;
     // pv->set         (a.x+pos.x,a.y+pos.y,a.z+pos.z, color, 0.f,0.5f);        pv++;
@@ -118,7 +112,7 @@ IC void FillSprite_Line(const Fvector& pos, const Fvector& dir, const float widt
 }
 
 void CTracer::Render(const Fvector& pos, const Fvector& center, const Fvector& dir, float length, float width,
-    u8 colorID, float speed, bool bActor)
+                     u8 colorID, float speed, bool bActor)
 {
     if (GEnv.Render->ViewBase.testSphere_dirty((Fvector&)center, length * .5f))
     {
@@ -129,8 +123,8 @@ void CTracer::Render(const Fvector& pos, const Fvector& center, const Fvector& d
             float k_speed = speed / 1000.0f;
             //			float f_distance	= Device.vCameraPosition.distance_to(pos);
 
-            FillSprite_Circle(
-                pos, k_speed * width * m_circle_size_k, k_speed * width * m_circle_size_k, m_aColors[colorID]);
+            FillSprite_Circle(pos, k_speed * width * m_circle_size_k, k_speed * width * m_circle_size_k,
+                              m_aColors[colorID]);
         }
 
         FillSprite_Line(center, dir, width * .5f, length * .5f, m_aColors[colorID]);

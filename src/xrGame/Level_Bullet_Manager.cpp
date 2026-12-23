@@ -852,7 +852,7 @@ void CBulletManager::Render()
     // u32	vOffset			=	0	;
     u32 bullet_num = m_BulletsRendered.size();
 
-    GEnv.UIRender->StartPrimitive((u32)bullet_num * 12, IUIRender::ptTriList, IUIRender::pttLIT);
+    UIRender().StartPrimitive((u32)bullet_num * 12, IUIRenderBackend::ptTriList, IUIRenderBackend::pttLIT);
 
     for (auto& sbullet : m_BulletsRendered)
     {
@@ -904,11 +904,11 @@ void CBulletManager::Render()
                        bActor);
     }
 
-    GEnv.UIRender->CacheSetCullMode(IUIRender::cmNONE);
-    GEnv.UIRender->CacheSetXformWorld(Fidentity);
-    GEnv.UIRender->SetShader(*tracers.sh_Tracer);
-    GEnv.UIRender->FlushPrimitive();
-    GEnv.UIRender->CacheSetCullMode(IUIRender::cmCCW);
+    UIRender().CacheSetCullMode(IUIRenderBackend::cmNONE);
+    UIRender().CacheSetXformWorld(Fidentity);
+    UIRender().SetShader(*tracers.sh_Tracer);
+    UIRender().FlushPrimitive();
+    UIRender().CacheSetCullMode(IUIRenderBackend::cmCCW);
 }
 
 void CBulletManager::CommitRenderSet() // @ the end of frame

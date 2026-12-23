@@ -151,8 +151,8 @@ void CHUDTarget::Render()
     pt.y = -pt.y;
     float di_size = C_SIZE / powf(pt.w, .2f);
 
-    CGameFont* F = UI().Font().pFontGraffiti19Russian;
-    F->SetAligment(CGameFont::alCenter);
+    IUIFont* F = UI().Font().pFontGraffiti19Russian;
+    F->SetAligment(IUIFont::alCenter);
     F->OutSetI(0.f, 0.05f);
 
     if (psHUD_Flags.test(HUD_CROSSHAIR_DIST))
@@ -279,7 +279,7 @@ void CHUDTarget::Render()
     // отрендерить кружочек или крестик
     if (!m_bShowCrosshair)
     {
-        GEnv.UIRender->StartPrimitive(6, IUIRender::ptTriList, UI().m_currentPointType);
+        UIRender().StartPrimitive(6, IUIRenderBackend::ptTriList, UI().m_currentPointType);
 
         Fvector2 scr_size;
         scr_size.set(float(Device.dwWidth), float(Device.dwHeight));
@@ -297,17 +297,17 @@ void CHUDTarget::Render()
 
         //	TODO: return code back to indexed rendering since we use quads
         //	Tri 1
-        GEnv.UIRender->PushPoint(cx - size_x, cy + size_y, 0, C, 0, 1);
-        GEnv.UIRender->PushPoint(cx - size_x, cy - size_y, 0, C, 0, 0);
-        GEnv.UIRender->PushPoint(cx + size_x, cy + size_y, 0, C, 1, 1);
+        UIRender().PushPoint(cx - size_x, cy + size_y, 0, C, 0, 1);
+        UIRender().PushPoint(cx - size_x, cy - size_y, 0, C, 0, 0);
+        UIRender().PushPoint(cx + size_x, cy + size_y, 0, C, 1, 1);
         //	Tri 2
-        GEnv.UIRender->PushPoint(cx + size_x, cy + size_y, 0, C, 1, 1);
-        GEnv.UIRender->PushPoint(cx - size_x, cy - size_y, 0, C, 0, 0);
-        GEnv.UIRender->PushPoint(cx + size_x, cy - size_y, 0, C, 1, 0);
+        UIRender().PushPoint(cx + size_x, cy + size_y, 0, C, 1, 1);
+        UIRender().PushPoint(cx - size_x, cy - size_y, 0, C, 0, 0);
+        UIRender().PushPoint(cx + size_x, cy - size_y, 0, C, 1, 0);
 
         // unlock VB and Render it as triangle LIST
-        GEnv.UIRender->SetShader(*hShader);
-        GEnv.UIRender->FlushPrimitive();
+        UIRender().SetShader(*hShader);
+        UIRender().FlushPrimitive();
     }
     else
     {

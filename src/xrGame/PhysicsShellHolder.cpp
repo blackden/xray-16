@@ -8,7 +8,7 @@
 #include "xrScriptEngine/script_callback_ex.h"
 #include "Level.h"
 #include "xrPhysics/PHCommander.h"
-#include "xrPhysics/PHScriptCall.h"
+#include "PHScriptCall.h"
 #include "CustomRocket.h"
 #include "Grenade.h"
 
@@ -32,9 +32,9 @@ CPhysicsShellHolder::CPhysicsShellHolder()
 CPhysicsShellHolder::~CPhysicsShellHolder()
 {
     VERIFY(!m_pPhysicsShell);
-    //#ifndef MASTER_GOLD
-    // R_ASSERT( !m_pPhysicsShell );
-    //#endif
+    // #ifndef MASTER_GOLD
+    //  R_ASSERT( !m_pPhysicsShell );
+    // #endif
     xr_delete(m_phSoundPlayer);
     destroy_physics_shell(m_pPhysicsShell);
 }
@@ -56,7 +56,10 @@ const IPhysicsShell* CPhysicsShellHolder::physics_shell() const
     return char_support->animation_collision()->shell();
 }
 
-IPhysicsShell* CPhysicsShellHolder::physics_shell() { return m_pPhysicsShell; }
+IPhysicsShell* CPhysicsShellHolder::physics_shell()
+{
+    return m_pPhysicsShell;
+}
 const IPhysicsElement* CPhysicsShellHolder::physics_character() const
 {
     const CCharacterPhysicsSupport* char_support = character_physics_support();
@@ -71,7 +74,7 @@ void CPhysicsShellHolder::net_Destroy()
     // remove calls
     CPHSriptReqGObjComparer cmpr(this);
     Level().ph_commander_scripts().remove_calls(&cmpr);
-    //удалить партиклы из ParticlePlayer
+    // удалить партиклы из ParticlePlayer
     CParticlesPlayer::net_DestroyParticles();
     CCharacterPhysicsSupport* char_support = character_physics_support();
     if (char_support)
@@ -83,7 +86,12 @@ void CPhysicsShellHolder::net_Destroy()
     xr_delete(m_pPhysicsShell);
 }
 
-enum EEnableState { stEnable = 0, stDisable, stNotDefitnite }; // stNotDefitnite? Possibly mistaken name
+enum EEnableState
+{
+    stEnable = 0,
+    stDisable,
+    stNotDefitnite
+}; // stNotDefitnite? Possibly mistaken name
 static u8 st_enable_state = (u8)stNotDefitnite;
 bool CPhysicsShellHolder::net_Spawn(CSE_Abstract* DC)
 {
@@ -98,9 +106,14 @@ bool CPhysicsShellHolder::net_Spawn(CSE_Abstract* DC)
         PPhysicsShell()->mXFORM = XFORM();
         switch (EEnableState(st_enable_state))
         {
-        case stEnable: PPhysicsShell()->Enable(); break;
-        case stDisable: PPhysicsShell()->Disable(); break;
-        case stNotDefitnite:; break;
+        case stEnable:
+            PPhysicsShell()->Enable();
+            break;
+        case stDisable:
+            PPhysicsShell()->Disable();
+            break;
+        case stNotDefitnite:;
+            break;
         }
         ApplySpawnIniToPhysicShell(pSettings, PPhysicsShell(), false);
 
@@ -120,7 +133,8 @@ void CPhysicsShellHolder::PHHit(SHit& H)
 //						 Fvector p_in_object_space, float impulse, ALife::EHitType hit_type)
 void CPhysicsShellHolder::Hit(SHit* pHDS)
 {
-    bool const is_special_burn_hit_2_self = (pHDS->who == this) && (pHDS->boneID == BI_NONE) &&
+    bool const is_special_burn_hit_2_self =
+        (pHDS->who == this) && (pHDS->boneID == BI_NONE) &&
         ((pHDS->hit_type == ALife::eHitTypeBurn) || (pHDS->hit_type == ALife::eHitTypeLightBurn));
     if (!is_special_burn_hit_2_self)
     {
@@ -262,7 +276,10 @@ void CPhysicsShellHolder::setup_physic_shell()
     m_pPhysicsShell->GetGlobalTransformDynamic(&XFORM());
 }
 
-void CPhysicsShellHolder::deactivate_physics_shell() { destroy_physics_shell(m_pPhysicsShell); }
+void CPhysicsShellHolder::deactivate_physics_shell()
+{
+    destroy_physics_shell(m_pPhysicsShell);
+}
 void CPhysicsShellHolder::PHSetMaterial(u16 m)
 {
     if (m_pPhysicsShell)
@@ -294,7 +311,10 @@ void CPhysicsShellHolder::PHSetLinearVell(Fvector& velocity)
     m_pPhysicsShell->set_LinearVel(velocity);
 }
 
-f32 CPhysicsShellHolder::GetMass() { return m_pPhysicsShell ? m_pPhysicsShell->getMass() : 0; }
+f32 CPhysicsShellHolder::GetMass()
+{
+    return m_pPhysicsShell ? m_pPhysicsShell->getMass() : 0;
+}
 u16 CPhysicsShellHolder::PHGetSyncItemsNumber()
 {
     if (m_pPhysicsShell)
@@ -343,10 +363,13 @@ void CPhysicsShellHolder::OnChangeVisual()
 void CPhysicsShellHolder::UpdateCL()
 {
     inherited::UpdateCL();
-    //обновить присоединенные партиклы
+    // обновить присоединенные партиклы
     UpdateParticles();
 }
-float CPhysicsShellHolder::EffectiveGravity() { return physics_world()->Gravity(); }
+float CPhysicsShellHolder::EffectiveGravity()
+{
+    return physics_world()->Gravity();
+}
 void CPhysicsShellHolder::save(NET_Packet& output_packet)
 {
     inherited::save(output_packet);
@@ -452,7 +475,10 @@ void CPhysicsShellHolder::PHLoadState(IReader& P)
     }
 }
 
-bool CPhysicsShellHolder::register_schedule() const { return (b_sheduled); }
+bool CPhysicsShellHolder::register_schedule() const
+{
+    return (b_sheduled);
+}
 void CPhysicsShellHolder::on_physics_disable()
 {
     if (IsGameTypeSingle())
@@ -463,14 +489,38 @@ void CPhysicsShellHolder::on_physics_disable()
     Level().Send		(net_packet,net_flags(TRUE,TRUE));*/
 }
 
-Fmatrix& CPhysicsShellHolder::ObjectXFORM() { return XFORM(); }
-Fvector& CPhysicsShellHolder::ObjectPosition() { return Position(); }
-LPCSTR CPhysicsShellHolder::ObjectName() const { return cName().c_str(); }
-LPCSTR CPhysicsShellHolder::ObjectNameVisual() const { return cNameVisual().c_str(); }
-LPCSTR CPhysicsShellHolder::ObjectNameSect() const { return cNameSect().c_str(); }
-bool CPhysicsShellHolder::ObjectGetDestroy() const { return CGameObject::getDestroy(); }
-ICollisionHitCallback* CPhysicsShellHolder::ObjectGetCollisionHitCallback() { return get_collision_hit_callback(); }
-u16 CPhysicsShellHolder::ObjectID() const { return ID(); }
+Fmatrix& CPhysicsShellHolder::ObjectXFORM()
+{
+    return XFORM();
+}
+Fvector& CPhysicsShellHolder::ObjectPosition()
+{
+    return Position();
+}
+LPCSTR CPhysicsShellHolder::ObjectName() const
+{
+    return cName().c_str();
+}
+LPCSTR CPhysicsShellHolder::ObjectNameVisual() const
+{
+    return cNameVisual().c_str();
+}
+LPCSTR CPhysicsShellHolder::ObjectNameSect() const
+{
+    return cNameSect().c_str();
+}
+bool CPhysicsShellHolder::ObjectGetDestroy() const
+{
+    return CGameObject::getDestroy();
+}
+ICollisionHitCallback* CPhysicsShellHolder::ObjectGetCollisionHitCallback()
+{
+    return get_collision_hit_callback();
+}
+u16 CPhysicsShellHolder::ObjectID() const
+{
+    return ID();
+}
 
 IGameObject* CPhysicsShellHolder::IObject() //--#SM+#--
 {
@@ -487,16 +537,34 @@ IKinematics* CPhysicsShellHolder::ObjectKinematics()
     VERIFY(Visual());
     return Visual()->dcast_PKinematics();
 }
-IDamageSource* CPhysicsShellHolder::ObjectCastIDamageSource() { return cast_IDamageSource(); }
-void CPhysicsShellHolder::ObjectProcessingDeactivate() { processing_deactivate(); }
-void CPhysicsShellHolder::ObjectProcessingActivate() { processing_activate(); }
-void CPhysicsShellHolder::ObjectSpatialMove() { spatial_move(); }
-CPhysicsShell*& CPhysicsShellHolder::ObjectPPhysicsShell() { return PPhysicsShell(); }
+IDamageSource* CPhysicsShellHolder::ObjectCastIDamageSource()
+{
+    return cast_IDamageSource();
+}
+void CPhysicsShellHolder::ObjectProcessingDeactivate()
+{
+    processing_deactivate();
+}
+void CPhysicsShellHolder::ObjectProcessingActivate()
+{
+    processing_activate();
+}
+void CPhysicsShellHolder::ObjectSpatialMove()
+{
+    spatial_move();
+}
+CPhysicsShell*& CPhysicsShellHolder::ObjectPPhysicsShell()
+{
+    return PPhysicsShell();
+}
 // void CPhysicsShellHolder::enable_notificate()
 //{
 //
 //}
-bool CPhysicsShellHolder::has_parent_object() { return !!H_Parent(); }
+bool CPhysicsShellHolder::has_parent_object()
+{
+    return !!H_Parent();
+}
 // void CPhysicsShellHolder::on_physics_disable()
 //{
 //
@@ -511,11 +579,26 @@ IPHCapture* CPhysicsShellHolder::PHCapture()
         return 0;
     return mov->PHCapture();
 }
-bool CPhysicsShellHolder::IsInventoryItem() { return !!cast_inventory_item(); }
-bool CPhysicsShellHolder::IsActor() { return !!cast_actor(); }
-bool CPhysicsShellHolder::IsStalker() { return !!cast_stalker(); }
-bool CPhysicsShellHolder::IsCollideWithBullets() { return true; }
-bool CPhysicsShellHolder::IsCollideWithActorCamera() { return true; }
+bool CPhysicsShellHolder::IsInventoryItem()
+{
+    return !!cast_inventory_item();
+}
+bool CPhysicsShellHolder::IsActor()
+{
+    return !!cast_actor();
+}
+bool CPhysicsShellHolder::IsStalker()
+{
+    return !!cast_stalker();
+}
+bool CPhysicsShellHolder::IsCollideWithBullets()
+{
+    return true;
+}
+bool CPhysicsShellHolder::IsCollideWithActorCamera()
+{
+    return true;
+}
 
 // void						SetWeaponHideState( u16 State, bool bSet )
 void CPhysicsShellHolder::HideAllWeapons(bool v) {}
@@ -526,7 +609,10 @@ void CPhysicsShellHolder::MovementCollisionEnable(bool enable)
     character_physics_support()->movement()->CollisionEnable(enable);
 }
 
-ICollisionDamageReceiver* CPhysicsShellHolder::ObjectPhCollisionDamageReceiver() { return PHCollisionDamageReceiver(); }
+ICollisionDamageReceiver* CPhysicsShellHolder::ObjectPhCollisionDamageReceiver()
+{
+    return PHCollisionDamageReceiver();
+}
 void CPhysicsShellHolder::BonceDamagerCallback(float& damage_factor)
 {
     // CCharacterPhysicsSupport* phs=static_cast<CPhysicsShellHolder*>(o_damager)->character_physics_support();
@@ -541,13 +627,27 @@ std::string CPhysicsShellHolder::dump(EDumpType type) const
 {
     switch (type)
     {
-    case base: return dbg_object_base_dump_string(this); break;
-    case poses: return dbg_object_poses_dump_string(this); break;
-    case vis_geom: return dbg_object_visual_geom_dump_string(this); break;
-    case props: return dbg_object_props_dump_string(this); break;
-    case full: return dbg_object_full_dump_string(this); break;
-    case full_capped: return dbg_object_full_capped_dump_string(this); break;
-    default: NODEFAULT; return std::string("fail!");
+    case base:
+        return dbg_object_base_dump_string(this);
+        break;
+    case poses:
+        return dbg_object_poses_dump_string(this);
+        break;
+    case vis_geom:
+        return dbg_object_visual_geom_dump_string(this);
+        break;
+    case props:
+        return dbg_object_props_dump_string(this);
+        break;
+    case full:
+        return dbg_object_full_dump_string(this);
+        break;
+    case full_capped:
+        return dbg_object_full_capped_dump_string(this);
+        break;
+    default:
+        NODEFAULT;
+        return std::string("fail!");
     }
 }
 #endif

@@ -39,7 +39,10 @@ CHelicopter::~CHelicopter()
     HUD_SOUND_ITEM::DestroySound(m_sndShotRocket);
 }
 
-void CHelicopter::setState(CHelicopter::EHeliState s) { m_curState = s; }
+void CHelicopter::setState(CHelicopter::EHeliState s)
+{
+    m_curState = s;
+}
 void CHelicopter::init()
 {
     m_cur_rot.set(0.0f, 0.0f);
@@ -121,7 +124,10 @@ void CHelicopter::Load(LPCSTR section)
     m_lanim = LALib.FindItem(lanim);
 }
 
-void CHelicopter::reload(LPCSTR section) { inherited::reload(section); }
+void CHelicopter::reload(LPCSTR section)
+{
+    inherited::reload(section);
+}
 void CollisionCallbackAlife(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
 {
     do_colide = false;
@@ -297,8 +303,8 @@ void CHelicopter::MoveStep()
         if (m_movement.curLinearSpeed > GetMaxVelocity() || angle_difference(m_movement.currPathH, desired_H) > ang)
             m_movement.curLinearAcc = -m_movement.LinearAcc_bk;
         else
-            m_movement.curLinearAcc = GetCurrAcc(
-                m_movement.curLinearSpeed, speed_, dist * 0.95f, m_movement.LinearAcc_fw, -m_movement.LinearAcc_bk);
+            m_movement.curLinearAcc = GetCurrAcc(m_movement.curLinearSpeed, speed_, dist * 0.95f,
+                                                 m_movement.LinearAcc_fw, -m_movement.LinearAcc_bk);
 
         angle_lerp(m_movement.currPathH, desired_H, m_movement.GetAngSpeedHeading(m_movement.curLinearSpeed), STEP);
         angle_lerp(m_movement.currPathP, desired_P, m_movement.GetAngSpeedPitch(m_movement.curLinearSpeed), STEP);
@@ -343,13 +349,13 @@ void CHelicopter::MoveStep()
 
         float center_desired_H, tmp_P;
         desired_dir.getHP(center_desired_H, tmp_P);
-        angle_lerp(
-            m_body.currBodyHPB.x, center_desired_H, m_movement.GetAngSpeedHeading(m_movement.curLinearSpeed), STEP);
+        angle_lerp(m_body.currBodyHPB.x, center_desired_H, m_movement.GetAngSpeedHeading(m_movement.curLinearSpeed),
+                   STEP);
     }
     else
     {
-        angle_lerp(
-            m_body.currBodyHPB.x, m_movement.currPathH, m_movement.GetAngSpeedHeading(m_movement.curLinearSpeed), STEP);
+        angle_lerp(m_body.currBodyHPB.x, m_movement.currPathH, m_movement.GetAngSpeedHeading(m_movement.curLinearSpeed),
+                   STEP);
     }
 
     float needBodyP = -m_body.model_pitch_k * m_movement.curLinearSpeed;
@@ -404,13 +410,13 @@ void CHelicopter::UpdateCL()
 #ifdef DEBUG
     if (bDebug)
     {
-        CGameFont* F = UI().Font().pFontDI;
-        F->SetAligment(CGameFont::alCenter);
+        IUIFont* F = UI().Font().pFontDI;
+        F->SetAligment(IUIFont::alCenter);
         //		F->SetSizeI			(0.02f);
         F->OutSetI(0.f, -0.8f);
         F->SetColor(0xffffffff);
         F->OutNext("Heli: speed=%4.4f acc=%4.4f dist=%4.4f", m_movement.curLinearSpeed, m_movement.curLinearAcc,
-            m_movement.GetDistanceToDestPosition());
+                   m_movement.GetDistanceToDestPosition());
     }
 #endif
 
@@ -456,7 +462,10 @@ void CHelicopter::goByRoundPath(Fvector center, float radius, bool clockwise)
     m_movement.goByRoundPath(center, radius, clockwise);
 }
 
-void CHelicopter::LookAtPoint(Fvector point, bool do_it) { m_body.LookAtPoint(point, do_it); }
+void CHelicopter::LookAtPoint(Fvector point, bool do_it)
+{
+    m_body.LookAtPoint(point, do_it);
+}
 void CHelicopter::save(NET_Packet& output_packet)
 {
     m_movement.save(output_packet);

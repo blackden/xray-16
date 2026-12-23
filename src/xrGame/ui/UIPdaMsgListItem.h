@@ -14,12 +14,12 @@ public:
     CUIPdaMsgListItem() : CUIColorAnimConrollerContainer("CUIPdaMsgListItem") {}
 
     void InitPdaMsgListItem(const Fvector2& size);
-    void SetFont(CGameFont* pFont) override;
+    void SetFont(IUIFont* pFont) override;
 
     pcstr GetDebugType() override { return "CUIPdaMsgListItem"; }
 
-    CUIStatic UIIcon       { "Icon" };
-    CUIStatic UITimeText   { "Time text" };
-    CUIStatic UICaptionText{ "Caption text" };
-    CUIStatic UIMsgText    { "Message text" };
+    CUIStatic UIIcon{"Icon"};
+    CUIStatic UITimeText{"Time text"};
+    CUIStatic UICaptionText{"Caption text"};
+    CUIStatic UIMsgText{"Message text"};
 };

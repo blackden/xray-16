@@ -69,7 +69,7 @@ void CUIGameLog::AddChatMessage(LPCSTR msg, LPCSTR author)
     AddWindow(pItem, true);
 }
 
-void CUIGameLog::SetTextAtrib(CGameFont* pFont, u32 color)
+void CUIGameLog::SetTextAtrib(IUIFont* pFont, u32 color)
 {
     m_pFont = pFont;
     txt_color = color;
@@ -112,7 +112,7 @@ void CUIGameLog::Update()
         r.shrink(3.0f, 3.0f);
 
         if (!(visible_rect.in(r.x1, r.y1) && visible_rect.in(r.x2, r.y1) && visible_rect.in(r.x1, r.y2) &&
-                visible_rect.in(r.x2, r.y2)))
+              visible_rect.in(r.x2, r.y2)))
             toDelList.push_back(*it);
     }
 

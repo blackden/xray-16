@@ -1569,7 +1569,7 @@ void CActor::RenderIndicator(Fvector dpos, float r1, float r2, const ui_shader& 
     if (!g_Alive())
         return;
 
-    GEnv.UIRender->StartPrimitive(4, IUIRender::ptTriStrip, IUIRender::pttLIT);
+    UIRender().StartPrimitive(4, IUIRenderBackend::ptTriStrip, IUIRenderBackend::pttLIT);
 
     CBoneInstance& BI = smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(u16(m_head));
     Fmatrix M;
@@ -1594,10 +1594,10 @@ void CActor::RenderIndicator(Fvector dpos, float r1, float r2, const ui_shader& 
     c.invert(a);
     d.invert(b);
 
-    GEnv.UIRender->PushPoint(d.x + pos.x, d.y + pos.y, d.z + pos.z, 0xffffffff, 0.f, 1.f);
-    GEnv.UIRender->PushPoint(a.x + pos.x, a.y + pos.y, a.z + pos.z, 0xffffffff, 0.f, 0.f);
-    GEnv.UIRender->PushPoint(c.x + pos.x, c.y + pos.y, c.z + pos.z, 0xffffffff, 1.f, 1.f);
-    GEnv.UIRender->PushPoint(b.x + pos.x, b.y + pos.y, b.z + pos.z, 0xffffffff, 1.f, 0.f);
+    UIRender().PushPoint(d.x + pos.x, d.y + pos.y, d.z + pos.z, 0xffffffff, 0.f, 1.f);
+    UIRender().PushPoint(a.x + pos.x, a.y + pos.y, a.z + pos.z, 0xffffffff, 0.f, 0.f);
+    UIRender().PushPoint(c.x + pos.x, c.y + pos.y, c.z + pos.z, 0xffffffff, 1.f, 1.f);
+    UIRender().PushPoint(b.x + pos.x, b.y + pos.y, b.z + pos.z, 0xffffffff, 1.f, 0.f);
     // pv->set         (d.x+pos.x,d.y+pos.y,d.z+pos.z, 0xffffffff, 0.f,1.f);        pv++;
     // pv->set         (a.x+pos.x,a.y+pos.y,a.z+pos.z, 0xffffffff, 0.f,0.f);        pv++;
     // pv->set         (c.x+pos.x,c.y+pos.y,c.z+pos.z, 0xffffffff, 1.f,1.f);        pv++;
@@ -1606,13 +1606,13 @@ void CActor::RenderIndicator(Fvector dpos, float r1, float r2, const ui_shader& 
     // dwCount 				= u32(pv-pv_start);
     // RCache.Vertex.Unlock	(dwCount,hFriendlyIndicator->vb_stride);
 
-    GEnv.UIRender->CacheSetXformWorld(Fidentity);
+    UIRender().CacheSetXformWorld(Fidentity);
     // RCache.set_xform_world		(Fidentity);
-    GEnv.UIRender->SetShader(*IndShader);
+    UIRender().SetShader(*IndShader);
     // RCache.set_Shader			(IndShader);
     // RCache.set_Geometry			(hFriendlyIndicator);
     // RCache.Render	   			(D3DPT_TRIANGLESTRIP,dwOffset,0, dwCount, 0, 2);
-    GEnv.UIRender->FlushPrimitive();
+    UIRender().FlushPrimitive();
 };
 
 static float mid_size = 0.097f;
@@ -1639,7 +1639,7 @@ void CActor::RenderText(LPCSTR Text, Fvector dpos, float* pdup, u32 color)
     Device.mFullTransform.transform(v0r, v0);
     Device.mFullTransform.transform(v1r, v1);
     float size = v1r.distance_to(v0r);
-    CGameFont* pFont = UI().Font().pFontArial14;
+    IUIFont* pFont = UI().Font().pFontArial14;
     if (!pFont)
         return;
     //	float OldFontSize = pFont->GetHeight	();
@@ -1666,7 +1666,7 @@ void CActor::RenderText(LPCSTR Text, Fvector dpos, float* pdup, u32 color)
     float x = (1.f + v_res.x) / 2.f * (Device.dwWidth);
     float y = (1.f - v_res.y) / 2.f * (Device.dwHeight);
 
-    pFont->SetAligment(CGameFont::alCenter);
+    pFont->SetAligment(IUIFont::alCenter);
     pFont->SetColor(color);
     //	pFont->SetHeight	(NewFontSize);
     pFont->Out(x, y, Text);

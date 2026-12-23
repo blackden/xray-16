@@ -33,7 +33,7 @@ CUIInventoryCellItem::CUIInventoryCellItem(CInventoryItem* itm)
     inherited::SetTextureRect(rect);
     inherited::SetStretchTexture(true);
 
-    //Alundaio; Layered icon
+    // Alundaio; Layered icon
     for (u8 i = 0; i < 255; ++i)
     {
         string32 layer_str;
@@ -46,17 +46,14 @@ CUIInventoryCellItem::CUIInventoryCellItem(CInventoryItem* itm)
             continue;
 
         string32 temp;
-        const Fvector2 offset
-        {
-            pSettings->r_float(itm->m_section_id, strconcat(temp, layer_str, "_x")),
-            pSettings->r_float(itm->m_section_id, strconcat(temp, layer_str, "_y"))
-        };
+        const Fvector2 offset{pSettings->r_float(itm->m_section_id, strconcat(temp, layer_str, "_x")),
+                              pSettings->r_float(itm->m_section_id, strconcat(temp, layer_str, "_y"))};
 
         cpcstr field_scale = strconcat(temp, layer_str, "_scale");
         const float scale = pSettings->read_if_exists<float>(itm->m_section_id, field_scale, 1.0f);
 
-        //cpcstr field_color = strconcat(temp, layer_str, "_color");
-        //const u32 color = READ_IF_EXISTS(pSettings, r_color, itm->m_section_id, field_color, 0);
+        // cpcstr field_color = strconcat(temp, layer_str, "_color");
+        // const u32 color = READ_IF_EXISTS(pSettings, r_color, itm->m_section_id, field_color, 0);
 
         CreateLayer(section, offset, scale);
     }
@@ -67,7 +64,8 @@ void CUIInventoryCellItem::OnAfterChild(CUIDragDropListEx* parent_list)
 {
     for (SIconLayer* layer : m_layers)
     {
-        layer->m_icon = InitLayer(layer->m_icon, layer->m_name, layer->offset, parent_list->GetVerticalPlacement(), layer->m_scale);
+        layer->m_icon =
+            InitLayer(layer->m_icon, layer->m_name, layer->offset, parent_list->GetVerticalPlacement(), layer->m_scale);
     }
 }
 
@@ -128,10 +126,16 @@ void CUIInventoryCellItem::SetTextureColor(u32 color)
     }
 }
 
-bool CUIInventoryCellItem::IsHelper() { return object()->is_helper_item(); }
-void CUIInventoryCellItem::SetIsHelper(bool is_helper) { object()->set_is_helper(is_helper); }
+bool CUIInventoryCellItem::IsHelper()
+{
+    return object()->is_helper_item();
+}
+void CUIInventoryCellItem::SetIsHelper(bool is_helper)
+{
+    object()->set_is_helper(is_helper);
+}
 
-//Alundaio
+// Alundaio
 void CUIInventoryCellItem::RemoveLayer(const SIconLayer* layer)
 {
     for (auto it = m_layers.begin(); m_layers.end() != it; ++it)
@@ -150,13 +154,13 @@ void CUIInventoryCellItem::CreateLayer(pcstr section, Fvector2 offset, float sca
     SIconLayer* layer = xr_new<SIconLayer>();
     layer->m_name = section;
     layer->offset = offset;
-    //layer->m_color = color;
+    // layer->m_color = color;
     layer->m_scale = scale;
     m_layers.push_back(layer);
 }
 
-CUIStatic* CUIInventoryCellItem::InitLayer(CUIStatic* s, pcstr section,
-    Fvector2 addon_offset, bool b_rotate, float scale)
+CUIStatic* CUIInventoryCellItem::InitLayer(CUIStatic* s, pcstr section, Fvector2 addon_offset, bool b_rotate,
+                                           float scale)
 {
     if (!s)
     {
@@ -179,17 +183,11 @@ CUIStatic* CUIInventoryCellItem::InitLayer(CUIStatic* s, pcstr section,
         base_scale.x = (GetWidth() / (INV_GRID_WIDTHF * m_grid_size.x)) * scale;
         base_scale.y = (GetHeight() / (INV_GRID_HEIGHTF * m_grid_size.y)) * scale;
     }
-    Fvector2 cell_size
-    {
-        pSettings->r_float(section, "inv_grid_width") * INV_GRID_WIDTHF,
-        pSettings->r_float(section, "inv_grid_height") * INV_GRID_HEIGHTF
-    };
+    Fvector2 cell_size{pSettings->r_float(section, "inv_grid_width") * INV_GRID_WIDTHF,
+                       pSettings->r_float(section, "inv_grid_height") * INV_GRID_HEIGHTF};
 
-    Frect tex_rect
-    {
-        pSettings->r_float(section, "inv_grid_x") * INV_GRID_WIDTHF,
-        pSettings->r_float(section, "inv_grid_y") * INV_GRID_HEIGHTF
-    };
+    Frect tex_rect{pSettings->r_float(section, "inv_grid_x") * INV_GRID_WIDTHF,
+                   pSettings->r_float(section, "inv_grid_y") * INV_GRID_HEIGHTF};
 
     tex_rect.rb.add(tex_rect.lt, cell_size);
 
@@ -197,13 +195,10 @@ CUIStatic* CUIInventoryCellItem::InitLayer(CUIStatic* s, pcstr section,
 
     if (b_rotate)
     {
-        s->SetWndSize(Fvector2{ cell_size.y, cell_size.x });
+        s->SetWndSize(Fvector2{cell_size.y, cell_size.x});
 
-        const Fvector2 new_offset
-        {
-            addon_offset.y * base_scale.x,
-            GetHeight() - addon_offset.x * base_scale.x - cell_size.x
-        };
+        const Fvector2 new_offset{addon_offset.y * base_scale.x,
+                                  GetHeight() - addon_offset.x * base_scale.x - cell_size.x};
         addon_offset = new_offset;
         addon_offset.x *= UICore::get_current_kx();
     }
@@ -222,8 +217,8 @@ CUIStatic* CUIInventoryCellItem::InitLayer(CUIStatic* s, pcstr section,
     if (b_rotate)
     {
         s->SetHeading(GetHeading());
-        const Fvector2 offs{ 0.0f, s->GetWndSize().y };
-        s->SetHeadingPivot(Fvector2{ 0.0f, 0.0f }, /*Fvector2{ 0.0f, 0.0f }*/offs, true);
+        const Fvector2 offs{0.0f, s->GetWndSize().y};
+        s->SetHeadingPivot(Fvector2{0.0f, 0.0f}, /*Fvector2{ 0.0f, 0.0f }*/ offs, true);
     }
 
     return s;
@@ -233,7 +228,7 @@ CUIStatic* CUIInventoryCellItem::InitLayer(CUIStatic* s, pcstr section,
 void CUIInventoryCellItem::Update()
 {
     inherited::Update();
-    UpdateConditionProgressBar(); //Alundaio
+    UpdateConditionProgressBar(); // Alundaio
     UpdateItemText();
 
     u32 color = GetTextureColor();
@@ -294,7 +289,10 @@ bool CUIAmmoCellItem::EqualTo(CUICellItem* itm)
     return ((object()->cNameSect() == ci->object()->cNameSect()));
 }
 
-CUIDragItem* CUIAmmoCellItem::CreateDragItem() { return IsHelper() ? NULL : inherited::CreateDragItem(); }
+CUIDragItem* CUIAmmoCellItem::CreateDragItem()
+{
+    return IsHelper() ? NULL : inherited::CreateDragItem();
+}
 u32 CUIAmmoCellItem::CalculateAmmoCount()
 {
     xr_vector<CUICellItem*>::iterator it = m_childs.begin();
@@ -353,8 +351,14 @@ CUIWeaponCellItem::CUIWeaponCellItem(CWeapon* itm) : inherited(itm)
 
 #include "Common/object_broker.h"
 CUIWeaponCellItem::~CUIWeaponCellItem() {}
-bool CUIWeaponCellItem::is_scope() { return object()->ScopeAttachable() && object()->IsScopeAttached(); }
-bool CUIWeaponCellItem::is_silencer() { return object()->SilencerAttachable() && object()->IsSilencerAttached(); }
+bool CUIWeaponCellItem::is_scope()
+{
+    return object()->ScopeAttachable() && object()->IsScopeAttached();
+}
+bool CUIWeaponCellItem::is_silencer()
+{
+    return object()->SilencerAttachable() && object()->IsSilencerAttached();
+}
 bool CUIWeaponCellItem::is_launcher()
 {
     return object()->GrenadeLauncherAttachable() && object()->IsGrenadeLauncherAttached();
@@ -379,7 +383,10 @@ void CUIWeaponCellItem::DestroyIcon(eAddonType t)
     m_addons[t] = NULL;
 }
 
-CUIStatic* CUIWeaponCellItem::GetIcon(eAddonType t) { return m_addons[t]; }
+CUIStatic* CUIWeaponCellItem::GetIcon(eAddonType t)
+{
+    return m_addons[t];
+}
 void CUIWeaponCellItem::RefreshOffset()
 {
     if (object()->SilencerAttachable())
@@ -415,7 +422,8 @@ void CUIWeaponCellItem::Update()
             {
                 CreateIcon(eSilencer);
                 RefreshOffset();
-                InitAddon(GetIcon(eSilencer), object()->GetSilencerName().c_str(), m_addon_offset[eSilencer], Heading());
+                InitAddon(GetIcon(eSilencer), object()->GetSilencerName().c_str(), m_addon_offset[eSilencer],
+                          Heading());
             }
         }
         else
@@ -451,8 +459,8 @@ void CUIWeaponCellItem::Update()
             {
                 CreateIcon(eLauncher);
                 RefreshOffset();
-                InitAddon(
-                    GetIcon(eLauncher), object()->GetGrenadeLauncherName().c_str(), m_addon_offset[eLauncher], Heading());
+                InitAddon(GetIcon(eLauncher), object()->GetGrenadeLauncherName().c_str(), m_addon_offset[eLauncher],
+                          Heading());
             }
         }
         else
@@ -484,15 +492,15 @@ void CUIWeaponCellItem::OnAfterChild(CUIDragDropListEx* parent_list)
 {
     if (is_silencer() && GetIcon(eSilencer))
         InitAddon(GetIcon(eSilencer), object()->GetSilencerName().c_str(), m_addon_offset[eSilencer],
-            parent_list->GetVerticalPlacement());
+                  parent_list->GetVerticalPlacement());
 
     if (is_scope() && GetIcon(eScope))
-        InitAddon(
-            GetIcon(eScope), object()->GetScopeName().c_str(), m_addon_offset[eScope], parent_list->GetVerticalPlacement());
+        InitAddon(GetIcon(eScope), object()->GetScopeName().c_str(), m_addon_offset[eScope],
+                  parent_list->GetVerticalPlacement());
 
     if (is_launcher() && GetIcon(eLauncher))
         InitAddon(GetIcon(eLauncher), object()->GetGrenadeLauncherName().c_str(), m_addon_offset[eLauncher],
-            parent_list->GetVerticalPlacement());
+                  parent_list->GetVerticalPlacement());
 }
 
 void CUIWeaponCellItem::InitAddon(CUIStatic* s, LPCSTR section, Fvector2 addon_offset, bool b_rotate)
@@ -614,7 +622,7 @@ bool CUIWeaponCellItem::EqualTo(CUICellItem* itm)
     return true;
 }
 
-CBuyItemCustomDrawCell::CBuyItemCustomDrawCell(LPCSTR str, CGameFont* pFont)
+CBuyItemCustomDrawCell::CBuyItemCustomDrawCell(LPCSTR str, IUIFont* pFont)
 {
     m_pFont = pFont;
     VERIFY(xr_strlen(str) < 16);

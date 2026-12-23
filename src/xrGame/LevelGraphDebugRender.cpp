@@ -180,7 +180,7 @@ void LevelGraphDebugRender::DrawStalkers(int vid)
     if (psAI_Flags.test(aiDrawGameGraphRealPos))
         radius = 1;
     const u32 color = color_xrgb(255, 0, 0);
-    IGameFont& font = *UI().Font().pFontDI;
+    IUIFont& font = *UI().Font().pFontDI;
     Fvector pos;
     if (psAI_Flags.test(aiDrawGameGraphRealPos))
         pos = gameGraph->vertex(vid)->level_point();
@@ -276,7 +276,7 @@ void LevelGraphDebugRender::DrawObjects(int vid)
     if (psAI_Flags.test(aiDrawGameGraphRealPos))
         radius = 1.0f;
     const u32 color = color_xrgb(255, 0, 0);
-    IGameFont& font = *UI().Font().pFontDI;
+    IUIFont& font = *UI().Font().pFontDI;
     Fvector position;
     if (psAI_Flags.test(aiDrawGameGraphRealPos))
         position = vertex.level_point();
@@ -588,7 +588,7 @@ void LevelGraphDebugRender::DrawNodes()
     objPos.y += 0.5f;
     // display
     u32 vid = obj->ai_location().level_vertex_id();
-    IGameFont* font = UI().Font().pFontDI;
+    IUIFont* font = UI().Font().pFontDI;
     font->SetHeightI(0.02f);
     font->OutI(0.0f, 0.5f, "%f,%f,%f", VPUSH(objPos));
     svector<u32, 128> linked;
@@ -609,14 +609,14 @@ void LevelGraphDebugRender::DrawNodes()
     if (levelGraph->valid_vertex_position(minPos))
     {
         it = std::lower_bound(levelGraph->begin(), levelGraph->end(), levelGraph->vertex_position(minPos).xz(),
-            CLevelGraph::vertex::predicate2);
+                              CLevelGraph::vertex::predicate2);
     }
     else
         it = levelGraph->begin();
     if (levelGraph->valid_vertex_position(maxPos))
     {
         end = std::upper_bound(levelGraph->begin(), levelGraph->end(), levelGraph->vertex_position(maxPos).xz(),
-            CLevelGraph::vertex::predicate);
+                               CLevelGraph::vertex::predicate);
         if (end != levelGraph->end())
             end++;
     }
@@ -661,7 +661,8 @@ void LevelGraphDebugRender::DrawNodes()
             pvDecompress(vNorm, it->plane());
             PL.build(vertexPos, vNorm);
             // create vertices
-            auto createVertex = [&](Fplane& pl, const Fvector& v) {
+            auto createVertex = [&](Fplane& pl, const Fvector& v)
+            {
                 const Fvector up = {0, 1, 0};
                 Fvector result;
                 pl.intersectRayPoint(v, up, result);

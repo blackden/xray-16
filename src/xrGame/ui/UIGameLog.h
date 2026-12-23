@@ -26,7 +26,7 @@ public:
     void AddChatMessage(LPCSTR msg, LPCSTR author);
     virtual void Update();
 
-    void SetTextAtrib(CGameFont* pFont, u32 color);
+    void SetTextAtrib(IUIFont* pFont, u32 color);
     u32 GetTextColor() { return txt_color; }
 
     pcstr GetDebugType() override { return "CUIGameLog"; }
@@ -35,5 +35,5 @@ private:
     WINDOW_LIST toDelList;
     float kill_msg_height;
     u32 txt_color;
-    CGameFont* m_pFont;
+    IUIFont* m_pFont;
 };

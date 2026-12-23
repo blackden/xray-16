@@ -32,9 +32,9 @@ protected:
     CUITabControl*		m_FilterTab;
     CUIListWnd*			m_SrcListWnd;
     CUIScrollView*		m_DescrView;
-    CGameFont*			m_pTreeRootFont;
+    IUIFont*			m_pTreeRootFont;
     u32					m_uTreeRootColor;
-    CGameFont*			m_pTreeItemFont;
+    IUIFont*			m_pTreeItemFont;
     u32					m_uTreeItemColor;
 
     xr_vector<Fvector2>	m_sign_places;

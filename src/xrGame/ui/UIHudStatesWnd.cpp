@@ -374,9 +374,9 @@ void CUIHudStatesWnd::UpdateActiveItemInfo(CActor* actor)
                 m_ui_weapon_sign_ammo->SetText(temp);
 
                 // hack ^ begin
-                CGameFont* pFont32 = GEnv.UI->Font().pFontGraffiti32Russian;
-                CGameFont* pFont22 = GEnv.UI->Font().pFontGraffiti22Russian;
-                CGameFont* pFont = pFont32;
+                IUIFont* pFont32 = GEnv.UI->Font().pFontGraffiti32Russian;
+                IUIFont* pFont22 = GEnv.UI->Font().pFontGraffiti22Russian;
+                IUIFont* pFont = pFont32;
 
                 if (UICore::is_widescreen())
                 {

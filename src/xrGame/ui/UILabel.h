@@ -13,7 +13,7 @@ public:
     //IUISimpleWindow
     virtual void SetWidth	(float width);
     virtual void SetHeight	(float height);
-    virtual void SetFont	(CGameFont* pFont);
+    virtual void SetFont	(IUIFont* pFont);
     // CUIFrameLineWnd
             void			InitLabel		(Fvector2 pos, Fvector2 size);
     virtual void			Draw();

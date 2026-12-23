@@ -184,7 +184,7 @@ void CUISequenceVideoItem::OnRender()
 {
     if (!m_texture->HasTexture() && m_wnd->GetShader() && m_wnd->GetShader()->inited())
     {
-        GEnv.UIRender->SetShader(*m_wnd->GetShader());
+        UIRender().SetShader(*m_wnd->GetShader());
         m_texture->CaptureTexture();
         m_texture->video_Stop();
     }

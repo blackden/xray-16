@@ -4,6 +4,7 @@
 
 #include "vfs/XML/tinyxml.h"
 
+#include "Common/FSMacros.hpp" // _game_config_, DELIMITER
 #include "xrCommon/xr_vector.h"
 #include "core/xrstring.h"
 

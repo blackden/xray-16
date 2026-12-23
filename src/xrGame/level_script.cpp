@@ -22,7 +22,7 @@
 #include "ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrPhysics/PHCommander.h"
-#include "xrPhysics/PHScriptCall.h"
+#include "PHScriptCall.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "game_cl_single.h"
 #include "game_sv_single.h"

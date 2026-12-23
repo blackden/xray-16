@@ -5,7 +5,7 @@
 #include "UIXmlInit.h"
 #include "UIHelper.h"
 
-void CUIPdaMsgListItem::SetFont(CGameFont* pFont)
+void CUIPdaMsgListItem::SetFont(IUIFont* pFont)
 {
     UITimeText.SetFont(pFont);
     UICaptionText.SetFont(pFont);

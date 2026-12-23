@@ -4,7 +4,7 @@
 #include "Common/object_broker.h"
 #include "UICellItem.h"
 #include "xrUICore/Cursor/UICursor.h"
-//Alundaio
+// Alundaio
 #include "Inventory.h"
 //-Alundaio
 
@@ -38,24 +38,24 @@ CUIDragDropListEx::CUIDragDropListEx() : CUIWindow(CUIDragDropListEx::GetDebugTy
     m_vScrollBar->SetWindowName("scroll_v");
     Register(m_vScrollBar);
     AddCallbackStr("scroll_v", SCROLLBAR_VSCROLL, CUIWndCallback::void_function(this, &CUIDragDropListEx::OnScrollV));
-    AddCallbackStr(
-        "cell_item", DRAG_DROP_ITEM_DRAG, CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemStartDragging));
-    AddCallbackStr(
-        "cell_item", DRAG_DROP_ITEM_DROP, CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemDrop));
-    AddCallbackStr(
-        "cell_item", DRAG_DROP_ITEM_SELECTED, CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemSelected));
+    AddCallbackStr("cell_item", DRAG_DROP_ITEM_DRAG,
+                   CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemStartDragging));
+    AddCallbackStr("cell_item", DRAG_DROP_ITEM_DROP,
+                   CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemDrop));
+    AddCallbackStr("cell_item", DRAG_DROP_ITEM_SELECTED,
+                   CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemSelected));
     AddCallbackStr("cell_item", DRAG_DROP_ITEM_LBUTTON_CLICK,
-        CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemLButtonClick));
+                   CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemLButtonClick));
     AddCallbackStr("cell_item", DRAG_DROP_ITEM_RBUTTON_CLICK,
-        CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemRButtonClick));
-    AddCallbackStr(
-        "cell_item", DRAG_DROP_ITEM_DB_CLICK, CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemDBClick));
+                   CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemRButtonClick));
+    AddCallbackStr("cell_item", DRAG_DROP_ITEM_DB_CLICK,
+                   CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemDBClick));
     AddCallbackStr("cell_item", DRAG_DROP_ITEM_FOCUSED_UPDATE,
-        CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemFocusedUpdate));
+                   CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemFocusedUpdate));
     AddCallbackStr("cell_item", WINDOW_FOCUS_RECEIVED,
-        CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemFocusReceived));
-    AddCallbackStr(
-        "cell_item", WINDOW_FOCUS_LOST, CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemFocusLost));
+                   CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemFocusReceived));
+    AddCallbackStr("cell_item", WINDOW_FOCUS_LOST,
+                   CUIWndCallback::void_function(this, &CUIDragDropListEx::OnItemFocusLost));
 
     back_color = 0xFFFFFFFF;
 }
@@ -67,17 +67,50 @@ CUIDragDropListEx::~CUIDragDropListEx()
     delete_data(m_container);
 }
 
-void CUIDragDropListEx::SetAutoGrow(bool b) { m_flags.set(flAutoGrow, b); }
-bool CUIDragDropListEx::IsAutoGrow() { return !!m_flags.test(flAutoGrow); }
-void CUIDragDropListEx::SetGrouping(bool b) { m_flags.set(flGroupSimilar, b); }
-bool CUIDragDropListEx::IsGrouping() { return !!m_flags.test(flGroupSimilar); }
-void CUIDragDropListEx::SetCustomPlacement(bool b) { m_flags.set(flCustomPlacement, b); }
-bool CUIDragDropListEx::GetCustomPlacement() { return !!m_flags.test(flCustomPlacement); }
-void CUIDragDropListEx::SetVerticalPlacement(bool b) { m_flags.set(flVerticalPlacement, b); }
-void CUIDragDropListEx::SetAlwaysShowScroll(bool b) { m_flags.set(flAlwaysShowScroll, b); }
-bool CUIDragDropListEx::GetVerticalPlacement() { return !!m_flags.test(flVerticalPlacement); }
-void CUIDragDropListEx::SetVirtualCells(bool b) { m_flags.set(flVirtualCells, b); }
-bool CUIDragDropListEx::GetVirtualCells() { return !!m_flags.test(flVirtualCells); }
+void CUIDragDropListEx::SetAutoGrow(bool b)
+{
+    m_flags.set(flAutoGrow, b);
+}
+bool CUIDragDropListEx::IsAutoGrow()
+{
+    return !!m_flags.test(flAutoGrow);
+}
+void CUIDragDropListEx::SetGrouping(bool b)
+{
+    m_flags.set(flGroupSimilar, b);
+}
+bool CUIDragDropListEx::IsGrouping()
+{
+    return !!m_flags.test(flGroupSimilar);
+}
+void CUIDragDropListEx::SetCustomPlacement(bool b)
+{
+    m_flags.set(flCustomPlacement, b);
+}
+bool CUIDragDropListEx::GetCustomPlacement()
+{
+    return !!m_flags.test(flCustomPlacement);
+}
+void CUIDragDropListEx::SetVerticalPlacement(bool b)
+{
+    m_flags.set(flVerticalPlacement, b);
+}
+void CUIDragDropListEx::SetAlwaysShowScroll(bool b)
+{
+    m_flags.set(flAlwaysShowScroll, b);
+}
+bool CUIDragDropListEx::GetVerticalPlacement()
+{
+    return !!m_flags.test(flVerticalPlacement);
+}
+void CUIDragDropListEx::SetVirtualCells(bool b)
+{
+    m_flags.set(flVirtualCells, b);
+}
+bool CUIDragDropListEx::GetVirtualCells()
+{
+    return !!m_flags.test(flVirtualCells);
+}
 void CUIDragDropListEx::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
 {
     CUIWndCallback::OnEvent(pWnd, msg, pData);
@@ -120,7 +153,7 @@ void CUIDragDropListEx::SetHighlighter(CUIStatic* highlighter, Fvector2 spacing,
                 Fvector2 ourAbsPos;
                 GetAbsolutePos(ourAbsPos);
                 const Fvector2& pos = m_highlighter->GetWndPos();
-                m_highlighter->SetWndPos({ pos.x - ourAbsPos.x, pos.y - ourAbsPos.y });
+                m_highlighter->SetWndPos({pos.x - ourAbsPos.x, pos.y - ourAbsPos.y});
             }
         }
     }
@@ -159,7 +192,7 @@ void CUIDragDropListEx::SetBlocker(CUIStatic* blocker, Fvector2 spacing, bool co
                 Fvector2 ourAbsPos;
                 GetAbsolutePos(ourAbsPos);
                 const Fvector2& pos = m_blocker->GetWndPos();
-                m_blocker->SetWndPos({ pos.x - ourAbsPos.x, pos.y - ourAbsPos.y });
+                m_blocker->SetWndPos({pos.x - ourAbsPos.x, pos.y - ourAbsPos.y});
             }
         }
     }
@@ -185,7 +218,7 @@ void CUIDragDropListEx::SetConditionIndicator(CUIProgressBar* indicator, bool co
             Fvector2 ourAbsPos;
             GetAbsolutePos(ourAbsPos);
             const Fvector2& pos = m_condition_indicator->GetWndPos();
-            m_condition_indicator->SetWndPos({ pos.x - ourAbsPos.x, pos.y - ourAbsPos.y });
+            m_condition_indicator->SetWndPos({pos.x - ourAbsPos.x, pos.y - ourAbsPos.y});
         }
     }
 }
@@ -193,7 +226,7 @@ void CUIDragDropListEx::SetConditionIndicator(CUIProgressBar* indicator, bool co
 Ivector2 CUIDragDropListEx::CalculateCapacity(int desiredCells)
 {
     if (desiredCells <= 0)
-        return { 0, 0 };
+        return {0, 0};
 
     const Ivector2& cap = m_orig_cell_capacity;
     if (cap.x > 1 && cap.y > 1) // oh, ok..
@@ -202,35 +235,37 @@ Ivector2 CUIDragDropListEx::CalculateCapacity(int desiredCells)
         {
             const int half = desiredCells / 2;
             const bool beltCellsAreEven = desiredCells % 2 == 0;
-            R_ASSERT2(beltCellsAreEven, "Wrong max_belt value or wrong cells markup."); // XXX: add support for not even amount of capacity
+            R_ASSERT2(
+                beltCellsAreEven,
+                "Wrong max_belt value or wrong cells markup."); // XXX: add support for not even amount of capacity
             R_ASSERT2(half <= cap.x, "Requesting more cells than markup has.");
-            return { half, half };
+            return {half, half};
         }
         else if (cap.x > cap.y) // horizontal
         {
             const int count = desiredCells / cap.y;
             const bool beltCellsAreEven = desiredCells % cap.y == 0;
             R_ASSERT2(beltCellsAreEven, "Wrong max_belt value or wrong cells markup.");
-            return { count, cap.y };
+            return {count, cap.y};
         }
         else // vertical
         {
             const int count = desiredCells / cap.x;
             const bool beltCellsAreEven = desiredCells % cap.x == 0;
             R_ASSERT2(beltCellsAreEven, "Wrong max_belt value or wrong cells markup.");
-            return { cap.x, count };
+            return {cap.x, count};
         }
     }
     else if (cap.x > 1) // one-line horizontal, simple
     {
-        return { desiredCells, cap.y };
+        return {desiredCells, cap.y};
     }
     else if (cap.y > 1) // one-line vertical, simple
     {
-        return { cap.x, desiredCells };
+        return {cap.x, desiredCells};
     }
     NODEFAULT;
-    return { 0, 0 };
+    return {0, 0};
 }
 
 void CUIDragDropListEx::OnScrollV(CUIWindow* w, void* pData)
@@ -260,7 +295,10 @@ void CUIDragDropListEx::DestroyDragItem()
     }
 }
 
-Fvector2 CUIDragDropListEx::GetDragItemPosition() { return m_drag_item->GetPosition(); }
+Fvector2 CUIDragDropListEx::GetDragItemPosition()
+{
+    return m_drag_item->GetPosition();
+}
 void CUIDragDropListEx::OnDragEvent(CUIDragItem* drag_item, bool b_receive)
 {
     if (m_f_drag_event)
@@ -422,8 +460,8 @@ void CUIDragDropListEx::Draw()
 
     if (0 && bDebug)
     {
-        CGameFont* F = UI().Font().pFontDI;
-        F->SetAligment(CGameFont::alCenter);
+        IUIFont* F = UI().Font().pFontDI;
+        F->SetAligment(IUIFont::alCenter);
         F->SetHeightI(0.02f);
         F->OutSetI(0.f, -0.5f);
         F->SetColor(0xffffffff);
@@ -514,8 +552,14 @@ bool CUIDragDropListEx::OnMouseAction(float x, float y, EUIMessages mouse_action
     return b;
 }
 
-const Ivector2& CUIDragDropListEx::CellsCapacity() { return m_container->CellsCapacity(); }
-void CUIDragDropListEx::SetCellsCapacity(const Ivector2 c) { m_container->SetCellsCapacity(c); }
+const Ivector2& CUIDragDropListEx::CellsCapacity()
+{
+    return m_container->CellsCapacity();
+}
+void CUIDragDropListEx::SetCellsCapacity(const Ivector2 c)
+{
+    m_container->SetCellsCapacity(c);
+}
 
 void CUIDragDropListEx::SetMaxCellsCapacity(const Ivector2& c)
 {
@@ -525,15 +569,30 @@ void CUIDragDropListEx::SetMaxCellsCapacity(const Ivector2& c)
     {
         const int newX = std::clamp(curCap.x, curCap.x, c.x);
         const int newY = std::clamp(curCap.y, curCap.y, c.y);
-        SetCellsCapacity({ newX, newY });
+        SetCellsCapacity({newX, newY});
     }
 }
 
-const Ivector2& CUIDragDropListEx::CellSize() { return m_container->CellSize(); }
-const Ivector2& CUIDragDropListEx::CellsSpacing() { return m_container->CellsSpacing(); }
-void CUIDragDropListEx::SetCellSize(const Ivector2 new_sz) { m_container->SetCellSize(new_sz); }
-void CUIDragDropListEx::SetCellsSpacing(const Ivector2& new_sz) { m_container->SetCellsSpacing(new_sz); }
-int CUIDragDropListEx::ScrollPos() { return m_vScrollBar->GetScrollPos(); }
+const Ivector2& CUIDragDropListEx::CellSize()
+{
+    return m_container->CellSize();
+}
+const Ivector2& CUIDragDropListEx::CellsSpacing()
+{
+    return m_container->CellsSpacing();
+}
+void CUIDragDropListEx::SetCellSize(const Ivector2 new_sz)
+{
+    m_container->SetCellSize(new_sz);
+}
+void CUIDragDropListEx::SetCellsSpacing(const Ivector2& new_sz)
+{
+    m_container->SetCellsSpacing(new_sz);
+}
+int CUIDragDropListEx::ScrollPos()
+{
+    return m_vScrollBar->GetScrollPos();
+}
 void CUIDragDropListEx::SetItem(CUICellItem* itm) // auto
 {
     if (m_container->AddSimilar(itm))
@@ -587,8 +646,14 @@ CUICellItem* CUIDragDropListEx::RemoveItem(CUICellItem* itm, bool force_root)
     return i;
 }
 
-u32 CUIDragDropListEx::ItemsCount() { return m_container->GetChildWndList().size(); }
-bool CUIDragDropListEx::IsOwner(CUICellItem* itm) { return m_container->IsChild(itm); }
+u32 CUIDragDropListEx::ItemsCount()
+{
+    return m_container->GetChildWndList().size();
+}
+bool CUIDragDropListEx::IsOwner(CUICellItem* itm)
+{
+    return m_container->IsChild(itm);
+}
 CUICellItem* CUIDragDropListEx::GetItemIdx(u32 idx)
 {
     R_ASSERT(idx < ItemsCount());
@@ -597,7 +662,10 @@ CUICellItem* CUIDragDropListEx::GetItemIdx(u32 idx)
     return smart_cast<CUICellItem*>(*it);
 }
 
-void CUIDragDropListEx::clear_select_armament() { m_container->clear_select_armament(); }
+void CUIDragDropListEx::clear_select_armament()
+{
+    m_container->clear_select_armament();
+}
 void CUIDragDropListEx::SetCellsVertAlignment(xr_string alignment)
 {
     if (strchr(alignment.c_str(), 't'))
@@ -627,18 +695,23 @@ void CUIDragDropListEx::SetCellsHorizAlignment(xr_string alignment)
     m_virtual_cells_alignment.x = 1;
 }
 
-Ivector2 CUIDragDropListEx::PickCell(const Fvector2& abs_pos) { return m_container->PickCell(abs_pos); };
+Ivector2 CUIDragDropListEx::PickCell(const Fvector2& abs_pos)
+{
+    return m_container->PickCell(abs_pos);
+};
 
 CUICell& CUIDragDropListEx::GetCellIdx(size_t idx)
 {
     return m_container->GetCellIdx(idx);
 }
 
-CUICell& CUIDragDropListEx::GetCellAt(const Ivector2& pos) { return m_container->GetCellAt(pos); };
+CUICell& CUIDragDropListEx::GetCellAt(const Ivector2& pos)
+{
+    return m_container->GetCellAt(pos);
+};
 // =================================================================================================
 
-CUICellContainer::CUICellContainer(CUIDragDropListEx* parent)
-    : CUIWindow(CUICellContainer::GetDebugType())
+CUICellContainer::CUICellContainer(CUIDragDropListEx* parent) : CUIWindow(CUICellContainer::GetDebugType())
 {
     m_pParentDragDropList = parent;
     hShader->create("hud" DELIMITER "fog_of_war", "ui" DELIMITER "ui_grid");
@@ -651,7 +724,7 @@ bool CUICellContainer::AddSimilar(CUICellItem* itm)
     if (!m_pParentDragDropList->IsGrouping())
         return false;
 
-    //Alundaio: Don't stack equipped items
+    // Alundaio: Don't stack equipped items
     PIItem iitem = (PIItem)itm->m_pData;
     if (iitem && iitem->m_pInventory)
     {
@@ -659,7 +732,8 @@ bool CUICellContainer::AddSimilar(CUICellItem* itm)
             if (iitem->m_pInventory->ItemFromSlot(iitem->BaseSlot()) == iitem)
                 return false;
 
-        if (pSettings->line_exist(iitem->m_section_id, "dont_stack") && pSettings->r_bool(iitem->m_section_id, "dont_stack"))
+        if (pSettings->line_exist(iitem->m_section_id, "dont_stack") &&
+            pSettings->r_bool(iitem->m_section_id, "dont_stack"))
             return false;
     }
     //-Alundaio
@@ -683,7 +757,7 @@ CUICellItem* CUICellContainer::FindSimilar(CUICellItem* itm)
 #else
         auto i = (CUICellItem*)it;
 #endif
-        //Alundaio: Don't stack equipped items
+        // Alundaio: Don't stack equipped items
         PIItem iitem = (PIItem)i->m_pData;
         if (iitem && iitem->m_pInventory)
         {
@@ -691,7 +765,8 @@ CUICellItem* CUICellContainer::FindSimilar(CUICellItem* itm)
                 if (iitem->m_pInventory->ItemFromSlot(iitem->BaseSlot()) == iitem)
                     continue;
 
-            if (pSettings->line_exist(iitem->m_section_id, "dont_stack") && pSettings->r_bool(iitem->m_section_id, "dont_stack"))
+            if (pSettings->line_exist(iitem->m_section_id, "dont_stack") &&
+                pSettings->r_bool(iitem->m_section_id, "dont_stack"))
                 continue;
         }
         //-Alundaio
@@ -722,8 +797,8 @@ void CUICellContainer::PlaceItemAtPos(CUICellItem* itm, Ivector2& cell_pos)
     }
     itm->SetWndSize(Fvector2().set((m_cellSize.x * cs.x), (m_cellSize.y * cs.y)));
     if (!m_pParentDragDropList->GetVirtualCells())
-        itm->SetWndPos(Fvector2().set(
-            ((m_cellSpacing.x + m_cellSize.x) * cell_pos.x), ((m_cellSpacing.y + m_cellSize.y) * cell_pos.y)));
+        itm->SetWndPos(Fvector2().set(((m_cellSpacing.x + m_cellSize.x) * cell_pos.x),
+                                      ((m_cellSpacing.y + m_cellSize.y) * cell_pos.y)));
     else
     {
         Ivector2 alignment_vec = m_pParentDragDropList->GetVirtualCellsAlignment();
@@ -856,11 +931,21 @@ void CUICellContainer::GetTexUVLT(Fvector2& uv, u32 col, u32 row, u8 select_mode
 {
     switch (select_mode)
     {
-    case 0: uv.set(0.00f, 0.0f); break;
-    case 1: uv.set(0.25f, 0.0f); break;
-    case 2: uv.set(0.50f, 0.0f); break;
-    case 3: uv.set(0.75f, 0.0f); break;
-    default: uv.set(0.00f, 0.0f); break;
+    case 0:
+        uv.set(0.00f, 0.0f);
+        break;
+    case 1:
+        uv.set(0.25f, 0.0f);
+        break;
+    case 2:
+        uv.set(0.50f, 0.0f);
+        break;
+    case 3:
+        uv.set(0.75f, 0.0f);
+        break;
+    default:
+        uv.set(0.00f, 0.0f);
+        break;
     }
 }
 
@@ -938,7 +1023,10 @@ void CUICellContainer::ReinitSize()
     m_pParentDragDropList->ReinitScroll();
 }
 
-void CUICellContainer::Grow() { SetCellsCapacity(Ivector2().set(m_cellsCapacity.x, m_cellsCapacity.y + 1)); }
+void CUICellContainer::Grow()
+{
+    SetCellsCapacity(Ivector2().set(m_cellsCapacity.x, m_cellsCapacity.y + 1));
+}
 void CUICellContainer::Shrink() {}
 bool CUICellContainer::ValidCell(const Ivector2& pos) const
 {
@@ -1018,7 +1106,7 @@ void CUICellContainer::Draw()
 
     Fvector2 drawLT;
     drawLT.set(lt_abs_pos.x + tgt_cells.lt.x * (cell_sz.x + m_cellSpacing.x),
-        lt_abs_pos.y + tgt_cells.lt.y * (cell_sz.y + m_cellSpacing.y));
+               lt_abs_pos.y + tgt_cells.lt.y * (cell_sz.y + m_cellSpacing.y));
     UI().ClientToScreenScaled(drawLT, drawLT.x, drawLT.y);
 
     const Fvector2 pts[6] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}};
@@ -1051,7 +1139,7 @@ void CUICellContainer::Draw()
             {
                 for (int y = tgt_cells.y1; y <= tgt_cells.y2; y++)
                 {
-                    const Fvector2 newPos = { oldPos.x + spacing.x * x, oldPos.y + spacing.y * y };
+                    const Fvector2 newPos = {oldPos.x + spacing.x * x, oldPos.y + spacing.y * y};
                     highlighter->SetWndPos(newPos);
                     highlighter->Draw();
                 }
@@ -1060,7 +1148,7 @@ void CUICellContainer::Draw()
         }
     }
 
-    GEnv.UIRender->StartPrimitive(max_prim_cnt, IUIRender::ptTriList, UI().m_currentPointType);
+    UIRender().StartPrimitive(max_prim_cnt, IUIRenderBackend::ptTriList, UI().m_currentPointType);
 
     //	u32 cell_i = 0;
     for (int x = 0; x <= tgt_cells.width(); ++x)
@@ -1099,16 +1187,16 @@ void CUICellContainer::Draw()
                 // pv->set			(iFloor(drawLT.x + p.x*(f_len.x) + f_len.x*x)-0.5f,
                 //				 iFloor(drawLT.y + p.y*(f_len.y) + f_len.y*y)-0.5f,
                 //				 0xFFFFFFFF,tp.x+uv.x,tp.y+uv.y);
-                GEnv.UIRender->PushPoint(iFloor(rect_offset.x + p.x * (f_len.x)) - 0.5f,
-                    iFloor(rect_offset.y + p.y * (f_len.y)) - 0.5f, 0, m_pParentDragDropList->back_color, tp.x + uv.x,
-                    tp.y + uv.y);
+                UIRender().PushPoint(iFloor(rect_offset.x + p.x * (f_len.x)) - 0.5f,
+                                     iFloor(rect_offset.y + p.y * (f_len.y)) - 0.5f, 0,
+                                     m_pParentDragDropList->back_color, tp.x + uv.x, tp.y + uv.y);
             } // for k
         } // for y
     } // for x
     UI().PushScissor(clientArea);
 
-    GEnv.UIRender->SetShader(*hShader);
-    GEnv.UIRender->FlushPrimitive();
+    UIRender().SetShader(*hShader);
+    UIRender().FlushPrimitive();
 
     // draw shown items in range
     if (m_cells_to_draw.size())
@@ -1178,7 +1266,7 @@ void CUICellContainer::DrawBlocker() const
         {
             for (int y = tgt_cells.y1; y < tgt_cells.y2; y++)
             {
-                const Fvector2 newPos = { oldPos.x + spacing.x * x, oldPos.y + spacing.y * y };
+                const Fvector2 newPos = {oldPos.x + spacing.x * x, oldPos.y + spacing.y * y};
                 blocker->SetWndPos(newPos);
                 blocker->Draw();
             }

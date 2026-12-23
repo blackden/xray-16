@@ -19,7 +19,7 @@ void CUILabel::InitLabel(Fvector2 pos, Fvector2 size)
     m_lines.SetWndSize			(size);
 }
 
-void CUILabel::SetFont(CGameFont* pFont){
+void CUILabel::SetFont(IUIFont* pFont){
     CUILinesOwner::SetFont(pFont);
 }
 

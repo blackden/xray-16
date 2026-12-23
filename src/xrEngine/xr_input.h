@@ -6,6 +6,7 @@
 
 #include "xrCore/_vector2.h"
 
+#include "platform/InputCodes.hpp"
 #include "platform/TextInput.hpp"
 
 // Desktop targets only (Linux/macOS); mirrors the ImGui SDL3 backend gate.
@@ -17,93 +18,21 @@
 
 DECLARE_MESSAGE(KeyMapChanged);
 
-enum EMouseButton
-{
-    MOUSE_INVALID = SDL_SCANCODE_COUNT, // 512, same as SDL2 SDL_NUM_SCANCODES
-    MOUSE_1,                            // Left
-    MOUSE_2,                            // Right
-    MOUSE_3,                            // Middle
-    MOUSE_4,                            // X1
-    MOUSE_5,                            // X2
-    MOUSE_MAX,
-    MOUSE_COUNT = MOUSE_MAX - MOUSE_INVALID - 1
-};
-
-enum EControllerButton
-{
-    XR_CONTROLLER_BUTTON_INVALID = MOUSE_MAX,
-    // Order == SDL_GamepadButton (SDL3 SOUTH/EAST/WEST/NORTH == Xbox A/B/X/Y).
-    XR_CONTROLLER_BUTTON_A,
-    XR_CONTROLLER_BUTTON_B,
-    XR_CONTROLLER_BUTTON_X,
-    XR_CONTROLLER_BUTTON_Y,
-    XR_CONTROLLER_BUTTON_BACK,
-    XR_CONTROLLER_BUTTON_GUIDE,
-    XR_CONTROLLER_BUTTON_START,
-    XR_CONTROLLER_BUTTON_LEFTSTICK,
-    XR_CONTROLLER_BUTTON_RIGHTSTICK,
-    XR_CONTROLLER_BUTTON_LEFTSHOULDER,
-    XR_CONTROLLER_BUTTON_RIGHTSHOULDER,
-    XR_CONTROLLER_BUTTON_DPAD_UP,
-    XR_CONTROLLER_BUTTON_DPAD_DOWN,
-    XR_CONTROLLER_BUTTON_DPAD_LEFT,
-    XR_CONTROLLER_BUTTON_DPAD_RIGHT,
-    XR_CONTROLLER_BUTTON_MISC1, /* Xbox Series X share button, PS5 microphone button, Nintendo Switch Pro capture button
-                                 */
-    XR_CONTROLLER_BUTTON_PADDLE1,  /* Xbox Elite paddle P1 */
-    XR_CONTROLLER_BUTTON_PADDLE2,  /* Xbox Elite paddle P3 */
-    XR_CONTROLLER_BUTTON_PADDLE3,  /* Xbox Elite paddle P2 */
-    XR_CONTROLLER_BUTTON_PADDLE4,  /* Xbox Elite paddle P4 */
-    XR_CONTROLLER_BUTTON_TOUCHPAD, /* PS4/PS5 touchpad button */
-    XR_CONTROLLER_BUTTON_MAX,
-    XR_CONTROLLER_BUTTON_COUNT = XR_CONTROLLER_BUTTON_MAX - XR_CONTROLLER_BUTTON_INVALID - 1
-};
-
-// SDL has separate axes for X and Y, we don't. Except trigger. Trigger should be separated.
-enum EControllerAxis
-{
-    XR_CONTROLLER_AXIS_INVALID = XR_CONTROLLER_BUTTON_MAX,
-    XR_CONTROLLER_AXIS_LEFT,
-    XR_CONTROLLER_AXIS_RIGHT,
-    XR_CONTROLLER_AXIS_TRIGGER_LEFT,
-    XR_CONTROLLER_AXIS_TRIGGER_RIGHT,
-    XR_CONTROLLER_AXIS_MAX,
-    XR_CONTROLLER_AXIS_COUNT = XR_CONTROLLER_AXIS_MAX - XR_CONTROLLER_AXIS_INVALID - 1
-};
-
+// Key code enums (EMouseButton, EControllerButton, EControllerAxis) live in L1 `platform` so L2
+// services (ui_core) can name them without this header; the SDL values are checked here.
+static_assert(MOUSE_INVALID == SDL_SCANCODE_COUNT,
+              "platform/InputCodes.hpp: MOUSE_INVALID must equal SDL_SCANCODE_COUNT");
+static_assert(xray::platform::scancode::unknown == SDL_SCANCODE_UNKNOWN);
+static_assert(xray::platform::scancode::escape == SDL_SCANCODE_ESCAPE);
+static_assert(xray::platform::scancode::return_key == SDL_SCANCODE_RETURN);
+static_assert(xray::platform::scancode::kp_enter == SDL_SCANCODE_KP_ENTER);
+static_assert(xray::platform::scancode::grave == SDL_SCANCODE_GRAVE);
+static_assert(xray::platform::scancode::tab == SDL_SCANCODE_TAB);
 static_assert(SDL_GAMEPAD_AXIS_COUNT == 6, "EControllerAxis needs to be updated to match changes in SDL_GamepadAxis.");
 static_assert(XR_CONTROLLER_BUTTON_TOUCHPAD - XR_CONTROLLER_BUTTON_A == SDL_GAMEPAD_BUTTON_TOUCHPAD,
               "EControllerButton must follow SDL_GamepadButton up to TOUCHPAD.");
 
-struct ControllerAxisState
-{
-    union
-    {
-        Fvector2 xy;
-        struct
-        {
-            float x, y;
-        };
-    };
-    float magnitude;
-
-    ControllerAxisState() = default;
-
-    constexpr ControllerAxisState(const float v) : xy{v, v}, magnitude{v} {}
-
-    constexpr ControllerAxisState(const float x, const float y, const float mag) : xy{x, y}, magnitude{mag} {}
-
-    constexpr ControllerAxisState(const Fvector2& vec, const float mag) : xy{vec}, magnitude{mag} {}
-
-    constexpr ControllerAxisState(Fvector2&& vec, const float mag) : xy{std::move(vec)}, magnitude{mag} {}
-
-    ControllerAxisState(const float x, const float y) : ControllerAxisState(Fvector2{x, y}) {}
-
-    ControllerAxisState(const Fvector2& vec) : xy{vec}, magnitude{vec.magnitude()} {}
-};
-
-// Make sure it fits the C++ standard requirements on unions and we can use default constructor
-static_assert(std::is_trivial_v<ControllerAxisState>);
+// ControllerAxisState: platform/InputCodes.hpp.
 
 struct ControllerState
 {

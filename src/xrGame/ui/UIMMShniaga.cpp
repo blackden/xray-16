@@ -143,7 +143,7 @@ void CUIMMShniaga::OnDeviceReset() {}
 void CUIMMShniaga::CreateList(xr_vector<CUIStatic*>& lst, CUIXml& xml_doc, LPCSTR path, bool required /*= true*/)
 {
     u32 color;
-    CGameFont* pF;
+    IUIFont* pF;
 
     float button_height = xml_doc.ReadAttribFlt("button", 0, "h");
     const float btn_height = xml_doc.ReadAttribFlt(path, 0, "btn_height");
@@ -174,7 +174,7 @@ void CUIMMShniaga::CreateList(xr_vector<CUIStatic*>& lst, CUIXml& xml_doc, LPCST
         st->SetTextComplexMode(false);
         st->SetTextST(xml_doc.ReadAttrib("btn", i, "caption"));
         st->SetTextColor(color);
-        st->SetTextAlignment(CGameFont::alCenter);
+        st->SetTextAlignment(IUIFont::alCenter);
         st->SetVTextAlignment(valCenter);
         st->SetWindowName(xml_doc.ReadAttrib("btn", i, "name"));
         st->SetMessageTarget(this);

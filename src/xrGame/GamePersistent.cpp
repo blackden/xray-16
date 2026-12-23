@@ -703,8 +703,18 @@ void CGamePersistent::OnEvent(EVENT E, u64 P1, u64 P2)
 void CGamePersistent::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
 {
     IGame_Persistent::DumpStatistics(font, alert);
-    if (physics_world())
-        physics_world()->DumpStatistics(font, alert);
+    if (IPHWorld* world = physics_world())
+    {
+        // M3.5 #37: physics reports timings, L4 prints them (no IGameFont in L2 `physics`).
+        const IPHWorld::PHWorldStatistics& stats = world->GetStats();
+        const float engineTotal = Device.GetStats().EngineTotal.result;
+        const float percentage = 100.0f * stats.MovCollision.result / engineTotal;
+        font.OutNext("Physics:      %2.2fms, %2.1f%%", stats.MovCollision.result, percentage);
+        font.OutNext("- collider:   %2.2fms", stats.Collision.result);
+        font.OutNext("- solver:     %2.2fms, %d", stats.Core.result, stats.Core.count);
+        if (alert && stats.MovCollision.result > 5.0f)
+            alert->Print(font, "Physics   > 5ms:  %3.1f", stats.MovCollision.result);
+    }
 
 #ifdef DEBUG
 #ifndef _EDITOR

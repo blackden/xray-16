@@ -24,7 +24,10 @@ CLevelDebug::~CLevelDebug()
 }
 
 // Lain: added
-void CLevelDebug::log_debug_info() { debug::log_text_tree(*m_p_texttree); }
+void CLevelDebug::log_debug_info()
+{
+    debug::log_text_tree(*m_p_texttree);
+}
 void CLevelDebug::debug_info_up()
 {
     if (m_texttree_offs)
@@ -33,7 +36,10 @@ void CLevelDebug::debug_info_up()
     }
 }
 
-void CLevelDebug::debug_info_down() { m_texttree_offs++; }
+void CLevelDebug::debug_info_down()
+{
+    m_texttree_offs++;
+}
 void CLevelDebug::draw_debug_text()
 {
     ZoneScoped;
@@ -52,7 +58,7 @@ void CLevelDebug::draw_debug_text()
         if (debug_actor_view && actor_view)
         {
             debug::draw_text_tree(*actor_view, 2, x_start, y_start, m_texttree_offs, column_size, 80,
-                color_xrgb(0, 255, 0), color_xrgb(255, 255, 0));
+                                  color_xrgb(0, 255, 0), color_xrgb(255, 255, 0));
         }
         return;
     }
@@ -60,23 +66,26 @@ void CLevelDebug::draw_debug_text()
     if (m_p_texttree->find_node("General"))
     {
         debug::draw_text_tree(*m_p_texttree->find_node("General"), 2, x_start, y_start, m_texttree_offs, column_size,
-            80, color_xrgb(0, 255, 0), color_xrgb(255, 255, 0));
+                              80, color_xrgb(0, 255, 0), color_xrgb(255, 255, 0));
     }
 
     if (m_p_texttree->find_node("Brain"))
     {
         debug::draw_text_tree(*m_p_texttree->find_node("Brain"), 2, x_start * 2 + column_size, y_start, m_texttree_offs,
-            column_size, 80, color_xrgb(0, 255, 0), color_xrgb(255, 255, 0));
+                              column_size, 80, color_xrgb(0, 255, 0), color_xrgb(255, 255, 0));
     }
 
     if (m_p_texttree->find_node("Controllers"))
     {
         debug::draw_text_tree(*m_p_texttree->find_node("Controllers"), 2, x_start * 3 + column_size * 2, y_start,
-            m_texttree_offs, column_size, 80, color_xrgb(0, 255, 0), color_xrgb(255, 255, 0));
+                              m_texttree_offs, column_size, 80, color_xrgb(0, 255, 0), color_xrgb(255, 255, 0));
     }
 }
 
-debug::text_tree& CLevelDebug::get_text_tree() { return *m_p_texttree; }
+debug::text_tree& CLevelDebug::get_text_tree()
+{
+    return *m_p_texttree;
+}
 CLevelDebug::CObjectInfo& CLevelDebug::object_info(IGameObject* obj, LPCSTR class_name)
 {
     OBJECT_INFO_MAP_IT obj_it = m_objects_info.find(obj);
@@ -255,7 +264,7 @@ struct DrawInfoPredicate
 
     void operator()(const CLevelDebug::SInfoItem& s)
     {
-        UI().Font().pFontMedium->SetAligment(CGameFont::alLeft);
+        UI().Font().pFontMedium->SetAligment(IUIFont::alLeft);
         UI().Font().pFontMedium->SetColor(s.color);
         UI().Font().pFontMedium->OutSet(x, y -= delta_height);
         UI().Font().pFontMedium->OutNext(s.text.c_str());
@@ -282,7 +291,7 @@ struct DrawTextPredicate
 {
     void operator()(const CLevelDebug::STextItem& s)
     {
-        UI().Font().pFontMedium->SetAligment(CGameFont::alLeft);
+        UI().Font().pFontMedium->SetAligment(IUIFont::alLeft);
         UI().Font().pFontMedium->SetColor(s.color);
         UI().Font().pFontMedium->OutSet(s.x, s.y);
         UI().Font().pFontMedium->OutNext(s.text.c_str());

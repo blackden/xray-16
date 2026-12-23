@@ -2,7 +2,7 @@
 #include "ContextMenu.h"
 #include "../xrEngine/GameFont.h"
 
-//const float fade_speed = 8.0f;
+// const float fade_speed = 8.0f;
 
 CContextMenu::~CContextMenu()
 {
@@ -30,7 +30,7 @@ void CContextMenu::Load(CInifile* INI, LPCSTR SECT)
         Items.push_back(Item);
     }
 }
-void CContextMenu::Render(CGameFont* F, u32 cT, u32 cI, float s)
+void CContextMenu::Render(IUIFont* F, u32 cT, u32 cI, float s)
 {
     F->SetHeightI(0.05f);
     F->SetColor(cT);

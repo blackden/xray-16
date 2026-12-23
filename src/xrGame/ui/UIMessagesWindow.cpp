@@ -24,8 +24,14 @@ CUIMessagesWindow::CUIMessagesWindow() : CUIWindow("CUIMessagesWindow")
     Init(0, 0, UI_BASE_WIDTH, UI_BASE_HEIGHT);
 }
 
-void CUIMessagesWindow::AddLogMessage(KillMessageStruct& msg) const { m_pGameLog->AddLogMessage(msg); }
-void CUIMessagesWindow::AddLogMessage(const shared_str& msg) const { m_pGameLog->AddLogMessage(msg.c_str()); }
+void CUIMessagesWindow::AddLogMessage(KillMessageStruct& msg) const
+{
+    m_pGameLog->AddLogMessage(msg);
+}
+void CUIMessagesWindow::AddLogMessage(const shared_str& msg) const
+{
+    m_pGameLog->AddLogMessage(msg.c_str());
+}
 
 void CUIMessagesWindow::PendingMode(bool const is_pending_mode)
 {
@@ -62,7 +68,7 @@ void CUIMessagesWindow::Init(float x, float y, float width, float height)
     else
     {
         u32 color;
-        CGameFont* pFont;
+        IUIFont* pFont;
 
         m_pChatLog = xr_new<CUIGameLog>();
         m_pChatLog->SetAutoDelete(true);
@@ -116,12 +122,12 @@ void CUIMessagesWindow::AddIconedPdaMessage(const GAME_NEWS_DATA* news)
     if (!fis_zero(news->tex_rect.width()) || !fis_zero(news->tex_rect.height()))
     {
         pItem->UIIcon.SetTextureRect(news->tex_rect);
-        pItem->UIMsgText.SetWndPos({ pItem->UIIcon.GetWidth(), pItem->UIMsgText.GetWndPos().y });
+        pItem->UIMsgText.SetWndPos({pItem->UIIcon.GetWidth(), pItem->UIMsgText.GetWndPos().y});
     }
     pItem->UIMsgText.AdjustHeightToText();
 
-    pItem->SetColorAnimation(
-        "ui_main_msgs_short", LA_ONLYALPHA | LA_TEXTCOLOR | LA_TEXTURECOLOR, float(news->show_time));
+    pItem->SetColorAnimation("ui_main_msgs_short", LA_ONLYALPHA | LA_TEXTCOLOR | LA_TEXTURECOLOR,
+                             float(news->show_time));
     pItem->UIIcon.InitTexture(news->texture_name.c_str());
 
     const float h1 = _max(pItem->UIIcon.GetHeight(), pItem->UIMsgText.GetWndPos().y + pItem->UIMsgText.GetHeight());
