@@ -86,7 +86,7 @@ void test_table_matches_iconv()
             continue;
         }
         const char32_t cp = xr_test::FirstCodePoint(utf8);
-        if (cp != kCp1251ToUnicode[b])
+        if (cp != static_cast<char32_t>(kCp1251ToUnicode[b]))
         {
             std::cerr << "  byte 0x" << std::hex << b << ": iconv U+" << static_cast<unsigned>(cp) << ", table U+"
                       << static_cast<unsigned>(kCp1251ToUnicode[b]) << std::dec << "\n";
@@ -105,7 +105,7 @@ void test_xrcore_string_to_utf8_matches_table()
         const char in[2] = {static_cast<char>(b), 0};
         const xr_string utf8 = StringToUTF8(in, cp1251);
         const char32_t cp = xr_test::FirstCodePoint(std::string_view(utf8.data(), utf8.size()));
-        if (cp != kCp1251ToUnicode[b])
+        if (cp != static_cast<char32_t>(kCp1251ToUnicode[b]))
         {
             std::cerr << "  byte 0x" << std::hex << b << ": StringToUTF8 U+" << static_cast<unsigned>(cp)
                       << ", table U+" << static_cast<unsigned>(kCp1251ToUnicode[b]) << std::dec << "\n";
