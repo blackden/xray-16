@@ -315,8 +315,8 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
             psDeviceMode.Monitor = xray::sdl3::DisplayIndexOf(oursRemoved ? SDL_GetPrimaryDisplay() : m_displayId);
         if (ours && event.type != SDL_EVENT_DISPLAY_ADDED)
             Reset();
-        else
-            UpdateWindowProps();
+        else // the render targets keep their size: a window change comes back as RESIZED
+            UpdateWindowProps(false);
         break;
     }
 
@@ -327,6 +327,8 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
     case SDL_EVENT_WINDOW_RESTORED:
     case SDL_EVENT_WINDOW_MAXIMIZED:
+    case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+    case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
     {
         // The main window first, on its own: builds without IMGUI_ENABLE_VIEWPORTS have no
@@ -397,6 +399,29 @@ void CRenderDevice::OnMainWindowEvent(const SDL_Event& event)
         ReconcileWindowSize();
         break;
 
+    // macOS green traffic-light button: the OS moved the window into / out of its fullscreen
+    // Space. Adopt the style the OS chose, or ReconcileWindowSize() / Reset() would switch the
+    // window straight back. psDeviceMode.Width/Height keep the windowed size the Space exits to.
+    case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+        if (b_is_Ready && FullscreenIsSpace() &&
+            (psDeviceMode.WindowStyle == rsWindowed || psDeviceMode.WindowStyle == rsWindowedBorderless))
+        {
+            psDeviceMode.WindowStyle = rsFullscreen;
+            UpdateWindowRects();
+            ReconcileWindowSize();
+        }
+        break;
+
+    case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+        if (b_is_Ready && FullscreenIsSpace() &&
+            (psDeviceMode.WindowStyle == rsFullscreen || psDeviceMode.WindowStyle == rsFullscreenBorderless))
+        {
+            psDeviceMode.WindowStyle = rsWindowed;
+            UpdateWindowRects();
+            ReconcileWindowSize();
+        }
+        break;
+
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
         Engine.Event.Defer("KERNEL:disconnect");
         Engine.Event.Defer("KERNEL:quit");
@@ -423,6 +448,13 @@ void CRenderDevice::ReconcileWindowSize()
     {
     case rsWindowed:
     case rsWindowedBorderless:
+        // The window already sits in the fullscreen Space (its RESIZED came before
+        // ENTER_FULLSCREEN in this pump): adopt the Space and keep the windowed size.
+        if (FullscreenIsSpace() && m_window->GetMode() != xray::platform::WindowMode::Windowed)
+        {
+            psDeviceMode.WindowStyle = rsFullscreen;
+            break;
+        }
         // A user / OS resize (points) is the new windowed resolution; a Retina <-> 1x move
         // changes only the drawable.
         if (psDeviceMode.Width == static_cast<u32>(w) && psDeviceMode.Height == static_cast<u32>(h) && drawableMatches)
@@ -432,15 +464,20 @@ void CRenderDevice::ReconcileWindowSize()
         break;
 
     case rsFullscreen:
+    case rsFullscreenBorderless:
+        // The window already left the fullscreen Space (its RESIZED came before
+        // LEAVE_FULLSCREEN in this pump): go windowed, Reset() restores the saved size.
+        if (FullscreenIsSpace() && m_window->GetMode() == xray::platform::WindowMode::Windowed)
+        {
+            psDeviceMode.WindowStyle = rsWindowed;
+            break;
+        }
         // Exclusive fullscreen renders at the chosen mode (Present scales to the drawable);
         // where fullscreen is a Space (macOS) it follows the Space's drawable like borderless.
-        if (!FullscreenIsSpace() || drawableMatches)
+        if (psDeviceMode.WindowStyle == rsFullscreen && !FullscreenIsSpace())
             return;
-        break;
-
-    case rsFullscreenBorderless:
-        // Render at the Space's drawable (it can differ from the display mode, e.g. below a
-        // notch); `vid_mode` keeps the windowed choice.
+        // Borderless / Space: render at the drawable (it can differ from the display mode,
+        // e.g. below a notch); `vid_mode` keeps the windowed choice.
         if (drawableMatches)
             return;
         break;
@@ -472,7 +509,8 @@ void CRenderDevice::Run()
     }
 
     m_window->Hide(); // workaround for SDL bug
-    UpdateWindowProps();
+    // Window state only: the render targets from Create() keep their size.
+    UpdateWindowProps(false);
     m_window->Show();
     m_window->Raise();
 }

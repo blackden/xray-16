@@ -223,11 +223,13 @@ public:
     [[nodiscard]] bool IsMainWindowEvent(const SDL_Window* window) const noexcept;
     [[nodiscard]] bool IsMainWindowEventId(Uint32 windowId) const noexcept;
 
-    void UpdateWindowProps();
+    // updateRenderSize: also set dwWidth x dwHeight (only right before GEnv.Render->Create /
+    // Reset); elsewhere they must keep matching the render targets (HW.pFB).
+    void UpdateWindowProps(bool updateRenderSize = true);
     void UpdateWindowRects();
     // ImGui display size / framebuffer scale from dwWidth x dwHeight and m_rcWindowClient.
     void UpdateImGuiDisplay();
-    void SelectResolution(bool windowed);
+    void SelectResolution(bool windowed, bool updateRenderSize = true);
 
     void Initialize();
 

@@ -183,7 +183,7 @@ bool CRenderDevice::GetDrawableSize(int& width, int& height) const
     return width > 0 && height > 0;
 }
 
-void CRenderDevice::UpdateWindowProps()
+void CRenderDevice::UpdateWindowProps(const bool updateRenderSize /*= true*/)
 {
     ZoneScoped;
     using xray::platform::WindowMode;
@@ -191,7 +191,7 @@ void CRenderDevice::UpdateWindowProps()
     const bool windowed = psDeviceMode.WindowStyle != rsFullscreen;
     // macOS: rsFullscreen is the native Cocoa fullscreen Space, never an exclusive mode switch.
     const bool fullscreenSpace = FullscreenIsSpace();
-    SelectResolution(windowed);
+    SelectResolution(windowed, updateRenderSize);
 
     const SDL_DisplayID display = xray::sdl3::DisplayIdAt(psDeviceMode.Monitor);
     m_displayId = display;
@@ -260,8 +260,10 @@ void CRenderDevice::UpdateWindowProps()
     // Render size = physical drawable pixels (Retina 2x); points stay in psDeviceMode and
     // m_rcWindowClient. Runs before GEnv.Render->Create/Reset in both Create() and Reset(),
     // which take the same size from CHW::GetSurfaceSize(). No drawable (hidden / headless):
-    // the logical size SelectResolution() set.
-    if (int pxW = 0, pxH = 0; GetDrawableSize(pxW, pxH))
+    // the logical size SelectResolution() set. Outside Create()/Reset() (updateRenderSize false)
+    // dwWidth x dwHeight stay the render-target size: ReconcileWindowSize() compares them with
+    // the drawable to decide on a Reset().
+    if (int pxW = 0, pxH = 0; updateRenderSize && GetDrawableSize(pxW, pxH))
     {
         dwWidth = static_cast<u32>(pxW);
         dwHeight = static_cast<u32>(pxH);
@@ -307,7 +309,7 @@ void CRenderDevice::UpdateWindowRects()
     m_rcWindowBounds.h += bottom;
 }
 
-void CRenderDevice::SelectResolution(const bool windowed)
+void CRenderDevice::SelectResolution(const bool windowed, const bool updateRenderSize /*= true*/)
 {
     const SDL_DisplayID display = xray::sdl3::DisplayIdAt(psDeviceMode.Monitor);
 
@@ -320,7 +322,9 @@ void CRenderDevice::SelectResolution(const bool windowed)
             psDeviceMode.RefreshRate = xray::sdl3::RefreshRateOf(*current);
         }
     }
-    else if (!windowed) // check if safe for fullscreen
+    // A fullscreen Space (macOS) always takes the desktop resolution: no `vid_mode` snapping, and
+    // psDeviceMode.Width/Height keep the windowed size the Space exits to.
+    else if (!windowed && !FullscreenIsSpace()) // check if safe for fullscreen
     {
         string256 buf;
         xr_sprintf(buf, "%ux%u (%dHz)", psDeviceMode.Width, psDeviceMode.Height, psDeviceMode.RefreshRate);
@@ -373,9 +377,12 @@ void CRenderDevice::SelectResolution(const bool windowed)
     // Windowed sizes are logical points and must fit the display's usable area (menu bar, Dock
     // and the window's own borders excluded): macOS silently shrinks a larger window, and the
     // render size then disagreed with it (2560x1600 on a 1440x900-point Air). `null` has no
-    // display (its window never reaches here: CApplication refuses it).
+    // display (its window never reaches here: CApplication refuses it). Only the windowed styles:
+    // fullscreen-borderless (windowed here too) is desktop-sized and keeps the saved size.
     const bool hasDisplay = m_platform && m_platform->GetBackend() != xray::platform::Backend::Null;
-    if (windowed && hasDisplay)
+    const bool windowedStyle =
+        psDeviceMode.WindowStyle == rsWindowed || psDeviceMode.WindowStyle == rsWindowedBorderless;
+    if (windowedStyle && hasDisplay)
     {
         SDL_Rect usable{};
         if (SDL_GetDisplayUsableBounds(display, &usable))
@@ -400,8 +407,11 @@ void CRenderDevice::SelectResolution(const bool windowed)
     }
 
     // Fallback render size (logical); UpdateWindowProps() replaces it with the drawable pixels.
-    dwWidth = psDeviceMode.Width;
-    dwHeight = psDeviceMode.Height;
+    if (updateRenderSize)
+    {
+        dwWidth = psDeviceMode.Width;
+        dwHeight = psDeviceMode.Height;
+    }
 }
 
 void* CRenderDevice::GetApplicationWindow()
@@ -415,7 +425,7 @@ void CRenderDevice::OnErrorDialog(bool beforeDialog)
     const bool needUpdateInput = pInput && pInput->IsExclusiveMode();
 
     if (restore)
-        UpdateWindowProps();
+        UpdateWindowProps(false); // window state only: the render targets keep their size
     else if (m_window)
         m_window->SetMode(xray::platform::WindowMode::Windowed);
 
