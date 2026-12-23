@@ -459,8 +459,9 @@ void CRender::create()
 
     rmNormal(RCache);
     q_sync_point.Create();
-    HOM.OnDeviceCreate();    // DEBUG occlusion draw; never from the static CHOM constructor
-    r_rain.OnDeviceCreate(); // RainLight needs the host's SpatialSpace: not in the static ctor
+    HOM.OnDeviceCreate(); // DEBUG occlusion draw; never from the static CHOM constructor
+    // No r_rain.OnDeviceCreate() here: create() runs in CRenderDevice::Create(), before the game
+    // session (SpatialSpace) exists; render_rain::init() creates RainLight on the first frame.
 
     //	TODO: OGL: Implement FluidManager.
 

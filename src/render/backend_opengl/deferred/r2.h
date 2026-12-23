@@ -122,9 +122,10 @@ struct render_rain : public i_render_phase
     void render() override;
     void flush() override;
 
-    // render_rain lives in the global RImplementation, but a light reaches the engine host in its
-    // constructor (SpatialSpace) and the renderer in its destructor: it exists only while the
-    // device does (CRender::create() / destroy()), never before main() or after the host unbinds.
+    // render_rain lives in the global RImplementation, but a light reaches the game session in its
+    // constructor (RHost().SpatialSpace()) and the renderer in its destructor. RainLight is
+    // created on the first rendered frame (init(), idempotent OnDeviceCreate()) and destroyed by
+    // CRender::destroy(): never before main(), before g_pGamePersistent, or after the host unbinds.
     void OnDeviceCreate();
     void OnDeviceDestroy();
 

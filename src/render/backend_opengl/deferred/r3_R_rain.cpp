@@ -48,10 +48,13 @@ void render_rain::OnDeviceDestroy()
 
 void render_rain::init()
 {
+    // Frame time: the game session exists (REnv() below needs it too), so the light's
+    // SpatialSpace is available. CRender::create() is too early (before g_pGamePersistent).
+    OnDeviceCreate();
+
     rain_factor = REnv().CurrentDesc().rain_density;
 
-    o.active = RainLight != nullptr;
-    o.active &= ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF);
+    o.active = ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF);
     o.active &= rain_factor >= EPS_L;
     o.active &= !RDevice().vCameraPositionSaved.similar(RDevice().vCameraPosition, EPS_L) ||
                 !RDevice().vCameraDirectionSaved.similar(RDevice().vCameraDirection, EPS_L);
