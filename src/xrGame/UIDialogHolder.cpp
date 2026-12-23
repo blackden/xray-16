@@ -8,6 +8,8 @@
 #include "xrEngine/xr_level_controller.h"
 #include "xrEngine/CustomHUD.h"
 
+#include <imgui.h>
+
 dlgItem::dlgItem(CUIWindow* pWnd)
 {
     wnd = pWnd;

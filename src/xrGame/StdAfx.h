@@ -5,7 +5,19 @@
 
 #include "Common/Common.hpp"
 
-#include "xrEngine/stdafx.h" // XXX: This seems bad. PCH's are for internal (building) use.
+#include "xrCore/xrCore.h"
+#include "vfs/vfs.h" // M2.2 #24: no longer pulled in by xrCore.h
+#include "xrCore/_std_extensions.h"
+#include "xrCore/FS.h"
+#ifndef NO_XRLOG
+#include "xrCore/log.h"
+#endif
+#include "cdb/xrXRC.h"
+#include "xrSound/Sound.h"
+#include "xrEngine/Engine.h"
+#include "xrEngine/EngineRuntime.hpp"
+#include "xrEngine/defines.h"
+#include "xrEngine/device.h"
 // L4 legacy engine globals (M3.7 #39): after the L0–L3 headers above, before any L4 header.
 #include "xrServerEntities/legacy/EngineGlobals.hpp"
 // Were reached through xrEngine/xr_object.h and IGame_Persistent.h before M3.7 #39.

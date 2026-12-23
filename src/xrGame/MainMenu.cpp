@@ -23,6 +23,7 @@
 
 #include "devtools/BuildInfo.hpp"
 
+#include <imgui.h>
 #include <string>
 
 // fwd. decl.

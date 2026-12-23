@@ -1,6 +1,8 @@
 #include "StdAfx.h"
 #include "UIDialogWnd.h"
 
+#include <imgui.h>
+
 CUIDialogWnd::CUIDialogWnd(pcstr window_name) : CUIWindow(window_name)
 {
     m_pParentHolder = NULL;

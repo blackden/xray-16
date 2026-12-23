@@ -14,6 +14,8 @@
 #include "xrEngine/DevToolsHost.h"
 #include "player_hud_tune.h"
 
+#include <imgui.h>
+
 extern float psHUD_FOV;
 
 CHudTuner::CHudTuner()
