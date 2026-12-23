@@ -14,6 +14,27 @@
 #include "PerformanceAlert.hpp"
 #include "xrCore/Threading/TaskManager.hpp"
 
+namespace
+{
+// L2 `audio` hands its mixer statistics to L3; L3 owns the font (M3.2 #34).
+class FontAudioStatsSink final : public xray::audio::IAudioStatsSink
+{
+    IGameFont& m_font;
+
+public:
+    explicit FontAudioStatsSink(IGameFont& font) : m_font(font) {}
+
+    void OnAudioStats(const xray::audio::AudioStats& stats) override
+    {
+        m_font.OutNext("*** SOUND:    %2.2fms", stats.update_ms);
+        m_font.OutNext("    RENDER:   %2.2fms", stats.render_ms);
+        m_font.OutNext("Rendered:     %u", stats.rendered);
+        m_font.OutNext("Simulated:    %u", stats.simulated);
+        m_font.OutNext("Events:       %u", stats.events);
+    }
+};
+} // namespace
+
 int g_ErrorLineCount = 15;
 Flags32 g_stats_flags = {};
 
@@ -117,7 +138,11 @@ void CStats::Show()
         font.OutSet(200, 0);
         GEnv.Render->DumpStatistics(font, alertPtr);
         font.OutSkip();
-        GEnv.Sound->DumpStatistics(font, alertPtr);
+        if (xray::audio::IAudio* audio = Engine.Sound.GetAudio())
+        {
+            FontAudioStatsSink sink(font);
+            audio->DumpStatistics(sink);
+        }
         font.OutSkip();
         pInput->DumpStatistics(font, alertPtr);
         font.OutSkip();

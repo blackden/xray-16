@@ -5,13 +5,35 @@
 #include "EngineAPI.h"
 #include "EventAPI.h"
 #include "xrSheduler.h"
-#include "xrSound/Sound.h"
+#include "audio/IAudio.hpp"      // also brings the legacy `xrSound/Sound.h` (ref_sound) to L3/L4
+#include "Include/xrAPI/xrAPI.h" // transitive GEnv for unmigrated Engine.h consumers (xrPhysics/L4) until M3.7
+
+#include <memory>
 
 // TODO: this should be in render configuration
 #define R__NUM_SUN_CASCADES (3u) // csm/s.ligts
 #define R__NUM_AUX_CONTEXTS (1u) // rain/s.lights
 #define R__NUM_PARALLEL_CONTEXTS (R__NUM_SUN_CASCADES + R__NUM_AUX_CONTEXTS)
 #define R__NUM_CONTEXTS (R__NUM_PARALLEL_CONTEXTS + 1 /* imm */)
+
+// L3 owner of the L2 `audio` service (M3.2 #34). Keeps `Engine.Sound.IsSoundEnabled()` for L4.
+class CEngineSound
+{
+    std::unique_ptr<xray::audio::IAudio> m_audio;
+
+public:
+    // Main thread, before CreateDevicesList(): pick and construct the backend.
+    void Select(xray::audio::AudioBackend backend);
+    // Phase 1 (may run on a worker task): enumerate devices, register the default manager.
+    void CreateDevicesList();
+    // Phase 2 (main thread): open the device; prints the `# AUDIO:` banner when degraded.
+    void Create();
+    void Destroy();
+
+    [[nodiscard]] bool IsSoundEnabled() const;
+    [[nodiscard]] xray::audio::IAudio* GetAudio() const noexcept { return m_audio.get(); }
+    [[nodiscard]] const xr_vector<xr_token>& GetDevicesList() const;
+};
 
 class CEngine final : public pureFrame, public IEventReceiver
 {
@@ -23,7 +45,7 @@ public:
     CEngineAPI External;
     CEventAPI Event;
     CSheduler Sheduler;
-    CSoundManager Sound;
+    CEngineSound Sound;
 
     void Initialize(GameModule* game, const std::array<RendererModule*, 1>& modules);
     void Destroy();

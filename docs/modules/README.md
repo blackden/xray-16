@@ -17,7 +17,7 @@ See [`_template.md`](./_template.md) for the required structure and [`WORKFLOW.m
 - [`platform`](./platform.md) (`src/platform/`) — `IPlatform`/`IWindow`/`IInput`; `macos/`, `linux/` (SDL3), `null/` *(isolated M2.4)*
 
 ### Layer 2 — Independent Services (L0 only; zero peer includes)
-- `audio` (`src/audio/`) — `IAudio`, OpenAL Soft (`EFX + HRTF`), `audio/null` *(planned M3.2)*
+- [`audio`](./audio.md) (`src/audio/`) — `IAudio`, OpenAL Soft (`EFX + HRTF`), `Null` backend *(isolated M3.2)*
 - `render` (`src/render/`) — `RenderFrontend` + `IRenderBackend` (`opengl`, `null`, future `sdl_gpu`) *(planned M3.3–M3.4)*
 - `physics` (`src/physics/`) — `IPhysics` over `Externals/ode` *(planned M3.5)*
 - `scripting` (`src/scripting/`) — `IScriptEngine` over `LuaJIT`/`luabind` *(planned M3.5)*
