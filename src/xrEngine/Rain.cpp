@@ -61,11 +61,18 @@ namespace
 constexpr float spawn_cover_lift = 0.1f;
 
 // Camera sky probe: straight up plus four rays tilted 15 degrees (E, W, N, S).
+// CObjectSpace::RayTest VERIFYs |dir| == 1 within EPS (1e-5): sin/cos(15 deg) must be exact
+// (4-digit 0.2588/0.9659 give |dir| = 0.99997 and assert); OnFrame() also renormalizes.
 constexpr float sky_probe_range = 80.f;
 constexpr u32 sky_probe_count = 5;
+constexpr float sky_probe_sin = 0.258819045f; // sin(15 deg)
+constexpr float sky_probe_cos = 0.965925826f; // cos(15 deg)
 const Fvector sky_probe_dirs[sky_probe_count] = {
-    {0.f, 1.f, 0.f},         {0.2588f, 0.9659f, 0.f},  {-0.2588f, 0.9659f, 0.f},
-    {0.f, 0.9659f, 0.2588f}, {0.f, 0.9659f, -0.2588f},
+    {0.f, 1.f, 0.f},
+    {sky_probe_sin, sky_probe_cos, 0.f},
+    {-sky_probe_sin, sky_probe_cos, 0.f},
+    {0.f, sky_probe_cos, sky_probe_sin},
+    {0.f, sky_probe_cos, -sky_probe_sin},
 };
 
 // Ambient rain stays audible under cover, only dimmed: the ray probe is close to binary.
@@ -111,6 +118,7 @@ bool CEffect_Rain::Born(Item& dest, float radius)
         Fvector start, back;
         start.mad(dest.P, dest.D, path);
         back.invert(dest.D);
+        back.normalize_safe(); // RayTest VERIFYs a unit direction
         collide::ray_cache cache;
         IGameObject* E = g_pGameLevel->CurrentViewEntity();
         if (g_pGameLevel->ObjectSpace.RayTest(start, back, path, collide::rqtStatic, &cache, E))
@@ -188,8 +196,9 @@ void CEffect_Rain::OnFrame()
     {
         const Fvector& cam = Device.vCameraPosition;
         u32 open = 0;
-        for (const Fvector& dir : sky_probe_dirs)
+        for (const Fvector& probe : sky_probe_dirs)
         {
+            const Fvector dir = Fvector().normalize(probe); // RayTest VERIFYs a unit direction
             collide::ray_cache cache;
             if (!g_pGameLevel->ObjectSpace.RayTest(cam, dir, sky_probe_range, collide::rqtStatic, &cache, E))
                 ++open;
