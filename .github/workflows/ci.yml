@@ -106,7 +106,7 @@ jobs:
         run: ./tools-rs/target/release/xr-dev build linux-headless-debug --jobs 4 --errors-only
 
       - name: Run CTest suite (headless)
-        run: ./tools-rs/target/release/xr-dev test --headless
+        run: ctest --test-dir build/linux-headless-debug --output-on-failure --no-tests=error
 
       - name: Configure C++ sanitizer suite (linux-asan-ubsan)
         run: |
@@ -117,4 +117,4 @@ jobs:
         run: cmake --build build/linux-asan-ubsan --target l0_tests l1_tests l2_tests l3_tests --parallel 4
 
       - name: Run CTest suite (ASan + UBSan)
-        run: ./tools-rs/target/release/xr-dev test --asan
+        run: ctest --test-dir build/linux-asan-ubsan --output-on-failure --no-tests=error

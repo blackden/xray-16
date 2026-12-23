@@ -14,9 +14,6 @@
 #include "vfs/vfs.h"
 #include "render/RenderBackendNull.hpp"
 
-#include <atomic>
-#include <thread>
-
 #include "xrEngine/EngineRuntime.hpp"
 #include "xrEngine/x_ray.h"
 

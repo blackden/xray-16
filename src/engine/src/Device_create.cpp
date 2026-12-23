@@ -3,6 +3,7 @@
 #include "Include/xrRender/DrawUtils.h"
 #include "Render.h"
 #include "cdb/xrXRC.h"
+#include "render/IRenderFrontend.hpp"
 
 void CRenderDevice::SetupStates()
 {
@@ -40,6 +41,16 @@ void CRenderDevice::Create()
     IRender* render = xray::engine::Runtime().render;
     if (render)
         render->Create(m_sdlWnd, dwWidth, dwHeight, fWidth_2, fHeight_2);
+    else if (xray::render::IRenderFrontend* frontend = xray::engine::Runtime().render_frontend)
+    {
+        if (xray::render::IRenderBackend* backend = frontend->GetBackend(); backend && !backend->IsCreated())
+        {
+            xray::render::RenderInitDesc desc;
+            desc.width = dwWidth ? dwWidth : 1280u;
+            desc.height = dwHeight ? dwHeight : 720u;
+            backend->Create(desc);
+        }
+    }
 
     Memory.mem_compact();
     b_is_Ready = true;
@@ -50,9 +61,9 @@ void CRenderDevice::Create()
         string_path fname;
         FS.update_path(fname, "$game_data$", "shaders.xr");
         render->OnDeviceCreate(fname);
-        m_devtools->OnDeviceCreate(); // renderer ImGui backend (IImGuiRender)
         if (xray::engine::Runtime().render_factory)
             Statistic->OnDeviceCreate();
     }
+    m_devtools->OnDeviceCreate(); // renderer ImGui backend (or NullImGuiRender when headless)
     dwFrame = 0;
 }
