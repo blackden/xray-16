@@ -14,7 +14,7 @@
 class CUI_IB_Static final : public CUIInteractiveBackground<CUIStatic>
 {
 public:
-    virtual void SetTextureOffset(float x, float y);
+    void SetTextureOffset(float x, float y);
     void SetStretchTexture(bool stretch_texture);
     pcstr GetDebugType() override { return "CUI_IB_Static"; }
 };

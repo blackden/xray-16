@@ -25,8 +25,8 @@ public:
     void RemoveAll();
 
     using CUIFrameWindow::Show;
-    virtual void Show(const Frect& parent_rect, const Fvector2& point);
-    virtual void Hide();
+    void Show(const Frect& parent_rect, const Fvector2& point);
+    void Hide();
 
     virtual void Update();
     virtual void Draw();
