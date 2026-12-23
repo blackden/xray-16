@@ -51,7 +51,21 @@ void CRenderDevice::Reset(bool precache /*= true*/)
 
     m_imgui_render->OnDeviceResetEnd();
 
-    UpdateWindowProps(); // hack
+    // hack: re-apply window state. The render targets now have the size above; if the window
+    // settled elsewhere meanwhile (macOS Space animation), its RESIZED event resets again.
+    const u32 renderWidth = dwWidth, renderHeight = dwHeight;
+    UpdateWindowProps();
+    dwWidth = renderWidth;
+    dwHeight = renderHeight;
+    // ImGui draws into the render targets above: its framebuffer scale must follow the restored
+    // size, not the one UpdateWindowProps() just computed it from.
+    UpdateImGuiDisplay();
+
+    int pxW = 0, pxH = 0;
+    GetDrawableSize(pxW, pxH);
+    Msg("* Window/GL sync: mode=%ux%u style=%u client_pt=%dx%d drawable_px=%dx%d dw=%ux%u", psDeviceMode.Width,
+        psDeviceMode.Height, psDeviceMode.WindowStyle, m_rcWindowClient.w, m_rcWindowClient.h, pxW, pxH, dwWidth,
+        dwHeight);
 
     SetupStates();
 
@@ -68,5 +82,6 @@ void CRenderDevice::Reset(bool precache /*= true*/)
     if (dwWidth_before != dwWidth || dwHeight_before != dwHeight)
         seqUIReset.Process();
 
-    pInput->GrabInput(true);
+    // Not at once: a reset can come from a title-bar zoom while the cursor is on the title bar.
+    pInput->GrabInputWhenReady();
 }

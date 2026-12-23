@@ -4,12 +4,16 @@
 add_library(xrPlatform STATIC)
 
 target_sources(xrPlatform PRIVATE
+    include/platform/DisplayMath.hpp
     include/platform/IInput.hpp
     include/platform/IPlatform.hpp
     include/platform/IWindow.hpp
     include/platform/Platform.hpp
+    include/platform/TextInput.hpp
 
+    src/DisplayMath.cpp
     src/Platform.cpp
+    src/TextInput.cpp
     src/null/NullPlatform.cpp
     src/null/NullPlatform.hpp
     src/sdl/SdlInput.cpp

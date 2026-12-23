@@ -114,6 +114,36 @@ void test_xrcore_string_to_utf8_matches_table()
     }
     CHECK_EQ(mismatches, 0);
 }
+
+// core's own Cp1251Locale() (clipboard, #27) agrees with the reference table both ways.
+void test_core_cp1251_locale_matches_table()
+{
+    const std::locale& cp1251 = Cp1251Locale();
+    int mismatches = 0;
+    for (int b = 1; b < 256; ++b)
+    {
+        const char in[2] = {static_cast<char>(b), 0};
+        const xr_string utf8 = StringToUTF8(in, cp1251);
+        const char32_t cp = xr_test::FirstCodePoint(std::string_view(utf8.data(), utf8.size()));
+        const xr_string back = StringFromUTF8(utf8.c_str(), cp1251);
+        const bool unassigned = kCp1251ToUnicode[b] == 0xFFFD;
+        if (cp != static_cast<char32_t>(kCp1251ToUnicode[b]) || back.size() != 1 ||
+            back[0] != (unassigned ? '?' : in[0]))
+        {
+            std::cerr << "  byte 0x" << std::hex << b << ": Cp1251Locale U+" << static_cast<unsigned>(cp) << std::dec
+                      << "\n";
+            ++mismatches;
+        }
+    }
+    CHECK_EQ(mismatches, 0);
+
+    // "Привет, мир" from a UTF-8 clipboard, and characters CP1251 lacks.
+    CHECK(StringFromUTF8("\xD0\x9F\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82, \xD0\xBC\xD0\xB8\xD1\x80", cp1251) ==
+          "\xCF\xF0\xE8\xE2\xE5\xF2, \xEC\xE8\xF0");
+    CHECK(StringFromUTF8("a\xE4\xB8\xADz", cp1251) == "a?z");      // U+4E2D
+    CHECK(StringFromUTF8("\xF0\x9F\x98\x80", cp1251) == "?");      // U+1F600
+    CHECK(StringToUTF8("\xB8\xA8", cp1251) == "\xD1\x91\xD0\x81"); // ёЁ
+}
 } // namespace
 
 int main()
@@ -125,6 +155,7 @@ int main()
     test_high_punct_mappings();
     test_unassigned_byte_98();
     test_xrcore_string_to_utf8_matches_table();
+    test_core_cp1251_locale_matches_table();
 
     if (xr_test::IconvAvailable("UTF-8", "CP1251"))
         test_table_matches_iconv();

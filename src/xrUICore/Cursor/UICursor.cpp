@@ -25,19 +25,22 @@ void CUICursor::InitInternal()
 
 void CUICursor::OnDeviceReset()
 {
-    correction.x = UI_BASE_WIDTH / (float)Device.m_rcWindowClient.w;
-    correction.y = UI_BASE_HEIGHT / (float)Device.m_rcWindowClient.h;
+    CRenderDevice& device = Device;
+    device.UpdateWindowRects();
 
+    // Mouse positions are logical window points (m_rcWindowClient), not render or drawable
+    // pixels: the same mapping holds on 1x and Retina displays (#212).
+    const int w = device.m_rcWindowClient.w;
+    const int h = device.m_rcWindowClient.h;
+    correction.x = UI_BASE_WIDTH / static_cast<float>(w > 0 ? w : 1);
+    correction.y = UI_BASE_HEIGHT / static_cast<float>(h > 0 ? h : 1);
+
+    // The system cursor can reach the whole client area when it fits on the window's own
+    // display (was: display 0, compared with render pixels and `w - x`).
     SDL_Rect display{};
-    // SDL3: displays are SDL_DisplayID (not indices) and the call returns true on success.
-    if (SDL_GetDisplayBounds(xray::sdl3::DisplayIdAt(0), &display))
-    {
-        const u32 screen_size_x = display.w - display.x;
-        const u32 screen_size_y = display.h - display.y;
-        m_bound_to_system_cursor = screen_size_y >= Device.dwHeight && screen_size_x >= Device.dwWidth;
-    }
-    if (m_bound_to_system_cursor) // sanity
-        Device.UpdateWindowRects();
+    const SDL_DisplayID displayId = device.m_sdlWnd ? SDL_GetDisplayForWindow(device.m_sdlWnd) : 0;
+    if (displayId && SDL_GetDisplayBounds(displayId, &display))
+        m_bound_to_system_cursor = display.w >= w && display.h >= h;
 }
 
 void CUICursor::OnUIReset()

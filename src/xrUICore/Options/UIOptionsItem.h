@@ -32,7 +32,14 @@ public:
     virtual bool IsChangedOptValue() const = 0; // backup!=current
     void OnChangedOptValue();
 
+    // The console now holds the backup again (CUIOptionsManager after SaveBackupValues /
+    // SetCurrentValues): an undo has nothing to re-apply.
+    void ResetAppliedOptValue() { m_applied = false; }
+
 protected:
+    // Flags the restart (vid/snd/ui/system) this option depends on.
+    void RequestDependentRestart() const;
+
     void SendMessage2Group(pcstr group, pcstr message);
 
     // string
@@ -53,6 +60,8 @@ protected:
 
     shared_str m_entry;
     ESystemDepends m_dep;
+    // SaveOptValue() pushed a changed value to the console since the last backup.
+    bool m_applied{};
 
     static CUIOptionsManager m_optionsManager;
 };

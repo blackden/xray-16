@@ -6,7 +6,10 @@
 CUIOptionsManager CUIOptionsItem::m_optionsManager;
 
 CUIOptionsItem::CUIOptionsItem() : m_dep(sdNothing) {}
-CUIOptionsItem::~CUIOptionsItem() { m_optionsManager.UnRegisterItem(this); }
+CUIOptionsItem::~CUIOptionsItem()
+{
+    m_optionsManager.UnRegisterItem(this);
+}
 
 void CUIOptionsItem::AssignProps(const shared_str& entry, const shared_str& group)
 {
@@ -83,11 +86,8 @@ const xr_token* CUIOptionsItem::GetOptToken() const
     return Console->GetXRToken(m_entry.c_str());
 }
 
-void CUIOptionsItem::SaveOptValue()
+void CUIOptionsItem::RequestDependentRestart() const
 {
-    if (!IsChangedOptValue())
-        return;
-
     if (m_dep == sdVidRestart)
         m_optionsManager.DoVidRestart();
     else if (m_dep == sdSndRestart)
@@ -98,14 +98,36 @@ void CUIOptionsItem::SaveOptValue()
         m_optionsManager.DoSystemRestart();
 }
 
+void CUIOptionsItem::SaveOptValue()
+{
+    if (!IsChangedOptValue())
+        return;
+
+    m_applied = true;
+    RequestDependentRestart();
+}
+
 void CUIOptionsItem::OnChangedOptValue()
 {
     if (m_dep == sdApplyOnChange)
         SaveOptValue();
 }
 
+// Derived classes first put the backup into the widget, then call this.
 void CUIOptionsItem::UndoOptValue()
 {
     if (m_dep == sdApplyOnChange)
+    {
         SaveOptValue();
+        return;
+    }
+
+    // An accepted value (e.g. a new `vid_mode`) is already in the console: write the backup
+    // back and flag the restart again, or the rollback only changes the widget (#213). The
+    // base SaveOptValue() cannot flag it here: the widget equals the backup by now.
+    if (!m_applied)
+        return;
+    m_applied = false;
+    SaveOptValue();
+    RequestDependentRestart();
 }

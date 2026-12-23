@@ -1,5 +1,6 @@
 // `macos` backend: SDL3 on Cocoa. Native helpers that SDL3 no longer covers
-// live here (CoreGraphics gamma); Spaces / title bar / Retina fixes are M2.5.
+// live here (CoreGraphics gamma). The Spaces hint is set before SDL_Init in
+// `SdlPlatform::ApplyPlatformHints`; window rules are `WindowPolicyFor(MacOS)`.
 
 #include "sdl/SdlPlatform.hpp"
 
@@ -54,14 +55,6 @@ public:
             return SDL_SetError("CGSetDisplayTransferByTable failed");
         m_gamma_changed = true;
         return true;
-    }
-
-protected:
-    void ApplyPlatformHints(const PlatformDesc& desc) override
-    {
-        SdlPlatform::ApplyPlatformHints(desc);
-        // Fullscreen goes to its own Space (SDL3 default, pinned explicitly).
-        SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, "1");
     }
 
 private:

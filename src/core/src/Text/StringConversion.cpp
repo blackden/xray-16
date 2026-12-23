@@ -305,3 +305,71 @@ xr_string StringToUTF8(const char* in, const std::locale& locale)
     }
     return result;
 }
+
+namespace
+{
+// Unicode of CP1251 bytes 0x80..0xBF (0xC0..0xFF are U+0410..U+044F; 0x98 is unassigned).
+constexpr char16_t kCp1251High[64] = {
+    0x0402, 0x0403, 0x201A, 0x0453, 0x201E, 0x2026, 0x2020, 0x2021, // 80
+    0x20AC, 0x2030, 0x0409, 0x2039, 0x040A, 0x040C, 0x040B, 0x040F, // 88
+    0x0452, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, // 90
+    0xFFFD, 0x2122, 0x0459, 0x203A, 0x045A, 0x045C, 0x045B, 0x045F, // 98
+    0x00A0, 0x040E, 0x045E, 0x0408, 0x00A4, 0x0490, 0x00A6, 0x00A7, // A0
+    0x0401, 0x00A9, 0x0404, 0x00AB, 0x00AC, 0x00AD, 0x00AE, 0x0407, // A8
+    0x00B0, 0x00B1, 0x0406, 0x0456, 0x0491, 0x00B5, 0x00B6, 0x00B7, // B0
+    0x0451, 0x2116, 0x0454, 0x00BB, 0x0458, 0x0405, 0x0455, 0x0457, // B8
+};
+
+char32_t Cp1251ToUnicode(u8 byte)
+{
+    if (byte < 0x80)
+        return byte;
+    if (byte >= 0xC0)
+        return 0x0410 + (byte - 0xC0);
+    return kCp1251High[byte - 0x80];
+}
+
+// ctype<wchar_t> that widens / narrows through the CP1251 table, whatever the C locale is.
+class Cp1251Ctype final : public std::ctype<wchar_t>
+{
+public:
+    explicit Cp1251Ctype(std::size_t refs = 0) : std::ctype<wchar_t>(refs) {}
+
+protected:
+    wchar_t do_widen(char c) const override { return static_cast<wchar_t>(Cp1251ToUnicode(static_cast<u8>(c))); }
+    const char* do_widen(const char* lo, const char* hi, wchar_t* dest) const override
+    {
+        for (; lo != hi; ++lo, ++dest)
+            *dest = do_widen(*lo);
+        return hi;
+    }
+    char do_narrow(wchar_t wc, char dfault) const override
+    {
+        const char32_t cp = static_cast<std::make_unsigned_t<wchar_t>>(wc);
+        if (cp < 0x80)
+            return static_cast<char>(cp);
+        if (cp >= 0x0410 && cp <= 0x044F)
+            return static_cast<char>(0xC0 + (cp - 0x0410));
+        if (cp == kReplacementChar)
+            return dfault;
+        for (u8 i = 0; i < 64; ++i)
+        {
+            if (static_cast<char32_t>(kCp1251High[i]) == cp)
+                return static_cast<char>(0x80 + i);
+        }
+        return dfault;
+    }
+    const wchar_t* do_narrow(const wchar_t* lo, const wchar_t* hi, char dfault, char* dest) const override
+    {
+        for (; lo != hi; ++lo, ++dest)
+            *dest = do_narrow(*lo, dfault);
+        return hi;
+    }
+};
+} // namespace
+
+const std::locale& Cp1251Locale()
+{
+    static const std::locale locale(std::locale::classic(), new Cp1251Ctype()); // owns the facet (refs == 0)
+    return locale;
+}

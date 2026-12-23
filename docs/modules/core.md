@@ -41,6 +41,8 @@ GUI-session services (clipboard, dialogs, event pump) through
   `SetPlatformHooks()`, `PlatformLastError()`. Filled by
   `IPlatform::InstallCoreHooks()`; all `nullptr` = headless (empty clipboard,
   dialogs to stderr, no pumping).
+- `Text/StringConversion.hpp`: `StringFromUTF8`/`StringToUTF8(s, locale)`;
+  `Cp1251Locale()` (#27) — CP1251 regardless of the user's locale (clipboard).
 - `OsPaths.h` (M2.4): `core::GetExecutableDir()`, `core::GetUserPrefDir()` —
   pure POSIX/Darwin replacements for `SDL_GetBasePath`/`SDL_GetPrefPath`,
   trailing `/`.

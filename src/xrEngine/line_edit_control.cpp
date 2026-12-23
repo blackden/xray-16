@@ -10,15 +10,14 @@
 
 #include "xrCore/os_clipboard.h"
 #include "xrCore/buffer_vector.h"
-#include "xrCore/Text/StringConversion.hpp"
 #include "Common/object_broker.h"
 #include "xr_input.h"
 
 #include "edit_actions.h"
 
-#include <SDL3/SDL.h>
+#include "platform/TextInput.hpp"
 
-#include <locale>
+#include <SDL3/SDL.h>
 
 float g_console_sensitive = 0.15f;
 
@@ -396,8 +395,10 @@ void line_edit_control::on_text_input(const char* text)
     clear_inserted();
     compute_positions();
 
-    static std::locale locale("");
-    const auto str = StringFromUTF8(text, locale);
+    // Game text and fonts are CP1251 whatever the OS locale; narrowing through std::locale("")
+    // turned Cyrillic into '?' on UTF-8 locales (macOS, most Linux) (#124). Control bytes
+    // (\b, \r, \x1b, \x7f) are keys handled by on_key_press, never inserted (#196).
+    const std::string str = xray::platform::Utf8ToCp1251(xray::platform::SanitizeTextInput(text ? text : ""));
 
     for (char c : str)
     {

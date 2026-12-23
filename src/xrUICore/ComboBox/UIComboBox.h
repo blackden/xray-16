@@ -75,6 +75,9 @@ protected:
     int m_iListHeight;
     int m_itoken_id;
     int m_opt_backup_value;
+    // Console value at backup time, verbatim: restoring it also works when it is no token
+    // (a dragged window size for `vid_mode`), where m_opt_backup_value is a guess.
+    shared_str m_opt_backup_text;
     E_COMBO_STATE m_eState;
     bool m_bInited;
 

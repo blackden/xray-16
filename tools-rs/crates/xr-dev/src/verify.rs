@@ -532,8 +532,14 @@ def parse_log(scene, lines):
     return r
 
 
-def luma_grid(path, tmp):
-    """Decode via sips -> BMP; luma averaged over block x block cells."""
+def default_block(w, h):
+    """Cell edge that yields a grid of about 90 cells on the short side."""
+    return max(1, min(w, h) // 90)
+
+
+def luma_grid(path, tmp, block=None):
+    """Decode via sips -> BMP; luma averaged over block x block cells
+    (default_block() unless the caller fixes the cell edge)."""
     bmp = os.path.join(tmp, os.path.basename(path) + ".bmp")
     subprocess.run([CFG["sips"], "-s", "format", "bmp", path, "--out", bmp],
                    stdin=DEVNULL, stdout=DEVNULL, stderr=DEVNULL, check=True, timeout=60)
@@ -549,8 +555,10 @@ def luma_grid(path, tmp):
     top_down, h = h < 0, abs(h)
     px = bpp // 8
     stride = (bpp * w + 31) // 32 * 4
-    block = max(1, min(w, h) // 90)
+    block = default_block(w, h) if block is None else max(1, int(block))
     gw, gh = w // block, h // block
+    if gw == 0 or gh == 0:
+        raise ValueError("block %d too large for %dx%d" % (block, w, h))
     grid = [0.0] * (gw * gh)
     for y in range(gh * block):
         sy = y if top_down else h - 1 - y
@@ -586,6 +594,17 @@ def ssim(a, b, gw, gh):
     return sum(vals) / len(vals)
 
 
+def retina_scale(w, h, rw, rh):
+    """Exact integer factor between the shot (w, h) and the reference (rw, rh),
+    either way round (2x Retina shot vs 1x reference or back); None for a
+    different aspect ratio or a fractional factor."""
+    if w >= rw and w % rw == 0 and h == rh * (w // rw):
+        return w // rw
+    if rw >= w and rw % w == 0 and rh == h * (rw // w):
+        return rw // w
+    return None
+
+
 def image_metrics(r, shot, ref, tmp):
     try:
         w, h, gw, gh, cur = luma_grid(shot, tmp)
@@ -598,13 +617,32 @@ def image_metrics(r, shot, ref, tmp):
     if not os.path.isfile(ref):
         return
     try:
-        rw, rh, _, _, refg = luma_grid(ref, tmp)
+        rw, rh, rgw, rgh, refg = luma_grid(ref, tmp)
     except Exception as e:
         r["image_error"] = "reference: " + str(e)[:200]
         return
     if (rw, rh) != (w, h):
-        r["image_error"] = "size %dx%d != reference %dx%d" % (w, h, rw, rh)
-        return
+        scale = retina_scale(w, h, rw, rh)
+        if scale is None:
+            r["image_error"] = "size %dx%d != reference %dx%d" % (w, h, rw, rh)
+            return
+        # Re-grid the larger image with the smaller one's cell edge times the
+        # scale: (s*w)//(s*b) == w//b, so both grids match cell for cell even
+        # when the sizes are not multiples of 90.
+        try:
+            if w > rw:
+                _, _, gw, gh, cur = luma_grid(shot, tmp, default_block(rw, rh) * scale)
+            else:
+                _, _, rgw, rgh, refg = luma_grid(ref, tmp, default_block(w, h) * scale)
+        except Exception as e:
+            r["image_error"] = "rescale: " + str(e)[:200]
+            return
+        if (gw, gh) != (rgw, rgh):
+            r["image_error"] = "grid %dx%d != reference grid %dx%d" % (gw, gh, rgw, rgh)
+            return
+        r["image_scale"] = scale
+        log("%s: %dx%d vs reference %dx%d compared at %dx scale on a %dx%d grid"
+            % (r["id"], w, h, rw, rh, scale, gw, gh))
     r["ssim"] = round(ssim(cur, refg, gw, gh), 4)
     r["mean_abs_diff"] = round(sum(abs(x - y) for x, y in zip(cur, refg)) / len(cur), 3)
 
@@ -1522,9 +1560,42 @@ print("ok")
             }
         });
         let black = bmp(64, 48, |_, _| [0, 0, 0]);
-        std::fs::write(fix.join("frame.bmp"), &frame).unwrap();
-        std::fs::write(fix.join("shifted.bmp"), &shifted).unwrap();
-        std::fs::write(fix.join("black.bmp"), &black).unwrap();
+        // Retina 2x copies (each 1x pixel becomes a 2x2 block) and two sizes
+        // that are not an exact integer scale of 64x48: 96x48 (other aspect
+        // ratio) and 100x75 (same aspect ratio, factor 1.5625).
+        let frame2x = bmp(128, 96, |x, y| {
+            [
+                (x / 2 * 4) as u8,
+                (y / 2 * 5) as u8,
+                ((x / 2 + y / 2) * 2) as u8,
+            ]
+        });
+        let shifted2x = bmp(128, 96, |x, y| {
+            if x < 16 && y < 16 {
+                [255, 255, 255]
+            } else {
+                [
+                    (x / 2 * 4) as u8,
+                    (y / 2 * 5) as u8,
+                    ((x / 2 + y / 2) * 2) as u8,
+                ]
+            }
+        });
+        let wide = bmp(96, 48, |x, y| [(x * 2) as u8, (y * 5) as u8, (x + y) as u8]);
+        let odd = bmp(100, 75, |x, y| {
+            [(x * 2) as u8, (y * 3) as u8, (x + y) as u8]
+        });
+        for (name, data) in [
+            ("frame", &frame),
+            ("shifted", &shifted),
+            ("black", &black),
+            ("frame2x", &frame2x),
+            ("shifted2x", &shifted2x),
+            ("wide", &wide),
+            ("odd", &odd),
+        ] {
+            std::fs::write(fix.join(format!("{name}.bmp")), data).unwrap();
+        }
 
         exe(
             &bin.join("sips"),
@@ -1534,7 +1605,8 @@ print("ok")
             &bin.join("caffeinate"),
             "#!/bin/sh\necho \"$*\" >> \"$HOME/caffeinate.calls\"\nexit 0\n",
         );
-        // Stub engine: behaviour per scene from $XR_FAKE_<n> (pass|crash|hang|black|noisy|nosave).
+        // Stub engine: behaviour per scene from $XR_FAKE_<n> (pass|crash|hang|noisy|nosave)
+        // or the fixture to screenshot (black|shifted|frame2x|shifted2x|wide|odd).
         exe(
             &bin.join("xr_3da"),
             r#"#!/bin/sh
@@ -1565,7 +1637,8 @@ if [ "$b" = noisy ]; then
 else
   echo "[GOLDEN] FRAME_STATS $S frames=60 avg_fps=58.4 min_fps=49.2 max_fps=62.1 avg_ms=17.12 p95_ms=19.80" >> "$L"
 fi
-img=frame; [ "$b" = black ] && img=black; [ "$b" = shifted ] && img=shifted
+img=frame
+case "$b" in black|shifted|frame2x|shifted2x|wide|odd) img=$b ;; esac
 cp "$XR_FIX/$img.bmp" "$G/_appdata_/screenshots/$S.jpg"
 echo "[GOLDEN] SCREENSHOT $S $S.jpg" >> "$L"
 [ "$M" = gen ] && [ "$b" != nosave ] && : > "$G/_appdata_/savedgames/$S.scop"
@@ -1805,6 +1878,69 @@ exit 0
                 "gl_errors",
                 "min_fps"
             ])
+        );
+
+        // Retina: 2x shots against the 1x references compare on the same grid;
+        // a size that is not an exact integer scale still fails strictly.
+        let mut four = args();
+        four.scene = SCENES[..4].iter().map(|s| s.to_string()).collect();
+        let env = [
+            ("XR_FAKE_01", "frame2x"),
+            ("XR_FAKE_02", "shifted2x"),
+            ("XR_FAKE_03", "wide"),
+            ("XR_FAKE_04", "odd"),
+        ];
+        let (code, out, err) = run(&four, 10, &env);
+        assert_eq!(code, Some(1), "{out}\n{err}");
+        let at = autotest();
+        let sc = |i: usize| at["scenes"][i].clone();
+        assert_eq!(sc(0)["pass"], true, "{:#}", sc(0));
+        assert_eq!(sc(0)["ssim"], 1.0, "2x upscale of the reference");
+        assert_eq!(sc(0)["mean_abs_diff"], 0.0);
+        assert_eq!(sc(0)["image_scale"], 2);
+        assert_eq!(sc(0)["failed_checks"], json!([]));
+        assert!(
+            err.contains(
+                "golden_01_zaton_day: 128x96 vs reference 64x48 compared at 2x scale on a 64x48 grid"
+            ),
+            "{err}"
+        );
+        let ssim2x = sc(1)["ssim"].as_f64().unwrap();
+        assert_eq!(ssim2x, ssim02, "2x grid is identical to the 1x one");
+        assert!(ssim2x > 0.85 && ssim2x < 1.0, "{ssim2x}");
+        assert_eq!(sc(1)["pass"], true, "{:#}", sc(1));
+        for (i, size) in [(2, "96x48"), (3, "100x75")] {
+            assert_eq!(sc(i)["pass"], false);
+            assert_eq!(sc(i)["ssim"], Value::Null);
+            assert_eq!(
+                sc(i)["image_error"],
+                format!("size {size} != reference 64x48"),
+                "{:#}",
+                sc(i)
+            );
+            assert_eq!(sc(i)["failed_checks"], json!(["ssim"]), "{:#}", sc(i));
+            assert_eq!(sc(i).get("image_scale"), None);
+        }
+        let e = evaluate(&at, "verify", &SCENES[..4], &th()).unwrap();
+        assert_eq!(e.failed, ["golden_03_night_light", "golden_04_combat_efx"]);
+
+        // The other way round: a 2x reference (regenerated base scene) against
+        // a 1x shot re-grids the reference.
+        let mut gen01 = args();
+        gen01.generate = true;
+        gen01.scene = vec![SCENES[0].into()];
+        let (code, out, err) = run(&gen01, 10, &[("XR_FAKE_01", "frame2x")]);
+        assert_eq!(code, Some(0), "{out}\n{err}");
+        let mut one = args();
+        one.scene = vec![SCENES[0].into()];
+        let (code, out, err) = run(&one, 10, &[]);
+        assert_eq!(code, Some(0), "{out}\n{err}");
+        let s = autotest()["scenes"][0].clone();
+        assert_eq!(s["ssim"], 1.0, "{s:#}");
+        assert_eq!(s["image_scale"], 2);
+        assert!(
+            err.contains("64x48 vs reference 128x96 compared at 2x scale on a 64x48 grid"),
+            "{err}"
         );
         std::fs::remove_dir_all(&base).unwrap();
     }

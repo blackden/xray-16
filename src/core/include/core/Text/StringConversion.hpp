@@ -35,3 +35,8 @@ IC bool IsAlphaCharacter(xr_wide_char wc)
 
 xr_string StringFromUTF8(const char* string, const std::locale& locale);
 xr_string StringToUTF8(const char* string, const std::locale& locale);
+
+// The game's narrow encoding (Windows-1251) as a locale for StringFromUTF8 / StringToUTF8,
+// independent of the user's locale: `std::locale("")` is UTF-8 on macOS / Linux and turned
+// Cyrillic into '?' / mojibake. Characters CP1251 lacks narrow to the default char.
+const std::locale& Cp1251Locale();

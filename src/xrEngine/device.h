@@ -218,9 +218,18 @@ public:
     void ProcessEvent(const SDL_Event& event);
     void OnWindowActivate(SDL_Window* window, bool activated);
 
-    void UpdateWindowProps();
+    // Main-window event filters (#220): false while there is no main window, so
+    // SDL's nullptr / id 0 for unknown or destroyed windows never match it.
+    [[nodiscard]] bool IsMainWindowEvent(const SDL_Window* window) const noexcept;
+    [[nodiscard]] bool IsMainWindowEventId(Uint32 windowId) const noexcept;
+
+    // updateRenderSize: also set dwWidth x dwHeight (only right before GEnv.Render->Create /
+    // Reset); elsewhere they must keep matching the render targets (HW.pFB).
+    void UpdateWindowProps(bool updateRenderSize = true);
     void UpdateWindowRects();
-    void SelectResolution(bool windowed);
+    // ImGui display size / framebuffer scale from dwWidth x dwHeight and m_rcWindowClient.
+    void UpdateImGuiDisplay();
+    void SelectResolution(bool windowed, bool updateRenderSize = true);
 
     void Initialize();
 
@@ -290,6 +299,20 @@ public:
 
 private:
     void CalcFrameStats();
+
+    // Main-window move / resize / display / scale events (M2.5 #27).
+    void OnMainWindowEvent(const SDL_Event& event);
+    // Resets the device when the window's logical size no longer matches
+    // `psDeviceMode` or its drawable no longer matches dwWidth x dwHeight (title-bar
+    // zoom, Spaces, display moves, OS size clamps, Retina <-> 1x moves).
+    void ReconcileWindowSize();
+
+    // Two units (#27): psDeviceMode.Width/Height and m_rcWindowClient are logical points
+    // (window size, mouse, UI cursor, ImGui DisplaySize); dwWidth/dwHeight are physical
+    // drawable pixels (render targets, CHW::GetSurfaceSize). False when there is no window.
+    bool GetDrawableSize(int& width, int& height) const;
+    // macOS: fullscreen is a desktop Space (`platform::WindowPolicy::fullscreen_space`).
+    [[nodiscard]] bool FullscreenIsSpace() const;
 
 public:
     [[nodiscard]]

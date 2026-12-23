@@ -5,6 +5,8 @@
 #include "GameFont.h"
 #include "PerformanceAlert.hpp"
 
+#include "platform/DisplayMath.hpp"
+
 #include <SDL3/SDL.h>
 
 SDL_HitTestResult SDLCALL WindowHitTest(SDL_Window* win, const SDL_Point* area, void* data);
@@ -49,8 +51,13 @@ void CRenderDevice::Initialize()
         desc.opengl = (renderFlags & SDL_WINDOW_OPENGL) != 0;
         desc.resizable = true;
         desc.hidden = true;
-        desc.borderless = true;
-        desc.high_dpi = false; // SDL2 parity: drawable size == window size
+        // macOS (`WindowPolicyFor(MacOS)`): never SDL_WINDOW_BORDERLESS — Cocoa pins such a
+        // window to NSWindowCollectionBehaviorFullScreenNone for good (no fullscreen Space);
+        // rsWindowedBorderless drops the border at runtime — and a Retina 2x drawable.
+        // Linux keeps SDL2 parity: borderless at creation, drawable size == window size.
+        const auto policy = xray::platform::WindowPolicyFor(m_platform->GetBackend());
+        desc.borderless = policy.create_borderless;
+        desc.high_dpi = policy.high_pixel_density;
         m_window = m_platform->CreateWindow(desc);
         R_ASSERT3(m_window, "Unable to create window", m_platform->GetLastError());
 

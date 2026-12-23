@@ -188,6 +188,11 @@ void SdlPlatform::ApplyPlatformHints(const PlatformDesc& desc)
     SDL_SetHint(SDL_HINT_APP_NAME, desc.app_name.c_str());
     SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");
     SDL_SetHint(SDL_HINT_MOUSE_AUTO_CAPTURE, "0");
+#if defined(XR_PLATFORM_APPLE)
+    // Before SDL_Init: Cocoa reads it when the video subsystem starts. Fullscreen
+    // goes to its own Space (SDL3 default, pinned explicitly).
+    SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, "1");
+#endif
 }
 
 bool SdlPlatform::Initialize(const PlatformDesc& desc)

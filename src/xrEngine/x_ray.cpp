@@ -285,42 +285,34 @@ int CApplication::Run()
         {
             const SDL_Event event = events[i];
 
+            // Activation bookkeeping. Main-window events are matched by id (#220): an unknown or
+            // destroyed window resolves to nullptr, which must not pass for the main window
+            // (nor, before it exists, for its nullptr handle).
             switch (event.type)
             {
             case SDL_EVENT_WINDOW_SHOWN:
             case SDL_EVENT_WINDOW_FOCUS_GAINED:
             case SDL_EVENT_WINDOW_RESTORED:
             case SDL_EVENT_WINDOW_MAXIMIZED:
-            {
-                const auto window = SDL_GetWindowFromID(event.window.windowID);
-                if (window != device.m_sdlWnd)
-                    device.OnWindowActivate(window, true);
-                else
-                {
-                    canCallActivate = true;
-                    shouldActivate = true;
-                }
-                continue;
-            }
-
             case SDL_EVENT_WINDOW_HIDDEN:
             case SDL_EVENT_WINDOW_FOCUS_LOST:
             case SDL_EVENT_WINDOW_MINIMIZED:
             {
-                const auto window = SDL_GetWindowFromID(event.window.windowID);
-                if (window != device.m_sdlWnd)
-                    device.OnWindowActivate(window, false);
-                else
+                const bool activated =
+                    event.type == SDL_EVENT_WINDOW_SHOWN || event.type == SDL_EVENT_WINDOW_FOCUS_GAINED ||
+                    event.type == SDL_EVENT_WINDOW_RESTORED || event.type == SDL_EVENT_WINDOW_MAXIMIZED;
+                if (device.IsMainWindowEventId(event.window.windowID))
                 {
                     canCallActivate = true;
-                    shouldActivate = false;
+                    shouldActivate = activated;
                 }
-                continue;
+                else if (SDL_Window* window = SDL_GetWindowFromID(event.window.windowID))
+                    device.OnWindowActivate(window, activated);
+                break;
             }
             } // switch (event.type)
 
-            // Only process event in Device
-            // if it wasn't processed in the switch above
+            // RESTORED / MAXIMIZED also change the main window's size (title-bar zoom).
             device.ProcessEvent(event);
         } // for (int i = 0; i < count; ++i)
 

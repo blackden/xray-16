@@ -52,6 +52,27 @@ lists on `null` instead of calling `SDL_GetDisplays()`.
 - `IInput.hpp`: `IInput` — keyboard state by scancode, mod state, key/scancode
   names, mouse state, relative mode (per window), warp, cursor visibility,
   per-window text input (SDL3 `SDL_StartTextInput(window)`).
+- `DisplayMath.hpp` (#27; pure, no SDL, no state): `NormalizeRefreshRate(hz)`
+  (whole Hz for `vid_mode`, rounds 59.94 → 60, below 1 Hz → 60);
+  `SelectClosestDisplayMode(modes, target)` (index or -1; keys |dw|+|dh|, then
+  refresh, then pixel density — target density <= 0 = native, highest wins
+  (Retina 2x); `SetMode` and the engine pass the desktop density; ties keep
+  the earlier mode);
+  `ComputeFramebufferScale(pixels, logical)` (1 when a size is not positive);
+  `IsMainWindow`/`IsMainWindowId` (null/0 main window never matches);
+  `MinimizeOnFocusLoss(backend, mode)` (never on `macos`/`null`, never
+  windowed); `CanGrabMouseNow(mode, focus, minimized, buttons, in_client)`
+  (windowed waits for released buttons and cursor in client area);
+  `ClampWindowSizeToBounds(size, usable)` (per axis, never grows, bound <= 0 =
+  unknown); `WindowPolicyFor(backend)` — `macos`: never borderless at creation
+  (Cocoa pins FullScreenNone), high pixel density, fullscreen = desktop Space;
+  `linux`/`null`: SDL2 parity; `ResolveWindowMode` (macOS `Fullscreen` →
+  `Borderless`; `SdlWindow::SetMode` applies it, no exclusive CGDisplayMode).
+- `TextInput.hpp` (#27): `ScrollAccumulator` (fractional wheel deltas → whole
+  steps, reversal drops the remainder); `SanitizeTextInput` (drops ASCII
+  control bytes); `Utf8ToCp1251(utf8, fallback)` (locale-independent, unmapped
+  or malformed → `fallback`); `IsStaleTextEvent(event_ns, changed_ns)` (text
+  queued before the last start/stop is dropped).
 
 ## Engine wiring (M2.4)
 - `CApplication` (`xrEngine/x_ray.cpp`) owns `std::unique_ptr<IPlatform>`:
@@ -67,6 +88,10 @@ lists on `null` instead of calling `SDL_GetDisplays()`.
   event draining (`SDL_PeepEvents`) and gamepads stay SDL3-direct in
   `xrEngine` until M3 moves events behind `platform`. Text input requested
   before the window exists is started on the next `OnAppActivate`.
+- Two units: `psDeviceMode` and `m_rcWindowClient` are logical points (window,
+  mouse, UI cursor, ImGui); `dwWidth/dwHeight` and `CHW::GetSurfaceSize()` are
+  drawable pixels, set at the end of `UpdateWindowProps()`. macOS windows stay
+  resizable; windowed sizes clamp to the usable display area.
 - `xrEngine` links `PUBLIC xrPlatform SDL3::SDL3`: L2–L4 legacy code
   (`xrUICore`, `xrGame`, `xrRender*`) still sees SDL3 headers through it.
 
@@ -111,7 +136,13 @@ lists on `null` instead of calling `SDL_GetDisplays()`.
   `has_root_src_include: false`, no singletons.
 - Stale API check: `rg -n "<SDL\.h>|SDL_GL_GetDrawableSize\(|SDL_SetWindowGammaRamp\(|SDL_GameController" src/ --glob '!src/Externals/**'`
   → no hits (mentions of SDL2 names remain only in comments).
-- Unit tests: none in CTest yet; planned `ctest -R platform`: `SelectBackend`
-  flag table, `null` clipboard round-trip, `null` window mode/size bookkeeping.
+- Unit tests: `ctest -R platform` (labels `l1;platform`, aggregate target
+  `l1_tests`), run by `xr-dev test --headless` (`linux-headless-debug`) and
+  `xr-dev test --asan` (`linux-asan-ubsan`). `platform_backend`
+  (`tests/platform/platform_backend_test.cpp`): `SelectBackend` flag table,
+  `null` window mode/size/id bookkeeping, `null` input and clipboard
+  round-trip. Also registered: `platform_display_math`, `platform_text_input`
+  (`DisplayMath.hpp`, `TextInput.hpp`).
+  Build one: `xr-dev build linux-headless-debug --target platform_backend --jobs 2 --errors-only`.
 - Live oracle: macOS `xr-dev mac verify` (window, fullscreen switch, gamma,
   text input in console); Linux X11 run with `-platform linux`.
