@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "ContextMenu.h"
-#include "../xrEngine/GameFont.h"
+#include "xrEngine/GameFont.h"
 
 // const float fade_speed = 8.0f;
 

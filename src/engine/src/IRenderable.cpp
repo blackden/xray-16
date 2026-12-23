@@ -22,9 +22,12 @@ extern bool g_bRendering;
 RenderableBase::~RenderableBase()
 {
     VERIFY(!g_bRendering);
-    xray::engine::Runtime().render->model_Delete(renderable.visual);
-    if (renderable.pROS)
-        xray::engine::Runtime().render->ros_destroy(renderable.pROS);
+    if (IRender* r = xray::engine::Runtime().render)
+    {
+        r->model_Delete(renderable.visual);
+        if (renderable.pROS)
+            r->ros_destroy(renderable.pROS);
+    }
     renderable.visual = NULL;
     renderable.pROS = NULL;
 }
@@ -32,6 +35,9 @@ RenderableBase::~RenderableBase()
 IRender_ObjectSpecific* RenderableBase::renderable_ROS()
 {
     if (0 == renderable.pROS && renderable.pROS_Allowed)
-        renderable.pROS = xray::engine::Runtime().render->ros_create(this);
+    {
+        if (IRender* r = xray::engine::Runtime().render)
+            renderable.pROS = r->ros_create(this);
+    }
     return renderable.pROS;
 }

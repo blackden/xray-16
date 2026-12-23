@@ -15,11 +15,19 @@ IRender_Glow::~IRender_Glow()
 
 IRender::ScopedContext::ScopedContext(RenderContext context)
 {
-    previousContext = xray::engine::Runtime().render->GetCurrentContext();
-    xray::engine::Runtime().render->MakeContextCurrent(context);
+    if (IRender* r = xray::engine::Runtime().render)
+    {
+        previousContext = r->GetCurrentContext();
+        r->MakeContextCurrent(context);
+    }
+    else
+    {
+        previousContext = NoContext;
+    }
 }
 
 IRender::ScopedContext::~ScopedContext()
 {
-    xray::engine::Runtime().render->MakeContextCurrent(previousContext);
+    if (IRender* r = xray::engine::Runtime().render)
+        r->MakeContextCurrent(previousContext);
 }

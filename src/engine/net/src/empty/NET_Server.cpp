@@ -27,17 +27,26 @@ struct ClientStatisticImpl
     CTimer* device_timer;
 };
 
-IClientStatistic::IClientStatistic() : m_pimpl(xr_new<ClientStatisticImpl>()) {}
+IClientStatistic::IClientStatistic()
+    : m_pimpl(xr_new<ClientStatisticImpl>()), dwTimesBlocked(0), dwBytesSended(0), dwBytesSendedPerSec(0),
+      dwBytesReceived(0), dwBytesReceivedPerSec(0)
+{
+    *m_pimpl = {};
+}
 
 IClientStatistic::IClientStatistic(CTimer* timer)
+    : m_pimpl(xr_new<ClientStatisticImpl>()), dwTimesBlocked(0), dwBytesSended(0), dwBytesSendedPerSec(0),
+      dwBytesReceived(0), dwBytesReceivedPerSec(0)
 {
-    ZeroMemory(this, sizeof(*this));
-    m_pimpl = xr_new<ClientStatisticImpl>();
+    *m_pimpl = {};
     m_pimpl->device_timer = timer;
     m_pimpl->dwBaseTime = TimeGlobal(m_pimpl->device_timer);
 }
 
-IClientStatistic::IClientStatistic(const IClientStatistic& rhs) : m_pimpl(xr_new<ClientStatisticImpl>())
+IClientStatistic::IClientStatistic(const IClientStatistic& rhs)
+    : m_pimpl(xr_new<ClientStatisticImpl>()), dwTimesBlocked(rhs.dwTimesBlocked), dwBytesSended(rhs.dwBytesSended),
+      dwBytesSendedPerSec(rhs.dwBytesSendedPerSec), dwBytesReceived(rhs.dwBytesReceived),
+      dwBytesReceivedPerSec(rhs.dwBytesReceivedPerSec)
 {
     *m_pimpl = *rhs.m_pimpl;
 }
@@ -86,14 +95,15 @@ u32 IClientStatistic::getSendedPerSec() const
 
 void IClientStatistic::Clear()
 {
-    // XXX: Ugly, ugly hack (just following the lead of original code). FIX!
-    ClientStatisticImpl* const saved_impl = m_pimpl;
     CTimer* const saved_timer = m_pimpl->device_timer;
-    ZeroMemory(this, sizeof(*this));
-    ZeroMemory(m_pimpl, sizeof(*m_pimpl));
-    m_pimpl = saved_impl;
+    *m_pimpl = {};
     m_pimpl->device_timer = saved_timer;
     m_pimpl->dwBaseTime = TimeGlobal(m_pimpl->device_timer);
+    dwTimesBlocked = 0;
+    dwBytesSended = 0;
+    dwBytesSendedPerSec = 0;
+    dwBytesReceived = 0;
+    dwBytesReceivedPerSec = 0;
 }
 
 //------------------------------------------------------------------------------

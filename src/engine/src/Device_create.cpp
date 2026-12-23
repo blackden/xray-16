@@ -51,7 +51,8 @@ void CRenderDevice::Create()
         FS.update_path(fname, "$game_data$", "shaders.xr");
         render->OnDeviceCreate(fname);
         m_devtools->OnDeviceCreate(); // renderer ImGui backend (IImGuiRender)
+        if (xray::engine::Runtime().render_factory)
+            Statistic->OnDeviceCreate();
     }
-    Statistic->OnDeviceCreate();
     dwFrame = 0;
 }
