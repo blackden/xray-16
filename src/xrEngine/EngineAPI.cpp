@@ -137,6 +137,13 @@ void CEngineAPI::Destroy()
     pCreate = nullptr;
     pDestroy = nullptr;
 
+    // The device (and with it every renderer) is destroyed before CEngine::Destroy(): no backend
+    // code needs the host any more. Static destructors in the module see nullptr, not a host
+    // that static teardown may already have destroyed.
+    for (RendererModule* module : m_hostBoundModules)
+        module->BindEngineHost(nullptr);
+    m_hostBoundModules.clear();
+
     XRC.r_clear_compact();
 }
 
@@ -154,6 +161,7 @@ void CEngineAPI::CreateRendererList(const std::array<RendererModule*, 1>& module
 
         // The backend reads device state and engine services only through this host (M3.4 #36).
         module->BindEngineHost(&xray::engine::GetRenderEngineHost());
+        m_hostBoundModules.push_back(module);
 
         const auto& modes = module->ObtainSupportedModes(); // Performs HW tests, may take time
         if (modes.empty())

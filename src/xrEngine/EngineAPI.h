@@ -63,6 +63,9 @@ public:
 class CEngineAPI
 {
     xr_map<cpcstr, RendererModule*> renderModes;
+    // Modules given the engine host in CreateRendererList(); Destroy() unbinds them, so static
+    // destructors in a renderer never reach the (function-local static) host after shutdown.
+    xr_vector<RendererModule*> m_hostBoundModules;
 
     GameModule* gameModule{};
     RendererModule* selectedRenderer{};

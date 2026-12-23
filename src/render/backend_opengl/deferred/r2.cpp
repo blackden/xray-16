@@ -459,6 +459,7 @@ void CRender::create()
 
     rmNormal(RCache);
     q_sync_point.Create();
+    HOM.OnDeviceCreate(); // DEBUG occlusion draw; never from the static CHOM constructor
 
     //	TODO: OGL: Implement FluidManager.
 
@@ -469,6 +470,7 @@ void CRender::create()
 void CRender::destroy()
 {
     m_created = false; // first: no frame ticks once Models starts going away
+    HOM.OnDeviceDestroy();
     q_sync_point.Destroy();
     HWOCC.occq_destroy();
     xr_delete(Models);

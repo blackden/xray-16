@@ -24,15 +24,34 @@ CHOM::CHOM() : xrc("HOM")
     bEnabled = FALSE;
     m_pModel = nullptr;
     m_pTris = nullptr;
-#ifdef DEBUG
-    RHost().AddRenderPhaseCallback(this, REG_PRIORITY_LOW - 1000);
-#endif
 }
 
 CHOM::~CHOM()
 {
+    // Static teardown: the host is normally unbound already (BindEngineHost(nullptr)), and
+    // CRender::destroy() has unregistered us; only a still-bound host is told.
+    if (g_engine_host)
+        OnDeviceDestroy();
+}
+
+void CHOM::OnDeviceCreate()
+{
 #ifdef DEBUG
-    RHost().RemoveRenderPhaseCallback(this);
+    if (m_render_phase_registered)
+        return;
+    RHost().AddRenderPhaseCallback(this, REG_PRIORITY_LOW - 1000);
+    m_render_phase_registered = true;
+#endif
+}
+
+void CHOM::OnDeviceDestroy()
+{
+#ifdef DEBUG
+    if (!m_render_phase_registered)
+        return;
+    m_render_phase_registered = false;
+    if (g_engine_host)
+        g_engine_host->RemoveRenderPhaseCallback(this);
 #endif
 }
 

@@ -12,6 +12,8 @@ namespace xray::render::RENDER_NAMESPACE
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
+// Portals are created by level_Load() (host bound); level_Unload() normally destroys them, but a
+// portal still alive at static teardown must not reach an unbound host.
 CPortal::CPortal()
 {
 #ifdef DEBUG
@@ -22,7 +24,8 @@ CPortal::CPortal()
 CPortal::~CPortal()
 {
 #ifdef DEBUG
-    RHost().RemoveRenderPhaseCallback(this);
+    if (g_engine_host)
+        g_engine_host->RemoveRenderPhaseCallback(this);
 #endif
 }
 
