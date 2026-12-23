@@ -18,7 +18,7 @@ void smapvis::invalidate()
 {
     state = state_counting;
     testQ_V = 0;
-    frame_sleep = Device.dwFrame + ps_r__LightSleepFrames;
+    frame_sleep = RDevice().dwFrame + ps_r__LightSleepFrames;
     invisible.clear();
 }
 void smapvis::begin()
@@ -74,7 +74,7 @@ void smapvis::end()
             dsgraph.insert_static(testQ_V);
             dsgraph.render_graph(0);
             RImplementation.occq_end(testQ_id);
-            testQ_frame = Device.dwFrame + 1; // get result on next frame
+            testQ_frame = RDevice().dwFrame + 1; // get result on next frame
         }
         break;
     case state_usingTC:
@@ -86,7 +86,7 @@ void smapvis::end()
 void smapvis::flushoccq()
 {
     // the tough part
-    if (testQ_frame != Device.dwFrame)
+    if (testQ_frame != RDevice().dwFrame)
         return;
     if ((state != state_working) || (!testQ_V))
         return;
@@ -115,7 +115,7 @@ void smapvis::flushoccq()
 }
 void smapvis::resetoccq()
 {
-    if (testQ_frame == (Device.dwFrame + 1))
+    if (testQ_frame == (RDevice().dwFrame + 1))
         testQ_frame--;
     flushoccq();
 }

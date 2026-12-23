@@ -94,13 +94,6 @@ void CRenderDevice::Initialize()
     seqFrame.Add(&m_editor, -5);
 }
 
-bool CRenderDevice::SetGammaRamp(const u16* red, const u16* green, const u16* blue, int size) const
-{
-    if (!m_platform || !m_window)
-        return false;
-    return m_platform->SetGammaRamp(*m_window, red, green, blue, size);
-}
-
 pcstr CRenderDevice::GetPlatformLastError() const
 {
     return m_platform ? m_platform->GetLastError() : "no platform";

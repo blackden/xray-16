@@ -15,8 +15,6 @@
 #include "IGame_Persistent.h"
 #include "Environment.h"
 #else
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/Environment.h"
 
 #include "xrCore/Threading/TaskManager.hpp"
 
@@ -31,9 +29,6 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-const float dbgOffset = 0.f;
-const int dbgItems = 128;
-
 //--------------------------------------------------- Decompression
 static int magic4x4[4][4] = {{0, 14, 3, 13}, {11, 5, 8, 6}, {12, 2, 15, 1}, {7, 9, 4, 10}};
 
@@ -267,7 +262,7 @@ void CDetailManager::UpdateVisibleM()
             vis.clear();
 
     CFrustum View;
-    View.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
+    View.CreateFromMatrix(RDevice().mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
 
     float fade_limit = dm_fade;
     fade_limit = fade_limit * fade_limit;
@@ -329,7 +324,7 @@ void CDetailManager::UpdateVisibleM()
                 }
 #endif
                 // Add to visibility structures
-                if (Device.dwFrame > S.frame)
+                if (RDevice().dwFrame > S.frame)
                 {
                     // Calc fade factor (per slot)
                     float dist_sq = EYE.distance_to_sqr(S.vis.sphere.P);
@@ -339,7 +334,7 @@ void CDetailManager::UpdateVisibleM()
                     float alpha_i = 1.f - alpha;
                     float dist_sq_rcp = 1.f / dist_sq;
 
-                    S.frame = Device.dwFrame + Random.randI(15, 30);
+                    S.frame = RDevice().dwFrame + Random.randI(15, 30);
                     for (int sp_id = 0; sp_id < dm_obj_in_slot; sp_id++)
                     {
                         SlotPart& sp = S.G[sp_id];
@@ -406,7 +401,7 @@ void CDetailManager::Render(CBackend& cmd_list, const Fsphere* bounds)
 #ifndef _EDITOR
     if (nullptr == dtFS)
         return;
-    if (!psDeviceFlags.is(rsDrawDetails))
+    if (!RDevice().device_flags.is(rsDrawDetails))
         return;
 #endif
 
@@ -416,11 +411,10 @@ void CDetailManager::Render(CBackend& cmd_list, const Fsphere* bounds)
         TaskScheduler->Wait(*m_calc_task);
 
     RImplementation.BasicStats.DetailRender.Begin();
-    g_pGamePersistent->m_pGShaderConstants->m_blender_mode.w =
-        1.0f; //--#SM+#-- Флаг начала рендера травы [begin of grass render]
+    RHost().ShaderConstants().m_blender_mode.w = 1.0f; //--#SM+#-- Флаг начала рендера травы [begin of grass render]
 
 #ifndef _EDITOR
-    float factor = g_pGamePersistent->Environment().wind_strength_factor;
+    float factor = REnv().WindStrengthFactor();
 #else
     float factor = 0.3f;
 #endif
@@ -434,8 +428,7 @@ void CDetailManager::Render(CBackend& cmd_list, const Fsphere* bounds)
         soft_Render(bounds);
     cmd_list.set_CullMode(CULL_CCW);
 
-    g_pGamePersistent->m_pGShaderConstants->m_blender_mode.w =
-        0.0f; //--#SM+#-- Флаг конца рендера травы [end of grass render]
+    RHost().ShaderConstants().m_blender_mode.w = 0.0f; //--#SM+#-- Флаг конца рендера травы [end of grass render]
     RImplementation.BasicStats.DetailRender.End();
 }
 
@@ -451,13 +444,13 @@ void CDetailManager::DispatchMTCalc()
                 return; // possibly deleted
             if (nullptr == dtFS)
                 return;
-            if (!psDeviceFlags.is(rsDrawDetails))
+            if (!RDevice().device_flags.is(rsDrawDetails))
                 return;
 #endif
 
             ZoneScoped;
 
-            EYE = Device.vCameraPosition;
+            EYE = RDevice().vCameraPosition;
 
             const int s_x = iFloor(EYE.x / dm_slot_size + .5f);
             const int s_z = iFloor(EYE.z / dm_slot_size + .5f);

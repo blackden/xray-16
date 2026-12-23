@@ -1,6 +1,7 @@
 #include "common.h"
 
-#ifndef	SSAO_QUALITY
+// SSAO_QUALITY is always defined by rgl_shaders.cpp, 0 when SSAO is off.
+#if !defined(SSAO_QUALITY) || (SSAO_QUALITY == 0)
 
 
 #ifdef USE_MSAA

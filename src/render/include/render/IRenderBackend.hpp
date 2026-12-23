@@ -4,6 +4,7 @@
 // `xrRender_GL` (OpenGL 4.1 Core, `renderer_r3`) and `xrRenderNull` (headless, `renderer_null`).
 // No SDL / OpenGL / ImGui headers here: the window is an opaque native handle.
 
+#include "render/ColorGrading.hpp" // ColorGrading (viewport post-process, #214)
 #include "render/RenderTypes.hpp"
 #include "Include/xrRender/ImGuiRender.h"
 
@@ -34,21 +35,6 @@ struct RenderClearDesc
     bool clear_color{true};
     bool clear_depth{true};
     bool clear_stencil{true};
-};
-
-// Viewport post-process uniforms (#214). The default is an exact identity pass.
-struct ColorGrading
-{
-    float gamma{1.f};
-    float brightness{1.f};
-    float contrast{1.f};
-    Fcolor balance{1.f, 1.f, 1.f, 1.f};
-
-    [[nodiscard]] bool IsIdentity() const noexcept
-    {
-        return gamma == 1.f && brightness == 1.f && contrast == 1.f && balance.r == 1.f && balance.g == 1.f &&
-               balance.b == 1.f;
-    }
 };
 
 // Opaque handle of a backend resource; 0 is never a valid handle.
@@ -94,6 +80,9 @@ public:
     [[nodiscard]] virtual DeviceState GetDeviceState() const = 0;
     // Re-check the context after sleep/wake (#168); false when the device must be reset.
     virtual bool ValidateContextAfterWake() = 0;
+    // Main window focus changes, forwarded by L3 (window restore / minimize policy of the API).
+    virtual void OnAppActivate() = 0;
+    virtual void OnAppDeactivate() = 0;
 
     // Frame lifecycle
     virtual bool BeginFrame() = 0;

@@ -1,8 +1,5 @@
 #include "stdafx.h"
 
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/Environment.h"
-
 namespace xray::render::RENDER_NAMESPACE
 {
 namespace phase_bloom
@@ -87,8 +84,8 @@ void CRenderTarget::phase_bloom()
 
     // Transfer into Bloom1
     {
-        float _w = float(Device.dwWidth);
-        float _h = float(Device.dwHeight);
+        float _w = float(RDevice().dwWidth);
+        float _h = float(RDevice().dwHeight);
         float _2w = _w / 2;
         float tw = BLOOM_size_X;
         float _2h = _h / 2;
@@ -141,8 +138,8 @@ void CRenderTarget::phase_bloom()
         RImplementation.Vertex.Unlock(4, g_bloom_build->vb_stride);
 
         // Perform combine (all scalers must account for 4 samples + final diffuse multiply);
-        float s = ps_r2_ls_bloom_threshold;                                                     // scale
-        f_bloom_factor = .9f * f_bloom_factor + .1f * ps_r2_ls_bloom_speed * Device.fTimeDelta; // speed
+        float s = ps_r2_ls_bloom_threshold;                                                        // scale
+        f_bloom_factor = .9f * f_bloom_factor + .1f * ps_r2_ls_bloom_speed * RDevice().fTimeDelta; // speed
         RCache.set_Element(s_bloom_msaa->E[0]);
         RCache.set_c("b_params", s, s, s, f_bloom_factor);
         RCache.set_Geometry(g_bloom_build);
@@ -367,7 +364,7 @@ void CRenderTarget::phase_bloom()
 
             // Perform filtering
             Fvector4 w0, w1;
-            float kernel = ps_r2_ls_bloom_kernel_g * float(Device.dwHeight) / float(Device.dwWidth);
+            float kernel = ps_r2_ls_bloom_kernel_g * float(RDevice().dwHeight) / float(RDevice().dwWidth);
             CalcGauss_wave(w0, w1, kernel, kernel / 3.f, ps_r2_ls_bloom_kernel_scale);
             u_setrt(RCache, rt_Bloom_1, 0, 0, 0); // No need for ZBuffer at all
             RCache.set_Element(s_bloom->E[2]);
@@ -381,7 +378,7 @@ void CRenderTarget::phase_bloom()
     // we are left here with bloom-target setup as primary one
     // for FP16-BLEND capable HW we can blend flares into smaller target, because they are smooth
     // if (RImplementation.o.fp16_blend)        g_pGamePersistent->Environment().RenderFlares   (); // lens-flares
-    bool _menu_pp = g_pGamePersistent ? g_pGamePersistent->OnRenderPPUI_query() : false;
+    bool _menu_pp = RHost().OnRenderPPUI_query();
     if (_menu_pp)
     {
         RCache.ClearRT(RCache.get_RT(), {}); // black

@@ -1195,12 +1195,8 @@ void NvStripifier::FindAllStrips(NvStripInfoVec& allStrips, NvFaceInfoVec& allFa
     int stripId = 0;
     bool done = false;
 
-    int loopCtr = 0;
-
     while (!done)
     {
-        loopCtr++;
-
         //
         // PHASE 1: Set up numSamples * numEdges experiments
         //

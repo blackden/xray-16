@@ -67,4 +67,13 @@ protected:
     // virtual void DestroyEnvDescriptorRender(IEnvDescriptorRender *pObject) = 0;
 };
 
+namespace xray::render
+{
+// The factory of the selected renderer (M3.4 #36, replaces `GEnv.RenderFactory` for FactoryPtr).
+// Published by L3 right after RendererModule::SetupEnv(); null while no renderer is selected.
+// Defined in xrRenderFrontend.
+[[nodiscard]] IRenderFactory* ActiveRenderFactory() noexcept;
+void SetActiveRenderFactory(IRenderFactory* factory) noexcept;
+} // namespace xray::render
+
 #endif // RenderFactory_included

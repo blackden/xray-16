@@ -23,6 +23,7 @@ target_sources(xrRenderFrontend PRIVATE
     src/occRasterizer.cpp
     src/occRasterizer_core.cpp
     src/RenderFrontend.cpp
+    src/RenderFactory.cpp
 )
 
 target_include_directories(xrRenderFrontend

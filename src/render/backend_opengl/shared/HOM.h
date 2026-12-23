@@ -3,8 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 #pragma once
 
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/Render.h"
+#include "Include/xrRender/IRender.h"
 
 class xrXRC;
 
@@ -21,7 +20,7 @@ void DumpXrcStatistics(IGameFont& font, xrXRC& xrc);
 
 class CHOM
 #ifdef DEBUG
-    : public pureRender
+    : public IRenderPhaseCallback
 #endif
 {
 private:
@@ -69,12 +68,20 @@ public:
     BOOL visible(const sPoly& P) const;
     BOOL visible(const Fbox2& B, float depth) const; // viewport-space (0..1)
 
+    // CHOM is a member of the global RImplementation: constructed before main() and destroyed
+    // after L3 unbinds the engine host, so neither may reach RHost(). The DEBUG render-phase
+    // registration follows the device instead (CRender::create() / destroy()); both are idempotent.
     CHOM();
     ~CHOM();
+    void OnDeviceCreate();
+    void OnDeviceDestroy();
 
     void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert);
 #ifdef DEBUG
-    virtual void OnRender();
+    void OnRenderPhase() override;
+
+private:
+    bool m_render_phase_registered{};
 #endif
 };
 } // namespace xray::render::RENDER_NAMESPACE

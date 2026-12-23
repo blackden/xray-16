@@ -3,7 +3,7 @@
 
 #include "../shared/ResourceManager.h"
 
-#include "xrEngine/xrTheora_Surface.h"
+#include "render/RenderTypes.hpp" // IRenderVideoSource
 
 #define PRIORITY_HIGH 12
 #define PRIORITY_NORMAL 8
@@ -91,7 +91,7 @@ void CTexture::apply_theora(CBackend& cmd_list, u32 dwStage)
     CHK_GL(glActiveTexture(GL_TEXTURE0 + dwStage));
     CHK_GL(glBindTexture(desc, pSurface));
 
-    if (pTheora->Update(m_play_time != 0xFFFFFFFF ? m_play_time : Device.dwTimeContinual))
+    if (pTheora->Update(m_play_time != 0xFFFFFFFF ? m_play_time : RDevice().dwTimeContinual))
     {
         u32* pBits;
         u32 _w = pTheora->Width(true);
@@ -122,7 +122,7 @@ void CTexture::apply_avi(CBackend& cmd_list, u32 dwStage) const
 void CTexture::apply_seq(CBackend& cmd_list, u32 dwStage)
 {
     // SEQ
-    u32 frame = Device.dwTimeContinual / seqMSPF; // Device.dwTimeGlobal
+    u32 frame = RDevice().dwTimeContinual / seqMSPF; // Device.dwTimeGlobal
     u32 frame_data = seqDATA.size();
     if (flags.seqCycles)
     {
@@ -183,18 +183,19 @@ void CTexture::Load()
     if (FS.exist(fn, "$game_textures$", cName.c_str(), ".ogm"))
     {
         // AVI
-        pTheora = xr_new<CTheoraSurface>();
+        pTheora = RHost().CreateVideoSource();
         m_play_time = 0xFFFFFFFF;
 
         if (!pTheora->Load(fn))
         {
-            xr_delete(pTheora);
+            if (pTheora)
+                RHost().DestroyVideoSource(pTheora);
             FATAL("Can't open video stream");
         }
         else
         {
             flags.MemoryUsage = pTheora->Width(true) * pTheora->Height(true) * 4;
-            pTheora->Play(TRUE, Device.dwTimeContinual);
+            pTheora->Play(TRUE, RDevice().dwTimeContinual);
 
             // Now create texture
             GLuint pTexture = 0;
@@ -222,7 +223,7 @@ void CTexture::Load()
             if (err != GL_NO_ERROR)
             {
                 Msg("Invalid video stream: 0x%x", err);
-                xr_delete(pTheora);
+                RHost().DestroyVideoSource(pTheora);
                 pSurface = 0;
             }
         }
@@ -304,7 +305,8 @@ void CTexture::Unload()
     CHK_GL(glDeleteTextures(1, &pSurface));
     CHK_GL(glDeleteBuffers(1, &pBuffer));
 
-    xr_delete(pTheora);
+    if (pTheora)
+        RHost().DestroyVideoSource(pTheora);
 
     bind = fastdelegate::FastDelegate2<CBackend&, u32>(this, &CTexture::apply_load);
 }
@@ -323,7 +325,7 @@ void CTexture::desc_update()
 void CTexture::video_Play(BOOL looped, u32 _time)
 {
     if (pTheora)
-        pTheora->Play(looped, _time != 0xFFFFFFFF ? (m_play_time = _time) : Device.dwTimeContinual);
+        pTheora->Play(looped, _time != 0xFFFFFFFF ? (m_play_time = _time) : RDevice().dwTimeContinual);
 }
 
 void CTexture::video_Pause(BOOL state) const

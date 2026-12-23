@@ -2,8 +2,7 @@
 
 #include "r2_R_sun_support.h"
 
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/IRenderable.h"
+#include "Include/xrRender/IRenderable.h"
 #include "shared/FBasicVisual.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 
@@ -62,9 +61,9 @@ void render_sun_old::render_sun()
     // calculate view-frustum bounds in world space
     glm::mat4 ex_full, ex_project, ex_full_inverse;
     {
-        float _far_ = std::min(ps_r2_sun_far, g_pGamePersistent->Environment().CurrentEnv.far_plane);
-        ex_project = glm::perspective(deg2rad(Device.fFOV), Device.fASPECT, VIEWPORT_NEAR, _far_);
-        ex_full = ex_project * glm::make_mat4x4(&Device.mView.m[0][0]);
+        float _far_ = std::min(ps_r2_sun_far, REnv().CurrentDesc().far_plane);
+        ex_project = glm::perspective(deg2rad(RDevice().fFOV), RDevice().fASPECT, VIEWPORT_NEAR, _far_);
+        ex_full = ex_project * glm::make_mat4x4(&RDevice().mView.m[0][0]);
         ex_full_inverse = glm::inverse(ex_full);
     }
 
@@ -97,7 +96,7 @@ void render_sun_old::render_sun()
         hull.compute_caster_model(cull_planes, sun->direction);
 
         // COP - 100 km away
-        cull_COP.mad(Device.vCameraPosition, sun->direction, -tweak_COP_initial_offs);
+        cull_COP.mad(RDevice().vCameraPosition, sun->direction, -tweak_COP_initial_offs);
 
         // Create frustum for query
         cull_frustum._clear();
@@ -179,7 +178,7 @@ void render_sun_old::render_sun()
     }
 
     //	Prepare to interact with D3DX code
-    const glm::mat4 m_View = glm::make_mat4x4(&Device.mView.m[0][0]);
+    const glm::mat4 m_View = glm::make_mat4x4(&RDevice().mView.m[0][0]);
     const glm::mat4 m_Projection = ex_project;
     glm::vec3 m_lightDir = -glm::vec3(sun->direction.x, sun->direction.y, sun->direction.z);
 
@@ -212,9 +211,11 @@ void render_sun_old::render_sun()
         const glm::vec3 eyeVector(0.f, 0.f, -1.f); //  eye is always -Z in eye space
 
         //  code copied straight from BuildLSPSMProjectionMatrix
-        glm::mat4 translate = glm::translate(m_View, m_lightDir); // lightDir is defined in eye space, so xform it
-        glm::vec4 vector(1.f, 1.f, 1.f, 1.f);
-        glm::vec3 upVector = glm::vec3(translate * vector);
+        // D3DXVec3TransformNormal(&upVector, &m_lightDir, &m_View): the light direction in eye
+        // space, rotation only (w = 0). m_View holds the D3D layout, so glm `M * v` == D3D `v * M`.
+        // The old `translate(m_View, m_lightDir) * vec4(1)` added the camera translation and the
+        // summed basis vectors, so the TSM light basis swung with the camera position.
+        const glm::vec3 upVector = glm::vec3(m_View * glm::vec4(m_lightDir, 0.f));
         leftVector = glm::cross(upVector, eyeVector);
         leftVector = glm::normalize(leftVector);
         viewVector = glm::cross(upVector, leftVector);
@@ -252,11 +253,14 @@ void render_sun_old::render_sun()
 
         if (min_z <= 1.f) //?
         {
-            glm::mat4 lightSpaceTranslate;
-            lightSpaceTranslate = glm::translate(lightSpaceTranslate, glm::vec3(0.f, 0.f, -min_z + 1.f));
+            // Identity base: a default-constructed glm::mat4 is uninitialized in GLM 0.9.9.
+            const glm::mat4 lightSpaceTranslate = glm::translate(glm::mat4(1.f), glm::vec3(0.f, 0.f, -min_z + 1.f));
             max_z = -min_z + max_z + 1.f;
             min_z = 1.f;
-            lightSpaceBasis *= lightSpaceTranslate;
+            // D3DXMatrixMultiply(&basis, &basis, &translate): basis first, then the z shift.
+            // In glm (column vectors) that is translate * basis; `basis *= translate` shifted
+            // before the rotation.
+            lightSpaceBasis = lightSpaceTranslate * lightSpaceBasis;
             XRVec3TransformCoordArray(frustumPnts, frustumPnts, lightSpaceTranslate, POINTS_NUM);
             frustumBox = BoundingBox(frustumPnts, POINTS_NUM);
         }
@@ -419,9 +423,9 @@ void render_sun_old::render_sun()
         {
             // x_project.build_projection
             // (deg2rad(Device.fFOV),Device.fASPECT,ps_r2_sun_near,ps_r2_sun_near+tweak_guaranteed_range);
-            x_project.build_projection(deg2rad(Device.fFOV), Device.fASPECT, VIEWPORT_NEAR,
+            x_project.build_projection(deg2rad(RDevice().fFOV), RDevice().fASPECT, VIEWPORT_NEAR,
                                        ps_r2_sun_near + tweak_guaranteed_range);
-            x_full.mul(x_project, Device.mView);
+            x_full.mul(x_project, RDevice().mView);
             XRMatrixInverse(&x_full_inverse, nullptr, x_full);
         }
         for (const auto& corner : sun::corners)
@@ -466,7 +470,9 @@ void render_sun_old::render_sun()
         float boxY = (b_receivers.vMax.y + b_receivers.vMin.y) / 2.f;
         glm::mat4 trapezoidUnitCube(2.f / boxWidth, 0.f, 0.f, 0.f, 0.f, 2.f / boxHeight, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f,
                                     -2.f * boxX / boxWidth, -2.f * boxY / boxHeight, 0.f, 1.f);
-        m_LightViewProj *= trapezoidUnitCube;
+        // The receiver box is in clip space (wform(xform, ...)): the refit goes after the projection
+        // (D3D `m_LightViewProj * refit`, glm `refit * m_LightViewProj`).
+        m_LightViewProj = trapezoidUnitCube * m_LightViewProj;
         // XRMatrixMultiply( &trapezoid_space, &trapezoid_space, &trapezoidUnitCube );
     }
 
@@ -519,8 +525,8 @@ void render_sun_old::render_sun()
 
     // Restore XForms
     RCache.set_xform_world(Fidentity);
-    RCache.set_xform_view(Device.mView);
-    RCache.set_xform_project(Device.mProject);
+    RCache.set_xform_view(RDevice().mView);
+    RCache.set_xform_project(RDevice().mProject);
 }
 
 void render_sun_old::render_sun_near()
@@ -528,8 +534,9 @@ void render_sun_old::render_sun_near()
     // calculate view-frustum bounds in world space
     glm::mat4 ex_full_inverse;
     {
-        glm::mat4 ex_project = glm::perspective(deg2rad(Device.fFOV), Device.fASPECT, VIEWPORT_NEAR, ps_r2_sun_near);
-        ex_full_inverse = glm::inverse(ex_project * glm::make_mat4x4(&Device.mView.m[0][0]));
+        glm::mat4 ex_project =
+            glm::perspective(deg2rad(RDevice().fFOV), RDevice().fASPECT, VIEWPORT_NEAR, ps_r2_sun_near);
+        ex_full_inverse = glm::inverse(ex_project * glm::make_mat4x4(&RDevice().mView.m[0][0]));
     }
 
     // Compute volume(s) - something like a frustum for infinite directional light
@@ -570,7 +577,7 @@ void render_sun_old::render_sun_near()
 #endif
 
         // COP - 100 km away
-        cull_COP.mad(Device.vCameraPosition, sun->direction, -tweak_COP_initial_offs);
+        cull_COP.mad(RDevice().vCameraPosition, sun->direction, -tweak_COP_initial_offs);
 
         // Create frustum for query
         cull_frustum._clear();
@@ -624,16 +631,20 @@ void render_sun_old::render_sun_near()
 
         // snap view-position to pixel
         cull_xform = mdir_Project * mdir_View;
-        Fvector cam_proj = wform(cull_xform, Device.vCameraPosition);
+        Fvector cam_proj = wform(cull_xform, RDevice().vCameraPosition);
         Fvector cam_pixel = wform(m_viewport, cam_proj);
         cam_pixel.x = floorf(cam_pixel.x);
         cam_pixel.y = floorf(cam_pixel.y);
         Fvector cam_snapped = wform(m_viewport_inv, cam_pixel);
         Fvector diff;
         diff.sub(cam_snapped, cam_proj);
-        glm::mat4 adjust;
-        adjust = glm::translate(adjust, glm::vec3(diff.x, diff.y, diff.z));
-        cull_xform *= adjust;
+        // GLM 0.9.9 leaves a default-constructed mat4 uninitialized (no GLM_FORCE_CTOR_INIT):
+        // translating it fed stack garbage into the near sun map, which follows the camera (#37).
+        // `diff` is a clip-space offset, so it goes after the projection, as DX's
+        // cull_xform.mulA_44(adjust); `cull_xform *= adjust` applied it in world space instead
+        // and the texel snap never happened (shadow edges crawled with every camera move).
+        const glm::mat4 adjust = glm::translate(glm::mat4(1.f), glm::vec3(diff.x, diff.y, diff.z));
+        cull_xform = adjust * cull_xform;
 
         // calculate scissor
         Fbox scissor;
@@ -720,8 +731,8 @@ void render_sun_old::render_sun_near()
 
     // Restore XForms
     RCache.set_xform_world(Fidentity);
-    RCache.set_xform_view(Device.mView);
-    RCache.set_xform_project(Device.mProject);
+    RCache.set_xform_view(RDevice().mView);
+    RCache.set_xform_project(RDevice().mProject);
 }
 
 void render_sun_old::render_sun_filtered() const

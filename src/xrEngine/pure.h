@@ -1,19 +1,18 @@
 #pragma once
 #include "xrCommon/xr_vector.h"
+#include "Include/xrRender/DeviceFlags.h"
 
-// messages
-constexpr int REG_PRIORITY_LOW = 0x11111111;
-constexpr int REG_PRIORITY_NORMAL = 0x22222222;
-constexpr int REG_PRIORITY_HIGH = 0x33333333;
-constexpr int REG_PRIORITY_CAPTURE = 0x7fffffff;
-constexpr int REG_PRIORITY_INVALID = std::numeric_limits<int>::lowest();
+// messages (REG_PRIORITY_*: Include/xrRender/DeviceFlags.h)
 
-#define DECLARE_MESSAGE(name)\
-struct pure##name\
-{\
-    virtual void On##name() = 0;\
-    static ICF void __fastcall OnPure(pure##name* self) { self->On##name(); }\
-}
+#define DECLARE_MESSAGE(name)                                                                                          \
+    struct pure##name                                                                                                  \
+    {                                                                                                                  \
+        virtual void On##name() = 0;                                                                                   \
+        static ICF void __fastcall OnPure(pure##name* self)                                                            \
+        {                                                                                                              \
+            self->On##name();                                                                                          \
+        }                                                                                                              \
+    }
 
 DECLARE_MESSAGE(Frame); // XXX: rename to FrameStart
 DECLARE_MESSAGE(FrameEnd);
@@ -25,8 +24,7 @@ DECLARE_MESSAGE(AppEnd);
 DECLARE_MESSAGE(DeviceReset);
 DECLARE_MESSAGE(UIReset);
 
-template<class T>
-class MessageRegistry
+template <class T> class MessageRegistry
 {
     struct MessageObject
     {
@@ -42,10 +40,7 @@ public:
 
     void Clear() { messages.clear(); }
 
-    constexpr void Add(T* object, const int priority = REG_PRIORITY_NORMAL)
-    {
-        Add({ object, priority });
-    }
+    constexpr void Add(T* object, const int priority = REG_PRIORITY_NORMAL) { Add({object, priority}); }
 
     void Add(MessageObject&& newMessage)
     {
@@ -110,9 +105,10 @@ public:
 
     void Resort()
     {
-        if (!messages.empty()) {
+        if (!messages.empty())
+        {
             std::sort(std::begin(messages), std::end(messages),
-                [](const auto& a, const auto& b) { return a.Prio > b.Prio; });
+                      [](const auto& a, const auto& b) { return a.Prio > b.Prio; });
         }
 
         while (!messages.empty() && messages.back().Prio == REG_PRIORITY_INVALID)

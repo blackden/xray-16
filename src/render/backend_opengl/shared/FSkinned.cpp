@@ -5,7 +5,7 @@
 #include "FSkinnedTypes.h"
 #include "SkeletonX.h"
 #include "shared/BufferUtils.h"
-#include "xrEngine/EnnumerateVertices.h"
+#include "Include/xrRender/EnnumerateVertices.h"
 #include "xrCore/xrDebug_macros.h"
 #include "cdb/Intersect.hpp"
 
@@ -117,7 +117,7 @@ template <typename T> ICF void set_vertice_hw(vertHW_4W<T>* dst, const vertBoned
 // If vertex count is bigger than this value,
 // then it's reasonable to process vertices in parallel
 // XXX: determine value dynamically, it should be different for different CPUs
-constexpr auto PARALLEL_BONE_VERTICES_PROCESSING_MIN_VERTICES = 10000; // XXX: rough value
+[[maybe_unused]] constexpr auto PARALLEL_BONE_VERTICES_PROCESSING_MIN_VERTICES = 10000; // XXX: rough value
 
 template <typename TDst, typename TSrc> void load_hw(Fvisual& V, const TSrc* src)
 {

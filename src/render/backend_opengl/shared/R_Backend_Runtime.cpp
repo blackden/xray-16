@@ -2,7 +2,7 @@
 #pragma hdrstop
 
 #include "LightTrack.h"
-#include "xrEngine/IRenderable.h"
+#include "Include/xrRender/IRenderable.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -13,7 +13,7 @@ void CBackend::OnFrameEnd()
 
 void CBackend::OnFrameBegin()
 {
-    PGO(Msg("PGO:*****frame[%d]*****", Device.dwFrame));
+    PGO(Msg("PGO:*****frame[%d]*****", RDevice().dwFrame));
 
 #ifndef USE_DX9
     Invalidate();
@@ -165,7 +165,7 @@ void CBackend::set_Textures(STextureList* textures_list)
         else
         {
             // Set up pixel shader resources
-            VERIFY(load_id < CTexture::rstVertex + CTexture::mtMaxVertexShaderTextures);
+            VERIFY(load_id < u32(CTexture::rstVertex) + u32(CTexture::mtMaxVertexShaderTextures));
 
             // vertex only //d-map or vertex
             u32 load_id_remapped = load_id - CTexture::rstVertex;

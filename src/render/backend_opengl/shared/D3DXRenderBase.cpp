@@ -3,8 +3,8 @@
 #include "D3DXRenderBase.h"
 #include "D3DUtils.h"
 #include "dxUIRender.h"
-#include "xrEngine/GameFont.h"
-#include "xrEngine/PerformanceAlert.hpp"
+#include "Include/xrRender/IGameFont.hpp"
+#include "Include/xrRender/IPerformanceAlert.hpp"
 
 #if defined(XR_PLATFORM_LINUX) || defined(XR_PLATFORM_APPLE)
 #ifndef MASTER_GOLD
@@ -236,7 +236,7 @@ void D3DXRenderBase::Begin()
 void D3DXRenderBase::Clear()
 {
     RCache.ClearZB(RCache.get_ZB(), 1.0f, 0);
-    if (psDeviceFlags.test(rsClearBB))
+    if (RDevice().device_flags.test(rsClearBB))
     {
         RCache.ClearRT(RCache.get_RT(), {}); // black
     }
@@ -308,7 +308,7 @@ xrImTextureData D3DXRenderBase::GetImGuiTextureId(pcstr texture_name)
 void D3DXRenderBase::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
 {
     BasicStats.FrameEnd();
-    auto renderTotal = Device.GetStats().RenderTotal.result;
+    auto renderTotal = RHost().GetRenderTotalMs();
 #define PPP(a) (100.f * float(a) / renderTotal)
     font.OutNext("*** RENDER:   %2.2fms", renderTotal);
     font.OutNext("Calc:         %2.2fms, %2.1f%%", BasicStats.Culling.result, PPP(BasicStats.Culling.result));

@@ -2,14 +2,13 @@
 
 #include "shared/HWCaps.h"
 
+#include "render/ContextValidation.hpp"
+
 namespace xray::render::RENDER_NAMESPACE
 {
-class CHW : public pureAppActivate, public pureAppDeactivate
+class CHW
 {
 public:
-    CHW();
-    ~CHW();
-
     void CreateDevice(SDL_Window* sdlWnd);
     void DestroyDevice();
 
@@ -22,6 +21,8 @@ public:
 
     static std::pair<u32, u32> GetSurfaceSize();
     DeviceState GetDeviceState() const;
+    // Observe the context after sleep/wake (#168); makes it current again when it is not.
+    ContextWakeProbe ProbeContextAfterWake() const;
 
 public:
     void BeginScene();
@@ -29,8 +30,9 @@ public:
     void Present();
 
 public:
-    void OnAppActivate() override;
-    void OnAppDeactivate() override;
+    // Main window focus changes, forwarded by L3 through IRenderBackend::OnAppActivate().
+    void OnAppActivate();
+    void OnAppDeactivate();
 
 private:
     void UpdateViews();
@@ -49,6 +51,7 @@ public:
     u32 CurrentBackBuffer{};
 
     GLuint pFB{};
+    GLuint m_defaultVAO{}; // bound when no vertex declaration is set (core profile, #46)
 
     SDL_Window* m_window{};
 

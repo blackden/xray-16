@@ -15,7 +15,6 @@ target_sources_grouped(
     TARGET xrEngine
     NAME "Engine"
     FILES
-    Properties.h
     pure.cpp
     pure.h
 )
@@ -49,6 +48,8 @@ target_sources_grouped(
     EngineAPI.cpp
     EngineAPI.h
     EngineContext.hpp
+    RenderEngineHost.cpp
+    RenderEngineHost.h
     EventAPI.cpp
     EventAPI.h
 )
@@ -330,10 +331,6 @@ target_sources_grouped(
     TARGET xrEngine
     NAME "Render\\Execution & 3D\\Shaders\\Textures"
     FILES
-    #tntQAVI.cpp
-    #tntQAVI.h
-    xrImage_Resampler.cpp
-    xrImage_Resampler.h
     xrTheora_Stream.cpp
     xrTheora_Stream.h
     xrTheora_Surface.cpp

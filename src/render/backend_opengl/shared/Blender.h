@@ -4,7 +4,7 @@
 
 #pragma once
 
-#include "xrEngine/Properties.h"
+#include "Properties.h"
 #include "Blender_Recorder.h"
 
 namespace xray::render::RENDER_NAMESPACE

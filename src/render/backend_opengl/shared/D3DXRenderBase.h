@@ -1,6 +1,6 @@
 #pragma once
 
-#include "xrEngine/Render.h"
+#include "Include/xrRender/IRender.h"
 #include "cdb/ISpatial.h"
 #include "r__dsgraph_types.h"
 #include "r__dsgraph_structure.h"
@@ -41,6 +41,9 @@ public:
     virtual void setBrightness(float fGamma) override;
     virtual void setContrast(float fGamma) override;
     virtual void updateGamma() override;
+    // Viewport colour grading consumed by the combine_2 pass (#214).
+    CGammaControl& GetGammaControl() { return m_Gamma; }
+    const CGammaControl& GetGammaControl() const { return m_Gamma; }
 
     //	Destroy
     virtual void OnDeviceDestroy(bool bKeepTextures) override;

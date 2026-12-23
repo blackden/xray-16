@@ -14,6 +14,7 @@
 #include "xrScriptEngine/script_space.hpp"
 
 #include "platform/DisplayMath.hpp"
+#include "render/IRenderFrontend.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -32,6 +33,51 @@ bool g_bLoaded = false;
 ref_light precache_light = 0;
 
 using namespace xray;
+
+namespace
+{
+// Lid sleep keeps the app focused: the main window is only occluded, then exposed again.
+bool s_mainWindowOccluded = false;
+
+xray::render::IRenderBackend* ActiveRenderBackend()
+{
+    const xray::render::IRenderFrontend* frontend = Engine.GetContext().render_frontend;
+    return frontend ? frontend->GetBackend() : nullptr;
+}
+
+// Re-check the render context after sleep/wake or a stint in the background (#168): a context
+// the driver dropped meanwhile is rebuilt by a device reset instead of rendering black.
+// A context that a reset cannot bring back is reported once, not reset again on every
+// focus/expose event: s_wakeResetBudget is restored only by a successful validation.
+constexpr int WakeResetAttempts = 2;
+int s_wakeResetBudget = WakeResetAttempts;
+bool s_wakeValidationActive = false;
+
+void ValidateRenderContextAfterWake(CRenderDevice& device)
+{
+    xray::render::IRenderBackend* backend = ActiveRenderBackend();
+    if (!backend || !backend->IsCreated() || s_wakeValidationActive)
+        return; // the reset below can raise window events that land here again
+
+    s_wakeValidationActive = true;
+    bool usable = backend->ValidateContextAfterWake();
+    while (!usable && s_wakeResetBudget > 0 && backend->IsCreated())
+    {
+        --s_wakeResetBudget;
+        Msg("! Render: %s context is not usable after wake, resetting the device", backend->GetName());
+        device.Reset();
+        usable = backend->IsCreated() && backend->ValidateContextAfterWake();
+    }
+    if (usable)
+        s_wakeResetBudget = WakeResetAttempts;
+    else if (s_wakeResetBudget == 0)
+    {
+        Msg("! Render: %s context could not be recovered after wake, not resetting again", backend->GetName());
+        s_wakeResetBudget = -1; // reported once
+    }
+    s_wakeValidationActive = false;
+}
+} // namespace
 
 bool CRenderDevice::RenderBegin()
 {
@@ -319,6 +365,19 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
             UpdateWindowProps(false);
         break;
     }
+
+    case SDL_EVENT_WINDOW_OCCLUDED:
+        if (IsMainWindowEventId(event.window.windowID))
+            s_mainWindowOccluded = true;
+        break;
+
+    case SDL_EVENT_WINDOW_EXPOSED:
+        if (s_mainWindowOccluded && IsMainWindowEventId(event.window.windowID))
+        {
+            s_mainWindowOccluded = false;
+            ValidateRenderContextAfterWake(*this);
+        }
+        break;
 
     case SDL_EVENT_WINDOW_MOVED:
     case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
@@ -673,16 +732,24 @@ void CRenderDevice::OnWindowActivate(SDL_Window* window, bool activated)
     if (activated != b_is_InFocus)
     {
         b_is_InFocus = activated;
+        // The backend left seqAppActivate/seqAppDeactivate with the L2 split: CHW restores
+        // or minimizes its own window here (#99, #116, #48).
+        xray::render::IRenderBackend* backend = ActiveRenderBackend();
         if (b_is_InFocus)
         {
             TaskScheduler->Pause(false);
+            if (backend)
+                backend->OnAppActivate();
             seqAppActivate.Process();
+            ValidateRenderContextAfterWake(*this);
             app_inactive_time += TimerMM.GetElapsed_ms() - app_inactive_time_start;
         }
         else
         {
             app_inactive_time_start = TimerMM.GetElapsed_ms();
             seqAppDeactivate.Process();
+            if (backend)
+                backend->OnAppDeactivate();
             TaskScheduler->Pause(true);
         }
     }

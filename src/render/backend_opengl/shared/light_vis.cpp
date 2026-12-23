@@ -20,14 +20,14 @@ void light::vis_prepare(CBackend& cmd_list)
     //		. camera inside light volume	= visible,	shedule for 'small' interval
     //		. perform testing				= ???,		pending
 
-    u32 frame = Device.dwFrame;
+    u32 frame = RDevice().dwFrame;
     if (frame < vis.frame2test)
         return;
 
     float safe_area = VIEWPORT_NEAR;
     {
-        float a0 = deg2rad(Device.fFOV * Device.fASPECT / 2.f);
-        float a1 = deg2rad(Device.fFOV / 2.f);
+        float a0 = deg2rad(RDevice().fFOV * RDevice().fASPECT / 2.f);
+        float a1 = deg2rad(RDevice().fFOV / 2.f);
         float x0 = VIEWPORT_NEAR / _cos(a0);
         float x1 = VIEWPORT_NEAR / _cos(a1);
         float c = _sqrt(x0 * x0 + x1 * x1);
@@ -42,7 +42,7 @@ void light::vis_prepare(CBackend& cmd_list)
     if (ps_r2_ls_flags.test(R2FLAG_EXP_DONT_TEST_SHADOWED) && flags.bShadow)
         skiptest = true;
 
-    if (skiptest || Device.vCameraPosition.distance_to(spatial.sphere.P) <= (spatial.sphere.R * 1.01f + safe_area))
+    if (skiptest || RDevice().vCameraPosition.distance_to(spatial.sphere.P) <= (spatial.sphere.R * 1.01f + safe_area))
     { // small error
         vis.visible = true;
         vis.pending = false;
@@ -77,7 +77,7 @@ void light::vis_update()
     if (!vis.pending)
         return;
 
-    const u32 frame = Device.dwFrame;
+    const u32 frame = RDevice().dwFrame;
     const auto fragments = RImplementation.occq_get(vis.query_id);
     // Log					("",fragments);
     vis.visible = (fragments > cullfragments);

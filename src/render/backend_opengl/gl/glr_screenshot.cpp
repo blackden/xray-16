@@ -2,7 +2,7 @@
 
 // #include "xr_effgamma.h"
 #include "xrCore/Media/Image.hpp"
-#include "xrEngine/xrImage_Resampler.h"
+#include "xrImage_Resampler.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -44,8 +44,8 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
     {
     case SM_NORMAL:
     {
-        const u32 w = Device.dwWidth;
-        const u32 h = Device.dwHeight;
+        const u32 w = RDevice().dwWidth;
+        const u32 h = RDevice().dwHeight;
         const bool named = name && name[0];
 
         string_path buf;
@@ -61,7 +61,7 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
         {
             string64 time;
             xr_sprintf(buf, sizeof(buf), "ss_%s_%s_(%s).jpg", Core.UserName, timestamp(time),
-                       g_pGameLevel ? g_pGameLevel->name().c_str() : "mainmenu");
+                       RHost().IsLevelLoaded() ? RHost().LevelName().c_str() : "mainmenu");
         }
 
         IWriter* fs = FS.w_open("$screenshots$", buf);

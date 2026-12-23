@@ -345,7 +345,7 @@ void CResourceManager::Delete(const Shader* S)
 
 void CResourceManager::DeferredUpload()
 {
-    if (!Device.b_is_Ready)
+    if (!RDevice().b_is_Ready)
         return;
 
     ZoneScoped;
@@ -360,7 +360,7 @@ void CResourceManager::DeferredUpload()
 
 void CResourceManager::DeferredUnload()
 {
-    if (!Device.b_is_Ready)
+    if (!RDevice().b_is_Ready)
         return;
 
     ZoneScoped;

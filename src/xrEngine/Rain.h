@@ -14,37 +14,10 @@
 // refs
 class IRender_DetailModel;
 
-namespace xray::render
+// Items, particles and the render-driven hooks: xray::render::RainState (L2 contract, M3.4 #36).
+class CEffect_Rain final : public xray::render::RainState
 {
-namespace render_gl
-{
-class dxRainRender;
-}
-} // namespace xray::render
-
-class CEffect_Rain
-{
-    friend class xray::render::render_gl::dxRainRender;
-
 private:
-    struct Item
-    {
-        Fvector P;
-        Fvector Phit;
-        Fvector D;
-        float fSpeed;
-        u32 dwTime_Life;
-        u32 dwTime_Hit;
-        u32 uv_set;
-        void invalidate() { dwTime_Life = 0; }
-    };
-    struct Particle
-    {
-        Particle *next, *prev;
-        Fmatrix mXForm;
-        Fsphere bounds;
-        float time;
-    };
     enum States
     {
         stIdle = 0,
@@ -56,16 +29,18 @@ private:
     FactoryPtr<IRainRender> m_pRender;
 
     // Data and logic
-    xr_vector<Item> items;
     States state;
-
-    // Particles
-    xr_vector<Particle> particle_pool;
-    Particle* particle_active;
-    Particle* particle_idle;
 
     // Sounds
     ref_sound snd_Ambient;
+
+    // Sky visibility around the camera, 0 (covered) .. 1 (open sky), smoothed over time.
+    // Comes from the upward static ray probe in OnFrame(); modulates the ambient rain volume.
+    float m_hemi_factor{};
+
+    // Per-frame spawn statistics of the indoor gate in Born() (weather debug panel, #38).
+    u32 m_dbg_born_attempts{};
+    u32 m_dbg_born_rejected{};
 
     // Utilities
     void p_create();
@@ -75,20 +50,24 @@ private:
     void p_insert(Particle* P, Particle*& LST);
     int p_size(Particle* LST);
     Particle* p_allocate();
-    void p_free(Particle* P);
+    void p_free(Particle* P) override;
 
     // Some methods
-    void Born(Item& dest, float radius);
-    void Hit(Fvector& pos);
-    bool RayPick(const Fvector& s, const Fvector& d, float& range, collide::rq_target tgt);
-    void RenewItem(Item& dest, float height, bool bHit);
+    bool Born(Item& dest, float radius) override;
+    void Hit(Fvector& pos) override;
+    bool RayPick(const Fvector& s, const Fvector& d, float& range, collide::rq_target tgt) override;
+    void RenewItem(Item& dest, float height, bool bHit) override;
 
 public:
     CEffect_Rain();
-    ~CEffect_Rain();
+    ~CEffect_Rain() override;
 
     void Render();
     void OnFrame();
+
+    [[nodiscard]] float GetSkyVisibility() const { return m_hemi_factor; }
+    [[nodiscard]] u32 GetBornAttempts() const { return m_dbg_born_attempts; }
+    [[nodiscard]] u32 GetBornRejected() const { return m_dbg_born_rejected; }
 };
 
 #endif // RainH

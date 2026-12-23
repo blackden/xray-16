@@ -4,7 +4,7 @@ namespace xray::render::RENDER_NAMESPACE
 {
 void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
 {
-    float fRainFactor = g_pGamePersistent->Environment().CurrentEnv.rain_density;
+    float fRainFactor = REnv().CurrentDesc().rain_density;
 
     // Common calc for quad-rendering
     u32 Offset;
@@ -13,23 +13,23 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
 
     // Common constants (light-related)
     Fvector L_dir;
-    Device.mView.transform_dir(L_dir, RainSetup.direction);
+    RDevice().mView.transform_dir(L_dir, RainSetup.direction);
     L_dir.normalize();
 
     Fvector W_dirX;
-    Device.mView.transform_dir(W_dirX, Fvector().set(1.0f, 0.0f, 0.0f));
+    RDevice().mView.transform_dir(W_dirX, Fvector().set(1.0f, 0.0f, 0.0f));
     W_dirX.normalize();
 
     Fvector W_dirZ;
-    Device.mView.transform_dir(W_dirZ, Fvector().set(0.0f, 0.0f, 1.0f));
+    RDevice().mView.transform_dir(W_dirZ, Fvector().set(0.0f, 0.0f, 1.0f));
     W_dirZ.normalize();
 
     // recalculate d_Z, to perform depth-clipping
     const float fRainFar = ps_r3_dyn_wet_surf_far;
 
     Fvector center_pt;
-    center_pt.mad(Device.vCameraPosition, Device.vCameraDirection, fRainFar);
-    Device.mFullTransform.transform(center_pt);
+    center_pt.mad(RDevice().vCameraPosition, RDevice().vCameraDirection, fRainFar);
+    RDevice().mFullTransform.transform(center_pt);
     d_Z = center_pt.z;
 
     // nv-stencil recompression
@@ -60,22 +60,9 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         float view_sx = float(RainSetup.X.D[0].minX) / smapsize;
         float view_sy = float(RainSetup.X.D[0].minY) / smapsize;
 #if defined(USE_OGL)
-        Fmatrix m_TexelAdjust = {view_dimX / 2.f,
-                                 0.0f,
-                                 0.0f,
-                                 0.0f,
-                                 0.0f,
-                                 view_dimY / 2.f,
-                                 0.0f,
-                                 0.0f,
-                                 0.0f,
-                                 0.0f,
-                                 0.5f * fRange,
-                                 0.0f,
-                                 view_dimX / 2.f + view_sx + fTexelOffs,
-                                 view_dimY / 2.f + view_sy + fTexelOffs,
-                                 0.5f + fBias,
-                                 1.0f};
+        Fmatrix m_TexelAdjust = {
+            {{view_dimX / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, view_dimY / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f * fRange, 0.0f,
+              view_dimX / 2.f + view_sx + fTexelOffs, view_dimY / 2.f + view_sy + fTexelOffs, 0.5f + fBias, 1.0f}}};
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -87,7 +74,7 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         {
             Fmatrix xf_project;
             xf_project.mul(m_TexelAdjust, RainSetup.X.D[0].combine);
-            m_shadow.mul(xf_project, Device.mInvView);
+            m_shadow.mul(xf_project, RDevice().mInvView);
         }
 
         /*
@@ -112,7 +99,7 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
 
         // compute xforms
         FPU::m64r			();
-        Fmatrix				xf_invview;		xf_invview.invert	(Device.mView)	;
+        Fmatrix				xf_invview;		xf_invview.invert	(RDevice().mView)	;
 
         // shadow xform
         Fmatrix				m_shadow;
@@ -139,7 +126,7 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
             Fvector localnormal;
             m_xform.transform_dir(localnormal, normal);
             localnormal.normalize();
-            m_clouds_shadow.mul(m_xform, Device.mInvView);
+            m_clouds_shadow.mul(m_xform, RDevice().mInvView);
             // m_xform.scale				(0.002f,0.002f,1.f)			;
             // 			m_xform.scale				(1.f,1.f,1.f)				;
             // 			m_clouds_shadow.mulA_44		(m_xform)					;
@@ -149,7 +136,7 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
 
         // Make jitter texture
         Fvector2 j0, j1;
-        float scale_X = float(Device.dwWidth) / float(TEX_jitter);
+        float scale_X = float(RDevice().dwWidth) / float(TEX_jitter);
         // float	scale_Y				= float(Device.dwHeight)/ float(TEX_jitter);
         float offset = (.5f / float(TEX_jitter));
         j0.set(offset, offset);
@@ -189,11 +176,11 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
             zMin = ps_r2_sun_near;
             zMax = OLES_SUN_LIMIT_27_01_07;
         }
-        center_pt.mad(Device.vCameraPosition,Device.vCameraDirection,zMin);	Device.mFullTransform.transform	(center_pt);
-        zMin = center_pt.z	;
+        center_pt.mad(RDevice().vCameraPosition,RDevice().vCameraDirection,zMin);	RDevice().mFullTransform.transform
+        (center_pt); zMin = center_pt.z	;
 
-        center_pt.mad(Device.vCameraPosition,Device.vCameraDirection,zMax);	Device.mFullTransform.transform	(center_pt);
-        zMax = center_pt.z	;
+        center_pt.mad(RDevice().vCameraPosition,RDevice().vCameraDirection,zMax);	RDevice().mFullTransform.transform
+        (center_pt); zMax = center_pt.z	;
         */
 
         //	TODO: DX11: Check if DX11 has analog for NV DBT

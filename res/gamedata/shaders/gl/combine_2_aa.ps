@@ -1,5 +1,6 @@
 #include "common.h"
 #include "mblur.h"
+#include "color_grading.h"
 #include "iostructs\p_aa_AA_combine.h"
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -104,5 +105,5 @@ float4 _main ( v_aa_AA I )
 
 	float3 	final	=  mblur( center, dc.xyz, (s0+s1+s2+s3).xyz/4.0 );
 
-	return combine_bloom(final,tex2D	(s_bloom, I.Tex0));
+	return apply_color_grading(combine_bloom(final,tex2D	(s_bloom, I.Tex0)));
 }

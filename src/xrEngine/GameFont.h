@@ -7,20 +7,10 @@
 #include "xrCore/xrstring.h"
 #endif
 
-namespace xray::render
-{
-namespace render_gl
-{
-class dxFontRender;
-}
-} // namespace xray::render
-
-class IFontRender;
+#include "Include/xrRender/FontRender.h" // IFontRender, FontVertex
 
 class CGameFont final : public IGameFont
 {
-    friend class xray::render::render_gl::dxFontRender;
-
 private:
     struct String
     {
@@ -48,9 +38,12 @@ protected:
     xr_vector<String> strings;
     Fvector* TCMap{};
     IFontRender* pFontRender;
+    xr_vector<FontVertex> m_quads; // one draw batch, reused between frames
 
 protected:
     const Fvector& GetCharTC(u16 c) const { return TCMap[c]; }
+    void ImprintChar(const Fvector& l, float& X, float Y, float Y2, u32 clr, u32 clr2, const xr_wide_char* wsStr,
+                     int j);
 
 public:
     CGameFont(pcstr section, u8 flags = 0);

@@ -15,8 +15,14 @@ namespace xray::render::RENDER_NAMESPACE
 inline void XRVec3TransformCoordArray(glm::vec3* out, const glm::vec3* in, const glm::mat4& matrix,
                                       unsigned int elements)
 {
+    // D3DXVec3TransformCoord: the point with w = 1, then the projective divide. The old
+    // `translate(matrix, p) * vec4(1)` computed matrix * (p + 1, 1), shifting every point by the
+    // matrix's summed basis vectors.
     for (unsigned int i = 0; i < elements; ++i)
-        out[i] = glm::vec3(glm::translate(matrix, in[i]) * glm::vec4(1.f, 1.f, 1.f, 1.f));
+    {
+        const glm::vec4 p = matrix * glm::vec4(in[i], 1.f);
+        out[i] = glm::abs(p.w) > 1e-12f ? glm::vec3(p) / p.w : glm::vec3(p);
+    }
 }
 
 inline void XRMatrixOrthoOffCenterLH(Fmatrix* pout, float l, float r, float b, float t, float zn, float zf)
@@ -95,7 +101,8 @@ struct BoundingBox
 
     BoundingBox() : minPt(1e33f, 1e33f, 1e33f), maxPt(-1e33f, -1e33f, -1e33f) {}
 
-    BoundingBox(const BoundingBox& other) : minPt(other.minPt), maxPt(other.maxPt) {}
+    BoundingBox(const BoundingBox& other) = default;
+    BoundingBox& operator=(const BoundingBox& other) = default;
 
     explicit BoundingBox(const glm::vec3* points, u32 n) : minPt(1e33f, 1e33f, 1e33f), maxPt(-1e33f, -1e33f, -1e33f)
     {
@@ -328,7 +335,7 @@ inline glm::vec2 BuildTSMProjectionMatrix_caster_depth_bounds(glm::mat4& lightSp
                                                               const xr_vector<Fbox>& casters)
 {
     float min_z = 1e32f, max_z = -1e32f;
-    glm::mat4 minmax_xform = glm::make_mat4x4(&Device.mView.m[0][0]) * lightSpaceBasis;
+    glm::mat4 minmax_xform = glm::make_mat4x4(&RDevice().mView.m[0][0]) * lightSpaceBasis;
     for (auto& caster : casters)
     {
         Fvector3 pt;

@@ -143,18 +143,18 @@ void dxDebugRender::dbg_DrawTRI(Fmatrix& T, Fvector& p1, Fvector& p2, Fvector& p
     RCache.dbg_DrawTRI(T, p1, p2, p3, C);
 }
 
-struct RDebugRender : public dxDebugRender, public pureRender
+struct RDebugRender : public dxDebugRender, public IRenderPhaseCallback
 {
 private:
     xr_vector<u16> _line_indices;
     xr_vector<FVF::L> _line_vertices;
 
 public:
-    void Register() override { Device.seqRender.Add(this, REG_PRIORITY_LOW - 100); }
+    void Register() override { RHost().AddRenderPhaseCallback(this, REG_PRIORITY_LOW - 100); }
 
-    void Unregister() override { Device.seqRender.Remove(this); }
+    void Unregister() override { RHost().RemoveRenderPhaseCallback(this); }
 
-    void OnRender()
+    void OnRenderPhase() override
     {
         m_line_indices = _line_indices;
         m_line_vertices = _line_vertices;

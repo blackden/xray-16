@@ -14,9 +14,9 @@ void light::gi_generate()
     random.seed(0x12071980);
 
     xrXRC& xrc = RImplementation.Sectors_xrc;
-    const CDB::MODEL* model = g_pGameLevel->ObjectSpace.GetStaticModel();
-    const CDB::TRI* tris = g_pGameLevel->ObjectSpace.GetStaticTris();
-    const Fvector* verts = g_pGameLevel->ObjectSpace.GetStaticVerts();
+    const CDB::MODEL* model = RHost().ObjectSpace().GetStaticModel();
+    const CDB::TRI* tris = RHost().ObjectSpace().GetStaticTris();
+    const Fvector* verts = RHost().ObjectSpace().GetStaticVerts();
 
     const u32 photons_count = indirect_photons * 8;
 

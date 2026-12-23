@@ -8,10 +8,28 @@
 
 #include <utility>
 
+class IRender;
+class IRenderFactory;
+class CDUInterface;
+class IUIRender;
+class IDebugRender;
+
 namespace xray::render
 {
 class IRenderBackend;
+class IRenderEngineHost;
 } // namespace xray::render
+
+// Legacy factories a module exposes once SetupEnv() ran. L3 publishes them (GEnv until #39);
+// the module itself never writes engine globals. Null fields: not provided by this module.
+struct RendererModuleServices
+{
+    IRender* render{};
+    IRenderFactory* factory{};
+    CDUInterface* draw_utils{};
+    IUIRender* ui{};
+    IDebugRender* debug{};
+};
 
 class XR_NOVTABLE RendererModule
 {
@@ -24,4 +42,8 @@ public:
     // Backend behind this module (non-owning, lives as long as the module). L3 binds it into its
     // IRenderFrontend after SetupEnv() (CEngineAPI::SelectRenderer) and ticks it every frame.
     virtual xray::render::IRenderBackend* GetRenderBackend() noexcept = 0;
+    // Engine services for the backend (non-owning, outlives the module's use). L3 binds it before
+    // ObtainSupportedModes(); nullptr unbinds.
+    virtual void BindEngineHost(xray::render::IRenderEngineHost* host) noexcept = 0;
+    [[nodiscard]] virtual RendererModuleServices GetServices() noexcept = 0;
 };

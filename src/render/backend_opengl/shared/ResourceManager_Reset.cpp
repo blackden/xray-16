@@ -5,7 +5,6 @@
 
 #include "ResourceManager.h"
 #ifdef _EDITOR
-#include "Include/xrAPI/xrAPI.h"
 #endif
 
 namespace xray::render::RENDER_NAMESPACE
