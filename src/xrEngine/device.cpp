@@ -13,6 +13,8 @@
 
 #include "xrScriptEngine/script_space.hpp"
 
+#include "platform/DisplayMath.hpp"
+
 #include <SDL3/SDL.h>
 
 CRenderDevice Device;
@@ -320,74 +322,122 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
 
     case SDL_EVENT_WINDOW_MOVED:
     case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+    case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
     case SDL_EVENT_WINDOW_RESIZED:
+    case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+    case SDL_EVENT_WINDOW_RESTORED:
+    case SDL_EVENT_WINDOW_MAXIMIZED:
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
     {
-        const auto window = SDL_GetWindowFromID(event.window.windowID);
-        if (!window)
-            break;
-        ImGuiViewport* viewport = ImGui::FindViewportByPlatformHandle(window);
+        // The main window first, on its own: builds without IMGUI_ENABLE_VIEWPORTS have no
+        // ImGui viewport for it, and looking one up first dropped every main-window resize,
+        // move, display change and close (#212, #116, #48).
+        if (IsMainWindowEventId(event.window.windowID))
+            OnMainWindowEvent(event);
+
+        // nullptr would match ImGui's main viewport (its PlatformHandle is nullptr too).
+        SDL_Window* window = SDL_GetWindowFromID(event.window.windowID);
+        ImGuiViewport* viewport = window ? ImGui::FindViewportByPlatformHandle(window) : nullptr;
         if (!viewport)
             break;
 
-        switch (event.type)
-        {
-        case SDL_EVENT_WINDOW_MOVED:
-        {
-            if (window == m_sdlWnd)
-            {
-                UpdateWindowRects();
-            }
+        if (event.type == SDL_EVENT_WINDOW_MOVED)
             viewport->PlatformRequestMove = true;
-            break;
-        }
-
-        case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
-            if (window == m_sdlWnd) // SDL3: data1 is an SDL_DisplayID
-            {
-                m_displayId = static_cast<SDL_DisplayID>(event.window.data1);
-                psDeviceMode.Monitor = xray::sdl3::DisplayIndexOf(m_displayId);
-            }
-            break;
-
-        // SDL3 merged SDL2 RESIZED / SIZE_CHANGED: fires for user and programmatic resizes.
-        case SDL_EVENT_WINDOW_RESIZED:
-        {
-            if (window == m_sdlWnd)
-            {
-                UpdateWindowRects();
-
-                if (static_cast<int>(psDeviceMode.Width) == event.window.data1 &&
-                    static_cast<int>(psDeviceMode.Height) == event.window.data2)
-                    break; // we don't need to reset device if resolution wasn't really changed
-
-                psDeviceMode.Width = event.window.data1;
-                psDeviceMode.Height = event.window.data2;
-
-                Reset();
-            }
+        else if (event.type == SDL_EVENT_WINDOW_RESIZED)
             viewport->PlatformRequestResize = true;
-
-            break;
-        }
-
-        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-        {
+        else if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
             viewport->PlatformRequestClose = true;
-
-            if (window == m_sdlWnd)
-            {
-                Engine.Event.Defer("KERNEL:disconnect");
-                Engine.Event.Defer("KERNEL:quit");
-            }
-            break;
-        }
-        } // switch (event.type)
         break;
     }
     } // switch (event.type)
 
     editor().ProcessEvent(event);
+}
+
+bool CRenderDevice::IsMainWindowEvent(const SDL_Window* window) const noexcept
+{
+    return xray::platform::IsMainWindow(m_sdlWnd, window);
+}
+
+bool CRenderDevice::IsMainWindowEventId(Uint32 windowId) const noexcept
+{
+    return m_sdlWnd && xray::platform::IsMainWindowId(SDL_GetWindowID(m_sdlWnd), windowId);
+}
+
+void CRenderDevice::OnMainWindowEvent(const SDL_Event& event)
+{
+    switch (event.type)
+    {
+    case SDL_EVENT_WINDOW_MOVED:
+        UpdateWindowRects();
+        break;
+
+    case SDL_EVENT_WINDOW_DISPLAY_CHANGED: // SDL3: data1 is an SDL_DisplayID
+        m_displayId = static_cast<SDL_DisplayID>(event.window.data1);
+        psDeviceMode.Monitor = xray::sdl3::DisplayIndexOf(m_displayId);
+        UpdateWindowRects();
+        ReconcileWindowSize();
+        break;
+
+    // SDL3 merged SDL2 RESIZED / SIZE_CHANGED: fires for user and programmatic resizes. A
+    // mode switch queues several; only the one matching the current size is acted on, so a
+    // stale intermediate size cannot overwrite a restored `vid_mode` (#213 "No" rollback).
+    case SDL_EVENT_WINDOW_RESIZED:
+        UpdateWindowRects();
+        if (event.window.data1 == m_rcWindowClient.w && event.window.data2 == m_rcWindowClient.h)
+            ReconcileWindowSize();
+        break;
+
+    // Retina <-> 1x display moves, Space switches, un-minimize and title-bar zoom.
+    case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
+    case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+    case SDL_EVENT_WINDOW_RESTORED:
+    case SDL_EVENT_WINDOW_MAXIMIZED:
+        UpdateWindowRects();
+        ReconcileWindowSize();
+        break;
+
+    case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+        Engine.Event.Defer("KERNEL:disconnect");
+        Engine.Event.Defer("KERNEL:quit");
+        break;
+    }
+}
+
+void CRenderDevice::ReconcileWindowSize()
+{
+    if (!b_is_Ready || !m_window || m_window->IsMinimized())
+        return;
+
+    const int w = m_rcWindowClient.w;
+    const int h = m_rcWindowClient.h;
+    if (w <= 0 || h <= 0)
+        return;
+
+    switch (psDeviceMode.WindowStyle)
+    {
+    case rsWindowed:
+    case rsWindowedBorderless:
+        // A user / OS resize is the new windowed resolution.
+        if (psDeviceMode.Width == static_cast<u32>(w) && psDeviceMode.Height == static_cast<u32>(h) &&
+            dwWidth == static_cast<u32>(w) && dwHeight == static_cast<u32>(h))
+            return;
+        psDeviceMode.Width = w;
+        psDeviceMode.Height = h;
+        break;
+
+    case rsFullscreenBorderless:
+        // Render at the Space's window size (it can differ from the display mode, e.g. below
+        // a notch); `vid_mode` keeps the windowed choice.
+        if (dwWidth == static_cast<u32>(w) && dwHeight == static_cast<u32>(h))
+            return;
+        break;
+
+    default:
+        return; // exclusive fullscreen renders at the chosen mode; Present scales to the drawable
+    }
+
+    Reset();
 }
 
 void CRenderDevice::Run()
@@ -551,7 +601,7 @@ void CRenderDevice::OnWindowActivate(SDL_Window* window, bool activated)
 
     if (editor().GetState() == editor::ide::visible_state::full)
     {
-        if (window != m_sdlWnd)
+        if (!IsMainWindowEvent(window))
         {
             if (activated)
                 editor().OnAppActivate();
@@ -561,8 +611,10 @@ void CRenderDevice::OnWindowActivate(SDL_Window* window, bool activated)
         return;
     }
 
+    // SHOWN / RESTORED arrive before the window has keyboard focus (Cmd-Tab, Spaces): the grab
+    // waits until it has focus and, in a window, until a title-bar drag is over (#34, #99).
     if (activated)
-        pInput->GrabInput(true);
+        pInput->GrabInputWhenReady();
     else
         pInput->GrabInput(false);
 

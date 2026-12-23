@@ -145,9 +145,9 @@ void CUIComboBox::SetCurrentOptValue()
     m_list_box.Clear();
     const xr_token* tok = GetOptToken();
 
-	R_ASSERT3(tok, "Option token doesnt exist:", m_entry.c_str());
+    R_ASSERT3(tok, "Option token doesnt exist:", m_entry.c_str());
 
-	while (tok->name)
+    while (tok->name)
     {
         if (m_disabled.end() == std::find(m_disabled.begin(), m_disabled.end(), tok->id))
         {
@@ -169,6 +169,8 @@ void CUIComboBox::SetCurrentOptValue()
 void CUIComboBox::SaveBackUpOptValue()
 {
     m_opt_backup_value = m_itoken_id;
+    const pcstr current = m_entry.size() ? GetOptTokenValue() : nullptr;
+    m_opt_backup_text = current ? current : "";
 }
 
 void CUIComboBox::UndoOptValue()
@@ -183,6 +185,13 @@ void CUIComboBox::SaveOptValue()
 {
     CUIOptionsItem::SaveOptValue();
 
+    // Back at the backup (undo / "No" rollback, #213): write the exact console value.
+    if (m_itoken_id == m_opt_backup_value && m_opt_backup_text.size())
+    {
+        SaveOptStringValue(m_opt_backup_text.c_str());
+        return;
+    }
+
     if (const xr_token* tok = GetOptToken())
     {
         cpcstr cur_val = get_token_name(tok, m_itoken_id);
@@ -190,9 +199,18 @@ void CUIComboBox::SaveOptValue()
     }
 }
 
-bool CUIComboBox::IsChangedOptValue() const { return m_opt_backup_value != m_itoken_id; }
-LPCSTR CUIComboBox::GetText() const { return m_text.GetText(); }
-u32 CUIComboBox::GetSize() const { return m_list_box.GetSize(); }
+bool CUIComboBox::IsChangedOptValue() const
+{
+    return m_opt_backup_value != m_itoken_id;
+}
+LPCSTR CUIComboBox::GetText() const
+{
+    return m_text.GetText();
+}
+u32 CUIComboBox::GetSize() const
+{
+    return m_list_box.GetSize();
+}
 LPCSTR CUIComboBox::GetTextOf(int index)
 {
     if (u32(index) >= GetSize())
@@ -246,7 +264,10 @@ bool CUIComboBox::SetNextItemSelected(bool next, bool loop)
     return true;
 }
 
-void CUIComboBox::OnBtnClicked() { ShowList(!m_list_frame.IsShown()); }
+void CUIComboBox::OnBtnClicked()
+{
+    ShowList(!m_list_frame.IsShown());
+}
 void CUIComboBox::ShowList(bool bShow)
 {
     if (bShow)
@@ -429,7 +450,8 @@ void CUIComboBox::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
         if (pWnd == &m_list_box)
             OnListItemSelect();
         break;
-    default: break;
+    default:
+        break;
     }
 }
 
@@ -445,7 +467,10 @@ void CUIComboBox::OnRender()
     }
 }
 
-void CUIComboBox::Draw() { CUIWindow::Draw(); }
+void CUIComboBox::Draw()
+{
+    CUIWindow::Draw();
+}
 void CUIComboBox::ClearList()
 {
     m_list_box.Clear();

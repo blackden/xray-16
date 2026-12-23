@@ -55,6 +55,7 @@ void CUIOptionsManager::SaveBackupValues(const shared_str& group)
     for (u32 i = 0; i < (*it).second.size(); i++)
     {
         (*it).second[i]->SaveBackUpOptValue();
+        (*it).second[i]->ResetAppliedOptValue();
     }
 }
 
@@ -65,7 +66,10 @@ void CUIOptionsManager::SetCurrentValues(const shared_str& group)
     R_ASSERT3(m_groups.end() != it, "invalid group name", group.c_str());
 
     for (u32 i = 0; i < (*it).second.size(); i++)
+    {
         (*it).second[i]->SetCurrentOptValue();
+        (*it).second[i]->ResetAppliedOptValue();
+    }
 }
 
 void CUIOptionsManager::SaveValues(const shared_str& group)
@@ -111,7 +115,19 @@ void CUIOptionsManager::OptionsPostAccept()
     m_restart_flags &= ~e_ui_restart;
 }
 
-void CUIOptionsManager::DoVidRestart() { m_restart_flags |= e_vid_restart; }
-void CUIOptionsManager::DoSndRestart() { m_restart_flags |= e_snd_restart; }
-void CUIOptionsManager::DoUIRestart() { m_restart_flags |= e_ui_restart; }
-void CUIOptionsManager::DoSystemRestart() { m_restart_flags |= e_system_restart; }
+void CUIOptionsManager::DoVidRestart()
+{
+    m_restart_flags |= e_vid_restart;
+}
+void CUIOptionsManager::DoSndRestart()
+{
+    m_restart_flags |= e_snd_restart;
+}
+void CUIOptionsManager::DoUIRestart()
+{
+    m_restart_flags |= e_ui_restart;
+}
+void CUIOptionsManager::DoSystemRestart()
+{
+    m_restart_flags |= e_system_restart;
+}

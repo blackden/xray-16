@@ -51,7 +51,12 @@ void CRenderDevice::Reset(bool precache /*= true*/)
 
     m_imgui_render->OnDeviceResetEnd();
 
-    UpdateWindowProps(); // hack
+    // hack: re-apply window state. The render targets now have the size above; if the window
+    // settled elsewhere meanwhile (macOS Space animation), its RESIZED event resets again.
+    const u32 renderWidth = dwWidth, renderHeight = dwHeight;
+    UpdateWindowProps();
+    dwWidth = renderWidth;
+    dwHeight = renderHeight;
 
     SetupStates();
 
@@ -68,5 +73,6 @@ void CRenderDevice::Reset(bool precache /*= true*/)
     if (dwWidth_before != dwWidth || dwHeight_before != dwHeight)
         seqUIReset.Process();
 
-    pInput->GrabInput(true);
+    // Not at once: a reset can come from a title-bar zoom while the cursor is on the title bar.
+    pInput->GrabInputWhenReady();
 }

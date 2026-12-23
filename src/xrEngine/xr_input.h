@@ -6,6 +6,8 @@
 
 #include "xrCore/_vector2.h"
 
+#include "platform/TextInput.hpp"
+
 // Desktop targets only (Linux/macOS); mirrors the ImGui SDL3 backend gate.
 #if !defined(__ANDROID__) && !(defined(__APPLE__) && TARGET_OS_IOS) && !defined(__amigaos4__)
 #define SDL_HAS_CAPTURE_AND_GLOBAL_MOUSE 1
@@ -176,8 +178,11 @@ private:
 
     std::bitset<COUNT_KB_BUTTONS> keyboardState;
     std::bitset<COUNT_MOUSE_BUTTONS> mouseState;
-    int mouseAxisState[COUNT_MOUSE_AXIS];
+    int mouseAxisState[COUNT_MOUSE_AXIS]{};
     ControllerState controllerState;
+
+    // Trackpads send fractional wheel deltas: whole steps go to receivers, the rest carries (#122).
+    xray::platform::ScrollAccumulator scrollAccumulator;
 
     xr_vector<IInputReceiver*> cbStack;
 
@@ -194,11 +199,17 @@ private:
     MessageRegistry<pureKeyMapChanged> seqKeyMapChanged;
 
     int textInputCounter{};
+    // SDL_GetTicksNS() of the last text-input start/stop: older text events are dropped.
+    u64 textInputChangedNs{};
 
     InputType currentInputType{KeyboardMouse};
 
-    bool exclusiveInput;
-    bool inputGrabbed;
+    bool exclusiveInput{};
+    bool inputGrabbed{};
+    // GrabInputWhenReady() waits for focus / the end of a title-bar drag; polled in OnFrame().
+    bool grabPending{};
+
+    bool CanGrabNow() const;
 
     SDL_Cursor* mouseCursors[SDL_SYSTEM_CURSOR_COUNT]{};
     SDL_Cursor* lastCursor{};
@@ -221,6 +232,9 @@ public:
     bool iSetMousePos(const Ivector2& p, bool global = false) const;
 
     void GrabInput(const bool grab);
+    // GrabInput(true) once the main window has focus and is not minimized; in a window, also
+    // once no mouse button is held and the cursor is in the client area (title-bar drag, #34).
+    void GrabInputWhenReady();
     bool InputIsGrabbed() const;
 
     void ShowCursor(const bool show);

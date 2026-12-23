@@ -197,6 +197,9 @@ void CInput::MouseUpdate()
     constexpr int IdxToKey[] = {MOUSE_1, MOUSE_2, MOUSE_3, MOUSE_4, MOUSE_5};
     static_assert(std::size(RemapIdx) == COUNT_MOUSE_BUTTONS);
     static_assert(std::size(IdxToKey) == COUNT_MOUSE_BUTTONS);
+    // Side buttons (#122): SDL3 X1/X2 are buttons 4/5 -> MOUSE_4/MOUSE_5 ("mouse4"/"mouse5" binds).
+    static_assert(SDL_BUTTON_X1 == 4 && SDL_BUTTON_X2 == 5);
+    static_assert(SDL_BUTTON_LEFT == 1 && SDL_BUTTON_MIDDLE == 2 && SDL_BUTTON_RIGHT == 3);
 
     bool mouseMoved = false;
     // SDL3 reports float motion; keep the sub-pixel rest for the next frame.
@@ -245,17 +248,20 @@ void CInput::MouseUpdate()
             break;
         }
         case SDL_EVENT_MOUSE_WHEEL:
-        {
             // SDL3: x/y are the precise (float) values (SDL2 preciseX/preciseY).
-            mouseMoved = true;
             scroll[0] += event.wheel.x;
             scroll[1] += event.wheel.y;
-            mouseAxisState[2] += static_cast<int>(event.wheel.x);
-            mouseAxisState[3] += static_cast<int>(event.wheel.y);
             break;
         }
-        }
     }
+
+    // Trackpads deliver 0.1..0.5 per event: accumulate and emit whole steps, so slow scrolling
+    // neither truncates to nothing nor fires a weapon switch per sub-step (#122).
+    const auto steps = scrollAccumulator.Push(scroll[0], scroll[1]);
+    mouseAxisState[2] = steps.x;
+    mouseAxisState[3] = steps.y;
+    if (steps.x || steps.y)
+        mouseMoved = true;
 
     for (int i = 0; i < MOUSE_COUNT; ++i)
     {
@@ -272,8 +278,8 @@ void CInput::MouseUpdate()
         if (offs[0] || offs[1])
             cbStack.back()->IR_OnMouseMove(offs[0], offs[1]);
 
-        if (!fis_zero(scroll[0]) || !fis_zero(scroll[1]))
-            cbStack.back()->IR_OnMouseWheel(scroll[0], scroll[1]);
+        if (steps.x || steps.y)
+            cbStack.back()->IR_OnMouseWheel(static_cast<float>(steps.x), static_cast<float>(steps.y));
     }
 }
 
@@ -315,13 +321,6 @@ void CInput::KeyUpdate()
     if (count)
         SetCurrentInputType(KeyboardMouse);
 
-    // If textInputCounter has changed,
-    // we assume that text input target changed.
-    // Theoretically, this is not always true, though.
-    // But we always can change the solution.
-    // If we find out something not work as expected.
-    const auto cnt = textInputCounter;
-
     for (int i = 0; i < count; ++i)
     {
         const SDL_Event& event = events[i];
@@ -339,10 +338,17 @@ void CInput::KeyUpdate()
             break;
 
         case SDL_EVENT_TEXT_INPUT:
-            if (cnt != textInputCounter)
-                continue; // if input target changed, skip this frame
-            cbStack.back()->IR_OnTextInput(event.text.text);
+        {
+            // Text typed before the input target changed (e.g. the `ё`/`§`/grave that opened or
+            // closed the console, this frame or still queued from the last one) is not for it.
+            if (xray::platform::IsStaleTextEvent(event.text.timestamp, textInputChangedNs))
+                continue;
+            // Backspace / Enter / Escape are keys (IR_OnKeyboardPress), never text (#196).
+            const std::string text = xray::platform::SanitizeTextInput(event.text.text ? event.text.text : "");
+            if (!text.empty())
+                cbStack.back()->IR_OnTextInput(text.c_str()); // UTF-8; line_edit_control narrows to CP1251
             break;
+        }
 
         case SDL_EVENT_KEYMAP_CHANGED:
             seqKeyMapChanged.Process();
@@ -682,14 +688,19 @@ bool CInput::iSetMousePos(const Ivector2& p, bool global /*= false*/) const
 
 void CInput::GrabInput(const bool grab)
 {
+    grabPending = false;
+
     // Self descriptive
     ShowCursor(!grab);
 
     if (const auto input = PlatformInput())
     {
-        // Clip cursor to the current window. SDL3 grabs the keyboard separately
-        // (SDL2 SDL_HINT_GRAB_KEYBOARD is gone); X-Ray never grabbed it by default.
-        input.window->SetMouseGrab(grab);
+        using xray::platform::WindowMode;
+        // Confine the cursor only where it is wanted: relative mode (it confines anyway) or
+        // fullscreen. A confined windowed cursor cannot reach the macOS title bar (#34).
+        // SDL3 grabs the keyboard separately; X-Ray never grabbed it by default.
+        const bool fullscreen = input.window->GetMode() != WindowMode::Windowed;
+        input.window->SetMouseGrab(grab && (exclusiveInput || fullscreen));
 
         // Grab the mouse
         if (exclusiveInput)
@@ -698,6 +709,38 @@ void CInput::GrabInput(const bool grab)
 
     // We're done here.
     inputGrabbed = grab;
+}
+
+bool CInput::CanGrabNow() const
+{
+    const auto input = PlatformInput();
+    if (!input)
+        return false;
+    const auto& window = *input.window;
+
+    float gx = 0.0f, gy = 0.0f;
+    const bool buttonsDown = SDL_GetGlobalMouseState(&gx, &gy) != 0;
+    int wx = 0, wy = 0, ww = 0, wh = 0;
+    window.GetPosition(wx, wy); // client-area origin, global logical coordinates
+    window.GetSize(ww, wh);
+    const bool inClient = gx >= static_cast<float>(wx) && gy >= static_cast<float>(wy) &&
+                          gx < static_cast<float>(wx + ww) && gy < static_cast<float>(wy + wh);
+
+    return xray::platform::CanGrabMouseNow(window.GetMode(), window.HasInputFocus(), window.IsMinimized(), buttonsDown,
+                                           inClient);
+}
+
+void CInput::GrabInputWhenReady()
+{
+    if (CanGrabNow())
+    {
+        GrabInput(true);
+        return;
+    }
+    // Leave the cursor free (title-bar drag, Cmd-Tab in progress) and retry every frame.
+    if (inputGrabbed)
+        GrabInput(false);
+    grabPending = true;
 }
 
 bool CInput::InputIsGrabbed() const
@@ -735,8 +778,10 @@ void CInput::EnableTextInput()
             input->StartTextInput(*input.window);
     }
 
-    SDL_PumpEvents();
-    SDL_FlushEvents(SDL_EVENT_TEXT_EDITING, SDL_EVENT_TEXT_INPUT);
+    // No SDL_PumpEvents() / flush here (#124): pumping inside KeyUpdate pulled the next key
+    // events into the queue mid-dispatch. Text queued before now is dropped in KeyUpdate by
+    // its timestamp instead.
+    textInputChangedNs = SDL_GetTicksNS();
 }
 
 void CInput::DisableTextInput()
@@ -751,8 +796,7 @@ void CInput::DisableTextInput()
             input->StopTextInput(*input.window);
     }
 
-    SDL_PumpEvents();
-    SDL_FlushEvents(SDL_EVENT_TEXT_EDITING, SDL_EVENT_TEXT_INPUT);
+    textInputChangedNs = SDL_GetTicksNS(); // see EnableTextInput()
 }
 
 bool CInput::IsTextInputEnabled() const
@@ -822,6 +866,7 @@ void CInput::OnAppActivate(void)
     mouseState.reset();
     keyboardState.reset();
     controllerState = {};
+    scrollAccumulator.Reset();
 }
 
 void CInput::OnAppDeactivate(void)
@@ -832,6 +877,7 @@ void CInput::OnAppDeactivate(void)
     mouseState.reset();
     keyboardState.reset();
     controllerState = {};
+    scrollAccumulator.Reset();
 }
 
 void CInput::OnFrame(void)
@@ -843,6 +889,9 @@ void CInput::OnFrame(void)
 
     stats.FrameStart();
     stats.FrameTime.Begin();
+
+    if (grabPending && CanGrabNow())
+        GrabInput(true);
 
     if (Device.dwPrecacheFrame == 0 && !Device.IsAnselActive)
     {

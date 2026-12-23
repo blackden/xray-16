@@ -7,6 +7,9 @@
 #include "glHW.h"
 #include "xrEngine/XR_IOConsole.h"
 
+#include "platform/DisplayMath.hpp"
+#include "platform/Platform.hpp"
+
 namespace xray::render::RENDER_NAMESPACE
 {
 CHW HW;
@@ -54,19 +57,27 @@ CHW::~CHW()
 
 void CHW::OnAppActivate()
 {
-    if (m_window)
-    {
+    // Only undo our own minimize: restoring unconditionally also un-zoomed a window the user
+    // had just maximized with a title-bar double-click (#116, #48).
+    if (m_window && (SDL_GetWindowFlags(m_window) & SDL_WINDOW_MINIMIZED))
         SDL_RestoreWindow(m_window);
-    }
 }
 
 void CHW::OnAppDeactivate()
 {
-    if (m_window)
-    {
-        if (psDeviceMode.WindowStyle == rsFullscreen || psDeviceMode.WindowStyle == rsFullscreenBorderless)
-            SDL_MinimizeWindow(m_window);
-    }
+    if (!m_window)
+        return;
+
+    using namespace xray::platform;
+    WindowMode mode = WindowMode::Windowed;
+    if (psDeviceMode.WindowStyle == rsFullscreen)
+        mode = WindowMode::Fullscreen;
+    else if (psDeviceMode.WindowStyle == rsFullscreenBorderless)
+        mode = WindowMode::Borderless;
+
+    // macOS fullscreen is a Space: minimizing it on Cmd-Tab fights the Space switch (#99).
+    if (MinimizeOnFocusLoss(DefaultBackend(), mode))
+        SDL_MinimizeWindow(m_window);
 }
 
 //////////////////////////////////////////////////////////////////////
@@ -236,10 +247,23 @@ void CHW::Present()
 #if 0 // kept for historical reasons
     RImplementation.Target->phase_flip();
 #else
+    // The render size follows the window's logical size; the drawable can differ (Retina,
+    // a display move or Space switch not yet reconciled). Stretch to the whole drawable
+    // instead of copying 1:1 into its corner (#212, #100).
+    const GLint width = static_cast<GLint>(Device.dwWidth);
+    const GLint height = static_cast<GLint>(Device.dwHeight);
+    int drawableW = 0, drawableH = 0;
+    if (!SDL_GetWindowSizeInPixels(m_window, &drawableW, &drawableH) || drawableW <= 0 || drawableH <= 0)
+    {
+        drawableW = width;
+        drawableH = height;
+    }
+    const bool scaled = drawableW != width || drawableH != height;
+
     glBindFramebuffer(GL_READ_FRAMEBUFFER, pFB);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
-    glBlitFramebuffer(0, 0, Device.dwWidth, Device.dwHeight, 0, 0, Device.dwWidth, Device.dwHeight, GL_COLOR_BUFFER_BIT,
-                      GL_NEAREST);
+    glBlitFramebuffer(0, 0, width, height, 0, 0, drawableW, drawableH, GL_COLOR_BUFFER_BIT,
+                      scaled ? GL_LINEAR : GL_NEAREST);
 #endif
 
     SDL_GL_SwapWindow(m_window); // on the web the frame is presented when the loop callback returns

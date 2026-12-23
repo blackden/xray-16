@@ -218,6 +218,11 @@ public:
     void ProcessEvent(const SDL_Event& event);
     void OnWindowActivate(SDL_Window* window, bool activated);
 
+    // Main-window event filters (#220): false while there is no main window, so
+    // SDL's nullptr / id 0 for unknown or destroyed windows never match it.
+    [[nodiscard]] bool IsMainWindowEvent(const SDL_Window* window) const noexcept;
+    [[nodiscard]] bool IsMainWindowEventId(Uint32 windowId) const noexcept;
+
     void UpdateWindowProps();
     void UpdateWindowRects();
     void SelectResolution(bool windowed);
@@ -290,6 +295,12 @@ public:
 
 private:
     void CalcFrameStats();
+
+    // Main-window move / resize / display / scale events (M2.5 #27).
+    void OnMainWindowEvent(const SDL_Event& event);
+    // Resets the device when the window's logical size no longer matches the
+    // render size (title-bar zoom, Spaces, display moves, OS size clamps).
+    void ReconcileWindowSize();
 
 public:
     [[nodiscard]]

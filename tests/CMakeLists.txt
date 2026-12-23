@@ -2,14 +2,16 @@
 # (xrCore, xrVfs, xrMiscMath, xrCDB). No gtest/catch2 download: tests/common/xr_test.hpp is the harness.
 #
 #   xr-dev build linux-headless-debug --target l0_tests --jobs 2
+#   xr-dev build linux-headless-debug --target l1_tests --jobs 2   # tests/platform (xrPlatform)
 #   xr-dev test                # or: xr-dev test --asan (linux-asan-ubsan preset)
 
 # Same warning baseline as src/ (its -Wno-* set covers legacy MSVC pragmas / unused parameters in
 # public L0 headers); xr_add_l0_test() adds -Wall -Wextra -Werror on top, like the L0 modules do.
 add_compile_options(${XRAY_ENABLE_WARNINGS})
 
-# Builds every L0 test binary (and only the libraries they need).
+# Builds every L0 / L1 test binary (and only the libraries they need).
 add_custom_target(l0_tests)
+add_custom_target(l1_tests)
 
 # Sanitizer runtime knobs for `linux-asan-ubsan` (XRAY_USE_ASAN): fail the test on the first UB
 # report and on any leak instead of only printing.
@@ -35,11 +37,15 @@ if (XRAY_USE_ASAN)
     endif()
 endif()
 
-# xr_add_l0_test(<name> SOURCES <src...> LIBS <targets...> [LABELS <label...>] [ICONV])
+# xr_add_l0_test(<name> SOURCES <src...> LIBS <targets...> [LABELS <label...>] [ICONV] [LAYER l0|l1])
 # Creates executable + CTest entry <name>: C++20, -Wall -Wextra -Werror, no unity build,
-# `tests/` on the include path for common/*.hpp.
+# `tests/` on the include path for common/*.hpp. LAYER (default l0) picks the CTest label and
+# the aggregate target (`l0_tests` / `l1_tests`).
 function(xr_add_l0_test name)
-    cmake_parse_arguments(T "ICONV" "" "SOURCES;LIBS;LABELS" ${ARGN})
+    cmake_parse_arguments(T "ICONV" "LAYER" "SOURCES;LIBS;LABELS" ${ARGN})
+    if (NOT T_LAYER)
+        set(T_LAYER l0)
+    endif()
 
     add_executable(${name} ${T_SOURCES})
     target_include_directories(${name} PRIVATE "${XRAY_SOURCE_DIR}/tests")
@@ -58,7 +64,7 @@ function(xr_add_l0_test name)
 
     add_test(NAME ${name} COMMAND ${name})
     set_tests_properties(${name} PROPERTIES
-        LABELS "l0;${T_LABELS}"
+        LABELS "${T_LAYER};${T_LABELS}"
         TIMEOUT 120
         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     )
@@ -66,9 +72,10 @@ function(xr_add_l0_test name)
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "${XRAY_TEST_SANITIZER_ENV}")
     endif()
 
-    add_dependencies(l0_tests ${name})
+    add_dependencies(${T_LAYER}_tests ${name})
 endfunction()
 
 add_subdirectory(core)
 add_subdirectory(vfs)
 add_subdirectory(cdb)
+add_subdirectory(platform)

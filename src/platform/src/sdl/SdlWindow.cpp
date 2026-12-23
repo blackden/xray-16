@@ -1,5 +1,9 @@
 #include "sdl/SdlWindow.hpp"
 
+#include "platform/DisplayMath.hpp"
+
+#include <vector>
+
 namespace xray::platform::sdl
 {
 int DisplayIndexOf(SDL_DisplayID display)
@@ -150,22 +154,41 @@ bool SdlWindow::SetMode(WindowMode mode, const DisplayMode* fullscreen_mode)
     case WindowMode::Fullscreen:
     {
         const SDL_DisplayID display = SDL_GetDisplayForWindow(m_window);
-        SDL_DisplayMode closest{};
-        int width = 0, height = 0;
-        float refresh = 0.0f;
+        DisplayMode target;
         if (fullscreen_mode)
+            target = *fullscreen_mode;
+        else
+            GetSize(target.width, target.height);
+        // 0 Hz = the desktop rate (SDL3 semantics), then refresh breaks size ties.
+        if (target.refresh_rate < 1.0f)
         {
-            width = fullscreen_mode->width;
-            height = fullscreen_mode->height;
-            refresh = fullscreen_mode->refresh_rate;
+            if (const SDL_DisplayMode* desktop = SDL_GetDesktopDisplayMode(display))
+                target.refresh_rate = desktop->refresh_rate;
+        }
+
+        int count = 0;
+        SDL_DisplayMode** modes = SDL_GetFullscreenDisplayModes(display, &count);
+        std::vector<DisplayMode> candidates;
+        std::vector<int> source; // candidate -> index in `modes`
+        for (int i = 0; modes && i < count; ++i)
+        {
+            // SDL3 lists HiDPI duplicates of each size; keep them only when asked to.
+            if (!fullscreen_includes_high_density && modes[i]->pixel_density > 1.0f)
+                continue;
+            candidates.push_back({modes[i]->w, modes[i]->h, modes[i]->refresh_rate, modes[i]->pixel_density});
+            source.push_back(i);
+        }
+
+        bool ok = false;
+        if (const int best = SelectClosestDisplayMode(candidates, target); best >= 0)
+        {
+            const SDL_DisplayMode* mode = modes[source[static_cast<std::size_t>(best)]];
+            ok = SDL_SetWindowFullscreenMode(m_window, mode) && SDL_SetWindowFullscreen(m_window, true);
         }
         else
-            GetSizeInPixels(width, height);
-
-        if (!SDL_GetClosestFullscreenDisplayMode(display, width, height, refresh, fullscreen_includes_high_density,
-                                                 &closest))
-            return false;
-        return SDL_SetWindowFullscreenMode(m_window, &closest) && SDL_SetWindowFullscreen(m_window, true);
+            SDL_SetError("no fullscreen display modes");
+        SDL_free(modes);
+        return ok;
     }
     }
     return false;
