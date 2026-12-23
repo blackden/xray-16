@@ -82,7 +82,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            cmake ninja-build clang lld clang-format-19 ccache pkg-config \
+            cmake ninja-build clang lld clang-format-19 ccache pkg-config gdb \
             liblzo2-dev libjpeg-dev libopenal-dev \
             libogg-dev libvorbis-dev libtheora-dev libgl-dev \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
@@ -106,7 +106,14 @@ jobs:
         run: ./tools-rs/target/release/xr-dev build linux-headless-debug --jobs 4 --errors-only
 
       - name: Run CTest suite (headless)
-        run: ctest --test-dir build/linux-headless-debug --output-on-failure --no-tests=error
+        run: |
+          if ! ctest --test-dir build/linux-headless-debug --output-on-failure --no-tests=error; then
+            if [ -x build/linux-headless-debug/tests/engine/engine_smoke_test ]; then
+              gdb -batch -ex "set pagination off" -ex "run" -ex "thread apply all bt full" \
+                build/linux-headless-debug/tests/engine/engine_smoke_test || true
+            fi
+            exit 1
+          fi
 
       - name: Configure C++ sanitizer suite (linux-asan-ubsan)
         run: |
@@ -117,4 +124,15 @@ jobs:
         run: cmake --build build/linux-asan-ubsan --target l0_tests l1_tests l2_tests l3_tests --parallel 4
 
       - name: Run CTest suite (ASan + UBSan)
-        run: ctest --test-dir build/linux-asan-ubsan --output-on-failure --no-tests=error
+        run: |
+          if ! ctest --test-dir build/linux-asan-ubsan --output-on-failure --no-tests=error; then
+            if [ -x build/linux-asan-ubsan/tests/engine/engine_smoke_test ]; then
+              ASAN_RT_DIR="$(dirname "$(clang++ -print-file-name=libclang_rt.asan-$(uname -m).so)")"
+              LD_LIBRARY_PATH="${ASAN_RT_DIR}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
+                ASAN_OPTIONS=detect_leaks=1:halt_on_error=1:abort_on_error=1:detect_stack_use_after_return=1:strict_string_checks=1 \
+                UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
+                gdb -batch -ex "set pagination off" -ex "run" -ex "thread apply all bt full" \
+                  build/linux-asan-ubsan/tests/engine/engine_smoke_test || true
+            fi
+            exit 1
+          fi

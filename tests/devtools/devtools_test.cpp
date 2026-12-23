@@ -453,8 +453,19 @@ void test_input()
 
     tools->BeginFrame({});
     CHECK(ImGui::IsKeyDown(ImGuiKey_A));
-    CHECK(ImGui::GetIO().KeyCtrl); // RCtrl keeps the modifier after LCtrl went up
-    CHECK(ImGui::IsMouseDown(ImGuiMouseButton_Left));
+    if (ImGui::GetIO().ConfigMacOSXBehaviors)
+    {
+        // macOS ImGui swaps Ctrl <-> Super and remaps Ctrl+LeftClick -> RightClick.
+        CHECK(ImGui::GetIO().KeySuper);
+        CHECK(ImGui::IsKeyDown(ImGuiKey_RightSuper));
+        CHECK(ImGui::IsMouseDown(ImGuiMouseButton_Right));
+    }
+    else
+    {
+        CHECK(ImGui::GetIO().KeyCtrl); // RCtrl keeps the modifier after LCtrl went up
+        CHECK(ImGui::IsKeyDown(ImGuiKey_RightCtrl));
+        CHECK(ImGui::IsMouseDown(ImGuiMouseButton_Left));
+    }
     CHECK_NEAR(ImGui::GetIO().MousePos.x, 100.0, 0.01);
     tools->DrawTools();
     tools->EndFrame();
@@ -465,7 +476,10 @@ void test_input()
     CHECK(!host.input.text_input);
     tools->BeginFrame({});
     CHECK(!ImGui::IsKeyDown(ImGuiKey_A));
+    CHECK(!ImGui::IsKeyDown(ImGuiKey_RightCtrl));
+    CHECK(!ImGui::IsKeyDown(ImGuiKey_RightSuper));
     CHECK(!ImGui::IsMouseDown(ImGuiMouseButton_Left));
+    CHECK(!ImGui::IsMouseDown(ImGuiMouseButton_Right));
     tools->EndFrame();
 
     // Clipboard goes through the host.
