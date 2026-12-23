@@ -50,5 +50,8 @@ inline void ExtractAndSetWindowIcon(SDL_Window* wnd, int iconIdx)
         break;
     }
     if (surface)
-        SDL_SetWindowIcon(wnd, surface);
+    {
+        SDL_SetWindowIcon(wnd, surface); // SDL copies the pixels
+        SDL_DestroySurface(surface);
+    }
 }

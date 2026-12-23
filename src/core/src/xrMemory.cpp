@@ -1,6 +1,13 @@
 #include "stdafx.h"
 
-#include <SDL.h>
+// Same names SDL_GetPlatform() reported (no SDL in L0, M2.4 #26).
+#if defined(XR_PLATFORM_APPLE)
+#define XR_PLATFORM_NAME "macOS"
+#elif defined(XR_PLATFORM_LINUX)
+#define XR_PLATFORM_NAME "Linux"
+#else
+#define XR_PLATFORM_NAME "Unknown"
+#endif
 
 #if defined(XR_PLATFORM_LINUX)
 #include <sys/sysinfo.h>
@@ -107,7 +114,7 @@ void log_vminfo()
 {
     size_t w_free, w_reserved, w_committed;
     vminfo(&w_free, &w_reserved, &w_committed);
-    Msg("* [ %s ]: free[%zu K], reserved[%zu K], committed[%zu K]", SDL_GetPlatform(), w_free / 1024, w_reserved / 1024,
+    Msg("* [ %s ]: free[%zu K], reserved[%zu K], committed[%zu K]", XR_PLATFORM_NAME, w_free / 1024, w_reserved / 1024,
         w_committed / 1024);
 }
 

@@ -13,7 +13,7 @@
 
 #include "xrScriptEngine/script_space.hpp"
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 CRenderDevice Device;
 CLoadScreenRenderer load_screen_renderer;
@@ -86,8 +86,7 @@ void CRenderDevice::RenderEnd(void)
             FIND_CHUNK_COUNTER_FLUSH();
             if (g_pGamePersistent->GameType() == 1 && !psDeviceFlags.test(rsAlwaysActive)) // haCk
             {
-                const Uint32 flags = SDL_GetWindowFlags(m_sdlWnd);
-                if ((flags & SDL_WINDOW_INPUT_FOCUS) == 0)
+                if (m_window && !m_window->HasInputFocus())
                     Pause(true, true, true, "application start");
             }
         }
@@ -296,26 +295,33 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
 {
     ZoneScoped;
 
+    // SDL3: every display / window sub-event is its own event type
+    // (SDL_DISPLAYEVENT / SDL_WINDOWEVENT + sub-type are gone).
     switch (event.type)
     {
-    case SDL_DISPLAYEVENT:
+    case SDL_EVENT_DISPLAY_ORIENTATION:
+    case SDL_EVENT_DISPLAY_ADDED:
+    case SDL_EVENT_DISPLAY_REMOVED:
     {
-        switch (event.display.type)
-        {
-        case SDL_DISPLAYEVENT_ORIENTATION:
-        case SDL_DISPLAYEVENT_CONNECTED:
-        case SDL_DISPLAYEVENT_DISCONNECTED:
-            CleanupVideoModes();
-            FillVideoModes();
-            if (event.display.display == psDeviceMode.Monitor && event.display.type != SDL_DISPLAYEVENT_CONNECTED)
-                Reset();
-            else
-                UpdateWindowProps();
-            break;
-        } // switch (event.display.type)
+        // Re-read the list, then re-point the monitor index at our display (indices shift
+        // on hot-plug); if our display went away, fall back to the primary one.
+        const bool ours = m_displayId != 0 && event.display.displayID == m_displayId;
+        const bool oursRemoved = ours && event.type == SDL_EVENT_DISPLAY_REMOVED;
+        CleanupVideoModes();
+        FillVideoModes();
+        if (m_displayId != 0)
+            psDeviceMode.Monitor = xray::sdl3::DisplayIndexOf(oursRemoved ? SDL_GetPrimaryDisplay() : m_displayId);
+        if (ours && event.type != SDL_EVENT_DISPLAY_ADDED)
+            Reset();
+        else
+            UpdateWindowProps();
         break;
     }
-    case SDL_WINDOWEVENT:
+
+    case SDL_EVENT_WINDOW_MOVED:
+    case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+    case SDL_EVENT_WINDOW_RESIZED:
+    case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
     {
         const auto window = SDL_GetWindowFromID(event.window.windowID);
         if (!window)
@@ -324,29 +330,28 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
         if (!viewport)
             break;
 
-        switch (event.window.event)
+        switch (event.type)
         {
-        case SDL_WINDOWEVENT_MOVED:
+        case SDL_EVENT_WINDOW_MOVED:
         {
             if (window == m_sdlWnd)
             {
                 UpdateWindowRects();
             }
-            if (viewport)
-                viewport->PlatformRequestMove = true;
+            viewport->PlatformRequestMove = true;
             break;
         }
 
-        case SDL_WINDOWEVENT_DISPLAY_CHANGED:
-            psDeviceMode.Monitor = event.window.data1;
+        case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+            if (window == m_sdlWnd) // SDL3: data1 is an SDL_DisplayID
+            {
+                m_displayId = static_cast<SDL_DisplayID>(event.window.data1);
+                psDeviceMode.Monitor = xray::sdl3::DisplayIndexOf(m_displayId);
+            }
             break;
 
-        case SDL_WINDOWEVENT_RESIZED:
-            if (window == m_sdlWnd)
-                UpdateWindowRects();
-            break;
-
-        case SDL_WINDOWEVENT_SIZE_CHANGED:
+        // SDL3 merged SDL2 RESIZED / SIZE_CHANGED: fires for user and programmatic resizes.
+        case SDL_EVENT_WINDOW_RESIZED:
         {
             if (window == m_sdlWnd)
             {
@@ -361,16 +366,14 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
 
                 Reset();
             }
-            if (viewport)
-                viewport->PlatformRequestResize = true;
+            viewport->PlatformRequestResize = true;
 
             break;
         }
 
-        case SDL_WINDOWEVENT_CLOSE:
+        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
         {
-            if (viewport)
-                viewport->PlatformRequestClose = true;
+            viewport->PlatformRequestClose = true;
 
             if (window == m_sdlWnd)
             {
@@ -379,7 +382,8 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
             }
             break;
         }
-        } // switch (event.window.event)
+        } // switch (event.type)
+        break;
     }
     } // switch (event.type)
 
@@ -405,10 +409,10 @@ void CRenderDevice::Run()
         Timer_MM_Delta = time_system - time_local;
     }
 
-    SDL_HideWindow(m_sdlWnd); // workaround for SDL bug
+    m_window->Hide(); // workaround for SDL bug
     UpdateWindowProps();
-    SDL_ShowWindow(m_sdlWnd);
-    SDL_RaiseWindow(m_sdlWnd);
+    m_window->Show();
+    m_window->Raise();
 }
 
 void CRenderDevice::Shutdown()

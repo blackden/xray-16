@@ -7,8 +7,9 @@ brew "ninja"
 brew "ccache"
 brew "clang-format"
 
-# Engine libraries (baseline M0-M1; sdl2 is replaced by sdl3 in M2.4)
-brew "sdl2"
+# Engine libraries. SDL3 >= 3.2 (M2.4 #26); without it CMake builds the pinned
+# SDL3 release from source (cmake/XRay.SDL3.cmake).
+brew "sdl3"
 brew "lzo"
 brew "libogg"
 brew "libvorbis"

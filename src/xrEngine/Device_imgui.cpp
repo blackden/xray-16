@@ -1,9 +1,5 @@
 #include "stdafx.h"
 
-#ifdef IMGUI_ENABLE_VIEWPORTS
-#include <SDL_syswm.h>
-#endif
-
 #include <imgui_internal.h>
 
 void CRenderDevice::InitializeImGui()
@@ -61,7 +57,8 @@ void CRenderDevice::InitializeImGui()
         if (clipboard_text_data)
             SDL_free(clipboard_text_data);
 
-        clipboard_text_data = SDL_GetClipboardText();
+        clipboard_text_data = SDL_GetClipboardText(); // SDL3: "" on failure, caller frees
+        platform_io.Platform_ClipboardUserData = clipboard_text_data;
 
         return clipboard_text_data;
     };
@@ -76,21 +73,24 @@ void CRenderDevice::InitializeImGui()
                 .w = 1,
                 .h = (int)data->InputLineHeight,
             };
-            SDL_SetTextInputRect(&r);
+            auto window = static_cast<SDL_Window*>(viewport->PlatformHandle);
+            // Non-viewport builds leave PlatformHandle empty: text input goes to the focused window.
+            SDL_SetTextInputArea(window ? window : SDL_GetKeyboardFocus(), &r, 0);
         }
     };
 
 #ifdef IMGUI_ENABLE_VIEWPORTS
     platform_io.Platform_CreateWindow = [](ImGuiViewport* viewport)
     {
-        Uint32 sdl_flags{};
-        GEnv.Render->ObtainRequiredWindowFlags(sdl_flags);
+        u32 render_flags{};
+        GEnv.Render->ObtainRequiredWindowFlags(render_flags);
 
-        // sdl_flags |= SDL_GetWindowFlags(bd->Window) & SDL_WINDOW_ALLOW_HIGHDPI; // XXX: high DPI
+        SDL_WindowFlags sdl_flags = render_flags;
+        // sdl_flags |= SDL_GetWindowFlags(bd->Window) & SDL_WINDOW_HIGH_PIXEL_DENSITY; // XXX: high DPI
         sdl_flags |= SDL_WINDOW_HIDDEN;
         sdl_flags |= (viewport->Flags & ImGuiViewportFlags_NoDecoration) ? SDL_WINDOW_BORDERLESS : 0;
         sdl_flags |= (viewport->Flags & ImGuiViewportFlags_NoDecoration) ? 0 : SDL_WINDOW_RESIZABLE;
-        // See SDL hack in ImGui_ImplSDL2_ShowWindow().
+        // See SDL hack in ImGui_ImplSDL3_ShowWindow().
         sdl_flags |= (viewport->Flags & ImGuiViewportFlags_NoTaskBarIcon) ? SDL_WINDOW_SKIP_TASKBAR : 0;
         sdl_flags |= (viewport->Flags & ImGuiViewportFlags_TopMost) ? SDL_WINDOW_ALWAYS_ON_TOP : 0;
 
@@ -100,19 +100,15 @@ void CRenderDevice::InitializeImGui()
         viewport->PlatformHandle = vd->Window;
         viewport->PlatformHandleRaw = nullptr;
 
-        SDL_SysWMinfo info;
-        SDL_VERSION(&info.version);
-        if (SDL_GetWindowWMInfo(vd->Window, &info))
-        {
-#if defined(__APPLE__) && defined(SDL_VIDEO_DRIVER_COCOA)
-            viewport->PlatformHandleRaw = (void*)info.info.cocoa.window;
+#if defined(XR_PLATFORM_APPLE)
+        viewport->PlatformHandleRaw =
+            SDL_GetPointerProperty(SDL_GetWindowProperties(vd->Window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr);
 #endif
-        }
 
         if (viewport->ParentViewportId)
         {
             const auto parentViewport = ImGui::FindViewportByID(viewport->ParentViewportId);
-            SDL_SetWindowModalFor(vd->Window, (SDL_Window*)parentViewport->PlatformHandle);
+            SDL_SetWindowParent(vd->Window, (SDL_Window*)parentViewport->PlatformHandle);
         }
     };
 

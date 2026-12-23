@@ -13,26 +13,33 @@
 #include "core/os_clipboard.h"
 #include "core/Text/StringConversion.hpp"
 
-#include <SDL.h>
+#include "core/PlatformHooks.h"
 
 #include <locale>
 
+// Clipboard goes through `core::PlatformHooks` (filled by L1 `platform`, M2.4 #26).
+// Headless (no hooks): copy only logs the text, paste/update see an empty clipboard.
+
 void os_clipboard::copy_to_clipboard(pcstr buf, bool alreadyUTF8 /*= false*/)
 {
-    int result;
-    if (alreadyUTF8)
+    const auto set_text = core::GetPlatformHooks().set_clipboard_text;
+    bool result = false;
+    if (set_text)
     {
-        result = SDL_SetClipboardText(buf);
+        if (alreadyUTF8)
+        {
+            result = set_text(buf);
+        }
+        else
+        {
+            static std::locale locale("");
+            xr_string string = StringToUTF8(buf, locale);
+            result = set_text(string.c_str());
+        }
     }
-    else
+    if (!result)
     {
-        static std::locale locale("");
-        xr_string string = StringToUTF8(buf, locale);
-        result = SDL_SetClipboardText(string.c_str());
-    }
-    if (result < 0)
-    {
-        Msg("! Failed to copy text to the clipboard: %s", SDL_GetError());
+        Msg("! Failed to copy text to the clipboard: %s", set_text ? core::PlatformLastError() : "no platform");
         Log(buf);
     }
 }
@@ -42,20 +49,13 @@ void os_clipboard::paste_from_clipboard(pstr buffer, size_t buffer_size)
     VERIFY(buffer);
     VERIFY(buffer_size > 0);
 
-    if (!SDL_HasClipboardText())
+    const auto get_text = core::GetPlatformHooks().get_clipboard_text;
+    xr_string clipData;
+    if (!get_text || !get_text(clipData))
         return;
-
-    char* clipData = SDL_GetClipboardText();
-
-    if (!clipData)
-    {
-        Msg("! Failed to paste text from the clipboard: %s", SDL_GetError());
-        return;
-    }
 
     static std::locale locale("");
-    const xr_string string = StringFromUTF8(clipData, locale);
-    SDL_free(clipData);
+    const xr_string string = StringFromUTF8(clipData.c_str(), locale);
 
     strncpy_s(buffer, buffer_size, string.c_str(), buffer_size - 1);
 
@@ -78,17 +78,10 @@ void os_clipboard::update_clipboard(pcstr string)
         return;
     }
 
-    if (!SDL_HasClipboardText())
+    const auto get_text = core::GetPlatformHooks().get_clipboard_text;
+    xr_string clipData;
+    if (!get_text || !get_text(clipData))
     {
-        copy_to_clipboard(string);
-        return;
-    }
-
-    char* clipData = SDL_GetClipboardText();
-
-    if (!clipData)
-    {
-        VERIFY3(clipData, "Failed to get text from the clipboard", SDL_GetError());
         copy_to_clipboard(string);
         return;
     }
@@ -96,17 +89,7 @@ void os_clipboard::update_clipboard(pcstr string)
     static std::locale locale("");
     const xr_string stringInUTF8 = StringToUTF8(string, locale);
 
-    const size_t clipLength = xr_strlen(clipData);
-    const size_t stringLength = stringInUTF8.size();
-
-    const size_t bufferSize = (clipLength + stringLength + 1) * sizeof(char);
-
-    pstr buffer = (pstr)xr_alloca(bufferSize);
-
-    xr_strcpy(buffer, bufferSize, clipData);             // copy the clipboard
-    xr_strcat(buffer, bufferSize, stringInUTF8.c_str()); // copy the new string
-
-    SDL_free(clipData);
-
-    copy_to_clipboard(buffer, true);
+    // clipboard (already UTF-8) + the new string
+    clipData += stringInUTF8;
+    copy_to_clipboard(clipData.c_str(), true);
 }

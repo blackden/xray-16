@@ -194,28 +194,57 @@ typedef dirent DirEntryType;
 #define O_SEQUENTIAL 0
 #define SH_DENYWR 0
 
-#if __has_include(<SDL_stdinc.h>)
-#include <SDL_stdinc.h>
-#define itoa SDL_itoa
-#define _itoa_s SDL_itoa
-#else
-#define itoa(...)                                                                                                      \
-    do                                                                                                                 \
-    {                                                                                                                  \
-        static_assert(false, "SDL_stdinc.h is missing");                                                               \
-    } while (false)
-#define _itoa_s(...)                                                                                                   \
-    do                                                                                                                 \
-    {                                                                                                                  \
-        static_assert(false, "SDL_stdinc.h is missing");                                                               \
-    } while (false)
-#endif
+// itoa/strupr without SDL (L0 has no SDL dependency, M2.4 #26). Same output as
+// the former SDL_itoa/SDL_strupr: a negative value always gets a leading '-'.
+inline char* xr_posix_itoa(int value, char* buffer, int radix)
+{
+    static constexpr char digits[] = "0123456789abcdefghijklmnopqrstuvwxyz";
+    char* out = buffer;
+    unsigned long long magnitude = static_cast<unsigned long long>(value);
+    if (value < 0)
+    {
+        *out++ = '-';
+        magnitude = 0ull - magnitude;
+    }
+    if (radix < 2 || radix > 36)
+        radix = 10;
+    char* first = out;
+    do
+    {
+        *out++ = digits[magnitude % static_cast<unsigned>(radix)];
+        magnitude /= static_cast<unsigned>(radix);
+    } while (magnitude != 0);
+    *out = '\0';
+    std::reverse(first, out);
+    return buffer;
+}
+
+inline int xr_posix_itoa_s(int value, char* buffer, size_t size, int radix)
+{
+    char tmp[sizeof(int) * 8 + 2];
+    xr_posix_itoa(value, tmp, radix);
+    const size_t len = std::strlen(tmp);
+    if (!buffer || size <= len)
+        return ERANGE;
+    std::memcpy(buffer, tmp, len + 1);
+    return 0;
+}
+
+inline char* xr_posix_strupr(char* str)
+{
+    for (char* p = str; p && *p; ++p)
+        *p = static_cast<char>(toupper(static_cast<unsigned char>(*p)));
+    return str;
+}
+
+#define itoa xr_posix_itoa
+#define _itoa_s xr_posix_itoa_s
 
 #define _stricmp stricmp
 #define strcmpi stricmp
 #define lstrcpy strcpy
 #define stricmp strcasecmp
-#define strupr SDL_strupr
+#define strupr xr_posix_strupr
 // error code numbers from original MS strcpy_s return value
 inline int strcpy_s(char* dest, size_t num, const char* source)
 {
@@ -349,9 +378,9 @@ inline int vsnprintf_s(char* buffer, size_t size, size_t, const char* format, va
     // TODO add bound check
     return vsnprintf(buffer, size, format, list);
 }
-#define vsprintf_s(dest, size, format, args) vsprintf(dest, format, args)
+#define vsprintf_s(dest, size, format, args) vsnprintf(dest, size, format, args)
 #define _snprintf snprintf
-#define sprintf_s(buffer, buffer_size, stringbuffer, ...) sprintf(buffer, stringbuffer, ##__VA_ARGS__)
+#define sprintf_s(buffer, buffer_size, stringbuffer, ...) snprintf(buffer, buffer_size, stringbuffer, ##__VA_ARGS__)
 // #define GetProcAddress(handle, name) dlsym(handle, name)
 #define _chdir chdir
 #define _strnicmp strnicmp

@@ -1,12 +1,12 @@
 #pragma once
 
-#pragma warning(disable:4995)
+#pragma warning(disable : 4995)
 #include "xrEngine/stdafx.h"
-#pragma warning(default:4995)
-#pragma warning(disable:4714)
-#pragma warning( 4 : 4018 )
-#pragma warning( 4 : 4244 )
-#pragma warning(disable:4237)
+#pragma warning(default : 4995)
+#pragma warning(disable : 4714)
+#pragma warning(4 : 4018)
+#pragma warning(4 : 4244)
+#pragma warning(disable : 4237)
 
 #include "xrEngine/vis_common.h"
 #include "xrEngine/Render.h"
@@ -15,8 +15,8 @@
 #include "xrParticles/psystem.h"
 
 #include "glad/gl.h"
-#include <SDL_opengl.h>
-#include <SDL_opengl_glext.h>
+#include <SDL3/SDL_opengl.h>
+#include <SDL3/SDL_opengl_glext.h>
 
 #define R_GL 0
 #define R_R1 1

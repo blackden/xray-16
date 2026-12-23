@@ -61,7 +61,7 @@ GameDataPaths ResolveGameData(const GameDataQuery& query)
     out.appdata_root = has(query.pref_dir) ? query.pref_dir : "";
 
     // macOS bundle: <parent>/X.app/Contents/{MacOS,Resources}. The executable lives in `MacOS`, but
-    // SDL_GetBasePath() (Core.ApplicationPath) returns `Contents/Resources/` for bundled apps.
+    // core::GetExecutableDir() (Core.ApplicationPath) returns `Contents/Resources/` for bundled apps.
     // Kept platform-neutral on purpose: pure string logic, unit-testable on Linux.
     xr_string bundle_contents, bundle_parent;
     if (has(query.exe_dir))

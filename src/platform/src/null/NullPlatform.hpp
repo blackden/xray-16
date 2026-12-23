@@ -1,0 +1,130 @@
+#pragma once
+
+// `null` backend: headless, zero displays, no GL (tests, CI, dedicated).
+// Windows are plain state holders; GL context creation fails cleanly.
+
+#include "platform/IPlatform.hpp"
+
+#include <string>
+
+namespace xray::platform::null
+{
+class NullWindow final : public IWindow
+{
+public:
+    explicit NullWindow(const WindowDesc& desc);
+
+    void* GetNativeHandle() const override { return nullptr; }
+    std::uint32_t GetId() const override { return m_id; }
+
+    void SetTitle(const char* title) override { m_title = title ? title : ""; }
+    void Show() override { m_visible = true; }
+    void Hide() override { m_visible = false; }
+    void Raise() override {}
+
+    void SetPosition(int x, int y) override { m_x = x, m_y = y; }
+    void GetPosition(int& x, int& y) const override { x = m_x, y = m_y; }
+    void SetSize(int width, int height) override { m_width = width, m_height = height; }
+    void GetSize(int& width, int& height) const override { width = m_width, height = m_height; }
+    void GetSizeInPixels(int& width, int& height) const override { GetSize(width, height); }
+    float GetPixelDensity() const override { return 1.0f; }
+    void SetMinimumSize(int, int) override {}
+
+    bool SetMode(WindowMode mode, const DisplayMode* = nullptr) override;
+    WindowMode GetMode() const override { return m_mode; }
+    void SetBordered(bool) override {}
+    void SetResizable(bool) override {}
+    void SetAlwaysOnTop(bool) override {}
+    int GetDisplayIndex() const override { return 0; }
+
+    bool HasInputFocus() const override { return false; }
+    bool IsMinimized() const override { return false; }
+    void SetMouseGrab(bool) override {}
+    void SetKeyboardGrab(bool) override {}
+
+    bool CreateGLContext(const GLContextDesc&) override { return false; }
+    void DestroyGLContext() override {}
+    void* GetGLContext() const override { return nullptr; }
+    bool MakeCurrent(bool current) override { return !current; }
+    bool SetSwapInterval(int) override { return false; }
+    void SwapBuffers() override {}
+
+private:
+    std::string m_title;
+    std::uint32_t m_id;
+    int m_x{}, m_y{}, m_width{}, m_height{};
+    WindowMode m_mode{WindowMode::Windowed};
+    bool m_visible{};
+};
+
+class NullInput final : public IInput
+{
+public:
+    const bool* GetKeyboardState(int* numkeys) const override;
+    std::uint16_t GetModState() const override { return 0; }
+    std::uint32_t GetKeyFromScancode(int) const override { return 0; }
+    int GetScancodeFromKey(std::uint32_t) const override { return 0; }
+    const char* GetScancodeName(int) const override { return ""; }
+    const char* GetKeyName(std::uint32_t) const override { return ""; }
+
+    std::uint32_t GetMouseState(float* x, float* y) const override;
+    bool SetRelativeMouseMode(IWindow&, bool enabled) override { return m_relative = enabled, true; }
+    bool GetRelativeMouseMode(const IWindow&) const override { return m_relative; }
+    void WarpMouse(IWindow&, float, float) override {}
+    void ShowCursor(bool show) override { m_cursor_visible = show; }
+    bool IsCursorVisible() const override { return m_cursor_visible; }
+
+    void StartTextInput(IWindow&) override { m_text_input = true; }
+    void StopTextInput(IWindow&) override { m_text_input = false; }
+    bool IsTextInputActive(const IWindow&) const override { return m_text_input; }
+
+private:
+    bool m_relative{};
+    bool m_cursor_visible{true};
+    bool m_text_input{};
+};
+
+class NullPlatform final : public IPlatform
+{
+public:
+    ~NullPlatform() override;
+
+    Backend GetBackend() const override { return Backend::Null; }
+
+    bool Initialize(const PlatformDesc&) override { return true; }
+    void Shutdown() override;
+    void InstallCoreHooks() override;
+
+    void PumpEvents() override {}
+    bool QuitRequested() override { return m_quit; }
+    void RequestQuit() override { m_quit = true; }
+
+    std::string GetExecutableDir() const override;
+    std::string GetUserPrefDir(const char* org, const char* app) const override;
+
+    // In-process clipboard: copy/paste round-trips inside one run.
+    bool SetClipboardText(const char* utf8) override;
+    bool GetClipboardText(std::string& out) const override;
+
+    // stderr; `simple` → ok, otherwise `undefined` (no dialog could be shown).
+    AssertionResult ShowMessage(const char* title, const char* message, bool simple, IWindow* parent) override;
+    const char* GetLastError() const override { return "null platform: no display"; }
+
+    std::vector<DisplayInfo> GetDisplays() const override { return {}; }
+    std::unique_ptr<IWindow> CreateWindow(const WindowDesc& desc) override;
+    std::unique_ptr<IWindow> WrapWindow(void*) override { return nullptr; }
+
+    IInput& GetInput() override { return m_input; }
+
+    bool SetGammaRamp(IWindow&, const std::uint16_t*, const std::uint16_t*, const std::uint16_t*, int) override
+    {
+        return false;
+    }
+
+private:
+    NullInput m_input;
+    std::string m_clipboard;
+    bool m_quit{};
+    bool m_hooks_installed{};
+};
+} // namespace xray::platform::null

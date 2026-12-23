@@ -25,11 +25,12 @@ void CUICursor::InitInternal()
 
 void CUICursor::OnDeviceReset()
 {
-    correction.x = UI_BASE_WIDTH  / (float)Device.m_rcWindowClient.w;
+    correction.x = UI_BASE_WIDTH / (float)Device.m_rcWindowClient.w;
     correction.y = UI_BASE_HEIGHT / (float)Device.m_rcWindowClient.h;
 
-    SDL_Rect display;
-    if (0 == SDL_GetDisplayBounds(0, &display))
+    SDL_Rect display{};
+    // SDL3: displays are SDL_DisplayID (not indices) and the call returns true on success.
+    if (SDL_GetDisplayBounds(xray::sdl3::DisplayIdAt(0), &display))
     {
         const u32 screen_size_x = display.w - display.x;
         const u32 screen_size_y = display.h - display.y;
@@ -120,7 +121,7 @@ void CUICursor::WarpToWindow(const CUIWindow* wnd, bool center /*= false*/)
 {
     if (!wnd)
     {
-        SetUICursorPosition({ UI_BASE_WIDTH / 2.0f, UI_BASE_HEIGHT / 2.0f });
+        SetUICursorPosition({UI_BASE_WIDTH / 2.0f, UI_BASE_HEIGHT / 2.0f});
         return;
     }
 
@@ -147,9 +148,5 @@ Fvector2 CUICursor::GetCursorPosition() const
 
 Fvector2 CUICursor::GetCursorPositionDelta() const
 {
-    return
-    {
-        vPos.x - vPrevPos.x,
-        vPos.y - vPrevPos.y
-    };
+    return {vPos.x - vPrevPos.x, vPos.y - vPrevPos.y};
 }

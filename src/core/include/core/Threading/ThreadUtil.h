@@ -37,13 +37,13 @@ void SetCurrentThreadName(cpcstr name);
 template <typename Invocable, typename... Args>
 [[nodiscard]] std::thread RunThread(cpcstr name, Invocable&& invocable, Args&&... args)
 {
-    return std::move(std::thread{[name](Invocable&& invocable2, Args&&... args2)
-                                 {
-                                     SetCurrentThreadName(name);
-                                     _initialize_cpu_thread();
-                                     std::invoke(std::move(invocable2), std::move(args2)...);
-                                 },
-                                 std::forward<Invocable>(invocable), std::forward<Args>(args)...});
+    return std::thread{[name](Invocable&& invocable2, Args&&... args2)
+                       {
+                           SetCurrentThreadName(name);
+                           _initialize_cpu_thread();
+                           std::invoke(std::move(invocable2), std::move(args2)...);
+                       },
+                       std::forward<Invocable>(invocable), std::forward<Args>(args)...};
 }
 
 template <typename... Args> void SpawnThread(Args&&... args)

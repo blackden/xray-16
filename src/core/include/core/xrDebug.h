@@ -9,8 +9,6 @@
 #include <cstdio>
 #endif
 
-struct SDL_Window;
-
 enum class AssertionResult : int
 {
     undefined = -1,
@@ -50,7 +48,8 @@ class XR_NOVTABLE IWindowHandler
 public:
     virtual ~IWindowHandler() = 0;
     virtual void* GetApplicationWindowHandle() const = 0;
-    virtual SDL_Window* GetApplicationWindow() = 0;
+    // Opaque backend window (L1 `platform` owns the type); parent of error dialogs.
+    virtual void* GetApplicationWindow() = 0;
     virtual void OnErrorDialog(bool beforeDialog) = 0;
     virtual void OnFatalError() = 0;
 };

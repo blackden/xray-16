@@ -12,10 +12,12 @@ bool mouse_can_use_global_state()
 {
 #if SDL_HAS_CAPTURE_AND_GLOBAL_MOUSE && defined(IMGUI_ENABLE_VIEWPORTS)
     cpcstr sdl_backend = SDL_GetCurrentVideoDriver();
+    if (!sdl_backend)
+        return false;
 
     // Check and store if we are on a SDL backend that supports global mouse position
     // ("wayland" and "rpi" don't support it, but we chose to use a white-list instead of a black-list)
-    for (cpcstr driver : { "windows", "cocoa", "x11", "DIVE", "VMAN" })
+    for (cpcstr driver : {"windows", "cocoa", "x11", "DIVE", "VMAN"})
     {
         if (strncmp(sdl_backend, driver, strlen(driver)) == 0)
         {
@@ -26,7 +28,7 @@ bool mouse_can_use_global_state()
 #endif
     return false;
 }
-}
+} // namespace
 
 namespace xray::editor
 {
@@ -36,7 +38,8 @@ void ide::InitBackend()
 {
     ImGuiIO& io = ImGui::GetIO();
 
-    io.BackendFlags |= ImGuiBackendFlags_HasGamepad | ImGuiBackendFlags_HasMouseCursors | ImGuiBackendFlags_HasSetMousePos;
+    io.BackendFlags |=
+        ImGuiBackendFlags_HasGamepad | ImGuiBackendFlags_HasMouseCursors | ImGuiBackendFlags_HasSetMousePos;
 
     if (mouse_can_use_global_state())
     {
@@ -81,7 +84,6 @@ void ide::InitBackend()
             return;
         ide_tool& self = *static_cast<ide_tool*>(entry);
         self.apply_setting(line);
-
     };
 
     // We don't store separate copy of settings and
@@ -125,7 +127,9 @@ void ide::ProcessEvent(const SDL_Event& event)
 
     switch (event.type)
     {
-    case SDL_WINDOWEVENT:
+    // SDL3: SDL_WINDOWEVENT_ENTER / LEAVE are SDL_EVENT_WINDOW_MOUSE_ENTER / LEAVE.
+    case SDL_EVENT_WINDOW_MOUSE_ENTER:
+    case SDL_EVENT_WINDOW_MOUSE_LEAVE:
     {
         const auto window = SDL_GetWindowFromID(event.window.windowID);
         if (!window)
@@ -134,16 +138,14 @@ void ide::ProcessEvent(const SDL_Event& event)
         if (!viewport)
             break;
 
-        switch (event.window.event)
+        if (event.type == SDL_EVENT_WINDOW_MOUSE_ENTER)
         {
-        case SDL_WINDOWEVENT_ENTER:
             bd.mouse_window_id = event.window.windowID;
             bd.mouse_last_leave_frame = 0;
-            break;
-        case SDL_WINDOWEVENT_LEAVE:
+        }
+        else
             bd.mouse_last_leave_frame = ImGui::GetFrameCount() + 1;
-            break;
-        } // switch (event.window.event)
+        break;
     }
     } // switch (event.type)
 }
@@ -162,7 +164,8 @@ void ide::UpdateMouseData()
     }
 
     // Our io.AddMouseViewportEvent() calls will only be valid when not capturing.
-    // Technically speaking testing for 'anyMouseButtonPressed' would be more rygorous, but testing for payload reduces noise and potential side-effects.
+    // Technically speaking testing for 'anyMouseButtonPressed' would be more rygorous, but testing for payload reduces
+    // noise and potential side-effects.
     if (bd.mouse_can_report_hovered_viewport && ImGui::GetDragDropPayload() == nullptr)
         io.BackendFlags |= ImGuiBackendFlags_HasMouseHoveredViewport;
     else
@@ -170,18 +173,21 @@ void ide::UpdateMouseData()
 
     // We forward mouse input when hovered or captured (via SDL_MOUSEMOTION) or when focused (below)
 #if SDL_HAS_CAPTURE_AND_GLOBAL_MOUSE && defined(IMGUI_ENABLE_VIEWPORTS)
-    SDL_CaptureMouse(anyMouseButtonPressed ? SDL_TRUE : SDL_FALSE);
+    SDL_CaptureMouse(anyMouseButtonPressed);
     SDL_Window* focused_window = SDL_GetKeyboardFocus();
-    const bool is_app_focused = focused_window && (Device.m_sdlWnd == focused_window || ImGui::FindViewportByPlatformHandle(focused_window));
+    const bool is_app_focused =
+        focused_window && (Device.m_sdlWnd == focused_window || ImGui::FindViewportByPlatformHandle(focused_window));
 #else
-    const bool is_app_focused = (SDL_GetWindowFlags(Device.m_sdlWnd) & SDL_WINDOW_INPUT_FOCUS) != 0;
+    const auto main_window = Device.GetWindow();
+    const bool is_app_focused = main_window && main_window->HasInputFocus();
 #endif
 
     if (is_app_focused)
     {
         if (io.WantSetMousePos)
         {
-            pInput->iSetMousePos({ (int)io.MousePos.x, (int)io.MousePos.y }, io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable);
+            pInput->iSetMousePos({(int)io.MousePos.x, (int)io.MousePos.y},
+                                 io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable);
         }
     }
 
@@ -198,7 +204,8 @@ void ide::UpdateMouseData()
 #ifdef NDEBUG
 constexpr
 #endif
-SDL_SystemCursor get_sdl_cursor(ImGuiMouseCursor cursor)
+    SDL_SystemCursor
+    get_sdl_cursor(ImGuiMouseCursor cursor)
 {
     switch (cursor)
     {
@@ -206,15 +213,24 @@ SDL_SystemCursor get_sdl_cursor(ImGuiMouseCursor cursor)
         VERIFY(false);
         [[fallthrough]];
 
-    case ImGuiMouseCursor_Arrow:        return SDL_SYSTEM_CURSOR_ARROW;
-    case ImGuiMouseCursor_TextInput:    return SDL_SYSTEM_CURSOR_IBEAM;
-    case ImGuiMouseCursor_ResizeAll:    return SDL_SYSTEM_CURSOR_SIZEALL;
-    case ImGuiMouseCursor_ResizeNS:     return SDL_SYSTEM_CURSOR_SIZENS;
-    case ImGuiMouseCursor_ResizeEW:     return SDL_SYSTEM_CURSOR_SIZEWE;
-    case ImGuiMouseCursor_ResizeNESW:   return SDL_SYSTEM_CURSOR_SIZENESW;
-    case ImGuiMouseCursor_ResizeNWSE:   return SDL_SYSTEM_CURSOR_SIZENWSE;
-    case ImGuiMouseCursor_Hand:         return SDL_SYSTEM_CURSOR_HAND;
-    case ImGuiMouseCursor_NotAllowed:   return SDL_SYSTEM_CURSOR_NO;
+    case ImGuiMouseCursor_Arrow:
+        return SDL_SYSTEM_CURSOR_DEFAULT;
+    case ImGuiMouseCursor_TextInput:
+        return SDL_SYSTEM_CURSOR_TEXT;
+    case ImGuiMouseCursor_ResizeAll:
+        return SDL_SYSTEM_CURSOR_MOVE;
+    case ImGuiMouseCursor_ResizeNS:
+        return SDL_SYSTEM_CURSOR_NS_RESIZE;
+    case ImGuiMouseCursor_ResizeEW:
+        return SDL_SYSTEM_CURSOR_EW_RESIZE;
+    case ImGuiMouseCursor_ResizeNESW:
+        return SDL_SYSTEM_CURSOR_NESW_RESIZE;
+    case ImGuiMouseCursor_ResizeNWSE:
+        return SDL_SYSTEM_CURSOR_NWSE_RESIZE;
+    case ImGuiMouseCursor_Hand:
+        return SDL_SYSTEM_CURSOR_POINTER;
+    case ImGuiMouseCursor_NotAllowed:
+        return SDL_SYSTEM_CURSOR_NOT_ALLOWED;
     }
 }
 
@@ -417,14 +433,30 @@ void ide::IR_OnKeyboardRelease(int key)
 
     switch (key)
     {
-    case SDL_SCANCODE_LCTRL:  check(ImGuiMod_Ctrl,  SDL_SCANCODE_RCTRL ); break;
-    case SDL_SCANCODE_RCTRL:  check(ImGuiMod_Ctrl,  SDL_SCANCODE_LCTRL ); break;
-    case SDL_SCANCODE_LSHIFT: check(ImGuiMod_Shift, SDL_SCANCODE_RSHIFT); break;
-    case SDL_SCANCODE_RSHIFT: check(ImGuiMod_Shift, SDL_SCANCODE_LSHIFT); break;
-    case SDL_SCANCODE_LALT:   check(ImGuiMod_Alt,   SDL_SCANCODE_RALT  ); break;
-    case SDL_SCANCODE_RALT:   check(ImGuiMod_Alt,   SDL_SCANCODE_LALT  ); break;
-    case SDL_SCANCODE_LGUI:   check(ImGuiMod_Super, SDL_SCANCODE_RGUI  ); break;
-    case SDL_SCANCODE_RGUI:   check(ImGuiMod_Super, SDL_SCANCODE_LGUI  ); break;
+    case SDL_SCANCODE_LCTRL:
+        check(ImGuiMod_Ctrl, SDL_SCANCODE_RCTRL);
+        break;
+    case SDL_SCANCODE_RCTRL:
+        check(ImGuiMod_Ctrl, SDL_SCANCODE_LCTRL);
+        break;
+    case SDL_SCANCODE_LSHIFT:
+        check(ImGuiMod_Shift, SDL_SCANCODE_RSHIFT);
+        break;
+    case SDL_SCANCODE_RSHIFT:
+        check(ImGuiMod_Shift, SDL_SCANCODE_LSHIFT);
+        break;
+    case SDL_SCANCODE_LALT:
+        check(ImGuiMod_Alt, SDL_SCANCODE_RALT);
+        break;
+    case SDL_SCANCODE_RALT:
+        check(ImGuiMod_Alt, SDL_SCANCODE_LALT);
+        break;
+    case SDL_SCANCODE_LGUI:
+        check(ImGuiMod_Super, SDL_SCANCODE_RGUI);
+        break;
+    case SDL_SCANCODE_RGUI:
+        check(ImGuiMod_Super, SDL_SCANCODE_LGUI);
+        break;
     } // switch (key)
 
     const auto imkey = xr_key_to_imgui_key(key);
@@ -457,42 +489,42 @@ void ide::IR_OnControllerPress(int key, const ControllerAxisState& state)
 
     switch (key)
     {
-        case XR_CONTROLLER_AXIS_LEFT:
-            break;
-        case XR_CONTROLLER_AXIS_RIGHT:
-            break;
-        case XR_CONTROLLER_AXIS_TRIGGER_LEFT:
-            io.AddKeyAnalogEvent(ImGuiKey_GamepadL2, true, state.magnitude);
-            break;
-        case XR_CONTROLLER_AXIS_TRIGGER_RIGHT:
-            io.AddKeyAnalogEvent(ImGuiKey_GamepadR2, true, state.magnitude);
-            break;
+    case XR_CONTROLLER_AXIS_LEFT:
+        break;
+    case XR_CONTROLLER_AXIS_RIGHT:
+        break;
+    case XR_CONTROLLER_AXIS_TRIGGER_LEFT:
+        io.AddKeyAnalogEvent(ImGuiKey_GamepadL2, true, state.magnitude);
+        break;
+    case XR_CONTROLLER_AXIS_TRIGGER_RIGHT:
+        io.AddKeyAnalogEvent(ImGuiKey_GamepadR2, true, state.magnitude);
+        break;
     }
 
-/*
-#define IM_SATURATE(V) (V < 0.0f ? 0.0f : V > 1.0f ? 1.0f : V)
+    /*
+    #define IM_SATURATE(V) (V < 0.0f ? 0.0f : V > 1.0f ? 1.0f : V)
 
-#define MAP_ANALOG(KEY_NO, AXIS_NO, V0, V1)                                                              \
-    do                                                                                                   \
-    {                                                                                                    \
-        float vn = (float)(SDL_GameControllerGetAxis(nullptr, AXIS_NO) - V0) / (float)(V1 - V0); \
-        vn = IM_SATURATE(vn);                                                                            \
-        io.AddKeyAnalogEvent(KEY_NO, vn > 0.1f, vn);                                                     \
-    } while (false)
+    #define MAP_ANALOG(KEY_NO, AXIS_NO, V0, V1)                                                              \
+        do                                                                                                   \
+        {                                                                                                    \
+            float vn = (float)(SDL_GetGamepadAxis(nullptr, AXIS_NO) - V0) / (float)(V1 - V0); \
+            vn = IM_SATURATE(vn);                                                                            \
+            io.AddKeyAnalogEvent(KEY_NO, vn > 0.1f, vn);                                                     \
+        } while (false)
 
-    const int thumb_dead_zone = 8000;           // SDL_gamecontroller.h suggests using this value.
+        const int thumb_dead_zone = 8000;           // SDL_gamepad.h suggests using this value.
 
-    MAP_ANALOG(ImGuiKey_GamepadLStickLeft,  SDL_CONTROLLER_AXIS_LEFTX,  -thumb_dead_zone, -32768);
-    MAP_ANALOG(ImGuiKey_GamepadLStickRight, SDL_CONTROLLER_AXIS_LEFTX,  +thumb_dead_zone, +32767);
-    MAP_ANALOG(ImGuiKey_GamepadLStickUp,    SDL_CONTROLLER_AXIS_LEFTY,  -thumb_dead_zone, -32768);
-    MAP_ANALOG(ImGuiKey_GamepadLStickDown,  SDL_CONTROLLER_AXIS_LEFTY,  +thumb_dead_zone, +32767);
+        MAP_ANALOG(ImGuiKey_GamepadLStickLeft,  SDL_GAMEPAD_AXIS_LEFTX,  -thumb_dead_zone, -32768);
+        MAP_ANALOG(ImGuiKey_GamepadLStickRight, SDL_GAMEPAD_AXIS_LEFTX,  +thumb_dead_zone, +32767);
+        MAP_ANALOG(ImGuiKey_GamepadLStickUp,    SDL_GAMEPAD_AXIS_LEFTY,  -thumb_dead_zone, -32768);
+        MAP_ANALOG(ImGuiKey_GamepadLStickDown,  SDL_GAMEPAD_AXIS_LEFTY,  +thumb_dead_zone, +32767);
 
-    MAP_ANALOG(ImGuiKey_GamepadRStickLeft,  SDL_CONTROLLER_AXIS_RIGHTX, -thumb_dead_zone, -32768);
-    MAP_ANALOG(ImGuiKey_GamepadRStickRight, SDL_CONTROLLER_AXIS_RIGHTX, +thumb_dead_zone, +32767);
-    MAP_ANALOG(ImGuiKey_GamepadRStickUp,    SDL_CONTROLLER_AXIS_RIGHTY, -thumb_dead_zone, -32768);
-    MAP_ANALOG(ImGuiKey_GamepadRStickDown,  SDL_CONTROLLER_AXIS_RIGHTY, +thumb_dead_zone, +32767);
-#undef MAP_ANALOG
-#undef IM_SATURATE*/
+        MAP_ANALOG(ImGuiKey_GamepadRStickLeft,  SDL_GAMEPAD_AXIS_RIGHTX, -thumb_dead_zone, -32768);
+        MAP_ANALOG(ImGuiKey_GamepadRStickRight, SDL_GAMEPAD_AXIS_RIGHTX, +thumb_dead_zone, +32767);
+        MAP_ANALOG(ImGuiKey_GamepadRStickUp,    SDL_GAMEPAD_AXIS_RIGHTY, -thumb_dead_zone, -32768);
+        MAP_ANALOG(ImGuiKey_GamepadRStickDown,  SDL_GAMEPAD_AXIS_RIGHTY, +thumb_dead_zone, +32767);
+    #undef MAP_ANALOG
+    #undef IM_SATURATE*/
 }
 
 void ide::IR_OnControllerRelease(int key, const ControllerAxisState& state)

@@ -6,7 +6,6 @@
 #pragma hdrstop // huh?
 
 #if defined(XR_PLATFORM_POSIX)
-#include <SDL.h>
 #include <glob.h>
 #endif
 
@@ -15,6 +14,7 @@
 #include "vfs/file_stream_reader.h"
 #include "core/Threading/Lock.hpp"
 #include "core/Crypto/trivial_encryptor.h"
+#include "core/OsPaths.h"
 
 constexpr size_t VFS_STANDARD_FILE = std::numeric_limits<size_t>::max();
 
@@ -715,7 +715,7 @@ void CLocatorAPI::setup_fs_path(pcstr fs_name)
     query.cwd = cwd;
     query.exe_dir = Core.ApplicationPath;
     query.home_dir = getenv("HOME");
-    query.pref_dir = nullptr; // SDL_GetPrefPath() creates directories: only on the fallback below
+    query.pref_dir = nullptr; // core::GetUserPrefDir() creates directories: only on the fallback below
     query.install_dataroot_dir = CMAKE_INSTALL_FULL_DATAROOTDIR;
     query.exists = [](pcstr path) { return access(path, F_OK) == 0; };
     m_game_data = ResolveGameData(query);
@@ -724,22 +724,24 @@ void CLocatorAPI::setup_fs_path(pcstr fs_name)
     {
         string_path fs_path;
         setup_fs_path(m_game_data.fsgame_ltx.c_str(), fs_path);
-        if (SDL_strlen(fs_path) != 0)
+        if (fs_path[0] != 0)
         {
             char* tmp_path = realpath(fs_path, NULL);
             CHECK_OR_EXIT(tmp_path && tmp_path[0],
                           make_string("Cannot get realpath for \"%s\": %s", fs_path, strerror(errno)));
-            SDL_strlcpy(full_current_directory, tmp_path, sizeof full_current_directory);
+            std::snprintf(full_current_directory, sizeof full_current_directory, "%s", tmp_path);
             free(tmp_path);
         }
         else
-            SDL_strlcpy(full_current_directory, cwd, sizeof full_current_directory); // bare file name
+            std::snprintf(full_current_directory, sizeof full_current_directory, "%s", cwd); // bare file name
     }
     else
     {
         {
-            char* pref_path = SDL_GetPrefPath("GSC Game World", "S.T.A.L.K.E.R. - Call of Pripyat");
-            CHECK_OR_EXIT(pref_path && pref_path[0], make_string("Cannot get SDL pref path: %s", SDL_GetError()));
+            string_path pref_path{};
+            CHECK_OR_EXIT(
+                core::GetUserPrefDir("GSC Game World", "S.T.A.L.K.E.R. - Call of Pripyat", pref_path, sizeof pref_path),
+                make_string("Cannot get user pref path: %s", strerror(errno)));
             m_game_data.fsgame_ltx = JoinPath(pref_path, FSLTX);
             m_game_data.game_root = ParentDir(m_game_data.fsgame_ltx.c_str());
             m_game_data.appdata_root = pref_path;
@@ -762,6 +764,13 @@ void CLocatorAPI::setup_fs_path(pcstr fs_name)
              * Then, make a new symlink to our resources.
              * TODO This doesn't account for other stat errors (EACCES, ENAMETOOLONG, ENOENT caused by missing path
              * component) */
+            const auto link_or_log = [](pcstr target, pcstr link)
+            {
+                if (symlink(target, link) == 0)
+                    return;
+                const int err = errno; // save before Msg() can overwrite it
+                Msg("! Cannot create symlink '%s' -> '%s': %s", link, target, strerror(err));
+            };
             int res = stat(tmp, &statbuf);
             if (res != 0)
             {
@@ -770,7 +779,7 @@ void CLocatorAPI::setup_fs_path(pcstr fs_name)
                 if (res == 0)
                     xr_unlink(tmp);
                 xr_sprintf(tmp_link, "%s/openxray/fsgame.ltx", install_dir);
-                symlink(tmp_link, tmp);
+                link_or_log(tmp_link, tmp);
             }
             xr_sprintf(tmp, "%sgamedata/shaders/gl", pref_path);
             ZeroMemory(&statbuf, sizeof(statbuf));
@@ -787,11 +796,10 @@ void CLocatorAPI::setup_fs_path(pcstr fs_name)
                     mkdir("gamedata/shaders", S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
                 }
                 xr_sprintf(tmp_link, "%s/openxray/gamedata/shaders/gl", install_dir);
-                symlink(tmp_link, tmp);
+                link_or_log(tmp_link, tmp);
             }
 
-            SDL_strlcpy(full_current_directory, pref_path, sizeof full_current_directory);
-            SDL_free(pref_path);
+            std::snprintf(full_current_directory, sizeof full_current_directory, "%s", pref_path);
         }
     }
 #else

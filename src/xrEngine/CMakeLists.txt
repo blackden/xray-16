@@ -408,6 +408,9 @@ target_link_libraries(xrEngine
     xrMiscMath
     xrCDB
     xrVfs
+    # L1 platform + SDL3 (legacy SDL callers in L2–L4 reach SDL3 through xrEngine until M3).
+    xrPlatform
+    SDL3::SDL3
 
     PRIVATE
     xrAPI
@@ -420,7 +423,6 @@ target_link_libraries(xrEngine
     OpenAL::OpenAL
     Ogg::Ogg
     Theora::Theora
-    SDL2::SDL2
 )
 
 target_compile_definitions(xrEngine

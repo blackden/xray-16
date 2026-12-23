@@ -9,10 +9,10 @@ and saves console config safely (`ConfigSave`). CMake `STATIC` target `xrVfs`
 
 ## Allowed Dependencies
 - Lower layers: L0 `core` (`PUBLIC xrCore`), L0 `math` (`PUBLIC xrMiscMath`).
-- External libraries: `LZO` (`PRIVATE`), `SDL2` via `xrCore`
-  (`SDL_GetPrefPath`, `TODO(M2.4 #26)`).
-- Forbidden: `xrAPI`/`GEnv`, L1–L4 headers, `Externals/imgui`,
-  `${XRAY_SOURCE_DIR}/src` root includes.
+- External libraries: `LZO` (`PRIVATE`). No SDL since M2.4 (#26): exe and
+  pref dirs come from `core/OsPaths.h`.
+- Forbidden: SDL, `xrAPI`/`GEnv`, L1–L4 headers (incl. `platform`),
+  `Externals/imgui`, `${XRAY_SOURCE_DIR}/src` root includes.
 
 ## Public Contract (`include/vfs/`, umbrella `vfs/vfs.h`)
 - `vfs.h`: `xray::vfs::RegisterCoreHooks()` — fills `core::VfsHooks`; call once
@@ -27,13 +27,14 @@ and saves console config safely (`ConfigSave`). CMake `STATIC` target `xrVfs`
   2. `$OPENXRAY_FSGAME_LTX`;
   3. `<cwd>/fsgame.ltx`;
   4. `<dir of X.app>/STALKER-CoP/fsgame.ltx` — when `exe_dir`
-     (`SDL_GetBasePath`) ends in `X.app/Contents/MacOS` or
-     `X.app/Contents/Resources` (SDL returns the latter for bundles; a
+     (`core::GetExecutableDir`) ends in `X.app/Contents/MacOS` or
+     `X.app/Contents/Resources` (reported for bundles, as SDL did; a
      trailing `/` is ignored). Pure string check, also runs on Linux (tests);
   5. `<home>/Games/STALKER-CoP/fsgame.ltx`;
   6. `/Applications/STALKER-CoP/…`, then `<home>/Applications/STALKER-CoP/…`
      (probed on every platform; on Linux these normally do not exist);
-  7. `<SDL pref dir>/fsgame.ltx` — legacy fallback: `chdir`, symlinks to
+  7. `<user pref dir>/fsgame.ltx` (`core::GetUserPrefDir`, same path as
+     `SDL_GetPrefPath`) — legacy fallback: `chdir`, symlinks to
      `<datarootdir>/openxray/{fsgame.ltx,gamedata/shaders/gl}`.
   Shader overlay: first of `X.app/Contents/Resources/gamedata`,
   `<exe_dir>/gamedata`, `<cwd>/res/gamedata`, `<datarootdir>/openxray/gamedata`
@@ -68,7 +69,7 @@ and saves console config safely (`ConfigSave`). CMake `STATIC` target `xrVfs`
 
 ## Verification
 - Build: `xr-dev build linux-headless-debug --target xrVfs --jobs 2 --errors-only`
-- Graph: `xr-dev graph vfs` → `cmake_links: xrCore, xrMiscMath`,
+- Graph: `xr-dev graph vfs` → `cmake_links: xrCore, xrMiscMath` (no SDL),
   `forbidden_includes_total: 0`, `has_root_src_include: false`, no singletons.
 - Unit tests: none in CTest yet; planned `ctest -R vfs`: `ResolveGameData`
   precedence table (fake `exists`), overlay order, `ResolveConfigSavePath`

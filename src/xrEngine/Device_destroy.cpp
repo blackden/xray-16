@@ -6,7 +6,12 @@
 void CRenderDevice::Destroy()
 {
     if (!b_is_Ready)
+    {
+        // Window must go before the platform shuts down (SDL_Quit in ~CApplication).
+        m_sdlWnd = nullptr;
+        m_window.reset();
         return;
+    }
 
     ZoneScoped;
     Log("Destroying Render...");
@@ -25,7 +30,8 @@ void CRenderDevice::Destroy()
     seqParallel.clear();
     xr_delete(Statistic);
 
-    SDL_DestroyWindow(m_sdlWnd);
+    m_sdlWnd = nullptr;
+    m_window.reset(); // destroys the backend window
 }
 
 void CRenderDevice::Reset(bool precache /*= true*/)

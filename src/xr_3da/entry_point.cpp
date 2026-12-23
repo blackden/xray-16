@@ -40,9 +40,13 @@ struct tracy_raii
 int entry_point(pcstr commandLine)
 {
     tracy_raii raii;
+    const auto backend = CApplication::SelectPlatform(commandLine);
+    if (!backend)
+        return EXIT_FAILURE;
+
     auto* game = strstr(commandLine, "-nogame") ? nullptr : &xrGame;
 
-    CApplication app{commandLine, game, s_render_modules};
+    CApplication app{commandLine, *backend, game, s_render_modules};
 
     return app.Run();
 }

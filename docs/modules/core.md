@@ -6,14 +6,18 @@ memory (`xrMemory`, mimalloc), strings (`shared_str`, `xr_trims`, CP1251/UTF-8),
 debug/crash handling (`xrDebug`), logging with rotation, in-memory and abstract
 streams (`IReader`/`IWriter`, `CMemoryWriter`), compression, crypto, threading.
 CMake `STATIC` target `xrCore` (`src/core/`). Knows nothing about `CLocatorAPI`,
-`CInifile` or any game/render code: file access goes through `core::VfsHooks`.
+`CInifile` or any game/render code: file access goes through `core::VfsHooks`,
+GUI-session services (clipboard, dialogs, event pump) through
+`core::PlatformHooks`. No SDL since M2.4 (#26).
 
 ## Allowed Dependencies
 - Lower layers: L0 `math` (`PUBLIC xrMiscMath`).
-- External libraries: `pthread`, `SDL2` (`PUBLIC`, `TODO(M2.4 #26)`: move to L1
-  `platform`), `mimalloc`, `LZO`, `libjpeg` (`PRIVATE`), Tracy headers.
-- Forbidden: `vfs` (inverted through `VfsHooks`), `xrAPI`/`GEnv`, L1–L4 headers,
-  `Externals/imgui`, `${XRAY_SOURCE_DIR}/src` root includes.
+- External libraries: `pthread` (`PUBLIC`), `mimalloc`, `LZO`, `libjpeg`
+  (`PRIVATE`), Tracy headers.
+- Forbidden: SDL (any version; SDL3 lives in L1 `platform`), `vfs` (inverted
+  through `VfsHooks`), `platform` (inverted through `PlatformHooks`),
+  `xrAPI`/`GEnv`, L1–L4 headers, `Externals/imgui`, `${XRAY_SOURCE_DIR}/src`
+  root includes.
 
 ## Public Contract (`include/core/`, plus `include/Common/`, `include/xrCommon/`)
 - `xrCore.h`: `xrCore` / `Core` — `Initialize(app, cmdline, init_fs, fs_fname)`,
@@ -32,9 +36,19 @@ CMake `STATIC` target `xrCore` (`src/core/`). Knows nothing about `CLocatorAPI`,
   `_CopyVal(src, dst, dst_size, sep)` (#59) — bounded, always NUL-terminated,
   no-op for `dst == nullptr || dst_size == 0`. `_GetItem(…, dst, dst_size, …)`
   uses it, so a long LTX item is truncated instead of overflowing `dst`.
+- `PlatformHooks.h` (M2.4): `core::PlatformHooks` (`set_clipboard_text`,
+  `get_clipboard_text`, `show_message`, `last_error`, `pump_events`),
+  `SetPlatformHooks()`, `PlatformLastError()`. Filled by
+  `IPlatform::InstallCoreHooks()`; all `nullptr` = headless (empty clipboard,
+  dialogs to stderr, no pumping).
+- `OsPaths.h` (M2.4): `core::GetExecutableDir()`, `core::GetUserPrefDir()` —
+  pure POSIX/Darwin replacements for `SDL_GetBasePath`/`SDL_GetPrefPath`,
+  trailing `/`.
 - `FS.h`: `IReader`, `IWriter`, `CMemoryWriter`, `CTempReader`, chunk helpers.
 - `xrDebug.h`, `xrMemory.h`, `xrstring.h`, `Threading/*`, `Compression/*`,
   `Crypto/*`, `Animation/*`, `PostProcess/*`, `Media/Image.hpp`.
+- `xrDebug.h`: `IWindowHandler::GetApplicationWindow()` returns `void*`
+  (opaque backend window, parent of error dialogs).
 - `include/xrCore/*.h`: one-line legacy forwarders to `core/*` (transitional).
 
 ## Invariants & Ownership
@@ -45,13 +59,16 @@ CMake `STATIC` target `xrCore` (`src/core/`). Knows nothing about `CLocatorAPI`,
 - `CreateLog` calls `RotateLogs` before opening the new log; rotation runs
   behind `CLocatorAPI`'s back on purpose (log files are never read via `FS`).
 - Log state (`LogFile`, `LogWriter`) is guarded by `logCS`; `Msg` is thread-safe.
+- `PlatformHooks` are installed after `IPlatform::Initialize` and cleared by
+  `IPlatform::Shutdown`; code running before/after (early asserts, tools) gets
+  the headless fallbacks, never a dangling SDL call.
 - Build hygiene: `cxx_std_20` (`PUBLIC`), `-Wall -Wextra -Werror` (`PRIVATE`);
   whole tree gets `-fstack-protector-strong` (#64,
   `cmake/XRay.Compiler.GNULike.cmake`).
 
 ## Verification
 - Build: `xr-dev build linux-headless-debug --target xrCore --jobs 2 --errors-only`
-- Graph: `xr-dev graph core` → `cmake_links: pthread, xrMiscMath`,
+- Graph: `xr-dev graph core` → `cmake_links: pthread, xrMiscMath` (no SDL),
   `forbidden_includes_total: 0`, `has_root_src_include: false`, no singletons.
 - Unit tests: none in CTest yet; planned `ctest -R core`: `RotateLogs` on a temp
   dir (numbered shift, `.bkp` removal, timestamped pruning, foreign user files

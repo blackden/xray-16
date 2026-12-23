@@ -20,8 +20,9 @@
 
 #include "core/Threading/ScopeLock.hpp"
 
+#include "core/PlatformHooks.h"
+
 #include <thread>
-#include <SDL_events.h>
 
 #include "math/fast_lc16.hpp"
 
@@ -302,7 +303,11 @@ void TaskManager::Wait(const Task& task, bool updateSystemEvents /*= false*/) co
     {
         ExecuteOneTask();
         if (s_tl_worker.id == 0 && (xrDebug::ProcessingFailure() || updateSystemEvents))
-            SDL_PumpEvents(); // Necessary to prevent dead locks
+        {
+            // Necessary to prevent dead locks; filled by L1 `platform` (no-op headless).
+            if (const auto pump = core::GetPlatformHooks().pump_events)
+                pump();
+        }
     }
 }
 

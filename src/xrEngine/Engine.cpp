@@ -87,11 +87,11 @@ void CEngine::OnEvent(EVENT E, u64 P1, u64 P2)
 {
     if (E == eQuit)
     {
-        if (pInput != nullptr)
-            pInput->GrabInput(false);
+        if (const auto input = pInput)
+            input->GrabInput(false);
 
-        SDL_Event quit = {SDL_QUIT};
-        SDL_PushEvent(&quit);
+        if (auto platform = Device.GetPlatform())
+            platform->RequestQuit(); // CApplication::Run exits on QuitRequested()
     }
 }
 

@@ -1,37 +1,65 @@
 #include "stdafx.h"
 
+#include <chrono>
 #include <thread>
-#include <SDL.h>
 
 // `Fidentity` and `Random` are defined in math/src/xrMiscMath.cpp;
 // _initialize_cpu() below seeds `Random` and fills `Fidentity`.
 
+// CPU feature detection and timers without SDL (L0, M2.4 #26):
+// compiler builtins (they also check OS AVX state support, as SDL did) and
+// std::chrono::steady_clock (ns ticks, same frequency SDL used on Linux).
+namespace
+{
+#if defined(XR_ARCHITECTURE_X64)
+#define XR_HAS_X86_FEATURE(name) (__builtin_cpu_init(), __builtin_cpu_supports(name) != 0)
+#else
+#define XR_HAS_X86_FEATURE(name) false
+#endif
+
+#if defined(XR_ARCHITECTURE_ARM64)
+constexpr bool has_neon = true; // mandatory on AArch64
+#else
+constexpr bool has_neon = false;
+#endif
+
+using steady = std::chrono::steady_clock;
+
+// First call fixes the origin (SDL_GetTicks counted from SDL init); safe in static init.
+steady::time_point ticks_origin()
+{
+    static const steady::time_point origin = steady::now();
+    return origin;
+}
+} // namespace
+
 namespace CPU
 {
-bool HasSSE = SDL_HasSSE();
-bool HasSSE2 = SDL_HasSSE2();
-bool HasSSE42 = SDL_HasSSE42();
+bool HasSSE = XR_HAS_X86_FEATURE("sse");
+bool HasSSE2 = XR_HAS_X86_FEATURE("sse2");
+bool HasSSE42 = XR_HAS_X86_FEATURE("sse4.2");
 
-bool HasAVX = SDL_HasAVX();
+bool HasAVX = XR_HAS_X86_FEATURE("avx");
 
-bool HasAVX2 = SDL_HasAVX2();
+bool HasAVX2 = XR_HAS_X86_FEATURE("avx2");
 
-bool HasAVX512F = SDL_HasAVX512F();
+bool HasAVX512F = XR_HAS_X86_FEATURE("avx512f");
 
-u64 qpc_freq = SDL_GetPerformanceFrequency();
+u64 qpc_freq = 1000000000; // QPC() returns nanoseconds
 
 u32 qpc_counter = 0;
 
 u64 QPC() noexcept
 {
-    u64 _dest = SDL_GetPerformanceCounter();
+    const u64 _dest =
+        u64(std::chrono::duration_cast<std::chrono::nanoseconds>(steady::now().time_since_epoch()).count());
     qpc_counter++;
     return _dest;
 }
 
 u32 GetTicks()
 {
-    return SDL_GetTicks();
+    return u32(std::chrono::duration_cast<std::chrono::milliseconds>(steady::now() - ticks_origin()).count());
 }
 } // namespace CPU
 
@@ -58,26 +86,19 @@ void _initialize_cpu()
     };
 
     // x86
-    listFeature("RDTSC", SDL_HasRDTSC());
-    listFeature("MMX", SDL_HasMMX());
-    listFeature("3DNow!", SDL_Has3DNow());
-    listFeature("SSE", SDL_HasSSE());
+    listFeature("RDTSC", XR_HAS_X86_FEATURE("sse2")); // every x86-64 CPU has RDTSC
+    listFeature("MMX", XR_HAS_X86_FEATURE("mmx"));
+    listFeature("SSE", CPU::HasSSE);
     listFeature("SSE2", CPU::HasSSE2);
-    listFeature("SSE3", SDL_HasSSE3());
-    listFeature("SSE41", SDL_HasSSE41());
+    listFeature("SSE3", XR_HAS_X86_FEATURE("sse3"));
+    listFeature("SSE41", XR_HAS_X86_FEATURE("sse4.1"));
     listFeature("SSE42", CPU::HasSSE42);
     listFeature("AVX", CPU::HasAVX);
     listFeature("AVX2", CPU::HasAVX2);
     listFeature("AVX512F", CPU::HasAVX512F);
 
     // Other architectures
-    listFeature("AltiVec", SDL_HasAltiVec());
-    listFeature("ARMSIMD", SDL_HasARMSIMD());
-    listFeature("NEON", SDL_HasNEON());
-#if SDL_VERSION_ATLEAST(2, 24, 0)
-    listFeature("LSX", SDL_HasLSX());
-    listFeature("LASX", SDL_HasLASX());
-#endif
+    listFeature("NEON", has_neon);
 
     Msg("* CPU features: %s", features);
     Msg("* CPU threads: %d", std::thread::hardware_concurrency());

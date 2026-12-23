@@ -6,7 +6,6 @@
 #include "core/_std_extensions.h"
 
 #include "core/FS_impl.h"
-#include <SDL.h>
 
 str_container* g_pStringContainer = nullptr;
 

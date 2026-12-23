@@ -72,6 +72,8 @@ target_sources(xrCore PRIVATE
     include/core/Threading/Task.hpp
     include/core/Threading/TaskManager.hpp
     include/core/Threading/ThreadUtil.h
+    include/core/OsPaths.h
+    include/core/PlatformHooks.h
     include/core/VfsHooks.h
     include/core/_compressed_normal.h
     include/core/_cylinder.h
@@ -253,6 +255,8 @@ target_sources(xrCore PRIVATE
     src/Threading/TaskManager.cpp
     src/Threading/ThreadUtil.cpp
     src/VfsAccess.h
+    src/OsPaths.cpp
+    src/PlatformHooks.cpp
     src/VfsHooks.cpp
     src/_compressed_normal.cpp
     src/_cylinder.cpp
@@ -293,8 +297,6 @@ target_include_directories(xrCore
 target_link_libraries(xrCore
     PUBLIC
     pthread
-    # TODO(M2.4 #26): move SDL2 to L1 `platform`.
-    SDL2::SDL2
     xrMiscMath
 
     PRIVATE

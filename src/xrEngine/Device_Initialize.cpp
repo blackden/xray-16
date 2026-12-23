@@ -5,34 +5,18 @@
 #include "GameFont.h"
 #include "PerformanceAlert.hpp"
 
-#include <SDL.h>
-#ifdef IMGUI_ENABLE_VIEWPORTS
-#include <SDL_syswm.h>
-#endif
+#include <SDL3/SDL.h>
 
-SDL_HitTestResult WindowHitTest(SDL_Window* win, const SDL_Point* area, void* data);
+SDL_HitTestResult SDLCALL WindowHitTest(SDL_Window* win, const SDL_Point* area, void* data);
 
 namespace
 {
-// This is put in a separate function due to bunch of defines.
-// Keeping that in CRenderDevice::Initialize would harm the readability.
+// The platform layer sets focus-loss minimize and mouse auto-capture
+// (`xray::platform::sdl::SdlPlatform`). SDL3 has no SDL_HINT_AUDIO_DEVICE_APP_NAME:
+// the app name hint covers audio/IME/notifications.
 void SetSDLSettings(pcstr title)
 {
-#ifdef SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS
-    SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");
-#endif
-#ifdef SDL_HINT_AUDIO_DEVICE_APP_NAME
-    SDL_SetHint(SDL_HINT_AUDIO_DEVICE_APP_NAME, title);
-#endif
-#ifdef SDL_HINT_APP_NAME
     SDL_SetHint(SDL_HINT_APP_NAME, title);
-#endif
-#ifdef SDL_HINT_IME_SHOW_UI
-    SDL_SetHint(SDL_HINT_IME_SHOW_UI, "1");
-#endif
-#ifdef SDL_HINT_MOUSE_AUTO_CAPTURE
-    SDL_SetHint(SDL_HINT_MOUSE_AUTO_CAPTURE, "0");
-#endif
 }
 } // namespace
 
@@ -44,9 +28,10 @@ void CRenderDevice::Initialize()
     TimerMM.Start();
 
     {
-        Uint32 flags = SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE;
+        R_ASSERT2(m_platform, "CRenderDevice::Initialize: no platform (CApplication sets it)");
 
-        GEnv.Render->ObtainRequiredWindowFlags(flags);
+        u32 renderFlags = 0;
+        GEnv.Render->ObtainRequiredWindowFlags(renderFlags); // sets SDL_GL_* attributes too
 
         constexpr int icon = IDI_ICON_COP;
         pcstr title = "S.T.A.L.K.E.R.: Call of Pripyat";
@@ -56,13 +41,27 @@ void CRenderDevice::Initialize()
         xr_strcpy(Core.ApplicationTitle, title);
         SetSDLSettings(title);
 
-        m_sdlWnd = SDL_CreateWindow(title, 0, 0, 640, 480, flags);
-        R_ASSERT3(m_sdlWnd, "Unable to create SDL window", SDL_GetError());
+        xray::platform::WindowDesc desc;
+        desc.title = title;
+        desc.width = 640;
+        desc.height = 480;
+        desc.display = static_cast<int>(psDeviceMode.Monitor);
+        desc.opengl = (renderFlags & SDL_WINDOW_OPENGL) != 0;
+        desc.resizable = true;
+        desc.hidden = true;
+        desc.borderless = true;
+        desc.high_dpi = false; // SDL2 parity: drawable size == window size
+        m_window = m_platform->CreateWindow(desc);
+        R_ASSERT3(m_window, "Unable to create window", m_platform->GetLastError());
 
-        SDL_SetWindowHitTest(m_sdlWnd, WindowHitTest, nullptr);
-        SDL_SetWindowMinimumSize(m_sdlWnd, 256, 192);
+        m_sdlWnd = static_cast<SDL_Window*>(m_window->GetNativeHandle());
+        if (m_sdlWnd)
+        {
+            SDL_SetWindowHitTest(m_sdlWnd, WindowHitTest, nullptr);
+            ExtractAndSetWindowIcon(m_sdlWnd, icon);
+        }
+        m_window->SetMinimumSize(256, 192);
         xrDebug::SetWindowHandler(this);
-        ExtractAndSetWindowIcon(m_sdlWnd, icon);
 
         TracySetProgramName(title);
     }
@@ -75,20 +74,29 @@ void CRenderDevice::Initialize()
         main_viewport->PlatformUserData = IM_NEW(ImGuiViewportData){m_sdlWnd};
         main_viewport->PlatformHandle = m_sdlWnd;
         main_viewport->PlatformHandleRaw = nullptr;
-        SDL_SysWMinfo info;
-        SDL_VERSION(&info.version);
-        if (SDL_GetWindowWMInfo(m_sdlWnd, &info))
-        {
-#if defined(SDL_VIDEO_DRIVER_WINDOWS)
-            main_viewport->PlatformHandleRaw = (void*)info.info.win.window;
-#elif defined(__APPLE__) && defined(SDL_VIDEO_DRIVER_COCOA)
-            main_viewport->PlatformHandleRaw = (void*)info.info.cocoa.window;
+        // SDL3: native handles are window properties (SDL_syswm.h is gone).
+        const SDL_PropertiesID props = SDL_GetWindowProperties(m_sdlWnd);
+#if defined(XR_PLATFORM_APPLE)
+        main_viewport->PlatformHandleRaw = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr);
+#else
+        (void)props;
 #endif
-        }
     }
 #endif
 
     seqFrame.Add(&m_editor, -5);
+}
+
+bool CRenderDevice::SetGammaRamp(const u16* red, const u16* green, const u16* blue, int size) const
+{
+    if (!m_platform || !m_window)
+        return false;
+    return m_platform->SetGammaRamp(*m_window, red, green, blue, size);
+}
+
+pcstr CRenderDevice::GetPlatformLastError() const
+{
+    return m_platform ? m_platform->GetLastError() : "no platform";
 }
 
 void CRenderDevice::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
@@ -100,7 +108,7 @@ void CRenderDevice::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
         alert->Print(font, "FPS       < 30:   %3.1f", stats.fFPS);
 }
 
-SDL_HitTestResult WindowHitTest(SDL_Window* /*window*/, const SDL_Point* pArea, void* /*data*/)
+SDL_HitTestResult SDLCALL WindowHitTest(SDL_Window* /*window*/, const SDL_Point* pArea, void* /*data*/)
 {
     if (!Device.IsWindowDraggable())
         return SDL_HITTEST_NORMAL;
