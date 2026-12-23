@@ -30,3 +30,11 @@ add_subdirectory(Externals)
 add_subdirectory(src)
 add_subdirectory(res)
 add_subdirectory(misc)
+
+# L0 CTest suite (M2.3 #25). enable_testing() must stay in this top-level scope so the build root
+# gets the CTestTestfile that `ctest --test-dir build/<preset>` (xr-dev test) reads.
+option(BUILD_TESTING "Build the L0 CTest suite (tests/)" ON)
+if (BUILD_TESTING)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
