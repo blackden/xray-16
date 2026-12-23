@@ -276,6 +276,13 @@ public:
     [[nodiscard]]
     void GetAbsoluteRect(Frect& r) const;
 
+    // Last cursor position seen by this window, in window-local coordinates
+    [[nodiscard]]
+    const Fvector2& GetLastCursorPos() const
+    {
+        return cursor_pos;
+    }
+
     void GetAbsolutePos(Fvector2& p) const
     {
         Frect abs;

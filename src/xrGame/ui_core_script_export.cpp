@@ -111,24 +111,25 @@ void xray::ui_script::CUITextureMasterScriptExport::script_register(lua_State* l
 {
     using namespace luabind;
 
-    module(luaState)[class_<TEX_INFO>("TEX_INFO")
-                         .def(
-                             "get_file_name", +[](TEX_INFO* self) -> pcstr { return self->file.c_str(); })
-                         .def(
-                             "get_rect", +[](TEX_INFO* self) -> Frect { return self->rect; }),
+    module(
+        luaState)[class_<TEX_INFO>("TEX_INFO")
+                      .def(
+                          "get_file_name", +[](TEX_INFO* self) -> pcstr { return self->file.c_str(); })
+                      .def(
+                          "get_rect", +[](TEX_INFO* self) -> Frect { return self->rect; }),
 
-                     def(
-                         "GetTextureName", +[](pcstr iconName) { return GetTextureFileName(iconName); }),
+                  def(
+                      "GetTextureName", +[](pcstr iconName) { return CUITextureMaster::GetTextureFileName(iconName); }),
 
-                     def(
-                         "GetTextureRect", +[](pcstr iconName) { return GetTextureRect(iconName); }),
+                  def(
+                      "GetTextureRect", +[](pcstr iconName) { return CUITextureMaster::GetTextureRect(iconName); }),
 
-                     def(
-                         "GetTextureInfo", +[](pcstr name) -> TEX_INFO { return FindItem(name); }),
+                  def(
+                      "GetTextureInfo", +[](pcstr name) -> TEX_INFO { return CUITextureMaster::FindItem(name); }),
 
-                     def(
-                         "GetTextureInfo",
-                         +[](pcstr name, pcstr defaultName) -> TEX_INFO { return FindItem(name, defaultName); })];
+                  def(
+                      "GetTextureInfo", +[](pcstr name, pcstr defaultName) -> TEX_INFO
+                      { return CUITextureMaster::FindItem(name, defaultName); })];
 }
 
 void xray::ui_script::CUIWindowScriptExport::script_register(lua_State* luaState)
@@ -245,10 +246,10 @@ void xray::ui_script::CUIWindowScriptExport::script_register(lua_State* luaState
 
              .def(
                  "GetMouseX", +[](CUIWindow* self) // X-Ray Extensions
-                              { return self->cursor_pos.x; })
+                              { return self->GetLastCursorPos().x; })
              .def(
                  "GetMouseY", +[](CUIWindow* self) // X-Ray Extensions
-                              { return self->cursor_pos.y; })
+                              { return self->GetLastCursorPos().y; })
 
              .def(
                  "WindowName", +[](CUIWindow* self) -> pcstr { return self->WindowName().c_str(); })
@@ -770,7 +771,19 @@ void xray::ui_script::CUIPropertiesBoxScriptExport::script_register(lua_State* l
                          .def(constructor<>())
                          .def("RemoveItem", &CUIPropertiesBox::RemoveItemByTAG)
                          .def("RemoveAll", &CUIPropertiesBox::RemoveAll)
-                         .def("Show", (void(CUIPropertiesBox::*)(int, int)) & CUIPropertiesBox::Show)
+                         // Scripts call Show(x, y); there is no such native overload, the old C-style
+                         // cast reinterpreted Show(const Frect&, const Fvector2&). Mirror native callers:
+                         // parent absolute rect + parent-local point.
+                         .def(
+                             "Show",
+                             +[](CUIPropertiesBox* self, int x, int y)
+                             {
+                                 Frect parentRect;
+                                 self->GetParent()->GetAbsoluteRect(parentRect);
+                                 Fvector2 point;
+                                 point.set(static_cast<float>(x), static_cast<float>(y));
+                                 self->Show(parentRect, point);
+                             })
                          .def("Hide", &CUIPropertiesBox::Hide)
                          .def("GetSelectedItem", &CUIPropertiesBox::GetClickedItem)
                          .def("AutoUpdateSize", &CUIPropertiesBox::AutoUpdateSize)
