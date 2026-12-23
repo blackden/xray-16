@@ -428,6 +428,13 @@ target_compile_features(xrRender_GL PUBLIC cxx_std_20)
 
 target_compile_options(xrRender_GL PRIVATE -Wall -Wextra -Werror)
 
+# Vendored glad loader (third-party C): silence its warnings only. Source-file options come
+# after target options on the command line, so `-w` here leaves -Wall -Wextra -Werror in force
+# for every C++ TU of xrRender_GL. Apple Clang flags gl.c with -Wcast-function-type-mismatch.
+set_source_files_properties("${XRAY_SOURCE_DIR}/sdk/include/glad/gl.c"
+    PROPERTIES COMPILE_OPTIONS "-w"
+)
+
 target_compile_definitions(xrRender_GL
     PRIVATE
     USE_OGL
