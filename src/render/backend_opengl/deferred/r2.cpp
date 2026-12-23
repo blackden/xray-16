@@ -459,7 +459,8 @@ void CRender::create()
 
     rmNormal(RCache);
     q_sync_point.Create();
-    HOM.OnDeviceCreate(); // DEBUG occlusion draw; never from the static CHOM constructor
+    HOM.OnDeviceCreate();    // DEBUG occlusion draw; never from the static CHOM constructor
+    r_rain.OnDeviceCreate(); // RainLight needs the host's SpatialSpace: not in the static ctor
 
     //	TODO: OGL: Implement FluidManager.
 
@@ -471,6 +472,7 @@ void CRender::destroy()
 {
     m_created = false; // first: no frame ticks once Models starts going away
     HOM.OnDeviceDestroy();
+    r_rain.OnDeviceDestroy(); // host still bound: ~light() may reach the renderer and the host
     q_sync_point.Destroy();
     HWOCC.occq_destroy();
     xr_delete(Models);

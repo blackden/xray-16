@@ -35,11 +35,23 @@ static int facetable[6][4] = {
 };
 } // namespace rain
 
+void render_rain::OnDeviceCreate()
+{
+    if (!RainLight)
+        RainLight = xr_new<light>();
+}
+
+void render_rain::OnDeviceDestroy()
+{
+    xr_delete(RainLight);
+}
+
 void render_rain::init()
 {
     rain_factor = REnv().CurrentDesc().rain_density;
 
-    o.active = ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF);
+    o.active = RainLight != nullptr;
+    o.active &= ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF);
     o.active &= rain_factor >= EPS_L;
     o.active &= !RDevice().vCameraPositionSaved.similar(RDevice().vCameraPosition, EPS_L) ||
                 !RDevice().vCameraDirectionSaved.similar(RDevice().vCameraDirection, EPS_L);
@@ -63,9 +75,9 @@ void render_rain::calculate()
     // static const float	source_offset		= 40.f;
 
     static const float source_offset = 10000.f;
-    RainLight.direction.set(0.0f, -1.0f, 0.0f);
-    RainLight.position.set(RDevice().vCameraPosition.x, RDevice().vCameraPosition.y + source_offset,
-                           RDevice().vCameraPosition.z);
+    RainLight->direction.set(0.0f, -1.0f, 0.0f);
+    RainLight->position.set(RDevice().vCameraPosition.x, RDevice().vCameraPosition.y + source_offset,
+                            RDevice().vCameraPosition.z);
 
     float fBoundingSphereRadius = 0;
 
@@ -124,14 +136,14 @@ void render_rain::calculate()
             }
         }
         // hull.compute_caster_model	(cull_planes,fuckingsun->direction);
-        hull.compute_caster_model(cull_planes, RainLight.direction);
+        hull.compute_caster_model(cull_planes, RainLight->direction);
 #ifdef _DEBUG
         for (u32 it = 0; it < cull_planes.size(); it++)
             RImplementation.Target->dbg_addplane(cull_planes[it], 0xffffffff);
 #endif
 
         // COP - 100 km away
-        cull_COP.mad(RDevice().vCameraPosition, RainLight.direction, -tweak_rain_COP_initial_offs);
+        cull_COP.mad(RDevice().vCameraPosition, RainLight->direction, -tweak_rain_COP_initial_offs);
         cull_COP.x += fBoundingSphereRadius * RDevice().vCameraDirection.x;
         cull_COP.z += fBoundingSphereRadius * RDevice().vCameraDirection.z;
 
@@ -144,8 +156,8 @@ void render_rain::calculate()
         // view: auto find 'up' and 'right' vectors
         Fmatrix mdir_View, mdir_Project;
         Fvector L_dir, L_up, L_right, L_pos;
-        L_pos.set(RainLight.position);
-        L_dir.set(RainLight.direction).normalize();
+        L_pos.set(RainLight->position);
+        L_dir.set(RainLight->direction).normalize();
         L_right.set(1, 0, 0);
         if (_abs(L_right.dotproduct(L_dir)) > .99f)
             L_right.set(0, 0, 1);
@@ -219,10 +231,10 @@ void render_rain::calculate()
         adjust.translate(diff);
         cull_xform.mulA_44(adjust);
 
-        RainLight.X.D[0].minX = 0;
-        RainLight.X.D[0].maxX = limit;
-        RainLight.X.D[0].minY = 0;
-        RainLight.X.D[0].maxY = limit;
+        RainLight->X.D[0].minX = 0;
+        RainLight->X.D[0].maxX = limit;
+        RainLight->X.D[0].minY = 0;
+        RainLight->X.D[0].maxY = limit;
 
         // full-xform
     }
@@ -243,7 +255,7 @@ void render_rain::calculate()
     }
 
     // Finalize & Cleanup
-    RainLight.X.D[0].combine = cull_xform;
+    RainLight->X.D[0].combine = cull_xform;
 }
 
 void render_rain::render()
@@ -259,10 +271,10 @@ void render_rain::render()
             {
                 PIX_EVENT_CTX(dsgraph.cmd_list, RAIN);
 
-                RImplementation.Target->phase_smap_direct(dsgraph.cmd_list, &RainLight, SE_SUN_RAIN_SMAP);
+                RImplementation.Target->phase_smap_direct(dsgraph.cmd_list, RainLight, SE_SUN_RAIN_SMAP);
                 dsgraph.cmd_list.set_xform_world(Fidentity);
                 dsgraph.cmd_list.set_xform_view(Fidentity);
-                dsgraph.cmd_list.set_xform_project(RainLight.X.D[0].combine);
+                dsgraph.cmd_list.set_xform_project(RainLight->X.D[0].combine);
                 dsgraph.render_graph(0);
             }
         }
@@ -282,7 +294,7 @@ void render_rain::flush()
     if (!ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF))
         return;
 
-    if (rain_factor < EPS_L)
+    if (rain_factor < EPS_L || !RainLight)
         return;
 
     auto& cmd_list_imm = RImplementation.get_imm_context().cmd_list;
@@ -299,7 +311,7 @@ void render_rain::flush()
 
     cmd_list_imm.set_pass_targets(RImplementation.Target->rt_Color, /*rt_Normal*/
                                   nullptr, nullptr, RImplementation.Target->rt_MSAADepth);
-    RImplementation.Target->draw_rain(cmd_list_imm, RainLight);
-    RainLight.frame_render = RDevice().dwFrame;
+    RImplementation.Target->draw_rain(cmd_list_imm, *RainLight);
+    RainLight->frame_render = RDevice().dwFrame;
 }
 } // namespace xray::render::RENDER_NAMESPACE

@@ -122,7 +122,13 @@ struct render_rain : public i_render_phase
     void render() override;
     void flush() override;
 
-    light RainLight;
+    // render_rain lives in the global RImplementation, but a light reaches the engine host in its
+    // constructor (SpatialSpace) and the renderer in its destructor: it exists only while the
+    // device does (CRender::create() / destroy()), never before main() or after the host unbinds.
+    void OnDeviceCreate();
+    void OnDeviceDestroy();
+
+    light* RainLight{nullptr};
     u32 context_id{R_dsgraph_structure::INVALID_CONTEXT_ID};
     float rain_factor{0.0f};
 };
