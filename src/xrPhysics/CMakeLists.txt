@@ -400,6 +400,7 @@ target_include_directories(xrPhysics
     PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${XRAY_SOURCE_DIR}/src"
+    "${XRAY_SOURCE_DIR}/src/render/include" # Include/xrRender/*; temporary until #37 (no render link)
     "${XRAY_SOURCE_DIR}/Externals/imgui"
     "${XRAY_SOURCE_DIR}/Externals/ode/include"
 )

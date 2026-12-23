@@ -2280,6 +2280,7 @@ target_include_directories(xrGame
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${XRAY_SOURCE_DIR}/src"
     "${XRAY_SOURCE_DIR}/src/xrServerEntities"
+    "${XRAY_SOURCE_DIR}/src/render/include" # Include/xrRender/* (L2 render public, until M4.1)
     "${XRAY_SOURCE_DIR}/Externals/ode/include"
     "${XRAY_SOURCE_DIR}/sdk/include"
 )

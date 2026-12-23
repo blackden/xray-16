@@ -10,11 +10,12 @@
 
 #include <memory>
 
-// TODO: this should be in render configuration
-#define R__NUM_SUN_CASCADES (3u) // csm/s.ligts
-#define R__NUM_AUX_CONTEXTS (1u) // rain/s.lights
-#define R__NUM_PARALLEL_CONTEXTS (R__NUM_SUN_CASCADES + R__NUM_AUX_CONTEXTS)
-#define R__NUM_CONTEXTS (R__NUM_PARALLEL_CONTEXTS + 1 /* imm */)
+// R__NUM_* render context budget moved to render/RenderTypes.hpp (M3.3 #35).
+
+namespace xray::render
+{
+class IRenderFrontend;
+} // namespace xray::render
 
 // L3 owner of the L2 `audio` service (M3.2 #34). Keeps `Engine.Sound.IsSoundEnabled()` for L4.
 class CEngineSound
@@ -39,6 +40,9 @@ class CEngine final : public pureFrame, public IEventReceiver
 {
     EVENT eQuit;
     xray::engine::EngineContext m_context; // non-owning service table (M3.1 #33)
+    // L2 render orchestration (M3.3 #35): created in Initialize(), published as
+    // m_context.render_frontend, ticked first thing in OnFrame(), released in Destroy().
+    std::unique_ptr<xray::render::IRenderFrontend> m_renderFrontend;
 
 public:
     // DLL api stuff

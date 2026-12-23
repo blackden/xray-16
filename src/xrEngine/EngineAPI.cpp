@@ -9,6 +9,8 @@
 #include "EngineContext.hpp"
 #include "XR_IOConsole.h"
 
+#include "render/IRenderFrontend.hpp"
+
 #include "xrCore/xr_token.h"
 
 #include "xrScriptEngine/ScriptExporter.hpp"
@@ -78,7 +80,12 @@ void CEngineAPI::SelectRenderer()
     // Ask current renderer to setup GEnv
     selectedRenderer->SetupEnv(selected_mode);
     if (m_context)
+    {
         m_context->SyncRenderFromLegacy(); // render fields only: GEnv.Sound is being written by a worker
+        // CEngine::OnFrame() ticks this backend through the frontend every frame (M3.3 #35).
+        if (const auto frontend = m_context->render_frontend)
+            frontend->BindBackend(selectedRenderer->GetRenderBackend());
+    }
 
     Log("Selected renderer:", selected_mode);
 }
@@ -108,6 +115,9 @@ void CEngineAPI::Destroy()
     selectedRenderer = nullptr;
     if (m_context)
     {
+        // The frontend itself is engine-owned and stays; only the module's backend goes.
+        if (const auto frontend = m_context->render_frontend)
+            frontend->BindBackend(nullptr);
         // Renderer ClearEnv() is not called here, so do not re-sync: drop render pointers only.
         m_context->ClearRender();
         m_context = nullptr;
