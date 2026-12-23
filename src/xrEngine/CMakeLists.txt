@@ -412,12 +412,14 @@ target_link_libraries(xrEngine
     # L1 platform + SDL3 (legacy SDL callers in L2–L4 reach SDL3 through xrEngine until M3).
     xrPlatform
     SDL3::SDL3
+    # L2 audio: PUBLIC so targets that include xrEngine headers (Engine.h → audio/IAudio.hpp,
+    # xrSound/Sound.h) get `src/audio/include` until they link the service themselves.
+    xrSound
 
     PRIVATE
     xrAPI
     xrMaterialSystem
     xrCore
-    xrSound
     xrScriptEngine
     xrNetServer
     xrImGui

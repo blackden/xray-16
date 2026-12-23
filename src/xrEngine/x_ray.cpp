@@ -127,7 +127,6 @@ CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, G
     CEngine& engine = Engine;
     CRenderDevice& device = Device;
     xray::engine::EngineContext& context = engine.GetContext();
-    context.sound_manager = &engine.Sound;
     context.events = &engine.Event;
     {
         ZoneScopedN("Platform init");
@@ -160,7 +159,17 @@ CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, G
             pInput = xr_new<CInput>(captureInput);
         });
 
-    const auto& createSoundDevicesList = TaskManager::AddTask([] { Engine.Sound.CreateDevicesList(); });
+    // L2 audio: `null` for -nosound / -headless / -platform null (or a null platform), else OpenAL.
+    {
+        using xray::audio::AudioBackend;
+        const AudioBackend audioBackend = backend == xray::platform::Backend::Null
+                                              ? AudioBackend::Null
+                                              : xray::audio::SelectAudioBackend(commandLine);
+        engine.Sound.Select(audioBackend);
+        context.audio = engine.Sound.GetAudio();
+    }
+    // Waited for below, before this constructor returns: the captured pointer stays valid.
+    const auto& createSoundDevicesList = TaskManager::AddTask([sound = &engine.Sound] { sound->CreateDevicesList(); });
 
     pcstr fsltx = "-fsltx ";
     string_path fsgame = "";
@@ -196,8 +205,9 @@ CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, G
     execUserScript();
 
     TaskScheduler->Wait(createSoundDevicesList);
-    // GEnv.Sound is written by CSoundManager::CreateDevicesList on a worker; read it only now.
-    context.SyncSoundFromLegacy();
+    // The sound manager is registered by the worker task; publish it from the main thread only now.
+    context.sound = context.audio->GetSoundManager();
+    context.PublishSoundToLegacy();
     engine.Sound.Create();
 
     // ...command line for auto start
@@ -259,7 +269,7 @@ CApplication::~CApplication()
 
     device.CleanupVideoModes();
     device.DestroyImGui();
-    context.ClearSound(); // sound core dies in CSoundManager::Destroy; facade is torn down
+    context.ClearSound(); // clears GEnv.Sound too; IAudio::Shutdown() then closes the device
     engine.Sound.Destroy();
 
     context.main_window = nullptr;

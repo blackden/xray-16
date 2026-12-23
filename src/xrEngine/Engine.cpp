@@ -36,9 +36,9 @@ void EngineContext::SyncRenderFromLegacy() noexcept
     ui_render = GEnv.UIRender;
 }
 
-void EngineContext::SyncSoundFromLegacy() noexcept
+void EngineContext::PublishSoundToLegacy() noexcept
 {
-    sound = GEnv.Sound;
+    GEnv.Sound = sound;
 }
 
 void EngineContext::SyncGameFromLegacy() noexcept
@@ -65,7 +65,8 @@ void EngineContext::ClearGame() noexcept
 void EngineContext::ClearSound() noexcept
 {
     sound = nullptr;
-    sound_manager = nullptr;
+    audio = nullptr;
+    PublishSoundToLegacy();
 }
 
 void EngineContext::ClearServices() noexcept
@@ -79,6 +80,51 @@ void EngineContext::ClearServices() noexcept
     console = nullptr;
 }
 } // namespace xray::engine
+
+void CEngineSound::Select(xray::audio::AudioBackend backend)
+{
+    R_ASSERT2(!m_audio, "CEngineSound::Select: audio backend is already selected");
+    m_audio = xray::audio::CreateAudio(backend);
+    Msg("* AUDIO: backend %s", xray::audio::BackendName(backend));
+}
+
+void CEngineSound::CreateDevicesList()
+{
+    ZoneScoped;
+    if (m_audio)
+        m_audio->EnumerateDevices();
+}
+
+void CEngineSound::Create()
+{
+    ZoneScoped;
+    if (!m_audio)
+        return;
+    m_audio->Initialize();
+    // #169: say it once, loudly, when the player will not hear what the level was mixed for.
+    const std::string banner = xray::audio::DescribeDegradation(m_audio->GetBackend(), m_audio->GetCapabilities());
+    if (!banner.empty())
+        Msg("%s", banner.c_str());
+}
+
+void CEngineSound::Destroy()
+{
+    ZoneScoped;
+    if (m_audio)
+        m_audio->Shutdown();
+    m_audio.reset();
+}
+
+bool CEngineSound::IsSoundEnabled() const
+{
+    return m_audio && m_audio->IsSoundEnabled();
+}
+
+const xr_vector<xr_token>& CEngineSound::GetDevicesList() const
+{
+    static const xr_vector<xr_token> none{{nullptr, -1}};
+    return m_audio ? m_audio->GetDevicesList() : none;
+}
 
 CEngine::CEngine() {}
 CEngine::~CEngine() {}
