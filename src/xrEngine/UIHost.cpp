@@ -65,6 +65,12 @@ public:
         return *native == *static_cast<const EngineUIShader&>(other).native;
     }
     bool GetBaseTextureResolution(Fvector2& res) const override { return native->GetBaseTextureResolution(res); }
+    ui::UIImGuiTexture GetImGuiTextureId() const override
+    {
+        static_assert(sizeof(ImTextureID) == sizeof(u64), "ui::UIImGuiTexture::texture must hold ImTextureID");
+        const xrImTextureData data = native->GetImGuiTextureId();
+        return {static_cast<u64>(data.texture), data.size};
+    }
 };
 
 class EngineUIRenderBackend final : public ui::IUIRenderBackend

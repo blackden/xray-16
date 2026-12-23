@@ -1,6 +1,5 @@
 #include "StdAfx.h"
 
-
 #ifndef MASTER_GOLD
 #include "xrEngine/editor_helper.h"
 
@@ -9,9 +8,9 @@
 
 #include "alife_smart_terrain_registry.h"
 
-extern CSE_Abstract* CALifeSimulator__spawn_item2(CALifeSimulator* self,
-    pcstr section, const Fvector& position, u32 level_vertex_id,
-    GameGraph::_GRAPH_ID game_vertex_id, ALife::_OBJECT_ID id_parent);
+extern CSE_Abstract* CALifeSimulator__spawn_item2(CALifeSimulator* self, pcstr section, const Fvector& position,
+                                                  u32 level_vertex_id, GameGraph::_GRAPH_ID game_vertex_id,
+                                                  ALife::_OBJECT_ID id_parent);
 
 void CObjectFactory::init_spawn_data()
 {
@@ -30,7 +29,7 @@ void CObjectFactory::init_spawn_data()
         if (!item(clsid, true))
             continue;
 
-        const auto kind    = pSettings->read_if_exists<pcstr>(name, "kind", nullptr);
+        const auto kind = pSettings->read_if_exists<pcstr>(name, "kind", nullptr);
         const auto wpclass = pSettings->read_if_exists<pcstr>(name, "weapon_class", nullptr);
 
         SpawnCategory category = try_detect_spawn_category(kind, wpclass, clsid);
@@ -57,14 +56,14 @@ void CObjectFactory::init_spawn_data()
             category = SpawnCategory::Unknown;
 
             xr_string temp;
-            cpcstr npc        = pSettings->read_if_exists<pcstr>(name, "npc", nullptr);
+            cpcstr npc = pSettings->read_if_exists<pcstr>(name, "npc", nullptr);
             cpcstr npc_random = pSettings->read_if_exists<pcstr>(name, "npc_random", "");
             _GetItem(npc ? npc : npc_random, 0, temp);
 
             if (!temp.empty() && pSettings->line_exist(temp.c_str(), "class"))
             {
-                const auto npc_clsid    = pSettings->r_clsid(temp.c_str(), "class");
-                const auto npc_kind     = pSettings->read_if_exists<pcstr>(temp.c_str(), "kind", nullptr);
+                const auto npc_clsid = pSettings->r_clsid(temp.c_str(), "class");
+                const auto npc_kind = pSettings->read_if_exists<pcstr>(temp.c_str(), "kind", nullptr);
                 const auto npc_category = try_detect_spawn_category(npc_kind, nullptr, npc_clsid);
 
                 if (npc_category == SpawnCategory::CreaturesStalkers)
@@ -122,42 +121,25 @@ static void print_ini_values(const CInifile::Sect* section, std::initializer_lis
 
 static void print_npc(const CInifile::Sect* section)
 {
-    print_ini_values(section,
-    {
-        "$spawn",
-        "character_profile",
-        "spec_rank",
-        "community",
-        "story_id",
-        "custom_data",
-    });
+    print_ini_values(section, {
+                                  "$spawn",
+                                  "character_profile",
+                                  "spec_rank",
+                                  "community",
+                                  "story_id",
+                                  "custom_data",
+                              });
 }
 
 static void print_sim_squad_scripted(const CInifile::Sect* section)
 {
     print_ini_values(section,
-    {
-        "faction",
-        "behaviour",
-        "common",
-        "relationship",
-        "sympathy",
-        "invulnerability",
-        "spawn_point",
-        "target_smart",
-        "target_random_smart",
-        "on_death",
-        "item_on_all",
-        "rush",
-        "idle_time",
-        "show_spot",
-        "always_walk",
-        "always_arrived",
-        "npc_in_squad",
-        "npc",
-        "npc_random",
-        "story_id",
-    });
+                     {
+                         "faction",         "behaviour",    "common",       "relationship",        "sympathy",
+                         "invulnerability", "spawn_point",  "target_smart", "target_random_smart", "on_death",
+                         "item_on_all",     "rush",         "idle_time",    "show_spot",           "always_walk",
+                         "always_arrived",  "npc_in_squad", "npc",          "npc_random",          "story_id",
+                     });
 }
 
 void CObjectFactory::on_tool_frame()
@@ -182,9 +164,9 @@ void CObjectFactory::on_tool_frame()
 
     pcstr spawn_section{};
 
-    static auto  spawn_category{ SpawnCategory::Artefacts };
-    static int   spawn_amount{ 1 };
-    static Spawn where_to_spawn{ Spawn::NearActor };
+    static auto spawn_category{SpawnCategory::Artefacts};
+    static int spawn_amount{1};
+    static Spawn where_to_spawn{Spawn::NearActor};
 
     static const GameGraph::SLevel* selected_level{};
     static const CSE_ALifeSmartZone* selected_smart{};
@@ -194,7 +176,8 @@ void CObjectFactory::on_tool_frame()
     ImGuiChildFlags child_flags = ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_NavFlattened;
 
     // 1. Display available items categories
-    if (ImGui::BeginChild("Spawn categories", { 0, window_size.y }, child_flags | ImGuiChildFlags_AutoResizeX, window_flags))
+    if (ImGui::BeginChild("Spawn categories", {0, window_size.y}, child_flags | ImGuiChildFlags_AutoResizeX,
+                          window_flags))
     {
         if (ImGui::BeginMenuBar())
         {
@@ -237,8 +220,7 @@ void CObjectFactory::on_tool_frame()
         {
             ImGui::Text("Available: %zu", sections.size());
 
-            constexpr pcstr styles[] =
-            {
+            constexpr pcstr styles[] = {
                 "Game",
                 "LTX",
             };
@@ -264,7 +246,8 @@ void CObjectFactory::on_tool_frame()
                     name = StringToUTF8(translated.c_str(), locale);
                     break;
                 }
-                if (cpcstr character_profile = pSettings->read_if_exists<pcstr>(section->Name.c_str(), "character_profile", nullptr))
+                if (cpcstr character_profile =
+                        pSettings->read_if_exists<pcstr>(section->Name.c_str(), "character_profile", nullptr))
                 {
                     if (CSpecificCharacter::GetById(character_profile, true))
                     {
@@ -292,7 +275,7 @@ void CObjectFactory::on_tool_frame()
                 spawn_section = section->Name.c_str();
             ImGui::PopID();
 
-            ImGui::SetNextWindowSizeConstraints({}, { 600.f, 738.f });
+            ImGui::SetNextWindowSizeConstraints({}, {600.f, 738.f});
             if (ImGui::BeginPopupContextItem())
             {
                 ImGui::Text("[%s]", section->Name.c_str());
@@ -300,7 +283,7 @@ void CObjectFactory::on_tool_frame()
                 ImGui::EndPopup();
             }
 
-            ImGui::SetNextWindowSizeConstraints({}, { 600.f, 738.f });
+            ImGui::SetNextWindowSizeConstraints({}, {600.f, 738.f});
             if (ImGui::BeginItemTooltip())
             {
                 ImGui::Text("[%s]", section->Name.c_str());
@@ -390,8 +373,9 @@ void CObjectFactory::on_tool_frame()
                 const float x = pSettings->r_float(section->Name, "inv_grid_x") * INV_GRID_WIDTH;
                 const float y = pSettings->r_float(section->Name, "inv_grid_y") * INV_GRID_HEIGHT;
 
-                const bool spawn = ImGui::ImageButton(section->Name.c_str(), tex.texture, { w , h },
-                    { x / tex.size.x, y / tex.size.y }, { (x + w) / tex.size.x, (y + h) / tex.size.y });
+                const bool spawn =
+                    ImGui::ImageButton(section->Name.c_str(), static_cast<ImTextureID>(tex.texture), {w, h},
+                                       {x / tex.size.x, y / tex.size.y}, {(x + w) / tex.size.x, (y + h) / tex.size.y});
                 if (spawn)
                     spawn_section = section->Name.c_str();
             }
@@ -430,15 +414,17 @@ void CObjectFactory::on_tool_frame()
             if (!selected_smart)
             {
                 const auto& smarts = alife->smart_terrains().objects();
-                const auto it = std::min_element(smarts.begin(), smarts.end(), [](const auto& left, const auto& right)
-                {
-                    if (!left.second->m_bOnline)
-                        return false;
+                const auto it = std::min_element(
+                    smarts.begin(), smarts.end(),
+                    [](const auto& left, const auto& right)
+                    {
+                        if (!left.second->m_bOnline)
+                            return false;
 
-                    const float d1 = left.second->Position().distance_to_sqr(Device.vCameraPosition);
-                    const float d2 = right.second->Position().distance_to_sqr(Device.vCameraPosition);
-                    return d1 < d2;
-                });
+                        const float d1 = left.second->Position().distance_to_sqr(Device.vCameraPosition);
+                        const float d2 = right.second->Position().distance_to_sqr(Device.vCameraPosition);
+                        return d1 < d2;
+                    });
                 if (it != smarts.end() && it->second->m_bOnline)
                     selected_smart = it->second;
             }
@@ -488,9 +474,9 @@ void CObjectFactory::on_tool_frame()
             entity = Level().CurrentControlEntity();
 
         Fvector pos;
-        u32  level_vertex_id = u32(-1);
-        auto game_vertex_id  = GameGraph::_GRAPH_ID(-1);
-        auto parent_id       = ALife::_OBJECT_ID(-1);
+        u32 level_vertex_id = u32(-1);
+        auto game_vertex_id = GameGraph::_GRAPH_ID(-1);
+        auto parent_id = ALife::_OBJECT_ID(-1);
 
         switch (where_to_spawn)
         {
@@ -530,7 +516,6 @@ void CObjectFactory::on_tool_frame()
         {
             if (spawn_category == SpawnCategory::SquadsStalkers || spawn_category == SpawnCategory::SquadsMutants)
             {
-
             }
             else if (!alife || spawn_category == SpawnCategory::CreaturesPhantoms)
             {
@@ -538,10 +523,9 @@ void CObjectFactory::on_tool_frame()
 
                 if (auto* anomaly = abstract ? abstract->cast_anomalous_zone() : nullptr)
                 {
-                    CShapeData::shape_def shape
-                    {
+                    CShapeData::shape_def shape{
                         .type = CShapeData::cfSphere,
-                        .data = { Fsphere{ .P = {}, .R = 3.0f } },
+                        .data = {Fsphere{.P = {}, .R = 3.0f}},
                     };
                     anomaly->assign_shapes(&shape, 1);
                 }
@@ -553,15 +537,14 @@ void CObjectFactory::on_tool_frame()
             }
             else if (level_vertex_id != u32(-1) && game_vertex_id != GameGraph::_GRAPH_ID(-1))
             {
-                auto* abstract = CALifeSimulator__spawn_item2(alife, spawn_section, pos,
-                                                             level_vertex_id, game_vertex_id, parent_id);
+                auto* abstract =
+                    CALifeSimulator__spawn_item2(alife, spawn_section, pos, level_vertex_id, game_vertex_id, parent_id);
 
                 if (auto* anomaly = abstract ? abstract->cast_anomalous_zone() : nullptr)
                 {
-                    CShapeData::shape_def shape
-                    {
+                    CShapeData::shape_def shape{
                         .type = CShapeData::cfSphere,
-                        .data = { Fsphere{ .P = {}, .R = 3.0f } },
+                        .data = {Fsphere{.P = {}, .R = 3.0f}},
                     };
                     anomaly->assign_shapes(&shape, 1);
                 }

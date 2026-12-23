@@ -15,6 +15,14 @@ struct Fmatrix;
 
 namespace xray::ui
 {
+// ImGui view of a shader's base texture, without `<imgui.h>` in L2: `texture` carries the bits
+// of `ImTextureID` (an `ImU64` in Externals/imgui), the caller casts it back at the ImGui call.
+struct UIImGuiTexture
+{
+    u64 texture{};
+    Fvector2 size{};
+};
+
 // One UI shader + texture pair of the backend.
 class IUIShaderResource
 {
@@ -27,6 +35,8 @@ public:
     virtual void destroy() = 0;
     [[nodiscard]] virtual bool Equals(const IUIShaderResource& other) const = 0;
     virtual bool GetBaseTextureResolution(Fvector2& res) const = 0;
+    // Empty for backends without ImGui (tests, headless mocks).
+    [[nodiscard]] virtual UIImGuiTexture GetImGuiTextureId() const { return {}; }
 };
 
 class IUIRenderBackend
