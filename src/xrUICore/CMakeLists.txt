@@ -126,6 +126,7 @@ target_include_directories(xrUICore
     PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${XRAY_SOURCE_DIR}/src"
+    "${XRAY_SOURCE_DIR}/src/render/include" # Include/xrRender/*; temporary until #37 (no render link)
 )
 
 target_link_libraries(xrUICore

@@ -6,7 +6,7 @@
 // Every pointer is non-owning. Owners stay where they are today: CApplication (platform),
 // CRenderDevice (main window), the renderer module (render services), CEngine::Sound (the L2
 // `audio` service and its sound manager), the game module (script engine, UI core), CEngine
-// (events).
+// (events, render frontend).
 //
 // Transition rule: the legacy `EngineGlobalEnvironment` (xrAPI.h) is still written by its
 // legacy owners. Each Sync*FromLegacy() helper reads only the fields its writer has finished
@@ -44,6 +44,11 @@ namespace xray::audio
 class IAudio;
 } // namespace xray::audio
 
+namespace xray::render
+{
+class IRenderFrontend; // L2 `render` orchestration interface (M3.3 #35)
+} // namespace xray::render
+
 namespace xray::physics
 {
 class IPhysics; // L2 `physics` service interface, lands in M3.5
@@ -77,6 +82,10 @@ struct EngineContext
     devtools::IDevTools* devtools{};
 
     // L3 core services
+    // Engine-owned render frontend (CEngine::m_renderFrontend). The selected renderer's backend
+    // is bound into it by CEngineAPI::SelectRenderer() and unbound by CEngineAPI::Destroy();
+    // CEngine::OnFrame() ticks it. Survives ClearRender(); dropped by ClearServices().
+    render::IRenderFrontend* render_frontend{};
     CEventAPI* events{};
     CConsole* console{};
 

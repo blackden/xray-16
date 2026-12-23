@@ -3,7 +3,8 @@
 #include "xrEngine/Engine.h"
 #include "cdb/Frustum.h"
 #include "cdb/ISpatial.h"
-#include "vis_common.h"
+#include "render/vis_common.h"
+#include "render/RenderTypes.hpp" // IRender_Light, IRender_Glow, IRender_ObjectSpecific, DeviceState
 #include "Include/xrRender/FactoryPtr.h"
 #include "xrCore/xr_resource.h"
 
@@ -30,102 +31,10 @@ extern const float fLightSmoothFactor;
 #else
 const float fLightSmoothFactor = 4.f;
 #endif
-//////////////////////////////////////////////////////////////////////////
-// definition (Dynamic Light)
-class IRender_Light : public xr_resource
-{
-public:
-    enum LT
-    {
-        DIRECT = 0,
-        POINT = 1,
-        SPOT = 2,
-        OMNIPART = 3,
-        REFLECTED = 4,
-    };
-
-public:
-    virtual void set_type(LT type) = 0;
-    virtual void set_active(bool) = 0;
-    virtual bool get_active() = 0;
-    virtual void set_shadow(bool) = 0;
-    virtual void set_volumetric(bool) = 0;
-    virtual void set_volumetric_quality(float) = 0;
-    virtual void set_volumetric_intensity(float) = 0;
-    virtual void set_volumetric_distance(float) = 0;
-    virtual void set_indirect(bool) {};
-    virtual void set_position(const Fvector& P) = 0;
-    virtual void set_rotation(const Fvector& D, const Fvector& R) = 0;
-    virtual void set_cone(float angle) = 0;
-    virtual void set_range(float R) = 0;
-    virtual void set_virtual_size(float R) = 0;
-    virtual void set_texture(pcstr name) = 0;
-    virtual void set_color(const Fcolor& C) = 0;
-    virtual void set_color(float r, float g, float b) = 0;
-    virtual void set_hud_mode(bool b) = 0;
-    virtual bool get_hud_mode() = 0;
-    virtual ~IRender_Light();
-};
-struct resptrcode_light : public resptr_base<IRender_Light>
-{
-    void destroy() { _set(NULL); }
-};
-typedef resptr_core<IRender_Light, resptrcode_light> ref_light;
-
-//////////////////////////////////////////////////////////////////////////
-// definition (Dynamic Glow)
-class IRender_Glow : public xr_resource
-{
-public:
-    virtual void set_active(bool) = 0;
-    virtual bool get_active() = 0;
-    virtual void set_position(const Fvector& P) = 0;
-    virtual void set_direction(const Fvector& P) = 0;
-    virtual void set_radius(float R) = 0;
-    virtual void set_texture(pcstr name) = 0;
-    virtual void set_color(const Fcolor& C) = 0;
-    virtual void set_color(float r, float g, float b) = 0;
-    virtual ~IRender_Glow();
-};
-struct resptrcode_glow : public resptr_base<IRender_Glow>
-{
-    void destroy() { _set(NULL); }
-};
-typedef resptr_core<IRender_Glow, resptrcode_glow> ref_glow;
-
-//////////////////////////////////////////////////////////////////////////
-// definition (Per-object render-specific data)
-class IRender_ObjectSpecific
-{
-public:
-    enum mode
-    {
-        TRACE_LIGHTS = (1 << 0),
-        TRACE_SUN = (1 << 1),
-        TRACE_HEMI = (1 << 2),
-        TRACE_ALL = (TRACE_LIGHTS | TRACE_SUN | TRACE_HEMI),
-    };
-
-public:
-    virtual void force_mode(u32 mode) = 0;
-    virtual float get_luminocity() = 0;
-    virtual float get_luminocity_hemi() = 0;
-    virtual float* get_luminocity_hemi_cube() = 0;
-
-    virtual ~IRender_ObjectSpecific() {};
-};
-
 struct xrImTextureData
 {
     ImTextureID texture{};
     Fvector2 size{};
-};
-
-enum class DeviceState
-{
-    Normal = 0,
-    Lost,
-    NeedReset
 };
 
 class IRender

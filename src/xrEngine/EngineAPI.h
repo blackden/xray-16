@@ -9,6 +9,7 @@
 
 #include "xrCore/clsid.h"
 #include "xrEngine/Engine.h"
+#include "render/RendererModule.hpp" // RendererModule (L2 render contract, M3.3 #35)
 
 class IGame_Persistent;
 
@@ -57,16 +58,6 @@ public:
     virtual void finalize() = 0;
     virtual IGame_Persistent* create_persistent() = 0;
     virtual void destroy_persistent(IGame_Persistent*& persistent) = 0;
-};
-
-class XR_NOVTABLE RendererModule
-{
-public:
-    virtual ~RendererModule() = default;
-    virtual const xr_vector<std::pair<pcstr, int>>& ObtainSupportedModes() = 0;
-    virtual bool CheckGameRequirements() = 0;
-    virtual void SetupEnv(pcstr mode) = 0;
-    virtual void ClearEnv() = 0;
 };
 
 class CEngineAPI

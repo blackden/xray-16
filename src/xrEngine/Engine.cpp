@@ -8,6 +8,8 @@
 #include "XR_IOConsole.h"
 #include "xr_ioc_cmd.h"
 
+#include "render/IRenderFrontend.hpp"
+
 struct SoundProcessor final : public pureFrame
 {
     void OnFrame() override
@@ -74,6 +76,7 @@ void EngineContext::ClearServices() noexcept
     ClearRender();
     ClearGame();
     ClearSound();
+    render_frontend = nullptr;
     physics = nullptr;
     devtools = nullptr;
     events = nullptr;
@@ -159,6 +162,13 @@ void CEngine::Initialize(GameModule* game, const std::array<RendererModule*, 1>&
 
     eQuit = Event.Handler_Attach("KERNEL:quit", this);
 
+    // Published before External.Initialize(): SelectRenderer() binds the renderer's backend.
+    m_renderFrontend = xray::render::CreateRenderFrontend();
+    m_context.render_frontend = m_renderFrontend.get();
+
+    // Highest regular seqFrame slot: CEngine::OnFrame() ticks the render frontend before the
+    // rest of the frame sequence, where the renderer's own pureFrame (REG_PRIORITY_HIGH +
+    // 0x12345678) used to run — nothing registers between the two priorities.
     Device.seqFrame.Add(this, REG_PRIORITY_HIGH + 1000);
 
     Device.seqFrame.Add(&g_sound_processor, REG_PRIORITY_NORMAL - 1000); // Place it after Level update
@@ -177,7 +187,7 @@ void CEngine::Destroy()
     ZoneScoped;
 
     Sheduler.Destroy();
-    External.Destroy(); // drops render pointers from m_context
+    External.Destroy(); // unbinds the backend from the frontend, drops render pointers
     Event._destroy();
 
     Event.Handler_Detach(eQuit, this);
@@ -189,6 +199,9 @@ void CEngine::Destroy()
     // L2/L3 pointers go last; CApplication drops the L1 ones after this. No re-sync from the
     // legacy table here: renderer ClearEnv() is not called, so it still holds render pointers.
     m_context.ClearServices();
+    if (m_renderFrontend)
+        m_renderFrontend->BindBackend(nullptr); // already unbound by External.Destroy()
+    m_renderFrontend.reset();
 }
 
 void CEngine::OnEvent(EVENT E, u64 P1, u64 P2)
@@ -205,5 +218,9 @@ void CEngine::OnEvent(EVENT E, u64 P1, u64 P2)
 
 void CEngine::OnFrame()
 {
+    // Renderer per-frame CPU work first (deferred model deletes: CRender::OnFrame() ->
+    // Models->DeleteQueue()), in the order the old renderer pureFrame had.
+    if (m_renderFrontend)
+        m_renderFrontend->TickFrame();
     Event.OnFrame();
 }

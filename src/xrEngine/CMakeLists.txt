@@ -370,8 +370,6 @@ target_sources_grouped(
     NAME "Render\\Visibility"
     FILES
     ShadersExternalData.h
-    vis_common.h
-    vis_object_data.h
 )
 
 target_sources_grouped(
@@ -398,6 +396,11 @@ target_sources(xrEngine
 )
 
 target_include_directories(xrEngine
+    PUBLIC
+    # L2 render contracts + legacy Include/xrRender (M3.3 #35). PUBLIC: Engine.h/Render.h
+    # include them, so every target that reads xrEngine headers needs it. TODO(#39): drop.
+    "${XRAY_SOURCE_DIR}/src/render/include"
+
     PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${XRAY_SOURCE_DIR}/src"
@@ -418,6 +421,7 @@ target_link_libraries(xrEngine
 
     PRIVATE
     xrAPI
+    xrRenderFrontend # CEngine owns the IRenderFrontend and ticks it per frame (M3.3 #35)
     xrMaterialSystem
     xrCore
     xrScriptEngine

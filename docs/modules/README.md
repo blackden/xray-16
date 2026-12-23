@@ -18,7 +18,7 @@ See [`_template.md`](./_template.md) for the required structure and [`WORKFLOW.m
 
 ### Layer 2 — Independent Services (L0 only; zero peer includes)
 - [`audio`](./audio.md) (`src/audio/`) — `IAudio`, OpenAL Soft (`EFX + HRTF`), `Null` backend *(isolated M3.2)*
-- `render` (`src/render/`) — `RenderFrontend` + `IRenderBackend` (`opengl`, `null`, future `sdl_gpu`) *(planned M3.3–M3.4)*
+- [`render`](./render.md) (`src/render/`) — `RenderFrontend` + `IRenderBackend` (`opengl`, `null`, future `sdl_gpu`), `xrParticles` *(split M3.3; `sdl_gpu` planned M3.4)*
 - `physics` (`src/physics/`) — `IPhysics` over `Externals/ode` *(planned M3.5)*
 - `scripting` (`src/scripting/`) — `IScriptEngine` over `LuaJIT`/`luabind` *(planned M3.5)*
 - `ui_core` (`src/ui_core/`) — interface-injected UI widgets & HiDPI scaling *(planned M3.5)*
