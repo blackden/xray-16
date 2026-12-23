@@ -48,6 +48,8 @@ void dxLensFlareRender::Render(const LensFlareQuad* quads, u32 count)
     RCache.set_Geometry(hGeom);
     for (u32 i = 0; i < count; i++)
     {
+        if (!quads[i].flare)
+            continue;
         ref_shader& shader = static_cast<dxFlareRender*>(quads[i].flare)->hShader;
         if (shader)
         {

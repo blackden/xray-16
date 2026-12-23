@@ -38,7 +38,12 @@ static int facetable[6][4] = {
 void render_rain::OnDeviceCreate()
 {
     if (!RainLight)
+    {
         RainLight = xr_new<light>();
+        // light::light() leaves the X union uninitialized; the former static RainLight was
+        // zero-initialized, and draw_rain() reads X.D[0] even when calculate() was skipped.
+        ZeroMemory(&RainLight->X, sizeof(RainLight->X));
+    }
 }
 
 void render_rain::OnDeviceDestroy()

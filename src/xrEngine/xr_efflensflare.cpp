@@ -660,8 +660,10 @@ void CLensFlare::Render(bool bSun, bool bFlares, bool bGradient)
     {
         if (quads.size() >= MAX_FLARE_QUADS)
             return;
-        quads.inc();
-        LensFlareQuad& q = quads.last();
+        // svector::last() is the slot *past* the end (array[count]), not back();
+        // grow first, then take back() so quads[size-1] is the slot we fill.
+        quads.resize(quads.size() + 1);
+        LensFlareQuad& q = quads.back();
         q.corners[0].set(c.x + sx.x - sy.x, c.y + sx.y - sy.y, c.z + sx.z - sy.z);
         q.corners[1].set(c.x + sx.x + sy.x, c.y + sx.y + sy.y, c.z + sx.z + sy.z);
         q.corners[2].set(c.x - sx.x - sy.x, c.y - sx.y - sy.y, c.z - sx.z - sy.z);
