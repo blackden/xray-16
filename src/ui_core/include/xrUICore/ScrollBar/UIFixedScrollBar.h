@@ -22,7 +22,7 @@ public:
     CUIFixedScrollBar();
 
     using CUIScrollBar::InitScrollBar;
-    virtual bool InitScrollBar(Fvector2 pos, bool horizontal, cpcstr profile = "pda");
+    bool InitScrollBar(Fvector2 pos, bool horizontal, cpcstr profile = "pda");
 
     void SetWidth(float /*width*/) override {}
     void SetHeight(float /*height*/) override {}
