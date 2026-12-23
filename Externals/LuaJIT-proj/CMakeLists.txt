@@ -604,6 +604,10 @@ target_link_libraries(xrLuaJIT
 target_compile_options(xrLuaJIT
     PRIVATE
     -Wno-comment
+    # Vendored LuaJIT 2.0.5 relies on null-object macros (tabref() on a
+    # NULL metatable in lj_meta.c), which UBSan -fsanitize=null flags on
+    # ordinary global writes. Keep ASan/LSan, drop UBSan for this target only.
+    $<$<AND:$<BOOL:${XRAY_USE_ASAN}>,$<COMPILE_LANG_AND_ID:C,Clang,AppleClang,GNU>>:-fno-sanitize=undefined>
 )
 
 set_target_properties(xrLuaJIT PROPERTIES
