@@ -305,6 +305,27 @@ target_link_libraries(xrCore
     LZO::LZO
 )
 
+# Tracy client (XRAY_ENABLE_TRACY: TRACY_ENABLE / TRACY_NO_FRAME_IMAGE come from XRay.Build.cmake).
+# Every module includes <tracy/Tracy.hpp> through xrCore, so the one client TU lives with it. Own
+# target: vendored code builds without xrCore's -Werror, precompiled header and unity batching.
+if (XRAY_ENABLE_TRACY)
+    add_library(xrTracyClient STATIC
+        "${XRAY_SOURCE_DIR}/Externals/tracy/public/TracyClient.cpp"
+    )
+    target_include_directories(xrTracyClient PUBLIC "${XRAY_SOURCE_DIR}/Externals/tracy/public")
+    target_compile_options(xrTracyClient PRIVATE -w)
+    target_link_libraries(xrTracyClient
+        PUBLIC
+        pthread
+        ${CMAKE_DL_LIBS} # dladdr (callstacks); empty on macOS (libSystem)
+    )
+    set_target_properties(xrTracyClient PROPERTIES
+        PREFIX ""
+        UNITY_BUILD OFF
+    )
+    target_link_libraries(xrCore PUBLIC xrTracyClient)
+endif()
+
 target_compile_definitions(xrCore
     PRIVATE
     CI=$ENV{CI}
