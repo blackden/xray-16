@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0-m2] - 2026-12-23
+
+### M2 — Layer 0 & Layer 1 (`platform` + SDL3)
+- **M2.1 (`#23`, PR #28, `e6334911a`):** Isolated L0 `math`, `cdb`, and `materials` into static C++20 `-Wall -Wextra -Werror` libraries with strict public include boundaries, zero root `src/` includes, and module passports (`docs/modules/{math,cdb,materials}.md`).
+- **M2.2 (`#24`, PR #29, `98971ba0e`):** Split L0 `core` + `vfs` via `core::VfsHooks` (`docs/modules/{core,vfs}.md`), enabled global `-fstack-protector-strong`, and hardened `_CopyVal`/`_GetItem`, log rotation (`<=5`), `GameDataResolver` + `-overlaypath` rebasing, `cfg_save` atomic writes, C++20 UTF-8 conversion, `FixedMap.h`, and `Bone.hpp`.
+- **M2.3 (`#25`, PR #30, `5f9086e1c`):** Enabled CTest (`tests/{core,vfs,cdb}/`), ported 7 core text/buffer tests plus `core_hardening`, `vfs_hardening`, and `cdb_raycast`, and fixed a 148-byte shutdown leak (`CloseLog()` ordering), POSIX `0666` file permissions, and overlay separator restoration under `linux-asan-ubsan` on `hal9000`.
+- **M2.4 (`#26`, PR #31, `9d1f198a9`):** Created L1 `platform` (`macos`, `linux`, `null`, `sdl`) implementing `IPlatform`/`IWindow`, removed SDL from L0, migrated SDL2 to pinned SDL3 (`3.4.22` fallback / system `>=3.2`), wired headless `-platform null` clean exit, and added `docs/modules/platform.md`.
+- **M2.5 (`#27`, PR #32, `62f84b203`):** Resolved macOS/SDL3 windowing, Retina 2x high-DPI scaling, native Cocoa Spaces (`SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES`, Desktop Space fullscreen without exclusive `CGDisplayMode` freeze, `ENTER`/`LEAVE_FULLSCREEN` state sync), usable-bounds clamping, `glBlitFramebuffer` scissor reset, focus/mouse grab, trackpad scroll accumulation, `MOUSE_4`/`MOUSE_5`, and Cyrillic/Backspace/clipboard input, plus `tests/platform/` and integer Retina-scale SSIM comparison in `xr-dev mac verify`.
+
+### M2 Architecture Ratchet Delta (`M1 -> M2`)
+- `root_src_include_targets`: `16 -> 12` (`-4`)
+- `forbidden_layer_includes`: `224 -> 207` (`-17`)
+- `global_singleton_refs_l0_l3`: `1379 -> 1363` (`-16`)
+- `legacy_platform_macros`: `0 -> 0`
+
+### M2 Retrospective
+- **What accelerated us:** Remote parallel builds/tests on `hal9000` (`linux-headless-debug` + `linux-asan-ubsan`) and `air13` (`macos-arm64-debug` + 5-scene `xr-dev mac verify`), reference parity checks against `ragnar/xray-16-legacy-gl`, and scale-invariant Retina `luma_grid` SSIM in `xr-dev`.
+- **What slowed us:** 1x vs 2x Retina drawable mismatch against M0.5 frozen `1280x720` references, dynamic explosion phase variance on `golden_04_combat_efx`, and rebuilding `xrGame` on 2-vCPU `forge` whenever `device.h` changed.
+- **WORKFLOW.md / Process Tweak:** Keep multi-TU `xrGame` rebuilds off `forge` (route `device.h` / core header builds directly to `hal9000` + `air13`) and keep golden scene captures/thresholds explicitly aligned with Retina high-DPI rendering.
+
 ## [0.1.0-m1] - 2026-12-22
 
 ### M1 — The Great Pruning & Single-Binary Conversion
