@@ -1,5 +1,11 @@
 #include "stdafx.h"
 
+#include <algorithm>
+#include <bit>
+#include <cstddef>
+#include <cstdlib>
+#include <cstring>
+
 // Same names SDL_GetPlatform() reported (no SDL in L0, M2.4 #26).
 #if defined(XR_PLATFORM_APPLE)
 #define XR_PLATFORM_NAME "macOS"
@@ -54,6 +60,12 @@ static_assert(xrMemory::SMALL_SIZE_MAX <= MI_SMALL_SIZE_MAX, "Please, adjust SMA
 #define xr_internal_free_aligned(ptr, alignment) xr_aligned_free(ptr)
 #define xr_internal_free_size_aligned(ptr, size, alignment) xr_aligned_free(ptr)
 #elif defined(USE_PURE_ALLOC)
+#if defined(XR_PLATFORM_APPLE)
+#include <malloc/malloc.h>
+#else
+#include <malloc.h>
+#endif
+
 // Additional bytes of memory to hide memory problems on Release
 // But for Debug we don't need this if we want to find these problems
 #ifdef NDEBUG
@@ -62,15 +74,53 @@ constexpr size_t xr_reserved_tail = 8;
 constexpr size_t xr_reserved_tail = 0;
 #endif
 
+inline void* xr_pure_malloc_aligned(size_t size, size_t alignment) noexcept
+{
+    const size_t total = size + xr_reserved_tail;
+    const size_t alloc_size = total > 0 ? total : 1;
+    if (alignment <= alignof(std::max_align_t))
+        return std::malloc(alloc_size);
+    size_t effective = std::bit_ceil(alignment);
+    if (effective < sizeof(void*))
+        effective = sizeof(void*);
+    void* ptr = nullptr;
+    if (posix_memalign(&ptr, effective, alloc_size) != 0)
+        return nullptr;
+    return ptr;
+}
+
+inline void* xr_pure_realloc_aligned(void* ptr, size_t size, size_t alignment) noexcept
+{
+    const size_t total = size + xr_reserved_tail;
+    const size_t alloc_size = total > 0 ? total : 1;
+    if (alignment <= alignof(std::max_align_t))
+        return std::realloc(ptr, alloc_size);
+    if (!ptr)
+        return xr_pure_malloc_aligned(size, alignment);
+    void* next = xr_pure_malloc_aligned(size, alignment);
+    if (!next)
+        return nullptr;
+#if defined(XR_PLATFORM_APPLE)
+    const size_t old_bytes = malloc_size(ptr);
+#else
+    const size_t old_bytes = malloc_usable_size(ptr);
+#endif
+    const size_t copy_bytes = std::min(old_bytes, size);
+    if (copy_bytes > 0)
+        std::memcpy(next, ptr, copy_bytes);
+    std::free(ptr);
+    return next;
+}
+
 #define xr_internal_malloc(size) malloc(size + xr_reserved_tail)
-#define xr_internal_malloc_aligned(size, alignment) malloc(size + xr_reserved_tail)
+#define xr_internal_malloc_aligned(size, alignment) xr_pure_malloc_aligned(size, alignment)
 #define xr_internal_malloc_nothrow(size) malloc(size + xr_reserved_tail)
-#define xr_internal_malloc_nothrow_aligned(size, alignment) malloc(size + xr_reserved_tail)
+#define xr_internal_malloc_nothrow_aligned(size, alignment) xr_pure_malloc_aligned(size, alignment)
 #define xr_internal_small_alloc(size) malloc(size + xr_reserved_tail)
 #define xr_internal_small_free(ptr) free(ptr)
 
 #define xr_internal_realloc(ptr, size) realloc(ptr, size + xr_reserved_tail)
-#define xr_internal_realloc_aligned(ptr, size, alignment) realloc(ptr, size + xr_reserved_tail)
+#define xr_internal_realloc_aligned(ptr, size, alignment) xr_pure_realloc_aligned(ptr, size, alignment)
 
 #define xr_internal_free(ptr) free(ptr)
 #define xr_internal_free_size(ptr, size) free(ptr)

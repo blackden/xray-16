@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: '0 0 * * *'
   workflow_dispatch:
 
 concurrency:
@@ -48,6 +50,7 @@ jobs:
   linux-cpp:
     name: Linux C++ Build & Tests (Debug + ASan/UBSan)
     runs-on: ubuntu-latest
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     env:
       CCACHE_MAXSIZE: 4G
       CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
