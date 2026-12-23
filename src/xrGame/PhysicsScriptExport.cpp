@@ -56,6 +56,11 @@ struct PHWorldScriptExport
 {
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
+
+// Link anchor: nothing else references this TU, and xrGame is a STATIC library, so ld64 (macOS)
+// drops PhysicsScriptExport.cpp.o together with its export nodes ("unregistered class
+// P13CPhysicsShell"). xrGameModule::initialize() calls this to force the object into the link.
+void LinkScriptExports() {}
 } // namespace xray::physics_script
 
 using namespace xray::physics_script;
