@@ -108,8 +108,11 @@ jobs:
       - name: Run CTest suite (headless)
         run: |
           if ! ctest --test-dir build/linux-headless-debug --output-on-failure --no-tests=error; then
+            dpkg -l libopenal1 libstdc++6 clang || true
             if [ -x build/linux-headless-debug/tests/engine/engine_smoke_test ]; then
-              gdb -batch -ex "set pagination off" -ex "run" -ex "thread apply all bt full" \
+              nm -D --defined-only build/linux-headless-debug/tests/engine/engine_smoke_test | head -n 60 || true
+              gdb -batch -ex "set pagination off" -ex "run" -ex "info sharedlibrary" \
+                -ex "info registers" -ex "x/20i \$pc-24" -ex "thread apply all bt full" \
                 build/linux-headless-debug/tests/engine/engine_smoke_test || true
             fi
             exit 1
@@ -126,12 +129,15 @@ jobs:
       - name: Run CTest suite (ASan + UBSan)
         run: |
           if ! ctest --test-dir build/linux-asan-ubsan --output-on-failure --no-tests=error; then
+            dpkg -l libopenal1 libstdc++6 clang || true
             if [ -x build/linux-asan-ubsan/tests/engine/engine_smoke_test ]; then
+              nm -D --defined-only build/linux-asan-ubsan/tests/engine/engine_smoke_test | head -n 60 || true
               ASAN_RT_DIR="$(dirname "$(clang++ -print-file-name=libclang_rt.asan-$(uname -m).so)")"
               LD_LIBRARY_PATH="${ASAN_RT_DIR}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
                 ASAN_OPTIONS=detect_leaks=1:halt_on_error=1:abort_on_error=1:detect_stack_use_after_return=1:strict_string_checks=1 \
                 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
-                gdb -batch -ex "set pagination off" -ex "run" -ex "thread apply all bt full" \
+                gdb -batch -ex "set pagination off" -ex "run" -ex "info sharedlibrary" \
+                  -ex "info registers" -ex "x/20i \$pc-24" -ex "thread apply all bt full" \
                   build/linux-asan-ubsan/tests/engine/engine_smoke_test || true
             fi
             exit 1
