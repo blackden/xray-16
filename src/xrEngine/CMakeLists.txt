@@ -48,6 +48,7 @@ target_sources_grouped(
     Engine.h
     EngineAPI.cpp
     EngineAPI.h
+    EngineContext.hpp
     EventAPI.cpp
     EventAPI.h
 )

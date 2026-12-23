@@ -6,6 +6,7 @@
 #include "stdafx.h"
 
 #include "EngineAPI.h"
+#include "EngineContext.hpp"
 #include "XR_IOConsole.h"
 
 #include "xrCore/xr_token.h"
@@ -76,6 +77,8 @@ void CEngineAPI::SelectRenderer()
 
     // Ask current renderer to setup GEnv
     selectedRenderer->SetupEnv(selected_mode);
+    if (m_context)
+        m_context->SyncRenderFromLegacy(); // render fields only: GEnv.Sound is being written by a worker
 
     Log("Selected renderer:", selected_mode);
 }
@@ -103,6 +106,12 @@ void CEngineAPI::Destroy()
         gameModule->finalize();
 
     selectedRenderer = nullptr;
+    if (m_context)
+    {
+        // Renderer ClearEnv() is not called here, so do not re-sync: drop render pointers only.
+        m_context->ClearRender();
+        m_context = nullptr;
+    }
 
     pCreate = nullptr;
     pDestroy = nullptr;

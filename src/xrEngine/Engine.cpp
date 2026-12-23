@@ -23,6 +23,63 @@ struct SoundRenderer final : public pureFrame
 
 CEngine Engine;
 
+// The only place L3 reads the process-wide legacy table for the bridge. Each helper reads
+// only the fields its writer has finished with (see EngineContext.hpp for the call points).
+namespace xray::engine
+{
+void EngineContext::SyncRenderFromLegacy() noexcept
+{
+    render = GEnv.Render;
+    render_factory = GEnv.RenderFactory;
+    debug_render = GEnv.DRender;
+    draw_utils = GEnv.DU;
+    ui_render = GEnv.UIRender;
+}
+
+void EngineContext::SyncSoundFromLegacy() noexcept
+{
+    sound = GEnv.Sound;
+}
+
+void EngineContext::SyncGameFromLegacy() noexcept
+{
+    script_engine = GEnv.ScriptEngine;
+    ui = GEnv.UI;
+}
+
+void EngineContext::ClearRender() noexcept
+{
+    render = nullptr;
+    render_factory = nullptr;
+    debug_render = nullptr;
+    draw_utils = nullptr;
+    ui_render = nullptr;
+}
+
+void EngineContext::ClearGame() noexcept
+{
+    script_engine = nullptr;
+    ui = nullptr;
+}
+
+void EngineContext::ClearSound() noexcept
+{
+    sound = nullptr;
+    sound_manager = nullptr;
+}
+
+void EngineContext::ClearServices() noexcept
+{
+    ClearRender();
+    ClearGame();
+    ClearSound();
+    physics = nullptr;
+    devtools = nullptr;
+    events = nullptr;
+    console = nullptr;
+}
+} // namespace xray::engine
+
 CEngine::CEngine() {}
 CEngine::~CEngine() {}
 
@@ -64,7 +121,8 @@ void CEngine::Initialize(GameModule* game, const std::array<RendererModule*, 1>&
     External.CreateRendererList(modules);
     CheckAndSetupRenderer();
 
-    External.Initialize(game);
+    External.BindContext(&m_context);
+    External.Initialize(game); // renderer SetupEnv syncs the render services into m_context
     Sheduler.Initialize();
 }
 
@@ -73,7 +131,7 @@ void CEngine::Destroy()
     ZoneScoped;
 
     Sheduler.Destroy();
-    External.Destroy();
+    External.Destroy(); // drops render pointers from m_context
     Event._destroy();
 
     Event.Handler_Detach(eQuit, this);
@@ -81,6 +139,10 @@ void CEngine::Destroy()
     Device.seqFrameMT.Remove(&g_sound_processor);
     Device.seqFrame.Remove(&g_sound_processor);
     Device.seqFrame.Remove(this);
+
+    // L2/L3 pointers go last; CApplication drops the L1 ones after this. No re-sync from the
+    // legacy table here: renderer ClearEnv() is not called, so it still holds render pointers.
+    m_context.ClearServices();
 }
 
 void CEngine::OnEvent(EVENT E, u64 P1, u64 P2)
@@ -90,7 +152,7 @@ void CEngine::OnEvent(EVENT E, u64 P1, u64 P2)
         if (const auto input = pInput)
             input->GrabInput(false);
 
-        if (auto platform = Device.GetPlatform())
+        if (auto platform = m_context.platform)
             platform->RequestQuit(); // CApplication::Run exits on QuitRequested()
     }
 }
