@@ -283,7 +283,9 @@ void DevToolsHost::Shutdown()
     if (!m_devtools || !m_devtools->IsInitialized())
         return;
     ZoneScoped;
-    OnDeviceDestroy(); // normally done by CRenderDevice::Destroy path already
+    // The only teardown of the renderer ImGui backend: CRenderDevice::Destroy() does not call it,
+    // and ~CApplication runs DestroyDevTools() before device.Destroy(), so the GL context is live.
+    OnDeviceDestroy();
     UpdateTextInput(true);
     if (GetState() == devtools::DevToolsState::Full && pInput)
         IR_Release();

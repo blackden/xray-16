@@ -143,6 +143,12 @@ bool parse_table(const std::vector<std::uint8_t>& raw, std::vector<Entry>& entri
         }
         const std::uint8_t* p = raw.data() + pos;
         const std::size_t name_length = size - record_fixed_size;
+        if (name_length >= max_entry_name)
+        {
+            error = "file table: entry name of " + std::to_string(name_length) + " chars (limit " +
+                    std::to_string(max_entry_name - 1) + ")";
+            return false;
+        }
         Entry e;
         e.size_real = get_u32(p);
         e.size_compressed = get_u32(p + 4);
@@ -354,6 +360,11 @@ void Writer::AddFolder(std::string_view archive_name)
     e.name = ToArchiveName(archive_name);
     if (!e.is_folder())
         e.name += '\\';
+    if (e.name.size() >= max_entry_name)
+    {
+        ++d.stats.skipped; // the engine reader would overflow its string_path (see max_entry_name)
+        return;
+    }
     d.entries.push_back(std::move(e));
     ++d.stats.folders;
 }
@@ -373,9 +384,10 @@ bool Writer::AddFile(std::string_view archive_name, const void* data, std::size_
         error = name + ": archive offsets are 32-bit, split into volumes (-max_size)";
         return false;
     }
-    if (name.size() + record_fixed_size > std::numeric_limits<std::uint16_t>::max())
+    if (name.size() >= max_entry_name)
     {
-        error = name + ": name too long";
+        error = name + ": name too long (" + std::to_string(name.size()) + " >= " + std::to_string(max_entry_name) +
+                " chars, the engine reader copies it into string_path)";
         return false;
     }
 
@@ -397,7 +409,7 @@ bool Writer::AddFile(std::string_view archive_name, const void* data, std::size_
 
     const auto* payload = static_cast<const std::uint8_t*>(data);
     std::uint32_t stored_size = size32;
-    if (size != 0 && ShouldCompress(name, d.mode))
+    if (size != 0 && size <= max_unpacked_size && ShouldCompress(name, d.mode))
     {
         d.packed.resize(size + size / 16 + 64 + 3); // LZO1X worst case
         lzo_uint packed_size = 0;
@@ -664,7 +676,9 @@ bool Reader::Open(const fs::path& path, std::string& error)
             {
                 u8* unpacked = nullptr;
                 size_t unpacked_size = 0;
-                if (!_decompressLZ(&unpacked, &unpacked_size, raw.data(), raw.size(), static_cast<size_t>(m_size)))
+                // No total_size bound: a file table of folders / empty files / aliases unpacks to
+                // more than the archive size itself.
+                if (!_decompressLZ(&unpacked, &unpacked_size, raw.data(), raw.size()))
                 {
                     xr_free(unpacked);
                     error = path.string() + ": corrupt LZ chunk " + std::to_string(kind);
@@ -711,6 +725,14 @@ bool Reader::Extract(const Entry& entry, std::vector<std::uint8_t>& out, std::st
     if (static_cast<std::uint64_t>(entry.ptr) + entry.size_compressed > m_size)
     {
         error = entry.name + ": payload outside the archive";
+        return false;
+    }
+    // Stored entries (size_real == size_compr) are bounded by the range check above; a compressed
+    // one allocates size_real before LZO runs, so a corrupt header is capped here.
+    if (!entry.is_stored() && entry.size_real > max_unpacked_size)
+    {
+        error = entry.name + ": size_real " + std::to_string(entry.size_real) + " exceeds " +
+                std::to_string(max_unpacked_size) + " bytes (corrupt header?)";
         return false;
     }
     std::vector<std::uint8_t> raw(entry.size_compressed);

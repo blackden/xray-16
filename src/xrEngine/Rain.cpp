@@ -124,7 +124,8 @@ bool CEffect_Rain::Born(Item& dest, float radius)
         IGameObject* E = g_pGameLevel->CurrentViewEntity();
         if (g_pGameLevel->ObjectSpace.RayTest(start, back, path, collide::rqtStatic, &cache, E))
         {
-            ++m_dbg_born_rejected;
+            ++m_dbg_born_rejected;   // per frame (reset in OnFrame)
+            ++m_debug.born_rejected; // since ResetDebugCounters() (Weather Gate panel)
             // Park the item for 150-300 ms instead of retrying next frame: indoors nearly every
             // spawn point is covered, and up to 2500 items would be raycast again every frame.
             // A parked item is neither drawn nor splashed (dxRainRender skips parked()).

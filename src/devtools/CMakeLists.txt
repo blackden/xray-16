@@ -44,7 +44,6 @@ target_include_directories(xrDevTools
 target_link_libraries(xrDevTools
     PUBLIC
     xrCore          # also carries the Tracy public headers (DBG_ZONE)
-    xrVfs
     xrMiscMath
     xrImGui         # ImGui core only; imgui_impl_opengl3 lives in xrImGuiGL (render backend)
     # L1 `platform` interfaces (IWindow / IInput / InputCodes) only: no link to the SDL backend.
@@ -112,7 +111,6 @@ foreach (tool xrCompress xrUnpack)
         PRIVATE
         xrDevToolsArchive
         xrCore
-        xrVfs
     )
     target_compile_features(${tool} PRIVATE cxx_std_20)
     target_compile_options(${tool} PRIVATE -Wall -Wextra -Werror)

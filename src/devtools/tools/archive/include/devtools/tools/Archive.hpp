@@ -27,6 +27,14 @@ inline constexpr std::uint32_t chunk_file_table = 1;
 inline constexpr std::uint32_t chunk_header = 666;                      // CFS_HeaderChunkID
 inline constexpr std::uint32_t compress_mark = 1u << 31;                // CFS_CompressMark
 inline constexpr std::uint64_t max_volume_size = 1900ull * 1024 * 1024; // legacy xrCompress cap
+// Entry names must be shorter than this: the engine reader copies each one into a `string_path`
+// (`archive_file_header::name`, vfs/LocatorAPI). 520 = 2 * MAX_PATH, the smallest `string_path` of
+// any port (POSIX uses 2 * PATH_MAX), so archives stay loadable by the legacy Windows engine too.
+inline constexpr std::size_t max_entry_name = 520;
+// Upper bound on `size_real` of an LZO-compressed entry: Reader::Extract allocates `size_real`
+// bytes up front, a corrupt header must not turn into a multi-GB allocation. Writer stores larger
+// files uncompressed (stored entries are bounded by the archive size instead).
+inline constexpr std::uint32_t max_unpacked_size = 512u * 1024u * 1024u;
 
 enum class Compression : std::uint8_t
 {

@@ -361,9 +361,11 @@ void test_state_machine()
     CHECK_EQ(tools->GetState(), dt::DevToolsState::Full);
     CHECK(host.input.clickthrough);
     CHECK_EQ(tools->GetDefaultWindowFlags(), static_cast<int>(ImGuiWindowFlags_None));
+    host.input.cursor = platform::SystemCursor::TextInput; // shape ImGui set while in Full
     tools->SwitchToNextState();
     CHECK_EQ(tools->GetState(), dt::DevToolsState::Hidden);
     CHECK(!host.input.clickthrough);
+    CHECK(host.input.cursor == platform::SystemCursor::Arrow); // reset on leaving Full
 
     // Open tool: Hidden -> Full -> Light -> Hidden.
     CountingTool tool("Counter");
@@ -1052,6 +1054,104 @@ void test_archive_round_trip(const fs::path& base)
     }
 }
 
+void put_le32(std::string& out, std::uint32_t v)
+{
+    for (int shift = 0; shift < 32; shift += 8)
+        out.push_back(static_cast<char>((v >> shift) & 0xffu));
+}
+
+// Hand-made archive: chunk 0 with `payload`, then an uncompressed chunk 1 holding one record.
+std::string MakeRawArchive(const std::string& name, std::uint32_t size_real, std::uint32_t size_compr,
+                           const std::string& payload)
+{
+    std::string file;
+    put_le32(file, ar::chunk_data);
+    put_le32(file, static_cast<std::uint32_t>(payload.size()));
+    const auto ptr = static_cast<std::uint32_t>(file.size());
+    file += payload;
+
+    std::string table;
+    const auto record = static_cast<std::uint16_t>(name.size() + 16);
+    table.push_back(static_cast<char>(record & 0xffu));
+    table.push_back(static_cast<char>(record >> 8));
+    put_le32(table, size_real);
+    put_le32(table, size_compr);
+    put_le32(table, 0); // crc
+    table += name;
+    put_le32(table, ptr);
+
+    put_le32(file, ar::chunk_file_table);
+    put_le32(file, static_cast<std::uint32_t>(table.size()));
+    file += table;
+    return file;
+}
+
+// Entry names >= max_entry_name (engine string_path) and corrupt size_real headers are refused.
+void test_archive_limits(const fs::path& base)
+{
+    const std::string at_limit(ar::max_entry_name, 'a');
+    const std::string below_limit(ar::max_entry_name - 1, 'b');
+    const std::string data = "payload";
+
+    // Writer: a name of max_entry_name chars fails with an error, one char shorter is fine.
+    {
+        ar::Writer writer;
+        std::string error;
+        CHECK(writer.Open(base / "names.db", "", ar::Compression::Store, error));
+        CHECK(!writer.AddFile(at_limit, data.data(), data.size(), error));
+        CHECK(error.find("name too long") != std::string::npos);
+        error.clear();
+        CHECK(writer.AddFile(below_limit, data.data(), data.size(), error));
+        CHECK(writer.Close(error));
+
+        ar::Reader reader;
+        CHECK(reader.Open(base / "names.db", error));
+        CHECK_EQ(reader.Entries().size(), 1u);
+        CHECK(reader.Find(below_limit) != nullptr);
+        CHECK(reader.Find(at_limit) == nullptr);
+    }
+
+    // Reader: a crafted table with a max_entry_name-char record is rejected on Open.
+    {
+        xr_test::WriteFile(base / "long_name.db", MakeRawArchive(at_limit, 4, 4, "ABCD"));
+        ar::Reader reader;
+        std::string error;
+        CHECK(!reader.Open(base / "long_name.db", error));
+        CHECK(error.find("entry name") != std::string::npos);
+
+        xr_test::WriteFile(base / "ok_name.db", MakeRawArchive(below_limit, 4, 4, "ABCD"));
+        error.clear();
+        CHECK(reader.Open(base / "ok_name.db", error));
+    }
+
+    // Reader: a "compressed" entry claiming ~3.75 GB unpacked fails before allocating; a stored
+    // entry claiming more bytes than the archive holds fails on the range check.
+    {
+        xr_test::WriteFile(base / "huge_real.db", MakeRawArchive("big.ltx", 0xF0000000u, 4, "ABCD"));
+        ar::Reader reader;
+        std::string error;
+        CHECK(reader.Open(base / "huge_real.db", error));
+        CHECK_EQ(reader.Entries().size(), 1u);
+        if (!reader.Entries().empty())
+        {
+            std::vector<std::uint8_t> out;
+            CHECK(!reader.Extract(reader.Entries()[0], out, error));
+            CHECK(error.find("size_real") != std::string::npos);
+            CHECK(out.empty());
+        }
+
+        xr_test::WriteFile(base / "huge_stored.db", MakeRawArchive("big.geom", 0xF0000000u, 0xF0000000u, "ABCD"));
+        error.clear();
+        CHECK(reader.Open(base / "huge_stored.db", error));
+        if (!reader.Entries().empty())
+        {
+            std::vector<std::uint8_t> out;
+            CHECK(!reader.Extract(reader.Entries()[0], out, error));
+            CHECK(error.find("outside the archive") != std::string::npos);
+        }
+    }
+}
+
 // The real executables: xrCompress <dir> -> <dir>.pack_#0, xrUnpack <archive> <out>.
 void test_cli_round_trip(const fs::path& base)
 {
@@ -1106,6 +1206,7 @@ int main()
         if (root.ok())
         {
             test_archive_round_trip(root.path());
+            test_archive_limits(root.path());
             test_cli_round_trip(root.path());
         }
     }

@@ -160,6 +160,9 @@ private:
 DevToolsService::~DevToolsService()
 {
     Shutdown();
+    // Shutdown() restores the sink only with a live context; never leave g_sink at a dead m_trace.
+    if (GetTraceSink() == &m_trace)
+        SetTraceSink(m_prev_sink);
     for (DevTool* tool : m_tools)
         detail::DevToolAccess::SetOwner(*tool, nullptr);
     m_tools.clear();
@@ -782,7 +785,12 @@ void DevToolsService::ReleaseInput()
     UpdateTextInput(true);
     SetMouseCapture(false);
     if (platform::IInput* input = m_host ? m_host->GetInput() : nullptr)
+    {
         input->SetMouseFocusClickthrough(false);
+        // UpdateMouseCursor only runs in Full: drop a text / resize shape ImGui left behind.
+        if (input->GetSystemCursor() != platform::SystemCursor::Arrow)
+            input->SetSystemCursor(platform::SystemCursor::Arrow);
+    }
     m_keys_down.reset();
     m_mouse_buttons = 0;
     m_mouse_last_leave_frame = 0;

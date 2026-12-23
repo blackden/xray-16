@@ -108,7 +108,7 @@ tools are developer-only and are not part of the install / package.
   formatting.
 - Only the Full state consumes input; focus and window enter / leave are never
   consumed. Leaving Full releases text input, mouse capture, click-through and
-  every held key / button.
+  every held key / button, and resets the OS cursor shape to the arrow.
 - `Shutdown()` destroys secondary viewport windows, clears the ImGui platform
   backend fields, restores the previous trace sink and saves the ini
   (`[OpenXRay][<tool>]` sections) while tools are still registered.
@@ -120,7 +120,8 @@ tools are developer-only and are not part of the install / package.
   lifecycle, state machine, input routing, clipboard, multi-viewport callbacks
   on mock windows, registry + ini round trip, panels on mock sources,
   `GLErrorRing` / `TraceRing`, `BuildInfo`, `Archive.hpp` pack / unpack / split /
-  diff and the real `xrCompress` / `xrUnpack` executables on temp folders.
+  diff, entry-name (`max_entry_name`) and corrupt `size_real` limits, and the
+  real `xrCompress` / `xrUnpack` executables on temp folders.
 - Layering: `xr-dev graph devtools`, `xr-dev check`.
-- Live: Full / Light toggle and viewports on macOS (air15) — M3.6 part 2, when
-  `xrEngine` switches from `Device_imgui.cpp` to `IDevTools`.
+- Live: Full / Light toggle, viewports and the Weather Gate panel in the game
+  (`xrEngine` `DevToolsHost` over `IDevTools`) on macOS (air15) and Linux.

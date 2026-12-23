@@ -54,10 +54,12 @@ bool CEnvironment::GetWeatherGateSnapshot(xray::devtools::WeatherGateSnapshot& o
     out.rain_density = CurrentEnv.rain_density;
     const CEffect_Rain::DebugStats& rain = eff_Rain->GetDebugStats();
     out.hemi_visibility = rain.hemi_visibility;
-    // This build has no upward sky probe, no spawn-occlusion raycast and no falling leaves:
-    // sky_probe, born_rejected and leaves_visible stay 0 / false.
+    // m_hemi_factor is the smoothed upward static-ray sky probe (Rain.cpp OnFrame), so it feeds
+    // both fields. This build has no falling leaves: leaves_visible stays false.
+    out.sky_probe = rain.hemi_visibility;
     out.rain_visible = rain.working;
     out.born_attempts = rain.born_attempts;
+    out.born_rejected = rain.born_rejected;
     return true;
 }
 
