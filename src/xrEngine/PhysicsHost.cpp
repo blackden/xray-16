@@ -37,14 +37,14 @@ private:
 class EnginePhysicsWorldHost final : public physics::IPhysicsWorldHost
 {
 public:
-    float FrameTimeDelta() const noexcept override { return Device.fTimeDelta; }
-    float TimeGlobal() const noexcept override { return Device.fTimeGlobal; }
-    u32 TimeGlobalMs() const noexcept override { return Device.dwTimeGlobal; }
+    float FrameTimeDelta() const noexcept override { return xray::engine::GetDevice().fTimeDelta; }
+    float TimeGlobal() const noexcept override { return xray::engine::GetDevice().fTimeGlobal; }
+    u32 TimeGlobalMs() const noexcept override { return xray::engine::GetDevice().dwTimeGlobal; }
 
     void AddFrameListener(physics::IPhysicsFrameListener& listener, bool mt) override
     {
         auto& bridge = m_bridges.emplace_back(std::make_unique<PhysicsFrameBridge>(listener));
-        Device.AddSeqFrame(bridge.get(), mt);
+        xray::engine::GetDevice().AddSeqFrame(bridge.get(), mt);
     }
 
     void RemoveFrameListener(physics::IPhysicsFrameListener& listener) override
@@ -53,7 +53,7 @@ public:
         {
             if (&(*it)->Listener() == &listener)
             {
-                Device.RemoveSeqFrame(it->get());
+                xray::engine::GetDevice().RemoveSeqFrame(it->get());
                 it = m_bridges.erase(it);
             }
             else

@@ -52,12 +52,12 @@ CStats::CStats()
 {
     statsFont = nullptr;
     fpsFont = nullptr;
-    Device.seqRender.Add(this, REG_PRIORITY_LOW - 1000);
+    xray::engine::GetDevice().seqRender.Add(this, REG_PRIORITY_LOW - 1000);
 }
 
 CStats::~CStats()
 {
-    Device.seqRender.Remove(this);
+    xray::engine::GetDevice().seqRender.Remove(this);
     xr_delete(statsFont);
 }
 
@@ -112,7 +112,7 @@ void CStats::Show()
     gTestTimer3.FrameEnd();
 
     auto& font = *statsFont;
-    auto engineTotal = Device.GetStats().EngineTotal.result;
+    auto engineTotal = xray::engine::GetDevice().GetStats().EngineTotal.result;
     PerformanceAlert alertInstance(font.GetHeight(), {300, 300});
     auto alertPtr = g_bDisableRedText ? nullptr : &alertInstance;
 
@@ -124,10 +124,10 @@ void CStats::Show()
 #if defined(FS_DEBUG)
         font.OutNext("Mapped:       %d", g_file_mapped_memory);
 #endif
-        Device.DumpStatistics(font, alertPtr);
-        if (g_pGameLevel)
-            g_pGameLevel->DumpStatistics(font, alertPtr);
-        Engine.Sheduler.DumpStatistics(font, alertPtr);
+        xray::engine::GetDevice().DumpStatistics(font, alertPtr);
+        if (xray::engine::GetGameLevel())
+            xray::engine::GetGameLevel()->DumpStatistics(font, alertPtr);
+        xray::engine::GetEngine().Sheduler.DumpStatistics(font, alertPtr);
         DumpTaskManagerStatistics(font, alertPtr);
         if (g_pGamePersistent)
         {
@@ -136,15 +136,15 @@ void CStats::Show()
             DumpSpatialStatistics(font, alertPtr, g_pGamePersistent->SpatialSpacePhysic, engineTotal);
         }
         font.OutSet(200, 0);
-        GEnv.Render->DumpStatistics(font, alertPtr);
+        xray::engine::Runtime().render->DumpStatistics(font, alertPtr);
         font.OutSkip();
-        if (xray::audio::IAudio* audio = Engine.Sound.GetAudio())
+        if (xray::audio::IAudio* audio = xray::engine::GetEngine().Sound.GetAudio())
         {
             FontAudioStatsSink sink(font);
             audio->DumpStatistics(sink);
         }
         font.OutSkip();
-        pInput->DumpStatistics(font, alertPtr);
+        xray::engine::GetInput()->DumpStatistics(font, alertPtr);
         font.OutSkip();
         font.OutNext("TEST 0:      %2.2fms, %d", gTestTimer0.result, gTestTimer0.count);
         font.OutNext("TEST 1:      %2.2fms, %d", gTestTimer1.result, gTestTimer1.count);
@@ -159,7 +159,7 @@ void CStats::Show()
         float refHeight = font.GetHeight();
         font.SetHeightI(0.02f);
         font.SetColor(0xffffffff);
-        font.Out(10, 600, "CAMERA POSITION:  [%3.2f,%3.2f,%3.2f]", VPUSH(Device.vCameraPosition));
+        font.Out(10, 600, "CAMERA POSITION:  [%3.2f,%3.2f,%3.2f]", VPUSH(xray::engine::GetDevice().vCameraPosition));
         font.SetHeight(refHeight);
     }
 #ifdef DEBUG
@@ -176,13 +176,13 @@ void CStats::Show()
 
     if (psDeviceFlags.test(rsShowFPS))
     {
-        const auto fps = u32(Device.GetStats().fFPS);
-        fpsFont->Out(static_cast<float>(Device.dwWidth - 40), 5, "%3d", fps);
+        const auto fps = u32(xray::engine::GetDevice().GetStats().fFPS);
+        fpsFont->Out(static_cast<float>(xray::engine::GetDevice().dwWidth - 40), 5, "%3d", fps);
         fpsFont->OnRender();
     }
     if (psDeviceFlags.test(rsShowFPSGraph))
     {
-        const auto fps = Device.GetStats().fFPS;
+        const auto fps = xray::engine::GetDevice().GetStats().fFPS;
         const auto fpsMidThr = 30;
         const auto fpsMaxThr = 60;
         fpsGraph->AppendItem(fps, color_xrgb(fps < fpsMaxThr ? 255 : 0, fps >= fpsMidThr ? 255 : 0, 0));
@@ -205,8 +205,8 @@ void CStats::OnDeviceCreate()
 
     fpsGraph = xr_make_unique<CStatGraph>(false);
     fpsGraph->SetStyle(CStatGraph::EStyle::stBarLine);
-    fpsGraph->SetRect(Device.dwWidth - 390, 10 - Device.dwHeight, 300, 68, color_xrgb(255, 255, 255),
-                      color_xrgb(50, 50, 50));
+    fpsGraph->SetRect(xray::engine::GetDevice().dwWidth - 390, 10 - xray::engine::GetDevice().dwHeight, 300, 68,
+                      color_xrgb(255, 255, 255), color_xrgb(50, 50, 50));
     fpsGraph->AddMarker(CStatGraph::EStyle::stHor, 60, color_xrgb(128, 128, 128)); // Max
     fpsGraph->AddMarker(CStatGraph::EStyle::stHor, 30, color_xrgb(70, 70, 70));    // Mid
     fpsGraph->SetMinMax(0.0f, 100.0f, 500);
@@ -247,7 +247,7 @@ void CStats::OnRender()
     if (g_stats_flags.is(st_sound))
     {
         CSound_stats_ext snd_stat_ext;
-        GEnv.Sound->statistic(0, &snd_stat_ext);
+        xray::engine::Runtime().sound->statistic(0, &snd_stat_ext);
         auto _I = snd_stat_ext.items.begin();
         auto _E = snd_stat_ext.items.end();
         for (; _I != _E; ++_I)
@@ -255,21 +255,22 @@ void CStats::OnRender()
             const CSound_stats_ext::SItem& item = *_I;
             if (item._3D)
             {
-                GEnv.DU->DrawCross(item.params.position, 0.5f, 0xFF0000FF, true);
+                xray::engine::Runtime().draw_utils->DrawCross(item.params.position, 0.5f, 0xFF0000FF, true);
                 if (g_stats_flags.is(st_sound_min_dist))
-                    GEnv.DU->DrawSphere(Fidentity, item.params.position, item.params.min_distance, 0x400000FF,
-                                        0xFF0000FF, true, true);
+                    xray::engine::Runtime().draw_utils->DrawSphere(
+                        Fidentity, item.params.position, item.params.min_distance, 0x400000FF, 0xFF0000FF, true, true);
                 if (g_stats_flags.is(st_sound_max_dist))
-                    GEnv.DU->DrawSphere(Fidentity, item.params.position, item.params.max_distance, 0x4000FF00,
-                                        0xFF008000, true, true);
+                    xray::engine::Runtime().draw_utils->DrawSphere(
+                        Fidentity, item.params.position, item.params.max_distance, 0x4000FF00, 0xFF008000, true, true);
 
-                xr_string out_txt = (out_txt.size() && g_stats_flags.is(st_sound_info_name)) ? item.name.c_str() : "";
+                xr_string out_txt = (item.name.size() && g_stats_flags.is(st_sound_info_name)) ? item.name.c_str() : "";
 
                 if (item.game_object)
                 {
                     if (g_stats_flags.is(st_sound_ai_dist))
-                        GEnv.DU->DrawSphere(Fidentity, item.params.position, item.params.max_ai_distance, 0x80FF0000,
-                                            0xFF800000, true, true);
+                        xray::engine::Runtime().draw_utils->DrawSphere(Fidentity, item.params.position,
+                                                                       item.params.max_ai_distance, 0x80FF0000,
+                                                                       0xFF800000, true, true);
                     if (g_stats_flags.is(st_sound_info_object))
                     {
                         out_txt += " (";
@@ -278,7 +279,8 @@ void CStats::OnRender()
                     }
                 }
                 if (g_stats_flags.is_any(st_sound_info_name | st_sound_info_object) && item.name.size())
-                    GEnv.DU->OutText(item.params.position, out_txt.c_str(), 0xFFFFFFFF, 0xFF000000);
+                    xray::engine::Runtime().draw_utils->OutText(item.params.position, out_txt.c_str(), 0xFFFFFFFF,
+                                                                0xFF000000);
             }
         }
     }

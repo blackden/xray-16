@@ -35,7 +35,8 @@ void CRenderDevice::Initialize()
         R_ASSERT2(m_platform, "CRenderDevice::Initialize: no platform (CApplication sets it)");
 
         u32 renderFlags = 0;
-        GEnv.Render->ObtainRequiredWindowFlags(renderFlags); // sets SDL_GL_* attributes too
+        if (IRender* render = xray::engine::Runtime().render) // none for `renderer_null`
+            render->ObtainRequiredWindowFlags(renderFlags);   // sets SDL_GL_* attributes too
 
         constexpr int icon = IDI_ICON_COP;
         pcstr title = "S.T.A.L.K.E.R.: Call of Pripyat";
@@ -107,11 +108,11 @@ void CRenderDevice::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
 
 SDL_HitTestResult SDLCALL WindowHitTest(SDL_Window* /*window*/, const SDL_Point* pArea, void* /*data*/)
 {
-    if (!Device.IsWindowDraggable())
+    if (!xray::engine::GetDevice().IsWindowDraggable())
         return SDL_HITTEST_NORMAL;
 
     SDL_Point area = *pArea; // copy
-    const auto& rect = Device.m_rcWindowClient;
+    const auto& rect = xray::engine::GetDevice().m_rcWindowClient;
 
     // size of additional interactive area (in pixels)
     constexpr int hit = 15;

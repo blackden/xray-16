@@ -201,8 +201,8 @@ bool CEffect_Thunderbolt::RayPick(const Fvector& s, const Fvector& d, float& ran
     bRes = Tools->RayPick(s, d, range, 0, 0);
 #else
     collide::rq_result RQ;
-    IGameObject* E = g_pGameLevel->CurrentViewEntity();
-    bRes = g_pGameLevel->ObjectSpace.RayPick(s, d, range, collide::rqtBoth, RQ, E);
+    IGameObject* E = xray::engine::GetGameLevel()->CurrentViewEntity();
+    bRes = xray::engine::GetGameLevel()->ObjectSpace.RayPick(s, d, range, collide::rqtBoth, RQ, E);
     if (bRes)
         range = RQ.range;
     else
@@ -248,7 +248,7 @@ void CEffect_Thunderbolt::Bolt(const CEnvDescriptorMixer& currentEnv)
     float lng = Random.randF(sun_h - p_var_long + PI, sun_h + p_var_long + PI);
     float dist = Random.randF(far_dist * p_min_dist, far_dist * .95f);
     current_direction.setHP(lng, alt);
-    pos.mad(Device.vCameraPosition, current_direction, dist);
+    pos.mad(xray::engine::GetDevice().vCameraPosition, current_direction, dist);
     dev.x = Random.randF(-p_tilt, p_tilt);
     dev.y = Random.randF(0, PI_MUL_2);
     dev.z = Random.randF(-p_tilt, p_tilt);
@@ -269,11 +269,12 @@ void CEffect_Thunderbolt::Bolt(const CEnvDescriptorMixer& currentEnv)
 
     if (next_v < p_second_prop)
     {
-        next_lightning_time = Device.fTimeGlobal + lt + EPS_L;
+        next_lightning_time = xray::engine::GetDevice().fTimeGlobal + lt + EPS_L;
     }
     else
     {
-        next_lightning_time = Device.fTimeGlobal + period + Random.randF(-period * 0.3f, period * 0.3f);
+        next_lightning_time =
+            xray::engine::GetDevice().fTimeGlobal + period + Random.randF(-period * 0.3f, period * 0.3f);
         current->snd.play_no_feedback(0, 0, dist / 300.f, &pos, 0, 0, &Fvector2().set(dist / 2, dist * 2.f));
     }
 
@@ -289,9 +290,10 @@ void CEffect_Thunderbolt::OnFrame(CEnvDescriptorMixer& currentEnv)
     {
         bEnabled = enabled;
         const float period = currentEnv.bolt_period;
-        next_lightning_time = Device.fTimeGlobal + period + Random.randF(-period * 0.5f, period * 0.5f);
+        next_lightning_time =
+            xray::engine::GetDevice().fTimeGlobal + period + Random.randF(-period * 0.5f, period * 0.5f);
     }
-    else if (bEnabled && (Device.fTimeGlobal > next_lightning_time))
+    else if (bEnabled && (xray::engine::GetDevice().fTimeGlobal > next_lightning_time))
     {
         if (state == stIdle && currentEnv.thunderbolt)
             Bolt(currentEnv);
@@ -300,7 +302,7 @@ void CEffect_Thunderbolt::OnFrame(CEnvDescriptorMixer& currentEnv)
     {
         if (current_time > life_time)
             state = stIdle;
-        current_time += Device.fTimeDelta;
+        current_time += xray::engine::GetDevice().fTimeDelta;
         Fvector fClr;
         int frame;
         u32 uClr = current->color_anim->CalculateRGB(current_time / life_time, frame);
@@ -319,7 +321,7 @@ void CEffect_Thunderbolt::OnFrame(CEnvDescriptorMixer& currentEnv)
         currentEnv.sun_color.mad(fClr, p_sun_color);
         currentEnv.fog_color.mad(fClr, p_fog_color);
 
-        if (GEnv.Render->GenerationIsR2OrHigher())
+        if (xray::engine::Runtime().render->GenerationIsR2OrHigher())
         {
             R_ASSERT(_valid(current_direction));
             currentEnv.sun_dir = current_direction;

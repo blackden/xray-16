@@ -107,12 +107,12 @@ void line_edit_control::update_key_states()
 {
     m_key_state.zero();
 
-    set_key_state(ks_LShift, pInput->iGetAsyncKeyState(SDL_SCANCODE_LSHIFT));
-    set_key_state(ks_RShift, pInput->iGetAsyncKeyState(SDL_SCANCODE_RSHIFT));
-    set_key_state(ks_LCtrl, pInput->iGetAsyncKeyState(SDL_SCANCODE_LCTRL));
-    set_key_state(ks_RCtrl, pInput->iGetAsyncKeyState(SDL_SCANCODE_RCTRL));
-    set_key_state(ks_LAlt, pInput->iGetAsyncKeyState(SDL_SCANCODE_LALT));
-    set_key_state(ks_RAlt, pInput->iGetAsyncKeyState(SDL_SCANCODE_RALT));
+    set_key_state(ks_LShift, xray::engine::GetInput()->iGetAsyncKeyState(SDL_SCANCODE_LSHIFT));
+    set_key_state(ks_RShift, xray::engine::GetInput()->iGetAsyncKeyState(SDL_SCANCODE_RSHIFT));
+    set_key_state(ks_LCtrl, xray::engine::GetInput()->iGetAsyncKeyState(SDL_SCANCODE_LCTRL));
+    set_key_state(ks_RCtrl, xray::engine::GetInput()->iGetAsyncKeyState(SDL_SCANCODE_RCTRL));
+    set_key_state(ks_LAlt, xray::engine::GetInput()->iGetAsyncKeyState(SDL_SCANCODE_LALT));
+    set_key_state(ks_RAlt, xray::engine::GetInput()->iGetAsyncKeyState(SDL_SCANCODE_RALT));
     set_key_state(ks_CapsLock, SDL_GetModState() & SDL_KMOD_CAPS);
 }
 
@@ -153,12 +153,12 @@ void line_edit_control::clear_states()
 
 void line_edit_control::on_ir_capture()
 {
-    pInput->EnableTextInput();
+    xray::engine::GetInput()->EnableTextInput();
 }
 
 void line_edit_control::on_ir_release()
 {
-    pInput->DisableTextInput();
+    xray::engine::GetInput()->DisableTextInput();
 }
 
 void line_edit_control::init(size_t str_buffer_size, init_mode mode)
@@ -458,7 +458,7 @@ void line_edit_control::on_frame()
 {
     update_key_states();
 
-    const auto fr_time = Device.dwTimeContinual;
+    const auto fr_time = xray::engine::GetDevice().dwTimeContinual;
     float dt = (fr_time - m_last_frame_time) * 0.001f;
     if (dt > 0.06666f)
     {
@@ -486,7 +486,7 @@ void line_edit_control::on_frame()
     }
     m_last_key_time += dt;
 
-    if (m_last_changed_frame + 1 < Device.dwFrame)
+    if (m_last_changed_frame + 1 < xray::engine::GetDevice().dwFrame)
     {
         m_need_update = false;
     }
@@ -513,7 +513,7 @@ void line_edit_control::update_bufs()
     strncpy_s(m_buf3, m_buffer_size, m_edit_str + m_p2 + ds, edit_size - m_p2 - ds);
 
     m_need_update = true;
-    m_last_changed_frame = Device.dwFrame;
+    m_last_changed_frame = xray::engine::GetDevice().dwFrame;
     // if ( m_cursor_view ) {
     // Msg( " m_p1=%d m_p2=%d cur=%d sstart=%d", m_p1, m_p2, m_cur_pos, m_select_start ); }
 }

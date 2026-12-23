@@ -28,9 +28,9 @@ target_link_libraries(xr_3da
     PRIVATE
     xrCore
     xrVfs
-    xrAPI
     xrEngine
     xrRender_GL
+    xrRenderNull # `renderer_null` for `-platform null -nogame` (M3.7 #39)
     xrGame
 )
 

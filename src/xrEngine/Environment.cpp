@@ -392,7 +392,7 @@ void CEnvironment::lerp()
     EM.hemi_color.set(0, 0, 0);
     EM.use_flags.zero();
 
-    Fvector view = Device.vCameraPosition;
+    Fvector view = xray::engine::GetDevice().vCameraPosition;
     float mpower = 0;
     for (auto& mit : Modifiers)
         mpower += EM.sum(mit, view);
@@ -407,13 +407,13 @@ void CEnvironment::OnFrame()
 {
     ZoneScoped;
 
-    if (!g_pGameLevel)
+    if (!xray::engine::GetGameLevel())
         return;
 
     lerp();
 
     PerlinNoise1D->SetFrequency(wind_gust_factor * MAX_NOISE_FREQ);
-    wind_strength_factor = clampr(PerlinNoise1D->GetContinious(Device.fTimeGlobal) + 0.5f, 0.f, 1.f);
+    wind_strength_factor = clampr(PerlinNoise1D->GetContinious(xray::engine::GetDevice().fTimeGlobal) + 0.5f, 0.f, 1.f);
 
     eff_LensFlare->OnFrame(CurrentEnv, fTimeFactor);
     eff_Thunderbolt->OnFrame(CurrentEnv);

@@ -51,6 +51,14 @@ GUI-session services (clipboard, dialogs, event pump) through
   `Crypto/*`, `Animation/*`, `PostProcess/*`, `Media/Image.hpp`.
 - `xrDebug.h`: `IWindowHandler::GetApplicationWindow()` returns `void*`
   (opaque backend window, parent of error dialogs).
+- `xrDebug.h` main-thread hang watchdog (M3.7 #39; #63, #75), POSIX, no-op
+  elsewhere: `SetMainThread()` (called by `Initialize()`; installs the
+  `SIGUSR1` handler with `sa_flags = 0`, no `SA_RESTART`), `Heartbeat()`
+  (lock-free counter, once per main-loop tick and per shutdown phase),
+  `StartWatchdog(u32 timeoutSec)` (`0` = off, second call ignored),
+  `StopWatchdog()` (joins the thread; `Finalize()` calls it). Stall for
+  `timeoutSec` → stderr line + `pthread_kill(main, SIGUSR1)` (blocking
+  syscall returns `EINTR`) → 2 s grace → `_exit(128 + SIGKILL)`.
 - `include/xrCore/*.h`: one-line legacy forwarders to `core/*` (transitional).
 
 ## Invariants & Ownership
@@ -76,3 +84,5 @@ GUI-session services (clipboard, dialogs, event pump) through
   dir (numbered shift, `.bkp` removal, timestamped pruning, foreign user files
   untouched), `_CopyVal`/`_GetItem` truncation at `dst_size`.
 - Live oracle: `-unique_logs` and plain runs keep ≤ 5 logs in `$logs$`.
+- Watchdog oracle: `-watchdog 2` plus a main-thread stall → `==> WATCHDOG:`
+  lines on stderr, then exit code 137.

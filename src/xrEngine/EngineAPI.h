@@ -10,6 +10,7 @@
 #include "xrCore/clsid.h"
 #include "xrEngine/Engine.h"
 #include "render/RendererModule.hpp" // RendererModule (L2 render contract, M3.3 #35)
+#include "GameModule.hpp"            // GameModule, Factory_Create/Destroy (M3.7 #39)
 
 class IGame_Persistent;
 
@@ -41,23 +42,6 @@ public:
     FactoryObjectBase() { CLS_ID = 0; }
     virtual CLASS_ID& GetClassId() override { return CLS_ID; }
     virtual IFactoryObject* _construct() override { return IFactoryObject::_construct(); }
-};
-
-// Class creation/destroying interface
-extern "C"
-{
-    using Factory_Create = IFactoryObject* __cdecl(CLASS_ID CLS_ID);
-    using Factory_Destroy = void __cdecl(IFactoryObject* O);
-}
-
-class XR_NOVTABLE GameModule
-{
-public:
-    virtual ~GameModule() = default;
-    virtual void initialize(Factory_Create*& pCreate, Factory_Destroy*& pDestroy) = 0;
-    virtual void finalize() = 0;
-    virtual IGame_Persistent* create_persistent() = 0;
-    virtual void destroy_persistent(IGame_Persistent*& persistent) = 0;
 };
 
 class CEngineAPI
@@ -92,9 +76,9 @@ public:
 
 bool is_enough_address_space_available();
 
-#define NEW_INSTANCE(a) Engine.External.pCreate(a)
-#define DEL_INSTANCE(a)                                                                                                \
-    {                                                                                                                  \
-        Engine.External.pDestroy(a);                                                                                   \
-        a = NULL;                                                                                                      \
-    }
+namespace xray::engine
+{
+// The game module's object factory (was NEW_INSTANCE / DEL_INSTANCE, now L4-only shims).
+[[nodiscard]] IFactoryObject* CreateGameObjectInstance(CLASS_ID clsid);
+void DestroyGameObjectInstance(IFactoryObject*& object);
+} // namespace xray::engine

@@ -1,5 +1,12 @@
 #pragma once
 
+// L4 legacy table of engine services (moved from L3 `src/Include/xrAPI/` in M3.7 #39).
+//
+// Only the game (xrGame, xrAICore, xrServerEntities) has `GEnv`; it is defined in
+// `xrGame/legacy_globals.cpp` and mirrored from the engine's EngineContext (see
+// `legacy/EngineGlobals.hpp`). The game writes `ScriptEngine`, `UI` and `AISpace` itself and
+// publishes the first two back into the context. Engine code (L0–L3) reads EngineContext.
+
 class IRender;
 class IRenderFactory;
 class IDebugRender;

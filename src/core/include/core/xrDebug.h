@@ -88,6 +88,19 @@ public:
     static void Finalize();
     static void OnThreadSpawn();
     static void OnThreadExit();
+
+    // Main-thread hang watchdog (M3.7 #39; #63, #75). POSIX; no-op elsewhere.
+    // SetMainThread(): on the main thread, before StartWatchdog() (Initialize() calls it).
+    // Heartbeat(): once per main-loop tick and between shutdown phases; lock-free, any thread.
+    // StartWatchdog(timeoutSec): 0 = disabled; a second call while running is ignored. When the
+    // heartbeat stops for `timeoutSec`, the watchdog logs to stderr, sends SIGUSR1 to the main
+    // thread (installed with `sa_flags = 0`, so a blocking syscall there returns EINTR) and, if
+    // the heartbeat still does not move within a short grace period, calls _exit(128 + SIGKILL).
+    // StopWatchdog(): joins the watchdog thread; Finalize() calls it.
+    static void SetMainThread();
+    static void Heartbeat();
+    static void StartWatchdog(u32 timeoutSec);
+    static void StopWatchdog();
     // Filled by `vfs` from `$logs$` / `$app_data_root$\reports` before OnFilesystemInitialized()
     // (M2.2 #24: `core` does not resolve path aliases itself). Empty = unknown.
     static void SetLogsDirectory(pcstr path);

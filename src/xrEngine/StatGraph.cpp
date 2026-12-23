@@ -7,7 +7,7 @@
 CStatGraph::CStatGraph(bool bRegister /* = true */)
 {
     if (bRegister)
-        Device.seqRender.Add(this, REG_PRIORITY_LOW - 1000);
+        xray::engine::GetDevice().seqRender.Add(this, REG_PRIORITY_LOW - 1000);
     OnDeviceCreate();
     mn = 0;
     mx = 1;
@@ -24,7 +24,7 @@ CStatGraph::CStatGraph(bool bRegister /* = true */)
 
 CStatGraph::~CStatGraph()
 {
-    Device.seqRender.Remove(this);
+    xray::engine::GetDevice().seqRender.Remove(this);
     OnDeviceDestroy();
     m_Markers.clear();
 }

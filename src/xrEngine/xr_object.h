@@ -11,9 +11,7 @@
 #include "ICollidable.h"
 #include "EngineAPI.h"
 
-#include "xrGame/game_object_space.h"
-#include "xrServerEntities/alife_space.h"
-#include "xrServerEntities/xrServer_Space.h"
+#include "ObjectSpaceDefs.hpp" // GameObject::ECallbackType, ALife::_STORY_ID (M3.7 #39)
 
 // fwd. decl.
 class IRender_Sector;

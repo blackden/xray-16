@@ -41,7 +41,8 @@ EngineContext* s_engine_context{};
 
 IUIRender& LegacyUIRender()
 {
-    IUIRender* render = s_engine_context && s_engine_context->ui_render ? s_engine_context->ui_render : GEnv.UIRender;
+    IUIRender* render = s_engine_context && s_engine_context->ui_render ? s_engine_context->ui_render
+                                                                        : xray::engine::Runtime().ui_render;
     VERIFY2(render, "ui host: no IUIRender (renderer not set up)");
     return *render;
 }
@@ -201,11 +202,26 @@ static_assert(u32(ui::IUILineEdit::ks_force) == u32(text_editor::ks_force));
 class EngineUIInputSource final : public ui::IUIInputSource
 {
 public:
-    bool KeyState(int dik) const override { return pInput && pInput->iGetAsyncKeyState(dik); }
-    bool GetMousePos(Ivector2& pos) const override { return pInput && pInput->iGetAsyncMousePos(pos); }
-    bool SetMousePos(const Ivector2& pos) override { return pInput && pInput->iSetMousePos(pos); }
-    bool IsExclusiveMode() const override { return pInput && pInput->IsExclusiveMode(); }
-    bool IsControllerActive() const override { return pInput && pInput->IsCurrentInputTypeController(); }
+    bool KeyState(int dik) const override
+    {
+        return xray::engine::GetInput() && xray::engine::GetInput()->iGetAsyncKeyState(dik);
+    }
+    bool GetMousePos(Ivector2& pos) const override
+    {
+        return xray::engine::GetInput() && xray::engine::GetInput()->iGetAsyncMousePos(pos);
+    }
+    bool SetMousePos(const Ivector2& pos) override
+    {
+        return xray::engine::GetInput() && xray::engine::GetInput()->iSetMousePos(pos);
+    }
+    bool IsExclusiveMode() const override
+    {
+        return xray::engine::GetInput() && xray::engine::GetInput()->IsExclusiveMode();
+    }
+    bool IsControllerActive() const override
+    {
+        return xray::engine::GetInput() && xray::engine::GetInput()->IsCurrentInputTypeController();
+    }
 
     bool IsBinded(EGameActions action, int dik, EKeyContext context) const override
     {
@@ -229,13 +245,19 @@ public:
 class EngineUIConsoleSink final : public ui::IUIConsoleSink
 {
 public:
-    void Execute(pcstr command) override { Console->Execute(command); }
-    pcstr GetString(pcstr name) const override { return Console->GetString(name); }
-    int GetInteger(pcstr name, int& min, int& max) const override { return Console->GetInteger(name, min, max); }
-    float GetFloat(pcstr name, float& min, float& max) const override { return Console->GetFloat(name, min, max); }
-    bool GetBool(pcstr name) const override { return Console->GetBool(name); }
-    pcstr GetToken(pcstr name) const override { return Console->GetToken(name); }
-    const xr_token* GetXRToken(pcstr name) const override { return Console->GetXRToken(name); }
+    void Execute(pcstr command) override { xray::engine::GetConsole()->Execute(command); }
+    pcstr GetString(pcstr name) const override { return xray::engine::GetConsole()->GetString(name); }
+    int GetInteger(pcstr name, int& min, int& max) const override
+    {
+        return xray::engine::GetConsole()->GetInteger(name, min, max);
+    }
+    float GetFloat(pcstr name, float& min, float& max) const override
+    {
+        return xray::engine::GetConsole()->GetFloat(name, min, max);
+    }
+    bool GetBool(pcstr name) const override { return xray::engine::GetConsole()->GetBool(name); }
+    pcstr GetToken(pcstr name) const override { return xray::engine::GetConsole()->GetToken(name); }
+    const xr_token* GetXRToken(pcstr name) const override { return xray::engine::GetConsole()->GetXRToken(name); }
 };
 
 class EngineUIStringTable final : public ui::IUIStringTable
@@ -387,7 +409,7 @@ void UIDebuggerTool::on_tool_frame()
 
     auto& state = m_debugger.State();
 
-    if (ImGui::Begin(tool_name(), &get_open_state(), Device.editor().GetToolWindowFlags()))
+    if (ImGui::Begin(tool_name(), &get_open_state(), xray::engine::GetDevice().editor().GetToolWindowFlags()))
     {
         if (ImGui::BeginMenuBar())
         {
@@ -512,29 +534,30 @@ public:
     ui::UIFrameState Frame() const override
     {
         ui::UIFrameState s;
-        s.width = Device.dwWidth;
-        s.height = Device.dwHeight;
-        s.logical_width = static_cast<u32>(std::max(Device.m_rcWindowClient.w, 0));
-        s.logical_height = static_cast<u32>(std::max(Device.m_rcWindowClient.h, 0));
+        s.width = xray::engine::GetDevice().dwWidth;
+        s.height = xray::engine::GetDevice().dwHeight;
+        s.logical_width = static_cast<u32>(std::max(xray::engine::GetDevice().m_rcWindowClient.w, 0));
+        s.logical_height = static_cast<u32>(std::max(xray::engine::GetDevice().m_rcWindowClient.h, 0));
         s.cursor_fits_display = m_cursor_fits_display;
-        s.time_global = Device.dwTimeGlobal;
-        s.time_continual = Device.dwTimeContinual;
-        s.frame = Device.dwFrame;
-        s.time_delta = Device.fTimeDelta;
-        s.time_factor = Device.time_factor();
+        s.time_global = xray::engine::GetDevice().dwTimeGlobal;
+        s.time_continual = xray::engine::GetDevice().dwTimeContinual;
+        s.frame = xray::engine::GetDevice().dwFrame;
+        s.time_delta = xray::engine::GetDevice().fTimeDelta;
+        s.time_factor = xray::engine::GetDevice().time_factor();
         s.rendering = g_bRendering;
         return s;
     }
 
     void RefreshWindowMetrics() override
     {
-        Device.UpdateWindowRects();
-        const int w = Device.m_rcWindowClient.w;
-        const int h = Device.m_rcWindowClient.h;
+        xray::engine::GetDevice().UpdateWindowRects();
+        const int w = xray::engine::GetDevice().m_rcWindowClient.w;
+        const int h = xray::engine::GetDevice().m_rcWindowClient.h;
         // The system cursor can reach the whole client area when it fits on the window's own
         // display (logical points on both sides).
         SDL_Rect display{};
-        const SDL_DisplayID id = Device.m_sdlWnd ? SDL_GetDisplayForWindow(Device.m_sdlWnd) : 0;
+        const SDL_DisplayID id =
+            xray::engine::GetDevice().m_sdlWnd ? SDL_GetDisplayForWindow(xray::engine::GetDevice().m_sdlWnd) : 0;
         if (id && SDL_GetDisplayBounds(id, &display))
             m_cursor_fits_display = display.w >= w && display.h >= h;
     }
@@ -542,7 +565,7 @@ public:
     void AddRenderable(ui::IUIRenderable& renderable, int priority) override
     {
         auto& bridge = m_bridges.emplace_back(std::make_unique<UIRenderBridge>(renderable));
-        Device.seqRender.Add(bridge.get(), priority);
+        xray::engine::GetDevice().seqRender.Add(bridge.get(), priority);
     }
 
     void RemoveRenderable(ui::IUIRenderable& renderable) override
@@ -551,7 +574,7 @@ public:
         {
             if (&(*it)->Renderable() == &renderable)
             {
-                Device.seqRender.Remove(it->get());
+                xray::engine::GetDevice().seqRender.Remove(it->get());
                 it = m_bridges.erase(it);
             }
             else
@@ -559,7 +582,7 @@ public:
         }
     }
 
-    void RequestUIReset() override { Device.seqUIReset.Process(); }
+    void RequestUIReset() override { xray::engine::GetDevice().seqUIReset.Process(); }
 
     void AttachDebugger(CUIDebugger* debugger) override
     {
@@ -567,14 +590,14 @@ public:
         if (debugger)
         {
             m_tool = std::make_unique<UIDebuggerTool>(*debugger);
-            Device.editor().RegisterTool(*m_tool); // unregisters itself on destruction
+            xray::engine::GetDevice().editor().RegisterTool(*m_tool); // unregisters itself on destruction
         }
     }
 
     void Shutdown()
     {
         for (auto& bridge : m_bridges)
-            Device.seqRender.Remove(bridge.get());
+            xray::engine::GetDevice().seqRender.Remove(bridge.get());
         m_bridges.clear();
         m_tool.reset();
     }
@@ -586,9 +609,25 @@ private:
 };
 
 // Engine device / UI resets -> ui_core reset listeners (UICore, fonts, cursor, text lines).
-class UIResetBridge final : public CDeviceResetNotifier, public CUIResetNotifier
+class UIResetBridge final : public pureDeviceReset, public pureUIReset
 {
+    CRenderDevice& m_device;
+
 public:
+    explicit UIResetBridge(CRenderDevice& device) : m_device(device)
+    {
+        m_device.seqDeviceReset.Add(this, REG_PRIORITY_NORMAL);
+        m_device.seqUIReset.Add(this, REG_PRIORITY_NORMAL);
+    }
+    // `pure*` interfaces have no virtual destructor; `final` + unique_ptr<UIResetBridge> owner.
+    ~UIResetBridge()
+    {
+        m_device.seqUIReset.Remove(this);
+        m_device.seqDeviceReset.Remove(this);
+    }
+    UIResetBridge(const UIResetBridge&) = delete;
+    UIResetBridge& operator=(const UIResetBridge&) = delete;
+
     void OnDeviceReset() override
     {
         RefreshUIDisplayScale();
@@ -631,8 +670,10 @@ bool RefreshUIDisplayScale()
 {
     // Drawable pixels vs logical points of the main window (L1 IWindow); without a window the
     // render size and the client rect (headless: equal, scale 1).
-    int pixel_w = static_cast<int>(Device.dwWidth), pixel_h = static_cast<int>(Device.dwHeight);
-    int logical_w = Device.m_rcWindowClient.w, logical_h = Device.m_rcWindowClient.h;
+    int pixel_w = static_cast<int>(xray::engine::GetDevice().dwWidth),
+        pixel_h = static_cast<int>(xray::engine::GetDevice().dwHeight);
+    int logical_w = xray::engine::GetDevice().m_rcWindowClient.w,
+        logical_h = xray::engine::GetDevice().m_rcWindowClient.h;
     if (s_engine_context && s_engine_context->main_window)
     {
         s_engine_context->main_window->GetSizeInPixels(pixel_w, pixel_h);
@@ -662,7 +703,7 @@ void InstallUIHost(EngineContext& context)
     // CApplication refreshes it right after device.Create(), before the UI core exists.
     RefreshUIDisplayScale();
 
-    s_reset_bridge = std::make_unique<UIResetBridge>();
+    s_reset_bridge = std::make_unique<UIResetBridge>(*context.device);
 }
 
 void RemoveUIHost(EngineContext& context)

@@ -33,24 +33,27 @@ void setup_lm_screenshot_matrices()
 
     // build camera matrix
     Fbox bb = curr_lm_fbox;
-    bb.getcenter(Device.vCameraPosition);
+    bb.getcenter(xray::engine::GetDevice().vCameraPosition);
 
-    Device.vCameraDirection.set(0.f, -1.f, 0.f);
-    Device.vCameraTop.set(0.f, 0.f, 1.f);
-    Device.vCameraRight.set(1.f, 0.f, 0.f);
-    Device.mView.build_camera_dir(Device.vCameraPosition, Device.vCameraDirection, Device.vCameraTop);
+    xray::engine::GetDevice().vCameraDirection.set(0.f, -1.f, 0.f);
+    xray::engine::GetDevice().vCameraTop.set(0.f, 0.f, 1.f);
+    xray::engine::GetDevice().vCameraRight.set(1.f, 0.f, 0.f);
+    xray::engine::GetDevice().mView.build_camera_dir(xray::engine::GetDevice().vCameraPosition,
+                                                     xray::engine::GetDevice().vCameraDirection,
+                                                     xray::engine::GetDevice().vCameraTop);
 
-    bb.xform(Device.mView);
+    bb.xform(xray::engine::GetDevice().mView);
     // build project matrix
-    Device.mProject.build_projection_ortho(bb.vMax.x - bb.vMin.x, bb.vMax.y - bb.vMin.y, bb.vMin.z, bb.vMax.z);
+    xray::engine::GetDevice().mProject.build_projection_ortho(bb.vMax.x - bb.vMin.x, bb.vMax.y - bb.vMin.y, bb.vMin.z,
+                                                              bb.vMax.z);
 }
 
 Fbox get_level_screenshot_bound()
 {
-    Fbox res = g_pGameLevel->ObjectSpace.GetBoundingVolume();
-    if (g_pGameLevel->pLevel->section_exist("level_map"))
+    Fbox res = xray::engine::GetGameLevel()->ObjectSpace.GetBoundingVolume();
+    if (xray::engine::GetGameLevel()->pLevel->section_exist("level_map"))
     {
-        Fvector4 res2d = g_pGameLevel->pLevel->r_fvector4("level_map", "bound_rect");
+        Fvector4 res2d = xray::engine::GetGameLevel()->pLevel->r_fvector4("level_map", "bound_rect");
         res.vMin.x = res2d.x;
         res.vMin.z = res2d.y;
 
@@ -68,7 +71,7 @@ pcstr GetFontTexName(pcstr section)
     int idx = def_idx;
 
 #if 0
-    u32 w = Device.dwWidth;
+    u32 w = xray::engine::GetDevice().dwWidth;
 
     if (w <= 800)
         idx = 0;
@@ -77,7 +80,7 @@ pcstr GetFontTexName(pcstr section)
     else
         idx = 2;
 #else
-    u32 h = Device.dwHeight;
+    u32 h = xray::engine::GetDevice().dwHeight;
 
     if (h <= 600)
         idx = 0;
@@ -100,7 +103,7 @@ CDemoRecord::CDemoRecord(const char* name, float life_time)
     : CEffectorCam(cefDemo, life_time /*,false*/), m_speed(speed_1), m_angle_speed(speed_1),
       m_Font(pSettings->r_string(DEMO_RECORD_HELP_FONT, "shader"), GetFontTexName(DEMO_RECORD_HELP_FONT))
 {
-    Device.seqRender.Add(this, REG_PRIORITY_LOW - 1000);
+    xray::engine::GetDevice().seqRender.Add(this, REG_PRIORITY_LOW - 1000);
 
     stored_red_text = g_bDisableRedText;
     g_bDisableRedText = true;
@@ -118,7 +121,7 @@ CDemoRecord::CDemoRecord(const char* name, float life_time)
     {
         g_position.set_position = false;
         IR_Capture(); // capture input
-        m_Camera.invert(Device.mView);
+        m_Camera.invert(xray::engine::GetDevice().mView);
 
         // parse yaw
         Fvector& dir = m_Camera.k;
@@ -171,7 +174,7 @@ CDemoRecord::~CDemoRecord()
     }
     g_bDisableRedText = stored_red_text;
 
-    Device.seqRender.Remove(this);
+    xray::engine::GetDevice().seqRender.Remove(this);
 }
 
 // +X, -X, +Y, -Y, +Z, -Z
@@ -189,7 +192,7 @@ void CDemoRecord::MakeScreenshotFace()
         psHUD_Flags.assign(0);
         break;
     case 1:
-        GEnv.Render->Screenshot();
+        xray::engine::Runtime().render->Screenshot();
         psHUD_Flags.assign(s_hud_flag);
         m_bMakeScreenshot = false;
         break;
@@ -247,7 +250,7 @@ void CDemoRecord::MakeLevelMapProcess()
         psDeviceFlags.set(rsClearBB | rsDrawStatic, true);
         psDeviceMode.WindowStyle = rsFullscreen;
         if (psDeviceMode.WindowStyle != s_window_mode)
-            Device.Reset();
+            xray::engine::GetDevice().Reset();
     }
     break;
 
@@ -257,9 +260,10 @@ void CDemoRecord::MakeLevelMapProcess()
 
         string_path tmp;
         if (m_iLMScreenshotFragment == -1)
-            xr_sprintf(tmp, sizeof(tmp), "map_%s", g_pGameLevel->name().c_str());
+            xr_sprintf(tmp, sizeof(tmp), "map_%s", xray::engine::GetGameLevel()->name().c_str());
         else
-            xr_sprintf(tmp, sizeof(tmp), "map_%s#%d", g_pGameLevel->name().c_str(), m_iLMScreenshotFragment);
+            xr_sprintf(tmp, sizeof(tmp), "map_%s#%d", xray::engine::GetGameLevel()->name().c_str(),
+                       m_iLMScreenshotFragment);
 
         if (m_iLMScreenshotFragment != -1)
         {
@@ -273,7 +277,7 @@ void CDemoRecord::MakeLevelMapProcess()
             }
         }
 
-        GEnv.Render->Screenshot(IRender::SM_FOR_LEVELMAP, tmp);
+        xray::engine::Runtime().render->Screenshot(IRender::SM_FOR_LEVELMAP, tmp);
 
         if (m_iLMScreenshotFragment == -1 || m_iLMScreenshotFragment == 4)
         {
@@ -283,7 +287,7 @@ void CDemoRecord::MakeLevelMapProcess()
             const bool bDevReset = psDeviceMode.WindowStyle != s_window_mode;
             psDeviceMode.WindowStyle = s_window_mode;
             if (bDevReset)
-                Device.Reset();
+                xray::engine::GetDevice().Reset();
 
             if (!m_CurrentWeatherCycle.empty())
             {
@@ -323,10 +327,10 @@ void CDemoRecord::MakeCubeMapFace(Fvector& D, Fvector& N)
     case 5:
         N.set(cmNorm[m_Stage]);
         D.set(cmDir[m_Stage]);
-        GEnv.Render->Screenshot(IRender::SM_FOR_CUBEMAP, xr_itoa(m_Stage, buf, 10));
+        xray::engine::Runtime().render->Screenshot(IRender::SM_FOR_CUBEMAP, xr_itoa(m_Stage, buf, 10));
         break;
     case 6:
-        GEnv.Render->Screenshot(IRender::SM_FOR_CUBEMAP, xr_itoa(m_Stage, buf, 10));
+        xray::engine::Runtime().render->Screenshot(IRender::SM_FOR_CUBEMAP, xr_itoa(m_Stage, buf, 10));
         N.set(m_Camera.j);
         D.set(m_Camera.k);
         psHUD_Flags.assign(s_hud_flag);
@@ -427,8 +431,8 @@ bool CDemoRecord::ProcessCam(SCamEffectorInfo& info)
             NODEFAULT;
         }
 
-        m_vT.mul(m_vVelocity, Device.fTimeDelta * speed);
-        m_vR.mul(m_vAngularVelocity, Device.fTimeDelta * ang_speed);
+        m_vT.mul(m_vVelocity, xray::engine::GetDevice().fTimeDelta * speed);
+        m_vR.mul(m_vAngularVelocity, xray::engine::GetDevice().fTimeDelta * ang_speed);
 
         m_HPB.x -= m_vR.y;
         m_HPB.y -= m_vR.x;
@@ -466,7 +470,7 @@ bool CDemoRecord::ProcessCam(SCamEffectorInfo& info)
         info.d.set(m_Camera.k);
         info.p.set(m_Camera.c);
 
-        fLifeTime -= Device.fTimeDelta;
+        fLifeTime -= xray::engine::GetDevice().fTimeDelta;
 
         m_vT.set(0, 0, 0);
         m_vR.set(0, 0, 0);
@@ -481,7 +485,7 @@ void CDemoRecord::IR_OnKeyboardPress(int dik)
 
     if (m_b_redirect_input_to_level)
     {
-        g_pGameLevel->IR_OnKeyboardPress(dik);
+        xray::engine::GetGameLevel()->IR_OnKeyboardPress(dik);
         return;
     }
 
@@ -534,7 +538,7 @@ void CDemoRecord::IR_OnKeyboardPress(int dik)
     switch (GetBindedAction(dik))
     {
     case kCONSOLE:
-        Console->Show();
+        xray::engine::GetConsole()->Show();
         break;
 
     case kJUMP:
@@ -546,7 +550,7 @@ void CDemoRecord::IR_OnKeyboardPress(int dik)
         break;
 
     case kEDITOR:
-        Device.editor().SwitchToNextState();
+        xray::engine::GetDevice().editor().SwitchToNextState();
         break;
 
     case kQUIT:
@@ -556,7 +560,7 @@ void CDemoRecord::IR_OnKeyboardPress(int dik)
 #ifndef MASTER_GOLD
     case kENTER:
     {
-        IGameObject* entity = g_pGameLevel->CurrentEntity();
+        IGameObject* entity = xray::engine::GetGameLevel()->CurrentEntity();
         if (entity)
         {
             entity->ForceTransformAndDirection(m_Camera);
@@ -567,15 +571,15 @@ void CDemoRecord::IR_OnKeyboardPress(int dik)
 #endif
 
     case kPAUSE:
-        Device.Pause(!Device.Paused(), true, true, "demo_record");
+        xray::engine::GetDevice().Pause(!xray::engine::GetDevice().Paused(), true, true, "demo_record");
         break;
     }
 }
 
 static void update_whith_timescale(Fvector& v, const Fvector& v_delta)
 {
-    VERIFY(!fis_zero(Device.time_factor()));
-    float scale = 1.f / Device.time_factor();
+    VERIFY(!fis_zero(xray::engine::GetDevice().time_factor()));
+    float scale = 1.f / xray::engine::GetDevice().time_factor();
     v.mad(v, v_delta, scale);
 }
 
@@ -583,7 +587,7 @@ void CDemoRecord::IR_OnKeyboardHold(int dik)
 {
     if (m_b_redirect_input_to_level)
     {
-        g_pGameLevel->IR_OnKeyboardHold(dik);
+        xray::engine::GetGameLevel()->IR_OnKeyboardHold(dik);
         return;
     }
     Fvector vT_delta = Fvector().set(0, 0, 0);
@@ -715,7 +719,7 @@ void CDemoRecord::IR_OnMouseMove(int dx, int dy)
 {
     if (m_b_redirect_input_to_level)
     {
-        g_pGameLevel->IR_OnMouseMove(dx, dy);
+        xray::engine::GetGameLevel()->IR_OnMouseMove(dx, dy);
         return;
     }
 
@@ -727,7 +731,7 @@ void CDemoRecord::IR_OnMouseHold(int btn)
 {
     if (m_b_redirect_input_to_level)
     {
-        g_pGameLevel->IR_OnMouseHold(btn);
+        xray::engine::GetGameLevel()->IR_OnMouseHold(btn);
         return;
     }
     IR_OnKeyboardHold(btn);
@@ -737,7 +741,7 @@ void CDemoRecord::IR_OnControllerPress(int key, const ControllerAxisState& state
 {
     if (m_b_redirect_input_to_level)
     {
-        g_pGameLevel->IR_OnControllerPress(key, state);
+        xray::engine::GetGameLevel()->IR_OnControllerPress(key, state);
         return;
     }
 
@@ -748,7 +752,7 @@ void CDemoRecord::IR_OnControllerHold(int key, const ControllerAxisState& state)
 {
     if (m_b_redirect_input_to_level)
     {
-        g_pGameLevel->IR_OnControllerHold(key, state);
+        xray::engine::GetGameLevel()->IR_OnControllerHold(key, state);
         return;
     }
 
@@ -823,7 +827,7 @@ void CDemoRecord::IR_OnControllerRelease(int key, const ControllerAxisState& sta
 {
     if (m_b_redirect_input_to_level)
     {
-        g_pGameLevel->IR_OnControllerRelease(key, state);
+        xray::engine::GetGameLevel()->IR_OnControllerRelease(key, state);
         return;
     }
 
@@ -847,7 +851,7 @@ void CDemoRecord::IR_OnControllerAttitudeChange(Fvector change)
 {
     if (m_b_redirect_input_to_level)
     {
-        g_pGameLevel->IR_OnControllerAttitudeChange(change);
+        xray::engine::GetGameLevel()->IR_OnControllerAttitudeChange(change);
         return;
     }
 

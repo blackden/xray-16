@@ -164,27 +164,27 @@ class RenderEngineHost final : public render::IRenderEngineHost
 {
 public:
     RenderEngineHost()
-        : m_state{Device.dwWidth,
-                  Device.dwHeight,
-                  Device.dwFrame,
-                  Device.dwTimeGlobal,
-                  Device.dwTimeContinual,
-                  Device.fTimeDelta,
-                  Device.fTimeGlobal,
-                  Device.b_is_Ready,
-                  Device.vCameraPosition,
-                  Device.vCameraDirection,
-                  Device.vCameraTop,
-                  Device.vCameraRight,
-                  Device.vCameraPositionSaved,
-                  Device.vCameraDirectionSaved,
-                  Device.mView,
-                  Device.mInvView,
-                  Device.mProject,
-                  Device.mFullTransform,
-                  Device.mInvFullTransform,
-                  Device.fFOV,
-                  Device.fASPECT,
+        : m_state{xray::engine::GetDevice().dwWidth,
+                  xray::engine::GetDevice().dwHeight,
+                  xray::engine::GetDevice().dwFrame,
+                  xray::engine::GetDevice().dwTimeGlobal,
+                  xray::engine::GetDevice().dwTimeContinual,
+                  xray::engine::GetDevice().fTimeDelta,
+                  xray::engine::GetDevice().fTimeGlobal,
+                  xray::engine::GetDevice().b_is_Ready,
+                  xray::engine::GetDevice().vCameraPosition,
+                  xray::engine::GetDevice().vCameraDirection,
+                  xray::engine::GetDevice().vCameraTop,
+                  xray::engine::GetDevice().vCameraRight,
+                  xray::engine::GetDevice().vCameraPositionSaved,
+                  xray::engine::GetDevice().vCameraDirectionSaved,
+                  xray::engine::GetDevice().mView,
+                  xray::engine::GetDevice().mInvView,
+                  xray::engine::GetDevice().mProject,
+                  xray::engine::GetDevice().mFullTransform,
+                  xray::engine::GetDevice().mInvFullTransform,
+                  xray::engine::GetDevice().fFOV,
+                  xray::engine::GetDevice().fASPECT,
                   psDeviceFlags,
                   psDeviceMode,
                   psTextureLOD,
@@ -196,10 +196,10 @@ public:
 
     // Device
     render::RenderDeviceState& State() override { return m_state; }
-    void SetNearer(bool enabled) override { Device.SetNearer(enabled); }
-    bool RenderBegin() override { return Device.RenderBegin(); }
-    void RenderEnd() override { Device.RenderEnd(); }
-    float GetRenderTotalMs() const override { return Device.GetStats().RenderTotal.result; }
+    void SetNearer(bool enabled) override { xray::engine::GetDevice().SetNearer(enabled); }
+    bool RenderBegin() override { return xray::engine::GetDevice().RenderBegin(); }
+    void RenderEnd() override { xray::engine::GetDevice().RenderEnd(); }
+    float GetRenderTotalMs() const override { return xray::engine::GetDevice().GetStats().RenderTotal.result; }
     void AddRenderPhaseCallback(render::IRenderPhaseCallback* callback, int priority) override
     {
         VERIFY(callback);
@@ -207,38 +207,46 @@ public:
         if (adapter)
             return; // already registered: a second seqRender entry would run the phase twice
         adapter = std::make_unique<RenderPhaseAdapter>(*callback);
-        Device.seqRender.Add(adapter.get(), priority);
+        xray::engine::GetDevice().seqRender.Add(adapter.get(), priority);
     }
     void RemoveRenderPhaseCallback(render::IRenderPhaseCallback* callback) override
     {
         const auto it = m_phase_callbacks.find(callback);
         if (it == m_phase_callbacks.end())
             return;
-        Device.seqRender.Remove(it->second.get());
+        xray::engine::GetDevice().seqRender.Remove(it->second.get());
         m_phase_callbacks.erase(it);
     }
     bool IsDebugMode() const override { return bDebug; }
 
     // Level
-    bool IsLevelLoaded() const override { return g_pGameLevel != nullptr; }
+    bool IsLevelLoaded() const override { return xray::engine::GetGameLevel() != nullptr; }
     CObjectSpace& ObjectSpace() override
     {
-        VERIFY(g_pGameLevel);
-        return g_pGameLevel->ObjectSpace;
+        VERIFY(xray::engine::GetGameLevel());
+        return xray::engine::GetGameLevel()->ObjectSpace;
     }
-    render::IRenderHud* HUD() override { return g_pGameLevel ? g_pGameLevel->pHUD : nullptr; }
+    render::IRenderHud* HUD() override
+    {
+        return xray::engine::GetGameLevel() ? xray::engine::GetGameLevel()->pHUD : nullptr;
+    }
     IRenderable* ViewEntityRenderable() override
     {
-        IGameObject* entity = g_pGameLevel ? g_pGameLevel->CurrentViewEntity() : nullptr;
+        IGameObject* entity =
+            xray::engine::GetGameLevel() ? xray::engine::GetGameLevel()->CurrentViewEntity() : nullptr;
         return entity;
     }
     ISpatial* ViewEntitySpatial() override
     {
-        IGameObject* entity = g_pGameLevel ? g_pGameLevel->CurrentViewEntity() : nullptr;
+        IGameObject* entity =
+            xray::engine::GetGameLevel() ? xray::engine::GetGameLevel()->CurrentViewEntity() : nullptr;
         return entity;
     }
     IGameObject* AsGameObject(IRenderable* renderable) override { return dynamic_cast<IGameObject*>(renderable); }
-    shared_str LevelName() const override { return g_pGameLevel ? g_pGameLevel->name() : shared_str{}; }
+    shared_str LevelName() const override
+    {
+        return xray::engine::GetGameLevel() ? xray::engine::GetGameLevel()->name() : shared_str{};
+    }
 
     // Game session
     // References cannot be null-guarded: callers run only while the game session exists.
@@ -319,18 +327,18 @@ public:
     // Console
     void ExecuteConsole(pcstr command) override
     {
-        if (Console)
-            Console->Execute(command);
+        if (xray::engine::GetConsole())
+            xray::engine::GetConsole()->Execute(command);
     }
     void AddConsoleCommand(IRenderConsoleCommand* command) override
     {
         VERIFY(command);
         auto& adapter = m_console_commands[command];
-        if (adapter && Console)
-            Console->RemoveCommand(adapter.get());
+        if (adapter && xray::engine::GetConsole())
+            xray::engine::GetConsole()->RemoveCommand(adapter.get());
         adapter = MakeConsoleAdapter(*command);
-        if (Console)
-            Console->AddCommand(adapter.get());
+        if (xray::engine::GetConsole())
+            xray::engine::GetConsole()->AddCommand(adapter.get());
     }
     void RemoveConsoleCommand(IRenderConsoleCommand* command) override
     {

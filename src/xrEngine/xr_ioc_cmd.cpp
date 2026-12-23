@@ -70,9 +70,9 @@ public:
     virtual void Execute(pcstr args)
     {
         // TerminateProcess(GetCurrentProcess(),0);
-        Console->Hide();
-        Engine.Event.Defer("KERNEL:disconnect");
-        Engine.Event.Defer("KERNEL:quit");
+        xray::engine::GetConsole()->Hide();
+        xray::engine::GetEngine().Event.Defer("KERNEL:disconnect");
+        xray::engine::GetEngine().Event.Defer("KERNEL:quit");
     }
 };
 //-----------------------------------------------------------------------
@@ -94,7 +94,7 @@ class CCC_E_Dump : public IConsole_Command
 {
 public:
     CCC_E_Dump(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(pcstr args) { Engine.Event.Dump(); }
+    virtual void Execute(pcstr args) { xray::engine::GetEngine().Event.Dump(); }
 };
 class CCC_E_Signal : public IConsole_Command
 {
@@ -106,7 +106,7 @@ public:
         Event[0] = 0;
         Param[0] = 0;
         sscanf(args, "%[^,],%s", Event, Param);
-        Engine.Event.Signal(Event, (u64)Param);
+        xray::engine::GetEngine().Event.Signal(Event, (u64)Param);
     }
 };
 
@@ -118,7 +118,7 @@ public:
     virtual void Execute(pcstr args)
     {
         Log("- --- Command listing: start ---");
-        for (const auto [name, command] : Console->Commands)
+        for (const auto [name, command] : xray::engine::GetConsole()->Commands)
         {
             IConsole_Command& C = *command;
             TStatus status;
@@ -171,7 +171,7 @@ public:
     {
         // #47: an empty name used to produce "<app_data_root>/.ltx"; reject it instead.
         string_path cfg_full_name;
-        if (!xray::vfs::ResolveConfigSavePath(args, Console->ConfigFile, cfg_full_name))
+        if (!xray::vfs::ResolveConfigSavePath(args, xray::engine::GetConsole()->ConfigFile, cfg_full_name))
         {
             Msg("! Cannot store config file: empty or invalid config file name (\"..\" is not allowed)");
             return;
@@ -185,7 +185,7 @@ public:
         restore_path_separators(cfg_full_name); // FS-internal form, as VerifyPath()/rescan_path() expect
 
         CMemoryWriter buffer;
-        for (const auto [name, command] : Console->Commands)
+        for (const auto [name, command] : xray::engine::GetConsole()->Commands)
             command->Save(&buffer);
 
         // #47: write to "<name>.tmp" and rename over the target, so a crash mid-save cannot
@@ -242,7 +242,7 @@ void CCC_LoadCFG::Execute(pcstr args)
         {
             F->r_string(str, sizeof(str));
             if (allow(str))
-                Console->Execute(str);
+                xray::engine::GetConsole()->Execute(str);
         }
         FS.r_close(F);
         Msg("[%s] successfully loaded.", cfg_full_name);
@@ -329,17 +329,17 @@ public:
             Log("! Can't start game without client. Arguments: '%s'.", args);
             return;
         }
-        if (g_pGameLevel)
-            Engine.Event.Defer("KERNEL:disconnect");
+        if (xray::engine::GetGameLevel())
+            xray::engine::GetEngine().Event.Defer("KERNEL:disconnect");
 
         if (xr_strlen(op_demo))
         {
-            Engine.Event.Defer("KERNEL:start_mp_demo", u64(xr_strdup(op_demo)), 0);
+            xray::engine::GetEngine().Event.Defer("KERNEL:start_mp_demo", u64(xr_strdup(op_demo)), 0);
         }
         else
         {
-            Engine.Event.Defer("KERNEL:start", u64(xr_strlen(op_server) ? xr_strdup(op_server) : 0),
-                               u64(xr_strdup(op_client)));
+            xray::engine::GetEngine().Event.Defer("KERNEL:start", u64(xr_strlen(op_server) ? xr_strdup(op_server) : 0),
+                                                  u64(xr_strdup(op_client)));
         }
     }
 };
@@ -348,7 +348,7 @@ class CCC_Disconnect : public IConsole_Command
 {
 public:
     CCC_Disconnect(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(pcstr args) { Engine.Event.Defer("KERNEL:disconnect"); }
+    virtual void Execute(pcstr args) { xray::engine::GetEngine().Event.Defer("KERNEL:disconnect"); }
 };
 //-----------------------------------------------------------------------
 class CCC_VID_Reset : public IConsole_Command
@@ -357,9 +357,9 @@ public:
     CCC_VID_Reset(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
     virtual void Execute(pcstr args)
     {
-        if (Device.b_is_Ready)
+        if (xray::engine::GetDevice().b_is_Ready)
         {
-            Device.Reset();
+            xray::engine::GetDevice().Reset();
         }
     }
 };
@@ -502,7 +502,7 @@ class CCC_SND_Restart : public IConsole_Command
 {
 public:
     CCC_SND_Restart(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(pcstr args) { GEnv.Sound->_restart(); }
+    virtual void Execute(pcstr args) { xray::engine::Runtime().sound->_restart(); }
 };
 
 //-----------------------------------------------------------------------
@@ -514,10 +514,10 @@ public:
     virtual void Execute(pcstr args)
     {
         CCC_Float::Execute(args);
-        GEnv.Render->setGamma(ps_gamma);
-        GEnv.Render->setBrightness(ps_brightness);
-        GEnv.Render->setContrast(ps_contrast);
-        GEnv.Render->updateGamma();
+        xray::engine::Runtime().render->setGamma(ps_gamma);
+        xray::engine::Runtime().render->setBrightness(ps_brightness);
+        xray::engine::Runtime().render->setContrast(ps_contrast);
+        xray::engine::Runtime().render->updateGamma();
     }
 };
 
@@ -647,7 +647,7 @@ public:
 
     const xr_token* GetToken() noexcept override
     {
-        tokens = Engine.Sound.GetDevicesList().data();
+        tokens = xray::engine::GetEngine().Sound.GetDevicesList().data();
         return tokens;
     }
 
@@ -687,7 +687,7 @@ public:
         else
             InvalidSyntax();
 
-        pInput->ExclusiveMode(value);
+        xray::engine::GetInput()->ExclusiveMode(value);
     }
 
     virtual void Save(IWriter* F) {}
@@ -697,7 +697,7 @@ class CCC_HideConsole : public IConsole_Command
 {
 public:
     CCC_HideConsole(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
-    virtual void Execute(pcstr args) { Console->Hide(); }
+    virtual void Execute(pcstr args) { xray::engine::GetConsole()->Hide(); }
     void GetStatus(TStatus& S) override { S[0] = 0; }
     virtual void Info(TInfo& I) { xr_sprintf(I, sizeof(I), "hide console"); }
 };
@@ -706,7 +706,10 @@ class CCC_Editor : public IConsole_Command
 {
 public:
     CCC_Editor(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
-    void Execute(pcstr args) override { Device.editor().SetState(xray::devtools::DevToolsState::Full); }
+    void Execute(pcstr args) override
+    {
+        xray::engine::GetDevice().editor().SetState(xray::devtools::DevToolsState::Full);
+    }
 };
 
 float g_fov = 67.5f;
@@ -723,6 +726,9 @@ extern int g_ErrorLineCount;
 
 int ps_r__Supersample = 1;
 int ps_r__WallmarksOnSkeleton = 0;
+// Main-thread hang watchdog timeout, seconds (M3.7 #39, #63/#75); 0 = off (debugger-friendly).
+// Read once by CApplication::Run(); `-watchdog <sec>` overrides it.
+int g_dev_watchdog_seconds = 0;
 shared_str current_player_hud_sect{};
 
 extern int ps_fps_limit;
@@ -737,6 +743,7 @@ void CCC_Register()
     CMD1(CCC_Disconnect, "disconnect");
     CMD1(CCC_SaveCFG, "cfg_save");
     CMD1(CCC_LoadCFG, "cfg_load");
+    CMD4(CCC_Integer, "dev_watchdog_seconds", &g_dev_watchdog_seconds, 0, 600);
 
     // HiDPI UI scale (#101, xrEngine/UIHost.cpp)
     xray::engine::RegisterUIConsoleCommands();

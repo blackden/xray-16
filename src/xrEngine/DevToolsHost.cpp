@@ -28,7 +28,7 @@ namespace
 {
 render::IRenderBackend* ActiveRenderBackend()
 {
-    render::IRenderFrontend* frontend = Engine.GetContext().render_frontend;
+    render::IRenderFrontend* frontend = xray::engine::GetEngine().GetContext().render_frontend;
     return frontend ? frontend->GetBackend() : nullptr;
 }
 
@@ -62,7 +62,7 @@ public:
     devtools::RendererFrameStats GetFrameStats() const override
     {
         devtools::RendererFrameStats stats;
-        const auto& device = Device.GetStats();
+        const auto& device = xray::engine::GetDevice().GetStats();
         stats.fps = device.fFPS;
         stats.render_fps = device.fRFPS;
         stats.tps = device.fTPS;
@@ -287,7 +287,7 @@ void DevToolsHost::Shutdown()
     // and ~CApplication runs DestroyDevTools() before device.Destroy(), so the GL context is live.
     OnDeviceDestroy();
     UpdateTextInput(true);
-    if (GetState() == devtools::DevToolsState::Full && pInput)
+    if (GetState() == devtools::DevToolsState::Full && xray::engine::GetInput())
         IR_Release();
     SyncGLErrorCapture(devtools::DevToolsState::Hidden);
     m_devtools->Shutdown();
@@ -306,9 +306,9 @@ ImGuiContext* DevToolsHost::GetImGuiContext() const
 void DevToolsHost::OnDeviceCreate()
 {
     ImGuiContext* ctx = GetImGuiContext();
-    if (!ctx || m_imgui_render || !GEnv.RenderFactory)
+    if (!ctx || m_imgui_render || !xray::engine::Runtime().render_factory)
         return;
-    m_imgui_render = GEnv.RenderFactory->CreateImGuiRender();
+    m_imgui_render = xray::engine::Runtime().render_factory->CreateImGuiRender();
     if (m_imgui_render)
         m_imgui_render->OnDeviceCreate(ctx);
 }
@@ -320,8 +320,8 @@ void DevToolsHost::OnDeviceDestroy()
     if (ImGuiContext* ctx = GetImGuiContext())
         ImGui::SetCurrentContext(ctx);
     m_imgui_render->OnDeviceDestroy();
-    if (GEnv.RenderFactory)
-        GEnv.RenderFactory->DestroyImGuiRender(m_imgui_render);
+    if (xray::engine::Runtime().render_factory)
+        xray::engine::Runtime().render_factory->DestroyImGuiRender(m_imgui_render);
     m_imgui_render = nullptr;
 }
 
@@ -412,7 +412,7 @@ void DevToolsHost::ProcessEvent(const SDL_Event& event)
         for (ImGuiViewport* viewport : ImGui::GetPlatformIO().Viewports)
         {
             const auto* window = static_cast<const platform::IWindow*>(viewport->PlatformHandle);
-            if (!window || window == Device.GetWindow() || window->GetId() != event.window.windowID)
+            if (!window || window == xray::engine::GetDevice().GetWindow() || window->GetId() != event.window.windowID)
                 continue;
             if (event.type == SDL_EVENT_WINDOW_MOVED)
                 viewport->PlatformRequestMove = true;
@@ -462,12 +462,12 @@ void DevToolsHost::UpdateTextInput(bool force_disable /*= false*/)
     if (want == m_console_text_input)
         return;
     m_console_text_input = want;
-    if (!pInput)
+    if (!xray::engine::GetInput())
         return;
     if (want)
-        pInput->EnableTextInput();
+        xray::engine::GetInput()->EnableTextInput();
     else
-        pInput->DisableTextInput();
+        xray::engine::GetInput()->DisableTextInput();
 }
 
 void DevToolsHost::RegisterTool(devtools::DevTool& tool)
@@ -499,24 +499,24 @@ void DevToolsHost::SetALifeSource(devtools::IALifeDebugDataSource* source)
 
 platform::IWindow* DevToolsHost::GetMainWindow()
 {
-    return Device.GetWindow();
+    return xray::engine::GetDevice().GetWindow();
 }
 
 platform::IInput* DevToolsHost::GetInput()
 {
-    platform::IPlatform* platform = Device.GetPlatform();
+    platform::IPlatform* platform = xray::engine::GetDevice().GetPlatform();
     return platform ? &platform->GetInput() : nullptr;
 }
 
 bool DevToolsHost::SetClipboardText(const char* utf8)
 {
-    platform::IPlatform* platform = Device.GetPlatform();
+    platform::IPlatform* platform = xray::engine::GetDevice().GetPlatform();
     return platform && platform->SetClipboardText(utf8);
 }
 
 bool DevToolsHost::GetClipboardText(std::string& out)
 {
-    const platform::IPlatform* platform = Device.GetPlatform();
+    const platform::IPlatform* platform = xray::engine::GetDevice().GetPlatform();
     return platform && platform->GetClipboardText(out);
 }
 
@@ -539,13 +539,13 @@ bool DevToolsHost::SupportsViewports() const
 
 std::vector<platform::DisplayInfo> DevToolsHost::GetDisplays() const
 {
-    const platform::IPlatform* platform = Device.GetPlatform();
+    const platform::IPlatform* platform = xray::engine::GetDevice().GetPlatform();
     return platform ? platform->GetDisplays() : std::vector<platform::DisplayInfo>{};
 }
 
 std::unique_ptr<platform::IWindow> DevToolsHost::CreateViewportWindow(const platform::WindowDesc& desc)
 {
-    platform::IPlatform* platform = Device.GetPlatform();
+    platform::IPlatform* platform = xray::engine::GetDevice().GetPlatform();
     if (!platform)
         return nullptr;
     std::unique_ptr<platform::IWindow> window = platform->CreateWindow(desc);
@@ -567,7 +567,7 @@ std::unique_ptr<platform::IWindow> DevToolsHost::CreateViewportWindow(const plat
 
 void DevToolsHost::OnDevToolsStateChanged(devtools::DevToolsState state)
 {
-    if (pInput)
+    if (xray::engine::GetInput())
     {
         // Full owns keyboard and mouse (IR_OnActivate releases the game grab); Hidden / Light
         // give them back to the game.
@@ -584,14 +584,14 @@ void DevToolsHost::DrawFileMenuItems()
     if (imgui::MenuItemWithShortcut("Console", GetActionBinding(kCONSOLE),
                                     "Show engine console.\n"
                                     "Key shortcut will only work when no window is in focus",
-                                    Console && Console->bVisible))
+                                    xray::engine::GetConsole() && xray::engine::GetConsole()->bVisible))
     {
-        if (Console)
+        if (xray::engine::GetConsole())
         {
-            if (Console->bVisible)
-                Console->Hide();
+            if (xray::engine::GetConsole()->bVisible)
+                xray::engine::GetConsole()->Hide();
             else
-                Console->Show();
+                xray::engine::GetConsole()->Show();
         }
     }
 
@@ -670,15 +670,15 @@ void DevToolsHost::FeedKey(int key, bool down)
 
 void DevToolsHost::IR_OnActivate()
 {
-    if (pInput)
-        pInput->GrabInput(false);
+    if (xray::engine::GetInput())
+        xray::engine::GetInput()->GrabInput(false);
 }
 
 void DevToolsHost::IR_OnDeactivate()
 {
     UpdateTextInput(true);
-    if (pInput)
-        pInput->GrabInput(true);
+    if (xray::engine::GetInput())
+        xray::engine::GetInput()->GrabInput(true);
 }
 
 void DevToolsHost::IR_OnMousePress(int key)
@@ -711,11 +711,11 @@ void DevToolsHost::IR_OnMouseMove(int /*dx*/, int /*dy*/)
     // The engine reports relative motion; ImGui wants an absolute position (window, or desktop
     // with viewports).
     ImGuiContext* ctx = GetImGuiContext();
-    if (!ctx || !pInput)
+    if (!ctx || !xray::engine::GetInput())
         return;
     const bool global = (ImGui::GetIO(ctx).ConfigFlags & ImGuiConfigFlags_ViewportsEnable) != 0;
     Ivector2 p;
-    pInput->iGetAsyncMousePos(p, global);
+    xray::engine::GetInput()->iGetAsyncMousePos(p, global);
 
     devtools::DevInputEvent e;
     e.type = devtools::DevInputEvent::Type::MouseMove;
@@ -734,12 +734,12 @@ void DevToolsHost::IR_OnKeyboardPress(int key)
         return;
 
     case kCONSOLE:
-        if (!AnyImGuiWindowFocused(ctx) && Console)
+        if (!AnyImGuiWindowFocused(ctx) && xray::engine::GetConsole())
         {
-            if (Console->bVisible)
-                Console->Hide();
+            if (xray::engine::GetConsole()->bVisible)
+                xray::engine::GetConsole()->Hide();
             else
-                Console->Show();
+                xray::engine::GetConsole()->Show();
             return;
         }
         break;

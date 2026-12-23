@@ -42,12 +42,26 @@ bool is_enough_address_space_available()
     return true; // In Linux allocated memory limited only by pointer size
 }
 
+namespace xray::engine
+{
+IFactoryObject* CreateGameObjectInstance(CLASS_ID clsid)
+{
+    return GetEngine().External.pCreate(clsid);
+}
+
+void DestroyGameObjectInstance(IFactoryObject*& object)
+{
+    GetEngine().External.pDestroy(object);
+    object = nullptr;
+}
+} // namespace xray::engine
+
 void CEngineAPI::SelectRenderer()
 {
     ZoneScoped;
 
     // User has some renderer selected, find it
-    pcstr selected_mode = Console->GetString("renderer");
+    pcstr selected_mode = xray::engine::GetConsole()->GetString("renderer");
     const auto it = std::find_if(renderModes.begin(), renderModes.end(), [selected_mode](const auto& pair)
                                  { return xr_strcmp(selected_mode, pair.first) == 0; });
 
@@ -71,7 +85,7 @@ void CEngineAPI::SelectRenderer()
                 selected_mode = mode;
                 string64 buf;
                 xr_sprintf(buf, "renderer %s", selected_mode);
-                Console->Execute(buf);
+                xray::engine::GetConsole()->Execute(buf);
                 break;
             }
         }
@@ -83,19 +97,18 @@ void CEngineAPI::SelectRenderer()
     selectedRenderer->SetupEnv(selected_mode);
     {
         const RendererModuleServices services = selectedRenderer->GetServices();
-        GEnv.Render = services.render;
-        GEnv.RenderFactory = services.factory;
-        GEnv.DU = services.draw_utils;
-        GEnv.UIRender = services.ui;
-        GEnv.DRender = services.debug;
         xray::render::SetActiveRenderFactory(services.factory); // FactoryPtr<I*> (L2)
-    }
-    if (m_context)
-    {
-        m_context->SyncRenderFromLegacy(); // render fields only: GEnv.Sound is being written by a worker
-        // CEngine::OnFrame() ticks this backend through the frontend every frame (M3.3 #35).
-        if (const auto frontend = m_context->render_frontend)
-            frontend->BindBackend(selectedRenderer->GetRenderBackend());
+        if (m_context)
+        {
+            m_context->render = services.render;
+            m_context->render_factory = services.factory;
+            m_context->draw_utils = services.draw_utils;
+            m_context->ui_render = services.ui;
+            m_context->debug_render = services.debug;
+            // CEngine::OnFrame() ticks this backend through the frontend every frame (M3.3 #35).
+            if (const auto frontend = m_context->render_frontend)
+                frontend->BindBackend(selectedRenderer->GetRenderBackend());
+        }
     }
 
     Log("Selected renderer:", selected_mode);
@@ -109,8 +122,9 @@ void CEngineAPI::Initialize(GameModule* game)
 
     if (game)
     {
+        R_ASSERT2(m_context, "CEngineAPI::Initialize: the engine context is not bound");
         gameModule = game;
-        gameModule->initialize(pCreate, pDestroy);
+        gameModule->initialize(*m_context, pCreate, pDestroy);
         R_ASSERT(pCreate);
         R_ASSERT(pDestroy);
     }
@@ -129,7 +143,7 @@ void CEngineAPI::Destroy()
         // The frontend itself is engine-owned and stays; only the module's backend goes.
         if (const auto frontend = m_context->render_frontend)
             frontend->BindBackend(nullptr);
-        // Renderer ClearEnv() is not called here, so do not re-sync: drop render pointers only.
+        // Renderer ClearEnv() is not called here: drop the published render pointers only.
         m_context->ClearRender();
         m_context = nullptr;
     }

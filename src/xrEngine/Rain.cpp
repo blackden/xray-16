@@ -97,7 +97,7 @@ bool CEffect_Rain::Born(Item& dest, float radius)
     float pitch = drop_max_angle * k - PI_DIV_2;
     axis.setHP(g_pGamePersistent->Environment().CurrentEnv.wind_direction, pitch);
 
-    Fvector& view = Device.vCameraPosition;
+    Fvector& view = xray::engine::GetDevice().vCameraPosition;
     float angle = ::Random.randF(0, PI_MUL_2);
     float dist = ::Random.randF();
     dist = _sqrt(dist) * radius;
@@ -109,7 +109,7 @@ bool CEffect_Rain::Born(Item& dest, float radius)
     dest.fSpeed = ::Random.randF(drop_speed_min, drop_speed_max);
 
 #ifndef _EDITOR
-    if (g_pGameLevel)
+    if (xray::engine::GetGameLevel())
     {
         // dest.D points down (pitch near -90 deg, wind tilt <= 13 deg): the path reaches
         // view.y + spawn_cover_lift after `path` metres. Without wind this is the vertical
@@ -121,8 +121,8 @@ bool CEffect_Rain::Born(Item& dest, float radius)
         back.invert(dest.D);
         back.normalize_safe(); // RayTest VERIFYs a unit direction
         collide::ray_cache cache;
-        IGameObject* E = g_pGameLevel->CurrentViewEntity();
-        if (g_pGameLevel->ObjectSpace.RayTest(start, back, path, collide::rqtStatic, &cache, E))
+        IGameObject* E = xray::engine::GetGameLevel()->CurrentViewEntity();
+        if (xray::engine::GetGameLevel()->ObjectSpace.RayTest(start, back, path, collide::rqtStatic, &cache, E))
         {
             ++m_dbg_born_rejected;   // per frame (reset in OnFrame)
             ++m_debug.born_rejected; // since ResetDebugCounters() (Weather Gate panel)
@@ -131,7 +131,7 @@ bool CEffect_Rain::Born(Item& dest, float radius)
             // A parked item is neither drawn nor splashed (dxRainRender skips parked()).
             dest.Phit.set(dest.P);
             dest.uv_set = 0;
-            dest.park(Device.dwTimeGlobal + ::Random.randI(150, 300));
+            dest.park(xray::engine::GetDevice().dwTimeGlobal + ::Random.randI(150, 300));
             return false;
         }
     }
@@ -151,8 +151,8 @@ bool CEffect_Rain::RayPick(const Fvector& s, const Fvector& d, float& range, col
     Tools->RayPick(s, d, range);
 #else
     collide::rq_result RQ;
-    IGameObject* E = g_pGameLevel->CurrentViewEntity();
-    bRes = g_pGameLevel->ObjectSpace.RayPick(s, d, range, tgt, RQ, E);
+    IGameObject* E = xray::engine::GetGameLevel()->CurrentViewEntity();
+    bRes = xray::engine::GetGameLevel()->ObjectSpace.RayPick(s, d, range, tgt, RQ, E);
     if (bRes)
         range = RQ.range;
 #endif
@@ -164,14 +164,18 @@ void CEffect_Rain::RenewItem(Item& dest, float height, bool bHit)
     dest.uv_set = Random.randI(2);
     if (bHit)
     {
-        dest.dwTime_Life = Device.dwTimeGlobal + iFloor(1000.f * height / dest.fSpeed) - Device.dwTimeDelta;
-        dest.dwTime_Hit = Device.dwTimeGlobal + iFloor(1000.f * height / dest.fSpeed) - Device.dwTimeDelta;
+        dest.dwTime_Life = xray::engine::GetDevice().dwTimeGlobal + iFloor(1000.f * height / dest.fSpeed) -
+                           xray::engine::GetDevice().dwTimeDelta;
+        dest.dwTime_Hit = xray::engine::GetDevice().dwTimeGlobal + iFloor(1000.f * height / dest.fSpeed) -
+                          xray::engine::GetDevice().dwTimeDelta;
         dest.Phit.mad(dest.P, dest.D, height);
     }
     else
     {
-        dest.dwTime_Life = Device.dwTimeGlobal + iFloor(1000.f * height / dest.fSpeed) - Device.dwTimeDelta;
-        dest.dwTime_Hit = Device.dwTimeGlobal + iFloor(2 * 1000.f * height / dest.fSpeed) - Device.dwTimeDelta;
+        dest.dwTime_Life = xray::engine::GetDevice().dwTimeGlobal + iFloor(1000.f * height / dest.fSpeed) -
+                           xray::engine::GetDevice().dwTimeDelta;
+        dest.dwTime_Hit = xray::engine::GetDevice().dwTimeGlobal + iFloor(2 * 1000.f * height / dest.fSpeed) -
+                          xray::engine::GetDevice().dwTimeDelta;
         dest.Phit.set(dest.P);
     }
 }
@@ -184,7 +188,7 @@ void CEffect_Rain::OnFrame()
     m_dbg_born_rejected = 0;
 
 #ifndef _EDITOR
-    if (!g_pGameLevel)
+    if (!xray::engine::GetGameLevel())
         return;
 #endif
 
@@ -194,19 +198,20 @@ void CEffect_Rain::OnFrame()
     // Sky visibility: fraction of upward static rays from the camera that reach open sky. The old
     // source, the view entity's hemi cube, includes dynamic point lights (LightTrack), so lit
     // interiors read as "open" and indoor rain audio never faded.
-    if (IGameObject* E = g_pGameLevel->CurrentViewEntity())
+    if (IGameObject* E = xray::engine::GetGameLevel()->CurrentViewEntity())
     {
-        const Fvector& cam = Device.vCameraPosition;
+        const Fvector& cam = xray::engine::GetDevice().vCameraPosition;
         u32 open = 0;
         for (const Fvector& probe : sky_probe_dirs)
         {
             const Fvector dir = Fvector().normalize(probe); // RayTest VERIFYs a unit direction
             collide::ray_cache cache;
-            if (!g_pGameLevel->ObjectSpace.RayTest(cam, dir, sky_probe_range, collide::rqtStatic, &cache, E))
+            if (!xray::engine::GetGameLevel()->ObjectSpace.RayTest(cam, dir, sky_probe_range, collide::rqtStatic,
+                                                                   &cache, E))
                 ++open;
         }
         const float target = float(open) / float(sky_probe_count);
-        float t = Device.fTimeDelta;
+        float t = xray::engine::GetDevice().fTimeDelta;
         clamp(t, 0.001f, 1.0f);
         m_hemi_factor = m_hemi_factor * (1.0f - t) + target * t;
     }
@@ -248,7 +253,7 @@ void CEffect_Rain::OnFrame()
 void CEffect_Rain::Render()
 {
 #ifndef _EDITOR
-    if (!g_pGameLevel)
+    if (!xray::engine::GetGameLevel())
         return;
 #endif
 

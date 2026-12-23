@@ -19,9 +19,9 @@ CDemoPlay::CDemoPlay(const char* name, float ms, u32 cycles, float life_time)
 {
     Msg("*** Playing demo: %s", name);
 
-    Console->Execute("hud_weapon 0");
+    xray::engine::GetConsole()->Execute("hud_weapon 0");
     if (g_bBenchmark)
-        Console->Execute("hud_draw 0");
+        xray::engine::GetConsole()->Execute("hud_draw 0");
 
     fSpeed = ms;
     dwCyclesLeft = cycles ? cycles : 1;
@@ -46,7 +46,7 @@ CDemoPlay::CDemoPlay(const char* name, float ms, u32 cycles, float life_time)
     {
         if (!FS.exist(name))
         {
-            g_pGameLevel->Cameras().RemoveCamEffector(cefDemo);
+            xray::engine::GetGameLevel()->Cameras().RemoveCamEffector(cefDemo);
             return;
         }
         IReader* fs = FS.r_open(name);
@@ -54,7 +54,7 @@ CDemoPlay::CDemoPlay(const char* name, float ms, u32 cycles, float life_time)
         if (sz % sizeof(Fmatrix) != 0)
         {
             FS.r_close(fs);
-            g_pGameLevel->Cameras().RemoveCamEffector(cefDemo);
+            xray::engine::GetGameLevel()->Cameras().RemoveCamEffector(cefDemo);
             return;
         }
 
@@ -65,7 +65,7 @@ CDemoPlay::CDemoPlay(const char* name, float ms, u32 cycles, float life_time)
         Log("~ Total key-frames: ", m_count);
     }
     stat_started = false;
-    Device.PreCache(50, false);
+    xray::engine::GetDevice().PreCache(50, false);
 }
 
 CDemoPlay::~CDemoPlay()
@@ -73,9 +73,9 @@ CDemoPlay::~CDemoPlay()
     stat_Stop();
     xr_delete(m_pMotion);
     xr_delete(m_MParam);
-    Console->Execute("hud_weapon 1");
+    xray::engine::GetConsole()->Execute("hud_weapon 1");
     if (g_bBenchmark)
-        Console->Execute("hud_draw 1");
+        xray::engine::GetConsole()->Execute("hud_draw 1");
 }
 
 void CDemoPlay::stat_Start()
@@ -84,7 +84,7 @@ void CDemoPlay::stat_Start()
     VERIFY(!stat_started);
     stat_started = true;
     Sleep(1);
-    stat_StartFrame = Device.dwFrame;
+    stat_StartFrame = xray::engine::GetDevice().dwFrame;
     stat_Timer_frame.Start();
     stat_Timer_total.Start();
     stat_table.clear();
@@ -105,7 +105,7 @@ void CDemoPlay::stat_Stop()
     float rfps_min, rfps_max, rfps_middlepoint, rfps_average;
 
     // total
-    u32 dwFramesTotal = Device.dwFrame - stat_StartFrame;
+    u32 dwFramesTotal = xray::engine::GetDevice().dwFrame - stat_StartFrame;
     rfps_average = float(dwFramesTotal) / stat_total;
 
     // min/max/average
@@ -172,7 +172,8 @@ void CDemoPlay::stat_Stop()
 
         FS.update_path(fname, "$app_data_root$", fname);
         CInifile res(fname, false, false, true);
-        res.w_float("general", "renderer", float(GEnv.Render->GetGeneration()), "generation-level required");
+        res.w_float("general", "renderer", float(xray::engine::Runtime().render->GetGeneration()),
+                    "generation-level required");
         res.w_float("general", "min", rfps_min, "absolute minimum");
         res.w_float("general", "max", rfps_max, "absolute maximum");
         res.w_float("general", "average", rfps_average, "average for this run");
@@ -187,7 +188,7 @@ void CDemoPlay::stat_Stop()
             res.w_float("per_frame_stats", id, 1.f / stat_table[it]);
         }
 
-        Console->Execute("quit");
+        xray::engine::GetConsole()->Execute("quit");
     }
 }
 
@@ -216,7 +217,7 @@ static void spline1(float t, Fvector* p, Fvector* ret)
 bool CDemoPlay::ProcessCam(SCamEffectorInfo& info)
 {
     // skeep a few frames before counting
-    if (Device.dwPrecacheFrame)
+    if (xray::engine::GetDevice().dwPrecacheFrame)
         return true;
 
     if (!stat_started)
@@ -234,8 +235,8 @@ bool CDemoPlay::ProcessCam(SCamEffectorInfo& info)
         Fvector R;
         Fmatrix mRotate;
         m_pMotion->_Evaluate(m_MParam->Frame(), info.p, R);
-        m_MParam->Update(Device.fTimeDelta, 1.f, true);
-        fLifeTime -= Device.fTimeDelta;
+        m_MParam->Update(xray::engine::GetDevice().fTimeDelta, 1.f, true);
+        fLifeTime -= xray::engine::GetDevice().fTimeDelta;
         if (m_MParam->bWrapped)
         {
             stat_Stop();
@@ -249,11 +250,11 @@ bool CDemoPlay::ProcessCam(SCamEffectorInfo& info)
     {
         if (seq.empty())
         {
-            g_pGameLevel->Cameras().RemoveCamEffector(cefDemo);
+            xray::engine::GetGameLevel()->Cameras().RemoveCamEffector(cefDemo);
             return true;
         }
 
-        fStartTime += Device.fTimeDelta;
+        fStartTime += xray::engine::GetDevice().fTimeDelta;
 
         float ip;
         float p = fStartTime / fSpeed;
@@ -311,16 +312,16 @@ bool CDemoPlay::ProcessCam(SCamEffectorInfo& info)
             v[3].x = m4->m[i][0];
             v[3].y = m4->m[i][1];
             v[3].z = m4->m[i][2];
-            spline1(t, &(v[0]), (Fvector*)&(Device.mView.m[i][0]));
+            spline1(t, &(v[0]), (Fvector*)&(xray::engine::GetDevice().mView.m[i][0]));
         }
 
         Fmatrix mInvCamera;
-        mInvCamera.invert(Device.mView);
+        mInvCamera.invert(xray::engine::GetDevice().mView);
         info.n.set(mInvCamera._21, mInvCamera._22, mInvCamera._23);
         info.d.set(mInvCamera._31, mInvCamera._32, mInvCamera._33);
         info.p.set(mInvCamera._41, mInvCamera._42, mInvCamera._43);
 
-        fLifeTime -= Device.fTimeDelta;
+        fLifeTime -= xray::engine::GetDevice().fTimeDelta;
     }
     return true;
 }

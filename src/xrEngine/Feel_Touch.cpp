@@ -6,19 +6,22 @@ using namespace Feel;
 
 Touch::Touch() : pure_relcase(&Touch::feel_touch_relcase) {}
 Touch::~Touch() {}
-bool Touch::feel_touch_contact(IGameObject* O) { return true; }
+bool Touch::feel_touch_contact(IGameObject* O)
+{
+    return true;
+}
 void Touch::feel_touch_deny(IGameObject* O, u32 T)
 {
     DenyTouch D;
     D.O = O;
-    D.Expire = Device.dwTimeGlobal + T;
+    D.Expire = xray::engine::GetDevice().dwTimeGlobal + T;
     feel_touch_disable.push_back(D);
 }
 
 void Touch::feel_touch_update(Fvector& C, float R)
 {
     // Check if denied objects expire in time
-    u32 dwT = Device.dwTimeGlobal;
+    u32 dwT = xray::engine::GetDevice().dwTimeGlobal;
     for (u32 dit = 0; dit < feel_touch_disable.size(); dit++)
     {
         if (feel_touch_disable[dit].Expire < dwT)
@@ -31,7 +34,7 @@ void Touch::feel_touch_update(Fvector& C, float R)
     // Find nearest objects
     q_nearest.clear();
     q_nearest.reserve(feel_touch.size());
-    g_pGameLevel->ObjectSpace.GetNearest(q_nearest, C, R, NULL);
+    xray::engine::GetGameLevel()->ObjectSpace.GetNearest(q_nearest, C, R, NULL);
     xr_vector<IGameObject*>::iterator n_begin = q_nearest.begin();
     xr_vector<IGameObject*>::iterator n_end = q_nearest.end();
     if (n_end != n_begin)

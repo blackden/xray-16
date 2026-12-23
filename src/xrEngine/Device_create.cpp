@@ -14,7 +14,8 @@ void CRenderDevice::SetupStates()
     vCameraDirection.set(0, 0, 1);
     vCameraTop.set(0, 1, 0);
     vCameraRight.set(1, 0, 0);
-    GEnv.Render->SetupStates();
+    if (IRender* render = xray::engine::Runtime().render)
+        render->SetupStates();
 }
 
 void CRenderDevice::Create()
@@ -34,16 +35,23 @@ void CRenderDevice::Create()
     fASPECT = 1.f;
 
     UpdateWindowProps();
-    GEnv.Render->Create(m_sdlWnd, dwWidth, dwHeight, fWidth_2, fHeight_2);
+    // Headless boot (`-platform null -nogame`, `renderer_null`, M3.7 #39): the selected module
+    // publishes no IRender, so there is no render device to create and no `shaders.xr` to load.
+    IRender* render = xray::engine::Runtime().render;
+    if (render)
+        render->Create(m_sdlWnd, dwWidth, dwHeight, fWidth_2, fHeight_2);
 
     Memory.mem_compact();
     b_is_Ready = true;
 
     SetupStates();
-    string_path fname;
-    FS.update_path(fname, "$game_data$", "shaders.xr");
-    GEnv.Render->OnDeviceCreate(fname);
-    m_devtools->OnDeviceCreate(); // renderer ImGui backend (IImGuiRender)
+    if (render)
+    {
+        string_path fname;
+        FS.update_path(fname, "$game_data$", "shaders.xr");
+        render->OnDeviceCreate(fname);
+        m_devtools->OnDeviceCreate(); // renderer ImGui backend (IImGuiRender)
+    }
     Statistic->OnDeviceCreate();
     dwFrame = 0;
 }

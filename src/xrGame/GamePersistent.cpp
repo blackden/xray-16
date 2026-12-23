@@ -113,7 +113,7 @@ void CGamePersistent::OnAppStart()
     // init game globals
     init_game_globals();
 
-    GEnv.UI = xr_new<UICore>();
+    xray::game::legacy::PublishUI(xr_new<UICore>()); // GEnv + EngineContext
     GEnv.UI->Focus().RegisterDebuggable();
     m_pMainMenu = xr_new<CMainMenu>();
     m_pLoadingScreen = xr_new<UILoadingScreen>();
@@ -134,6 +134,7 @@ void CGamePersistent::OnAppEnd()
     clean_game_globals();
 
     xr_delete(GEnv.UI);
+    xray::game::legacy::PublishUI(nullptr); // EngineContext too
 
     GMLibMedia.Unload(); // must release pair media before the pairs themselves
     GMLib.Unload();

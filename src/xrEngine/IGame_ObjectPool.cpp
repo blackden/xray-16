@@ -3,16 +3,18 @@
 #include "IGame_Persistent.h"
 #include "IGame_ObjectPool.h"
 #include "xr_object.h"
-#include "xrServerEntities/smart_cast.h"
 
 IGame_ObjectPool::IGame_ObjectPool(void) {}
-IGame_ObjectPool::~IGame_ObjectPool(void) { R_ASSERT(m_PrefetchObjects.empty()); }
+IGame_ObjectPool::~IGame_ObjectPool(void)
+{
+    R_ASSERT(m_PrefetchObjects.empty());
+}
 void IGame_ObjectPool::prefetch()
 {
     R_ASSERT(m_PrefetchObjects.empty());
 
     int p_count = 0;
-    GEnv.Render->model_Logging(false);
+    xray::engine::Runtime().render->model_Logging(false);
 
     string256 section;
     // prefetch objects
@@ -22,14 +24,14 @@ void IGame_ObjectPool::prefetch()
     {
         CLASS_ID CLS = pSettings->r_clsid(item.first.c_str(), "class");
         p_count++;
-        IGameObject* pObject = smart_cast<IGameObject*>(NEW_INSTANCE(CLS));
+        IGameObject* pObject = dynamic_cast<IGameObject*>(xray::engine::CreateGameObjectInstance(CLS));
         pObject->Load(item.first.c_str());
         VERIFY2(pObject->cNameSect().c_str(), item.first.c_str());
         m_PrefetchObjects.push_back(pObject);
     }
 
     // out statistic
-    GEnv.Render->model_Logging(true);
+    xray::engine::Runtime().render->model_Logging(true);
 }
 
 void IGame_ObjectPool::clear()
@@ -43,14 +45,17 @@ void IGame_ObjectPool::clear()
 IGameObject* IGame_ObjectPool::create(pcstr name)
 {
     CLASS_ID CLS = pSettings->r_clsid(name, "class");
-    IGameObject* O = smart_cast<IGameObject*>(NEW_INSTANCE(CLS));
+    IGameObject* O = dynamic_cast<IGameObject*>(xray::engine::CreateGameObjectInstance(CLS));
     O->cNameSect_set(name);
     O->Load(name);
     O->PostLoad(name); //--#SM+#--
     return O;
 }
 
-void IGame_ObjectPool::destroy(IGameObject* O) { xr_delete(O); }
+void IGame_ObjectPool::destroy(IGameObject* O)
+{
+    xr_delete(O);
+}
 /*
 void IGame_ObjectPool::prefetch ()
 {

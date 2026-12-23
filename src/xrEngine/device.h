@@ -18,10 +18,10 @@
 
 // Were reached through the legacy `editor_base.h`; engine and game code still expects them here.
 #include "IInputReceiver.h"
-#include <imgui.h>
 
 #include "Include/xrRender/FactoryPtr.h"
 #include "Render.h"
+#include "EngineRuntime.hpp" // engine runtime access (M3.7 #39)
 
 #include "xrScriptEngine/ScriptExporter.hpp"
 
@@ -112,7 +112,7 @@ public:
             m_bNearer = false;
             mProject._43 += EPS_L;
         }
-        GEnv.Render->SetCacheXform(mView, mProject);
+        xray::engine::Runtime().render->SetCacheXform(mView, mProject);
         // R_ASSERT(0);
         // TODO: re-implement set projection
         // RCache.set_xform_project (mProject);
@@ -339,8 +339,6 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
-extern CRenderDevice Device;
-
 extern bool g_bBenchmark;
 
 typedef fastdelegate::FastDelegate0<bool> LOADING_EVENT;
@@ -363,20 +361,5 @@ private:
     bool m_need_user_input{};
 };
 extern CLoadScreenRenderer load_screen_renderer;
-
-class CDeviceResetNotifier : public pureDeviceReset
-{
-public:
-    CDeviceResetNotifier(const int prio = REG_PRIORITY_NORMAL) { Device.seqDeviceReset.Add(this, prio); }
-    virtual ~CDeviceResetNotifier() { Device.seqDeviceReset.Remove(this); }
-};
-
-class CUIResetNotifier : public pureUIReset
-{
-public:
-    CUIResetNotifier(const int uiResetPrio = REG_PRIORITY_NORMAL) { Device.seqUIReset.Add(this, uiResetPrio); }
-
-    virtual ~CUIResetNotifier() { Device.seqUIReset.Remove(this); }
-};
 
 #endif

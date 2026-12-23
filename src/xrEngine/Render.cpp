@@ -4,22 +4,22 @@
 // resources
 IRender_Light::~IRender_Light()
 {
-    if (GEnv.Render)
-        GEnv.Render->light_destroy(this);
+    if (xray::engine::Runtime().render)
+        xray::engine::Runtime().render->light_destroy(this);
 }
 IRender_Glow::~IRender_Glow()
 {
-    if (GEnv.Render)
-        GEnv.Render->glow_destroy(this);
+    if (xray::engine::Runtime().render)
+        xray::engine::Runtime().render->glow_destroy(this);
 }
 
 IRender::ScopedContext::ScopedContext(RenderContext context)
 {
-    previousContext = GEnv.Render->GetCurrentContext();
-    GEnv.Render->MakeContextCurrent(context);
+    previousContext = xray::engine::Runtime().render->GetCurrentContext();
+    xray::engine::Runtime().render->MakeContextCurrent(context);
 }
 
 IRender::ScopedContext::~ScopedContext()
 {
-    GEnv.Render->MakeContextCurrent(previousContext);
+    xray::engine::Runtime().render->MakeContextCurrent(previousContext);
 }

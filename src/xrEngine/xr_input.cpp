@@ -10,7 +10,7 @@
 #include "platform/DisplayMath.hpp"
 #include "platform/TextInput.hpp"
 
-CInput* pInput = nullptr;
+#include <imgui.h>
 
 class DummyReceiver : public IInputReceiver
 {
@@ -20,18 +20,18 @@ public:
         switch (GetBindedAction(dik))
         {
         case kQUIT:
-            if (Console)
-                Console->Execute("main_menu");
+            if (xray::engine::GetConsole())
+                xray::engine::GetConsole()->Execute("main_menu");
             return;
 
         case kCONSOLE:
-            if (Console)
-                Console->Show();
+            if (xray::engine::GetConsole())
+                xray::engine::GetConsole()->Show();
             return;
 
         case kEDITOR:
-            if (Device.b_is_Ready)
-                Device.editor().SwitchToNextState();
+            if (xray::engine::GetDevice().b_is_Ready)
+                xray::engine::GetDevice().editor().SwitchToNextState();
             return;
         }
     }
@@ -75,7 +75,7 @@ struct MainWindowInput
 
 MainWindowInput PlatformInput()
 {
-    const CRenderDevice& device = Device;
+    const CRenderDevice& device = xray::engine::GetDevice();
     const auto platform = device.GetPlatform();
     const auto window = device.GetWindow();
     if (!platform || !window)
@@ -100,9 +100,9 @@ CInput::CInput(const bool exclusive)
 
     SDL_SetHint(SDL_HINT_WINDOWS_CLOSE_ON_ALT_F4, "0"); // We need to handle it manually
 
-    Device.seqAppActivate.Add(this);
-    Device.seqAppDeactivate.Add(this, REG_PRIORITY_HIGH);
-    Device.seqFrame.Add(this, REG_PRIORITY_HIGH);
+    xray::engine::GetDevice().seqAppActivate.Add(this);
+    xray::engine::GetDevice().seqAppDeactivate.Add(this, REG_PRIORITY_HIGH);
+    xray::engine::GetDevice().seqFrame.Add(this, REG_PRIORITY_HIGH);
 
     // SDL3 renamed the system cursors (ARROW→DEFAULT, IBEAM→TEXT, HAND→POINTER, ...);
     // the enum stays dense, so create all of them.
@@ -132,9 +132,9 @@ CInput::~CInput()
     }
     lastCursor = nullptr;
 
-    Device.seqFrame.Remove(this);
-    Device.seqAppDeactivate.Remove(this);
-    Device.seqAppActivate.Remove(this);
+    xray::engine::GetDevice().seqFrame.Remove(this);
+    xray::engine::GetDevice().seqAppDeactivate.Remove(this);
+    xray::engine::GetDevice().seqAppActivate.Remove(this);
 }
 
 void CInput::OpenController(SDL_JoystickID id)
@@ -314,8 +314,8 @@ void CInput::KeyUpdate()
     if (keyboardState[SDL_SCANCODE_F4] && (keyboardState[SDL_SCANCODE_LALT] || keyboardState[SDL_SCANCODE_RALT]))
     {
         AltF4Pressed = true;
-        Engine.Event.Defer("KERNEL:disconnect");
-        Engine.Event.Defer("KERNEL:quit");
+        xray::engine::GetEngine().Event.Defer("KERNEL:disconnect");
+        xray::engine::GetEngine().Event.Defer("KERNEL:quit");
         return;
     }
 
@@ -894,7 +894,7 @@ void CInput::OnFrame(void)
     if (grabPending && CanGrabNow())
         GrabInput(true);
 
-    if (Device.dwPrecacheFrame == 0 && !Device.IsAnselActive)
+    if (xray::engine::GetDevice().dwPrecacheFrame == 0 && !xray::engine::GetDevice().IsAnselActive)
     {
         ControllerUpdate();
         KeyUpdate();

@@ -6,6 +6,7 @@
 
 // refs
 class IConsole_Command;
+struct ImGuiInputTextCallbackData;
 
 class CConsole : public pureFrame, public IInputReceiver, public IEventReceiver, public IUserConfigHandler
 {
@@ -192,5 +193,3 @@ protected:
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 }; // class CConsole
-
-extern CConsole* Console;

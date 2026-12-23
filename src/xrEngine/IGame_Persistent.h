@@ -2,7 +2,7 @@
 #ifndef IGame_PersistentH
 #define IGame_PersistentH
 
-#include "xrServerEntities/gametype_chooser.h"
+#include "GameTypeIds.h"
 
 #include "xrCommon/xr_set.h"
 #include "xrCommon/xr_vector.h"

@@ -127,7 +127,7 @@ template <typename T> IC void viewport_size(float _viewport_near, const T& cam_i
 {
     h_h = _viewport_near * tan(deg2rad(cam_info.Fov()) / 2.f);
     VERIFY2(_valid(h_h), make_string("invalide viewporrt params fov: %f ", cam_info.Fov()));
-    float aspect = Device.fASPECT; // cam_info.Aspect();
+    float aspect = xray::engine::GetDevice().fASPECT; // cam_info.Aspect();
     VERIFY(aspect > EPS);
     h_w = h_h / aspect;
 }

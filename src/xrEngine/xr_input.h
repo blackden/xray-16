@@ -208,5 +208,3 @@ public:
      */
     void Feedback(FeedbackType type, float s1, float s2, float duration);
 };
-
-extern CInput* pInput;

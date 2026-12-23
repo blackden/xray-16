@@ -3,30 +3,31 @@
 #define CMD0(cls)                                                                                                      \
     {                                                                                                                  \
         static cls x##cls();                                                                                           \
-        Console->AddCommand(&x##cls);                                                                                  \
+        xray::engine::GetConsole()->AddCommand(&x##cls);                                                               \
     }
 #define CMD1(cls, p1)                                                                                                  \
     {                                                                                                                  \
         static cls x##cls(p1);                                                                                         \
-        Console->AddCommand(&x##cls);                                                                                  \
+        xray::engine::GetConsole()->AddCommand(&x##cls);                                                               \
     }
 #define CMD2(cls, p1, p2)                                                                                              \
     {                                                                                                                  \
         static cls x##cls(p1, p2);                                                                                     \
-        Console->AddCommand(&x##cls);                                                                                  \
+        xray::engine::GetConsole()->AddCommand(&x##cls);                                                               \
     }
 #define CMD3(cls, p1, p2, p3)                                                                                          \
     {                                                                                                                  \
         static cls x##cls(p1, p2, p3);                                                                                 \
-        Console->AddCommand(&x##cls);                                                                                  \
+        xray::engine::GetConsole()->AddCommand(&x##cls);                                                               \
     }
 #define CMD4(cls, p1, p2, p3, p4)                                                                                      \
     {                                                                                                                  \
         static cls x##cls(p1, p2, p3, p4);                                                                             \
-        Console->AddCommand(&x##cls);                                                                                  \
+        xray::engine::GetConsole()->AddCommand(&x##cls);                                                               \
     }
 
 #include "xrCore/xr_token.h"
+#include "EngineRuntime.hpp"
 
 extern bool renderer_allow_override; // allows to change renderer setting
 
@@ -62,8 +63,8 @@ public:
     }
     virtual ~IConsole_Command()
     {
-        if (Console)
-            Console->RemoveCommand(this);
+        if (xray::engine::GetConsole())
+            xray::engine::GetConsole()->RemoveCommand(this);
     }
 
     pcstr Name() { return cName; }

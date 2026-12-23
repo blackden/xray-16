@@ -9,11 +9,12 @@ void CConsole::script_register(lua_State* luaState)
 {
     using namespace luabind;
 
+    // clang-format off
     module(luaState)
     [
         def("get_console", +[]()
         {
-            return Console;
+            return xray::engine::GetConsole();
         }),
 
         class_<CConsole>("CConsole")
@@ -42,7 +43,7 @@ void CConsole::script_register(lua_State* luaState)
             .def("get_token", &CConsole::GetToken)
             .def("execute_deferred", +[](CConsole*, pcstr string_to_execute)
             {
-                Engine.Event.Defer("KERNEL:console", size_t(xr_strdup(string_to_execute)));
+                xray::engine::GetEngine().Event.Defer("KERNEL:console", size_t(xr_strdup(string_to_execute)));
             }),
 
         def("renderer_allow_override", +[]()
@@ -50,4 +51,5 @@ void CConsole::script_register(lua_State* luaState)
             return renderer_allow_override;
         })
     ];
+    // clang-format on
 }

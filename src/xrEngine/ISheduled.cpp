@@ -16,19 +16,26 @@ ScheduledBase::ScheduledBase()
 ScheduledBase::~ScheduledBase()
 {
 #ifndef MASTER_GOLD
-    VERIFY2(!Engine.Sheduler.Registered(this), make_string("0x%08x : %s", this, shedule_Name().c_str()));
+    VERIFY2(!xray::engine::GetEngine().Sheduler.Registered(this),
+            make_string("0x%08x : %s", this, shedule_Name().c_str()));
 #endif
 
 // XXX: WTF???
 // sad, but true
 // we need this to become MASTER_GOLD
 #ifndef DEBUG
-    Engine.Sheduler.Unregister(this);
+    xray::engine::GetEngine().Sheduler.Unregister(this);
 #endif // DEBUG
 }
 
-void ScheduledBase::shedule_register() { Engine.Sheduler.Register(this); }
-void ScheduledBase::shedule_unregister() { Engine.Sheduler.Unregister(this); }
+void ScheduledBase::shedule_register()
+{
+    xray::engine::GetEngine().Sheduler.Register(this);
+}
+void ScheduledBase::shedule_unregister()
+{
+    xray::engine::GetEngine().Sheduler.Unregister(this);
+}
 void ScheduledBase::shedule_Update(u32 dt)
 {
 #ifdef DEBUG

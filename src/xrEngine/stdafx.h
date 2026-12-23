@@ -13,12 +13,12 @@
 #endif // #ifndef NDEBUG
 
 #include "xrCore/xrCore.h"
-#include "vfs/vfs.h"             // M2.2 #24: no longer pulled in by xrCore.h
-#include "Include/xrAPI/xrAPI.h" // M2.2 #24: no longer pulled in by Common.hpp
+#include "vfs/vfs.h" // M2.2 #24: no longer pulled in by xrCore.h
 #include "xrCore/_std_extensions.h"
 
 // Our headers
 #include "Engine.h"
+#include "EngineRuntime.hpp" // L3 has no singletons: GetDevice(), GetEngine(), ... (M3.7 #39)
 #include "defines.h"
 #ifndef NO_XRLOG
 #include "xrCore/log.h"

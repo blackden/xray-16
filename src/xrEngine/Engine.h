@@ -5,8 +5,7 @@
 #include "EngineAPI.h"
 #include "EventAPI.h"
 #include "xrSheduler.h"
-#include "audio/IAudio.hpp"      // also brings the legacy `xrSound/Sound.h` (ref_sound) to L3/L4
-#include "Include/xrAPI/xrAPI.h" // transitive GEnv for unmigrated Engine.h consumers (xrPhysics/L4) until M3.7
+#include "audio/IAudio.hpp" // also brings the legacy `xrSound/Sound.h` (ref_sound) to L3/L4
 
 #include <memory>
 
@@ -39,7 +38,8 @@ public:
 class CEngine final : public pureFrame, public IEventReceiver
 {
     EVENT eQuit;
-    xray::engine::EngineContext m_context; // non-owning service table (M3.1 #33)
+    // Service table owned by CApplication (M3.7 #39); outlives the engine.
+    xray::engine::EngineContext& m_context;
     // L2 render orchestration (M3.3 #35): created in Initialize(), published as
     // m_context.render_frontend, ticked first thing in OnFrame(), released in Destroy().
     std::unique_ptr<xray::render::IRenderFrontend> m_renderFrontend;
@@ -60,8 +60,9 @@ public:
     void OnEvent(EVENT E, u64 P1, u64 P2) override;
     void OnFrame() override;
 
-    CEngine();
+    explicit CEngine(xray::engine::EngineContext& context);
     ~CEngine();
-};
 
-extern CEngine Engine;
+    CEngine(const CEngine&) = delete;
+    CEngine& operator=(const CEngine&) = delete;
+};

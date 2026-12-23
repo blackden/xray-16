@@ -164,7 +164,7 @@ bool CAviPlayerCustom::Load(char* fname)
 
     // Найти подходящий декомпрессор
     m_aviIC = ICLocate(ICTYPE_VIDEO, NULL, &m_biInFormat, &m_biOutFormat, // ICMODE_DECOMPRESS
-        ICMODE_FASTDECOMPRESS);
+                       ICMODE_FASTDECOMPRESS);
     if (m_aviIC == 0)
     {
         return false;
@@ -294,7 +294,7 @@ bool CAviPlayerCustom::DecompressFrame(u32 dwFrameNum)
     dwFlags |= (m_biInFormat.biSizeImage) ? 0 : ICDECOMPRESS_NULLFRAME;
 
     if (ICERR_OK != ICDecompress(m_aviIC, dwFlags, &m_biInFormat, (m_pMovieData + pCurrFrameIndex->dwChunkOffset + 8),
-                        &m_biOutFormat, m_pDecompressedBuf))
+                                 &m_biOutFormat, m_pDecompressedBuf))
     {
         return false;
     }
@@ -345,33 +345,33 @@ bool CAviPlayerCustom::GetFrame(u8** pDest)
     else
         // Если заданный кадр это Предидущий кадр + 1
         if (dwCurrFrame == m_dwFrameCurrent + 1)
-    {
-        ++m_dwFrameCurrent; // dwCurrFrame == m_dwFrameCurrent + 1
-
-        *pDest = m_pDecompressedBuf;
-
-        DecompressFrame(m_dwFrameCurrent);
-        return true;
-    }
-    else
-    {
-        // Это произвольный кадр
-
-        if (!(m_pMovieIndex[dwCurrFrame].dwFlags & AVIIF_KEYFRAME))
         {
-            // Это НЕ ключевой кадр -
-            // делаем PreRoll от ближайшего предидущего ключевого кадра до Заданного-1
-            PreRoll(dwCurrFrame);
+            ++m_dwFrameCurrent; // dwCurrFrame == m_dwFrameCurrent + 1
+
+            *pDest = m_pDecompressedBuf;
+
+            DecompressFrame(m_dwFrameCurrent);
+            return true;
         }
+        else
+        {
+            // Это произвольный кадр
 
-        m_dwFrameCurrent = dwCurrFrame;
+            if (!(m_pMovieIndex[dwCurrFrame].dwFlags & AVIIF_KEYFRAME))
+            {
+                // Это НЕ ключевой кадр -
+                // делаем PreRoll от ближайшего предидущего ключевого кадра до Заданного-1
+                PreRoll(dwCurrFrame);
+            }
 
-        *pDest = m_pDecompressedBuf;
+            m_dwFrameCurrent = dwCurrFrame;
 
-        // Декомпрессим заданный кадр
-        DecompressFrame(m_dwFrameCurrent);
-        return true;
-    }
+            *pDest = m_pDecompressedBuf;
+
+            // Декомпрессим заданный кадр
+            DecompressFrame(m_dwFrameCurrent);
+            return true;
+        }
 }
 
 // минимум проверок на валидность переданного для преролла кадра - нужна скорость
@@ -403,8 +403,8 @@ void CAviPlayerCustom::PreRoll(u32 dwFrameNum)
                 dwFlags |= (m_biInFormat.biSizeImage) ? 0 : ICDECOMPRESS_NULLFRAME;
 
                 res = ICDecompress(m_aviIC, dwFlags, &m_biInFormat,
-                    (m_pMovieData + pCurrFrameIndex->dwChunkOffset + 8) /*m_pCompressedBuf*/, &m_biOutFormat,
-                    m_pDecompressedBuf);
+                                   (m_pMovieData + pCurrFrameIndex->dwChunkOffset + 8) /*m_pCompressedBuf*/,
+                                   &m_biOutFormat, m_pDecompressedBuf);
                 if (ICERR_OK != res && ICERR_DONTDRAW != res)
                 {
                     // проверка на ICERR_DONTDRAW введена из-за indeo 5.11
@@ -425,7 +425,8 @@ void CAviPlayerCustom::PreRoll(u32 dwFrameNum)
 
     // декомпрессим ключевой кадр с флагом ICDECOMPRESS_PREROLL
     res = ICDecompress(m_aviIC, ICDECOMPRESS_PREROLL | ICDECOMPRESS_HURRYUP, &m_biInFormat,
-        m_pMovieData + pCurrFrameIndex->dwChunkOffset + 8 /*m_pCompressedBuf*/, &m_biOutFormat, m_pDecompressedBuf);
+                       m_pMovieData + pCurrFrameIndex->dwChunkOffset + 8 /*m_pCompressedBuf*/, &m_biOutFormat,
+                       m_pDecompressedBuf);
     if (ICERR_OK != res && ICERR_DONTDRAW != res)
     {
         R_ASSERT(0);
@@ -442,8 +443,8 @@ void CAviPlayerCustom::PreRoll(u32 dwFrameNum)
         dwFlags |= (m_biInFormat.biSizeImage) ? 0 : ICDECOMPRESS_NULLFRAME;
 
         res = ICDecompress(m_aviIC, dwFlags, &m_biInFormat,
-            (m_pMovieData + pCurrFrameIndex->dwChunkOffset + 8) /*m_pCompressedBuf*/, &m_biOutFormat,
-            m_pDecompressedBuf);
+                           (m_pMovieData + pCurrFrameIndex->dwChunkOffset + 8) /*m_pCompressedBuf*/, &m_biOutFormat,
+                           m_pDecompressedBuf);
         if (ICERR_OK != res && ICERR_DONTDRAW != res)
         {
             // проверка на ICERR_DONTDRAW введена из-за indeo 5.11
@@ -472,7 +473,8 @@ int CAviPlayerCustom::SetSpeed(int nPercent)
 u32 CAviPlayerCustom::CalcFrame()
 {
     if (0 == m_dwFirstFrameOffset)
-        m_dwFirstFrameOffset = Device.dwTimeContinual - 1;
+        m_dwFirstFrameOffset = xray::engine::GetDevice().dwTimeContinual - 1;
 
-    return u32(floor((Device.dwTimeContinual - m_dwFirstFrameOffset) * m_fCurrentRate / 1000.0f)) % m_dwFrameTotal;
+    return u32(floor((xray::engine::GetDevice().dwTimeContinual - m_dwFirstFrameOffset) * m_fCurrentRate / 1000.0f)) %
+           m_dwFrameTotal;
 }

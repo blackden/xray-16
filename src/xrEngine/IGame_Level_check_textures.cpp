@@ -5,7 +5,7 @@
 void IGame_Level::LL_CheckTextures()
 {
     u32 m_base, c_base, m_lmaps, c_lmaps;
-    GEnv.Render->ResourcesGetMemoryUsage(m_base, c_base, m_lmaps, c_lmaps);
+    xray::engine::Runtime().render->ResourcesGetMemoryUsage(m_base, c_base, m_lmaps, c_lmaps);
     Msg("* t-report - base: %d, %d K", c_base, m_base / 1024);
     Msg("* t-report - lmap: %d, %d K", c_lmaps, m_lmaps / 1024);
     if (m_base > 64 * 1024 * 1024 || c_base > 400)

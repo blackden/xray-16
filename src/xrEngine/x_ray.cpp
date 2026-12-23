@@ -20,6 +20,7 @@
 #include "LightAnimLibrary.h"
 #include "UIHost.h"
 #include "XR_IOConsole.h"
+#include "xr_input.h"
 
 // global variables
 constexpr size_t MAX_WINDOW_EVENTS = 32;
@@ -29,6 +30,9 @@ CInifile* pGameIni = nullptr;
 string512 g_sLaunchOnExit_params{};
 string512 g_sLaunchOnExit_app{};
 string_path g_sLaunchWorkingFolder{};
+
+// `dev_watchdog_seconds` (xr_ioc_cmd.cpp): main-thread hang watchdog, 0 = off.
+extern int g_dev_watchdog_seconds;
 
 template <typename T>
 void InitConfig(T& config, pcstr name, bool fatal = true, bool readOnly = true, bool loadAtStart = true,
@@ -52,22 +56,6 @@ void InitSettings()
     InitConfig(pGameIni, "game.ltx");
 }
 
-void InitConsole()
-{
-    ZoneScoped;
-
-    Console = xr_new<CConsole>();
-
-    Console->Initialize();
-    xr_strcpy(Console->ConfigFile, "user.ltx");
-    if (strstr(Core.Params, "-ltx "))
-    {
-        string64 c_name;
-        sscanf(strstr(Core.Params, "-ltx ") + strlen("-ltx "), "%[^ ] ", c_name);
-        xr_strcpy(Console->ConfigFile, c_name);
-    }
-}
-
 void destroySettings()
 {
     ZoneScoped;
@@ -80,24 +68,54 @@ void destroySettings()
     xr_delete(pGameIni);
 }
 
-void destroyConsole()
+namespace
+{
+// `-<name> <u32>` from the command line, or `fallback`.
+u32 ParseU32Arg(pcstr commandLine, pcstr name, u32 fallback)
+{
+    pcstr arg = commandLine ? strstr(commandLine, name) : nullptr;
+    if (!arg)
+        return fallback;
+    unsigned value = 0;
+    if (sscanf(arg + xr_strlen(name), " %u", &value) != 1)
+        return fallback;
+    return static_cast<u32>(value);
+}
+} // namespace
+
+void CApplication::InitConsole()
 {
     ZoneScoped;
-    Console->Execute("cfg_save");
-    Console->Destroy();
-    xr_delete(Console);
+
+    m_console = std::make_unique<CConsole>();
+    m_context.console = m_console.get();
+
+    m_console->Initialize();
+    xr_strcpy(m_console->ConfigFile, "user.ltx");
+    if (strstr(Core.Params, "-ltx "))
+    {
+        string64 c_name;
+        sscanf(strstr(Core.Params, "-ltx ") + strlen("-ltx "), "%[^ ] ", c_name);
+        xr_strcpy(m_console->ConfigFile, c_name);
+    }
 }
 
-void execUserScript()
+void CApplication::DestroyConsole()
 {
     ZoneScoped;
-    Console->Execute("default_controls");
-    Console->ExecuteScript(Console->ConfigFile);
+    if (!m_console)
+        return;
+    m_console->Execute("cfg_save");
+    m_console->Destroy();
+    m_context.console = nullptr;
+    m_context.NotifyChanged();
+    m_console.reset();
 }
 
-constexpr pcstr FRAME_MARK_APPLICATION_STARTUP = "Application startup";
-constexpr pcstr FRAME_MARK_APPLICATION_SHUTDOWN = "Application shutdown";
-constexpr pcstr FRAME_MARK_APPLICATION_RUN = "Application run";
+// [[maybe_unused]]: FrameMarkStart/End expand to nothing without Tracy.
+[[maybe_unused]] constexpr pcstr FRAME_MARK_APPLICATION_STARTUP = "Application startup";
+[[maybe_unused]] constexpr pcstr FRAME_MARK_APPLICATION_SHUTDOWN = "Application shutdown";
+[[maybe_unused]] constexpr pcstr FRAME_MARK_APPLICATION_RUN = "Application run";
 
 std::optional<xray::platform::Backend> CApplication::SelectPlatform(pcstr commandLine)
 {
@@ -106,11 +124,14 @@ std::optional<xray::platform::Backend> CApplication::SelectPlatform(pcstr comman
     if (backend != Backend::Null)
         return backend;
 
-    // The renderer needs a window with a GL context; `null` has neither, and there is
-    // no headless renderer or dedicated-server build yet. Stop before any init.
+    // Headless boot (M3.7 #39): `null` has no display and no GL context, so only the engine
+    // without the game (`-nogame`) can run on it, with a renderer module that needs no window.
+    if (commandLine && strstr(commandLine, "-nogame"))
+        return backend;
+
     std::fprintf(stderr,
                  "OpenXRay: platform backend '%s' (-platform null, -headless, -dedicated) has no display;"
-                 " the engine needs a window. Use -platform %s.\n",
+                 " the game needs a window. Use -platform %s, or -nogame for a headless engine boot.\n",
                  BackendName(backend), BackendName(DefaultBackend()));
     std::fflush(stderr);
     return std::nullopt;
@@ -118,27 +139,38 @@ std::optional<xray::platform::Backend> CApplication::SelectPlatform(pcstr comman
 
 CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, GameModule* game,
                            const std::array<RendererModule*, 1>& modules)
+    : m_backend(backend)
 {
     TracySetProgramName("OpenXRay");
     Threading::SetCurrentThreadName("Primary thread");
     FrameMarkStart(FRAME_MARK_APPLICATION_STARTUP);
 
-    xrDebug::Initialize(commandLine);
+    xrDebug::Initialize(commandLine); // also records this thread for the hang watchdog
 
-    // One reference each to the engine/device globals for the whole startup.
-    CEngine& engine = Engine;
-    CRenderDevice& device = Device;
-    xray::engine::EngineContext& context = engine.GetContext();
-    context.events = &engine.Event;
+    using xray::platform::Backend;
+    const bool headless = backend == Backend::Null;
+    m_max_frames = ParseU32Arg(commandLine, "-max_frames", 0);
+
+    // The engine objects exist from here to ~CApplication(); the runtime is bound first, so
+    // their constructors (and the input task below) already reach each other through it.
+    xray::engine::EngineContext& context = m_context;
+    xray::engine::BindRuntime(&context);
+    m_device = std::make_unique<CRenderDevice>();
+    m_engine = std::make_unique<CEngine>(context);
+    context.device = m_device.get();
+    context.engine = m_engine.get();
+    context.events = &m_engine->Event;
+
+    CEngine& engine = *m_engine;
+    CRenderDevice& device = *m_device;
     {
         ZoneScopedN("Platform init");
         using namespace xray::platform;
-        R_ASSERT2(backend != Backend::Null, "CApplication: 'null' backend has no display (see SelectPlatform)");
         m_platform = CreatePlatform(backend);
         R_ASSERT3(m_platform, "Platform backend is not available:", BackendName(backend));
 
         PlatformDesc desc;
-        desc.video = backend != Backend::Null;
+        desc.video = !headless;
         desc.gamepad = desc.video && !strstr(commandLine, "-no_gamepad");
         R_ASSERT3(m_platform->Initialize(desc), "Unable to initialize platform", m_platform->GetLastError());
         m_platform->InstallCoreHooks();
@@ -147,26 +179,25 @@ CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, G
         context.input = &m_platform->GetInput();
     }
 
-    if (!strstr(commandLine, "-nosplash") && m_platform->GetBackend() != xray::platform::Backend::Null)
+    if (!headless && !strstr(commandLine, "-nosplash"))
     {
         const bool topmost = !strstr(commandLine, "-splashnotop");
         ShowSplash(topmost);
     }
 
     // SDL3: text input starts disabled (SDL2 needed SDL_StopTextInput here).
+    // Waited for below, before this constructor returns: `this` stays valid.
     const auto& inputTask = TaskManager::AddTask(
-        []
+        [this]
         {
             const bool captureInput = !strstr(Core.Params, "-i");
-            pInput = xr_new<CInput>(captureInput);
+            m_input = std::make_unique<CInput>(captureInput);
         });
 
     // L2 audio: `null` for -nosound / -headless / -platform null (or a null platform), else OpenAL.
     {
         using xray::audio::AudioBackend;
-        const AudioBackend audioBackend = backend == xray::platform::Backend::Null
-                                              ? AudioBackend::Null
-                                              : xray::audio::SelectAudioBackend(commandLine);
+        const AudioBackend audioBackend = headless ? AudioBackend::Null : xray::audio::SelectAudioBackend(commandLine);
         engine.Sound.Select(audioBackend);
         context.audio = engine.Sound.GetAudio();
     }
@@ -194,9 +225,10 @@ CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, G
 
     device.FillVideoModes();
     TaskScheduler->Wait(inputTask);
+    context.engine_input = m_input.get();
     InitConsole();
-    context.console = Console;
 
+    // The game module binds its legacy mirror to `context` in initialize() (M3.7 #39).
     engine.Initialize(game, modules); // syncs render services only (sound list task may still run)
     device.Initialize();
     context.main_window = device.GetWindow();
@@ -205,28 +237,29 @@ CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, G
     device.InitializeDevTools();
     context.devtools = &device.editor().Service();
 
-    Console->OnDeviceInitialize();
+    m_console->OnDeviceInitialize();
 
-    execUserScript();
+    m_console->Execute("default_controls");
+    m_console->ExecuteScript(m_console->ConfigFile);
 
     TaskScheduler->Wait(createSoundDevicesList);
     // The sound manager is registered by the worker task; publish it from the main thread only now.
     context.sound = context.audio->GetSoundManager();
-    context.PublishSoundToLegacy();
+    context.NotifyChanged();
     engine.Sound.Create();
 
     // ...command line for auto start
     pcstr startArgs = strstr(Core.Params, "-start ");
     if (startArgs)
-        Console->Execute(startArgs + 1);
+        m_console->Execute(startArgs + 1);
     pcstr loadArgs = strstr(Core.Params, "-load ");
     if (loadArgs)
-        Console->Execute(loadArgs + 1);
+        m_console->Execute(loadArgs + 1);
 
     // Initialize APP
     const auto& createLightAnim = TaskScheduler->AddTask([] { LALib.OnCreate(); });
 
-    device.Create();
+    device.Create(); // headless: no render device, no `shaders.xr`
     // HiDPI (#101): the UI host was installed by engine.Initialize() without a window (1x);
     // resolve `ui_scale` against the real drawable now, before UICore / CFontManager are built
     // (create_persistent / OnAppStart), so Retina text is scaled from the first frame.
@@ -239,13 +272,11 @@ CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, G
         g_pGamePersistent = game->create_persistent();
         R_ASSERT(g_pGamePersistent);
     }
+    // UI core and script engine are published into `context` by the game module itself.
     if (g_pGamePersistent)
         g_pGamePersistent->OnAppStart();
     else
-        Console->Show();
-    // UI core (CGamePersistent::OnAppStart); the script engine is created lazily by the
-    // game AI space, so `script_engine` may lag the legacy table until the Drain step.
-    context.SyncGameFromLegacy();
+        m_console->Show();
 
     FrameMarkEnd(FRAME_MARK_APPLICATION_STARTUP);
 }
@@ -254,48 +285,67 @@ CApplication::~CApplication()
 {
     FrameMarkStart(FRAME_MARK_APPLICATION_SHUTDOWN);
 
-    // Reverse of startup; context pointers are dropped before their owners die.
-    CEngine& engine = Engine;
-    CRenderDevice& device = Device;
-    xray::engine::EngineContext& context = engine.GetContext();
+    // Deterministic reverse of startup, by layer (M3.7 #39): L4 game -> L3 engine / L2 services
+    // -> L1 platform -> L0 core. Context pointers are dropped before their owners die, and the
+    // game module's legacy mirror is told so. Each phase beats the hang watchdog.
+    xray::engine::EngineContext& context = m_context;
+    CEngine& engine = *m_engine;
+    CRenderDevice& device = *m_device;
 
-    context.ClearGame(); // UI core and script engine die in OnAppEnd / destroy_persistent
+    // L4: game. UI core and script engine die in OnAppEnd / destroy_persistent.
+    xrDebug::Heartbeat();
     if (g_pGamePersistent)
         g_pGamePersistent->OnAppEnd();
-
     if (m_game_module)
         m_game_module->destroy_persistent(g_pGamePersistent);
+    context.ClearGame();
 
     engine.Event.Dump();
 
-    xr_delete(pInput);
+    // L3: engine objects that only the game and the console use.
+    xrDebug::Heartbeat();
+    context.engine_input = nullptr;
+    context.NotifyChanged();
+    m_input.reset();
     destroySettings();
 
     LALib.OnDestroy();
 
-    context.console = nullptr;
-    destroyConsole();
+    DestroyConsole();
 
+    // L2 services, then the device and the engine (which finalizes the game module).
+    xrDebug::Heartbeat();
     device.CleanupVideoModes();
     context.devtools = nullptr;
     device.DestroyDevTools(); // before device.Destroy(): viewport windows and the main window die there
-    context.ClearSound();     // clears GEnv.Sound too; IAudio::Shutdown() then closes the device
+    context.ClearSound();     // IAudio::Shutdown() then closes the device
+    context.NotifyChanged();
     engine.Sound.Destroy();
 
     context.main_window = nullptr;
     device.Destroy();
-    engine.Destroy(); // drops render, L2 and L3 pointers
+    engine.Destroy(); // finalizes the game module, drops render, L2 and L3 pointers
+    context.engine = nullptr;
+    context.device = nullptr;
+    m_engine.reset();
+    device.SetPlatform(nullptr);
+    m_device.reset();
 
-    Core._destroy();
+    // L1: platform.
+    xrDebug::Heartbeat();
     {
         ZoneScopedN("Platform shutdown");
-        context.Clear(); // L1: input, platform
-        device.SetPlatform(nullptr);
+        context.Clear();        // L1: input, platform
         m_platform->Shutdown(); // SDL_Quit for SDL backends
         m_platform.reset();
     }
 
-    xrDebug::Finalize();
+    // L0: core.
+    xrDebug::Heartbeat();
+    Core._destroy();
+
+    xray::engine::BindRuntime(nullptr);
+    xrDebug::Finalize(); // stops the watchdog
     FrameMarkEnd(FRAME_MARK_APPLICATION_SHUTDOWN);
 }
 
@@ -303,14 +353,23 @@ int CApplication::Run()
 {
     HideSplash();
     // One device reference for the whole OS event loop.
-    CRenderDevice& device = Device;
+    CRenderDevice& device = *m_device;
     device.Run();
 
-    const bool hasEvents = m_platform->GetBackend() != xray::platform::Backend::Null;
+    // Main-thread hang watchdog (#63, #75): `dev_watchdog_seconds` from user.ltx (read by now),
+    // or `-watchdog <sec>`. Runtime changes of the cvar do not reconfigure it.
+    const u32 watchdogSeconds =
+        ParseU32Arg(Core.Params, "-watchdog", static_cast<u32>(std::max(g_dev_watchdog_seconds, 0)));
+    xrDebug::StartWatchdog(watchdogSeconds);
+
+    const bool hasEvents = m_backend != xray::platform::Backend::Null;
+    u32 frames = 0;
+    bool frameLimitReached = false;
 
     while (!m_platform->QuitRequested()) // pumps OS events
     {
         FrameMarkStart(FRAME_MARK_APPLICATION_RUN);
+        xrDebug::Heartbeat();
         bool canCallActivate = false;
         bool shouldActivate = false;
 
@@ -370,9 +429,20 @@ int CApplication::Run()
 
         device.ProcessFrame();
 
+        // `-max_frames <N>`: the same clean quit as the `quit` console command; the engine
+        // handles both events on the next frames and requests the platform quit.
+        if (m_max_frames && !frameLimitReached && ++frames >= m_max_frames)
+        {
+            frameLimitReached = true;
+            Msg("* -max_frames %u reached: quitting", m_max_frames);
+            m_engine->Event.Defer("KERNEL:disconnect");
+            m_engine->Event.Defer("KERNEL:quit");
+        }
+
         FrameMarkEnd(FRAME_MARK_APPLICATION_RUN);
     } // while (!m_platform->QuitRequested())
 
+    xrDebug::Heartbeat();
     device.Shutdown();
 
     return 0;

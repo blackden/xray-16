@@ -4,11 +4,11 @@
 void CRenderDevice::overdrawBegin()
 {
     VERIFY(0);
-    GEnv.Render->overdrawBegin();
+    xray::engine::Runtime().render->overdrawBegin();
 }
 
 void CRenderDevice::overdrawEnd()
 {
     VERIFY(0);
-    GEnv.Render->overdrawEnd();
+    xray::engine::Runtime().render->overdrawEnd();
 }

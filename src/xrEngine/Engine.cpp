@@ -16,41 +16,19 @@ struct SoundProcessor final : public pureFrame
 {
     void OnFrame() override
     {
-        GEnv.Sound->update(Device.vCameraPosition, Device.vCameraDirection, Device.vCameraTop, Device.vCameraRight);
+        const CRenderDevice& device = xray::engine::GetDevice();
+        xray::engine::Runtime().sound->update(device.vCameraPosition, device.vCameraDirection, device.vCameraTop,
+                                              device.vCameraRight);
     }
 } g_sound_processor;
 
 struct SoundRenderer final : public pureFrame
 {
-    void OnFrame() override { GEnv.Sound->render(); }
+    void OnFrame() override { xray::engine::Runtime().sound->render(); }
 } g_sound_renderer;
 
-CEngine Engine;
-
-// The only place L3 reads the process-wide legacy table for the bridge. Each helper reads
-// only the fields its writer has finished with (see EngineContext.hpp for the call points).
 namespace xray::engine
 {
-void EngineContext::SyncRenderFromLegacy() noexcept
-{
-    render = GEnv.Render;
-    render_factory = GEnv.RenderFactory;
-    debug_render = GEnv.DRender;
-    draw_utils = GEnv.DU;
-    ui_render = GEnv.UIRender;
-}
-
-void EngineContext::PublishSoundToLegacy() noexcept
-{
-    GEnv.Sound = sound;
-}
-
-void EngineContext::SyncGameFromLegacy() noexcept
-{
-    script_engine = GEnv.ScriptEngine;
-    ui = GEnv.UI;
-}
-
 void EngineContext::ClearRender() noexcept
 {
     render = nullptr;
@@ -70,7 +48,6 @@ void EngineContext::ClearSound() noexcept
 {
     sound = nullptr;
     audio = nullptr;
-    PublishSoundToLegacy();
 }
 
 void EngineContext::ClearServices() noexcept
@@ -131,29 +108,29 @@ const xr_vector<xr_token>& CEngineSound::GetDevicesList() const
     return m_audio ? m_audio->GetDevicesList() : none;
 }
 
-CEngine::CEngine() {}
+CEngine::CEngine(xray::engine::EngineContext& context) : m_context(context) {}
 CEngine::~CEngine() {}
 
 void CheckAndSetupRenderer()
 {
     if (strstr(Core.Params, "-rgl"))
-        Console->Execute("renderer renderer_rgl");
+        xray::engine::GetConsole()->Execute("renderer renderer_rgl");
     else if (strstr(Core.Params, "-r4"))
-        Console->Execute("renderer renderer_r4");
+        xray::engine::GetConsole()->Execute("renderer renderer_r4");
     else if (strstr(Core.Params, "-r3"))
-        Console->Execute("renderer renderer_r3");
+        xray::engine::GetConsole()->Execute("renderer renderer_r3");
     else if (strstr(Core.Params, "-r2.5"))
-        Console->Execute("renderer renderer_r2.5");
+        xray::engine::GetConsole()->Execute("renderer renderer_r2.5");
     else if (strstr(Core.Params, "-r2a"))
-        Console->Execute("renderer renderer_r2a");
+        xray::engine::GetConsole()->Execute("renderer renderer_r2a");
     else if (strstr(Core.Params, "-r2"))
-        Console->Execute("renderer renderer_r2");
+        xray::engine::GetConsole()->Execute("renderer renderer_r2");
     else if (strstr(Core.Params, "-r1"))
-        Console->Execute("renderer renderer_r1");
+        xray::engine::GetConsole()->Execute("renderer renderer_r1");
     else
     {
         CCC_LoadCFG_custom cmd("renderer ");
-        cmd.Execute(Console->ConfigFile);
+        cmd.Execute(xray::engine::GetConsole()->ConfigFile);
         renderer_allow_override = true;
     }
 }
@@ -171,10 +148,11 @@ void CEngine::Initialize(GameModule* game, const std::array<RendererModule*, 1>&
     // Highest regular seqFrame slot: CEngine::OnFrame() ticks the render frontend before the
     // rest of the frame sequence, where the renderer's own pureFrame (REG_PRIORITY_HIGH +
     // 0x12345678) used to run — nothing registers between the two priorities.
-    Device.seqFrame.Add(this, REG_PRIORITY_HIGH + 1000);
+    CRenderDevice& device = *m_context.device;
+    device.seqFrame.Add(this, REG_PRIORITY_HIGH + 1000);
 
-    Device.seqFrame.Add(&g_sound_processor, REG_PRIORITY_NORMAL - 1000); // Place it after Level update
-    Device.seqFrameMT.Add(&g_sound_renderer);
+    device.seqFrame.Add(&g_sound_processor, REG_PRIORITY_NORMAL - 1000); // Place it after Level update
+    device.seqFrameMT.Add(&g_sound_renderer);
 
     External.CreateRendererList(modules);
     CheckAndSetupRenderer();
@@ -199,9 +177,10 @@ void CEngine::Destroy()
 
     Event.Handler_Detach(eQuit, this);
 
-    Device.seqFrameMT.Remove(&g_sound_processor);
-    Device.seqFrame.Remove(&g_sound_processor);
-    Device.seqFrame.Remove(this);
+    CRenderDevice& device = *m_context.device;
+    device.seqFrameMT.Remove(&g_sound_renderer);
+    device.seqFrame.Remove(&g_sound_processor);
+    device.seqFrame.Remove(this);
 
     xray::engine::RemoveUIHost(m_context);
     xray::engine::RemovePhysicsHost(m_context);
@@ -218,7 +197,7 @@ void CEngine::OnEvent(EVENT E, u64 P1, u64 P2)
 {
     if (E == eQuit)
     {
-        if (const auto input = pInput)
+        if (const auto input = m_context.engine_input)
             input->GrabInput(false);
 
         if (auto platform = m_context.platform)

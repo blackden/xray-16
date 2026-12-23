@@ -19,7 +19,6 @@
 
 #include <SDL3/SDL.h>
 
-CRenderDevice Device;
 CLoadScreenRenderer load_screen_renderer;
 
 bool g_bRendering = false;
@@ -42,7 +41,7 @@ bool s_mainWindowOccluded = false;
 
 xray::render::IRenderBackend* ActiveRenderBackend()
 {
-    const xray::render::IRenderFrontend* frontend = Engine.GetContext().render_frontend;
+    const xray::render::IRenderFrontend* frontend = xray::engine::GetEngine().GetContext().render_frontend;
     return frontend ? frontend->GetBackend() : nullptr;
 }
 
@@ -101,7 +100,10 @@ bool CRenderDevice::RenderBegin()
 {
     ZoneScoped;
 
-    switch (GEnv.Render->GetDeviceState())
+    if (!xray::engine::Runtime().render) // headless `renderer_null`: nothing to draw into
+        return false;
+
+    switch (xray::engine::Runtime().render->GetDeviceState())
     {
     case DeviceState::Normal:
         break;
@@ -118,7 +120,7 @@ bool CRenderDevice::RenderBegin()
     default:
         R_ASSERT(0);
     }
-    GEnv.Render->Begin();
+    xray::engine::Runtime().render->Begin();
     g_bRendering = true;
 
     return true;
@@ -126,7 +128,7 @@ bool CRenderDevice::RenderBegin()
 
 void CRenderDevice::Clear()
 {
-    GEnv.Render->Clear();
+    xray::engine::Runtime().render->Clear();
 }
 
 void CRenderDevice::RenderEnd(void)
@@ -134,18 +136,18 @@ void CRenderDevice::RenderEnd(void)
     ZoneScoped;
     if (dwPrecacheFrame)
     {
-        GEnv.Sound->set_master_volume(0.f);
+        xray::engine::Runtime().sound->set_master_volume(0.f);
         dwPrecacheFrame--;
         if (!dwPrecacheFrame)
         {
-            GEnv.Render->updateGamma();
+            xray::engine::Runtime().render->updateGamma();
             if (precache_light)
             {
                 precache_light->set_active(false);
                 precache_light.destroy();
             }
-            GEnv.Sound->set_master_volume(1.f);
-            GEnv.Render->ResourcesDestroyNecessaryTextures();
+            xray::engine::Runtime().sound->set_master_volume(1.f);
+            xray::engine::Runtime().render->ResourcesDestroyNecessaryTextures();
             Memory.mem_compact();
             Msg("* MEMORY USAGE: %d K", Memory.mem_usage() / 1024);
             Msg("* End of synchronization A[%d] R[%d]", b_is_Active, b_is_Ready);
@@ -159,7 +161,7 @@ void CRenderDevice::RenderEnd(void)
     }
     // end scene
     g_bRendering = false;
-    GEnv.Render->End();
+    xray::engine::Runtime().render->End();
 
     vCameraPositionSaved = vCameraPosition;
     vCameraDirectionSaved = vCameraDirection;
@@ -173,13 +175,13 @@ void CRenderDevice::RenderEnd(void)
 
 void CRenderDevice::PreCache(u32 amount, bool wait_user_input)
 {
-    if (GEnv.Render->GetForceGPU_REF())
+    if (xray::engine::Runtime().render->GetForceGPU_REF())
         amount = 0;
 
     dwPrecacheFrame = dwPrecacheTotal = amount;
-    if (amount && !precache_light && g_pGameLevel && g_loading_events.empty())
+    if (amount && !precache_light && xray::engine::GetGameLevel() && g_loading_events.empty())
     {
-        precache_light = GEnv.Render->light_create();
+        precache_light = xray::engine::Runtime().render->light_create();
         precache_light->set_shadow(false);
         precache_light->set_position(vCameraPosition);
         precache_light->set_color(255, 255, 255);
@@ -207,7 +209,7 @@ void CRenderDevice::CalcFrameStats()
         stats.fFPS = fInv * stats.fFPS + fOne * fps;
         if (stats.RenderTotal.result > EPS_S)
         {
-            const u32 renderedPolys = GEnv.Render->GetCacheStatPolys();
+            const u32 renderedPolys = xray::engine::Runtime().render->GetCacheStatPolys();
             stats.fTPS = fInv * stats.fTPS + fOne * float(renderedPolys) / (stats.RenderTotal.result * 1000.f);
             stats.fRFPS = fInv * stats.fRFPS + fOne * 1000.f / stats.RenderTotal.result;
         }
@@ -267,8 +269,11 @@ void CRenderDevice::OnCameraUpdated()
     mInvView.invert(mView);
     mFullTransform.mul(mProject, mView);
     mInvFullTransform.invert_44(mFullTransform);
-    GEnv.Render->OnCameraUpdated();
-    GEnv.Render->SetCacheXform(mView, mProject);
+    if (IRender* render = xray::engine::Runtime().render) // none for `renderer_null`
+    {
+        render->OnCameraUpdated();
+        render->SetCacheXform(mView, mProject);
+    }
 
     frame = dwFrame;
 }
@@ -336,7 +341,7 @@ void CRenderDevice::ProcessFrame()
 
     u32 updateDelta = 1000 / ps_fps_limit;
 
-    if (Paused() || g_pGameLevel == nullptr)
+    if (Paused() || xray::engine::GetGameLevel() == nullptr)
         updateDelta = 1000 / ps_fps_limit_in_menu;
 
     if (frameTime < updateDelta)
@@ -477,8 +482,8 @@ void CRenderDevice::OnMainWindowEvent(const SDL_Event& event)
         break;
 
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-        Engine.Event.Defer("KERNEL:disconnect");
-        Engine.Event.Defer("KERNEL:quit");
+        xray::engine::GetEngine().Event.Defer("KERNEL:disconnect");
+        xray::engine::GetEngine().Event.Defer("KERNEL:quit");
         break;
     }
 }
@@ -674,8 +679,8 @@ void CRenderDevice::Pause(bool bOn, bool bTimer, bool bSound, [[maybe_unused]] p
                 TimerGlobal.Pause(false);
 #endif
         }
-        if (bSound && GEnv.Sound)
-            snd_emitters_ = GEnv.Sound->pause_emitters(true);
+        if (bSound && xray::engine::Runtime().sound)
+            snd_emitters_ = xray::engine::Runtime().sound->pause_emitters(true);
     }
     else
     {
@@ -687,7 +692,7 @@ void CRenderDevice::Pause(bool bOn, bool bTimer, bool bSound, [[maybe_unused]] p
         if (bSound)
         {
             if (snd_emitters_ > 0) // avoid crash
-                snd_emitters_ = GEnv.Sound->pause_emitters(false);
+                snd_emitters_ = xray::engine::Runtime().sound->pause_emitters(false);
             else
             {
 #ifdef DEBUG
@@ -722,9 +727,9 @@ void CRenderDevice::OnWindowActivate(SDL_Window* window, bool activated)
     // SHOWN / RESTORED arrive before the window has keyboard focus (Cmd-Tab, Spaces): the grab
     // waits until it has focus and, in a window, until a title-bar drag is over (#34, #99).
     if (activated)
-        pInput->GrabInputWhenReady();
+        xray::engine::GetInput()->GrabInputWhenReady();
     else
-        pInput->GrabInput(false);
+        xray::engine::GetInput()->GrabInput(false);
 
     b_is_Active = activated || psDeviceFlags.test(rsAlwaysActive);
 
@@ -806,16 +811,16 @@ void CRenderDevice::script_register(lua_State* luaState)
                      def(
                          "app_ready", +[]() { return g_pGamePersistent->IsLoaded(); }),
                      def(
-                         "device", +[]() { return &Device; }),
+                         "device", +[]() { return &xray::engine::GetDevice(); }),
                      def(
-                         "time_global", +[]() { return Device.dwTimeGlobal; }),
-                     def("time_global_async", +[]() { return Device.TimerAsync_MMT(); })];
+                         "time_global", +[]() { return xray::engine::GetDevice().dwTimeGlobal; }),
+                     def("time_global_async", +[]() { return xray::engine::GetDevice().TimerAsync_MMT(); })];
 };
 
 void CLoadScreenRenderer::Start(bool b_user_input)
 {
-    Device.seqFrame.Add(this, 0);
-    Device.seqRender.Add(this, 0);
+    xray::engine::GetDevice().seqFrame.Add(this, 0);
+    xray::engine::GetDevice().seqRender.Add(this, 0);
     m_registered = true;
     m_need_user_input = b_user_input;
 
@@ -827,8 +832,8 @@ void CLoadScreenRenderer::Stop()
 {
     if (!m_registered)
         return;
-    Device.seqFrame.Remove(this);
-    Device.seqRender.Remove(this);
+    xray::engine::GetDevice().seqFrame.Remove(this);
+    xray::engine::GetDevice().seqRender.Remove(this);
 
     m_registered = false;
     m_need_user_input = false;

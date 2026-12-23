@@ -10,6 +10,8 @@
 
 #include "xr_ioc_cmd.h"
 
+#include <imgui.h>
+
 int CConsole::InputCallback(ImGuiInputTextCallbackData* data)
 {
     switch (data->EventFlag)

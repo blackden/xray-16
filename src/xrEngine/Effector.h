@@ -34,7 +34,7 @@ public:
 
     virtual bool ProcessCam(SCamEffectorInfo& info)
     {
-        fLifeTime -= Device.fTimeDelta;
+        fLifeTime -= xray::engine::GetDevice().fTimeDelta;
         return Valid();
     };
     ;

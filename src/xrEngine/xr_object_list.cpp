@@ -29,7 +29,7 @@ BOOL debug_destroy = true;
 void CObjectList::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
 {
     stats.FrameEnd();
-    float engineTotal = Device.GetStats().EngineTotal.result;
+    float engineTotal = xray::engine::GetDevice().GetStats().EngineTotal.result;
     float percentage = 100.0f * stats.Update.result / engineTotal;
     font.OutNext("Objects:      %2.2fms, %2.1f%%", stats.Update.result, percentage);
     font.OutNext("- crow:       %d", stats.Crows);
@@ -115,7 +115,7 @@ void CObjectList::o_sleep(IGameObject* O)
 
 void CObjectList::SingleUpdate(IGameObject* O)
 {
-    if (Device.dwFrame == O->GetUpdateFrame())
+    if (xray::engine::GetDevice().dwFrame == O->GetUpdateFrame())
     {
 #ifdef DEBUG
 // if (O->getDestroy())
@@ -140,13 +140,14 @@ void CObjectList::SingleUpdate(IGameObject* O)
     if (O->H_Parent())
         SingleUpdate(O->H_Parent());
     stats.Updated++;
-    O->SetUpdateFrame(Device.dwFrame);
+    O->SetUpdateFrame(xray::engine::GetDevice().dwFrame);
 
     // Msg ("[%d][0x%08x]IAmNotACrowAnyMore (CObjectList::SingleUpdate)", Device.dwFrame, dynamic_cast<void*>(O));
 
     O->UpdateCL();
 
-    VERIFY3(O->GetDbgUpdateFrame() == Device.dwFrame, "Broken sequence of calls to 'UpdateCL'", O->cName().c_str());
+    VERIFY3(O->GetDbgUpdateFrame() == xray::engine::GetDevice().dwFrame, "Broken sequence of calls to 'UpdateCL'",
+            O->cName().c_str());
 #if 0 // ndef DEBUG
     __try
     {
@@ -218,9 +219,9 @@ void CObjectList::Update(bool bForce)
 {
     ZoneScoped;
 
-    if (statsFrame != Device.dwFrame)
+    if (statsFrame != xray::engine::GetDevice().dwFrame)
     {
-        statsFrame = Device.dwFrame;
+        statsFrame = xray::engine::GetDevice().dwFrame;
         stats.FrameStart();
     }
 
@@ -230,12 +231,12 @@ void CObjectList::Update(bool bForce)
         crows_list.clear();
     }
 
-    if (!Device.Paused() || bForce)
+    if (!xray::engine::GetDevice().Paused() || bForce)
     {
         ZoneScopedN("UpdateCL");
 
         // Clients
-        if (Device.fTimeDelta > EPS_S || bForce)
+        if (xray::engine::GetDevice().fTimeDelta > EPS_S || bForce)
         {
             // Select Crow-Mode
             stats.Updated = 0;
@@ -317,7 +318,7 @@ void CObjectList::Update(bool bForce)
                 (*oit)->net_Relcase(destroy_queue[it]);
 
         for (int it = destroy_queue.size() - 1; it >= 0; it--)
-            g_pGameLevel->Sound->object_relcase(destroy_queue[it]);
+            xray::engine::GetGameLevel()->Sound->object_relcase(destroy_queue[it]);
 
         RELCASE_CALLBACK_VEC::iterator it = m_relcase_callbacks.begin();
         const RELCASE_CALLBACK_VEC::iterator ite = m_relcase_callbacks.end();
@@ -333,7 +334,7 @@ void CObjectList::Update(bool bForce)
         // Notify HUD once per destroyed object:
         for (auto& dit : destroy_queue)
         {
-            g_pGameLevel->pHUD->net_Relcase(dit);
+            xray::engine::GetGameLevel()->pHUD->net_Relcase(dit);
         }
 
         // Destroy
@@ -344,7 +345,7 @@ void CObjectList::Update(bool bForce)
 #ifdef DEBUG
             if (debug_destroy)
                 Msg("Destroying object[%x][%x] [%d][%s] frame[%d]", dynamic_cast<void*>(O), O, O->ID(),
-                    O->cName().c_str(), Device.dwFrame);
+                    O->cName().c_str(), xray::engine::GetDevice().dwFrame);
 #endif // DEBUG
             O->net_Destroy();
             Destroy(O);
@@ -607,7 +608,7 @@ void CObjectList::register_object_to_destroy(IGameObject* object_to_destroy)
         if (!O->getDestroy() && O->H_Parent() == object_to_destroy)
         {
             Msg("setDestroy called, but not-destroyed child found parent[%d] child[%d]", object_to_destroy->ID(),
-                O->ID(), Device.dwFrame);
+                O->ID(), xray::engine::GetDevice().dwFrame);
             O->setDestroy(true);
         }
     }
@@ -618,7 +619,7 @@ void CObjectList::register_object_to_destroy(IGameObject* object_to_destroy)
         if (!O->getDestroy() && O->H_Parent() == object_to_destroy)
         {
             Msg("setDestroy called, but not-destroyed child found parent[%d] child[%d]", object_to_destroy->ID(),
-                O->ID(), Device.dwFrame);
+                O->ID(), xray::engine::GetDevice().dwFrame);
             O->setDestroy(true);
         }
     }
@@ -637,7 +638,7 @@ void CObjectList::o_crow(IGameObject* O)
     VERIFY(std::find(crows.begin(), crows.end(), O) == crows.end());
     crows.push_back(O);
 
-    O->SetCrowUpdateFrame(Device.dwFrame);
+    O->SetCrowUpdateFrame(xray::engine::GetDevice().dwFrame);
 }
 
 #ifdef DEBUG

@@ -10,7 +10,6 @@
 #include "xr_object.h"
 #include "Feel_Sound.h"
 
-IGame_Level* g_pGameLevel = NULL;
 extern bool g_bLoaded;
 
 IGame_Level::IGame_Level() : ObjectSpace(&g_pGamePersistent->SpatialSpace)
@@ -18,15 +17,15 @@ IGame_Level::IGame_Level() : ObjectSpace(&g_pGamePersistent->SpatialSpace)
     ZoneScoped;
 
     m_pCameras = xr_new<CCameraManager>(true);
-    g_pGameLevel = this;
+    xray::engine::SetGameLevel(this);
     pLevel = NULL;
     bReady = false;
     pCurrentEntity = NULL;
     pCurrentViewEntity = NULL;
-    Sound = GEnv.Sound->create_scene();
+    Sound = xray::engine::Runtime().sound->create_scene();
     DefaultSoundScene = Sound;
 #ifndef MASTER_GOLD
-    GEnv.Render->ResourcesDumpMemoryUsage();
+    xray::engine::Runtime().render->ResourcesDumpMemoryUsage();
 #endif
 }
 
@@ -35,26 +34,26 @@ IGame_Level::~IGame_Level()
     ZoneScoped;
 
     if (strstr(Core.Params, "-nes_texture_storing"))
-        GEnv.Render->ResourcesStoreNecessaryTextures();
+        xray::engine::Runtime().render->ResourcesStoreNecessaryTextures();
     xr_delete(pLevel);
 
     // Render-level unload
-    GEnv.Render->level_Unload();
+    xray::engine::Runtime().render->level_Unload();
     xr_delete(m_pCameras);
     // Unregister
-    Device.seqRender.Remove(this);
-    Device.seqFrame.Remove(this);
+    xray::engine::GetDevice().seqRender.Remove(this);
+    xray::engine::GetDevice().seqFrame.Remove(this);
     CCameraManager::ResetPP();
     ///////////////////////////////////////////
     DefaultSoundScene = g_pGamePersistent->m_pSound;
-    GEnv.Sound->destroy_scene(Sound);
+    xray::engine::Runtime().sound->destroy_scene(Sound);
 #ifndef MASTER_GOLD
-    GEnv.Render->ResourcesDumpMemoryUsage();
+    xray::engine::Runtime().render->ResourcesDumpMemoryUsage();
 #endif
 
     u32 m_base = 0, c_base = 0, m_lmaps = 0, c_lmaps = 0;
-    if (GEnv.Render)
-        GEnv.Render->ResourcesGetMemoryUsage(m_base, c_base, m_lmaps, c_lmaps);
+    if (xray::engine::Runtime().render)
+        xray::engine::Runtime().render->ResourcesGetMemoryUsage(m_base, c_base, m_lmaps, c_lmaps);
 
     Msg("* [ D3D ]: textures[%d K]", (m_base + m_lmaps) / 1024);
 }
@@ -80,22 +79,22 @@ namespace
 {
 void build_callback(Fvector* V, u32 Vcnt, CDB::TRI* T, u32 Tcnt, void* params)
 {
-    g_pGameLevel->Load_GameSpecific_CFORM(T, Tcnt);
+    xray::engine::GetGameLevel()->Load_GameSpecific_CFORM(T, Tcnt);
 }
 
 void serialize_callback(IWriter& writer)
 {
-    g_pGameLevel->Load_GameSpecific_CFORM_Serialize(writer);
+    xray::engine::GetGameLevel()->Load_GameSpecific_CFORM_Serialize(writer);
 }
 
 bool deserialize_callback(IReader& reader)
 {
-    return g_pGameLevel->Load_GameSpecific_CFORM_Deserialize(reader);
+    return xray::engine::GetGameLevel()->Load_GameSpecific_CFORM_Deserialize(reader);
 }
 
 void remapping_materials_callback(CDB::TRI* T, u32 Tcnt, xr_map<u16, shared_str>& gameMtls)
 {
-    g_pGameLevel->Load_GameSpecific_CFORM_SetMaterials(T, Tcnt, gameMtls);
+    xray::engine::GetGameLevel()->Load_GameSpecific_CFORM_SetMaterials(T, Tcnt, gameMtls);
 }
 } // namespace
 
@@ -131,12 +130,12 @@ bool IGame_Level::Load(u32 dwNum)
     Sound->set_handler(
         [](const ref_sound& S, float range)
         {
-            if (g_pGameLevel && S && S->feedback)
-                g_pGameLevel->SoundEvent_Register(S, range);
+            if (xray::engine::GetGameLevel() && S && S->feedback)
+                xray::engine::GetGameLevel()->SoundEvent_Register(S, range);
         });
 
     // Render-level Load
-    GEnv.Render->level_Load(LL_Stream);
+    xray::engine::Runtime().render->level_Load(LL_Stream);
     // tscreate.FrameEnd ();
     // Msg ("* S-CREATE: %f ms, %d times",tscreate.result,tscreate.count);
 
@@ -151,9 +150,9 @@ bool IGame_Level::Load(u32 dwNum)
     bReady = true;
 
     IR_Capture();
-    Device.seqRender.Add(this);
+    xray::engine::GetDevice().seqRender.Add(this);
 
-    Device.seqFrame.Add(this);
+    xray::engine::GetDevice().seqFrame.Add(this);
     return true;
 }
 
@@ -164,8 +163,8 @@ void IGame_Level::OnRender()
     // if (_abs(Device.fTimeDelta)<EPS_S) return;
 
     // Level render, only when no client output required
-    GEnv.Render->Calculate();
-    GEnv.Render->Render();
+    xray::engine::Runtime().render->Calculate();
+    xray::engine::Runtime().render->Render();
 
     // Font
     // pApp->pFontSystem->SetSizeI(0.023f);
@@ -187,11 +186,11 @@ void IGame_Level::OnFrame()
     pHUD->OnFrame();
 
     // Ambience
-    if (Sounds_Random.size() && (Device.dwTimeGlobal > Sounds_Random_dwNextTime))
+    if (Sounds_Random.size() && (xray::engine::GetDevice().dwTimeGlobal > Sounds_Random_dwNextTime))
     {
-        Sounds_Random_dwNextTime = Device.dwTimeGlobal + ::Random.randI(10000, 20000);
+        Sounds_Random_dwNextTime = xray::engine::GetDevice().dwTimeGlobal + ::Random.randI(10000, 20000);
         Fvector pos;
-        pos.random_dir().normalize().mul(::Random.randF(30, 100)).add(Device.vCameraPosition);
+        pos.random_dir().normalize().mul(::Random.randF(30, 100)).add(xray::engine::GetDevice().vCameraPosition);
         int id = ::Random.randI(Sounds_Random.size());
         if (Sounds_Random_Enabled)
         {
@@ -273,7 +272,7 @@ void IGame_Level::SoundEvent_Register(const ref_sound& S, float range)
     Fvector snd_position = p->position;
     if (S->feedback->is_2D())
     {
-        snd_position.add(GEnv.Sound->listener_position());
+        snd_position.add(xray::engine::Runtime().sound->listener_position());
     }
 
     VERIFY(p && _valid(range));
@@ -332,7 +331,7 @@ void IGame_Level::SoundEvent_Dispatch()
         {
             D.dest->feel_sound_new(D.source->g_object, D.source->g_type, D.source->g_userdata,
 
-                                   D.source->feedback->is_2D() ? Device.vCameraPosition
+                                   D.source->feedback->is_2D() ? xray::engine::GetDevice().vCameraPosition
                                                                : D.source->feedback->get_params()->position,
                                    D.power);
         }

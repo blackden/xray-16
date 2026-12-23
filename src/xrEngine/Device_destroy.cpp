@@ -6,6 +6,10 @@
 
 void CRenderDevice::Destroy()
 {
+    // The device dies with CApplication (M3.7 #39): error dialogs must not reach it afterwards.
+    if (xrDebug::GetWindowHandler() == this)
+        xrDebug::SetWindowHandler(nullptr);
+
     if (!b_is_Ready)
     {
         // Window must go before the platform shuts down (SDL_Quit in ~CApplication).
@@ -18,9 +22,13 @@ void CRenderDevice::Destroy()
     Log("Destroying Render...");
     b_is_Ready = false;
     Statistic->OnDeviceDestroy();
-    GEnv.Render->OnDeviceDestroy(false);
-    Memory.mem_compact();
-    GEnv.Render->Destroy();
+    // Headless (`renderer_null`, M3.7 #39) publishes no IRender.
+    if (IRender* render = xray::engine::Runtime().render)
+    {
+        render->OnDeviceDestroy(false);
+        Memory.mem_compact();
+        render->Destroy();
+    }
     seqRender.Clear();
     seqAppActivate.Clear();
     seqAppDeactivate.Clear();
@@ -41,14 +49,14 @@ void CRenderDevice::Reset(bool precache /*= true*/)
 
     const auto dwWidth_before = dwWidth;
     const auto dwHeight_before = dwHeight;
-    pInput->GrabInput(false);
+    xray::engine::GetInput()->GrabInput(false);
 
     const auto tm_start = TimerAsync();
 
     m_devtools->OnDeviceResetBegin();
 
     UpdateWindowProps();
-    GEnv.Render->Reset(m_sdlWnd, dwWidth, dwHeight, fWidth_2, fHeight_2);
+    xray::engine::Runtime().render->Reset(m_sdlWnd, dwWidth, dwHeight, fWidth_2, fHeight_2);
 
     m_devtools->OnDeviceResetEnd();
 
@@ -82,5 +90,5 @@ void CRenderDevice::Reset(bool precache /*= true*/)
         seqUIReset.Process();
 
     // Not at once: a reset can come from a title-bar zoom while the cursor is on the title bar.
-    pInput->GrabInputWhenReady();
+    xray::engine::GetInput()->GrabInputWhenReady();
 }

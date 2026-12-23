@@ -1,5 +1,7 @@
 #pragma once
 
+#include "xrEngine/ObjectSpaceDefs.hpp" // opaque GameObject::ECallbackType : u32 (L3, M3.7 #39)
+
 namespace GameObject
 {
 enum ECallbackType : u32
@@ -55,11 +57,11 @@ enum ECallbackType : u32
     eInvBoxItemTake,
     eWeaponNoAmmoAvailable,
 
-    //Alundaio: added defines
+    // Alundaio: added defines
     eActorHudAnimationEnd,
 
-    //AVO: custom callbacks
-    // Inventory
+    // AVO: custom callbacks
+    //  Inventory
     eItemToBelt,
     eItemToSlot,
     eItemToRuck,
@@ -82,11 +84,11 @@ enum ECallbackType : u32
     eControllerAttitudeChange,
 
     // X-Ray Extensions:
-    eKeyPress   = 123,
+    eKeyPress = 123,
     eKeyRelease = 124,
-    eKeyHold    = 125,
+    eKeyHold = 125,
     eMouseWheel = 126,
-    eMouseMove  = 127,
+    eMouseMove = 127,
 
     eDummy = u32(-1),
 };

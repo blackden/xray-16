@@ -4,8 +4,8 @@
 #include "GameFont.h"
 #include "PerformanceAlert.hpp"
 
-//#define DEBUG_SCHEDULER
-//#define DEBUG_SCHEDULERMT
+// #define DEBUG_SCHEDULER
+// #define DEBUG_SCHEDULERMT
 
 float psShedulerCurrent = 10.f;
 float psShedulerTarget = 10.f;
@@ -49,7 +49,7 @@ void CSheduler::Destroy()
 void CSheduler::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
 {
     stats.FrameEnd();
-    const float percentage = 100.f * stats.Update.result / Device.GetStats().EngineTotal.result;
+    const float percentage = 100.f * stats.Update.result / xray::engine::GetDevice().GetStats().EngineTotal.result;
     font.OutNext("Object Scheduler:");
     font.OutNext("- update:     %2.2fms, %2.1f%%", stats.Update.result, percentage);
     font.OutNext("- load:       %2.2fms", stats.Load);
@@ -109,8 +109,8 @@ void CSheduler::internal_Register(ISheduled* object, bool realTime)
 
     // Fill item structure
     Item item;
-    item.dwTimeForExecute = Device.dwTimeGlobal;
-    item.dwTimeOfLastExecute = Device.dwTimeGlobal;
+    item.dwTimeForExecute = xray::engine::GetDevice().dwTimeGlobal;
+    item.dwTimeOfLastExecute = xray::engine::GetDevice().dwTimeGlobal;
     item.scheduled_name = object->shedule_Name();
     item.Object = object;
 
@@ -320,7 +320,7 @@ void CSheduler::ProcessStep()
     ZoneScoped;
 
     // Normal priority
-    const u32 dwTime = Device.dwTimeGlobal;
+    const u32 dwTime = xray::engine::GetDevice().dwTimeGlobal;
 
 #ifdef DEBUG
     CTimer eTimer;
@@ -355,7 +355,7 @@ void CSheduler::ProcessStep()
         // Real update call
         // Msg("------- %d:", Device.dwFrame);
 #ifdef DEBUG
-        schedulerData.dbg_startframe = Device.dwFrame;
+        schedulerData.dbg_startframe = xray::engine::GetDevice().dwFrame;
         eTimer.Start();
 #endif
 
@@ -368,13 +368,12 @@ void CSheduler::ProcessStep()
 
         m_current_step_obj = item.Object;
 
-        item.Object->shedule_Update(
-            clampr(Elapsed, u32(1), u32(_max(u32(schedulerData.t_max), u32(1000)))));
+        item.Object->shedule_Update(clampr(Elapsed, u32(1), u32(_max(u32(schedulerData.t_max), u32(1000)))));
         if (!m_current_step_obj)
         {
 #ifdef DEBUG_SCHEDULER
-            Msg("SCHEDULER: process unregister (self unregistering) [%s][%x][%s]", item.scheduled_name.c_str(), item.Object,
-                "false");
+            Msg("SCHEDULER: process unregister (self unregistering) [%s][%x][%s]", item.scheduled_name.c_str(),
+                item.Object, "false");
 #endif
             continue;
         }
@@ -386,7 +385,7 @@ void CSheduler::ProcessStep()
         item.dwTimeOfLastExecute = dwTime;
         ItemsProcessed.emplace_back(std::move(item));
 
-#if 0 //def DEBUG
+#if 0 // def DEBUG
         auto itemName = item.Object->shedule_Name().c_str();
         const u32 delta_ms = dwTime - item.dwTimeForExecute;
         const u32 execTime = eTimer.GetElapsed_ms();
@@ -403,7 +402,7 @@ void CSheduler::ProcessStep()
         if (i % 3 != 3 - 1)
             continue;
 
-        if (Device.dwPrecacheFrame == 0 && CPU::QPC() > cycles_limit)
+        if (xray::engine::GetDevice().dwPrecacheFrame == 0 && CPU::QPC() > cycles_limit)
         {
             // we have maxed out the load - increase heap
             psShedulerTarget += psShedulerReaction * 3;
@@ -434,11 +433,11 @@ void CSheduler::Update()
     isSheduleInProgress = true;
 
 #ifdef DEBUG_SCHEDULER
-    Msg("SCHEDULER: PROCESS STEP %d", Device.dwFrame);
+    Msg("SCHEDULER: PROCESS STEP %d", xray::engine::GetDevice().dwFrame);
 #endif
     // Realtime priority
     m_processing_now = true;
-    const u32 dwTime = Device.dwTimeGlobal;
+    const u32 dwTime = xray::engine::GetDevice().dwTimeGlobal;
     for (auto& item : ItemsRT)
     {
         R_ASSERT(item.Object);
@@ -448,7 +447,8 @@ void CSheduler::Update()
         if (!item.Object->shedule_Needed())
         {
 #ifdef DEBUG_SCHEDULER
-            Msg("SCHEDULER: process unregister [%s][%x][%s]", item.Object->shedule_Name().c_str(), item.Object, "false");
+            Msg("SCHEDULER: process unregister [%s][%x][%s]", item.Object->shedule_Name().c_str(), item.Object,
+                "false");
 #endif
             item.dwTimeOfLastExecute = dwTime;
             continue;
@@ -456,8 +456,8 @@ void CSheduler::Update()
 
         const u32 Elapsed = dwTime - item.dwTimeOfLastExecute;
 #ifdef DEBUG
-        VERIFY(item.Object->GetSchedulerData().dbg_startframe != Device.dwFrame);
-        item.Object->GetSchedulerData().dbg_startframe = Device.dwFrame;
+        VERIFY(item.Object->GetSchedulerData().dbg_startframe != xray::engine::GetDevice().dwFrame);
+        item.Object->GetSchedulerData().dbg_startframe = xray::engine::GetDevice().dwFrame;
 #endif
         item.Object->shedule_Update(Elapsed);
         item.dwTimeOfLastExecute = dwTime;
@@ -467,7 +467,7 @@ void CSheduler::Update()
     ProcessStep();
     m_processing_now = false;
 #ifdef DEBUG_SCHEDULER
-    Msg("SCHEDULER: PROCESS STEP FINISHED %d", Device.dwFrame);
+    Msg("SCHEDULER: PROCESS STEP FINISHED %d", xray::engine::GetDevice().dwFrame);
 #endif
     clamp(psShedulerTarget, 3.f, 66.f);
     psShedulerCurrent = 0.9f * psShedulerCurrent + 0.1f * psShedulerTarget;

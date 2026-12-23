@@ -379,7 +379,7 @@ void* CRenderDevice::GetApplicationWindow()
 void CRenderDevice::OnErrorDialog(bool beforeDialog)
 {
     const bool restore = !beforeDialog;
-    const bool needUpdateInput = pInput && pInput->IsExclusiveMode();
+    const bool needUpdateInput = xray::engine::GetInput() && xray::engine::GetInput()->IsExclusiveMode();
 
     if (restore)
         UpdateWindowProps(false); // window state only: the render targets keep their size
@@ -387,7 +387,7 @@ void CRenderDevice::OnErrorDialog(bool beforeDialog)
         m_window->SetMode(xray::platform::WindowMode::Windowed);
 
     if (needUpdateInput)
-        pInput->GrabInput(restore);
+        xray::engine::GetInput()->GrabInput(restore);
 }
 
 void CRenderDevice::OnFatalError()

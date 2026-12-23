@@ -45,6 +45,11 @@ target_sources_grouped(
     EngineAPI.cpp
     EngineAPI.h
     EngineContext.hpp
+    EngineRuntime.cpp
+    EngineRuntime.hpp
+    GameModule.hpp
+    GameTypeIds.h
+    ObjectSpaceDefs.hpp
     RenderEngineHost.cpp
     RenderEngineHost.h
     EventAPI.cpp
@@ -420,7 +425,6 @@ target_link_libraries(xrEngine
     xrUICore
 
     PRIVATE
-    xrAPI
     xrPhysics # L2 physics: CEngine installs the host services (M3.5 #37, PhysicsHost.cpp)
     xrRenderFrontend # CEngine owns the IRenderFrontend and ticks it per frame (M3.3 #35)
     xrMaterialSystem

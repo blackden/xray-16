@@ -1,23 +1,19 @@
 #pragma once
 
 // L3 `engine`: EngineContext — the service table of a running engine (M3.1 #33, ROADMAP §3.3
-// `Bridge → Drain → Delete`, step 1 `Bridge`).
+// `Bridge → Drain → Delete`; Drain completed in M3.7 #39).
 //
-// Every pointer is non-owning. Owners stay where they are today: CApplication (platform),
-// CRenderDevice (main window), the renderer module (render services), CEngine::Sound (the L2
-// `audio` service and its sound manager), the game module (script engine, UI core), CEngine
-// (events, render frontend).
+// Owned by CApplication, which also owns the L3 objects listed under "L3 engine objects" and
+// binds the context as the process-wide runtime (EngineRuntime.hpp) for its whole lifetime.
+// Every pointer is non-owning. Service owners: CApplication (platform, engine, device, console,
+// input), CRenderDevice (main window), the renderer module (render services), CEngine::Sound
+// (the L2 `audio` service and its sound manager), the game module (script engine, UI core),
+// CEngine (events, render frontend), IGame_Persistent (game level).
 //
-// Transition rule: the legacy `EngineGlobalEnvironment` (xrAPI.h) is still written by its
-// legacy owners. Each Sync*FromLegacy() helper reads only the fields its writer has finished
-// with, on the main thread:
-//   SyncRenderFromLegacy() — CEngineAPI::SelectRenderer(), after renderer SetupEnv();
-//   SyncGameFromLegacy()   — CApplication, after IGame_Persistent::OnAppStart().
-// Sound is drained (M3.2 #34): `audio`/`sound` come from CEngine::Sound and
-// PublishSoundToLegacy() mirrors `sound` into `GEnv.Sound` for L3/L4 readers — on the main
-// thread, after Wait(createSoundDevicesList).
-// On shutdown the matching Clear*() runs before the owner dies. New L3 code reads EngineContext;
-// the Drain step (M3.7 #39) moves owners to write here until the Delete step drops xrAPI.
+// L0–L3 have no legacy globals (`GEnv`, the device/engine/console/input/level singletons): L3
+// code reads this table. The game module (L4) keeps its legacy globals as a mirror: it installs
+// `on_changed` in GameModule::initialize() and L3 calls NotifyChanged() after it replaces a
+// published pointer. The game module writes `script_engine` / `ui` itself when it creates them.
 //
 // Forward declarations only: no SDL/GL/L2 implementation headers and no L4 types here.
 
@@ -31,6 +27,10 @@ class CScriptEngine;
 class UICore;
 class CEventAPI;
 class CConsole;
+class CEngine;
+class CRenderDevice;
+class CInput;
+class IGame_Level;
 
 namespace xray::platform
 {
@@ -70,7 +70,7 @@ struct EngineContext
 
     // L2 services (legacy interfaces during the transition)
     audio::IAudio* audio{}; // L2 `audio` service (owned by CEngine::Sound)
-    ISoundManager* sound{}; // its sound manager; mirrored into GEnv.Sound
+    ISoundManager* sound{}; // its sound manager
     IRender* render{};
     IRenderFactory* render_factory{};
     IDebugRender* debug_render{};
@@ -89,22 +89,28 @@ struct EngineContext
     CEventAPI* events{};
     CConsole* console{};
 
-    // Scoped reads of the process-wide legacy table; each touches only the fields named.
-    // Platform, physics, devtools and L3 pointers have no legacy mirror.
-    // Render, RenderFactory, DRender, DU, UIRender.
-    void SyncRenderFromLegacy() noexcept;
-    // Mirror `sound` into GEnv.Sound. Main thread, after the device list task has been waited for.
-    void PublishSoundToLegacy() noexcept;
-    // ScriptEngine, UI.
-    void SyncGameFromLegacy() noexcept;
+    // L3 engine objects (M3.7 #39), owned by CApplication.
+    CEngine* engine{};
+    CRenderDevice* device{};
+    CInput* engine_input{};    // keyboard/mouse dispatcher over `input`; set once its task is done
+    IGame_Level* game_level{}; // current level; nullptr in the main menu
+
+    // L4 legacy mirror (see the header comment). Main thread only.
+    void (*on_changed)(const EngineContext& context){};
+    void NotifyChanged() const
+    {
+        if (on_changed)
+            on_changed(*this);
+    }
 
     // Drop render service pointers (renderer deselected).
     void ClearRender() noexcept;
     // Drop game module pointers (script engine, UI core).
     void ClearGame() noexcept;
-    // Drop sound pointers (audio service, sound manager) and clear GEnv.Sound.
+    // Drop sound pointers (audio service, sound manager).
     void ClearSound() noexcept;
-    // Drop every L2 and L3 pointer; L1 (platform, window, input) stays.
+    // Drop every L2 and L3 service pointer; L1 (platform, window, input) and the L3 engine
+    // objects stay until CApplication destroys them.
     void ClearServices() noexcept;
     // Drop every pointer.
     void Clear() noexcept { *this = EngineContext{}; }

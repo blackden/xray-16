@@ -163,18 +163,18 @@ void CCameraManager::OnEffectorReleased(SBaseEffector* e)
 void CCameraManager::UpdateFromCamera(const CCameraBase* C)
 {
     Update(C->vPosition, C->vDirection, C->vNormal, C->f_fov, C->f_aspect,
-        g_pGamePersistent->Environment().CurrentEnv.far_plane, C->m_Flags.flags);
+           g_pGamePersistent->Environment().CurrentEnv.far_plane, C->m_Flags.flags);
 }
 
 void CCameraManager::Update(const Fvector& P, const Fvector& D, const Fvector& N, float fFOV_Dest, float fASPECT_Dest,
-    float fFAR_Dest, u32 flags)
+                            float fFAR_Dest, u32 flags)
 {
     ZoneScoped;
 #ifdef DEBUG
-    if (!Device.Paused())
+    if (!xray::engine::GetDevice().Paused())
     {
-        VERIFY(dbg_upd_frame != Device.dwFrame); // already updated !!!
-        dbg_upd_frame = Device.dwFrame;
+        VERIFY(dbg_upd_frame != xray::engine::GetDevice().dwFrame); // already updated !!!
+        dbg_upd_frame = xray::engine::GetDevice().dwFrame;
     }
 #endif // DEBUG
     // camera
@@ -199,8 +199,8 @@ void CCameraManager::Update(const Fvector& P, const Fvector& D, const Fvector& N
     m_cam_info.r.crossproduct(m_cam_info.n, m_cam_info.d);
     m_cam_info.n.crossproduct(m_cam_info.d, m_cam_info.r);
 
-    float aspect = Device.fHeight_2 / Device.fWidth_2;
-    float src = 10 * Device.fTimeDelta;
+    float aspect = xray::engine::GetDevice().fHeight_2 / xray::engine::GetDevice().fWidth_2;
+    float src = 10 * xray::engine::GetDevice().fTimeDelta;
     clamp(src, 0.f, 1.f);
     float dst = 1 - src;
     m_cam_info.fFov = m_cam_info.fFov * dst + fFOV_Dest * src;
@@ -316,21 +316,22 @@ void CCameraManager::ApplyDevice()
 {
     ZoneScoped;
     // Device params
-    Device.mView.build_camera_dir(m_cam_info.p, m_cam_info.d, m_cam_info.n);
+    xray::engine::GetDevice().mView.build_camera_dir(m_cam_info.p, m_cam_info.d, m_cam_info.n);
 
-    Device.vCameraPosition.set(m_cam_info.p);
-    Device.vCameraDirection.set(m_cam_info.d);
-    Device.vCameraTop.set(m_cam_info.n);
-    Device.vCameraRight.set(m_cam_info.r);
+    xray::engine::GetDevice().vCameraPosition.set(m_cam_info.p);
+    xray::engine::GetDevice().vCameraDirection.set(m_cam_info.d);
+    xray::engine::GetDevice().vCameraTop.set(m_cam_info.n);
+    xray::engine::GetDevice().vCameraRight.set(m_cam_info.r);
 
     // projection
-    Device.fFOV = m_cam_info.fFov;
-    Device.fASPECT = m_cam_info.fAspect;
-    Device.mProject.build_projection(deg2rad(m_cam_info.fFov), m_cam_info.fAspect, m_cam_info.fNear, m_cam_info.fFar);
+    xray::engine::GetDevice().fFOV = m_cam_info.fFov;
+    xray::engine::GetDevice().fASPECT = m_cam_info.fAspect;
+    xray::engine::GetDevice().mProject.build_projection(deg2rad(m_cam_info.fFov), m_cam_info.fAspect, m_cam_info.fNear,
+                                                        m_cam_info.fFar);
 
     // Apply offset required for Nvidia Ansel
-    Device.mProject._31 = -m_cam_info.offsetX;
-    Device.mProject._32 = -m_cam_info.offsetY;
+    xray::engine::GetDevice().mProject._31 = -m_cam_info.offsetX;
+    xray::engine::GetDevice().mProject._32 = -m_cam_info.offsetY;
 
     if (g_pGamePersistent && g_pGamePersistent->m_pMainMenu->IsActive())
         ResetPP();
@@ -339,7 +340,7 @@ void CCameraManager::ApplyDevice()
         pp_affected.validate("apply device");
         // postprocess
         clamp(pp_affected.noise.grain, EPS_L, 1000.0f);
-        GEnv.Render->SetPostProcessParams(pp_affected);
+        xray::engine::Runtime().render->SetPostProcessParams(pp_affected);
     }
 }
 
@@ -350,18 +351,18 @@ void CCameraManager::ResetPP()
     params.cm_interpolate = 1.0f;
     params.cm_tex1 = "";
     params.cm_tex2 = "";
-    GEnv.Render->SetPostProcessParams(params);
+    xray::engine::Runtime().render->SetPostProcessParams(params);
 }
 
 void CCameraManager::Dump()
 {
     Fmatrix mInvCamera;
-    mInvCamera.invert(Device.mView);
+    mInvCamera.invert(xray::engine::GetDevice().mView);
 
-    const Fvector right{ mInvCamera._11, mInvCamera._12, mInvCamera._13 };
-    const Fvector normal{ mInvCamera._21, mInvCamera._22, mInvCamera._23 };
-    const Fvector direction{ mInvCamera._31, mInvCamera._32, mInvCamera._33 };
-    const Fvector position{ mInvCamera._41, mInvCamera._42, mInvCamera._43 };
+    const Fvector right{mInvCamera._11, mInvCamera._12, mInvCamera._13};
+    const Fvector normal{mInvCamera._21, mInvCamera._22, mInvCamera._23};
+    const Fvector direction{mInvCamera._31, mInvCamera._32, mInvCamera._33};
+    const Fvector position{mInvCamera._41, mInvCamera._42, mInvCamera._43};
 
     Log("CCameraManager::Dump::vPosition = ", position);
     Log("CCameraManager::Dump::vDirection = ", direction);

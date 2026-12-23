@@ -91,7 +91,8 @@ std::string dbg_object_props_dump_string(const IGameObject* obj)
     auto updateFrameCrow = obj->GetCrowUpdateFrame();
     return make_string(format, props.net_ID, props.bActiveCounter, enabled.c_str(), visible.c_str(), destroy.c_str(),
                        netLocal.c_str(), netReady.c_str(), netSvUpdate.c_str(), crow.c_str(), preDestroy.c_str(),
-                       updateFrameDbg, updateFrame, updateFrameCrow, Device.dwFrame, Device.dwTimeGlobal);
+                       updateFrameDbg, updateFrame, updateFrameCrow, xray::engine::GetDevice().dwFrame,
+                       xray::engine::GetDevice().dwTimeGlobal);
 }
 std::string dbg_object_full_dump_string(const IGameObject* obj)
 {

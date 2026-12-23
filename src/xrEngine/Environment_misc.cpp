@@ -108,7 +108,7 @@ void CEnvAmbient::SSndChannel::load(const CInifile& config, pcstr sect, pcstr se
     }
     else if (config.read_if_exists(staticPeriod, m_load_section, "sound_period")) // SOC
     {
-        period = { staticPeriod.x, staticPeriod.y, staticPeriod.x, staticPeriod.y };
+        period = {staticPeriod.x, staticPeriod.y, staticPeriod.x, staticPeriod.y};
         config.read_if_exists(period.x, m_load_section, "period0");
         config.read_if_exists(period.y, m_load_section, "period1");
         config.read_if_exists(period.z, m_load_section, "period2");
@@ -175,15 +175,18 @@ CEnvAmbient::SSndChannel* CEnvAmbient::create_sound_channel(const CInifile& conf
     return (result);
 }
 
-CEnvAmbient::~CEnvAmbient() { destroy(); }
+CEnvAmbient::~CEnvAmbient()
+{
+    destroy();
+}
 void CEnvAmbient::destroy()
 {
     delete_data(m_effects);
     delete_data(m_sound_channels);
 }
 
-void CEnvAmbient::load(
-    const CInifile& ambients_config, const CInifile& sound_channels_config, const CInifile& effects_config, const shared_str& sect)
+void CEnvAmbient::load(const CInifile& ambients_config, const CInifile& sound_channels_config,
+                       const CInifile& effects_config, const shared_str& sect)
 {
     ZoneScoped;
 
@@ -217,7 +220,7 @@ void CEnvAmbient::load(
 
     for (size_t i = 0; i < cnt; ++i)
         m_sound_channels[i] = create_sound_channel(sound_channels_config, _GetItem(channels, i, tmp),
-            overrideReadingSection ? m_load_section.c_str() : nullptr);
+                                                   overrideReadingSection ? m_load_section.c_str() : nullptr);
 
     // effects
     Fvector2 period;
@@ -249,31 +252,31 @@ void CEnvAmbient::load(
 //-----------------------------------------------------------------------------
 // Environment descriptor
 //-----------------------------------------------------------------------------
-#define C_CHECK(C)                                                           \
-    if (C.x < 0 || C.x > 2 || C.y < 0 || C.y > 2 || C.z < 0 || C.z > 2)      \
-    {                                                                        \
-        Msg("! Invalid '%s' in env-section '%s'", #C, identifier); \
+#define C_CHECK(C)                                                                                                     \
+    if (C.x < 0 || C.x > 2 || C.y < 0 || C.y > 2 || C.z < 0 || C.z > 2)                                                \
+    {                                                                                                                  \
+        Msg("! Invalid '%s' in env-section '%s'", #C, identifier);                                                     \
     }
 
 void CEnvDescriptor::load(CEnvironment& environment, const CInifile& config, pcstr section /*= nullptr*/)
 {
     ZoneScoped;
 
-    const bool old_style               = section;
+    const bool old_style = section;
 
-    cpcstr ambient_name                = old_style ? "env_ambient"   : "ambient";
-    cpcstr ambient_color_name          = old_style ? "ambient"       : "ambient_color";
-    cpcstr sun_name                    = old_style ? "flares"        : "sun";
-    cpcstr thunderbolt_collection_name = old_style ? "thunderbolt"   : "thunderbolt_collection";
-    cpcstr thunderbolt_duration_name   = old_style ? "bolt_duration" : "thunderbolt_duration";
-    cpcstr thunderbolt_period_name     = old_style ? "bolt_period"   : "thunderbolt_period";
+    cpcstr ambient_name = old_style ? "env_ambient" : "ambient";
+    cpcstr ambient_color_name = old_style ? "ambient" : "ambient_color";
+    cpcstr sun_name = old_style ? "flares" : "sun";
+    cpcstr thunderbolt_collection_name = old_style ? "thunderbolt" : "thunderbolt_collection";
+    cpcstr thunderbolt_duration_name = old_style ? "bolt_duration" : "thunderbolt_duration";
+    cpcstr thunderbolt_period_name = old_style ? "bolt_period" : "thunderbolt_period";
 
     cpcstr identifier = section ? section : m_identifier.c_str();
 
     Ivector3 tm = {0, 0, 0};
     const int result = sscanf(m_identifier.c_str(), "%d:%d:%d", &tm.x, &tm.y, &tm.z);
     R_ASSERT3(result == 3 && (tm.x >= 0) && (tm.x < 24) && (tm.y >= 0) && (tm.y < 60) && (tm.z >= 0) && (tm.z < 60),
-        "Incorrect weather time", m_identifier.c_str());
+              "Incorrect weather time", m_identifier.c_str());
     exec_time = tm.x * 3600.f + tm.y * 60.f + tm.z;
     exec_time_loaded = exec_time;
 
@@ -288,7 +291,8 @@ void CEnvDescriptor::load(CEnvironment& environment, const CInifile& config, pcs
     pcstr cloudsColor = config.r_string(identifier, "clouds_color");
 
     float multiplier = 0, save = 0;
-    sscanf(cloudsColor, "%f,%f,%f,%f,%f", &clouds_color.x, &clouds_color.y, &clouds_color.z, &clouds_color.w, &multiplier);
+    sscanf(cloudsColor, "%f,%f,%f,%f,%f", &clouds_color.x, &clouds_color.y, &clouds_color.z, &clouds_color.w,
+           &multiplier);
 
     save = clouds_color.w;
     clouds_color.mul(.5f * multiplier);
@@ -367,10 +371,10 @@ void CEnvDescriptor::load(CEnvironment& environment, const CInifile& config, pcs
     else if (config.line_exist(identifier, "tree_amplitude_intensity")) // Call of Chernobyl config
         m_fTreeAmplitude = config.r_float(identifier, "tree_amplitude_intensity");
 
-    m_fTreeSpeed    = config.read_if_exists<float>(identifier, "trees_speed",    1.0f);
+    m_fTreeSpeed = config.read_if_exists<float>(identifier, "trees_speed", 1.0f);
     m_fTreeRotation = config.read_if_exists<float>(identifier, "trees_rotation", 10.0f);
 
-    m_fTreeWave = config.read_if_exists<Fvector>(identifier, "trees_wave", { .1f, .01f, .11f });
+    m_fTreeWave = config.read_if_exists<Fvector>(identifier, "trees_wave", {.1f, .01f, .11f});
 
     C_CHECK(clouds_color);
     C_CHECK(sky_color);
@@ -391,65 +395,65 @@ void CEnvDescriptor::save(CInifile& config, pcstr section /*= nullptr*/) const
 
     ZoneScoped;
 
-    const bool old_style               = section;
+    const bool old_style = section;
 
-    cpcstr ambient_name                = old_style ? "env_ambient"   : "ambient";
-    cpcstr ambient_color_name          = old_style ? "ambient"       : "ambient_color";
-    cpcstr hemisphere_color            = old_style ? "hemi_color"    : "hemisphere_color";
-    cpcstr sun_name                    = old_style ? "flares"        : "sun";
-    cpcstr thunderbolt_collection_name = old_style ? "thunderbolt"   : "thunderbolt_collection";
-    cpcstr thunderbolt_duration_name   = old_style ? "bolt_duration" : "thunderbolt_duration";
-    cpcstr thunderbolt_period_name     = old_style ? "bolt_period"   : "thunderbolt_period";
+    cpcstr ambient_name = old_style ? "env_ambient" : "ambient";
+    cpcstr ambient_color_name = old_style ? "ambient" : "ambient_color";
+    cpcstr hemisphere_color = old_style ? "hemi_color" : "hemisphere_color";
+    cpcstr sun_name = old_style ? "flares" : "sun";
+    cpcstr thunderbolt_collection_name = old_style ? "thunderbolt" : "thunderbolt_collection";
+    cpcstr thunderbolt_duration_name = old_style ? "bolt_duration" : "thunderbolt_duration";
+    cpcstr thunderbolt_period_name = old_style ? "bolt_period" : "thunderbolt_period";
 
     cpcstr identifier = section ? section : m_identifier.c_str();
 
     if (env_ambient)
-        config.w_string(identifier, ambient_name,               env_ambient->name().c_str());
-    config.w_fvector3 (identifier, ambient_color_name,          ambient);
+        config.w_string(identifier, ambient_name, env_ambient->name().c_str());
+    config.w_fvector3(identifier, ambient_color_name, ambient);
 
-    config.w_fvector4 (identifier, "clouds_color",              clouds_color);
-    config.w_string   (identifier, "clouds_texture",            clouds_texture_name.c_str());
-    config.w_float    (identifier, "clouds_rotation",           rad2deg(clouds_rotation));
+    config.w_fvector4(identifier, "clouds_color", clouds_color);
+    config.w_string(identifier, "clouds_texture", clouds_texture_name.c_str());
+    config.w_float(identifier, "clouds_rotation", rad2deg(clouds_rotation));
 
-    config.w_float    (identifier, "far_plane",                 far_plane);
+    config.w_float(identifier, "far_plane", far_plane);
 
-    config.w_fvector3 (identifier, "fog_color",                 fog_color);
-    config.w_float    (identifier, "fog_density",               fog_density);
-    config.w_float    (identifier, "fog_distance",              fog_distance);
+    config.w_fvector3(identifier, "fog_color", fog_color);
+    config.w_float(identifier, "fog_density", fog_density);
+    config.w_float(identifier, "fog_distance", fog_distance);
 
-    config.w_fvector4 (identifier, hemisphere_color,            hemi_color);
+    config.w_fvector4(identifier, hemisphere_color, hemi_color);
 
-    config.w_fvector3 (identifier, "rain_color",                rain_color);
-    config.w_float    (identifier, "rain_density",              rain_density);
+    config.w_fvector3(identifier, "rain_color", rain_color);
+    config.w_float(identifier, "rain_density", rain_density);
 
-    config.w_fvector3 (identifier, "sky_color",                 sky_color);
-    config.w_float    (identifier, "sky_rotation",              rad2deg(sky_rotation));
-    config.w_string   (identifier, "sky_texture",               sky_texture_name.c_str());
+    config.w_fvector3(identifier, "sky_color", sky_color);
+    config.w_float(identifier, "sky_rotation", rad2deg(sky_rotation));
+    config.w_string(identifier, "sky_texture", sky_texture_name.c_str());
 
-    config.w_string   (identifier, sun_name,                    lens_flare ? lens_flare->section.c_str() : "");
-    config.w_fvector3 (identifier, "sun_color",                 sun_color);
+    config.w_string(identifier, sun_name, lens_flare ? lens_flare->section.c_str() : "");
+    config.w_fvector3(identifier, "sun_color", sun_color);
     if (use_dynamic_sun_dir)
     {
         float altutude, longitude;
         sun_dir.getHP(altutude, longitude);
-        config.w_fvector2(identifier, "sun_dir", { rad2deg(longitude), rad2deg(altutude) });
+        config.w_fvector2(identifier, "sun_dir", {rad2deg(longitude), rad2deg(altutude)});
     }
     else
     {
-        config.w_float(identifier, "sun_altitude",              rad2deg(sun_dir.getH()));
-        config.w_float(identifier, "sun_longitude",             rad2deg(sun_dir.getP()));
+        config.w_float(identifier, "sun_altitude", rad2deg(sun_dir.getH()));
+        config.w_float(identifier, "sun_longitude", rad2deg(sun_dir.getP()));
     }
-    config.w_float    (identifier, "sun_azimuth",               sun_azimuth);
-    config.w_float    (identifier, "sun_shafts_intensity",      m_fSunShaftsIntensity);
+    config.w_float(identifier, "sun_azimuth", sun_azimuth);
+    config.w_float(identifier, "sun_shafts_intensity", m_fSunShaftsIntensity);
 
-    config.w_string   (identifier, thunderbolt_collection_name, thunderbolt ? thunderbolt->section.c_str() : "");
-    config.w_float    (identifier, thunderbolt_duration_name,   bolt_duration);
-    config.w_float    (identifier, thunderbolt_period_name,     bolt_period);
+    config.w_string(identifier, thunderbolt_collection_name, thunderbolt ? thunderbolt->section.c_str() : "");
+    config.w_float(identifier, thunderbolt_duration_name, bolt_duration);
+    config.w_float(identifier, thunderbolt_period_name, bolt_period);
 
-    config.w_float    (identifier, "water_intensity",           m_fWaterIntensity);
+    config.w_float(identifier, "water_intensity", m_fWaterIntensity);
 
-    config.w_float    (identifier, "wind_direction",            rad2deg(wind_direction));
-    config.w_float    (identifier, "wind_velocity",             wind_velocity);
+    config.w_float(identifier, "wind_direction", rad2deg(wind_direction));
+    config.w_float(identifier, "wind_velocity", wind_velocity);
 }
 
 void CEnvDescriptor::on_device_create()
@@ -465,14 +469,13 @@ void CEnvDescriptor::on_device_destroy()
 //-----------------------------------------------------------------------------
 // Environment Mixer
 //-----------------------------------------------------------------------------
-CEnvDescriptorMixer::CEnvDescriptorMixer()
-    : CEnvDescriptor("00:00:00"), soc_style(false)
+CEnvDescriptorMixer::CEnvDescriptorMixer() : CEnvDescriptor("00:00:00"), soc_style(false)
 {
     use_dynamic_sun_dir = pSettingsOpenXRay->read_if_exists<bool>("environment", "dynamic_sun_dir", true);
 }
 
-void CEnvDescriptorMixer::lerp(CEnvironment& parent, CEnvDescriptor& A, CEnvDescriptor& B,
-    float f, CEnvModifier& Mdf, float modifier_power)
+void CEnvDescriptorMixer::lerp(CEnvironment& parent, CEnvDescriptor& A, CEnvDescriptor& B, float f, CEnvModifier& Mdf,
+                               float modifier_power)
 {
     const float fi = 1 - f;
 
@@ -554,8 +557,8 @@ void CEnvDescriptorMixer::lerp(CEnvironment& parent, CEnvDescriptor& A, CEnvDesc
 
     sun_azimuth = (fi * A.sun_azimuth + f * B.sun_azimuth);
 
-     // Igor. Dynamic sun position.
-    if (!GEnv.Render->is_sun_static() && use_dynamic_sun_dir)
+    // Igor. Dynamic sun position.
+    if (!xray::engine::Runtime().render->is_sun_static() && use_dynamic_sun_dir)
     {
         auto [dir, blend] = calculate_dynamic_sun_dir(exec_time, sun_azimuth);
         sun_dir = dir;
@@ -576,19 +579,11 @@ void CEnvDescriptorMixer::lerp(CEnvironment& parent, CEnvDescriptor& A, CEnvDesc
 
     if (soc_style)
     {
-        env_color =
-        {
-            sky_color.x * 2 + EPS, sky_color.y * 2 + EPS,
-            sky_color.z * 2 + EPS, weight
-        };
+        env_color = {sky_color.x * 2 + EPS, sky_color.y * 2 + EPS, sky_color.z * 2 + EPS, weight};
     }
     else
     {
-        env_color =
-        {
-            hemi_color.x * 2 + EPS, hemi_color.y * 2 + EPS,
-            hemi_color.z * 2 + EPS, weight
-        };
+        env_color = {hemi_color.x * 2 + EPS, hemi_color.y * 2 + EPS, hemi_color.z * 2 + EPS, weight};
     }
 
     string_path temp_name;
@@ -612,7 +607,7 @@ std::pair<Fvector3, float> CEnvDescriptorMixer::calculate_dynamic_sun_dir(float 
 
     // Declination
     float D = 0.396372f - 22.91327f * _cos(g) + 4.02543f * _sin(g) - 0.387205f * _cos(2 * g) + 0.051967f * _sin(2 * g) -
-        0.154527f * _cos(3 * g) + 0.084798f * _sin(3 * g);
+              0.154527f * _cos(3 * g) + 0.084798f * _sin(3 * g);
 
     // Now calculate the time correction for solar angle:
     float TC =
@@ -672,11 +667,7 @@ std::pair<Fvector3, float> CEnvDescriptorMixer::calculate_dynamic_sun_dir(float 
     result.setHP(AZ, SEA);
     R_ASSERT(_valid(result));
 
-    return
-    {
-        result,
-        fSunBlend
-    };
+    return {result, fSunBlend};
 }
 
 //-----------------------------------------------------------------------------
@@ -689,9 +680,8 @@ CEnvAmbient* CEnvironment::AppendEnvAmb(const shared_str& sect, CInifile const* 
             return ambient;
 
     CEnvAmbient* ambient = Ambients.emplace_back(xr_new<CEnvAmbient>());
-    ambient->load(pIni ? *pIni : *m_ambients_config,
-        pIni ? *pIni : *m_sound_channels_config,
-        pIni ? *pIni : *m_effects_config, sect);
+    ambient->load(pIni ? *pIni : *m_ambients_config, pIni ? *pIni : *m_sound_channels_config,
+                  pIni ? *pIni : *m_effects_config, sect);
     return ambient;
 }
 
@@ -727,12 +717,15 @@ void CEnvironment::mods_load()
     load_level_specific_ambients();
 }
 
-void CEnvironment::mods_unload() { Modifiers.clear(); }
+void CEnvironment::mods_unload()
+{
+    Modifiers.clear();
+}
 void CEnvironment::load_level_specific_ambients()
 {
     ZoneScoped;
 
-    const shared_str level_name = g_pGameLevel->name();
+    const shared_str level_name = xray::engine::GetGameLevel()->name();
 
     string_path path;
     strconcat(sizeof(path), path, "environment" DELIMITER "ambients" DELIMITER, level_name.c_str(), ".ltx");
@@ -777,8 +770,8 @@ void CEnvironment::load_level_specific_ambients()
     xr_delete(level_ambients);
 }
 
-CEnvDescriptor* CEnvironment::create_descriptor(shared_str const& identifier,
-    CInifile const* config, pcstr section /*= nullptr*/)
+CEnvDescriptor* CEnvironment::create_descriptor(shared_str const& identifier, CInifile const* config,
+                                                pcstr section /*= nullptr*/)
 {
     CEnvDescriptor* result = xr_new<CEnvDescriptor>(identifier);
     if (config)
@@ -1043,8 +1036,7 @@ void CEnvironment::save_weathers(CInifile* environment_config /*= nullptr*/) con
         }
 
         string_path file_name;
-        strconcat(file_name, soc_style ? weathers_path_soc : weathers_path,
-            name.c_str(), ".ltx");
+        strconcat(file_name, soc_style ? weathers_path_soc : weathers_path, name.c_str(), ".ltx");
 
         CInifile* config = xr_new<CInifile>(file_name, false, false, true);
 
@@ -1091,8 +1083,7 @@ void CEnvironment::save_weather_effects(CInifile* environment_config /*= nullptr
         }
 
         string_path file_name;
-        strconcat(file_name, soc_style ? effects_path_soc : effects_path,
-            name.c_str(), ".ltx");
+        strconcat(file_name, soc_style ? effects_path_soc : effects_path, name.c_str(), ".ltx");
 
         CInifile* config = xr_new<CInifile>(file_name, false, false, true);
 

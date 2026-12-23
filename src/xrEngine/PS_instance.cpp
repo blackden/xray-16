@@ -40,7 +40,7 @@ void CPS_Instance::shedule_Update(u32 dt)
     ZoneScoped;
 
     if (renderable.pROS)
-        GEnv.Render->ros_destroy(renderable.pROS); //. particles doesn't need ROS
+        xray::engine::Runtime().render->ros_destroy(renderable.pROS); //. particles doesn't need ROS
 
     ScheduledBase::shedule_Update(dt);
     m_iLifeTime -= dt;

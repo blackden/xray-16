@@ -1433,6 +1433,7 @@ target_sources(xrGame PRIVATE
     xrClientsPool.h
     xrGame.cpp
     xrGame.h
+    legacy_globals.cpp
     xrgame_dll_detach.cpp
     xrServer_balance.cpp
     xrServer_CL_connect.cpp
@@ -2278,6 +2279,8 @@ target_sources(xrGame PRIVATE
     ../xrServerEntities/xrServer_Objects_script.cpp
     ../xrServerEntities/xrServer_script_macroses.h
     ../xrServerEntities/xrServer_Space.h
+    ../xrServerEntities/Include/xrAPI/xrAPI.h
+    ../xrServerEntities/legacy/EngineGlobals.hpp
 )
 
 target_include_directories(xrGame
@@ -2299,7 +2302,6 @@ target_link_libraries(xrGame
     xrMiscMath
     xrImGui
     xrDevTools # L2 devtools (M3.6 #38): DevTool panels, ImGui helpers, BuildInfo (GetGSVer)
-    xrAPI
     xrAICore
     xrUICore
     xrSound

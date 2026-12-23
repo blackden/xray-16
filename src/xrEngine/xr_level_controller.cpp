@@ -595,7 +595,7 @@ static void RemapKeys()
     {
         buff[0] = 0;
         keyboard_key& kb = keyboards[idx];
-        if (pInput->GetKeyName(kb.dik, buff, sizeof(buff)))
+        if (xray::engine::GetInput()->GetKeyName(kb.dik, buff, sizeof(buff)))
             kb.key_local_name = buff;
         else if (kb.key_local_name.empty())
             kb.key_local_name = kb.key_name;
@@ -786,7 +786,7 @@ pcstr GetActionBinding(EGameActions action)
 {
     auto& binding = g_action_bindings[action];
 
-    switch (pInput->GetCurrentInputType())
+    switch (xray::engine::GetInput()->GetCurrentInputType())
     {
     default:
         NODEFAULT;
@@ -801,12 +801,12 @@ pcstr GetActionBinding(EGameActions action)
 static class KeyMapWatcher final : public pureKeyMapChanged
 {
 public:
-    void Initialize() { pInput->RegisterKeyMapChangeWatcher(this, REG_PRIORITY_HIGH); }
+    void Initialize() { xray::engine::GetInput()->RegisterKeyMapChangeWatcher(this, REG_PRIORITY_HIGH); }
 
     void Destroy()
     {
-        if (pInput) // XXX: this check should not exist
-            pInput->RemoveKeyMapChangeWatcher(this);
+        if (xray::engine::GetInput()) // XXX: this check should not exist
+            xray::engine::GetInput()->RemoveKeyMapChangeWatcher(this);
     }
 
     void OnKeyMapChanged() override { RemapKeys(); }
@@ -1063,7 +1063,7 @@ public:
         string_path cfg, cmd;
         FS.update_path(cfg, "$game_config$", "default_controls.ltx");
         strconcat(cmd, "cfg_load", " ", cfg);
-        Console->Execute(cmd);
+        xray::engine::GetConsole()->Execute(cmd);
     }
 };
 
@@ -1148,7 +1148,7 @@ bool ConsoleBindCmds::execute(int dik)
     if (it == m_bindConsoleCmds.end())
         return false;
 
-    Console->Execute(it->second.cmd.c_str());
+    xray::engine::GetConsole()->Execute(it->second.cmd.c_str());
     return true;
 }
 

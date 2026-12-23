@@ -288,6 +288,7 @@ target_include_directories(xrAICore
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${XRAY_SOURCE_DIR}/src"
     "${XRAY_SOURCE_DIR}/sdk/include"
+    "${XRAY_SOURCE_DIR}/src/xrServerEntities" # Include/xrAPI/xrAPI.h (L4 legacy GEnv, M3.7 #39)
 )
 
 target_link_libraries(xrAICore
@@ -296,7 +297,6 @@ target_link_libraries(xrAICore
     xrVfs
     xrEngine
     xrMiscMath
-    xrAPI
     xrScriptEngine
 )
 

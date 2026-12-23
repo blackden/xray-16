@@ -100,7 +100,7 @@ CCF_Skeleton::CCF_Skeleton(IGameObject* O) : ICollisionForm(O, cftObject)
 
 void CCF_Skeleton::BuildState()
 {
-    dwFrame = Device.dwFrame;
+    dwFrame = xray::engine::GetDevice().dwFrame;
     IRenderVisual* pVisual = owner->Visual();
     IKinematics* K = PKinematics(pVisual);
     K->CalculateBones();
@@ -191,7 +191,7 @@ void CCF_Skeleton::BuildState()
 
 void CCF_Skeleton::BuildTopLevel()
 {
-    dwFrameTL = Device.dwFrame;
+    dwFrameTL = xray::engine::GetDevice().dwFrame;
     IRenderVisual* K = owner->Visual();
     vis_data& vis = K->getVisData();
     Fbox& B = vis.box;
@@ -208,7 +208,7 @@ bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
 {
     ZoneScoped;
 
-    if (dwFrameTL != Device.dwFrame)
+    if (dwFrameTL != xray::engine::GetDevice().dwFrame)
         BuildTopLevel();
 
     Fsphere w_bv_sphere;
@@ -223,7 +223,7 @@ bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
     if ((Fsphere::rpNone == res1) || ((Fsphere::rpOriginOutside == res1) && (aft[0] > tgt_dist)))
         return false;
 
-    if (dwFrame != Device.dwFrame)
+    if (dwFrame != xray::engine::GetDevice().dwFrame)
         BuildState();
     else
     {
@@ -231,7 +231,7 @@ bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
         if (K->LL_GetBonesVisible() != vis_mask)
         {
             // Model changed between ray-picks
-            dwFrame = Device.dwFrame - 1;
+            dwFrame = xray::engine::GetDevice().dwFrame - 1;
             BuildState();
         }
     }

@@ -23,20 +23,20 @@ IGame_Persistent::IGame_Persistent()
 {
     ZoneScoped;
 
-    eStart = Engine.Event.Handler_Attach("KERNEL:start", this);
-    eStartLoad = Engine.Event.Handler_Attach("KERNEL:load", this);
-    eDisconnect = Engine.Event.Handler_Attach("KERNEL:disconnect", this);
-    eStartMPDemo = Engine.Event.Handler_Attach("KERNEL:start_mp_demo", this);
+    eStart = xray::engine::GetEngine().Event.Handler_Attach("KERNEL:start", this);
+    eStartLoad = xray::engine::GetEngine().Event.Handler_Attach("KERNEL:load", this);
+    eDisconnect = xray::engine::GetEngine().Event.Handler_Attach("KERNEL:disconnect", this);
+    eStartMPDemo = xray::engine::GetEngine().Event.Handler_Attach("KERNEL:start_mp_demo", this);
 
-    Device.seqFrame.Add(this, REG_PRIORITY_HIGH + 1);
-    Device.seqAppActivate.Add(this);
-    Device.seqAppDeactivate.Add(this);
+    xray::engine::GetDevice().seqFrame.Add(this, REG_PRIORITY_HIGH + 1);
+    xray::engine::GetDevice().seqAppActivate.Add(this);
+    xray::engine::GetDevice().seqAppDeactivate.Add(this);
 
     pEnvironment = xr_new<CEnvironment>();
 
     m_pGShaderConstants = xr_new<ShadersExternalData>(); //--#SM+#--
 
-    m_pSound = GEnv.Sound->create_scene();
+    m_pSound = xray::engine::Runtime().sound->create_scene();
     DefaultSoundScene = m_pSound;
 }
 
@@ -44,17 +44,17 @@ IGame_Persistent::~IGame_Persistent()
 {
     ZoneScoped;
 
-    GEnv.Sound->destroy_scene(m_pSound);
+    xray::engine::Runtime().sound->destroy_scene(m_pSound);
     DefaultSoundScene = nullptr;
 
-    Device.seqFrame.Remove(this);
-    Device.seqAppActivate.Remove(this);
-    Device.seqAppDeactivate.Remove(this);
+    xray::engine::GetDevice().seqFrame.Remove(this);
+    xray::engine::GetDevice().seqAppActivate.Remove(this);
+    xray::engine::GetDevice().seqAppDeactivate.Remove(this);
 
-    Engine.Event.Handler_Detach(eDisconnect, this);
-    Engine.Event.Handler_Detach(eStartLoad, this);
-    Engine.Event.Handler_Detach(eStart, this);
-    Engine.Event.Handler_Detach(eStartMPDemo, this);
+    xray::engine::GetEngine().Event.Handler_Detach(eDisconnect, this);
+    xray::engine::GetEngine().Event.Handler_Detach(eStartLoad, this);
+    xray::engine::GetEngine().Event.Handler_Detach(eStart, this);
+    xray::engine::GetEngine().Event.Handler_Detach(eStartMPDemo, this);
 
 #ifndef _EDITOR
     xr_delete(pEnvironment);
@@ -264,39 +264,42 @@ void IGame_Persistent::OnEvent(EVENT E, u64 P1, u64 P2)
         pstr op_server = pstr(P1);
         pstr op_client = pstr(P2);
         Level_Current = u32(-1);
-        R_ASSERT(nullptr == g_pGameLevel);
-        Console->Execute("main_menu off");
-        Console->Hide();
+        R_ASSERT(nullptr == xray::engine::GetGameLevel());
+        xray::engine::GetConsole()->Execute("main_menu off");
+        xray::engine::GetConsole()->Hide();
         //-----------------------------------------------------------
         PreStart(op_server);
         //-----------------------------------------------------------
-        g_pGameLevel = CreateLevel();
-        R_ASSERT(g_pGameLevel);
+        xray::engine::SetGameLevel(CreateLevel());
+        R_ASSERT(xray::engine::GetGameLevel());
         LoadBegin();
         Start(op_server);
-        g_pGameLevel->net_Start(op_server, op_client);
+        xray::engine::GetGameLevel()->net_Start(op_server, op_client);
         LoadEnd();
         xr_free(op_server);
         xr_free(op_client);
     }
     else if (E == eDisconnect)
     {
-        if (pInput != nullptr && true == Engine.Event.Peek("KERNEL:quit"))
-            pInput->GrabInput(false);
+        if (xray::engine::GetInput() != nullptr && true == xray::engine::GetEngine().Event.Peek("KERNEL:quit"))
+            xray::engine::GetInput()->GrabInput(false);
 
-        if (g_pGameLevel)
+        if (xray::engine::GetGameLevel())
         {
-            const bool show = Console->bVisible;
-            Console->Hide();
-            g_pGameLevel->net_Stop();
-            DestroyLevel(g_pGameLevel);
+            const bool show = xray::engine::GetConsole()->bVisible;
+            xray::engine::GetConsole()->Hide();
+            xray::engine::GetGameLevel()->net_Stop();
+            IGame_Level* level = xray::engine::GetGameLevel();
+            DestroyLevel(level);
+            xray::engine::SetGameLevel(level);
             if (show)
-                Console->Show();
+                xray::engine::GetConsole()->Show();
 
-            if ((false == Engine.Event.Peek("KERNEL:quit")) && (false == Engine.Event.Peek("KERNEL:start")))
+            if ((false == xray::engine::GetEngine().Event.Peek("KERNEL:quit")) &&
+                (false == xray::engine::GetEngine().Event.Peek("KERNEL:start")))
             {
-                Console->Execute("main_menu off");
-                Console->Execute("main_menu on");
+                xray::engine::GetConsole()->Execute("main_menu off");
+                xray::engine::GetConsole()->Execute("main_menu on");
             }
         }
         Disconnect();
@@ -305,15 +308,15 @@ void IGame_Persistent::OnEvent(EVENT E, u64 P1, u64 P2)
     {
         pstr demo_file = pstr(P1);
 
-        R_ASSERT(nullptr == g_pGameLevel);
+        R_ASSERT(nullptr == xray::engine::GetGameLevel());
 
-        Console->Execute("main_menu off");
-        Console->Hide();
-        Device.Reset(false);
+        xray::engine::GetConsole()->Execute("main_menu off");
+        xray::engine::GetConsole()->Hide();
+        xray::engine::GetDevice().Reset(false);
 
-        g_pGameLevel = CreateLevel();
-        VERIFY(g_pGameLevel);
-        const shared_str server_options = g_pGameLevel->OpenDemoFile(demo_file);
+        xray::engine::SetGameLevel(CreateLevel());
+        VERIFY(xray::engine::GetGameLevel());
+        const shared_str server_options = xray::engine::GetGameLevel()->OpenDemoFile(demo_file);
 
         //-----------------------------------------------------------
         PreStart(server_options.c_str());
@@ -321,7 +324,7 @@ void IGame_Persistent::OnEvent(EVENT E, u64 P1, u64 P2)
 
         LoadBegin();
         Start(""); // server_options.c_str()); - no prefetch !
-        g_pGameLevel->net_StartPlayDemo();
+        xray::engine::GetGameLevel()->net_StartPlayDemo();
         LoadEnd();
 
         xr_free(demo_file);
@@ -395,10 +398,10 @@ void IGame_Persistent::Prefetch()
     ObjectPool.prefetch();
 
     Log("Loading models...");
-    GEnv.Render->models_Prefetch();
+    xray::engine::Runtime().render->models_Prefetch();
 
     Log("Loading textures...");
-    GEnv.Render->ResourcesDeferredUpload();
+    xray::engine::Runtime().render->ResourcesDeferredUpload();
 
     const auto memoryAfter = Memory.mem_usage() - memoryBefore;
 
@@ -413,7 +416,7 @@ void IGame_Persistent::OnGameEnd()
 
 #ifndef _EDITOR
     ObjectPool.clear();
-    GEnv.Render->models_Clear(true);
+    xray::engine::Runtime().render->models_Clear(true);
 #endif
 }
 
@@ -435,7 +438,7 @@ void IGame_Persistent::LoadEnd()
     {
         Msg("* phase time: %d ms", phase_timer.GetElapsed_ms());
         Msg("* phase cmem: %d K", Memory.mem_usage() / 1024);
-        Console->Execute("stat_memory");
+        xray::engine::GetConsole()->Execute("stat_memory");
         loaded = true;
     }
 }
@@ -464,14 +467,14 @@ void IGame_Persistent::LoadTitle(pcstr ls_title, bool change_tip, shared_str map
         const bool is_single = !xr_strcmp(m_game_params.m_game_type, "single");
         if (is_single)
         {
-            if (GEnv.ScriptEngine->functor("loadscreen.get_tip_number", m_functor))
+            if (xray::engine::Runtime().script_engine->functor("loadscreen.get_tip_number", m_functor))
                 tip_num = m_functor(map_name.c_str());
             else
                 noTips = true;
         }
         else
         {
-            if (GEnv.ScriptEngine->functor("loadscreen.get_mp_tip_number", m_functor))
+            if (xray::engine::Runtime().script_engine->functor("loadscreen.get_mp_tip_number", m_functor))
                 tip_num = m_functor(map_name.c_str());
             else
                 noTips = true;
@@ -522,14 +525,14 @@ void IGame_Persistent::LoadDraw() const
     if (loaded)
         return;
 
-    Device.dwFrame += 1;
+    xray::engine::GetDevice().dwFrame += 1;
 
-    if (!Device.RenderBegin())
+    if (!xray::engine::GetDevice().RenderBegin())
         return;
 
     load_draw_internal();
 
-    Device.RenderEnd();
+    xray::engine::GetDevice().RenderEnd();
 }
 
 void IGame_Persistent::load_draw_internal() const
@@ -550,7 +553,7 @@ void IGame_Persistent::OnFrame()
     SpatialSpacePhysic.update();
 
 #ifndef _EDITOR
-    if (!Device.Paused() || Device.dwPrecacheFrame)
+    if (!xray::engine::GetDevice().Paused() || xray::engine::GetDevice().dwPrecacheFrame)
         Environment().OnFrame();
 
     stats.Starting = ps_needtoplay.size();
@@ -626,13 +629,13 @@ bool IGame_Persistent::IsMainMenuActive() const
 
 bool IGame_Persistent::MainMenuActiveOrLevelNotExist() const
 {
-    return !g_pGameLevel || IsMainMenuActive();
+    return !xray::engine::GetGameLevel() || IsMainMenuActive();
 }
 
 void IGame_Persistent::OnAssetsChanged()
 {
 #ifndef _EDITOR
-    GEnv.Render->OnAssetsChanged();
+    xray::engine::Runtime().render->OnAssetsChanged();
 #endif
 }
 

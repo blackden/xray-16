@@ -6,10 +6,21 @@
 #include "core/os_clipboard.h"
 #include "core/log.h"
 #include "core/Threading/ScopeLock.hpp"
+#include "core/Threading/ThreadUtil.h"
 
 #include "core/PlatformHooks.h"
 
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <csignal>
+#include <mutex>
+#include <thread>
+
+#if defined(XR_PLATFORM_POSIX)
+#include <pthread.h>
+#include <unistd.h>
+#endif
 
 #if defined(XR_PLATFORM_LINUX)
 #include <cerrno>
@@ -422,9 +433,144 @@ void xrDebug::OnThreadExit()
 #endif
 }
 
+namespace
+{
+// Main-thread hang watchdog state. The heartbeat is a counter: only "did it move" matters.
+std::atomic<u64> s_heartbeat{0};
+std::mutex s_watchdogMutex;
+std::condition_variable s_watchdogWake;
+std::thread s_watchdogThread;
+bool s_watchdogStop = false; // guarded by s_watchdogMutex
+
+#if defined(XR_PLATFORM_POSIX)
+pthread_t s_mainThread{};
+std::atomic<bool> s_mainThreadSet{false};
+
+// SIGUSR1 only interrupts the main thread's blocking syscall (EINTR); async-signal-safe.
+void WatchdogWakeHandler(int)
+{
+    static const char msg[] = "==> WATCHDOG: SIGUSR1 delivered to the main thread\n";
+    [[maybe_unused]] const auto written = ::write(STDERR_FILENO, msg, sizeof(msg) - 1);
+}
+
+void WatchdogWrite(const char* msg, size_t size)
+{
+    [[maybe_unused]] const auto written = ::write(STDERR_FILENO, msg, size);
+}
+#endif
+
+constexpr auto WATCHDOG_GRACE = std::chrono::seconds(2);
+
+// Returns true when stopped while waiting.
+bool WatchdogWait(std::chrono::steady_clock::duration duration)
+{
+    std::unique_lock lock(s_watchdogMutex);
+    return s_watchdogWake.wait_for(lock, duration, [] { return s_watchdogStop; });
+}
+
+void WatchdogLoop(u32 timeoutSec)
+{
+    using clock = std::chrono::steady_clock;
+    const auto timeout = std::chrono::seconds(timeoutSec);
+    const auto poll = std::min<clock::duration>(timeout, std::chrono::seconds(1));
+    u64 lastSeen = s_heartbeat.load(std::memory_order_relaxed);
+    auto lastSeenAt = clock::now();
+
+    while (!WatchdogWait(poll))
+    {
+        const u64 current = s_heartbeat.load(std::memory_order_relaxed);
+        const auto now = clock::now();
+        if (current != lastSeen)
+        {
+            lastSeen = current;
+            lastSeenAt = now;
+            continue;
+        }
+        if (now - lastSeenAt < timeout)
+            continue;
+
+#if defined(XR_PLATFORM_POSIX)
+        static const char stalled[] = "==> WATCHDOG: main thread stalled, waking it with SIGUSR1\n";
+        WatchdogWrite(stalled, sizeof(stalled) - 1);
+        if (s_mainThreadSet.load(std::memory_order_acquire))
+            pthread_kill(s_mainThread, SIGUSR1);
+
+        if (WatchdogWait(WATCHDOG_GRACE))
+            return;
+        if (s_heartbeat.load(std::memory_order_relaxed) != lastSeen)
+        {
+            // The main thread recovered: keep watching.
+            lastSeen = s_heartbeat.load(std::memory_order_relaxed);
+            lastSeenAt = clock::now();
+            continue;
+        }
+        static const char killed[] = "==> WATCHDOG: main thread still stalled, exiting\n";
+        WatchdogWrite(killed, sizeof(killed) - 1);
+        _exit(128 + SIGKILL);
+#else
+        return;
+#endif
+    }
+}
+} // namespace
+
+void xrDebug::SetMainThread()
+{
+#if defined(XR_PLATFORM_POSIX)
+    s_mainThread = pthread_self();
+    s_mainThreadSet.store(true, std::memory_order_release);
+
+    struct sigaction action{};
+    action.sa_handler = &WatchdogWakeHandler;
+    sigemptyset(&action.sa_mask);
+    action.sa_flags = 0; // no SA_RESTART: interrupted syscalls return EINTR
+    sigaction(SIGUSR1, &action, nullptr);
+#endif
+}
+
+void xrDebug::Heartbeat()
+{
+    s_heartbeat.fetch_add(1, std::memory_order_relaxed);
+}
+
+void xrDebug::StartWatchdog(u32 timeoutSec)
+{
+#if defined(XR_PLATFORM_POSIX)
+    if (timeoutSec == 0 || s_watchdogThread.joinable())
+        return;
+    {
+        std::lock_guard lock(s_watchdogMutex);
+        s_watchdogStop = false;
+    }
+    Heartbeat();
+    s_watchdogThread = std::thread(
+        [timeoutSec]
+        {
+            Threading::SetCurrentThreadName("watchdog");
+            WatchdogLoop(timeoutSec);
+        });
+    Msg("* WATCHDOG: main thread hang timeout %u s", timeoutSec);
+#else
+    (void)timeoutSec;
+#endif
+}
+
+void xrDebug::StopWatchdog()
+{
+    if (!s_watchdogThread.joinable())
+        return;
+    {
+        std::lock_guard lock(s_watchdogMutex);
+        s_watchdogStop = true;
+    }
+    s_watchdogWake.notify_all();
+    s_watchdogThread.join();
+}
+
 void xrDebug::Initialize(pcstr commandLine)
 {
     ZoneScoped;
+    SetMainThread();
     *BugReportFile = 0;
     // Must precede OnThreadSpawn(): it decides the SIGTERM disposition from ShowErrorMessage.
     if (commandLine && strstr(commandLine, "-silent_error_mode"))
@@ -439,6 +585,7 @@ void xrDebug::Initialize(pcstr commandLine)
 
 void xrDebug::Finalize()
 {
+    StopWatchdog();
     OnThreadExit();
 #ifdef MASTER_GOLD
     ShowErrorMessage = false;

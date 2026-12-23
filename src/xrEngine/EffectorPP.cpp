@@ -20,6 +20,6 @@ CEffectorPP::CEffectorPP(EEffectorPPType type, f32 lifeTime, bool free_on_remove
 CEffectorPP::~CEffectorPP() {}
 bool CEffectorPP::Process(SPPInfo& PPInfo)
 {
-    fLifeTime -= Device.fTimeDelta;
+    fLifeTime -= xray::engine::GetDevice().fTimeDelta;
     return true;
 }

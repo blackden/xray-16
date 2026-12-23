@@ -27,8 +27,6 @@ static Fcolor const tips_back_color = color_rgba(20, 20, 20, 200);
 static Fcolor const tips_select_color = color_rgba(90, 90, 140, 230);
 static Fcolor const tips_word_color = color_rgba(5, 100, 56, 200);
 
-CConsole* Console = NULL;
-
 extern char const* const ioc_prompt;
 char const* const ioc_prompt = ">>>";
 
@@ -130,7 +128,7 @@ void CConsole::Initialize()
 
     reset_selected_tip();
 
-    eConsole = Engine.Event.Handler_Attach("KERNEL:console", this);
+    eConsole = xray::engine::GetEngine().Event.Handler_Attach("KERNEL:console", this);
 
     // Commands
     extern void CCC_Register();
@@ -148,7 +146,7 @@ void CConsole::Destroy()
     ZoneScoped;
 
     Commands.clear();
-    Engine.Event.Handler_Detach(eConsole, this);
+    xray::engine::GetEngine().Event.Handler_Detach(eConsole, this);
 }
 
 void CConsole::AddCommand(IConsole_Command* cc)
@@ -168,7 +166,7 @@ void CConsole::OnFrame()
 {
     ZoneScoped;
 
-    if (Device.dwFrame % 10 == 0)
+    if (xray::engine::GetDevice().dwFrame % 10 == 0)
     {
         update_tips();
     }
@@ -176,18 +174,18 @@ void CConsole::OnFrame()
     if (!bVisible)
         return;
 
-    if (!Device.editor().IsActiveState())
+    if (!xray::engine::GetDevice().editor().IsActiveState())
     {
-        Device.editor().UpdateTextInput();
+        xray::engine::GetDevice().editor().UpdateTextInput();
 
         // Activate console input after hiding the editor
         // XXX: not really great I'd say
-        if (pInput->CurrentIR() != this)
+        if (xray::engine::GetInput()->CurrentIR() != this)
             IR_Capture();
     }
 
     bool bGame = false;
-    if ((g_pGameLevel && g_pGameLevel->bReady) ||
+    if ((xray::engine::GetGameLevel() && xray::engine::GetGameLevel()->bReady) ||
         (g_pGamePersistent && g_pGamePersistent->m_pMainMenu && g_pGamePersistent->m_pMainMenu->IsActive()))
     {
         bGame = true;
@@ -266,7 +264,7 @@ void CConsole::OnFrame()
         constexpr auto callback = [](ImGuiInputTextCallbackData* data)
         { return static_cast<CConsole*>(data->UserData)->InputCallback(data); };
 
-        if (!Device.editor().IsActiveState())
+        if (!xray::engine::GetDevice().editor().IsActiveState())
             ImGui::SetKeyboardFocusHere(0);
 
         if (ImGui::InputText("##input", m_edit_string, std::size(m_edit_string), input_text_flags, callback, this))
@@ -423,22 +421,22 @@ void CConsole::IR_OnKeyboardPress(int key)
     }
     } // switch (GetBindedAction(key))
 
-    Device.editor().IR_OnKeyboardPress(key);
+    xray::engine::GetDevice().editor().IR_OnKeyboardPress(key);
 }
 
 void CConsole::IR_OnKeyboardRelease(int key)
 {
-    Device.editor().IR_OnKeyboardRelease(key);
+    xray::engine::GetDevice().editor().IR_OnKeyboardRelease(key);
 }
 
 void CConsole::IR_OnKeyboardHold(int key)
 {
-    Device.editor().IR_OnKeyboardHold(key);
+    xray::engine::GetDevice().editor().IR_OnKeyboardHold(key);
 }
 
 void CConsole::IR_OnTextInput(pcstr text)
 {
-    Device.editor().IR_OnTextInput(text);
+    xray::engine::GetDevice().editor().IR_OnTextInput(text);
 }
 
 void CConsole::ExecuteCommand(pcstr cmd_str, bool record_cmd)
@@ -536,12 +534,10 @@ void CConsole::Show()
     reset_selected_tip();
     update_tips();
 
-    if (!Device.editor().IsActiveState())
+    if (!xray::engine::GetDevice().editor().IsActiveState())
         IR_Capture();
-    Device.seqFrame.Add(this);
+    xray::engine::GetDevice().seqFrame.Add(this);
 }
-
-extern CInput* pInput;
 
 void CConsole::Hide()
 {
@@ -555,10 +551,10 @@ void CConsole::Hide()
     reset_selected_tip();
     update_tips();
 
-    Device.seqFrame.Remove(this);
+    xray::engine::GetDevice().seqFrame.Remove(this);
     IR_Release();
-    if (!Device.editor().IsActiveState())
-        Device.editor().UpdateTextInput(true);
+    if (!xray::engine::GetDevice().editor().IsActiveState())
+        xray::engine::GetDevice().editor().UpdateTextInput(true);
 }
 
 void CConsole::SelectCommand()
@@ -671,7 +667,7 @@ bool CConsole::add_internal_cmds(pcstr in_str, vecTipsEx& out_v)
     // word in begin
     xr_string name2;
 
-    for (const auto [name, command] : Console->Commands)
+    for (const auto [name, command] : xray::engine::GetConsole()->Commands)
     {
         u32 name_sz = xr_strlen(name);
         if (name_sz >= in_sz)
@@ -697,7 +693,7 @@ bool CConsole::add_internal_cmds(pcstr in_str, vecTipsEx& out_v)
     } // for
 
     // word in internal
-    for (const auto [name, command] : Console->Commands)
+    for (const auto [name, command] : xray::engine::GetConsole()->Commands)
     {
         if (cpcstr fd_str = strstr(name, in_str))
         {

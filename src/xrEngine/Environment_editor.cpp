@@ -32,7 +32,7 @@ private:
 void CEnvironment::CreateEditorTool()
 {
     m_editor_tool = xr_new<EditorTool>(*this);
-    Device.editor().RegisterTool(*m_editor_tool);
+    xray::engine::GetDevice().editor().RegisterTool(*m_editor_tool);
 }
 
 void CEnvironment::DestroyEditorTool()
@@ -48,7 +48,7 @@ xray::devtools::IWeatherDebugSource& CEnvironment::GetWeatherDebugSource() const
 bool CEnvironment::GetWeatherGateSnapshot(xray::devtools::WeatherGateSnapshot& out) const
 {
     out = {};
-    if (!g_pGameLevel || !eff_Rain)
+    if (!xray::engine::GetGameLevel() || !eff_Rain)
         return false;
     out.weather = CurrentWeatherName.c_str() ? CurrentWeatherName.c_str() : "";
     out.rain_density = CurrentEnv.rain_density;
@@ -334,13 +334,13 @@ void CEnvironment::on_tool_frame()
     using namespace xray::imgui;
 
     if (ImGui::Begin(m_editor_tool->tool_name(), &m_editor_tool->get_open_state(),
-                     Device.editor().GetToolWindowFlags()))
+                     xray::engine::GetDevice().editor().GetToolWindowFlags()))
     {
         if (ImGui::BeginMenuBar())
         {
-            const bool paused = Device.Paused();
+            const bool paused = xray::engine::GetDevice().Paused();
             if (ImGui::RadioButton("Pause", paused))
-                Device.Pause(!paused, TRUE, TRUE, "editor query");
+                xray::engine::GetDevice().Pause(!paused, TRUE, TRUE, "editor query");
 
             if (ImGui::BeginMenu("File"))
             {
@@ -369,11 +369,13 @@ void CEnvironment::on_tool_frame()
             ImGui::EndMenuBar();
         }
 
-        float time_factor = g_pGameLevel ? g_pGameLevel->GetEnvironmentTimeFactor() : fTimeFactor;
+        float time_factor =
+            xray::engine::GetGameLevel() ? xray::engine::GetGameLevel()->GetEnvironmentTimeFactor() : fTimeFactor;
 
         if (ImGui::CollapsingHeader("Environment time", ImGuiTreeNodeFlags_DefaultOpen))
         {
-            float time = g_pGameLevel ? g_pGameLevel->GetEnvironmentGameDayTimeSec() : GetGameTime();
+            float time = xray::engine::GetGameLevel() ? xray::engine::GetGameLevel()->GetEnvironmentGameDayTimeSec()
+                                                      : GetGameTime();
 
             u32 hours, minutes, seconds;
             SplitTime(time, hours, minutes, seconds);
@@ -384,15 +386,15 @@ void CEnvironment::on_tool_frame()
             if (ImGui::SliderFloat(temp, &time, 0, DAY_LENGTH, "", ImGuiSliderFlags_NoInput))
             {
                 Invalidate();
-                if (g_pGameLevel)
-                    g_pGameLevel->SetEnvironmentGameTimeFactor(iFloor(time * 1000.f), time_factor);
+                if (xray::engine::GetGameLevel())
+                    xray::engine::GetGameLevel()->SetEnvironmentGameTimeFactor(iFloor(time * 1000.f), time_factor);
                 SetGameTime(time, time_factor);
                 lerp();
             }
             if (ImGui::DragFloat("Time factor", &time_factor, 1.f, 1.f, 1000.f))
             {
-                if (g_pGameLevel)
-                    g_pGameLevel->SetEnvironmentGameTimeFactor(iFloor(time * 1000.f), time_factor);
+                if (xray::engine::GetGameLevel())
+                    xray::engine::GetGameLevel()->SetEnvironmentGameTimeFactor(iFloor(time * 1000.f), time_factor);
                 SetGameTime(time, time_factor);
             }
         }
@@ -476,8 +478,9 @@ void CEnvironment::on_tool_frame()
                     if (target_is_hidden && Current[0])
                     {
                         const float time = Current[0]->exec_time + 0.1f; // hack for time between 23:00 and 00:00
-                        if (g_pGameLevel)
-                            g_pGameLevel->SetEnvironmentGameTimeFactor(iFloor(time * 1000.f), time_factor);
+                        if (xray::engine::GetGameLevel())
+                            xray::engine::GetGameLevel()->SetEnvironmentGameTimeFactor(iFloor(time * 1000.f),
+                                                                                       time_factor);
                         SetGameTime(time, time_factor);
                         Invalidate();
                         lerp();
@@ -499,8 +502,9 @@ void CEnvironment::on_tool_frame()
                                        ImGuiSliderFlags_NoInput))
                 {
                     // Invalidate();
-                    if (g_pGameLevel)
-                        g_pGameLevel->SetEnvironmentGameTimeFactor(iFloor(CurrentEnv.exec_time * 1000.f), time_factor);
+                    if (xray::engine::GetGameLevel())
+                        xray::engine::GetGameLevel()->SetEnvironmentGameTimeFactor(
+                            iFloor(CurrentEnv.exec_time * 1000.f), time_factor);
                     SetGameTime(CurrentEnv.exec_time, time_factor);
                     lerp();
                 }

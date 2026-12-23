@@ -17,7 +17,7 @@ Fvector2 g_current_font_scale = {1.0f, 1.0f};
 
 CGameFont::CGameFont(pcstr section, u8 flags)
 {
-    pFontRender = GEnv.RenderFactory->CreateFontRender();
+    pFontRender = xray::engine::Runtime().render_factory->CreateFontRender();
     fCurrentHeight = 0.0f;
     fXStep = 0.0f;
     fYStep = 0.0f;
@@ -37,7 +37,7 @@ CGameFont::CGameFont(pcstr section, u8 flags)
 
 CGameFont::CGameFont(pcstr shader, pcstr texture, u8 flags)
 {
-    pFontRender = GEnv.RenderFactory->CreateFontRender();
+    pFontRender = xray::engine::Runtime().render_factory->CreateFontRender();
     fCurrentHeight = 0.0f;
     fXStep = 0.0f;
     fYStep = 0.0f;
@@ -178,16 +178,16 @@ CGameFont::~CGameFont()
         xr_free(TCMap);
 
     // Shading
-    GEnv.RenderFactory->DestroyFontRender(pFontRender);
+    xray::engine::Runtime().render_factory->DestroyFontRender(pFontRender);
 }
 
 static inline float DI2PX(float x)
 {
-    return float(iFloor((x + 1) * float(Device.dwWidth) * 0.5f));
+    return float(iFloor((x + 1) * float(xray::engine::GetDevice().dwWidth) * 0.5f));
 }
 static inline float DI2PY(float y)
 {
-    return float(iFloor((y + 1) * float(Device.dwHeight) * 0.5f));
+    return float(iFloor((y + 1) * float(xray::engine::GetDevice().dwHeight) * 0.5f));
 }
 
 void CGameFont::OutSet(float x, float y)
@@ -455,7 +455,7 @@ u16 CGameFont::SplitByWidth(u16* puBuffer, u16 uBufferSize, float fTargetWidth, 
 void CGameFont::MasterOut(bool bCheckDevice, bool bUseCoords, bool bScaleCoords, bool bUseSkip, float _x, float _y,
                           float _skip, pcstr fmt, va_list p)
 {
-    if (bCheckDevice && (!Device.b_is_Active))
+    if (bCheckDevice && (!xray::engine::GetDevice().b_is_Active))
         return;
 
     String rs;
@@ -610,7 +610,7 @@ float CGameFont::CurrentHeight_()
 void CGameFont::SetHeightI(float S)
 {
     VERIFY(uFlags & fsDeviceIndependent);
-    fCurrentHeight = S * Device.dwHeight;
+    fCurrentHeight = S * xray::engine::GetDevice().dwHeight;
 };
 
 void CGameFont::SetHeight(float S)

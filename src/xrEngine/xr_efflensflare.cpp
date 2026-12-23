@@ -336,11 +336,11 @@ IC bool material_callback(collide::rq_result& result, LPVOID params)
     }
     else
     {
-        CDB::TRI* T = g_pGameLevel->ObjectSpace.GetStaticTris() + result.element;
+        CDB::TRI* T = xray::engine::GetGameLevel()->ObjectSpace.GetStaticTris() + result.element;
         vis = GMLib.GetMaterialByIdx(T->material)->fVisTransparencyFactor;
         if (fis_zero(vis))
         {
-            Fvector* V = g_pGameLevel->ObjectSpace.GetStaticVerts();
+            Fvector* V = xray::engine::GetGameLevel()->ObjectSpace.GetStaticVerts();
             fp->pray_cache->set(fp->P, fp->D, fp->f, true);
             fp->pray_cache->verts[0].set(V[T->verts[0]]);
             fp->pray_cache->verts[1].set(V[T->verts[1]]);
@@ -391,15 +391,15 @@ static Fvector2 RayDeltas[CLensFlare::MAX_RAYS] = {
 };
 void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_factor)
 {
-    if (dwFrame == Device.dwFrame)
+    if (dwFrame == xray::engine::GetDevice().dwFrame)
         return;
 #ifndef _EDITOR
-    if (!g_pGameLevel)
+    if (!xray::engine::GetGameLevel())
         return;
 #endif
     ZoneScoped;
 
-    dwFrame = Device.dwFrame;
+    dwFrame = xray::engine::GetDevice().dwFrame;
 
     R_ASSERT(_valid(currentEnv.sun_dir));
     vSunDir.mul(currentEnv.sun_dir, -1);
@@ -426,18 +426,23 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
         break;
     case lfsShow:
         m_StateBlend =
-            m_Current ? (m_StateBlend + m_Current->m_StateBlendUpSpeed * Device.fTimeDelta * time_factor) : 1.f + EPS;
+            m_Current
+                ? (m_StateBlend + m_Current->m_StateBlendUpSpeed * xray::engine::GetDevice().fTimeDelta * time_factor)
+                : 1.f + EPS;
         if (m_StateBlend >= 1.f)
             m_State = lfsIdle;
         break;
     case lfsHide:
         m_StateBlend =
-            m_Current ? (m_StateBlend - m_Current->m_StateBlendDnSpeed * Device.fTimeDelta * time_factor) : 0.f - EPS;
+            m_Current
+                ? (m_StateBlend - m_Current->m_StateBlendDnSpeed * xray::engine::GetDevice().fTimeDelta * time_factor)
+                : 0.f - EPS;
         if (m_StateBlend <= 0.f)
         {
             m_State = lfsShow;
             m_Current = flare;
-            m_StateBlend = m_Current ? m_Current->m_StateBlendUpSpeed * Device.fTimeDelta * time_factor : 0;
+            m_StateBlend =
+                m_Current ? m_Current->m_StateBlendUpSpeed * xray::engine::GetDevice().fTimeDelta * time_factor : 0;
         }
         break;
     }
@@ -461,10 +466,10 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
     matEffCamPos.identity();
     // Calculate our position and direction
 
-    matEffCamPos.i.set(Device.vCameraRight);
-    matEffCamPos.j.set(Device.vCameraTop);
-    matEffCamPos.k.set(Device.vCameraDirection);
-    vecPos.set(Device.vCameraPosition);
+    matEffCamPos.i.set(xray::engine::GetDevice().vCameraRight);
+    matEffCamPos.j.set(xray::engine::GetDevice().vCameraTop);
+    matEffCamPos.k.set(xray::engine::GetDevice().vCameraDirection);
+    vecPos.set(xray::engine::GetDevice().vCameraPosition);
 
     vecDir.set(0.0f, 0.0f, 1.0f);
     matEffCamPos.transform_dir(vecDir);
@@ -506,10 +511,10 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
 
 #ifdef _EDITOR
     float dist = UI->ZFar();
-    if (Tools->RayPick(Device.m_Camera.GetPosition(), vSunDir, dist))
-        fBlend = fBlend - BLEND_DEC_SPEED * Device.fTimeDelta;
+    if (Tools->RayPick(xray::engine::GetDevice().m_Camera.GetPosition(), vSunDir, dist))
+        fBlend = fBlend - BLEND_DEC_SPEED * xray::engine::GetDevice().fTimeDelta;
     else
-        fBlend = fBlend + BLEND_INC_SPEED * Device.fTimeDelta;
+        fBlend = fBlend + BLEND_INC_SPEED * xray::engine::GetDevice().fTimeDelta;
 #else
 
     // Side vectors to bend normal.
@@ -524,9 +529,9 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
     vecSx.mul(vecX, fScale);
     vecSy.mul(vecY, fScale);
 
-    IGameObject* o_main = g_pGameLevel->CurrentViewEntity();
+    IGameObject* o_main = xray::engine::GetGameLevel()->CurrentViewEntity();
     R_ASSERT(_valid(vSunDir));
-    STranspParam TP(&m_ray_cache[0], Device.vCameraPosition, vSunDir, 1000.f, EPS_L);
+    STranspParam TP(&m_ray_cache[0], xray::engine::GetDevice().vCameraPosition, vSunDir, 1000.f, EPS_L);
 
     R_ASSERT(_valid(TP.P));
     R_ASSERT(_valid(TP.D));
@@ -560,7 +565,8 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
             {
                 // cache outdated. real query.
                 r_dest.r_clear();
-                if (g_pGameLevel->ObjectSpace.RayQuery(r_dest, RD, material_callback, &TP, NULL, o_main))
+                if (xray::engine::GetGameLevel()->ObjectSpace.RayQuery(r_dest, RD, material_callback, &TP, NULL,
+                                                                       o_main))
                     m_ray_cache[i].result = false;
             }
         }
@@ -571,7 +577,7 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
     fVisResult *= 1.0f / float(MAX_RAYS);
 
     // blend_lerp(fBlend,TP.vis,BLEND_DEC_SPEED,Device.fTimeDelta);
-    blend_lerp(fBlend, fVisResult, BLEND_DEC_SPEED, Device.fTimeDelta);
+    blend_lerp(fBlend, fVisResult, BLEND_DEC_SPEED, xray::engine::GetDevice().fTimeDelta);
 
 /*
 IGameObject* o_main = g_pGameLevel->CurrentViewEntity();
@@ -621,7 +627,7 @@ blend_lerp(fBlend,TP.vis,BLEND_DEC_SPEED,Device.fTimeDelta);
     if (m_Current->m_Flags.is(CLensFlareDescriptor::flGradient))
     {
         Fvector scr_pos;
-        Device.mFullTransform.transform(scr_pos, vecLight);
+        xray::engine::GetDevice().mFullTransform.transform(scr_pos, vecLight);
         float kx = 1, ky = 1;
         float sun_blend = 0.5f;
         float sun_max = 2.5f;

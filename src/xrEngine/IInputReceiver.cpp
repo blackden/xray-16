@@ -7,14 +7,14 @@
 
 void IInputReceiver::IR_Capture()
 {
-    VERIFY(pInput);
-    pInput->iCapture(this);
+    VERIFY(xray::engine::GetInput());
+    xray::engine::GetInput()->iCapture(this);
 }
 
 void IInputReceiver::IR_Release()
 {
-    VERIFY(pInput);
-    pInput->iRelease(this);
+    VERIFY(xray::engine::GetInput());
+    xray::engine::GetInput()->iRelease(this);
 }
 
 void IInputReceiver::IR_OnActivate() {}
@@ -43,6 +43,6 @@ void IInputReceiver::IR_OnDeactivate()
 
 bool IInputReceiver::IR_GetKeyState(int dik) const
 {
-    VERIFY(pInput);
-    return pInput->iGetAsyncKeyState(dik);
+    VERIFY(xray::engine::GetInput());
+    return xray::engine::GetInput()->iGetAsyncKeyState(dik);
 }
