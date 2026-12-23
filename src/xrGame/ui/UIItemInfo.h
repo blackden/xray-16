@@ -22,7 +22,7 @@ private:
     typedef CUIWindow inherited;
     struct _desc_info
     {
-        CGameFont* pDescFont;
+        IUIFont* pDescFont;
         u32 uDescClr;
         bool bShowDescrText;
     };
@@ -38,8 +38,8 @@ public:
     CInventoryItem* CurrentItem() const { return m_pInvItem; }
     void InitItemInfo(Fvector2 pos, Fvector2 size, LPCSTR xml_name);
     bool InitItemInfo(cpcstr xml_name);
-    void InitItem(CUICellItem* pCellItem, CInventoryItem* pCompareItem = nullptr,
-        u32 item_price = u32(-1), pcstr trade_tip = nullptr);
+    void InitItem(CUICellItem* pCellItem, CInventoryItem* pCompareItem = nullptr, u32 item_price = u32(-1),
+                  pcstr trade_tip = nullptr);
 
     void TryAddConditionInfo(CInventoryItem& pInvItem, CInventoryItem* pCompareItem);
     void TryAddWpnInfo(CInventoryItem& pInvItem, CInventoryItem* pCompareItem);

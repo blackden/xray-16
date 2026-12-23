@@ -6,8 +6,7 @@
 #include "xrEngine/XR_IOConsole.h"
 #include "xrUICore/XML/UITextureMaster.h"
 
-CUIEditKeyBind::CUIEditKeyBind(bool primary, bool isGamepadBinds /*= false*/)
-    : CUIStatic("CUIEditKeyBind")
+CUIEditKeyBind::CUIEditKeyBind(bool primary, bool isGamepadBinds /*= false*/) : CUIStatic("CUIEditKeyBind")
 {
     m_primary = primary;
     m_isGamepadBinds = isGamepadBinds;
@@ -24,7 +23,7 @@ CUIEditKeyBind::~CUIEditKeyBind()
     UI().Focus().UnregisterFocusable(this);
 }
 
-u32 CutStringByLength(CGameFont* font, LPCSTR src, pstr dst, u32 dst_size, float length)
+u32 CutStringByLength(IUIFont* font, LPCSTR src, pstr dst, u32 dst_size, float length)
 {
     if (font->IsMultibyte())
     {
@@ -287,8 +286,8 @@ void CUIEditKeyBind::OnMessage(LPCSTR message)
 
     game_action* other_action = ActionNameToPtr(command);
 
-    bool no_conflict  = IsGroupNotConflicted(m_action->key_group, other_action->key_group);
-         no_conflict &= IsContextNotConflicted(m_action->key_context, other_action->key_context);
+    bool no_conflict = IsGroupNotConflicted(m_action->key_group, other_action->key_group);
+    no_conflict &= IsContextNotConflicted(m_action->key_context, other_action->key_context);
     if (no_conflict)
         return;
 

@@ -50,22 +50,24 @@ void CMainMenu::script_register(lua_State* luaState)
 {
     using namespace luabind;
 
-    module(luaState)[class_<CGameFont>("CGameFont")
-                         .enum_("EAligment")[value("alLeft", int(CGameFont::alLeft)),
-                                             value("alRight", int(CGameFont::alRight)),
-                                             value("alCenter", int(CGameFont::alCenter))],
+    // Lua name stays "CGameFont": scripts use CGameFont.alLeft/alCenter/alRight.
+    module(
+        luaState)[class_<IUIFont>("CGameFont")
+                      .enum_(
+                          "EAligment")[value("alLeft", int(IUIFont::alLeft)), value("alRight", int(IUIFont::alRight)),
+                                       value("alCenter", int(IUIFont::alCenter))],
 
-                     class_<CMainMenu, CDialogHolder>("CMainMenu")
-                         .def("GetGSVer", &CMainMenu::GetGSVer)
-                         .def("GetDemoInfo", &CMainMenu::GetDemoInfo),
+                  class_<CMainMenu, CDialogHolder>("CMainMenu")
+                      .def("GetGSVer", &CMainMenu::GetGSVer)
+                      .def("GetDemoInfo", &CMainMenu::GetDemoInfo),
 
-                     class_<CUIMMShniaga, CUIWindow>("CUIMMShniaga")
-                         .enum_("enum_page_id")[value("epi_main", CUIMMShniaga::epi_main),
-                                                value("epi_new_game", CUIMMShniaga::epi_new_game),
-                                                value("epi_new_network_game", CUIMMShniaga::epi_new_network_game)]
-                         .def("SetVisibleMagnifier", &CUIMMShniaga::SetVisibleMagnifier)
-                         .def("SetPage", &CUIMMShniaga::SetPage)
-                         .def("ShowPage", &CUIMMShniaga::ShowPage)];
+                  class_<CUIMMShniaga, CUIWindow>("CUIMMShniaga")
+                      .enum_("enum_page_id")[value("epi_main", CUIMMShniaga::epi_main),
+                                             value("epi_new_game", CUIMMShniaga::epi_new_game),
+                                             value("epi_new_network_game", CUIMMShniaga::epi_new_network_game)]
+                      .def("SetVisibleMagnifier", &CUIMMShniaga::SetVisibleMagnifier)
+                      .def("SetPage", &CUIMMShniaga::SetPage)
+                      .def("ShowPage", &CUIMMShniaga::ShowPage)];
 
     module(luaState, "main_menu")[def("get_main_menu", &MainMenu)];
 }

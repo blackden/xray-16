@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "IGame_Level.h"
+#include "UIHost.h"
 
 #include "XR_IOConsole.h"
 #include "xr_ioc_cmd.h"
@@ -735,6 +736,9 @@ void CCC_Register()
     CMD1(CCC_Disconnect, "disconnect");
     CMD1(CCC_SaveCFG, "cfg_save");
     CMD1(CCC_LoadCFG, "cfg_load");
+
+    // HiDPI UI scale (#101, xrEngine/UIHost.cpp)
+    xray::engine::RegisterUIConsoleCommands();
 
 #ifdef DEBUG
     CMD3(CCC_Mask, "mt_particles", &psDeviceFlags, mtParticles);

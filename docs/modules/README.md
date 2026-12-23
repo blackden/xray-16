@@ -19,9 +19,9 @@ See [`_template.md`](./_template.md) for the required structure and [`WORKFLOW.m
 ### Layer 2 — Independent Services (L0 only; zero peer includes)
 - [`audio`](./audio.md) (`src/audio/`) — `IAudio`, OpenAL Soft (`EFX + HRTF`), `Null` backend *(isolated M3.2)*
 - [`render`](./render.md) (`src/render/`) — `RenderFrontend` + `IRenderBackend` (`opengl`, `null`, future `sdl_gpu`), `xrParticles` *(split M3.3; `sdl_gpu` planned M3.4)*
-- `physics` (`src/physics/`) — `IPhysics` over `Externals/ode` *(planned M3.5)*
-- `scripting` (`src/scripting/`) — `IScriptEngine` over `LuaJIT`/`luabind` *(planned M3.5)*
-- `ui_core` (`src/ui_core/`) — interface-injected UI widgets & HiDPI scaling *(planned M3.5)*
+- [`physics`](./physics.md) (`src/physics/`) — `IPhysics` over `Externals/ode`, host contracts implemented by L3 *(isolated M3.5)*
+- [`scripting`](./scripting.md) (`src/scripting/`) — `IScriptEngine` over `LuaJIT`/`luabind` *(isolated M3.5)*
+- [`ui_core`](./ui_core.md) (`src/ui_core/`) — `IUICore` + injected `UIContext` services, UI widgets & HiDPI `ui_scale` *(isolated M3.5)*
 - `devtools` (`src/devtools/`) — `DBG_TRACE`, ImGui panels, `Tracy`, `xrUnpack`/`xrCompress` *(planned M3.6)*
 
 ### Layer 3 — Engine Orchestration

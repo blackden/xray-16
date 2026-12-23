@@ -185,7 +185,8 @@ void dxFontRender::OnRender(CGameFont& owner)
 inline void dxFontRender::ImprintChar(Fvector l, const CGameFont& owner, FVF::TL*& v, float& X, float Y2, u32 clr2,
                                       float Y, u32 clr, xr_wide_char* wsStr, int j)
 {
-    float scw = l.z * g_current_font_scale.x;
+    // IUIFont::SetScale (HiDPI #101): quads and advances follow the font scale, like SizeOf_().
+    float scw = l.z * g_current_font_scale.x * owner.fScale;
 
     float fTCWidth = l.z / owner.vTS.x;
 
@@ -208,9 +209,9 @@ inline void dxFontRender::ImprintChar(Fvector l, const CGameFont& owner, FVF::TL
     X += scw * owner.vInterval.x;
     if (owner.IsMultibyte())
     {
-        X -= 2;
+        X -= 2 * owner.fScale;
         if (IsNeedSpaceCharacter(wsStr[1 + j]))
-            X += owner.fXStep;
+            X += owner.fXStep * owner.fScale;
     }
 }
 } // namespace xray::render::RENDER_NAMESPACE

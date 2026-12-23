@@ -10,7 +10,10 @@
 
 constexpr cpcstr AF_SIGN = "af_sign";
 
-CEliteDetector::CEliteDetector() { m_artefacts.m_af_rank = 3; }
+CEliteDetector::CEliteDetector()
+{
+    m_artefacts.m_af_rank = 3;
+}
 
 void CEliteDetector::CreateUI()
 {
@@ -62,7 +65,7 @@ void CEliteDetector::render_item_3d_ui()
     inherited::render_item_3d_ui();
     ui().Draw();
     //	Restore cull mode
-    GEnv.UIRender->CacheSetCullMode(IUIRender::cmCCW);
+    UIRender().CacheSetCullMode(IUIRenderBackend::cmCCW);
 }
 
 void fix_ws_wnd_size(CUIWindow* w, const float kx)
@@ -122,7 +125,8 @@ CUIArtefactDetectorElite::CUIArtefactDetectorElite(CEliteDetector* p)
         if (name.empty())
         {
 #ifndef MASTER_GOLD
-            Msg("! CUIArtefactDetectorElite::construct(): palette with index[%zu] in section[%s] has empty id", idx, p->ui_xml_tag());
+            Msg("! CUIArtefactDetectorElite::construct(): palette with index[%zu] in section[%s] has empty id", idx,
+                p->ui_xml_tag());
 #endif
             continue;
         }
@@ -161,12 +165,12 @@ void CUIArtefactDetectorElite::Draw()
     Fmatrix LM;
     GetUILocatorMatrix(LM);
 
-    IUIRender::ePointType bk = UI().m_currentPointType;
+    IUIRenderBackend::ePointType bk = UI().m_currentPointType;
 
-    UI().m_currentPointType = IUIRender::pttLIT;
+    UI().m_currentPointType = IUIRenderBackend::pttLIT;
 
-    GEnv.UIRender->CacheSetXformWorld(LM);
-    GEnv.UIRender->CacheSetCullMode(IUIRender::cmNONE);
+    UIRender().CacheSetXformWorld(LM);
+    UIRender().CacheSetCullMode(IUIRenderBackend::cmNONE);
 
     CUIWindow::Draw();
 
@@ -196,7 +200,7 @@ void CUIArtefactDetectorElite::Draw()
         pt3d.x += wrk_sz.x / 2.0f;
         pt3d.z -= wrk_sz.y;
 
-        Fvector2 pos{ pt3d.x, -pt3d.z };
+        Fvector2 pos{pt3d.x, -pt3d.z};
         pos.sub(rp);
         if (1 /* r.in(pos)*/)
         {

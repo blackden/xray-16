@@ -17,6 +17,7 @@
 
 #include "IGame_Persistent.h"
 #include "LightAnimLibrary.h"
+#include "UIHost.h"
 #include "XR_IOConsole.h"
 
 // global variables
@@ -222,6 +223,10 @@ CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, G
     const auto& createLightAnim = TaskScheduler->AddTask([] { LALib.OnCreate(); });
 
     device.Create();
+    // HiDPI (#101): the UI host was installed by engine.Initialize() without a window (1x);
+    // resolve `ui_scale` against the real drawable now, before UICore / CFontManager are built
+    // (create_persistent / OnAppStart), so Retina text is scaled from the first frame.
+    xray::engine::RefreshUIDisplayScale();
     TaskScheduler->Wait(createLightAnim);
 
     if (game)

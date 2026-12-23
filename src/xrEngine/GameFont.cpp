@@ -7,6 +7,8 @@
 #include "Render.h"
 #include "StringTable/StringTable.h"
 
+#include <cmath>
+
 extern bool g_bRendering;
 Fvector2 g_current_font_scale = {1.0f, 1.0f};
 
@@ -26,8 +28,8 @@ CGameFont::CGameFont(pcstr section, u8 flags)
         float sz = pSettings->r_float(section, "size");
         if (uFlags & fsDeviceIndependent)
             SetHeightI(sz);
-        else
-            SetHeight(sz);
+        else if (fCurrentHeight > 0.0f)
+            SetScale(sz / fCurrentHeight); // pixel font: `size` pixels instead of the texture height
     }
     if (pSettings->line_exist(section, "interval"))
         SetInterval(pSettings->r_fvector2(section, "interval"));
@@ -162,6 +164,7 @@ void CGameFont::Initialize(pcstr cShader, pcstr cTextureName)
     }
 
     fCurrentHeight = fHeight;
+    fScale = 1.0f;
 
     CInifile::Destroy(ini);
 
@@ -249,6 +252,7 @@ u16 CGameFont::GetCutLengthPos(float fTargetWidth, pcstr pszText)
 
         if (IsNeedSpaceCharacter(wsStr[i]))
             fDelta += fXStep;
+        fDelta *= fScale;
 
         if ((fCurWidth + fDelta) > fTargetWidth)
             break;
@@ -275,6 +279,7 @@ u16 CGameFont::SplitByWidth(u16* puBuffer, u16 uBufferSize, float fTargetWidth, 
 
         if (IsNeedSpaceCharacter(wsStr[i]))
             fDelta += fXStep;
+        fDelta *= fScale;
 
         if (((fCurWidth + fDelta) > fTargetWidth) &&        // overlength
             (!IsBadStartCharacter(wsStr[i])) &&             // can start with this character
@@ -307,7 +312,7 @@ void CGameFont::MasterOut(bool bCheckDevice, bool bUseCoords, bool bScaleCoords,
     rs.x = (bUseCoords ? (bScaleCoords ? (DI2PX(_x)) : _x) : fCurrentX);
     rs.y = (bUseCoords ? (bScaleCoords ? (DI2PY(_y)) : _y) : fCurrentY);
     rs.c = dwCurrentColor;
-    rs.height = fCurrentHeight;
+    rs.height = fCurrentHeight * fScale;
     rs.align = eCurrentAlignment;
     int vs_sz = vsnprintf(rs.string, sizeof(rs.string), fmt, p);
     // VERIFY( ( vs_sz != -1 ) && ( rs.string[ vs_sz ] == '\0' ) );
@@ -359,7 +364,7 @@ void CGameFont::OutSkip(float val)
 }
 float CGameFont::SizeOf_(const char cChar)
 {
-    return (GetCharTC((u16)(u8)(((IsMultibyte() && cChar == ' ')) ? 0 : cChar)).z * vInterval.x);
+    return (GetCharTC((u16)(u8)(((IsMultibyte() && cChar == ' ')) ? 0 : cChar)).z * vInterval.x * fScale);
 }
 
 float CGameFont::SizeOf_(pcstr s)
@@ -401,7 +406,7 @@ float CGameFont::SizeOf_(pcstr s)
             }
         }
     }
-    return (X * vInterval.x);
+    return (X * vInterval.x * fScale);
 }
 
 float CGameFont::SizeOf_(const xr_wide_char* wsStr)
@@ -444,12 +449,12 @@ float CGameFont::SizeOf_(const xr_wide_char* wsStr)
             }
         }
     }
-    return (X * vInterval.x);
+    return (X * vInterval.x * fScale);
 }
 
 float CGameFont::CurrentHeight_()
 {
-    return fCurrentHeight * vInterval.y;
+    return fCurrentHeight * fScale * vInterval.y;
 }
 void CGameFont::SetHeightI(float S)
 {
@@ -462,3 +467,8 @@ void CGameFont::SetHeight(float S)
     VERIFY(uFlags & fsDeviceIndependent);
     fCurrentHeight = S;
 };
+
+void CGameFont::SetScale(float scale)
+{
+    fScale = (std::isfinite(scale) && scale > 0.0f) ? scale : 1.0f;
+}

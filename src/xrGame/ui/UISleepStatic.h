@@ -1,4 +1,6 @@
 #pragma once
+
+#include "xrGame/ui_core_script_export.h"
 #include "xrUICore/Static/UIStatic.h"
 
 class CUISleepStatic final : public CUIStatic
@@ -17,5 +19,5 @@ public:
     pcstr GetDebugType() override { return "CUISleepStatic"; }
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CUIStatic);
+    DECLARE_SCRIPT_REGISTER_FUNCTION(xray::ui_script::CUIStaticScriptExport);
 };

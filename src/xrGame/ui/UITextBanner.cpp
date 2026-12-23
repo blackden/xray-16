@@ -6,7 +6,7 @@
 #include "UITextBanner.h"
 
 CUITextBanner::CUITextBanner()
-    : m_bAnimate(true), m_Cl(0xffffffff), m_pFont(NULL), fontSize(-1.0f), aligment(CGameFont::alLeft)
+    : m_bAnimate(true), m_Cl(0xffffffff), m_pFont(NULL), fontSize(-1.0f), aligment(IUIFont::alLeft)
 {
 }
 
@@ -161,7 +161,10 @@ void CUITextBanner::EffectFlicker()
 
 //////////////////////////////////////////////////////////////////////////
 
-void CUITextBanner::SetTextColor(u32 cl) { m_Cl = cl; }
+void CUITextBanner::SetTextColor(u32 cl)
+{
+    m_Cl = cl;
+}
 //////////////////////////////////////////////////////////////////////////
 
 u32 CUITextBanner::GetTextColor()
@@ -174,4 +177,7 @@ u32 CUITextBanner::GetTextColor()
 
 //////////////////////////////////////////////////////////////////////////
 
-void CUITextBanner::ResetAnimation(const TextBannerStyles styleName) { m_StyleParams[styleName].fTimePassed = 0; }
+void CUITextBanner::ResetAnimation(const TextBannerStyles styleName)
+{
+    m_StyleParams[styleName].fTimePassed = 0;
+}

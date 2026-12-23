@@ -320,7 +320,7 @@ void CActor::PickupInfoDraw(IGameObject* object)
     float x = (1.f + v_res.x) / 2.f * (Device.dwWidth);
     float y = (1.f - v_res.y) / 2.f * (Device.dwHeight);
 
-    UI().Font().pFontLetterica16Russian->SetAligment(CGameFont::alCenter);
+    UI().Font().pFontLetterica16Russian->SetAligment(IUIFont::alCenter);
     UI().Font().pFontLetterica16Russian->SetColor(PICKUP_INFO_COLOR);
     UI().Font().pFontLetterica16Russian->Out(x, y, draw_str);
 }

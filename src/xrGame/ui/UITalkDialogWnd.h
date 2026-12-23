@@ -30,7 +30,7 @@ public:
     virtual void Hide();
     CUITalkWnd* m_pParent;
     u32 GetHeaderColor() { return m_iNameTextColor; }
-    CGameFont* GetHeaderFont() { return m_pNameTextFont; }
+    IUIFont* GetHeaderFont() { return m_pNameTextFont; }
     u32 GetOurReplicsColor() { return m_uOurReplicsColor; }
     bool mechanic_mode; // for inventory upgrades
 
@@ -76,7 +76,7 @@ private:
     CUIScrollView* UIAnswersList;
 
     // Font and colour of text with character name
-    CGameFont* m_pNameTextFont;
+    IUIFont* m_pNameTextFont;
     u32 m_iNameTextColor;
 
     // Text colour of our replics
@@ -106,7 +106,7 @@ public:
     pcstr GetDebugType() override { return "CUIQuestionItem"; }
 };
 
-class CUIAnswerItem: public CUIWindow
+class CUIAnswerItem : public CUIWindow
 {
     typedef CUIWindow inherited;
 

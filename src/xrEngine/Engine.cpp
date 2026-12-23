@@ -9,6 +9,8 @@
 #include "xr_ioc_cmd.h"
 
 #include "render/IRenderFrontend.hpp"
+#include "PhysicsHost.h"
+#include "UIHost.h"
 
 struct SoundProcessor final : public pureFrame
 {
@@ -177,6 +179,11 @@ void CEngine::Initialize(GameModule* game, const std::array<RendererModule*, 1>&
     External.CreateRendererList(modules);
     CheckAndSetupRenderer();
 
+    // L2 physics host (M3.5 #37): before the game module can create a physics world.
+    xray::engine::InstallPhysicsHost(m_context);
+    // L2 ui_core host (M3.5 #37): before the game module creates UICore.
+    xray::engine::InstallUIHost(m_context);
+
     External.BindContext(&m_context);
     External.Initialize(game); // renderer SetupEnv syncs the render services into m_context
     Sheduler.Initialize();
@@ -195,6 +202,9 @@ void CEngine::Destroy()
     Device.seqFrameMT.Remove(&g_sound_processor);
     Device.seqFrame.Remove(&g_sound_processor);
     Device.seqFrame.Remove(this);
+
+    xray::engine::RemoveUIHost(m_context);
+    xray::engine::RemovePhysicsHost(m_context);
 
     // L2/L3 pointers go last; CApplication drops the L1 ones after this. No re-sync from the
     // legacy table here: renderer ClearEnv() is not called, so it still holds render pointers.

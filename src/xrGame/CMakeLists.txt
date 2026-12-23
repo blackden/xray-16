@@ -815,6 +815,8 @@ target_sources(xrGame PRIVATE
     PHMovementControl.cpp
     PHMovementControl.h
     PHMovementDynamicActivate.cpp
+    PHScriptCall.cpp # M3.5 #37: moved from src/physics (luabind)
+    PHScriptCall.h
     Phrase.cpp
     PhraseDialog.cpp
     PhraseDialogDefs.h
@@ -844,6 +846,7 @@ target_sources(xrGame PRIVATE
     PhysicsGamePars.h
     physics_shell_animated.cpp
     physics_shell_animated.h
+    PhysicsScriptExport.cpp # M3.5 #37: Lua bindings of L2 physics
     PhysicsShellHolder.cpp
     PhysicsShellHolder.h
     PhysicsSkeletonObject.cpp
@@ -1335,6 +1338,8 @@ target_sources(xrGame PRIVATE
     trajectories.h
     UIDialogHolder.cpp
     UIDialogHolder.h
+    ui_core_script_export.cpp # M3.5 #37: Lua bindings of L2 ui_core widgets
+    ui_core_script_export.h
     ui_export_script.cpp
     #UIFrameRect.cpp
     #UIFrameRect.h

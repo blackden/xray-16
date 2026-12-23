@@ -10,12 +10,10 @@
 
 #include "UIDebugFonts.h"
 
-CUIDebugFonts::CUIDebugFonts()
-    : CUIDialogWnd(CUIDebugFonts::GetDebugType()),
-      m_background("Background")
+CUIDebugFonts::CUIDebugFonts() : CUIDialogWnd(CUIDebugFonts::GetDebugType()), m_background("Background")
 {
     AttachChild(&m_background);
-    InitDebugFonts({ 0, 0, UI_BASE_WIDTH, UI_BASE_HEIGHT });
+    InitDebugFonts({0, 0, UI_BASE_WIDTH, UI_BASE_HEIGHT});
 }
 
 void CUIDebugFonts::InitDebugFonts(Frect&& r)
@@ -54,7 +52,7 @@ void CUIDebugFonts::FillUpList()
     string256 str;
     for (; it != it_e; ++it)
     {
-        CGameFont* F = *(*it);
+        IUIFont* F = *(*it);
         auto* pItem = xr_new<CUIStatic>("Item");
         pItem->SetWndPos(pos);
         pItem->SetWndSize(sz);
@@ -65,7 +63,7 @@ void CUIDebugFonts::FillUpList()
         pItem->SetText(str);
         pItem->SetTextComplexMode(false);
         pItem->SetVTextAlignment(valCenter);
-        pItem->SetTextAlignment(CGameFont::alCenter);
+        pItem->SetTextAlignment(IUIFont::alCenter);
         pItem->AdjustHeightToText();
         pos.y += pItem->GetHeight() + 20.0f;
         pItem->SetAutoDelete(true);

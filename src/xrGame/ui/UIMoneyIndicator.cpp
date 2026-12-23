@@ -4,8 +4,7 @@
 #include "UIXmlInit.h"
 #include "UIGameLog.h"
 
-CUIMoneyIndicator::CUIMoneyIndicator()
-    : CUIWindow("CUIMoneyIndicator"), m_pBonusMoney(xr_new<CUIGameLog>())
+CUIMoneyIndicator::CUIMoneyIndicator() : CUIWindow("CUIMoneyIndicator"), m_pBonusMoney(xr_new<CUIGameLog>())
 {
     AttachChild(&m_back);
     AttachChild(&m_money_amount);
@@ -22,8 +21,8 @@ bool CUIMoneyIndicator::InitFromXML(CUIXml& xml_doc)
     CUIXmlInit::InitStatic(xml_doc, "money_wnd:money_indicator:total_money", 0, &m_money_amount);
     CUIXmlInit::InitStatic(xml_doc, "money_wnd:money_change", 0, &m_money_change);
     CUIXmlInit::InitScrollView(xml_doc, "money_wnd:money_bonus_list", 0, m_pBonusMoney);
-    CGameFont* pF{};
-    u32 color{ u32(-1) };
+    IUIFont* pF{};
+    u32 color{u32(-1)};
     CUIXmlInit::InitFont(xml_doc, "money_wnd:money_bonus_list:font", 0, color, pF);
     m_pBonusMoney->SetTextAtrib(pF, color);
     m_money_change.SetVisible(false);
@@ -32,11 +31,17 @@ bool CUIMoneyIndicator::InitFromXML(CUIXml& xml_doc)
     return true;
 }
 
-void CUIMoneyIndicator::SetMoneyAmount(pcstr money) { m_money_amount.SetText(money); }
+void CUIMoneyIndicator::SetMoneyAmount(pcstr money)
+{
+    m_money_amount.SetText(money);
+}
 void CUIMoneyIndicator::SetMoneyChange(pcstr money)
 {
     m_money_change.SetText(money);
     m_money_change.ResetColorAnimation();
 }
 
-void CUIMoneyIndicator::AddBonusMoney(KillMessageStruct& msg) { m_pBonusMoney->AddLogMessage(msg); }
+void CUIMoneyIndicator::AddBonusMoney(KillMessageStruct& msg)
+{
+    m_pBonusMoney->AddLogMessage(msg);
+}

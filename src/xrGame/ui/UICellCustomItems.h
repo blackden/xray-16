@@ -7,7 +7,7 @@ struct SIconLayer
     pcstr m_name;
     CUIStatic* m_icon;
     Fvector2 offset;
-    //u32 m_color;
+    // u32 m_color;
     float m_scale;
 };
 
@@ -29,7 +29,7 @@ public:
     void Update();
     CInventoryItem* object() { return (CInventoryItem*)m_pData; }
 
-    //Alundaio
+    // Alundaio
     void OnAfterChild(CUIDragDropListEx* parent_list) override;
     void SetTextureColor(u32 color) override;
 
@@ -102,10 +102,10 @@ public:
 
 class CBuyItemCustomDrawCell final : public ICustomDrawCellItem
 {
-    CGameFont* m_pFont;
+    IUIFont* m_pFont;
     string16 m_string;
 
 public:
-    CBuyItemCustomDrawCell(LPCSTR str, CGameFont* pFont);
+    CBuyItemCustomDrawCell(LPCSTR str, IUIFont* pFont);
     virtual void OnDraw(CUICellItem* cell);
 };

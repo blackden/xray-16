@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ui_core_script_export.h"
+
 class CUIWindow;
 class CUIDialogWnd;
 class CUICursor;
@@ -141,7 +143,7 @@ public:
     CEventNotifierCallback::CID m_script_reset_event_cid;
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CDialogHolder, CUIDialogWnd, CUIWindow);
+    DECLARE_SCRIPT_REGISTER_FUNCTION(CDialogHolder, CUIDialogWnd, xray::ui_script::CUIWindowScriptExport);
 };
 
 extern CMainMenu* MainMenu();

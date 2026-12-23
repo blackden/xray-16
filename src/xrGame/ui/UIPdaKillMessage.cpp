@@ -13,8 +13,7 @@
 
 const int INDENT = 3;
 
-CUIPdaKillMessage::CUIPdaKillMessage()
-    : CUIColorAnimConrollerContainer("CUIPdaKillMessage")
+CUIPdaKillMessage::CUIPdaKillMessage() : CUIColorAnimConrollerContainer("CUIPdaKillMessage")
 {
     AttachChild(&m_victim_name);
     m_victim_name.SetTextComplexMode(false);
@@ -24,7 +23,7 @@ CUIPdaKillMessage::CUIPdaKillMessage()
     AttachChild(&m_ext_info);
 }
 
-void CUIPdaKillMessage::Init(KillMessageStruct& msg, CGameFont* F)
+void CUIPdaKillMessage::Init(KillMessageStruct& msg, IUIFont* F)
 {
     float x = 0;
     float width = 0;
@@ -50,7 +49,7 @@ float CUIPdaKillMessage::InitText(CUIStatic& refStatic, float x, ColoredName& in
     if (0 == xr_strlen(info.m_name))
         return 0.0f;
 
-    CGameFont* pFont = refStatic.GetFont();
+    IUIFont* pFont = refStatic.GetFont();
     float _eps = pFont->SizeOf_(' ');
     UI().ClientToScreenScaledWidth(_eps); // add one letter
 

@@ -3,7 +3,9 @@
 #
 #   xr-dev build linux-headless-debug --target l0_tests --jobs 2
 #   xr-dev build linux-headless-debug --target l1_tests --jobs 2   # tests/platform (xrPlatform)
-#   xr-dev build linux-headless-debug --target l2_tests --jobs 2   # tests/audio (xrSound), tests/render (xrRenderNull, xrParticles)
+#   xr-dev build linux-headless-debug --target l2_tests --jobs 2   # tests/audio (xrSound), tests/render (xrRenderNull, xrParticles),
+#                                                                   # tests/scripting (xrScriptEngine), tests/physics (xrPhysics),
+#                                                                   # tests/ui_core (xrUICore)
 #   xr-dev test                # or: xr-dev test --asan (linux-asan-ubsan preset)
 
 # Same warning baseline as src/ (its -Wno-* set covers legacy MSVC pragmas / unused parameters in
@@ -86,3 +88,6 @@ add_subdirectory(cdb)
 add_subdirectory(platform)
 add_subdirectory(audio)
 add_subdirectory(render)
+add_subdirectory(scripting)
+add_subdirectory(physics)
+add_subdirectory(ui_core)

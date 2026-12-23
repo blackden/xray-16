@@ -59,10 +59,10 @@ public:
     void ResetAnimation(const TextBannerStyles styleName);
 
     // Font
-    void SetFont(CGameFont* pFont) { m_pFont = pFont; }
-    CGameFont* GetFont() const { return m_pFont; }
+    void SetFont(IUIFont* pFont) { m_pFont = pFont; }
+    IUIFont* GetFont() const { return m_pFont; }
     void SetFontSize(float sz) { fontSize = sz; }
-    void SetFontAlignment(CGameFont::EAligment al) { aligment = al; }
+    void SetFontAlignment(IUIFont::EAligment al) { aligment = al; }
     // Color
     void SetTextColor(u32 cl);
     u32 GetTextColor();
@@ -70,6 +70,7 @@ public:
     // Вкл/выкл анимации
     void PlayAnimation() { m_bAnimate = true; }
     void StopAnimation() { m_bAnimate = false; }
+
 protected:
     // Переменные времени для каждого из стилей.
     // В паре:	first	- контрольный период эффекта (задаваемый пользователем)
@@ -86,9 +87,9 @@ protected:
     bool m_bAnimate;
 
     // Font
-    CGameFont* m_pFont;
+    IUIFont* m_pFont;
     float fontSize;
-    CGameFont::EAligment aligment;
+    IUIFont::EAligment aligment;
 
     // Letters color
     u32 m_Cl;

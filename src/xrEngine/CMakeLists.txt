@@ -276,6 +276,10 @@ target_sources_grouped(
     IPhysicsGeometry.h
     IPhysicsShell.h
     phdebug.cpp
+    PhysicsHost.cpp
+    PhysicsHost.h
+    UIHost.cpp
+    UIHost.h
 )
 
 target_sources_grouped(
@@ -418,9 +422,13 @@ target_link_libraries(xrEngine
     # L2 audio: PUBLIC so targets that include xrEngine headers (Engine.h → audio/IAudio.hpp,
     # xrSound/Sound.h) get `src/audio/include` until they link the service themselves.
     xrSound
+    # L2 ui_core: PUBLIC so targets that include xrEngine headers (GameFont.h → IGameFont.hpp →
+    # ui_core/IUIFont.hpp) get `src/ui_core/include`; CEngine installs the host (M3.5 #37, UIHost.cpp).
+    xrUICore
 
     PRIVATE
     xrAPI
+    xrPhysics # L2 physics: CEngine installs the host services (M3.5 #37, PhysicsHost.cpp)
     xrRenderFrontend # CEngine owns the IRenderFrontend and ticks it per frame (M3.3 #35)
     xrMaterialSystem
     xrCore

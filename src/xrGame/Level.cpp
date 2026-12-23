@@ -531,7 +531,7 @@ void CLevel::OnFrame()
     // Draw client/server stats
     if (psDeviceFlags.test(rsStatistic))
     {
-        CGameFont* F = UI().Font().pFontDI;
+        IUIFont* F = UI().Font().pFontDI;
         if (!psNET_direct_connect)
         {
             if (IsServer())
@@ -551,7 +551,7 @@ void CLevel::OnFrame()
                 struct net_stats_functor
                 {
                     xrServer* m_server;
-                    CGameFont* F;
+                    IUIFont* F;
                     void operator()(IClient* C)
                     {
                         m_server->UpdateClientStatistic(C);

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "xrGame/ui_core_script_export.h"
+
 #include "xrUICore/Windows/UIWindow.h"
 
 class CUIScrollView;
@@ -19,5 +21,5 @@ protected:
     shared_str m_large_desc;
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CUIWindow);
+    DECLARE_SCRIPT_REGISTER_FUNCTION(xray::ui_script::CUIWindowScriptExport);
 };

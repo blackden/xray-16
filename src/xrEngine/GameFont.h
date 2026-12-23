@@ -44,6 +44,7 @@ protected:
     float fXStep;
     float fYStep;
     float fTCHeight;
+    float fScale{1.0f}; // IUIFont::SetScale: glyph quads, advances and measurements
     u32 nNumChars{256};
     xr_vector<String> strings;
     Fvector* TCMap{};
@@ -62,7 +63,9 @@ public:
     virtual u32 GetColor() const override { return dwCurrentColor; }
     virtual void SetHeightI(float S) override;
     virtual void SetHeight(float S) override;
-    virtual float GetHeight() const override { return fCurrentHeight; };
+    virtual float GetHeight() const override { return fCurrentHeight * fScale; };
+    virtual void SetScale(float scale) override;
+    virtual float GetScale() const override { return fScale; }
     virtual void SetInterval(float x, float y) override { vInterval.set(x, y); };
     virtual void SetInterval(const Fvector2& v) override { vInterval.set(v); };
     virtual void SetAligment(EAligment aligment) override { eCurrentAlignment = aligment; }
