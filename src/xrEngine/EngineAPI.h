@@ -12,6 +12,11 @@
 
 class IGame_Persistent;
 
+namespace xray::engine
+{
+struct EngineContext;
+} // namespace xray::engine
+
 class XR_NOVTABLE IFactoryObject
 {
 public:
@@ -70,6 +75,7 @@ class CEngineAPI
 
     GameModule* gameModule{};
     RendererModule* selectedRenderer{};
+    xray::engine::EngineContext* m_context{}; // owned by CEngine
 
     void SelectRenderer();
 
@@ -80,6 +86,9 @@ public:
 public:
     CEngineAPI();
     ~CEngineAPI();
+
+    // CEngine binds its context before Initialize(); Initialize/Destroy keep it in sync.
+    void BindContext(xray::engine::EngineContext* context) { m_context = context; }
 
     // Call it in the main thread
     void CreateRendererList(const std::array<RendererModule*, 1>& modules);

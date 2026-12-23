@@ -122,6 +122,13 @@ CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, G
     FrameMarkStart(FRAME_MARK_APPLICATION_STARTUP);
 
     xrDebug::Initialize(commandLine);
+
+    // One reference each to the engine/device globals for the whole startup.
+    CEngine& engine = Engine;
+    CRenderDevice& device = Device;
+    xray::engine::EngineContext& context = engine.GetContext();
+    context.sound_manager = &engine.Sound;
+    context.events = &engine.Event;
     {
         ZoneScopedN("Platform init");
         using namespace xray::platform;
@@ -134,7 +141,9 @@ CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, G
         desc.gamepad = desc.video && !strstr(commandLine, "-no_gamepad");
         R_ASSERT3(m_platform->Initialize(desc), "Unable to initialize platform", m_platform->GetLastError());
         m_platform->InstallCoreHooks();
-        Device.SetPlatform(m_platform.get());
+        device.SetPlatform(m_platform.get());
+        context.platform = m_platform.get();
+        context.input = &m_platform->GetInput();
     }
 
     if (!strstr(commandLine, "-nosplash") && m_platform->GetBackend() != xray::platform::Backend::Null)
@@ -172,20 +181,24 @@ CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, G
         xr_strcpy(Core.CompName, sizeof(Core.CompName), "Computer");
     }
 
-    Device.InitializeImGui();
-    Device.FillVideoModes();
+    device.InitializeImGui();
+    device.FillVideoModes();
     TaskScheduler->Wait(inputTask);
     InitConsole();
+    context.console = Console;
 
-    Engine.Initialize(game, modules);
-    Device.Initialize();
+    engine.Initialize(game, modules); // syncs render services only (sound list task may still run)
+    device.Initialize();
+    context.main_window = device.GetWindow();
 
     Console->OnDeviceInitialize();
 
     execUserScript();
 
     TaskScheduler->Wait(createSoundDevicesList);
-    Engine.Sound.Create();
+    // GEnv.Sound is written by CSoundManager::CreateDevicesList on a worker; read it only now.
+    context.SyncSoundFromLegacy();
+    engine.Sound.Create();
 
     // ...command line for auto start
     pcstr startArgs = strstr(Core.Params, "-start ");
@@ -198,7 +211,7 @@ CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, G
     // Initialize APP
     const auto& createLightAnim = TaskScheduler->AddTask([] { LALib.OnCreate(); });
 
-    Device.Create();
+    device.Create();
     TaskScheduler->Wait(createLightAnim);
 
     if (game)
@@ -211,6 +224,9 @@ CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, G
         g_pGamePersistent->OnAppStart();
     else
         Console->Show();
+    // UI core (CGamePersistent::OnAppStart); the script engine is created lazily by the
+    // game AI space, so `script_engine` may lag the legacy table until the Drain step.
+    context.SyncGameFromLegacy();
 
     FrameMarkEnd(FRAME_MARK_APPLICATION_STARTUP);
 }
@@ -219,32 +235,42 @@ CApplication::~CApplication()
 {
     FrameMarkStart(FRAME_MARK_APPLICATION_SHUTDOWN);
 
+    // Reverse of startup; context pointers are dropped before their owners die.
+    CEngine& engine = Engine;
+    CRenderDevice& device = Device;
+    xray::engine::EngineContext& context = engine.GetContext();
+
+    context.ClearGame(); // UI core and script engine die in OnAppEnd / destroy_persistent
     if (g_pGamePersistent)
         g_pGamePersistent->OnAppEnd();
 
     if (m_game_module)
         m_game_module->destroy_persistent(g_pGamePersistent);
 
-    Engine.Event.Dump();
+    engine.Event.Dump();
 
     xr_delete(pInput);
     destroySettings();
 
     LALib.OnDestroy();
 
+    context.console = nullptr;
     destroyConsole();
 
-    Device.CleanupVideoModes();
-    Device.DestroyImGui();
-    Engine.Sound.Destroy();
+    device.CleanupVideoModes();
+    device.DestroyImGui();
+    context.ClearSound(); // sound core dies in CSoundManager::Destroy; facade is torn down
+    engine.Sound.Destroy();
 
-    Device.Destroy();
-    Engine.Destroy();
+    context.main_window = nullptr;
+    device.Destroy();
+    engine.Destroy(); // drops render, L2 and L3 pointers
 
     Core._destroy();
     {
         ZoneScopedN("Platform shutdown");
-        Device.SetPlatform(nullptr);
+        context.Clear(); // L1: input, platform
+        device.SetPlatform(nullptr);
         m_platform->Shutdown(); // SDL_Quit for SDL backends
         m_platform.reset();
     }

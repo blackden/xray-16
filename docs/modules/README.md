@@ -25,7 +25,7 @@ See [`_template.md`](./_template.md) for the required structure and [`WORKFLOW.m
 - `devtools` (`src/devtools/`) — `DBG_TRACE`, ImGui panels, `Tracy`, `xrUnpack`/`xrCompress` *(planned M3.6)*
 
 ### Layer 3 — Engine Orchestration
-- `engine` (`src/engine/`) — main loop, event bus, `EngineContext`, 3-layer shutdown + watchdog *(planned M3.1, M3.7)*
+- [`engine`](./engine.md) (`src/xrEngine/` → `src/engine/`) — main loop, event bus, `EngineContext`, 3-layer shutdown + watchdog *(bridge M3.1; drain + shutdown planned M3.7)*
 
 ### Layer 4 — Game Logic
 - `game/cop` (`src/game/cop/`) — CoP gameplay, A-Life, quests, UI behind `EngineContext` *(planned M4.1)*
