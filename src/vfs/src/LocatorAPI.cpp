@@ -1052,6 +1052,11 @@ void CLocatorAPI::_destroy()
 {
     ZoneScoped;
 
+    // Close the log first: w_close(LogWriter) re-registers the log file (and its parent
+    // folders) into m_files, so it must run before m_files is freed, or those entries leak.
+    _dump_open_files(1);
+    CloseLog();
+
     for (auto& it : m_files)
     {
         auto str = pstr(it.name);
@@ -1073,9 +1078,6 @@ void CLocatorAPI::_destroy()
         it.close();
     }
     m_archives.clear();
-
-    _dump_open_files(1);
-    CloseLog();
 }
 
 const CLocatorAPI::file* CLocatorAPI::GetFileDesc(pcstr path)
