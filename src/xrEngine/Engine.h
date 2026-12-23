@@ -5,7 +5,8 @@
 #include "EngineAPI.h"
 #include "EventAPI.h"
 #include "xrSheduler.h"
-#include "audio/IAudio.hpp" // also brings the legacy `xrSound/Sound.h` (ref_sound) to L3/L4
+#include "audio/IAudio.hpp"      // also brings the legacy `xrSound/Sound.h` (ref_sound) to L3/L4
+#include "Include/xrAPI/xrAPI.h" // transitive GEnv for unmigrated Engine.h consumers (xrPhysics/L4) until M3.7
 
 #include <memory>
 
