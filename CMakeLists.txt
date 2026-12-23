@@ -23,6 +23,9 @@ option(XRAY_USE_LUAJIT   "Use LuaJIT"                 ON)
 option(XRAY_USE_ASAN     "Use AddressSanitizer"       OFF)
 option(XRAY_ENABLE_TRACY "Enable tracy profiler"      OFF)
 
+# Fork version shown by L2 `devtools` (main menu corner, logs; #183): "<XRAY_FORK_VERSION> (<sha7>, build <id>)".
+set(XRAY_FORK_VERSION "1.6.02.dev" CACHE STRING "OpenXRay fork version string (devtools BuildInfo)")
+
 include(XRay.Build)
 include(XRay.Packaging)
 

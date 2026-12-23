@@ -43,8 +43,22 @@ pcstr hook_last_error()
 
 NullWindow::NullWindow(const WindowDesc& desc)
     : m_title(desc.title), m_id(g_next_window_id.fetch_add(1)), m_width(desc.width), m_height(desc.height),
-      m_mode(desc.mode), m_visible(!desc.hidden)
+      m_mode(desc.mode), m_visible(!desc.hidden), m_skip_taskbar(desc.skip_taskbar)
 {
+}
+
+bool NullWindow::SetOpacity(float alpha)
+{
+    m_opacity = alpha < 0.0f ? 0.0f : (alpha > 1.0f ? 1.0f : alpha);
+    return true;
+}
+
+bool NullWindow::SetParent(IWindow* parent)
+{
+    if (parent == this)
+        return false;
+    m_parent = parent;
+    return true;
 }
 
 bool NullWindow::SetMode(WindowMode mode, const DisplayMode* /*fullscreen_mode*/)
@@ -59,6 +73,14 @@ const bool* NullInput::GetKeyboardState(int* numkeys) const
     if (numkeys)
         *numkeys = NULL_SCANCODE_COUNT;
     return keys;
+}
+
+bool NullInput::SetTextInputArea(IWindow&, int x, int y, int w, int h, int cursor)
+{
+    if (w < 0 || h < 0)
+        return false;
+    m_text_area = {x, y, w, h, cursor};
+    return true;
 }
 
 std::uint32_t NullInput::GetMouseState(float* x, float* y) const

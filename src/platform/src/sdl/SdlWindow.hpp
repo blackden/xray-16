@@ -51,6 +51,10 @@ public:
     void SetMouseGrab(bool grab) override;
     void SetKeyboardGrab(bool grab) override;
 
+    bool SetOpacity(float alpha) override;
+    float GetOpacity() const override;
+    bool SetParent(IWindow* parent) override;
+
     bool CreateGLContext(const GLContextDesc& desc) override;
     void DestroyGLContext() override;
     void* GetGLContext() const override { return m_gl_context; }

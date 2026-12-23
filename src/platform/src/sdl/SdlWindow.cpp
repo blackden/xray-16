@@ -51,6 +51,8 @@ SdlWindow::SdlWindow(const WindowDesc& desc) : m_owned(true)
         flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
     if (desc.always_on_top)
         flags |= SDL_WINDOW_ALWAYS_ON_TOP;
+    if (desc.skip_taskbar)
+        flags |= SDL_WINDOW_UTILITY; // SDL3 name of SDL2's SDL_WINDOW_SKIP_TASKBAR
 
     m_window = SDL_CreateWindow(desc.title.c_str(), desc.width, desc.height, flags);
     if (!m_window)
@@ -254,6 +256,27 @@ void SdlWindow::SetMouseGrab(bool grab)
 void SdlWindow::SetKeyboardGrab(bool grab)
 {
     SDL_SetWindowKeyboardGrab(m_window, grab);
+}
+
+bool SdlWindow::SetOpacity(float alpha)
+{
+    return SDL_SetWindowOpacity(m_window, alpha < 0.0f ? 0.0f : (alpha > 1.0f ? 1.0f : alpha));
+}
+
+float SdlWindow::GetOpacity() const
+{
+    const float alpha = SDL_GetWindowOpacity(m_window);
+    return alpha < 0.0f ? 1.0f : alpha; // -1 = error: report opaque
+}
+
+bool SdlWindow::SetParent(IWindow* parent)
+{
+    if (parent == this)
+        return SDL_SetError("a window cannot be its own parent");
+    SDL_Window* const parent_window = parent ? static_cast<SDL_Window*>(parent->GetNativeHandle()) : nullptr;
+    if (parent && !parent_window)
+        return SDL_SetError("parent window has no SDL handle");
+    return SDL_SetWindowParent(m_window, parent_window);
 }
 
 bool SdlWindow::CreateGLContext(const GLContextDesc& desc)

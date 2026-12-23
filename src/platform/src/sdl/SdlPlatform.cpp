@@ -226,6 +226,7 @@ void SdlPlatform::Shutdown()
     if (m_initialized)
     {
         SDL_SetAssertionHandler(nullptr, nullptr);
+        m_input.ReleaseCursors(); // SDL_Cursor objects die with the video subsystem
         SDL_Quit();
         m_initialized = false;
     }

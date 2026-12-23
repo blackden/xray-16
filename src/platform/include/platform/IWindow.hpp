@@ -31,6 +31,7 @@ struct WindowDesc
     bool high_dpi = true; // pixel size may differ from logical size
     bool always_on_top = false;
     bool centered = false;
+    bool skip_taskbar = false; // utility window: no taskbar / window-list entry (ImGui viewports)
 };
 
 struct DisplayMode
@@ -100,6 +101,13 @@ public:
     virtual bool IsMinimized() const = 0;
     virtual void SetMouseGrab(bool grab) = 0;
     virtual void SetKeyboardGrab(bool grab) = 0;
+
+    // Whole-window opacity, clamped to 0..1 (ImGui viewport alpha). false when unsupported.
+    virtual bool SetOpacity(float alpha) = 0;
+    virtual float GetOpacity() const = 0;
+    // Transient / child-of relation for secondary windows (ImGui child viewports); nullptr
+    // detaches. The parent must outlive the relation.
+    virtual bool SetParent(IWindow* parent) = 0;
 
     // OpenGL. CreateGLContext makes the context current on the calling thread.
     virtual bool CreateGLContext(const GLContextDesc& desc) = 0;

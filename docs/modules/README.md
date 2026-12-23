@@ -22,7 +22,7 @@ See [`_template.md`](./_template.md) for the required structure and [`WORKFLOW.m
 - [`physics`](./physics.md) (`src/physics/`) — `IPhysics` over `Externals/ode`, host contracts implemented by L3 *(isolated M3.5)*
 - [`scripting`](./scripting.md) (`src/scripting/`) — `IScriptEngine` over `LuaJIT`/`luabind` *(isolated M3.5)*
 - [`ui_core`](./ui_core.md) (`src/ui_core/`) — `IUICore` + injected `UIContext` services, UI widgets & HiDPI `ui_scale` *(isolated M3.5)*
-- `devtools` (`src/devtools/`) — `DBG_TRACE`, ImGui panels, `Tracy`, `xrUnpack`/`xrCompress` *(planned M3.6)*
+- [`devtools`](./devtools.md) (`src/devtools/`) — `IDevTools` ImGui service (`xrImGui` core, no GL), panels, `DBG_TRACE`/Tracy, `BuildInfo`, `xrCompress`/`xrUnpack` *(isolated M3.6)*
 
 ### Layer 3 — Engine Orchestration
 - [`engine`](./engine.md) (`src/xrEngine/` → `src/engine/`) — main loop, event bus, `EngineContext`, 3-layer shutdown + watchdog *(bridge M3.1; drain + shutdown planned M3.7)*

@@ -11,16 +11,12 @@
 
 #include <csignal>
 
-#if defined(XR_PLATFORM_LINUX) || defined(XR_PLATFORM_APPLE)
-#if __has_include(<sys/ptrace.h>)
-#include <sys/ptrace.h>
-#define PTRACE_AVAILABLE
-
-#if defined(XR_PLATFORM_APPLE)
-#define PTRACE_TRACEME PT_TRACE_ME
-#define PTRACE_DETACH PT_DETACH
-#endif
-#endif
+#if defined(XR_PLATFORM_LINUX)
+#include <fstream>
+#include <string>
+#elif defined(XR_PLATFORM_APPLE)
+#include <sys/sysctl.h>
+#include <unistd.h>
 #endif
 
 AssertionResult xrDebug::ShowMessage(pcstr title, pcstr message, bool simpleMode)
@@ -311,13 +307,27 @@ void xrDebug::OnFilesystemInitialized()
 #endif
 }
 
+// Read-only probe. The former `ptrace(PTRACE_TRACEME)` check made the parent process (shell,
+// ctest, `timeout`) the tracer for good (a tracee cannot PTRACE_DETACH itself): every later signal,
+// e.g. SIGCHLD from std::system, then stopped the process, and no real debugger could attach.
 bool xrDebug::DebuggerIsPresent()
 {
-#if defined(PTRACE_AVAILABLE)
-    if (ptrace(PTRACE_TRACEME, 0, 0, 0) == -1)
-        return true;
-    ptrace(PTRACE_DETACH, 0, 0, 0);
+#if defined(XR_PLATFORM_LINUX)
+    std::ifstream status("/proc/self/status");
+    std::string line;
+    while (std::getline(status, line))
+    {
+        if (line.rfind("TracerPid:", 0) == 0)
+            return std::strtol(line.c_str() + 10, nullptr, 10) != 0;
+    }
     return false;
+#elif defined(XR_PLATFORM_APPLE)
+    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()};
+    kinfo_proc info{};
+    size_t size = sizeof(info);
+    if (sysctl(mib, 4, &info, &size, nullptr, 0) != 0)
+        return false;
+    return (info.kp_proc.p_flag & P_TRACED) != 0;
 #else
     return false;
 #endif
