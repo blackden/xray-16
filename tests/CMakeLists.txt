@@ -86,6 +86,7 @@ endfunction()
 
 add_subdirectory(core)
 add_subdirectory(vfs)
+add_subdirectory(math)
 add_subdirectory(cdb)
 add_subdirectory(platform)
 add_subdirectory(audio)
