@@ -1,0 +1,182 @@
+-- Dynamic A-Life PDA radio intercepts & atmospheric night predator ambience
+
+local next_death_radio_tg = 0
+local next_night_howl_tg = 0
+local next_night_radio_tg = 0
+local pre_surge_warned = false
+
+local FACTION_KEY = {
+	stalker = "dc_fac_stalker",
+	bandit = "dc_fac_bandit",
+	dolg = "dc_fac_dolg",
+	freedom = "dc_fac_freedom",
+	killer = "dc_fac_killer",
+	army = "dc_fac_army",
+	ecolog = "dc_fac_ecolog",
+	zombied = "dc_fac_zombied",
+	monolith = "dc_fac_monolith",
+}
+
+local function send_radio(msg_text, icon)
+	if not db.actor or not db.actor:alive() then
+		return
+	end
+	if xr_sound and xr_sound.set_sound_play then
+		pcall(xr_sound.set_sound_play, db.actor:id(), "pda_news")
+	end
+	db.actor:give_game_news(
+		game.translate_string("dc_radio_cap"),
+		msg_text,
+		icon or "ui_iconsTotal_grouping",
+		0,
+		6500,
+		0
+	)
+end
+
+local function nearest_landmark_text(pos)
+	local board = sim_board and sim_board.get_sim_board and sim_board.get_sim_board()
+	local lvl = level.name()
+	local name_tbl = smart_names and smart_names.smart_names_table and smart_names.smart_names_table[lvl]
+	if not board or not board.smarts or not name_tbl then
+		return game.translate_string("dc_loc_zone")
+	end
+	local gg = game_graph()
+	local best_dist = 999999
+	local best_str = nil
+	for _, entry in pairs(board.smarts) do
+		local smrt = entry.smrt
+		if smrt and smrt.m_game_vertex_id and gg:valid_vertex_id(smrt.m_game_vertex_id) then
+			local smrt_lvl = alife():level_name(gg:vertex(smrt.m_game_vertex_id):level_id())
+			local str_id = name_tbl[smrt:name()]
+			if smrt_lvl == lvl and str_id and smrt.position then
+				local d = smrt.position:distance_to(pos)
+				if d < best_dist then
+					best_dist = d
+					best_str = game.translate_string(str_id)
+				end
+			end
+		end
+	end
+	if best_str then
+		return string.format(game.translate_string("dc_loc_near"), best_str)
+	end
+	return game.translate_string("dc_loc_zone")
+end
+
+local function monster_label(sect)
+	if string.find(sect, "bloodsucker", 1, true) then return game.translate_string("dc_mut_bloodsucker") end
+	if string.find(sect, "chimera", 1, true) then return game.translate_string("dc_mut_chimera") end
+	if string.find(sect, "gigant", 1, true) then return game.translate_string("dc_mut_giant") end
+	if string.find(sect, "kontroler", 1, true) or string.find(sect, "controller", 1, true) then
+		return game.translate_string("dc_mut_controller")
+	end
+	if string.find(sect, "burer", 1, true) then return game.translate_string("dc_mut_burer") end
+	return nil
+end
+
+function on_first_update()
+	local now = time_global()
+	next_death_radio_tg = now + 45000
+	next_night_howl_tg = now + 90000
+	next_night_radio_tg = now + 120000
+	pre_surge_warned = false
+end
+
+function on_npc_death(victim, who)
+	if not victim or not db.actor or not db.actor:alive() then
+		return
+	end
+	local now = time_global()
+	if now < next_death_radio_tg then
+		return
+	end
+	if victim:position():distance_to(db.actor:position()) < 38 then
+		return
+	end
+	local name = victim:character_name() or ""
+	local comm = character_community(victim)
+	if name == "" or comm == "zombied" or comm == "monolith" then
+		return
+	end
+	next_death_radio_tg = now + math.random(180000, 300000)
+
+	local fac_key = FACTION_KEY[comm] or "dc_fac_stalker"
+	local fac = game.translate_string(fac_key)
+	local loc = nearest_landmark_text(victim:position())
+	local tmpl_key = "dc_radio_death_anom"
+	if who and who:id() ~= victim:id() then
+		if IsMonster(who) then
+			tmpl_key = "dc_radio_death_mutant"
+		elseif IsStalker(who) or who:id() == db.actor:id() then
+			tmpl_key = "dc_radio_death_gun"
+		end
+	end
+	send_radio(string.format(game.translate_string(tmpl_key), name, fac, loc))
+end
+
+function on_monster_death(victim, who)
+	if not victim or not db.actor or not db.actor:alive() then
+		return
+	end
+	local now = time_global()
+	if now < next_death_radio_tg then
+		return
+	end
+	if victim:position():distance_to(db.actor:position()) < 38 then
+		return
+	end
+	local label = monster_label(victim:section() or "")
+	if not label then
+		return
+	end
+	next_death_radio_tg = now + math.random(180000, 300000)
+	local loc = nearest_landmark_text(victim:position())
+	send_radio(string.format(game.translate_string("dc_radio_monster_down"), label, loc))
+end
+
+function on_surge_warning()
+	if not pre_surge_warned then
+		pre_surge_warned = true
+		send_radio(game.translate_string("dc_radio_surge_soon"), "ui_inGame2_V_zone_nedavno_proshel_vibros")
+	end
+end
+
+function on_surge_finished()
+	pre_surge_warned = false
+	send_radio(game.translate_string("dc_radio_surge_after"), "ui_inGame2_V_zone_nedavno_proshel_vibros")
+end
+
+function on_update(delta)
+	if not db.actor or not db.actor:alive() then
+		return
+	end
+	local hr = level.get_time_hours()
+	local is_night = (hr >= 22 or hr < 5)
+	if not is_night then
+		return
+	end
+	local in_base = bind_stalker and bind_stalker.check_for_weapon_hide_by_zones and bind_stalker.check_for_weapon_hide_by_zones()
+	if in_base then
+		return
+	end
+	local now = time_global()
+	if now >= next_night_howl_tg then
+		next_night_howl_tg = now + math.random(110000, 190000)
+		pcall(function()
+			local ang = math.random() * math.pi * 2
+			local pos = vector():set(db.actor:position())
+			pos.x = pos.x + math.cos(ang) * 24
+			pos.z = pos.z + math.sin(ang) * 24
+			local s = sound_object("monsters\\bloodsucker\\idle_0")
+			if s then
+				s:play_at_pos(db.actor, pos, 0, sound_object.s3d)
+			end
+		end)
+	end
+	if now >= next_night_radio_tg then
+		next_night_radio_tg = now + math.random(240000, 360000)
+		local key = (math.random(1, 2) == 1) and "dc_radio_night_1" or "dc_radio_night_2"
+		send_radio(game.translate_string(key))
+	end
+end

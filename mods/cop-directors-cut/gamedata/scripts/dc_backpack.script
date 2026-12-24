@@ -1,0 +1,243 @@
+-- One-button tactical backpack drop & pickup [B]
+
+local pending_drop_id = nil
+local pending_drop_ticks = 0
+local pending_release_id = nil
+local pending_release_frames = 0
+local pickup_cooldown_frames = 0
+
+local ESSENTIAL_MED = {
+	medkit = true,
+	medkit_army = true,
+	medkit_scientic = true,
+	bandage = true,
+}
+
+local function split_csv(str)
+	local out = {}
+	if not str then
+		return out
+	end
+	for token in string.gmatch(str, "[^,%s]+") do
+		out[token] = true
+	end
+	return out
+end
+
+local function collect_equipped_ammo_sections()
+	local ini = system_ini()
+	local keep_ammo = {}
+	for _, slot in ipairs({ 2, 3 }) do
+		local wpn = db.actor:item_in_slot(slot)
+		if wpn then
+			local sect = wpn:section()
+			if ini and ini:line_exist(sect, "ammo_class") then
+				for ammo_sect, _ in pairs(split_csv(ini:r_string(sect, "ammo_class"))) do
+					keep_ammo[ammo_sect] = true
+				end
+			end
+		end
+	end
+	return keep_ammo
+end
+
+local function is_quest_item(sect, ini)
+	if ini and ini:section_exist(sect) and ini:line_exist(sect, "quest_item") then
+		if ini:r_bool(sect, "quest_item") == true then
+			return true
+		end
+	end
+	if death_manager and death_manager.always_keep_item and death_manager.always_keep_item[sect] then
+		return true
+	end
+	return false
+end
+
+local function build_drop_list()
+	local protected = {}
+	for slot = 0, 12 do
+		local it = db.actor:item_in_slot(slot)
+		if it then
+			protected[it:id()] = true
+		end
+	end
+	local active = db.actor:active_item()
+	if active then
+		protected[active:id()] = true
+	end
+
+	local ini = system_ini()
+	local equipped_ammo = collect_equipped_ammo_sections()
+	local kept_med = 0
+	local kept_antirad = 0
+	local kept_ammo = 0
+	local to_drop = {}
+	local drop_weight = 0.0
+
+	db.actor:iterate_inventory(function(owner, item)
+		if item and not protected[item:id()] then
+			local sect = item:section()
+			local keep = false
+			if db.actor:is_on_belt(item) then
+				keep = true
+			elseif sect == "bolt" or sect == "device_pda" or sect == "device_torch" or sect == "wpn_knife" or sect == "wpn_binoc" then
+				keep = true
+			elseif is_quest_item(sect, ini) then
+				keep = true
+			elseif ESSENTIAL_MED[sect] and kept_med < 2 then
+				kept_med = kept_med + 1
+				keep = true
+			elseif sect == "antirad" and kept_antirad < 1 then
+				kept_antirad = kept_antirad + 1
+				keep = true
+			elseif equipped_ammo[sect] and kept_ammo < 2 then
+				kept_ammo = kept_ammo + 1
+				keep = true
+			end
+			if not keep then
+				table.insert(to_drop, item)
+				drop_weight = drop_weight + (item:weight() or 0)
+			end
+		end
+	end, db.actor)
+
+	return to_drop, drop_weight
+end
+
+local function execute_drop_transfer(box_obj)
+	local to_drop, drop_weight = build_drop_list()
+	if #to_drop == 0 then
+		return 0
+	end
+	for _, item in ipairs(to_drop) do
+		if item then
+			db.actor:transfer_item(item, box_obj)
+		end
+	end
+	return drop_weight
+end
+
+function on_first_update()
+	pending_drop_id = nil
+	pending_drop_ticks = 0
+	pending_release_id = nil
+	pending_release_frames = 0
+	pickup_cooldown_frames = 0
+	if db.actor then
+		local bp_id = xr_logic.pstor_retrieve(db.actor, "dc_bp_id", -1)
+		if bp_id > 0 and alife():object(bp_id) == nil then
+			xr_logic.pstor_store(db.actor, "dc_bp_id", -1)
+		end
+	end
+end
+
+function on_update(delta)
+	if not db.actor or not db.actor:alive() then
+		return
+	end
+	if pickup_cooldown_frames > 0 then
+		pickup_cooldown_frames = pickup_cooldown_frames - 1
+	end
+	if pending_release_id ~= nil then
+		pending_release_frames = pending_release_frames - 1
+		if pending_release_frames <= 0 then
+			local se_old = alife():object(pending_release_id)
+			if se_old then
+				alife():release(se_old, true)
+			end
+			pending_release_id = nil
+		end
+	end
+	if pending_drop_id ~= nil then
+		pending_drop_ticks = pending_drop_ticks + 1
+		local box_obj = level.object_by_id(pending_drop_id)
+		if box_obj then
+			local box_id = pending_drop_id
+			pending_drop_id = nil
+			local moved_w = execute_drop_transfer(box_obj)
+			if moved_w <= 0 then
+				pending_release_id = box_id
+				pending_release_frames = 2
+				return
+			end
+			xr_logic.pstor_store(db.actor, "dc_bp_id", box_id)
+			pickup_cooldown_frames = 4
+			level.map_add_object_spot_ser(box_id, "treasure", game.translate_string("dc_bp_spot"))
+			local msg = string.format(game.translate_string("dc_bp_dropped"), math.max(1, math.floor(moved_w + 0.5)))
+			db.actor:give_game_news(game.translate_string("dc_bp_cap"), msg, "ui_iconsTotal_grouping", 0, 5000, 0)
+			log1("* [DC] Backpack dropped id=" .. tostring(box_id) .. " weight=" .. string.format("%.2f", moved_w))
+		elseif pending_drop_ticks > 40 then
+			local se_fail = alife():object(pending_drop_id)
+			if se_fail then
+				alife():release(se_fail, true)
+			end
+			pending_drop_id = nil
+			log1("! [DC] Backpack box timed out coming online")
+		end
+	end
+end
+
+function toggle()
+	if not db.actor or not db.actor:alive() then
+		return
+	end
+	if pending_drop_id ~= nil or pending_release_id ~= nil or pickup_cooldown_frames > 0 then
+		return
+	end
+
+	local bp_id = xr_logic.pstor_retrieve(db.actor, "dc_bp_id", -1)
+	if bp_id > 0 then
+		local se_box = alife():object(bp_id)
+		if not se_box then
+			xr_logic.pstor_store(db.actor, "dc_bp_id", -1)
+		else
+			local same_level = true
+			if se_box.m_game_vertex_id and game_graph and game_graph():valid_vertex_id(se_box.m_game_vertex_id) then
+				local box_lvl = alife():level_name(game_graph():vertex(se_box.m_game_vertex_id):level_id())
+				same_level = (box_lvl == level.name())
+			end
+			local dist = same_level and db.actor:position():distance_to(se_box.position) or 999
+			if dist > 3.8 then
+				local msg = string.format(game.translate_string("dc_bp_far"), math.floor(dist))
+				db.actor:give_game_news(game.translate_string("dc_bp_cap"), msg, "ui_iconsTotal_grouping", 0, 4000, 0)
+				return
+			end
+			local box_obj = level.object_by_id(bp_id)
+			if not box_obj then
+				return
+			end
+			local back_items = {}
+			box_obj:iterate_inventory_box(function(owner, item)
+				if item then
+					table.insert(back_items, item)
+				end
+				return false
+			end, box_obj)
+			for _, item in ipairs(back_items) do
+				box_obj:transfer_item(item, db.actor)
+			end
+			pcall(level.map_remove_object_spot, bp_id, "treasure")
+			xr_logic.pstor_store(db.actor, "dc_bp_id", -1)
+			pending_release_id = bp_id
+			pending_release_frames = 3
+			db.actor:give_game_news(game.translate_string("dc_bp_cap"), game.translate_string("dc_bp_picked_up"), "ui_iconsTotal_grouping", 0, 4000, 0)
+			log1("* [DC] Backpack picked up id=" .. tostring(bp_id) .. " items=" .. tostring(#back_items))
+			return
+		end
+	end
+
+	local to_drop, drop_weight = build_drop_list()
+	if #to_drop < 1 or drop_weight < 1.2 then
+		db.actor:give_game_news(game.translate_string("dc_bp_cap"), game.translate_string("dc_bp_nothing_heavy"), "ui_iconsTotal_grouping", 0, 3500, 0)
+		return
+	end
+
+	local dir = db.actor:direction()
+	local spawn_pos = vector():set(db.actor:position())
+	spawn_pos:sub(vector():set(dir.x * 0.45, 0, dir.z * 0.45))
+	local se_box = alife():create("dc_backpack_box", spawn_pos, db.actor:level_vertex_id(), db.actor:game_vertex_id())
+	if se_box then
+		pending_drop_id = se_box.id
+		pending_drop_ticks = 0
+	end
+end

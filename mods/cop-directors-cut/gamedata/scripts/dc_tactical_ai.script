@@ -1,0 +1,138 @@
+-- F.E.A.R.-inspired squad reactivity, wounded self-bandaging, and tactical radio intercepts
+
+local npc_bandaged = {}
+local npc_heal_pending = {}
+local last_radio_tg = 0
+local last_heal_bark_tg = 0
+local last_flank_bark_tg = 0
+
+local function play_safe_theme(npc_id, theme_name)
+	if not sound_theme or not sound_theme.theme or not sound_theme.theme[theme_name] then
+		return
+	end
+	if xr_sound and xr_sound.set_sound_play then
+		pcall(xr_sound.set_sound_play, npc_id, theme_name)
+	end
+end
+
+local function emit_ai_intercept(msg_key)
+	if not db.actor or not db.actor:alive() then
+		return
+	end
+	local now = time_global()
+	if now - last_radio_tg < 18000 then
+		return
+	end
+	last_radio_tg = now
+	if xr_sound and xr_sound.set_sound_play then
+		pcall(xr_sound.set_sound_play, db.actor:id(), "pda_tips")
+	end
+	db.actor:give_game_news(
+		game.translate_string("dc_ai_cap"),
+		game.translate_string(msg_key),
+		"ui_iconsTotal_grouping",
+		0,
+		4200,
+		0
+	)
+end
+
+function on_npc_hit(npc, amount, who)
+	if not npc or not npc:alive() or not db.actor then
+		return
+	end
+	if not IsStalker(npc) or npc:relation(db.actor) ~= game_object.enemy then
+		return
+	end
+	if not amount or amount <= 0.04 then
+		return
+	end
+	local id = npc:id()
+	if npc.health > 0.06 and npc.health < 0.55 and not npc_bandaged[id] and not npc_heal_pending[id] then
+		npc_heal_pending[id] = time_global() + 6200
+		if npc:position():distance_to(db.actor:position()) < 55 then
+			play_safe_theme(id, "help_heavy")
+			emit_ai_intercept("dc_ai_bandage_1")
+		end
+	end
+end
+
+function on_npc_update(npc)
+	if not npc or not npc:alive() or not db.actor then
+		return
+	end
+	local id = npc:id()
+	local ready_tg = npc_heal_pending[id]
+	if ready_tg and time_global() >= ready_tg then
+		npc_heal_pending[id] = nil
+		if npc:relation(db.actor) == game_object.enemy and npc.health > 0.05 and npc.health < 0.85 then
+			npc_bandaged[id] = true
+			npc.health = math.min(0.75, npc.health + 0.24)
+			if npc:position():distance_to(db.actor:position()) < 55 then
+				play_safe_theme(id, "fight_attack")
+				emit_ai_intercept("dc_ai_bandage_2")
+			end
+		end
+	end
+end
+
+function on_npc_death(victim, who)
+	if not victim then
+		return
+	end
+	npc_heal_pending[victim:id()] = nil
+	npc_bandaged[victim:id()] = nil
+
+	if not who or not db.actor or who:id() ~= db.actor:id() then
+		return
+	end
+	if not IsStalker(victim) or victim:relation(db.actor) ~= game_object.enemy then
+		return
+	end
+
+	local now = time_global()
+	if now - last_flank_bark_tg < 26000 then
+		return
+	end
+
+	local vpos = victim:position()
+	for id, st in pairs(db.storage) do
+		if id ~= victim:id() and id ~= db.actor:id() and st then
+			local ally = level.object_by_id(id)
+			if ally and IsStalker(ally) and ally:alive() and ally:relation(db.actor) == game_object.enemy then
+				if ally:position():distance_to(vpos) <= 32 then
+					last_flank_bark_tg = now
+					play_safe_theme(ally:id(), "fight_attack")
+					local msg_key = (math.random(1, 2) == 1) and "dc_ai_flank_1" or "dc_ai_flank_2"
+					emit_ai_intercept(msg_key)
+					return
+				end
+			end
+		end
+	end
+end
+
+function on_actor_healing()
+	if not db.actor or not db.actor:alive() then
+		return
+	end
+	local now = time_global()
+	if now - last_heal_bark_tg < 28000 then
+		return
+	end
+	local apos = db.actor:position()
+	for id, st in pairs(db.storage) do
+		if id ~= db.actor:id() and st then
+			local npc = level.object_by_id(id)
+			if npc and IsStalker(npc) and npc:alive() and npc:relation(db.actor) == game_object.enemy then
+				if npc:position():distance_to(apos) <= 42 and npc:see(db.actor) then
+					last_heal_bark_tg = now
+					play_safe_theme(npc:id(), "fight_attack")
+					local msg_key = (math.random(1, 2) == 1) and "dc_ai_push_heal_1" or "dc_ai_push_heal_2"
+					emit_ai_intercept(msg_key)
+					return
+				end
+			end
+		end
+	end
+end

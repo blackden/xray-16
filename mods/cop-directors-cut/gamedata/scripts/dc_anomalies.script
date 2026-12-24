@@ -1,0 +1,221 @@
+-- Dynamic post-Blowout anomaly fields across active levels
+
+local ANOMALY_SECTIONS = {
+	"zone_mine_gravitational_weak",
+	"zone_mine_gravitational_average",
+	"zone_mine_electric_weak",
+	"zone_mine_thermal_weak",
+	"zone_mine_acidic_weak",
+}
+
+local SAFE_BASE_SMARTS = {
+	zat_stalker_base_smart = true,
+	zat_a2 = true,
+	zat_b18 = true,
+	zat_b33 = true,
+	jup_a6 = true,
+	jup_b41 = true,
+	pri_a16 = true,
+	pri_a18 = true,
+}
+
+local SUPPORTED_LEVELS = {
+	zaton = true,
+	jupiter = true,
+	pripyat = true,
+}
+
+local INVALID_VERTEX_ID = 4294967295
+local ANOMALIES_PER_LEVEL = 16
+
+local function set_anomaly_radius(se_obj, radius)
+	local pkt = net_packet()
+	pkt:w_begin(0)
+	pkt:r_seek(2)
+	se_obj:STATE_Write(pkt)
+	pkt:r_seek(2)
+
+	local gv = pkt:r_u16()
+	local dist = pkt:r_float()
+	local dir_ctrl = pkt:r_u32()
+	local lvid = pkt:r_u32()
+	local flags = pkt:r_u32()
+	local custom_data = pkt:r_stringZ()
+	local story_id = pkt:r_u32()
+	local spawn_story_id = pkt:r_u32()
+
+	local shape_cnt = pkt:r_u8()
+	for i = 1, shape_cnt do
+		local stype = pkt:r_u8()
+		if stype == 0 then
+			pkt:r_advance(16)
+		elseif stype == 1 then
+			pkt:r_advance(48)
+		end
+	end
+
+	local rest = {}
+	while not pkt:r_eof() do
+		table.insert(rest, pkt:r_u8())
+	end
+
+	local out = net_packet()
+	out:w_begin(0)
+	out:w_u16(gv)
+	out:w_float(dist)
+	out:w_u32(dir_ctrl)
+	out:w_u32(lvid)
+	out:w_u32(flags)
+	out:w_stringZ(custom_data or "")
+	out:w_u32(story_id)
+	out:w_u32(spawn_story_id)
+	out:w_u8(1)
+	out:w_u8(0)
+	out:w_vec3(vector():set(0, 0, 0))
+	out:w_float(radius)
+	for _, b in ipairs(rest) do
+		out:w_u8(b)
+	end
+
+	out:r_seek(2)
+	se_obj:STATE_Read(out, out:w_tell() - 2)
+end
+
+local function release_level_anomalies(lvl)
+	if not db.actor then
+		return
+	end
+	local key = "dc_anom_" .. lvl
+	local raw = xr_logic.pstor_retrieve(db.actor, key, "")
+	if raw and raw ~= "" then
+		local released = 0
+		for id_str in string.gmatch(raw, "%d+") do
+			local id = tonumber(id_str)
+			if id then
+				local se_obj = alife():object(id)
+				if se_obj then
+					alife():release(se_obj, true)
+					released = released + 1
+				end
+			end
+		end
+		log1("* [DC] Released " .. tostring(released) .. " dynamic anomalies on " .. lvl)
+	end
+	xr_logic.pstor_store(db.actor, key, "")
+end
+
+local function is_far_from_bases_and_actor(pos, smart_list)
+	if db.actor and db.actor:position():distance_to(pos) < 32 then
+		return false
+	end
+	for _, item in ipairs(smart_list) do
+		if SAFE_BASE_SMARTS[item.name] and item.smart.position:distance_to(pos) < 85 then
+			return false
+		end
+	end
+	return true
+end
+
+local function spawn_level_anomalies(lvl)
+	if not SUPPORTED_LEVELS[lvl] or not db.actor then
+		return
+	end
+	release_level_anomalies(lvl)
+
+	local board = sim_board and sim_board.get_sim_board and sim_board.get_sim_board()
+	if not board or not board.smarts then
+		return
+	end
+
+	local anchors = {}
+	local all_smarts = {}
+	local gg = game_graph()
+	for _, entry in pairs(board.smarts) do
+		local smrt = entry.smrt
+		if smrt and smrt.m_game_vertex_id and gg:valid_vertex_id(smrt.m_game_vertex_id) then
+			local smrt_lvl = alife():level_name(gg:vertex(smrt.m_game_vertex_id):level_id())
+			if smrt_lvl == lvl then
+				local name = smrt:name()
+				table.insert(all_smarts, { name = name, smart = smrt })
+				if not SAFE_BASE_SMARTS[name] and smrt.m_level_vertex_id and smrt.m_level_vertex_id ~= INVALID_VERTEX_ID then
+					table.insert(anchors, smrt)
+				end
+			end
+		end
+	end
+
+	if #anchors == 0 then
+		return
+	end
+
+	local spawned_ids = {}
+	local spawned_pos = {}
+	local attempts = 0
+	while #spawned_ids < ANOMALIES_PER_LEVEL and attempts < ANOMALIES_PER_LEVEL * 5 do
+		attempts = attempts + 1
+		local base = anchors[math.random(1, #anchors)]
+		local ang = math.random() * math.pi * 2
+		local dir = vector():set(math.cos(ang), 0, math.sin(ang))
+		local dist = math.random(22, 62)
+		local target_lvid = level.vertex_in_direction(base.m_level_vertex_id, dir, dist)
+		if target_lvid and target_lvid ~= INVALID_VERTEX_ID and level.valid_vertex(target_lvid) then
+			local pos = level.vertex_position(target_lvid)
+			if pos and is_far_from_bases_and_actor(pos, all_smarts) then
+				local too_close = false
+				for _, prev in ipairs(spawned_pos) do
+					if prev:distance_to(pos) < 18 then
+						too_close = true
+						break
+					end
+				end
+				if not too_close then
+					local sect = ANOMALY_SECTIONS[math.random(1, #ANOMALY_SECTIONS)]
+					local se_anom = alife():create(sect, pos, target_lvid, base.m_game_vertex_id)
+					if se_anom then
+						local radius = 2.2 + math.random() * 1.1
+						local ok, err = pcall(set_anomaly_radius, se_anom, radius)
+						if not ok then
+							log1("! [DC] set_anomaly_radius err: " .. tostring(err))
+							alife():release(se_anom, true)
+						else
+							table.insert(spawned_ids, tostring(se_anom.id))
+							table.insert(spawned_pos, pos)
+						end
+					end
+				end
+			end
+		end
+	end
+
+	xr_logic.pstor_store(db.actor, "dc_anom_" .. lvl, table.concat(spawned_ids, ","))
+	log1("* [DC] Spawned " .. tostring(#spawned_ids) .. " dynamic anomalies on " .. lvl)
+end
+
+function on_first_update()
+	if not db.actor then
+		return
+	end
+	local lvl = level.name()
+	if not SUPPORTED_LEVELS[lvl] then
+		return
+	end
+	local epoch = xr_logic.pstor_retrieve(db.actor, "dc_anom_epoch", 1)
+	local lvl_epoch = xr_logic.pstor_retrieve(db.actor, "dc_anom_ep_" .. lvl, 0)
+	if lvl_epoch ~= epoch then
+		xr_logic.pstor_store(db.actor, "dc_anom_ep_" .. lvl, epoch)
+		spawn_level_anomalies(lvl)
+	end
+end
+
+function on_surge_finished()
+	if not db.actor then
+		return
+	end
+	local epoch = xr_logic.pstor_retrieve(db.actor, "dc_anom_epoch", 1) + 1
+	xr_logic.pstor_store(db.actor, "dc_anom_epoch", epoch)
+	local lvl = level.name()
+	if SUPPORTED_LEVELS[lvl] then
+		xr_logic.pstor_store(db.actor, "dc_anom_ep_" .. lvl, epoch)
+		spawn_level_anomalies(lvl)
+	end
+end
