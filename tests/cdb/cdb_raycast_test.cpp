@@ -322,6 +322,285 @@ void test_collider_result_management()
     c.r_clear();
     CHECK(c.r_count() == 0u);
 }
+
+void AppendBox(std::vector<Fvector>& verts, std::vector<CDB::TRI>& tris, float x0, float y0, float z0, float x1,
+               float y1, float z1, u32 material)
+{
+    const u32 b = static_cast<u32>(verts.size());
+    verts.push_back(V(x0, y0, z0)); // +0
+    verts.push_back(V(x1, y0, z0)); // +1
+    verts.push_back(V(x0, y1, z0)); // +2
+    verts.push_back(V(x1, y1, z0)); // +3
+    verts.push_back(V(x0, y0, z1)); // +4
+    verts.push_back(V(x1, y0, z1)); // +5
+    verts.push_back(V(x0, y1, z1)); // +6
+    verts.push_back(V(x1, y1, z1)); // +7
+
+    // Outward-facing triangles (in LH coordinates, (p1 - p0) x (p2 - p0) points outward).
+    const u32 idx[12][3] = {
+        {0, 4, 2}, {6, 2, 4}, // -X
+        {1, 3, 5}, {7, 5, 3}, // +X
+        {0, 1, 4}, {5, 4, 1}, // -Y
+        {2, 6, 3}, {7, 3, 6}, // +Y
+        {0, 2, 1}, {3, 1, 2}, // -Z
+        {4, 5, 6}, {7, 6, 5}, // +Z
+    };
+    for (const auto& t : idx)
+        tris.push_back(Tri(b + t[0], b + t[1], b + t[2], material));
+}
+
+// Grazing and axis-aligned rays where direction has zero component(s) and origin lies directly
+// on AABB/triangle boundary coordinates (pos.k == box_min.k or box_max.k), exercising 0 * Inf = NaN
+// guards in SIMD AABB intersection for both hits and clean misses.
+void test_grazing_and_axis_aligned_boundary_rays()
+{
+    // 1. Closed [0, 8]^3 box: exact power-of-two bounds ensure mCenter +/- mExtents match [0, 8].
+    std::vector<Fvector> boxVerts;
+    std::vector<CDB::TRI> boxTris;
+    AppendBox(boxVerts, boxTris, 0.f, 0.f, 0.f, 8.f, 8.f, 8.f, 3);
+    CDB::MODEL box;
+    box.build(boxVerts.data(), static_cast<u32>(boxVerts.size()), boxTris.data(), static_cast<u32>(boxTris.size()));
+
+    struct GrazingHitCase
+    {
+        Fvector pos;
+        Fvector dir;
+        bool normalizeDir;
+        double nearRange;
+        double farRange;
+    };
+    constexpr double kSqrt2 = 1.4142135623730951;
+    const GrazingHitCase hitCases[] = {
+        // Two zero direction components + origin on root box_min / box_max boundary:
+        {V(0, 12, 3), V(0, -1, 0), false, 4.0, 12.0}, // pos.x == box_min.x, D.x == D.z == 0
+        {V(8, -4, 3), V(0, 1, 0), false, 4.0, 12.0},  // pos.x == box_max.x, D.x == D.z == 0
+        {V(-4, 8, 3), V(1, 0, 0), false, 4.0, 12.0},  // pos.y == box_max.y, D.y == D.z == 0
+        {V(12, 0, 3), V(-1, 0, 0), false, 4.0, 12.0}, // pos.y == box_min.y, D.y == D.z == 0
+        {V(0, 3, -4), V(0, 0, 1), false, 4.0, 12.0},  // pos.x == box_min.x, D.x == D.y == 0
+        {V(3, 8, 12), V(0, 0, -1), false, 4.0, 12.0}, // pos.y == box_max.y, D.x == D.y == 0
+        {V(3, -4, 0), V(0, 1, 0), false, 4.0, 12.0},  // pos.z == box_min.z, D.x == D.z == 0
+        {V(-4, 3, 8), V(1, 0, 0), false, 4.0, 12.0},  // pos.z == box_max.z, D.y == D.z == 0
+        // One zero direction component + origin on box boundary (diagonal grazing):
+        {V(-4, 8, 0), V(1, 0, 1), true, 4.0 * kSqrt2, 8.0 * kSqrt2}, // pos.y == box_max.y, pos.z == box_min.z, D.y == 0
+        {V(0, -4, 1), V(0, 1, 1), true, 4.0 * kSqrt2, 7.0 * kSqrt2}, // pos.x == box_min.x, D.x == 0
+    };
+
+    CDB::COLLIDER c;
+    for (const auto& tc : hitCases)
+    {
+        Fvector dir = tc.dir;
+        if (tc.normalizeDir)
+            dir.normalize();
+
+        // Non-culled: enters front face at nearRange, exits back face at farRange.
+        c.ray_query(0, &box, tc.pos, dir, 100.f);
+        CHECK(c.r_count() == 2u);
+        if (c.r_count() == 2u)
+        {
+            const double r0 = c.r_begin()[0].range;
+            const double r1 = c.r_begin()[1].range;
+            CHECK_NEAR(std::min(r0, r1), tc.nearRange, 1e-3);
+            CHECK_NEAR(std::max(r0, r1), tc.farRange, 1e-3);
+        }
+
+        // Culled: skips back face, keeps only entry hit.
+        c.ray_query(CDB::OPT_CULL, &box, tc.pos, dir, 100.f);
+        CHECK(c.r_count() == 1u);
+        if (c.r_count() == 1u)
+            CHECK_NEAR(c.r_begin()[0].range, tc.nearRange, 1e-3);
+
+        // OPT_ONLYNEAREST / OPT_ONLYFIRST also return one valid hit.
+        c.ray_query(CDB::OPT_ONLYNEAREST, &box, tc.pos, dir, 100.f);
+        CHECK(c.r_count() == 1u);
+        if (c.r_count() == 1u)
+            CHECK_NEAR(c.r_begin()[0].range, tc.nearRange, 1e-3);
+
+        c.ray_query(CDB::OPT_CULL | CDB::OPT_ONLYFIRST, &box, tc.pos, dir, 100.f);
+        CHECK(c.r_count() == 1u);
+    }
+
+    // Grazing clean misses on the [0, 8]^3 box (with D having zero components on AABB boundaries).
+    struct GrazingMissCase
+    {
+        Fvector pos;
+        Fvector dir;
+        float range;
+    };
+    const GrazingMissCase missCases[] = {
+        {V(0, 12, 3), V(0, 1, 0), 100.f},   // pos.x == box_min.x, above box, pointing +Y
+        {V(8, -4, 3), V(0, -1, 0), 100.f},  // pos.x == box_max.x, below box, pointing -Y
+        {V(-4, 8, 12), V(1, 0, 0), 100.f},  // pos.y == box_max.y, outside Z, pointing +X
+        {V(0, 12, -2), V(0, -1, 0), 100.f}, // pos.x == box_min.x, outside Z, pointing -Y
+        {V(0, 12, 3), V(0, -1, 0), 3.f},    // clipped before entry at range 4
+    };
+    for (const auto& mc : missCases)
+    {
+        for (const u32 opts : {u32{0}, u32{CDB::OPT_CULL}, u32{CDB::OPT_ONLYFIRST}, u32{CDB::OPT_ONLYNEAREST}})
+        {
+            c.ray_query(opts, &box, mc.pos, mc.dir, mc.range);
+            CHECK(c.r_count() == 0u);
+        }
+    }
+
+    // 2. Degenerate flat AABB (box_min.y == box_max.y == 0): coplanar grazing ray must cleanly miss,
+    // while perpendicular boundary ray at pos.x == box_min.x must hit.
+    std::vector<Fvector> flatVerts = {V(0, 0, 0), V(0, 0, 8), V(8, 0, 0), V(8, 0, 8)};
+    std::vector<CDB::TRI> flatTris = {Tri(0, 1, 2, 1), Tri(3, 2, 1, 1)};
+    CDB::MODEL flat;
+    flat.build(flatVerts.data(), static_cast<u32>(flatVerts.size()), flatTris.data(),
+               static_cast<u32>(flatTris.size()));
+
+    c.ray_query(0, &flat, V(-4, 0, 3), V(1, 0, 0), 100.f);
+    CHECK(c.r_count() == 0u);
+    c.ray_query(CDB::OPT_CULL, &flat, V(0, 4, 3), V(0, -1, 0), 100.f);
+    CHECK(c.r_count() == 1u);
+    if (c.r_count() == 1u)
+        CHECK_NEAR(c.r_begin()[0].range, 4.0, 1e-4);
+
+    // 3. Nested/child AABB boundary: wide floor [-8, 8] + raised block [0, 8]x[2, 6]x[0, 8].
+    // Ray at x = 0 grazes child box_min.x == 0 while hitting interior of floor.
+    std::vector<Fvector> nestedVerts = {V(-8, 0, 0), V(-8, 0, 8), V(8, 0, 0), V(8, 0, 8)};
+    std::vector<CDB::TRI> nestedTris = {Tri(0, 1, 2, 2), Tri(3, 2, 1, 2)};
+    AppendBox(nestedVerts, nestedTris, 0.f, 2.f, 0.f, 8.f, 6.f, 8.f, 5);
+    CDB::MODEL nested;
+    nested.build(nestedVerts.data(), static_cast<u32>(nestedVerts.size()), nestedTris.data(),
+                 static_cast<u32>(nestedTris.size()));
+
+    c.ray_query(0, &nested, V(0, 10, 3), V(0, -1, 0), 100.f);
+    CHECK(c.r_count() == 3u); // block top (range 4), block bottom (range 8), floor (range 10)
+    c.ray_query(CDB::OPT_CULL | CDB::OPT_ONLYNEAREST, &nested, V(0, 10, 3), V(0, -1, 0), 100.f);
+    CHECK(c.r_count() == 1u);
+    if (c.r_count() == 1u)
+        CHECK_NEAR(c.r_begin()[0].range, 4.0, 1e-4);
+
+    c.ray_query(0, &nested, V(-2, 2, 3), V(1, 0, 0), 100.f); // pos.y == child box_min.y == 2
+    CHECK(c.r_count() == 2u);
+    c.ray_query(0, &nested, V(-2, 6, 10), V(1, 0, 0), 100.f); // pos.y == box_max.y == 6, outside Z
+    CHECK(c.r_count() == 0u);
+}
+
+// 3D multi-layer grid (8 layers x 8x8 cells x 2 tris = 1024 tris) stressing deep SIMD AABB
+// traversal across all option combinations (OPT_CULL, OPT_ONLYFIRST, OPT_ONLYNEAREST) for both
+// axis-aligned (including boundary-grazing) and diagonal rays.
+void test_multidepth_aabb_traversal_and_options()
+{
+    constexpr u32 kLayers = 8;
+    constexpr u32 kCells = 8;
+    std::vector<Fvector> verts;
+    std::vector<CDB::TRI> tris;
+    verts.reserve(kLayers * (kCells + 1) * (kCells + 1));
+    tris.reserve(kLayers * kCells * kCells * 2);
+
+    for (u32 layer = 0; layer < kLayers; ++layer)
+    {
+        const float y = static_cast<float>(layer * 2); // y = 0, 2, ..., 14
+        const u32 base = static_cast<u32>(verts.size());
+        for (u32 j = 0; j <= kCells; ++j)
+            for (u32 i = 0; i <= kCells; ++i)
+                verts.push_back(V(static_cast<float>(i), y, static_cast<float>(j)));
+
+        const auto at = [base](u32 i, u32 j) { return base + j * (kCells + 1) + i; };
+        // Even layers face +Y (front to downward rays); odd layers face -Y (front to upward rays).
+        const bool faceUp = (layer % 2) == 0;
+        for (u32 j = 0; j < kCells; ++j)
+        {
+            for (u32 i = 0; i < kCells; ++i)
+            {
+                if (faceUp)
+                {
+                    tris.push_back(Tri(at(i, j), at(i, j + 1), at(i + 1, j), layer));
+                    tris.push_back(Tri(at(i + 1, j + 1), at(i + 1, j), at(i, j + 1), layer));
+                }
+                else
+                {
+                    tris.push_back(Tri(at(i, j), at(i + 1, j), at(i, j + 1), layer));
+                    tris.push_back(Tri(at(i + 1, j + 1), at(i, j + 1), at(i + 1, j), layer));
+                }
+            }
+        }
+    }
+
+    CDB::MODEL m;
+    m.build(verts.data(), static_cast<u32>(verts.size()), tris.data(), static_cast<u32>(tris.size()));
+    CHECK(m.get_tris_count() == kLayers * kCells * kCells * 2);
+
+    struct MultiDepthRayCase
+    {
+        Fvector pos;
+        Fvector dir;
+        bool normalizeDir;
+        double nearestAllRange;
+        double nearestCulledRange;
+        bool expectEvenFront; // true for downward rays, false for upward rays
+    };
+
+    const double diagScale3D = std::sqrt(0.25 * 0.25 + 1.0 + 0.25 * 0.25);
+    const double diagScaleYZ = std::sqrt(1.0 + 0.25 * 0.25);
+    const MultiDepthRayCase cases[] = {
+        // Axis-aligned interior ray going down (-Y): hits y=14 (odd, range 4) first, y=12 (even, range 6) first front.
+        {V(2.25f, 18.f, 3.25f), V(0, -1, 0), false, 4.0, 6.0, true},
+        // Axis-aligned boundary-grazing ray at pos.x == box_min.x == 0 going down (-Y).
+        {V(0.f, 18.f, 3.25f), V(0, -1, 0), false, 4.0, 6.0, true},
+        // Axis-aligned boundary-grazing ray at pos.x == box_max.x == 8 going up (+Y): hits y=0 (even) then y=2 (odd).
+        {V(8.f, -4.f, 3.25f), V(0, 1, 0), false, 4.0, 6.0, false},
+        // 3D diagonal ray traversing all 8 layers cleanly inside cell interiors.
+        {V(0.2f, 18.f, 0.3f), V(0.25f, -1.f, 0.25f), true, 4.0 * diagScale3D, 6.0 * diagScale3D, true},
+        // Diagonal ray with D.x == 0 and pos.x == box_min.x == 0 traversing all 8 layers along the X=0 boundary.
+        {V(0.f, 18.f, 0.3f), V(0.f, -1.f, 0.25f), true, 4.0 * diagScaleYZ, 6.0 * diagScaleYZ, true},
+    };
+
+    CDB::COLLIDER c;
+    for (const auto& rc : cases)
+    {
+        Fvector dir = rc.dir;
+        if (rc.normalizeDir)
+            dir.normalize();
+
+        // 0: all 8 layers hit (4 even + 4 odd).
+        c.ray_query(0, &m, rc.pos, dir, 100.f);
+        CHECK(c.r_count() == kLayers);
+
+        // OPT_CULL: only the 4 front-facing layers hit.
+        c.ray_query(CDB::OPT_CULL, &m, rc.pos, dir, 100.f);
+        CHECK(c.r_count() == kLayers / 2);
+        for (size_t i = 0; i < c.r_count(); ++i)
+        {
+            const bool isEven = (c.r_begin()[i].material % 2) == 0;
+            CHECK(isEven == rc.expectEvenFront);
+        }
+
+        // OPT_ONLYNEAREST: nearest overall hit (back-facing layer 7 or 0).
+        c.ray_query(CDB::OPT_ONLYNEAREST, &m, rc.pos, dir, 100.f);
+        CHECK(c.r_count() == 1u);
+        if (c.r_count() == 1u)
+            CHECK_NEAR(c.r_begin()[0].range, rc.nearestAllRange, 1e-3);
+
+        // OPT_CULL | OPT_ONLYNEAREST: skips closer back-facing layer, returns nearest front-facing layer.
+        c.ray_query(CDB::OPT_CULL | CDB::OPT_ONLYNEAREST, &m, rc.pos, dir, 100.f);
+        CHECK(c.r_count() == 1u);
+        if (c.r_count() == 1u)
+        {
+            CHECK_NEAR(c.r_begin()[0].range, rc.nearestCulledRange, 1e-3);
+            const bool isEven = (c.r_begin()[0].material % 2) == 0;
+            CHECK(isEven == rc.expectEvenFront);
+        }
+
+        // OPT_ONLYFIRST variants: stop after 1 hit; with OPT_CULL that hit must be front-facing.
+        for (const u32 firstOpts : {u32{CDB::OPT_ONLYFIRST}, u32{CDB::OPT_ONLYFIRST | CDB::OPT_ONLYNEAREST}})
+        {
+            c.ray_query(firstOpts, &m, rc.pos, dir, 100.f);
+            CHECK(c.r_count() == 1u);
+
+            c.ray_query(CDB::OPT_CULL | firstOpts, &m, rc.pos, dir, 100.f);
+            CHECK(c.r_count() == 1u);
+            if (c.r_count() == 1u)
+            {
+                const bool isEven = (c.r_begin()[0].material % 2) == 0;
+                CHECK(isEven == rc.expectEvenFront);
+            }
+        }
+    }
+}
 } // namespace
 
 int main()
@@ -338,6 +617,8 @@ int main()
         test_only_nearest_and_first(*model);
         test_grid_every_cell();
         test_collider_result_management();
+        test_grazing_and_axis_aligned_boundary_rays();
+        test_multidepth_aabb_traversal_and_options();
     }
     Core._destroy();
     return xr_test::finish("cdb_raycast");
