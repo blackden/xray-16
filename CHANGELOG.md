@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-24
+
+### M4 — Layer 4 (`game/cop`) Boundary Lock, Packaging & v1.0 Release
+- **M4.1 (`#50`, PR #55, `691a775c4`):** Locked `L4: game/cop` (`xrGame`, `xrServerEntities`, `xrAICore`) outer boundary onto `xray::engine::EngineContext` and public L0–L3 headers, reduced `root_src_include_targets` to `0`, permanently deleted `src/Layers/xrAPI/`, `src/Include/xrAPI/xrAPI.h`, and legacy `GEnv`, and fixed bloodsucker water footstep splashes.
+- **M4.2 (`#51`, PR #56, `d478a6570`):** Switched OpenAL Soft `ALC_HRTF_SOFT` default to `ALC_DONT_CARE_SOFT` + `snd_hrtf` cvar, fixed 2D sound `priority()` (`b2D` sources no longer attenuate to `(0,0,0)`), tuned `snd_targets` default (`64`) and priority hysteresis (`1.15x`), truncated `NSAlert` (`show_message`) stack traces cleanly, unbound `Esc`/`Enter` from `abort`, and used `_exit(1)` without an attached debugger instead of `DEBUG_BREAK` (verified live by Owner on `air13` / `gate:air15`).
+- **M4 (`#41`, PR #58, `d9d308f7c`):** Normalized `CP1251` <-> `UTF-8` filenames across POSIX/APFS VFS paths (`vfs_encoding` test) so Russian save and screenshot filenames work reliably.
+- **M4.3 (`#52`, PR #57, `eeb91f6bd`; `#59`, PR #59, `26ef8aadd`):** Ported and modernized compact `Makefile`, `scripts/mac/package_app.sh`, `scripts/mac/package_all_in_one.sh`, `scripts/mac/install-cop-steamcmd.sh`, `scripts/mac/sample-hang.sh`, and `scripts/soak/save_load.sh`; marked Release `VERIFY`-only variable `[[maybe_unused]]` in `object_loader.h` (`#59`).
+- **M4.4 (`#53`, PR #60, `267f8a49f`):** Added `.github/workflows/release.yml` (macOS arm64 Release `.app`/`.dmg` + `SHA256SUMS.txt` + GitHub Release) and extended `.github/workflows/ci.yml` with workflow YAML checks.
+- **M4 (`#61`, PR #61, `62090002c`):** Enabled `SSE2NEON_PRECISE_MINMAX 1` and explicitly initialized `vec_t::pad` / `box.*.pad` plus `std::bit_cast<u32>` in `xrCDB_ray.cpp` and `ISpatial_q_ray.cpp`, resolving an ARM64 AppleClang `-O3 -DNDEBUG` failure in `cdb_raycast` (`19/35` -> `24/24` CTest PASS) and adding grazing-ray / multi-depth AABB regression coverage.
+
+### M4.5 — v1.0 Acceptance (`main @ 62090002c`)
+- **Linux (`hal9000`):** `linux-headless-debug` `24/24` CTest PASS, `linux-asan-ubsan` `24/24` CTest PASS, `linux-release` `24/24` CTest PASS.
+- **macOS arm64 (`air13`, Apple M1 `8 GB`):** `macos-arm64-release` (`-O3 -DNDEBUG`) `24/24` CTest PASS; standalone `dist/OpenXRay.app` + `dist/OpenXRay-1.0.0-macOS-arm64.dmg` (`sha256: 56253c7fe55d199a788975b82c2b012b70cdec94569d8a98eb48854011127f4a`) packaged, mounted, installed cleanly to `/tmp/openxray-v1-install/OpenXRay.app`, and verified with `codesign --verify --deep --strict` and zero disallowed `otool -L` paths.
+- **`.dmg`-installed Release `OpenXRay.app` Golden Verification (`5/5`, `min_fps=30.0`, `min_ssim=0.85`):** `golden_01_zaton_day` `36.06 FPS` (`p95=32.247ms`, `ssim=0.9041`, `quit=1251ms`), `golden_02_storm_rain` `38.38 FPS` (`28.606ms`, `0.8964`, `1156ms`), `golden_03_night_light` `43.52 FPS` (`23.664ms`, `0.9499`, `1356ms`), `golden_04_combat_efx` `35.56 FPS` (`31.686ms`, `0.8527`, `1250ms`), `golden_05_ui_pda` `37.31 FPS` (`28.227ms`, `0.9680`, `1562ms`); `0` fatal/Lua/GL errors.
+- **Clean Quit & Save/Load Soak (`.dmg`-installed Release `.app` on `air13`):** `10/10` consecutive clean quits (`exit_code=0`, `1431–1641ms`, `0` fatal/GL errors); `30/30` in-process save/load soak (`save soak_tmp` + `load soak_tmp`, `148.0s`, `exit_code=0`, RSS `797.3 MiB` cycle 1 -> `1325.8 MiB` peak -> `1037.8 MiB` cycle 30; `0` `R_ASSERT`, `! ALife save format`, `0x502`, `FATAL`, `crash`, `segmentation fault`). Because `scripts/soak/save_load.sh` AppleScript key-send over SSH hit macOS TCC Accessibility error `1002`, the automated 30-cycle soak used `-golden soak:30` in-process `save`/`load` with no repo modifications (Owner can optionally run GUI Terminal `scripts/soak/save_load.sh` during live acceptance).
+- **`macos-arm64-tracy` Golden Verification (`air13`, `5/5`):** `golden_01` `37.04 FPS` (`p95=29.337ms`, `ssim=0.8979`), `golden_02` `38.66 FPS` (`26.725ms`, `0.8957`), `golden_03` `42.67 FPS` (`29.223ms`, `0.9509`), `golden_04` `36.98 FPS` (`30.042ms`, `0.9228`), `golden_05` `38.52 FPS` (`26.330ms`, `0.9689`); `0` errors.
+- **Explicit Compromise Record (Owner-approved Path 2):** GitHub Actions live workflow runs (`ci.yml` / `release.yml`) were skipped because GitHub Actions is disabled at account/repository level (`HTTP 422: Actions has been disabled for this repository`). Standalone `macos-arm64-release` `.app` + `.dmg` packaging and full verification were executed directly on `air13` using the exact `release.yml` bundle/DMG checks. Hardware scope: verified on `air13` (Apple M1 `8 GB`); `air15` (Apple M4) lid-sleep check was not run because `air15` was offline.
+
+### M4 Architecture Ratchet Delta (`M3 -> M4`)
+- `root_src_include_targets`: `2 -> 0` (`-100%`; every ratchet metric now `0` across L0–L4)
+- `forbidden_layer_includes`: `0 -> 0`
+- `global_singleton_refs_l0_l3`: `0 -> 0`
+- `legacy_platform_macros`: `0 -> 0`
+- `cycles`: `0`, `targets`: `25`
+
+### M4 Retrospective
+- **What accelerated us:** Locking `L4: game/cop` behind `EngineContext`, running full `debug` / `asan-ubsan` / `release` CTest sweeps on `hal9000`, and running automated `.dmg` golden, quit, Tracy, and `-golden soak:30` verification on `air13`.
+- **What slowed us:** AppleClang `-O3 -DNDEBUG` exposing uninitialized SIMD lane-3 padding under `sse2neon` in `cdb_raycast`, Release `-Werror` catching a `VERIFY`-only unused local (`#59`), macOS TCC Accessibility blocking SSH AppleScript keystrokes (`1002`), and disabled GitHub Actions requiring local `air13` release verification.
+- **WORKFLOW.md / Process Tweak:** Require `macos-arm64-release` (`-O3 -DNDEBUG`) CTest alongside `linux-asan-ubsan` and `linux-release` before release tagging, and use `-golden soak:30` for automated save/load soak validation when SSH GUI Accessibility is unavailable.
+
 ## [0.3.0-m3] - 2026-12-23
 
 ### M3 — Layer 2 Services & Layer 3 `engine`
