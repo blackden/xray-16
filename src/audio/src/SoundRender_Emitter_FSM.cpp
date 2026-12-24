@@ -367,9 +367,8 @@ bool CSoundRender_Emitter::update_culling(float dt)
 float CSoundRender_Emitter::priority() const
 {
     const float dist = SoundRender->listener_position().distance_to(p_source.position);
-    float att = p_source.min_distance / (psSoundRolloff * dist);
-    clamp(att, 0.f, 1.f);
-    return smooth_volume * att * priority_scale;
+    return xray::audio::ComputeEmitterPriority(b2D, target != nullptr, smooth_volume, priority_scale, dist,
+                                               p_source.min_distance, psSoundRolloff);
 }
 
 void CSoundRender_Emitter::update_environment(float dt)

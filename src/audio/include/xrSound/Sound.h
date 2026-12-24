@@ -43,6 +43,8 @@ extern Flags32 psSoundFlags;
 extern int psSoundTargets;
 extern int psSoundCacheSizeMB;
 extern int psSoundEFXPreset; //!< `snd_efx_preset`: 0 = level environment, 1..5 = fixed EFX reverb preset
+extern u32 psSoundHrtfMode;  //!< `snd_hrtf`: 0 = auto (ALC_DONT_CARE_SOFT), 1 = on, 2 = off
+extern const xr_token snd_hrtf_token[];
 extern u32 snd_device_id;
 
 extern ISoundScene* DefaultSoundScene;

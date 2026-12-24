@@ -50,7 +50,10 @@ GUI-session services (clipboard, dialogs, event pump) through
 - `xrDebug.h`, `xrMemory.h`, `xrstring.h`, `Threading/*`, `Compression/*`,
   `Crypto/*`, `Animation/*`, `PostProcess/*`, `Media/Image.hpp`.
 - `xrDebug.h`: `IWindowHandler::GetApplicationWindow()` returns `void*`
-  (opaque backend window, parent of error dialogs).
+  (opaque backend window, parent of error dialogs); `xrDebug::Fail()` aborts
+  via `OnFatalError()` + `FlushLog()` + `StopWatchdog()` + `_exit(1)` when
+  `!DebuggerIsPresent()` (prevents macOS `SIGTRAP`/`TX` hang), reserving
+  `DEBUG_BREAK` for attached debuggers (#51).
 - `xrDebug.h` main-thread hang watchdog (M3.7 #39; #63, #75), POSIX, no-op
   elsewhere: `SetMainThread()` (called by `Initialize()`; installs the
   `SIGUSR1` handler with `sa_flags = 0`, no `SA_RESTART`), `Heartbeat()`

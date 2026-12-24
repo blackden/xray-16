@@ -4,6 +4,7 @@
 
 #include "core/FS.h"
 #include "core/lzhuf.h"
+#include "vfs/PathEncoding.hpp"
 #include <fcntl.h>
 
 void VerifyPath(pcstr path);
@@ -33,38 +34,36 @@ public:
         R_ASSERT(name && name[0]);
         fName = name;
         VerifyPath(fName.c_str());
-        pstr conv_fn = xr_strdup(name);
-        convert_path_separators(conv_fn);
+        const xr_string os_fn = xray::vfs::ToPosixPath(name);
         if (exclusive)
         {
 #if defined(XR_PLATFORM_POSIX)
             // `_sopen` is plain open() here: SH_DENYWR (0) would land in the `mode` argument and
             // create the file as ---------- (unreadable by its owner). Same 0666 & ~umask as fopen().
-            const int handle = ::open(conv_fn, O_WRONLY | O_TRUNC | O_CREAT, 0666);
+            const int handle = ::open(os_fn.c_str(), O_WRONLY | O_TRUNC | O_CREAT, 0666);
 #else
-            const int handle = _sopen(conv_fn, _O_WRONLY | _O_TRUNC | _O_CREAT | _O_BINARY, SH_DENYWR);
+            const int handle = _sopen(os_fn.c_str(), _O_WRONLY | _O_TRUNC | _O_CREAT | _O_BINARY, SH_DENYWR);
 #endif
 #ifndef MASTER_GOLD
             if (handle == -1)
             {
                 string1024 error;
                 xr_strerror(errno, error, sizeof(error));
-                Msg("! Can't create file: '%s'. Error: '%s'.", conv_fn, error);
+                Msg("! Can't create file: '%s'. Error: '%s'.", os_fn.c_str(), error);
             }
 #endif
-            hf = _fdopen(handle, "wb");
+            hf = handle != -1 ? _fdopen(handle, "wb") : nullptr;
         }
         else
         {
-            hf = fopen(conv_fn, "wb");
+            hf = fopen(os_fn.c_str(), "wb");
             if (hf == 0)
             {
                 string1024 error;
                 xr_strerror(errno, error, sizeof(error));
-                Msg("! Can't write file: '%s'. Error: '%s'.", conv_fn, error);
+                Msg("! Can't write file: '%s'. Error: '%s'.", os_fn.c_str(), error);
             }
         }
-        xr_free(conv_fn);
     }
 
     ~CFileWriter() override

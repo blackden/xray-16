@@ -4,6 +4,7 @@
 add_library(xrPlatform STATIC)
 
 target_sources(xrPlatform PRIVATE
+    include/platform/AlertFormat.hpp
     include/platform/DisplayMath.hpp
     include/platform/IInput.hpp
     include/platform/InputActions.hpp
@@ -13,6 +14,7 @@ target_sources(xrPlatform PRIVATE
     include/platform/Platform.hpp
     include/platform/TextInput.hpp
 
+    src/AlertFormat.cpp
     src/DisplayMath.cpp
     src/Platform.cpp
     src/TextInput.cpp

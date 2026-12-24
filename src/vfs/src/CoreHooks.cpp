@@ -3,6 +3,8 @@
 #pragma hdrstop
 
 #include "core/VfsHooks.h"
+#include "vfs/PathEncoding.hpp"
+#include "PosixPath.hpp"
 
 namespace xray::vfs
 {
@@ -43,6 +45,19 @@ pcstr update_path(string_path& dest, pcstr alias, pcstr src, bool crash_on_not_f
 void file_rename(pcstr src, pcstr dest, bool overwrite)
 {
     FS.file_rename(src, dest, overwrite);
+}
+
+xr_string to_posix_path(pcstr vfs_path)
+{
+    return ToPosixPath(vfs_path);
+}
+
+xr_string from_posix_path(pcstr os_path)
+{
+    const xr_string vfs_path = FromPosixPath(os_path);
+    if (os_path && os_path[0])
+        MaybeRegisterOsRootPrefix(vfs_path, os_path);
+    return vfs_path;
 }
 
 // Former body of xrCore::Initialize (before M2.2 #24).
@@ -101,6 +116,8 @@ void RegisterCoreHooks()
     hooks.exist = &exist;
     hooks.update_path = &update_path;
     hooks.file_rename = &file_rename;
+    hooks.to_posix_path = &to_posix_path;
+    hooks.from_posix_path = &from_posix_path;
     hooks.init_fs = &init_fs;
     hooks.destroy_fs = &destroy_fs;
     ::core::SetVfsHooks(hooks);

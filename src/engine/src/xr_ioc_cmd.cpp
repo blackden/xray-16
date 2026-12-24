@@ -505,6 +505,20 @@ public:
     virtual void Execute(pcstr args) { xray::engine::Runtime().sound->_restart(); }
 };
 
+class CCC_HrtfMode : public CCC_Token
+{
+public:
+    CCC_HrtfMode(pcstr N) : CCC_Token(N, &psSoundHrtfMode, snd_hrtf_token) {}
+
+    void Execute(pcstr args) override
+    {
+        const u32 prev = psSoundHrtfMode;
+        CCC_Token::Execute(args);
+        if (psSoundHrtfMode != prev && xray::engine::Runtime().sound != nullptr)
+            xray::engine::Runtime().sound->_restart();
+    }
+};
+
 //-----------------------------------------------------------------------
 float ps_gamma = 1.f, ps_brightness = 1.f, ps_contrast = 1.f;
 class CCC_Gamma : public CCC_Float
@@ -828,6 +842,7 @@ void CCC_Register()
     CMD3(CCC_Mask, "snd_acceleration", &psSoundFlags, ss_Hardware);
     CMD3(CCC_Mask, "snd_efx", &psSoundFlags, ss_EFX);
     CMD4(CCC_Integer, "snd_efx_preset", &psSoundEFXPreset, 0, 5); // 0 = level env, 1..5 = fixed EFX preset
+    CMD1(CCC_HrtfMode, "snd_hrtf");
     CMD3(CCC_Mask, "snd_use_float32", &psSoundFlags, ss_UseFloat32);
     CMD4(CCC_Integer, "snd_targets", &psSoundTargets, 4, 256);
     CMD4(CCC_Integer, "snd_cache_size", &psSoundCacheSizeMB, 4, 64);

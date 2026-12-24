@@ -2,6 +2,7 @@
 
 // L2 `audio` (M3.2 #34): plain value types of the audio service. No OpenAL, no xrEngine.
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 
@@ -12,6 +13,75 @@ enum class AudioBackend : std::uint8_t
     OpenAL, // OpenAL Soft: EFX reverb + HRTF when the device supports them
     Null,   // headless no-op: zero OpenAL calls, zero device opens
 };
+
+enum class HrtfMode : std::uint8_t
+{
+    Auto = 0, // ALC_DONT_CARE_SOFT (auto-enables on headphones)
+    On = 1,   // ALC_TRUE
+    Off = 2,  // ALC_FALSE
+};
+
+enum class HrtfRequest : std::uint8_t
+{
+    DontCare = 0,
+    Enable = 1,
+    Disable = 2,
+};
+
+[[nodiscard]] constexpr HrtfRequest ResolveHrtfRequest(HrtfMode mode) noexcept
+{
+    switch (mode)
+    {
+    case HrtfMode::On:
+        return HrtfRequest::Enable;
+    case HrtfMode::Off:
+        return HrtfRequest::Disable;
+    case HrtfMode::Auto:
+    default:
+        return HrtfRequest::DontCare;
+    }
+}
+
+[[nodiscard]] constexpr HrtfMode NormalizeHrtfMode(std::uint32_t raw) noexcept
+{
+    switch (raw)
+    {
+    case 1:
+        return HrtfMode::On;
+    case 2:
+        return HrtfMode::Off;
+    case 0:
+    default:
+        return HrtfMode::Auto;
+    }
+}
+
+[[nodiscard]] constexpr const char* HrtfModeName(HrtfMode mode) noexcept
+{
+    switch (mode)
+    {
+    case HrtfMode::On:
+        return "on";
+    case HrtfMode::Off:
+        return "off";
+    case HrtfMode::Auto:
+    default:
+        return "auto";
+    }
+}
+
+[[nodiscard]] inline float ComputeEmitterPriority(bool is2D, bool isPlaying, float smoothVolume, float priorityScale,
+                                                  float distToListener, float minDistance, float rolloff) noexcept
+{
+    float att = 1.0f;
+    if (!is2D)
+    {
+        const float denom = rolloff * distToListener;
+        att = denom <= 1e-5f ? 1.0f : std::clamp(minDistance / denom, 0.0f, 1.0f);
+    }
+    const float hysteresis = isPlaying ? 1.15f : 1.0f;
+    return smoothVolume * att * priorityScale * hysteresis;
+}
 
 // Matches `SOUND_TYPE_WORLD_AMBIENT` (`xrServerEntities/ai_sounds.h`: SOUND_TYPE_WORLD |
 // SOUND_TYPE_AMBIENT). Kept here so the emitter can skip occlusion for world ambience without
