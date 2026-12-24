@@ -110,6 +110,7 @@ struct MockFont final : IUIFont
     static constexpr float kTextureHeight = 16.0f;
 
     std::string section;
+    std::string texture;
     u8 flags{};
     float height{kTextureHeight}; // 1x height
     float scale{1.0f};
@@ -117,9 +118,10 @@ struct MockFont final : IUIFont
     int set_height_calls{}; // SetHeight: device-independent only (VERIFY in CGameFont)
     int set_height_i_calls{};
 
-    void Initialize(pcstr, pcstr) override
+    void Initialize(pcstr, pcstr tex) override
     {
         ++initialized;
+        texture = tex ? tex : "";
         height = kTextureHeight;
         scale = 1.0f;
     }
@@ -170,11 +172,12 @@ struct MockFonts final : ui::IUIFontFactory
     int created{};
     std::vector<std::unique_ptr<MockFont>> fonts;
 
-    IUIFont* CreateFont(pcstr section, pcstr, pcstr, u8 flags) override
+    IUIFont* CreateFont(pcstr section, pcstr, pcstr tex, u8 flags) override
     {
         ++created;
         auto font = std::make_unique<MockFont>();
         font->section = section;
+        font->texture = tex ? tex : "";
         font->flags = flags;
         fonts.push_back(std::move(font));
         return fonts.back().get();
@@ -316,6 +319,7 @@ void test_context_install()
     ui::UIContext empty;
     CHECK(!empty.complete());
     CHECK(Near(empty.display_scale, 1.0f));
+    CHECK(empty.display_scale_auto);
 
     MockServices mocks;
     ui::UIContext ctx = mocks.Context();
@@ -337,9 +341,10 @@ void test_context_install()
     CHECK(ui::Context().input->GetBindedAction(xray::platform::scancode::tab) == kNOTBINDED);
     CHECK_STR(ui::Context().strings->Translate("st_ok").c_str(), "st_ok");
 
-    // Host-side `ui_scale` updates go through SetDisplayScale (clamped).
+    // Host-side `ui_scale` updates go through SetDisplayScale (manual override, clamped).
     ui::SetDisplayScale(2.0f);
     CHECK(Near(ui::Context().display_scale, 2.0f));
+    CHECK(!ui::Context().display_scale_auto);
     ui::SetDisplayScale(100.0f);
     CHECK(Near(ui::Context().display_scale, ui::MAX_DISPLAY_SCALE));
 
@@ -493,6 +498,13 @@ void test_display_scale_math()
     CHECK(Near(ui::ScaleFontPixels(14.0f, 2.0f), 28.0f));
     CHECK(Near(ui::ScaleFontPixels(14.0f, 0.0f), 14.0f)); // invalid scale -> 1
 
+    // EffectiveFontScale: auto mode keeps fonts at 1.0 (layout + texture1600 already scale),
+    // while explicit `ui_scale` overrides apply directly (clamped).
+    CHECK(Near(ui::EffectiveFontScale(2.0f, true), 1.0f));
+    CHECK(Near(ui::EffectiveFontScale(2.0f, false), 2.0f));
+    CHECK(Near(ui::EffectiveFontScale(1.5f, false), 1.5f));
+    CHECK(Near(ui::EffectiveFontScale(10.0f, false), ui::MAX_DISPLAY_SCALE));
+
     // IUIFont::SetScale of UI fonts: device-independent fonts never follow the display scale.
     CHECK(Near(ui::FontScale(true, 0.0f, 16.0f, 2.0f), 1.0f));
     CHECK(Near(ui::FontScale(true, 0.02f, 16.0f, 2.0f), 1.0f));
@@ -523,22 +535,32 @@ void test_update_display_scale()
     // After CRenderDevice::Create(): `ui_scale 0` (auto) picks up the 2x Retina drawable.
     CHECK(ui::UpdateDisplayScale(0.0f, 2880, 1800, 1440, 900));
     CHECK(Near(ui::Context().display_scale, 2.0f));
+    CHECK(ui::Context().display_scale_auto);
     CHECK(!ui::UpdateDisplayScale(0.0f, 2880, 1800, 1440, 900)); // same window: no reset
 
-    // Explicit `ui_scale 2` equals auto here: no reset; `ui_scale 1.5` changes it.
-    CHECK(!ui::UpdateDisplayScale(2.0f, 2880, 1800, 1440, 900));
+    // Switching between auto `ui_scale 0` and manual `ui_scale 2` on 2x Retina changes font scaling
+    // mode (`display_scale_auto`), so it triggers a UI reset.
+    CHECK(ui::UpdateDisplayScale(2.0f, 2880, 1800, 1440, 900));
+    CHECK(!ui::Context().display_scale_auto);
+    CHECK(!ui::UpdateDisplayScale(2.0f, 2880, 1800, 1440, 900)); // repeating manual 2: no reset
+    CHECK(ui::UpdateDisplayScale(0.0f, 2880, 1800, 1440, 900));
+    CHECK(ui::Context().display_scale_auto);
     CHECK(ui::UpdateDisplayScale(1.5f, 2880, 1800, 1440, 900));
     CHECK(Near(ui::Context().display_scale, 1.5f));
+    CHECK(!ui::Context().display_scale_auto);
 
     // Back to `ui_scale 0`: auto again (2x), then the window moves to a 1x display.
     CHECK(ui::UpdateDisplayScale(0.0f, 2880, 1800, 1440, 900));
     CHECK(Near(ui::Context().display_scale, 2.0f));
+    CHECK(ui::Context().display_scale_auto);
     CHECK(ui::UpdateDisplayScale(0.0f, 1920, 1080, 1920, 1080));
     CHECK(Near(ui::Context().display_scale, 1.0f));
+    CHECK(ui::Context().display_scale_auto);
 
     // Out-of-range `ui_scale` is clamped.
     CHECK(ui::UpdateDisplayScale(100.0f, 1920, 1080, 1920, 1080));
     CHECK(Near(ui::Context().display_scale, ui::MAX_DISPLAY_SCALE));
+    CHECK(!ui::Context().display_scale_auto);
 
     ui::RemoveContext();
     CHECK(!ui::UpdateDisplayScale(0.0f, 2880, 1800, 1440, 900));
@@ -616,8 +638,8 @@ void CheckFontScales(const MockFonts& fonts, float display_scale)
     }
 }
 
-// Startup on a Retina display: the host resolved the scale before the UI core (and its fonts)
-// were built, so fonts are scaled from the first frame without any reset.
+// Startup on a Retina display (`ui_scale 0` auto): core.DisplayScale() reports the 2x backing
+// ratio while fonts stay at 1.0x (ComputeLayout and `texture1600` already scale to physical px).
 void test_ui_core_retina_start()
 {
     MockServices mocks;
@@ -627,10 +649,104 @@ void test_ui_core_retina_start()
     {
         UICore core;
         CHECK(Near(core.DisplayScale(), 2.0f));
-        CheckFontScales(mocks.fonts, 2.0f);
+        CheckFontScales(mocks.fonts, 1.0f);
     }
     CHECK(mocks.fonts.fonts.empty()); // CFontManager destroyed every font
     ui::RemoveContext();
+}
+
+// Regression test for air13 2560x1440 Retina (`1280x720` logical): `ui_scale 0` selects
+// `texture1600` and keeps pixel font scale at 1.0 (no 2x double-scaling), while explicit `ui_scale`
+// overrides scale fonts as requested and returning to `0` restores 1.0.
+void test_retina_2560x1440_texture1600()
+{
+    std::string text = "[ui_core_retina]\r\n";
+    for (const pcstr section : kFontSectionNames)
+    {
+        text += std::string("[") + section +
+                "]\r\nshader = font\r\n"
+                "texture800 = ui\\ui_font_800\r\n"
+                "texture = ui\\ui_font_1024\r\n"
+                "texture1600 = ui\\ui_font_1600\r\n";
+        if (std::string(section) == "ui_font_arial_14")
+            text += "size = 24\r\n";
+        else if (std::string(section) == "hud_font_di" || std::string(section) == "stat_font")
+            text += "size = 0.02\r\n";
+    }
+    IniFromText settings(text.c_str());
+    const CInifile* prev = pSettings;
+    pSettings = &settings.ini;
+
+    MockServices mocks;
+    mocks.hooks.SetDisplay(2560, 1440, 1280, 720);
+    ui::InstallContext(mocks.Context());
+    CHECK(ui::UpdateDisplayScale(0.0f, 2560, 1440, 1280, 720));
+
+    {
+        UICore core;
+        CHECK(Near(core.DisplayScale(), 2.0f));
+
+        const MockFont* pixel_font = mocks.fonts.Find("ui_font_graffiti19_russian");
+        const MockFont* sized_font = mocks.fonts.Find("ui_font_arial_14");
+        const MockFont* di_font = mocks.fonts.Find("hud_font_di");
+        CHECK(pixel_font != nullptr && sized_font != nullptr && di_font != nullptr);
+        if (pixel_font && sized_font && di_font)
+        {
+            CHECK_STR(pixel_font->texture.c_str(), "ui\\ui_font_1600");
+            CHECK_STR(sized_font->texture.c_str(), "ui\\ui_font_1600");
+            CHECK(Near(pixel_font->GetScale(), 1.0f));
+            CHECK(Near(sized_font->GetScale(), 1.5f));
+            CHECK(Near(di_font->GetScale(), 1.0f));
+        }
+
+        // Manual `ui_scale 1.0`: keeps 1.0x pixel font scale.
+        CHECK(ui::UpdateDisplayScale(1.0f, 2560, 1440, 1280, 720));
+        ui::BroadcastDeviceReset();
+        ui::BroadcastUIReset();
+        CHECK(Near(core.DisplayScale(), 1.0f));
+        if (pixel_font && sized_font)
+        {
+            CHECK(Near(pixel_font->GetScale(), 1.0f));
+            CHECK(Near(sized_font->GetScale(), 1.5f));
+        }
+
+        // Manual `ui_scale 1.5`: scales pixel fonts to 1.5x.
+        CHECK(ui::UpdateDisplayScale(1.5f, 2560, 1440, 1280, 720));
+        ui::BroadcastDeviceReset();
+        ui::BroadcastUIReset();
+        CHECK(Near(core.DisplayScale(), 1.5f));
+        if (pixel_font && sized_font)
+        {
+            CHECK(Near(pixel_font->GetScale(), 1.5f));
+            CHECK(Near(sized_font->GetScale(), 2.25f));
+        }
+
+        // Manual `ui_scale 2.0`: scales pixel fonts to 2.0x.
+        CHECK(ui::UpdateDisplayScale(2.0f, 2560, 1440, 1280, 720));
+        ui::BroadcastDeviceReset();
+        ui::BroadcastUIReset();
+        CHECK(Near(core.DisplayScale(), 2.0f));
+        if (pixel_font && sized_font)
+        {
+            CHECK(Near(pixel_font->GetScale(), 2.0f));
+            CHECK(Near(sized_font->GetScale(), 3.0f));
+        }
+
+        // Returning to `ui_scale 0.0` (auto) triggers reset even from 2.0 and restores 1.0x fonts.
+        CHECK(ui::UpdateDisplayScale(0.0f, 2560, 1440, 1280, 720));
+        ui::BroadcastDeviceReset();
+        ui::BroadcastUIReset();
+        CHECK(Near(core.DisplayScale(), 2.0f));
+        if (pixel_font && sized_font)
+        {
+            CHECK_STR(pixel_font->texture.c_str(), "ui\\ui_font_1600");
+            CHECK(Near(pixel_font->GetScale(), 1.0f));
+            CHECK(Near(sized_font->GetScale(), 1.5f));
+        }
+    }
+
+    ui::RemoveContext();
+    pSettings = prev;
 }
 
 void test_ui_core_lifecycle()
@@ -710,6 +826,19 @@ void test_ui_core_lifecycle()
         ui::BroadcastUIReset();
         CheckFontScales(mocks.fonts, 2.0f);
 
+        // Transitioning `ui_scale 0` <-> `ui_scale 2` on 2x Retina changes font scaling mode.
+        CHECK(ui::UpdateDisplayScale(0.0f, 2880, 1800, 1440, 900));
+        ui::BroadcastDeviceReset();
+        CHECK(Near(core.DisplayScale(), 2.0f));
+        ui::BroadcastUIReset();
+        CheckFontScales(mocks.fonts, 1.0f);
+
+        CHECK(ui::UpdateDisplayScale(2.0f, 2880, 1800, 1440, 900));
+        ui::BroadcastDeviceReset();
+        CHECK(Near(core.DisplayScale(), 2.0f));
+        ui::BroadcastUIReset();
+        CheckFontScales(mocks.fonts, 2.0f);
+
         // Explicit `ui_scale 1.5` on the same window.
         CHECK(ui::UpdateDisplayScale(1.5f, 2880, 1800, 1440, 900));
         ui::BroadcastDeviceReset();
@@ -753,6 +882,7 @@ void test_ui_core_on_game_tree()
     test_ui_core_lifecycle();
     test_ui_core_retina_start();
     pSettings = nullptr;
+    test_retina_2560x1440_texture1600();
 }
 } // namespace
 

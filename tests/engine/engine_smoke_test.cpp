@@ -1,0 +1,252 @@
+// L3 `engine` (M3.8 #40): CApplication headless lifecycle smoke test.
+//  - CApplication::SelectPlatform rejects headless backends (`-platform null`, `-headless`,
+//    `-dedicated`) unless `-nogame` is present.
+//  - CApplication::SelectPlatform accepts `-platform null -nogame ...` and returns Backend::Null.
+//  - CApplication boots against a self-contained scratch tree (`fsgame.ltx`, minimal
+//    `system.ltx` with `[sound] occlusion_scale`, minimal `game.ltx`), ticks 5 frames via
+//    `app.Run() == 0` with `GetNullRendererModule()`, tears down cleanly (`TryRuntime() == nullptr`,
+//    `xr_FS == nullptr`, `Core.Params == nullptr`), and writes `user.ltx` and logs in `$app_data_root$`.
+
+#include "common/temp_dir.hpp"
+#include "common/xr_test.hpp"
+
+#include "core/xrCore.h"
+#include "vfs/vfs.h"
+#include "render/RenderBackendNull.hpp"
+
+#include "xrEngine/Engine.h"
+#include "xrEngine/EngineRuntime.hpp"
+#include "xrEngine/EventAPI.h"
+#include "xrEngine/x_ray.h"
+
+#include <array>
+#include <cstdint>
+#include <filesystem>
+#include <string>
+
+namespace fs = std::filesystem;
+
+namespace
+{
+void build_scratch_game_tree(const fs::path& root)
+{
+    fs::create_directories(root / "gamedata" / "configs");
+    fs::create_directories(root / "gamedata" / "shaders");
+    fs::create_directories(root / "_appdata_" / "logs");
+    fs::create_directories(root / "_appdata_" / "savedgames");
+    fs::create_directories(root / "_appdata_" / "screenshots");
+
+    xr_test::WriteFile(root / "fsgame.ltx", "$app_data_root$ = true| false| $fs_root$| _appdata_\\\r\n"
+                                            "$arch_dir$ = false| false| $fs_root$\r\n"
+                                            "$game_data$ = false| true| $fs_root$| gamedata\\\r\n"
+                                            "$game_config$ = true| false| $game_data$| configs\\\r\n"
+                                            "$game_shaders$ = true| true| $game_data$| shaders\\\r\n"
+                                            "$logs$ = true| false| $app_data_root$| logs\\\r\n"
+                                            "$screenshots$ = true| false| $app_data_root$| screenshots\\\r\n"
+                                            "$game_saves$ = true| false| $app_data_root$| savedgames\\\r\n"
+                                            "$downloads$ = false| false| $app_data_root$\r\n");
+
+    // CCC_Register() reads `[sound] occlusion_scale` unconditionally from pSettings.
+    xr_test::WriteFile(root / "gamedata" / "configs" / "system.ltx", "[sound]\r\n"
+                                                                     "occlusion_scale = 0.5\r\n");
+
+    // InitSettings() asserts pGameIni->section_count() > 0.
+    xr_test::WriteFile(root / "gamedata" / "configs" / "game.ltx", "[game_type]\r\n");
+}
+
+bool has_log_file(const fs::path& logs_dir)
+{
+    std::error_code ec;
+    for (const auto& entry : fs::directory_iterator(logs_dir, ec))
+    {
+        if (entry.is_regular_file(ec) && entry.path().extension() == ".log")
+            return true;
+    }
+    return false;
+}
+
+void test_select_platform_requires_nogame_for_null()
+{
+    constexpr const char* const rejected[] = {
+        "-platform null",
+        "-headless",
+        "-dedicated",
+    };
+    for (const char* const cmd : rejected)
+    {
+        const auto backend = CApplication::SelectPlatform(cmd);
+        CHECK(!backend.has_value());
+    }
+}
+
+void test_select_platform_null_with_nogame()
+{
+    const auto backend =
+        CApplication::SelectPlatform("-platform null -nogame -nosound -max_frames 5 -fsltx fsgame.ltx");
+    CHECK(backend.has_value());
+    if (backend)
+        CHECK(*backend == xray::platform::Backend::Null);
+}
+
+void test_application_headless_boot_and_shutdown()
+{
+    xr_test::TempDir root("engine_smoke");
+    CHECK(root.ok());
+    if (!root.ok())
+        return;
+
+    const std::string fsltx = (root.path() / "fsgame.ltx").string();
+    // `-fsltx <path>` is parsed up to the first space.
+    CHECK(fsltx.find(' ') == std::string::npos);
+
+    build_scratch_game_tree(root.path());
+
+    const std::string cmd = "-platform null -nogame -nosound -max_frames 5 -fsltx " + fsltx;
+    const auto backend = CApplication::SelectPlatform(cmd.c_str());
+    CHECK(backend.has_value());
+    if (!backend)
+        return;
+    CHECK(*backend == xray::platform::Backend::Null);
+
+    CHECK(xray::engine::TryRuntime() == nullptr);
+
+    RendererModule* const null_module = xray::render::GetNullRendererModule();
+    CHECK(null_module != nullptr);
+    if (!null_module)
+        return;
+
+    const std::array<RendererModule*, 1> modules = {null_module};
+    {
+        CApplication app(cmd.c_str(), *backend, nullptr, modules);
+
+        const xray::engine::EngineContext* const runtime = xray::engine::TryRuntime();
+        CHECK(runtime != nullptr);
+        if (runtime)
+        {
+            CHECK(runtime->platform != nullptr);
+            CHECK(runtime->engine != nullptr);
+            CHECK(runtime->device != nullptr);
+            CHECK(runtime->console != nullptr);
+            CHECK(runtime->render_frontend != nullptr);
+        }
+
+        CHECK_EQ(app.Run(), 0);
+
+        if (const xray::render::IRenderBackend* const render_backend = null_module->GetRenderBackend())
+            CHECK(xray::render::GetNullBackendStats(*render_backend).ticks >= 5u);
+    }
+
+    CHECK(xray::engine::TryRuntime() == nullptr);
+    CHECK(xr_FS == nullptr);
+    CHECK(xr_EFS == nullptr);
+    CHECK(Core.Params == nullptr);
+
+    const fs::path user_ltx = root.path() / "_appdata_" / "user.ltx";
+    CHECK(fs::exists(user_ltx));
+    if (fs::exists(user_ltx))
+    {
+        const std::string saved = xr_test::ReadFile(user_ltx);
+        CHECK(!saved.empty());
+        CHECK(saved.find("renderer renderer_null") != std::string::npos);
+    }
+
+    CHECK(has_log_file(root.path() / "_appdata_" / "logs"));
+}
+
+void test_os_quit_disconnects_active_level()
+{
+    xr_test::TempDir root("engine_os_quit");
+    CHECK(root.ok());
+    if (!root.ok())
+        return;
+
+    const std::string fsltx = (root.path() / "fsgame.ltx").string();
+    CHECK(fsltx.find(' ') == std::string::npos);
+
+    build_scratch_game_tree(root.path());
+
+    const std::string cmd = "-platform null -nogame -nosound -fsltx " + fsltx;
+    const auto backend = CApplication::SelectPlatform(cmd.c_str());
+    CHECK(backend.has_value());
+    if (!backend)
+        return;
+
+    RendererModule* const null_module = xray::render::GetNullRendererModule();
+    CHECK(null_module != nullptr);
+    if (!null_module)
+        return;
+
+    struct DisconnectProbe final : public IEventReceiver
+    {
+        CEngine* engine{};
+        EVENT e_disconnect{};
+        EVENT e_quit{};
+        int disconnect_count{};
+        int quit_count{};
+        bool saw_kernel_quit_peek{};
+        bool disconnect_before_quit{};
+
+        void OnEvent(EVENT E, u64 /*P1*/, u64 /*P2*/) override
+        {
+            if (E == e_disconnect)
+            {
+                ++disconnect_count;
+                saw_kernel_quit_peek = engine && engine->Event.Peek("KERNEL:quit");
+                disconnect_before_quit = (quit_count == 0);
+                xray::engine::SetGameLevel(nullptr);
+            }
+            else if (E == e_quit)
+            {
+                ++quit_count;
+            }
+        }
+    };
+
+    const std::array<RendererModule*, 1> modules = {null_module};
+    {
+        CApplication app(cmd.c_str(), *backend, nullptr, modules);
+
+        const xray::engine::EngineContext* const runtime = xray::engine::TryRuntime();
+        CHECK(runtime != nullptr);
+        if (!runtime || !runtime->engine || !runtime->platform)
+            return;
+
+        DisconnectProbe probe;
+        probe.engine = runtime->engine;
+        probe.e_disconnect = runtime->engine->Event.Handler_Attach("KERNEL:disconnect", &probe);
+        probe.e_quit = runtime->engine->Event.Handler_Attach("KERNEL:quit", &probe);
+
+        const auto* const render_backend = null_module->GetRenderBackend();
+        const std::uint64_t ticks_before =
+            render_backend ? xray::render::GetNullBackendStats(*render_backend).ticks : 0;
+
+        // Non-null sentinel (never dereferenced) simulating an active level when Cmd+Q / SDL_EVENT_QUIT arrives.
+        auto* const dummy_level = reinterpret_cast<IGame_Level*>(std::uintptr_t{0x1000});
+        xray::engine::SetGameLevel(dummy_level);
+        runtime->platform->RequestQuit();
+
+        CHECK_EQ(app.Run(), 0);
+        CHECK_EQ(probe.disconnect_count, 1);
+        CHECK_EQ(probe.quit_count, 1);
+        CHECK(probe.saw_kernel_quit_peek);
+        CHECK(probe.disconnect_before_quit);
+        CHECK(xray::engine::GetGameLevel() == nullptr);
+        if (render_backend)
+            CHECK_EQ(xray::render::GetNullBackendStats(*render_backend).ticks, ticks_before + 1u);
+
+        runtime->engine->Event.Handler_Detach(probe.e_quit, &probe);
+        runtime->engine->Event.Handler_Detach(probe.e_disconnect, &probe);
+    }
+
+    CHECK(xray::engine::TryRuntime() == nullptr);
+}
+} // namespace
+
+int main()
+{
+    test_select_platform_requires_nogame_for_null();
+    test_select_platform_null_with_nogame();
+    test_application_headless_boot_and_shutdown();
+    test_os_quit_disconnects_active_level();
+    return xr_test::finish("engine_smoke_test");
+}

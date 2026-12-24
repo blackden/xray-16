@@ -9,12 +9,16 @@
 
 #include "core/Text/StringConversion.hpp"
 #include "core/log.h"
+#include "core/xrMemory.h"
 #include "core/xr_trims.h"
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <memory>
+#include <new>
 #include <string>
 #include <vector>
 
@@ -345,6 +349,74 @@ void test_utf8_to_utf8_encodes_classic_bytes()
     CHECK(out.back() == 'z');
     CHECK_STR(FromUtf8Classic(out.c_str()), "a?z"); // decodes back to exactly one code point
 }
+
+// ---------------------------------------------------------------------------------------------
+// Over-aligned allocations (USE_PURE_ALLOC / mimalloc)
+
+void test_overaligned_allocations()
+{
+    auto check_aligned = [](void* p, size_t align, size_t bytes)
+    {
+        CHECK(p != nullptr);
+        if (!p)
+            return;
+        CHECK((reinterpret_cast<std::uintptr_t>(p) % align) == 0);
+        std::memset(p, 0xAB, bytes);
+    };
+
+    void* p32 = ::operator new(128, std::align_val_t{32});
+    check_aligned(p32, 32, 128);
+    ::operator delete(p32, std::align_val_t{32});
+
+    void* p64 = ::operator new(256, std::align_val_t{64});
+    check_aligned(p64, 64, 256);
+    ::operator delete(p64, 256, std::align_val_t{64});
+
+    void* arr64 = ::operator new[](96, std::align_val_t{64}, std::nothrow);
+    check_aligned(arr64, 64, 96);
+    ::operator delete[](arr64, std::align_val_t{64});
+
+    for (size_t align : {size_t{32}, size_t{64}, size_t{128}})
+    {
+        void* m = Memory.mem_alloc(128, align);
+        check_aligned(m, align, 128);
+        Memory.mem_free(m, align);
+    }
+
+    void* r = Memory.mem_realloc(nullptr, 64, 64);
+    CHECK(r != nullptr);
+    if (r)
+    {
+        CHECK((reinterpret_cast<std::uintptr_t>(r) % 64) == 0);
+        auto* bytes = static_cast<unsigned char*>(r);
+        for (size_t i = 0; i < 64; ++i)
+            bytes[i] = static_cast<unsigned char>(i ^ 0x5A);
+
+        void* r2 = Memory.mem_realloc(r, 256, 64);
+        CHECK(r2 != nullptr);
+        if (r2)
+        {
+            CHECK((reinterpret_cast<std::uintptr_t>(r2) % 64) == 0);
+            const auto* bytes2 = static_cast<const unsigned char*>(r2);
+            bool preserved = true;
+            for (size_t i = 0; i < 64; ++i)
+            {
+                if (bytes2[i] != static_cast<unsigned char>(i ^ 0x5A))
+                {
+                    preserved = false;
+                    break;
+                }
+            }
+            CHECK(preserved);
+            std::memset(r2, 0xCD, 256);
+            Memory.mem_free(r2, 64);
+        }
+        else
+        {
+            Memory.mem_free(r, 64);
+        }
+    }
+}
 } // namespace
 
 int main()
@@ -363,6 +435,8 @@ int main()
     test_utf8_malformed_yields_replacement();
     test_utf8_heap_exact_inputs();
     test_utf8_to_utf8_encodes_classic_bytes();
+
+    test_overaligned_allocations();
 
     return xr_test::finish("core_hardening");
 }

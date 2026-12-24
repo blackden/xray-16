@@ -247,8 +247,7 @@ bool CRenderDevice::BeforeFrame()
 
 void CRenderDevice::OnCameraUpdated()
 {
-    static u32 frame{u32(-1)};
-    if (frame == dwFrame)
+    if (m_last_camera_frame == dwFrame)
         return;
 
     ZoneScoped;
@@ -275,7 +274,7 @@ void CRenderDevice::OnCameraUpdated()
         render->SetCacheXform(mView, mProject);
     }
 
-    frame = dwFrame;
+    m_last_camera_frame = dwFrame;
 }
 
 void CRenderDevice::DoRender()

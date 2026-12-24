@@ -20,6 +20,7 @@
 #include "LightAnimLibrary.h"
 #include "UIHost.h"
 #include "XR_IOConsole.h"
+#include "render/IRenderFrontend.hpp"
 #include "xr_input.h"
 
 // global variables
@@ -186,14 +187,6 @@ CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, G
     }
 
     // SDL3: text input starts disabled (SDL2 needed SDL_StopTextInput here).
-    // Waited for below, before this constructor returns: `this` stays valid.
-    const auto& inputTask = TaskManager::AddTask(
-        [this]
-        {
-            const bool captureInput = !strstr(Core.Params, "-i");
-            m_input = std::make_unique<CInput>(captureInput);
-        });
-
     // L2 audio: `null` for -nosound / -headless / -platform null (or a null platform), else OpenAL.
     {
         using xray::audio::AudioBackend;
@@ -224,7 +217,8 @@ CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, G
     }
 
     device.FillVideoModes();
-    TaskScheduler->Wait(inputTask);
+    const bool captureInput = !strstr(Core.Params, "-i");
+    m_input = std::make_unique<CInput>(captureInput);
     context.engine_input = m_input.get();
     InitConsole();
 
@@ -294,6 +288,14 @@ CApplication::~CApplication()
 
     // L4: game. UI core and script engine die in OnAppEnd / destroy_persistent.
     xrDebug::Heartbeat();
+    if (xray::engine::GetGameLevel())
+    {
+        if (!engine.Event.Peek("KERNEL:disconnect"))
+            engine.Event.Defer("KERNEL:disconnect");
+        if (!engine.Event.Peek("KERNEL:quit"))
+            engine.Event.Defer("KERNEL:quit");
+        engine.Event.OnFrame();
+    }
     if (g_pGamePersistent)
         g_pGamePersistent->OnAppEnd();
     if (m_game_module)
@@ -441,6 +443,22 @@ int CApplication::Run()
 
         FrameMarkEnd(FRAME_MARK_APPLICATION_RUN);
     } // while (!m_platform->QuitRequested())
+
+    // OS-initiated quit (`Cmd+Q` / `SDL_EVENT_QUIT`) bypasses `KERNEL:disconnect` + `KERNEL:quit`.
+    // Tear down any active level via the normal event path before `device.Shutdown()` and `~CApplication()`.
+    if (xray::engine::GetGameLevel() || m_engine->Event.Peek("KERNEL:disconnect"))
+    {
+        xrDebug::Heartbeat();
+        if (m_input)
+            m_input->GrabInput(false);
+        if (!m_engine->Event.Peek("KERNEL:disconnect"))
+            m_engine->Event.Defer("KERNEL:disconnect");
+        if (!m_engine->Event.Peek("KERNEL:quit"))
+            m_engine->Event.Defer("KERNEL:quit");
+        m_engine->Event.OnFrame();
+        if (m_engine->GetContext().render_frontend)
+            m_engine->GetContext().render_frontend->TickFrame();
+    }
 
     xrDebug::Heartbeat();
     device.Shutdown();

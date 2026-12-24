@@ -145,11 +145,13 @@ struct UIContext
     UIEngineHooks* hooks{};
     IUIDebugInspector* debug{}; // optional
 
-    // HiDPI UI scale (#101): drawable pixels per logical point after `ui_scale` resolution
-    // (ResolveDisplayScale()). 1 on a 1x display; 2 on Retina by default. The host updates it
-    // (UpdateDisplayScale) after the window exists; UICore reads it on device reset, CFontManager
-    // on (re)initialization, scaling pixel fonts through IUIFont::SetScale (FontScale()).
+    // HiDPI UI scale (#101): window backing pixel ratio (when `display_scale_auto` is true) or
+    // the explicit `ui_scale` override (when false). 1 on a 1x display; 2 on Retina by default.
+    // The host updates both via UpdateDisplayScale() after the window exists; UICore reads
+    // `display_scale` on device reset, and CFontManager uses EffectiveFontScale() so auto mode
+    // does not double-scale fonts on top of physical ComputeLayout() and `texture1600`.
     float display_scale{1.0f};
+    bool display_scale_auto{true};
 
     // True when every mandatory service is set.
     [[nodiscard]] bool complete() const noexcept

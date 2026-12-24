@@ -125,7 +125,8 @@ private:
     std::unique_ptr<devtools::RendererPlayground> m_renderer_panel;
     std::unique_ptr<devtools::WeatherGatePanel> m_weather_panel;
     std::unique_ptr<devtools::ALifeInspector> m_alife_panel;
-    IImGuiRender* m_imgui_render = nullptr; // IRenderFactory::CreateImGuiRender / DestroyImGuiRender
+    IImGuiRender* m_imgui_render = nullptr; // IRenderFactory::CreateImGuiRender / DestroyImGuiRender or NullImGuiRender
+    bool m_owns_null_imgui_render{};
     bool m_console_text_input = false;
 };
 } // namespace xray::engine

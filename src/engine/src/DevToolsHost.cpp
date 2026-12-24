@@ -43,6 +43,37 @@ bool AnyImGuiWindowFocused(ImGuiContext* ctx)
 // SDL3 scancodes LCTRL (224) .. RGUI (231): the keys that carry an ImGui modifier.
 constexpr int first_modifier_key = SDL_SCANCODE_LCTRL;
 constexpr int last_modifier_key = SDL_SCANCODE_RGUI;
+
+// Headless ImGui renderer backend (`renderer_null`, M3.8 #40): tells ImGui 1.92 that
+// textures are supported so `ImGui::NewFrame()` builds the font atlas cleanly without GPU ops.
+class NullImGuiRender final : public IImGuiRender
+{
+public:
+    void Copy(IImGuiRender&) override {}
+    void Frame() override {}
+    void Render(ImDrawData*) override {}
+
+    void OnDeviceCreate(ImGuiContext* context) override
+    {
+        ImGui::SetCurrentContext(context);
+        ImGuiIO& io = ImGui::GetIO();
+        io.BackendRendererName = "imgui_impl_null";
+        io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+    }
+
+    void OnDeviceDestroy() override
+    {
+        if (ImGui::GetCurrentContext())
+        {
+            ImGuiIO& io = ImGui::GetIO();
+            io.BackendRendererName = nullptr;
+            io.BackendFlags &= ~ImGuiBackendFlags_RendererHasTextures;
+        }
+    }
+
+    void OnDeviceResetBegin() override {}
+    void OnDeviceResetEnd() override {}
+};
 } // namespace
 
 // --- renderer bridge ---------------------------------------------------------------------------
@@ -306,9 +337,18 @@ ImGuiContext* DevToolsHost::GetImGuiContext() const
 void DevToolsHost::OnDeviceCreate()
 {
     ImGuiContext* ctx = GetImGuiContext();
-    if (!ctx || m_imgui_render || !xray::engine::Runtime().render_factory)
+    if (!ctx || m_imgui_render)
         return;
-    m_imgui_render = xray::engine::Runtime().render_factory->CreateImGuiRender();
+    if (xray::engine::Runtime().render_factory)
+    {
+        m_imgui_render = xray::engine::Runtime().render_factory->CreateImGuiRender();
+        m_owns_null_imgui_render = false;
+    }
+    else
+    {
+        m_imgui_render = xr_new<NullImGuiRender>();
+        m_owns_null_imgui_render = true;
+    }
     if (m_imgui_render)
         m_imgui_render->OnDeviceCreate(ctx);
 }
@@ -320,8 +360,15 @@ void DevToolsHost::OnDeviceDestroy()
     if (ImGuiContext* ctx = GetImGuiContext())
         ImGui::SetCurrentContext(ctx);
     m_imgui_render->OnDeviceDestroy();
-    if (xray::engine::Runtime().render_factory)
+    if (m_owns_null_imgui_render)
+    {
+        xr_delete(m_imgui_render);
+        m_owns_null_imgui_render = false;
+    }
+    else if (xray::engine::Runtime().render_factory)
+    {
         xray::engine::Runtime().render_factory->DestroyImGuiRender(m_imgui_render);
+    }
     m_imgui_render = nullptr;
 }
 
@@ -372,7 +419,7 @@ void DevToolsHost::RenderDrawData(bool render_main)
     }
 
     const ImGuiIO& io = ImGui::GetIO();
-    if ((io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) &&
+    if (!m_owns_null_imgui_render && (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) &&
         (io.BackendFlags & ImGuiBackendFlags_PlatformHasViewports))
     {
         // Every viewport window makes its own GL context current: restore the renderer's.

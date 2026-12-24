@@ -58,7 +58,8 @@
       "description": "forge and CI memory/UB sanitizer run",
       "inherits": "linux-headless-debug",
       "cacheVariables": {
-        "XRAY_USE_ASAN": "ON"
+        "XRAY_USE_ASAN": "ON",
+        "MEMORY_ALLOCATOR": "standard"
       }
     },
     {

@@ -83,6 +83,7 @@ public:
 
     // Engine flow-control
     u32 dwFrame{};
+    u32 m_last_camera_frame{u32(-1)};
     u32 dwPrecacheFrame{};
     u32 dwPrecacheTotal{};
 
@@ -276,8 +277,6 @@ public:
 
 public:
     // Multi-threading
-    Event PresentationFinished = nullptr;
-
     static constexpr u32 MaximalWaitTime = 16; // ms
 
     // Usable only when called from thread, that initialized SDL

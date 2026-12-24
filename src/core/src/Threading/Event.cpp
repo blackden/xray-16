@@ -2,14 +2,6 @@
 
 #include "core/Threading/Event.hpp"
 
-Event::Event(std::nullptr_t) noexcept
-{
-    handle = nullptr;
-}
-Event::Event(void* event) noexcept
-{
-    handle = event;
-}
 #if defined(XR_PLATFORM_POSIX) // XXX: maybe optimize the implementation or even replace with std
 #include <pthread.h>
 Event::Event() noexcept
@@ -18,6 +10,11 @@ Event::Event() noexcept
     m_id.signaled = false;
     pthread_mutex_init(&m_id.mutex, nullptr);
     pthread_cond_init(&m_id.cond, nullptr);
+}
+Event::Event(std::nullptr_t) noexcept : Event() {}
+Event::Event(void* event) noexcept : Event()
+{
+    handle = event;
 }
 Event::~Event() noexcept
 {
