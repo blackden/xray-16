@@ -14,10 +14,13 @@
 #include "vfs/vfs.h"
 #include "render/RenderBackendNull.hpp"
 
+#include "xrEngine/Engine.h"
 #include "xrEngine/EngineRuntime.hpp"
+#include "xrEngine/EventAPI.h"
 #include "xrEngine/x_ray.h"
 
 #include <array>
+#include <cstdint>
 #include <filesystem>
 #include <string>
 
@@ -149,6 +152,94 @@ void test_application_headless_boot_and_shutdown()
 
     CHECK(has_log_file(root.path() / "_appdata_" / "logs"));
 }
+
+void test_os_quit_disconnects_active_level()
+{
+    xr_test::TempDir root("engine_os_quit");
+    CHECK(root.ok());
+    if (!root.ok())
+        return;
+
+    const std::string fsltx = (root.path() / "fsgame.ltx").string();
+    CHECK(fsltx.find(' ') == std::string::npos);
+
+    build_scratch_game_tree(root.path());
+
+    const std::string cmd = "-platform null -nogame -nosound -fsltx " + fsltx;
+    const auto backend = CApplication::SelectPlatform(cmd.c_str());
+    CHECK(backend.has_value());
+    if (!backend)
+        return;
+
+    RendererModule* const null_module = xray::render::GetNullRendererModule();
+    CHECK(null_module != nullptr);
+    if (!null_module)
+        return;
+
+    struct DisconnectProbe final : public IEventReceiver
+    {
+        CEngine* engine{};
+        EVENT e_disconnect{};
+        EVENT e_quit{};
+        int disconnect_count{};
+        int quit_count{};
+        bool saw_kernel_quit_peek{};
+        bool disconnect_before_quit{};
+
+        void OnEvent(EVENT E, u64 /*P1*/, u64 /*P2*/) override
+        {
+            if (E == e_disconnect)
+            {
+                ++disconnect_count;
+                saw_kernel_quit_peek = engine && engine->Event.Peek("KERNEL:quit");
+                disconnect_before_quit = (quit_count == 0);
+                xray::engine::SetGameLevel(nullptr);
+            }
+            else if (E == e_quit)
+            {
+                ++quit_count;
+            }
+        }
+    };
+
+    const std::array<RendererModule*, 1> modules = {null_module};
+    {
+        CApplication app(cmd.c_str(), *backend, nullptr, modules);
+
+        const xray::engine::EngineContext* const runtime = xray::engine::TryRuntime();
+        CHECK(runtime != nullptr);
+        if (!runtime || !runtime->engine || !runtime->platform)
+            return;
+
+        DisconnectProbe probe;
+        probe.engine = runtime->engine;
+        probe.e_disconnect = runtime->engine->Event.Handler_Attach("KERNEL:disconnect", &probe);
+        probe.e_quit = runtime->engine->Event.Handler_Attach("KERNEL:quit", &probe);
+
+        const auto* const render_backend = null_module->GetRenderBackend();
+        const std::uint64_t ticks_before =
+            render_backend ? xray::render::GetNullBackendStats(*render_backend).ticks : 0;
+
+        // Non-null sentinel (never dereferenced) simulating an active level when Cmd+Q / SDL_EVENT_QUIT arrives.
+        auto* const dummy_level = reinterpret_cast<IGame_Level*>(std::uintptr_t{0x1000});
+        xray::engine::SetGameLevel(dummy_level);
+        runtime->platform->RequestQuit();
+
+        CHECK_EQ(app.Run(), 0);
+        CHECK_EQ(probe.disconnect_count, 1);
+        CHECK_EQ(probe.quit_count, 1);
+        CHECK(probe.saw_kernel_quit_peek);
+        CHECK(probe.disconnect_before_quit);
+        CHECK(xray::engine::GetGameLevel() == nullptr);
+        if (render_backend)
+            CHECK_EQ(xray::render::GetNullBackendStats(*render_backend).ticks, ticks_before + 1u);
+
+        runtime->engine->Event.Handler_Detach(probe.e_quit, &probe);
+        runtime->engine->Event.Handler_Detach(probe.e_disconnect, &probe);
+    }
+
+    CHECK(xray::engine::TryRuntime() == nullptr);
+}
 } // namespace
 
 int main()
@@ -156,5 +247,6 @@ int main()
     test_select_platform_requires_nogame_for_null();
     test_select_platform_null_with_nogame();
     test_application_headless_boot_and_shutdown();
+    test_os_quit_disconnects_active_level();
     return xr_test::finish("engine_smoke_test");
 }

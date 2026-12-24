@@ -94,6 +94,7 @@ const UIContext& Context() noexcept
 
 void SetDisplayScale(float display_scale) noexcept
 {
+    s_context.display_scale_auto = false;
     s_context.display_scale = ResolveDisplayScale(display_scale, 0, 0, 0, 0);
 }
 
@@ -102,10 +103,12 @@ bool UpdateDisplayScale(float configured, int pixel_width, int pixel_height, int
 {
     if (!s_has_context)
         return false;
+    const bool is_auto = configured <= 0.0f;
     const float scale = ResolveDisplayScale(configured, pixel_width, pixel_height, logical_width, logical_height);
-    if (scale == s_context.display_scale)
+    if (scale == s_context.display_scale && is_auto == s_context.display_scale_auto)
         return false;
     s_context.display_scale = scale;
+    s_context.display_scale_auto = is_auto;
     return true;
 }
 
@@ -226,6 +229,13 @@ UILayout ComputeLayout(u32 pixel_width, u32 pixel_height) noexcept
     layout.widescreen = w / h > (UI_BASE_WIDTH / UI_BASE_HEIGHT + 0.01f);
     layout.kx = (h / w) / (UI_BASE_HEIGHT / UI_BASE_WIDTH);
     return layout;
+}
+
+float EffectiveFontScale(float display_scale, bool display_scale_auto) noexcept
+{
+    if (display_scale_auto)
+        return 1.0f;
+    return ResolveDisplayScale(display_scale, 0, 0, 0, 0);
 }
 
 float ScaleFontPixels(float size, float display_scale) noexcept

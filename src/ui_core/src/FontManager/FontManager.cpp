@@ -77,8 +77,9 @@ void CFontManager::InitializeFont(IUIFont*& F, LPCSTR section, u32 flags)
 
     // `size` of a device-independent font is a fraction of the render target height (already
     // resolution independent); of a pixel font it is its height in 1x pixels (else the texture
-    // `height`). Pixel fonts are drawn at the HiDPI UI scale (#101) through IUIFont::SetScale,
-    // so text keeps its physical size on Retina drawables (SetHeight is device-independent only).
+    // `height`). Auto HiDPI leaves EffectiveFontScale() at 1 so pixel fonts are not doubled on top
+    // of physical ComputeLayout() and `texture1600`, while manual `ui_scale` overrides apply via
+    // IUIFont::SetScale (SetHeight is device-independent only).
     const bool device_independent = flags & IUIFont::fsDeviceIndependent;
     float authored_pixels = 0.0f;
     if (pSettings->line_exist(section, "size"))
@@ -90,8 +91,9 @@ void CFontManager::InitializeFont(IUIFont*& F, LPCSTR section, u32 flags)
             authored_pixels = sz;
     }
     const float texture_pixels = F->GetHeight() / F->GetScale(); // Initialize() reset: 1x height
-    F->SetScale(
-        xray::ui::FontScale(device_independent, authored_pixels, texture_pixels, xray::ui::Context().display_scale));
+    const float scale =
+        xray::ui::EffectiveFontScale(xray::ui::Context().display_scale, xray::ui::Context().display_scale_auto);
+    F->SetScale(xray::ui::FontScale(device_independent, authored_pixels, texture_pixels, scale));
 
     if (pSettings->line_exist(section, "interval"))
         F->SetInterval(pSettings->r_fvector2(section, "interval"));

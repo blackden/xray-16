@@ -2,10 +2,10 @@
 
 // L2 `ui_core` (M3.5 #37, #101): pure layout math of the UI, shared by UICore, the engine host
 // and tests. The UI is authored on a 1024x768 logical canvas; widescreen layouts (`*_16.xml`)
-// are picked by the render target aspect ratio and squeezed horizontally by `kx`. The HiDPI
-// `display_scale` multiplies pixel-sized UI metrics (device-independent fonts) only: it never
-// changes the logical canvas or the aspect math, so a Retina 2x drawable lays out exactly like
-// a 1x display of the same logical size.
+// are picked by the render target aspect ratio and squeezed horizontally by `kx`. ComputeLayout()
+// already maps the canvas to physical render-target pixels and CFontManager::GetFontTexName() picks
+// `texture1600` by physical height, so auto HiDPI (`display_scale_auto == true`) keeps font scale
+// at 1 while manual `ui_scale` overrides apply via EffectiveFontScale().
 
 #include "xrCore/xr_types.h"
 
@@ -38,6 +38,11 @@ struct UILayout
 
 // `size` pixels authored at 1x, at the HiDPI scale (invalid scale -> 1).
 [[nodiscard]] float ScaleFontPixels(float size, float display_scale) noexcept;
+
+// Font scale multiplier derived from `display_scale`: returns 1 when `display_scale_auto` is
+// true (because ComputeLayout and `texture1600` already scale to physical pixels), or the clamped
+// explicit `ui_scale` override when `display_scale_auto` is false.
+[[nodiscard]] float EffectiveFontScale(float display_scale, bool display_scale_auto) noexcept;
 
 // IUIFont::SetScale of a UI font (#101). Device-independent fonts are already sized as a
 // fraction of the render target height: 1. Pixel fonts draw their texture glyphs
