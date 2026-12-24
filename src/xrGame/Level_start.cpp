@@ -243,7 +243,9 @@ bool CLevel::net_start6()
     {
         Msg("! Failed to start client. Check the connection or level existance.");
 
-        g_pGamePersistent->DestroyLevel(xray::engine::GetGameLevel()); // XXX: level destroying itself!!!
+        IGame_Level* level = xray::engine::GetGameLevel();
+        g_pGamePersistent->DestroyLevel(level); // XXX: level destroying itself!!!
+        xray::engine::SetGameLevel(level);
         xray::engine::GetConsole()->Execute("main_menu on");
 
         return true;
