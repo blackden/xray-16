@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-24
+
+### Fixed
+- **Release `-O3` OBB / Door Raycast Regression (`fix(math)`, PR #64, `75b31bd69`):** Replaced strict-aliasing `(u32&)` / `*(int*)&` float type-punning with `std::memcpy` in `src/math/include/math/_fbox.h` (`Fbox3::IntRref`), `src/math/include/math/_fbox2.h` (`Fbox2::IR`), and `src/math/include/math/_bitwise.h` (`fis_gremlin`, `fis_denormal`). Under AppleClang `-O3`, TBAA dropped reads/sign checks in `Fbox3::Pick2`, causing `RAYvsOBB` raycasts to miss box-shaped colliders (doors, crates, buttons) in `v1.0.0` Release while sphere/capsule NPC raycasts kept working.
+- **L0 Regression Coverage (`math_fbox_pick`):** Added `tests/math/math_fbox_pick_test.cpp` using `[[gnu::noinline]]` wrappers covering 6-axis + diagonal `Fbox3::Pick2` / `Fbox2::Pick2` hits, misses, origin-inside, and bitwise float checks under `-O3`.
+
+### Verification (`v1.0.1`)
+- **Linux (`hal9000`):** `linux-headless-debug` (`25/25`), `linux-asan-ubsan` (`25/25`), and `linux-release` (`-O3`, `25/25` direct CTest, `0.26s`).
+- **macOS arm64 (`air13`, Apple M1, `75b31bd69`):** `macos-arm64-release` (`-O3 -DNDEBUG`) `25/25` CTest PASS (`9.69s`); standalone `OpenXRay-1.0.1-macOS-arm64.dmg` (`sha256: f996e08cbddd08015ec42305f5e46012cc1e1a31acd5c68aa1904daeaed220c2`) and `OpenXRay-1.0.1-macOS-arm64-app.zip` (`sha256: 49c2f2f4b3754082d414f3b314471d03824ffd0ccb3f581e940a86fadd19add3`) verified with `codesign --verify --deep --strict` and `otool -L` closure PASS.
+- **Live Skadovsk Door Repro (`quicksave.scop`):** Confirmed `level.get_target_obj()` hits `zat_a2_physic_door` (`dist=2.460` at saved position, `dist=1.190` close-up), visually verified HUD open-door prompt, and exited cleanly (`KERNEL:QUIT`).
+- **`5/5` Golden Regression (`v1.0.1` `.app`):** `0` fatal/Lua/GL errors and `5/5` clean quits (`2901–3426ms`); FPS (`27.96–32.96`) and `golden_04` SSIM (`0.8193`; other 4 scenes `0.8653–0.9689`) were recorded while `OpenMagicka.Tests` consumed `669% CPU` on battery power (`Owner approved` shipping `v1.0.1` immediately without re-running on idle AC power).
+
 ## [1.0.0] - 2026-12-24
 
 ### M4 — Layer 4 (`game/cop`) Boundary Lock, Packaging & v1.0 Release
