@@ -111,21 +111,38 @@ function check_weapon_status()
 	end
 	last_status_tg = now
 
-	local wpn = db.actor:active_item()
-	if not wpn or not isWeapon(wpn) then
-		wpn = db.actor:item_in_slot(3) or db.actor:item_in_slot(2)
+	local ini = system_ini()
+	local function is_firearm(obj)
+		if not obj or not isWeapon(obj) then
+			return false
+		end
+		local s = obj:section()
+		if s == "wpn_knife" or s == "bolt" or s == "wpn_binoc" then
+			return false
+		end
+		return ini and ini:section_exist(s) and ini:line_exist(s, "ammo_mag_size")
 	end
-	if not wpn or not isWeapon(wpn) or wpn:section() == "wpn_knife" or wpn:section() == "bolt" then
+
+	local wpn = db.actor:active_item()
+	if not is_firearm(wpn) then
+		local s3 = db.actor:item_in_slot(3)
+		local s2 = db.actor:item_in_slot(2)
+		if is_firearm(s3) then
+			wpn = s3
+		elseif is_firearm(s2) then
+			wpn = s2
+		else
+			wpn = nil
+		end
+	end
+	if not wpn then
 		db.actor:give_game_news(game.translate_string("dc_mag_cap"), game.translate_string("dc_no_weapon"), "ui_iconsTotal_grouping", 0, 2600, 0)
+		log1("* [DC] Weapon status checked: none")
 		return
 	end
 
 	local sect = wpn:section()
-	local ini = system_ini()
-	local mag_size = 1
-	if ini and ini:line_exist(sect, "ammo_mag_size") then
-		mag_size = math.max(1, ini:r_u32(sect, "ammo_mag_size"))
-	end
+	local mag_size = math.max(1, ini:r_u32(sect, "ammo_mag_size"))
 	local elapsed = wpn:get_ammo_in_magazine() or 0
 	local ratio = elapsed / mag_size
 	local mag_key = "dc_mag_low"
@@ -149,4 +166,5 @@ function check_weapon_status()
 
 	local text = game.translate_string(mag_key) .. ", " .. game.translate_string(cond_key) .. "."
 	db.actor:give_game_news(game.translate_string("dc_mag_cap"), text, "ui_iconsTotal_grouping", 0, 3200, 0)
+	log1("* [DC] Weapon status checked: " .. tostring(sect) .. " (" .. tostring(elapsed) .. "/" .. tostring(mag_size) .. ")")
 end

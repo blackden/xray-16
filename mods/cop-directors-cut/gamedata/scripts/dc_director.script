@@ -202,7 +202,9 @@ function on_update(delta)
 	if not first_update_done and time_global() > 300 then
 		first_update_done = true
 		pcall(function()
-			get_console():execute("ai_use_torch_dynamic_lights 1")
+			local con = get_console()
+			con:execute("ai_use_torch_dynamic_lights 1")
+			con:execute("unbind contacts")
 		end)
 		consume_exit_save_if_loaded()
 		if xr_logic.pstor_retrieve(db.actor, "dc_welcome", 0) == 0 then
@@ -252,7 +254,7 @@ function on_key_press(key)
 	if not db.actor or not db.actor:alive() then
 		return
 	end
-	if device():paused() or level.main_input_receiver() ~= nil or db.actor:is_talking() then
+	if device():is_paused() or level.main_input_receiver() ~= nil or db.actor:is_talking() then
 		return
 	end
 	if key == DIK_keys.DIK_B then
