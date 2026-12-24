@@ -162,6 +162,7 @@ private:
     void SetDiskPathOverride(pcstr vfsPath, pcstr rawOsPath);
     void EraseDiskPathOverride(pcstr vfsPath);
     void EraseDiskPathOverridesInDir(pcstr vfsDir, bool recursive);
+    void ClearStaleDiskOverride(pcstr fname);
 
     const file* RegisterExternal(pcstr name);
     const file* Register(pcstr name, size_t vfs, u32 crc, u32 ptr, u32 size_real, u32 size_compressed, u32 modif);

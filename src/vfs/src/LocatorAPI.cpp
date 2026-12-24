@@ -582,19 +582,19 @@ xr_string NormalizeDiskOverrideKey(pcstr vfsPath)
         key.pop_back();
     return key;
 }
+} // namespace
 
-void ClearStaleDiskOverride(CLocatorAPI& fs, pcstr fname)
+void CLocatorAPI::ClearStaleDiskOverride(pcstr fname)
 {
     xr_string old_os_path;
-    if (!fs.FindDiskPathOverride(fname, old_os_path))
+    if (!FindDiskPathOverride(fname, old_os_path))
         return;
 
     const xr_string new_os_path = xray::vfs::ToPosixPath(fname);
     if (old_os_path != new_os_path)
         ::unlink(old_os_path.c_str());
-    fs.EraseDiskPathOverride(fname);
+    EraseDiskPathOverride(fname);
 }
-} // namespace
 
 void CLocatorAPI::SetDiskPathOverride(pcstr vfsPath, pcstr rawOsPath)
 {
@@ -1782,7 +1782,7 @@ IWriter* CLocatorAPI::w_open(pcstr path, pcstr _fname)
 
     if (path && path[0])
         update_path(fname, path, fname);
-    ClearStaleDiskOverride(*this, fname);
+    ClearStaleDiskOverride(fname);
     CFileWriter* W = xr_new<CFileWriter>(fname, false);
 #ifdef _EDITOR
     if (!W->valid())
@@ -1799,7 +1799,7 @@ IWriter* CLocatorAPI::w_open_ex(pcstr path, pcstr _fname)
 
     if (path && path[0])
         update_path(fname, path, fname);
-    ClearStaleDiskOverride(*this, fname);
+    ClearStaleDiskOverride(fname);
     CFileWriter* W = xr_new<CFileWriter>(fname, true);
 #ifdef _EDITOR
     if (!W->valid())
