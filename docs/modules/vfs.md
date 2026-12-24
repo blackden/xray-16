@@ -84,8 +84,12 @@ and saves console config safely (`ConfigSave`). CMake `STATIC` target `xrVfs`
 - Build: `xr-dev build linux-headless-debug --target xrVfs --jobs 2 --errors-only`
 - Graph: `xr-dev graph vfs` → `cmake_links: xrCore, xrMiscMath` (no SDL),
   `forbidden_includes_total: 0`, `has_root_src_include: false`, no singletons.
-- Unit tests: none in CTest yet; planned `ctest -R vfs`: `ResolveGameData`
-  precedence table (fake `exists`), overlay order, `ResolveConfigSavePath`
-  edge cases, `AtomicWriteFile` (replace, missing dir, no `.tmp` left).
+- Unit tests (`ctest -R vfs`):
+  - `vfs_hardening`: `ResolveGameData` precedence table (fake `exists`),
+    overlay order, `ResolveConfigSavePath` edge cases, `AtomicWriteFile`,
+    `CInifile` inheritance/round-trip, `.db`/`.xdb` archives, `-overlaypath`.
+  - `vfs_encoding`: CP1251 <-> UTF-8 round-trips (`PathEncoding.hpp`), NFD
+    folding/decomposition, non-CP1251 OS root prefixes, raw-CP1251 fallback,
+    `CLocatorAPI` + `CreateLog`/`RotateLogs` UTF-8 round-trips.
 - Live oracle: `-fsltx` golden verify; `cfg_save` with empty name logs
   `! Cannot store config file: empty config file name` and keeps `user.ltx`.
