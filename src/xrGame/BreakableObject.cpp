@@ -3,7 +3,7 @@
 #include "xrServer_Objects_ALife.h"
 #include "xrPhysics/IPHStaticGeomShell.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "xrServerEntities/xrMessages.h"
+#include "xrMessages.h"
 
 #include "xrEngine/xr_collide_form.h"
 #include "Include/xrRender/Kinematics.h"
@@ -15,7 +15,10 @@ u32 CBreakableObject::m_remove_time = 0;
 float CBreakableObject::m_damage_threshold = 5.f;
 float CBreakableObject::m_health_threshhold = 0.f;
 float CBreakableObject::m_immunity_factor = 0.1f;
-CBreakableObject::CBreakableObject() { Init(); }
+CBreakableObject::CBreakableObject()
+{
+    Init();
+}
 CBreakableObject::~CBreakableObject() {}
 void CBreakableObject::Load(LPCSTR section)
 {
@@ -54,7 +57,7 @@ bool CBreakableObject::net_Spawn(CSE_Abstract* DC)
 void CBreakableObject::shedule_Update(u32 dt)
 {
     inherited::shedule_Update(dt);
-    if (m_pPhysicsShell && !bRemoved && Device.dwTimeGlobal - m_break_time > m_remove_time)
+    if (m_pPhysicsShell && !bRemoved && xray::engine::GetDevice().dwTimeGlobal - m_break_time > m_remove_time)
         SendDestroy();
 }
 void CBreakableObject::UpdateCL()
@@ -90,9 +93,18 @@ void CBreakableObject::Hit(SHit* pHDS)
     }
 }
 
-void CBreakableObject::net_Export(NET_Packet& P) { VERIFY(Local()); }
-void CBreakableObject::net_Import(NET_Packet& P) { VERIFY(Remote()); }
-bool CBreakableObject::UsedAI_Locations() { return (FALSE); }
+void CBreakableObject::net_Export(NET_Packet& P)
+{
+    VERIFY(Local());
+}
+void CBreakableObject::net_Import(NET_Packet& P)
+{
+    VERIFY(Remote());
+}
+bool CBreakableObject::UsedAI_Locations()
+{
+    return (FALSE);
+}
 void CBreakableObject::CreateUnbroken()
 {
     m_pUnbrokenObject = P_BuildStaticGeomShell((this), BreakableObjectCollisionCallback);
@@ -180,7 +192,7 @@ void CBreakableObject::net_Destroy()
     xr_delete(CForm);
     Init();
     // Visual()->vis.box.set(m_saved_box);
-    GEnv.Render->model_Delete(renderable.visual, TRUE);
+    xray::engine::Runtime().render->model_Delete(renderable.visual, TRUE);
     cNameVisual_set("");
 }
 void CBreakableObject::Split()
@@ -211,7 +223,7 @@ void CBreakableObject::Break()
         dir.normalize();
         m_pPhysicsShell->get_ElementByStoreOrder(i)->applyImpulseTrace(pos, dir, Random.randF(0.5f, 3.f), 0);
     }
-    m_break_time = Device.dwTimeGlobal;
+    m_break_time = xray::engine::GetDevice().dwTimeGlobal;
     SheduleRegister();
 }
 

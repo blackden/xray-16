@@ -17,8 +17,7 @@
 
 CUICellItem* CUICellItem::m_mouse_selected_item = NULL;
 
-CUICellItem::CUICellItem()
-    : CUIStatic("Cell Item")
+CUICellItem::CUICellItem() : CUIStatic("Cell Item")
 {
     m_pParentList = NULL;
     m_pData = NULL;
@@ -92,7 +91,7 @@ void CUICellItem::init()
 
 void CUICellItem::Draw()
 {
-    m_drawn_frame = Device.dwFrame;
+    m_drawn_frame = xray::engine::GetDevice().dwFrame;
 
     inherited::Draw();
     if (m_custom_draw)
@@ -154,7 +153,8 @@ bool CUICellItem::OnMouseAction(float x, float y, EUIMessages mouse_action)
     }
     else if (mouse_action == WINDOW_MOUSE_MOVE)
     {
-        if (pInput->iGetAsyncKeyState(MOUSE_1) && m_mouse_selected_item && m_mouse_selected_item == this)
+        if (xray::engine::GetInput()->iGetAsyncKeyState(MOUSE_1) && m_mouse_selected_item &&
+            m_mouse_selected_item == this)
         {
             GetMessageTarget()->SendMessage(this, DRAG_DROP_ITEM_DRAG, NULL);
             return true;
@@ -226,7 +226,7 @@ CUIDragItem* CUICellItem::CreateDragItem()
 void CUICellItem::SetOwnerList(CUIDragDropListEx* p)
 {
     m_pParentList = p;
-    //UpdateConditionProgressBar();
+    // UpdateConditionProgressBar();
 }
 
 void CUICellItem::UpdateConditionProgressBar()
@@ -287,7 +287,10 @@ bool CUICellItem::EqualTo(CUICellItem* itm)
     return (m_grid_size.x == itm->GetGridSize().x) && (m_grid_size.y == itm->GetGridSize().y);
 }
 
-u32 CUICellItem::ChildsCount() { return m_childs.size(); }
+u32 CUICellItem::ChildsCount()
+{
+    return m_childs.size();
+}
 void CUICellItem::PushChild(CUICellItem* c)
 {
     R_ASSERT(c->ChildsCount() == 0);
@@ -342,7 +345,10 @@ void CUICellItem::UpdateItemText()
     }
 }
 
-void CUICellItem::Mark(bool status) { m_cur_mark = status; }
+void CUICellItem::Mark(bool status)
+{
+    m_cur_mark = status;
+}
 void CUICellItem::SetCustomDraw(ICustomDrawCellItem* c)
 {
     if (m_custom_draw)
@@ -352,20 +358,19 @@ void CUICellItem::SetCustomDraw(ICustomDrawCellItem* c)
 
 // -------------------------------------------------------------------------------------------------
 
-CUIDragItem::CUIDragItem(CUICellItem* parent)
-    : CUIWindow(CUIDragItem::GetDebugType()), m_static("Static")
+CUIDragItem::CUIDragItem(CUICellItem* parent) : CUIWindow(CUIDragItem::GetDebugType()), m_static("Static")
 {
     m_pParent = parent;
     AttachChild(&m_static);
-    Device.seqRender.Add(this, REG_PRIORITY_LOW - 5000);
-    Device.seqFrame.Add(this, REG_PRIORITY_LOW - 5000);
+    xray::engine::GetDevice().seqRender.Add(this, REG_PRIORITY_LOW - 5000);
+    xray::engine::GetDevice().seqFrame.Add(this, REG_PRIORITY_LOW - 5000);
     VERIFY(m_pParent->GetMessageTarget());
 }
 
 CUIDragItem::~CUIDragItem()
 {
-    Device.seqRender.Remove(this);
-    Device.seqFrame.Remove(this);
+    xray::engine::GetDevice().seqRender.Remove(this);
+    xray::engine::GetDevice().seqFrame.Remove(this);
     delete_data(m_custom_draw);
 }
 
@@ -399,8 +404,14 @@ bool CUIDragItem::OnMouseAction(float x, float y, EUIMessages mouse_action)
     return false;
 }
 
-void CUIDragItem::OnRender() { Draw(); }
-void CUIDragItem::OnFrame() { Update(); }
+void CUIDragItem::OnRender()
+{
+    Draw();
+}
+void CUIDragItem::OnFrame()
+{
+    Update();
+}
 void CUIDragItem::Draw()
 {
     Fvector2 tmp;
@@ -424,4 +435,7 @@ void CUIDragItem::SetBackList(CUIDragDropListEx* l)
         l->OnDragEvent(this, true);
 }
 
-Fvector2 CUIDragItem::GetPosition() { return Fvector2().add(m_pos_offset, GetUICursor().GetCursorPosition()); }
+Fvector2 CUIDragItem::GetPosition()
+{
+    return Fvector2().add(m_pos_offset, GetUICursor().GetCursorPosition());
+}

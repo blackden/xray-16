@@ -34,7 +34,10 @@ stalker_movement_manager_obstacles::stalker_movement_manager_obstacles(CAI_Stalk
     m_dynamic_obstacles.construct(this, m_failed_to_build_path);
 }
 
-stalker_movement_manager_obstacles::~stalker_movement_manager_obstacles() { xr_delete(m_doors_actor); }
+stalker_movement_manager_obstacles::~stalker_movement_manager_obstacles()
+{
+    xr_delete(m_doors_actor);
+}
 void stalker_movement_manager_obstacles::Load(LPCSTR section)
 {
     inherited::Load(section);
@@ -44,8 +47,8 @@ void stalker_movement_manager_obstacles::Load(LPCSTR section)
 
 CRestrictedObject* stalker_movement_manager_obstacles::create_restricted_object()
 {
-    m_restricted_object =
-        xr_new<CRestrictedObjectObstacle>(&object(), m_static_obstacles.active_query(), m_dynamic_obstacles.active_query());
+    m_restricted_object = xr_new<CRestrictedObjectObstacle>(&object(), m_static_obstacles.active_query(),
+                                                            m_dynamic_obstacles.active_query());
 
     return (m_restricted_object);
 }
@@ -107,8 +110,9 @@ bool stalker_movement_manager_obstacles::can_build_restricted_path(const obstacl
 
     typedef SBaseParameters<float, u32, u32> evaluator_type;
 
-    m_failed_to_build_path = !ai().graph_engine().search(ai().level_graph(), object().ai_location().level_vertex_id(),
-        level_path().dest_vertex_id(), &m_temp_path, evaluator_type(type_max<_dist_type>, _iteration_type(-1), 4096));
+    m_failed_to_build_path = !ai().graph_engine().search(
+        ai().level_graph(), object().ai_location().level_vertex_id(), level_path().dest_vertex_id(), &m_temp_path,
+        evaluator_type(type_max<_dist_type>, _iteration_type(-1), 4096));
 
     remove_border(query);
 
@@ -117,8 +121,8 @@ bool stalker_movement_manager_obstacles::can_build_restricted_path(const obstacl
     return (!m_failed_to_build_path);
 }
 
-void stalker_movement_manager_obstacles::move_along_path_impl(
-    CPHMovementControl* movement_control, Fvector& dest_position, float time_delta)
+void stalker_movement_manager_obstacles::move_along_path_impl(CPHMovementControl* movement_control,
+                                                              Fvector& dest_position, float time_delta)
 {
 #ifndef MASTER_GOLD
     if (psAI_Flags.test(aiObstaclesAvoidingStatic))
@@ -149,15 +153,15 @@ void stalker_movement_manager_obstacles::move_along_path_impl(
     inherited::move_along_path(movement_control, dest_position, time_delta);
 }
 
-void stalker_movement_manager_obstacles::move_along_path(
-    CPHMovementControl* movement_control, Fvector& dest_position, float time_delta)
+void stalker_movement_manager_obstacles::move_along_path(CPHMovementControl* movement_control, Fvector& dest_position,
+                                                         float time_delta)
 {
     VERIFY(m_doors_actor);
 
     if (!ai().doors().actualize_doors_state(*m_doors_actor, old_desirable_speed()))
     {
         //		Msg							( "%6d stalker %s waits for the some door to be open/closed",
-        //Device.dwTimeGlobal,
+        // Device.dwTimeGlobal,
         // object().cName().c_str() );
         float desirable_speed = old_desirable_speed();
         set_desirable_speed(0.f);
@@ -168,7 +172,7 @@ void stalker_movement_manager_obstacles::move_along_path(
         return;
     }
 
-//	Msg								( "%6d stalker %s is going", Device.dwTimeGlobal, object().cName().c_str() );
+    //	Msg								( "%6d stalker %s is going", Device.dwTimeGlobal, object().cName().c_str() );
 
 #ifndef MASTER_GOLD
     if (!psAI_Flags.test(aiObstaclesAvoiding))
@@ -178,7 +182,7 @@ void stalker_movement_manager_obstacles::move_along_path(
     }
 #endif // MASTER_GOLD
 
-    if (Device.dwTimeGlobal < (m_last_fail_time + fail_check_time))
+    if (xray::engine::GetDevice().dwTimeGlobal < (m_last_fail_time + fail_check_time))
     {
         inherited::move_along_path(movement_control, dest_position, time_delta);
         return;
@@ -206,13 +210,14 @@ void stalker_movement_manager_obstacles::remove_links(IGameObject* object)
 }
 
 static float get_distance(Fvector const& a_first, Fvector const& a_second, Fvector const& b_first,
-    Fvector const& b_second, float const safe_distance)
+                          Fvector const& b_second, float const safe_distance)
 {
     Fvector2 intersection;
     switch (ai().level_graph().intersect(a_first.x, a_first.z, a_second.x, a_second.z, b_first.x, b_first.z, b_second.x,
-        b_second.z, &intersection.x, &intersection.y))
+                                         b_second.z, &intersection.x, &intersection.y))
     {
-    case LevelGraph::eLineIntersectionEqual: return 0.f;
+    case LevelGraph::eLineIntersectionEqual:
+        return 0.f;
 
     case LevelGraph::eLineIntersectionCollinear:
     {
@@ -231,9 +236,11 @@ static float get_distance(Fvector const& a_first, Fvector const& a_second, Fvect
         return 0.f;
     }
 
-    case LevelGraph::eLineIntersectionIntersect: return intersection.distance_to(Fvector2().set(a_first.x, a_first.z));
+    case LevelGraph::eLineIntersectionIntersect:
+        return intersection.distance_to(Fvector2().set(a_first.x, a_first.z));
 
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
 
 #ifdef DEBUG
@@ -241,8 +248,8 @@ static float get_distance(Fvector const& a_first, Fvector const& a_second, Fvect
 #endif // #ifdef DEBUG
 }
 
-float stalker_movement_manager_obstacles::is_going_through(
-    Fmatrix const& matrix, Fvector const& vector, float const max_distance) const
+float stalker_movement_manager_obstacles::is_going_through(Fmatrix const& matrix, Fvector const& vector,
+                                                           float const max_distance) const
 {
     if (!actual())
         return -1.f;

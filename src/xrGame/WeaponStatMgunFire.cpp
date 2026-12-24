@@ -8,8 +8,14 @@
 #include "EffectorShot.h"
 #include "Weapon.h"
 
-const Fvector& CWeaponStatMgun::get_CurrentFirePoint() { return m_fire_pos; }
-const Fmatrix& CWeaponStatMgun::get_ParticlesXFORM() { return m_fire_bone_xform; }
+const Fvector& CWeaponStatMgun::get_CurrentFirePoint()
+{
+    return m_fire_pos;
+}
+const Fmatrix& CWeaponStatMgun::get_ParticlesXFORM()
+{
+    return m_fire_bone_xform;
+}
 void CWeaponStatMgun::FireStart()
 {
     if (m_firing_disabled)
@@ -29,7 +35,7 @@ void CWeaponStatMgun::FireEnd()
 
 void CWeaponStatMgun::UpdateFire()
 {
-    fShotTimeCounter -= Device.fTimeDelta;
+    fShotTimeCounter -= xray::engine::GetDevice().fTimeDelta;
 
     inheritedShooting::UpdateFlameParticles();
     inheritedShooting::UpdateLight();
@@ -48,7 +54,8 @@ void CWeaponStatMgun::UpdateFire()
             if (m_firing_disabled)
                 m_firing_disabled = false;
         }
-        else {
+        else
+        {
             if (p_overheat)
             {
                 Fmatrix pos;
@@ -75,7 +82,7 @@ void CWeaponStatMgun::UpdateFire()
         {
             if (!p_overheat)
             {
-                p_overheat = CParticlesObject::Create(m_overheat_particles.c_str(),FALSE);
+                p_overheat = CParticlesObject::Create(m_overheat_particles.c_str(), FALSE);
                 Fmatrix pos;
                 pos.set(get_ParticlesXFORM());
                 pos.c.set(get_CurrentFirePoint());
@@ -99,8 +106,8 @@ void CWeaponStatMgun::UpdateFire()
     }
     else
     {
-        angle_lerp(m_dAngle.x, 0.f, 5.f, Device.fTimeDelta);
-        angle_lerp(m_dAngle.y, 0.f, 5.f, Device.fTimeDelta);
+        angle_lerp(m_dAngle.x, 0.f, 5.f, xray::engine::GetDevice().fTimeDelta);
+        angle_lerp(m_dAngle.y, 0.f, 5.f, xray::engine::GetDevice().fTimeDelta);
     }
 }
 
@@ -108,7 +115,8 @@ void CWeaponStatMgun::OnShot()
 {
     VERIFY(Owner());
 
-    FireBullet(m_fire_pos, m_fire_dir, fireDispersionBase, *m_Ammo, Owner()->ID(), ID(), SendHitAllowed(Owner()), ::Random.randI(0,30));
+    FireBullet(m_fire_pos, m_fire_dir, fireDispersionBase, *m_Ammo, Owner()->ID(), ID(), SendHitAllowed(Owner()),
+               ::Random.randI(0, 30));
 
     StartShotParticles();
 
@@ -124,7 +132,7 @@ void CWeaponStatMgun::OnShot()
 
     AddShotEffector();
     m_dAngle.set(::Random.randF(-fireDispersionBase, fireDispersionBase),
-        ::Random.randF(-fireDispersionBase, fireDispersionBase));
+                 ::Random.randF(-fireDispersionBase, fireDispersionBase));
 }
 
 void CWeaponStatMgun::AddShotEffector()
@@ -141,7 +149,8 @@ void CWeaponStatMgun::AddShotEffector()
         camera_recoil.DispersionFrac = 0.7f;
 
         if (!S)
-            S = (CCameraShotEffector*)OwnerActor()->Cameras().AddCamEffector(xr_new<CCameraShotEffector>(camera_recoil));
+            S = (CCameraShotEffector*)OwnerActor()->Cameras().AddCamEffector(
+                xr_new<CCameraShotEffector>(camera_recoil));
         R_ASSERT(S);
         S->Initialize(camera_recoil);
         S->Shot2(0.01f);

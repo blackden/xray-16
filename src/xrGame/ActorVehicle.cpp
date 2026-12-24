@@ -26,15 +26,15 @@
 
 void CActor::attach_Vehicle(CHolderCustom* vehicle)
 {
-    if(!vehicle || m_holder)
+    if (!vehicle || m_holder)
         return;
 
     CCar* car = smart_cast<CCar*>(vehicle);
     if (!car)
         return;
 
-    //PickupModeOff();
-    m_holder=vehicle;
+    // PickupModeOff();
+    m_holder = vehicle;
 
     IRenderVisual* pVis = Visual();
     IKinematicsAnimated* V = smart_cast<IKinematicsAnimated*>(pVis);
@@ -121,12 +121,14 @@ bool CActor::use_Vehicle(CHolderCustom* object)
     Center(center);
     if (m_holder)
     {
-        if (!vehicle && m_holder->Use(Device.vCameraPosition, Device.vCameraDirection, center))
+        if (!vehicle && m_holder->Use(xray::engine::GetDevice().vCameraPosition,
+                                      xray::engine::GetDevice().vCameraDirection, center))
             detach_Vehicle();
         else
         {
             if (m_holder == vehicle)
-                if (m_holder->Use(Device.vCameraPosition, Device.vCameraDirection, center))
+                if (m_holder->Use(xray::engine::GetDevice().vCameraPosition, xray::engine::GetDevice().vCameraDirection,
+                                  center))
                     detach_Vehicle();
         }
         return true;
@@ -135,7 +137,8 @@ bool CActor::use_Vehicle(CHolderCustom* object)
     {
         if (vehicle)
         {
-            if (vehicle->Use(Device.vCameraPosition, Device.vCameraDirection, center))
+            if (vehicle->Use(xray::engine::GetDevice().vCameraPosition, xray::engine::GetDevice().vCameraDirection,
+                             center))
             {
                 if (pCamBobbing)
                 {

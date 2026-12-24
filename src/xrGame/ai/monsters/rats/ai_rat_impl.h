@@ -12,7 +12,7 @@
 #include "team_hierarchy_holder.h"
 #include "squad_hierarchy_holder.h"
 #include "group_hierarchy_holder.h"
-#include "xrServerEntities/ai_sounds.h"
+#include "ai_sounds.h"
 
 IC void CAI_Rat::add_active_member(bool bForceActive)
 {
@@ -68,7 +68,7 @@ IC void CAI_Rat::vfRemoveStandingMember()
 IC bool CAI_Rat::bfCheckIfSoundFrightful()
 {
     return (((m_tLastSound.eSoundType & SOUND_TYPE_WEAPON_BULLET_HIT) == SOUND_TYPE_WEAPON_BULLET_HIT) ||
-        ((m_tLastSound.eSoundType & SOUND_TYPE_WEAPON_SHOOTING) == SOUND_TYPE_WEAPON_SHOOTING));
+            ((m_tLastSound.eSoundType & SOUND_TYPE_WEAPON_SHOOTING) == SOUND_TYPE_WEAPON_SHOOTING));
 };
 
 IC void CAI_Rat::update_morale_broadcast(float const& fValue, float const& /**fRadius**/)

@@ -71,7 +71,7 @@ CExplosive::CExplosive(void)
 
 void CExplosive::LightCreate()
 {
-    m_pLight = GEnv.Render->light_create();
+    m_pLight = xray::engine::Runtime().render->light_create();
     m_pLight->set_shadow(true);
 }
 
@@ -314,7 +314,7 @@ float CExplosive::TestPassEffect(const Fvector& source_p, const Fvector& dir, fl
 #else
         SExpQParams ep;
 #endif
-        g_pGameLevel->ObjectSpace.RayQuery(storage, RD, grenade_hit_callback, &ep, NULL, blasted_obj);
+        xray::engine::GetGameLevel()->ObjectSpace.RayQuery(storage, RD, grenade_hit_callback, &ep, NULL, blasted_obj);
         shoot_factor = ep.shoot_factor;
     }
     else
@@ -497,7 +497,7 @@ void CExplosive::UpdateCL()
     }
     else
     {
-        m_fExplodeDuration -= Device.fTimeDelta;
+        m_fExplodeDuration -= xray::engine::GetDevice().fTimeDelta;
         if (!m_bHideInExplosion && !m_bAlreadyHidden)
         {
             if (m_fExplodeHideDurationMax <= (m_fExplodeDurationMax - m_fExplodeDuration))

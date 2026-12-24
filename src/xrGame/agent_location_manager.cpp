@@ -182,7 +182,7 @@ float CAgentLocationManager::danger(const CCoverPoint* cover, CAI_Stalker* membe
     LOCATIONS::const_iterator E = m_danger_locations.end();
     for (; I != E; ++I)
     {
-        if (Device.dwTimeGlobal > (*I)->m_level_time + (*I)->m_interval)
+        if (xray::engine::GetDevice().dwTimeGlobal > (*I)->m_level_time + (*I)->m_interval)
             continue;
 
         if (!(*I)->mask().test(mask))
@@ -192,13 +192,16 @@ float CAgentLocationManager::danger(const CCoverPoint* cover, CAI_Stalker* membe
         if (distance > (*I)->m_radius)
             continue;
 
-        result *= float(Device.dwTimeGlobal - (*I)->m_level_time) / float((*I)->m_interval);
+        result *= float(xray::engine::GetDevice().dwTimeGlobal - (*I)->m_level_time) / float((*I)->m_interval);
     }
 
     return (result);
 }
 
-void CAgentLocationManager::update() { remove_old_danger_covers(); }
+void CAgentLocationManager::update()
+{
+    remove_old_danger_covers();
+}
 void CAgentLocationManager::remove_links(IGameObject* object)
 {
     m_danger_locations.erase(

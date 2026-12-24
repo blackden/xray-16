@@ -151,12 +151,12 @@ bool CLevel::net_start_client4()
 
         // Send network to single or multithreaded mode
         // *note: release version always has "mt_*" enabled
-        Device.seqFrameMT.Remove(g_pNetProcessor);
-        Device.seqFrame.Remove(g_pNetProcessor);
+        xray::engine::GetDevice().seqFrameMT.Remove(g_pNetProcessor);
+        xray::engine::GetDevice().seqFrame.Remove(g_pNetProcessor);
         if (psDeviceFlags.test(mtNetwork))
-            Device.seqFrameMT.Add(g_pNetProcessor, REG_PRIORITY_HIGH + 2);
+            xray::engine::GetDevice().seqFrameMT.Add(g_pNetProcessor, REG_PRIORITY_HIGH + 2);
         else
-            Device.seqFrame.Add(g_pNetProcessor, REG_PRIORITY_LOW - 2);
+            xray::engine::GetDevice().seqFrame.Add(g_pNetProcessor, REG_PRIORITY_LOW - 2);
 
         if (!psNET_direct_connect)
         {
@@ -215,8 +215,8 @@ bool CLevel::net_start_client5()
 
         // Textures
         g_pGamePersistent->LoadTitle("st_loading_textures");
-        GEnv.Render->DeferredLoad(FALSE);
-        GEnv.Render->ResourcesDeferredUpload();
+        xray::engine::Runtime().render->DeferredLoad(FALSE);
+        xray::engine::Runtime().render->ResourcesDeferredUpload();
         LL_CheckTextures();
         sended_request_connection_data = FALSE;
         deny_m_spawn = TRUE;
@@ -250,7 +250,7 @@ bool CLevel::net_start_client6()
             game->OnConnected();
 
         g_pGamePersistent->LoadTitle("st_client_synchronising");
-        Device.PreCache(60, true);
+        xray::engine::GetDevice().PreCache(60, true);
         net_start_result_total = TRUE;
     }
     else

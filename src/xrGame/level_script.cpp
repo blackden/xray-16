@@ -71,7 +71,7 @@ CScriptGameObject* tpfGetActor()
 {
     static bool first_time = true;
     if (first_time)
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "Do not use level.actor function!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error, "Do not use level.actor function!");
     first_time = false;
 
     CActor* l_tpActor = smart_cast<CActor*>(Level().CurrentEntity());
@@ -85,7 +85,7 @@ CScriptGameObject* get_object_by_name(LPCSTR caObjectName)
 {
     static bool first_time = true;
     if (first_time)
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "Do not use level.object function!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error, "Do not use level.object function!");
     first_time = false;
 
     CGameObject* l_tpGameObject = smart_cast<CGameObject*>(Level().Objects.FindObjectByName(caObjectName));
@@ -111,13 +111,13 @@ LPCSTR get_weather()
 }
 void set_weather(pcstr const weather_name, const bool forced)
 {
-    if (!Device.editor_mode())
+    if (!xray::engine::GetDevice().editor_mode())
         g_pGamePersistent->Environment().SetWeather(weather_name, forced);
 }
 
 bool set_weather_fx(pcstr const weather_name)
 {
-    if (!Device.editor_mode())
+    if (!xray::engine::GetDevice().editor_mode())
         return g_pGamePersistent->Environment().SetWeatherFX(weather_name);
 
     return false;
@@ -125,7 +125,7 @@ bool set_weather_fx(pcstr const weather_name)
 
 bool start_weather_fx_from_time(pcstr const weather_name, const float time)
 {
-    if (!Device.editor_mode())
+    if (!xray::engine::GetDevice().editor_mode())
         return g_pGamePersistent->Environment().StartWeatherFXFromTime(weather_name, time);
 
     return false;
@@ -145,7 +145,7 @@ void stop_weather_fx()
 }
 void set_time_factor(const float time_factor)
 {
-    if (!OnServer() || Device.editor_mode())
+    if (!OnServer() || xray::engine::GetDevice().editor_mode())
         return;
 
     Level().Server->GetGameState()->SetGameTimeFactor(time_factor);
@@ -169,24 +169,27 @@ ESingleGameDifficulty get_game_difficulty()
 u32 get_time_days()
 {
     u32 year = 0, month = 0, day = 0, hours = 0, mins = 0, secs = 0, milisecs = 0;
-    split_time((g_pGameLevel && Level().game) ? Level().GetGameTime() : ai().alife().time_manager().game_time(), year,
-               month, day, hours, mins, secs, milisecs);
+    split_time((xray::engine::GetGameLevel() && Level().game) ? Level().GetGameTime()
+                                                              : ai().alife().time_manager().game_time(),
+               year, month, day, hours, mins, secs, milisecs);
     return day;
 }
 
 u32 get_time_hours()
 {
     u32 year = 0, month = 0, day = 0, hours = 0, mins = 0, secs = 0, milisecs = 0;
-    split_time((g_pGameLevel && Level().game) ? Level().GetGameTime() : ai().alife().time_manager().game_time(), year,
-               month, day, hours, mins, secs, milisecs);
+    split_time((xray::engine::GetGameLevel() && Level().game) ? Level().GetGameTime()
+                                                              : ai().alife().time_manager().game_time(),
+               year, month, day, hours, mins, secs, milisecs);
     return hours;
 }
 
 u32 get_time_minutes()
 {
     u32 year = 0, month = 0, day = 0, hours = 0, mins = 0, secs = 0, milisecs = 0;
-    split_time((g_pGameLevel && Level().game) ? Level().GetGameTime() : ai().alife().time_manager().game_time(), year,
-               month, day, hours, mins, secs, milisecs);
+    split_time((xray::engine::GetGameLevel() && Level().game) ? Level().GetGameTime()
+                                                              : ai().alife().time_manager().game_time(),
+               year, month, day, hours, mins, secs, milisecs);
     return mins;
 }
 
@@ -347,7 +350,7 @@ void show_weapon(bool b)
 }
 bool is_level_present()
 {
-    return (!!g_pGameLevel);
+    return (!!xray::engine::GetGameLevel());
 }
 void add_call(const luabind::functor<bool>& condition, const luabind::functor<void>& action)
 {
@@ -618,7 +621,7 @@ int g_get_general_goodwill_between(u16 from, u16 to)
 
     if (!from_obj || !to_obj)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error,
             "RELATION_REGISTRY::get_general_goodwill_between  : cannot convert obj to CSE_ALifeTraderAbstract!");
         return (0);
@@ -632,7 +635,7 @@ int g_get_general_goodwill_between(u16 from, u16 to)
 
 u32 render_get_dx_level()
 {
-    return GEnv.Render->get_dx_level();
+    return xray::engine::Runtime().render->get_dx_level();
 }
 CUISequencer* g_tutorial = NULL;
 CUISequencer* g_tutorial2 = NULL;
@@ -1041,7 +1044,7 @@ void CLevel::script_register(lua_State* luaState)
                        {
                            if (!ai().game_graph().header().level_exist(level_name))
                            {
-                               GEnv.ScriptEngine->script_log(
+                               xray::engine::Runtime().script_engine->script_log(
                                    LuaMessageType::Error,
                                    "game.jump_to_level: cannot jump to level '%s' – it doesn't exist", level_name);
                                return;

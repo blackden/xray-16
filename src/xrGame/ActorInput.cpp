@@ -442,8 +442,8 @@ void CActor::IR_OnControllerPress(int cmd, const ControllerAxisState& state)
         const auto fov = cam_Active()->f_fov;
         const float lookFactor = GetLookFactor();
 
-        const float scale =
-            Device.fTimeDeltaReal * psLookIntensityMin * (fov / g_fov) * psControllerStickSensScale / lookFactor;
+        const float scale = xray::engine::GetDevice().fTimeDeltaReal * psLookIntensityMin * (fov / g_fov) *
+                            psControllerStickSensScale / lookFactor;
         const float scaleX = scale * psControllerStickSensX;
         const float scaleY = scale * psControllerStickSensY;
 
@@ -547,7 +547,8 @@ void CActor::IR_OnControllerHold(int cmd, const ControllerAxisState& state)
         const auto fov = cam_Active()->f_fov;
         const float lookFactor = GetLookFactor();
 
-        const float scale = Device.fTimeDeltaReal * intensity * (fov / g_fov) * psControllerStickSensScale / lookFactor;
+        const float scale = xray::engine::GetDevice().fTimeDeltaReal * intensity * (fov / g_fov) *
+                            psControllerStickSensScale / lookFactor;
         const float scaleX = scale * psControllerStickSensX;
         const float scaleY = scale * psControllerStickSensY;
 
@@ -736,7 +737,8 @@ void CActor::ActorUse()
                         if (!m_pPersonWeLookingAt->deadbody_closed_status())
                         {
                             if (pEntityAliveWeLookingAt->AlreadyDie() &&
-                                pEntityAliveWeLookingAt->GetLevelDeathTime() + 3000 < Device.dwTimeGlobal)
+                                pEntityAliveWeLookingAt->GetLevelDeathTime() + 3000 <
+                                    xray::engine::GetDevice().dwTimeGlobal)
                                 // 99.9% dead
                                 pGameSP->StartCarBody(this, m_pPersonWeLookingAt);
                         }
@@ -942,9 +944,9 @@ void CActor::NoClipFly(int cmd)
     Fvector cur_pos; // = Position();
     cur_pos.set(0, 0, 0);
     float scale = 1.0f;
-    if (pInput->iGetAsyncKeyState(SDL_SCANCODE_LSHIFT))
+    if (xray::engine::GetInput()->iGetAsyncKeyState(SDL_SCANCODE_LSHIFT))
         scale = 0.25f;
-    else if (pInput->iGetAsyncKeyState(SDL_SCANCODE_LALT))
+    else if (xray::engine::GetInput()->iGetAsyncKeyState(SDL_SCANCODE_LALT))
         scale = 4.0f;
 
     switch (cmd)

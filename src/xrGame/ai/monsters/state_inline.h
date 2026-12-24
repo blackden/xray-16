@@ -1,8 +1,6 @@
 #pragma once
 
-#define TEMPLATE_SPECIALIZATION \
-    template <typename _Object\
->
+#define TEMPLATE_SPECIALIZATION template <typename _Object>
 
 #define CStateAbstract CState<_Object>
 
@@ -16,7 +14,10 @@ CStateAbstract::CState(_Object* obj, void* data)
 }
 
 TEMPLATE_SPECIALIZATION
-CStateAbstract::~CState() { free_mem(); }
+CStateAbstract::~CState()
+{
+    free_mem();
+}
 TEMPLATE_SPECIALIZATION
 void CStateAbstract::reinit()
 {
@@ -32,7 +33,7 @@ void CStateAbstract::reinit()
 TEMPLATE_SPECIALIZATION
 void CStateAbstract::initialize()
 {
-    time_state_started = Device.dwTimeGlobal;
+    time_state_started = xray::engine::GetDevice().dwTimeGlobal;
 
     current_substate = u32(-1); // means need reselect state
     prev_substate = u32(-1);
@@ -82,7 +83,10 @@ void CStateAbstract::execute()
 }
 
 TEMPLATE_SPECIALIZATION
-void CStateAbstract::finalize() { reset(); }
+void CStateAbstract::finalize()
+{
+    reset();
+}
 TEMPLATE_SPECIALIZATION
 void CStateAbstract::critical_finalize()
 {
@@ -132,7 +136,10 @@ CStateAbstract* CStateAbstract::get_state(u32 state_id)
 }
 
 TEMPLATE_SPECIALIZATION
-void CStateAbstract::add_state(u32 state_id, CSState* s) { substates.insert(std::make_pair(state_id, s)); }
+void CStateAbstract::add_state(u32 state_id, CSState* s)
+{
+    substates.insert(std::make_pair(state_id, s));
+}
 TEMPLATE_SPECIALIZATION
 void CStateAbstract::free_mem()
 {

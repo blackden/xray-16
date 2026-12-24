@@ -1,8 +1,6 @@
 #pragma once
 
-#define TEMPLATE_SPECIALIZATION \
-    template <typename _Object\
->
+#define TEMPLATE_SPECIALIZATION template <typename _Object>
 
 #define CStateMonsterLookToPointAbstract CStateMonsterLookToPoint<_Object>
 
@@ -11,7 +9,10 @@ CStateMonsterLookToPointAbstract::CStateMonsterLookToPoint(_Object* obj) : inher
 TEMPLATE_SPECIALIZATION
 CStateMonsterLookToPointAbstract::~CStateMonsterLookToPoint() {}
 TEMPLATE_SPECIALIZATION
-void CStateMonsterLookToPointAbstract::initialize() { inherited::initialize(); }
+void CStateMonsterLookToPointAbstract::initialize()
+{
+    inherited::initialize();
+}
 TEMPLATE_SPECIALIZATION
 void CStateMonsterLookToPointAbstract::execute()
 {
@@ -33,7 +34,7 @@ bool CStateMonsterLookToPointAbstract::check_completion()
 {
     if (data.action.time_out != 0)
     {
-        if (this->time_state_started + data.action.time_out < Device.dwTimeGlobal)
+        if (this->time_state_started + data.action.time_out < xray::engine::GetDevice().dwTimeGlobal)
             return true;
     }
     else if (!this->object->control().direction().is_turning())

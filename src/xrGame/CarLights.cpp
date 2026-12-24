@@ -28,13 +28,16 @@ SCarLight::~SCarLight()
     bone_id = BI_NONE;
 }
 
-void SCarLight::Init(CCarLights* holder) { m_holder = holder; }
+void SCarLight::Init(CCarLights* holder)
+{
+    m_holder = holder;
+}
 void SCarLight::ParseDefinitions(LPCSTR section)
 {
-    light_render = GEnv.Render->light_create();
+    light_render = xray::engine::Runtime().render->light_create();
     light_render->set_type(IRender_Light::SPOT);
     light_render->set_shadow(true);
-    glow_render = GEnv.Render->glow_create();
+    glow_render = xray::engine::Runtime().render->glow_create();
     //	lanim					= 0;
     //	time2hide				= 0;
 
@@ -116,7 +119,10 @@ void SCarLight::Update()
     light_render->set_position(M.c);
 }
 
-CCarLights::CCarLights() { m_pcar = NULL; }
+CCarLights::CCarLights()
+{
+    m_pcar = NULL;
+}
 void CCarLights::Init(CCar* pcar)
 {
     m_pcar = pcar;

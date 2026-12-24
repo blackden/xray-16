@@ -4,7 +4,10 @@
 #include "xrUICore/XML/xrUIXmlParser.h"
 
 CMMSound::CMMSound() {}
-CMMSound::~CMMSound() { all_Stop(); }
+CMMSound::~CMMSound()
+{
+    all_Stop();
+}
 void CMMSound::Init(CUIXml& xml_doc, LPCSTR path)
 {
     string256 _path;
@@ -52,7 +55,10 @@ void CMMSound::whell_Click()
         m_whell_click.play(NULL, sm_2D);
 }
 
-void CMMSound::whell_UpdateMoving(float frequency) { m_whell.set_frequency(frequency); }
+void CMMSound::whell_UpdateMoving(float frequency)
+{
+    m_whell.set_frequency(frequency);
+}
 void CMMSound::music_Play()
 {
     if (m_play_list.empty())
@@ -86,7 +92,7 @@ void CMMSound::music_Play()
 
 void CMMSound::music_Update()
 {
-    if (Device.Paused())
+    if (xray::engine::GetDevice().Paused())
         return;
 
     if (!m_music[0]._feedback() || (m_music[1]._handle() && !m_music[1]._feedback()))

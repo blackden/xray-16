@@ -17,7 +17,7 @@
 #include "Level.h"
 
 // comment next string when commiting
-//#define DBG_DISABLE_SCRIPTS
+// #define DBG_DISABLE_SCRIPTS
 
 CScriptBinder::CScriptBinder(CGameObject* owner)
 {
@@ -25,8 +25,14 @@ CScriptBinder::CScriptBinder(CGameObject* owner)
     init();
 }
 
-CScriptBinder::~CScriptBinder() { VERIFY(!m_object); }
-void CScriptBinder::init() { m_object = 0; }
+CScriptBinder::~CScriptBinder()
+{
+    VERIFY(!m_object);
+}
+void CScriptBinder::init()
+{
+    m_object = 0;
+}
 void CScriptBinder::clear()
 {
     try
@@ -63,10 +69,10 @@ void CScriptBinder::reload(LPCSTR section)
         return;
 
     luabind::functor<void> lua_function;
-    if (!GEnv.ScriptEngine->functor(pSettings->r_string(section, "script_binding"), lua_function))
+    if (!xray::engine::Runtime().script_engine->functor(pSettings->r_string(section, "script_binding"), lua_function))
     {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "function %s is not loaded!", pSettings->r_string(section, "script_binding"));
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error, "function %s is not loaded!",
+                                                          pSettings->r_string(section, "script_binding"));
         return;
     }
 

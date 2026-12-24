@@ -10,7 +10,10 @@
 #include "alife_time_manager.h"
 #include "date_time.h"
 
-CALifeTimeManager::CALifeTimeManager(LPCSTR section) { init(section); }
+CALifeTimeManager::CALifeTimeManager(LPCSTR section)
+{
+    init(section);
+}
 CALifeTimeManager::~CALifeTimeManager() {}
 void CALifeTimeManager::init(LPCSTR section)
 {
@@ -21,13 +24,13 @@ void CALifeTimeManager::init(LPCSTR section)
     m_time_factor = pSettings->r_float(section, "time_factor");
     m_normal_time_factor = pSettings->r_float(section, "normal_time_factor");
     m_game_time = m_start_game_time;
-    m_start_time = Device.dwTimeGlobal;
+    m_start_time = xray::engine::GetDevice().dwTimeGlobal;
 }
 
 void CALifeTimeManager::save(IWriter& memory_stream)
 {
     m_game_time = game_time();
-    m_start_time = Device.dwTimeGlobal;
+    m_start_time = xray::engine::GetDevice().dwTimeGlobal;
     memory_stream.open_chunk(GAME_TIME_CHUNK_DATA);
     memory_stream.w(&m_game_time, sizeof(m_game_time));
     memory_stream.w_float(m_time_factor);
@@ -41,5 +44,5 @@ void CALifeTimeManager::load(IReader& file_stream)
     file_stream.r(&m_game_time, sizeof(m_game_time));
     m_time_factor = file_stream.r_float();
     m_normal_time_factor = file_stream.r_float();
-    m_start_time = Device.dwTimeGlobal;
+    m_start_time = xray::engine::GetDevice().dwTimeGlobal;
 };

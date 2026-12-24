@@ -374,8 +374,8 @@ void CUIHudStatesWnd::UpdateActiveItemInfo(CActor* actor)
                 m_ui_weapon_sign_ammo->SetText(temp);
 
                 // hack ^ begin
-                IUIFont* pFont32 = GEnv.UI->Font().pFontGraffiti32Russian;
-                IUIFont* pFont22 = GEnv.UI->Font().pFontGraffiti22Russian;
+                IUIFont* pFont32 = xray::engine::Runtime().ui->Font().pFontGraffiti32Russian;
+                IUIFont* pFont22 = xray::engine::Runtime().ui->Font().pFontGraffiti22Russian;
                 IUIFont* pFont = pFont32;
 
                 if (UICore::is_widescreen())
@@ -527,7 +527,7 @@ void CUIHudStatesWnd::UpdateZones()
         }
     */
 
-    Fvector pos = Device.vCameraPosition;
+    Fvector pos = xray::engine::GetDevice().vCameraPosition;
     hud_zones_list.feel_touch_update(pos, m_zone_feel_radius_max);
 
     pos.y -= 0.5f;

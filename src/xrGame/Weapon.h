@@ -277,7 +277,7 @@ protected:
     virtual void UpdateHudAdditonal(Fmatrix&);
     IC void UpdateFireDependencies()
     {
-        if (dwFP_Frame == Device.dwFrame)
+        if (dwFP_Frame == xray::engine::GetDevice().dwFrame)
             return;
         UpdateFireDependencies_internal();
     };

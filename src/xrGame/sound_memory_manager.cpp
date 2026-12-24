@@ -87,8 +87,8 @@ IC void CSoundMemoryManager::update_sound_threshold()
     VERIFY(m_sound_decrease_quant);
     // t = std::max(t*f^((tc - tl)/tq),min_threshold)
 
-    const float exponent = std::exp(float(Device.dwTimeGlobal - m_last_sound_time) / float(m_sound_decrease_quant) *
-                                    std::log(m_decrease_factor));
+    const float exponent = std::exp(float(xray::engine::GetDevice().dwTimeGlobal - m_last_sound_time) /
+                                    float(m_sound_decrease_quant) * std::log(m_decrease_factor));
 
     m_sound_threshold = std::max(m_self_sound_factor * m_sound_threshold * exponent, m_min_sound_threshold);
 
@@ -136,8 +136,8 @@ void CSoundMemoryManager::feel_sound_new(IGameObject* object, int sound_type, CS
     VERIFY(self);
 #ifndef SILENCE
     Msg("%s (%d) - sound type %x from %s at %d in (%.2f,%.2f,%.2f) with power %.2f", *self->cName(),
-        Device.dwTimeGlobal, sound_type, object ? *object->cName() : "world", Device.dwTimeGlobal, position.x,
-        position.y, position.z, sound_power);
+        xray::engine::GetDevice().dwTimeGlobal, sound_type, object ? *object->cName() : "world",
+        xray::engine::GetDevice().dwTimeGlobal, position.x, position.y, position.z, sound_power);
 #endif
 
     VERIFY(_valid(m_sound_threshold));
@@ -197,7 +197,7 @@ void CSoundMemoryManager::feel_sound_new(IGameObject* object, int sound_type, CS
         }
     }
 
-    m_last_sound_time = Device.dwTimeGlobal;
+    m_last_sound_time = xray::engine::GetDevice().dwTimeGlobal;
     VERIFY(_valid(m_sound_threshold));
     m_sound_threshold = _max(m_sound_threshold, sound_power);
     VERIFY(_valid(m_sound_threshold));
@@ -286,7 +286,7 @@ void CSoundMemoryManager::add(const IGameObject* object, int sound_type, const F
         sound_object.m_first_game_time = Level().GetGameTime();
 #endif
 #ifdef USE_FIRST_LEVEL_TIME
-        sound_object.m_first_level_time = Device.dwTimeGlobal;
+        sound_object.m_first_level_time = xray::engine::GetDevice().dwTimeGlobal;
 #endif
         add(sound_object);
     }
@@ -411,13 +411,19 @@ void CSoundMemoryManager::save(NET_Packet& packet) const
         packet.w_float((*I).m_self_params.m_orientation.roll);
 #endif // USE_ORIENTATION
 #ifdef USE_LEVEL_TIME
-        packet.w_u32((Device.dwTimeGlobal >= (*I).m_level_time) ? (Device.dwTimeGlobal - (*I).m_level_time) : 0);
+        packet.w_u32((xray::engine::GetDevice().dwTimeGlobal >= (*I).m_level_time)
+                         ? (xray::engine::GetDevice().dwTimeGlobal - (*I).m_level_time)
+                         : 0);
 #endif // USE_LAST_LEVEL_TIME
 #ifdef USE_LEVEL_TIME
-        packet.w_u32((Device.dwTimeGlobal >= (*I).m_level_time) ? (Device.dwTimeGlobal - (*I).m_last_level_time) : 0);
+        packet.w_u32((xray::engine::GetDevice().dwTimeGlobal >= (*I).m_level_time)
+                         ? (xray::engine::GetDevice().dwTimeGlobal - (*I).m_last_level_time)
+                         : 0);
 #endif // USE_LAST_LEVEL_TIME
 #ifdef USE_FIRST_LEVEL_TIME
-        packet.w_u32((Device.dwTimeGlobal >= (*I).m_level_time) ? (Device.dwTimeGlobal - (*I).m_first_level_time) : 0);
+        packet.w_u32((xray::engine::GetDevice().dwTimeGlobal >= (*I).m_level_time)
+                         ? (xray::engine::GetDevice().dwTimeGlobal - (*I).m_first_level_time)
+                         : 0);
 #endif // USE_FIRST_LEVEL_TIME
         packet.w_u32((*I).m_sound_type);
         packet.w_float((*I).m_power);
@@ -462,19 +468,19 @@ void CSoundMemoryManager::load(IReader& packet)
         packet.r_float(object.m_self_params.m_orientation.roll);
 #endif
 #ifdef USE_LEVEL_TIME
-        VERIFY(Device.dwTimeGlobal >= object.m_level_time);
+        VERIFY(xray::engine::GetDevice().dwTimeGlobal >= object.m_level_time);
         object.m_level_time = packet.r_u32();
-        object.m_level_time = Device.dwTimeGlobal - object.m_level_time;
+        object.m_level_time = xray::engine::GetDevice().dwTimeGlobal - object.m_level_time;
 #endif // USE_LEVEL_TIME
 #ifdef USE_LAST_LEVEL_TIME
-        VERIFY(Device.dwTimeGlobal >= object.m_last_level_time);
+        VERIFY(xray::engine::GetDevice().dwTimeGlobal >= object.m_last_level_time);
         object.m_last_level_time = packet.r_u32();
-        object.m_last_level_time = Device.dwTimeGlobal - object.m_last_level_time;
+        object.m_last_level_time = xray::engine::GetDevice().dwTimeGlobal - object.m_last_level_time;
 #endif // USE_LAST_LEVEL_TIME
 #ifdef USE_FIRST_LEVEL_TIME
-        VERIFY(Device.dwTimeGlobal >= (*I).m_first_level_time);
+        VERIFY(xray::engine::GetDevice().dwTimeGlobal >= (*I).m_first_level_time);
         object.m_first_level_time = packet.r_u32();
-        object.m_first_level_time = Device.dwTimeGlobal - object.m_first_level_time;
+        object.m_first_level_time = xray::engine::GetDevice().dwTimeGlobal - object.m_first_level_time;
 #endif // USE_FIRST_LEVEL_TIME
         object.m_sound_type = (ESoundTypes)packet.r_u32();
         object.m_power = packet.r_float();

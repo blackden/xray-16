@@ -14,15 +14,15 @@
 #include "stalker_movement_manager_smart_cover.h"
 #include "Inventory.h"
 
-//#define SIGHT_TEST
+// #define SIGHT_TEST
 
 void CSightAction::initialize()
 {
     VERIFY(!m_initialized);
     m_initialized = true;
 
-    m_start_time = Device.dwTimeGlobal;
-    m_state_fire_switch_time = Device.dwTimeGlobal;
+    m_start_time = xray::engine::GetDevice().dwTimeGlobal;
+    m_state_fire_switch_time = xray::engine::GetDevice().dwTimeGlobal;
 
     if (SightManager::eSightTypeCoverLookOver == m_sight_type)
         initialize_cover_look_over();
@@ -93,7 +93,8 @@ void CSightAction::execute()
         execute_animation_direction();
         break;
     }
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
 }
 
@@ -116,14 +117,14 @@ void CSightAction::remove_links(IGameObject* object)
 bool CSightAction::target_reached()
 {
     return (!!fsimilar(angle_normalize_signed(object().movement().m_head.target.yaw),
-        angle_normalize_signed(object().movement().m_head.current.yaw)));
+                       angle_normalize_signed(object().movement().m_head.current.yaw)));
 }
 
 void CSightAction::execute_current_direction()
 {
     object().movement().m_head.target = object().movement().m_head.current;
 #ifdef SIGHT_TEST
-    Msg("%6d eSightTypeCurrentDirection", Device.dwTimeGlobal);
+    Msg("%6d eSightTypeCurrentDirection", xray::engine::GetDevice().dwTimeGlobal);
 #endif
 }
 
@@ -131,7 +132,7 @@ void CSightAction::execute_path_direction()
 {
     object().sight().SetDirectionLook();
 #ifdef SIGHT_TEST
-    Msg("%6d eSightTypePathDirection", Device.dwTimeGlobal);
+    Msg("%6d eSightTypePathDirection", xray::engine::GetDevice().dwTimeGlobal);
 #endif
 }
 
@@ -141,21 +142,22 @@ void CSightAction::execute_direction()
     object().movement().m_head.target.yaw *= -1;
     object().movement().m_head.target.pitch *= -1;
 #ifdef SIGHT_TEST
-    Msg("%6d eSightTypeDirection", Device.dwTimeGlobal);
+    Msg("%6d eSightTypeDirection", xray::engine::GetDevice().dwTimeGlobal);
 #endif
 }
 
 void CSightAction::execute_position(Fvector const& look_position)
 {
     if (m_torso_look)
-        object().sight().SetFirePointLookAngles(
-            m_vector3d, object().movement().m_head.target.yaw, object().movement().m_head.target.pitch, look_position);
+        object().sight().SetFirePointLookAngles(m_vector3d, object().movement().m_head.target.yaw,
+                                                object().movement().m_head.target.pitch, look_position);
     else
-        object().sight().SetPointLookAngles(
-            m_vector3d, object().movement().m_head.target.yaw, object().movement().m_head.target.pitch, look_position);
+        object().sight().SetPointLookAngles(m_vector3d, object().movement().m_head.target.yaw,
+                                            object().movement().m_head.target.pitch, look_position);
 
 #ifdef SIGHT_TEST
-    Msg("%6d %s", Device.dwTimeGlobal, m_torso_look ? "eSightTypeFirePosition" : "eSightTypePosition");
+    Msg("%6d %s", xray::engine::GetDevice().dwTimeGlobal,
+        m_torso_look ? "eSightTypeFirePosition" : "eSightTypePosition");
 #endif
 }
 
@@ -178,11 +180,11 @@ void CSightAction::execute_object()
     }
 
     if (m_torso_look)
-        object().sight().SetFirePointLookAngles(
-            look_pos, object().movement().m_head.target.yaw, object().movement().m_head.target.pitch, my_position);
+        object().sight().SetFirePointLookAngles(look_pos, object().movement().m_head.target.yaw,
+                                                object().movement().m_head.target.pitch, my_position);
     else
-        object().sight().SetPointLookAngles(
-            look_pos, object().movement().m_head.target.yaw, object().movement().m_head.target.pitch, my_position);
+        object().sight().SetPointLookAngles(look_pos, object().movement().m_head.target.yaw,
+                                            object().movement().m_head.target.pitch, my_position);
 
     //	Msg
     //("execute_object(%f)(%s)my_position[%f][%f][%f],object_position[%f][%f][%f]",object().movement().m_head.target.yaw,*m_object_to_look->cName(),VPUSH(m_object->eye_matrix.c),VPUSH(m_object_to_look->Position()));
@@ -191,7 +193,7 @@ void CSightAction::execute_object()
         object().movement().m_head.target.pitch = 0.f;
 
 #ifdef SIGHT_TEST
-    Msg("%6d %s", Device.dwTimeGlobal, m_torso_look ? "eSightTypeFireObject" : "eSightTypeObject");
+    Msg("%6d %s", xray::engine::GetDevice().dwTimeGlobal, m_torso_look ? "eSightTypeFireObject" : "eSightTypeObject");
 #endif
 }
 
@@ -202,8 +204,9 @@ void CSightAction::execute_cover()
     else
         object().sight().SetLessCoverLook(m_object->ai_location().level_vertex(), m_path);
 #ifdef SIGHT_TEST
-    Msg("%6d %s [%f] -> [%f]", Device.dwTimeGlobal, m_torso_look ? "eSightTypeFireCover" : "eSightTypeCover",
-        object().movement().m_body.current.yaw, object().movement().m_body.target.yaw);
+    Msg("%6d %s [%f] -> [%f]", xray::engine::GetDevice().dwTimeGlobal,
+        m_torso_look ? "eSightTypeFireCover" : "eSightTypeCover", object().movement().m_body.current.yaw,
+        object().movement().m_body.target.yaw);
 #endif
 }
 
@@ -216,14 +219,14 @@ void CSightAction::execute_search()
         object().sight().SetLessCoverLook(m_object->ai_location().level_vertex(), m_path);
     object().movement().m_head.target.pitch = PI_DIV_4;
 #ifdef SIGHT_TEST
-    Msg("%6d %s", Device.dwTimeGlobal, m_torso_look ? "eSightTypeFireSearch" : "eSightTypeSearch");
+    Msg("%6d %s", xray::engine::GetDevice().dwTimeGlobal, m_torso_look ? "eSightTypeFireSearch" : "eSightTypeSearch");
 #endif
 }
 
 void CSightAction::initialize_cover_look_over()
 {
     m_internal_state = 2;
-    m_start_state_time = Device.dwTimeGlobal;
+    m_start_state_time = xray::engine::GetDevice().dwTimeGlobal;
     m_stop_state_time = 3500;
     execute_cover();
     m_cover_yaw = object().movement().m_head.target.yaw;
@@ -234,13 +237,14 @@ void CSightAction::execute_cover_look_over()
     switch (m_internal_state)
     {
     case 0:
-    case 2: {
+    case 2:
+    {
 #ifndef DEBUG
     fall_back:
 #endif // #ifndef DEBUG
-        if ((m_start_state_time + m_stop_state_time < Device.dwTimeGlobal) && target_reached())
+        if ((m_start_state_time + m_stop_state_time < xray::engine::GetDevice().dwTimeGlobal) && target_reached())
         {
-            m_start_state_time = Device.dwTimeGlobal;
+            m_start_state_time = xray::engine::GetDevice().dwTimeGlobal;
             m_stop_state_time = 3500;
             m_internal_state = 1;
             object().movement().m_head.target.yaw = m_cover_yaw + ::Random.randF(-PI_DIV_8, PI_DIV_8);
@@ -249,18 +253,19 @@ void CSightAction::execute_cover_look_over()
     }
     case 1:
     {
-        if ((m_start_state_time + m_stop_state_time < Device.dwTimeGlobal) && target_reached())
+        if ((m_start_state_time + m_stop_state_time < xray::engine::GetDevice().dwTimeGlobal) && target_reached())
         {
             execute_cover();
             m_internal_state = 0;
-            m_start_state_time = Device.dwTimeGlobal;
+            m_start_state_time = xray::engine::GetDevice().dwTimeGlobal;
         }
         break;
     }
-    default: {
+    default:
+    {
 #ifdef DEBUG
         FATAL(make_string("m_internal_state = %d, object[0x%08x]", m_internal_state, this).c_str());
-#else // #ifdef DEBUG
+#else  // #ifdef DEBUG
         m_internal_state = 0;
         goto fall_back;
 #endif // #ifdef DEBUG
@@ -268,8 +273,14 @@ void CSightAction::execute_cover_look_over()
     }
 }
 
-bool CSightAction::change_body_speed() const { return (false); }
-float CSightAction::body_speed() const { return (object().movement().m_body.speed); }
+bool CSightAction::change_body_speed() const
+{
+    return (false);
+}
+float CSightAction::body_speed() const
+{
+    return (object().movement().m_body.speed);
+}
 bool CSightAction::change_head_speed() const
 {
     return ((SightManager::eSightTypeCoverLookOver == m_sight_type) && (m_internal_state != 2));
@@ -292,19 +303,33 @@ void CSightAction::on_frame()
 {
     switch (m_sight_type)
     {
-    case SightManager::eSightTypeCurrentDirection: { break;
+    case SightManager::eSightTypeCurrentDirection:
+    {
+        break;
     }
-    case SightManager::eSightTypePathDirection: { break;
+    case SightManager::eSightTypePathDirection:
+    {
+        break;
     }
-    case SightManager::eSightTypeDirection: { break;
+    case SightManager::eSightTypeDirection:
+    {
+        break;
     }
-    case SightManager::eSightTypePosition: { break;
+    case SightManager::eSightTypePosition:
+    {
+        break;
     }
-    case SightManager::eSightTypeObject: { break;
+    case SightManager::eSightTypeObject:
+    {
+        break;
     }
-    case SightManager::eSightTypeCover: { break;
+    case SightManager::eSightTypeCover:
+    {
+        break;
     }
-    case SightManager::eSightTypeSearch: { break;
+    case SightManager::eSightTypeSearch:
+    {
+        break;
     }
     case SightManager::eSightTypeCoverLookOver:
     {
@@ -316,9 +341,12 @@ void CSightAction::on_frame()
         execute_fire_object();
         break;
     }
-    case SightManager::eSightTypeAnimationDirection: { break;
+    case SightManager::eSightTypeAnimationDirection:
+    {
+        break;
     }
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
 }
 
@@ -340,13 +368,13 @@ void CSightAction::predict_object_position(bool use_exact_position)
     if (count > 1)
     {
         GameObjectSavedPosition const current_position = m_object_to_look->ps_Element(count - 1);
-        VERIFY(Device.dwTimeGlobal >= current_position.dwTime);
+        VERIFY(xray::engine::GetDevice().dwTimeGlobal >= current_position.dwTime);
 
         GameObjectSavedPosition previous_position = m_object_to_look->ps_Element(count - 2);
         for (int i = 3; (current_position.dwTime == previous_position.dwTime) && (i <= (int)count); ++i)
             previous_position = m_object_to_look->ps_Element(count - i);
 
-        if (Device.dwTimeGlobal - previous_position.dwTime < 300)
+        if (xray::engine::GetDevice().dwTimeGlobal - previous_position.dwTime < 300)
         {
             if (current_position.dwTime > previous_position.dwTime)
             {
@@ -388,7 +416,7 @@ void CSightAction::execute_fire_object()
 
         //			Msg							("%6d switch to mode 1", Device.dwTimeGlobal);
         m_state_fire_object = 1;
-        m_state_fire_switch_time = Device.dwTimeGlobal;
+        m_state_fire_switch_time = xray::engine::GetDevice().dwTimeGlobal;
         m_object_start_position = m_object_to_look->Position();
         m_holder_start_position = m_object->Position();
         //			m_vector3d					= m_object->sight().object_position();
@@ -396,7 +424,7 @@ void CSightAction::execute_fire_object()
     }
     case 1:
     {
-        if (Device.dwTimeGlobal >= m_state_fire_switch_time + 1500)
+        if (xray::engine::GetDevice().dwTimeGlobal >= m_state_fire_switch_time + 1500)
         {
             if (m_object_to_look->Position().distance_to_sqr(m_object->Position()) > _sqr(5.f))
             {
@@ -405,7 +433,7 @@ void CSightAction::execute_fire_object()
                     m_vector3d = m_object->sight().object_position();
                     m_already_switched = false;
                     //						Msg					("%6d switch to mode 0 (reson: holder position
-                    //changed)",
+                    // changed)",
                     // Device.dwTimeGlobal);
                     m_state_fire_object = 0;
                     break;
@@ -415,7 +443,7 @@ void CSightAction::execute_fire_object()
                 {
                     m_vector3d = m_object->sight().object_position();
                     //						Msg					("%6d switch to mode 0 (reson: object position
-                    //changed)",
+                    // changed)",
                     // Device.dwTimeGlobal);
                     m_already_switched = false;
                     m_state_fire_object = 0;
@@ -438,7 +466,8 @@ void CSightAction::execute_fire_object()
 
         break;
     }
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
 }
 

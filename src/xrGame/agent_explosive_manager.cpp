@@ -53,14 +53,15 @@ void CAgentExplosiveManager::register_explosive(const CExplosive* explosive, con
     }
 
     m_explosives_to_remove.push_back(game_object->ID());
-    m_explosives.push_back(CDangerExplosive(explosive, game_object, 0, Device.dwTimeGlobal));
+    m_explosives.push_back(CDangerExplosive(explosive, game_object, 0, xray::engine::GetDevice().dwTimeGlobal));
 
     u32 interval = AFTER_GRENADE_DESTROYED_INTERVAL;
     const CMissile* missile = smart_cast<const CMissile*>(explosive);
-    if (missile && (missile->destroy_time() > Device.dwTimeGlobal))
-        interval = missile->destroy_time() - Device.dwTimeGlobal + AFTER_GRENADE_DESTROYED_INTERVAL;
+    if (missile && (missile->destroy_time() > xray::engine::GetDevice().dwTimeGlobal))
+        interval = missile->destroy_time() - xray::engine::GetDevice().dwTimeGlobal + AFTER_GRENADE_DESTROYED_INTERVAL;
 
-    object().location().add(xr_new<CDangerObjectLocation>(game_object, Device.dwTimeGlobal, interval, GRENADE_RADIUS));
+    object().location().add(
+        xr_new<CDangerObjectLocation>(game_object, xray::engine::GetDevice().dwTimeGlobal, interval, GRENADE_RADIUS));
 }
 
 bool CAgentExplosiveManager::process_explosive(CMemberOrder& member)
@@ -122,8 +123,8 @@ void CAgentExplosiveManager::react_on_explosives()
             reaction.m_processing = true;
         }
 
-        m_explosives.erase(
-            std::remove_if(m_explosives.begin(), m_explosives.end(), CRemoveExplosivesPredicate()), m_explosives.end());
+        m_explosives.erase(std::remove_if(m_explosives.begin(), m_explosives.end(), CRemoveExplosivesPredicate()),
+                           m_explosives.end());
     }
 }
 

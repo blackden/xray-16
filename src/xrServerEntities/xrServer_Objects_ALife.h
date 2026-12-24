@@ -8,13 +8,13 @@
 
 #ifndef xrServer_Objects_ALifeH
 #define xrServer_Objects_ALifeH
-//#include "pch_script.h" - No, no NO!
+// #include "pch_script.h" - No, no NO!
 #include "xrServer_Objects.h"
 #include "alife_space.h"
 #include "xrAICore/Navigation/game_graph_space.h"
 #ifdef XRGAME_EXPORTS
-#include "xrGame/alife_smart_terrain_task.h"
-#endif //#ifdef XRGAME_EXPORTS
+#include "alife_smart_terrain_task.h"
+#endif // #ifdef XRGAME_EXPORTS
 
 #pragma warning(push)
 #pragma warning(disable : 4005)
@@ -22,7 +22,7 @@
 #ifdef XRGAME_EXPORTS
 class CALifeSimulator;
 class CALifeSmartTerrainTask;
-#endif //#ifdef XRGAME_EXPORTS
+#endif // #ifdef XRGAME_EXPORTS
 class CALifeMonsterAbstract;
 
 class CSE_ALifeItemWeapon;
@@ -76,11 +76,11 @@ public:
 #ifdef XRGAME_EXPORTS
     virtual CSE_ALifeItemWeapon* tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower) = 0;
     virtual bool bfPerformAttack() { return (true); };
-    virtual void vfUpdateWeaponAmmo(){};
-    virtual void vfProcessItems(){};
-    virtual void vfAttachItems(ALife::ETakeType tTakeType = ALife::eTakeTypeAll){};
-    virtual ALife::EMeetActionType tfGetActionType(
-        CSE_ALifeSchedulable* tpALifeSchedulable, int iGroupIndex, bool bMutualDetection) = 0;
+    virtual void vfUpdateWeaponAmmo() {};
+    virtual void vfProcessItems() {};
+    virtual void vfAttachItems(ALife::ETakeType tTakeType = ALife::eTakeTypeAll) {};
+    virtual ALife::EMeetActionType tfGetActionType(CSE_ALifeSchedulable* tpALifeSchedulable, int iGroupIndex,
+                                                   bool bMutualDetection) = 0;
     virtual bool bfActive() = 0;
     virtual CSE_ALifeDynamicObject* tpfGetBestDetector() = 0;
 #endif
@@ -102,8 +102,8 @@ public:
     virtual ~CSE_ALifeGraphPoint();
     virtual bool match_configuration() const /* noexcept */ { return false; }
 #ifndef MASTER_GOLD
-    virtual void on_render(CDUInterface* du, IServerEntityLEOwner* owner, bool bSelected,
-        const Fmatrix& parent, int priority, bool strictB2F);
+    virtual void on_render(CDUInterface* du, IServerEntityLEOwner* owner, bool bSelected, const Fmatrix& parent,
+                           int priority, bool strictB2F);
 #endif
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
@@ -224,19 +224,18 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
-template <class __A>
-class CSE_ALifeGroupTemplate : public __A, public CSE_ALifeGroupAbstract
+template <class __A> class CSE_ALifeGroupTemplate : public __A, public CSE_ALifeGroupAbstract
 {
     using inherited1 = __A;
     using inherited2 = CSE_ALifeGroupAbstract;
 
 public:
     CSE_ALifeGroupTemplate(LPCSTR caSection)
-        : __A(pSettings->line_exist(caSection, "monster_section") ? pSettings->r_string(caSection, "monster_section") :
-                                                                    caSection),
-          CSE_ALifeGroupAbstract(caSection){};
+        : __A(pSettings->line_exist(caSection, "monster_section") ? pSettings->r_string(caSection, "monster_section")
+                                                                  : caSection),
+          CSE_ALifeGroupAbstract(caSection) {};
 
-    virtual ~CSE_ALifeGroupTemplate(){};
+    virtual ~CSE_ALifeGroupTemplate() {};
 
     virtual void STATE_Read(NET_Packet& tNetPacket, u16 size)
     {
@@ -317,7 +316,7 @@ public:
     virtual bool redundant() const;
     void attach(CSE_ALifeInventoryItem* tpALifeInventoryItem, bool bALifeRequest, bool bAddChildren = true);
     void detach(CSE_ALifeInventoryItem* tpALifeInventoryItem, ALife::OBJECT_IT* I = 0, bool bALifeRequest = true,
-        bool bRemoveChildren = true);
+                bool bRemoveChildren = true);
     virtual void clear_client_data();
     virtual void on_failed_switch_online();
 #endif
@@ -363,6 +362,7 @@ public:
     virtual bool used_ai_locations() const /* noexcept */;
     virtual void load(NET_Packet& tNetPacket);
     virtual CSE_Abstract* cast_abstract() { return this; }
+
 public:
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
@@ -444,13 +444,13 @@ public:
     virtual bool bfActive();
     virtual CSE_ALifeItemWeapon* tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower);
     virtual CSE_ALifeDynamicObject* tpfGetBestDetector();
-    virtual ALife::EMeetActionType tfGetActionType(
-        CSE_ALifeSchedulable* tpALifeSchedulable, int iGroupIndex, bool bMutualDetection);
+    virtual ALife::EMeetActionType tfGetActionType(CSE_ALifeSchedulable* tpALifeSchedulable, int iGroupIndex,
+                                                   bool bMutualDetection);
     // additional functionality
     virtual bool enabled(CSE_ALifeMonsterAbstract* object) const { return false; };
     virtual float suitable(CSE_ALifeMonsterAbstract* object) const { return 0.f; };
-    virtual void register_npc(CSE_ALifeMonsterAbstract* object){};
-    virtual void unregister_npc(CSE_ALifeMonsterAbstract* object){};
+    virtual void register_npc(CSE_ALifeMonsterAbstract* object) {};
+    virtual void unregister_npc(CSE_ALifeMonsterAbstract* object) {};
     virtual CALifeSmartTerrainTask* task(CSE_ALifeMonsterAbstract* object) { return 0; };
 #endif
     virtual void UPDATE_Read(NET_Packet& P);
@@ -491,11 +491,7 @@ private:
     CRandom m_relevent_random;
 
 private:
-    static constexpr
-    bool check_mask(const u8& mask, const u8& test)
-    {
-        return mask & test;
-    }
+    static constexpr bool check_mask(const u8& mask, const u8& test) { return mask & test; }
 
 public:
     enum
@@ -587,8 +583,8 @@ public:
     virtual bool match_configuration() const /* noexcept */;
     virtual bool validate();
 #ifndef MASTER_GOLD
-    virtual void on_render(CDUInterface* du, IServerEntityLEOwner* owner, bool bSelected,
-        const Fmatrix& parent, int priority, bool strictB2F);
+    virtual void on_render(CDUInterface* du, IServerEntityLEOwner* owner, bool bSelected, const Fmatrix& parent,
+                           int priority, bool strictB2F);
 #endif // #ifndef XRGAME_EXPORTS
     virtual CSE_Abstract* cast_abstract() { return this; }
     virtual void UPDATE_Read(NET_Packet& P);
@@ -672,6 +668,7 @@ public:
     virtual void load(NET_Packet& tNetPacket);
     virtual bool can_save() const /* noexcept */;
     virtual CSE_Abstract* cast_abstract() { return this; }
+
 protected:
     virtual void data_load(NET_Packet& tNetPacket);
     virtual void data_save(NET_Packet& tNetPacket);

@@ -1,7 +1,6 @@
 #pragma once
 
-#define TEMPLATE_SPECIALIZATION \
-    template <typename _Object>
+#define TEMPLATE_SPECIALIZATION template <typename _Object>
 
 #define CStateGroupSquadMoveToRadiusExAbstract CStateGroupSquadMoveToRadiusEx<_Object>
 
@@ -24,7 +23,8 @@ void CStateGroupSquadMoveToRadiusExAbstract::execute()
     {
         if (squad->get_index(this->object) != u8(-1))
         {
-            const float m_Angle = (PI - PI_DIV_2) / (squad->squad_alife_count() - 1) * (squad->get_index(this->object) - 1);
+            const float m_Angle =
+                (PI - PI_DIV_2) / (squad->squad_alife_count() - 1) * (squad->get_index(this->object) - 1);
             const float m_Delta_Angle = Random.randF(PI_DIV_3 / (squad->squad_alife_count() - 1));
             float m_heading, m_pitch;
             const Fvector m_enemy_position = this->object->EnemyMan.get_enemy()->Position();
@@ -79,10 +79,11 @@ bool CStateGroupSquadMoveToRadiusExAbstract::check_completion()
 {
     if (data.action.time_out != 0)
     {
-        if (this->time_state_started + data.action.time_out < Device.dwTimeGlobal)
+        if (this->time_state_started + data.action.time_out < xray::engine::GetDevice().dwTimeGlobal)
             return true;
     }
-    if (this->object->Position().distance_to_xz(this->object->EnemyMan.get_enemy()->Position()) < data.completion_dist - 2.f)
+    if (this->object->Position().distance_to_xz(this->object->EnemyMan.get_enemy()->Position()) <
+        data.completion_dist - 2.f)
         return true;
     if (data.point.distance_to_xz(this->object->Position()) <= 2.f)
         return true;
@@ -145,7 +146,7 @@ bool CStateGroupSquadMoveToRadiusAbstract::check_completion()
 {
     if (data.action.time_out != 0)
     {
-        if (this->time_state_started + data.action.time_out < Device.dwTimeGlobal)
+        if (this->time_state_started + data.action.time_out < xray::engine::GetDevice().dwTimeGlobal)
             return true;
     }
 

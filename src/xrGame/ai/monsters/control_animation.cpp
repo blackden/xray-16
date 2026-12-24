@@ -128,7 +128,7 @@ void CControlAnimation::play_part(SAnimationPart& part, PlayCallback callback)
         part.blend->timeCurrent = part.blend->timeTotal * pos;
     }
 
-    part.time_started = Device.dwTimeGlobal;
+    part.time_started = xray::engine::GetDevice().dwTimeGlobal;
     part.actual = true;
 
     m_man->notify(ControlCom::eventAnimationStart, 0);
@@ -175,8 +175,8 @@ void CControlAnimation::check_events(SAnimationPart& part)
         auto it = m_anim_events.find(part.get_motion());
         if (it != m_anim_events.end())
         {
-            float cur_perc =
-                float(Device.dwTimeGlobal - part.time_started) / ((part.blend->timeTotal / part.blend->speed) * 1000);
+            float cur_perc = float(xray::engine::GetDevice().dwTimeGlobal - part.time_started) /
+                             ((part.blend->timeTotal / part.blend->speed) * 1000);
 
             for (auto event_it = it->second.begin(); event_it != it->second.end(); ++event_it)
             {

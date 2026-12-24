@@ -19,34 +19,40 @@ int ik_blend_free_foot = 1;
 int ik_local_blending = 0;
 int ik_collide_blend = 0;
 
-//const Matrix Midentity = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0}; //. in XGlobal
+// const Matrix Midentity = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0}; //. in XGlobal
 
-//const Matrix IKLocalJoint = {0, 0, 1, 0, -1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, 1}; //. in XGlobal
-//const Fmatrix XLocalJoint = {0, -1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+// const Matrix IKLocalJoint = {0, 0, 1, 0, -1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, 1}; //. in XGlobal
+// const Fmatrix XLocalJoint = {0, -1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
 
 const Fmatrix xm2im = {0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1};
 
-//const Fvector xgproj_axis = {0, 1, 0};
-//const Fvector xgpos_axis = {0, 0, 1};
+// const Fvector xgproj_axis = {0, 1, 0};
+// const Fvector xgpos_axis = {0, 0, 1};
 
-//const Fvector xlproj_axis = {1, 0, 0};
-//const Fvector xlpos_axis = {0, 0, 1};
+// const Fvector xlproj_axis = {1, 0, 0};
+// const Fvector xlpos_axis = {0, 0, 1};
 typedef float IVektor[3];
 
-//const IVektor lproj_vector = {0, 0, 1};
-//const IVektor lpos_vector = {-1, 0, 0};
+// const IVektor lproj_vector = {0, 0, 1};
+// const IVektor lpos_vector = {-1, 0, 0};
 
 const IVektor gproj_vector = {0, 0, 1}; //. in XGlobal
 const IVektor gpos_vector = {1, 0, 0};
 
 // const float		ik_timedelta_eps = EPS;
 
-IC bool null_frame() { return !!Device.Paused(); }
-IC const Fmatrix& cvm(const Matrix& IM) { return *((Fmatrix*)(&IM)); }
+IC bool null_frame()
+{
+    return !!xray::engine::GetDevice().Paused();
+}
+IC const Fmatrix& cvm(const Matrix& IM)
+{
+    return *((Fmatrix*)(&IM));
+}
 string256 ik_bones[4] = {"bip01_l_thigh,bip01_l_calf,bip01_l_foot,bip01_l_toe0",
-    "bip01_r_thigh,bip01_r_calf,bip01_r_foot,bip01_r_toe0",
-    "bip01_l_upperarm,bip01_l_forearm,bip01_l_hand,bip01_l_finger0",
-    "bip01_r_upperarm,bip01_r_forearm,bip01_r_hand,bip01_r_finger0"};
+                         "bip01_r_thigh,bip01_r_calf,bip01_r_foot,bip01_r_toe0",
+                         "bip01_l_upperarm,bip01_l_forearm,bip01_l_hand,bip01_l_finger0",
+                         "bip01_r_upperarm,bip01_r_forearm,bip01_r_hand,bip01_r_finger0"};
 
 IC Fmatrix& SCalculateData::goal(Fmatrix& g) const
 {
@@ -55,11 +61,13 @@ IC Fmatrix& SCalculateData::goal(Fmatrix& g) const
     return g;
 }
 
-CIKLimb::CIKLimb() { Invalidate(); }
+CIKLimb::CIKLimb()
+{
+    Invalidate();
+}
 CIKLimb::CIKLimb(const CIKLimb& l)
-    : m_limb(l.m_limb), m_K(l.m_K), m_foot(l.m_foot), collider(l.collider),
-      m_id(l.m_id), m_collide(l.m_collide), collide_data(l.collide_data),
-      anim_state(l.anim_state), state_predict(l.state_predict)
+    : m_limb(l.m_limb), m_K(l.m_K), m_foot(l.m_foot), collider(l.collider), m_id(l.m_id), m_collide(l.m_collide),
+      collide_data(l.collide_data), anim_state(l.anim_state), state_predict(l.state_predict)
 {
     m_bones[0] = l.m_bones[0];
     m_bones[1] = l.m_bones[1];
@@ -97,13 +105,19 @@ void CIKLimb::Invalidate()
     dbg_disabled = false;
 #endif
 }
-void XM_IM(const Fmatrix& XM, Fmatrix& IM) { IM.mul_43(xm2im, XM); }
+void XM_IM(const Fmatrix& XM, Fmatrix& IM)
+{
+    IM.mul_43(xm2im, XM);
+}
 void XM_IM(const Fmatrix& XM, Matrix& IM)
 {
     //((Fmatrix*)(&IM))->mul_43(xm2im,XM);
     XM_IM(XM, *((Fmatrix*)(&IM)));
 }
-void IM_XM(const Matrix& IM, Fmatrix& XM) { XM.mul_43(xm2im, *((Fmatrix*)(&IM))); }
+void IM_XM(const Matrix& IM, Fmatrix& XM)
+{
+    XM.mul_43(xm2im, *((Fmatrix*)(&IM)));
+}
 void XM2IM(const Fmatrix& XM, Fmatrix& IM)
 {
     // IM=xm2im*XM*xm2im^-1
@@ -111,11 +125,26 @@ void XM2IM(const Fmatrix& XM, Fmatrix& IM)
     tmp.mul_43(xm2im, XM);
     IM.mul_43(tmp, xm2im);
 }
-void XM2IM(const Fmatrix& XM, Matrix& IM) { XM2IM(XM, *((Fmatrix*)(&IM))); }
-void IM2XM(const Matrix& IM, Fmatrix& XM) { XM2IM(*((Fmatrix*)(&IM)), XM); }
-void XV2IV(const Fvector& XV, IVektor& IV) { xm2im.transform_dir(cast_fv(IV), XV); }
-void IV2XV(const IVektor& IV, Fvector& XV) { xm2im.transform_dir(XV), cast_fv(IV); }
-IC Fmatrix& CIKLimb::ref_bone_to_foot(Fmatrix& ref_bone) const { return m_foot.ref_bone_to_foot(ref_bone); }
+void XM2IM(const Fmatrix& XM, Matrix& IM)
+{
+    XM2IM(XM, *((Fmatrix*)(&IM)));
+}
+void IM2XM(const Matrix& IM, Fmatrix& XM)
+{
+    XM2IM(*((Fmatrix*)(&IM)), XM);
+}
+void XV2IV(const Fvector& XV, IVektor& IV)
+{
+    xm2im.transform_dir(cast_fv(IV), XV);
+}
+void IV2XV(const IVektor& IV, Fvector& XV)
+{
+    xm2im.transform_dir(XV), cast_fv(IV);
+}
+IC Fmatrix& CIKLimb::ref_bone_to_foot(Fmatrix& ref_bone) const
+{
+    return m_foot.ref_bone_to_foot(ref_bone);
+}
 void CIKLimb::ApplyState(SCalculateData& cd)
 {
     m_foot.set_ref_bone();
@@ -136,7 +165,7 @@ void CIKLimb::SetGoal(SCalculateData& cd)
 #if 0
 	if(!state_valide(sv_state))
 	{
-		Msg( "st ! valide:-: time: %d ;time delta: %d ; sv_state.calc_time: %d", Device.dwTimeGlobal, Device.dwTimeDelta,  sv_state.calc_time );
+		Msg( "st ! valide:-: time: %d ;time delta: %d ; sv_state.calc_time: %d", xray::engine::GetDevice().dwTimeGlobal, xray::engine::GetDevice().dwTimeDelta,  sv_state.calc_time );
 	}
 #endif
     SetNewGoal(cld, cd);
@@ -151,8 +180,8 @@ Fmatrix& CIKLimb::transform(Fmatrix& m, u16 bone0, u16 bone1) const
 {
     VERIFY(bone0 < 4);
     VERIFY(bone1 < 4);
-    m.mul_43(
-        Fmatrix().invert(Kinematics()->LL_GetTransform(m_bones[bone0])), Kinematics()->LL_GetTransform(m_bones[bone1]));
+    m.mul_43(Fmatrix().invert(Kinematics()->LL_GetTransform(m_bones[bone0])),
+             Kinematics()->LL_GetTransform(m_bones[bone1]));
     return m;
 }
 
@@ -295,7 +324,10 @@ void parse_bones_string(IKinematics* K, LPCSTR S, u16 bones[4])
         bones[i] = get_ik_bone(K, S, i);
 }
 
-bool has_ik_settings(IKinematics* K) { return K->LL_UserData() && K->LL_UserData()->section_exist("ik"); }
+bool has_ik_settings(IKinematics* K)
+{
+    return K->LL_UserData() && K->LL_UserData()->section_exist("ik");
+}
 void CIKLimb::Create(u16 id, IKinematicsAnimated* K, bool collide_)
 {
     VERIFY(K);
@@ -465,9 +497,9 @@ IC void reset_blend_speed(SCalculateData& cd)
         cd.state.speed_blend_a = 0.f;
         return;
     }
-    VERIFY(Device.fTimeDelta > 0.f);
-    cd.state.speed_blend_l = cd.l / Device.fTimeDelta;
-    cd.state.speed_blend_a = cd.a / Device.fTimeDelta;
+    VERIFY(xray::engine::GetDevice().fTimeDelta > 0.f);
+    cd.state.speed_blend_l = cd.l / xray::engine::GetDevice().fTimeDelta;
+    cd.state.speed_blend_a = cd.a / xray::engine::GetDevice().fTimeDelta;
 }
 
 static const float blend_accel_l = 10.f, blend_accel_a = 40.f;
@@ -480,10 +512,10 @@ IC void blend_speed_accel(SCalculateData& cd)
         return;
     }
 
-    cd.state.speed_blend_l += blend_accel_l * Device.fTimeDelta; // / Device.fTimeDelta;
-    cd.state.speed_blend_a += blend_accel_a * Device.fTimeDelta; // / Device.fTimeDelta;
-    cd.l = cd.state.speed_blend_l * Device.fTimeDelta;
-    cd.a = cd.state.speed_blend_a * Device.fTimeDelta;
+    cd.state.speed_blend_l += blend_accel_l * xray::engine::GetDevice().fTimeDelta; // / Device.fTimeDelta;
+    cd.state.speed_blend_a += blend_accel_a * xray::engine::GetDevice().fTimeDelta; // / Device.fTimeDelta;
+    cd.l = cd.state.speed_blend_l * xray::engine::GetDevice().fTimeDelta;
+    cd.a = cd.state.speed_blend_a * xray::engine::GetDevice().fTimeDelta;
 }
 
 void CIKLimb::SetNewGoal(const SIKCollideData& cld, SCalculateData& cd)
@@ -495,7 +527,7 @@ void CIKLimb::SetNewGoal(const SIKCollideData& cld, SCalculateData& cd)
         m_foot.GetFootStepMatrix(cd.state.goal, cd, cld, true, !!ik_allign_free_foot) && cd.state.foot_step;
 
     VERIFY2(fsimilar(1.f, DET(cd.state.goal.get()), det_tolerance),
-        dump_string("cd.state.goal", cd.state.goal.get()).c_str());
+            dump_string("cd.state.goal", cd.state.goal.get()).c_str());
 
     cd.state.blend_to = cd.state.goal;
     sv_state.get_calculate_state(cd.state);
@@ -534,8 +566,8 @@ void cmp_matrix(bool& eq_linear, bool& eq_angular, const Fmatrix& m0, const Fmat
     cmp_matrix(eq_linear, eq_angular, m0, m1, linear_tolerance, angualar_tolerance);
 }
 
-bool CIKLimb::blend_collide(
-    ik_goal_matrix& m, const SCalculateData& cd, const ik_goal_matrix& m0, const ik_goal_matrix& m1) const
+bool CIKLimb::blend_collide(ik_goal_matrix& m, const SCalculateData& cd, const ik_goal_matrix& m0,
+                            const ik_goal_matrix& m1) const
 {
     Fmatrix fm = m1.get();
     bool ret = clamp_change(fm, m0.get(), cd.l, cd.a);
@@ -549,8 +581,9 @@ bool CIKLimb::blend_collide(
         m_foot.ToePosition(l_toe);
         Fvector v;
         fm.transform_tiny(v, l_toe);
-        DBG_DrawPoint(v, 0.1, color_xrgb(0, (ik_goal_matrix::cl_free == m0.collide_state()) * 255,
-                                  (ik_goal_matrix::cl_aligned == m0.collide_state()) * 255));
+        DBG_DrawPoint(v, 0.1,
+                      color_xrgb(0, (ik_goal_matrix::cl_free == m0.collide_state()) * 255,
+                                 (ik_goal_matrix::cl_aligned == m0.collide_state()) * 255));
     }
 #endif
     return ret;
@@ -699,8 +732,8 @@ void CIKLimb::Blending(SCalculateData& cd)
         {
             Fmatrix blend = cd.state.blend_to.get();
             ik_goal_matrix m;
-            cd.state.blending = !clamp_change(
-                blend, sv_state.goal(m).get(), cd.l, cd.a, linear_tolerance, angualar_tolerance); // 0.01f //0.005f
+            cd.state.blending = !clamp_change(blend, sv_state.goal(m).get(), cd.l, cd.a, linear_tolerance,
+                                              angualar_tolerance); // 0.01f //0.005f
             cd.state.goal.set(blend, cd.state.blend_to.collide_state());
         }
         else
@@ -717,7 +750,8 @@ static const s32 unstuck_time_delta_max = 1200;
 IC void new_foot_matrix(const ik_goal_matrix& m, SCalculateData& cd)
 {
     cd.state.collide_pos = m;
-    cd.state.unstuck_time = Device.dwTimeGlobal + Random.randI(unstuck_time_delta_min, unstuck_time_delta_max);
+    cd.state.unstuck_time =
+        xray::engine::GetDevice().dwTimeGlobal + Random.randI(unstuck_time_delta_min, unstuck_time_delta_max);
     reset_blend_speed(cd);
 }
 static const float unstuck_tolerance_linear = 0.3f;
@@ -758,9 +792,9 @@ void CIKLimb::SetNewStepGoal(const SIKCollideData& cld, SCalculateData& cd)
         const Fmatrix cl_pos = cd.state.collide_pos.get();
         //||
         if (!clamp_change(Fmatrix().set(cl_pos), foot.get(), unstuck_tolerance_linear, unstuck_tolerance_angular,
-                unstuck_tolerance_linear, unstuck_tolerance_angular) ||
-            (Device.dwTimeGlobal > cd.state.unstuck_time &&
-                !clamp_change(Fmatrix().set(cl_pos), foot.get(), 10.f * EPS_L, EPS_L, 10.f * EPS_L, EPS_L)))
+                          unstuck_tolerance_linear, unstuck_tolerance_angular) ||
+            (xray::engine::GetDevice().dwTimeGlobal > cd.state.unstuck_time &&
+             !clamp_change(Fmatrix().set(cl_pos), foot.get(), 10.f * EPS_L, EPS_L, 10.f * EPS_L, EPS_L)))
         {
             new_foot_matrix(foot, cd);
             // cd.state.collide_pos = foot;//.set( foot, ik_goal_matrix::cl_aligned );
@@ -830,7 +864,7 @@ void CIKLimb::ToeTimeDiff(Fvector& v, const SCalculateData& cd) const
         v.set(0, 0, 0);
         return;
     }
-    VERIFY(Device.fTimeDelta > 0.f);
+    VERIFY(xray::engine::GetDevice().fTimeDelta > 0.f);
     VERIFY(state_valide(sv_state));
     Fvector p0, p1, l_toe;
     m_foot.ToePosition(l_toe);
@@ -839,13 +873,16 @@ void CIKLimb::ToeTimeDiff(Fvector& v, const SCalculateData& cd) const
     cd.state.anim_pos.transform_tiny(p1, l_toe);
     Fvector dir;
     dir.sub(p1, p0);
-    dir.mul(dir, 1.f / Device.fTimeDelta);
+    dir.mul(dir, 1.f / xray::engine::GetDevice().fTimeDelta);
     v = dir;
 }
 
-void CIKLimb::ToeTimeDiffPredict(Fvector& v) const { v.set(0, -1, 0); }
+void CIKLimb::ToeTimeDiffPredict(Fvector& v) const
+{
+    v.set(0, -1, 0);
+}
 static const float pick_dir_mix_in_factor = 0.01f;
-//static const float pick_dir_mix_in_doun_factor = 0.01f;
+// static const float pick_dir_mix_in_doun_factor = 0.01f;
 void pick_dir_update(Fvector& v, const Fvector& previous_dir, const Fvector& new_dir)
 {
     Fvector dir = new_dir;
@@ -903,7 +940,10 @@ IC void CIKLimb::GetPickDir(Fvector& v, SCalculateData& cd) const
     */
 }
 
-void CIKLimb::AnimGoal(Fmatrix& gl) { Kinematics()->Bone_GetAnimPos(gl, m_bones[m_foot.ref_bone()], 1 << 0, false); }
+void CIKLimb::AnimGoal(Fmatrix& gl)
+{
+    Kinematics()->Bone_GetAnimPos(gl, m_bones[m_foot.ref_bone()], 1 << 0, false);
+}
 void CIKLimb::SetAnimGoal(SCalculateData& cd)
 {
     AnimGoal(cd.state.anim_pos);
@@ -961,8 +1001,8 @@ float CIKLimb::get_time_to_step_begin(const CBlend& B) const
 struct ssaved_callback : private Noncopyable
 {
     ssaved_callback(CBoneInstance& bi)
-        : callback(bi.callback()), callback_param(bi.callback_param()),
-          callback_overwrite(bi.callback_overwrite()), callback_type(bi.callback_type()), _bi(bi)
+        : callback(bi.callback()), callback_param(bi.callback_param()), callback_overwrite(bi.callback_overwrite()),
+          callback_type(bi.callback_type()), _bi(bi)
     {
     }
     void restore() { _bi.set_callback(callback_type, callback, callback_param, callback_overwrite); }
@@ -1018,14 +1058,14 @@ u16 CIKLimb::foot_matrix_predict(Fmatrix& foot, Fmatrix& toe, float time, IKinem
     return ref_b;
 }
 void CIKLimb::step_predict(CGameObject* O, const CBlend* b, ik_limb_state_predict& state,
-    const extrapolation::points& object_pose_extrapolation) // const
+                           const extrapolation::points& object_pose_extrapolation) // const
 {
     if (!b)
         return;
     state.time_to_footstep = get_time_to_step_begin(*b);
     if (state.time_to_footstep == phInfinity)
         return;
-    float footstep_time = Device.fTimeGlobal + state.time_to_footstep;
+    float footstep_time = xray::engine::GetDevice().fTimeGlobal + state.time_to_footstep;
 
     Fmatrix footstep_object;
     object_pose_extrapolation.extrapolate(footstep_object, footstep_time);

@@ -19,7 +19,8 @@ extern bool bShowPauseString;
 void CallFunction(shared_str const& func)
 {
     luabind::functor<void> functor_to_call;
-    [[maybe_unused]] const bool functor_exists = GEnv.ScriptEngine->functor(func.c_str(), functor_to_call);
+    [[maybe_unused]] const bool functor_exists =
+        xray::engine::Runtime().script_engine->functor(func.c_str(), functor_to_call);
     THROW3(functor_exists, "Cannot find script function described in tutorial item ", func.c_str());
     if (functor_to_call.is_valid())
         functor_to_call();
@@ -81,7 +82,7 @@ void CUISequenceItem::Start()
     if (m_onframe_lua_function.size())
     {
         [[maybe_unused]] bool functor_exists =
-            GEnv.ScriptEngine->functor(m_onframe_lua_function.c_str(), m_onframe_functor);
+            xray::engine::Runtime().script_engine->functor(m_onframe_lua_function.c_str(), m_onframe_functor);
         THROW3(functor_exists, "Cannot find script function described in tutorial item ",
                m_onframe_lua_function.c_str());
     }
@@ -117,7 +118,7 @@ bool CUISequencer::Start(LPCSTR tutor_name)
 
     uiXml.SetLocalRoot(uiXml.NavigateToNode(tutor_name, 0));
 
-    Device.seqFrame.Add(this, REG_PRIORITY_LOW - 10000);
+    xray::engine::GetDevice().seqFrame.Add(this, REG_PRIORITY_LOW - 10000);
 
     m_name = tutor_name;
     m_UIWindow = xr_new<CUIWindow>("Window");
@@ -150,7 +151,7 @@ bool CUISequencer::Start(LPCSTR tutor_name)
     if (snd_name && snd_name[0])
     {
         m_global_sound.create(snd_name, st_Effect, sg_Undefined);
-        VERIFY(m_global_sound._handle() || !Engine.Sound.IsSoundEnabled());
+        VERIFY(m_global_sound._handle() || !xray::engine::GetEngine().Sound.IsSoundEnabled());
     }
     m_start_lua_function = uiXml.Read("function_on_start", 0, "");
     m_stop_lua_function = uiXml.Read("function_on_stop", 0, "");
@@ -170,25 +171,25 @@ bool CUISequencer::Start(LPCSTR tutor_name)
         pItem->Load(&uiXml, i);
     }
 
-    Device.seqRender.Add(this, render_prio /*-2*/);
+    xray::engine::GetDevice().seqRender.Add(this, render_prio /*-2*/);
 
     CUISequenceItem* pCurrItem = GetNextItem();
     R_ASSERT3(pCurrItem, "no item(s) to start", tutor_name);
     pCurrItem->Start();
-    m_pStoredInputReceiver = pInput->CurrentIR();
+    m_pStoredInputReceiver = xray::engine::GetInput()->CurrentIR();
     IR_Capture();
 
     m_flags.set(etsActive, TRUE);
-    m_flags.set(etsStoredPauseState, Device.Paused());
+    m_flags.set(etsStoredPauseState, xray::engine::GetDevice().Paused());
 
     if (m_flags.test(etsNeedPauseOn) && !m_flags.test(etsStoredPauseState))
     {
-        Device.Pause(TRUE, TRUE, TRUE, "tutorial_start");
+        xray::engine::GetDevice().Pause(TRUE, TRUE, TRUE, "tutorial_start");
         bShowPauseString = FALSE;
     }
 
     if (m_flags.test(etsNeedPauseOff) && m_flags.test(etsStoredPauseState))
-        Device.Pause(FALSE, TRUE, FALSE, "tutorial_start");
+        xray::engine::GetDevice().Pause(FALSE, TRUE, FALSE, "tutorial_start");
 
     if (m_global_sound._handle())
         m_global_sound.play(NULL, sm_2D);
@@ -211,7 +212,8 @@ CUISequenceItem* CUISequencer::GetNextItem()
         if (f.size() == 0)
             break;
 
-        [[maybe_unused]] bool functor_exists = GEnv.ScriptEngine->functor(f.c_str(), functor_to_call);
+        [[maybe_unused]] bool functor_exists =
+            xray::engine::Runtime().script_engine->functor(f.c_str(), functor_to_call);
         THROW3(functor_exists, "Cannot find script function described in tutorial item ", f.c_str());
 
         bool call_result = true;
@@ -243,8 +245,8 @@ void CUISequencer::Destroy()
         CallFunction(m_stop_lua_function);
 
     m_global_sound.stop();
-    Device.seqFrame.Remove(this);
-    Device.seqRender.Remove(this);
+    xray::engine::GetDevice().seqFrame.Remove(this);
+    xray::engine::GetDevice().seqRender.Remove(this);
     if (!m_sequencer_items.empty())
         delete_data(m_sequencer_items);
     if (m_UIWindow)
@@ -283,10 +285,10 @@ void CUISequencer::Stop()
     }
     {
         if (m_flags.test(etsNeedPauseOn) && !m_flags.test(etsStoredPauseState))
-            Device.Pause(FALSE, TRUE, TRUE, "tutorial_stop");
+            xray::engine::GetDevice().Pause(FALSE, TRUE, TRUE, "tutorial_stop");
 
         if (m_flags.test(etsNeedPauseOff) && m_flags.test(etsStoredPauseState))
-            Device.Pause(TRUE, TRUE, FALSE, "tutorial_stop");
+            xray::engine::GetDevice().Pause(TRUE, TRUE, FALSE, "tutorial_stop");
     }
     Destroy();
 }
@@ -295,7 +297,7 @@ void CUISequencer::OnFrame()
 {
     ZoneScoped;
 
-    if (!Device.b_is_Active)
+    if (!xray::engine::GetDevice().b_is_Active)
         return;
     if (!IsActive())
         return;
@@ -433,7 +435,7 @@ void CUISequencer::IR_OnKeyboardPress(int dik)
             CurrentGameUI()->HidePdaMenu();
             return;
         }
-        Console->Execute("main_menu");
+        xray::engine::GetConsole()->Execute("main_menu");
         return;
     }
 
@@ -469,7 +471,7 @@ void CUISequencer::IR_OnControllerPress(int key, const ControllerAxisState& stat
             CurrentGameUI()->HidePdaMenu();
             return;
         }
-        Console->Execute("main_menu");
+        xray::engine::GetConsole()->Execute("main_menu");
         return;
     }
 
@@ -491,7 +493,7 @@ void CUISequencer::IR_OnControllerHold(int key, const ControllerAxisState& state
 
 void CUISequencer::IR_OnActivate()
 {
-    if (!pInput)
+    if (!xray::engine::GetInput())
         return;
 
     for (int i = 0; i < CInput::COUNT_KB_BUTTONS; i++)

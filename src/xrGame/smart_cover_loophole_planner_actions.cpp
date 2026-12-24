@@ -35,7 +35,6 @@
 #include "animation_movement_controller.h"
 #include "visual_memory_manager.h"
 
-
 namespace smart_cover
 {
 using namespace MonsterSpace;
@@ -76,15 +75,16 @@ void loophole_action_base::process_fire_position(bool const& change_sight)
     Fvector const& position = *object().movement().current_params().cover_fire_position();
     if (!object().movement().in_current_loophole_fov(position))
     {
-        object().sight().setup(CSightAction(SightManager::eSightTypeDirection,
+        object().sight().setup(CSightAction(
+            SightManager::eSightTypeDirection,
             nearest_loophole_direction(*object().movement().current_params().cover_fire_position()), true));
 
 #pragma todo("insert here loophole selection")
         return;
     }
 
-    object().sight().setup(CSightAction(
-        SightManager::eSightTypePosition, *object().movement().current_params().cover_fire_position(), true));
+    object().sight().setup(CSightAction(SightManager::eSightTypePosition,
+                                        *object().movement().current_params().cover_fire_position(), true));
     object().sight().update();
 
     if (!change_sight)
@@ -236,9 +236,18 @@ void loophole_action::initialize()
     m_animation = animations[m_random.randI(animations.size())];
 }
 
-void loophole_action::execute() { inherited::execute(); }
-void loophole_action::finalize() { inherited::finalize(); }
-void loophole_action::select_animation(shared_str& result) { result = m_animation; }
+void loophole_action::execute()
+{
+    inherited::execute();
+}
+void loophole_action::finalize()
+{
+    inherited::finalize();
+}
+void loophole_action::select_animation(shared_str& result)
+{
+    result = m_animation;
+}
 void loophole_action::on_animation_end() {}
 //////////////////////////////////////////////////////////////////////////
 // loophole_action_no_sight
@@ -256,7 +265,10 @@ void loophole_action_no_sight::initialize()
     object().sight().setup(CSightAction(SightManager::eSightTypeAnimationDirection, true, false));
 }
 
-void loophole_action_no_sight::finalize() { inherited::finalize(); }
+void loophole_action_no_sight::finalize()
+{
+    inherited::finalize();
+}
 //////////////////////////////////////////////////////////////////////////
 // loophole_reload
 //////////////////////////////////////////////////////////////////////////
@@ -273,10 +285,10 @@ void loophole_reload::select_animation(shared_str& result)
 //////////////////////////////////////////////////////////////////////////
 
 transition::transition(CAI_Stalker* object, LPCSTR action_name, LPCSTR action_from, LPCSTR action_to,
-    StalkerDecisionSpace::EWorldProperties state_from, StalkerDecisionSpace::EWorldProperties state_to,
-    animation_planner* planner)
+                       StalkerDecisionSpace::EWorldProperties state_from,
+                       StalkerDecisionSpace::EWorldProperties state_to, animation_planner* planner)
     : inherited(object, action_name), m_action_from(action_from), m_action_to(action_to), m_state_from(state_from),
-    m_state_to(state_to), m_planner(planner)
+      m_state_to(state_to), m_planner(planner)
 {
 }
 
@@ -290,14 +302,20 @@ void transition::initialize()
     m_animation = animations[m_random.randI(animations.size())];
 }
 
-void transition::finalize() { inherited::finalize(); }
-void transition::select_animation(shared_str& result) { result = m_animation; }
+void transition::finalize()
+{
+    inherited::finalize();
+}
+void transition::select_animation(shared_str& result)
+{
+    result = m_animation;
+}
 void transition::on_animation_end()
 {
     m_planner->m_storage.set_property(m_state_from, false);
     m_planner->m_storage.set_property(m_state_to, true);
 
-    m_planner->last_transition_time(Device.dwTimeGlobal);
+    m_planner->last_transition_time(xray::engine::GetDevice().dwTimeGlobal);
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -366,7 +384,10 @@ void loophole_fire::finalize()
     inherited::finalize();
 }
 
-void loophole_fire::select_animation(shared_str& result) { inherited::select_animation(result); }
+void loophole_fire::select_animation(shared_str& result)
+{
+    inherited::select_animation(result);
+}
 void loophole_fire::on_animation_end()
 {
     inherited::on_animation_end();
@@ -399,8 +420,9 @@ void loophole_fire::on_no_mark()
 //////////////////////////////////////////////////////////////////////////
 
 idle_2_fire_transition::idle_2_fire_transition(CAI_Stalker* object, LPCSTR action_name, LPCSTR action_from,
-    LPCSTR action_to, StalkerDecisionSpace::EWorldProperties state_from,
-    StalkerDecisionSpace::EWorldProperties state_to, animation_planner* planner, bool const& use_weapon)
+                                               LPCSTR action_to, StalkerDecisionSpace::EWorldProperties state_from,
+                                               StalkerDecisionSpace::EWorldProperties state_to,
+                                               animation_planner* planner, bool const& use_weapon)
     : inherited(object, action_name, action_from, action_to, state_from, state_to, planner)
 {
 }
@@ -430,8 +452,9 @@ void idle_2_fire_transition::finalize()
 //////////////////////////////////////////////////////////////////////////
 
 fire_2_idle_transition::fire_2_idle_transition(CAI_Stalker* object, LPCSTR action_name, LPCSTR action_from,
-    LPCSTR action_to, StalkerDecisionSpace::EWorldProperties state_from,
-    StalkerDecisionSpace::EWorldProperties state_to, animation_planner* planner)
+                                               LPCSTR action_to, StalkerDecisionSpace::EWorldProperties state_from,
+                                               StalkerDecisionSpace::EWorldProperties state_to,
+                                               animation_planner* planner)
     : inherited(object, action_name, action_from, action_to, state_from, state_to, planner)
 {
 }
@@ -462,8 +485,10 @@ void fire_2_idle_transition::finalize()
 //////////////////////////////////////////////////////////////////////////
 
 idle_2_lookout_transition::idle_2_lookout_transition(CAI_Stalker* object, LPCSTR action_name, LPCSTR action_from,
-    LPCSTR action_to, StalkerDecisionSpace::EWorldProperties state_from,
-    StalkerDecisionSpace::EWorldProperties state_to, animation_planner* planner)
+                                                     LPCSTR action_to,
+                                                     StalkerDecisionSpace::EWorldProperties state_from,
+                                                     StalkerDecisionSpace::EWorldProperties state_to,
+                                                     animation_planner* planner)
     : inherited(object, action_name, action_from, action_to, state_from, state_to, planner)
 {
 }
@@ -493,8 +518,10 @@ void idle_2_lookout_transition::finalize()
 //////////////////////////////////////////////////////////////////////////
 
 lookout_2_idle_transition::lookout_2_idle_transition(CAI_Stalker* object, LPCSTR action_name, LPCSTR action_from,
-    LPCSTR action_to, StalkerDecisionSpace::EWorldProperties state_from,
-    StalkerDecisionSpace::EWorldProperties state_to, animation_planner* planner)
+                                                     LPCSTR action_to,
+                                                     StalkerDecisionSpace::EWorldProperties state_from,
+                                                     StalkerDecisionSpace::EWorldProperties state_to,
+                                                     animation_planner* planner)
     : inherited(object, action_name, action_from, action_to, state_from, state_to, planner)
 {
 }

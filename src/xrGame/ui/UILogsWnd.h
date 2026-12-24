@@ -12,7 +12,7 @@
 #include "xrUICore/Callbacks/UIWndCallback.h"
 
 #include "ai_space.h"
-#include "xrServerEntities/alife_space.h"
+#include "alife_space.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 
 class CUIStatic;

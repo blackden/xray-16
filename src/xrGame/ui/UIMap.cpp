@@ -30,8 +30,8 @@ void CUICustomMap::Initialize(shared_str name, LPCSTR sh_name)
      */
 
     const CInifile* levelIni;
-    if (name == g_pGameLevel->name())
-        levelIni = g_pGameLevel->pLevel;
+    if (name == xray::engine::GetGameLevel()->name())
+        levelIni = xray::engine::GetGameLevel()->pLevel;
     else
     {
         string_path map_cfg_fn;
@@ -66,7 +66,7 @@ void CUICustomMap::Initialize(shared_str name, LPCSTR sh_name)
         InitBoundRectAndTexture({-10000.0f, -10000.0f, 10000.0f, 10000.0f}, "ui\\ui_nomap2", sh_name);
     }
 
-    if (levelIni != g_pGameLevel->pLevel)
+    if (levelIni != xray::engine::GetGameLevel()->pLevel)
     {
         xr_delete(const_cast<CInifile*>(levelIni));
     }
@@ -298,7 +298,7 @@ bool CUIGlobalMap::OnMouseAction(float x, float y, EUIMessages mouse_action)
 {
     if (inherited::OnMouseAction(x, y, mouse_action))
         return true;
-    if (mouse_action == WINDOW_MOUSE_MOVE && (FALSE == pInput->iGetAsyncKeyState(MOUSE_1)))
+    if (mouse_action == WINDOW_MOUSE_MOVE && (FALSE == xray::engine::GetInput()->iGetAsyncKeyState(MOUSE_1)))
     {
         if (MapWnd())
         {
@@ -542,7 +542,8 @@ void CUILevelMap::Update()
     if (m_bCursorOverWindow)
     {
         VERIFY(m_dwFocusReceiveTime >= 0);
-        if (Device.dwTimeGlobal > (m_dwFocusReceiveTime + 500 * Device.time_factor()))
+        if (xray::engine::GetDevice().dwTimeGlobal >
+            (m_dwFocusReceiveTime + 500 * xray::engine::GetDevice().time_factor()))
         {
             if (fsimilar(MapWnd()->GlobalMap()->GetCurrentZoom().x, MapWnd()->GlobalMap()->GetMinZoom(), EPS_L))
                 MapWnd()->ShowHintStr(this, MapName().c_str());
@@ -559,7 +560,7 @@ bool CUILevelMap::OnMouseAction(float x, float y, EUIMessages mouse_action)
     if (MapWnd()->GlobalMap()->Locked())
         return true;
 
-    if (mouse_action == WINDOW_MOUSE_MOVE && (FALSE == pInput->iGetAsyncKeyState(MOUSE_1)))
+    if (mouse_action == WINDOW_MOUSE_MOVE && (FALSE == xray::engine::GetInput()->iGetAsyncKeyState(MOUSE_1)))
     {
         if (MapWnd())
         {
@@ -652,7 +653,8 @@ void CUIMiniMap::Draw()
     tt_offset.y /= GetHeight();
 
     Fvector2 m_scale_;
-    m_scale_.set(float(Device.dwWidth) / UI_BASE_WIDTH, float(Device.dwHeight) / UI_BASE_HEIGHT);
+    m_scale_.set(float(xray::engine::GetDevice().dwWidth) / UI_BASE_WIDTH,
+                 float(xray::engine::GetDevice().dwHeight) / UI_BASE_HEIGHT);
 
     for (u32 idx = 0; idx < segments_count; ++idx)
     {

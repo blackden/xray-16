@@ -44,10 +44,11 @@ static bool SimmulateNetworkLag()
     if (!lag_simmulator_max_ping && !lag_simmulator_min_ping)
         return false;
 
-    if (!max_lag_time || (max_lag_time <= Device.dwTimeGlobal))
+    if (!max_lag_time || (max_lag_time <= xray::engine::GetDevice().dwTimeGlobal))
     {
-        CRandom tmp_random(Device.dwTimeGlobal);
-        max_lag_time = Device.dwTimeGlobal + tmp_random.randI(lag_simmulator_min_ping, lag_simmulator_max_ping);
+        CRandom tmp_random(xray::engine::GetDevice().dwTimeGlobal);
+        max_lag_time =
+            xray::engine::GetDevice().dwTimeGlobal + tmp_random.randI(lag_simmulator_min_ping, lag_simmulator_max_ping);
         return false;
     }
     return true;
@@ -329,7 +330,7 @@ void CLevel::ClientReceive()
                     CSavedGameWrapper wrapper(saved_name);
                     if (wrapper.level_id() == ai().level_graph().level_id())
                     {
-                        Engine.Event.Defer("Game:QuickLoad", size_t(xr_strdup(saved_name)), 0);
+                        xray::engine::GetEngine().Event.Defer("Game:QuickLoad", size_t(xr_strdup(saved_name)), 0);
 
                         break;
                     }

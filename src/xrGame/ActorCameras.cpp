@@ -104,8 +104,8 @@ float CActor::CameraHeight()
 
 IC float viewport_near(float& w, float& h)
 {
-    w = 2.f * VIEWPORT_NEAR * tan(deg2rad(Device.fFOV) / 2.f);
-    h = w * Device.fASPECT;
+    w = 2.f * VIEWPORT_NEAR * tan(deg2rad(xray::engine::GetDevice().fFOV) / 2.f);
+    h = w * xray::engine::GetDevice().fASPECT;
     float c = _sqrt(w * w + h * h);
     return _max(_max(VIEWPORT_NEAR, _max(w, h)), c);
 }
@@ -372,13 +372,15 @@ void CActor::cam_Update(float dt, float fFOV)
     if (Level().CurrentEntity() == this)
     {
         CCameraBase& eye = *cameras[eacFirstEye];
-        ActorCameraFrame frame{eye.Position(), eye.Direction(), eye.Up(), eye.Right(), eye.Fov(), Device.fASPECT};
+        ActorCameraFrame frame{eye.Position(), eye.Direction(), eye.Up(),
+                               eye.Right(),    eye.Fov(),       xray::engine::GetDevice().fASPECT};
         collide_camera(frame, _viewport_near, this);
         eye.vPosition = frame.position;
     }
     Cameras().UpdateFromCamera(C);
 
-    fCurAVelocity = vPrevCamDir.sub(cameras[eacFirstEye]->vDirection).magnitude() / Device.fTimeDelta;
+    fCurAVelocity =
+        vPrevCamDir.sub(cameras[eacFirstEye]->vDirection).magnitude() / xray::engine::GetDevice().fTimeDelta;
     vPrevCamDir = cameras[eacFirstEye]->vDirection;
 
 #ifdef DEBUG

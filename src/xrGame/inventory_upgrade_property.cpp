@@ -22,8 +22,8 @@ Property::~Property() {}
 void Property::construct(shared_str const& property_id, Manager& manager_r)
 {
     m_id._set(property_id);
-    VERIFY2(
-        pSettings->section_exist(m_id), make_string("Section of upgrade property [%s] does not exist!", m_id.c_str()));
+    VERIFY2(pSettings->section_exist(m_id),
+            make_string("Section of upgrade property [%s] does not exist!", m_id.c_str()));
 
     m_name = StringTable().translate(pSettings->r_string(id(), "name"));
     m_icon._set(pSettings->r_string(id(), "icon"));
@@ -33,8 +33,8 @@ void Property::construct(shared_str const& property_id, Manager& manager_r)
     LPCSTR functor_str = pSettings->r_string(id(), "functor");
     m_desc.parameter = "";
     m_desc.parameter2 = id_str();
-    R_ASSERT2(GEnv.ScriptEngine->functor(functor_str, m_desc.functr),
-        make_string("Failed to get upgrade property functor in section[%s], functor[%s]", id_str(), functor_str));
+    R_ASSERT2(xray::engine::Runtime().script_engine->functor(functor_str, m_desc.functr),
+              make_string("Failed to get upgrade property functor in section[%s], functor[%s]", id_str(), functor_str));
     m_desc(); // test
 
     LPCSTR funct_params_str = pSettings->r_string(id(), "params");

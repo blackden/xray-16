@@ -12,14 +12,14 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "xrAICore/Navigation/game_graph.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
-#include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
+#include "xrServer_Objects_ALife_Monsters.h"
 #include "ai/monsters/rats/ai_rat_space.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "detail_path_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "movement_manager.h"
 #include "location_manager.h"
-#include "xrServerEntities/ai_sounds.h"
+#include "ai_sounds.h"
 #include "sound_player.h"
 #include "ai/monsters/rats/ai_rat_impl.h"
 #include "ai_space.h"
@@ -43,7 +43,10 @@ CAI_Rat::CAI_Rat() : m_behaviour_manager(0)
     //	m_behaviour_manager->add		(new steering_behaviour::alignment(this),	.5f);
 }
 
-CAI_Rat::~CAI_Rat() { delete_data(m_state_manager); }
+CAI_Rat::~CAI_Rat()
+{
+    delete_data(m_state_manager);
+}
 void CAI_Rat::init()
 {
     m_tAction = eRatActionNone;
@@ -53,7 +56,7 @@ void CAI_Rat::init()
     m_bFiring = false;
     m_previous_query_time = 0;
     m_tGoalDir.set(10.0f * (Random.randF() - Random.randF()), 10.0f * (Random.randF() - Random.randF()),
-        10.0f * (Random.randF() - Random.randF()));
+                   10.0f * (Random.randF() - Random.randF()));
     m_tCurrentDir = m_tGoalDir;
     m_tHPB.set(0, 0, 0);
     m_fDHeading = 0;
@@ -113,15 +116,15 @@ void CAI_Rat::reload(LPCSTR section)
     CEatableItem::reload(section);
     LPCSTR head_bone_name = pSettings->r_string(section, "bone_head");
     sound().add(pSettings->r_string(section, "sound_death"), 100, SOUND_TYPE_MONSTER_DYING, 0, u32(eRatSoundMaskDie),
-        eRatSoundDie, head_bone_name);
+                eRatSoundDie, head_bone_name);
     sound().add(pSettings->r_string(section, "sound_hit"), 100, SOUND_TYPE_MONSTER_INJURING, 1,
-        u32(eRatSoundMaskInjuring), eRatSoundInjuring, head_bone_name);
+                u32(eRatSoundMaskInjuring), eRatSoundInjuring, head_bone_name);
     sound().add(pSettings->r_string(section, "sound_attack"), 100, SOUND_TYPE_MONSTER_ATTACKING, 2,
-        u32(eRatSoundMaskAttack), eRatSoundAttack, head_bone_name);
+                u32(eRatSoundMaskAttack), eRatSoundAttack, head_bone_name);
     sound().add(pSettings->r_string(section, "sound_voice"), 100, SOUND_TYPE_MONSTER_TALKING, 4,
-        u32(eRatSoundMaskVoice), eRatSoundVoice, head_bone_name);
+                u32(eRatSoundMaskVoice), eRatSoundVoice, head_bone_name);
     sound().add(pSettings->r_string(section, "sound_eat"), 100, SOUND_TYPE_MONSTER_EATING, 3, u32(eRatSoundMaskEat),
-        eRatSoundEat, head_bone_name);
+                eRatSoundEat, head_bone_name);
 }
 
 void CAI_Rat::Die(IGameObject* who)
@@ -192,9 +195,9 @@ void CAI_Rat::Load(LPCSTR section)
     m_bCannibalism = pSettings->r_bool(section, "Cannibalism");
     m_dwEatCorpseInterval = pSettings->r_s32(section, "EatCorpseInterval");
 
-    m_fNullASpeed = pSettings->r_float(section, "AngularStandSpeed") / 180.f * PI; // PI_MUL_2
-    m_fMinASpeed = pSettings->r_float(section, "AngularMinSpeed") / 180.f * PI; // PI_MUL_2
-    m_fMaxASpeed = pSettings->r_float(section, "AngularMaxSpeed") / 180.f * PI; //.2f
+    m_fNullASpeed = pSettings->r_float(section, "AngularStandSpeed") / 180.f * PI;    // PI_MUL_2
+    m_fMinASpeed = pSettings->r_float(section, "AngularMinSpeed") / 180.f * PI;       // PI_MUL_2
+    m_fMaxASpeed = pSettings->r_float(section, "AngularMaxSpeed") / 180.f * PI;       //.2f
     m_fAttackASpeed = pSettings->r_float(section, "AngularAttackSpeed") / 180.f * PI; //.15f;
 
     m_phMass = pSettings->r_float(section, "corp_mass");
@@ -253,9 +256,9 @@ bool CAI_Rat::net_Spawn(CSE_Abstract* DC)
     int iPointCount = (int)movement().locations().vertex_types().size();
     for (int j = 0; j < iPointCount; ++j)
         if (ai().game_graph().mask(movement().locations().vertex_types()[j].tMask,
-                ai().game_graph().vertex(ai_location().game_vertex_id())->vertex_type()))
+                                   ai().game_graph().vertex(ai_location().game_vertex_id())->vertex_type()))
         {
-            m_time_to_change_graph_point = Device.dwTimeGlobal + ::Random32.random(60000) + 60000;
+            m_time_to_change_graph_point = xray::engine::GetDevice().dwTimeGlobal + ::Random32.random(60000) + 60000;
             break;
         }
 
@@ -411,8 +414,8 @@ void CAI_Rat::CreateSkeleton()
     // sphere.R=0.25;
     // element->add_Sphere(sphere);
     element->setDensity(m_phMass);
-    element->SetMaterial(smart_cast<IKinematics*>(
-        Visual())->LL_GetData(smart_cast<IKinematics*>(Visual())->LL_GetBoneRoot())
+    element->SetMaterial(smart_cast<IKinematics*>(Visual())
+                             ->LL_GetData(smart_cast<IKinematics*>(Visual())->LL_GetBoneRoot())
                              .game_mtl_idx);
     m_pPhysicsShell = P_create_Shell();
     m_pPhysicsShell->add_Element(element);
@@ -479,7 +482,7 @@ void CAI_Rat::UpdateCL()
     if (!Useful())
     {
         inherited::UpdateCL();
-        Exec_Look(Device.fTimeDelta);
+        Exec_Look(xray::engine::GetDevice().fTimeDelta);
 
         CMonsterSquad* squad = monster_squad().get_squad(this);
 
@@ -506,7 +509,7 @@ void CAI_Rat::UpdateCL()
 void CAI_Rat::UpdatePositionAnimation()
 {
     Fmatrix l_tSavedTransform = XFORM();
-    m_fTimeUpdateDelta = Device.fTimeDelta;
+    m_fTimeUpdateDelta = xray::engine::GetDevice().fTimeDelta;
     move(m_bCanAdjustSpeed, m_bStraightForward);
     float y, p, b;
     XFORM().getHPB(y, p, b);
@@ -600,7 +603,10 @@ void CAI_Rat::OnRender()
 }
 #endif
 
-bool CAI_Rat::UsedAI_Locations() { return (TRUE); }
+bool CAI_Rat::UsedAI_Locations()
+{
+    return (TRUE);
+}
 void CAI_Rat::make_Interpolation()
 {
     inherited::make_Interpolation();
@@ -643,7 +649,10 @@ void CAI_Rat::setup_physic_shell()
     // do not delete!!!
 }
 
-void CAI_Rat::activate_physic_shell() { CEatableItem::activate_physic_shell(); }
+void CAI_Rat::activate_physic_shell()
+{
+    CEatableItem::activate_physic_shell();
+}
 void CAI_Rat::on_activate_physic_shell()
 {
     IGameObject* object = smart_cast<IGameObject*>(H_Parent());
@@ -667,8 +676,14 @@ float CAI_Rat::get_custom_pitch_speed(float def_speed)
     return (PI_DIV_2);
 }
 
-bool CAI_Rat::renderable_ShadowReceive() { return TRUE; }
-bool CAI_Rat::renderable_ShadowGenerate() { return FALSE; }
+bool CAI_Rat::renderable_ShadowReceive()
+{
+    return TRUE;
+}
+bool CAI_Rat::renderable_ShadowGenerate()
+{
+    return FALSE;
+}
 IFactoryObject* CAI_Rat::_construct()
 {
     CCustomMonster::_construct();

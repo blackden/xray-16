@@ -23,23 +23,23 @@
 
 #define FASTMODE_DISTANCE (50.f) // distance to camera from sphere, when zone switches to fast update sequence
 
-#define CHOOSE_MAX(x, inst_x, y, inst_y, z, inst_z) \
-    if (x > y)                                      \
-        if (x > z)                                  \
-        {                                           \
-            inst_x;                                 \
-        }                                           \
-        else                                        \
-        {                                           \
-            inst_z;                                 \
-        }                                           \
-    else if (y > z)                                 \
-    {                                               \
-        inst_y;                                     \
-    }                                               \
-    else                                            \
-    {                                               \
-        inst_z;                                     \
+#define CHOOSE_MAX(x, inst_x, y, inst_y, z, inst_z)                                                                    \
+    if (x > y)                                                                                                         \
+        if (x > z)                                                                                                     \
+        {                                                                                                              \
+            inst_x;                                                                                                    \
+        }                                                                                                              \
+        else                                                                                                           \
+        {                                                                                                              \
+            inst_z;                                                                                                    \
+        }                                                                                                              \
+    else if (y > z)                                                                                                    \
+    {                                                                                                                  \
+        inst_y;                                                                                                        \
+    }                                                                                                                  \
+    else                                                                                                               \
+    {                                                                                                                  \
+        inst_z;                                                                                                        \
     }
 
 CArtefact::CArtefact()
@@ -60,7 +60,7 @@ void CArtefact::Load(LPCSTR section)
     if (m_bLightsEnabled)
     {
         sscanf(pSettings->r_string(section, "trail_light_color"), "%f,%f,%f", &m_TrailLightColor.r,
-            &m_TrailLightColor.g, &m_TrailLightColor.b);
+               &m_TrailLightColor.g, &m_TrailLightColor.b);
         m_fTrailLightRange = pSettings->r_float(section, "trail_light_range");
     }
 
@@ -171,7 +171,7 @@ void CArtefact::UpdateCL()
     inherited::UpdateCL();
 
     if (o_fastmode || m_activationObj)
-        UpdateWorkload(Device.dwTimeDelta);
+        UpdateWorkload(xray::engine::GetDevice().dwTimeDelta);
 }
 
 void CArtefact::Interpolate()
@@ -231,8 +231,8 @@ void CArtefact::shedule_Update(u32 dt)
     {
         Fvector center;
         Center(center);
-        BOOL rendering = (Device.dwFrame == o_render_frame);
-        float cam_distance = Device.vCameraPosition.distance_to(center) - Radius();
+        BOOL rendering = (xray::engine::GetDevice().dwFrame == o_render_frame);
+        float cam_distance = xray::engine::GetDevice().vCameraPosition.distance_to(center) - Radius();
         if (rendering || (cam_distance < FASTMODE_DISTANCE))
             o_switch_2_fast();
         else
@@ -260,7 +260,7 @@ void CArtefact::StartLights()
         return;
 
     VERIFY(m_pTrailLight == NULL);
-    m_pTrailLight = GEnv.Render->light_create();
+    m_pTrailLight = xray::engine::Runtime().render->light_create();
     bool const b_light_shadow = pSettings->read_if_exists<bool>(cNameSect(), "idle_light_shadow", false);
 
     m_pTrailLight->set_shadow(b_light_shadow);
@@ -316,8 +316,14 @@ bool CArtefact::CanTake() const
     return true;
 }
 
-void CArtefact::Hide() { SwitchState(eHiding); }
-void CArtefact::Show() { SwitchState(eShowing); }
+void CArtefact::Hide()
+{
+    SwitchState(eHiding);
+}
+void CArtefact::Show()
+{
+    SwitchState(eShowing);
+}
 void CArtefact::MoveTo(Fvector const& position)
 {
     if (!PPhysicsShell())
@@ -333,9 +339,9 @@ void CArtefact::MoveTo(Fvector const& position)
 #include "entity_alive.h"
 void CArtefact::UpdateXForm()
 {
-    if (Device.dwFrame != dwXF_Frame)
+    if (xray::engine::GetDevice().dwFrame != dwXF_Frame)
     {
-        dwXF_Frame = Device.dwFrame;
+        dwXF_Frame = xray::engine::GetDevice().dwFrame;
 
         if (0 == H_Parent())
             return;
@@ -405,7 +411,9 @@ void CArtefact::OnStateSwitch(u32 S, u32 oldState)
     inherited::OnStateSwitch(S, oldState);
     switch (S)
     {
-    case eShowing: { PlayHUDMotion("anm_show", "anim_show", FALSE, this, S);
+    case eShowing:
+    {
+        PlayHUDMotion("anm_show", "anim_show", FALSE, this, S);
     }
     break;
     case eHiding:
@@ -414,24 +422,35 @@ void CArtefact::OnStateSwitch(u32 S, u32 oldState)
             PlayHUDMotion("anm_hide", "anim_hide", true, this, S);
     }
     break;
-    case eActivating: { PlayHUDMotion("anm_activate", "anim_activate", true, this, S);
+    case eActivating:
+    {
+        PlayHUDMotion("anm_activate", "anim_activate", true, this, S);
     }
     break;
-    case eIdle: { PlayAnimIdle();
+    case eIdle:
+    {
+        PlayAnimIdle();
     }
     break;
     };
 }
 
-void CArtefact::PlayAnimIdle() { PlayHUDMotion("anm_idle", "anim_idle", true, NULL, eIdle); }
+void CArtefact::PlayAnimIdle()
+{
+    PlayHUDMotion("anm_idle", "anim_idle", true, NULL, eIdle);
+}
 void CArtefact::OnAnimationEnd(u32 state)
 {
     switch (state)
     {
-    case eHiding: { SwitchState(eHidden);
+    case eHiding:
+    {
+        SwitchState(eHidden);
     }
     break;
-    case eShowing: { SwitchState(eIdle);
+    case eShowing:
+    {
+        SwitchState(eIdle);
     }
     break;
     case eActivating:
@@ -455,7 +474,10 @@ void CArtefact::FollowByPath(LPCSTR path_name, int start_idx, Fvector magic_forc
         m_detectorObj->FollowByPath(path_name, start_idx, magic_force);
 }
 
-bool CArtefact::CanBeInvisible() { return (m_detectorObj != NULL); }
+bool CArtefact::CanBeInvisible()
+{
+    return (m_detectorObj != NULL);
+}
 void CArtefact::SwitchVisibility(bool b)
 {
     if (m_detectorObj)
@@ -486,14 +508,15 @@ void CArtefact::CreateArtefactActivation()
     m_activationObj = xr_new<SArtefactActivation>(this, H_Parent()->ID());
 }
 
-SArtefactDetectorsSupport::SArtefactDetectorsSupport(CArtefact* A) : m_parent(A)
-{
-}
+SArtefactDetectorsSupport::SArtefactDetectorsSupport(CArtefact* A) : m_parent(A) {}
 
-SArtefactDetectorsSupport::~SArtefactDetectorsSupport() { m_sound.destroy(); }
+SArtefactDetectorsSupport::~SArtefactDetectorsSupport()
+{
+    m_sound.destroy();
+}
 void SArtefactDetectorsSupport::SetVisible(bool b)
 {
-    m_switchVisTime = Device.dwTimeGlobal;
+    m_switchVisTime = xray::engine::GetDevice().dwTimeGlobal;
     if (b == !!m_parent->getVisible())
         return;
 
@@ -568,14 +591,15 @@ void SArtefactDetectorsSupport::UpdateOnFrame()
         }
     }
 
-    if (m_parent->getVisible() && m_parent->GetAfRank() != 0 && m_switchVisTime + 5000 < Device.dwTimeGlobal)
+    if (m_parent->getVisible() && m_parent->GetAfRank() != 0 &&
+        m_switchVisTime + 5000 < xray::engine::GetDevice().dwTimeGlobal)
         SetVisible(false);
 
     u32 dwDt = 2 * 3600 * 1000 / 10; // 2 hour of game time
-    if (!m_parent->getVisible() && m_switchVisTime + dwDt < Device.dwTimeGlobal)
+    if (!m_parent->getVisible() && m_switchVisTime + dwDt < xray::engine::GetDevice().dwTimeGlobal)
     {
-        m_switchVisTime = Device.dwTimeGlobal;
-        if (m_parent->Position().distance_to(Device.vCameraPosition) > 40.0f)
+        m_switchVisTime = xray::engine::GetDevice().dwTimeGlobal;
+        if (m_parent->Position().distance_to(xray::engine::GetDevice().vCameraPosition) > 40.0f)
             Blink();
     }
 }

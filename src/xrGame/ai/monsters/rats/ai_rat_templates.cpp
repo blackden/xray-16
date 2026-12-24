@@ -193,7 +193,10 @@ void CAI_Rat::make_turn()
     Position() = tSavedPosition;
 }
 
-void CAI_Rat::set_firing(bool b_val) { m_bFiring = b_val; }
+void CAI_Rat::set_firing(bool b_val)
+{
+    m_bFiring = b_val;
+}
 bool CAI_Rat::calc_node(Fvector const& next_position)
 {
     u32 dwNewNode = ai_location().level_vertex_id();
@@ -335,10 +338,10 @@ void CAI_Rat::move(bool bCanAdjustSpeed, bool bStraightForward)
     m_bCanAdjustSpeed = bCanAdjustSpeed;
     m_bStraightForward = bStraightForward;
 
-    const Fvector tSafeHPB = m_tHPB; //-V821
-    const Fvector tSavedPosition = Position(); //-V821
+    const Fvector tSafeHPB = m_tHPB;                              //-V821
+    const Fvector tSavedPosition = Position();                    //-V821
     const SRotation tSavedTorsoTarget = movement().m_body.target; //-V821
-    const float fSavedDHeading = m_fDHeading; //-V821
+    const float fSavedDHeading = m_fDHeading;                     //-V821
 
     if (bCanAdjustSpeed)
         select_speed();
@@ -381,7 +384,8 @@ void CAI_Rat::move(bool bCanAdjustSpeed, bool bStraightForward)
     if (m_bNoWay &&
         (!m_turning || (angle_difference(movement().m_body.target.yaw, movement().m_body.current.yaw) < EPS_L)))
     {
-        if ((Device.dwTimeGlobal - m_previous_query_time > TIME_TO_RETURN) || (!m_previous_query_time))
+        if ((xray::engine::GetDevice().dwTimeGlobal - m_previous_query_time > TIME_TO_RETURN) ||
+            (!m_previous_query_time))
         {
             movement().m_body.target.yaw = movement().m_body.current.yaw + PI;
             movement().m_body.target.yaw = angle_normalize(movement().m_body.target.yaw);
@@ -395,7 +399,7 @@ void CAI_Rat::move(bool bCanAdjustSpeed, bool bStraightForward)
             if (!m_walk_on_way)
                 m_tGoalDir.add(Position(), tTemp);
 
-            m_previous_query_time = Device.dwTimeGlobal;
+            m_previous_query_time = xray::engine::GetDevice().dwTimeGlobal;
         }
         if (!m_walk_on_way)
             make_turn();
@@ -413,7 +417,7 @@ void CAI_Rat::select_next_home_position()
     for (; i != e; ++i)
         for (int j = 0; j < iPointCount; ++j)
             if (ai().game_graph().mask(movement().locations().vertex_types()[j].tMask,
-                    ai().game_graph().vertex((*i).vertex_id())->vertex_type()) &&
+                                       ai().game_graph().vertex((*i).vertex_id())->vertex_type()) &&
                 ((*i).vertex_id() != m_current_graph_point))
                 ++iBranches;
     ai().game_graph().begin(tGraphID, i, e);
@@ -423,11 +427,12 @@ void CAI_Rat::select_next_home_position()
         {
             for (int j = 0; j < iPointCount; ++j)
                 if (ai().game_graph().mask(movement().locations().vertex_types()[j].tMask,
-                        ai().game_graph().vertex((*i).vertex_id())->vertex_type()))
+                                           ai().game_graph().vertex((*i).vertex_id())->vertex_type()))
                 {
                     m_current_graph_point = m_next_graph_point;
                     m_next_graph_point = (*i).vertex_id();
-                    m_time_to_change_graph_point = Device.dwTimeGlobal + ::Random32.random(60000) + 60000;
+                    m_time_to_change_graph_point =
+                        xray::engine::GetDevice().dwTimeGlobal + ::Random32.random(60000) + 60000;
                     return;
                 }
         }
@@ -440,14 +445,15 @@ void CAI_Rat::select_next_home_position()
         {
             for (int j = 0; j < iPointCount; ++j)
                 if (ai().game_graph().mask(movement().locations().vertex_types()[j].tMask,
-                        ai().game_graph().vertex((*i).vertex_id())->vertex_type()) &&
+                                           ai().game_graph().vertex((*i).vertex_id())->vertex_type()) &&
                     ((*i).vertex_id() != m_current_graph_point))
                 {
                     if (iBranches == iChosenBranch)
                     {
                         m_current_graph_point = m_next_graph_point;
                         m_next_graph_point = (*i).vertex_id();
-                        m_time_to_change_graph_point = Device.dwTimeGlobal + ::Random32.random(60000) + 60000;
+                        m_time_to_change_graph_point =
+                            xray::engine::GetDevice().dwTimeGlobal + ::Random32.random(60000) + 60000;
                         return;
                     }
                     ++iBranches;

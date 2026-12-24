@@ -18,8 +18,9 @@ storage::DescriptionPtr storage::description(shared_str const& table_id)
 {
     collect_garbage();
 
-    Descriptions::iterator found = std::find_if(m_descriptions.begin(), m_descriptions.end(),
-        [=](smart_cover::description* const& ptr) { return (table_id._get() == ptr->table_id()._get()); });
+    Descriptions::iterator found =
+        std::find_if(m_descriptions.begin(), m_descriptions.end(),
+                     [=](smart_cover::description* const& ptr) { return (table_id._get() == ptr->table_id()._get()); });
 
     if (found != m_descriptions.end())
         return (*found);
@@ -49,7 +50,7 @@ void storage::collect_garbage()
             if (!object->released())
                 return (false);
 
-            if (Device.dwTimeGlobal < object->m_last_time_dec + TIME_TO_REMOVE_GARBAGE)
+            if (xray::engine::GetDevice().dwTimeGlobal < object->m_last_time_dec + TIME_TO_REMOVE_GARBAGE)
                 return (false);
 
             auto* temp = object;
@@ -58,7 +59,7 @@ void storage::collect_garbage()
         }
     };
 
-    m_descriptions.erase(
-        std::remove_if(m_descriptions.begin(), m_descriptions.end(), &garbage::predicate), m_descriptions.end());
+    m_descriptions.erase(std::remove_if(m_descriptions.begin(), m_descriptions.end(), &garbage::predicate),
+                         m_descriptions.end());
 }
 } // namespace smart_cover

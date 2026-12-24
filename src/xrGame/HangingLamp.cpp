@@ -16,7 +16,10 @@
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
 
-CHangingLamp::CHangingLamp() { Init(); }
+CHangingLamp::CHangingLamp()
+{
+    Init();
+}
 CHangingLamp::~CHangingLamp() {}
 void CHangingLamp::Init()
 {
@@ -55,8 +58,14 @@ void CHangingLamp::Center(Fvector& C) const
     }
 }
 
-float CHangingLamp::Radius() const { return (renderable.visual) ? renderable.visual->getVisData().sphere.R : EPS; }
-void CHangingLamp::Load(LPCSTR section) { inherited::Load(section); }
+float CHangingLamp::Radius() const
+{
+    return (renderable.visual) ? renderable.visual->getVisData().sphere.R : EPS;
+}
+void CHangingLamp::Load(LPCSTR section)
+{
+    inherited::Load(section);
+}
 void CHangingLamp::net_Destroy()
 {
     light_render.destroy();
@@ -94,11 +103,11 @@ bool CHangingLamp::net_Spawn(CSE_Abstract* DC)
     clr.a = 1.f;
     clr.mul_rgb(fBrightness);
 
-    light_render = GEnv.Render->light_create();
+    light_render = xray::engine::Runtime().render->light_create();
     light_render->set_shadow(!!lamp->flags.is(CSE_ALifeObjectHangingLamp::flCastShadow));
     light_render->set_volumetric(!!lamp->flags.is(CSE_ALifeObjectHangingLamp::flVolumetric));
-    light_render->set_type(
-        lamp->flags.is(CSE_ALifeObjectHangingLamp::flTypeSpot) ? IRender_Light::SPOT : IRender_Light::POINT);
+    light_render->set_type(lamp->flags.is(CSE_ALifeObjectHangingLamp::flTypeSpot) ? IRender_Light::SPOT
+                                                                                  : IRender_Light::POINT);
     light_render->set_range(lamp->range);
     light_render->set_virtual_size(lamp->m_virtual_size);
     light_render->set_color(clr);
@@ -111,7 +120,7 @@ bool CHangingLamp::net_Spawn(CSE_Abstract* DC)
 
     if (lamp->glow_texture.size())
     {
-        glow_render = GEnv.Render->glow_create();
+        glow_render = xray::engine::Runtime().render->glow_create();
         glow_render->set_texture(lamp->glow_texture.c_str());
         glow_render->set_color(clr);
         glow_render->set_radius(lamp->glow_radius);
@@ -120,7 +129,7 @@ bool CHangingLamp::net_Spawn(CSE_Abstract* DC)
     if (lamp->flags.is(CSE_ALifeObjectHangingLamp::flPointAmbient))
     {
         ambient_power = lamp->m_ambient_power;
-        light_ambient = GEnv.Render->light_create();
+        light_ambient = xray::engine::Runtime().render->light_create();
         light_ambient->set_type(IRender_Light::POINT);
         light_ambient->set_shadow(false);
         clr.mul_rgb(ambient_power);
@@ -150,7 +159,7 @@ bool CHangingLamp::net_Spawn(CSE_Abstract* DC)
     else
     {
         processing_activate(); // temporal enable
-        TurnOff(); // -> and here is disable :)
+        TurnOff();             // -> and here is disable :)
     }
 
     setVisible((BOOL) !!Visual());
@@ -185,7 +194,10 @@ void CHangingLamp::net_Save(NET_Packet& P)
     CPHSkeleton::SaveNetState(P);
 }
 
-bool CHangingLamp::net_SaveRelevant() { return (TRUE); }
+bool CHangingLamp::net_SaveRelevant()
+{
+    return (TRUE);
+}
 void CHangingLamp::save(NET_Packet& output_packet)
 {
     inherited::save(output_packet);
@@ -255,7 +267,7 @@ void CHangingLamp::UpdateCL()
         if (lanim)
         {
             int frame;
-            u32 clr = lanim->CalculateBGR(Device.fTimeGlobal, frame); // возвращает в формате BGR
+            u32 clr = lanim->CalculateBGR(xray::engine::GetDevice().fTimeGlobal, frame); // возвращает в формате BGR
             Fcolor fclr;
             fclr.set((float)color_get_B(clr), (float)color_get_G(clr), (float)color_get_R(clr), 1.f);
             fclr.mul_rgb(fBrightness / 255.f);
@@ -317,8 +329,8 @@ void CHangingLamp::TurnOff()
         VERIFY(K);
         K->LL_SetBoneVisible(light_bone, FALSE, TRUE);
         VERIFY2(K->LL_GetBonesVisible() != 0,
-            make_string("can not Turn Off lamp: %s, visual %s - because all bones become invisible",
-                cNameVisual().c_str(), cName().c_str()));
+                make_string("can not Turn Off lamp: %s, visual %s - because all bones become invisible",
+                            cNameVisual().c_str(), cName().c_str()));
     }
     processing_deactivate();
     m_bState = 0;
@@ -329,8 +341,8 @@ void CHangingLamp::TurnOff()
 void CHangingLamp::Hit(SHit* pHDS)
 {
     SHit HDS = *pHDS;
-    callback(GameObject::eHit)(
-        lua_game_object(), HDS.power, HDS.dir, smart_cast<const CGameObject*>(HDS.who)->lua_game_object(), HDS.bone());
+    callback(GameObject::eHit)(lua_game_object(), HDS.power, HDS.dir,
+                               smart_cast<const CGameObject*>(HDS.who)->lua_game_object(), HDS.bone());
     BOOL bWasAlive = Alive();
 
     if (m_pPhysicsShell)
@@ -403,17 +415,23 @@ void CHangingLamp::CreateBody(CSE_ALifeObjectHangingLamp* lamp)
     ApplySpawnIniToPhysicShell(&lamp->spawn_ini(), m_pPhysicsShell, fixed_bones[0] != '\0');
 }
 
-void CHangingLamp::net_Export(NET_Packet& P) { VERIFY(Local()); }
-void CHangingLamp::net_Import(NET_Packet& P) { VERIFY(Remote()); }
-bool CHangingLamp::UsedAI_Locations() { return (FALSE); }
+void CHangingLamp::net_Export(NET_Packet& P)
+{
+    VERIFY(Local());
+}
+void CHangingLamp::net_Import(NET_Packet& P)
+{
+    VERIFY(Remote());
+}
+bool CHangingLamp::UsedAI_Locations()
+{
+    return (FALSE);
+}
 
 void CHangingLamp::script_register(lua_State* luaState)
 {
-    luabind::module(luaState)
-    [
-        luabind::class_<CHangingLamp, CGameObject>("hanging_lamp")
-            .def(luabind::constructor<>())
-            .def("turn_on", &CHangingLamp::TurnOn)
-            .def("turn_off", &CHangingLamp::TurnOff)
-    ];
+    luabind::module(luaState)[luabind::class_<CHangingLamp, CGameObject>("hanging_lamp")
+                                  .def(luabind::constructor<>())
+                                  .def("turn_on", &CHangingLamp::TurnOn)
+                                  .def("turn_off", &CHangingLamp::TurnOff)];
 }

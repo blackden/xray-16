@@ -16,14 +16,14 @@ void CBaseGraviZone::Load(LPCSTR section)
 {
     inherited::Load(section);
 
-    m_fThrowInImpulse = pSettings->r_float(section, "throw_in_impulse"); // 800.f;
+    m_fThrowInImpulse = pSettings->r_float(section, "throw_in_impulse");            // 800.f;
     m_fThrowInImpulseAlive = pSettings->r_float(section, "throw_in_impulse_alive"); // 800.f;
     m_fThrowInAtten = pSettings->r_float(section, "throw_in_atten");
     m_fBlowoutRadiusPercent = pSettings->r_float(section, "blowout_radius_percent"); // 0.3f;
 
     m_fTeleHeight = pSettings->r_float(section, "tele_height"); // 1.5f;
     m_dwTimeToTele = pSettings->r_u32(section, "time_to_tele"); // 7000;
-    m_dwTelePause = pSettings->r_u32(section, "tele_pause"); // 1000
+    m_dwTelePause = pSettings->r_u32(section, "tele_pause");    // 1000
 
     if (pSettings->line_exist(section, "tele_particles_big"))
         m_sTeleParticlesBig = pSettings->r_string(section, "tele_particles_big");
@@ -36,7 +36,10 @@ void CBaseGraviZone::Load(LPCSTR section)
         m_sTeleParticlesSmall = nullptr;
 }
 
-bool CBaseGraviZone::net_Spawn(CSE_Abstract* DC) { return inherited::net_Spawn(DC); }
+bool CBaseGraviZone::net_Spawn(CSE_Abstract* DC)
+{
+    return inherited::net_Spawn(DC);
+}
 void CBaseGraviZone::net_Destroy()
 {
     Telekinesis().deactivate();
@@ -63,7 +66,7 @@ bool CBaseGraviZone::IdleState()
 {
     bool result = inherited::IdleState();
 
-    m_dwTeleTime += Device.dwTimeDelta;
+    m_dwTeleTime += xray::engine::GetDevice().dwTimeDelta;
 
     if (!result)
     {
@@ -142,7 +145,7 @@ void CBaseGraviZone::Affect(SZoneObjectInfo* O)
         //////////////////////////////////////////////////////////////////////////
         // выброс аномалии
 
-        //если время выброса еще не пришло
+        // если время выброса еще не пришло
         if (m_dwBlowoutExplosionTime < (u32)m_iPreviousStateTime || m_dwBlowoutExplosionTime >= (u32)m_iStateTime)
         {
             AffectPull(GO, throw_in_dir, BlowoutRadiusPercent(GO) * Radius());
@@ -152,7 +155,10 @@ void CBaseGraviZone::Affect(SZoneObjectInfo* O)
     }
 }
 
-void CBaseGraviZone::ThrowInCenter(Fvector& C) { Center(C); }
+void CBaseGraviZone::ThrowInCenter(Fvector& C)
+{
+    Center(C);
+}
 void CBaseGraviZone::AffectPull(CPhysicsShellHolder* GO, const Fvector& throw_in_dir, float dist)
 {
     CEntityAlive* EA = smart_cast<CEntityAlive*>(GO);
@@ -205,7 +211,7 @@ void CBaseGraviZone::PlayTeleParticles(CGameObject* pObject)
 
     shared_str particle_str = NULL;
 
-    //разные партиклы для объектов разного размера
+    // разные партиклы для объектов разного размера
     if (pObject->Radius() < SMALL_OBJECT_RADIUS)
     {
         if (!m_sTeleParticlesSmall)
@@ -229,7 +235,7 @@ void CBaseGraviZone::StopTeleParticles(CGameObject* pObject)
         return;
     shared_str particle_str = NULL;
 
-    //разные партиклы для объектов разного размера
+    // разные партиклы для объектов разного размера
     if (pObject->Radius() < SMALL_OBJECT_RADIUS)
     {
         if (!m_sTeleParticlesSmall)
@@ -243,7 +249,7 @@ void CBaseGraviZone::StopTeleParticles(CGameObject* pObject)
         particle_str = m_sTeleParticlesBig;
     }
 
-    //остановить партиклы
+    // остановить партиклы
     PP->StopParticles(particle_str, BI_NONE, true);
 }
 

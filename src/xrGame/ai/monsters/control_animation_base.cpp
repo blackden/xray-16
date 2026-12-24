@@ -13,9 +13,9 @@
 #include "sound_player.h"
 
 // DEBUG purpose only
-constexpr pcstr dbg_action_name_table[] = {"ACT_STAND_IDLE", "ACT_SIT_IDLE", "ACT_LIE_IDLE", "ACT_WALK_FWD", "ACT_WALK_BKWD",
-    "ACT_RUN", "ACT_EAT", "ACT_SLEEP", "ACT_REST", "ACT_DRAG", "ACT_ATTACK", "ACT_STEAL", "ACT_LOOK_AROUND",
-    "ACT_JUMP"};
+constexpr pcstr dbg_action_name_table[] = {
+    "ACT_STAND_IDLE", "ACT_SIT_IDLE", "ACT_LIE_IDLE", "ACT_WALK_FWD", "ACT_WALK_BKWD", "ACT_RUN",         "ACT_EAT",
+    "ACT_SLEEP",      "ACT_REST",     "ACT_DRAG",     "ACT_ATTACK",   "ACT_STEAL",     "ACT_LOOK_AROUND", "ACT_JUMP"};
 
 CControlAnimationBase::CControlAnimationBase()
 {
@@ -25,7 +25,10 @@ CControlAnimationBase::CControlAnimationBase()
     init_anim_storage();
 }
 
-CControlAnimationBase::~CControlAnimationBase() { free_anim_storage(); }
+CControlAnimationBase::~CControlAnimationBase()
+{
+    free_anim_storage();
+}
 void CControlAnimationBase::reinit()
 {
     inherited::reinit();
@@ -209,8 +212,9 @@ void CControlAnimationBase::select_animation(bool anim_end)
 
     // установить анимацию
     string128 s1, s2;
-    MotionID cur_anim = smart_cast<IKinematicsAnimated*>(
-        m_object->Visual())->ID_Cycle_Safe(strconcat(sizeof(s2), s2, anim_it->target_name.c_str(), xr_itoa(index, s1, 10)));
+    MotionID cur_anim =
+        smart_cast<IKinematicsAnimated*>(m_object->Visual())
+            ->ID_Cycle_Safe(strconcat(sizeof(s2), s2, anim_it->target_name.c_str(), xr_itoa(index, s1, 10)));
     if (!cur_anim.valid())
         FATAL(s2);
 
@@ -225,7 +229,7 @@ void CControlAnimationBase::select_animation(bool anim_end)
     //	xr_sprintf		(st, "%s%d", *anim_it->second.target_name, index);
     m_cur_anim.name = st;
     m_cur_anim.index = u8(index);
-    m_cur_anim.time_started = Device.dwTimeGlobal;
+    m_cur_anim.time_started = xray::engine::GetDevice().dwTimeGlobal;
     m_cur_anim.speed._set_current(1.f);
     m_cur_anim.speed._set_target(-1.f);
 }
@@ -351,10 +355,18 @@ void CControlAnimationBase::FX_Play(EHitSide side, float amount)
     pcstr fx{};
     switch (side)
     {
-    case eSideFront: fx = anim_it->fxs.front.c_str(); break;
-    case eSideBack:  fx = anim_it->fxs.back.c_str();  break;
-    case eSideLeft:  fx = anim_it->fxs.left.c_str();  break;
-    case eSideRight: fx = anim_it->fxs.right.c_str(); break;
+    case eSideFront:
+        fx = anim_it->fxs.front.c_str();
+        break;
+    case eSideBack:
+        fx = anim_it->fxs.back.c_str();
+        break;
+    case eSideLeft:
+        fx = anim_it->fxs.left.c_str();
+        break;
+    case eSideRight:
+        fx = anim_it->fxs.right.c_str();
+        break;
     }
 
     if (fx && fx[0])
@@ -401,19 +413,28 @@ EAction CControlAnimationBase::VelocityIndex2Action(u32 velocity_index)
 {
     switch (velocity_index)
     {
-    case MonsterMovement::eVelocityParameterStand: return ACT_STAND_IDLE;
-    case MonsterMovement::eVelocityParameterWalkNormal: return ACT_WALK_FWD;
-    case MonsterMovement::eVelocityParameterRunNormal: return ACT_RUN;
-    case MonsterMovement::eVelocityParameterWalkDamaged: return ACT_WALK_FWD;
-    case MonsterMovement::eVelocityParameterRunDamaged: return ACT_RUN;
-    case MonsterMovement::eVelocityParameterSteal: return ACT_STEAL;
-    case MonsterMovement::eVelocityParameterDrag: return ACT_DRAG;
-    case MonsterMovement::eVelocityParameterWalkSmelling: return ACT_HOME_WALK_SMELLING;
+    case MonsterMovement::eVelocityParameterStand:
+        return ACT_STAND_IDLE;
+    case MonsterMovement::eVelocityParameterWalkNormal:
+        return ACT_WALK_FWD;
+    case MonsterMovement::eVelocityParameterRunNormal:
+        return ACT_RUN;
+    case MonsterMovement::eVelocityParameterWalkDamaged:
+        return ACT_WALK_FWD;
+    case MonsterMovement::eVelocityParameterRunDamaged:
+        return ACT_RUN;
+    case MonsterMovement::eVelocityParameterSteal:
+        return ACT_STEAL;
+    case MonsterMovement::eVelocityParameterDrag:
+        return ACT_DRAG;
+    case MonsterMovement::eVelocityParameterWalkSmelling:
+        return ACT_HOME_WALK_SMELLING;
     case MonsterMovement::eVelocityParameterWalkGrowl:
         return ACT_HOME_WALK_GROWL;
     // jump
     // case MonsterMovement::eBloodsuckerVelocityParameterJumpGround:	return ACT_JUMP;
-    case MonsterMovement::eVelocityParameterInvisible: return ACT_RUN;
+    case MonsterMovement::eVelocityParameterInvisible:
+        return ACT_RUN;
     }
 
     return m_object->CustomVelocityIndex2Action(velocity_index);
@@ -454,7 +475,10 @@ pcstr CControlAnimationBase::GetAnimationName(EMotionAnim anim) const
     return item_it->target_name.c_str();
 }
 
-pcstr CControlAnimationBase::GetActionName(EAction action) { return dbg_action_name_table[action]; }
+pcstr CControlAnimationBase::GetActionName(EAction action)
+{
+    return dbg_action_name_table[action];
+}
 ///////////////////////////////////////////////////////////////////////////////////////
 
 void CControlAnimationBase::ValidateAnimation()
@@ -527,7 +551,8 @@ void CControlAnimationBase::UpdateAnimCount()
             (*it)->count = count;
         else
         {
-            xr_sprintf(s, "Error! No animation: %s for monster %s", (*it)->target_name.c_str(), m_object->cName().c_str());
+            xr_sprintf(s, "Error! No animation: %s for monster %s", (*it)->target_name.c_str(),
+                       m_object->cName().c_str());
             Msg("! %s", s);
             VERIFY2(count != 0, s);
             subjectsToDelete.emplace_back(std::distance(m_anim_storage.begin(), it));
@@ -540,23 +565,23 @@ void CControlAnimationBase::UpdateAnimCount()
         while (true)
         {
             auto it = std::find_if(m_tReplacedAnims.begin(), m_tReplacedAnims.end(), [idx](const SReplacedAnim& ranim)
-            {
-                return ranim.cur_anim == idx || ranim.new_anim == idx;
-            });
+                                   { return ranim.cur_anim == idx || ranim.new_anim == idx; });
             if (it == m_tReplacedAnims.end())
                 break;
             m_tReplacedAnims.erase(it);
         }
-        const auto it = std::find_if(m_tMotions.begin(), m_tMotions.end(), [idx](const std::pair<EAction, SMotionItem>& item)
-        {
-            return item.second.anim == idx;
-        });
+        const auto it =
+            std::find_if(m_tMotions.begin(), m_tMotions.end(),
+                         [idx](const std::pair<EAction, SMotionItem>& item) { return item.second.anim == idx; });
         if (it != m_tMotions.end())
             m_tMotions.erase(it);
     }
 }
 
-void CControlAnimationBase::SetCurAnim(EMotionAnim a) { cur_anim_info().set_motion(a); }
+void CControlAnimationBase::SetCurAnim(EMotionAnim a)
+{
+    cur_anim_info().set_motion(a);
+}
 
 CMotionDef* CControlAnimationBase::get_motion_def(SAnimItem* it, u32 index) const
 {

@@ -6,7 +6,10 @@
 #include "Include/xrRender/Kinematics.h"
 #include "player_hud.h"
 
-CAdvancedDetector::CAdvancedDetector() { m_artefacts.m_af_rank = 2; }
+CAdvancedDetector::CAdvancedDetector()
+{
+    m_artefacts.m_af_rank = 2;
+}
 
 void CAdvancedDetector::CreateUI()
 {
@@ -30,7 +33,7 @@ void CAdvancedDetector::Scan()
     if (artefact)
     {
         Fvector dir_to_artefact;
-        dir_to_artefact.sub(artefact->Position(), Device.vCameraPosition);
+        dir_to_artefact.sub(artefact->Position(), xray::engine::GetDevice().vCameraPosition);
         dir_to_artefact.normalize();
 
         ui().SetValue(dir_to_artefact);
@@ -76,7 +79,8 @@ void CUIArtefactDetectorAdv::update()
 
         m_cur_y_rot						+= _add;
     */
-    m_cur_y_rot = angle_inertion_var(m_cur_y_rot, dest_y_rot, PI_DIV_4, PI_MUL_4, PI_MUL_2, Device.fTimeDelta);
+    m_cur_y_rot =
+        angle_inertion_var(m_cur_y_rot, dest_y_rot, PI_DIV_4, PI_MUL_4, PI_MUL_2, xray::engine::GetDevice().fTimeDelta);
 }
 void CAdvancedDetector::on_a_hud_attach()
 {

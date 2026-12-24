@@ -4,15 +4,12 @@
 #include "chimera_state_threaten_walk.h"
 #include "chimera_state_threaten_roar.h"
 
-#define TEMPLATE_SPECIALIZATION \
-    template <typename _Object\
->
+#define TEMPLATE_SPECIALIZATION template <typename _Object>
 
 #define CStateChimeraThreatenAbstract CStateChimeraThreaten<_Object>
 
 TEMPLATE_SPECIALIZATION
-CStateChimeraThreatenAbstract::CStateChimeraThreaten(_Object* obj)
-    : inherited(obj), m_last_time_threaten(0)
+CStateChimeraThreatenAbstract::CStateChimeraThreaten(_Object* obj) : inherited(obj), m_last_time_threaten(0)
 {
     add_state(eStateWalk, xr_new<CStateChimeraThreatenWalk<_Object>>(obj));
     add_state(eStateThreaten, xr_new<CStateChimeraThreatenRoar<_Object>>(obj));
@@ -40,7 +37,7 @@ bool CStateChimeraThreatenAbstract::check_start_conditions()
         return false;
     if (object->hear_dangerous_sound)
         return false;
-    if (m_last_time_threaten + THREATEN_DELAY > Device.dwTimeGlobal)
+    if (m_last_time_threaten + THREATEN_DELAY > xray::engine::GetDevice().dwTimeGlobal)
         return false;
 
     return true;
@@ -60,7 +57,10 @@ bool CStateChimeraThreatenAbstract::check_completion()
 }
 
 TEMPLATE_SPECIALIZATION
-void CStateChimeraThreatenAbstract::initialize() { inherited::initialize(); }
+void CStateChimeraThreatenAbstract::initialize()
+{
+    inherited::initialize();
+}
 TEMPLATE_SPECIALIZATION
 void CStateChimeraThreatenAbstract::reselect_state()
 {
@@ -97,14 +97,14 @@ TEMPLATE_SPECIALIZATION
 void CStateChimeraThreatenAbstract::finalize()
 {
     inherited::finalize();
-    m_last_time_threaten = Device.dwTimeGlobal;
+    m_last_time_threaten = xray::engine::GetDevice().dwTimeGlobal;
 }
 
 TEMPLATE_SPECIALIZATION
 void CStateChimeraThreatenAbstract::critical_finalize()
 {
     inherited::critical_finalize();
-    m_last_time_threaten = Device.dwTimeGlobal;
+    m_last_time_threaten = xray::engine::GetDevice().dwTimeGlobal;
 }
 
 #undef TEMPLATE_SPECIALIZATION

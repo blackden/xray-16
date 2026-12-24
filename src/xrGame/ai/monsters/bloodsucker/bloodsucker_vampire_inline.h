@@ -5,9 +5,7 @@
 #include "bloodsucker_vampire_approach.h"
 #include "bloodsucker_vampire_hide.h"
 
-#define TEMPLATE_SPECIALIZATION \
-    template <typename _Object\
->
+#define TEMPLATE_SPECIALIZATION template <typename _Object>
 
 #define CStateBloodsuckerVampireAbstract CStateBloodsuckerVampire<_Object>
 
@@ -23,7 +21,10 @@ CStateBloodsuckerVampireAbstract::CStateBloodsuckerVampire(_Object* obj) : inher
 }
 
 TEMPLATE_SPECIALIZATION
-void CStateBloodsuckerVampireAbstract::reinit() { inherited::reinit(); }
+void CStateBloodsuckerVampireAbstract::reinit()
+{
+    inherited::reinit();
+}
 TEMPLATE_SPECIALIZATION
 void CStateBloodsuckerVampireAbstract::initialize()
 {
@@ -83,7 +84,7 @@ void CStateBloodsuckerVampireAbstract::finalize()
     inherited::finalize();
 
     object->set_visibility_state(CAI_Bloodsucker::full_visibility);
-    CAI_Bloodsucker::m_time_last_vampire = Device.dwTimeGlobal;
+    CAI_Bloodsucker::m_time_last_vampire = xray::engine::GetDevice().dwTimeGlobal;
 }
 
 TEMPLATE_SPECIALIZATION
@@ -92,7 +93,7 @@ void CStateBloodsuckerVampireAbstract::critical_finalize()
     inherited::critical_finalize();
 
     object->set_visibility_state(CAI_Bloodsucker::full_visibility);
-    CAI_Bloodsucker::m_time_last_vampire = Device.dwTimeGlobal;
+    CAI_Bloodsucker::m_time_last_vampire = xray::engine::GetDevice().dwTimeGlobal;
 }
 
 TEMPLATE_SPECIALIZATION
@@ -117,7 +118,7 @@ bool CStateBloodsuckerVampireAbstract::check_start_conditions()
     if (actor->input_external_handler_installed())
         return false;
 
-    if (CAI_Bloodsucker::m_time_last_vampire + object->m_vampire_min_delay > Device.dwTimeGlobal)
+    if (CAI_Bloodsucker::m_time_last_vampire + object->m_vampire_min_delay > xray::engine::GetDevice().dwTimeGlobal)
         return false;
 
     return true;

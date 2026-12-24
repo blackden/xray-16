@@ -44,7 +44,10 @@ void CControlledActor::install()
     m_need_turn = true;
 }
 
-void CControlledActor::look_point(const Fvector& point) { m_target_point = point; }
+void CControlledActor::look_point(const Fvector& point)
+{
+    m_target_point = point;
+}
 void CControlledActor::update_turn()
 {
     // get yaw and pitch to target
@@ -74,9 +77,9 @@ void CControlledActor::update_turn()
         speed = SPEED_MIN + speed_factor * (SPEED_MAX - SPEED_MIN);
 
         if (from_right(cam_target_yaw, cam_current_yaw))
-            m_actor->cam_Active()->Move(kLEFT, speed * Device.fTimeDelta);
+            m_actor->cam_Active()->Move(kLEFT, speed * xray::engine::GetDevice().fTimeDelta);
         else
-            m_actor->cam_Active()->Move(kRIGHT, speed * Device.fTimeDelta);
+            m_actor->cam_Active()->Move(kRIGHT, speed * xray::engine::GetDevice().fTimeDelta);
     }
 
     // PITCH
@@ -94,9 +97,9 @@ void CControlledActor::update_turn()
         speed = SPEED_MIN + speed_factor * (SPEED_MAX - SPEED_MIN);
 
         if (from_right(cam_target_pitch, cam_current_pitch))
-            m_actor->cam_Active()->Move(kDOWN, speed * Device.fTimeDelta);
+            m_actor->cam_Active()->Move(kDOWN, speed * xray::engine::GetDevice().fTimeDelta);
         else
-            m_actor->cam_Active()->Move(kUP, speed * Device.fTimeDelta);
+            m_actor->cam_Active()->Move(kUP, speed * xray::engine::GetDevice().fTimeDelta);
     }
 }
 
@@ -106,8 +109,14 @@ void CControlledActor::reset()
     m_turned_pitch = false;
 }
 
-bool CControlledActor::is_turning() { return (!m_turned_yaw || !m_turned_pitch); }
-bool CControlledActor::is_installed() { return !!m_actor; }
+bool CControlledActor::is_turning()
+{
+    return (!m_turned_yaw || !m_turned_pitch);
+}
+bool CControlledActor::is_installed()
+{
+    return !!m_actor;
+}
 bool CControlledActor::authorized(int cmd)
 {
     if (cmd == kWPN_1)

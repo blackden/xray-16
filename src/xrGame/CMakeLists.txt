@@ -433,6 +433,7 @@ target_sources(xrGame PRIVATE
     encyclopedia_article.cpp
     encyclopedia_article_defs.h
     encyclopedia_article.h
+    EngineResetNotifier.h
     enemy_manager.cpp
     enemy_manager.h
     enemy_manager_inline.h
@@ -1433,7 +1434,6 @@ target_sources(xrGame PRIVATE
     xrClientsPool.h
     xrGame.cpp
     xrGame.h
-    legacy_globals.cpp
     xrgame_dll_detach.cpp
     xrServer_balance.cpp
     xrServer_CL_connect.cpp
@@ -2279,14 +2279,11 @@ target_sources(xrGame PRIVATE
     ../xrServerEntities/xrServer_Objects_script.cpp
     ../xrServerEntities/xrServer_script_macroses.h
     ../xrServerEntities/xrServer_Space.h
-    ../xrServerEntities/Include/xrAPI/xrAPI.h
-    ../xrServerEntities/legacy/EngineGlobals.hpp
 )
 
 target_include_directories(xrGame
     PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
-    "${XRAY_SOURCE_DIR}/src"
     "${XRAY_SOURCE_DIR}/src/xrServerEntities"
     "${XRAY_SOURCE_DIR}/src/render/include" # Include/xrRender/* (L2 render public, until M4.1)
     "${XRAY_SOURCE_DIR}/Externals/ode/include"

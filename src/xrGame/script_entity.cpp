@@ -37,7 +37,10 @@ CScriptEntity::CScriptEntity()
     m_use_animation_movement_controller = false;
 }
 
-CScriptEntity::~CScriptEntity() { ResetScriptData(); }
+CScriptEntity::~CScriptEntity()
+{
+    ResetScriptData();
+}
 void CScriptEntity::init()
 {
     m_current_sound = 0;
@@ -92,10 +95,10 @@ void CScriptEntity::reinit()
 void CScriptEntity::SetScriptControl(const bool bScriptControl, shared_str caSciptName)
 {
     if (!(((m_bScriptControl && !bScriptControl) || (!m_bScriptControl && bScriptControl)) &&
-            (bScriptControl || (xr_strlen(m_caScriptName.c_str()) && !xr_strcmp(caSciptName, m_caScriptName)))))
+          (bScriptControl || (xr_strlen(m_caScriptName.c_str()) && !xr_strcmp(caSciptName, m_caScriptName)))))
     {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "Invalid sequence of taking an entity under script control");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "Invalid sequence of taking an entity under script control");
         return;
     }
 
@@ -123,8 +126,14 @@ void CScriptEntity::SetScriptControl(const bool bScriptControl, shared_str caSci
         ResetScriptData(this);
 }
 
-bool CScriptEntity::GetScriptControl() const { return (m_bScriptControl); }
-LPCSTR CScriptEntity::GetScriptControlName() const { return (m_caScriptName.c_str()); }
+bool CScriptEntity::GetScriptControl() const
+{
+    return (m_bScriptControl);
+}
+LPCSTR CScriptEntity::GetScriptControlName() const
+{
+    return (m_caScriptName.c_str());
+}
 bool CScriptEntity::CheckObjectVisibility(const CGameObject* tpObject)
 {
     if (!m_monster)
@@ -133,8 +142,8 @@ bool CScriptEntity::CheckObjectVisibility(const CGameObject* tpObject)
     return (m_monster->memory().visual().visible_now(tpObject));
 }
 
-//определяет видимость определенного типа объектов,
-//заданного через section_name
+// определяет видимость определенного типа объектов,
+// заданного через section_name
 bool CScriptEntity::CheckTypeVisibility(const char* section_name)
 {
     if (!m_monster)
@@ -196,10 +205,10 @@ void CScriptEntity::vfUpdateParticles()
     if (xr_strlen(l_tParticleAction.m_caBoneName))
     {
         CParticlesObject* l_tpParticlesObject = l_tParticleAction.m_tpParticleSystem;
-        l_tpParticlesObject->UpdateParent(
-            GetUpdatedMatrix(l_tParticleAction.m_caBoneName, l_tParticleAction.m_tParticlePosition,
-                l_tParticleAction.m_tParticleAngles),
-            l_tParticleAction.m_tParticleVelocity);
+        l_tpParticlesObject->UpdateParent(GetUpdatedMatrix(l_tParticleAction.m_caBoneName,
+                                                           l_tParticleAction.m_tParticlePosition,
+                                                           l_tParticleAction.m_tParticleAngles),
+                                          l_tParticleAction.m_tParticleVelocity);
     }
 }
 
@@ -271,7 +280,7 @@ void CScriptEntity::ProcessScripts()
     {
 #ifdef DEBUG
         if (empty_queue)
-            GEnv.ScriptEngine->script_log(
+            xray::engine::Runtime().script_engine->script_log(
                 LuaMessageType::Info, "Object %s has an empty script queue!", object().cName().c_str());
 #endif
         return;
@@ -306,8 +315,8 @@ void CScriptEntity::ProcessScripts()
         l_bCompleted = l_tpEntityAction->m_tMovementAction.m_bCompleted;
         bfAssignMovement(l_tpEntityAction);
         if (l_tpEntityAction->m_tMovementAction.m_bCompleted && !l_bCompleted)
-            object().callback(GameObject::eActionTypeMovement)(
-                object().lua_game_object(), u32(eActionTypeMovement), -1);
+            object().callback(GameObject::eActionTypeMovement)(object().lua_game_object(), u32(eActionTypeMovement),
+                                                               -1);
 
         // Установить выбранную анимацию
         if (!l_tpEntityAction->m_tAnimationAction.m_bCompleted)
@@ -350,8 +359,8 @@ bool CScriptEntity::bfAssignAnimation(CScriptEntityAction* tpEntityAction)
     return (true);
 }
 
-const Fmatrix CScriptEntity::GetUpdatedMatrix(
-    shared_str caBoneName, const Fvector& tPositionOffset, const Fvector& tAngleOffset)
+const Fmatrix CScriptEntity::GetUpdatedMatrix(shared_str caBoneName, const Fvector& tPositionOffset,
+                                              const Fvector& tAngleOffset)
 {
     Fmatrix l_tMatrix;
 
@@ -360,8 +369,9 @@ const Fmatrix CScriptEntity::GetUpdatedMatrix(
 
     if (xr_strlen(caBoneName))
     {
-        CBoneInstance& l_tBoneInstance = smart_cast<IKinematics*>(
-            object().Visual())->LL_GetBoneInstance(smart_cast<IKinematics*>(object().Visual())->LL_BoneID(caBoneName));
+        CBoneInstance& l_tBoneInstance =
+            smart_cast<IKinematics*>(object().Visual())
+                ->LL_GetBoneInstance(smart_cast<IKinematics*>(object().Visual())->LL_BoneID(caBoneName));
         l_tMatrix.mulA_43(l_tBoneInstance.mTransform);
         l_tMatrix.mulA_43(object().XFORM());
     }
@@ -420,8 +430,9 @@ bool CScriptEntity::bfAssignParticles(CScriptEntityAction* tpEntityAction)
         {
             if (!l_tParticleAction.m_bStartedToPlay)
             {
-                const Fmatrix& l_tMatrix = GetUpdatedMatrix(l_tParticleAction.m_caBoneName.c_str(),
-                    l_tParticleAction.m_tParticlePosition, l_tParticleAction.m_tParticleAngles);
+                const Fmatrix& l_tMatrix =
+                    GetUpdatedMatrix(l_tParticleAction.m_caBoneName.c_str(), l_tParticleAction.m_tParticlePosition,
+                                     l_tParticleAction.m_tParticleAngles);
                 Fvector zero_vel = {0.f, 0.f, 0.f};
                 l_tParticleAction.m_tpParticleSystem->UpdateParent(l_tMatrix, zero_vel);
                 l_tParticleAction.m_tpParticleSystem->play_at_pos(l_tMatrix.c);
@@ -460,7 +471,8 @@ bool CScriptEntity::bfAssignMovement(CScriptEntityAction* tpEntityAction)
 
     if (!m_monster)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "Cannot assign a movement action not to a monster!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "Cannot assign a movement action not to a monster!");
         return (true);
     }
 
@@ -501,19 +513,20 @@ bool CScriptEntity::bfAssignMovement(CScriptEntityAction* tpEntityAction)
         m_monster->movement().detail().set_dest_position(l_tMovementAction.m_tDestinationPosition);
 
         u32 vertex_id;
-        vertex_id = ai().level_graph().vertex(
-            object().ai_location().level_vertex_id(), l_tMovementAction.m_tDestinationPosition);
+        vertex_id = ai().level_graph().vertex(object().ai_location().level_vertex_id(),
+                                              l_tMovementAction.m_tDestinationPosition);
         if (!ai().level_graph().valid_vertex_id(vertex_id))
             vertex_id = ai().level_graph().check_position_in_direction(object().ai_location().level_vertex_id(),
-                object().Position(), l_tMovementAction.m_tDestinationPosition);
+                                                                       object().Position(),
+                                                                       l_tMovementAction.m_tDestinationPosition);
 
 #ifdef DEBUG
         if (!ai().level_graph().valid_vertex_id(vertex_id))
         {
             string256 S;
             xr_sprintf(S,
-                "Cannot find corresponding level vertex for the specified position [%f][%f][%f] for monster %s",
-                VPUSH(l_tMovementAction.m_tDestinationPosition), m_monster->cName().c_str());
+                       "Cannot find corresponding level vertex for the specified position [%f][%f][%f] for monster %s",
+                       VPUSH(l_tMovementAction.m_tDestinationPosition), m_monster->cName().c_str());
             THROW2(ai().level_graph().valid_vertex_id(vertex_id), S);
         }
 #endif
@@ -533,9 +546,9 @@ bool CScriptEntity::bfAssignMovement(CScriptEntityAction* tpEntityAction)
         m_monster->movement().set_path_type(MovementManager::ePathTypeLevelPath);
         if (m_monster->movement().detail().path().empty() ||
             (m_monster->movement()
-                    .detail()
-                    .path()[m_monster->movement().detail().path().size() - 1]
-                    .position.distance_to(l_tMovementAction.m_tDestinationPosition) > .1f))
+                 .detail()
+                 .path()[m_monster->movement().detail().path().size() - 1]
+                 .position.distance_to(l_tMovementAction.m_tDestinationPosition) > .1f))
         {
             m_monster->movement().detail().m_path.resize(2);
             m_monster->movement().detail().m_path[0].position = object().Position();
@@ -561,14 +574,19 @@ bool CScriptEntity::bfAssignMovement(CScriptEntityAction* tpEntityAction)
     return (!l_tMovementAction.m_bCompleted);
 }
 
-void CScriptEntity::net_Destroy() { m_initialized = false; }
+void CScriptEntity::net_Destroy()
+{
+    m_initialized = false;
+}
 LPCSTR CScriptEntity::GetPatrolPathName()
 {
 #ifdef DEBUG
     if (!GetScriptControl())
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error,
-            "Object %s is not under script control while you are trying to get patrol path name!", m_object->cName().c_str());
+        xray::engine::Runtime().script_engine->script_log(
+            LuaMessageType::Error,
+            "Object %s is not under script control while you are trying to get patrol path name!",
+            m_object->cName().c_str());
         return "";
     }
 #endif
@@ -658,15 +676,21 @@ bool CScriptEntity::bfScriptAnimation()
     }
 }
 
-void CScriptEntity::UpdateCL() { bfScriptAnimation(); }
-u32 CScriptEntity::GetActionCount() const { return (m_tpActionQueue.size()); }
+void CScriptEntity::UpdateCL()
+{
+    bfScriptAnimation();
+}
+u32 CScriptEntity::GetActionCount() const
+{
+    return (m_tpActionQueue.size());
+}
 const CScriptEntityAction* CScriptEntity::GetActionByIndex(u32 action_index) const
 {
     return (m_tpActionQueue[action_index]);
 }
 
-void CScriptEntity::sound_callback(
-    const IGameObject* object, int sound_type, const Fvector& position, float sound_power)
+void CScriptEntity::sound_callback(const IGameObject* object, int sound_type, const Fvector& position,
+                                   float sound_power)
 {
     if (!smart_cast<const CGameObject*>(object))
         return;
@@ -677,17 +701,26 @@ void CScriptEntity::sound_callback(
     m_saved_sounds.push_back(CSavedSound(object->ID(), sound_type, position, sound_power));
 }
 
-CEntity* CScriptEntity::GetCurrentEnemy() { return (0); }
-CEntity* CScriptEntity::GetCurrentCorpse() { return (0); }
-int CScriptEntity::get_enemy_strength() { return (0); }
+CEntity* CScriptEntity::GetCurrentEnemy()
+{
+    return (0);
+}
+CEntity* CScriptEntity::GetCurrentCorpse()
+{
+    return (0);
+}
+int CScriptEntity::get_enemy_strength()
+{
+    return (0);
+}
 void CScriptEntity::process_sound_callbacks()
 {
     xr_vector<CSavedSound>::const_iterator I = m_saved_sounds.begin();
     xr_vector<CSavedSound>::const_iterator E = m_saved_sounds.end();
     for (; I != E; ++I)
     {
-        object().callback(GameObject::eSound)(
-            object().lua_game_object(), (*I).m_game_object_id, (*I).m_sound_type, (*I).m_position, (*I).m_sound_power);
+        object().callback(GameObject::eSound)(object().lua_game_object(), (*I).m_game_object_id, (*I).m_sound_type,
+                                              (*I).m_position, (*I).m_sound_power);
     }
 
     m_saved_sounds.clear();

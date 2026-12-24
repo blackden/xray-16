@@ -30,7 +30,7 @@
 #include "monster_community.h"
 #include "character_community.h"
 #include "InventoryOwner.h"
-#include "xrServerEntities/character_info.h"
+#include "character_info.h"
 #include "ai/monsters/controller/controller_psy_hit.h"
 #include "ai/monsters/monster_cover_manager.h"
 
@@ -101,11 +101,11 @@ void CController::Load(LPCSTR section)
     VERIFY(!fis_zero(m_control_effector.ppi.noise.fps));
 
     sscanf(pSettings->r_string(ppi_section, "color_base"), "%f,%f,%f", &m_control_effector.ppi.color_base.r,
-        &m_control_effector.ppi.color_base.g, &m_control_effector.ppi.color_base.b);
+           &m_control_effector.ppi.color_base.g, &m_control_effector.ppi.color_base.b);
     sscanf(pSettings->r_string(ppi_section, "color_gray"), "%f,%f,%f", &m_control_effector.ppi.color_gray.r,
-        &m_control_effector.ppi.color_gray.g, &m_control_effector.ppi.color_gray.b);
+           &m_control_effector.ppi.color_gray.g, &m_control_effector.ppi.color_gray.b);
     sscanf(pSettings->r_string(ppi_section, "color_add"), "%f,%f,%f", &m_control_effector.ppi.color_add.r,
-        &m_control_effector.ppi.color_add.g, &m_control_effector.ppi.color_add.b);
+           &m_control_effector.ppi.color_add.g, &m_control_effector.ppi.color_add.b);
 
     m_control_effector.time = pSettings->r_float(ppi_section, "time");
     m_control_effector.time_attack = pSettings->r_float(ppi_section, "time_attack");
@@ -208,17 +208,25 @@ void CController::Load(LPCSTR section)
     // load
     m_sound_hit_fx.create("affects" DELIMITER "tinnitus3a", st_Effect, sg_SourceType);
 
-    m_sound_aura_left_channel.create("monsters" DELIMITER "controller" DELIMITER "controller_psy_aura_l", st_Effect, sg_SourceType);
-    m_sound_aura_right_channel.create("monsters" DELIMITER "controller" DELIMITER "controller_psy_aura_r", st_Effect, sg_SourceType);
-    m_sound_aura_hit_left_channel.create("monsters" DELIMITER "controller" DELIMITER "controller_psy_hit_l", st_Effect, sg_SourceType);
-    m_sound_aura_hit_right_channel.create("monsters" DELIMITER "controller" DELIMITER "controller_psy_hit_l", st_Effect, sg_SourceType);
+    m_sound_aura_left_channel.create("monsters" DELIMITER "controller" DELIMITER "controller_psy_aura_l", st_Effect,
+                                     sg_SourceType);
+    m_sound_aura_right_channel.create("monsters" DELIMITER "controller" DELIMITER "controller_psy_aura_r", st_Effect,
+                                      sg_SourceType);
+    m_sound_aura_hit_left_channel.create("monsters" DELIMITER "controller" DELIMITER "controller_psy_hit_l", st_Effect,
+                                         sg_SourceType);
+    m_sound_aura_hit_right_channel.create("monsters" DELIMITER "controller" DELIMITER "controller_psy_hit_l", st_Effect,
+                                          sg_SourceType);
 
-    m_sound_tube_start.create("monsters" DELIMITER "controller" DELIMITER "controller_first_hit", st_Effect, sg_SourceType);
+    m_sound_tube_start.create("monsters" DELIMITER "controller" DELIMITER "controller_first_hit", st_Effect,
+                              sg_SourceType);
     m_sound_tube_pull.create("monsters" DELIMITER "controller" DELIMITER "controller_whoosh", st_Effect, sg_SourceType);
-    m_sound_tube_hit_left.create("monsters" DELIMITER "controller" DELIMITER "controller_final_hit_l", st_Effect, sg_SourceType);
-    m_sound_tube_hit_right.create("monsters" DELIMITER "controller" DELIMITER "controller_final_hit_r", st_Effect, sg_SourceType);
+    m_sound_tube_hit_left.create("monsters" DELIMITER "controller" DELIMITER "controller_final_hit_l", st_Effect,
+                                 sg_SourceType);
+    m_sound_tube_hit_right.create("monsters" DELIMITER "controller" DELIMITER "controller_final_hit_r", st_Effect,
+                                  sg_SourceType);
 
-    m_sound_tube_prepare.create("monsters" DELIMITER "controller" DELIMITER "controller_tube_prepare", st_Effect, sg_SourceType);
+    m_sound_tube_prepare.create("monsters" DELIMITER "controller" DELIMITER "controller_tube_prepare", st_Effect,
+                                sg_SourceType);
 
     particles_fire = pSettings->r_string(section, "Control_Hit");
 
@@ -230,17 +238,17 @@ void CController::Load(LPCSTR section)
     LPCSTR tube_condition_min_distance_line = "tube_condition_min_distance";
 
     using namespace ::detail::controller;
-    m_tube_condition_see_duration = pSettings->line_exist(section, tube_see_duration_line) ?
-        pSettings->r_u32(section, tube_see_duration_line) :
-        default_tube_condition_see_duration;
+    m_tube_condition_see_duration = pSettings->line_exist(section, tube_see_duration_line)
+                                        ? pSettings->r_u32(section, tube_see_duration_line)
+                                        : default_tube_condition_see_duration;
 
-    m_tube_condition_min_delay = pSettings->line_exist(section, tube_condition_min_delay_line) ?
-        pSettings->r_u32(section, tube_condition_min_delay_line) :
-        default_tube_condition_min_delay;
+    m_tube_condition_min_delay = pSettings->line_exist(section, tube_condition_min_delay_line)
+                                     ? pSettings->r_u32(section, tube_condition_min_delay_line)
+                                     : default_tube_condition_min_delay;
 
-    m_tube_condition_min_distance = pSettings->line_exist(section, tube_condition_min_distance_line) ?
-        pSettings->r_float(section, tube_condition_min_distance_line) :
-        default_tube_condition_min_distance;
+    m_tube_condition_min_distance = pSettings->line_exist(section, tube_condition_min_distance_line)
+                                        ? pSettings->r_float(section, tube_condition_min_distance_line)
+                                        : default_tube_condition_min_distance;
 
     m_stamina_hit = READ_IF_EXISTS(pSettings, r_float, section, "stamina_hit", default_stamina_hit);
 
@@ -271,7 +279,7 @@ bool CController::is_community_friend_overrides(const CEntityAlive* entity_alive
         return false;
 
     return (std::find(m_friend_community_overrides.begin(), m_friend_community_overrides.end(),
-                IO->CharacterInfo().Community().id()) != m_friend_community_overrides.end());
+                      IO->CharacterInfo().Community().id()) != m_friend_community_overrides.end());
 }
 
 bool CController::net_Spawn(CSE_Abstract* DC)
@@ -335,7 +343,7 @@ void CController::InitThink()
             continue;
         if (base->EnemyMan.get_enemy())
             EnemyMemory.add_enemy(base->EnemyMan.get_enemy(), base->EnemyMan.get_enemy_position(),
-                base->EnemyMan.get_enemy_vertex(), base->EnemyMan.get_enemy_time_last_seen());
+                                  base->EnemyMan.get_enemy_vertex(), base->EnemyMan.get_enemy_time_last_seen());
     }
 }
 
@@ -362,8 +370,8 @@ void CController::play_control_sound_hit()
 void CController::reload(LPCSTR section)
 {
     inherited::reload(section);
-    com_man().ta_fill_data(
-        anim_triple_control, "stand_sit_down_attack_0", "control_attack_0", "sit_stand_up_attack_0", true, false);
+    com_man().ta_fill_data(anim_triple_control, "stand_sit_down_attack_0", "control_attack_0", "sit_stand_up_attack_0",
+                           true, false);
 }
 
 void CController::reinit()
@@ -377,12 +385,16 @@ void CController::reinit()
     m_psy_fire_start_time = 0;
     m_psy_fire_delay = _pmt_psy_attack_delay;
 
-    control().path_builder().detail().add_velocity(MonsterMovement::eControllerVelocityParameterMoveFwd,
+    control().path_builder().detail().add_velocity(
+        MonsterMovement::eControllerVelocityParameterMoveFwd,
         CDetailPathManager::STravelParams(m_velocity_move_fwd.velocity.linear,
-            m_velocity_move_fwd.velocity.angular_path, m_velocity_move_fwd.velocity.angular_real));
-    control().path_builder().detail().add_velocity(MonsterMovement::eControllerVelocityParameterMoveBkwd,
+                                          m_velocity_move_fwd.velocity.angular_path,
+                                          m_velocity_move_fwd.velocity.angular_real));
+    control().path_builder().detail().add_velocity(
+        MonsterMovement::eControllerVelocityParameterMoveBkwd,
         CDetailPathManager::STravelParams(m_velocity_move_bkwd.velocity.linear,
-            m_velocity_move_bkwd.velocity.angular_path, m_velocity_move_bkwd.velocity.angular_real));
+                                          m_velocity_move_bkwd.velocity.angular_path,
+                                          m_velocity_move_bkwd.velocity.angular_real));
 
     m_sndShockEffector = 0;
     active_control_fx = false;
@@ -397,10 +409,12 @@ void CController::control_hit()
     if (!pA)
         return;
 
-    Actor()->Cameras().AddCamEffector(xr_new<CMonsterEffectorHit>(m_control_effector.ce_time,
-        m_control_effector.ce_amplitude, m_control_effector.ce_period_number, m_control_effector.ce_power));
+    Actor()->Cameras().AddCamEffector(
+        xr_new<CMonsterEffectorHit>(m_control_effector.ce_time, m_control_effector.ce_amplitude,
+                                    m_control_effector.ce_period_number, m_control_effector.ce_power));
     Actor()->Cameras().AddPPEffector(xr_new<CMonsterEffector>(m_control_effector.ppi, m_control_effector.time,
-        m_control_effector.time_attack, m_control_effector.time_release));
+                                                              m_control_effector.time_attack,
+                                                              m_control_effector.time_release));
 
     play_control_sound_hit();
     /*
@@ -425,7 +439,8 @@ void CController::UpdateCL()
     if (active_control_fx)
     {
         u32 time_to_show = 150;
-        float percent = float((Device.dwTimeGlobal - time_control_hit_started)) / float(time_to_show);
+        float percent =
+            float((xray::engine::GetDevice().dwTimeGlobal - time_control_hit_started)) / float(time_to_show);
         float percent2 = 1 - (percent - TEXTURE_SIZE_PERCENT) / 2;
 
         if (percent < TEXTURE_SIZE_PERCENT)
@@ -433,10 +448,10 @@ void CController::UpdateCL()
             CurrentGameUI()->RemoveCustomStatic("controller_fx2");
             StaticDrawableWrapper* s = CurrentGameUI()->AddCustomStatic("controller_fx", true);
 
-            float x1 = Device.dwWidth / 2 - ((Device.dwWidth / 2) * percent);
-            float y1 = Device.dwHeight / 2 - ((Device.dwHeight / 2) * percent);
-            float x2 = Device.dwWidth / 2 + ((Device.dwWidth / 2) * percent);
-            float y2 = Device.dwHeight / 2 + ((Device.dwHeight / 2) * percent);
+            float x1 = xray::engine::GetDevice().dwWidth / 2 - ((xray::engine::GetDevice().dwWidth / 2) * percent);
+            float y1 = xray::engine::GetDevice().dwHeight / 2 - ((xray::engine::GetDevice().dwHeight / 2) * percent);
+            float x2 = xray::engine::GetDevice().dwWidth / 2 + ((xray::engine::GetDevice().dwWidth / 2) * percent);
+            float y2 = xray::engine::GetDevice().dwHeight / 2 + ((xray::engine::GetDevice().dwHeight / 2) * percent);
 
             s->wnd()->SetWndRect(Frect().set(x1, y1, x2 - x1, y2 - y1));
         }
@@ -445,10 +460,10 @@ void CController::UpdateCL()
             CurrentGameUI()->RemoveCustomStatic("controller_fx");
             StaticDrawableWrapper* s = CurrentGameUI()->AddCustomStatic("controller_fx2", true);
 
-            float x1 = Device.dwWidth / 2 - ((Device.dwWidth / 2) * percent2);
-            float y1 = Device.dwHeight / 2 - ((Device.dwHeight / 2) * percent2);
-            float x2 = Device.dwWidth / 2 + ((Device.dwWidth / 2) * percent2);
-            float y2 = Device.dwHeight / 2 + ((Device.dwHeight / 2) * percent2);
+            float x1 = xray::engine::GetDevice().dwWidth / 2 - ((xray::engine::GetDevice().dwWidth / 2) * percent2);
+            float y1 = xray::engine::GetDevice().dwHeight / 2 - ((xray::engine::GetDevice().dwHeight / 2) * percent2);
+            float x2 = xray::engine::GetDevice().dwWidth / 2 + ((xray::engine::GetDevice().dwWidth / 2) * percent2);
+            float y2 = xray::engine::GetDevice().dwHeight / 2 + ((xray::engine::GetDevice().dwHeight / 2) * percent2);
 
             s->wnd()->SetWndRect(Frect().set(x1, y1, x2 - x1, y2 - y1));
         }
@@ -491,7 +506,10 @@ void CController::net_Destroy()
     FreeFromControl();
 }
 
-void CController::net_Relcase(IGameObject* O) { inherited::net_Relcase(O); }
+void CController::net_Relcase(IGameObject* O)
+{
+    inherited::net_Relcase(O);
+}
 void CController::FreeFromControl()
 {
     for (u32 i = 0; i < m_controlled_objects.size(); i++)
@@ -591,13 +609,22 @@ bool CController::can_psy_fire()
     return true;
 }
 
-void CController::set_psy_fire_delay_zero() { m_psy_fire_delay = 0; }
-void CController::set_psy_fire_delay_default() { m_psy_fire_delay = _pmt_psy_attack_delay; }
+void CController::set_psy_fire_delay_zero()
+{
+    m_psy_fire_delay = 0;
+}
+void CController::set_psy_fire_delay_default()
+{
+    m_psy_fire_delay = _pmt_psy_attack_delay;
+}
 //////////////////////////////////////////////////////////////////////////
 // TUBE
 //////////////////////////////////////////////////////////////////////////
 
-void CController::tube_fire() { control().activate(ControlCom::eComCustom1); }
+void CController::tube_fire()
+{
+    control().activate(ControlCom::eComCustom1);
+}
 bool CController::can_tube_fire()
 {
     using namespace ::detail::controller;
@@ -700,8 +727,8 @@ void CController::set_mental_state(EMentalState state)
     m_custom_anim_base->on_switch_controller();
 }
 
-void CController::HitEntity(
-    const CEntity* pEntity, float fDamage, float impulse, Fvector& dir, ALife::EHitType hit_type, bool draw_hit_marks)
+void CController::HitEntity(const CEntity* pEntity, float fDamage, float impulse, Fvector& dir,
+                            ALife::EHitType hit_type, bool draw_hit_marks)
 {
     if (pEntity == Actor() && !GodMode())
     {
@@ -718,7 +745,10 @@ void CController::HitEntity(
     inherited::HitEntity(pEntity, fDamage, impulse, dir, hit_type, draw_hit_marks);
 }
 
-bool CController::tube_ready() const { return m_psy_hit && m_psy_hit->tube_ready(); }
+bool CController::tube_ready() const
+{
+    return m_psy_hit && m_psy_hit->tube_ready();
+}
 #ifdef DEBUG
 CBaseMonster::SDebugInfo CController::show_debug_info()
 {

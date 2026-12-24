@@ -28,13 +28,13 @@ void CGrenade::Load(LPCSTR section)
     m_sounds.LoadSound(section, "snd_checkout", "sndCheckout", false, m_eSoundCheckout);
 
     //////////////////////////////////////
-    //время убирания оружия с уровня
+    // время убирания оружия с уровня
     if (pSettings->line_exist(section, "grenade_remove_time"))
         m_dwGrenadeRemoveTime = pSettings->r_u32(section, "grenade_remove_time");
     else
         m_dwGrenadeRemoveTime = GRENADE_REMOVE_TIME;
-    m_grenade_detonation_threshold_hit = READ_IF_EXISTS(
-        pSettings, r_float, section, "detonation_threshold_hit", default_grenade_detonation_threshold_hit);
+    m_grenade_detonation_threshold_hit = READ_IF_EXISTS(pSettings, r_float, section, "detonation_threshold_hit",
+                                                        default_grenade_detonation_threshold_hit);
 }
 
 void CGrenade::Hit(SHit* pHDS)
@@ -74,7 +74,10 @@ void CGrenade::net_Destroy()
     CExplosive::net_Destroy();
 }
 
-void CGrenade::OnH_B_Independent(bool just_before_destroy) { inherited::OnH_B_Independent(just_before_destroy); }
+void CGrenade::OnH_B_Independent(bool just_before_destroy)
+{
+    inherited::OnH_B_Independent(just_before_destroy);
+}
 void CGrenade::OnH_A_Independent()
 {
     m_dwGrenadeIndependencyTime = Level().timeServer();
@@ -111,7 +114,7 @@ void CGrenade::State(u32 state, u32 old_state)
             if (Local())
             {
 #ifndef MASTER_GOLD
-                Msg("Destroying local grenade[%d][%d]", ID(), Device.dwFrame);
+                Msg("Destroying local grenade[%d][%d]", ID(), xray::engine::GetDevice().dwFrame);
 #endif // #ifndef MASTER_GOLD
                 DestroyObject();
             }
@@ -173,7 +176,7 @@ void CGrenade::Throw()
     if (pGrenade)
     {
         pGrenade->set_destroy_time(m_dwDestroyTimeMax);
-        //установить ID того кто кинул гранату
+        // установить ID того кто кинул гранату
         pGrenade->SetInitiator(H_Parent()->ID());
     }
     inherited::Throw();
@@ -199,7 +202,7 @@ void CGrenade::Destroy()
 bool CGrenade::Useful() const
 {
     bool res = (/* !m_throw && */ m_dwDestroyTime == 0xffffffff && CExplosive::Useful() &&
-        TestServerFlag(CSE_ALifeObject::flCanSave));
+                TestServerFlag(CSE_ALifeObject::flCanSave));
 
     return res;
 }
@@ -216,7 +219,7 @@ void CGrenade::PutNextToSlot()
         return;
 
     VERIFY(!getDestroy());
-    //выкинуть гранату из инвентаря
+    // выкинуть гранату из инвентаря
     NET_Packet P;
     if (m_pInventory)
     {
@@ -227,7 +230,7 @@ void CGrenade::PutNextToSlot()
         this->u_EventSend(P);
     }
     else
-        Msg("! PutNextToSlot : m_pInventory = NULL [%d][%d]", ID(), Device.dwFrame);
+        Msg("! PutNextToSlot : m_pInventory = NULL [%d][%d]", ID(), xray::engine::GetDevice().dwFrame);
 
     if (smart_cast<CInventoryOwner*>(H_Parent()) && m_pInventory)
     {
@@ -261,8 +264,11 @@ void CGrenade::OnAnimationEnd(u32 state)
 {
     switch (state)
     {
-    case eThrowEnd: SwitchState(eHidden); break;
-    default: inherited::OnAnimationEnd(state);
+    case eThrowEnd:
+        SwitchState(eHidden);
+        break;
+    default:
+        inherited::OnAnimationEnd(state);
     }
 }
 
@@ -282,7 +288,7 @@ bool CGrenade::Action(u16 cmd, u32 flags)
 
     switch (cmd)
     {
-    //переключение типа гранаты
+    // переключение типа гранаты
     case kWPN_NEXT:
     {
         if (flags & CMD_START)
@@ -318,9 +324,9 @@ ALife::_TIME_ID CGrenade::TimePassedAfterIndependant() const
 
 bool CGrenade::UsedAI_Locations()
 {
-#pragma todo( \
-    \
-"Dima to Yura : It crashes, because on net_Spawn object doesn't use AI locations, but on net_Destroy it does use them")
+#pragma todo(                                                                                                          \
+                                                                                                                       \
+    "Dima to Yura : It crashes, because on net_Spawn object doesn't use AI locations, but on net_Destroy it does use them")
     return inherited::UsedAI_Locations(); // m_dwDestroyTime == 0xffffffff;
 }
 

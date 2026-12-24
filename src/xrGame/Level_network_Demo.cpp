@@ -56,7 +56,7 @@ void CLevel::StartPlayDemo()
 
     m_current_spectator = NULL;
     m_DemoPlayStarted = TRUE;
-    m_StartGlobalTime = Device.dwTimeGlobal;
+    m_StartGlobalTime = xray::engine::GetDevice().dwTimeGlobal;
     SetDemoPlaySpeed(1.0f);
     m_starting_spawns_pos = 0;
     m_starting_spawns_dtime = 0;
@@ -87,9 +87,9 @@ void CLevel::RestartPlayDemo()
         remove_objects(); // WARNING ! need to be in DemoPlayStarted mode .
 // After remove_objects() invokation there where left a serveral (20) UpdateCLs so:
 #ifdef DEBUG
-        VERIFY(g_pGameLevel);
+        VERIFY(xray::engine::GetGameLevel());
         VERIFY(m_current_spectator);
-        g_pGameLevel->Cameras().dbg_upd_frame = 0;
+        xray::engine::GetGameLevel()->Cameras().dbg_upd_frame = 0;
         m_current_spectator->SetDbgUpdateFrame(0);
 #endif
         StopPlayDemo();
@@ -99,7 +99,7 @@ void CLevel::RestartPlayDemo()
     m_DemoPlayStarted = TRUE;
     m_DemoPlayStoped = FALSE;
 
-    m_StartGlobalTime = Device.dwTimeGlobal - m_starting_spawns_dtime;
+    m_StartGlobalTime = xray::engine::GetDevice().dwTimeGlobal - m_starting_spawns_dtime;
     m_reader->seek(m_starting_spawns_pos);
 
     SetDemoPlaySpeed(1.0f);
@@ -129,7 +129,7 @@ void CLevel::StartSaveDemo(shared_str const& server_options)
 
 void CLevel::SaveDemoHeader(shared_str const& server_options)
 {
-    m_demo_header.m_time_global = Device.dwTimeGlobal;
+    m_demo_header.m_time_global = xray::engine::GetDevice().dwTimeGlobal;
     m_demo_header.m_time_server = timeServer();
     m_demo_header.m_time_delta = timeServer_Delta();
     m_demo_header.m_time_delta_user = net_TimeDelta_User;
@@ -141,7 +141,7 @@ void CLevel::SaveDemoHeader(shared_str const& server_options)
 
 void CLevel::SavePacket(NET_Packet& packet)
 {
-    m_writer->w_u32(Device.dwTimeGlobal - m_demo_header.m_time_global);
+    m_writer->w_u32(xray::engine::GetDevice().dwTimeGlobal - m_demo_header.m_time_global);
     m_writer->w_u32(packet.timeReceive);
     m_writer->w_u32(packet.B.count);
     m_writer->w(packet.B.data, packet.B.count);
@@ -193,7 +193,7 @@ bool CLevel::LoadPacket(NET_Packet& dest_packet, u32 global_time_delta)
 }
 void CLevel::SimulateServerUpdate()
 {
-    u32 tdelta = Device.dwTimeGlobal - m_StartGlobalTime;
+    u32 tdelta = xray::engine::GetDevice().dwTimeGlobal - m_StartGlobalTime;
     NET_Packet tmp_packet;
     while (LoadPacket(tmp_packet, tdelta))
     {
@@ -301,7 +301,7 @@ void CLevel::SetDemoPlayPos(float const pos)
 
 float CLevel::GetDemoPlaySpeed() const
 {
-    return Device.time_factor();
+    return xray::engine::GetDevice().time_factor();
 }
 #define MAX_PLAY_SPEED 8.f
 void CLevel::SetDemoPlaySpeed(float const time_factor)
@@ -316,7 +316,7 @@ void CLevel::SetDemoPlaySpeed(float const time_factor)
         Msg("! Sorry, maximum play speed is: %1.1f", MAX_PLAY_SPEED);
         return;
     }
-    Device.time_factor(time_factor);
+    xray::engine::GetDevice().time_factor(time_factor);
 }
 
 void CLevel::CatchStartingSpawns()

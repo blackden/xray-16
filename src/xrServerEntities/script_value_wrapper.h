@@ -8,10 +8,9 @@
 
 #pragma once
 
-#include "xrServerEntities/script_value.h"
+#include "script_value.h"
 
-template <typename T>
-class CScriptValueWrapperImpl : public CScriptValue
+template <typename T> class CScriptValueWrapperImpl : public CScriptValue
 {
 private:
     typedef CScriptValue inherited;
@@ -25,8 +24,7 @@ public:
     virtual T* value();
 };
 
-template <typename T>
-class CScriptValueWrapper : public CScriptValueWrapperImpl<T>
+template <typename T> class CScriptValueWrapper : public CScriptValueWrapperImpl<T>
 {
 private:
     typedef CScriptValueWrapperImpl<T> inherited;
@@ -35,8 +33,7 @@ public:
     IC CScriptValueWrapper(luabind::object object, LPCSTR name);
 };
 
-template <>
-class CScriptValueWrapperImpl<bool> : public CScriptValue
+template <> class CScriptValueWrapperImpl<bool> : public CScriptValue
 {
 private:
     typedef CScriptValue inherited;
@@ -54,8 +51,7 @@ public:
     virtual BOOL* value() { return (&m_value); }
 };
 
-template <>
-class CScriptValueWrapperImpl<shared_str> : public CScriptValue
+template <> class CScriptValueWrapperImpl<shared_str> : public CScriptValue
 {
 private:
     typedef CScriptValue inherited;

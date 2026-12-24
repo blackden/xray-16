@@ -138,7 +138,7 @@ void SFillPropData::load()
 #endif // AI_COMPILER
 
     luabind::object table;
-    if (GEnv.ScriptEngine->function_object("smart_covers.descriptions", table, LUA_TTABLE))
+    if (xray::engine::Runtime().script_engine->function_object("smart_covers.descriptions", table, LUA_TTABLE))
     {
         for (luabind::iterator I(table), E; I != E; ++I)
             smart_covers.emplace_back(luabind::object_cast<pcstr>(I.key()));
@@ -903,9 +903,9 @@ CSE_ALifeObjectPhysic::CSE_ALifeObjectPhysic(LPCSTR caSection)
     m_flags.set(flUsedAI_Locations, false);
 
 #ifdef XRGAME_EXPORTS
-    m_freeze_time = Device.dwTimeGlobal;
+    m_freeze_time = xray::engine::GetDevice().dwTimeGlobal;
 #ifdef DEBUG
-    m_last_update_time = Device.dwTimeGlobal;
+    m_last_update_time = xray::engine::GetDevice().dwTimeGlobal;
 #endif
 #else
     m_freeze_time = 0;
@@ -980,7 +980,7 @@ BOOL CSE_ALifeObjectPhysic::Net_Relevant()
     {
 #ifdef XRGAME_EXPORTS
 #ifdef DEBUG // this block of code is only for test
-        if (Device.dwTimeGlobal < (m_last_update_time + m_update_delta_time))
+        if (xray::engine::GetDevice().dwTimeGlobal < (m_last_update_time + m_update_delta_time))
             return FALSE;
 #endif
 #endif
@@ -988,7 +988,7 @@ BOOL CSE_ALifeObjectPhysic::Net_Relevant()
     }
 
 #ifdef XRGAME_EXPORTS
-    if (Device.dwTimeGlobal >= (m_freeze_time + m_freeze_delta_time))
+    if (xray::engine::GetDevice().dwTimeGlobal >= (m_freeze_time + m_freeze_delta_time))
         return FALSE;
 #endif
     if (!prev_freezed)
@@ -1084,7 +1084,7 @@ void CSE_ALifeObjectPhysic::UPDATE_Read(NET_Packet& tNetPacket)
     {
         if (!freezed)
 #ifdef XRGAME_EXPORTS
-            m_freeze_time = Device.dwTimeGlobal;
+            m_freeze_time = xray::engine::GetDevice().dwTimeGlobal;
 #else
             m_freeze_time = 0;
 #endif
@@ -1154,7 +1154,7 @@ void CSE_ALifeObjectPhysic::UPDATE_Write(NET_Packet& tNetPacket)
 
 #ifdef XRGAME_EXPORTS
 #ifdef DEBUG
-    m_last_update_time = Device.dwTimeGlobal;
+    m_last_update_time = xray::engine::GetDevice().dwTimeGlobal;
 #endif
 #endif
 }
@@ -1499,8 +1499,8 @@ bool CSE_ALifeObjectHangingLamp::match_configuration() const /* noexcept */
 {
     R_ASSERT3(flags.test(flR1) || flags.test(flR2), "no renderer type set for hanging-lamp ", name_replace());
 #ifdef XRGAME_EXPORTS
-    return (flags.test(flR1) && GEnv.Render->GenerationIsR1()) ||
-           (flags.test(flR2) && GEnv.Render->GenerationIsR2OrHigher());
+    return (flags.test(flR1) && xray::engine::Runtime().render->GenerationIsR1()) ||
+           (flags.test(flR2) && xray::engine::Runtime().render->GenerationIsR2OrHigher());
 #else
     return (true);
 #endif

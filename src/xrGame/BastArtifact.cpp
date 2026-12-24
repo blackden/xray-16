@@ -25,9 +25,9 @@ CBastArtefact::CBastArtefact(void) : m_pHitedEntity(nullptr)
 }
 
 CBastArtefact::~CBastArtefact(void) {}
-//вызывается при столкновении мочалки с чем-то
-void CBastArtefact::ObjectContactCallback(
-    bool& /**do_colide**/, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
+// вызывается при столкновении мочалки с чем-то
+void CBastArtefact::ObjectContactCallback(bool& /**do_colide**/, bool bo1, dContact& c, SGameMtl* /*material_1*/,
+                                          SGameMtl* /*material_2*/)
 {
     dxGeomUserData* l_pUD1 = NULL;
     dxGeomUserData* l_pUD2 = NULL;
@@ -37,7 +37,7 @@ void CBastArtefact::ObjectContactCallback(
     if (!l_pUD1 || !l_pUD2)
         return;
 
-    //определить кто есть кто, из двух столкнувшихся предметов
+    // определить кто есть кто, из двух столкнувшихся предметов
     CBastArtefact* pBastArtefact = l_pUD1 ? smart_cast<CBastArtefact*>(l_pUD1->ph_ref_object) : NULL;
     if (!pBastArtefact)
         pBastArtefact = l_pUD2 ? smart_cast<CBastArtefact*>(l_pUD2->ph_ref_object) : NULL;
@@ -56,7 +56,7 @@ void CBastArtefact::ObjectContactCallback(
 
 void CBastArtefact::BastCollision(CEntityAlive* pEntityAlive)
 {
-    //попали во что-то живое
+    // попали во что-то живое
     if (pEntityAlive && pEntityAlive->g_Alive())
     {
         m_AttakingEntity = NULL;
@@ -131,15 +131,15 @@ void CBastArtefact::UpdateCLChild()
     // Log						("--- A - CBastArtefact",*cName());
     // Log						("--- A - CBastArtefact",renderable.xform);
 
-    //современем энергия по немногу тоже уменьшается
+    // современем энергия по немногу тоже уменьшается
     if (m_fEnergy > 0)
-        m_fEnergy -= m_fEnergyDecreasePerTime * Device.fTimeDelta;
+        m_fEnergy -= m_fEnergyDecreasePerTime * xray::engine::GetDevice().fTimeDelta;
 
     if (getVisible() && m_pPhysicsShell)
     {
         if (m_bStrike)
         {
-            //выбрать жертву, если она еще не выбрана
+            // выбрать жертву, если она еще не выбрана
             if (!m_AliveList.empty() && m_AttakingEntity == NULL)
             {
                 CEntityAlive* pEntityToHit = NULL;
@@ -166,13 +166,14 @@ void CBastArtefact::UpdateCLChild()
             {
                 m_fEnergy -= m_fStrikeImpulse;
 
-                //бросить артефакт на выбранную цель
+                // бросить артефакт на выбранную цель
                 Fvector dir;
                 m_AttakingEntity->Center(dir);
                 dir.sub(this->Position());
                 dir.y += ::Random.randF(-0.05f, 0.5f);
 
-                m_pPhysicsShell->applyImpulse(dir, m_fStrikeImpulse * Device.fTimeDelta * m_pPhysicsShell->getMass());
+                m_pPhysicsShell->applyImpulse(dir, m_fStrikeImpulse * xray::engine::GetDevice().fTimeDelta *
+                                                       m_pPhysicsShell->getMass());
             }
             else
             {
@@ -217,7 +218,7 @@ void CBastArtefact::Hit(SHit* pHDS)
         if (m_fEnergy > m_fEnergyMax)
             m_fEnergy = m_fEnergyMax;
 
-        //чтоб выстрел не повлиял на траекторию полета артефакта
+        // чтоб выстрел не повлиял на траекторию полета артефакта
         HDS.impulse = 0;
     }
 
@@ -225,7 +226,7 @@ void CBastArtefact::Hit(SHit* pHDS)
     inherited::Hit(&HDS);
 }
 
-//объект можно поднять только в спокойном состоянии
+// объект можно поднять только в спокойном состоянии
 bool CBastArtefact::Useful() const
 {
     if (m_fEnergy > 0)

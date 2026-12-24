@@ -5,7 +5,7 @@
 
 class CHudItemObject : public CInventoryItemObject, public CHudItem
 {
-protected: //чтоб нельзя было вызвать на прямую
+protected: // чтоб нельзя было вызвать на прямую
     CHudItemObject();
     virtual ~CHudItemObject();
 
@@ -14,6 +14,7 @@ public:
 
 public:
     virtual CHudItem* cast_hud_item() { return this; }
+
 public:
     virtual void Load(LPCSTR section);
     virtual bool Action(u16 cmd, u32 flags);
@@ -35,6 +36,6 @@ public:
 
     virtual bool use_parent_ai_locations() const
     {
-        return CInventoryItemObject::use_parent_ai_locations() && (Device.dwFrame != dwXF_Frame);
+        return CInventoryItemObject::use_parent_ai_locations() && (xray::engine::GetDevice().dwFrame != dwXF_Frame);
     }
 };

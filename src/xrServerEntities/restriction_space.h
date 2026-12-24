@@ -17,11 +17,7 @@ struct CTimeIntrusiveBase : public intrusive_base
 
     CTimeIntrusiveBase() XR_NOEXCEPT : m_last_time_dec(0) {}
 
-    template <typename T>
-    void release(T*) XR_NOEXCEPT
-    {
-        m_last_time_dec = Device.dwTimeGlobal;
-    }
+    template <typename T> void release(T*) XR_NOEXCEPT { m_last_time_dec = xray::engine::GetDevice().dwTimeGlobal; }
 
     using intrusive_base::release;
 };

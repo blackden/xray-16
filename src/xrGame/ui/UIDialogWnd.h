@@ -1,6 +1,6 @@
 #pragma once
 
-#include "xrGame/ui_core_script_export.h"
+#include "ui_core_script_export.h"
 
 #include "xrUICore/Windows/UIWindow.h"
 

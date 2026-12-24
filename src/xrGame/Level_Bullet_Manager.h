@@ -96,7 +96,7 @@ public:
     [[nodiscard]]
     bool CanBeRenderedNow() const
     {
-        return Device.dwFrame > init_frame_num;
+        return xray::engine::GetDevice().dwFrame > init_frame_num;
     }
 };
 

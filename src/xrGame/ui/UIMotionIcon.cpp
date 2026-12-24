@@ -178,11 +178,11 @@ void CUIMotionIcon::Update()
             const float _diff = _abs(m_luminosity - m_cur_pos);
             if (m_luminosity > m_cur_pos)
             {
-                m_cur_pos += _diff * Device.fTimeDelta;
+                m_cur_pos += _diff * xray::engine::GetDevice().fTimeDelta;
             }
             else
             {
-                m_cur_pos -= _diff * Device.fTimeDelta;
+                m_cur_pos -= _diff * xray::engine::GetDevice().fTimeDelta;
             }
             clamp(m_cur_pos, 0.f, 100.f);
             // XXX: make it like progress bar so we can remove m_cur_pos
@@ -198,11 +198,11 @@ void CUIMotionIcon::Update()
             const float _diff = _abs(m_luminosity - m_cur_pos);
             if (m_luminosity > m_cur_pos)
             {
-                m_cur_pos += _min(len * Device.fTimeDelta, _diff);
+                m_cur_pos += _min(len * xray::engine::GetDevice().fTimeDelta, _diff);
             }
             else
             {
-                m_cur_pos -= _min(len * Device.fTimeDelta, _diff);
+                m_cur_pos -= _min(len * xray::engine::GetDevice().fTimeDelta, _diff);
             }
             clamp(m_cur_pos, m_luminosity_progress_bar->GetRange_min(), m_luminosity_progress_bar->GetRange_max());
             m_luminosity_progress_bar->SetProgressPos(m_cur_pos);

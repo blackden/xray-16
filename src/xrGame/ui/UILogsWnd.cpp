@@ -30,7 +30,10 @@ constexpr pcstr PDA_LOGS_XML = "pda_logs.xml";
 
 u64 constexpr day2ms = u64(24 * 60 * 60 * 1000);
 
-CUILogsWnd::CUILogsWnd() : CUIWindow(CUILogsWnd::GetDebugType()), m_previous_time(Device.dwTimeGlobal) {}
+CUILogsWnd::CUILogsWnd()
+    : CUIWindow(CUILogsWnd::GetDebugType()), m_previous_time(xray::engine::GetDevice().dwTimeGlobal)
+{
+}
 
 CUILogsWnd::~CUILogsWnd()
 {
@@ -63,9 +66,9 @@ void CUILogsWnd::Update()
         ReLoadNews();
     if (IsShown() && m_date && m_date_caption)
     {
-        if (Device.dwTimeGlobal - m_previous_time > 1000)
+        if (xray::engine::GetDevice().dwTimeGlobal - m_previous_time > 1000)
         {
-            m_previous_time = Device.dwTimeGlobal;
+            m_previous_time = xray::engine::GetDevice().dwTimeGlobal;
             m_date->SetText(InventoryUtilities::Get_GameTimeAndDate_AsString().c_str());
 
             m_date_caption->AdjustWidthToText();
@@ -137,8 +140,8 @@ bool CUILogsWnd::Init()
 
     if (m_date || m_date_caption)
     {
-        R_ASSERT3(m_date && m_date_caption,
-            "Please, provide both [date] and [date_caption] tags in xml file", m_uiXml.m_xml_file_name);
+        R_ASSERT3(m_date && m_date_caption, "Please, provide both [date] and [date_caption] tags in xml file",
+                  m_uiXml.m_xml_file_name);
     }
 
     m_period_caption = UIHelper::CreateStatic(m_uiXml, "period_caption", this);
@@ -288,7 +291,10 @@ void CUILogsWnd::AddNewsItem(GAME_NEWS_DATA& news_data)
     m_items_ready.push_back(news_itm);
 }
 
-void CUILogsWnd::UpdateChecks(CUIWindow* w, void* d) { m_need_reload = true; }
+void CUILogsWnd::UpdateChecks(CUIWindow* w, void* d)
+{
+    m_need_reload = true;
+}
 void CUILogsWnd::PrevPeriod(CUIWindow* w, void* d)
 {
     ALife::_TIME_ID current_period = m_selected_period;

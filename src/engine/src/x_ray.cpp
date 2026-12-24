@@ -109,7 +109,6 @@ void CApplication::DestroyConsole()
     m_console->Execute("cfg_save");
     m_console->Destroy();
     m_context.console = nullptr;
-    m_context.NotifyChanged();
     m_console.reset();
 }
 
@@ -222,7 +221,7 @@ CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, G
     context.engine_input = m_input.get();
     InitConsole();
 
-    // The game module binds its legacy mirror to `context` in initialize() (M3.7 #39).
+    // The game module reads EngineContext via EngineRuntime.hpp (M4.1 #50).
     engine.Initialize(game, modules); // syncs render services only (sound list task may still run)
     device.Initialize();
     context.main_window = device.GetWindow();
@@ -239,7 +238,6 @@ CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, G
     TaskScheduler->Wait(createSoundDevicesList);
     // The sound manager is registered by the worker task; publish it from the main thread only now.
     context.sound = context.audio->GetSoundManager();
-    context.NotifyChanged();
     engine.Sound.Create();
 
     // ...command line for auto start
@@ -280,8 +278,8 @@ CApplication::~CApplication()
     FrameMarkStart(FRAME_MARK_APPLICATION_SHUTDOWN);
 
     // Deterministic reverse of startup, by layer (M3.7 #39): L4 game -> L3 engine / L2 services
-    // -> L1 platform -> L0 core. Context pointers are dropped before their owners die, and the
-    // game module's legacy mirror is told so. Each phase beats the hang watchdog.
+    // -> L1 platform -> L0 core. Context pointers are dropped before their owners die. Each
+    // phase beats the hang watchdog.
     xray::engine::EngineContext& context = m_context;
     CEngine& engine = *m_engine;
     CRenderDevice& device = *m_device;
@@ -307,7 +305,6 @@ CApplication::~CApplication()
     // L3: engine objects that only the game and the console use.
     xrDebug::Heartbeat();
     context.engine_input = nullptr;
-    context.NotifyChanged();
     m_input.reset();
     destroySettings();
 
@@ -321,7 +318,6 @@ CApplication::~CApplication()
     context.devtools = nullptr;
     device.DestroyDevTools(); // before device.Destroy(): viewport windows and the main window die there
     context.ClearSound();     // IAudio::Shutdown() then closes the device
-    context.NotifyChanged();
     engine.Sound.Destroy();
 
     context.main_window = nullptr;

@@ -1,8 +1,6 @@
 #pragma once
 
-#define TEMPLATE_SPECIALIZATION \
-    template <typename _Object\
->
+#define TEMPLATE_SPECIALIZATION template <typename _Object>
 
 #define CStateControllerControlHitAbstract CStateControlAttack<_Object>
 
@@ -32,7 +30,9 @@ void CStateControllerControlHitAbstract::execute()
         m_action = eActionContinue;
         break;
 
-    case eActionContinue: execute_hit_continue(); break;
+    case eActionContinue:
+        execute_hit_continue();
+        break;
 
     case eActionFire:
         execute_hit_fire();
@@ -45,7 +45,8 @@ void CStateControllerControlHitAbstract::execute()
             m_action = eActionCompleted;
         }
 
-    case eActionCompleted: break;
+    case eActionCompleted:
+        break;
     }
 
     object->anim().m_tAction = ACT_STAND_IDLE;
@@ -69,11 +70,20 @@ bool CStateControllerControlHitAbstract::check_start_conditions()
 }
 
 TEMPLATE_SPECIALIZATION
-bool CStateControllerControlHitAbstract::check_completion() { return (m_action == eActionCompleted); }
+bool CStateControllerControlHitAbstract::check_completion()
+{
+    return (m_action == eActionCompleted);
+}
 TEMPLATE_SPECIALIZATION
-void CStateControllerControlHitAbstract::finalize() { inherited::finalize(); }
+void CStateControllerControlHitAbstract::finalize()
+{
+    inherited::finalize();
+}
 TEMPLATE_SPECIALIZATION
-void CStateControllerControlHitAbstract::critical_finalize() { inherited::critical_finalize(); }
+void CStateControllerControlHitAbstract::critical_finalize()
+{
+    inherited::critical_finalize();
+}
 //////////////////////////////////////////////////////////////////////////
 // Processing
 //////////////////////////////////////////////////////////////////////////
@@ -84,14 +94,14 @@ void CStateControllerControlHitAbstract::execute_hit_prepare()
     object->com_man().ta_activate(object->anim_triple_control);
     object->play_control_sound_start();
 
-    time_control_started = Device.dwTimeGlobal;
+    time_control_started = xray::engine::GetDevice().dwTimeGlobal;
 }
 
 TEMPLATE_SPECIALIZATION
 void CStateControllerControlHitAbstract::execute_hit_continue()
 {
     // проверить на грави удар
-    if (time_control_started + CONTROL_PREPARE_TIME < Device.dwTimeGlobal)
+    if (time_control_started + CONTROL_PREPARE_TIME < xray::engine::GetDevice().dwTimeGlobal)
     {
         m_action = eActionFire;
     }

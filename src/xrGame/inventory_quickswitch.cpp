@@ -11,7 +11,7 @@ class next_weapon_searcher
 public:
     typedef xr_set<PIItem> exception_items_t;
     next_weapon_searcher(priority_group& pg, PIItem& best_fit, exception_items_t& except_set, bool ignore_ammo)
-        : m_prior_group(pg),  m_except_set(except_set), m_best_fit(best_fit), m_ignore_ammo(ignore_ammo)
+        : m_prior_group(pg), m_except_set(except_set), m_best_fit(best_fit), m_ignore_ammo(ignore_ammo)
     {
         // XXX: Why??
         m_best_fit = nullptr;
@@ -20,7 +20,7 @@ public:
     next_weapon_searcher(next_weapon_searcher const& copy)
         : m_prior_group(copy.m_prior_group), m_except_set(copy.m_except_set), m_best_fit(copy.m_best_fit),
           m_best_fit_cost(copy.m_best_fit_cost), m_best_fit_ammo_elapsed(copy.m_best_fit_ammo_elapsed),
-          m_ignore_ammo(copy.m_ignore_ammo){};
+          m_ignore_ammo(copy.m_ignore_ammo) {};
 
     void operator()(PIItem const& item)
     {
@@ -78,7 +78,7 @@ private:
 static u32 const exception_items_clear_time = 2000; // 2 seconds
 PIItem CInventory::GetNextItemInActiveSlot(u8 const priority_value, bool ignore_ammo)
 {
-    if (m_next_item_iteration_time + exception_items_clear_time <= Device.dwTimeGlobal)
+    if (m_next_item_iteration_time + exception_items_clear_time <= xray::engine::GetDevice().dwTimeGlobal)
     {
         m_next_items_exceptions.clear();
         m_next_items_exceptions.insert(ActiveItem());
@@ -91,7 +91,7 @@ PIItem CInventory::GetNextItemInActiveSlot(u8 const priority_value, bool ignore_
     if (best_fit)
     {
         m_next_items_exceptions.insert(best_fit);
-        m_next_item_iteration_time = Device.dwTimeGlobal;
+        m_next_item_iteration_time = xray::engine::GetDevice().dwTimeGlobal;
         return best_fit;
     }
 
@@ -185,8 +185,8 @@ enum enum_priorities_groups
     epg_groups_count
 };
 
-char const* groups_names[CInventory::qs_priorities_count] = {
-    "pistols", "shotgun", "assault", "sniper_rifles", "heavy_weapons"};
+char const* groups_names[CInventory::qs_priorities_count] = {"pistols", "shotgun", "assault", "sniper_rifles",
+                                                             "heavy_weapons"};
 
 u32 g_slot2_pistol_switch_priority = 0;
 u32 g_slot2_shotgun_switch_priority = 1;

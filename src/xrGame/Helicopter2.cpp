@@ -28,7 +28,10 @@ bool CHelicopter::isObjectVisible(IGameObject* O)
     return !res;
 }
 
-bool CHelicopter::isVisible(CScriptGameObject* O) { return isObjectVisible(&O->object()); }
+bool CHelicopter::isVisible(CScriptGameObject* O)
+{
+    return isObjectVisible(&O->object());
+}
 void CHelicopter::TurnLighting(bool bOn)
 {
     m_light_render->set_active(bOn);
@@ -85,7 +88,7 @@ void CHelicopter::UpdateHeliParticles()
         if (m_lanim)
         {
             int frame;
-            u32 clr = m_lanim->CalculateBGR(Device.fTimeGlobal, frame); // тючтЁр•рхЄ т ЇюЁьрЄх BGR
+            u32 clr = m_lanim->CalculateBGR(xray::engine::GetDevice().fTimeGlobal, frame); // тючтЁр•рхЄ т ЇюЁьрЄх BGR
             Fcolor fclr;
             fclr.set((float)color_get_B(clr), (float)color_get_G(clr), (float)color_get_R(clr), 1.f);
             fclr.mul_rgb(m_light_brightness / 255.f);
@@ -119,8 +122,14 @@ void CHelicopter::SetDestPosition(Fvector* pos)
 #endif // #ifndef MASTER_GOLD
 }
 
-float CHelicopter::GetDistanceToDestPosition() { return m_movement.GetDistanceToDestPosition(); }
-void CHelicopter::UnSetEnemy() { m_enemy.type = eEnemyNone; }
+float CHelicopter::GetDistanceToDestPosition()
+{
+    return m_movement.GetDistanceToDestPosition();
+}
+void CHelicopter::UnSetEnemy()
+{
+    m_enemy.type = eEnemyNone;
+}
 void CHelicopter::SetEnemy(CScriptGameObject* e)
 {
     m_enemy.type = eEnemyEntity;
@@ -133,14 +142,23 @@ void CHelicopter::SetEnemy(Fvector* pos)
     m_enemy.destEnemyPos = *pos;
 }
 
-float CHelicopter::GetCurrVelocity() { return m_movement.curLinearSpeed; }
-void CHelicopter::SetMaxVelocity(float v) { m_movement.maxLinearSpeed = v; }
-float CHelicopter::GetMaxVelocity() { return m_movement.maxLinearSpeed; }
+float CHelicopter::GetCurrVelocity()
+{
+    return m_movement.curLinearSpeed;
+}
+void CHelicopter::SetMaxVelocity(float v)
+{
+    m_movement.maxLinearSpeed = v;
+}
+float CHelicopter::GetMaxVelocity()
+{
+    return m_movement.maxLinearSpeed;
+}
 //////////////////////Start By JoHnY///////////////////////
 void CHelicopter::SetLinearAcc(float LAcc_fw, float LAcc_bw)
 {
-    m_movement.LinearAcc_fw = LAcc_fw; //ускорение разгона
-    m_movement.LinearAcc_bk = LAcc_bw; //ускорение торможения
+    m_movement.LinearAcc_fw = LAcc_fw; // ускорение разгона
+    m_movement.LinearAcc_bk = LAcc_bw; // ускорение торможения
 }
 //////////////////////End By JoHnY/////////////////////////
 void CHelicopter::SetSpeedInDestPoint(float sp)
@@ -152,7 +170,10 @@ void CHelicopter::SetSpeedInDestPoint(float sp)
 #endif // #ifndef MASTER_GOLD
 }
 
-float CHelicopter::GetSpeedInDestPoint(float sp) { return m_movement.GetSpeedInDestPoint(); }
+float CHelicopter::GetSpeedInDestPoint(float sp)
+{
+    return m_movement.GetSpeedInDestPoint();
+}
 void CHelicopter::SetOnPointRangeDist(float d)
 {
     m_movement.onPointRangeDist = d;
@@ -162,7 +183,10 @@ void CHelicopter::SetOnPointRangeDist(float d)
 #endif // #ifndef MASTER_GOLD
 }
 
-float CHelicopter::GetOnPointRangeDist() { return m_movement.onPointRangeDist; }
+float CHelicopter::GetOnPointRangeDist()
+{
+    return m_movement.onPointRangeDist;
+}
 float CHelicopter::GetRealAltitude()
 {
     collide::rq_result cR;
@@ -235,8 +259,8 @@ void CollisionCallbackDead(bool& do_colide, bool bo1, dContact& c, SGameMtl* mat
 {
     do_colide = true;
 
-    CHelicopter* l_this = bo1 ? smart_cast<CHelicopter*>(PHRetrieveGeomUserData(c.geom.g1)->ph_ref_object) :
-                                smart_cast<CHelicopter*>(PHRetrieveGeomUserData(c.geom.g2)->ph_ref_object);
+    CHelicopter* l_this = bo1 ? smart_cast<CHelicopter*>(PHRetrieveGeomUserData(c.geom.g1)->ph_ref_object)
+                              : smart_cast<CHelicopter*>(PHRetrieveGeomUserData(c.geom.g2)->ph_ref_object);
 
     if (l_this && !l_this->m_exploded)
         l_this->m_ready_explode = true;
@@ -277,8 +301,8 @@ void CHelicopter::DieHelicopter()
     Fvector prev_pos = PositionStack.front().vPosition;
     lin_vel.sub(XFORM().c, prev_pos);
 
-    if (Device.dwTimeGlobal != PositionStack.front().dwTime)
-        lin_vel.div((Device.dwTimeGlobal - PositionStack.front().dwTime) / 1000.0f);
+    if (xray::engine::GetDevice().dwTimeGlobal != PositionStack.front().dwTime)
+        lin_vel.div((xray::engine::GetDevice().dwTimeGlobal - PositionStack.front().dwTime) / 1000.0f);
 
     lin_vel.mul(m_death_lin_vel_k);
     PPhysicsShell()->set_LinearVel(lin_vel);
@@ -311,7 +335,8 @@ void SHeliEnemy::Update()
     switch (type)
     {
     case eEnemyNone:
-    case eEnemyPoint: break;
+    case eEnemyPoint:
+        break;
     case eEnemyEntity:
     {
         IGameObject* O = Level().Objects.net_Find(destEnemyID);
@@ -321,7 +346,8 @@ void SHeliEnemy::Update()
             type = eEnemyNone;
     }
     break;
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     };
 }
 
@@ -345,8 +371,14 @@ void SHeliEnemy::load(IReader& input_packet)
     bUseFireTrail = !!input_packet.r_u8();
 }
 
-void CHelicopter::SetFireTrailLength(float val) { m_enemy.fire_trail_length_des = val; }
-bool CHelicopter::UseFireTrail() { return m_enemy.bUseFireTrail; }
+void CHelicopter::SetFireTrailLength(float val)
+{
+    m_enemy.fire_trail_length_des = val;
+}
+bool CHelicopter::UseFireTrail()
+{
+    return m_enemy.bUseFireTrail;
+}
 void CHelicopter::UseFireTrail(bool val)
 {
     m_enemy.bUseFireTrail = val;
@@ -418,7 +450,10 @@ float t_1(float t10, float t11)
         return std::min(t10, t11);
 }
 
-float t_0(float V0, float V1, float a0, float a1, float t1) { return (V1 - V0 - a1 * t1) / a0; }
+float t_0(float V0, float V1, float a0, float a1, float t1)
+{
+    return (V1 - V0 - a1 * t1) / a0;
+}
 float getA(float t0, float a1, float a0)
 {
     float eps = 0.001f;

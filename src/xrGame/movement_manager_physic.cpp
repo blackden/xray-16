@@ -55,7 +55,7 @@ void dump_collision_hit(CPHMovementControl* movement_control)
     VERIFY(smart_cast<CPhysicsShellHolder*>(iobj));
     CPhysicsShellHolder* obj = static_cast<CPhysicsShellHolder*>(iobj);
     Msg("ai unit: %s hited by collision; power: %f, spawn frame %d, current frame %d ", obj->cName().c_str(),
-        movement_control->gcontact_HealthLost, obj->spawn_time(), Device.dwFrame);
+        movement_control->gcontact_HealthLost, obj->spawn_time(), xray::engine::GetDevice().dwFrame);
     // CPhysicsShellHolder* object
     // =static_cast<CPhysicsShellHolder*>(Level().Objects.net_Find(m_collision_damage_info.m_obj_id));
     // const ICollisionDamageInfo * di=movement_control->CollisionDamageInfo();
@@ -77,7 +77,7 @@ void CMovementManager::apply_collision_hit(CPHMovementControl* movement_control)
         di->HitDir(dir);
 
         SHit HDS = SHit(movement_control->gcontact_HealthLost, dir, di->DamageInitiator(),
-            movement_control->ContactBone(), di->HitPos(), 0.f, di->HitType(), 0.0f, false);
+                        movement_control->ContactBone(), di->HitPos(), 0.f, di->HitType(), 0.0f, false);
         object().Hit(&HDS);
     }
 }
@@ -109,7 +109,8 @@ bool CMovementManager::move_along_path() const
 }
 
 Fvector CMovementManager::path_position(const float& velocity, const Fvector& position, const float& time_delta,
-    u32& current_travel_point, float& dist, float& dist_to_target, Fvector& dir_to_target)
+                                        u32& current_travel_point, float& dist, float& dist_to_target,
+                                        Fvector& dir_to_target)
 {
     VERIFY(current_travel_point < (detail().path().size() - 1));
 
@@ -118,7 +119,7 @@ Fvector CMovementManager::path_position(const float& velocity, const Fvector& po
     // Вычислить пройденную дистанцию, определить целевую позицию на маршруте,
     //			 изменить detail().m_current_travel_point
 
-    float desirable_speed = velocity; // желаемая скорость объекта
+    float desirable_speed = velocity;    // желаемая скорость объекта
     dist = desirable_speed * time_delta; // пройденное расстояние в соостветствие с желаемой скоростью
 
     // определить целевую точку
@@ -191,7 +192,7 @@ Fvector CMovementManager::path_position(const float& time_to_check)
     float dist;
     u32 current_travel_point = detail().m_current_travel_point;
     return (path_position(old_desirable_speed(), object().Position(), time_to_check, current_travel_point, dist,
-        dist_to_target, dir_to_target));
+                          dist_to_target, dir_to_target));
 }
 
 void CMovementManager::move_along_path(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta)
@@ -245,7 +246,7 @@ void CMovementManager::move_along_path(CPHMovementControl* movement_control, Fve
     float dist_to_target;
     u32 current_travel_point = detail().m_current_travel_point;
     dest_position = path_position(old_desirable_speed(), object().Position(), time_delta, current_travel_point, dist,
-        dist_to_target, dir_to_target);
+                                  dist_to_target, dir_to_target);
 
     // Lain: added steering behaviour
     // 	Fvector target;
@@ -280,7 +281,8 @@ void CMovementManager::move_along_path(CPHMovementControl* movement_control, Fve
     // Физика устанавливает новую позицию
     // получить физ. объекты в радиусе
     m_nearest_objects.clear();
-    Level().ObjectSpace.GetNearest(m_nearest_objects, dest_position,
+    Level().ObjectSpace.GetNearest(
+        m_nearest_objects, dest_position,
         DISTANCE_PHISICS_ENABLE_CHARACTERS + (movement_control->IsCharacterEnabled() ? 0.5f : 0.f), &object());
 
     // установить позицию
@@ -296,17 +298,17 @@ void CMovementManager::move_along_path(CPHMovementControl* movement_control, Fve
         velocity.y = 0.8f;
     if (velocity.y < -0.9f)
         velocity.y = -0.8f;
-    velocity.normalize_safe(); //как не странно, mdir - не нормирован
+    velocity.normalize_safe();     // как не странно, mdir - не нормирован
     velocity.mul(desirable_speed); //*1.25f
 
     if (!movement_control->PhysicsOnlyMode())
         movement_control->SetCharacterVelocity(velocity);
 
     if (DBG_PH_MOVE_CONDITIONS(ph_dbg_draw_mask.test(phDbgNeverUseAiPhMove) ||
-            !ph_dbg_draw_mask.test(phDbgAlwaysUseAiPhMove) &&) !(m_nearest_objects.empty()))
+                               !ph_dbg_draw_mask.test(phDbgAlwaysUseAiPhMove)&&) !(m_nearest_objects.empty()))
     { //  физ. объект
 
-        if (DBG_PH_MOVE_CONDITIONS(!ph_dbg_draw_mask.test(phDbgNeverUseAiPhMove) &&) !movement_control->TryPosition(
+        if (DBG_PH_MOVE_CONDITIONS(!ph_dbg_draw_mask.test(phDbgNeverUseAiPhMove)&&) !movement_control->TryPosition(
                 dest_position))
         {
             movement_control->GetPosition(dest_position);

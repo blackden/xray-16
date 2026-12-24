@@ -93,7 +93,7 @@ void CActor::g_cl_ValidateMState(float dt, u32 mstate_wf)
 
     // Зажало-ли меня/уперся - не двигаюсь
     if (((character_physics_support()->movement()->GetVelocityActual() < 0.2f) &&
-            (!(mstate_real & (mcFall | mcJump)))) ||
+         (!(mstate_real & (mcFall | mcJump)))) ||
         character_physics_support()->movement()->bSleep)
     {
         mstate_real &= ~mcAnyMove;
@@ -228,7 +228,7 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
             Jump = m_fJumpSpeed;
             m_fJumpTime = s_fJumpTime;
 
-            //уменьшить силу игрока из-за выполненого прыжка
+            // уменьшить силу игрока из-за выполненого прыжка
             if (!GodMode())
                 conditions().ConditionJump(inventory().TotalWeight() / MaxCarryWeight());
         }
@@ -582,7 +582,7 @@ bool isActorAccelerated(u32 mstate, bool ZoomMode)
 bool CActor::CanAccelerate()
 {
     bool can_accel = !conditions().IsLimping() && !character_physics_support()->movement()->PHCapture() &&
-        (m_time_lock_accel < Device.dwTimeGlobal);
+                     (m_time_lock_accel < xray::engine::GetDevice().dwTimeGlobal);
 
     return can_accel;
 }
@@ -596,7 +596,7 @@ bool CActor::CanRun()
 bool CActor::CanSprint()
 {
     bool can_Sprint = CanAccelerate() && !conditions().IsCantSprint() && Game().PlayerCanSprint(this) && CanRun() &&
-        !(mstate_real & mcLStrafe || mstate_real & mcRStrafe) && InventoryAllowSprint();
+                      !(mstate_real & mcLStrafe || mstate_real & mcRStrafe) && InventoryAllowSprint();
 
     return can_Sprint && (m_block_sprint_counter <= 0);
 }
@@ -604,7 +604,7 @@ bool CActor::CanSprint()
 bool CActor::CanJump()
 {
     bool can_Jump = !character_physics_support()->movement()->PHCapture() && ((mstate_real & mcJump) == 0) &&
-        (m_fJumpTime <= 0.f) && !m_bJumpKeyPressed && !IsZoomAimingMode();
+                    (m_fJumpTime <= 0.f) && !m_bJumpKeyPressed && !IsZoomAimingMode();
 
     return can_Jump;
 }
@@ -645,8 +645,11 @@ void CActor::StopAnyMove()
     }
 }
 
-bool CActor::is_jump() { return ((mstate_real & (mcJump | mcFall | mcLanding | mcLanding2)) != 0); }
-//максимальный переносимы вес
+bool CActor::is_jump()
+{
+    return ((mstate_real & (mcJump | mcFall | mcLanding | mcLanding2)) != 0);
+}
+// максимальный переносимы вес
 #include "CustomOutfit.h"
 float CActor::MaxCarryWeight() const
 {

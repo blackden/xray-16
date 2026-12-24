@@ -69,8 +69,8 @@ void CShootingObject::Load(LPCSTR section)
 void CShootingObject::Light_Create()
 {
     // lights
-    light_render = GEnv.Render->light_create();
-    if (GEnv.Render->GenerationIsR2OrHigher())
+    light_render = xray::engine::Runtime().render->light_create();
+    if (xray::engine::Runtime().render->GenerationIsR2OrHigher())
         light_render->set_shadow(true);
     else
         light_render->set_shadow(false);
@@ -171,9 +171,9 @@ void CShootingObject::Light_Start()
     if (!light_render)
         Light_Create();
 
-    if (Device.dwFrame != light_frame)
+    if (xray::engine::GetDevice().dwFrame != light_frame)
     {
-        light_frame = Device.dwFrame;
+        light_frame = xray::engine::GetDevice().dwFrame;
         light_time = light_lifetime;
 
         light_build_color.set(Random.randFs(light_var_color, light_base_color.r),
@@ -294,7 +294,7 @@ void CShootingObject::OnShellDrop(const Fvector& play_pos, const Fvector& parent
 {
     if (!m_sShellParticles)
         return;
-    if (Device.vCameraPosition.distance_to_sqr(play_pos) > 2 * 2)
+    if (xray::engine::GetDevice().vCameraPosition.distance_to_sqr(play_pos) > 2 * 2)
         return;
 
     CParticlesObject* pShellParticles = CParticlesObject::Create(m_sShellParticles.c_str(), TRUE);
@@ -383,7 +383,7 @@ void CShootingObject::UpdateLight()
 {
     if (light_render && light_time > 0)
     {
-        light_time -= Device.fTimeDelta;
+        light_time -= xray::engine::GetDevice().fTimeDelta;
         if (light_time <= 0)
             StopLight();
     }
@@ -458,7 +458,7 @@ void CShootingObject::FireBullet(const Fvector& pos, const Fvector& shot_dir, fl
             }
             else
             {
-                if ((Device.fTimeGlobal - m_fPredBulletTime) >= m_fTimeToAim)
+                if ((xray::engine::GetDevice().fTimeGlobal - m_fPredBulletTime) >= m_fTimeToAim)
                 {
                     aim_bullet = true;
                 }
@@ -477,7 +477,7 @@ void CShootingObject::FireBullet(const Fvector& pos, const Fvector& shot_dir, fl
     {
         aim_bullet = false;
     }
-    m_fPredBulletTime = Device.fTimeGlobal;
+    m_fPredBulletTime = xray::engine::GetDevice().fTimeGlobal;
 
     float l_fHitPower = 0.0f;
     if (ParentIsActor()) // если из оружия стреляет актёр(игрок)

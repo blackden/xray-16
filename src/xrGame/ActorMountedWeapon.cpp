@@ -41,7 +41,7 @@ bool CActor::use_HolderEx(CHolderCustom* object, bool bForce)
     {
         Fvector center;
         Center(center);
-        if (object->Use(Device.vCameraPosition, Device.vCameraDirection, center))
+        if (object->Use(xray::engine::GetDevice().vCameraPosition, xray::engine::GetDevice().vCameraDirection, center))
         {
             if (object->attach_Actor(this))
             {

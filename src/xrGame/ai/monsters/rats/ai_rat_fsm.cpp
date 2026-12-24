@@ -134,9 +134,9 @@ void CAI_Rat::Death()
     if (m_fFood <= 0)
     {
         if (m_previous_query_time <= GetLevelDeathTime())
-            m_previous_query_time = Device.dwTimeGlobal;
+            m_previous_query_time = xray::engine::GetDevice().dwTimeGlobal;
         setVisible(false);
-        if (Device.dwTimeGlobal - m_previous_query_time > 10000)
+        if (xray::engine::GetDevice().dwTimeGlobal - m_previous_query_time > 10000)
         {
             //			setEnabled			(FALSE);
             //			NET_Packet			P;
@@ -160,16 +160,16 @@ void CAI_Rat::FreeHuntingActive()
 
     CHECK_IF_SWITCH_TO_NEW_STATE_THIS_UPDATE(
         (memory().enemy().selected() &&
-            ((memory().enemy().selected()->Position().distance_to(m_tSafeSpawnPosition) < m_fMaxPursuitRadius) ||
-                (Position().distance_to(m_tSafeSpawnPosition) > m_fMaxHomeRadius))),
+         ((memory().enemy().selected()->Position().distance_to(m_tSafeSpawnPosition) < m_fMaxPursuitRadius) ||
+          (Position().distance_to(m_tSafeSpawnPosition) > m_fMaxHomeRadius))),
         aiRatAttackRun);
 
     CHECK_IF_SWITCH_TO_NEW_STATE_THIS_UPDATE(m_fMorale < m_fMoraleNormalValue, aiRatUnderFire);
 
     if ((m_tLastSound.dwTime >= m_dwLastUpdateTime) &&
         (!m_tLastSound.tpEntity ||
-            ((!memory().item().selected() || (memory().item().selected()->ID() != m_tLastSound.tpEntity->ID())) &&
-                (m_tLastSound.tpEntity->g_Team() != g_Team()))) &&
+         ((!memory().item().selected() || (memory().item().selected()->ID() != m_tLastSound.tpEntity->ID())) &&
+          (m_tLastSound.tpEntity->g_Team() != g_Team()))) &&
         !memory().enemy().selected())
     {
         SWITCH_TO_NEW_STATE_THIS_UPDATE(aiRatFreeRecoil);
@@ -197,8 +197,8 @@ void CAI_Rat::FreeHuntingActive()
         }
     }
 
-    if (m_bStateChanged || (fis_zero(m_fSpeed) && (angle_difference(movement().m_body.target.yaw,
-                                                       movement().m_body.current.yaw) < PI_DIV_6)))
+    if (m_bStateChanged || (fis_zero(m_fSpeed) &&
+                            (angle_difference(movement().m_body.target.yaw, movement().m_body.current.yaw) < PI_DIV_6)))
         vfChooseNewSpeed();
 
     vfUpdateTime(m_fTimeUpdateDelta);
@@ -278,7 +278,7 @@ void CAI_Rat::UnderFire()
             {
                 SWITCH_TO_NEW_STATE(aiRatAttackRun);
             }
-            m_previous_query_time = Device.dwTimeGlobal;
+            m_previous_query_time = xray::engine::GetDevice().dwTimeGlobal;
             if (m_bStateChanged)
             {
                 Fvector tTemp;
@@ -324,8 +324,8 @@ void CAI_Rat::AttackFire()
 
     CHECK_IF_GO_TO_PREV_STATE(!memory().enemy().selected());
 
-    CHECK_IF_GO_TO_NEW_STATE(
-        (memory().enemy().selected()->Position().distance_to(Position()) > m_fAttackDistance), aiRatAttackRun)
+    CHECK_IF_GO_TO_NEW_STATE((memory().enemy().selected()->Position().distance_to(Position()) > m_fAttackDistance),
+                             aiRatAttackRun)
 
     Fvector tTemp;
     tTemp.sub(memory().enemy().selected()->Position(), Position());
@@ -333,8 +333,8 @@ void CAI_Rat::AttackFire()
     SRotation sTemp;
     mk_rotation(tTemp, sTemp);
 
-    CHECK_IF_GO_TO_NEW_STATE(
-        angle_difference(movement().m_body.current.yaw, sTemp.yaw) > m_fAttackAngle, aiRatAttackRun)
+    CHECK_IF_GO_TO_NEW_STATE(angle_difference(movement().m_body.current.yaw, sTemp.yaw) > m_fAttackAngle,
+                             aiRatAttackRun)
 
     Fvector tDistance;
     tDistance.sub(Position(), memory().enemy().selected()->Position());
@@ -360,18 +360,21 @@ void CAI_Rat::AttackRun()
     //[%f]",Device.dwTimeGlobal,*cName(),movement().m_body.current.pitch,movement().m_body.target.pitch,get_custom_pitch_speed(0.f));
     vfSetFire(false);
 
-    ERatStates eState = ERatStates(dwfChooseAction(m_dwActionRefreshRate, m_fAttackSuccessProbability,
-        m_fAttackSuccessProbability, m_fAttackSuccessProbability, m_fAttackSuccessProbability, g_Team(), g_Squad(),
-        g_Group(), m_eCurrentState, m_eCurrentState, m_eCurrentState, aiRatRetreat, aiRatRetreat, this, 30.f));
+    ERatStates eState = ERatStates(
+        dwfChooseAction(m_dwActionRefreshRate, m_fAttackSuccessProbability, m_fAttackSuccessProbability,
+                        m_fAttackSuccessProbability, m_fAttackSuccessProbability, g_Team(), g_Squad(), g_Group(),
+                        m_eCurrentState, m_eCurrentState, m_eCurrentState, aiRatRetreat, aiRatRetreat, this, 30.f));
     if (eState != m_eCurrentState)
     {
-        eState = ERatStates(dwfChooseAction(0 * m_dwActionRefreshRate, m_fAttackSuccessProbability,
-            m_fAttackSuccessProbability, m_fAttackSuccessProbability, m_fAttackSuccessProbability, g_Team(), g_Squad(),
-            g_Group(), m_eCurrentState, m_eCurrentState, m_eCurrentState, aiRatRetreat, aiRatRetreat, this, 30.f));
+        eState = ERatStates(
+            dwfChooseAction(0 * m_dwActionRefreshRate, m_fAttackSuccessProbability, m_fAttackSuccessProbability,
+                            m_fAttackSuccessProbability, m_fAttackSuccessProbability, g_Team(), g_Squad(), g_Group(),
+                            m_eCurrentState, m_eCurrentState, m_eCurrentState, aiRatRetreat, aiRatRetreat, this, 30.f));
         GO_TO_NEW_STATE_THIS_UPDATE(eState);
     }
 
-    CHECK_IF_GO_TO_NEW_STATE_THIS_UPDATE(memory().enemy().selected() &&
+    CHECK_IF_GO_TO_NEW_STATE_THIS_UPDATE(
+        memory().enemy().selected() &&
             (m_tSafeSpawnPosition.distance_to(memory().enemy().selected()->Position()) > m_fMaxPursuitRadius),
         aiRatReturnHome);
 
@@ -391,7 +394,7 @@ void CAI_Rat::AttackRun()
             (angle_difference(movement().m_body.target.yaw, sTemp.yaw) <= m_fAttackAngle),
         aiRatAttackFire)
 
-    if ((Device.dwTimeGlobal - m_previous_query_time > TIME_TO_GO) || !m_previous_query_time)
+    if ((xray::engine::GetDevice().dwTimeGlobal - m_previous_query_time > TIME_TO_GO) || !m_previous_query_time)
     {
         m_tGoalDir.set(memory().enemy().selected()->Position());
     }
@@ -417,10 +420,11 @@ void CAI_Rat::Retreat()
 
     if (!memory().enemy().selected() ||
         (memory().enemy().selected() &&
-            (!memory().enemy().selected()->g_Alive() ||
-                ((Device.dwTimeGlobal - memory().memory(memory().enemy().selected()).m_level_time > m_dwRetreatTime) &&
-                    ((m_tLastSound.dwTime < m_dwLastUpdateTime) || !m_tLastSound.tpEntity ||
-                        (m_tLastSound.tpEntity->g_Team() == g_Team()) || !bfCheckIfSoundFrightful())))))
+         (!memory().enemy().selected()->g_Alive() ||
+          ((xray::engine::GetDevice().dwTimeGlobal - memory().memory(memory().enemy().selected()).m_level_time >
+            m_dwRetreatTime) &&
+           ((m_tLastSound.dwTime < m_dwLastUpdateTime) || !m_tLastSound.tpEntity ||
+            (m_tLastSound.tpEntity->g_Team() == g_Team()) || !bfCheckIfSoundFrightful())))))
     {
         memory().enable(memory().enemy().selected(), false);
         GO_TO_PREV_STATE;
@@ -428,17 +432,18 @@ void CAI_Rat::Retreat()
 
     if (memory().enemy().selected() && memory().enemy().selected()->g_Alive())
     {
-        ERatStates eState = ERatStates(dwfChooseAction(m_dwActionRefreshRate, m_fAttackSuccessProbability,
-            m_fAttackSuccessProbability, m_fAttackSuccessProbability, m_fAttackSuccessProbability, g_Team(), g_Squad(),
-            g_Group(), aiRatAttackRun, aiRatAttackRun, aiRatAttackRun, aiRatRetreat, aiRatRetreat, this, 30.f));
+        ERatStates eState = ERatStates(
+            dwfChooseAction(m_dwActionRefreshRate, m_fAttackSuccessProbability, m_fAttackSuccessProbability,
+                            m_fAttackSuccessProbability, m_fAttackSuccessProbability, g_Team(), g_Squad(), g_Group(),
+                            aiRatAttackRun, aiRatAttackRun, aiRatAttackRun, aiRatRetreat, aiRatRetreat, this, 30.f));
         //		ERatStates eState =
         // ERatStates(dwfChooseAction(m_dwActionRefreshRate,m_fAttackSuccessProbability,m_fAttackSuccessProbability,m_fAttackSuccessProbability,m_fAttackSuccessProbability,g_Team(),g_Squad(),g_Group(),aiRatAttackRun,aiRatAttackRun,aiRatAttackRun,aiRatAttackRun,aiRatAttackRun,this,30.f));
         if (eState != m_eCurrentState)
         {
-            eState = ERatStates(
-                dwfChooseAction(m_dwActionRefreshRate, m_fAttackSuccessProbability, m_fAttackSuccessProbability,
-                    m_fAttackSuccessProbability, m_fAttackSuccessProbability, g_Team(), g_Squad(), g_Group(),
-                    aiRatAttackRun, aiRatAttackRun, aiRatAttackRun, aiRatRetreat, aiRatRetreat, this, 30.f));
+            eState = ERatStates(dwfChooseAction(
+                m_dwActionRefreshRate, m_fAttackSuccessProbability, m_fAttackSuccessProbability,
+                m_fAttackSuccessProbability, m_fAttackSuccessProbability, g_Team(), g_Squad(), g_Group(),
+                aiRatAttackRun, aiRatAttackRun, aiRatAttackRun, aiRatRetreat, aiRatRetreat, this, 30.f));
             GO_TO_NEW_STATE_THIS_UPDATE(eState);
         }
         Fvector tTemp;
@@ -469,7 +474,7 @@ void CAI_Rat::Retreat()
 
     m_fSpeed = m_fAttackSpeed;
 
-    if ((Device.dwTimeGlobal - m_previous_query_time > TIME_TO_GO) || !m_previous_query_time)
+    if ((xray::engine::GetDevice().dwTimeGlobal - m_previous_query_time > TIME_TO_GO) || !m_previous_query_time)
         m_tGoalDir = m_tSpawnPosition;
 
     vfComputeNewPosition(true, true);
@@ -488,7 +493,8 @@ void CAI_Rat::Pursuit()
     vfSetFire(false);
 
     if (memory().enemy().selected() &&
-        (Device.dwTimeGlobal - memory().memory(memory().enemy().selected()).m_level_time >= m_dwLostMemoryTime))
+        (xray::engine::GetDevice().dwTimeGlobal - memory().memory(memory().enemy().selected()).m_level_time >=
+         m_dwLostMemoryTime))
     {
         memory().enable(memory().enemy().selected(), false);
         GO_TO_PREV_STATE_THIS_UPDATE;
@@ -502,14 +508,14 @@ void CAI_Rat::Pursuit()
     // SOUND_TYPE_WEAPON_BULLET_HIT)) {
     if ((m_tLastSound.dwTime >= m_dwLastUpdateTime) &&
         (!m_tLastSound.tpEntity ||
-            ((!memory().item().selected() || (memory().item().selected()->ID() != m_tLastSound.tpEntity->ID())) &&
-                (m_tLastSound.tpEntity->g_Team() != g_Team()))) &&
+         ((!memory().item().selected() || (memory().item().selected()->ID() != m_tLastSound.tpEntity->ID())) &&
+          (m_tLastSound.tpEntity->g_Team() != g_Team()))) &&
         !memory().enemy().selected())
     {
         GO_TO_NEW_STATE_THIS_UPDATE(aiRatFreeRecoil);
     }
 
-    if ((Device.dwTimeGlobal - m_previous_query_time > TIME_TO_GO) || !m_previous_query_time)
+    if ((xray::engine::GetDevice().dwTimeGlobal - m_previous_query_time > TIME_TO_GO) || !m_previous_query_time)
         m_tGoalDir.set(memory().memory(memory().enemy().selected()).m_object_params.m_position);
 
     vfUpdateTime(m_fTimeUpdateDelta);
@@ -531,7 +537,7 @@ void CAI_Rat::FreeRecoil()
 
     if (m_bStateChanged)
     {
-        m_dwLostRecoilTime = Device.dwTimeGlobal;
+        m_dwLostRecoilTime = xray::engine::GetDevice().dwTimeGlobal;
         m_tRecoilPosition = m_tLastSound.tSavedPosition;
     }
 
@@ -541,8 +547,10 @@ void CAI_Rat::FreeRecoil()
 
     CHECK_IF_GO_TO_PREV_STATE_THIS_UPDATE(m_dwLastUpdateTime > m_dwLostRecoilTime + 2000);
 
-    CHECK_IF_GO_TO_NEW_STATE_THIS_UPDATE(memory().enemy().selected() &&
-            (Device.dwTimeGlobal - memory().memory(memory().enemy().selected()).m_level_time >= m_dwLostRecoilTime),
+    CHECK_IF_GO_TO_NEW_STATE_THIS_UPDATE(
+        memory().enemy().selected() &&
+            (xray::engine::GetDevice().dwTimeGlobal - memory().memory(memory().enemy().selected()).m_level_time >=
+             m_dwLostRecoilTime),
         aiRatPursuit);
 
     if (m_bStateChanged)
@@ -631,7 +639,7 @@ void CAI_Rat::ReturnHome()
     }
 
     CHECK_IF_GO_TO_PREV_STATE(!memory().enemy().selected() || !memory().enemy().selected()->g_Alive() ||
-        Position().distance_to(m_tSafeSpawnPosition) < m_fMaxHomeRadius);
+                              Position().distance_to(m_tSafeSpawnPosition) < m_fMaxHomeRadius);
 
     m_tSpawnPosition.set(m_tSafeSpawnPosition);
     m_fGoalChangeDelta = m_fSafeGoalChangeDelta;
@@ -639,7 +647,7 @@ void CAI_Rat::ReturnHome()
     m_fASpeed = m_fAngleSpeed;
     m_fSpeed = m_fSafeSpeed = m_fAttackSpeed;
 
-    if ((Device.dwTimeGlobal - m_previous_query_time > TIME_TO_GO) || !m_previous_query_time)
+    if ((xray::engine::GetDevice().dwTimeGlobal - m_previous_query_time > TIME_TO_GO) || !m_previous_query_time)
         m_tGoalDir.set(m_tSafeSpawnPosition);
 
     vfUpdateTime(m_fTimeUpdateDelta);
@@ -661,9 +669,10 @@ void CAI_Rat::EatCorpse()
 
     vfSetFire(false);
 
-    CHECK_IF_GO_TO_PREV_STATE_THIS_UPDATE((memory().enemy().selected() &&
-        ((memory().enemy().selected()->Position().distance_to(m_tSafeSpawnPosition) < m_fMaxPursuitRadius) ||
-            (Position().distance_to(m_tSafeSpawnPosition) > m_fMaxHomeRadius))));
+    CHECK_IF_GO_TO_PREV_STATE_THIS_UPDATE(
+        (memory().enemy().selected() &&
+         ((memory().enemy().selected()->Position().distance_to(m_tSafeSpawnPosition) < m_fMaxPursuitRadius) ||
+          (Position().distance_to(m_tSafeSpawnPosition) > m_fMaxHomeRadius))));
 
     CHECK_IF_GO_TO_PREV_STATE_THIS_UPDATE(!memory().item().selected() || (m_fMorale < m_fMoraleNormalValue));
 
@@ -671,8 +680,8 @@ void CAI_Rat::EatCorpse()
 
     if ((m_tLastSound.dwTime >= m_dwLastUpdateTime) &&
         (!m_tLastSound.tpEntity ||
-            ((!memory().item().selected() || (memory().item().selected()->ID() != m_tLastSound.tpEntity->ID())) &&
-                (m_tLastSound.tpEntity->g_Team() != g_Team()))) &&
+         ((!memory().item().selected() || (memory().item().selected()->ID() != m_tLastSound.tpEntity->ID())) &&
+          (m_tLastSound.tpEntity->g_Team() != g_Team()))) &&
         !memory().enemy().selected())
     {
         SWITCH_TO_NEW_STATE_THIS_UPDATE(aiRatFreeRecoil);
@@ -689,7 +698,7 @@ void CAI_Rat::EatCorpse()
     Fvector temp_position;
     memory().item().selected()->Center(temp_position);
 
-    if ((Device.dwTimeGlobal - m_previous_query_time > TIME_TO_GO) || !m_previous_query_time)
+    if ((xray::engine::GetDevice().dwTimeGlobal - m_previous_query_time > TIME_TO_GO) || !m_previous_query_time)
         m_tGoalDir.set(temp_position);
 
     vfUpdateTime(m_fTimeUpdateDelta);
@@ -702,9 +711,9 @@ void CAI_Rat::EatCorpse()
     if (a && angle_difference(y, -movement().m_body.current.yaw) < PI_DIV_6)
     {
         m_fSpeed = 0;
-        if (Device.dwTimeGlobal - m_previous_query_time > m_dwHitInterval)
+        if (xray::engine::GetDevice().dwTimeGlobal - m_previous_query_time > m_dwHitInterval)
         {
-            m_previous_query_time = Device.dwTimeGlobal;
+            m_previous_query_time = xray::engine::GetDevice().dwTimeGlobal;
             const CEntityAlive* const_corpse = smart_cast<const CEntityAlive*>(memory().item().selected());
             VERIFY(const_corpse);
             CEntityAlive* corpse = const_cast<CEntityAlive*>(const_corpse);

@@ -1,7 +1,7 @@
 #pragma once
 #include "xrUICore/Windows/UIWindow.h"
 #include "xrUICore/ProgressBar/UIDoubleProgressBar.h"
-#include "xrServerEntities/alife_space.h"
+#include "alife_space.h"
 
 class CCustomOutfit;
 class CHelmet;
@@ -33,8 +33,8 @@ public:
     CUIOutfitInfo() : CUIWindow("CUIOutfitInfo") {}
 
     void InitFromXml(CUIXml& xml_doc);
-    void UpdateInfo(CCustomOutfit* cur_outfit, CCustomOutfit* slot_outfit = nullptr,
-        bool add_artefact_info = false, bool hide_if_zero_immunity = false);
+    void UpdateInfo(CCustomOutfit* cur_outfit, CCustomOutfit* slot_outfit = nullptr, bool add_artefact_info = false,
+                    bool hide_if_zero_immunity = false);
     void UpdateInfo(CHelmet* cur_helmet, CHelmet* slot_helmet = nullptr);
 
     void AdjustElements();

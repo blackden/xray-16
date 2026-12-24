@@ -150,8 +150,8 @@ struct SPHDBGDrawTri : public SPHDBGDrawAbsract
     {
         if (solid)
         {
-            GEnv.DRender->dbg_DrawTRI(Fidentity, v[0], v[1], v[2], c);
-            GEnv.DRender->dbg_DrawTRI(Fidentity, v[2], v[1], v[0], c);
+            xray::engine::Runtime().debug_render->dbg_DrawTRI(Fidentity, v[0], v[1], v[2], c);
+            xray::engine::Runtime().debug_render->dbg_DrawTRI(Fidentity, v[2], v[1], v[0], c);
         }
         else
         {
@@ -405,7 +405,7 @@ void DBG_OpenCashedDraw()
 void DBG_ClosedCashedDraw(u32 remove_time)
 {
     dbg_ph_draw_mode = dmSecondaryThread;
-    cash_draw_remove_time = remove_time + Device.dwTimeGlobal;
+    cash_draw_remove_time = remove_time + xray::engine::GetDevice().dwTimeGlobal;
 }
 
 IC void push(PHABS_DBG_V& v, SPHDBGDrawAbsract* a)
@@ -511,7 +511,7 @@ void DBG_PHAbstructRender()
         {
             (*i)->render();
         }
-        if (cash_draw_remove_time < Device.dwTimeGlobal)
+        if (cash_draw_remove_time < xray::engine::GetDevice().dwTimeGlobal)
         {
             clear_vector(dbg_draw_cashed);
         }
@@ -532,11 +532,12 @@ static void DBG_DrawTarckObj();
 static u32 previous_frame = u32(-1);
 void DBG_RenderUpdate()
 {
-    if (Device.Paused() || Device.dwFrame == previous_frame || !(Device.fTimeDelta > EPS_S))
+    if (xray::engine::GetDevice().Paused() || xray::engine::GetDevice().dwFrame == previous_frame ||
+        !(xray::engine::GetDevice().fTimeDelta > EPS_S))
         return;
     draw_frame = !draw_frame;
     clear_vector(dbg_draw_simple);
-    previous_frame = Device.dwFrame;
+    previous_frame = xray::engine::GetDevice().dwFrame;
     dbg_draw_cashed.insert(dbg_draw_cashed.end(), dbg_draw_cashed_secondary.begin(), dbg_draw_cashed_secondary.end());
     dbg_draw_cashed_secondary.clear();
     DBG_DrawTarckObj();
@@ -573,13 +574,13 @@ void PH_DBG_Clear()
 void PH_DBG_Render()
 {
     if (ph_dbg_draw_mask.test(phDbgDrawZDisable))
-        GEnv.DRender->ZEnable(false);
+        xray::engine::Runtime().debug_render->ZEnable(false);
     // CHK_DX(HW.pDevice->SetRenderState(D3DRS_ZENABLE,0));
     UI().Font().pFontStat->OutSet(550, 250);
     DBG_PHAbstructRender();
 
     if (ph_dbg_draw_mask.test(phDbgDrawZDisable))
-        GEnv.DRender->ZEnable(true);
+        xray::engine::Runtime().debug_render->ZEnable(true);
     // CHK_DX(HW.pDevice->SetRenderState(D3DRS_ZENABLE,1));
 
     // draw_frame=!draw_frame;
@@ -731,7 +732,7 @@ void PH_DBG_SetTrackObject()
 {
     //	xr_strcpy( s_dbg_trace_obj_name,obj);
     //	dbg_trace_object_name=s_dbg_trace_obj_name;
-    if (g_pGameLevel)
+    if (xray::engine::GetGameLevel())
         trace_object = Level().Objects.FindObjectByName(PH_DBG_ObjectTrackName());
 }
 

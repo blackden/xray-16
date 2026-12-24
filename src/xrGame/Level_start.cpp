@@ -231,7 +231,7 @@ bool CLevel::net_start6()
             if (result == 2)
             {
                 strconcat(buf, cmd, " ", param);
-                Console->Execute(buf);
+                xray::engine::GetConsole()->Execute(buf);
             }
             else
             {
@@ -243,8 +243,10 @@ bool CLevel::net_start6()
     {
         Msg("! Failed to start client. Check the connection or level existance.");
 
-        g_pGamePersistent->DestroyLevel(g_pGameLevel); // XXX: level destroying itself!!!
-        Console->Execute("main_menu on");
+        IGame_Level* level = xray::engine::GetGameLevel();
+        g_pGamePersistent->DestroyLevel(level); // XXX: level destroying itself!!!
+        xray::engine::SetGameLevel(level);
+        xray::engine::GetConsole()->Execute("main_menu on");
 
         return true;
     }
@@ -269,7 +271,7 @@ void CLevel::InitializeClientGame(NET_Packet& P)
     Msg("- Game configuring : Started ");
 #endif // #ifdef DEBUG
     CLASS_ID clsid = game_GameState::getCLASS_ID(game_type_name, false);
-    game = smart_cast<game_cl_GameState*>(NEW_INSTANCE(clsid));
+    game = smart_cast<game_cl_GameState*>(xray::engine::GetEngine().External.pCreate(clsid));
     game->set_type_name(game_type_name);
     game->Init();
     m_bGameConfigStarted = TRUE;

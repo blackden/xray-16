@@ -11,7 +11,7 @@
 #include "script_properties_list_helper.h"
 #include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "xrServerEntities/script_token_list.h"
+#include "script_token_list.h"
 
 struct CChooseType
 {
@@ -316,8 +316,8 @@ void CScriptPropertiesListHelper::script_register(lua_State* luaState)
              +[]
              {
                  if (!g_property_list_helper)
-                     GEnv.ScriptEngine->script_log(LuaMessageType::Error,
-                                                   "Editor is not started, therefore prop_helper cannot be accessed!");
+                     xray::engine::Runtime().script_engine->script_log(
+                         LuaMessageType::Error, "Editor is not started, therefore prop_helper cannot be accessed!");
 
                  return (g_property_list_helper);
              })];

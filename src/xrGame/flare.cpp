@@ -17,7 +17,10 @@ bool CFlare::net_Spawn(CSE_Abstract* DC)
     return TRUE;
 }
 
-void CFlare::net_Destroy() { inherited::net_Destroy(); }
+void CFlare::net_Destroy()
+{
+    inherited::net_Destroy();
+}
 void CFlare::UpdateXForm() {}
 void CFlare::ActivateFlare()
 {
@@ -64,7 +67,9 @@ void CFlare::OnStateSwitch(u32 S, u32 oldState)
         SetPending(FALSE);
     }
     break;
-    case eFlareHidden: { SetPending(FALSE);
+    case eFlareHidden:
+    {
+        SetPending(FALSE);
     }
     break;
     case eFlareDropping:
@@ -100,7 +105,7 @@ void CFlare::SwitchOn()
 {
     static int lt = 1; // IRender_Light::POINT
     static bool ls = true;
-    light_render = GEnv.Render->light_create();
+    light_render = xray::engine::Runtime().render->light_create();
     light_render->set_type((IRender_Light::LT)lt);
     light_render->set_shadow(ls);
     light_lanim = LALib.FindItem("flare_lanim_showing");
@@ -149,7 +154,7 @@ void CFlare::UpdateCL()
 
         SetCondition(1.0f - _c / m_work_time_sec);
 
-        u32 clr = light_lanim->CalculateBGR(Device.fTimeGlobal, frame);
+        u32 clr = light_lanim->CalculateBGR(xray::engine::GetDevice().fTimeGlobal, frame);
 
         fclr.set((float)color_get_B(clr), (float)color_get_G(clr), (float)color_get_R(clr), 1.f);
         fclr.mul_rgb(fBrightness / 255.f);

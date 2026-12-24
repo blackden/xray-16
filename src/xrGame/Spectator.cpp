@@ -73,7 +73,7 @@ void CSpectator::UpdateCL()
     if (m_fTimeDelta < 0.0f)
         m_fTimeDelta = EPS_S;
 
-    if (Device.Paused())
+    if (xray::engine::GetDevice().Paused())
     {
 #ifdef DEBUG
         dbg_update_cl = 0;
@@ -85,7 +85,7 @@ void CSpectator::UpdateCL()
             m_pActorToLookAt->GetSchedulerData().dbg_update_shedule = 0;
             Game().GetSchedulerData().dbg_update_shedule = 0;
 #endif
-            Device.dwTimeDelta = 0;
+            xray::engine::GetDevice().dwTimeDelta = 0;
             m_pActorToLookAt->UpdateCL();
             m_pActorToLookAt->shedule_Update(0);
             Game().shedule_Update(0);
@@ -120,7 +120,7 @@ void CSpectator::UpdateCL()
         }
     };
 
-    if (g_pGameLevel->CurrentViewEntity() == this)
+    if (xray::engine::GetGameLevel()->CurrentViewEntity() == this)
     {
         if (eacFreeFly != cam_active)
         {
@@ -305,16 +305,16 @@ void CSpectator::FirstEye_ToPlayer(IGameObject* pObject)
         };
         if (smart_cast<CSpectator*>(pCurViewEntity))
         {
-            Engine.Sheduler.Unregister(pCurViewEntity);
-            Engine.Sheduler.Register(pCurViewEntity, TRUE);
+            xray::engine::GetEngine().Sheduler.Unregister(pCurViewEntity);
+            xray::engine::GetEngine().Sheduler.Register(pCurViewEntity, TRUE);
         };
     };
     if (pObject)
     {
         Level().SetEntity(pObject);
 
-        Engine.Sheduler.Unregister(pObject);
-        Engine.Sheduler.Register(pObject, TRUE);
+        xray::engine::GetEngine().Sheduler.Unregister(pObject);
+        xray::engine::GetEngine().Sheduler.Register(pObject, TRUE);
 
         CActor* pActor = smart_cast<CActor*>(pObject);
         if (pActor)
@@ -328,13 +328,13 @@ void CSpectator::FirstEye_ToPlayer(IGameObject* pObject)
             }*/
         }
     };
-    if (Device.Paused() && pOldActor)
+    if (xray::engine::GetDevice().Paused() && pOldActor)
     {
 #ifdef DEBUG
         pOldActor->SetDbgUpdateFrame(0);
         pOldActor->GetSchedulerData().dbg_update_shedule = 0;
 #endif
-        Device.dwTimeDelta = 0;
+        xray::engine::GetDevice().dwTimeDelta = 0;
         pOldActor->UpdateCL();
         pOldActor->shedule_Update(0);
 #ifdef DEBUG
@@ -410,15 +410,15 @@ void CSpectator::cam_Update(CActor* A)
         cameras[eacFreeFly]->Set(cam->yaw, cam->pitch, 0);
         P.y -= 1.6f;
         XFORM().translate_over(P);
-        if (Device.Paused())
+        if (xray::engine::GetDevice().Paused())
         {
-            Device.fTimeDelta = m_fTimeDelta; // fake, to update cam (problem with fov)
-            g_pGameLevel->Cameras().UpdateFromCamera(cam);
-            Device.fTimeDelta = 0.0f; // fake, to update cam (problem with fov)
+            xray::engine::GetDevice().fTimeDelta = m_fTimeDelta; // fake, to update cam (problem with fov)
+            xray::engine::GetGameLevel()->Cameras().UpdateFromCamera(cam);
+            xray::engine::GetDevice().fTimeDelta = 0.0f; // fake, to update cam (problem with fov)
         }
         else
         {
-            g_pGameLevel->Cameras().UpdateFromCamera(cam);
+            xray::engine::GetGameLevel()->Cameras().UpdateFromCamera(cam);
         }
         //-----------------------------------
     }
@@ -439,15 +439,15 @@ void CSpectator::cam_Update(CActor* A)
 
         cam->Update(point, dangle);
         //		cam->vPosition.set(point0);
-        if (Device.Paused())
+        if (xray::engine::GetDevice().Paused())
         {
-            Device.fTimeDelta = m_fTimeDelta; // fake, to update cam (problem with fov)
-            g_pGameLevel->Cameras().UpdateFromCamera(cam);
-            Device.fTimeDelta = 0.0f; // fake, to update cam (problem with fov)
+            xray::engine::GetDevice().fTimeDelta = m_fTimeDelta; // fake, to update cam (problem with fov)
+            xray::engine::GetGameLevel()->Cameras().UpdateFromCamera(cam);
+            xray::engine::GetDevice().fTimeDelta = 0.0f; // fake, to update cam (problem with fov)
         }
         else
         {
-            g_pGameLevel->Cameras().UpdateFromCamera(cam);
+            xray::engine::GetGameLevel()->Cameras().UpdateFromCamera(cam);
         }
         // hud output
     };

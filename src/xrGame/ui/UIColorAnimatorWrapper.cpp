@@ -19,14 +19,14 @@
 CUIColorAnimatorWrapper::CUIColorAnimatorWrapper()
     : colorAnimation(NULL), animationTime(0), color(NULL), isDone(false), reverse(false), kRev(0.0f)
 {
-    prevGlobalTime = Device.dwTimeContinual / 1000.0f;
+    prevGlobalTime = xray::engine::GetDevice().dwTimeContinual / 1000.0f;
     currColor = 0xffff0000;
 }
 
 CUIColorAnimatorWrapper::CUIColorAnimatorWrapper(u32* colorToModify)
     : colorAnimation(NULL), animationTime(0), color(NULL), isDone(false), reverse(false), kRev(0.0f)
 {
-    prevGlobalTime = Device.dwTimeContinual / 1000.0f;
+    prevGlobalTime = xray::engine::GetDevice().dwTimeContinual / 1000.0f;
     color = colorToModify;
     currColor = 0xffff0000;
 }
@@ -37,7 +37,7 @@ CUIColorAnimatorWrapper::CUIColorAnimatorWrapper(const shared_str& animationName
       reverse(false), kRev(0.0f)
 {
     VERIFY(colorAnimation);
-    prevGlobalTime = Device.dwTimeContinual / 1000.0f;
+    prevGlobalTime = xray::engine::GetDevice().dwTimeContinual / 1000.0f;
     currColor = 0xffff0000;
 }
 
@@ -75,7 +75,7 @@ void CUIColorAnimatorWrapper::Update()
                 currColor = color_rgba(color_get_B(currColor), color_get_G(currColor), color_get_R(currColor),
                                        color_get_A(currColor));
                 // обновим время
-                animationTime += Device.dwTimeContinual / 1000.0f - prevGlobalTime;
+                animationTime += xray::engine::GetDevice().dwTimeContinual / 1000.0f - prevGlobalTime;
             }
             else
             {
@@ -90,7 +90,7 @@ void CUIColorAnimatorWrapper::Update()
         }
         else
         {
-            currColor = colorAnimation->CalculateBGR(Device.dwTimeContinual / 1000.0f, currFrame);
+            currColor = colorAnimation->CalculateBGR(xray::engine::GetDevice().dwTimeContinual / 1000.0f, currFrame);
             currColor = color_rgba(color_get_B(currColor), color_get_G(currColor), color_get_R(currColor),
                                    color_get_A(currColor));
         }
@@ -101,14 +101,14 @@ void CUIColorAnimatorWrapper::Update()
         }
     }
 
-    prevGlobalTime = Device.dwTimeContinual / 1000.0f;
+    prevGlobalTime = xray::engine::GetDevice().dwTimeContinual / 1000.0f;
 }
 
 //////////////////////////////////////////////////////////////////////////
 
 void CUIColorAnimatorWrapper::Reset()
 {
-    prevGlobalTime = Device.dwTimeContinual / 1000.0f;
+    prevGlobalTime = xray::engine::GetDevice().dwTimeContinual / 1000.0f;
     animationTime = 0;
     isDone = false;
 }
@@ -147,7 +147,7 @@ void CUIColorAnimatorWrapper::Reverese(bool value)
 
 void CUIColorAnimatorWrapper::GoToEnd()
 {
-    prevGlobalTime = Device.dwTimeContinual / 1000.0f;
+    prevGlobalTime = xray::engine::GetDevice().dwTimeContinual / 1000.0f;
     this->currFrame = colorAnimation->iFrameCount;
     animationTime = colorAnimation->iFrameCount / colorAnimation->fFPS;
     this->isDone = false;

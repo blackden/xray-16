@@ -21,29 +21,47 @@
 
 using namespace ObjectHandlerSpace;
 
-IC ObjectHandlerSpace::EWorldProperties CObjectHandlerPlanner::object_property(
-    MonsterSpace::EObjectAction object_action) const
+IC ObjectHandlerSpace::EWorldProperties
+CObjectHandlerPlanner::object_property(MonsterSpace::EObjectAction object_action) const
 {
     switch (object_action)
     {
-    case MonsterSpace::eObjectActionSwitch1: return (ObjectHandlerSpace::eWorldPropertySwitch1);
-    case MonsterSpace::eObjectActionSwitch2: return (ObjectHandlerSpace::eWorldPropertySwitch2);
-    case MonsterSpace::eObjectActionAim1: return (ObjectHandlerSpace::eWorldPropertyAimingReady1);
-    case MonsterSpace::eObjectActionAim2: return (ObjectHandlerSpace::eWorldPropertyAiming2);
-    case MonsterSpace::eObjectActionFire1: return (ObjectHandlerSpace::eWorldPropertyFiring1);
-    case MonsterSpace::eObjectActionFireNoReload: return (ObjectHandlerSpace::eWorldPropertyFiringNoReload1);
-    case MonsterSpace::eObjectActionFire2: return (ObjectHandlerSpace::eWorldPropertyFiring2);
-    case MonsterSpace::eObjectActionIdle: return (ObjectHandlerSpace::eWorldPropertyIdle);
-    case MonsterSpace::eObjectActionStrapped: return (ObjectHandlerSpace::eWorldPropertyIdleStrap);
-    case MonsterSpace::eObjectActionDrop: return (ObjectHandlerSpace::eWorldPropertyDropped);
-    case MonsterSpace::eObjectActionActivate: return (ObjectHandlerSpace::eWorldPropertyIdle);
-    case MonsterSpace::eObjectActionDeactivate: return (ObjectHandlerSpace::eWorldPropertyNoItemsIdle);
-    case MonsterSpace::eObjectActionAimReady1: return (ObjectHandlerSpace::eWorldPropertyAimingReady1);
-    case MonsterSpace::eObjectActionAimReady2: return (ObjectHandlerSpace::eWorldPropertyAimingReady2);
-    case MonsterSpace::eObjectActionAimForceFull1: return (ObjectHandlerSpace::eWorldPropertyAimForceFull1);
-    case MonsterSpace::eObjectActionAimForceFull2: return (ObjectHandlerSpace::eWorldPropertyAimForceFull2);
-    case MonsterSpace::eObjectActionUse: return (ObjectHandlerSpace::eWorldPropertyUsed);
-    default: NODEFAULT;
+    case MonsterSpace::eObjectActionSwitch1:
+        return (ObjectHandlerSpace::eWorldPropertySwitch1);
+    case MonsterSpace::eObjectActionSwitch2:
+        return (ObjectHandlerSpace::eWorldPropertySwitch2);
+    case MonsterSpace::eObjectActionAim1:
+        return (ObjectHandlerSpace::eWorldPropertyAimingReady1);
+    case MonsterSpace::eObjectActionAim2:
+        return (ObjectHandlerSpace::eWorldPropertyAiming2);
+    case MonsterSpace::eObjectActionFire1:
+        return (ObjectHandlerSpace::eWorldPropertyFiring1);
+    case MonsterSpace::eObjectActionFireNoReload:
+        return (ObjectHandlerSpace::eWorldPropertyFiringNoReload1);
+    case MonsterSpace::eObjectActionFire2:
+        return (ObjectHandlerSpace::eWorldPropertyFiring2);
+    case MonsterSpace::eObjectActionIdle:
+        return (ObjectHandlerSpace::eWorldPropertyIdle);
+    case MonsterSpace::eObjectActionStrapped:
+        return (ObjectHandlerSpace::eWorldPropertyIdleStrap);
+    case MonsterSpace::eObjectActionDrop:
+        return (ObjectHandlerSpace::eWorldPropertyDropped);
+    case MonsterSpace::eObjectActionActivate:
+        return (ObjectHandlerSpace::eWorldPropertyIdle);
+    case MonsterSpace::eObjectActionDeactivate:
+        return (ObjectHandlerSpace::eWorldPropertyNoItemsIdle);
+    case MonsterSpace::eObjectActionAimReady1:
+        return (ObjectHandlerSpace::eWorldPropertyAimingReady1);
+    case MonsterSpace::eObjectActionAimReady2:
+        return (ObjectHandlerSpace::eWorldPropertyAimingReady2);
+    case MonsterSpace::eObjectActionAimForceFull1:
+        return (ObjectHandlerSpace::eWorldPropertyAimForceFull1);
+    case MonsterSpace::eObjectActionAimForceFull2:
+        return (ObjectHandlerSpace::eWorldPropertyAimForceFull2);
+    case MonsterSpace::eObjectActionUse:
+        return (ObjectHandlerSpace::eWorldPropertyUsed);
+    default:
+        NODEFAULT;
     }
 #ifdef DEBUG
     return (ObjectHandlerSpace::eWorldPropertyDummy);
@@ -51,7 +69,8 @@ IC ObjectHandlerSpace::EWorldProperties CObjectHandlerPlanner::object_property(
 }
 
 void CObjectHandlerPlanner::set_goal(MonsterSpace::EObjectAction object_action, CGameObject* game_object,
-    u32 min_queue_size, u32 max_queue_size, u32 min_queue_interval, u32 max_queue_interval)
+                                     u32 min_queue_size, u32 max_queue_size, u32 min_queue_interval,
+                                     u32 max_queue_interval)
 {
     EWorldProperties goal = object_property(object_action);
     u32 condition_id = goal;
@@ -69,10 +88,10 @@ void CObjectHandlerPlanner::set_goal(MonsterSpace::EObjectAction object_action, 
 #ifdef DEBUG
     if (m_use_log)
     {
-        Msg("%6d : Active item %s", Device.dwTimeGlobal, object().inventory().ActiveItem() ?
-                object().inventory().ActiveItem()->object().cName().c_str() :
-                "no active items");
-        Msg("%6d : Goal %s", Device.dwTimeGlobal, property2string(condition_id));
+        Msg("%6d : Active item %s", xray::engine::GetDevice().dwTimeGlobal,
+            object().inventory().ActiveItem() ? object().inventory().ActiveItem()->object().cName().c_str()
+                                              : "no active items");
+        Msg("%6d : Goal %s", xray::engine::GetDevice().dwTimeGlobal, property2string(condition_id));
     }
 #endif
     CState condition;
@@ -88,7 +107,7 @@ void CObjectHandlerPlanner::set_goal(MonsterSpace::EObjectAction object_action, 
 
     if ((m_min_queue_size != min_queue_size) || (m_max_queue_size != max_queue_size) ||
         (m_min_queue_interval != min_queue_interval) || (m_max_queue_interval != max_queue_interval) ||
-        (m_next_time_change <= Device.dwTimeGlobal))
+        (m_next_time_change <= xray::engine::GetDevice().dwTimeGlobal))
     {
         m_min_queue_size = min_queue_size;
         m_max_queue_size = max_queue_size;
@@ -105,7 +124,7 @@ void CObjectHandlerPlanner::set_goal(MonsterSpace::EObjectAction object_action, 
         else
             m_queue_interval = ::Random.randI(m_min_queue_interval, m_max_queue_interval);
 
-        m_next_time_change = Device.dwTimeGlobal + m_queue_interval;
+        m_next_time_change = xray::engine::GetDevice().dwTimeGlobal + m_queue_interval;
 
         weapon->SetQueueSize(m_queue_size);
         this->action(uid(weapon->ID(), eWorldOperatorQueueWait1))
@@ -304,7 +323,8 @@ LPCSTR CObjectHandlerPlanner::action2string(const _action_id_type& id)
         xr_strcat(m_temp_string, "AimForceFull2");
         break;
     }
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
     return (S);
 }
@@ -511,7 +531,8 @@ LPCSTR CObjectHandlerPlanner::property2string(const _condition_type& id)
         m_temp_string[xr_strlen(m_temp_string) - 1] = 0;
         break;
     }
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
     return (m_temp_string);
 }

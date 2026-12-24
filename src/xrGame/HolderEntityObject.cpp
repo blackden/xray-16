@@ -11,16 +11,13 @@
 
 #include "xrPhysics/PhysicsShell.h"
 
-void CHolderEntityObject::BoneCallbackX(CBoneInstance* B)
-{
-}
+void CHolderEntityObject::BoneCallbackX(CBoneInstance* B) {}
 
-void CHolderEntityObject::BoneCallbackY(CBoneInstance* B)
-{
-}
+void CHolderEntityObject::BoneCallbackY(CBoneInstance* B) {}
 
 CHolderEntityObject::CHolderEntityObject()
-    : camera(xr_new<CCameraFirstEye>(this, CCameraBase::flRelativeLink | CCameraBase::flPositionRigid | CCameraBase::flDirectionRigid))
+    : camera(xr_new<CCameraFirstEye>(this, CCameraBase::flRelativeLink | CCameraBase::flPositionRigid |
+                                               CCameraBase::flDirectionRigid))
 {
     camera->Load("holder_entity_object_cam");
 }
@@ -101,7 +98,7 @@ void CHolderEntityObject::UpdateCL()
 
     if (OwnerActor() && OwnerActor()->IsMyCamera())
     {
-        cam_Update(Device.fTimeDelta, g_fov);
+        cam_Update(xray::engine::GetDevice().fTimeDelta, g_fov);
         OwnerActor()->Cameras().UpdateFromCamera(Camera());
         OwnerActor()->Cameras().ApplyDevice();
     }
@@ -213,22 +210,12 @@ void CHolderEntityObject::OnKeyboardRelease(int dik)
     }
 }
 
-void CHolderEntityObject::OnKeyboardHold(int dik)
-{
-}
+void CHolderEntityObject::OnKeyboardHold(int dik) {}
 
-void CHolderEntityObject::OnControllerPress(int cmd, const ControllerAxisState& state)
-{
-}
+void CHolderEntityObject::OnControllerPress(int cmd, const ControllerAxisState& state) {}
 
-void CHolderEntityObject::OnControllerRelease(int cmd, const ControllerAxisState& state)
-{
-}
+void CHolderEntityObject::OnControllerRelease(int cmd, const ControllerAxisState& state) {}
 
-void CHolderEntityObject::OnControllerHold(int cmd, const ControllerAxisState& state)
-{
-}
+void CHolderEntityObject::OnControllerHold(int cmd, const ControllerAxisState& state) {}
 
-void CHolderEntityObject::OnControllerAttitudeChange(Fvector change)
-{
-}
+void CHolderEntityObject::OnControllerAttitudeChange(Fvector change) {}

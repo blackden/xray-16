@@ -13,7 +13,7 @@ CPseudogigantStepEffector::CPseudogigantStepEffector(float time, float amp, floa
 
 bool CPseudogigantStepEffector::ProcessCam(SCamEffectorInfo& info)
 {
-    fLifeTime -= Device.fTimeDelta;
+    fLifeTime -= xray::engine::GetDevice().fTimeDelta;
     if (fLifeTime < 0)
         return FALSE;
 

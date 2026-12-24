@@ -21,8 +21,8 @@
 
 const u32 need_look_back_time_interval = 2000;
 
-MotionID CStalkerAnimationManager::aim_animation(
-    const u32& slot, const xr_vector<CAniVector>& animation, const u32& index) const
+MotionID CStalkerAnimationManager::aim_animation(const u32& slot, const xr_vector<CAniVector>& animation,
+                                                 const u32& index) const
 {
     if (!m_special_danger_move)
         return (animation[6].A[index]);
@@ -32,20 +32,24 @@ MotionID CStalkerAnimationManager::aim_animation(
 
     if (animation[6].A.size() < 7)
     {
-		//Alundaio: No need for message as many npcs have special danger move and very few don't
+        // Alundaio: No need for message as many npcs have special danger move and very few don't
 #ifndef MASTER_GOLD
         Msg("! cannot find special danger animations for object with visual %s", object().cNameVisual().c_str());
 #endif
-		//-Alundaio
+        //-Alundaio
         return (animation[6].A[index]);
     }
 
     switch (index)
     {
-    case 0: return (animation[6].A[4]);
-    case 2: return (animation[6].A[5]);
-    case 3: return (animation[6].A[6]);
-    default: NODEFAULT;
+    case 0:
+        return (animation[6].A[4]);
+    case 2:
+        return (animation[6].A[5]);
+    case 3:
+        return (animation[6].A[6]);
+    default:
+        NODEFAULT;
     }
 
 #ifdef DEBUG
@@ -64,7 +68,7 @@ void CStalkerAnimationManager::torso_play_callback(CBlend* blend)
 
     if (animation.m_looking_back)
     {
-        animation.m_change_direction_time = Device.dwTimeGlobal + need_look_back_time_interval;
+        animation.m_change_direction_time = xray::engine::GetDevice().dwTimeGlobal + need_look_back_time_interval;
         animation.m_looking_back = 0;
     }
 }
@@ -78,7 +82,7 @@ MotionID CStalkerAnimationManager::no_object_animation(const EBodyState& body_st
     if (eMentalStateFree == movement.mental_state())
     {
         VERIFY3(eBodyStateStand == movement.body_state(), "Cannot run FREE animations, when body state is not stand!",
-            stalker.cName().c_str());
+                stalker.cName().c_str());
 
         if (standing())
             return (animation[9].A[1]);
@@ -138,16 +142,20 @@ MotionID CStalkerAnimationManager::unknown_object_animation(u32 slot, const EBod
         return (aim_animation(slot, animation, 3));
     }
 
-    case ObjectHandlerSpace::eWorldOperatorStrapping: return (animation_stand[11].A[0]);
-    case ObjectHandlerSpace::eWorldOperatorUnstrapping: return (animation_stand[12].A[0]);
-    case ObjectHandlerSpace::eWorldOperatorStrapping2Idle: return (animation_stand[11].A[1]);
-    case ObjectHandlerSpace::eWorldOperatorUnstrapping2Idle: return (animation_stand[12].A[1]);
+    case ObjectHandlerSpace::eWorldOperatorStrapping:
+        return (animation_stand[11].A[0]);
+    case ObjectHandlerSpace::eWorldOperatorUnstrapping:
+        return (animation_stand[12].A[0]);
+    case ObjectHandlerSpace::eWorldOperatorStrapping2Idle:
+        return (animation_stand[11].A[1]);
+    case ObjectHandlerSpace::eWorldOperatorUnstrapping2Idle:
+        return (animation_stand[12].A[1]);
     }
 
     if (eMentalStateFree == movement.mental_state())
     {
         VERIFY3(eBodyStateStand == movement.body_state(), "Cannot run FREE animation when body state is not stand!",
-            object().cName().c_str());
+                object().cName().c_str());
 
         if (standing())
             return (animation[9].A[1]);
@@ -179,19 +187,26 @@ MotionID CStalkerAnimationManager::weapon_animation(u32 slot, const EBodyState& 
     {
         switch (m_weapon->GetReloadState())
         {
-        case CWeapon::eSubstateReloadBegin: return (animation[4].A[0]);
-        case CWeapon::eSubstateReloadInProcess: return (animation[4].A[1]);
-        case CWeapon::eSubstateReloadEnd: return (animation[4].A[2]);
+        case CWeapon::eSubstateReloadBegin:
+            return (animation[4].A[0]);
+        case CWeapon::eSubstateReloadInProcess:
+            return (animation[4].A[1]);
+        case CWeapon::eSubstateReloadEnd:
+            return (animation[4].A[2]);
 
-        default: NODEFAULT;
+        default:
+            NODEFAULT;
         }
 #ifdef DEBUG
         return (animation[4].A[0]);
 #endif
     }
-    case CWeapon::eShowing: return (torso().select(animation[0].A));
-    case CWeapon::eHiding: return (torso().select(animation[3].A));
-    case CWeapon::eHidden: return (no_object_animation(body_state));
+    case CWeapon::eShowing:
+        return (torso().select(animation[0].A));
+    case CWeapon::eHiding:
+        return (torso().select(animation[3].A));
+    case CWeapon::eHidden:
+        return (no_object_animation(body_state));
     case CWeapon::eFire:
     case CWeapon::eFire2:
     {
@@ -232,7 +247,8 @@ MotionID CStalkerAnimationManager::missile_animation(u32 slot, const EBodyState&
 
     switch (m_missile->GetState())
     {
-    case CMissile::eShowing: {
+    case CMissile::eShowing:
+    {
 #ifdef DEBUG
         if (animation[0].A.empty())
         {
@@ -241,7 +257,8 @@ MotionID CStalkerAnimationManager::missile_animation(u32 slot, const EBodyState&
 #endif // #ifdef DEBUG
         return (torso().select(animation[0].A));
     }
-    case CMissile::eHiding: {
+    case CMissile::eHiding:
+    {
 #ifdef DEBUG
         if (animation[3].A.empty())
         {
@@ -283,17 +300,19 @@ MotionID CStalkerAnimationManager::missile_animation(u32 slot, const EBodyState&
 #endif // #ifdef DEBUG
         return (animation[1].A[2]);
     }
-    case CMissile::eThrowEnd: {
+    case CMissile::eThrowEnd:
+    {
 #ifdef DEBUG
         if (animation[6].A.empty())
         {
             Msg("! visual %s", object().cNameVisual().c_str());
         }
 #endif // #ifdef DEBUG
-        //			Msg						("CMissile::eThrowEnd");
+       //			Msg						("CMissile::eThrowEnd");
         return (animation[6].A[0]);
     }
-    case CMissile::eBore: {
+    case CMissile::eBore:
+    {
 #ifdef DEBUG
         if (animation[1].A.size() < 2)
         {
@@ -302,7 +321,8 @@ MotionID CStalkerAnimationManager::missile_animation(u32 slot, const EBodyState&
 #endif // #ifdef DEBUG
         return (animation[1].A[1]);
     }
-    case CMissile::eHidden: {
+    case CMissile::eHidden:
+    {
 #ifdef DEBUG
         if (animation[6].A.empty())
         {

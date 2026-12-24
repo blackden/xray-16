@@ -1,13 +1,11 @@
 #pragma once
 
-#define TEMPLATE_SPECIALIZATION \
-    template <typename _Object>
+#define TEMPLATE_SPECIALIZATION template <typename _Object>
 
 #define CStateGroupEatingAbstract CStateGroupEating<_Object>
 
 TEMPLATE_SPECIALIZATION
-CStateGroupEatingAbstract::CStateGroupEating(_Object* obj)
-    : inherited(obj), corpse(nullptr), time_last_eat(0) {}
+CStateGroupEatingAbstract::CStateGroupEating(_Object* obj) : inherited(obj), corpse(nullptr), time_last_eat(0) {}
 
 TEMPLATE_SPECIALIZATION
 CStateGroupEatingAbstract::~CStateGroupEating() {}
@@ -28,11 +26,11 @@ void CStateGroupEatingAbstract::execute()
     this->object->set_state_sound(MonsterSound::eMonsterSoundEat);
 
     // съесть часть
-    if (time_last_eat + u32(1000 / this->object->db().m_fEatFreq) < Device.dwTimeGlobal)
+    if (time_last_eat + u32(1000 / this->object->db().m_fEatFreq) < xray::engine::GetDevice().dwTimeGlobal)
     {
         this->object->ChangeSatiety(this->object->db().m_fEatSlice);
         corpse->m_fFood -= this->object->db().m_fEatSliceWeight;
-        time_last_eat = Device.dwTimeGlobal;
+        time_last_eat = xray::engine::GetDevice().dwTimeGlobal;
     }
 }
 

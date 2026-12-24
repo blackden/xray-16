@@ -132,7 +132,7 @@ void CPda::OnH_A_Chield()
 {
     VERIFY(IsOff());
 
-    //включить PDA только если оно находится у первого владельца
+    // включить PDA только если оно находится у первого владельца
     if (H_Parent()->ID() == m_idOriginalOwner)
     {
         TurnOn();
@@ -150,7 +150,7 @@ void CPda::OnH_B_Independent(bool just_before_destroy)
 {
     inherited::OnH_B_Independent(just_before_destroy);
 
-    //выключить
+    // выключить
     TurnOff();
 }
 
@@ -188,7 +188,10 @@ void CPda::load(IReader& input_packet)
     load_data(m_sFullName, input_packet);
 }
 
-IGameObject* CPda::GetOwnerObject() { return Level().Objects.net_Find(GetOriginalOwnerID()); }
+IGameObject* CPda::GetOwnerObject()
+{
+    return Level().Objects.net_Find(GetOriginalOwnerID());
+}
 /* remove must
 LPCSTR		CPda::Name				()
 {
@@ -209,13 +212,16 @@ LPCSTR		CPda::Name				()
 }
 */
 
-CPda* CPda::GetPdaFromOwner(IGameObject* owner) { return smart_cast<CInventoryOwner*>(owner)->GetPDA(); }
+CPda* CPda::GetPdaFromOwner(IGameObject* owner)
+{
+    return smart_cast<CInventoryOwner*>(owner)->GetPDA();
+}
 void CPda::PlayScriptFunction()
 {
     if (xr_strcmp(m_functor_str, ""))
     {
         luabind::functor<void> m_functor;
-        R_ASSERT(GEnv.ScriptEngine->functor(m_functor_str.c_str(), m_functor));
+        R_ASSERT(xray::engine::Runtime().script_engine->functor(m_functor_str.c_str(), m_functor));
         m_functor();
     }
 }

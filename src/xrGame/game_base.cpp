@@ -104,7 +104,7 @@ void game_PlayerState::net_Export(NET_Packet& P, BOOL Full)
     P.w_s8(skin);
     P.w_u8(m_bCurrentVoteAgreed);
 
-    P.w_u32(Device.dwTimeGlobal - DeathTime);
+    P.w_u32(xray::engine::GetDevice().dwTimeGlobal - DeathTime);
     if (Full)
     {
         m_account.net_Export(P);
@@ -191,7 +191,7 @@ game_GameState::game_GameState()
     m_round = -1;
     m_round_start_time_str[0] = 0;
 
-    VERIFY(g_pGameLevel);
+    VERIFY(xray::engine::GetGameLevel());
     m_qwStartProcessorTime = Level().timeServer_Async();
     m_qwStartGameTime = g_qwStartGameTime;
     m_fTimeFactor = g_fTimeFactor;

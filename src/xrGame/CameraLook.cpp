@@ -42,7 +42,7 @@ void CCameraLook::UpdateDistance(const Fvector& point)
 
     float covariance = VIEWPORT_NEAR * 6.f;
     vDir.invert(vDirection);
-    g_pGameLevel->ObjectSpace.RayPick(point, vDir, dist + covariance, collide::rqtBoth, R, parent);
+    xray::engine::GetGameLevel()->ObjectSpace.RayPick(point, vDir, dist + covariance, collide::rqtBoth, R, parent);
 
     float d = psCamSlideInert * prev_d + (1.f - psCamSlideInert) * (R.range - covariance);
     prev_d = d;
@@ -55,12 +55,24 @@ void CCameraLook::Move(int cmd, float val, float factor)
 {
     switch (cmd)
     {
-    case kCAM_ZOOM_IN: dist -= val ? val : (rot_speed.z * Device.fTimeDelta); break;
-    case kCAM_ZOOM_OUT: dist += val ? val : (rot_speed.z * Device.fTimeDelta); break;
-    case kDOWN: pitch -= val ? val : (rot_speed.x * Device.fTimeDelta / factor); break;
-    case kUP: pitch += val ? val : (rot_speed.x * Device.fTimeDelta / factor); break;
-    case kLEFT: yaw -= val ? val : (rot_speed.y * Device.fTimeDelta / factor); break;
-    case kRIGHT: yaw += val ? val : (rot_speed.y * Device.fTimeDelta / factor); break;
+    case kCAM_ZOOM_IN:
+        dist -= val ? val : (rot_speed.z * xray::engine::GetDevice().fTimeDelta);
+        break;
+    case kCAM_ZOOM_OUT:
+        dist += val ? val : (rot_speed.z * xray::engine::GetDevice().fTimeDelta);
+        break;
+    case kDOWN:
+        pitch -= val ? val : (rot_speed.x * xray::engine::GetDevice().fTimeDelta / factor);
+        break;
+    case kUP:
+        pitch += val ? val : (rot_speed.x * xray::engine::GetDevice().fTimeDelta / factor);
+        break;
+    case kLEFT:
+        yaw -= val ? val : (rot_speed.y * xray::engine::GetDevice().fTimeDelta / factor);
+        break;
+    case kRIGHT:
+        yaw += val ? val : (rot_speed.y * xray::engine::GetDevice().fTimeDelta / factor);
+        break;
     }
     if (bClampYaw)
         clamp(yaw, lim_yaw[0], lim_yaw[1]);
@@ -87,15 +99,16 @@ Fvector CCameraLook2::m_cam_offset;
 void CCameraLook2::Update(const Fvector& point, Fvector&)
 {
     bool keyPressed = false;
-    ForAllActionKeys(kCAM_AUTOAIM, [&](size_t /*keyboard_index*/, int key)
-    {
-        if (pInput->iGetAsyncKeyState(key))
-        {
-            keyPressed = true;
-            return true;
-        }
-        return false;
-    });
+    ForAllActionKeys(kCAM_AUTOAIM,
+                     [&](size_t /*keyboard_index*/, int key)
+                     {
+                         if (xray::engine::GetInput()->iGetAsyncKeyState(key))
+                         {
+                             keyPressed = true;
+                             return true;
+                         }
+                         return false;
+                     });
 
     if (!m_locked_enemy)
     {
@@ -171,10 +184,11 @@ void CCameraLook2::UpdateAutoAim()
     Fvector xyz;
     _m.getXYZi(xyz);
 
-    yaw = angle_inertion_var(yaw, xyz.y, m_autoaim_inertion_yaw.x, m_autoaim_inertion_yaw.y, PI, Device.fTimeDelta);
+    yaw = angle_inertion_var(yaw, xyz.y, m_autoaim_inertion_yaw.x, m_autoaim_inertion_yaw.y, PI,
+                             xray::engine::GetDevice().fTimeDelta);
 
-    pitch =
-        angle_inertion_var(pitch, xyz.x, m_autoaim_inertion_pitch.x, m_autoaim_inertion_pitch.y, PI, Device.fTimeDelta);
+    pitch = angle_inertion_var(pitch, xyz.x, m_autoaim_inertion_pitch.x, m_autoaim_inertion_pitch.y, PI,
+                               xray::engine::GetDevice().fTimeDelta);
 }
 
 void CCameraLook2::Load(pcstr section)
@@ -208,7 +222,7 @@ void CCameraFixedLook::Move(int cmd, float val, float factor) {}
 void CCameraFixedLook::Update(const Fvector& point, Fvector& noise_dangle)
 {
     Fquaternion new_dir;
-    new_dir.slerp(m_current_dir, m_final_dir, Device.fTimeDelta); // 1 sec
+    new_dir.slerp(m_current_dir, m_final_dir, xray::engine::GetDevice().fTimeDelta); // 1 sec
     m_current_dir.set(new_dir);
 
     Fmatrix rm;

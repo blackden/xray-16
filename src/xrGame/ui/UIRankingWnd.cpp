@@ -29,8 +29,10 @@
 #define PDA_RANKING_XML "pda_ranking.xml"
 
 CUIRankingWnd::CUIRankingWnd()
-    : CUIWindow("CUIRankingWnd"), m_delay(3000), m_previous_time(Device.dwTimeGlobal),
-      m_last_monster_icon_back(""), m_last_monster_icon(""), m_last_weapon_icon("") {}
+    : CUIWindow("CUIRankingWnd"), m_delay(3000), m_previous_time(xray::engine::GetDevice().dwTimeGlobal),
+      m_last_monster_icon_back(""), m_last_monster_icon(""), m_last_weapon_icon("")
+{
+}
 
 CUIRankingWnd::~CUIRankingWnd()
 {
@@ -38,7 +40,7 @@ CUIRankingWnd::~CUIRankingWnd()
         xr_delete(achievement);
     m_achieves_vec.clear();
 
-    //Alundaio: CoC Rankings
+    // Alundaio: CoC Rankings
     for (auto& ranking : m_coc_ranking_vec)
         xr_delete(ranking);
     m_coc_ranking_vec.clear();
@@ -69,9 +71,9 @@ void CUIRankingWnd::Show(bool status)
 
 void CUIRankingWnd::Update()
 {
-    if (Device.dwTimeGlobal - m_previous_time > m_delay)
+    if (xray::engine::GetDevice().dwTimeGlobal - m_previous_time > m_delay)
     {
-        m_previous_time = Device.dwTimeGlobal;
+        m_previous_time = xray::engine::GetDevice().dwTimeGlobal;
         update_info();
     }
     if (IsShown())
@@ -133,7 +135,7 @@ bool CUIRankingWnd::Init()
         center_caption->SetText(buf);
     }
 
-    std::ignore = UIHelper::CreateStatic   (xml, "fraction_static", this, false);
+    std::ignore = UIHelper::CreateStatic(xml, "fraction_static", this, false);
     std::ignore = UIHelper::CreateFrameLine(xml, "fraction_line1", this, false);
     std::ignore = UIHelper::CreateFrameLine(xml, "fraction_line2", this, false);
 
@@ -210,11 +212,11 @@ bool CUIRankingWnd::Init()
         }
     }
 
-    //Alundaio: CoC Rankings
+    // Alundaio: CoC Rankings
     u8 topRankCount = 50;
     luabind::functor<u8> getRankingArraySize;
 
-    if (GEnv.ScriptEngine->functor("pda.get_rankings_array_size", getRankingArraySize))
+    if (xray::engine::Runtime().script_engine->functor("pda.get_rankings_array_size", getRankingArraySize))
     {
         topRankCount = getRankingArraySize();
     }
@@ -319,7 +321,6 @@ void CUIRankingWnd::update_info()
     }
 }
 
-
 void CUIRankingWnd::DrawHint()
 {
     for (const auto& achievement : m_achieves_vec)
@@ -328,7 +329,7 @@ void CUIRankingWnd::DrawHint()
             achievement->DrawHint();
     }
 
-    //Alundaio: CoC Ranking
+    // Alundaio: CoC Ranking
     for (const auto& ranking : m_coc_ranking_vec)
     {
         if (ranking->IsShown())
@@ -344,7 +345,8 @@ void CUIRankingWnd::get_statistic() const
 {
     u8 idx = 0;
     const auto size = m_stat_info.size();
-    if (size && m_actor_ch_info && m_money_value) // hacky condition to determine CoC, which don't reserve first stat_info
+    if (size && m_actor_ch_info &&
+        m_money_value) // hacky condition to determine CoC, which don't reserve first stat_info
     {
         string128 buf;
         InventoryUtilities::GetTimePeriodAsString(buf, sizeof(buf), Level().GetStartGameTime(), Level().GetGameTime());
@@ -354,7 +356,7 @@ void CUIRankingWnd::get_statistic() const
     }
 
     luabind::functor<pcstr> funct;
-    if (!GEnv.ScriptEngine->functor("pda.get_stat", funct))
+    if (!xray::engine::Runtime().script_engine->functor("pda.get_stat", funct))
         return;
 
     for (u8 i = idx; i < size; ++i)
@@ -371,7 +373,7 @@ void CUIRankingWnd::get_best_monster()
     pcstr str;
     luabind::functor<pcstr> functor;
 
-    if (GEnv.ScriptEngine->functor("pda.get_monster_back", functor))
+    if (xray::engine::Runtime().script_engine->functor("pda.get_monster_back", functor))
     {
         str = functor();
         if (!xr_strcmp(str, ""))
@@ -388,7 +390,7 @@ void CUIRankingWnd::get_best_monster()
         }
     }
 
-    if (GEnv.ScriptEngine->functor("pda.get_monster_icon", functor))
+    if (xray::engine::Runtime().script_engine->functor("pda.get_monster_icon", functor))
     {
         str = functor();
         if (!xr_strcmp(str, ""))
@@ -409,7 +411,7 @@ void CUIRankingWnd::get_best_monster()
 void CUIRankingWnd::get_favorite_weapon()
 {
     luabind::functor<pcstr> functor;
-    if(!GEnv.ScriptEngine->functor("pda.get_favorite_weapon", functor))
+    if (!xray::engine::Runtime().script_engine->functor("pda.get_favorite_weapon", functor))
         return;
     cpcstr str = functor();
 
@@ -433,8 +435,8 @@ void CUIRankingWnd::get_favorite_weapon()
             m_favorite_weapon_icon->SetTextureRect(tex_rect);
             m_favorite_weapon_icon->TextureOn();
             m_favorite_weapon_icon->SetTextureColor(color_rgba(255, 255, 255, 255));
-            m_favorite_weapon_icon->SetWndSize(Fvector2().set(
-                (tex_rect.x2 - tex_rect.x1) * UI().get_current_kx() * 0.8, (tex_rect.y2 - tex_rect.y1) * 0.8));
+            m_favorite_weapon_icon->SetWndSize(Fvector2().set((tex_rect.x2 - tex_rect.x1) * UI().get_current_kx() * 0.8,
+                                                              (tex_rect.y2 - tex_rect.y1) * 0.8));
             m_favorite_weapon_icon->SetStretchTexture(true);
         }
         m_last_weapon_icon = str;
@@ -464,7 +466,7 @@ void CUIRankingWnd::ResetAll()
     for (const auto& achievement : m_achieves_vec)
         achievement->Reset();
 
-    //Alundaio: CoC Rankings
+    // Alundaio: CoC Rankings
     for (const auto& ranking : m_coc_ranking_vec)
         ranking->Reset();
 

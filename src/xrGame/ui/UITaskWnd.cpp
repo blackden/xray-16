@@ -23,7 +23,10 @@
 
 CUITaskWnd::CUITaskWnd(UIHint* hint) : CUIWindow("CUITaskWnd"), hint_wnd(hint) {}
 
-CUITaskWnd::~CUITaskWnd() { delete_data(m_pMapWnd); }
+CUITaskWnd::~CUITaskWnd()
+{
+    delete_data(m_pMapWnd);
+}
 
 bool CUITaskWnd::Init()
 {
@@ -63,7 +66,7 @@ bool CUITaskWnd::Init()
     AttachChild(m_pStoryLineTaskItem);
     m_pStoryLineTaskItem->SetAutoDelete(true);
     AddCallback(m_pStoryLineTaskItem, WINDOW_LBUTTON_DB_CLICK,
-        CUIWndCallback::void_function(this, &CUITaskWnd::OnTask1DbClicked));
+                CUIWndCallback::void_function(this, &CUITaskWnd::OnTask1DbClicked));
 
     if (xml.NavigateToNode("secondary_task_item")) // XXX: replace with UIHelper
     {
@@ -72,21 +75,22 @@ bool CUITaskWnd::Init()
         m_pSecondaryTaskItem->Init(xml, "secondary_task_item");
         AttachChild(m_pSecondaryTaskItem);
         m_pSecondaryTaskItem->SetAutoDelete(true);
-        AddCallback(m_pSecondaryTaskItem, WINDOW_LBUTTON_DB_CLICK, CUIWndCallback::void_function(this, &CUITaskWnd::OnTask2DbClicked));
+        AddCallback(m_pSecondaryTaskItem, WINDOW_LBUTTON_DB_CLICK,
+                    CUIWndCallback::void_function(this, &CUITaskWnd::OnTask2DbClicked));
     }
 
     m_btn_focus = UIHelper::Create3tButton(xml, "btn_task_focus", this);
     Register(m_btn_focus);
     AddCallback(m_btn_focus, BUTTON_DOWN, CUIWndCallback::void_function(this, &CUITaskWnd::OnTask1DbClicked));
     // XXX: 3tButtonEx
-    //m_btn_focus->set_hint_wnd(hint_wnd);
+    // m_btn_focus->set_hint_wnd(hint_wnd);
 
     m_btn_focus2 = UIHelper::Create3tButton(xml, "btn_task_focus2", this, false);
     if (m_btn_focus2)
     {
         Register(m_btn_focus2);
         AddCallback(m_btn_focus2, BUTTON_DOWN, CUIWndCallback::void_function(this, &CUITaskWnd::OnTask2DbClicked));
-        //m_btn_focus2->set_hint_wnd(hint_wnd);
+        // m_btn_focus2->set_hint_wnd(hint_wnd);
     }
 
     auto* btnTaskListWnd = UIHelper::Create3tButton(xml, "btn_second_task", this);
@@ -139,19 +143,25 @@ void CUITaskWnd::Update()
     inherited::Update();
 }
 
-void CUITaskWnd::Draw() { inherited::Draw(); }
-void CUITaskWnd::DrawHint() { m_pMapWnd->DrawHint(); }
+void CUITaskWnd::Draw()
+{
+    inherited::Draw();
+}
+void CUITaskWnd::DrawHint()
+{
+    m_pMapWnd->DrawHint();
+}
 
 bool CUITaskWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 {
-    if (m_pKeyboardCapturer && pInput->IsCurrentInputTypeController())
+    if (m_pKeyboardCapturer && xray::engine::GetInput()->IsCurrentInputTypeController())
         return m_pKeyboardCapturer->OnKeyboardAction(dik, keyboard_action);
     return inherited::OnKeyboardAction(dik, keyboard_action);
 }
 
 bool CUITaskWnd::OnControllerAction(int axis, const ControllerAxisState& state, EUIMessages controller_action)
 {
-    if (m_pKeyboardCapturer && pInput->IsCurrentInputTypeController())
+    if (m_pKeyboardCapturer && xray::engine::GetInput()->IsCurrentInputTypeController())
         return m_pKeyboardCapturer->OnControllerAction(axis, state, controller_action);
     return inherited::OnControllerAction(axis, state, controller_action);
 }
@@ -162,7 +172,7 @@ void CUITaskWnd::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
     {
         if ((m_filters && pData == m_filters) || pData == m_task_wnd)
         {
-            if (pInput->IsCurrentInputTypeController())
+            if (xray::engine::GetInput()->IsCurrentInputTypeController())
                 UI().GetUICursor().WarpToWindow(m_pMapWnd, true);
             return;
         }
@@ -241,12 +251,12 @@ void CUITaskWnd::ReloadTaskInfo()
         else if (spot == "primary_object")
             IsPrimaryObjectsEnabled() ? b->location->EnableSpot() : b->location->DisableSpot();
         else if (spot == "secondary_task_location" || spot == "secondary_task_location_complex_timer")
-            (/*b->location->SpotEnabled() && */ IsSecondaryTasksEnabled()) ? b->location->EnableSpot() :
-                                                                            b->location->DisableSpot();
+            (/*b->location->SpotEnabled() && */ IsSecondaryTasksEnabled()) ? b->location->EnableSpot()
+                                                                           : b->location->DisableSpot();
         else if (spot == "ui_pda2_trader_location" || spot == "ui_pda2_mechanic_location" ||
-            spot == "ui_pda2_scout_location" || spot == "ui_pda2_quest_npc_location" ||
-            spot == "ui_pda2_medic_location" || spot == "ui_pda2_actor_box_location" ||
-            spot == "ui_pda2_actor_sleep_location")
+                 spot == "ui_pda2_scout_location" || spot == "ui_pda2_quest_npc_location" ||
+                 spot == "ui_pda2_medic_location" || spot == "ui_pda2_actor_box_location" ||
+                 spot == "ui_pda2_actor_sleep_location")
             IsQuestNpcsEnabled() ? b->location->EnableSpot() : b->location->DisableSpot();
     }
 
@@ -265,7 +275,8 @@ void CUITaskWnd::ReloadTaskInfo()
         const auto task_count = Level().GameTaskManager().GetTaskCount(eTaskStateInProgress, eTaskTypeStoryline);
         if (task_count)
         {
-            const auto task_index = Level().GameTaskManager().GetTaskIndex(storyTask, eTaskStateInProgress, eTaskTypeStoryline);
+            const auto task_index =
+                Level().GameTaskManager().GetTaskIndex(storyTask, eTaskStateInProgress, eTaskTypeStoryline);
             string32 buf;
             xr_sprintf(buf, sizeof(buf), "%d / %d", task_index, task_count);
 
@@ -285,7 +296,8 @@ void CUITaskWnd::ReloadTaskInfo()
 
         if (task2_count)
         {
-            const auto task2_index = Level().GameTaskManager().GetTaskIndex(additionalTask, eTaskStateInProgress, eTaskTypeAdditional);
+            const auto task2_index =
+                Level().GameTaskManager().GetTaskIndex(additionalTask, eTaskStateInProgress, eTaskTypeAdditional);
             string32 buf;
             xr_sprintf(buf, sizeof(buf), "%d / %d", task2_index, task2_count);
 
@@ -322,10 +334,22 @@ void CUITaskWnd::Show_TaskListWnd(bool status) const
     m_task_wnd->Show(status);
 }
 
-bool CUITaskWnd::IsTreasuresEnabled() const { return !m_filters || m_filters->IsFilterEnabled(CUIMapFilters::Treasures); }
-bool CUITaskWnd::IsQuestNpcsEnabled() const { return !m_filters || m_filters->IsFilterEnabled(CUIMapFilters::QuestNpcs); }
-bool CUITaskWnd::IsSecondaryTasksEnabled() const { return !m_filters || m_filters->IsFilterEnabled(CUIMapFilters::SecondaryTasks); }
-bool CUITaskWnd::IsPrimaryObjectsEnabled() const { return !m_filters || m_filters->IsFilterEnabled(CUIMapFilters::PrimaryObjects); }
+bool CUITaskWnd::IsTreasuresEnabled() const
+{
+    return !m_filters || m_filters->IsFilterEnabled(CUIMapFilters::Treasures);
+}
+bool CUITaskWnd::IsQuestNpcsEnabled() const
+{
+    return !m_filters || m_filters->IsFilterEnabled(CUIMapFilters::QuestNpcs);
+}
+bool CUITaskWnd::IsSecondaryTasksEnabled() const
+{
+    return !m_filters || m_filters->IsFilterEnabled(CUIMapFilters::SecondaryTasks);
+}
+bool CUITaskWnd::IsPrimaryObjectsEnabled() const
+{
+    return !m_filters || m_filters->IsFilterEnabled(CUIMapFilters::PrimaryObjects);
+}
 
 void CUITaskWnd::TreasuresEnabled(bool enable)
 {
@@ -404,7 +428,10 @@ void CUITaskWnd::OnTask2DbClicked(CUIWindow*, void*)
     TaskSetTargetMap(task);
 }
 
-void CUITaskWnd::Switch_ShowMapLegend() const { m_map_legend_wnd->Show(!m_map_legend_wnd->IsShown()); }
+void CUITaskWnd::Switch_ShowMapLegend() const
+{
+    m_map_legend_wnd->Show(!m_map_legend_wnd->IsShown());
+}
 
 bool CUITaskWnd::FillDebugTree(const CUIDebugState& debugState)
 {
@@ -489,7 +516,8 @@ void CUITaskItem::Update()
     inherited::Update();
     if (m_owner && m_bCursorOverWindow && show_hint_can)
     {
-        if (Device.dwTimeGlobal > (m_dwFocusReceiveTime + m_hint_wt * Device.time_factor()))
+        if (xray::engine::GetDevice().dwTimeGlobal >
+            (m_dwFocusReceiveTime + m_hint_wt * xray::engine::GetDevice().time_factor()))
         {
             show_hint = true;
             return;
@@ -518,4 +546,7 @@ bool CUITaskItem::OnMouseAction(float x, float y, EUIMessages mouse_action)
     return true;
 }
 
-void CUITaskItem::SendMessage(CUIWindow* pWnd, s16 msg, void* pData) { inherited::SendMessage(pWnd, msg, pData); }
+void CUITaskItem::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
+{
+    inherited::SendMessage(pWnd, msg, pData);
+}

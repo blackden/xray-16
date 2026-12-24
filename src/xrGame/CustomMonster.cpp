@@ -109,9 +109,9 @@ CCustomMonster::~CCustomMonster()
     xr_delete(m_sound_player);
 
     // Lain: added (asking GameLevel to forget about self)
-    if (g_pGameLevel)
+    if (xray::engine::GetGameLevel())
     {
-        g_pGameLevel->SoundEvent_OnDestDestroy(this);
+        xray::engine::GetGameLevel()->SoundEvent_OnDestDestroy(this);
     }
 
 #ifdef DEBUG
@@ -203,7 +203,7 @@ void CCustomMonster::reinit()
     sound().reinit();
 
     m_client_update_delta = 0;
-    m_last_client_update_time = Device.dwTimeGlobal;
+    m_last_client_update_time = xray::engine::GetDevice().dwTimeGlobal;
 
     eye_pp_stage = 0;
     m_dwLastUpdateTime = 0xffffffff;
@@ -330,11 +330,13 @@ void CCustomMonster::shedule_Update(u32 DT)
     {
         if (false && g_mt_config.test(mtAiVision))
 #ifndef DEBUG
-            Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(this, &CCustomMonster::Exec_Visibility));
+            xray::engine::GetDevice().seqParallel.push_back(
+                fastdelegate::FastDelegate0<>(this, &CCustomMonster::Exec_Visibility));
 #else  // DEBUG
         {
             if (!psAI_Flags.test(aiStalker) || !!smart_cast<CActor*>(Level().CurrentEntity()))
-                Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(this, &CCustomMonster::Exec_Visibility));
+                xray::engine::GetDevice().seqParallel.push_back(
+                    fastdelegate::FastDelegate0<>(this, &CCustomMonster::Exec_Visibility));
             else
                 Exec_Visibility();
         }
@@ -349,7 +351,7 @@ void CCustomMonster::shedule_Update(u32 DT)
     if (dt > 3)
         return;
 
-    m_dwCurrentTime = Device.dwTimeGlobal;
+    m_dwCurrentTime = xray::engine::GetDevice().dwTimeGlobal;
 
     VERIFY(_valid(Position()));
     if (Remote())
@@ -364,10 +366,10 @@ void CCustomMonster::shedule_Update(u32 DT)
             ProcessScripts();
         else
         {
-            if (Device.dwFrame > spawn_time() + g_AI_inactive_time)
+            if (xray::engine::GetDevice().dwFrame > spawn_time() + g_AI_inactive_time)
                 Think();
         }
-        m_dwLastUpdateTime = Device.dwTimeGlobal;
+        m_dwLastUpdateTime = xray::engine::GetDevice().dwTimeGlobal;
         Level().AIStats.Think.End();
 
         // Look and action streams
@@ -429,8 +431,8 @@ void CCustomMonster::update_sound_player()
 void CCustomMonster::UpdateCL()
 {
     START_PROFILE("CustomMonster/client_update")
-    m_client_update_delta = (u32)std::min(Device.dwTimeGlobal - m_last_client_update_time, u32(100));
-    m_last_client_update_time = Device.dwTimeGlobal;
+    m_client_update_delta = (u32)std::min(xray::engine::GetDevice().dwTimeGlobal - m_last_client_update_time, u32(100));
+    m_last_client_update_time = xray::engine::GetDevice().dwTimeGlobal;
 
 #ifdef DEBUG
     if (animation_movement())
@@ -458,7 +460,8 @@ void CCustomMonster::UpdateCL()
     */
 
     if (g_mt_config.test(mtSoundPlayer))
-        Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(this, &CCustomMonster::update_sound_player));
+        xray::engine::GetDevice().seqParallel.push_back(
+            fastdelegate::FastDelegate0<>(this, &CCustomMonster::update_sound_player));
     else
     {
         START_PROFILE("CustomMonster/client_update/sound_player")
@@ -473,7 +476,7 @@ void CCustomMonster::UpdateCL()
         return;
     }
 
-    m_dwCurrentTime = Device.dwTimeGlobal;
+    m_dwCurrentTime = xray::engine::GetDevice().dwTimeGlobal;
 
     // distinguish interpolation/extrapolation
     u32 dwTime = Level().timeServer() - NET_Latency;
@@ -692,7 +695,8 @@ void CCustomMonster::UpdateCamera()
     if (g_Alive())
         update_range_fov(new_range, new_fov, memory().visual().current_state().m_max_view_distance * eye_range,
                          eye_fov);
-    g_pGameLevel->Cameras().Update(eye_matrix.c, eye_matrix.k, eye_matrix.j, new_fov, .75f, new_range, 0);
+    xray::engine::GetGameLevel()->Cameras().Update(eye_matrix.c, eye_matrix.k, eye_matrix.j, new_fov, .75f, new_range,
+                                                   0);
 }
 
 void CCustomMonster::HitSignal(float /**perc**/, Fvector& /**vLocalDir**/, IGameObject* /**who**/) {}
@@ -816,8 +820,10 @@ void CCustomMonster::net_Destroy()
     sound().unload();
     movement().net_Destroy();
 
-    Device.remove_from_seq_parallel(fastdelegate::FastDelegate0<>(this, &CCustomMonster::update_sound_player));
-    Device.remove_from_seq_parallel(fastdelegate::FastDelegate0<>(this, &CCustomMonster::Exec_Visibility));
+    xray::engine::GetDevice().remove_from_seq_parallel(
+        fastdelegate::FastDelegate0<>(this, &CCustomMonster::update_sound_player));
+    xray::engine::GetDevice().remove_from_seq_parallel(
+        fastdelegate::FastDelegate0<>(this, &CCustomMonster::Exec_Visibility));
 
 #ifdef DEBUG
     DBG().on_destroy_object(this);
@@ -1046,19 +1052,19 @@ bool CCustomMonster::update_critical_wounded(const u16& bone_id, const float& po
     // object should not be critical wounded
     VERIFY(m_critical_wound_type == u32(-1));
     // check 'multiple updates during last hit' situation
-    VERIFY(Device.dwTimeGlobal >= m_last_hit_time);
+    VERIFY(xray::engine::GetDevice().dwTimeGlobal >= m_last_hit_time);
 
     if (m_critical_wound_threshold < 0)
         return (false);
 
-    float time_delta = m_last_hit_time ? float(Device.dwTimeGlobal - m_last_hit_time) / 1000.f : 0.f;
+    float time_delta = m_last_hit_time ? float(xray::engine::GetDevice().dwTimeGlobal - m_last_hit_time) / 1000.f : 0.f;
     m_critical_wound_accumulator += power - m_critical_wound_decrease_quant * time_delta;
     clamp(m_critical_wound_accumulator, 0.f, m_critical_wound_threshold);
 
 #if 0  // def _DEBUG
 	Msg								(
 		"%6d [%s] update_critical_wounded: %f[%f] (%f,%f) [%f]",
-		Device.dwTimeGlobal,
+		xray::engine::GetDevice().dwTimeGlobal,
 		*cName(),
 		m_critical_wound_accumulator,
 		power,
@@ -1068,7 +1074,7 @@ bool CCustomMonster::update_critical_wounded(const u16& bone_id, const float& po
 	);
 #endif // DEBUG
 
-    m_last_hit_time = Device.dwTimeGlobal;
+    m_last_hit_time = xray::engine::GetDevice().dwTimeGlobal;
     if (m_critical_wound_accumulator < m_critical_wound_threshold)
         return (false);
 
@@ -1098,7 +1104,7 @@ void draw_visiblity_rays(CCustomMonster* self, const IGameObject* object, collid
 
 void CCustomMonster::OnRender()
 {
-    GEnv.DRender->OnFrameEnd();
+    xray::engine::Runtime().debug_render->OnFrameEnd();
     // RCache.OnFrameEnd				();
 
     {

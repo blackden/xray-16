@@ -47,13 +47,13 @@ void CHelicopter::OnEvent(NET_Packet& P, u16 type)
 
 void CHelicopter::MGunUpdateFire()
 {
-    fShotTimeCounter -= Device.fTimeDelta;
+    fShotTimeCounter -= xray::engine::GetDevice().fTimeDelta;
     if (delta_t < 0)
     {
-        delta_t = Device.fTimeGlobal;
+        delta_t = xray::engine::GetDevice().fTimeGlobal;
         flag_by_fire = 0;
     }
-    float time_f = Device.fTimeGlobal - delta_t;
+    float time_f = xray::engine::GetDevice().fTimeGlobal - delta_t;
 
     float fire_time;
     if (pSettings->line_exist(cNameSect(), "fire_time"))
@@ -79,14 +79,14 @@ void CHelicopter::MGunUpdateFire()
     {
         if (flag_by_fire == 1 && time_f > fire_time)
         {
-            delta_t = Device.fTimeGlobal;
-            time_f = Device.fTimeGlobal - delta_t;
+            delta_t = xray::engine::GetDevice().fTimeGlobal;
+            time_f = xray::engine::GetDevice().fTimeGlobal - delta_t;
             flag_by_fire = 0;
         }
         if (time_f > no_fire_time && flag_by_fire == 0)
         {
-            delta_t = Device.fTimeGlobal;
-            time_f = Device.fTimeGlobal - delta_t;
+            delta_t = xray::engine::GetDevice().fTimeGlobal;
+            time_f = xray::engine::GetDevice().fTimeGlobal - delta_t;
             flag_by_fire = 1;
         }
         if (flag_by_fire == 0 && time_f < no_fire_time)
@@ -111,7 +111,7 @@ void CHelicopter::OnShot()
     {
         Fvector enemy_pos = m_enemy.destEnemyPos;
 
-        float dt = Device.fTimeGlobal - m_enemy.fStartFireTime;
+        float dt = xray::engine::GetDevice().fTimeGlobal - m_enemy.fStartFireTime;
         VERIFY(dt >= 0);
         float dist = m_enemy.fire_trail_length_curr - dt * fire_trail_speed;
         if (dist < 0)
@@ -164,7 +164,7 @@ void CHelicopter::MGunFireStart()
     if (FALSE == IsWorking() && m_enemy.bUseFireTrail)
     {
         // start calc fire trail
-        m_enemy.fStartFireTime = Device.fTimeGlobal;
+        m_enemy.fStartFireTime = xray::engine::GetDevice().fTimeGlobal;
         Fvector fp = get_CurrentFirePoint();
         Fvector ep = m_enemy.destEnemyPos;
 
@@ -199,7 +199,10 @@ void CHelicopter::MGunFireEnd()
     m_enemy.fStartFireTime = -1.0f;
 }
 
-bool between(const float& src, const float& min, const float& max) { return ((src > min) && (src < max)); }
+bool between(const float& src, const float& min, const float& max)
+{
+    return ((src > min) && (src < max));
+}
 void CHelicopter::UpdateWeapons()
 {
     if (isOnAttack())
@@ -212,8 +215,8 @@ void CHelicopter::UpdateWeapons()
     };
 
     // lerp angle
-    angle_lerp(m_cur_rot.x, m_tgt_rot.x, PI, Device.fTimeDelta);
-    angle_lerp(m_cur_rot.y, m_tgt_rot.y, PI, Device.fTimeDelta);
+    angle_lerp(m_cur_rot.x, m_tgt_rot.x, PI, xray::engine::GetDevice().fTimeDelta);
+    angle_lerp(m_cur_rot.y, m_tgt_rot.y, PI, xray::engine::GetDevice().fTimeDelta);
 
     if (isOnAttack())
     {
@@ -225,7 +228,7 @@ void CHelicopter::UpdateWeapons()
                 MGunFireStart();
 
             if (between(d, m_min_rocket_dist, m_max_rocket_dist) &&
-                (Device.dwTimeGlobal - m_last_rocket_attack > m_time_between_rocket_attack))
+                (xray::engine::GetDevice().dwTimeGlobal - m_last_rocket_attack > m_time_between_rocket_attack))
             {
                 if (m_syncronize_rocket)
                 {
@@ -240,7 +243,7 @@ void CHelicopter::UpdateWeapons()
                         startRocket(1);
                 }
 
-                m_last_rocket_attack = Device.dwTimeGlobal;
+                m_last_rocket_attack = xray::engine::GetDevice().dwTimeGlobal;
             }
         }
         else
@@ -345,5 +348,11 @@ void CHelicopter::startRocket(u16 idx)
     }
 }
 
-const Fmatrix& CHelicopter::get_ParticlesXFORM() { return m_fire_bone_xform; }
-const Fvector& CHelicopter::get_CurrentFirePoint() { return m_fire_pos; }
+const Fmatrix& CHelicopter::get_ParticlesXFORM()
+{
+    return m_fire_bone_xform;
+}
+const Fvector& CHelicopter::get_CurrentFirePoint()
+{
+    return m_fire_pos;
+}

@@ -3,7 +3,7 @@
 #include "basemonster/base_monster.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 
-CMonsterCorpseManager::CMonsterCorpseManager(): vertex(0), time_last_seen(0)
+CMonsterCorpseManager::CMonsterCorpseManager() : vertex(0), time_last_seen(0)
 {
     monster = 0;
     corpse = 0;
@@ -11,7 +11,10 @@ CMonsterCorpseManager::CMonsterCorpseManager(): vertex(0), time_last_seen(0)
 }
 
 CMonsterCorpseManager::~CMonsterCorpseManager() {}
-void CMonsterCorpseManager::init_external(CBaseMonster* M) { monster = M; }
+void CMonsterCorpseManager::init_external(CBaseMonster* M)
+{
+    monster = M;
+}
 void CMonsterCorpseManager::update()
 {
     if (forced)
@@ -41,7 +44,7 @@ void CMonsterCorpseManager::force_corpse(const CEntityAlive* corpse)
     this->corpse = corpse;
     position = corpse->Position();
     vertex = corpse->ai_location().level_vertex_id();
-    time_last_seen = Device.dwTimeGlobal;
+    time_last_seen = xray::engine::GetDevice().dwTimeGlobal;
 
     forced = true;
 }

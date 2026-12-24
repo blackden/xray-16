@@ -194,7 +194,7 @@ void CMissile::OnH_B_Independent(bool just_before_destroy)
 
 void CMissile::UpdateCL()
 {
-    m_dwStateTime += Device.dwTimeDelta;
+    m_dwStateTime += xray::engine::GetDevice().dwTimeDelta;
 
     inherited::UpdateCL();
 
@@ -202,7 +202,7 @@ void CMissile::UpdateCL()
     if (pActor && !pActor->AnyMove() && this == pActor->inventory().ActiveItem())
     {
         if (!GamePersistent().GetHudTuner().is_active() && GetState() == eIdle &&
-            (Device.dwTimeGlobal - m_dw_curr_substate_time > 20000))
+            (xray::engine::GetDevice().dwTimeGlobal - m_dw_curr_substate_time > 20000))
         {
             SwitchState(eBore);
             ResetSubStateTime();
@@ -220,7 +220,7 @@ void CMissile::UpdateCL()
             CActor* actor = smart_cast<CActor*>(H_Parent());
             if (actor)
             {
-                m_fThrowForce += (m_fForceGrowSpeed * Device.dwTimeDelta) * .001f;
+                m_fThrowForce += (m_fForceGrowSpeed * xray::engine::GetDevice().dwTimeDelta) * .001f;
                 clamp(m_fThrowForce, m_fMinForce, m_fMaxForce);
             }
         }
@@ -390,9 +390,9 @@ void CMissile::UpdatePosition(const Fmatrix& trans)
 }
 void CMissile::UpdateXForm()
 {
-    if (Device.dwFrame != dwXF_Frame)
+    if (xray::engine::GetDevice().dwFrame != dwXF_Frame)
     {
-        dwXF_Frame = Device.dwFrame;
+        dwXF_Frame = xray::engine::GetDevice().dwFrame;
 
         if (0 == H_Parent())
             return;
@@ -475,7 +475,7 @@ void CMissile::setup_throw_params()
 void CMissile::Throw()
 {
 #ifndef MASTER_GOLD
-    Msg("throw [%d]", Device.dwFrame);
+    Msg("throw [%d]", xray::engine::GetDevice().dwFrame);
 #endif // #ifndef MASTER_GOLD
     VERIFY(smart_cast<CEntity*>(H_Parent()));
     setup_throw_params();
@@ -600,9 +600,9 @@ void CMissile::UpdateFireDependencies_internal()
     if (0 == H_Parent())
         return;
 
-    if (Device.dwFrame != dwFP_Frame)
+    if (xray::engine::GetDevice().dwFrame != dwFP_Frame)
     {
-        dwFP_Frame = Device.dwFrame;
+        dwFP_Frame = xray::engine::GetDevice().dwFrame;
 
         UpdateXForm();
 

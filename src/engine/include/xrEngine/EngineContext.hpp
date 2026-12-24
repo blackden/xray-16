@@ -11,9 +11,8 @@
 // CEngine (events, render frontend), IGame_Persistent (game level).
 //
 // L0–L3 have no legacy globals (`GEnv`, the device/engine/console/input/level singletons): L3
-// code reads this table. The game module (L4) keeps its legacy globals as a mirror: it installs
-// `on_changed` in GameModule::initialize() and L3 calls NotifyChanged() after it replaces a
-// published pointer. The game module writes `script_engine` / `ui` itself when it creates them.
+// code reads this table, and L4 (`xrGame`, `xrAICore`, `xrServerEntities`) reaches the running
+// engine through `EngineRuntime.hpp` (`Runtime()`, `GetDevice()`, `GetEngine()`, ...).
 //
 // Forward declarations only: no SDL/GL/L2 implementation headers and no L4 types here.
 
@@ -94,14 +93,6 @@ struct EngineContext
     CRenderDevice* device{};
     CInput* engine_input{};    // keyboard/mouse dispatcher over `input`; set once its task is done
     IGame_Level* game_level{}; // current level; nullptr in the main menu
-
-    // L4 legacy mirror (see the header comment). Main thread only.
-    void (*on_changed)(const EngineContext& context){};
-    void NotifyChanged() const
-    {
-        if (on_changed)
-            on_changed(*this);
-    }
 
     // Drop render service pointers (renderer deselected).
     void ClearRender() noexcept;

@@ -36,7 +36,8 @@ void CCar::SDoor::Init()
         return;
     // R_ASSERT2(dJointGetType(joint->GetDJoint())==dJointTypeHinge,"Wrong door joint!!! Only simple joint valid for a
     // door and only one axis can be active, check other axes are zerro limited !!!");
-    R_ASSERT2(joint->IsHingeJoint(),
+    R_ASSERT2(
+        joint->IsHingeJoint(),
         "Wrong door joint!!! Only simple joint valid for a door and only one axis can be active, check other axes are "
         "zerro limited !!!");
     joint->SetBackRef(&joint);
@@ -70,14 +71,14 @@ void CCar::SDoor::Init()
     {
         if (jaxis_in_door.x > jaxis_in_door.z)
         {
-            joint->PSecond_element()->get_Extensions(
-                door_transform.j, janchor.dotproduct(door_transform.j), lo_ext, hi_ext);
+            joint->PSecond_element()->get_Extensions(door_transform.j, janchor.dotproduct(door_transform.j), lo_ext,
+                                                     hi_ext);
             door_plane_ext.y = hi_ext - lo_ext;
             door_dir_sign = hi_ext > -lo_ext ? 1.f : -1.f;
             door_plane_axes.x = 0;
             door_plane_axes.y = 1;
-            joint->PSecond_element()->get_Extensions(
-                door_transform.k, janchor.dotproduct(door_transform.k), lo_ext, hi_ext);
+            joint->PSecond_element()->get_Extensions(door_transform.k, janchor.dotproduct(door_transform.k), lo_ext,
+                                                     hi_ext);
             ext = hi_ext - lo_ext;
             if (ext > door_plane_ext.y)
             {
@@ -88,14 +89,14 @@ void CCar::SDoor::Init()
         }
         else
         {
-            joint->PSecond_element()->get_Extensions(
-                door_transform.j, janchor.dotproduct(door_transform.j), lo_ext, hi_ext);
+            joint->PSecond_element()->get_Extensions(door_transform.j, janchor.dotproduct(door_transform.j), lo_ext,
+                                                     hi_ext);
             door_plane_ext.y = hi_ext - lo_ext;
             door_dir_sign = hi_ext > -lo_ext ? 1.f : -1.f;
             door_plane_axes.x = 2;
             door_plane_axes.y = 1;
-            joint->PSecond_element()->get_Extensions(
-                door_transform.i, janchor.dotproduct(door_transform.i), lo_ext, hi_ext);
+            joint->PSecond_element()->get_Extensions(door_transform.i, janchor.dotproduct(door_transform.i), lo_ext,
+                                                     hi_ext);
             ext = hi_ext - lo_ext;
             if (ext > door_plane_ext.y)
             {
@@ -109,14 +110,14 @@ void CCar::SDoor::Init()
     {
         if (jaxis_in_door.y > jaxis_in_door.z)
         {
-            joint->PSecond_element()->get_Extensions(
-                door_transform.i, janchor.dotproduct(door_transform.i), lo_ext, hi_ext);
+            joint->PSecond_element()->get_Extensions(door_transform.i, janchor.dotproduct(door_transform.i), lo_ext,
+                                                     hi_ext);
             door_plane_ext.y = hi_ext - lo_ext;
             door_dir_sign = hi_ext > -lo_ext ? 1.f : -1.f;
             door_plane_axes.x = 1;
             door_plane_axes.y = 0;
-            joint->PSecond_element()->get_Extensions(
-                door_transform.k, janchor.dotproduct(door_transform.k), lo_ext, hi_ext);
+            joint->PSecond_element()->get_Extensions(door_transform.k, janchor.dotproduct(door_transform.k), lo_ext,
+                                                     hi_ext);
             ext = hi_ext - lo_ext;
             if (ext > door_plane_ext.y)
             {
@@ -127,14 +128,14 @@ void CCar::SDoor::Init()
         }
         else
         {
-            joint->PSecond_element()->get_Extensions(
-                door_transform.j, janchor.dotproduct(door_transform.j), lo_ext, hi_ext);
+            joint->PSecond_element()->get_Extensions(door_transform.j, janchor.dotproduct(door_transform.j), lo_ext,
+                                                     hi_ext);
             door_plane_ext.y = hi_ext - lo_ext;
             door_dir_sign = hi_ext > -lo_ext ? 1.f : -1.f;
             door_plane_axes.x = 2;
             door_plane_axes.y = 1;
-            joint->PSecond_element()->get_Extensions(
-                door_transform.i, janchor.dotproduct(door_transform.i), lo_ext, hi_ext);
+            joint->PSecond_element()->get_Extensions(door_transform.i, janchor.dotproduct(door_transform.i), lo_ext,
+                                                     hi_ext);
             ext = hi_ext - lo_ext;
             if (ext > door_plane_ext.y)
             {
@@ -147,10 +148,17 @@ void CCar::SDoor::Init()
 
     switch (door_plane_axes.y)
     {
-    case 0: door_dir_in_door.set(door_dir_sign, 0.f, 0.f); break;
-    case 1: door_dir_in_door.set(0.f, door_dir_sign, 0.f); break;
-    case 2: door_dir_in_door.set(0.f, 0.f, door_dir_sign); break;
-    default: NODEFAULT;
+    case 0:
+        door_dir_in_door.set(door_dir_sign, 0.f, 0.f);
+        break;
+    case 1:
+        door_dir_in_door.set(0.f, door_dir_sign, 0.f);
+        break;
+    case 2:
+        door_dir_in_door.set(0.f, 0.f, door_dir_sign);
+        break;
+    default:
+        NODEFAULT;
     }
     ///////////////////////////////////////////////////////////////////////////
     //////////////////////////////////////////////////////////////////////////
@@ -212,7 +220,8 @@ void CCar::SDoor::Open()
     case opening:
     case broken:
         break;
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
 }
 
@@ -239,7 +248,8 @@ void CCar::SDoor::Close()
     case closing:
         break;
 
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
 }
 
@@ -252,7 +262,10 @@ void CCar::SDoor::PlaceInUpdate()
     update = true;
 }
 
-void CCar::SDoor::RemoveFromUpdate() { update = false; }
+void CCar::SDoor::RemoveFromUpdate()
+{
+    update = false;
+}
 
 void CCar::SDoor::Update()
 {
@@ -270,14 +283,14 @@ void CCar::SDoor::Update()
         if (pos_open * opened_angle < pos_open * GetAngle())
         {
             NeutralTorque(torque);
-            open_time = Device.dwTimeGlobal;
+            open_time = xray::engine::GetDevice().dwTimeGlobal;
             state = opened;
         }
         break;
     }
     case opened:
     {
-        if (Device.dwTimeGlobal - open_time > 1000)
+        if (xray::engine::GetDevice().dwTimeGlobal - open_time > 1000)
         {
             ApplyTorque(torque / 5.f, a_vel);
             RemoveFromUpdate();
@@ -291,10 +304,15 @@ void CCar::SDoor::Use()
     switch (state)
     {
     case opened:
-    case opening: Close(); break;
+    case opening:
+        Close();
+        break;
     case closed:
-    case closing: Open(); break;
-    default: return;
+    case closing:
+        Open();
+        break;
+    default:
+        return;
     }
 }
 
@@ -302,9 +320,14 @@ void CCar::SDoor::Switch()
 {
     switch (state)
     {
-    case opened: Close(); break;
-    case closed: Open(); break;
-    default: return;
+    case opened:
+        Close();
+        break;
+    case closed:
+        Open();
+        break;
+    default:
+        return;
     }
 }
 
@@ -482,11 +505,7 @@ bool CCar::SDoor::IsInArea(const Fvector& pos, const Fvector& dir)
     const float b = anchor_to_pos.dotproduct(door_dir) * signum;
     const float c = anchor_to_pos.dotproduct(closed_door_norm) * anchor_to_pos.dotproduct(door_norm);
 
-    return a < (signum > 0.f ? hie : -loe)
-        && a > 0.f
-        && b < (signum > 0.f ? hie : -loe)
-        && b > 0.f
-        && c < 0.f;
+    return a < (signum > 0.f ? hie : -loe) && a > 0.f && b < (signum > 0.f ? hie : -loe) && b > 0.f && c < 0.f;
 }
 
 bool CCar::SDoor::CanExit(const Fvector& pos, const Fvector& dir)
@@ -658,7 +677,10 @@ void CCar::SDoor::RestoreNetState(const CSE_ALifeCar::SDoorState& a_state)
     RestoreEffect();
 }
 
-void CCar::SDoor::SetDefaultNetState() { ClosingToClosed(); }
+void CCar::SDoor::SetDefaultNetState()
+{
+    ClosingToClosed();
+}
 void CCar::SDoor::Break()
 {
     switch (state)
@@ -723,7 +745,8 @@ void CCar::SDoor::ApplyDamage(u16 level)
     inherited::ApplyDamage(level);
     switch (level)
     {
-    case 1: Break();
+    case 1:
+        Break();
     }
 }
 CCar::SDoor::SDoorway::SDoorway()
@@ -754,17 +777,17 @@ void CCar::SDoor::SDoorway::Init(SDoor* adoor)
         {
             // door axis aligned along x
             door_plane_axes.y = 0; // door axis is x (door_plane_axes.y stores door axis direction (i,j,k)=(0,1,2)
-            door->joint->PSecond_element()->get_Extensions(
-                door_transform.i, janchor.dotproduct(door_transform.i), lo_ext, hi_ext);
+            door->joint->PSecond_element()->get_Extensions(door_transform.i, janchor.dotproduct(door_transform.i),
+                                                           lo_ext, hi_ext);
             door->door_plane_ext.y = hi_ext - lo_ext; // door extension along door axis
 
-            door->joint->PSecond_element()->get_Extensions(
-                door_transform.j, janchor.dotproduct(door_transform.j), lo_ext, hi_ext);
+            door->joint->PSecond_element()->get_Extensions(door_transform.j, janchor.dotproduct(door_transform.j),
+                                                           lo_ext, hi_ext);
             door_plane_ext.x = hi_ext - lo_ext; // door extensions
             door_plane_axes.x = 1; // door_plane_axes.x stores door direction it may be j or k in this point
 
-            door->joint->PSecond_element()->get_Extensions(
-                door_transform.k, janchor.dotproduct(door_transform.k), lo_ext, hi_ext);
+            door->joint->PSecond_element()->get_Extensions(door_transform.k, janchor.dotproduct(door_transform.k),
+                                                           lo_ext, hi_ext);
             ext = hi_ext - lo_ext;
             if (_abs(ext) > _abs(door_axis_in_door.x))
             {
@@ -774,15 +797,15 @@ void CCar::SDoor::SDoorway::Init(SDoor* adoor)
         }
         else
         {
-            door->joint->PSecond_element()->get_Extensions(
-                door_transform.j, janchor.dotproduct(door_transform.j), lo_ext, hi_ext);
+            door->joint->PSecond_element()->get_Extensions(door_transform.j, janchor.dotproduct(door_transform.j),
+                                                           lo_ext, hi_ext);
             // door->door_plane_ext.y=hi_ext-lo_ext;
             // door_dir_sign=hi_ext>-lo_ext ? 1.f : -1.f;
             // door->door_plane_axes.x=2;
             // door->door_plane_axes.y=1;
 
-            door->joint->PSecond_element()->get_Extensions(
-                door_transform.i, janchor.dotproduct(door_transform.i), lo_ext, hi_ext);
+            door->joint->PSecond_element()->get_Extensions(door_transform.i, janchor.dotproduct(door_transform.i),
+                                                           lo_ext, hi_ext);
             ext = hi_ext - lo_ext;
             if (_abs(ext) > door->door_plane_ext.y)
             {
@@ -796,14 +819,14 @@ void CCar::SDoor::SDoorway::Init(SDoor* adoor)
     {
         if (door_axis_in_door.y > door_axis_in_door.z)
         {
-            door->joint->PSecond_element()->get_Extensions(
-                door_transform.i, janchor.dotproduct(door_transform.i), lo_ext, hi_ext);
+            door->joint->PSecond_element()->get_Extensions(door_transform.i, janchor.dotproduct(door_transform.i),
+                                                           lo_ext, hi_ext);
             door->door_plane_ext.y = hi_ext - lo_ext;
             // door_dir_sign=hi_ext>-lo_ext ? 1.f : -1.f;
             door->door_plane_axes.x = 1;
             door->door_plane_axes.y = 0;
-            door->joint->PSecond_element()->get_Extensions(
-                door_transform.k, janchor.dotproduct(door_transform.k), lo_ext, hi_ext);
+            door->joint->PSecond_element()->get_Extensions(door_transform.k, janchor.dotproduct(door_transform.k),
+                                                           lo_ext, hi_ext);
             ext = hi_ext - lo_ext;
             if (ext > door->door_plane_ext.y)
             {
@@ -814,14 +837,14 @@ void CCar::SDoor::SDoorway::Init(SDoor* adoor)
         }
         else
         {
-            door->joint->PSecond_element()->get_Extensions(
-                door_transform.j, janchor.dotproduct(door_transform.j), lo_ext, hi_ext);
+            door->joint->PSecond_element()->get_Extensions(door_transform.j, janchor.dotproduct(door_transform.j),
+                                                           lo_ext, hi_ext);
             door->door_plane_ext.y = hi_ext - lo_ext;
             // door_dir_sign=hi_ext>-lo_ext ? 1.f : -1.f;
             door->door_plane_axes.x = 2;
             door->door_plane_axes.y = 1;
-            door->joint->PSecond_element()->get_Extensions(
-                door_transform.i, janchor.dotproduct(door_transform.i), lo_ext, hi_ext);
+            door->joint->PSecond_element()->get_Extensions(door_transform.i, janchor.dotproduct(door_transform.i),
+                                                           lo_ext, hi_ext);
             ext = hi_ext - lo_ext;
             if (ext > door->door_plane_ext.y)
             {

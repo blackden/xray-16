@@ -3,13 +3,15 @@
 #include "ai/monsters/ai_monster_squad.h"
 #include "ai/monsters/ai_monster_squad_manager.h"
 
-#define TEMPLATE_SPECIALIZATION \
-    template <typename _Object>
+#define TEMPLATE_SPECIALIZATION template <typename _Object>
 
 #define CStateGroupAttackRunAbstract CStateGroupAttackRun<_Object>
 
 TEMPLATE_SPECIALIZATION
-CStateGroupAttackRunAbstract::CStateGroupAttackRun(_Object* obj) : inherited(obj) { m_next_encircle_tick = 0; }
+CStateGroupAttackRunAbstract::CStateGroupAttackRun(_Object* obj) : inherited(obj)
+{
+    m_next_encircle_tick = 0;
+}
 TEMPLATE_SPECIALIZATION
 void CStateGroupAttackRunAbstract::initialize()
 {
@@ -17,7 +19,7 @@ void CStateGroupAttackRunAbstract::initialize()
     this->object->path().prepare_builder();
 
     // interception
-    m_intercept_tick = Device.dwTimeGlobal;
+    m_intercept_tick = xray::engine::GetDevice().dwTimeGlobal;
     m_intercept.setHP(::Random.randF(M_PI * 2.f), 0);
     m_intercept.normalize_safe();
     if (!m_intercept.magnitude())
@@ -28,15 +30,15 @@ void CStateGroupAttackRunAbstract::initialize()
     m_intercept_length = 3000 + rand() % 4000;
 
     // prediction
-    m_memorized_tick = Device.dwTimeGlobal;
+    m_memorized_tick = xray::engine::GetDevice().dwTimeGlobal;
     m_memorized_pos = this->object->EnemyMan.get_enemy()->Position();
     m_predicted_vel = cr_fvector3(0.f);
 
     // encirclement
-    if (Device.dwTimeGlobal > m_next_encircle_tick)
+    if (xray::engine::GetDevice().dwTimeGlobal > m_next_encircle_tick)
     {
         m_encircle_time = 2000 + rand() % 4000;
-        m_next_encircle_tick = Device.dwTimeGlobal + 8000 + rand() % 8000;
+        m_next_encircle_tick = xray::engine::GetDevice().dwTimeGlobal + 8000 + rand() % 8000;
     }
     else
     {
@@ -64,9 +66,9 @@ void CStateGroupAttackRunAbstract::initialize()
 TEMPLATE_SPECIALIZATION
 void CStateGroupAttackRunAbstract::execute()
 {
-    if (Device.dwTimeGlobal > m_intercept_tick + m_intercept_length)
+    if (xray::engine::GetDevice().dwTimeGlobal > m_intercept_tick + m_intercept_length)
     {
-        m_intercept_tick = Device.dwTimeGlobal;
+        m_intercept_tick = xray::engine::GetDevice().dwTimeGlobal;
         m_intercept_length = 2000 + (rand() % 4000);
         m_intercept.setHP(::Random.randF(M_PI * 2.f), 0);
         m_intercept.normalize_safe();
@@ -79,12 +81,13 @@ void CStateGroupAttackRunAbstract::execute()
     const Fvector enemy_pos = this->object->EnemyMan.get_enemy()->Position();
     const int memory_update_ms = 250;
 
-    if (Device.dwTimeGlobal > m_memorized_tick + memory_update_ms)
+    if (xray::engine::GetDevice().dwTimeGlobal > m_memorized_tick + memory_update_ms)
     {
-        m_predicted_vel = (enemy_pos - m_memorized_pos) * (1000.f / (Device.dwTimeGlobal - m_memorized_tick));
+        m_predicted_vel =
+            (enemy_pos - m_memorized_pos) * (1000.f / (xray::engine::GetDevice().dwTimeGlobal - m_memorized_tick));
         m_predicted_vel.clamp(Fvector().set(10, 10, 10));
 
-        m_memorized_tick = Device.dwTimeGlobal;
+        m_memorized_tick = xray::engine::GetDevice().dwTimeGlobal;
         m_memorized_pos = enemy_pos;
     }
 
@@ -153,7 +156,7 @@ void CStateGroupAttackRunAbstract::execute()
 
     const bool enemy_at_home = this->object->Home->at_home(enemy_pos);
 
-    if (!enemy_at_home || Device.dwTimeGlobal < this->time_state_started + m_encircle_time)
+    if (!enemy_at_home || xray::engine::GetDevice().dwTimeGlobal < this->time_state_started + m_encircle_time)
     {
         this->object->path().set_use_dest_orient(true);
         this->object->path().set_dest_direction(m_encircle_dir);

@@ -263,14 +263,14 @@ bool CInventory::DropItem(CGameObject* pObj, bool just_before_destroy, bool dont
                 if (just_before_destroy)
                 {
 #ifdef DEBUG
-                    Msg("---DropItem activating slot [-1], forced, Frame[%d]", Device.dwFrame);
+                    Msg("---DropItem activating slot [-1], forced, Frame[%d]", xray::engine::GetDevice().dwFrame);
 #endif // #ifdef DEBUG
                     Activate(NO_ACTIVE_SLOT, true);
                 }
                 else
                 {
 #ifdef DEBUG
-                    Msg("---DropItem activating slot [-1], Frame[%d]", Device.dwFrame);
+                    Msg("---DropItem activating slot [-1], Frame[%d]", xray::engine::GetDevice().dwFrame);
 #endif // #ifdef DEBUG
                     Activate(NO_ACTIVE_SLOT);
                 }
@@ -392,7 +392,7 @@ bool CInventory::Slot(u16 slot_id, PIItem pIItem, bool bNotActivate, bool strict
         ((m_iActiveSlot == NO_ACTIVE_SLOT) && (m_iNextActiveSlot == NO_ACTIVE_SLOT) && (!bNotActivate)))
     {
 #ifdef DEBUG
-        Msg("---To Slot: activating slot [%d], Frame[%d]", slot_id, Device.dwFrame);
+        Msg("---To Slot: activating slot [%d], Frame[%d]", slot_id, xray::engine::GetDevice().dwFrame);
 #endif // #ifdef DEBUG
         Activate(slot_id);
     }
@@ -661,7 +661,7 @@ bool CInventory::Action(u16 cmd, u32 flags)
         };
     };
 
-    if (g_pGameLevel && OnClient() && pActor)
+    if (xray::engine::GetGameLevel() && OnClient() && pActor)
     {
         switch (cmd)
         {
@@ -740,7 +740,7 @@ bool CInventory::Action(u16 cmd, u32 flags)
     break;
     }
 
-    if (b_send_event && g_pGameLevel && OnClient() && pActor)
+    if (b_send_event && xray::engine::GetGameLevel() && OnClient() && pActor)
         SendActionEvent(cmd, flags);
 
     return false;
@@ -1084,7 +1084,7 @@ bool CInventory::Eat(PIItem pIItem)
 #endif // MP_LOGGING
 
     luabind::functor<bool> funct;
-    if (GEnv.ScriptEngine->functor("_G.CInventory__eat", funct))
+    if (xray::engine::Runtime().script_engine->functor("_G.CInventory__eat", funct))
     {
         if (!funct(smart_cast<CGameObject*>(pItemToEat->object().H_Parent())->lua_game_object(),
                    smart_cast<CGameObject*>(pIItem)->lua_game_object()))
@@ -1230,7 +1230,7 @@ CInventoryItem* CInventory::tpfGetObjectByIndex(int iIndex) const
     }
     else
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "invalid inventory index!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error, "invalid inventory index!");
         return (0);
     }
     R_ASSERT(false);
@@ -1307,7 +1307,8 @@ void CInventory::AddAvailableItems(TIItemContainer& items_container, bool for_tr
             if (bOverride)
             {
                 luabind::functor<bool> funct;
-                if (GEnv.ScriptEngine->functor("actor_menu_inventory.CInventory_ItemAvailableToTrade", funct))
+                if (xray::engine::Runtime().script_engine->functor(
+                        "actor_menu_inventory.CInventory_ItemAvailableToTrade", funct))
                 {
                     if (!funct(m_pOwner->cast_game_object()->lua_game_object(),
                                pIItem->cast_game_object()->lua_game_object()))
@@ -1328,7 +1329,8 @@ void CInventory::AddAvailableItems(TIItemContainer& items_container, bool for_tr
                 if (bOverride)
                 {
                     luabind::functor<bool> funct;
-                    if (GEnv.ScriptEngine->functor("actor_menu_inventory.CInventory_ItemAvailableToTrade", funct))
+                    if (xray::engine::Runtime().script_engine->functor(
+                            "actor_menu_inventory.CInventory_ItemAvailableToTrade", funct))
                     {
                         if (!funct(m_pOwner->cast_game_object()->lua_game_object(),
                                    pIItem->cast_game_object()->lua_game_object()))
@@ -1354,7 +1356,8 @@ void CInventory::AddAvailableItems(TIItemContainer& items_container, bool for_tr
                     if (bOverride)
                     {
                         luabind::functor<bool> funct;
-                        if (GEnv.ScriptEngine->functor("actor_menu_inventory.CInventory_ItemAvailableToTrade", funct))
+                        if (xray::engine::Runtime().script_engine->functor(
+                                "actor_menu_inventory.CInventory_ItemAvailableToTrade", funct))
                         {
                             if (!funct(m_pOwner->cast_game_object()->lua_game_object(),
                                        item->cast_game_object()->lua_game_object()))
@@ -1386,7 +1389,7 @@ bool CInventory::isBeautifulForActiveSlot(CInventoryItem* pIItem)
 
 void CInventory::InvalidateState() throw()
 {
-    m_dwModifyFrame = Device.dwFrame;
+    m_dwModifyFrame = xray::engine::GetDevice().dwFrame;
 }
 
 void CInventory::Items_SetCurrentEntityHud(bool current_entity)
@@ -1439,7 +1442,8 @@ void CInventory::TryActivatePrevSlot()
         if (prev_active_item && !IsSlotBlocked(prev_active_item) && m_slots[PrevActiveSlot].CanBeActivated())
         {
 #ifndef MASTER_GOLD
-            Msg("Set slots blocked: activating prev slot [%d], Frame[%d]", PrevActiveSlot, Device.dwFrame);
+            Msg("Set slots blocked: activating prev slot [%d], Frame[%d]", PrevActiveSlot,
+                xray::engine::GetDevice().dwFrame);
 #endif // #ifndef MASTER_GOLD
             Activate(PrevActiveSlot);
             SetPrevActiveSlot(NO_ACTIVE_SLOT);
@@ -1461,7 +1465,7 @@ void CInventory::TryDeactivateActiveSlot()
     if (active_item && (IsSlotBlocked(active_item) || !m_slots[ActiveSlot].CanBeActivated()))
     {
 #ifndef MASTER_GOLD
-        Msg("Set slots blocked: activating slot [-1], Frame[%d]", Device.dwFrame);
+        Msg("Set slots blocked: activating slot [-1], Frame[%d]", xray::engine::GetDevice().dwFrame);
 #endif // #ifndef MASTER_GOLD
         ItemFromSlot(ActiveSlot)->DiscardState();
         Activate(NO_ACTIVE_SLOT);

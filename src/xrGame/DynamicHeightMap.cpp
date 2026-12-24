@@ -29,7 +29,7 @@ CHM_Static::CHM_Static()
 
 void CHM_Static::Update()
 {
-    Fvector& view = Device.vCameraPosition;
+    Fvector& view = xray::engine::GetDevice().vCameraPosition;
     int v_x = iFloor(view.x / dhm_size);
     int v_z = iFloor(view.z / dhm_size);
 
@@ -128,7 +128,8 @@ void CHM_Static::Update()
 
         // Select polygons
         XRC.BBoxMode(0); // BBOX_TRITEST
-        XRC.BBoxCollide(precalc_identity, g_pGameLevel->ObjectSpace.GetStaticModel(), precalc_identity, bb);
+        XRC.BBoxCollide(precalc_identity, xray::engine::GetGameLevel()->ObjectSpace.GetStaticModel(), precalc_identity,
+                        bb);
         u32 triCount = XRC.GetBBoxContactCount();
         if (0 == triCount)
         {
@@ -137,7 +138,7 @@ void CHM_Static::Update()
         }
 
         // Cull polys
-        RAPID::tri* tris = g_pGameLevel->ObjectSpace.GetStaticTris();
+        RAPID::tri* tris = xray::engine::GetGameLevel()->ObjectSpace.GetStaticTris();
         Fvector vecUP;
         vecUP.set(0, 1, 0);
         for (u32 tid = 0; tid < triCount; ++tid)
@@ -218,9 +219,9 @@ float CHM_Dynamic::Query(float x, float z)
 //
 float CHeightMap::Query(float x, float z)
 {
-    if (dwFrame != Device.dwFrame)
+    if (dwFrame != xray::engine::GetDevice().dwFrame)
     {
-        dwFrame = Device.dwFrame;
+        dwFrame = xray::engine::GetDevice().dwFrame;
         hm_static.Update();
         hm_dynamic.Update();
     }

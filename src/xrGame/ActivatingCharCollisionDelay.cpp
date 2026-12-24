@@ -7,7 +7,7 @@
 #include "PHDebug.h"
 #endif
 activating_character_delay::activating_character_delay(CCharacterPhysicsSupport* char_support_)
-    : char_support(*char_support_), activate_time(Device.dwTimeGlobal + delay)
+    : char_support(*char_support_), activate_time(xray::engine::GetDevice().dwTimeGlobal + delay)
 {
     VERIFY(char_support_);
     VERIFY(char_support.movement());
@@ -23,13 +23,13 @@ void activating_character_delay::update()
     if (!active())
         return;
 
-    if (Device.dwTimeGlobal < activate_time)
+    if (xray::engine::GetDevice().dwTimeGlobal < activate_time)
         return;
 
     if (do_position_correct())
         char_support.CreateCharacter();
 
-    activate_time = Device.dwTimeGlobal + delay;
+    activate_time = xray::engine::GetDevice().dwTimeGlobal + delay;
 }
 
 bool activating_character_delay::do_position_correct()

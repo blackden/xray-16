@@ -34,8 +34,8 @@ CTracer::CTracer()
 
 IC void FillSprite_Circle(const Fvector& pos, const float width, const float length, u32 color)
 {
-    const Fvector& T = Device.vCameraTop;
-    const Fvector& R = Device.vCameraRight;
+    const Fvector& T = xray::engine::GetDevice().vCameraTop;
+    const Fvector& R = xray::engine::GetDevice().vCameraRight;
     Fvector Vr, Vt;
     Vr.x = R.x * width;
     Vr.y = R.y * width;
@@ -74,7 +74,7 @@ IC void FillSprite_Line(const Fvector& pos, const Fvector& dir, const float widt
 {
     const Fvector& T = dir;
     Fvector R;
-    R.crossproduct(T, Device.vCameraDirection).normalize_safe();
+    R.crossproduct(T, xray::engine::GetDevice().vCameraDirection).normalize_safe();
 
     Fvector Vr, Vt;
     Vr.x = R.x * width;
@@ -114,7 +114,7 @@ IC void FillSprite_Line(const Fvector& pos, const Fvector& dir, const float widt
 void CTracer::Render(const Fvector& pos, const Fvector& center, const Fvector& dir, float length, float width,
                      u8 colorID, float speed, bool bActor)
 {
-    if (GEnv.Render->ViewBase.testSphere_dirty((Fvector&)center, length * .5f))
+    if (xray::engine::Runtime().render->ViewBase.testSphere_dirty((Fvector&)center, length * .5f))
     {
         R_ASSERT(colorID < m_aColors.size());
 

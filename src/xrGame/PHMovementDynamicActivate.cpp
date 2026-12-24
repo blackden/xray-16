@@ -6,8 +6,8 @@
 // extern	class CPHWorld	*ph_world;
 #include "xrPhysics/PHCharacter.h"
 #include "xrPhysics/IPhysicsShellHolder.h"
-bool CPHMovementControl::ActivateBoxDynamic(
-    u32 id, int num_it /*=8*/, int num_steps /*5*/, float resolve_depth /*=0.01f*/)
+bool CPHMovementControl::ActivateBoxDynamic(u32 id, int num_it /*=8*/, int num_steps /*5*/,
+                                            float resolve_depth /*=0.01f*/)
 {
     bool character_exist = CharacterExist();
     if (character_exist && trying_times[id] != u32(-1))
@@ -17,7 +17,7 @@ bool CPHMovementControl::ActivateBoxDynamic(
         m_character->get_body_position(character_body_pos);
         Fvector dif;
         dif.sub(trying_poses[id], character_body_pos);
-        if (Device.dwTimeGlobal - trying_times[id] < 500 && dif.magnitude() < 0.05f)
+        if (xray::engine::GetDevice().dwTimeGlobal - trying_times[id] < 500 && dif.magnitude() < 0.05f)
             return false;
     }
     if (!m_character || m_character->PhysicsRefObject()->ObjectPPhysicsShell())
@@ -78,7 +78,7 @@ bool CPHMovementControl::ActivateBoxDynamic(
 
     if (!ret && character_exist)
     {
-        trying_times[id] = Device.dwTimeGlobal;
+        trying_times[id] = xray::engine::GetDevice().dwTimeGlobal;
 
         // trying_poses[id].set(cast_fv(dBodyGetPosition(m_character->get_body())));
         m_character->GetBodyPosition(trying_poses[id]); //.set(cast_fv(dBodyGetPosition(m_character->get_body())));

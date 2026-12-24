@@ -51,7 +51,10 @@ CEnemyManager::CEnemyManager(CCustomMonster* object)
     m_smart_cover_enemy = 0;
 }
 
-bool CEnemyManager::is_useful(const CEntityAlive* entity_alive) const { return (m_object->useful(this, entity_alive)); }
+bool CEnemyManager::is_useful(const CEntityAlive* entity_alive) const
+{
+    return (m_object->useful(this, entity_alive));
+}
 bool CEnemyManager::useful(const CEntityAlive* entity_alive) const
 {
     if (!entity_alive->g_Alive())
@@ -74,7 +77,10 @@ bool CEnemyManager::useful(const CEntityAlive* entity_alive) const
     return (m_useful_callback ? m_useful_callback(m_object->lua_game_object(), entity_alive->lua_game_object()) : true);
 }
 
-float CEnemyManager::do_evaluate(const CEntityAlive* object) const { return (m_object->evaluate(this, object)); }
+float CEnemyManager::do_evaluate(const CEntityAlive* object) const
+{
+    return (m_object->evaluate(this, object));
+}
 float CEnemyManager::evaluate(const CEntityAlive* object) const
 {
     //	Msg						("[%6d] enemy manager %s evaluates
@@ -110,17 +116,17 @@ float CEnemyManager::evaluate(const CEntityAlive* object) const
     if (m_object->memory().visual().visible_now(object))
         penalty -= 1000.f;
 
-// if object is actor and he/she sees us
-//	if (actor) {
-//		if (smart_cast<const CActor*>(object)->memory().visual().visible_now(m_object))
-//			penalty			-= 900.f;
-//	}
-//	else {
-//		// if object is npc and it sees us
-//		const CCustomMonster	*monster = smart_cast<const CCustomMonster*>(object);
-//		if (monster && monster->memory().visual().visible_now(m_object))
-//			penalty			-= 300.f;
-//	}
+    // if object is actor and he/she sees us
+    //	if (actor) {
+    //		if (smart_cast<const CActor*>(object)->memory().visual().visible_now(m_object))
+    //			penalty			-= 900.f;
+    //	}
+    //	else {
+    //		// if object is npc and it sees us
+    //		const CCustomMonster	*monster = smart_cast<const CCustomMonster*>(object);
+    //		if (monster && monster->memory().visual().visible_now(m_object))
+    //			penalty			-= 300.f;
+    //	}
 
 #ifdef USE_EVALUATOR
     ai().ef_storage().non_alife().member_item() = 0;
@@ -130,7 +136,7 @@ float CEnemyManager::evaluate(const CEntityAlive* object) const
 
     float distance = m_object->Position().distance_to_sqr(object->Position());
     return (penalty + distance / 100.f + ai().ef_storage().m_pfVictoryProbability->ffGetValue() / 100.f);
-#else // USE_EVALUATOR
+#else  // USE_EVALUATOR
     float distance = m_object->Position().distance_to_sqr(object->Position());
     return (1000.f * (visible ? 0.f : 1.f) + distance);
 #endif // USE_EVALUATOR
@@ -198,7 +204,10 @@ void CEnemyManager::restore_ignore_monster_threshold()
         READ_IF_EXISTS(pSettings, r_float, m_object->cNameSect().c_str(), "ignore_monster_threshold", 1.f);
 }
 
-float CEnemyManager::ignore_monster_threshold() const { return (m_ignore_monster_threshold); }
+float CEnemyManager::ignore_monster_threshold() const
+{
+    return (m_ignore_monster_threshold);
+}
 void CEnemyManager::max_ignore_monster_distance(const float& max_ignore_monster_distance)
 {
     m_max_ignore_distance = max_ignore_monster_distance;
@@ -206,10 +215,14 @@ void CEnemyManager::max_ignore_monster_distance(const float& max_ignore_monster_
 
 void CEnemyManager::restore_max_ignore_monster_distance()
 {
-    m_max_ignore_distance = READ_IF_EXISTS(pSettings, r_float, m_object->cNameSect().c_str(), "max_ignore_distance", 0.f);
+    m_max_ignore_distance =
+        READ_IF_EXISTS(pSettings, r_float, m_object->cNameSect().c_str(), "max_ignore_distance", 0.f);
 }
 
-float CEnemyManager::max_ignore_monster_distance() const { return (m_max_ignore_distance); }
+float CEnemyManager::max_ignore_monster_distance() const
+{
+    return (m_max_ignore_distance);
+}
 bool CEnemyManager::change_from_wounded(const CEntityAlive* current, const CEntityAlive* previous) const
 {
     const CAI_Stalker* current_stalker = smart_cast<const CAI_Stalker*>(current);
@@ -232,12 +245,12 @@ bool CEnemyManager::change_from_wounded(const CEntityAlive* current, const CEnti
 IC bool CEnemyManager::enemy_inertia(const CEntityAlive* previous_enemy) const
 {
     if (smart_cast<CActor const*>(m_selected))
-        return (Device.dwTimeGlobal <= (m_last_enemy_change + ENEMY_INERTIA_TIME_TO_ACTOR));
+        return (xray::engine::GetDevice().dwTimeGlobal <= (m_last_enemy_change + ENEMY_INERTIA_TIME_TO_ACTOR));
 
     if (previous_enemy && smart_cast<CActor const*>(previous_enemy))
-        return (Device.dwTimeGlobal <= (m_last_enemy_change + ENEMY_INERTIA_TIME_FROM_ACTOR));
+        return (xray::engine::GetDevice().dwTimeGlobal <= (m_last_enemy_change + ENEMY_INERTIA_TIME_FROM_ACTOR));
 
-    return (Device.dwTimeGlobal <= (m_last_enemy_change + ENEMY_INERTIA_TIME_TO_SOMEBODY));
+    return (xray::engine::GetDevice().dwTimeGlobal <= (m_last_enemy_change + ENEMY_INERTIA_TIME_TO_SOMEBODY));
 }
 
 void CEnemyManager::on_enemy_change(const CEntityAlive* previous_enemy)
@@ -247,13 +260,13 @@ void CEnemyManager::on_enemy_change(const CEntityAlive* previous_enemy)
 
     if (!previous_enemy->g_Alive())
     {
-        m_last_enemy_change = Device.dwTimeGlobal;
+        m_last_enemy_change = xray::engine::GetDevice().dwTimeGlobal;
         return;
     }
 
     if (change_from_wounded(selected(), previous_enemy))
     {
-        m_last_enemy_change = Device.dwTimeGlobal;
+        m_last_enemy_change = xray::engine::GetDevice().dwTimeGlobal;
         return;
     }
 
@@ -265,11 +278,11 @@ void CEnemyManager::on_enemy_change(const CEntityAlive* previous_enemy)
 
     if (!m_object->memory().visual().visible_now(previous_enemy) && m_object->memory().visual().visible_now(selected()))
     {
-        m_last_enemy_change = Device.dwTimeGlobal;
+        m_last_enemy_change = xray::engine::GetDevice().dwTimeGlobal;
         return;
     }
 
-    m_last_enemy_change = Device.dwTimeGlobal;
+    m_last_enemy_change = xray::engine::GetDevice().dwTimeGlobal;
 }
 
 void CEnemyManager::remove_wounded()
@@ -309,9 +322,9 @@ void CEnemyManager::process_wounded(bool& only_wounded)
 
     if (only_wounded)
     {
-#if 0 // def _DEBUG
+#if 0  // def _DEBUG
 		if (g_enemy_manager_second_update)
-			Msg					("%6d ONLY WOUNDED LEFT %s",Device.dwTimeGlobal,*m_object->cName());
+			Msg					("%6d ONLY WOUNDED LEFT %s",xray::engine::GetDevice().dwTimeGlobal,*m_object->cName());
 #endif // _DEBUG
         return;
     }
@@ -374,7 +387,7 @@ void CEnemyManager::try_change_enemy()
         if (selected() && previous_selected)
             on_enemy_change(previous_selected);
         else
-            m_last_enemy_change = Device.dwTimeGlobal;
+            m_last_enemy_change = xray::engine::GetDevice().dwTimeGlobal;
     }
 
     if (selected() != previous_selected)
@@ -398,7 +411,7 @@ void CEnemyManager::update()
 
     if (selected())
     {
-        m_last_enemy_time = Device.dwTimeGlobal;
+        m_last_enemy_time = xray::engine::GetDevice().dwTimeGlobal;
         m_last_enemy = selected();
     }
 
@@ -409,9 +422,9 @@ void CEnemyManager::update()
         Level().autosave_manager().inc_not_ready();
     }
 
-#if 0 // def _DEBUG
+#if 0  // def _DEBUG
 	if (g_enemy_manager_second_update && selected() && smart_cast<const CAI_Stalker*>(selected()) && smart_cast<const CAI_Stalker*>(selected())->wounded())
-		Msg						("%6d WOUNDED CHOOSED %s",Device.dwTimeGlobal,*m_object->cName());
+		Msg						("%6d WOUNDED CHOOSED %s",xray::engine::GetDevice().dwTimeGlobal,*m_object->cName());
 #endif // _DEBUG
 
     STOP_PROFILE

@@ -10,7 +10,7 @@
 #include "xrServer_Objects_ALife_Items.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "xrNetServer/NET_Messages.h"
-#include "xrServerEntities/xrMessages.h"
+#include "xrMessages.h"
 
 void xrServer::Process_event(NET_Packet& P, ClientID sender)
 {
@@ -56,7 +56,9 @@ void xrServer::Process_event(NET_Packet& P, ClientID sender)
     case GEG_PLAYER_ITEM2SLOT:
     case GEG_PLAYER_ITEM2BELT:
     case GEG_PLAYER_ITEM2RUCK:
-    case GE_GRENADE_EXPLODE: { SendBroadcast(BroadcastCID, P, MODE);
+    case GE_GRENADE_EXPLODE:
+    {
+        SendBroadcast(BroadcastCID, P, MODE);
     }
     break;
     case GEG_PLAYER_ACTIVATEARTEFACT:
@@ -118,7 +120,7 @@ void xrServer::Process_event(NET_Packet& P, ClientID sender)
     {
         u16 id_entity;
         P.r_u16(id_entity);
-        CSE_Abstract* e_parent = receiver; // кто забирает (для своих нужд)
+        CSE_Abstract* e_parent = receiver;                             // кто забирает (для своих нужд)
         CSE_Abstract* e_entity = game->get_entity_from_eid(id_entity); // кто отдает
         if (!e_entity)
             break;
@@ -258,10 +260,14 @@ void xrServer::Process_event(NET_Packet& P, ClientID sender)
     }
     break;
     case GE_ADDON_ATTACH:
-    case GE_ADDON_DETACH: { SendBroadcast(BroadcastCID, P, net_flags(TRUE, TRUE));
+    case GE_ADDON_DETACH:
+    {
+        SendBroadcast(BroadcastCID, P, net_flags(TRUE, TRUE));
     }
     break;
-    case GE_CHANGE_POS: { SendTo(SV_Client->ID, P, net_flags(TRUE, TRUE));
+    case GE_CHANGE_POS:
+    {
+        SendTo(SV_Client->ID, P, net_flags(TRUE, TRUE));
     }
     break;
     case GE_INSTALL_UPGRADE:
@@ -311,14 +317,18 @@ void xrServer::Process_event(NET_Packet& P, ClientID sender)
     break;
 
     case GEG_PLAYER_DISABLE_SPRINT:
-    case GEG_PLAYER_WEAPON_HIDE_STATE: { SendTo(SV_Client->ID, P, net_flags(TRUE, TRUE));
+    case GEG_PLAYER_WEAPON_HIDE_STATE:
+    {
+        SendTo(SV_Client->ID, P, net_flags(TRUE, TRUE));
 #ifdef SLOW_VERIFY_ENTITIES
         VERIFY(verify_entities());
 #endif
     }
     break;
     case GEG_PLAYER_ACTIVATE_SLOT:
-    case GEG_PLAYER_ITEM_EAT: { SendTo(SV_Client->ID, P, net_flags(TRUE, TRUE));
+    case GEG_PLAYER_ITEM_EAT:
+    {
+        SendTo(SV_Client->ID, P, net_flags(TRUE, TRUE));
 #ifdef SLOW_VERIFY_ENTITIES
         VERIFY(verify_entities());
 #endif
@@ -334,19 +344,29 @@ void xrServer::Process_event(NET_Packet& P, ClientID sender)
         }
     }
     break;
-    case GEG_PLAYER_ITEM_SELL: { game->OnPlayer_Sell_Item(sender, P);
+    case GEG_PLAYER_ITEM_SELL:
+    {
+        game->OnPlayer_Sell_Item(sender, P);
     }
     break;
-    case GE_TELEPORT_OBJECT: { game->teleport_object(P, destination);
+    case GE_TELEPORT_OBJECT:
+    {
+        game->teleport_object(P, destination);
     }
     break;
-    case GE_ADD_RESTRICTION: { game->add_restriction(P, destination);
+    case GE_ADD_RESTRICTION:
+    {
+        game->add_restriction(P, destination);
     }
     break;
-    case GE_REMOVE_RESTRICTION: { game->remove_restriction(P, destination);
+    case GE_REMOVE_RESTRICTION:
+    {
+        game->remove_restriction(P, destination);
     }
     break;
-    case GE_REMOVE_ALL_RESTRICTIONS: { game->remove_all_restrictions(P, destination);
+    case GE_REMOVE_ALL_RESTRICTIONS:
+    {
+        game->remove_all_restrictions(P, destination);
     }
     break;
     case GE_MONEY:
@@ -356,10 +376,15 @@ void xrServer::Process_event(NET_Packet& P, ClientID sender)
         pTa->m_dwMoney = P.r_u32();
     }
     break;
-    case GE_FREEZE_OBJECT: break;
-    case GE_REQUEST_PLAYERS_INFO: { SendPlayersInfo(sender);
+    case GE_FREEZE_OBJECT:
+        break;
+    case GE_REQUEST_PLAYERS_INFO:
+    {
+        SendPlayersInfo(sender);
     }
     break;
-    default: R_ASSERT2(0, "Game Event not implemented!!!"); break;
+    default:
+        R_ASSERT2(0, "Game Event not implemented!!!");
+        break;
     }
 }

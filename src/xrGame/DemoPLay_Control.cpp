@@ -24,9 +24,9 @@ void demoplay_control::pause_on(EAction const action, shared_str const& param)
         Msg("! ERROR: already active.");
         return;
     }
-    if (Device.Paused())
+    if (xray::engine::GetDevice().Paused())
     {
-        Device.Pause(FALSE, TRUE, TRUE, "playing demo until");
+        xray::engine::GetDevice().Pause(FALSE, TRUE, TRUE, "playing demo until");
     }
     m_current_mode = waiting_for_actions;
     activate_filer(action, param);
@@ -51,9 +51,9 @@ bool demoplay_control::rewind_until(EAction const action, shared_str const& para
         Msg("! ERROR: already active.");
         return false;
     }
-    if (Device.Paused())
+    if (xray::engine::GetDevice().Paused())
     {
-        Device.Pause(FALSE, TRUE, TRUE, "playing demo until");
+        xray::engine::GetDevice().Pause(FALSE, TRUE, TRUE, "playing demo until");
     }
     m_prev_speed = Level().GetDemoPlaySpeed();
     m_current_mode = rewinding;
@@ -82,13 +82,19 @@ void demoplay_control::activate_filer(EAction const action, shared_str const& pa
 
     switch (action)
     {
-    case on_round_start: { tmp_msg_filter->filter(M_GAMEMESSAGE, GAME_EVENT_ROUND_STARTED, m_onround_start);
+    case on_round_start:
+    {
+        tmp_msg_filter->filter(M_GAMEMESSAGE, GAME_EVENT_ROUND_STARTED, m_onround_start);
     }
     break;
-    case on_kill: { tmp_msg_filter->filter(M_GAMEMESSAGE, GAME_EVENT_PLAYER_KILLED, m_on_kill);
+    case on_kill:
+    {
+        tmp_msg_filter->filter(M_GAMEMESSAGE, GAME_EVENT_PLAYER_KILLED, m_on_kill);
     }
     break;
-    case on_die: { tmp_msg_filter->filter(M_GAMEMESSAGE, GAME_EVENT_PLAYER_KILLED, m_on_die);
+    case on_die:
+    {
+        tmp_msg_filter->filter(M_GAMEMESSAGE, GAME_EVENT_PLAYER_KILLED, m_on_die);
     }
     break;
     case on_artefactdelivering:
@@ -101,10 +107,14 @@ void demoplay_control::activate_filer(EAction const action, shared_str const& pa
         tmp_msg_filter->filter(M_GAMEMESSAGE, GAME_EVENT_ARTEFACT_TAKEN, m_on_artefactcapturing);
     }
     break;
-    case on_artefactloosing: { tmp_msg_filter->filter(M_GAMEMESSAGE, GAME_EVENT_ARTEFACT_DROPPED, m_on_artefactloosing);
+    case on_artefactloosing:
+    {
+        tmp_msg_filter->filter(M_GAMEMESSAGE, GAME_EVENT_ARTEFACT_DROPPED, m_on_artefactloosing);
     }
     break;
-    default: { FATAL("unknown action to filter");
+    default:
+    {
+        FATAL("unknown action to filter");
     }
     }; // switch (action)
 }
@@ -115,25 +125,39 @@ void demoplay_control::deactivate_filter()
 
     switch (m_current_action)
     {
-    case on_round_start: { tmp_msg_filter->remove_filter(M_GAMEMESSAGE, GAME_EVENT_ROUND_STARTED);
+    case on_round_start:
+    {
+        tmp_msg_filter->remove_filter(M_GAMEMESSAGE, GAME_EVENT_ROUND_STARTED);
     }
     break;
-    case on_kill: { tmp_msg_filter->remove_filter(M_GAMEMESSAGE, GAME_EVENT_PLAYER_KILLED);
+    case on_kill:
+    {
+        tmp_msg_filter->remove_filter(M_GAMEMESSAGE, GAME_EVENT_PLAYER_KILLED);
     }
     break;
-    case on_die: { tmp_msg_filter->remove_filter(M_GAMEMESSAGE, GAME_EVENT_PLAYER_KILLED);
+    case on_die:
+    {
+        tmp_msg_filter->remove_filter(M_GAMEMESSAGE, GAME_EVENT_PLAYER_KILLED);
     }
     break;
-    case on_artefactdelivering: { tmp_msg_filter->remove_filter(M_GAMEMESSAGE, GAME_EVENT_ARTEFACT_ONBASE);
+    case on_artefactdelivering:
+    {
+        tmp_msg_filter->remove_filter(M_GAMEMESSAGE, GAME_EVENT_ARTEFACT_ONBASE);
     }
     break;
-    case on_artefactcapturing: { tmp_msg_filter->remove_filter(M_GAMEMESSAGE, GAME_EVENT_ARTEFACT_TAKEN);
+    case on_artefactcapturing:
+    {
+        tmp_msg_filter->remove_filter(M_GAMEMESSAGE, GAME_EVENT_ARTEFACT_TAKEN);
     }
     break;
-    case on_artefactloosing: { tmp_msg_filter->remove_filter(M_GAMEMESSAGE, GAME_EVENT_ARTEFACT_DROPPED);
+    case on_artefactloosing:
+    {
+        tmp_msg_filter->remove_filter(M_GAMEMESSAGE, GAME_EVENT_ARTEFACT_DROPPED);
     }
     break;
-    default: { FATAL("unknown action to remove filter");
+    default:
+    {
+        FATAL("unknown action to remove filter");
     }
     }; // switch (action)
 }
@@ -143,14 +167,17 @@ void demoplay_control::process_action()
     {
         Level().SetDemoPlaySpeed(m_prev_speed);
     }
-    Device.Pause(TRUE, TRUE, TRUE, "game action captured");
+    xray::engine::GetDevice().Pause(TRUE, TRUE, TRUE, "game action captured");
     deactivate_filter();
     if (m_user_callback)
         m_user_callback();
     m_current_mode = not_active;
 }
 
-void demoplay_control::on_round_start_impl(u32 message, u32 subtype, NET_Packet& packet) { process_action(); }
+void demoplay_control::on_round_start_impl(u32 message, u32 subtype, NET_Packet& packet)
+{
+    process_action();
+}
 void demoplay_control::on_kill_impl(u32 message, u32 subtype, NET_Packet& packet)
 {
     u16 msg_type;
@@ -165,7 +192,7 @@ void demoplay_control::on_kill_impl(u32 message, u32 subtype, NET_Packet& packet
         process_action();
         return;
     }
-    packet.r_u8(); // kill type
+    packet.r_u8();  // kill type
     packet.r_u16(); // killed_id
     u16 killer_id = packet.r_u16();
     game_PlayerState* killerps = Game().GetPlayerByGameID(killer_id);

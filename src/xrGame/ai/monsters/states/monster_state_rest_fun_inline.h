@@ -1,8 +1,7 @@
 #pragma once
 #include "xrPhysics/PhysicsShell.h"
 
-#define TEMPLATE_SPECIALIZATION \
-    template <typename _Object>
+#define TEMPLATE_SPECIALIZATION template <typename _Object>
 
 #define CStateMonsterRestFunAbstract CStateMonsterRestFun<_Object>
 
@@ -38,7 +37,8 @@ void CStateMonsterRestFunAbstract::execute()
 
     this->object->set_state_sound(MonsterSound::eMonsterSoundIdle);
 
-    if ((dist < this->object->db().m_fDistToCorpse + 0.5f) && (time_last_hit + MIN_DELAY < Device.dwTimeGlobal))
+    if ((dist < this->object->db().m_fDistToCorpse + 0.5f) &&
+        (time_last_hit + MIN_DELAY < xray::engine::GetDevice().dwTimeGlobal))
     {
         CEntityAlive* corpse = const_cast<CEntityAlive*>(this->object->CorpseMan.get_corpse());
         CPhysicsShellHolder* target = smart_cast<CPhysicsShellHolder*>(corpse);
@@ -56,11 +56,12 @@ void CStateMonsterRestFunAbstract::execute()
             // выполнить бросок
             for (u32 i = 0; i < target->m_pPhysicsShell->get_ElementsNumber(); i++)
             {
-                target->m_pPhysicsShell->get_ElementByStoreOrder((u16)i)->applyImpulse(dir, IMPULSE_TO_CORPSE *
-                        target->m_pPhysicsShell->getMass() / target->m_pPhysicsShell->Elements().size());
+                target->m_pPhysicsShell->get_ElementByStoreOrder((u16)i)->applyImpulse(
+                    dir, IMPULSE_TO_CORPSE * target->m_pPhysicsShell->getMass() /
+                             target->m_pPhysicsShell->Elements().size());
             }
 
-            time_last_hit = Device.dwTimeGlobal;
+            time_last_hit = xray::engine::GetDevice().dwTimeGlobal;
         }
     }
 }
@@ -68,7 +69,8 @@ void CStateMonsterRestFunAbstract::execute()
 TEMPLATE_SPECIALIZATION
 bool CStateMonsterRestFunAbstract::check_start_conditions()
 {
-    return ((this->object->CorpseMan.get_corpse() != 0) && this->object->Home->at_home(this->object->CorpseMan.get_corpse()->Position()));
+    return ((this->object->CorpseMan.get_corpse() != 0) &&
+            this->object->Home->at_home(this->object->CorpseMan.get_corpse()->Position()));
 }
 
 TEMPLATE_SPECIALIZATION
@@ -76,7 +78,7 @@ bool CStateMonsterRestFunAbstract::check_completion()
 {
     if (!this->object->CorpseMan.get_corpse())
         return true;
-    if (this->time_state_started + TIME_IN_STATE < Device.dwTimeGlobal)
+    if (this->time_state_started + TIME_IN_STATE < xray::engine::GetDevice().dwTimeGlobal)
         return true;
     return false;
 }

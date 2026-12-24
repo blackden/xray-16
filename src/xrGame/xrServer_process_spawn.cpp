@@ -2,7 +2,7 @@
 #include "xrServer.h"
 #include "xrServer_Objects.h"
 #include "xrNetServer/NET_Messages.h"
-#include "xrServerEntities/xrMessages.h"
+#include "xrMessages.h"
 
 #ifdef DEBUG
 #include "xrServer_Objects_ALife_Items.h"

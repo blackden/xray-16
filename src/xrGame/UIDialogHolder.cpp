@@ -71,10 +71,10 @@ void CDialogHolder::StartMenu(CUIDialogWnd* pDialog, bool bDoHideIndicators)
     if (pDialog->NeedCursor())
     {
         GetUICursor().Show();
-        m_become_visible_time = Device.dwTimeContinual;
+        m_become_visible_time = xray::engine::GetDevice().dwTimeContinual;
     }
 
-    if (g_pGameLevel)
+    if (xray::engine::GetGameLevel())
     {
         CActor* A = smart_cast<CActor*>(Level().CurrentViewEntity());
         if (A && pDialog->StopAnyMove())
@@ -293,7 +293,7 @@ void CDialogHolder::UpdateCursorVisibility()
         const bool cursor_is_visible = cursor.IsVisible();
         const bool need_cursor = TopInputReceiver() && TopInputReceiver()->NeedCursor();
 
-        const u32 cur_time = Device.dwTimeContinual;
+        const u32 cur_time = xray::engine::GetDevice().dwTimeContinual;
 
         // These conditions are optimal, don't reorder.
         if (need_cursor)
@@ -368,7 +368,7 @@ bool CDialogHolder::IR_UIOnKeyboardPress(int dik)
         }
     }
 
-    if (!TIR->StopAnyMove() && g_pGameLevel)
+    if (!TIR->StopAnyMove() && xray::engine::GetGameLevel())
     {
         IGameObject* O = Level().CurrentEntity();
         if (O)
@@ -411,7 +411,7 @@ bool CDialogHolder::IR_UIOnKeyboardRelease(int dik)
     if (TIR->OnKeyboardAction(dik, WINDOW_KEY_RELEASED))
         return true;
 
-    if (!TIR->StopAnyMove() && g_pGameLevel)
+    if (!TIR->StopAnyMove() && xray::engine::GetGameLevel())
     {
         IGameObject* O = Level().CurrentEntity();
         if (O)
@@ -447,7 +447,7 @@ bool CDialogHolder::IR_UIOnKeyboardHold(int dik)
     if (TIR->OnKeyboardAction(dik, WINDOW_KEY_HOLD))
         return true;
 
-    if (!TIR->StopAnyMove() && g_pGameLevel)
+    if (!TIR->StopAnyMove() && xray::engine::GetGameLevel())
     {
         IGameObject* O = Level().CurrentEntity();
         if (O)
@@ -503,7 +503,7 @@ bool CDialogHolder::IR_UIOnMouseMove(int dx, int dy)
         Fvector2 cPos = GetUICursor().GetCursorPosition();
         TIR->OnMouseAction(cPos.x, cPos.y, WINDOW_MOUSE_MOVE);
     }
-    else if (!TIR->StopAnyMove() && g_pGameLevel)
+    else if (!TIR->StopAnyMove() && xray::engine::GetGameLevel())
     {
         IGameObject* O = Level().CurrentEntity();
         if (O)
@@ -563,7 +563,7 @@ bool CDialogHolder::IR_UIOnControllerPress(int dik, const ControllerAxisState& s
         } // switch (GetBindedAction(dik, EKeyContext::UI))
     }
 
-    if (!TIR->StopAnyMove() && g_pGameLevel)
+    if (!TIR->StopAnyMove() && xray::engine::GetGameLevel())
     {
         IGameObject* O = Level().CurrentEntity();
         if (O)
@@ -623,7 +623,7 @@ bool CDialogHolder::IR_UIOnControllerRelease(int dik, const ControllerAxisState&
         } // switch (GetBindedAction(dik, EKeyContext::UI))
     }
 
-    if (!TIR->StopAnyMove() && g_pGameLevel)
+    if (!TIR->StopAnyMove() && xray::engine::GetGameLevel())
     {
         IGameObject* O = Level().CurrentEntity();
         if (O)
@@ -721,7 +721,8 @@ bool CDialogHolder::IR_UIOnControllerHold(int dik, const ControllerAxisState& st
                     intensity = psCursorIntensityMin;
                 }
 
-                const float scale = Device.fTimeDeltaReal * intensity * psControllerStickSensScale * 100.f;
+                const float scale =
+                    xray::engine::GetDevice().fTimeDeltaReal * intensity * psControllerStickSensScale * 100.f;
 
                 Fvector2 newPos = state.xy;
                 newPos.mul(scale);
@@ -741,7 +742,7 @@ bool CDialogHolder::IR_UIOnControllerHold(int dik, const ControllerAxisState& st
         } // switch (GetBindedAction(dik, EKeyContext::UI))
     }
 
-    if (!TIR->StopAnyMove() && g_pGameLevel)
+    if (!TIR->StopAnyMove() && xray::engine::GetGameLevel())
     {
         IGameObject* O = Level().CurrentEntity();
         if (O)

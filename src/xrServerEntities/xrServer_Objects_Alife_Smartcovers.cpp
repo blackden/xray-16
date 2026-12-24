@@ -31,7 +31,7 @@ BOOL is_combat_cover(shared_str const& table_id)
     xr_strcat(temp, table_id.c_str());
 
     luabind::object table, value;
-    bool result = GEnv.ScriptEngine->function_object(temp, table, LUA_TTABLE);
+    bool result = xray::engine::Runtime().script_engine->function_object(temp, table, LUA_TTABLE);
 
     VERIFY2(result, make_string("bad or missing description in smart_cover [%s]", table_id.c_str()));
     if (luabind::type(table) != LUA_TTABLE)
@@ -71,13 +71,34 @@ CSE_SmartCover::~CSE_SmartCover()
 #endif
 }
 
-IServerEntityShape* CSE_SmartCover::shape() { return this; }
-bool CSE_SmartCover::used_ai_locations() const /* noexcept */ { return true; }
-bool CSE_SmartCover::can_save() const /* noexcept */ { return true; }
-bool CSE_SmartCover::can_switch_online() const /* noexcept */ { return true; }
-bool CSE_SmartCover::can_switch_offline() const /* noexcept */ { return false; }
-bool CSE_SmartCover::interactive() const /* noexcept */ { return false; }
-LPCSTR CSE_SmartCover::description() const { return (m_description.c_str()); }
+IServerEntityShape* CSE_SmartCover::shape()
+{
+    return this;
+}
+bool CSE_SmartCover::used_ai_locations() const /* noexcept */
+{
+    return true;
+}
+bool CSE_SmartCover::can_save() const /* noexcept */
+{
+    return true;
+}
+bool CSE_SmartCover::can_switch_online() const /* noexcept */
+{
+    return true;
+}
+bool CSE_SmartCover::can_switch_offline() const /* noexcept */
+{
+    return false;
+}
+bool CSE_SmartCover::interactive() const /* noexcept */
+{
+    return false;
+}
+LPCSTR CSE_SmartCover::description() const
+{
+    return (m_description.c_str());
+}
 
 void CSE_SmartCover::set_available_loopholes(luabind::object table)
 {
@@ -122,21 +143,28 @@ void CSE_SmartCover::STATE_Write(NET_Packet& tNetPacket)
     tNetPacket.w_u8((u8)m_can_fire);
 }
 
-void CSE_SmartCover::UPDATE_Read(NET_Packet& tNetPacket) { inherited1::UPDATE_Read(tNetPacket); }
-void CSE_SmartCover::UPDATE_Write(NET_Packet& tNetPacket) { inherited1::UPDATE_Write(tNetPacket); }
+void CSE_SmartCover::UPDATE_Read(NET_Packet& tNetPacket)
+{
+    inherited1::UPDATE_Read(tNetPacket);
+}
+void CSE_SmartCover::UPDATE_Write(NET_Packet& tNetPacket)
+{
+    inherited1::UPDATE_Write(tNetPacket);
+}
 
 #ifndef MASTER_GOLD
 void CSE_SmartCover::FillProps(LPCSTR pref, PropItemVec& items)
 {
-    PHelper().CreateFloat(items, PrepareKey(pref, s_name.c_str(), "hold position time"), &m_hold_position_time, 0.f, 60.f);
+    PHelper().CreateFloat(items, PrepareKey(pref, s_name.c_str(), "hold position time"), &m_hold_position_time, 0.f,
+                          60.f);
     RListValue* value = PHelper().CreateRList(items, PrepareKey(pref, s_name.c_str(), "description"), &m_description,
-        &*fp_data.smart_covers.begin(), fp_data.smart_covers.size());
+                                              &*fp_data.smart_covers.begin(), fp_data.smart_covers.size());
     value->OnChangeEvent.bind(this, &CSE_SmartCover::OnChangeDescription);
 
-    PHelper().CreateFloat(
-        items, PrepareKey(pref, s_name.c_str(), "enter min enemy distance"), &m_enter_min_enemy_distance, 0.f, 100.f);
-    PHelper().CreateFloat(
-        items, PrepareKey(pref, s_name.c_str(), "exit min enemy distance"), &m_exit_min_enemy_distance, 0.f, 100.f);
+    PHelper().CreateFloat(items, PrepareKey(pref, s_name.c_str(), "enter min enemy distance"),
+                          &m_enter_min_enemy_distance, 0.f, 100.f);
+    PHelper().CreateFloat(items, PrepareKey(pref, s_name.c_str(), "exit min enemy distance"),
+                          &m_exit_min_enemy_distance, 0.f, 100.f);
 
     if (is_combat_cover(m_description))
     {
@@ -191,7 +219,7 @@ void CSE_SmartCover::check_enterable_loopholes(shared_str const& description)
     xr_strcat(temp, ".transitions");
 
     luabind::object transitions;
-    bool result = GEnv.ScriptEngine->function_object(temp, transitions, LUA_TTABLE);
+    bool result = xray::engine::Runtime().script_engine->function_object(temp, transitions, LUA_TTABLE);
     VERIFY2(result, make_string("bad or missing transitions table in smart_cover [%s]", temp));
 
     for (luabind::iterator I(transitions), E; I != E; ++I)
@@ -337,7 +365,7 @@ void CSE_SmartCover::load_draw_data()
     m_draw_data.clear();
 
     luabind::object loopholes;
-    bool result = GEnv.ScriptEngine->function_object(temp, loopholes, LUA_TTABLE);
+    bool result = xray::engine::Runtime().script_engine->function_object(temp, loopholes, LUA_TTABLE);
 
     if (!result)
     {
@@ -376,9 +404,9 @@ void CSE_SmartCover::load_draw_data()
         SSCDrawHelper& H = m_draw_data.back();
 
         H.string_identifier = smart_cover::detail::parse_string(table, "id");
-        H.point_position    = smart_cover::detail::parse_fvector(table, "fov_position");
-        H.is_enterable      = false;
-        H.fov_direction     = smart_cover::detail::parse_fvector(table, "fov_direction");
+        H.point_position = smart_cover::detail::parse_fvector(table, "fov_position");
+        H.is_enterable = false;
+        H.fov_direction = smart_cover::detail::parse_fvector(table, "fov_direction");
 
         if (H.fov_direction.square_magnitude() < EPS_L)
         {
@@ -398,7 +426,7 @@ void CSE_SmartCover::load_draw_data()
         else
             H.enter_direction.normalize();
 
-        H.fov   = smart_cover::detail::parse_float(table, "fov", 0.f, 360.f);
+        H.fov = smart_cover::detail::parse_float(table, "fov", 0.f, 360.f);
         H.range = smart_cover::detail::parse_float(table, "range", 0.f);
 
         /*      luabind::object transitions;
@@ -430,8 +458,8 @@ void CSE_SmartCover::load_draw_data()
     fill_visuals();
 }
 
-void CSE_SmartCover::on_render(
-    CDUInterface* du, IServerEntityLEOwner* owner, bool bSelected, const Fmatrix& parent, int priority, bool strictB2F)
+void CSE_SmartCover::on_render(CDUInterface* du, IServerEntityLEOwner* owner, bool bSelected, const Fmatrix& parent,
+                               int priority, bool strictB2F)
 {
     inherited1::on_render(du, owner, bSelected, parent, priority, strictB2F);
     if (!((1 == priority) && (false == strictB2F)))

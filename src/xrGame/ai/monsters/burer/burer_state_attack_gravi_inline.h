@@ -8,8 +8,7 @@ CStateBurerAttackGravi<Object>::CStateBurerAttackGravi(Object* obj)
     m_anim_end_tick = 0;
 }
 
-template <typename Object>
-void CStateBurerAttackGravi<Object>::initialize()
+template <typename Object> void CStateBurerAttackGravi<Object>::initialize()
 {
     inherited::initialize();
     m_action = ACTION_GRAVI_STARTED;
@@ -20,8 +19,7 @@ void CStateBurerAttackGravi<Object>::initialize()
     this->object->set_script_capture(false);
 }
 
-template <typename Object>
-void CStateBurerAttackGravi<Object>::execute()
+template <typename Object> void CStateBurerAttackGravi<Object>::execute()
 {
     this->object->face_enemy();
 
@@ -37,7 +35,7 @@ void CStateBurerAttackGravi<Object>::execute()
         {
             float const time = this->object->anim().get_animation_length(eAnimGraviFire, 0);
             m_anim_end_tick = xr_current_time() + TTime(time * 1000);
-            m_time_gravi_started = Device.dwTimeGlobal;
+            m_time_gravi_started = xray::engine::GetDevice().dwTimeGlobal;
             this->object->StartGraviPrepare();
         }
         if (triple && xr_current_time() <= m_anim_end_tick)
@@ -58,7 +56,7 @@ void CStateBurerAttackGravi<Object>::execute()
         clamp(time_to_hold, 0.f, 1.f);
         time_to_hold *= float(this->object->m_gravi.time_to_hold);
 
-        if (m_time_gravi_started + u32(time_to_hold) >= Device.dwTimeGlobal)
+        if (m_time_gravi_started + u32(time_to_hold) >= xray::engine::GetDevice().dwTimeGlobal)
             break;
 
         m_action = ACTION_GRAVI_FIRE;
@@ -103,15 +101,13 @@ void CStateBurerAttackGravi<Object>::execute()
     } // switch (m_action)
 }
 
-template <typename Object>
-void CStateBurerAttackGravi<Object>::finalize()
+template <typename Object> void CStateBurerAttackGravi<Object>::finalize()
 {
     inherited::finalize();
     this->object->set_script_capture(true);
 }
 
-template <typename Object>
-void CStateBurerAttackGravi<Object>::critical_finalize()
+template <typename Object> void CStateBurerAttackGravi<Object>::critical_finalize()
 {
     inherited::critical_finalize();
 
@@ -119,8 +115,7 @@ void CStateBurerAttackGravi<Object>::critical_finalize()
     this->object->set_script_capture(false);
 }
 
-template <typename Object>
-bool CStateBurerAttackGravi<Object>::check_start_conditions()
+template <typename Object> bool CStateBurerAttackGravi<Object>::check_start_conditions()
 {
     // обработать объекты
     if (this->object->get_force_gravi_attack())
@@ -140,8 +135,7 @@ bool CStateBurerAttackGravi<Object>::check_start_conditions()
     return true;
 }
 
-template <typename Object>
-bool CStateBurerAttackGravi<Object>::check_completion()
+template <typename Object> bool CStateBurerAttackGravi<Object>::check_completion()
 {
     return m_action == ACTION_COMPLETED;
 }

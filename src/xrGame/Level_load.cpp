@@ -112,7 +112,7 @@ bool CLevel::Load_GameSpecific_After()
         {
             Sounds_Random.emplace_back().create(I.first.c_str(), st_Effect, sg_SourceType);
         }
-        Sounds_Random_dwNextTime = Device.TimerAsync() + 50000;
+        Sounds_Random_dwNextTime = xray::engine::GetDevice().TimerAsync() + 50000;
         Sounds_Random_Enabled = FALSE;
     }
 
@@ -140,7 +140,7 @@ bool CLevel::Load_GameSpecific_After()
     }
 
     // loading scripts
-    auto& scriptEngine = *GEnv.ScriptEngine;
+    auto& scriptEngine = *xray::engine::Runtime().script_engine;
     scriptEngine.remove_script_process(ScriptProcessor::Level);
     shared_str scripts;
     if (pLevel->section_exist("level_scripts") && pLevel->line_exist("level_scripts", "script"))

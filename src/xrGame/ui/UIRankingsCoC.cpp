@@ -5,8 +5,7 @@
 #include "UIHelper.h"
 #include "../ai_space.h"
 
-CUIRankingsCoC::CUIRankingsCoC(CUIScrollView* parent)
-    : CUIWindow("CUIRankingsCoC"), m_parent(parent) {}
+CUIRankingsCoC::CUIRankingsCoC(CUIScrollView* parent) : CUIWindow("CUIRankingsCoC"), m_parent(parent) {}
 
 CUIRankingsCoC::~CUIRankingsCoC()
 {
@@ -26,40 +25,41 @@ void CUIRankingsCoC::init_from_xml(CUIXml& xml, u8 index, bool bUnique)
     xml.SetLocalRoot(node);
 
     m_index = index;
-    m_name  = UIHelper::CreateStatic(xml, "name", this);
+    m_name = UIHelper::CreateStatic(xml, "name", this);
     m_descr = UIHelper::CreateStatic(xml, "descr", this);
-    m_icon  = UIHelper::CreateStatic(xml, "icon", this);
-    m_hint  = UIHelper::CreateHint(xml, "hint_wnd");
-    //m_border = UIHelper::CreateStatic(xml, "border", this);
+    m_icon = UIHelper::CreateStatic(xml, "icon", this);
+    m_hint = UIHelper::CreateHint(xml, "hint_wnd");
+    // m_border = UIHelper::CreateStatic(xml, "border", this);
 
     xml.SetLocalRoot(stored_root);
     Show(false);
 }
 void CUIRankingsCoC::Update()
 {
-    //if (ParentHasMe())
-    //    return;
+    // if (ParentHasMe())
+    //     return;
 
     luabind::functor<bool> functorCanShow;
-    if (GEnv.ScriptEngine->functor("pda.coc_rankings_can_show", functorCanShow))
+    if (xray::engine::Runtime().script_engine->functor("pda.coc_rankings_can_show", functorCanShow))
     {
         if (functorCanShow(m_index))
         {
             if (!ParentHasMe())
             {
                 luabind::functor<pcstr> functorSetName;
-                if (GEnv.ScriptEngine->functor("pda.coc_rankings_set_name", functorSetName))
+                if (xray::engine::Runtime().script_engine->functor("pda.coc_rankings_set_name", functorSetName))
                     SetName(functorSetName(m_index));
 
                 luabind::functor<pcstr> functorSetDescription;
-                if (GEnv.ScriptEngine->functor("pda.coc_rankings_set_description", functorSetDescription))
+                if (xray::engine::Runtime().script_engine->functor("pda.coc_rankings_set_description",
+                                                                   functorSetDescription))
                     SetDescription(functorSetDescription(m_index));
                 luabind::functor<pcstr> functorSetHint;
-                if (GEnv.ScriptEngine->functor("pda.coc_rankings_set_hint", functorSetHint))
+                if (xray::engine::Runtime().script_engine->functor("pda.coc_rankings_set_hint", functorSetHint))
                     SetHint(functorSetHint(m_index));
 
                 luabind::functor<pcstr> functorSetIcon;
-                if (GEnv.ScriptEngine->functor("pda.coc_rankings_set_icon", functorSetIcon))
+                if (xray::engine::Runtime().script_engine->functor("pda.coc_rankings_set_icon", functorSetIcon))
                     SetIcon(functorSetIcon(m_index));
 
                 /*
@@ -118,7 +118,7 @@ void CUIRankingsCoC::SetDescription(pcstr desc)
     m_descr->AdjustHeightToText();
     Fvector2 descr_size = m_descr->GetWndSize();
     descr_size.y += 30.0f;
-    if(descr_size.y>GetWndSize().y)
+    if (descr_size.y > GetWndSize().y)
         SetWndSize(Fvector2().set(GetWndSize().x, descr_size.y));
 }
 

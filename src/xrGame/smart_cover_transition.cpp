@@ -15,10 +15,10 @@
 
 namespace smart_cover::transitions
 {
-using smart_cover::detail::parse_table;
-using smart_cover::detail::parse_string;
 using smart_cover::detail::parse_fvector;
 using smart_cover::detail::parse_int;
+using smart_cover::detail::parse_string;
+using smart_cover::detail::parse_table;
 
 action::action(luabind::object const& table)
 {
@@ -32,13 +32,16 @@ action::action(luabind::object const& table)
     load_animations(anim_table);
 }
 
-action::~action() { delete_data(m_animations); }
+action::~action()
+{
+    delete_data(m_animations);
+}
 bool action::applicable() const
 {
     luabind::functor<bool> functor;
 
-    R_ASSERT2(GEnv.ScriptEngine->functor(m_precondition_functor.c_str(), functor),
-        make_string("failed to get [%s]", m_precondition_functor.c_str()));
+    R_ASSERT2(xray::engine::Runtime().script_engine->functor(m_precondition_functor.c_str(), functor),
+              make_string("failed to get [%s]", m_precondition_functor.c_str()));
 
     return (functor(m_precondition_params.c_str()));
 }
@@ -102,5 +105,8 @@ animation_action const& action::animation(MonsterSpace::EBodyState const& target
     return (**found);
 }
 
-animation_action const& action::animation() const { return (*m_animations[Random.randI(m_animations.size())]); }
+animation_action const& action::animation() const
+{
+    return (*m_animations[Random.randI(m_animations.size())]);
+}
 } // namespace smart_cover::transitions

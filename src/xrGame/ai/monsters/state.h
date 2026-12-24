@@ -8,7 +8,10 @@
 #include "debug_text_tree.h"
 #endif
 
-inline TTime xr_current_time() { return Device.dwTimeGlobal; }
+inline TTime xr_current_time()
+{
+    return xray::engine::GetDevice().dwTimeGlobal;
+}
 
 #ifdef DEBUG
 class CBaseMonster;
@@ -16,8 +19,7 @@ class CBaseMonster;
 void add_monster_debug_info(CBaseMonster* monster, debug::text_tree& tree);
 #endif
 
-template <typename _Object>
-class CState
+template <typename _Object> class CState
 {
     typedef CState<_Object> CSState;
 

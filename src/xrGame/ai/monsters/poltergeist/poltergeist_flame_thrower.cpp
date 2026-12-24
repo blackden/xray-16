@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "poltergeist.h"
-#include "xrServerEntities/xrMessages.h"
+#include "xrMessages.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "Level.h"
@@ -56,11 +56,11 @@ void CPolterFlame::load(LPCSTR section)
     VERIFY(!fis_zero(m_scan_effector_info.noise.fps));
 
     sscanf(pSettings->r_string(ppi_section, "color_base"), "%f,%f,%f", &m_scan_effector_info.color_base.r,
-        &m_scan_effector_info.color_base.g, &m_scan_effector_info.color_base.b);
+           &m_scan_effector_info.color_base.g, &m_scan_effector_info.color_base.b);
     sscanf(pSettings->r_string(ppi_section, "color_gray"), "%f,%f,%f", &m_scan_effector_info.color_gray.r,
-        &m_scan_effector_info.color_gray.g, &m_scan_effector_info.color_gray.b);
+           &m_scan_effector_info.color_gray.g, &m_scan_effector_info.color_gray.b);
     sscanf(pSettings->r_string(ppi_section, "color_add"), "%f,%f,%f", &m_scan_effector_info.color_add.r,
-        &m_scan_effector_info.color_add.g, &m_scan_effector_info.color_add.b);
+           &m_scan_effector_info.color_add.g, &m_scan_effector_info.color_add.b);
 
     m_scan_effector_time = pSettings->r_float(ppi_section, "time");
     m_scan_effector_time_attack = pSettings->r_float(ppi_section, "time_attack");
@@ -160,8 +160,8 @@ void CPolterFlame::update_schedule()
                 {
                     // test hit
                     collide::rq_result rq;
-                    if (Level().ObjectSpace.RayPick(
-                            elem->position, elem->target_dir, m_length, collide::rqtBoth, rq, NULL))
+                    if (Level().ObjectSpace.RayPick(elem->position, elem->target_dir, m_length, collide::rqtBoth, rq,
+                                                    NULL))
                     {
                         if ((rq.O == elem->target_object) && (rq.range < m_length))
                         {
@@ -171,16 +171,16 @@ void CPolterFlame::update_schedule()
                             NET_Packet P;
                             SHit HS;
                             HS.GenHeader(GE_HIT,
-                                elem->target_object->ID()); //					u_EventGen		(P,GE_HIT,
-                                                            //element->target_object->ID());
-                            HS.whoID = (m_object->ID()); //					P.w_u16			(ID());
-                            HS.weaponID = (m_object->ID()); //					P.w_u16			(ID());
-                            HS.dir = (elem->target_dir); //					P.w_dir			(element->target_dir);
-                            HS.power = (hit_value); //					P.w_float		(m_flame_hit_value);
-                            HS.boneID = (BI_NONE); //					P.w_s16			(BI_NONE);
+                                         elem->target_object->ID()); //					u_EventGen		(P,GE_HIT,
+                                                                     // element->target_object->ID());
+                            HS.whoID = (m_object->ID());             //					P.w_u16			(ID());
+                            HS.weaponID = (m_object->ID());          //					P.w_u16			(ID());
+                            HS.dir = (elem->target_dir);             //					P.w_dir			(element->target_dir);
+                            HS.power = (hit_value);                  //					P.w_float		(m_flame_hit_value);
+                            HS.boneID = (BI_NONE);                   //					P.w_s16			(BI_NONE);
                             HS.p_in_bone_space = (Fvector().set(
                                 0.f, 0.f, 0.f)); //					P.w_vec3		(Fvector().set(0.f,0.f,0.f));
-                            HS.impulse = (0.f); //					P.w_float		(0.f);
+                            HS.impulse = (0.f);  //					P.w_float		(0.f);
                             HS.hit_type =
                                 (ALife::eHitTypeBurn); //					P.w_u16			(u16(ALife::eHitTypeBurn));
 
@@ -193,7 +193,9 @@ void CPolterFlame::update_schedule()
                 }
             }
             break;
-        case eStop: xr_delete(*it); break;
+        case eStop:
+            xr_delete(*it);
+            break;
         }
     }
 
@@ -276,8 +278,8 @@ bool CPolterFlame::get_valid_flame_position(const IGameObject* target_object, Fv
         vertex_position = ai().level_graph().vertex_position(Obj->ai_location().level_vertex_id());
         new_pos.mad(vertex_position, dir, Random.randF(m_min_flame_dist, m_max_flame_dist));
 
-        u32 node = ai().level_graph().check_position_in_direction(
-            Obj->ai_location().level_vertex_id(), vertex_position, new_pos);
+        u32 node = ai().level_graph().check_position_in_direction(Obj->ai_location().level_vertex_id(), vertex_position,
+                                                                  new_pos);
         if (node != u32(-1))
         {
             res_pos = ai().level_graph().vertex_position(node);

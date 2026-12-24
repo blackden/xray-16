@@ -26,10 +26,10 @@ namespace detail::bloodsucker
 {
 // default hit settings
 float const default_critical_hit_chance = 0.25f;
-//float const default_hit_camera_effector_angle = 0;
-//float const default_critical_hit_camera_effector_angle = 3.1415f / 6;
+// float const default_hit_camera_effector_angle = 0;
+// float const default_critical_hit_camera_effector_angle = 3.1415f / 6;
 
-//float const default_camera_effector_move_angular_speed = 1.5f;
+// float const default_camera_effector_move_angular_speed = 1.5f;
 u32 const default_visibility_state_change_min_delay = 1000;
 
 float const default_full_visibility_radius = 5;
@@ -57,7 +57,10 @@ CAI_Bloodsucker::CAI_Bloodsucker()
     m_critical_hit_chance = default_critical_hit_chance;
 }
 
-CAI_Bloodsucker::~CAI_Bloodsucker() { xr_delete(StateMan); }
+CAI_Bloodsucker::~CAI_Bloodsucker()
+{
+    xr_delete(StateMan);
+}
 void CAI_Bloodsucker::Load(LPCSTR section)
 {
     inherited::Load(section);
@@ -73,7 +76,7 @@ void CAI_Bloodsucker::Load(LPCSTR section)
     com_man().add_ability(ControlCom::eControlRotationJump);
     com_man().add_ability(ControlCom::eControlJump);
 
-    invisible_vel = { 0.1f, 0.1f };
+    invisible_vel = {0.1f, 0.1f};
 
     EnemyMemory.init_external(this, 40000);
 
@@ -135,7 +138,7 @@ void CAI_Bloodsucker::Load(LPCSTR section)
     }
     else
     {
-        const SAnimItem::Effects fxs{ "fx_run_f", "fx_stand_b", "fx_stand_l", "fx_stand_r" };
+        const SAnimItem::Effects fxs{"fx_run_f", "fx_stand_b", "fx_stand_l", "fx_stand_r"};
 
         anim().AddAnim(eAnimStandIdle, "stand_idle_", -1, &velocity_none, PS_STAND, fxs);
         anim().AddAnim(eAnimStandDamaged, "stand_damaged_", -1, &velocity_none, PS_STAND, fxs);
@@ -204,13 +207,10 @@ void CAI_Bloodsucker::Load(LPCSTR section)
 #endif
 
     // load other misc stuff
-    invisible_vel =
-    {
-        .linear  = pSettings->r_float(section, "Velocity_Invisible_Linear"),
-        .angular = pSettings->r_float(section, "Velocity_Invisible_Angular")
-    };
+    invisible_vel = {.linear = pSettings->r_float(section, "Velocity_Invisible_Linear"),
+                     .angular = pSettings->r_float(section, "Velocity_Invisible_Angular")};
     movement().detail().add_velocity(MonsterMovement::eVelocityParameterInvisible,
-        CDetailPathManager::STravelParams(invisible_vel.linear, invisible_vel.angular));
+                                     CDetailPathManager::STravelParams(invisible_vel.linear, invisible_vel.angular));
 
     LoadVampirePPEffector(pSettings->r_string(section, "vampire_effector"));
     m_vampire_min_delay = pSettings->r_u32(section, "Vampire_Delay");
@@ -230,16 +230,16 @@ void CAI_Bloodsucker::Load(LPCSTR section)
 
     READ_IF_EXISTS(pSettings, r_float, section, "separate_factor", 0.f);
 
-    m_critical_hit_chance = pSettings->read_if_exists<float>(section, "critical_hit_chance",
-        default_critical_hit_chance);
+    m_critical_hit_chance =
+        pSettings->read_if_exists<float>(section, "critical_hit_chance", default_critical_hit_chance);
 
-    m_visibility_state_change_min_delay = READ_IF_EXISTS(
-        pSettings, r_u32, section, "visibility_state_change_min_delay", default_visibility_state_change_min_delay);
+    m_visibility_state_change_min_delay = READ_IF_EXISTS(pSettings, r_u32, section, "visibility_state_change_min_delay",
+                                                         default_visibility_state_change_min_delay);
 
     m_full_visibility_radius =
         READ_IF_EXISTS(pSettings, r_float, section, full_visibility_radius_string, default_full_visibility_radius);
-    m_partial_visibility_radius = READ_IF_EXISTS(
-        pSettings, r_float, section, partial_visibility_radius_string, default_partial_visibility_radius);
+    m_partial_visibility_radius = READ_IF_EXISTS(pSettings, r_float, section, partial_visibility_radius_string,
+                                                 default_partial_visibility_radius);
     m_visibility_state = unset;
     m_visibility_state_last_changed_time = 0;
 
@@ -257,7 +257,7 @@ void CAI_Bloodsucker::reinit()
     Bones.Reset();
 
     com_man().ta_fill_data(anim_triple_vampire, "vampire_0", "vampire_1", "vampire_2", TA_EXECUTE_LOOPED,
-        TA_DONT_SKIP_PREPARE, 0); // ControlCom::eCapturePath | ControlCom::eCaptureMovement);
+                           TA_DONT_SKIP_PREPARE, 0); // ControlCom::eCapturePath | ControlCom::eCaptureMovement);
 
     m_alien_control.reinit();
 
@@ -268,7 +268,7 @@ void CAI_Bloodsucker::reinit()
     com_man().add_rotation_jump_data("run_turn_l_0", "run_turn_l_1", "run_turn_r_0", "run_turn_r_1", PI_DIV_2);
 
     com_man().load_jump_data("boloto_jump_prepare", 0, "boloto_jump_fly", "boloto_jump_end", u32(-1),
-        MonsterMovement::eBloodsuckerVelocityParameterJumpGround, 0);
+                             MonsterMovement::eBloodsuckerVelocityParameterJumpGround, 0);
 
     // save visual
     m_visual_default = cNameVisual();
@@ -285,22 +285,22 @@ void CAI_Bloodsucker::reload(LPCSTR section)
     inherited::reload(section);
 
     sound().add(pSettings->r_string(section, "Sound_Vampire_Grasp"), DEFAULT_SAMPLE_COUNT, SOUND_TYPE_MONSTER_ATTACKING,
-        MonsterSound::eHighPriority + 4, MonsterSound::eBaseChannel, eVampireGrasp, "bip01_head");
+                MonsterSound::eHighPriority + 4, MonsterSound::eBaseChannel, eVampireGrasp, "bip01_head");
     sound().add(pSettings->r_string(section, "Sound_Vampire_Sucking"), DEFAULT_SAMPLE_COUNT,
-        SOUND_TYPE_MONSTER_ATTACKING, MonsterSound::eHighPriority + 3, MonsterSound::eBaseChannel, eVampireSucking,
-        "bip01_head");
+                SOUND_TYPE_MONSTER_ATTACKING, MonsterSound::eHighPriority + 3, MonsterSound::eBaseChannel,
+                eVampireSucking, "bip01_head");
     sound().add(pSettings->r_string(section, "Sound_Vampire_Hit"), DEFAULT_SAMPLE_COUNT, SOUND_TYPE_MONSTER_ATTACKING,
-        MonsterSound::eHighPriority + 2, MonsterSound::eBaseChannel, eVampireHit, "bip01_head");
+                MonsterSound::eHighPriority + 2, MonsterSound::eBaseChannel, eVampireHit, "bip01_head");
     sound().add(pSettings->r_string(section, "Sound_Vampire_StartHunt"), DEFAULT_SAMPLE_COUNT,
-        SOUND_TYPE_MONSTER_ATTACKING, MonsterSound::eHighPriority + 5, MonsterSound::eBaseChannel, eVampireStartHunt,
-        "bip01_head");
+                SOUND_TYPE_MONSTER_ATTACKING, MonsterSound::eHighPriority + 5, MonsterSound::eBaseChannel,
+                eVampireStartHunt, "bip01_head");
     sound().add(pSettings->r_string(section, "Sound_Invisibility_Change_State"), DEFAULT_SAMPLE_COUNT,
-        SOUND_TYPE_MONSTER_ATTACKING, MonsterSound::eNormalPriority, MonsterSound::eChannelIndependent << 1,
-        eChangeVisibility, "bip01_head");
+                SOUND_TYPE_MONSTER_ATTACKING, MonsterSound::eNormalPriority, MonsterSound::eChannelIndependent << 1,
+                eChangeVisibility, "bip01_head");
     sound().add(pSettings->r_string(section, "Sound_Growl"), DEFAULT_SAMPLE_COUNT, SOUND_TYPE_MONSTER_ATTACKING,
-        MonsterSound::eHighPriority + 6, MonsterSound::eBaseChannel, eGrowl, "bip01_head");
+                MonsterSound::eHighPriority + 6, MonsterSound::eBaseChannel, eGrowl, "bip01_head");
     sound().add(pSettings->r_string(section, "Sound_Alien"), DEFAULT_SAMPLE_COUNT, SOUND_TYPE_MONSTER_ATTACKING,
-        MonsterSound::eCriticalPriority, u32(MonsterSound::eCaptureAllChannels), eAlien, "bip01_head");
+                MonsterSound::eCriticalPriority, u32(MonsterSound::eCaptureAllChannels), eAlien, "bip01_head");
 }
 
 void CAI_Bloodsucker::LoadVampirePPEffector(LPCSTR section)
@@ -315,18 +315,18 @@ void CAI_Bloodsucker::LoadVampirePPEffector(LPCSTR section)
     VERIFY(!fis_zero(pp_vampire_effector.noise.fps));
 
     sscanf(pSettings->r_string(section, "color_base"), "%f,%f,%f", &pp_vampire_effector.color_base.r,
-        &pp_vampire_effector.color_base.g, &pp_vampire_effector.color_base.b);
+           &pp_vampire_effector.color_base.g, &pp_vampire_effector.color_base.b);
     sscanf(pSettings->r_string(section, "color_gray"), "%f,%f,%f", &pp_vampire_effector.color_gray.r,
-        &pp_vampire_effector.color_gray.g, &pp_vampire_effector.color_gray.b);
+           &pp_vampire_effector.color_gray.g, &pp_vampire_effector.color_gray.b);
     sscanf(pSettings->r_string(section, "color_add"), "%f,%f,%f", &pp_vampire_effector.color_add.r,
-        &pp_vampire_effector.color_add.g, &pp_vampire_effector.color_add.b);
+           &pp_vampire_effector.color_add.g, &pp_vampire_effector.color_add.b);
 }
 
 void CAI_Bloodsucker::BoneCallback(CBoneInstance* B)
 {
     CAI_Bloodsucker* this_class = static_cast<CAI_Bloodsucker*>(B->callback_param());
 
-    this_class->Bones.Update(B, Device.dwTimeGlobal);
+    this_class->Bones.Update(B, xray::engine::GetDevice().dwTimeGlobal);
 }
 
 void CAI_Bloodsucker::vfAssignBones()
@@ -337,7 +337,7 @@ void CAI_Bloodsucker::vfAssignBones()
         smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_spine"));
     bone_head = &smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(
         smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_head"));
-    if (!PPhysicsShell()) //нельзя ставить колбеки, если создан физ шел - у него стоят свои колбеки!!!
+    if (!PPhysicsShell()) // нельзя ставить колбеки, если создан физ шел - у него стоят свои колбеки!!!
     {
         bone_spine->set_callback(bctCustom, BoneCallback, this);
         bone_head->set_callback(bctCustom, BoneCallback, this);
@@ -351,7 +351,7 @@ void CAI_Bloodsucker::vfAssignBones()
     Bones.AddBone(bone_head, AXIS_Y);
 }
 
-//#define MAX_BONE_ANGLE PI_DIV_4
+// #define MAX_BONE_ANGLE PI_DIV_4
 
 void CAI_Bloodsucker::LookDirection(Fvector to_dir, float bone_turn_speed)
 {
@@ -395,7 +395,10 @@ void CAI_Bloodsucker::ActivateVampireEffector()
     Actor()->Cameras().AddPPEffector(xr_new<CVampirePPEffector>(pp_vampire_effector, 6.0f));
 }
 
-bool CAI_Bloodsucker::WantVampire() { return !!fsimilar(m_vampire_want_value, 1.f); }
+bool CAI_Bloodsucker::WantVampire()
+{
+    return !!fsimilar(m_vampire_want_value, 1.f);
+}
 void CAI_Bloodsucker::SatisfyVampire()
 {
     m_vampire_want_value = 0.f;
@@ -477,12 +480,13 @@ void CAI_Bloodsucker::set_visibility_state(visibility_t new_state)
         return;
     }
 
-    if (Device.dwTimeGlobal < m_visibility_state_last_changed_time + get_visibility_state_change_min_delay())
+    if (xray::engine::GetDevice().dwTimeGlobal <
+        m_visibility_state_last_changed_time + get_visibility_state_change_min_delay())
     {
         return;
     }
 
-    m_visibility_state_last_changed_time = Device.dwTimeGlobal;
+    m_visibility_state_last_changed_time = xray::engine::GetDevice().dwTimeGlobal;
 
     m_visibility_state = new_state;
 
@@ -514,11 +518,11 @@ void CAI_Bloodsucker::update_invisibility()
     {
         set_visibility_state(full_visibility);
     }
-    else if (Device.dwTimeGlobal < m_runaway_invisible_time + default_runaway_invisible_time / 6)
+    else if (xray::engine::GetDevice().dwTimeGlobal < m_runaway_invisible_time + default_runaway_invisible_time / 6)
     {
         set_visibility_state(partial_visibility);
     }
-    else if (Device.dwTimeGlobal < m_runaway_invisible_time + default_runaway_invisible_time)
+    else if (xray::engine::GetDevice().dwTimeGlobal < m_runaway_invisible_time + default_runaway_invisible_time)
     {
         set_visibility_state(no_visibility);
     }
@@ -615,7 +619,10 @@ bool CAI_Bloodsucker::check_start_conditions(ControlCom::EControlType type)
     return true;
 }
 
-void CAI_Bloodsucker::set_alien_control(bool val) { val ? m_alien_control.activate() : m_alien_control.deactivate(); }
+void CAI_Bloodsucker::set_alien_control(bool val)
+{
+    val ? m_alien_control.activate() : m_alien_control.deactivate();
+}
 void CAI_Bloodsucker::set_vis()
 {
     m_vis_state = 1;
@@ -628,8 +635,14 @@ void CAI_Bloodsucker::set_invis()
     predator_start();
 }
 
-void CAI_Bloodsucker::set_collision_off(bool b_collision) { collision_off = b_collision; }
-bool CAI_Bloodsucker::is_collision_off() { return collision_off; }
+void CAI_Bloodsucker::set_collision_off(bool b_collision)
+{
+    collision_off = b_collision;
+}
+bool CAI_Bloodsucker::is_collision_off()
+{
+    return collision_off;
+}
 void CAI_Bloodsucker::jump(const Fvector& position, float factor)
 {
     com_man().script_jump(position, factor);
@@ -645,15 +658,21 @@ void CAI_Bloodsucker::set_drag_jump(CEntityAlive* e, LPCSTR s, const Fvector& po
     m_drag_anim_jump = true;
     m_animated = true;
 }
-bool CAI_Bloodsucker::is_drag_anim_jump() { return m_drag_anim_jump; }
-bool CAI_Bloodsucker::is_animated() { return m_animated; }
+bool CAI_Bloodsucker::is_drag_anim_jump()
+{
+    return m_drag_anim_jump;
+}
+bool CAI_Bloodsucker::is_animated()
+{
+    return m_animated;
+}
 void CAI_Bloodsucker::start_drag()
 {
     if (m_animated)
     {
         com_man().script_capture(ControlCom::eControlAnimation);
-        smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(
-            "boloto_attack_link_bone", TRUE, animation_end_jump, this);
+        smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle("boloto_attack_link_bone", TRUE, animation_end_jump,
+                                                              this);
         m_animated = false;
     }
 }
@@ -720,8 +739,14 @@ void CAI_Bloodsucker::predator_stop()
     m_predator = false;
 }
 
-void CAI_Bloodsucker::predator_freeze() { control().animation().freeze(); }
-void CAI_Bloodsucker::predator_unfreeze() { control().animation().unfreeze(); }
+void CAI_Bloodsucker::predator_freeze()
+{
+    control().animation().freeze();
+}
+void CAI_Bloodsucker::predator_unfreeze()
+{
+    control().animation().unfreeze();
+}
 void CAI_Bloodsucker::move_actor_cam(float angle)
 {
     if (Actor()->cam_Active())
@@ -731,8 +756,8 @@ void CAI_Bloodsucker::move_actor_cam(float angle)
     }
 }
 
-void CAI_Bloodsucker::HitEntity(
-    const CEntity* pEntity, float fDamage, float impulse, Fvector& dir, ALife::EHitType hit_type, bool draw_hit_marks)
+void CAI_Bloodsucker::HitEntity(const CEntity* pEntity, float fDamage, float impulse, Fvector& dir,
+                                ALife::EHitType hit_type, bool draw_hit_marks)
 {
     bool is_critical = rand() / (float)RAND_MAX <= m_critical_hit_chance;
 
@@ -744,7 +769,10 @@ void CAI_Bloodsucker::HitEntity(
     inherited::HitEntity(pEntity, fDamage, impulse, dir, hit_type, draw_hit_marks);
 }
 
-bool CAI_Bloodsucker::in_solid_state() { return true; }
+bool CAI_Bloodsucker::in_solid_state()
+{
+    return true;
+}
 void CAI_Bloodsucker::Hit(SHit* pHDS)
 {
     if (!collision_hit_off)
@@ -787,16 +815,22 @@ void CAI_Bloodsucker::renderable_Render(u32 context_id, IRenderable* root)
 bool CAI_Bloodsucker::done_enough_hits_before_vampire()
 {
     return (int)m_hits_before_vampire >=
-        (int)m_sufficient_hits_before_vampire + m_sufficient_hits_before_vampire_random;
+           (int)m_sufficient_hits_before_vampire + m_sufficient_hits_before_vampire_random;
 }
 
-void CAI_Bloodsucker::on_attack_on_run_hit() { ++m_hits_before_vampire; }
+void CAI_Bloodsucker::on_attack_on_run_hit()
+{
+    ++m_hits_before_vampire;
+}
 void CAI_Bloodsucker::force_stand_sleep_animation(u32 index)
 {
     anim().set_override_animation(eAnimSleepStanding, index);
 }
 
-void CAI_Bloodsucker::release_stand_sleep_animation() { anim().clear_override_animation(); }
+void CAI_Bloodsucker::release_stand_sleep_animation()
+{
+    anim().clear_override_animation();
+}
 #ifdef DEBUG
 CBaseMonster::SDebugInfo CAI_Bloodsucker::show_debug_info()
 {
@@ -807,8 +841,8 @@ CBaseMonster::SDebugInfo CAI_Bloodsucker::show_debug_info()
     string128 text;
     xr_sprintf(text, "Vampire Want Value = [%f] Speed = [%f]", m_vampire_want_value, m_vampire_want_speed);
     DBG().text(this).add_item(text, info.x, info.y += info.delta_y, info.color);
-    DBG().text(this).add_item(
-        "---------------------------------------", info.x, info.y += info.delta_y, info.delimiter_color);
+    DBG().text(this).add_item("---------------------------------------", info.x, info.y += info.delta_y,
+                              info.delimiter_color);
 
     return CBaseMonster::SDebugInfo();
 }

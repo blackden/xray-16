@@ -15,7 +15,10 @@
 #include "space_restriction_composition.h"
 #include "restriction_space.h"
 
-CSpaceRestrictionHolder::~CSpaceRestrictionHolder() { clear(); }
+CSpaceRestrictionHolder::~CSpaceRestrictionHolder()
+{
+    clear();
+}
 void CSpaceRestrictionHolder::clear()
 {
 #ifndef XR_COMPILER_GCC // At least GCC call destructor of members at call parent destructor
@@ -103,8 +106,8 @@ SpaceRestrictionHolder::CBaseRestrictionPtr CSpaceRestrictionHolder::restriction
     return (bridge);
 }
 
-void CSpaceRestrictionHolder::register_restrictor(
-    CSpaceRestrictor* space_restrictor, const RestrictionSpace::ERestrictorTypes& restrictor_type)
+void CSpaceRestrictionHolder::register_restrictor(CSpaceRestrictor* space_restrictor,
+                                                  const RestrictionSpace::ERestrictorTypes& restrictor_type)
 {
     string4096 m_temp_string;
     shared_str space_restrictors = space_restrictor->cName();
@@ -130,8 +133,8 @@ void CSpaceRestrictionHolder::register_restrictor(
             on_default_restrictions_changed();
     }
 
-    CSpaceRestrictionShape* shape =
-        xr_new<CSpaceRestrictionShape>(space_restrictor, restrictor_type != RestrictionSpace::eDefaultRestrictorTypeNone);
+    CSpaceRestrictionShape* shape = xr_new<CSpaceRestrictionShape>(
+        space_restrictor, restrictor_type != RestrictionSpace::eDefaultRestrictorTypeNone);
     RESTRICTIONS::iterator I = m_restrictions.find(space_restrictors);
     if (I == m_restrictions.end())
     {
@@ -201,7 +204,7 @@ IC void CSpaceRestrictionHolder::collect_garbage()
     for (; I != E;)
     {
         if (!(*I).second->shape() && (*I).second->released() &&
-            (Device.dwTimeGlobal >= (*I).second->m_last_time_dec + TIME_TO_REMOVE_GARBAGE))
+            (xray::engine::GetDevice().dwTimeGlobal >= (*I).second->m_last_time_dec + TIME_TO_REMOVE_GARBAGE))
         {
             J = I;
             ++I;

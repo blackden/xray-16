@@ -1,4 +1,5 @@
 #pragma once
+#include "EngineResetNotifier.h"
 #include "xrUICore/Windows/UIWindow.h"
 
 class CUIStatic;
@@ -48,7 +49,13 @@ public:
     void ShowPage(enum_page_id page_id);
 
 protected:
-    typedef enum { E_Begin = 0, E_Update, E_Finilize, E_Stop } EVENT;
+    typedef enum
+    {
+        E_Begin = 0,
+        E_Update,
+        E_Finilize,
+        E_Stop
+    } EVENT;
 
     void SelectBtn(int btn);
     void SelectBtn(CUIWindow* btn);

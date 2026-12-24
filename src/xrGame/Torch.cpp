@@ -28,12 +28,11 @@ static const Fvector OMNI_OFFSET = {-0.2f, +0.1f, -0.1f};
 static const float OPTIMIZATION_DISTANCE = 100.f;
 
 CTorch::CTorch()
-    : fBrightness(1.f), lanim(nullptr), guid_bone(BI_NONE),
-      m_delta_h(0), m_switched_on(false),
-      light_render(GEnv.Render->light_create()),
-      light_omni(GEnv.Render->light_create()),
-      glow_render(GEnv.Render->glow_create()),
-      m_bNightVisionEnabled(false), m_bNightVisionOn(false), m_night_vision(nullptr)
+    : fBrightness(1.f), lanim(nullptr), guid_bone(BI_NONE), m_delta_h(0), m_switched_on(false),
+      light_render(xray::engine::Runtime().render->light_create()),
+      light_omni(xray::engine::Runtime().render->light_create()),
+      glow_render(xray::engine::Runtime().render->glow_create()), m_bNightVisionEnabled(false), m_bNightVisionOn(false),
+      m_night_vision(nullptr)
 {
     m_prev_hp.set(0, 0);
 
@@ -44,7 +43,7 @@ CTorch::CTorch()
 
     // Disabling shift by x and z axes for 1st render,
     // because we don't have dynamic lighting in it.
-    if (GEnv.Render->GenerationIsR1())
+    if (xray::engine::Runtime().render->GenerationIsR1())
     {
         TORCH_OFFSET.x = 0;
         TORCH_OFFSET.z = 0;
@@ -209,7 +208,10 @@ void CTorch::Switch(bool light_on)
         pVisual->CalculateBones(TRUE);
     }
 }
-bool CTorch::torch_active() const { return (m_switched_on); }
+bool CTorch::torch_active() const
+{
+    return (m_switched_on);
+}
 bool CTorch::net_Spawn(CSE_Abstract* DC)
 {
     CSE_Abstract* e = (CSE_Abstract*)(DC);
@@ -224,7 +226,7 @@ bool CTorch::net_Spawn(CSE_Abstract* DC)
     if (!inherited::net_Spawn(DC))
         return (FALSE);
 
-    bool b_r2 = GEnv.Render->GenerationIsR2OrHigher();
+    bool b_r2 = xray::engine::Runtime().render->GenerationIsR2OrHigher();
 
     IKinematics* K = smart_cast<IKinematics*>(Visual());
     CInifile* pUserData = K->LL_UserData();
@@ -271,7 +273,7 @@ bool CTorch::net_Spawn(CSE_Abstract* DC)
     glow_render->set_color(clr);
     glow_render->set_radius(pUserData->r_float(TORCH_DEFINITION, "glow_radius"));
 
-    //включить/выключить фонарик
+    // включить/выключить фонарик
     Switch(torch->m_active);
     VERIFY(!torch->m_active || (torch->ID_Parent != 0xffff));
 
@@ -325,7 +327,8 @@ void CTorch::UpdateCL()
         if (actor)
             smart_cast<IKinematics*>(H_Parent()->Visual())->CalculateBones_Invalidate();
 
-        if (H_Parent()->XFORM().c.distance_to_sqr(Device.vCameraPosition) < _sqr(OPTIMIZATION_DISTANCE) ||
+        if (H_Parent()->XFORM().c.distance_to_sqr(xray::engine::GetDevice().vCameraPosition) <
+                _sqr(OPTIMIZATION_DISTANCE) ||
             GameID() != eGameIDSingle)
         {
             // near camera
@@ -343,9 +346,11 @@ void CTorch::UpdateCL()
         if (actor)
         {
             m_prev_hp.x = angle_inertion_var(m_prev_hp.x, -actor->cam_FirstEye()->yaw, TORCH_INERTION_SPEED_MIN,
-                TORCH_INERTION_SPEED_MAX, TORCH_INERTION_CLAMP, Device.fTimeDelta);
+                                             TORCH_INERTION_SPEED_MAX, TORCH_INERTION_CLAMP,
+                                             xray::engine::GetDevice().fTimeDelta);
             m_prev_hp.y = angle_inertion_var(m_prev_hp.y, -actor->cam_FirstEye()->pitch, TORCH_INERTION_SPEED_MIN,
-                TORCH_INERTION_SPEED_MAX, TORCH_INERTION_CLAMP, Device.fTimeDelta);
+                                             TORCH_INERTION_SPEED_MAX, TORCH_INERTION_CLAMP,
+                                             xray::engine::GetDevice().fTimeDelta);
 
             Fvector dir, right, up;
             dir.setHP(m_prev_hp.x + m_delta_h, m_prev_hp.y);
@@ -423,7 +428,7 @@ void CTorch::UpdateCL()
 
     int frame;
     // возвращает в формате BGR
-    u32 clr = lanim->CalculateBGR(Device.fTimeGlobal, frame);
+    u32 clr = lanim->CalculateBGR(xray::engine::GetDevice().fTimeGlobal, frame);
 
     Fcolor fclr;
     fclr.set((float)color_get_B(clr), (float)color_get_G(clr), (float)color_get_R(clr), 1.f);
@@ -436,9 +441,18 @@ void CTorch::UpdateCL()
     glow_render->set_color(fclr);
 }
 
-void CTorch::create_physic_shell() { CPhysicsShellHolder::create_physic_shell(); }
-void CTorch::activate_physic_shell() { CPhysicsShellHolder::activate_physic_shell(); }
-void CTorch::setup_physic_shell() { CPhysicsShellHolder::setup_physic_shell(); }
+void CTorch::create_physic_shell()
+{
+    CPhysicsShellHolder::create_physic_shell();
+}
+void CTorch::activate_physic_shell()
+{
+    CPhysicsShellHolder::activate_physic_shell();
+}
+void CTorch::setup_physic_shell()
+{
+    CPhysicsShellHolder::setup_physic_shell();
+}
 void CTorch::net_Export(NET_Packet& P)
 {
     inherited::net_Export(P);
@@ -506,8 +520,8 @@ CNightVisionEffector::CNightVisionEffector(const shared_str& section) : m_pActor
     m_sounds.LoadSound(section.c_str(), "snd_night_vision_on", "NightVisionOnSnd", false, SOUND_TYPE_ITEM_USING);
     m_sounds.LoadSound(section.c_str(), "snd_night_vision_off", "NightVisionOffSnd", false, SOUND_TYPE_ITEM_USING);
     m_sounds.LoadSound(section.c_str(), "snd_night_vision_idle", "NightVisionIdleSnd", true, SOUND_TYPE_ITEM_USING);
-    m_sounds.LoadSound(
-        section.c_str(), "snd_night_vision_broken", "NightVisionBrokenSnd", false, SOUND_TYPE_ITEM_USING);
+    m_sounds.LoadSound(section.c_str(), "snd_night_vision_broken", "NightVisionBrokenSnd", false,
+                       SOUND_TYPE_ITEM_USING);
 }
 
 void CNightVisionEffector::Start(const shared_str& sect, CActor* pA, bool play_sound)
@@ -560,10 +574,14 @@ void CNightVisionEffector::PlaySounds(EPlaySounds which)
     bool bPlaySoundFirstPerson = !!m_pActor->HUDview();
     switch (which)
     {
-    case eStartSound: { m_sounds.PlaySound("NightVisionOnSnd", m_pActor->Position(), NULL, bPlaySoundFirstPerson);
+    case eStartSound:
+    {
+        m_sounds.PlaySound("NightVisionOnSnd", m_pActor->Position(), NULL, bPlaySoundFirstPerson);
     }
     break;
-    case eStopSound: { m_sounds.PlaySound("NightVisionOffSnd", m_pActor->Position(), NULL, bPlaySoundFirstPerson);
+    case eStopSound:
+    {
+        m_sounds.PlaySound("NightVisionOffSnd", m_pActor->Position(), NULL, bPlaySoundFirstPerson);
     }
     break;
     case eIdleSound:
@@ -571,9 +589,12 @@ void CNightVisionEffector::PlaySounds(EPlaySounds which)
         m_sounds.PlaySound("NightVisionIdleSnd", m_pActor->Position(), NULL, bPlaySoundFirstPerson, true);
     }
     break;
-    case eBrokeSound: { m_sounds.PlaySound("NightVisionBrokenSnd", m_pActor->Position(), NULL, bPlaySoundFirstPerson);
+    case eBrokeSound:
+    {
+        m_sounds.PlaySound("NightVisionBrokenSnd", m_pActor->Position(), NULL, bPlaySoundFirstPerson);
     }
     break;
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
 }

@@ -35,8 +35,8 @@ Fvector CScriptGameObject::GetCurrentDirection()
     CProjector* obj = smart_cast<CProjector*>(&object());
     if (!obj)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error,
-                                      "Script Object : cannot access class member GetCurrentDirection!");
+        xray::engine::Runtime().script_engine->script_log(
+            LuaMessageType::Error, "Script Object : cannot access class member GetCurrentDirection!");
         return Fvector().set(0.f, 0.f, 0.f);
     }
     return obj->GetCurrentDirection();
@@ -88,15 +88,15 @@ void CScriptGameObject::Kill(CScriptGameObject* who, bool bypass_actor_check)
 
     if (!l_tpEntity)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "%s cannot access class member Kill!",
-                                      object().cName().c_str());
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error, "%s cannot access class member Kill!",
+                                                          object().cName().c_str());
         return;
     }
     if (!l_tpEntity->AlreadyDie())
         l_tpEntity->KillEntity(who ? who->object().ID() : object().ID(), bypass_actor_check);
     else
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "attempt to kill dead object %s",
-                                      object().cName().c_str());
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error, "attempt to kill dead object %s",
+                                                          object().cName().c_str());
 }
 
 bool CScriptGameObject::Alive() const
@@ -104,7 +104,8 @@ bool CScriptGameObject::Alive() const
     CEntity* entity = smart_cast<CEntity*>(&object());
     if (!entity)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CSciptEntity : cannot access class member Alive!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CSciptEntity : cannot access class member Alive!");
         return (false);
     }
     return (!!entity->g_Alive());
@@ -115,17 +116,17 @@ ALife::ERelationType CScriptGameObject::GetRelationType(CScriptGameObject* who)
     CEntityAlive* l_tpEntityAlive1 = smart_cast<CEntityAlive*>(&object());
     if (!l_tpEntityAlive1)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "%s cannot access class member GetRelationType!",
-                                      object().cName().c_str());
+        xray::engine::Runtime().script_engine->script_log(
+            LuaMessageType::Error, "%s cannot access class member GetRelationType!", object().cName().c_str());
         return ALife::eRelationTypeDummy;
     }
 
     CEntityAlive* l_tpEntityAlive2 = smart_cast<CEntityAlive*>(&who->object());
     if (!l_tpEntityAlive2)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error,
-                                      "%s cannot apply GetRelationType method for non-alive object!",
-                                      who->object().cName().c_str());
+        xray::engine::Runtime().script_engine->script_log(
+            LuaMessageType::Error, "%s cannot apply GetRelationType method for non-alive object!",
+            who->object().cName().c_str());
         return ALife::eRelationTypeDummy;
     }
 
@@ -137,8 +138,8 @@ template <typename T> IC T* CScriptGameObject::action_planner()
     CAI_Stalker* manager = smart_cast<CAI_Stalker*>(&object());
     if (!manager)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error,
-                                      "CAI_Stalker : cannot access class member action_planner!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CAI_Stalker : cannot access class member action_planner!");
         return (0);
     }
     return (&manager->brain());
@@ -154,8 +155,8 @@ void CScriptGameObject::set_enemy_callback(const luabind::functor<bool>& functor
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&object());
     if (!monster)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error,
-                                      "CCustomMonster : cannot access class member set_enemy_callback!");
+        xray::engine::Runtime().script_engine->script_log(
+            LuaMessageType::Error, "CCustomMonster : cannot access class member set_enemy_callback!");
         return;
     }
     monster->memory().enemy().useful_callback().set(functor);
@@ -166,8 +167,8 @@ void CScriptGameObject::set_enemy_callback(const luabind::functor<bool>& functor
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&this->object());
     if (!monster)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error,
-                                      "CCustomMonster : cannot access class member set_enemy_callback!");
+        xray::engine::Runtime().script_engine->script_log(
+            LuaMessageType::Error, "CCustomMonster : cannot access class member set_enemy_callback!");
         return;
     }
     monster->memory().enemy().useful_callback().set(functor, object);
@@ -178,8 +179,8 @@ void CScriptGameObject::set_enemy_callback()
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&object());
     if (!monster)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error,
-                                      "CCustomMonster : cannot access class member set_enemy_callback!");
+        xray::engine::Runtime().script_engine->script_log(
+            LuaMessageType::Error, "CCustomMonster : cannot access class member set_enemy_callback!");
         return;
     }
     monster->memory().enemy().useful_callback().clear();
@@ -219,13 +220,14 @@ void CScriptGameObject::set_const_force(const Fvector& dir, float value, u32 tim
     //	shell->set_LinearVel( Fvector().set(0,0,0) );
     if (!physics_world())
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "set_const_force : ph_world do not exist!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "set_const_force : ph_world do not exist!");
         return;
     }
     if (!shell)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "set_const_force : object %s has no physics shell!",
-                                      object().cName().c_str());
+        xray::engine::Runtime().script_engine->script_log(
+            LuaMessageType::Error, "set_const_force : object %s has no physics shell!", object().cName().c_str());
         return;
     }
     // #ifdef DEBUG

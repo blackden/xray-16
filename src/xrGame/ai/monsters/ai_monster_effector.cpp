@@ -6,8 +6,8 @@
 //////////////////////////////////////////////////////////////////////////
 // CMonsterEffector
 //////////////////////////////////////////////////////////////////////////
-CMonsterEffector::CMonsterEffector(
-    const SPPInfo& ppi, float life_time, float attack_time, float release_time, float spec_factor)
+CMonsterEffector::CMonsterEffector(const SPPInfo& ppi, float life_time, float attack_time, float release_time,
+                                   float spec_factor)
     : CEffectorPP(EEffectorPPType(eCEHit), life_time)
 {
     state = ppi;
@@ -61,7 +61,7 @@ CMonsterEffectorHit::CMonsterEffectorHit(float time, float amp, float periods, f
 
 bool CMonsterEffectorHit::ProcessCam(SCamEffectorInfo& info)
 {
-    fLifeTime -= Device.fTimeDelta;
+    fLifeTime -= xray::engine::GetDevice().fTimeDelta;
     if (fLifeTime < 0)
         return FALSE;
 

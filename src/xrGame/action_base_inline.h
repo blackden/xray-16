@@ -15,7 +15,10 @@
 #define CBaseAction CActionBase<_object_type>
 
 TEMPLATE_SPECIALIZATION
-IC CBaseAction::CActionBase(_object_type* object, LPCSTR action_name) { init(object, action_name); }
+IC CBaseAction::CActionBase(_object_type* object, LPCSTR action_name)
+{
+    init(object, action_name);
+}
 TEMPLATE_SPECIALIZATION
 CBaseAction::~CActionBase() {}
 TEMPLATE_SPECIALIZATION
@@ -58,7 +61,7 @@ void CBaseAction::initialize()
     if (m_use_log && xr_strlen(m_action_name))
         debug_log(eActionStateInitialized);
 #endif
-    m_start_level_time = Device.dwTimeGlobal;
+    m_start_level_time = xray::engine::GetDevice().dwTimeGlobal;
     m_first_time = true;
 }
 
@@ -84,13 +87,25 @@ void CBaseAction::finalize()
 }
 
 TEMPLATE_SPECIALIZATION
-bool CBaseAction::completed() const { return (m_start_level_time + m_inertia_time <= Device.dwTimeGlobal); }
+bool CBaseAction::completed() const
+{
+    return (m_start_level_time + m_inertia_time <= xray::engine::GetDevice().dwTimeGlobal);
+}
 TEMPLATE_SPECIALIZATION
-IC u32 CBaseAction::start_level_time() const { return (m_start_level_time); }
+IC u32 CBaseAction::start_level_time() const
+{
+    return (m_start_level_time);
+}
 TEMPLATE_SPECIALIZATION
-IC u32 CBaseAction::inertia_time() const { return (m_inertia_time); }
+IC u32 CBaseAction::inertia_time() const
+{
+    return (m_inertia_time);
+}
 TEMPLATE_SPECIALIZATION
-IC void CBaseAction::set_inertia_time(u32 inertia_time) { m_inertia_time = inertia_time; }
+IC void CBaseAction::set_inertia_time(u32 inertia_time)
+{
+    m_inertia_time = inertia_time;
+}
 #ifdef LOG_ACTION
 TEMPLATE_SPECIALIZATION
 IC void CBaseAction::debug_log(const EActionStates state_state) const
@@ -99,35 +114,39 @@ IC void CBaseAction::debug_log(const EActionStates state_state) const
     {
     case eActionStateConstructed:
     {
-        Msg("[%6d] action %s is constructed", Device.dwTimeGlobal, m_action_name);
+        Msg("[%6d] action %s is constructed", xray::engine::GetDevice().dwTimeGlobal, m_action_name);
         break;
     }
     case eActionStateSetup:
     {
-        Msg("[%6d] action %s is setup", Device.dwTimeGlobal, m_action_name);
+        Msg("[%6d] action %s is setup", xray::engine::GetDevice().dwTimeGlobal, m_action_name);
         break;
     }
     case eActionStateInitialized:
     {
-        Msg("[%6d] action %s is initialized", Device.dwTimeGlobal, m_action_name);
+        Msg("[%6d] action %s is initialized", xray::engine::GetDevice().dwTimeGlobal, m_action_name);
         break;
     }
     case eActionStateExecuted:
     {
-        Msg("[%6d] action %s is executed", Device.dwTimeGlobal, m_action_name);
+        Msg("[%6d] action %s is executed", xray::engine::GetDevice().dwTimeGlobal, m_action_name);
         break;
     }
     case eActionStateFinalized:
     {
-        Msg("[%6d] action %s is finalized", Device.dwTimeGlobal, m_action_name);
+        Msg("[%6d] action %s is finalized", xray::engine::GetDevice().dwTimeGlobal, m_action_name);
         break;
     }
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
 }
 
 TEMPLATE_SPECIALIZATION
-IC void CBaseAction::set_use_log(bool value) { m_use_log = value; }
+IC void CBaseAction::set_use_log(bool value)
+{
+    m_use_log = value;
+}
 #endif
 
 TEMPLATE_SPECIALIZATION
@@ -145,10 +164,13 @@ IC const typename CBaseAction::_value_type& CBaseAction::property(const _conditi
 }
 
 TEMPLATE_SPECIALIZATION
-IC void CBaseAction::set_weight(const edge_value_type& weight) { m_weight = _max(min_weight(), weight); }
+IC void CBaseAction::set_weight(const edge_value_type& weight)
+{
+    m_weight = _max(min_weight(), weight);
+}
 TEMPLATE_SPECIALIZATION
-typename CBaseAction::edge_value_type CBaseAction::weight(
-    const CSConditionState& condition0, const CSConditionState& condition1) const
+typename CBaseAction::edge_value_type CBaseAction::weight(const CSConditionState& condition0,
+                                                          const CSConditionState& condition1) const
 {
     edge_value_type _min_weight = min_weight();
     if (m_weight < _min_weight)
@@ -162,6 +184,9 @@ IC void CBaseAction::show(LPCSTR offset) {}
 #endif
 
 TEMPLATE_SPECIALIZATION
-IC bool CBaseAction::first_time() const { return (m_first_time); }
+IC bool CBaseAction::first_time() const
+{
+    return (m_first_time);
+}
 #undef TEMPLATE_SPECIALIZATION
 #undef CBaseAction

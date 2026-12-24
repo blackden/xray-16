@@ -69,7 +69,7 @@ void try_change_current_entity()
     g_debug_actor = actor;
 
     CFrustum frustum;
-    frustum.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB | FRUSTUM_P_FAR);
+    frustum.CreateFromMatrix(xray::engine::GetDevice().mFullTransform, FRUSTUM_P_LRTB | FRUSTUM_P_FAR);
 
     typedef xr_vector<ISpatial*> OBJECTS;
     OBJECTS ISpatialResult;
@@ -93,7 +93,7 @@ void try_change_current_entity()
 
         tmp.sub(A, actor->cam_Active()->vPosition);
         B.mad(actor->cam_Active()->vPosition, actor->cam_Active()->vDirection,
-            tmp.dotproduct(actor->cam_Active()->vDirection));
+              tmp.dotproduct(actor->cam_Active()->vDirection));
         float len = B.distance_to_sqr(A);
         if (len > 1)
             continue;
@@ -111,11 +111,11 @@ void try_change_current_entity()
     Level().SetEntity(nearest_agent);
     actor->inventory().Items_SetCurrentEntityHud(false);
 
-    Engine.Sheduler.Unregister(actor);
-    Engine.Sheduler.Register(actor);
+    xray::engine::GetEngine().Sheduler.Unregister(actor);
+    xray::engine::GetEngine().Sheduler.Register(actor);
 
-    Engine.Sheduler.Unregister(nearest_agent);
-    Engine.Sheduler.Register(nearest_agent, TRUE);
+    xray::engine::GetEngine().Sheduler.Unregister(nearest_agent);
+    xray::engine::GetEngine().Sheduler.Register(nearest_agent, TRUE);
 }
 
 void restore_actor()
@@ -123,13 +123,13 @@ void restore_actor()
     VERIFY(g_debug_actor);
     VERIFY(!smart_cast<CActor*>(Level().CurrentEntity()));
 
-    Engine.Sheduler.Unregister(Level().CurrentEntity());
-    Engine.Sheduler.Register(Level().CurrentEntity());
+    xray::engine::GetEngine().Sheduler.Unregister(Level().CurrentEntity());
+    xray::engine::GetEngine().Sheduler.Register(Level().CurrentEntity());
 
     Level().SetEntity(g_debug_actor);
 
-    Engine.Sheduler.Unregister(g_debug_actor);
-    Engine.Sheduler.Register(g_debug_actor, TRUE);
+    xray::engine::GetEngine().Sheduler.Unregister(g_debug_actor);
+    xray::engine::GetEngine().Sheduler.Register(g_debug_actor, TRUE);
 
     g_debug_actor->inventory().Items_SetCurrentEntityHud(true);
 
@@ -167,14 +167,15 @@ void draw_planner(const planner_type& brain, LPCSTR start_indent, LPCSTR indent,
     auto E = brain.evaluators().end();
     for (; I != E; ++I)
     {
-        const auto J = std::lower_bound(brain.current_state().conditions().cbegin(), brain.current_state().conditions().cend(),
-            typename planner_type::CWorldProperty((*I).first, false));
+        const auto J =
+            std::lower_bound(brain.current_state().conditions().cbegin(), brain.current_state().conditions().cend(),
+                             typename planner_type::CWorldProperty((*I).first, false));
         char temp = '?';
         if ((J != brain.current_state().conditions().end()) && ((*J).condition() == (*I).first))
         {
             temp = (*J).value() ? '+' : '-';
             DBG_OutText("%s%s%s    %5c : [%d][%s]", start_indent, indent, indent, temp, (*I).first,
-                _brain.property2string((*I).first));
+                        _brain.property2string((*I).first));
         }
     }
     // goal
@@ -182,14 +183,15 @@ void draw_planner(const planner_type& brain, LPCSTR start_indent, LPCSTR indent,
     I = brain.evaluators().begin();
     for (; I != E; ++I)
     {
-        const auto J = std::lower_bound(brain.target_state().conditions().cbegin(), brain.target_state().conditions().cend(),
-            typename planner_type::CWorldProperty((*I).first, false));
+        const auto J =
+            std::lower_bound(brain.target_state().conditions().cbegin(), brain.target_state().conditions().cend(),
+                             typename planner_type::CWorldProperty((*I).first, false));
         char temp = '?';
         if ((J != brain.target_state().conditions().end()) && ((*J).condition() == (*I).first))
         {
             temp = (*J).value() ? '+' : '-';
             DBG_OutText("%s%s%s    %5c : [%d][%s]", start_indent, indent, indent, temp, (*I).first,
-                _brain.property2string((*I).first));
+                        _brain.property2string((*I).first));
         }
     }
 }
@@ -216,10 +218,14 @@ LPCSTR movement_type(const MonsterSpace::EMovementType& movement_type)
 {
     switch (movement_type)
     {
-    case MonsterSpace::eMovementTypeStand: return ("stand");
-    case MonsterSpace::eMovementTypeWalk: return ("walk");
-    case MonsterSpace::eMovementTypeRun: return ("run");
-    default: NODEFAULT;
+    case MonsterSpace::eMovementTypeStand:
+        return ("stand");
+    case MonsterSpace::eMovementTypeWalk:
+        return ("walk");
+    case MonsterSpace::eMovementTypeRun:
+        return ("run");
+    default:
+        NODEFAULT;
     }
     return ("invalid");
 }
@@ -228,20 +234,32 @@ LPCSTR danger_type(const CDangerObject::EDangerType& danger_type)
 {
     switch (danger_type)
     {
-    case CDangerObject::eDangerTypeBulletRicochet: return ("bullet ricochet");
-    case CDangerObject::eDangerTypeAttackSound: return ("attack sound");
-    case CDangerObject::eDangerTypeEntityAttacked: return ("entity attacked");
-    case CDangerObject::eDangerTypeEntityDeath: return ("entity death");
-    case CDangerObject::eDangerTypeFreshEntityCorpse: return ("fresh entity corpse");
-    case CDangerObject::eDangerTypeAttacked: return ("I am attacked");
-    case CDangerObject::eDangerTypeGrenade: return ("greande nearby");
-    case CDangerObject::eDangerTypeEnemySound: return ("enemy sound");
-    default: NODEFAULT;
+    case CDangerObject::eDangerTypeBulletRicochet:
+        return ("bullet ricochet");
+    case CDangerObject::eDangerTypeAttackSound:
+        return ("attack sound");
+    case CDangerObject::eDangerTypeEntityAttacked:
+        return ("entity attacked");
+    case CDangerObject::eDangerTypeEntityDeath:
+        return ("entity death");
+    case CDangerObject::eDangerTypeFreshEntityCorpse:
+        return ("fresh entity corpse");
+    case CDangerObject::eDangerTypeAttacked:
+        return ("I am attacked");
+    case CDangerObject::eDangerTypeGrenade:
+        return ("greande nearby");
+    case CDangerObject::eDangerTypeEnemySound:
+        return ("enemy sound");
+    default:
+        NODEFAULT;
     };
     return ("");
 }
 
-void CAI_Stalker::debug_planner(const script_planner* planner) { m_debug_planner = planner; }
+void CAI_Stalker::debug_planner(const script_planner* planner)
+{
+    m_debug_planner = planner;
+}
 void CAI_Stalker::debug_text()
 {
     if (!m_dbg_hud_draw)
@@ -304,10 +322,11 @@ void CAI_Stalker::debug_text()
             DBG_OutText("%s%s%stype", indent, indent, indent);
             DBG_OutText("%s%s%spower     : %f", indent, indent, indent, memory().sound().sound()->m_power);
             DBG_OutText("%s%s%sobject    : %s", indent, indent, indent,
-                memory().sound().sound()->m_object ? memory().sound().sound()->m_object->cName().c_str() : "unknown");
+                        memory().sound().sound()->m_object ? memory().sound().sound()->m_object->cName().c_str()
+                                                           : "unknown");
             if (g_Alive() && memory().sound().sound()->m_object)
                 DBG_OutText("%s%s%svisible   : %s", indent, indent, indent,
-                    memory().visual().visible_now(memory().sound().sound()->m_object) ? "+" : "-");
+                            memory().visual().visible_now(memory().sound().sound()->m_object) ? "+" : "-");
         }
 #endif
         // hit
@@ -323,10 +342,10 @@ void CAI_Stalker::debug_text()
             DBG_OutText("%s%sselected", indent, indent);
             DBG_OutText("%s%s%spower     : %f", indent, indent, indent, memory().hit().hit()->m_amount);
             DBG_OutText("%s%s%sobject    : %s", indent, indent, indent,
-                memory().hit().hit()->m_object ? memory().hit().hit()->m_object->cName().c_str() : "unknown");
+                        memory().hit().hit()->m_object ? memory().hit().hit()->m_object->cName().c_str() : "unknown");
             if (g_Alive() && memory().hit().hit()->m_object)
                 DBG_OutText("%s%s%svisible   : %s", indent, indent, indent,
-                    memory().visual().visible_now(memory().hit().hit()->m_object) ? "+" : "-");
+                            memory().visual().visible_now(memory().hit().hit()->m_object) ? "+" : "-");
         }
 #endif
     }
@@ -349,7 +368,7 @@ void CAI_Stalker::debug_text()
         CEnemyManager::OBJECTS::const_iterator E = memory().enemy().objects().end();
         for (; I != E; ++I)
             DBG_OutText("%s%s%s%s : %s", indent, indent, indent, (*I)->cName().c_str(),
-                memory().visual().visible_now(*I) ? "visible" : "invisible");
+                        memory().visual().visible_now(*I) ? "visible" : "invisible");
     }
 
     if (memory().enemy().selected())
@@ -370,7 +389,7 @@ void CAI_Stalker::debug_text()
             if (true || !g_mt_config.test(mtAiVision))
                 VERIFY(!memory().visual().visible_now(memory().enemy().selected()) || (fuzzy > 0.f));
             DBG_OutText("%s%s%svisible   : %s %f", indent, indent, indent,
-                memory().visual().visible_now(memory().enemy().selected()) ? "+" : "-", fuzzy);
+                        memory().visual().visible_now(memory().enemy().selected()) ? "+" : "-", fuzzy);
         }
         DBG_OutText("%s%s%sobject    : %s", indent, indent, indent, memory().enemy().selected()->cName().c_str());
         if (g_Alive())
@@ -378,7 +397,7 @@ void CAI_Stalker::debug_text()
             float interval = (1.f - panic_threshold()) * .25f, left = -1.f, right = -1.f;
             LPCSTR description = "invalid";
             u32 result = dwfChooseAction(2000, 1.f - interval, 1.f - 2 * interval, 1.f - 3 * interval,
-                panic_threshold(), g_Team(), g_Squad(), g_Group(), 0, 1, 2, 3, 4, this, 300.f);
+                                         panic_threshold(), g_Team(), g_Squad(), g_Group(), 0, 1, 2, 3, 4, this, 300.f);
             switch (result)
             {
             case 0:
@@ -416,10 +435,11 @@ void CAI_Stalker::debug_text()
                 right = 0.f;
                 break;
             }
-            default: NODEFAULT;
+            default:
+                NODEFAULT;
             }
             DBG_OutText("%s%s%svictory   : [%5.2f%%,%5.2f%%] -> %s", indent, indent, indent, 100.f * right,
-                100.f * left, description);
+                        100.f * left, description);
         }
     }
     // danger
@@ -430,24 +450,25 @@ void CAI_Stalker::debug_text()
         DBG_OutText("%s%sselected", indent, indent);
         DBG_OutText("%s%s%stype      : %s", indent, indent, indent, danger_type(memory().danger().selected()->type()));
         DBG_OutText("%s%s%stime      : %.3f (%.3f)", indent, indent, indent,
-            float(memory().danger().selected()->time()) / 1000.f,
-            float(Device.dwTimeGlobal - memory().danger().selected()->time()) / 1000.f);
-        DBG_OutText("%s%s%sinitiator : %s", indent, indent, indent, memory().danger().selected()->object()->cName().c_str());
+                    float(memory().danger().selected()->time()) / 1000.f,
+                    float(xray::engine::GetDevice().dwTimeGlobal - memory().danger().selected()->time()) / 1000.f);
+        DBG_OutText("%s%s%sinitiator : %s", indent, indent, indent,
+                    memory().danger().selected()->object()->cName().c_str());
         if (g_Alive() && memory().danger().selected()->object())
             DBG_OutText("%s%s%svisible   : %s", indent, indent, indent,
-                memory().visual().visible_now(memory().danger().selected()->object()) ? "+" : "-");
+                        memory().visual().visible_now(memory().danger().selected()->object()) ? "+" : "-");
 
         if (memory().danger().selected()->dependent_object() &&
             !!memory().danger().selected()->dependent_object()->cName())
         {
             DBG_OutText("%s%s%sdependent : %s", indent, indent, indent,
-                memory().danger().selected()->dependent_object()->cName().c_str());
+                        memory().danger().selected()->dependent_object()->cName().c_str());
             if (g_Alive())
                 DBG_OutText("%s%s%svisible   : %s", indent, indent, indent,
-                    memory().visual().visible_now(
-                        smart_cast<const CGameObject*>(memory().danger().selected()->dependent_object())) ?
-                        "+" :
-                        "-");
+                            memory().visual().visible_now(
+                                smart_cast<const CGameObject*>(memory().danger().selected()->dependent_object()))
+                                ? "+"
+                                : "-");
         }
     }
 
@@ -466,8 +487,8 @@ void CAI_Stalker::debug_text()
         DBG_OutText("%sdanger locations  : %d", indent, agent_manager().location().locations().size());
         DBG_OutText("%smembers in combat : %d", indent, agent_manager().member().combat_members().size());
         if (g_Alive())
-            DBG_OutText(
-                "%sI am in combat    : %s", indent, agent_manager().member().registered_in_combat(this) ? "+" : "-");
+            DBG_OutText("%sI am in combat    : %s", indent,
+                        agent_manager().member().registered_in_combat(this) ? "+" : "-");
         DBG_OutText("%smembers in detour : %d", indent, agent_manager().member().in_detour());
         if (g_Alive())
             DBG_OutText("%sI am in detour    : %s", indent, agent_manager().member().member(this).detour() ? "+" : "-");
@@ -477,19 +498,20 @@ void CAI_Stalker::debug_text()
             if (agent_manager().member().member(this).cover())
             {
                 DBG_OutText("%cover         : [%s][%f][%f][%f]", indent,
-                    agent_manager().member().member(this).cover()->m_is_smart_cover ? "smart" : "generated",
-                    VPUSH(agent_manager().member().member(this).cover()->position()));
+                            agent_manager().member().member(this).cover()->m_is_smart_cover ? "smart" : "generated",
+                            VPUSH(agent_manager().member().member(this).cover()->position()));
             }
 
             if (agent_manager().member().member(this).member_death_reaction().m_processing)
                 DBG_OutText("%react on death : %s", indent,
-                    agent_manager().member().member(this).member_death_reaction().m_member->cName().c_str());
+                            agent_manager().member().member(this).member_death_reaction().m_member->cName().c_str());
 
             if (agent_manager().member().member(this).grenade_reaction().m_processing)
-                DBG_OutText("%react on grenade : %s", indent,
-                    agent_manager().member().member(this).grenade_reaction().m_game_object ?
-                        agent_manager().member().member(this).grenade_reaction().m_game_object->cName().c_str() :
-                        "unknown");
+                DBG_OutText(
+                    "%react on grenade : %s", indent,
+                    agent_manager().member().member(this).grenade_reaction().m_game_object
+                        ? agent_manager().member().member(this).grenade_reaction().m_game_object->cName().c_str()
+                        : "unknown");
         }
     }
 
@@ -498,18 +520,19 @@ void CAI_Stalker::debug_text()
     DBG_OutText("%sobjects", indent);
     DBG_OutText("%s%sobjects             : %d", indent, indent, inventory().m_all.size());
     DBG_OutText("%s%sactive item         : %s", indent, indent,
-        inventory().ActiveItem() ? inventory().ActiveItem()->object().cName().c_str() : "");
-    DBG_OutText("%s%sbest weapon         : %s", indent, indent, best_weapon() ? best_weapon()->object().cName().c_str() : "");
-    DBG_OutText(
-        "%s%sitem to kill        : %s", indent, indent, item_to_kill() ? m_best_item_to_kill->object().cName().c_str() : "");
+                inventory().ActiveItem() ? inventory().ActiveItem()->object().cName().c_str() : "");
+    DBG_OutText("%s%sbest weapon         : %s", indent, indent,
+                best_weapon() ? best_weapon()->object().cName().c_str() : "");
+    DBG_OutText("%s%sitem to kill        : %s", indent, indent,
+                item_to_kill() ? m_best_item_to_kill->object().cName().c_str() : "");
     DBG_OutText("%s%sitem can kill       : %s", indent, indent, item_can_kill() ? "+" : "-");
     DBG_OutText("%s%smemory item to kill : %s", indent, indent,
-        remember_item_to_kill() ? m_best_found_item_to_kill->object().cName().c_str() : "");
-    DBG_OutText(
-        "%s%smemory ammo         : %s", indent, indent, remember_ammo() ? m_best_found_ammo->object().cName().c_str() : "");
+                remember_item_to_kill() ? m_best_found_item_to_kill->object().cName().c_str() : "");
+    DBG_OutText("%s%smemory ammo         : %s", indent, indent,
+                remember_ammo() ? m_best_found_ammo->object().cName().c_str() : "");
     DBG_OutText("%s%sinfinite ammo       : %s", indent, indent, m_infinite_ammo ? "+" : "-");
-    DBG_OutText(
-        "%s%sitem to spawn       : %s", indent, indent, item_to_spawn().size() ? item_to_spawn().c_str() : "no item to spawn");
+    DBG_OutText("%s%sitem to spawn       : %s", indent, indent,
+                item_to_spawn().size() ? item_to_spawn().c_str() : "no item to spawn");
     DBG_OutText("%s%sammo in box to spawn: %d", indent, indent, item_to_spawn().size() ? ammo_in_box_to_spawn() : 0);
 
     CWeaponMagazined* weapon = smart_cast<CWeaponMagazined*>(inventory().ActiveItem());
@@ -517,7 +540,8 @@ void CAI_Stalker::debug_text()
     {
         CObjectHandlerPlanner& planner = CObjectHandler::planner();
         DBG_OutText("%s%squeue size          : %d", indent, indent, weapon->GetQueueSize());
-        DBG_OutText("%s%squeue interval      : %d", indent, indent,
+        DBG_OutText(
+            "%s%squeue interval      : %d", indent, indent,
             planner.action(planner.uid(weapon->ID(), ObjectHandlerSpace::eWorldOperatorQueueWait1)).inertia_time());
     }
 
@@ -525,7 +549,7 @@ void CAI_Stalker::debug_text()
     {
         DBG_OutText("%s%sactive item", indent, indent);
         DBG_OutText("%s%s%sobject         : %s", indent, indent, indent,
-            inventory().ActiveItem() ? inventory().ActiveItem()->object().cName().c_str() : "");
+                    inventory().ActiveItem() ? inventory().ActiveItem()->object().cName().c_str() : "");
         CWeapon* weapon = smart_cast<CWeapon*>(inventory().ActiveItem());
         if (weapon)
         {
@@ -565,15 +589,15 @@ void CAI_Stalker::debug_text()
     DBG_OutText("%s%sbackward    : [%c]", indent, indent, animation().backward_blend_callbacks() ? '+' : '-');
 
     DBG_OutText("%s%shead        : [%s][%f]", indent, indent, animation_name(this, animation().head().animation()),
-        animation().head().blend() ? animation().head().blend()->timeCurrent : 0.f);
+                animation().head().blend() ? animation().head().blend()->timeCurrent : 0.f);
     DBG_OutText("%s%storso       : [%s][%f]", indent, indent, animation_name(this, animation().torso().animation()),
-        animation().torso().blend() ? animation().torso().blend()->timeCurrent : 0.f);
+                animation().torso().blend() ? animation().torso().blend()->timeCurrent : 0.f);
     DBG_OutText("%s%slegs        : [%s][%f]", indent, indent, animation_name(this, animation().legs().animation()),
-        animation().legs().blend() ? animation().legs().blend()->timeCurrent : 0.f);
+                animation().legs().blend() ? animation().legs().blend()->timeCurrent : 0.f);
     DBG_OutText("%s%sglobal      : [%s][%f]", indent, indent, animation_name(this, animation().global().animation()),
-        animation().global().blend() ? animation().global().blend()->timeCurrent : 0.f);
+                animation().global().blend() ? animation().global().blend()->timeCurrent : 0.f);
     DBG_OutText("%s%sscript      : [%s][%f]", indent, indent, animation_name(this, animation().script().animation()),
-        animation().script().blend() ? animation().script().blend()->timeCurrent : 0.f);
+                animation().script().blend() ? animation().script().blend()->timeCurrent : 0.f);
 
     // movement
     DBG_OutText(" ");
@@ -598,7 +622,8 @@ void CAI_Stalker::debug_text()
         mental_state = "panic";
         break;
     }
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
     DBG_OutText("%s%smental state    : %s", indent, indent, mental_state);
 
@@ -615,7 +640,8 @@ void CAI_Stalker::debug_text()
         body_state = "crouch";
         break;
     }
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
     DBG_OutText("%s%sbody state      : %s", indent, indent, body_state);
     DBG_OutText("%s%smovement type   : %s (current)", indent, indent, movement_type(movement().movement_type()));
@@ -644,7 +670,8 @@ void CAI_Stalker::debug_text()
         path_type = "no path";
         break;
     }
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
     DBG_OutText("%s%spath type       : %s", indent, indent, path_type);
     DBG_OutText("%s%sposition        : [%f][%f][%f]", indent, indent, VPUSH(Position()));
@@ -659,8 +686,8 @@ void CAI_Stalker::debug_text()
         DBG_OutText("%s%s%scurrent point : %d", indent, indent, indent, movement().patrol().get_current_point_index());
         if (movement().patrol().get_path() &&
             movement().patrol().get_path()->vertex(movement().patrol().get_current_point_index()))
-            DBG_OutText(
-                "%s%s%sextrapolate   : %s", indent, indent, indent, movement().patrol().extrapolate_path() ? "+" : "-");
+            DBG_OutText("%s%s%sextrapolate   : %s", indent, indent, indent,
+                        movement().patrol().extrapolate_path() ? "+" : "-");
         else
             DBG_OutText("%s%s%sextrapolate   : unknown", indent, indent, indent);
     }
@@ -676,9 +703,9 @@ void CAI_Stalker::debug_text()
     DBG_OutText("%s%slevel", indent, indent);
     DBG_OutText("%s%s%spath size     : %d", indent, indent, indent, movement().level_path().path().size());
     DBG_OutText("%s%s%sstart vertex  : %d", indent, indent, indent,
-        movement().level_path().path().empty() ? -1 : movement().level_path().path().front());
+                movement().level_path().path().empty() ? -1 : movement().level_path().path().front());
     DBG_OutText("%s%s%sdest vertex   : %d", indent, indent, indent,
-        movement().level_path().path().empty() ? -1 : movement().level_path().path().back());
+                movement().level_path().path().empty() ? -1 : movement().level_path().path().back());
 
     DBG_OutText("%s%sdetail", indent, indent);
     DBG_OutText("%s%s%svelocities    : %d", indent, indent, indent, movement().detail().velocities().size());
@@ -687,41 +714,41 @@ void CAI_Stalker::debug_text()
     if (!movement().detail().path().empty())
     {
         DBG_OutText("%s%s%sstart point   : [%f][%f][%f]", indent, indent, indent,
-            VPUSH(movement().detail().path().front().position));
+                    VPUSH(movement().detail().path().front().position));
         DBG_OutText("%s%s%sdest point    : [%f][%f][%f]", indent, indent, indent,
-            VPUSH(movement().detail().path().back().position));
+                    VPUSH(movement().detail().path().back().position));
         DBG_OutText("%s%s%scurrent point", indent, indent, indent);
-        DBG_OutText(
-            "%s%s%s%sindex     : %d", indent, indent, indent, indent, movement().detail().curr_travel_point_index());
+        DBG_OutText("%s%s%s%sindex     : %d", indent, indent, indent, indent,
+                    movement().detail().curr_travel_point_index());
         DBG_OutText("%s%s%s%sposition  : [%f][%f][%f]", indent, indent, indent, indent,
-            VPUSH(movement().detail().path()[movement().detail().curr_travel_point_index()].position));
+                    VPUSH(movement().detail().path()[movement().detail().curr_travel_point_index()].position));
         CDetailPathManager::STravelParams current_velocity = movement().detail().velocity(
             movement().detail().path()[movement().detail().curr_travel_point_index()].velocity);
         DBG_OutText("%s%s%s%slinear    : %f", indent, indent, indent, indent, current_velocity.linear_velocity);
-        DBG_OutText(
-            "%s%s%s%sangular   : %f deg", indent, indent, indent, indent, rad2deg(current_velocity.angular_velocity));
+        DBG_OutText("%s%s%s%sangular   : %f deg", indent, indent, indent, indent,
+                    rad2deg(current_velocity.angular_velocity));
         DBG_OutText("%s%s%s%sangular(R): %f deg", indent, indent, indent, indent,
-            rad2deg(current_velocity.real_angular_velocity));
+                    rad2deg(current_velocity.real_angular_velocity));
         DBG_OutText("%s%s%sspeed(calc)   : %f", indent, indent, indent, movement().speed());
         DBG_OutText("%s%s%sspeed(physics): %f", indent, indent, indent,
-            movement().speed(character_physics_support()->movement()));
+                    movement().speed(character_physics_support()->movement()));
     }
 
     if (movement().detail().use_dest_orientation())
         DBG_OutText("%s%s%sorientation   : + [%f][%f][%f]", indent, indent, indent,
-            VPUSH(movement().detail().dest_direction()));
+                    VPUSH(movement().detail().dest_direction()));
     else
         DBG_OutText("%s%s%sorientation   : -", indent, indent, indent);
 
     DBG_OutText("%s%ssmart covers", indent, indent);
-    DBG_OutText(
-        "%s%s%ssmart cover current : %s", indent, indent, indent, movement().current_params().cover_id().c_str());
-    DBG_OutText(
-        "%s%s%ssmart cover target  : %s", indent, indent, indent, movement().target_params().cover_id().c_str());
+    DBG_OutText("%s%s%ssmart cover current : %s", indent, indent, indent,
+                movement().current_params().cover_id().c_str());
+    DBG_OutText("%s%s%ssmart cover target  : %s", indent, indent, indent,
+                movement().target_params().cover_id().c_str());
     DBG_OutText("%s%s%sloophole current    : %s", indent, indent, indent,
-        movement().current_params().cover() ? movement().current_params().cover_loophole_id() : "");
+                movement().current_params().cover() ? movement().current_params().cover_loophole_id() : "");
     DBG_OutText("%s%s%sloophole target     : %s", indent, indent, indent,
-        movement().target_params().cover() ? movement().target_params().cover_loophole_id() : "");
+                movement().target_params().cover() ? movement().target_params().cover_loophole_id() : "");
 
     DBG_OutText("%s%s%sidle min time       : %.2f", indent, indent, indent, movement().idle_min_time());
     DBG_OutText("%s%s%sidle max time       : %.2f", indent, indent, indent, movement().idle_max_time());
@@ -729,11 +756,11 @@ void CAI_Stalker::debug_text()
     DBG_OutText("%s%s%slookout max time    : %.2f", indent, indent, indent, movement().lookout_max_time());
 
     DBG_OutText("%s%s%sapply loophole direction distance : %.2f", indent, indent, indent,
-        movement().apply_loophole_direction_distance());
+                movement().apply_loophole_direction_distance());
 
     DBG_OutText("%s%s%suse smart covers only : %c", indent, indent, indent, use_smart_covers_only() ? '+' : '-');
-    DBG_OutText(
-        "%s%s%sin smart cover      : %c", indent, indent, indent, lua_game_object()->in_smart_cover() ? '+' : '-');
+    DBG_OutText("%s%s%sin smart cover      : %c", indent, indent, indent,
+                lua_game_object()->in_smart_cover() ? '+' : '-');
 
     if (movement().current_params().cover())
     {
@@ -741,30 +768,34 @@ void CAI_Stalker::debug_text()
         {
             if (movement().current_params().cover_fire_position())
             {
-                DBG_OutText("%s%s%sin loophole fov     : %c", indent, indent, indent,
+                DBG_OutText(
+                    "%s%s%sin loophole fov     : %c", indent, indent, indent,
                     movement().in_current_loophole_fov(*movement().current_params().cover_fire_position()) ? '+' : '-');
                 DBG_OutText("%s%s%sin loophole range   : %c", indent, indent, indent,
-                    movement().in_current_loophole_range(*movement().current_params().cover_fire_position()) ? '+' :
-                                                                                                               '-');
+                            movement().in_current_loophole_range(*movement().current_params().cover_fire_position())
+                                ? '+'
+                                : '-');
             }
             else if (movement().current_params().cover_fire_object())
             {
-                DBG_OutText("%s%s%sin loophole fov     : %c", indent, indent, indent,
-                    movement().in_current_loophole_fov(movement().current_params().cover_fire_object()->Position()) ?
-                        '+' :
-                        '-');
-                DBG_OutText("%s%s%sin loophole range   : %c", indent, indent, indent,
-                    movement().in_current_loophole_range(movement().current_params().cover_fire_object()->Position()) ?
-                        '+' :
-                        '-');
+                DBG_OutText(
+                    "%s%s%sin loophole fov     : %c", indent, indent, indent,
+                    movement().in_current_loophole_fov(movement().current_params().cover_fire_object()->Position())
+                        ? '+'
+                        : '-');
+                DBG_OutText(
+                    "%s%s%sin loophole range   : %c", indent, indent, indent,
+                    movement().in_current_loophole_range(movement().current_params().cover_fire_object()->Position())
+                        ? '+'
+                        : '-');
             }
             else if (memory().enemy().selected())
             {
                 Fvector position = memory().memory_position(memory().enemy().selected());
                 DBG_OutText("%s%s%sin loophole fov     : %c", indent, indent, indent,
-                    movement().in_current_loophole_fov(position) ? '+' : '-');
+                            movement().in_current_loophole_fov(position) ? '+' : '-');
                 DBG_OutText("%s%s%sin loophole range   : %c", indent, indent, indent,
-                    movement().in_current_loophole_range(position) ? '+' : '-');
+                            movement().in_current_loophole_range(position) ? '+' : '-');
             }
         }
     }
@@ -783,14 +814,14 @@ void CAI_Stalker::debug_text()
 
     if (movement().current_params().cover_fire_object())
         DBG_OutText("%s%s%sfire object current   : %s", indent, indent, indent,
-            movement().current_params().cover_fire_object()->cName().c_str());
+                    movement().current_params().cover_fire_object()->cName().c_str());
 
     if (movement().target_params().cover_fire_object())
         DBG_OutText("%s%s%sfire object target    : %s", indent, indent, indent,
-            movement().target_params().cover_fire_object()->cName().c_str());
+                    movement().target_params().cover_fire_object()->cName().c_str());
 
     DBG_OutText("%s%s%sdefault behaviour   : %c", indent, indent, indent,
-        movement().current_params().cover() && movement().default_behaviour() ? '+' : '-');
+                movement().current_params().cover() && movement().default_behaviour() ? '+' : '-');
     strconcat(sizeof(temp), temp, indent, indent, indent);
     draw_planner(movement().target_selector(), temp, indent, "target selector");
 
@@ -824,9 +855,10 @@ void CAI_Stalker::debug_text()
         xr_vector<CSoundPlayer::CSoundSingle>::const_iterator E = sound().playing_sounds().end();
         for (; I != E; ++I)
             DBG_OutText("%s%s%s[%s]%s", indent, indent, indent,
-                (Device.dwTimeGlobal < (*I).m_start_time) ? "not yet started" :
-                                                            ((*I).m_sound->_feedback() ? "playing" : "already played"),
-                (*I).m_sound->_handle() ? (*I).m_sound->_handle()->file_name() : "no source");
+                        (xray::engine::GetDevice().dwTimeGlobal < (*I).m_start_time)
+                            ? "not yet started"
+                            : ((*I).m_sound->_feedback() ? "playing" : "already played"),
+                        (*I).m_sound->_handle() ? (*I).m_sound->_handle()->file_name() : "no source");
     }
 
     // sight
@@ -891,26 +923,31 @@ void CAI_Stalker::debug_text()
         sight_type = "animation direction";
         break;
     }
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
 
     DBG_OutText("%s%senabled         : %c", indent, indent, sight().enabled() ? '+' : '-');
     DBG_OutText("%s%stype            : %s", indent, indent, sight_type);
     DBG_OutText("%s%suse torso       : %s", indent, indent, sight().current_action().use_torso_look() ? "+" : "-");
     DBG_OutText("%s%shead current    : [%f][%f]", indent, indent, movement().head_orientation().current.yaw,
-        movement().head_orientation().current.pitch);
+                movement().head_orientation().current.pitch);
     DBG_OutText("%s%shead target     : [%f][%f]", indent, indent, movement().head_orientation().target.yaw,
-        movement().head_orientation().target.pitch);
+                movement().head_orientation().target.pitch);
     DBG_OutText("%s%sbody current    : [%f][%f]", indent, indent, movement().body_orientation().current.yaw,
-        movement().body_orientation().current.pitch);
+                movement().body_orientation().current.pitch);
     DBG_OutText("%s%sbody target     : [%f][%f]", indent, indent, movement().body_orientation().target.yaw,
-        movement().body_orientation().target.pitch);
+                movement().body_orientation().target.pitch);
 
     switch (sight().current_action().sight_type())
     {
-    case SightManager::eSightTypeCurrentDirection: { break;
+    case SightManager::eSightTypeCurrentDirection:
+    {
+        break;
     }
-    case SightManager::eSightTypePathDirection: { break;
+    case SightManager::eSightTypePathDirection:
+    {
+        break;
     }
     case SightManager::eSightTypeDirection:
     {
@@ -925,29 +962,40 @@ void CAI_Stalker::debug_text()
     case SightManager::eSightTypeObject:
     {
         DBG_OutText("%s%sobject          : %s", indent, indent, sight().current_action().object().cName().c_str());
-        DBG_OutText(
-            "%s%sposition        : [%f][%f][%f]", indent, indent, VPUSH(sight().current_action().object().Position()));
+        DBG_OutText("%s%sposition        : [%f][%f][%f]", indent, indent,
+                    VPUSH(sight().current_action().object().Position()));
         break;
     }
-    case SightManager::eSightTypeCover: { break;
+    case SightManager::eSightTypeCover:
+    {
+        break;
     }
-    case SightManager::eSightTypeSearch: { break;
+    case SightManager::eSightTypeSearch:
+    {
+        break;
     }
-    case SightManager::eSightTypeLookOver: { break;
+    case SightManager::eSightTypeLookOver:
+    {
+        break;
     }
-    case SightManager::eSightTypeCoverLookOver: { break;
+    case SightManager::eSightTypeCoverLookOver:
+    {
+        break;
     }
     case SightManager::eSightTypeFireObject:
     {
         DBG_OutText("%s%sobject          : %s", indent, indent, sight().current_action().object().cName().c_str());
-        DBG_OutText(
-            "%s%sposition        : [%f][%f][%f]", indent, indent, VPUSH(sight().current_action().object().Position()));
+        DBG_OutText("%s%sposition        : [%f][%f][%f]", indent, indent,
+                    VPUSH(sight().current_action().object().Position()));
         DBG_OutText("%s%svisible point   : %s", indent, indent, false ? "-" : "+");
         break;
     }
-    case SightManager::eSightTypeAnimationDirection: { break;
+    case SightManager::eSightTypeAnimationDirection:
+    {
+        break;
     }
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
 }
 
@@ -968,7 +1016,7 @@ void CAI_Stalker::dbg_draw_vision()
     shift.set(0.f, 2.5f, 0.f);
 
     Fmatrix res;
-    res.mul(Device.mFullTransform, XFORM());
+    res.mul(xray::engine::GetDevice().mFullTransform, XFORM());
 
     Fvector4 v_res;
 
@@ -980,8 +1028,8 @@ void CAI_Stalker::dbg_draw_vision()
     if (v_res.x < -1.f || v_res.x > 1.f || v_res.y < -1.f || v_res.y > 1.f)
         return;
 
-    float x = (1.f + v_res.x) / 2.f * (Device.dwWidth);
-    float y = (1.f - v_res.y) / 2.f * (Device.dwHeight);
+    float x = (1.f + v_res.x) / 2.f * (xray::engine::GetDevice().dwWidth);
+    float y = (1.f - v_res.y) / 2.f * (xray::engine::GetDevice().dwHeight);
 
     CNotYetVisibleObject* object =
         memory().visual().not_yet_visible_object(smart_cast<CGameObject*>(Level().CurrentEntity()));
@@ -1010,7 +1058,7 @@ public:
 
 public:
     IC ray_query_param(CCustomMonster* holder, float power_threshold, float distance, const Fvector& start_position,
-        const Fvector& direction, COLLIDE_POINTS& points)
+                       const Fvector& direction, COLLIDE_POINTS& points)
     {
         m_holder = holder;
         m_power = 1.f;
@@ -1037,15 +1085,15 @@ bool _ray_query_callback(collide::rq_result& result, LPVOID params)
 }
 
 void fill_points(CCustomMonster* self, const Fvector& position, const Fvector& direction, float distance,
-    collide::rq_results& rq_storage, COLLIDE_POINTS& points, float& pick_distance)
+                 collide::rq_results& rq_storage, COLLIDE_POINTS& points, float& pick_distance)
 {
     VERIFY(!fis_zero(direction.square_magnitude()));
 
     collide::ray_defs ray_defs(position, direction, distance, CDB::OPT_CULL, collide::rqtBoth);
     VERIFY(!fis_zero(ray_defs.dir.square_magnitude()));
 
-    ray_query_param params(
-        self, self->memory().visual().transparency_threshold(), distance, position, direction, points);
+    ray_query_param params(self, self->memory().visual().transparency_threshold(), distance, position, direction,
+                           points);
 
     Level().ObjectSpace.RayQuery(rq_storage, ray_defs, _ray_query_callback, &params, NULL, self);
 
@@ -1130,7 +1178,7 @@ void CAI_Stalker::dbg_draw_visibility_rays()
 xr_vector<Fmatrix> g_stalker_skeleton;
 
 static Fmatrix aim_on_actor(Fvector const& bone_position, Fvector const& weapon_position,
-    Fvector const& weapon_direction, Fvector const& target, bool const& debug_draw)
+                            Fvector const& weapon_direction, Fvector const& target, bool const& debug_draw)
 {
     VERIFY(fsimilar(1.f, weapon_direction.square_magnitude()));
 
@@ -1263,7 +1311,7 @@ static Fmatrix aim_on_actor(Fvector const& bone_position, Fvector const& weapon_
 }
 
 static void fill_bones(CAI_Stalker& self, Fmatrix const& transform, IKinematicsAnimated* kinematics_animated,
-    LPCSTR animation_id, bool const local)
+                       LPCSTR animation_id, bool const local)
 {
     IKinematics* kinematics = smart_cast<IKinematics*>(kinematics_animated);
     u16 bone_count = kinematics->LL_BoneCount();
@@ -1342,7 +1390,7 @@ static void test_callback(CBoneInstance* B)
 
 #ifdef DEBUG_RENDER
 static void draw_bones(IKinematics& kinematics, Fvector const& box_size, u32 const& box_color, u32 const& line_color,
-    Fmatrix const* const transform = 0)
+                       Fmatrix const* const transform = 0)
 {
     CDebugRenderer& renderer = Level().debug_renderer();
     u16 const bone_count = kinematics.LL_BoneCount();
@@ -1371,8 +1419,8 @@ static void draw_bones(IKinematics& kinematics, Fvector const& box_size, u32 con
 }
 #endif // #ifdef DEBUG_RENDER
 
-static void draw_animation_bones(
-    CAI_Stalker& self, Fmatrix const& transform, IKinematicsAnimated* kinematics_animated, LPCSTR animation_id)
+static void draw_animation_bones(CAI_Stalker& self, Fmatrix const& transform, IKinematicsAnimated* kinematics_animated,
+                                 LPCSTR animation_id)
 {
     IKinematics* kinematics = smart_cast<IKinematics*>(kinematics_animated);
 
@@ -1413,8 +1461,8 @@ static void draw_animation_bones(
 #ifdef DEBUG_RENDER
     //	self.setVisible						(FALSE);
 
-    draw_bones(
-        *kinematics, Fvector().set(.011f, .011f, .011f), color_xrgb(0, 255, 0), color_xrgb(0, 255, 255), &transform);
+    draw_bones(*kinematics, Fvector().set(.011f, .011f, .011f), color_xrgb(0, 255, 0), color_xrgb(0, 255, 255),
+               &transform);
 #endif // #ifdef DEBUG_RENDER
 
     Fmatrix weapon_bone_0;
@@ -1568,7 +1616,7 @@ static void draw_animation_bones(
             Fvector position = weapon->get_LastFP();
             Fvector direction = weapon->get_LastFD();
             renderer.draw_line(Fidentity, position, Fvector().mad(position, direction, position.distance_to(target)),
-                color_xrgb(255, 0, 0));
+                               color_xrgb(255, 0, 0));
         }
     }
 
@@ -1589,8 +1637,8 @@ static void draw_animation_bones(
 
     renderer.draw_obb(g_stalker_skeleton[weapon_bone_id0], Fvector().set(.01f, .01f, .01f), color_xrgb(255, 0, 0));
     renderer.draw_obb(g_stalker_skeleton[weapon_bone_id1], Fvector().set(.01f, .01f, .01f), color_xrgb(255, 0, 0));
-    renderer.draw_line(
-        Fidentity, g_stalker_skeleton[weapon_bone_id0].c, g_stalker_skeleton[weapon_bone_id1].c, color_xrgb(255, 0, 0));
+    renderer.draw_line(Fidentity, g_stalker_skeleton[weapon_bone_id0].c, g_stalker_skeleton[weapon_bone_id1].c,
+                       color_xrgb(255, 0, 0));
 #endif // #ifdef DEBUG_RENDER
 }
 
@@ -1705,7 +1753,8 @@ void CAI_Stalker::OnRender()
         float half_size = ai().level_graph().header().cell_size() * .5f;
         position.y += 1.f;
         Level().debug_renderer().draw_aabb(position, half_size - .01f, 1.f,
-            ai().level_graph().header().cell_size() * .5f - .01f, color_xrgb(0 * 255, 255, 0 * 255));
+                                           ai().level_graph().header().cell_size() * .5f - .01f,
+                                           color_xrgb(0 * 255, 255, 0 * 255));
 
         if (ai().level_graph().valid_vertex_id(level_vertex_id))
         {

@@ -34,8 +34,14 @@ bool IC CheckObjectSize(IKinematics* K)
     return false;
 }
 
-CPHSkeleton::CPHSkeleton() { Init(); }
-CPHSkeleton::~CPHSkeleton() { ClearUnsplited(); }
+CPHSkeleton::CPHSkeleton()
+{
+    Init();
+}
+CPHSkeleton::~CPHSkeleton()
+{
+    ClearUnsplited();
+}
 void CPHSkeleton::RespawnInit()
 {
     IKinematics* K = smart_cast<IKinematics*>(PPhysicsShellHolder()->Visual());
@@ -128,7 +134,10 @@ bool CPHSkeleton::Spawn(CSE_Abstract* D)
     return false;
 }
 
-void CPHSkeleton::Load(LPCSTR section) { existence_time = pSettings->r_u32(section, "remove_time") * 1000; }
+void CPHSkeleton::Load(LPCSTR section)
+{
+    existence_time = pSettings->r_u32(section, "remove_time") * 1000;
+}
 void CPHSkeleton::Update(u32 dt)
 {
     CPhysicsShellHolder* obj = PPhysicsShellHolder();
@@ -138,7 +147,7 @@ void CPHSkeleton::Update(u32 dt)
         PHSplit();
     }
 
-    if (b_removing && Device.dwTimeGlobal > m_remove_time &&
+    if (b_removing && xray::engine::GetDevice().dwTimeGlobal > m_remove_time &&
         //(Device.dwTimeGlobal-m_unsplit_time)*phTimefactor>remove_time&&
         m_unsplited_shels.empty())
     {
@@ -332,7 +341,7 @@ void CPHSkeleton::UnsplitSingle(CPHSkeleton* SO)
     mask0.assign(pKinematics->LL_GetBonesVisible()); // first part mask
     VERIFY2(mask0.flags, "mask0 -Zero");
     mask0.invert();
-    mask1._and (mask0.flags); // second part mask
+    mask1._and(mask0.flags); // second part mask
 
     newKinematics->LL_SetBoneRoot(split_bone);
     VERIFY2(mask1.flags, "mask1 -Zero");
@@ -371,7 +380,7 @@ void CPHSkeleton::CopySpawnInit()
 void CPHSkeleton::SetAutoRemove(u32 time /*=CSE_PHSkeleton::existence_time*/)
 {
     b_removing = true;
-    m_remove_time = Device.dwTimeGlobal + iFloor(time / phTimefactor);
+    m_remove_time = xray::engine::GetDevice().dwTimeGlobal + iFloor(time / phTimefactor);
     SetNotNeedSave();
     PPhysicsShellHolder()->SheduleRegister();
 }
@@ -437,4 +446,7 @@ void CPHSkeleton::InitServerObject(CSE_Abstract* D)
     D->RespawnTime = 0;
 }
 
-void CPHSkeleton::SetNotNeedSave() { m_flags.set(CSE_PHSkeleton::flNotSave, TRUE); }
+void CPHSkeleton::SetNotNeedSave()
+{
+    m_flags.set(CSE_PHSkeleton::flNotSave, TRUE);
+}

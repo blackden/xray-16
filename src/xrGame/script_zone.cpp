@@ -21,7 +21,10 @@
 
 CScriptZone::CScriptZone() {}
 CScriptZone::~CScriptZone() {}
-void CScriptZone::reinit() { inherited::reinit(); }
+void CScriptZone::reinit()
+{
+    inherited::reinit();
+}
 bool CScriptZone::net_Spawn(CSE_Abstract* DC)
 {
     feel_touch.clear();
@@ -32,7 +35,10 @@ bool CScriptZone::net_Spawn(CSE_Abstract* DC)
     return (TRUE);
 }
 
-void CScriptZone::net_Destroy() { inherited::net_Destroy(); }
+void CScriptZone::net_Destroy()
+{
+    inherited::net_Destroy();
+}
 void CScriptZone::shedule_Update(u32 dt)
 {
     inherited::shedule_Update(dt);
@@ -75,13 +81,16 @@ void CScriptZone::net_Relcase(IGameObject* O)
     }
 }
 
-bool CScriptZone::feel_touch_contact(IGameObject* O) { return (((CCF_Shape*)GetCForm())->Contact(O)); }
+bool CScriptZone::feel_touch_contact(IGameObject* O)
+{
+    return (((CCF_Shape*)GetCForm())->Contact(O));
+}
 #ifdef DEBUG
 void CScriptZone::OnRender()
 {
     if (!bDebug)
         return;
-    GEnv.DRender->OnFrameEnd();
+    xray::engine::Runtime().debug_render->OnFrameEnd();
     // RCache.OnFrameEnd();
     Fvector l_half;
     l_half.set(.5f, .5f, .5f);

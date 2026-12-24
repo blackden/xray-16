@@ -5,7 +5,7 @@
 #include "trade.h"
 #include "UIGameSP.h"
 #include "PDA.h"
-#include "xrServerEntities/character_info.h"
+#include "character_info.h"
 #include "Level.h"
 #include "PhraseDialog.h"
 #include "PhraseDialogManager.h"
@@ -33,7 +33,7 @@ CUITalkWnd::CUITalkWnd() : CUIDialogWnd(CUITalkWnd::GetDebugType())
 
 void CUITalkWnd::InitTalkWnd()
 {
-    inherited::SetWndRect({ 0, 0, UI_BASE_WIDTH, UI_BASE_HEIGHT });
+    inherited::SetWndRect({0, 0, UI_BASE_WIDTH, UI_BASE_HEIGHT});
 
     UITalkDialogWnd = xr_new<CUITalkDialogWnd>();
     UITalkDialogWnd->SetAutoDelete(true);
@@ -54,14 +54,14 @@ void CUITalkWnd::InitTalkDialog()
     m_pOurDialogManager = smart_cast<CPhraseDialogManager*>(m_pOurInvOwner);
     m_pOthersDialogManager = smart_cast<CPhraseDialogManager*>(m_pOthersInvOwner);
 
-    //имена собеседников
+    // имена собеседников
     UITalkDialogWnd->UICharacterInfoLeft.InitCharacter(m_pOurInvOwner->object_id());
     UITalkDialogWnd->UICharacterInfoRight.InitCharacter(m_pOthersInvOwner->object_id());
 
     UITalkDialogWnd->SetOurName(m_pOurInvOwner->Name());
     UITalkDialogWnd->SetOthersName(m_pOthersInvOwner->Name());
 
-    //очистить лог сообщений
+    // очистить лог сообщений
     UITalkDialogWnd->ClearAll();
 
     InitOthersStartDialog();
@@ -82,23 +82,26 @@ void CUITalkWnd::InitOthersStartDialog()
         m_pCurrentDialog = m_pOthersDialogManager->AvailableDialogs().front();
         m_pOthersDialogManager->InitDialog(m_pOurDialogManager, m_pCurrentDialog);
 
-        //сказать фразу
+        // сказать фразу
         AddAnswer(m_pCurrentDialog->GetPhraseText("0"), m_pOthersInvOwner->Name());
         m_pOthersDialogManager->SayPhrase(m_pCurrentDialog, "0");
 
-        //если диалог завершился, перейти в режим выбора темы
+        // если диалог завершился, перейти в режим выбора темы
         if (!m_pCurrentDialog || m_pCurrentDialog->IsFinished())
             ToTopicMode();
     }
 }
 
-void CUITalkWnd::NeedUpdateQuestions() { m_bNeedToUpdateQuestions = true; }
+void CUITalkWnd::NeedUpdateQuestions()
+{
+    m_bNeedToUpdateQuestions = true;
+}
 void CUITalkWnd::UpdateQuestions()
 {
     UITalkDialogWnd->ClearQuestions();
 
-    //если нет активного диалога, то
-    //режима выбора темы
+    // если нет активного диалога, то
+    // режима выбора темы
     if (!m_pCurrentDialog)
     {
         m_pOurDialogManager->UpdateAvailableDialogs(m_pOthersDialogManager);
@@ -114,15 +117,15 @@ void CUITalkWnd::UpdateQuestions()
     {
         if (m_pCurrentDialog->IsWeSpeaking(m_pOurDialogManager))
         {
-            //если в списке допустимых фраз только одна фраза пустышка, то просто
-            //сказать (игрок сам не производит никаких действий)
+            // если в списке допустимых фраз только одна фраза пустышка, то просто
+            // сказать (игрок сам не производит никаких действий)
             if (!m_pCurrentDialog->PhraseList().empty() && m_pCurrentDialog->allIsDummy())
             {
                 CPhrase* phrase = m_pCurrentDialog->PhraseList()[Random.randI(m_pCurrentDialog->PhraseList().size())];
                 SayPhrase(phrase->GetID());
             };
 
-            //выбор доступных фраз из активного диалога
+            // выбор доступных фраз из активного диалога
             if (m_pCurrentDialog && !m_pCurrentDialog->allIsDummy())
             {
                 int number = 0;
@@ -131,7 +134,7 @@ void CUITalkWnd::UpdateQuestions()
                 {
                     CPhrase* phrase = *it;
                     AddQuestion(m_pCurrentDialog->GetPhraseText(phrase->GetID()), phrase->GetID(), number,
-                        phrase->IsFinalizer());
+                                phrase->IsFinalizer());
                 }
             }
             else
@@ -139,7 +142,7 @@ void CUITalkWnd::UpdateQuestions()
         }
     }
 
-    if (pInput->IsCurrentInputTypeController())
+    if (xray::engine::GetInput()->IsCurrentInputTypeController())
         UITalkDialogWnd->FocusOnFirstQuestion();
 
     m_bNeedToUpdateQuestions = false;
@@ -180,15 +183,15 @@ void UpdateCameraDirection(CGameObject* pTo)
     des_dir.getHP(h, p);
 
     if (angle_difference(cam->yaw, -h) > 0.2)
-        cam->yaw = angle_inertion_var(cam->yaw, -h, 0.15f, 0.2f, PI_DIV_6, Device.fTimeDelta);
+        cam->yaw = angle_inertion_var(cam->yaw, -h, 0.15f, 0.2f, PI_DIV_6, xray::engine::GetDevice().fTimeDelta);
 
     if (angle_difference(cam->pitch, -p) > 0.2)
-        cam->pitch = angle_inertion_var(cam->pitch, -p, 0.15f, 0.2f, PI_DIV_6, Device.fTimeDelta);
+        cam->pitch = angle_inertion_var(cam->pitch, -p, 0.15f, 0.2f, PI_DIV_6, xray::engine::GetDevice().fTimeDelta);
 }
 
 void CUITalkWnd::Update()
 {
-    //остановить разговор, если нужно
+    // остановить разговор, если нужно
     if (g_actor && m_pActor && !m_pActor->IsTalking())
     {
         StopTalk();
@@ -222,12 +225,16 @@ void CUITalkWnd::Update()
     {
         CGameObject* pOtherGO = smart_cast<CGameObject*>(m_pOthersInvOwner);
         Fvector P = pOtherGO->Position();
-        P.y += 1.8f; // XXX: get head bone position or maybe even track this automatically in the sound system, if possible. Look at CUITalkWnd::PlaySnd()
+        P.y += 1.8f; // XXX: get head bone position or maybe even track this automatically in the sound system, if
+                     // possible. Look at CUITalkWnd::PlaySnd()
         m_sound.set_position(P);
     }
 }
 
-void CUITalkWnd::Draw() { inherited::Draw(); }
+void CUITalkWnd::Draw()
+{
+    inherited::Draw();
+}
 void CUITalkWnd::Show(bool status)
 {
     inherited::Show(status);
@@ -254,15 +261,21 @@ void CUITalkWnd::Show(bool status)
     }
 }
 
-bool CUITalkWnd::TopicMode() { return NULL == m_pCurrentDialog.get(); }
-void CUITalkWnd::ToTopicMode() { m_pCurrentDialog = DIALOG_SHARED_PTR((CPhraseDialog*)NULL); }
+bool CUITalkWnd::TopicMode()
+{
+    return NULL == m_pCurrentDialog.get();
+}
+void CUITalkWnd::ToTopicMode()
+{
+    m_pCurrentDialog = DIALOG_SHARED_PTR((CPhraseDialog*)NULL);
+}
 void CUITalkWnd::AskQuestion()
 {
     if (m_bNeedToUpdateQuestions)
         return; // quick dblclick:(
     shared_str phrase_id;
 
-    //игрок выбрал тему разговора
+    // игрок выбрал тему разговора
     if (TopicMode())
     {
         if ((UITalkDialogWnd->m_ClickedQuestionID == "") ||
@@ -270,7 +283,7 @@ void CUITalkWnd::AskQuestion()
         {
             string128 s;
             xr_sprintf(s, "ID = [%s] of selected question is out of range of available dialogs ",
-                UITalkDialogWnd->m_ClickedQuestionID.c_str());
+                       UITalkDialogWnd->m_ClickedQuestionID.c_str());
             VERIFY2(FALSE, s);
         }
 
@@ -292,7 +305,7 @@ void CUITalkWnd::SayPhrase(const shared_str& phrase_id)
 {
     AddAnswer(m_pCurrentDialog->GetPhraseText(phrase_id), m_pOurInvOwner->Name());
     m_pOurDialogManager->SayPhrase(m_pCurrentDialog, phrase_id);
-    //если диалог завершился, перейти в режим выбора темы
+    // если диалог завершился, перейти в режим выбора темы
     if (m_pCurrentDialog->IsFinished())
         ToTopicMode();
 }
@@ -307,14 +320,15 @@ void CUITalkWnd::AddQuestion(const shared_str& text, const shared_str& value, in
 
 void CUITalkWnd::AddAnswer(const shared_str& text, LPCSTR SpeakerName)
 {
-    //для пустой фразы вообще ничего не выводим
+    // для пустой фразы вообще ничего не выводим
     if (text.size() == 0)
     {
         return;
     }
     PlaySnd(text.c_str());
 
-    bool i_am = (0 == xr_strcmp(SpeakerName, m_pOurInvOwner->Name())); // XXX: not reliable when both persons have same names
+    bool i_am =
+        (0 == xr_strcmp(SpeakerName, m_pOurInvOwner->Name())); // XXX: not reliable when both persons have same names
     UITalkDialogWnd->AddAnswer(SpeakerName, StringTable().translate(text).c_str(), i_am);
 }
 
@@ -480,7 +494,10 @@ void CUITalkWnd::AddIconedMessage(pcstr caption, pcstr text, pcstr texture_name,
     UITalkDialogWnd->AddIconedAnswer(caption, text, texture_name, texture_rect, templ_name);
 }
 
-void CUITalkWnd::StopTalk() { HideDialog(); }
+void CUITalkWnd::StopTalk()
+{
+    HideDialog();
+}
 void CUITalkWnd::Stop() {}
 
 bool CUITalkWnd::CanStopTalk() const

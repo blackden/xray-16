@@ -28,12 +28,12 @@ static constexpr float collide_adwance_delta = 2.f * max_collide_timedelta;
 static constexpr float depth_resolve = 0.01f;
 
 static float depth = 0;
-}
+} // namespace detail::imotion_position
 
 imotion_position::imotion_position()
-    : interactive_motion(), time_to_end(0.f), saved_visual_callback(0), blend(0), shell_motion_has_history(false){
+    : interactive_motion(), time_to_end(0.f), saved_visual_callback(0), blend(0), shell_motion_has_history(false) {
 
-                                                                                  };
+      };
 
 [[maybe_unused]]
 static void interactive_motion_diag(LPCSTR message, const CBlend& b, CPhysicsShell* s, float time_left)
@@ -152,8 +152,8 @@ void imotion_position::state_start()
 
     blend = get_blend.blend;
 
-    VERIFY2(B.stop_at_end,
-        make_string("can not use cyclic anim in death animth motion: %s", KA->LL_MotionDefName_dbg(B.motionID).first));
+    VERIFY2(B.stop_at_end, make_string("can not use cyclic anim in death animth motion: %s",
+                                       KA->LL_MotionDefName_dbg(B.motionID).first));
     time_to_end = B.timeTotal - (SAMPLE_SPF + EPS) - B.timeCurrent;
     time_to_end /= B.speed;
     shell->add_ObjectContactCallback(get_depth);
@@ -189,7 +189,7 @@ void imotion_position::state_start()
         flags.set(fl_not_played, TRUE);
         return;
     }
-    move(float(Device.dwTimeDelta) / 1000, *KA);
+    move(float(xray::engine::GetDevice().dwTimeDelta) / 1000, *KA);
     if (flags.test(fl_switch_dm_toragdoll))
         switch_to_free();
     // K->CalculateBones_Invalidate();
@@ -257,8 +257,7 @@ void imotion_position::state_end()
     shell->setForce(Fvector().set(0.f, 0.f, 0.f));
     shell->setTorque(Fvector().set(0.f, 0.f, 0.f));
 
-    shell->AnimToVelocityState(::detail::imotion_position::end_delta,
-        default_l_limit * 10, default_w_limit * 10);
+    shell->AnimToVelocityState(::detail::imotion_position::end_delta, default_l_limit * 10, default_w_limit * 10);
 #ifdef DEBUG
     dbg_draw_state_end(shell);
 #endif
@@ -441,7 +440,7 @@ class sblend_save
     CBlend* b;
 
 public:
-    sblend_save() : b(0){};
+    sblend_save() : b(0) {};
     void save(CBlend* B)
     {
         b = B;
@@ -612,8 +611,9 @@ float imotion_position::motion_collide(float dt, IKinematicsAnimated& KA)
 #endif
             if (depth > depth_resolve)
             {
-                interactive_motion_diagnostic(make_string("motion_collide 2: stoped: colide: %s, depth %f",
-                    collide_diag().c_str(), depth).c_str());
+                interactive_motion_diagnostic(
+                    make_string("motion_collide 2: stoped: colide: %s, depth %f", collide_diag().c_str(), depth)
+                        .c_str());
                 flags.set(fl_switch_dm_toragdoll, TRUE);
             }
         }

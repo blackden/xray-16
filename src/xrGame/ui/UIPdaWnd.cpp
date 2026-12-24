@@ -253,7 +253,8 @@ void CUIPdaWnd::Update()
         m_clock->SetText(time.c_str());
     }
     if (pUILogsWnd)
-        Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(pUILogsWnd, &CUILogsWnd::PerformWork));
+        xray::engine::GetDevice().seqParallel.push_back(
+            fastdelegate::FastDelegate0<>(pUILogsWnd, &CUILogsWnd::PerformWork));
 }
 
 void CUIPdaWnd::SetActiveSubdialog(const shared_str& section)
@@ -290,7 +291,7 @@ void CUIPdaWnd::SetActiveSubdialog(const shared_str& section)
     }
 
     luabind::functor<CUIDialogWndEx*> functor;
-    if (GEnv.ScriptEngine->functor("pda.set_active_subdialog", functor))
+    if (xray::engine::Runtime().script_engine->functor("pda.set_active_subdialog", functor))
     {
         if (CUIDialogWndEx* scriptWnd = functor(section.c_str()))
         {

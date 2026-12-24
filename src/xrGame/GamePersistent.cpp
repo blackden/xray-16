@@ -26,7 +26,7 @@
 #include "holder_custom.h"
 #include "game_cl_base.h"
 #include "xrServer_Objects_ALife_Monsters.h"
-#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServer_Object_Base.h"
 #include "ui/UIGameTutorial.h"
 #include "xrEngine/GameFont.h"
 #include "xrEngine/PerformanceAlert.hpp"
@@ -64,12 +64,12 @@ CGamePersistent::CGamePersistent()
         R_ASSERT2(fname[0], "Missing filename for 'demomode'");
         Msg("- playing in demo mode '%s'", fname);
         pDemoFile = FS.r_open(fname);
-        Device.seqFrame.Add(this);
-        eDemoStart = Engine.Event.Handler_Attach("GAME:demo", this);
+        xray::engine::GetDevice().seqFrame.Add(this);
+        eDemoStart = xray::engine::GetEngine().Event.Handler_Attach("GAME:demo", this);
     }
 
-    eQuickLoad = Engine.Event.Handler_Attach("Game:QuickLoad", this);
-    const Fvector3* DofValue = Console->GetFVectorPtr("r2_dof");
+    eQuickLoad = xray::engine::GetEngine().Event.Handler_Attach("Game:QuickLoad", this);
+    const Fvector3* DofValue = xray::engine::GetConsole()->GetFVectorPtr("r2_dof");
     SetBaseDof(*DofValue);
 }
 
@@ -78,9 +78,9 @@ CGamePersistent::~CGamePersistent()
     ZoneScoped;
 
     FS.r_close(pDemoFile);
-    Device.seqFrame.Remove(this);
-    Engine.Event.Handler_Detach(eDemoStart, this);
-    Engine.Event.Handler_Detach(eQuickLoad, this);
+    xray::engine::GetDevice().seqFrame.Remove(this);
+    xray::engine::GetEngine().Event.Handler_Detach(eDemoStart, this);
+    xray::engine::GetEngine().Event.Handler_Detach(eQuickLoad, this);
 }
 
 IGame_Level* CGamePersistent::CreateLevel()
@@ -113,8 +113,8 @@ void CGamePersistent::OnAppStart()
     // init game globals
     init_game_globals();
 
-    xray::game::legacy::PublishUI(xr_new<UICore>()); // GEnv + EngineContext
-    GEnv.UI->Focus().RegisterDebuggable();
+    xray::engine::Runtime().ui = xr_new<UICore>();
+    xray::engine::Runtime().ui->Focus().RegisterDebuggable();
     m_pMainMenu = xr_new<CMainMenu>();
     m_pLoadingScreen = xr_new<UILoadingScreen>();
 
@@ -133,8 +133,7 @@ void CGamePersistent::OnAppEnd()
 
     clean_game_globals();
 
-    xr_delete(GEnv.UI);
-    xray::game::legacy::PublishUI(nullptr); // EngineContext too
+    xr_delete(xray::engine::Runtime().ui);
 
     GMLibMedia.Unload(); // must release pair media before the pairs themselves
     GMLib.Unload();
@@ -153,7 +152,7 @@ void CGamePersistent::Disconnect()
 
     inherited::Disconnect();
     // stop all played emitters
-    GEnv.Sound->stop_emitters();
+    xray::engine::Runtime().sound->stop_emitters();
     m_game_params.m_e_game_type = eGameIDNoGame;
 }
 
@@ -224,7 +223,7 @@ void CGamePersistent::WeathersUpdate()
 {
     ZoneScoped;
 
-    if (g_pGameLevel)
+    if (xray::engine::GetGameLevel())
     {
         CActor* actor = smart_cast<CActor*>(Level().CurrentViewEntity());
         BOOL bIndoor = TRUE;
@@ -244,9 +243,10 @@ void CGamePersistent::WeathersUpdate()
 
                 if (ambient_sound_next_time[idx] == 0) // first
                 {
-                    ambient_sound_next_time[idx] = Device.dwTimeGlobal + ch.get_rnd_sound_first_time();
+                    ambient_sound_next_time[idx] =
+                        xray::engine::GetDevice().dwTimeGlobal + ch.get_rnd_sound_first_time();
                 }
-                else if (Device.dwTimeGlobal > ambient_sound_next_time[idx])
+                else if (xray::engine::GetDevice().dwTimeGlobal > ambient_sound_next_time[idx])
                 {
                     ref_sound& snd = ch.get_rnd_sound();
 
@@ -255,41 +255,43 @@ void CGamePersistent::WeathersUpdate()
                     pos.x = _cos(angle);
                     pos.y = 0;
                     pos.z = _sin(angle);
-                    pos.normalize().mul(ch.get_rnd_sound_dist()).add(Device.vCameraPosition);
+                    pos.normalize().mul(ch.get_rnd_sound_dist()).add(xray::engine::GetDevice().vCameraPosition);
                     pos.y += 10.f;
                     snd.play_at_pos(nullptr, pos);
 
 #ifdef DEBUG
-                    if (!snd._handle() && !Engine.Sound.IsSoundEnabled())
+                    if (!snd._handle() && !xray::engine::GetEngine().Sound.IsSoundEnabled())
                         continue;
 #endif // DEBUG
 
                     VERIFY(snd._handle());
                     const u32 _length_ms = iFloor(snd.get_length_sec() * 1000.0f);
-                    ambient_sound_next_time[idx] = Device.dwTimeGlobal + _length_ms + ch.get_rnd_sound_time();
+                    ambient_sound_next_time[idx] =
+                        xray::engine::GetDevice().dwTimeGlobal + _length_ms + ch.get_rnd_sound_time();
                     // Msg("- Playing ambient sound channel [%s] file[%s]", ch.m_load_section.c_str(),
                     // snd._handle()->file_name());
                 }
             }
 
             // start effect
-            if ((FALSE == bIndoor) && (0 == ambient_particles) && Device.dwTimeGlobal > ambient_effect_next_time)
+            if ((FALSE == bIndoor) && (0 == ambient_particles) &&
+                xray::engine::GetDevice().dwTimeGlobal > ambient_effect_next_time)
             {
                 if (CEnvAmbient::SEffect* eff = env_amb->get_rnd_effect(); eff)
                 {
                     Environment().wind_gust_factor = eff->wind_gust_factor;
-                    ambient_effect_next_time = Device.dwTimeGlobal + env_amb->get_rnd_effect_time();
-                    ambient_effect_stop_time = Device.dwTimeGlobal + eff->life_time;
-                    ambient_effect_wind_start = Device.fTimeGlobal;
-                    ambient_effect_wind_in_time = Device.fTimeGlobal + eff->wind_blast_in_time;
-                    ambient_effect_wind_end = Device.fTimeGlobal + eff->life_time / 1000.f;
+                    ambient_effect_next_time = xray::engine::GetDevice().dwTimeGlobal + env_amb->get_rnd_effect_time();
+                    ambient_effect_stop_time = xray::engine::GetDevice().dwTimeGlobal + eff->life_time;
+                    ambient_effect_wind_start = xray::engine::GetDevice().fTimeGlobal;
+                    ambient_effect_wind_in_time = xray::engine::GetDevice().fTimeGlobal + eff->wind_blast_in_time;
+                    ambient_effect_wind_end = xray::engine::GetDevice().fTimeGlobal + eff->life_time / 1000.f;
                     ambient_effect_wind_out_time =
-                        Device.fTimeGlobal + eff->life_time / 1000.f + eff->wind_blast_out_time;
+                        xray::engine::GetDevice().fTimeGlobal + eff->life_time / 1000.f + eff->wind_blast_out_time;
                     ambient_effect_wind_on = true;
 
                     ambient_particles = CParticlesObject::Create(eff->particles.c_str(), FALSE, false);
                     Fvector pos;
-                    pos.add(Device.vCameraPosition, eff->offset);
+                    pos.add(xray::engine::GetDevice().vCameraPosition, eff->offset);
                     ambient_particles->play_at_pos(pos);
                     if (eff->sound._handle())
                         eff->sound.play_at_pos(0, pos);
@@ -313,14 +315,14 @@ void CGamePersistent::WeathersUpdate()
                 }
             }
         }
-        if (Device.fTimeGlobal >= ambient_effect_wind_start && Device.fTimeGlobal <= ambient_effect_wind_in_time &&
-            ambient_effect_wind_on)
+        if (xray::engine::GetDevice().fTimeGlobal >= ambient_effect_wind_start &&
+            xray::engine::GetDevice().fTimeGlobal <= ambient_effect_wind_in_time && ambient_effect_wind_on)
         {
             const float delta = ambient_effect_wind_in_time - ambient_effect_wind_start;
             float t;
             if (delta != 0.f)
             {
-                const float cur_in = Device.fTimeGlobal - ambient_effect_wind_start;
+                const float cur_in = xray::engine::GetDevice().fTimeGlobal - ambient_effect_wind_start;
                 t = cur_in / delta;
             }
             else
@@ -339,7 +341,7 @@ void CGamePersistent::WeathersUpdate()
         }
 
         // stop if time exceed or indoor
-        if (bIndoor || Device.dwTimeGlobal >= ambient_effect_stop_time)
+        if (bIndoor || xray::engine::GetDevice().dwTimeGlobal >= ambient_effect_stop_time)
         {
             if (ambient_particles)
                 ambient_particles->Stop();
@@ -347,7 +349,7 @@ void CGamePersistent::WeathersUpdate()
             Environment().wind_gust_factor = 0.f;
         }
 
-        if (Device.fTimeGlobal >= ambient_effect_wind_end && ambient_effect_wind_on)
+        if (xray::engine::GetDevice().fTimeGlobal >= ambient_effect_wind_end && ambient_effect_wind_on)
         {
             Environment().wind_blast_strength_start_value = Environment().wind_strength_factor;
             Environment().wind_blast_strength_stop_value = 0.f;
@@ -355,13 +357,14 @@ void CGamePersistent::WeathersUpdate()
             ambient_effect_wind_on = false;
         }
 
-        if (Device.fTimeGlobal >= ambient_effect_wind_end && Device.fTimeGlobal <= ambient_effect_wind_out_time)
+        if (xray::engine::GetDevice().fTimeGlobal >= ambient_effect_wind_end &&
+            xray::engine::GetDevice().fTimeGlobal <= ambient_effect_wind_out_time)
         {
             const float delta = ambient_effect_wind_out_time - ambient_effect_wind_end;
             float t;
             if (delta != 0.f)
             {
-                const float cur_in = Device.fTimeGlobal - ambient_effect_wind_end;
+                const float cur_in = xray::engine::GetDevice().fTimeGlobal - ambient_effect_wind_end;
                 t = cur_in / delta;
             }
             else
@@ -372,7 +375,7 @@ void CGamePersistent::WeathersUpdate()
                 Environment().wind_blast_strength_start_value +
                 t * (Environment().wind_blast_strength_stop_value - Environment().wind_blast_strength_start_value);
         }
-        if (Device.fTimeGlobal > ambient_effect_wind_out_time && ambient_effect_wind_out_time != 0.f)
+        if (xray::engine::GetDevice().fTimeGlobal > ambient_effect_wind_out_time && ambient_effect_wind_out_time != 0.f)
         {
             Environment().wind_strength_factor = 0.0;
         }
@@ -399,7 +402,8 @@ bool allow_game_intro()
 
 void CGamePersistent::start_logo_intro()
 {
-    const bool notLoadingLevel = xr_strlen(m_game_params.m_game_or_spawn) == 0 && g_pGameLevel == nullptr;
+    const bool notLoadingLevel =
+        xr_strlen(m_game_params.m_game_or_spawn) == 0 && xray::engine::GetGameLevel() == nullptr;
     if (!allow_intro())
     {
         m_intro_event = nullptr;
@@ -408,7 +412,7 @@ void CGamePersistent::start_logo_intro()
         return;
     }
 
-    if (Device.dwPrecacheFrame == 0)
+    if (xray::engine::GetDevice().dwPrecacheFrame == 0)
     {
         m_intro_event = nullptr;
         if (notLoadingLevel)
@@ -430,11 +434,11 @@ void CGamePersistent::update_logo_intro()
 extern int g_keypress_on_start;
 void CGamePersistent::game_loaded()
 {
-    if (Device.dwPrecacheFrame <= 2)
+    if (xray::engine::GetDevice().dwPrecacheFrame <= 2)
     {
         m_intro_event = nullptr;
-        if (g_pGameLevel && g_pGameLevel->bReady && g_keypress_on_start && load_screen_renderer.NeedsUserInput() &&
-            m_game_params.m_e_game_type == eGameIDSingle)
+        if (xray::engine::GetGameLevel() && xray::engine::GetGameLevel()->bReady && g_keypress_on_start &&
+            load_screen_renderer.NeedsUserInput() && m_game_params.m_e_game_type == eGameIDSingle)
         {
             VERIFY(NULL == m_intro);
             m_intro = xr_new<CUISequencer>();
@@ -459,7 +463,8 @@ void CGamePersistent::start_game_intro()
         return;
     }
 
-    if (g_pGameLevel && g_pGameLevel->bReady && Device.dwPrecacheFrame <= 2)
+    if (xray::engine::GetGameLevel() && xray::engine::GetGameLevel()->bReady &&
+        xray::engine::GetDevice().dwPrecacheFrame <= 2)
     {
         if (0 == xr_stricmp(m_game_params.m_new_or_load, "new"))
         {
@@ -484,7 +489,7 @@ void CGamePersistent::OnFrame()
 {
     ZoneScoped;
 
-    if (Device.dwPrecacheFrame == 5 && m_intro_event.empty())
+    if (xray::engine::GetDevice().dwPrecacheFrame == 5 && m_intro_event.empty())
     {
         LoadTitle();
         m_intro_event.bind(this, &CGamePersistent::game_loaded);
@@ -500,7 +505,7 @@ void CGamePersistent::OnFrame()
     {
         xr_delete(g_tutorial);
     }
-    if (0 == Device.dwFrame % 200)
+    if (0 == xray::engine::GetDevice().dwFrame % 200)
         CUITextureMaster::FreeCachedShaders();
 
 #ifdef DEBUG
@@ -510,20 +515,20 @@ void CGamePersistent::OnFrame()
         m_intro_event();
     else if (!m_intro)
     {
-        if (Device.dwPrecacheFrame == 0)
+        if (xray::engine::GetDevice().dwPrecacheFrame == 0)
             load_screen_renderer.Stop();
     }
     if (!m_pMainMenu->IsActive())
         m_pMainMenu->DestroyInternal(false);
 
-    if (!g_pGameLevel)
+    if (!xray::engine::GetGameLevel())
         return;
-    if (!g_pGameLevel->bReady)
+    if (!xray::engine::GetGameLevel()->bReady)
         return;
 
-    g_pGameLevel->WorldRendered(false);
+    xray::engine::GetGameLevel()->WorldRendered(false);
 
-    if (Device.Paused())
+    if (xray::engine::GetDevice().Paused())
     {
         if (Level().IsDemoPlay())
         {
@@ -561,8 +566,8 @@ void CGamePersistent::OnFrame()
                         Actor()->SetDbgUpdateFrame(0);
                         Actor()->GetSchedulerData().dbg_update_shedule = 0;
 #endif
-                        Device.dwTimeDelta = 0;
-                        Device.fTimeDelta = 0.01f;
+                        xray::engine::GetDevice().dwTimeDelta = 0;
+                        xray::engine::GetDevice().fTimeDelta = 0.01f;
                         Actor()->UpdateCL();
                         Actor()->shedule_Update(0);
 #ifdef DEBUG
@@ -578,7 +583,7 @@ void CGamePersistent::OnFrame()
                         for (; it != s_actor->children.end(); ++it)
                         {
                             IGameObject* obj = Level().Objects.net_Find(*it);
-                            if (obj && Engine.Sheduler.Registered(obj))
+                            if (obj && xray::engine::GetEngine().Sheduler.Registered(obj))
                             {
 #ifdef DEBUG
                                 obj->GetSchedulerData().dbg_update_shedule = 0;
@@ -612,18 +617,18 @@ void CGamePersistent::OnFrame()
     }
     inherited::OnFrame();
 
-    if (!Device.Paused())
+    if (!xray::engine::GetDevice().Paused())
     {
-        Engine.Sheduler.Update();
+        xray::engine::GetEngine().Sheduler.Update();
     }
 
     // update weathers ambient
-    if (!Device.Paused())
+    if (!xray::engine::GetDevice().Paused())
         WeathersUpdate();
 
     if (0 != pDemoFile)
     {
-        if (Device.dwTimeGlobal > uTime2Change)
+        if (xray::engine::GetDevice().dwTimeGlobal > uTime2Change)
         {
             // Change level + play demo
             if (pDemoFile->elapsed() < 3)
@@ -637,9 +642,10 @@ void CGamePersistent::OnFrame()
             sscanf(params, "%[^,],%[^,],%[^,],%d", o_server, o_client, o_demo, &o_time);
 
             // Start _new level + demo
-            Engine.Event.Defer("KERNEL:disconnect");
-            Engine.Event.Defer("KERNEL:start", size_t(xr_strdup(_Trim(o_server))), size_t(xr_strdup(_Trim(o_client))));
-            Engine.Event.Defer("GAME:demo", size_t(xr_strdup(_Trim(o_demo))), u64(o_time));
+            xray::engine::GetEngine().Event.Defer("KERNEL:disconnect");
+            xray::engine::GetEngine().Event.Defer("KERNEL:start", size_t(xr_strdup(_Trim(o_server))),
+                                                  size_t(xr_strdup(_Trim(o_client))));
+            xray::engine::GetEngine().Event.Defer("GAME:demo", size_t(xr_strdup(_Trim(o_demo))), u64(o_time));
             uTime2Change = 0xffffffff; // Block changer until Event received
         }
     }
@@ -663,8 +669,8 @@ void CGamePersistent::OnEvent(EVENT E, u64 P1, u64 P2)
 
     if (E == eQuickLoad)
     {
-        if (Device.Paused())
-            Device.Pause(FALSE, TRUE, TRUE, "eQuickLoad");
+        if (xray::engine::GetDevice().Paused())
+            xray::engine::GetDevice().Pause(FALSE, TRUE, TRUE, "eQuickLoad");
 
         if (CurrentGameUI())
         {
@@ -693,9 +699,9 @@ void CGamePersistent::OnEvent(EVENT E, u64 P1, u64 P2)
         string256 cmd;
         pstr demo = pstr(P1);
         xr_sprintf(cmd, "demo_play %s", demo);
-        Console->Execute(cmd);
+        xray::engine::GetConsole()->Execute(cmd);
         xr_free(demo);
-        uTime2Change = Device.TimerAsync() + u32(P2) * 1000;
+        uTime2Change = xray::engine::GetDevice().TimerAsync() + u32(P2) * 1000;
         return;
     }
     inherited::OnEvent(E, P1, P2);
@@ -708,7 +714,7 @@ void CGamePersistent::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     {
         // M3.5 #37: physics reports timings, L4 prints them (no IGameFont in L2 `physics`).
         const IPHWorld::PHWorldStatistics& stats = world->GetStats();
-        const float engineTotal = Device.GetStats().EngineTotal.result;
+        const float engineTotal = xray::engine::GetDevice().GetStats().EngineTotal.result;
         const float percentage = 100.0f * stats.MovCollision.result / engineTotal;
         font.OutNext("Physics:      %2.2fms, %2.1f%%", stats.MovCollision.result, percentage);
         font.OutNext("- collider:   %2.2fms", stats.Collision.result);
@@ -736,13 +742,13 @@ void CGamePersistent::OnAppActivate()
     if (psDeviceFlags.test(rsAlwaysActive))
         return;
 
-    bool bIsMP = (g_pGameLevel && Level().game && GameID() != eGameIDSingle);
-    bIsMP &= !Device.Paused();
+    bool bIsMP = (xray::engine::GetGameLevel() && Level().game && GameID() != eGameIDSingle);
+    bIsMP &= !xray::engine::GetDevice().Paused();
 
     if (!bIsMP)
-        Device.Pause(FALSE, !bRestorePause, TRUE, "CGP::OnAppActivate");
+        xray::engine::GetDevice().Pause(FALSE, !bRestorePause, TRUE, "CGP::OnAppActivate");
     else
-        Device.Pause(FALSE, TRUE, TRUE, "CGP::OnAppActivate MP");
+        xray::engine::GetDevice().Pause(FALSE, TRUE, TRUE, "CGP::OnAppActivate MP");
 
     bEntryFlag = TRUE;
 }
@@ -752,18 +758,18 @@ void CGamePersistent::OnAppDeactivate()
     if (!bEntryFlag || psDeviceFlags.test(rsAlwaysActive))
         return;
 
-    bool bIsMP = (g_pGameLevel && Level().game && GameID() != eGameIDSingle);
+    bool bIsMP = (xray::engine::GetGameLevel() && Level().game && GameID() != eGameIDSingle);
 
     bRestorePause = FALSE;
 
     if (!bIsMP)
     {
-        bRestorePause = Device.Paused();
-        Device.Pause(TRUE, TRUE, TRUE, "CGP::OnAppDeactivate");
+        bRestorePause = xray::engine::GetDevice().Paused();
+        xray::engine::GetDevice().Pause(TRUE, TRUE, TRUE, "CGP::OnAppDeactivate");
     }
     else
     {
-        Device.Pause(TRUE, FALSE, TRUE, "CGP::OnAppDeactivate MP");
+        xray::engine::GetDevice().Pause(TRUE, FALSE, TRUE, "CGP::OnAppDeactivate MP");
     }
     bEntryFlag = FALSE;
 }
@@ -787,7 +793,7 @@ void CGamePersistent::OnRenderPPUI_PP()
 
 bool CGamePersistent::CanBePaused()
 {
-    return IsGameTypeSingle() || (g_pGameLevel && Level().IsDemoPlay());
+    return IsGameTypeSingle() || (xray::engine::GetGameLevel() && Level().IsDemoPlay());
 }
 void CGamePersistent::SetPickableEffectorDOF(bool bSet)
 {
@@ -836,7 +842,7 @@ void CGamePersistent::UpdateDof()
     if (m_dof[1].similar(m_dof[0]))
         return;
 
-    float td = Device.fTimeDelta;
+    float td = xray::engine::GetDevice().fTimeDelta;
     Fvector diff;
     diff.sub(m_dof[0], m_dof[2]);
     diff.mul(td / 0.2f); // 0.2 sec

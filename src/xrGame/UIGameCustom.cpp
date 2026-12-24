@@ -128,7 +128,7 @@ StaticDrawableWrapper* CUIGameCustom::AddCustomStatic(const char* id, bool singl
     CUIXmlInit::InitStatic(*MsgConfig, id, 0, sss->m_static);
     float ttl = MsgConfig->ReadAttribFlt(id, 0, "ttl", ttlDefault);
     if (ttl > 0.0f)
-        sss->m_endTime = Device.fTimeGlobal + ttl;
+        sss->m_endTime = xray::engine::GetDevice().fTimeGlobal + ttl;
     return sss;
 }
 
@@ -260,7 +260,7 @@ void CUIGameCustom::UnLoad()
 
 void CUIGameCustom::Load()
 {
-    if (!g_pGameLevel)
+    if (!xray::engine::GetGameLevel())
         return;
 
     ZoneScoped;
@@ -286,7 +286,7 @@ void CUIGameCustom::Load()
 
 void CUIGameCustom::OnConnected()
 {
-    if (!g_pGameLevel)
+    if (!xray::engine::GetGameLevel())
         return;
     if (!UIMainIngameWnd)
         Load();
@@ -372,7 +372,7 @@ bool StaticDrawableWrapper::IsActual() const
 {
     if (m_endTime < 0)
         return true;
-    return Device.fTimeGlobal < m_endTime;
+    return xray::engine::GetDevice().fTimeGlobal < m_endTime;
 }
 
 void StaticDrawableWrapper::SetText(const char* text)

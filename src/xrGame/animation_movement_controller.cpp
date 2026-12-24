@@ -14,12 +14,13 @@ BOOL dbg_draw_animation_movement_controller = FALSE;
 u16 dbg_frame_count = 0;
 #endif
 
-animation_movement_controller::animation_movement_controller(
-    Fmatrix* _pObjXForm, const Fmatrix& inital_pose, IKinematics* _pKinematicsC, CBlend* b)
+animation_movement_controller::animation_movement_controller(Fmatrix* _pObjXForm, const Fmatrix& inital_pose,
+                                                             IKinematics* _pKinematicsC, CBlend* b)
     : m_pObjXForm(*_pObjXForm), m_startObjXForm(inital_pose), m_poses_blending(Fidentity, Fidentity, -1.f),
-      m_pKinematicsC(_pKinematicsC),  m_pKinematicsA(smart_cast<IKinematicsAnimated*>(_pKinematicsC)),  m_control_blend(b)
+      m_pKinematicsC(_pKinematicsC), m_pKinematicsA(smart_cast<IKinematicsAnimated*>(_pKinematicsC)), m_control_blend(b)
 #ifdef DEBUG
-      , DBG_previous_position(*_pObjXForm)
+      ,
+      DBG_previous_position(*_pObjXForm)
 #endif
 {
     VERIFY(_pKinematicsC);
@@ -64,7 +65,10 @@ animation_movement_controller::~animation_movement_controller()
         deinitialize();
 }
 
-IC bool is_blending_in(CBlend& b) { return b.blend_state() == CBlend::eAccrue && b.blendPower - EPS > b.blendAmount; }
+IC bool is_blending_in(CBlend& b)
+{
+    return b.blend_state() == CBlend::eAccrue && b.blendPower - EPS > b.blendAmount;
+}
 void animation_movement_controller::deinitialize()
 {
 #ifdef DEBUG
@@ -103,15 +107,15 @@ void animation_movement_controller::GetInitalPositionBlenSpeed()
     Fmatrix m1;
     // m_pKinematicsC->Bone_GetAnimPos( m1, root, u8(-1), true );
     animation_root_position(m1);
-    m_control_blend->timeCurrent += Device.fTimeDelta;
+    m_control_blend->timeCurrent += xray::engine::GetDevice().fTimeDelta;
     clamp(m_control_blend->timeCurrent, 0.f, m_control_blend->timeTotal);
     Fmatrix m0;
     // m_pKinematicsC->Bone_GetAnimPos( m0, root, u8(-1), true );
     animation_root_position(m0);
     float l, a;
     get_diff_value(m0, m1, l, a);
-    blend_linear_speed = l / Device.fTimeDelta;
-    blend_angular_speed = a / Device.fTimeDelta;
+    blend_linear_speed = l / xray::engine::GetDevice().fTimeDelta;
+    blend_angular_speed = a / xray::engine::GetDevice().fTimeDelta;
     m_control_blend->timeCurrent = sv_blend_time;
 }
 
@@ -130,12 +134,12 @@ void animation_movement_controller::InitalPositionBlending(const Fmatrix& to)
         // DBG_DrawMatrix( m_startObjXForm, 3 );
     }
 #endif
-// if( !inital_position_blending )
-//{
-//	if( m_control_blend->stop_at_end_callback && !IsBlending() )
-//	m_pObjXForm.set( to );
-//	return ;
-//}
+    // if( !inital_position_blending )
+    //{
+    //	if( m_control_blend->stop_at_end_callback && !IsBlending() )
+    //	m_pObjXForm.set( to );
+    //	return ;
+    //}
 
 #ifdef DEBUG
     if (dbg_draw_animation_movement_controller)
@@ -203,8 +207,8 @@ void animation_movement_controller::OnFrame()
     //	return;
     VERIFY(IsActive());
     DBG_verify_position_not_chaged();
-//		ka->CalculateBones_Invalidate( );
-//	ka->CalculateBones( TRUE );
+    //		ka->CalculateBones_Invalidate( );
+    //	ka->CalculateBones( TRUE );
 
 #ifdef DEBUG
     if (dbg_draw_animation_movement_controller && dbg_frame_count < 3)
@@ -290,9 +294,9 @@ anim: %s anim set: %s",
     // CMotion* m_new = smart_cast<IKinematicsAnimated*>(m_pKinematicsC)->LL_GetRootMotion(B->motionID);
     VERIFY(IsActive());
 
-// m_control_blend->timeCurrent = m_control_blend->timeTotal - SAMPLE_SPF;
-// m_pKinematicsC->Bone_GetAnimPos( m_pObjXForm, 0, u8(-1), true );
-// m_pObjXForm.mulA_43( m_startObjXForm );
+    // m_control_blend->timeCurrent = m_control_blend->timeTotal - SAMPLE_SPF;
+    // m_pKinematicsC->Bone_GetAnimPos( m_pObjXForm, 0, u8(-1), true );
+    // m_pObjXForm.mulA_43( m_startObjXForm );
 
 #ifdef DEBUG
     DBG_previous_position = m_pObjXForm;
@@ -363,7 +367,10 @@ void animation_movement_controller::RootBoneCallback(CBoneInstance* B)
     R_ASSERT2(_valid(B->mTransform), "animation_movement_controller::RootBoneCallback");
 }
 
-bool animation_movement_controller::IsActive() const { return !!m_control_blend; }
+bool animation_movement_controller::IsActive() const
+{
+    return !!m_control_blend;
+}
 void animation_movement_controller::BlendDestroy(CBlend& blend)
 {
     VERIFY(m_control_blend);
@@ -372,7 +379,10 @@ void animation_movement_controller::BlendDestroy(CBlend& blend)
         deinitialize();
 }
 
-void animation_movement_controller::stop() { stopped = true; }
+void animation_movement_controller::stop()
+{
+    stopped = true;
+}
 const float percent_blending = 0.2f;
 void animation_movement_controller::SetPosesBlending()
 {

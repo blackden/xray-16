@@ -47,8 +47,8 @@ void CAI_Space::init()
     m_cover_manager = xr_make_unique<CCoverManager>();
     m_moving_objects = xr_make_unique<::moving_objects>();
 
-    VERIFY(!GEnv.ScriptEngine);
-    xray::game::legacy::PublishScriptEngine(xr_new<CScriptEngine>(false, true)); // GEnv + EngineContext
+    VERIFY(!xray::engine::Runtime().script_engine);
+    xray::engine::Runtime().script_engine = xr_new<CScriptEngine>(false, true);
     RestartScriptEngine();
 
     m_inited = true;
@@ -58,14 +58,13 @@ CAI_Space::~CAI_Space()
 {
     ZoneScoped;
 
-    if (GEnv.ScriptEngine != nullptr)
+    if (xray::engine::Runtime().script_engine != nullptr)
     {
         m_events_notifier.FireEvent(EVENT_SCRIPT_ENGINE_RESET);
     }
 
     unload();
-    xr_delete(GEnv.ScriptEngine);                     // XXX: wrapped into try..catch(...) in vanilla source
-    xray::game::legacy::PublishScriptEngine(nullptr); // EngineContext too
+    xr_delete(xray::engine::Runtime().script_engine); // XXX: wrapped into try..catch(...) in vanilla source
 }
 
 void CAI_Space::RegisterScriptClasses()
@@ -92,9 +91,10 @@ void CAI_Space::RegisterScriptClasses()
     {
         _GetItem(registrators.c_str(), i, I);
         luabind::functor<void> result;
-        if (!GEnv.ScriptEngine->functor(I, result))
+        if (!xray::engine::Runtime().script_engine->functor(I, result))
         {
-            GEnv.ScriptEngine->script_log(LuaMessageType::Error, "Cannot load class registrator %s!", I);
+            xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                              "Cannot load class registrator %s!", I);
             continue;
         }
         result(const_cast<CObjectFactory*>(&object_factory()));
@@ -126,7 +126,7 @@ void CAI_Space::LoadCommonScripts()
         for (u32 i = 0; i < scriptCount; i++)
         {
             _GetItem(scriptString.c_str(), i, scriptName);
-            GEnv.ScriptEngine->load_file(scriptName, CScriptEngine::GlobalNamespace);
+            xray::engine::Runtime().script_engine->load_file(scriptName, CScriptEngine::GlobalNamespace);
         }
     }
     xr_delete(l_tpIniFile);
@@ -137,7 +137,7 @@ void CAI_Space::SetupScriptEngine()
 {
     ZoneScoped;
 
-    GEnv.ScriptEngine->init(xray::script_export::node::export_all, true);
+    xray::engine::Runtime().script_engine->init(xray::script_export::node::export_all, true);
     RegisterScriptClasses();
     object_factory().register_script();
     LoadCommonScripts();
@@ -151,7 +151,7 @@ void CAI_Space::RestartScriptEngine()
 {
     ZoneScoped;
 
-    if (GEnv.ScriptEngine != nullptr)
+    if (xray::engine::Runtime().script_engine != nullptr)
     {
         m_events_notifier.FireEvent(EVENT_SCRIPT_ENGINE_RESET);
     }
@@ -161,7 +161,7 @@ void CAI_Space::RestartScriptEngine()
     get_moving_objects().clear();
 #endif // DEBUG
 
-    if (GEnv.ScriptEngine != nullptr)
+    if (xray::engine::Runtime().script_engine != nullptr)
     {
         m_events_notifier.FireEvent(EVENT_SCRIPT_ENGINE_STARTED);
     }
@@ -197,7 +197,7 @@ void CAI_Space::unload(bool reload)
 {
     ZoneScoped;
 
-    GEnv.ScriptEngine->unload();
+    xray::engine::Runtime().script_engine->unload();
     m_doors_manager.reset(nullptr);
     AISpaceBase::Unload(reload);
 }

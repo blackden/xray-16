@@ -121,8 +121,10 @@ void CTrade::TransferItem(CInventoryItem* pItem, bool bBuying, bool bFree /*= fa
     if ((pPartner.type == TT_ACTOR) || (pThis.type == TT_ACTOR))
     {
         bool bDir = (pThis.type != TT_ACTOR) && bBuying;
-        Actor()->callback(GameObject::eTradeSellBuyItem)(pItem->object().lua_game_object(), bDir, dwTransferMoney,
-            (pThis.type == TT_ACTOR ? pPartner.inv_owner->cast_game_object() : pThis.inv_owner->cast_game_object())->lua_game_object());
+        Actor()->callback(GameObject::eTradeSellBuyItem)(
+            pItem->object().lua_game_object(), bDir, dwTransferMoney,
+            (pThis.type == TT_ACTOR ? pPartner.inv_owner->cast_game_object() : pThis.inv_owner->cast_game_object())
+                ->lua_game_object());
     }
 }
 
@@ -134,9 +136,18 @@ CInventory& CTrade::GetTradeInv(SInventoryOwner owner)
     return owner.inv_owner->inventory();
 }
 
-CTrade* CTrade::GetPartnerTrade() { return pPartner.inv_owner->GetTrade(); }
-CInventory* CTrade::GetPartnerInventory() { return &GetTradeInv(pPartner); }
-CInventoryOwner* CTrade::GetPartner() { return pPartner.inv_owner; }
+CTrade* CTrade::GetPartnerTrade()
+{
+    return pPartner.inv_owner->GetTrade();
+}
+CInventory* CTrade::GetPartnerInventory()
+{
+    return &GetTradeInv(pPartner);
+}
+CInventoryOwner* CTrade::GetPartner()
+{
+    return pPartner.inv_owner;
+}
 u32 CTrade::GetItemPrice(PIItem pItem, bool b_buying, bool bFree /*= false*/)
 {
     if (bFree)
@@ -171,7 +182,7 @@ u32 CTrade::GetItemPrice(PIItem pItem, bool b_buying, bool bFree /*= false*/)
 
     clamp(relation_factor, 0.f, 1.f);
 
-    //const SInventoryOwner* _partner = nullptr;
+    // const SInventoryOwner* _partner = nullptr;
     bool buying = true;
     bool is_actor = pThis.type == TT_ACTOR || pPartner.type == TT_ACTOR;
     if (is_actor)
@@ -209,16 +220,16 @@ u32 CTrade::GetItemPrice(PIItem pItem, bool b_buying, bool bFree /*= false*/)
     float action_factor;
     if (trade_factors.friend_factor() <= trade_factors.enemy_factor())
         action_factor = trade_factors.friend_factor() +
-            (trade_factors.enemy_factor() - trade_factors.friend_factor()) * (1.f - relation_factor);
+                        (trade_factors.enemy_factor() - trade_factors.friend_factor()) * (1.f - relation_factor);
     else
         action_factor = trade_factors.enemy_factor() +
-            (trade_factors.friend_factor() - trade_factors.enemy_factor()) * relation_factor;
+                        (trade_factors.friend_factor() - trade_factors.enemy_factor()) * relation_factor;
 
     clamp(action_factor, _min(trade_factors.enemy_factor(), trade_factors.friend_factor()),
-        _max(trade_factors.enemy_factor(), trade_factors.friend_factor()));
+          _max(trade_factors.enemy_factor(), trade_factors.friend_factor()));
 
-	if (action_factor == 0)
-		return 0;
+    if (action_factor == 0)
+        return 0;
 
     // computing deficit_factor
     // float deficit_factor = partner.inv_owner->deficit_factor(pItem->object().cNameSect());
@@ -230,9 +241,9 @@ u32 CTrade::GetItemPrice(PIItem pItem, bool b_buying, bool bFree /*= false*/)
     // use some script discounts
     luabind::functor<float> func;
     if (b_buying)
-        GEnv.ScriptEngine->functor("trade_manager.get_buy_discount", func);
+        xray::engine::Runtime().script_engine->functor("trade_manager.get_buy_discount", func);
     else
-        GEnv.ScriptEngine->functor("trade_manager.get_sell_discount", func);
+        xray::engine::Runtime().script_engine->functor("trade_manager.get_sell_discount", func);
 
     if (func)
         result = iFloor(result * func(smart_cast<const CGameObject*>(pThis.inv_owner)->ID()));

@@ -29,11 +29,10 @@ void CMonsterCorpseMemory::add_corpse(const CEntityAlive* corpse)
     R_ASSERT1_CURE(corpse, { return; });
     if (const_cast<CEntityAlive*>(corpse)->is_locked_corpse())
         return;
-    SMonsterCorpse corpse_info
-    {
+    SMonsterCorpse corpse_info{
         .position = corpse->Position(),
         .vertex = corpse->ai_location().level_vertex_id(),
-        .time = Device.dwTimeGlobal,
+        .time = xray::engine::GetDevice().dwTimeGlobal,
     };
     if (const auto it = m_objects.find(corpse); it != m_objects.end())
     {
@@ -55,7 +54,7 @@ bool CMonsterCorpseMemory::is_valid_corpse(const CEntityAlive* corpse)
 
 void CMonsterCorpseMemory::remove_non_actual()
 {
-    TTime cur_time = Device.dwTimeGlobal;
+    TTime cur_time = xray::engine::GetDevice().dwTimeGlobal;
 
     // удалить 'старых' врагов и тех, расстояние до которых > 30м и др.
     for (CORPSE_MAP_IT it = m_objects.begin(), nit; it != m_objects.end(); it = nit)

@@ -34,7 +34,7 @@ public:
     virtual bool use_center_to_aim() const { return true; }
     virtual bool check_start_conditions(ControlCom::EControlType);
     virtual void HitEntity(const CEntity* pEntity, float fDamage, float impulse, Fvector& dir, ALife::EHitType hit_type,
-        bool draw_hit_marks);
+                           bool draw_hit_marks);
 
     //--------------------------------------------------------------------
     // Utils
@@ -87,6 +87,7 @@ public:
 
     u32 get_last_critical_hit_tick() { return m_last_critical_hit_tick; }
     void clear_last_critical_hit_tick() { m_last_critical_hit_tick = 0; }
+
 private:
     TTime m_last_critical_hit_tick;
     float m_critical_hit_chance; // 0..1
@@ -208,7 +209,7 @@ public:
     float get_partial_visibility_radius();
     float get_no_visibility_radius();
     TTime get_visibility_state_change_min_delay();
-    void start_runaway_invisible() { m_runaway_invisible_time = Device.dwTimeGlobal; }
+    void start_runaway_invisible() { m_runaway_invisible_time = xray::engine::GetDevice().dwTimeGlobal; }
     void clear_runaway_invisible() { m_runaway_invisible_time = 0; }
     virtual bool can_be_seen() const { return get_visibility_state() == full_visibility; }
     visibility_t get_visibility_state() const;
@@ -220,6 +221,7 @@ public:
     void release_stand_sleep_animation();
 
     virtual bool should_wait_to_use_corspe_visual() { return false; }
+
 public:
     u32 m_hits_before_vampire;
     u32 m_sufficient_hits_before_vampire;

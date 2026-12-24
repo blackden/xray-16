@@ -7,7 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch.hpp"
-#include "patrol_path.h"
+#include "xrAICore/Navigation/PatrolPath/patrol_path.h"
 #include "Common/LevelGameDef.h"
 
 LPCSTR TEST_PATROL_PATH_NAME = "val_dogs_nest4_centre";
@@ -16,10 +16,11 @@ CPatrolPath::CPatrolPath(shared_str name)
 #ifdef DEBUG
     : m_name(name)
 #endif
-{}
+{
+}
 
-CPatrolPath& CPatrolPath::load_raw(
-    const CLevelGraph* level_graph, const CGameLevelCrossTable* cross, const CGameGraph* game_graph, IReader& stream)
+CPatrolPath& CPatrolPath::load_raw(const CLevelGraph* level_graph, const CGameLevelCrossTable* cross,
+                                   const CGameGraph* game_graph, IReader& stream)
 {
     R_ASSERT(stream.find_chunk(WAYOBJECT_CHUNK_POINTS));
     u32 vertex_count = stream.r_u16();

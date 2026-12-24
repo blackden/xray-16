@@ -45,7 +45,7 @@ bool CUIDialogWnd::IR_process()
     if (GetHolder() && GetHolder()->IgnorePause())
         return true;
 
-    if (Device.Paused() && !WorkInPause())
+    if (xray::engine::GetDevice().Paused() && !WorkInPause())
         return false;
 
     return true;

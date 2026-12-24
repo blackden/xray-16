@@ -9,7 +9,7 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "PHMovementControl.h"
 #include "ai/monsters/ai_monster_squad_manager.h"
-#include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
+#include "xrServer_Objects_ALife_Monsters.h"
 #include "ai/monsters/corpse_cover.h"
 #include "cover_evaluators.h"
 #include "seniority_hierarchy_holder.h"
@@ -147,12 +147,12 @@ void CBaseMonster::update_pos_by_grouping_behaviour()
 
     if (!m_last_grouping_behaviour_update_tick)
     {
-        m_last_grouping_behaviour_update_tick = Device.dwTimeGlobal;
+        m_last_grouping_behaviour_update_tick = xray::engine::GetDevice().dwTimeGlobal;
     }
 
-    const float dt = 0.001f * (Device.dwTimeGlobal - m_last_grouping_behaviour_update_tick);
+    const float dt = 0.001f * (xray::engine::GetDevice().dwTimeGlobal - m_last_grouping_behaviour_update_tick);
 
-    m_last_grouping_behaviour_update_tick = Device.dwTimeGlobal;
+    m_last_grouping_behaviour_update_tick = xray::engine::GetDevice().dwTimeGlobal;
 
     const Fvector old_pos = Position();
     Fvector offs = acc * dt;
@@ -208,7 +208,8 @@ void CBaseMonster::update_pos_by_grouping_behaviour()
 bool accessible_epsilon(CBaseMonster* const object, Fvector const pos, float epsilon)
 {
     Fvector const offsets[] = {Fvector().set(0.f, 0.f, 0.f), Fvector().set(-epsilon, 0.f, 0.f),
-        Fvector().set(+epsilon, 0.f, 0.f), Fvector().set(0.f, 0.f, -epsilon), Fvector().set(0.f, 0.f, +epsilon)};
+                               Fvector().set(+epsilon, 0.f, 0.f), Fvector().set(0.f, 0.f, -epsilon),
+                               Fvector().set(0.f, 0.f, +epsilon)};
 
     for (u32 i = 0; i < sizeof(offsets) / sizeof(offsets[0]); ++i)
     {
@@ -264,7 +265,7 @@ bool CBaseMonster::enemy_accessible()
             return false;
     }
 
-    if (Device.dwTimeGlobal < m_first_tick_enemy_inaccessible + 3000)
+    if (xray::engine::GetDevice().dwTimeGlobal < m_first_tick_enemy_inaccessible + 3000)
         return true;
 
     return false;
@@ -272,7 +273,8 @@ bool CBaseMonster::enemy_accessible()
 
 bool CBaseMonster::at_home()
 {
-    return !m_first_tick_object_not_at_home || (Device.dwTimeGlobal < m_first_tick_object_not_at_home + 4000);
+    return !m_first_tick_object_not_at_home ||
+           (xray::engine::GetDevice().dwTimeGlobal < m_first_tick_object_not_at_home + 4000);
 }
 
 void CBaseMonster::update_enemy_accessible_and_at_home_info()
@@ -280,7 +282,7 @@ void CBaseMonster::update_enemy_accessible_and_at_home_info()
     if (!Home->at_home())
     {
         if (!m_first_tick_object_not_at_home)
-            m_first_tick_object_not_at_home = Device.dwTimeGlobal;
+            m_first_tick_object_not_at_home = xray::engine::GetDevice().dwTimeGlobal;
     }
     else
         m_first_tick_object_not_at_home = 0;
@@ -295,13 +297,14 @@ void CBaseMonster::update_enemy_accessible_and_at_home_info()
     if (::enemy_inaccessible(this))
     {
         if (!m_first_tick_enemy_inaccessible)
-            m_first_tick_enemy_inaccessible = Device.dwTimeGlobal;
+            m_first_tick_enemy_inaccessible = xray::engine::GetDevice().dwTimeGlobal;
 
-        m_last_tick_enemy_inaccessible = Device.dwTimeGlobal;
+        m_last_tick_enemy_inaccessible = xray::engine::GetDevice().dwTimeGlobal;
     }
     else
     {
-        if (m_last_tick_enemy_inaccessible && Device.dwTimeGlobal - m_last_tick_enemy_inaccessible > 3000)
+        if (m_last_tick_enemy_inaccessible &&
+            xray::engine::GetDevice().dwTimeGlobal - m_last_tick_enemy_inaccessible > 3000)
         {
             m_first_tick_enemy_inaccessible = 0;
             m_last_tick_enemy_inaccessible = 0;
@@ -348,7 +351,7 @@ void CBaseMonster::shedule_Update(u32 dt)
 #ifdef DEBUG
     if (is_paused())
     {
-        dbg_update_cl = Device.dwFrame;
+        dbg_update_cl = xray::engine::GetDevice().dwFrame;
         return;
     }
 #endif
@@ -447,14 +450,20 @@ void CBaseMonster::Hit(SHit* pHDS)
         else
         {
             hit_power *= m_fHitFracMonster;
-            pHDS->add_wound = false; //раны нет
+            pHDS->add_wound = false; // раны нет
         }
     }
     inherited::Hit(pHDS);
 }
 
-void CBaseMonster::PHHit(SHit& H) { m_pPhysics_support->in_Hit(H); }
-CPHDestroyable* CBaseMonster::ph_destroyable() { return smart_cast<CPHDestroyable*>(character_physics_support()); }
+void CBaseMonster::PHHit(SHit& H)
+{
+    m_pPhysics_support->in_Hit(H);
+}
+CPHDestroyable* CBaseMonster::ph_destroyable()
+{
+    return smart_cast<CPHDestroyable*>(character_physics_support());
+}
 bool CBaseMonster::useful(const CItemManager* manager, const CGameObject* object) const
 {
     const Fvector& object_pos = object->Position();
@@ -496,7 +505,10 @@ bool CBaseMonster::useful(const CItemManager* manager, const CGameObject* object
     return false;
 }
 
-float CBaseMonster::evaluate(const CItemManager* manager, const CGameObject* object) const { return (0.f); }
+float CBaseMonster::evaluate(const CItemManager* manager, const CGameObject* object) const
+{
+    return (0.f);
+}
 //////////////////////////////////////////////////////////////////////////
 
 void CBaseMonster::ChangeTeam(int team, int squad, int group)
@@ -507,7 +519,7 @@ void CBaseMonster::ChangeTeam(int team, int squad, int group)
 #ifdef DEBUG
     if (!g_Alive())
     {
-        GEnv.ScriptEngine->print_stack();
+        xray::engine::Runtime().script_engine->print_stack();
         VERIFY2(g_Alive(), "you are trying to change team of a dead entity");
     }
 #endif // DEBUG
@@ -584,7 +596,10 @@ void CBaseMonster::set_state_sound(u32 type, bool once)
     m_prev_sound_type = type;
 }
 
-bool CBaseMonster::feel_touch_on_contact(IGameObject* O) { return (inherited::feel_touch_on_contact(O)); }
+bool CBaseMonster::feel_touch_on_contact(IGameObject* O)
+{
+    return (inherited::feel_touch_on_contact(O));
+}
 bool CBaseMonster::feel_touch_contact(IGameObject* O)
 {
     m_anomaly_detector->on_contact(O);
@@ -608,7 +623,9 @@ void CBaseMonster::TranslateActionToPathParams()
     case ACT_REST:
     // jump
     // case ACT_JUMP:
-    case ACT_LOOK_AROUND: bEnablePath = false; break;
+    case ACT_LOOK_AROUND:
+        bEnablePath = false;
+        break;
     case ACT_ATTACK:
         if (!m_attack_on_move_params.enabled)
         {
@@ -650,7 +667,8 @@ void CBaseMonster::TranslateActionToPathParams()
             des_mask = MonsterMovement::eVelocityParameterWalkNormal;
         }
         break;
-    case ACT_WALK_BKWD: break;
+    case ACT_WALK_BKWD:
+        break;
     case ACT_RUN:
         if (m_bDamaged)
         {
@@ -781,9 +799,12 @@ void CBaseMonster::create_base_controls()
     m_dir_base = xr_new<CControlDirectionBase>();
 }
 
-void CBaseMonster::set_action(EAction action) { anim().m_tAction = action; }
-CParticlesObject* CBaseMonster::PlayParticles(
-    const shared_str& name, const Fvector& position, const Fvector& dir, BOOL auto_remove, BOOL xformed)
+void CBaseMonster::set_action(EAction action)
+{
+    anim().m_tAction = action;
+}
+CParticlesObject* CBaseMonster::PlayParticles(const shared_str& name, const Fvector& position, const Fvector& dir,
+                                              BOOL auto_remove, BOOL xformed)
 {
     CParticlesObject* ps = CParticlesObject::Create(name.c_str(), auto_remove);
 
@@ -822,11 +843,11 @@ void CBaseMonster::load_effector(LPCSTR section, LPCSTR line, SAttackEffector& e
     VERIFY(!fis_zero(effector.ppi.noise.fps));
 
     sscanf(pSettings->r_string(ppi_section, "color_base"), "%f,%f,%f", &effector.ppi.color_base.r,
-        &effector.ppi.color_base.g, &effector.ppi.color_base.b);
+           &effector.ppi.color_base.g, &effector.ppi.color_base.b);
     sscanf(pSettings->r_string(ppi_section, "color_gray"), "%f,%f,%f", &effector.ppi.color_gray.r,
-        &effector.ppi.color_gray.g, &effector.ppi.color_gray.b);
+           &effector.ppi.color_gray.g, &effector.ppi.color_gray.b);
     sscanf(pSettings->r_string(ppi_section, "color_add"), "%f,%f,%f", &effector.ppi.color_add.r,
-        &effector.ppi.color_add.g, &effector.ppi.color_add.b);
+           &effector.ppi.color_add.g, &effector.ppi.color_add.b);
 
     effector.time = pSettings->r_float(ppi_section, "time");
     effector.time_attack = pSettings->r_float(ppi_section, "time_attack");
@@ -950,7 +971,10 @@ bool CBaseMonster::check_eated_corpse_draggable()
 // CBaseMonster's  Atack on Move
 //-------------------------------------------------------------------
 
-bool CBaseMonster::can_attack_on_move() { return override_if_debug("aom_enabled", m_attack_on_move_params.enabled); }
+bool CBaseMonster::can_attack_on_move()
+{
+    return override_if_debug("aom_enabled", m_attack_on_move_params.enabled);
+}
 float CBaseMonster::get_attack_on_move_max_go_close_time()
 {
     return override_if_debug("aom_max_go_close_time", m_attack_on_move_params.max_go_close_time);
@@ -988,9 +1012,18 @@ float CBaseMonster::get_attack_on_move_prepare_time()
     return override_if_debug("aom_prepare_time", m_attack_on_move_params.prepare_time);
 }
 
-float CBaseMonster::get_psy_influence() { return m_psy_aura.calculate(); }
-float CBaseMonster::get_radiation_influence() { return m_radiation_aura.calculate(); }
-float CBaseMonster::get_fire_influence() { return m_fire_aura.calculate(); }
+float CBaseMonster::get_psy_influence()
+{
+    return m_psy_aura.calculate();
+}
+float CBaseMonster::get_radiation_influence()
+{
+    return m_radiation_aura.calculate();
+}
+float CBaseMonster::get_fire_influence()
+{
+    return m_fire_aura.calculate();
+}
 void CBaseMonster::play_detector_sound()
 {
     m_psy_aura.play_detector_sound();
@@ -998,7 +1031,10 @@ void CBaseMonster::play_detector_sound()
     m_fire_aura.play_detector_sound();
 }
 
-bool CBaseMonster::is_jumping() { return m_com_manager.is_jumping(); }
+bool CBaseMonster::is_jumping()
+{
+    return m_com_manager.is_jumping();
+}
 void CBaseMonster::update_eyes_visibility()
 {
     if (!m_left_eye_bone_name)
@@ -1035,7 +1071,7 @@ float CBaseMonster::get_screen_space_coverage_diagonal()
     Fbox b = Visual()->getVisData().box;
 
     Fmatrix xform;
-    xform.mul(Device.mFullTransform, XFORM());
+    xform.mul(xray::engine::GetDevice().mFullTransform, XFORM());
     Fvector2 mn = {flt_max, flt_max}, mx = {flt_min, flt_min};
 
     for (u32 k = 0; k < 8; ++k)

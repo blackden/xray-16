@@ -52,7 +52,7 @@ bool CCustomDetector::CheckCompatibilityInt(CHudItem* itm, u16* slot_to_activate
         CWeapon* W = smart_cast<CWeapon*>(itm);
         if (W)
             bres = bres && (W->GetState() != CHUDState::eBore) && (W->GetState() != CWeapon::eReload) &&
-                (W->GetState() != CWeapon::eSwitch) && !W->IsZoomed();
+                   (W->GetState() != CWeapon::eSwitch) && !W->IsZoomed();
     }
     return bres;
 }
@@ -130,7 +130,8 @@ void CCustomDetector::OnStateSwitch(u32 S, u32 oldState)
         if (oldState != eHiding)
         {
             m_sounds.PlaySound("sndHide", Fvector().set(0, 0, 0), this, true, false);
-            PlayHUDMotion(m_bFastAnimMode ? "anm_hide_fast" : "anm_hide", "anim_show", FALSE/*TRUE*/, this, GetState());
+            PlayHUDMotion(m_bFastAnimMode ? "anm_hide_fast" : "anm_hide", "anim_show", FALSE /*TRUE*/, this,
+                          GetState());
             SetPending(TRUE);
         }
     }
@@ -166,8 +167,14 @@ void CCustomDetector::OnAnimationEnd(u32 state)
     }
 }
 
-void CCustomDetector::UpdateXForm() { CInventoryItem::UpdateXForm(); }
-void CCustomDetector::OnActiveItem() { return; }
+void CCustomDetector::UpdateXForm()
+{
+    CInventoryItem::UpdateXForm();
+}
+void CCustomDetector::OnActiveItem()
+{
+    return;
+}
 void CCustomDetector::OnHiddenItem() {}
 
 CCustomDetector::~CCustomDetector()
@@ -191,28 +198,28 @@ void CCustomDetector::Load(LPCSTR section)
     m_fRadius = pSettings->read_if_exists(section, "radius", m_fAfDetectRadius);
     m_fAfVisRadius = pSettings->read_if_exists(section, "af_vis_radius", 3.0f);
 
-    m_fDecayRate = pSettings->read_if_exists(section, "decay_rate", 0.0f); //Alundaio
+    m_fDecayRate = pSettings->read_if_exists(section, "decay_rate", 0.0f); // Alundaio
 
     shared_str nightvision_particle;
     if (pSettings->line_exist(section, "night_vision_particle"))
         nightvision_particle = pSettings->r_string(section, "night_vision_particle");
 
-    m_zones.load(section, "zone", [this, nightvision_particle](const shared_str& /*item_sect*/)
-    {
-        return ITEM_TYPE
-        {
-            .nightvision_particle = nightvision_particle,
-            .radius = m_fRadius,
-        };
-    });
-    m_artefacts.load(section, "af", [this, nightvision_particle](const shared_str& /*item_sect*/)
-    {
-        return ITEM_TYPE
-        {
-            .nightvision_particle = nightvision_particle,
-            .radius = m_fAfDetectRadius,
-        };
-    });
+    m_zones.load(section, "zone",
+                 [this, nightvision_particle](const shared_str& /*item_sect*/)
+                 {
+                     return ITEM_TYPE{
+                         .nightvision_particle = nightvision_particle,
+                         .radius = m_fRadius,
+                     };
+                 });
+    m_artefacts.load(section, "af",
+                     [this, nightvision_particle](const shared_str& /*item_sect*/)
+                     {
+                         return ITEM_TYPE{
+                             .nightvision_particle = nightvision_particle,
+                             .radius = m_fAfDetectRadius,
+                         };
+                     });
 
     m_sounds.LoadSound(section, "snd_draw", "sndShow");
     m_sounds.LoadSound(section, "snd_holster", "sndHide");
@@ -308,7 +315,10 @@ void CCustomDetector::Scan()
     m_artefacts.scan(pos, this, m_fAfVisRadius);
 }
 
-void CCustomDetector::OnH_A_Chield() { inherited::OnH_A_Chield(); }
+void CCustomDetector::OnH_A_Chield()
+{
+    inherited::OnH_A_Chield();
+}
 void CCustomDetector::OnH_B_Independent(bool just_before_destroy)
 {
     inherited::OnH_B_Independent(just_before_destroy);
@@ -316,12 +326,12 @@ void CCustomDetector::OnH_B_Independent(bool just_before_destroy)
     m_zones.clear();
     m_artefacts.clear();
 
-	if (GetState() != eHidden)
-	{
-		// Detaching hud item and animation stop in OnH_A_Independent
-		TurnDetectorInternal(false);
-		SwitchState(eHidden);
-	}
+    if (GetState() != eHidden)
+    {
+        // Detaching hud item and animation stop in OnH_A_Independent
+        TurnDetectorInternal(false);
+        SwitchState(eHidden);
+    }
 }
 
 void CCustomDetector::OnMoveToRuck(const SInvItemPlace& prev)
@@ -371,7 +381,7 @@ void CCustomDetector::UpdateNightVisionMode(bool on)
     bool bNightVision = false;
 
     if (CActor* actor = smart_cast<CActor*>(H_Parent()))
-        bNightVision  = actor->Cameras().GetPPEffector(EEffectorPPType(effNightvision));
+        bNightVision = actor->Cameras().GetPPEffector(EEffectorPPType(effNightvision));
 
     m_zones.update_night_vision(on && bNightVision);
 }
@@ -389,8 +399,8 @@ void CZoneList::scan(const Fvector detector_position, const IGameObject* parent)
 {
     for (float& power : zone_cur_power)
     {
-        if (Device.fTimeDelta < 1.0f)
-            power *= 0.9f * (1.0f - Device.fTimeDelta);
+        if (xray::engine::GetDevice().fTimeDelta < 1.0f)
+            power *= 0.9f * (1.0f - xray::engine::GetDevice().fTimeDelta);
 
         if (power < 0.01f)
             power = 0.0f;
@@ -441,7 +451,8 @@ bool CAfList::feel_touch_contact(IGameObject* O)
     return artefact && artefact->GetAfRank() <= m_af_rank;
 }
 
-std::pair<CArtefact*, float> CAfList::scan(const Fvector detector_position, const IGameObject* parent, const float visibility_radius)
+std::pair<CArtefact*, float> CAfList::scan(const Fvector detector_position, const IGameObject* parent,
+                                           const float visibility_radius)
 {
     if (m_ItemInfos.empty())
         return {};
@@ -477,5 +488,5 @@ std::pair<CArtefact*, float> CAfList::scan(const Fvector detector_position, cons
 
     update_sound(af_info, parent, fRelPow, true);
 
-    return { it->first, fRelPow };
+    return {it->first, fRelPow};
 }

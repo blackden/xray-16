@@ -21,7 +21,7 @@ void CControlDirectionBase::reinit()
 
 void CControlDirectionBase::face_target(const Fvector& position, u32 delay, float add_yaw)
 {
-    if (m_time_last_faced + delay > Device.dwTimeGlobal)
+    if (m_time_last_faced + delay > xray::engine::GetDevice().dwTimeGlobal)
         return;
 
     m_delay = delay;
@@ -38,7 +38,7 @@ void CControlDirectionBase::face_target(const Fvector& position, u32 delay, floa
 
     m_heading.target = yaw;
 
-    m_time_last_faced = Device.dwTimeGlobal;
+    m_time_last_faced = xray::engine::GetDevice().dwTimeGlobal;
 }
 void CControlDirectionBase::face_target(const IGameObject* obj, u32 delay, float add_yaw)
 {
@@ -56,8 +56,14 @@ void CControlDirectionBase::use_path_direction(bool reversed)
     m_heading.target = angle_normalize((reversed) ? (-yaw + PI) : (-yaw));
 }
 
-void CControlDirectionBase::set_heading_speed(float value, bool force) { m_heading.speed_target = value; }
-void CControlDirectionBase::set_heading(float value, bool force) { m_heading.target = value; }
+void CControlDirectionBase::set_heading_speed(float value, bool force)
+{
+    m_heading.speed_target = value;
+}
+void CControlDirectionBase::set_heading(float value, bool force)
+{
+    m_heading.target = value;
+}
 //////////////////////////////////////////////////////////////////////////
 //
 //////////////////////////////////////////////////////////////////////////

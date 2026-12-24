@@ -19,12 +19,12 @@
 #include "ai/monsters/monster_home.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "Level.h"
-#include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
+#include "xrServer_Objects_ALife_Monsters.h"
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
 #include "xrServer.h"
 #include "inventory_item.h"
-#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrServer_Objects_ALife.h"
 #include "ai/monsters/ai_monster_squad.h"
 #include "ai/monsters/control_movement_base.h"
 #include "ai/monsters/control_animation_base.h"
@@ -85,14 +85,16 @@ void CBaseMonster::Load(LPCSTR section)
     m_melee_rotation_factor = READ_IF_EXISTS(pSettings, r_float, section, "Melee_Rotation_Factor", 1.5f);
     berserk_always = !!READ_IF_EXISTS(pSettings, r_bool, section, "berserk_always", false);
 
-    m_feel_enemy_who_just_hit_max_distance = READ_IF_EXISTS(pSettings, r_float, section,
-        "feel_enemy_who_just_hit_max_distance", ::detail::base_monster::feel_enemy_who_just_hit_max_distance);
+    m_feel_enemy_who_just_hit_max_distance =
+        READ_IF_EXISTS(pSettings, r_float, section, "feel_enemy_who_just_hit_max_distance",
+                       ::detail::base_monster::feel_enemy_who_just_hit_max_distance);
 
-    m_feel_enemy_max_distance = READ_IF_EXISTS(
-        pSettings, r_float, section, "feel_enemy_max_distance", ::detail::base_monster::feel_enemy_max_distance);
+    m_feel_enemy_max_distance = READ_IF_EXISTS(pSettings, r_float, section, "feel_enemy_max_distance",
+                                               ::detail::base_monster::feel_enemy_max_distance);
 
-    m_feel_enemy_who_made_sound_max_distance = READ_IF_EXISTS(pSettings, r_float, section,
-        "feel_enemy_who_made_sound_max_distance", ::detail::base_monster::feel_enemy_who_made_sound_max_distance);
+    m_feel_enemy_who_made_sound_max_distance =
+        READ_IF_EXISTS(pSettings, r_float, section, "feel_enemy_who_made_sound_max_distance",
+                       ::detail::base_monster::feel_enemy_who_made_sound_max_distance);
 
     //------------------------------------
     // Steering Behaviour
@@ -148,10 +150,10 @@ void CBaseMonster::PostLoad(LPCSTR section)
         READ_IF_EXISTS(pSettings, r_float, section, "aom_far_radius", ::detail::base_monster::aom_far_radius);
     aom.attack_radius =
         READ_IF_EXISTS(pSettings, r_float, section, "aom_attack_radius", ::detail::base_monster::aom_attack_radius);
-    aom.update_side_period = READ_IF_EXISTS(
-        pSettings, r_float, section, "aom_update_side_period", ::detail::base_monster::aom_update_side_period);
-    aom.prediction_factor = READ_IF_EXISTS(
-        pSettings, r_float, section, "aom_prediction_factor", ::detail::base_monster::aom_prediction_factor);
+    aom.update_side_period = READ_IF_EXISTS(pSettings, r_float, section, "aom_update_side_period",
+                                            ::detail::base_monster::aom_update_side_period);
+    aom.prediction_factor = READ_IF_EXISTS(pSettings, r_float, section, "aom_prediction_factor",
+                                           ::detail::base_monster::aom_prediction_factor);
     aom.prepare_time =
         READ_IF_EXISTS(pSettings, r_float, section, "aom_prepare_time", ::detail::base_monster::aom_prepare_time);
     aom.prepare_radius =
@@ -193,10 +195,10 @@ steering_behaviour::manager* CBaseMonster::get_steer_manager()
 }
 
 // if sound is absent just do not load that one
-#define LOAD_SOUND(sound_name, _type, _prior, _mask, _int_type)                                                \
-    if (pSettings->line_exist(section, sound_name))                                                            \
-        sound().add(pSettings->r_string(section, sound_name), DEFAULT_SAMPLE_COUNT, _type, _prior, u32(_mask), \
-            _int_type, m_head_bone_name);
+#define LOAD_SOUND(sound_name, _type, _prior, _mask, _int_type)                                                        \
+    if (pSettings->line_exist(section, sound_name))                                                                    \
+        sound().add(pSettings->r_string(section, sound_name), DEFAULT_SAMPLE_COUNT, _type, _prior, u32(_mask),         \
+                    _int_type, m_head_bone_name);
 
 void CBaseMonster::reload(LPCSTR section)
 {
@@ -207,29 +209,29 @@ void CBaseMonster::reload(LPCSTR section)
 
     // load base sounds
     LOAD_SOUND("sound_idle", SOUND_TYPE_MONSTER_TALKING, MonsterSound::eLowPriority, MonsterSound::eBaseChannel,
-        MonsterSound::eMonsterSoundIdle);
+               MonsterSound::eMonsterSoundIdle);
     LOAD_SOUND("sound_distant_idle", SOUND_TYPE_MONSTER_TALKING, MonsterSound::eLowPriority + 1,
-        MonsterSound::eBaseChannel, MonsterSound::eMonsterSoundIdleDistant);
+               MonsterSound::eBaseChannel, MonsterSound::eMonsterSoundIdleDistant);
     LOAD_SOUND("sound_eat", SOUND_TYPE_MONSTER_TALKING, MonsterSound::eNormalPriority + 4, MonsterSound::eBaseChannel,
-        MonsterSound::eMonsterSoundEat);
+               MonsterSound::eMonsterSoundEat);
     LOAD_SOUND("sound_aggressive", SOUND_TYPE_MONSTER_ATTACKING, MonsterSound::eNormalPriority + 3,
-        MonsterSound::eBaseChannel, MonsterSound::eMonsterSoundAggressive);
+               MonsterSound::eBaseChannel, MonsterSound::eMonsterSoundAggressive);
     LOAD_SOUND("sound_attack_hit", SOUND_TYPE_MONSTER_ATTACKING, MonsterSound::eHighPriority + 1,
-        MonsterSound::eCaptureAllChannels, MonsterSound::eMonsterSoundAttackHit);
+               MonsterSound::eCaptureAllChannels, MonsterSound::eMonsterSoundAttackHit);
     LOAD_SOUND("sound_take_damage", SOUND_TYPE_MONSTER_INJURING, MonsterSound::eHighPriority,
-        MonsterSound::eCaptureAllChannels, MonsterSound::eMonsterSoundTakeDamage);
+               MonsterSound::eCaptureAllChannels, MonsterSound::eMonsterSoundTakeDamage);
     LOAD_SOUND("sound_strike", SOUND_TYPE_MONSTER_ATTACKING, MonsterSound::eNormalPriority,
-        MonsterSound::eChannelIndependent, MonsterSound::eMonsterSoundStrike);
+               MonsterSound::eChannelIndependent, MonsterSound::eMonsterSoundStrike);
     LOAD_SOUND("sound_die", SOUND_TYPE_MONSTER_DYING, MonsterSound::eCriticalPriority,
-        MonsterSound::eCaptureAllChannels, MonsterSound::eMonsterSoundDie);
+               MonsterSound::eCaptureAllChannels, MonsterSound::eMonsterSoundDie);
     LOAD_SOUND("sound_die_in_anomaly", SOUND_TYPE_MONSTER_DYING, MonsterSound::eCriticalPriority,
-        MonsterSound::eCaptureAllChannels, MonsterSound::eMonsterSoundDieInAnomaly);
+               MonsterSound::eCaptureAllChannels, MonsterSound::eMonsterSoundDieInAnomaly);
     LOAD_SOUND("sound_threaten", SOUND_TYPE_MONSTER_ATTACKING, MonsterSound::eNormalPriority,
-        MonsterSound::eBaseChannel, MonsterSound::eMonsterSoundThreaten);
+               MonsterSound::eBaseChannel, MonsterSound::eMonsterSoundThreaten);
     LOAD_SOUND("sound_steal", SOUND_TYPE_MONSTER_STEP, MonsterSound::eNormalPriority + 1, MonsterSound::eBaseChannel,
-        MonsterSound::eMonsterSoundSteal);
+               MonsterSound::eMonsterSoundSteal);
     LOAD_SOUND("sound_panic", SOUND_TYPE_MONSTER_STEP, MonsterSound::eNormalPriority + 2, MonsterSound::eBaseChannel,
-        MonsterSound::eMonsterSoundPanic);
+               MonsterSound::eMonsterSoundPanic);
 
     control().reload(section);
 
@@ -319,8 +321,9 @@ bool CBaseMonster::net_Spawn(CSE_Abstract* DC)
         return (FALSE);
 
     CSE_Abstract* e = (CSE_Abstract*)(DC);
-    R_ASSERT2(ai().get_level_graph() && ai().get_cross_table() && ai().level_graph().level_id() != GameGraph::_LEVEL_ID(-1),
-        "There is no AI-Map, level graph, cross table, or graph is not compiled into the game graph!");
+    R_ASSERT2(ai().get_level_graph() && ai().get_cross_table() &&
+                  ai().level_graph().level_id() != GameGraph::_LEVEL_ID(-1),
+              "There is no AI-Map, level graph, cross table, or graph is not compiled into the game graph!");
     monster_squad().register_member((u8)g_Team(), (u8)g_Squad(), (u8)g_Group(), this);
     settings_overrides();
 
@@ -388,14 +391,13 @@ void CBaseMonster::net_Destroy()
 #endif
 }
 
-#define READ_SETTINGS(var, name, method, ltx, section) \
-    {                                                  \
-        if (ltx == pSettings)                          \
-            var = ltx->method(section, name);          \
-        else if (ltx->line_exist(section, name))       \
-            var = ltx->method(section, name);          \
-    \
-}
+#define READ_SETTINGS(var, name, method, ltx, section)                                                                 \
+    {                                                                                                                  \
+        if (ltx == pSettings)                                                                                          \
+            var = ltx->method(section, name);                                                                          \
+        else if (ltx->line_exist(section, name))                                                                       \
+            var = ltx->method(section, name);                                                                          \
+    }
 
 void CBaseMonster::settings_read(CInifile const* ini, LPCSTR section, SMonsterSettings& data)
 {
@@ -446,13 +448,13 @@ void CBaseMonster::settings_read(CInifile const* ini, LPCSTR section, SMonsterSe
 
         if (ini->line_exist(ppi_section, "color_base"))
             sscanf(ini->r_string(ppi_section, "color_base"), "%f,%f,%f", &data.m_attack_effector.ppi.color_base.r,
-                &data.m_attack_effector.ppi.color_base.g, &data.m_attack_effector.ppi.color_base.b);
+                   &data.m_attack_effector.ppi.color_base.g, &data.m_attack_effector.ppi.color_base.b);
         if (ini->line_exist(ppi_section, "color_gray"))
             sscanf(ini->r_string(ppi_section, "color_gray"), "%f,%f,%f", &data.m_attack_effector.ppi.color_gray.r,
-                &data.m_attack_effector.ppi.color_gray.g, &data.m_attack_effector.ppi.color_gray.b);
+                   &data.m_attack_effector.ppi.color_gray.g, &data.m_attack_effector.ppi.color_gray.b);
         if (ini->line_exist(ppi_section, "color_add"))
             sscanf(ini->r_string(ppi_section, "color_add"), "%f,%f,%f", &data.m_attack_effector.ppi.color_add.r,
-                &data.m_attack_effector.ppi.color_add.g, &data.m_attack_effector.ppi.color_add.b);
+                   &data.m_attack_effector.ppi.color_add.g, &data.m_attack_effector.ppi.color_add.b);
 
         READ_SETTINGS(data.m_attack_effector.time, "time", r_float, ini, ppi_section);
         READ_SETTINGS(data.m_attack_effector.time_attack, "time_attack", r_float, ini, ppi_section);

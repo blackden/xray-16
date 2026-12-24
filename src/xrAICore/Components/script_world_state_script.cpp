@@ -8,8 +8,8 @@
 
 #include "pch.hpp"
 
-#include "condition_state.h"
-#include "Navigation/graph_engine_space.h"
+#include "xrAICore/Components/condition_state.h"
+#include "xrAICore/Navigation/graph_engine_space.h"
 
 #include "xrScriptEngine/script_space.hpp"
 
@@ -20,18 +20,16 @@ void CScriptWorldState::script_register(lua_State* luaState)
     using namespace luabind;
     using GraphEngineSpace::CWorldState;
 
-    module(luaState)
-    [
-        class_<CWorldState>("world_state")
-            .def(constructor<>())
-            .def(constructor<CWorldState>())
-            .def("add_property", (void (CWorldState::*)(const CWorldState::COperatorCondition&))&CWorldState::add_condition)
-            .def("remove_property", &CWorldState::remove_condition)
-            .def("clear", &CWorldState::clear)
-            .def("includes", &CWorldState::includes)
-            .def("property", &CWorldState::property)
-            .def(const_self < CWorldState())
-            .def(const_self == CWorldState())
-    ];
+    module(luaState)[class_<CWorldState>("world_state")
+                         .def(constructor<>())
+                         .def(constructor<CWorldState>())
+                         .def("add_property", (void(CWorldState::*)(const CWorldState::COperatorCondition&)) &
+                                                  CWorldState::add_condition)
+                         .def("remove_property", &CWorldState::remove_condition)
+                         .def("clear", &CWorldState::clear)
+                         .def("includes", &CWorldState::includes)
+                         .def("property", &CWorldState::property)
+                         .def(const_self < CWorldState())
+                         .def(const_self == CWorldState())];
 }
 } // namespace GraphEngineSpace

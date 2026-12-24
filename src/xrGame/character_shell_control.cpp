@@ -56,8 +56,8 @@ void character_shell_control::set_fatal_impulse(SHit& H) const
         H.impulse *= (H.type() == ALife::eHitTypeExplosion ? 1.f : skel_fatal_impulse_factor);
     }
 }
-void OnCharacterContactInDeath(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
+void OnCharacterContactInDeath(bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/,
+                               SGameMtl* /*material_2*/)
 {
     dSurfaceParameters& surface = c.surface;
     character_shell_control* l_character_physic_support = 0;
@@ -106,7 +106,7 @@ void character_shell_control::TestForWounded(const Fmatrix& xform, IKinematics* 
 
     xrXRC xrc;
     xrc.ray_query(0, Level().ObjectSpace.GetStaticModel(), position_matrix.c, Fvector().set(0.0f, -1.0f, 0.0f),
-        pelvis_factor_low_pose_detect);
+                  pelvis_factor_low_pose_detect);
 
     if (xrc.r_count())
     {
@@ -128,15 +128,15 @@ void character_shell_control::CalculateTimeDelta()
     }
     else
     {
-        m_time_delta = Device.fTimeGlobal - m_Pred_Time;
+        m_time_delta = xray::engine::GetDevice().fTimeGlobal - m_Pred_Time;
     }
-    m_Pred_Time = Device.fTimeGlobal;
+    m_Pred_Time = xray::engine::GetDevice().fTimeGlobal;
 };
 
 void character_shell_control::UpdateFrictionAndJointResistanse(CPhysicsShell* sh)
 {
-    //Преобразование skel_ddelay из кадров в секунды и линейное нарастание сопротивления в джоинтах со временем от
-    //момента смерти
+    // Преобразование skel_ddelay из кадров в секунды и линейное нарастание сопротивления в джоинтах со временем от
+    // момента смерти
 
     if (skel_remain_time != 0)
     {

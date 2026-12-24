@@ -7,14 +7,10 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
-#include "xrGame/script_game_object.h"
+#include "script_game_object.h"
 
-#define TEMPLATE_SPECIALIZATION \
-	template <\
-		typename _object_type,\
-		template <typename _base_object_type> class ancestor,\
-		typename _base_object_type\
-	>
+#define TEMPLATE_SPECIALIZATION                                                                                        \
+    template <typename _object_type, template <typename _base_object_type> class ancestor, typename _base_object_type>
 
 /*
 #define CWrapper CWrapperAbstract<_object_type,ancestor,_base_object_type>
@@ -51,14 +47,14 @@ IC	_object_type &CWrapper::object() const
 #define CWrapper2 CWrapperAbstract2<_object_type, ancestor, _base_object_type>
 
 TEMPLATE_SPECIALIZATION
-IC	_object_type &CWrapper2::object() const
+IC _object_type& CWrapper2::object() const
 {
     VERIFY(m_object);
-    return				(*m_object);
+    return (*m_object);
 }
 
 TEMPLATE_SPECIALIZATION
-void CWrapper2::setup(_object_type *object, CPropertyStorage *storage)
+void CWrapper2::setup(_object_type* object, CPropertyStorage* storage)
 {
     VERIFY(object);
     inherited::setup(object->lua_game_object(), storage);
@@ -66,7 +62,7 @@ void CWrapper2::setup(_object_type *object, CPropertyStorage *storage)
 }
 
 TEMPLATE_SPECIALIZATION
-void CWrapper2::setup(CScriptGameObject *object, CPropertyStorage *storage)
+void CWrapper2::setup(CScriptGameObject* object, CPropertyStorage* storage)
 {
     VERIFY(object);
     inherited::setup(object, storage);

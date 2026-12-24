@@ -409,7 +409,7 @@ void CCar::UpdateEx(float fov)
     VisualUpdate(fov);
     if (OwnerActor() && OwnerActor()->IsMyCamera())
     {
-        cam_Update(Device.fTimeDelta, fov);
+        cam_Update(xray::engine::GetDevice().fTimeDelta, fov);
         OwnerActor()->Cameras().UpdateFromCamera(Camera());
         OwnerActor()->Cameras().ApplyDevice();
     }
@@ -1069,7 +1069,7 @@ void CCar::Unclutch()
 void CCar::Starter()
 {
     b_starting = true;
-    m_dwStartTime = Device.dwTimeGlobal;
+    m_dwStartTime = xray::engine::GetDevice().dwTimeGlobal;
 }
 void CCar::UpdatePower()
 {
@@ -1132,7 +1132,7 @@ void CCar::StartBreaking()
     if (!b_breaks)
     {
         b_breaks = true;
-        m_break_start = Device.fTimeGlobal;
+        m_break_start = xray::engine::GetDevice().fTimeGlobal;
     }
 }
 void CCar::StopBreaking()
@@ -1360,7 +1360,7 @@ void CCar::UpdateBack()
     if (b_breaks)
     {
         float k = 1.f;
-        float time = (Device.fTimeGlobal - m_break_start);
+        float time = (xray::engine::GetDevice().fTimeGlobal - m_break_start);
         if (time < m_break_time)
         {
             k *= (time / m_break_time);
@@ -1437,7 +1437,7 @@ bool CCar::Use(const Fvector& pos, const Fvector& dir, const Fvector& foot_pos)
     RQR.r_clear();
     collide::ray_defs Q(pos, dir, 3.f, CDB::OPT_CULL, collide::rqtObject); // CDB::OPT_ONLYFIRST CDB::OPT_ONLYNEAREST
     VERIFY(!fis_zero(Q.dir.square_magnitude()));
-    if (g_pGameLevel->ObjectSpace.RayQuery(RQR, CForm, Q))
+    if (xray::engine::GetGameLevel()->ObjectSpace.RayQuery(RQR, CForm, Q))
     {
         collide::rq_results& R = RQR;
         int y = R.r_count();
@@ -1555,7 +1555,7 @@ float CCar::EnginePower()
         {
             value = Parabola(m_min_rpm);
         }
-        else if (Device.dwTimeGlobal - m_dwStartTime > 1000)
+        else if (xray::engine::GetDevice().dwTimeGlobal - m_dwStartTime > 1000)
             b_starting = false;
     }
     if (value > m_current_engine_power)

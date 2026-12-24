@@ -62,7 +62,7 @@ CEntityAlive::CEntityAlive()
     m_is_agresive = false;
     m_is_start_attack = false;
     m_use_timeout = 5000;
-    m_used_time = Device.dwTimeGlobal;
+    m_used_time = xray::engine::GetDevice().dwTimeGlobal;
     m_squad_index = u8(-1);
 
     m_material_manager = 0;
@@ -423,7 +423,8 @@ void CEntityAlive::PlaceBloodWallmark(const Fvector& dir, const Fvector& start_p
             {
                 // добавить отметку на материале
                 //  GlobalEnv.Render->add_StaticWallmark(wallmarkShader, end_point, wallmark_size, pTri, pVerts);
-                GEnv.Render->add_StaticWallmark(pwallmarks_vector, end_point, wallmark_size, pTri, pVerts);
+                xray::engine::Runtime().render->add_StaticWallmark(pwallmarks_vector, end_point, wallmark_size, pTri,
+                                                                   pVerts);
             }
         }
     }
@@ -554,12 +555,12 @@ void CEntityAlive::UpdateBloodDrops()
             continue;
         }
 
-        if (pWound->m_fDropTime < Device.fTimeGlobal)
+        if (pWound->m_fDropTime < xray::engine::GetDevice().fTimeGlobal)
         {
             float size_k = blood_size - m_fStopBloodWoundSize;
             size_k = size_k < 1.f ? size_k : 1.f;
             pWound->m_fDropTime =
-                Device.fTimeGlobal +
+                xray::engine::GetDevice().fTimeGlobal +
                 (m_fBloodDropTimeMax - (m_fBloodDropTimeMax - m_fBloodDropTimeMin) * size_k) * Random.randF(0.8f, 1.2f);
             VERIFY(m_pBloodDropsVector);
             if (pWound->GetBoneNum() != BI_NONE)
@@ -672,7 +673,7 @@ void CEntityAlive::set_lock_corpse(bool b_l_corpse)
 {
     if (b_eating && !b_l_corpse)
     {
-        m_used_time = Device.dwTimeGlobal;
+        m_used_time = xray::engine::GetDevice().dwTimeGlobal;
     }
     b_eating = b_l_corpse;
 }
@@ -681,7 +682,7 @@ bool CEntityAlive::is_locked_corpse()
 {
     if (!b_eating)
     {
-        if (m_used_time + m_use_timeout > Device.dwTimeGlobal)
+        if (m_used_time + m_use_timeout > xray::engine::GetDevice().dwTimeGlobal)
         {
             return true;
         }

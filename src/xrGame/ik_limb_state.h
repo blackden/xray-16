@@ -35,6 +35,7 @@ private:
     IC const ik_goal_matrix& goal() const { return state.goal; }
     IC const ik_goal_matrix& blend_to() const { return state.blend_to; }
     IC const Fvector& pick() const { return state.pick; }
+
 public:
     Fmatrix& anim_pos(Fmatrix& m) const;
     ik_goal_matrix& goal(ik_goal_matrix& m) const;
@@ -49,8 +50,9 @@ public:
     IC bool valide() const { return state_valide(state); }
     IC void get_calculate_state(calculate_state& s) const
     {
-        s.calc_time = Device.dwTimeGlobal;
-        s.blending = valide() &&
+        s.calc_time = xray::engine::GetDevice().dwTimeGlobal;
+        s.blending =
+            valide() &&
             (state.blending || state.foot_step != s.foot_step); // prev_state.state !=calculate_state::not_definite &&
 
         s.collide_pos = state.collide_pos;
@@ -77,7 +79,11 @@ IC bool state_valide(const calculate_state& prev_state)
     if (dbg_always_valide)
         return true;
 #endif
-    return (Device.dwTimeGlobal <= (prev_state.calc_time + UCalc_Interval + Device.dwTimeDelta));
+    return (xray::engine::GetDevice().dwTimeGlobal <=
+            (prev_state.calc_time + UCalc_Interval + xray::engine::GetDevice().dwTimeDelta));
 }
 
-IC bool state_valide(const ik_limb_state& s) { return s.valide(); }
+IC bool state_valide(const ik_limb_state& s)
+{
+    return s.valide();
+}

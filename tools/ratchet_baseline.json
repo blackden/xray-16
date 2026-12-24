@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "root_src_include_targets": 2,
+  "root_src_include_targets": 0,
   "forbidden_layer_includes": 0,
   "global_singleton_refs_l0_l3": 0,
   "legacy_platform_macros": 0

@@ -36,7 +36,10 @@
 const LPCSTR g_inventory_upgrade_xml = "inventory_upgrade.xml";
 
 CUIInventoryUpgradeWnd::Scheme::Scheme() {}
-CUIInventoryUpgradeWnd::Scheme::~Scheme() { delete_data(cells); }
+CUIInventoryUpgradeWnd::Scheme::~Scheme()
+{
+    delete_data(cells);
+}
 // =============================================================================================
 
 CUIInventoryUpgradeWnd::CUIInventoryUpgradeWnd() : CUIWindow(CUIInventoryUpgradeWnd::GetDebugType())
@@ -87,7 +90,7 @@ bool CUIInventoryUpgradeWnd::Init()
     if (parent_wnd)
     {
         // XXX: restore set_hind_wnd?
-        //m_btn_repair->set_hint_wnd(parent_wnd->get_hint_wnd());
+        // m_btn_repair->set_hint_wnd(parent_wnd->get_hint_wnd());
     }
 
     LoadCellsBacks(uiXml);
@@ -169,7 +172,10 @@ void CUIInventoryUpgradeWnd::Show(bool status)
     UpdateAllUpgrades();
 }
 
-void CUIInventoryUpgradeWnd::Update() { inherited::Update(); }
+void CUIInventoryUpgradeWnd::Update()
+{
+    inherited::Update();
+}
 void CUIInventoryUpgradeWnd::Reset()
 {
     for (Scheme* scheme : m_schemes)
@@ -261,7 +267,7 @@ bool CUIInventoryUpgradeWnd::install_item(CInventoryItem& inv_item, bool can_upg
 
         ui_item->set_texture(UIUpgrade::LAYER_ITEM, upgrade_p->icon_name());
         ui_item->set_texture(UIUpgrade::LAYER_POINT, m_point_textures[UIUpgrade::STATE_ENABLED].c_str()); // default
-        ui_item->set_texture(UIUpgrade::LAYER_COLOR, m_cell_textures[UIUpgrade::STATE_ENABLED].c_str()); // default
+        ui_item->set_texture(UIUpgrade::LAYER_COLOR, m_cell_textures[UIUpgrade::STATE_ENABLED].c_str());  // default
         ui_item->set_texture(UIUpgrade::LAYER_BORDER, m_border_texture.c_str());
         ui_item->set_texture(UIUpgrade::LAYER_INK, m_ink_texture.c_str());
     }
@@ -329,9 +335,9 @@ void CUIInventoryUpgradeWnd::OnMesBoxYes()
         CUIActorMenu* parent_wnd = smart_cast<CUIActorMenu*>(m_pParentWnd);
         if (parent_wnd)
         {
-            //Alundaio: tell script that item has been upgraded
+            // Alundaio: tell script that item has been upgraded
             luabind::functor<void> funct;
-            GEnv.ScriptEngine->functor("inventory_upgrades.effect_upgrade_item", funct);
+            xray::engine::Runtime().script_engine->functor("inventory_upgrades.effect_upgrade_item", funct);
             if (funct)
             {
                 CGameObject* GO = m_inv_item->cast_game_object();
@@ -362,7 +368,7 @@ void CUIInventoryUpgradeWnd::set_info_cur_upgrade(Upgrade_type* upgrade)
     UIUpgrade* uiu = FindUIUpgrade(upgrade);
     if (uiu)
     {
-        if (Device.dwTimeGlobal < uiu->FocusReceiveTime() + (m_item_info ? m_item_info->delay : 0))
+        if (xray::engine::GetDevice().dwTimeGlobal < uiu->FocusReceiveTime() + (m_item_info ? m_item_info->delay : 0))
         {
             upgrade = nullptr; // visible = false
         }

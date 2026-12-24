@@ -5,7 +5,7 @@
 #include "UICharacterInfo.h"
 #include "Actor.h"
 #include "Level.h"
-#include "xrServerEntities/character_info.h"
+#include "character_info.h"
 #include "relation_registry.h"
 
 #include "xrUICore/XML/xrUIXmlParser.h"
@@ -18,7 +18,7 @@
 #include "ai_space.h"
 #include "alife_object_registry.h"
 #include "xrServer.h"
-#include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
+#include "xrServer_Objects_ALife_Monsters.h"
 #include "UIHelper.h"
 
 using namespace InventoryUtilities;
@@ -308,7 +308,7 @@ void CUICharacterInfo::Update()
 {
     inherited::Update();
 
-    if (hasOwner() && (m_bForceUpdate || (Device.dwFrame % 50 == 0)))
+    if (hasOwner() && (m_bForceUpdate || (xray::engine::GetDevice().dwFrame % 50 == 0)))
     {
         m_bForceUpdate = false;
 

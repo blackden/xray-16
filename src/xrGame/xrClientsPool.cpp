@@ -4,8 +4,14 @@
 
 extern u32 g_sv_Client_Reconnect_Time;
 
-xrClientsPool::xrClientsPool() { m_dclients.reserve(MAX_PLAYERS_COUNT); }
-xrClientsPool::~xrClientsPool() { Clear(); }
+xrClientsPool::xrClientsPool()
+{
+    m_dclients.reserve(MAX_PLAYERS_COUNT);
+}
+xrClientsPool::~xrClientsPool()
+{
+    Clear();
+}
 void xrClientsPool::Clear()
 {
     for (dclients_t::iterator i = m_dclients.begin(), ie = m_dclients.end(); i != ie; ++i)
@@ -28,7 +34,7 @@ bool xrClientsPool::expired_client_deleter::operator()(dclient& right) const
 void xrClientsPool::ClearExpiredClients()
 {
     expired_client_deleter tmp_deleter;
-    tmp_deleter.m_current_time = Device.dwTimeGlobal;
+    tmp_deleter.m_current_time = xray::engine::GetDevice().dwTimeGlobal;
     tmp_deleter.m_expire_time = g_sv_Client_Reconnect_Time * 60 * 1000; // in minutes
     m_dclients.erase(std::remove_if(m_dclients.begin(), m_dclients.end(), tmp_deleter), m_dclients.end());
 }
@@ -46,7 +52,7 @@ void xrClientsPool::Add(xrClientData* new_dclient)
 
     dclient tmp_dclient;
     tmp_dclient.m_client = new_dclient;
-    tmp_dclient.m_dtime = Device.dwTimeGlobal;
+    tmp_dclient.m_dtime = xray::engine::GetDevice().dwTimeGlobal;
     m_dclients.push_back(tmp_dclient);
 }
 

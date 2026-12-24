@@ -20,7 +20,7 @@
 #include "xrNetServer/NET_Messages.h"
 #include <functional>
 
-xrClientData::xrClientData() : IClient(Device.GetTimerGlobal())
+xrClientData::xrClientData() : IClient(xray::engine::GetDevice().GetTimerGlobal())
 {
     ps = NULL;
     Clear();
@@ -41,7 +41,7 @@ xrClientData::~xrClientData()
 {
     xr_delete(ps);
 }
-xrServer::xrServer() : IPureServer(Device.GetTimerGlobal(), false)
+xrServer::xrServer() : IPureServer(xray::engine::GetDevice().GetTimerGlobal(), false)
 {
     m_aDelayedPackets.clear();
     m_last_updates_size = 0;
@@ -191,7 +191,7 @@ void xrServer::Update()
     game->Update();
 
     // spawn queue
-    u32 svT = Device.TimerAsync();
+    u32 svT = xray::engine::GetDevice().TimerAsync();
     while (!(q_respawn.empty() || (svT < q_respawn.begin()->timestamp)))
     {
         // get
@@ -324,7 +324,7 @@ void xrServer::SendUpdatesToAll()
     sendtofd.bind(this, &xrServer::SendGameUpdateTo);
     ForEachClientDoSender(sendtofd);
 
-    if ((Device.dwTimeGlobal - m_last_update_time) >= u32(1000 / psNET_ServerUpdate))
+    if ((xray::engine::GetDevice().dwTimeGlobal - m_last_update_time) >= u32(1000 / psNET_ServerUpdate))
     {
         MakeUpdatePackets();
         SendUpdatePacketsToAll();
@@ -335,7 +335,7 @@ void xrServer::SendUpdatesToAll()
         if (game->sv_force_sync)
             Perform_game_export();
         VERIFY(verify_entities());
-        m_last_update_time = Device.dwTimeGlobal;
+        m_last_update_time = xray::engine::GetDevice().dwTimeGlobal;
     }
 }
 
@@ -378,7 +378,7 @@ u32 xrServer::OnDelayedMessage(NET_Packet& P, ClientID sender) // Non-Zero means
             string64 tmp_number_str;
             xr_sprintf(tmp_number_str, " raid:%u", CL->ID.value());
             STRCONCAT(result_command, buff, tmp_number_str);
-            Console->Execute(result_command);
+            xray::engine::GetConsole()->Execute(result_command);
             SetLogCB(NULL);
 
             NET_Packet P_answ;
@@ -623,7 +623,7 @@ u32 xrServer::OnMessage(NET_Packet& P, ClientID sender) // Non-Zero means broadc
             if (res)
             {
                 CL->m_admin_rights.m_has_admin_rights = TRUE;
-                CL->m_admin_rights.m_dwLoginTime = Device.dwTimeGlobal;
+                CL->m_admin_rights.m_dwLoginTime = xray::engine::GetDevice().dwTimeGlobal;
                 if (CL->ps)
                 {
                     CL->ps->setFlag(GAME_PLAYER_HAS_ADMIN_RIGHTS);
@@ -758,7 +758,7 @@ void xrServer::entity_Destroy(CSE_Abstract*& P)
 #endif
     R_ASSERT(P);
     entities.erase(P->ID);
-    m_tID_Generator.vfFreeID(P->ID, Device.TimerAsync());
+    m_tID_Generator.vfFreeID(P->ID, xray::engine::GetDevice().TimerAsync());
 
     if (P->owner && P->owner->owner == P)
         P->owner->owner = NULL;
@@ -1005,10 +1005,11 @@ void xrServer::PerformCheckClientsForMaxPing()
                 return;
 
             if (ps->ping > g_sv_dwMaxClientPing &&
-                Client->m_ping_warn.m_dwLastMaxPingWarningTime + g_sv_time_for_ping_check < Device.dwTimeGlobal)
+                Client->m_ping_warn.m_dwLastMaxPingWarningTime + g_sv_time_for_ping_check <
+                    xray::engine::GetDevice().dwTimeGlobal)
             {
                 ++Client->m_ping_warn.m_maxPingWarnings;
-                Client->m_ping_warn.m_dwLastMaxPingWarningTime = Device.dwTimeGlobal;
+                Client->m_ping_warn.m_dwLastMaxPingWarningTime = xray::engine::GetDevice().dwTimeGlobal;
 
                 if (Client->m_ping_warn.m_maxPingWarnings >= g_sv_maxPingWarningsCount)
                 { // kick
@@ -1040,14 +1041,15 @@ void xrServer::GetServerInfo(CServerInfo* si)
 {
     string256 tmp256;
 
-    LPCSTR time =
-        InventoryUtilities::GetTimeAsString(Device.dwTimeGlobal, InventoryUtilities::etpTimeToSecondsAndDay).c_str();
+    LPCSTR time = InventoryUtilities::GetTimeAsString(xray::engine::GetDevice().dwTimeGlobal,
+                                                      InventoryUtilities::etpTimeToSecondsAndDay)
+                      .c_str();
     si->AddItem("Uptime", time, RGB(255, 228, 0));
 
     xr_strcpy(tmp256, GameTypeToString(game->Type(), true));
     si->AddItem("Game type", tmp256, RGB(128, 255, 255));
 
-    if (g_pGameLevel)
+    if (xray::engine::GetGameLevel())
     {
         time = InventoryUtilities::GetGameTimeAsString(InventoryUtilities::etpTimeToMinutes).c_str();
         xr_strcpy(tmp256, time);

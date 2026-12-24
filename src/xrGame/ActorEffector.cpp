@@ -150,7 +150,10 @@ void RemoveEffector(CActor* A, int type)
     A->Cameras().RemovePPEffector((EEffectorPPType)type);
 }
 
-CEffectorController::~CEffectorController() { R_ASSERT(!m_ce && !m_pe); }
+CEffectorController::~CEffectorController()
+{
+    R_ASSERT(!m_ce && !m_pe);
+}
 CAnimatorCamEffector::CAnimatorCamEffector()
 {
     m_bCyclic = true;
@@ -159,7 +162,10 @@ CAnimatorCamEffector::CAnimatorCamEffector()
     m_fov = -1.0f;
 }
 
-CAnimatorCamEffector::~CAnimatorCamEffector() { delete_data(m_objectAnimator); }
+CAnimatorCamEffector::~CAnimatorCamEffector()
+{
+    delete_data(m_objectAnimator);
+}
 void CAnimatorCamEffector::Start(LPCSTR fn)
 {
     m_objectAnimator->Load(fn);
@@ -180,7 +186,7 @@ bool CAnimatorCamEffector::ProcessCam(SCamEffectorInfo& info)
         return FALSE;
 
     const Fmatrix& m = m_objectAnimator->XFORM();
-    m_objectAnimator->Update(Device.fTimeDelta);
+    m_objectAnimator->Update(xray::engine::GetDevice().fTimeDelta);
 
     if (!m_bAbsolutePositioning)
     {
@@ -215,7 +221,7 @@ bool CAnimatorCamLerpEffector::ProcessCam(SCamEffectorInfo& info)
         return FALSE;
 
     const Fmatrix& m = m_objectAnimator->XFORM();
-    m_objectAnimator->Update(Device.fTimeDelta);
+    m_objectAnimator->Update(xray::engine::GetDevice().fTimeDelta);
 
     Fmatrix Mdef;
     Mdef.identity();
@@ -262,8 +268,14 @@ CCameraEffectorControlled::CCameraEffectorControlled(CEffectorController* c) : m
     SetFactorFunc(GET_KOEFF_FUNC(m_controller, &CEffectorController::GetFactor));
 }
 
-CCameraEffectorControlled::~CCameraEffectorControlled() { m_controller->SetCam(NULL); }
-bool CCameraEffectorControlled::Valid() { return m_controller->Valid(); }
+CCameraEffectorControlled::~CCameraEffectorControlled()
+{
+    m_controller->SetCam(NULL);
+}
+bool CCameraEffectorControlled::Valid()
+{
+    return m_controller->Valid();
+}
 #define SND_MIN_VOLUME_FACTOR (0.1f)
 
 SndShockEffector::SndShockEffector() : m_end_time(0), m_life_time(0)
@@ -283,11 +295,17 @@ SndShockEffector::~SndShockEffector()
     R_ASSERT(!m_ce && !m_pe);
 }
 
-BOOL SndShockEffector::Valid() { return (m_cur_length <= m_snd_length); }
-BOOL SndShockEffector::InWork() { return inherited::Valid(); }
+BOOL SndShockEffector::Valid()
+{
+    return (m_cur_length <= m_snd_length);
+}
+BOOL SndShockEffector::InWork()
+{
+    return inherited::Valid();
+}
 float SndShockEffector::GetFactor()
 {
-    float f = (m_end_time - Device.fTimeGlobal) / m_life_time;
+    float f = (m_end_time - xray::engine::GetDevice().fTimeGlobal) / m_life_time;
 
     float ff = f * m_life_time / 8.0f;
     return clampr(ff, 0.0f, 1.0f);
@@ -308,14 +326,14 @@ void SndShockEffector::Start(CActor* A, float snd_length, float power)
     static float xxx = 6.0f / 1.50f; // 6sec on max power(1.5)
 
     m_life_time = power * xxx;
-    m_end_time = Device.fTimeGlobal + m_life_time;
+    m_end_time = xray::engine::GetDevice().fTimeGlobal + m_life_time;
 
     AddEffector(A, effHit, "snd_shock_effector", this);
 }
 
 void SndShockEffector::Update()
 {
-    m_cur_length += Device.dwTimeDelta;
+    m_cur_length += xray::engine::GetDevice().dwTimeDelta;
     float x = float(m_cur_length) / m_snd_length;
     float y = 2.f * x - 1;
     if (y > 0.f)
@@ -327,11 +345,12 @@ void SndShockEffector::Update()
 
 //////////////////////////////////////////////////////////////////////////
 
-//const float _base_fov = 170.f;
-//const float _max_fov_add = 30.f;
+// const float _base_fov = 170.f;
+// const float _max_fov_add = 30.f;
 
 CControllerPsyHitCamEffector::CControllerPsyHitCamEffector(ECamEffectorType type, const Fvector& src_pos,
-    const Fvector& target_pos, float time, float base_fov, float dest_fov)
+                                                           const Fvector& target_pos, float time, float base_fov,
+                                                           float dest_fov)
     : inherited(eCEControllerPsyHit, flt_max)
 {
     m_base_fov = base_fov;
@@ -339,7 +358,7 @@ CControllerPsyHitCamEffector::CControllerPsyHitCamEffector(ECamEffectorType type
     m_time_total = time;
     m_time_current = 0;
     m_dangle_target.set(angle_normalize(Random.randFs(DELTA_ANGLE_X)), angle_normalize(Random.randFs(DELTA_ANGLE_Y)),
-        angle_normalize(Random.randFs(DELTA_ANGLE_Z)));
+                        angle_normalize(Random.randFs(DELTA_ANGLE_Z)));
 
     m_dangle_current.set(0.f, 0.f, 0.f);
     m_position_source = src_pos;
@@ -359,17 +378,17 @@ bool CControllerPsyHitCamEffector::ProcessCam(SCamEffectorInfo& info)
 
     //////////////////////////////////////////////////////////////////////////
 
-    if (angle_lerp(m_dangle_current.x, m_dangle_target.x, ANGLE_SPEED, Device.fTimeDelta))
+    if (angle_lerp(m_dangle_current.x, m_dangle_target.x, ANGLE_SPEED, xray::engine::GetDevice().fTimeDelta))
     {
         m_dangle_target.x = angle_normalize(Random.randFs(DELTA_ANGLE_X));
     }
 
-    if (angle_lerp(m_dangle_current.y, m_dangle_target.y, ANGLE_SPEED, Device.fTimeDelta))
+    if (angle_lerp(m_dangle_current.y, m_dangle_target.y, ANGLE_SPEED, xray::engine::GetDevice().fTimeDelta))
     {
         m_dangle_target.y = angle_normalize(Random.randFs(DELTA_ANGLE_Y));
     }
 
-    if (angle_lerp(m_dangle_current.z, m_dangle_target.z, ANGLE_SPEED, Device.fTimeDelta))
+    if (angle_lerp(m_dangle_current.z, m_dangle_target.z, ANGLE_SPEED, xray::engine::GetDevice().fTimeDelta))
     {
         m_dangle_target.z = angle_normalize(Random.randFs(DELTA_ANGLE_Z));
     }
@@ -386,7 +405,7 @@ bool CControllerPsyHitCamEffector::ProcessCam(SCamEffectorInfo& info)
     info.fFov = m_base_fov + (m_dest_fov - m_base_fov) * perc_past;
     // info.fFov = _base_fov - _max_fov_add*perc_past;
 
-    m_time_current += Device.fTimeDelta;
+    m_time_current += xray::engine::GetDevice().fTimeDelta;
 
     //////////////////////////////////////////////////////////////////////////
 
@@ -409,7 +428,7 @@ bool CControllerPsyHitCamEffector::ProcessCam(SCamEffectorInfo& info)
 bool similar_cam_info(const SCamEffectorInfo& c1, const SCamEffectorInfo& c2)
 {
     return (c1.p.similar(c2.p, EPS_L) && c1.d.similar(c2.d, EPS_L) && c1.n.similar(c2.n, EPS_L) &&
-        c1.r.similar(c2.r, EPS_L));
+            c1.r.similar(c2.r, EPS_L));
 }
 void CActorCameraManager::UpdateCamEffectors()
 {

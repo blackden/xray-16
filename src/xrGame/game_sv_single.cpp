@@ -15,7 +15,10 @@ game_sv_Single::game_sv_Single()
     m_type = eGameIDSingle;
 };
 
-game_sv_Single::~game_sv_Single() { delete_data(m_alife_simulator); }
+game_sv_Single::~game_sv_Single()
+{
+    delete_data(m_alife_simulator);
+}
 void game_sv_Single::Create(shared_str& options)
 {
     inherited::Create(options);
@@ -97,8 +100,8 @@ BOOL game_sv_Single::OnTouch(u16 eid_who, u16 eid_what, BOOL bForced)
 #ifdef DEBUG
         else if (psAI_Flags.test(aiALife))
         {
-            Msg("Cannot attach object [%s][%s][%d] to object [%s][%s][%d]", e_what->name_replace(), e_what->s_name.c_str(),
-                e_what->ID, e_who->name_replace(), e_who->s_name.c_str(), e_who->ID);
+            Msg("Cannot attach object [%s][%s][%d] to object [%s][%s][%d]", e_what->name_replace(),
+                e_what->s_name.c_str(), e_what->ID, e_who->name_replace(), e_who->s_name.c_str(), e_who->ID);
         }
 #endif
     }
@@ -215,7 +218,10 @@ ALife::_TIME_ID game_sv_Single::GetEnvironmentGameTime()
         return (inherited::GetGameTime());
 }
 
-float game_sv_Single::GetEnvironmentGameTimeFactor() { return (inherited::GetGameTimeFactor()); }
+float game_sv_Single::GetEnvironmentGameTimeFactor()
+{
+    return (inherited::GetGameTimeFactor());
+}
 void game_sv_Single::SetEnvironmentGameTimeFactor(const float fTimeFactor)
 {
     return (inherited::SetGameTimeFactor(fTimeFactor));
@@ -310,7 +316,10 @@ void game_sv_Single::remove_all_restrictions(NET_Packet& packet, u16 id)
     alife().remove_all_restrictions(id, restriction_type);
 }
 
-void game_sv_Single::sls_default() { alife().update_switch(); }
+void game_sv_Single::sls_default()
+{
+    alife().update_switch();
+}
 shared_str game_sv_Single::level_name(const shared_str& server_options) const
 {
     if (!ai().get_alife())
@@ -341,6 +350,6 @@ void game_sv_Single::restart_simulator(LPCSTR saved_game_name)
     g_pGamePersistent->LoadBegin();
     m_alife_simulator = xr_new<CALifeSimulator>(&server(), &options);
     g_pGamePersistent->LoadTitle("st_client_synchronising");
-    Device.PreCache(60, true);
+    xray::engine::GetDevice().PreCache(60, true);
     g_pGamePersistent->LoadEnd();
 }

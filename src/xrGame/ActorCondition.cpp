@@ -65,14 +65,17 @@ CActorCondition::CActorCondition(CActor* object) : inherited(object)
     m_zone_danger[ALife::infl_acid] = 0.0f;
     m_zone_danger[ALife::infl_psi] = 0.0f;
     m_zone_danger[ALife::infl_electra] = 0.0f;
-    m_f_time_affected = Device.fTimeGlobal;
+    m_f_time_affected = xray::engine::GetDevice().fTimeGlobal;
 
     m_max_power_restore_speed = 0.0f;
     m_max_wound_protection = 0.0f;
     m_max_fire_wound_protection = 0.0f;
 }
 
-CActorCondition::~CActorCondition() { xr_delete(m_death_effector); }
+CActorCondition::~CActorCondition()
+{
+    xr_delete(m_death_effector);
+}
 void CActorCondition::LoadCondition(LPCSTR entity_section)
 {
     inherited::LoadCondition(entity_section);
@@ -89,7 +92,7 @@ void CActorCondition::LoadCondition(LPCSTR entity_section)
     m_fAccelK = pSettings->r_float(section, "accel_k");
     m_fSprintK = pSettings->r_float(section, "sprint_k");
 
-    //порог силы и здоровья меньше которого актер начинает хромать
+    // порог силы и здоровья меньше которого актер начинает хромать
     m_fLimpingHealthBegin = pSettings->r_float(section, "limping_health_begin");
     m_fLimpingHealthEnd = pSettings->r_float(section, "limping_health_end");
     R_ASSERT(m_fLimpingHealthBegin <= m_fLimpingHealthEnd);
@@ -150,12 +153,24 @@ float CActorCondition::GetZoneMaxPower(ALife::EHitType hit_type) const
     ALife::EInfluenceType iz_type = ALife::infl_max_count;
     switch (hit_type)
     {
-    case ALife::eHitTypeRadiation: iz_type = ALife::infl_rad; break;
-    case ALife::eHitTypeLightBurn: iz_type = ALife::infl_fire; break;
-    case ALife::eHitTypeBurn: iz_type = ALife::infl_fire; break;
-    case ALife::eHitTypeChemicalBurn: iz_type = ALife::infl_acid; break;
-    case ALife::eHitTypeTelepatic: iz_type = ALife::infl_psi; break;
-    case ALife::eHitTypeShock: iz_type = ALife::infl_electra; break;
+    case ALife::eHitTypeRadiation:
+        iz_type = ALife::infl_rad;
+        break;
+    case ALife::eHitTypeLightBurn:
+        iz_type = ALife::infl_fire;
+        break;
+    case ALife::eHitTypeBurn:
+        iz_type = ALife::infl_fire;
+        break;
+    case ALife::eHitTypeChemicalBurn:
+        iz_type = ALife::infl_acid;
+        break;
+    case ALife::eHitTypeTelepatic:
+        iz_type = ALife::infl_psi;
+        break;
+    case ALife::eHitTypeShock:
+        iz_type = ALife::infl_electra;
+        break;
 
     case ALife::eHitTypeStrike:
     case ALife::eHitTypeExplosion:
@@ -163,8 +178,10 @@ float CActorCondition::GetZoneMaxPower(ALife::EHitType hit_type) const
     case ALife::eHitTypeWound_2:
     case ALife::eHitTypePhysicStrike:
         return 1.0f;
-    case ALife::eHitTypeWound: return m_max_wound_protection;
-    default: NODEFAULT;
+    case ALife::eHitTypeWound:
+        return m_max_wound_protection;
+    default:
+        NODEFAULT;
     }
 
     return GetZoneMaxPower(iz_type);
@@ -200,7 +217,7 @@ void CActorCondition::UpdateCondition()
     if ((object().mstate_real & mcAnyMove))
     {
         ConditionWalk(cur_weight / base_weight, isActorAccelerated(object().mstate_real, object().IsZoomAimingMode()),
-            (object().mstate_real & mcSprint) != 0);
+                      (object().mstate_real & mcSprint) != 0);
     }
     else
     {
@@ -212,8 +229,8 @@ void CActorCondition::UpdateCondition()
         float k_max_power = 1.0f;
         if (true)
         {
-            k_max_power =
-                1.0f + std::min(cur_weight, base_weight) / base_weight + std::max(0.0f, (cur_weight - base_weight) / 10.0f);
+            k_max_power = 1.0f + std::min(cur_weight, base_weight) / base_weight +
+                          std::max(0.0f, (cur_weight - base_weight) / 10.0f);
         }
         else
         {
@@ -232,8 +249,8 @@ void CActorCondition::UpdateCondition()
         {
             if (!ce)
             {
-                AddEffector(
-                    m_object, effAlcohol, "effector_alcohol", GET_KOEFF_FUNC(this, &CActorCondition::GetAlcohol));
+                AddEffector(m_object, effAlcohol, "effector_alcohol",
+                            GET_KOEFF_FUNC(this, &CActorCondition::GetAlcohol));
             }
         }
         else
@@ -316,7 +333,7 @@ void CActorCondition::UpdateBoosters()
 void CActorCondition::AffectDamage_InjuriousMaterialAndMonstersInfluence()
 {
     float one = 0.1f;
-    float tg = Device.fTimeGlobal;
+    float tg = xray::engine::GetDevice().fTimeGlobal;
     if (m_f_time_affected + one > tg)
     {
         return;
@@ -352,8 +369,9 @@ void CActorCondition::AffectDamage_InjuriousMaterialAndMonstersInfluence()
         ALife::EHitType type;
         float value;
 
-    } hits[] = {{ALife::eHitTypeRadiation, radiation_influence * one}, {ALife::eHitTypeTelepatic, psy_influence * one},
-        {ALife::eHitTypeBurn, fire_influence * one}};
+    } hits[] = {{ALife::eHitTypeRadiation, radiation_influence * one},
+                {ALife::eHitTypeTelepatic, psy_influence * one},
+                {ALife::eHitTypeBurn, fire_influence * one}};
 
     NET_Packet np;
 
@@ -369,8 +387,8 @@ void CActorCondition::AffectDamage_InjuriousMaterialAndMonstersInfluence()
             if (damage > EPS)
             {
                 SHit HDS = SHit(damage,
-                    //.								0.0f,
-                    Fvector().set(0, 1, 0), NULL, BI_NONE, Fvector().set(0, 0, 0), 0.0f, type, 0.0f, false);
+                                //.								0.0f,
+                                Fvector().set(0, 1, 0), NULL, BI_NONE, Fvector().set(0, 0, 0), 0.0f, type, 0.0f, false);
 
                 HDS.GenHeader(GE_HIT, m_object->ID());
                 HDS.Write_Packet(np);
@@ -415,7 +433,10 @@ float CActorCondition::GetZoneDanger() const
     return sum;
 }
 
-void CActorCondition::UpdateRadiation() { inherited::UpdateRadiation(); }
+void CActorCondition::UpdateRadiation()
+{
+    inherited::UpdateRadiation();
+}
 void CActorCondition::UpdateSatiety()
 {
     if (!IsGameTypeSingle())
@@ -431,7 +452,7 @@ void CActorCondition::UpdateSatiety()
     }
 
     float satiety_health_koef = (m_fSatiety - m_fSatietyCritical) /
-        (m_fSatiety >= m_fSatietyCritical ? 1 - m_fSatietyCritical : m_fSatietyCritical);
+                                (m_fSatiety >= m_fSatietyCritical ? 1 - m_fSatietyCritical : m_fSatietyCritical);
     if (CanBeHarmed() && !psActorFlags.test(AF_GODMODE_RT))
     {
         m_fDeltaHealth += m_fV_SatietyHealth * satiety_health_koef * m_fDeltaTime;
@@ -581,7 +602,10 @@ void CActorCondition::reinit()
     m_fSatiety = 1.f;
 }
 
-void CActorCondition::ChangeAlcohol(float value) { m_fAlcohol += value; }
+void CActorCondition::ChangeAlcohol(float value)
+{
+    m_fAlcohol += value;
+}
 void CActorCondition::ChangeSatiety(float value)
 {
     m_fSatiety += value;
@@ -594,24 +618,59 @@ void CActorCondition::BoostParameters(const SBooster& B)
     {
         switch (B.m_type)
         {
-        case eBoostHpRestore: BoostHpRestore(B.fBoostValue); break;
-        case eBoostPowerRestore: BoostPowerRestore(B.fBoostValue); break;
-        case eBoostRadiationRestore: BoostRadiationRestore(B.fBoostValue); break;
-        case eBoostBleedingRestore: BoostBleedingRestore(B.fBoostValue); break;
-        case eBoostMaxWeight: BoostMaxWeight(B.fBoostValue); break;
-        case eBoostBurnImmunity: BoostBurnImmunity(B.fBoostValue); break;
-        case eBoostShockImmunity: BoostShockImmunity(B.fBoostValue); break;
-        case eBoostRadiationImmunity: BoostRadiationImmunity(B.fBoostValue); break;
-        case eBoostTelepaticImmunity: BoostTelepaticImmunity(B.fBoostValue); break;
-        case eBoostChemicalBurnImmunity: BoostChemicalBurnImmunity(B.fBoostValue); break;
-        case eBoostExplImmunity: BoostExplImmunity(B.fBoostValue); break;
-        case eBoostStrikeImmunity: BoostStrikeImmunity(B.fBoostValue); break;
-        case eBoostFireWoundImmunity: BoostFireWoundImmunity(B.fBoostValue); break;
-        case eBoostWoundImmunity: BoostWoundImmunity(B.fBoostValue); break;
-        case eBoostRadiationProtection: BoostRadiationProtection(B.fBoostValue); break;
-        case eBoostTelepaticProtection: BoostTelepaticProtection(B.fBoostValue); break;
-        case eBoostChemicalBurnProtection: BoostChemicalBurnProtection(B.fBoostValue); break;
-        default: NODEFAULT;
+        case eBoostHpRestore:
+            BoostHpRestore(B.fBoostValue);
+            break;
+        case eBoostPowerRestore:
+            BoostPowerRestore(B.fBoostValue);
+            break;
+        case eBoostRadiationRestore:
+            BoostRadiationRestore(B.fBoostValue);
+            break;
+        case eBoostBleedingRestore:
+            BoostBleedingRestore(B.fBoostValue);
+            break;
+        case eBoostMaxWeight:
+            BoostMaxWeight(B.fBoostValue);
+            break;
+        case eBoostBurnImmunity:
+            BoostBurnImmunity(B.fBoostValue);
+            break;
+        case eBoostShockImmunity:
+            BoostShockImmunity(B.fBoostValue);
+            break;
+        case eBoostRadiationImmunity:
+            BoostRadiationImmunity(B.fBoostValue);
+            break;
+        case eBoostTelepaticImmunity:
+            BoostTelepaticImmunity(B.fBoostValue);
+            break;
+        case eBoostChemicalBurnImmunity:
+            BoostChemicalBurnImmunity(B.fBoostValue);
+            break;
+        case eBoostExplImmunity:
+            BoostExplImmunity(B.fBoostValue);
+            break;
+        case eBoostStrikeImmunity:
+            BoostStrikeImmunity(B.fBoostValue);
+            break;
+        case eBoostFireWoundImmunity:
+            BoostFireWoundImmunity(B.fBoostValue);
+            break;
+        case eBoostWoundImmunity:
+            BoostWoundImmunity(B.fBoostValue);
+            break;
+        case eBoostRadiationProtection:
+            BoostRadiationProtection(B.fBoostValue);
+            break;
+        case eBoostTelepaticProtection:
+            BoostTelepaticProtection(B.fBoostValue);
+            break;
+        case eBoostChemicalBurnProtection:
+            BoostChemicalBurnProtection(B.fBoostValue);
+            break;
+        default:
+            NODEFAULT;
         }
     }
 }
@@ -622,24 +681,59 @@ void CActorCondition::DisableBoostParameters(const SBooster& B)
 
     switch (B.m_type)
     {
-    case eBoostHpRestore: BoostHpRestore(-B.fBoostValue); break;
-    case eBoostPowerRestore: BoostPowerRestore(-B.fBoostValue); break;
-    case eBoostRadiationRestore: BoostRadiationRestore(-B.fBoostValue); break;
-    case eBoostBleedingRestore: BoostBleedingRestore(-B.fBoostValue); break;
-    case eBoostMaxWeight: BoostMaxWeight(-B.fBoostValue); break;
-    case eBoostBurnImmunity: BoostBurnImmunity(-B.fBoostValue); break;
-    case eBoostShockImmunity: BoostShockImmunity(-B.fBoostValue); break;
-    case eBoostRadiationImmunity: BoostRadiationImmunity(-B.fBoostValue); break;
-    case eBoostTelepaticImmunity: BoostTelepaticImmunity(-B.fBoostValue); break;
-    case eBoostChemicalBurnImmunity: BoostChemicalBurnImmunity(-B.fBoostValue); break;
-    case eBoostExplImmunity: BoostExplImmunity(-B.fBoostValue); break;
-    case eBoostStrikeImmunity: BoostStrikeImmunity(-B.fBoostValue); break;
-    case eBoostFireWoundImmunity: BoostFireWoundImmunity(-B.fBoostValue); break;
-    case eBoostWoundImmunity: BoostWoundImmunity(-B.fBoostValue); break;
-    case eBoostRadiationProtection: BoostRadiationProtection(-B.fBoostValue); break;
-    case eBoostTelepaticProtection: BoostTelepaticProtection(-B.fBoostValue); break;
-    case eBoostChemicalBurnProtection: BoostChemicalBurnProtection(-B.fBoostValue); break;
-    default: NODEFAULT;
+    case eBoostHpRestore:
+        BoostHpRestore(-B.fBoostValue);
+        break;
+    case eBoostPowerRestore:
+        BoostPowerRestore(-B.fBoostValue);
+        break;
+    case eBoostRadiationRestore:
+        BoostRadiationRestore(-B.fBoostValue);
+        break;
+    case eBoostBleedingRestore:
+        BoostBleedingRestore(-B.fBoostValue);
+        break;
+    case eBoostMaxWeight:
+        BoostMaxWeight(-B.fBoostValue);
+        break;
+    case eBoostBurnImmunity:
+        BoostBurnImmunity(-B.fBoostValue);
+        break;
+    case eBoostShockImmunity:
+        BoostShockImmunity(-B.fBoostValue);
+        break;
+    case eBoostRadiationImmunity:
+        BoostRadiationImmunity(-B.fBoostValue);
+        break;
+    case eBoostTelepaticImmunity:
+        BoostTelepaticImmunity(-B.fBoostValue);
+        break;
+    case eBoostChemicalBurnImmunity:
+        BoostChemicalBurnImmunity(-B.fBoostValue);
+        break;
+    case eBoostExplImmunity:
+        BoostExplImmunity(-B.fBoostValue);
+        break;
+    case eBoostStrikeImmunity:
+        BoostStrikeImmunity(-B.fBoostValue);
+        break;
+    case eBoostFireWoundImmunity:
+        BoostFireWoundImmunity(-B.fBoostValue);
+        break;
+    case eBoostWoundImmunity:
+        BoostWoundImmunity(-B.fBoostValue);
+        break;
+    case eBoostRadiationProtection:
+        BoostRadiationProtection(-B.fBoostValue);
+        break;
+    case eBoostTelepaticProtection:
+        BoostTelepaticProtection(-B.fBoostValue);
+        break;
+    case eBoostChemicalBurnProtection:
+        BoostChemicalBurnProtection(-B.fBoostValue);
+        break;
+    default:
+        NODEFAULT;
     }
 }
 void CActorCondition::WoundForEach(const luabind::functor<bool>& funct)
@@ -662,7 +756,7 @@ void CActorCondition::BoosterForEach(const luabind::functor<bool>& funct)
 
 bool CActorCondition::ApplyBooster_script(const SBooster& B, LPCSTR sect)
 {
-	return ApplyBooster(B, sect);
+    return ApplyBooster(B, sect);
 }
 
 void CActorCondition::ClearAllBoosters()
@@ -675,27 +769,75 @@ void CActorCondition::ClearAllBoosters()
         DisableBoostParameters((*it).second);
     }
 }
-void CActorCondition::BoostHpRestore(const float value) { m_change_v.m_fV_HealthRestore += value; }
-void CActorCondition::BoostPowerRestore(const float value) { m_fV_SatietyPower += value; }
-void CActorCondition::BoostRadiationRestore(const float value) { m_change_v.m_fV_Radiation += value; }
-void CActorCondition::BoostBleedingRestore(const float value) { m_change_v.m_fV_WoundIncarnation += value; }
+void CActorCondition::BoostHpRestore(const float value)
+{
+    m_change_v.m_fV_HealthRestore += value;
+}
+void CActorCondition::BoostPowerRestore(const float value)
+{
+    m_fV_SatietyPower += value;
+}
+void CActorCondition::BoostRadiationRestore(const float value)
+{
+    m_change_v.m_fV_Radiation += value;
+}
+void CActorCondition::BoostBleedingRestore(const float value)
+{
+    m_change_v.m_fV_WoundIncarnation += value;
+}
 void CActorCondition::BoostMaxWeight(const float value)
 {
     m_object->inventory().SetMaxWeight(object().inventory().GetMaxWeight() + value);
     m_MaxWalkWeight += value;
 }
-void CActorCondition::BoostBurnImmunity(const float value) { m_fBoostBurnImmunity += value; }
-void CActorCondition::BoostShockImmunity(const float value) { m_fBoostShockImmunity += value; }
-void CActorCondition::BoostRadiationImmunity(const float value) { m_fBoostRadiationImmunity += value; }
-void CActorCondition::BoostTelepaticImmunity(const float value) { m_fBoostTelepaticImmunity += value; }
-void CActorCondition::BoostChemicalBurnImmunity(const float value) { m_fBoostChemicalBurnImmunity += value; }
-void CActorCondition::BoostExplImmunity(const float value) { m_fBoostExplImmunity += value; }
-void CActorCondition::BoostStrikeImmunity(const float value) { m_fBoostStrikeImmunity += value; }
-void CActorCondition::BoostFireWoundImmunity(const float value) { m_fBoostFireWoundImmunity += value; }
-void CActorCondition::BoostWoundImmunity(const float value) { m_fBoostWoundImmunity += value; }
-void CActorCondition::BoostRadiationProtection(const float value) { m_fBoostRadiationProtection += value; }
-void CActorCondition::BoostTelepaticProtection(const float value) { m_fBoostTelepaticProtection += value; }
-void CActorCondition::BoostChemicalBurnProtection(const float value) { m_fBoostChemicalBurnProtection += value; }
+void CActorCondition::BoostBurnImmunity(const float value)
+{
+    m_fBoostBurnImmunity += value;
+}
+void CActorCondition::BoostShockImmunity(const float value)
+{
+    m_fBoostShockImmunity += value;
+}
+void CActorCondition::BoostRadiationImmunity(const float value)
+{
+    m_fBoostRadiationImmunity += value;
+}
+void CActorCondition::BoostTelepaticImmunity(const float value)
+{
+    m_fBoostTelepaticImmunity += value;
+}
+void CActorCondition::BoostChemicalBurnImmunity(const float value)
+{
+    m_fBoostChemicalBurnImmunity += value;
+}
+void CActorCondition::BoostExplImmunity(const float value)
+{
+    m_fBoostExplImmunity += value;
+}
+void CActorCondition::BoostStrikeImmunity(const float value)
+{
+    m_fBoostStrikeImmunity += value;
+}
+void CActorCondition::BoostFireWoundImmunity(const float value)
+{
+    m_fBoostFireWoundImmunity += value;
+}
+void CActorCondition::BoostWoundImmunity(const float value)
+{
+    m_fBoostWoundImmunity += value;
+}
+void CActorCondition::BoostRadiationProtection(const float value)
+{
+    m_fBoostRadiationProtection += value;
+}
+void CActorCondition::BoostTelepaticProtection(const float value)
+{
+    m_fBoostTelepaticProtection += value;
+}
+void CActorCondition::BoostChemicalBurnProtection(const float value)
+{
+    m_fBoostChemicalBurnProtection += value;
+}
 void CActorCondition::UpdateTutorialThresholds()
 {
     string256 cb_name;
@@ -772,7 +914,7 @@ void CActorCondition::UpdateTutorialThresholds()
     if (!b)
     {
         luabind::functor<void> fl;
-        R_ASSERT(GEnv.ScriptEngine->functor<void>(cb_name, fl));
+        R_ASSERT(xray::engine::Runtime().script_engine->functor<void>(cb_name, fl));
         fl();
     }
 }
@@ -780,15 +922,17 @@ void CActorCondition::UpdateTutorialThresholds()
 bool CActorCondition::DisableSprint(SHit* pHDS)
 {
     return (pHDS->hit_type != ALife::eHitTypeTelepatic) && (pHDS->hit_type != ALife::eHitTypeChemicalBurn) &&
-        (pHDS->hit_type != ALife::eHitTypeBurn) && (pHDS->hit_type != ALife::eHitTypeLightBurn) &&
-        (pHDS->hit_type != ALife::eHitTypeRadiation);
+           (pHDS->hit_type != ALife::eHitTypeBurn) && (pHDS->hit_type != ALife::eHitTypeLightBurn) &&
+           (pHDS->hit_type != ALife::eHitTypeRadiation);
 }
 
 bool CActorCondition::PlayHitSound(SHit* pHDS)
 {
     switch (pHDS->hit_type)
     {
-    case ALife::eHitTypeTelepatic: return false; break;
+    case ALife::eHitTypeTelepatic:
+        return false;
+        break;
     case ALife::eHitTypeShock:
     case ALife::eHitTypeStrike:
     case ALife::eHitTypeWound:
@@ -805,7 +949,8 @@ bool CActorCondition::PlayHitSound(SHit* pHDS)
     case ALife::eHitTypeChemicalBurn:
         return (pHDS->damage() > 0.017f); // field zone threshold
         break;
-    default: return true;
+    default:
+        return true;
     }
 }
 
@@ -899,7 +1044,10 @@ CActorDeathEffector::CActorDeathEffector(CActorCondition* parent, LPCSTR sect) /
 }
 
 CActorDeathEffector::~CActorDeathEffector() {}
-void CActorDeathEffector::UpdateCL() { m_pParent->SetHealth(m_start_health); }
+void CActorDeathEffector::UpdateCL()
+{
+    m_pParent->SetHealth(m_start_health);
+}
 void CActorDeathEffector::OnPPEffectorReleased()
 {
     m_b_actual = false;

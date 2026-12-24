@@ -8,7 +8,7 @@
 
 #include "StdAfx.h"
 #include "alife_graph_registry.h"
-#include "xrServerEntities/xrMessages.h"
+#include "xrMessages.h"
 
 using namespace ALife;
 
@@ -19,7 +19,10 @@ CALifeGraphRegistry::CALifeGraphRegistry()
     m_actor = 0;
 }
 
-CALifeGraphRegistry::~CALifeGraphRegistry() { xr_delete(m_level); }
+CALifeGraphRegistry::~CALifeGraphRegistry()
+{
+    xr_delete(m_level);
+}
 void CALifeGraphRegistry::on_load()
 {
     m_objects.resize(ai().game_graph().header().vertex_count());
@@ -90,7 +93,7 @@ void CALifeGraphRegistry::setup_current_level()
 }
 
 void CALifeGraphRegistry::attach(CSE_Abstract& object, CSE_ALifeInventoryItem* item,
-    GameGraph::_GRAPH_ID game_vertex_id, bool alife_query, bool add_children)
+                                 GameGraph::_GRAPH_ID game_vertex_id, bool alife_query, bool add_children)
 {
 #ifdef DEBUG
     if (psAI_Flags.test(aiALife))
@@ -111,7 +114,7 @@ void CALifeGraphRegistry::attach(CSE_Abstract& object, CSE_ALifeInventoryItem* i
 }
 
 void CALifeGraphRegistry::detach(CSE_Abstract& object, CSE_ALifeInventoryItem* item,
-    GameGraph::_GRAPH_ID game_vertex_id, bool alife_query, bool remove_children)
+                                 GameGraph::_GRAPH_ID game_vertex_id, bool alife_query, bool remove_children)
 {
 #ifdef DEBUG
     if (psAI_Flags.test(aiALife))
@@ -134,7 +137,7 @@ void CALifeGraphRegistry::detach(CSE_Abstract& object, CSE_ALifeInventoryItem* i
     R_ASSERT2(!alife_query || dynamic_object, "Cannot detach an item from non-alife object");
 
     VERIFY(alife_query || !smart_cast<CSE_ALifeDynamicObject*>(&object) ||
-        (ai().game_graph().vertex(smart_cast<CSE_ALifeDynamicObject*>(&object)->m_tGraphID)->level_id() ==
+           (ai().game_graph().vertex(smart_cast<CSE_ALifeDynamicObject*>(&object)->m_tGraphID)->level_id() ==
             level().level_id()));
 
     if (dynamic_object)
@@ -151,7 +154,7 @@ void CALifeGraphRegistry::detach(CSE_Abstract& object, CSE_ALifeInventoryItem* i
                 item->base()->s_name.c_str());
         }
 #endif // DEBUG
-        //		R_ASSERT2				(value,"Can't detach an item which is not on my own");
+       //		R_ASSERT2				(value,"Can't detach an item which is not on my own");
     }
 }
 

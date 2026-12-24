@@ -1,8 +1,6 @@
 #pragma once
 
-#define TEMPLATE_SPECIALIZATION \
-    template <typename _Object\
->
+#define TEMPLATE_SPECIALIZATION template <typename _Object>
 
 #define CStateBurerAttackRunAroundAbstract CStateBurerAttackRunAround<_Object>
 
@@ -16,7 +14,7 @@ void CStateBurerAttackRunAroundAbstract::initialize()
 {
     inherited::initialize();
 
-    time_started = Device.dwTimeGlobal;
+    time_started = xray::engine::GetDevice().dwTimeGlobal;
     dest_direction.set(0.f, 0.f, 0.f);
 
     // select point
@@ -69,12 +67,16 @@ void CStateBurerAttackRunAroundAbstract::execute()
 }
 
 TEMPLATE_SPECIALIZATION
-bool CStateBurerAttackRunAroundAbstract::check_start_conditions() { return true; }
+bool CStateBurerAttackRunAroundAbstract::check_start_conditions()
+{
+    return true;
+}
 TEMPLATE_SPECIALIZATION
 bool CStateBurerAttackRunAroundAbstract::check_completion()
 {
-    if ((time_started + this->object->m_max_runaway_time < Device.dwTimeGlobal) ||
-        (this->object->control().path_builder().is_moving_on_path() && this->object->control().path_builder().is_path_end(2.f)))
+    if ((time_started + this->object->m_max_runaway_time < xray::engine::GetDevice().dwTimeGlobal) ||
+        (this->object->control().path_builder().is_moving_on_path() &&
+         this->object->control().path_builder().is_path_end(2.f)))
     {
         this->object->dir().face_target(this->object->EnemyMan.get_enemy());
         return true;

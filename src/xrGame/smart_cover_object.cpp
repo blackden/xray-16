@@ -9,7 +9,7 @@
 #include "pch_script.h"
 
 #include "smart_cover_object.h"
-#include "xrServerEntities/xrServer_Objects_Alife_Smartcovers.h"
+#include "xrServer_Objects_Alife_Smartcovers.h"
 #include "Level.h"
 #include "debug_renderer.h"
 #include "ai_space.h"
@@ -68,9 +68,9 @@ bool object::net_Spawn(CSE_Abstract* server_entity)
     m_exit_min_enemy_distance = smart_cover->m_exit_min_enemy_distance;
 
     if (ai().get_alife() && smart_cover->m_description.size())
-        m_cover = ai().cover_manager().add_smart_cover(smart_cover->m_description.c_str(), *this,
-            smart_cover->m_is_combat_cover ? true : false, smart_cover->m_can_fire ? true : false,
-            smart_cover->m_available_loopholes);
+        m_cover = ai().cover_manager().add_smart_cover(
+            smart_cover->m_description.c_str(), *this, smart_cover->m_is_combat_cover ? true : false,
+            smart_cover->m_can_fire ? true : false, smart_cover->m_available_loopholes);
     else
         m_cover = 0;
 
@@ -82,18 +82,30 @@ bool object::net_Spawn(CSE_Abstract* server_entity)
     return (TRUE);
 }
 
-void object::Center(Fvector& result) const { XFORM().transform_tiny(result, GetCForm()->getSphere().P); }
+void object::Center(Fvector& result) const
+{
+    XFORM().transform_tiny(result, GetCForm()->getSphere().P);
+}
 
-float object::Radius() const { return (GetCForm()->getRadius()); }
+float object::Radius() const
+{
+    return (GetCForm()->getRadius());
+}
 
-void object::UpdateCL() { NODEFAULT; }
+void object::UpdateCL()
+{
+    NODEFAULT;
+}
 
-void object::shedule_Update(u32 dt) { NODEFAULT; }
+void object::shedule_Update(u32 dt)
+{
+    NODEFAULT;
+}
 
 #ifdef DEBUG
 void object::OnRender()
 {
-    GEnv.DRender->OnFrameEnd();
+    xray::engine::Runtime().debug_render->OnFrameEnd();
     Fvector l_half;
     l_half.set(.5f, .5f, .5f);
     Fmatrix l_ball, l_box;
@@ -207,7 +219,8 @@ bool object::inside(Fvector const& position) const
 
             continue;
         }
-        default: NODEFAULT;
+        default:
+            NODEFAULT;
         }
     }
 

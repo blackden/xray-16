@@ -68,7 +68,7 @@ float g_cl_lvInterp = 0.1;
 u32 lvInterpSteps = 0;
 
 CLevel::CLevel()
-    : IPureClient(Device.GetTimerGlobal())
+    : IPureClient(xray::engine::GetDevice().GetTimerGlobal())
 #ifdef CONFIG_PROFILE_LOCKS
       ,
       DemoCS(MUTEX_PROFILE_ID(DemoCS))
@@ -78,11 +78,11 @@ CLevel::CLevel()
 
     g_bDebugEvents = strstr(Core.Params, "-debug_ge") != nullptr;
     game_events = xr_new<NET_Queue_Event>();
-    eChangeRP = Engine.Event.Handler_Attach("LEVEL:ChangeRP", this);
-    eDemoPlay = Engine.Event.Handler_Attach("LEVEL:PlayDEMO", this);
-    eChangeTrack = Engine.Event.Handler_Attach("LEVEL:PlayMusic", this);
-    eEnvironment = Engine.Event.Handler_Attach("LEVEL:Environment", this);
-    eEntitySpawn = Engine.Event.Handler_Attach("LEVEL:spawn", this);
+    eChangeRP = xray::engine::GetEngine().Event.Handler_Attach("LEVEL:ChangeRP", this);
+    eDemoPlay = xray::engine::GetEngine().Event.Handler_Attach("LEVEL:PlayDEMO", this);
+    eChangeTrack = xray::engine::GetEngine().Event.Handler_Attach("LEVEL:PlayMusic", this);
+    eEnvironment = xray::engine::GetEngine().Event.Handler_Attach("LEVEL:Environment", this);
+    eEntitySpawn = xray::engine::GetEngine().Event.Handler_Attach("LEVEL:spawn", this);
     m_pBulletManager = xr_new<CBulletManager>();
     m_map_manager = xr_new<CMapManager>();
     m_game_task_manager = xr_new<CGameTaskManager>();
@@ -96,7 +96,7 @@ CLevel::CLevel()
     m_debug_renderer = xr_new<CDebugRenderer>();
     levelGraphDebugRender = xr_new<LevelGraphDebugRender>();
     m_level_debug = xr_new<CLevelDebug>();
-    if (GEnv.RenderFactory)
+    if (xray::engine::Runtime().render_factory)
     {
         m_object_space_render = xr_new<FactoryPtr<IObjectSpaceRender>>();
         ObjectSpace.SetDebugRender(object_space_render());
@@ -136,8 +136,8 @@ void CLevel::GoldenAutotestParse()
 void CLevel::GoldenAutotestUpdate()
 {
     // g_actor check first: Actor() asserts on a null actor.
-    if (!IsGameTypeSingle() || g_actor == nullptr || !bReady || Device.Paused() || Device.dwPrecacheFrame != 0 ||
-        load_screen_renderer.IsActive())
+    if (!IsGameTypeSingle() || g_actor == nullptr || !bReady || xray::engine::GetDevice().Paused() ||
+        xray::engine::GetDevice().dwPrecacheFrame != 0 || load_screen_renderer.IsActive())
     {
         return;
     }
@@ -149,31 +149,31 @@ void CLevel::GoldenAutotestUpdate()
         {
             m_golden.started = true;
             luabind::functor<void> init;
-            if (!GEnv.ScriptEngine->functor(function, init))
+            if (!xray::engine::Runtime().script_engine->functor(function, init))
                 throw std::runtime_error("functor not found");
             init(static_cast<pcstr>(m_golden.mode), static_cast<pcstr>(m_golden.scene_id));
         }
         else
         {
             luabind::functor<void> on_frame;
-            if (!GEnv.ScriptEngine->functor(function, on_frame))
+            if (!xray::engine::Runtime().script_engine->functor(function, on_frame))
                 throw std::runtime_error("functor not found");
-            on_frame(Device.fTimeDeltaReal);
+            on_frame(xray::engine::GetDevice().fTimeDeltaReal);
         }
     }
     catch (const std::exception& e)
     {
         Msg("[GOLDEN] ERROR %s %s: %s", m_golden.scene_id, function, e.what());
         m_golden.requested = false;
-        Console->Execute("flush");
-        Console->Execute("quit");
+        xray::engine::GetConsole()->Execute("flush");
+        xray::engine::GetConsole()->Execute("quit");
     }
     catch (...)
     {
         Msg("[GOLDEN] ERROR %s %s: unknown exception", m_golden.scene_id, function);
         m_golden.requested = false;
-        Console->Execute("flush");
-        Console->Execute("quit");
+        xray::engine::GetConsole()->Execute("flush");
+        xray::engine::GetConsole()->Execute("quit");
     }
 }
 
@@ -184,11 +184,11 @@ CLevel::~CLevel()
     xr_delete(g_player_hud);
     xr_delete(pHUD);
     Msg("- Destroying level");
-    Engine.Event.Handler_Detach(eEntitySpawn, this);
-    Engine.Event.Handler_Detach(eEnvironment, this);
-    Engine.Event.Handler_Detach(eChangeTrack, this);
-    Engine.Event.Handler_Detach(eDemoPlay, this);
-    Engine.Event.Handler_Detach(eChangeRP, this);
+    xray::engine::GetEngine().Event.Handler_Detach(eEntitySpawn, this);
+    xray::engine::GetEngine().Event.Handler_Detach(eEnvironment, this);
+    xray::engine::GetEngine().Event.Handler_Detach(eChangeTrack, this);
+    xray::engine::GetEngine().Event.Handler_Detach(eDemoPlay, this);
+    xray::engine::GetEngine().Event.Handler_Detach(eChangeRP, this);
     if (physics_world())
     {
         destroy_physics_world();
@@ -218,7 +218,7 @@ CLevel::~CLevel()
     ObjectSpace.SetDebugRender(nullptr);
     xr_delete(m_object_space_render);
 #endif
-    GEnv.ScriptEngine->remove_script_process(ScriptProcessor::Level);
+    xray::engine::Runtime().script_engine->remove_script_process(ScriptProcessor::Level);
     xr_delete(game);
     xr_delete(game_events);
     xr_delete(m_pBulletManager);
@@ -444,9 +444,9 @@ void CLevel::ProcessGameEvents()
 
 void CLevel::MakeReconnect()
 {
-    if (!Engine.Event.Peek("KERNEL:disconnect"))
+    if (!xray::engine::GetEngine().Event.Peek("KERNEL:disconnect"))
     {
-        Engine.Event.Defer("KERNEL:disconnect");
+        xray::engine::GetEngine().Event.Defer("KERNEL:disconnect");
         char const* server_options = nullptr;
         char const* client_options = nullptr;
         if (m_caServerOptions.c_str())
@@ -465,7 +465,7 @@ void CLevel::MakeReconnect()
         {
             client_options = xr_strdup("");
         }
-        Engine.Event.Defer("KERNEL:start", size_t(server_options), size_t(client_options));
+        xray::engine::GetEngine().Event.Defer("KERNEL:start", size_t(server_options), size_t(client_options));
     }
 }
 
@@ -496,7 +496,7 @@ void CLevel::OnFrame()
 #endif
             ClearAllObjects();
         }
-        Engine.Event.Defer("kernel:disconnect");
+        xray::engine::GetEngine().Event.Defer("kernel:disconnect");
         return;
     }
     else
@@ -511,11 +511,12 @@ void CLevel::OnFrame()
     if (g_mt_config.test(mtMap))
     {
         R_ASSERT(m_map_manager);
-        Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(m_map_manager, &CMapManager::Update));
+        xray::engine::GetDevice().seqParallel.push_back(
+            fastdelegate::FastDelegate0<>(m_map_manager, &CMapManager::Update));
     }
     else
         MapManager().Update();
-    if (IsGameTypeSingle() && Device.dwPrecacheFrame == 0)
+    if (IsGameTypeSingle() && xray::engine::GetDevice().dwPrecacheFrame == 0)
     {
         // XXX nitrocaster: was enabled in x-ray 1.5; to be restored or removed
         // if (g_mt_config.test(mtMap))
@@ -605,7 +606,7 @@ void CLevel::OnFrame()
 #endif
     }
     g_pGamePersistent->Environment().SetGameTime(GetEnvironmentGameDayTimeSec(), game->GetEnvironmentGameTimeFactor());
-    GEnv.ScriptEngine->script_process(ScriptProcessor::Level)->update();
+    xray::engine::Runtime().script_engine->script_process(ScriptProcessor::Level)->update();
     if (m_golden.requested)
         GoldenAutotestUpdate();
     m_ph_commander->update();
@@ -617,7 +618,8 @@ void CLevel::OnFrame()
     if (g_mt_config.test(mtLevelSounds))
     {
         R_ASSERT(m_level_sound_manager);
-        Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(m_level_sound_manager, &CLevelSoundManager::Update));
+        xray::engine::GetDevice().seqParallel.push_back(
+            fastdelegate::FastDelegate0<>(m_level_sound_manager, &CLevelSoundManager::Update));
     }
     else
         m_level_sound_manager->Update();
@@ -625,7 +627,7 @@ void CLevel::OnFrame()
     // defer LUA-GC-STEP
     if (g_mt_config.test(mtLUA_GC))
     {
-        Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(this, &CLevel::script_gc));
+        xray::engine::GetDevice().seqParallel.push_back(fastdelegate::FastDelegate0<>(this, &CLevel::script_gc));
     }
     else
         script_gc();
@@ -654,7 +656,7 @@ void CLevel::script_gc()
         break;
 
     case 2:
-        if (lua_gc(GEnv.ScriptEngine->lua(), LUA_GCTIMEOUT, psLUA_GCTIMEOUT) >= 0)
+        if (lua_gc(xray::engine::Runtime().script_engine->lua(), LUA_GCTIMEOUT, psLUA_GCTIMEOUT) >= 0)
             break;
         // LUA_GCTIMEOUT is unsupported, fallback to LUA_GCSTEP
         [[fallthrough]];
@@ -663,7 +665,7 @@ void CLevel::script_gc()
         ps_lua_gc_method = 1;
 
     case 1:
-        lua_gc(GEnv.ScriptEngine->lua(), LUA_GCSTEP, psLUA_GCSTEP);
+        lua_gc(xray::engine::Runtime().script_engine->lua(), LUA_GCSTEP, psLUA_GCSTEP);
         break;
     }
 
@@ -682,7 +684,7 @@ void CLevel::OnRender()
 {
     ZoneScoped;
 
-    GEnv.Render->BeforeWorldRender(); //--#SM+#-- +SecondVP+
+    xray::engine::Runtime().render->BeforeWorldRender(); //--#SM+#-- +SecondVP+
 
 #ifdef DEBUG
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(Level().CurrentEntity());
@@ -698,10 +700,10 @@ void CLevel::OnRender()
     BulletManager().Render();
     // Device.Statistic->TEST1.End();
 
-    GEnv.Render->AfterWorldRender(); //--#SM+#-- +SecondVP+
+    xray::engine::Runtime().render->AfterWorldRender(); //--#SM+#-- +SecondVP+
     WorldRendered(true);
 
-    if (!Device.IsAnselActive)
+    if (!xray::engine::GetDevice().IsAnselActive)
         HUD().RenderUI();
 
 #ifdef DEBUG
@@ -752,7 +754,7 @@ void CLevel::OnRender()
                 CGameObject* pGO = smart_cast<CGameObject*>(_O);
                 if (pGO && pGO != Level().CurrentViewEntity() && !pGO->H_Parent())
                 {
-                    if (pGO->Position().distance_to_sqr(Device.vCameraPosition) < 400.0f)
+                    if (pGO->Position().distance_to_sqr(xray::engine::GetDevice().vCameraPosition) < 400.0f)
                     {
                         pGO->dbg_DrawSkeleton();
                     }
@@ -870,7 +872,7 @@ void CLevel::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     font.OutNext("AI vision:    %2.2fms, %d", AIStats.Vis.result, AIStats.Vis.count);
     font.OutNext("- query:      %2.2fms", AIStats.VisQuery.result);
     font.OutNext("- rayCast:    %2.2fms", AIStats.VisRayTests.result);
-    font.OutNext("LUA GC:       %d Kb, %2.2fms", lua_gc(GEnv.ScriptEngine->lua(), LUA_GCCOUNT, 0),
+    font.OutNext("LUA GC:       %d Kb, %2.2fms", lua_gc(xray::engine::Runtime().script_engine->lua(), LUA_GCCOUNT, 0),
                  AIStats.LuaGC.result);
     AIStats.FrameStart();
 }

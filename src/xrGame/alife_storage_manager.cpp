@@ -55,7 +55,8 @@ void CALifeStorageManager::save(LPCSTR save_name_no_check, bool update_name)
 
     // Alundaio: To get the savegame fname to make our own custom save states
     luabind::functor<void> funct1;
-    if (GEnv.ScriptEngine->functor("alife_storage_manager.CALifeStorageManager_before_save", funct1))
+    if (xray::engine::Runtime().script_engine->functor("alife_storage_manager.CALifeStorageManager_before_save",
+                                                       funct1))
         funct1((pcstr)m_save_name);
     //-Alundaio
 
@@ -106,7 +107,7 @@ void CALifeStorageManager::save(LPCSTR save_name_no_check, bool update_name)
 
     // Alundaio: To get the savegame fname to make our own custom save states
     luabind::functor<void> funct2;
-    if (GEnv.ScriptEngine->functor("alife_storage_manager.CALifeStorageManager_save", funct2))
+    if (xray::engine::Runtime().script_engine->functor("alife_storage_manager.CALifeStorageManager_save", funct2))
         funct2((pcstr)m_save_name);
     //-Alundaio
 
@@ -127,7 +128,7 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR fil
 
     // Alundaio: So we can get the fname to make our own custom save states
     luabind::functor<void> funct;
-    if (GEnv.ScriptEngine->functor("alife_storage_manager.CALifeStorageManager_load", funct))
+    if (xray::engine::Runtime().script_engine->functor("alife_storage_manager.CALifeStorageManager_load", funct))
         funct(script_file_name);
     //-Alundaio
 
@@ -156,14 +157,14 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR fil
     for (auto& object : objects().objects())
         object.second->on_register();
 
-    if (!g_pGameLevel)
+    if (!xray::engine::GetGameLevel())
         return;
 
     Level().autosave_manager().on_game_loaded();
 
     // Neloreck: For consistency with before/after save callbacks.
     luabind::functor<void> funct2;
-    if (GEnv.ScriptEngine->functor("alife_storage_manager.CALifeStorageManager_after_load", funct2))
+    if (xray::engine::Runtime().script_engine->functor("alife_storage_manager.CALifeStorageManager_after_load", funct2))
         funct2(script_file_name);
     //-Neloreck
 }

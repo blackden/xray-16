@@ -95,7 +95,7 @@ void UITaskListWnd::Show(bool status)
         GetMessageTarget()->SetKeyboardCapture(this, true);
         focus.LockToWindow(this);
 
-        if (pInput->IsCurrentInputTypeController())
+        if (xray::engine::GetInput()->IsCurrentInputTypeController())
         {
             if (m_list->Empty())
             {
@@ -197,9 +197,9 @@ void UITaskListWnd::UpdateCounter()
 
 UITaskListWndItem::UITaskListWndItem() : CUIWindow("UITaskListWndItem")
 {
-     m_color_states[0] = u32(-1);
-     m_color_states[1] = u32(-1);
-     m_color_states[2] = u32(-1);
+    m_color_states[0] = u32(-1);
+    m_color_states[1] = u32(-1);
+    m_color_states[2] = u32(-1);
 }
 
 IC u32 UITaskListWndItem::get_priority_task() const
@@ -253,7 +253,8 @@ void UITaskListWndItem::Update()
 
     if (m_task && m_name->CursorOverWindow() && show_hint_can)
     {
-        if (Device.dwTimeGlobal > (m_name->FocusReceiveTime() + 700 * Device.time_factor()))
+        if (xray::engine::GetDevice().dwTimeGlobal >
+            (m_name->FocusReceiveTime() + 700 * xray::engine::GetDevice().time_factor()))
         {
             show_hint = true;
             GetMessageTarget()->SendMessage(this, PDA_TASK_SHOW_HINT, (void*)m_task);

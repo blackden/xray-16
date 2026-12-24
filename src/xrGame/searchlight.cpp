@@ -12,10 +12,10 @@
 
 CProjector::CProjector()
 {
-    light_render = GEnv.Render->light_create();
+    light_render = xray::engine::Runtime().render->light_create();
     light_render->set_type(IRender_Light::SPOT);
     light_render->set_shadow(true);
-    glow_render = GEnv.Render->glow_create();
+    glow_render = xray::engine::Runtime().render->glow_create();
     lanim = 0;
     bone_x.id = BI_NONE;
     bone_y.id = BI_NONE;
@@ -27,7 +27,10 @@ CProjector::~CProjector()
     glow_render.destroy();
 }
 
-void CProjector::Load(LPCSTR section) { inherited::Load(section); }
+void CProjector::Load(LPCSTR section)
+{
+    inherited::Load(section);
+}
 void CProjector::BoneCallbackX(CBoneInstance* B)
 {
     CProjector* P = static_cast<CProjector*>(B->callback_param());
@@ -102,7 +105,10 @@ bool CProjector::net_Spawn(CSE_Abstract* DC)
     return TRUE;
 }
 
-void CProjector::shedule_Update(u32 dt) { inherited::shedule_Update(dt); }
+void CProjector::shedule_Update(u32 dt)
+{
+    inherited::shedule_Update(dt);
+}
 void CProjector::TurnOn()
 {
     if (light_render->get_active())
@@ -141,7 +147,7 @@ void CProjector::UpdateCL()
         {
             int frame;
             // возвращает в формате BGR
-            u32 clr = lanim->CalculateBGR(Device.fTimeGlobal, frame);
+            u32 clr = lanim->CalculateBGR(xray::engine::GetDevice().fTimeGlobal, frame);
 
             Fcolor fclr;
             fclr.set((float)color_get_B(clr), (float)color_get_G(clr), (float)color_get_R(clr), 1.f);
@@ -162,11 +168,14 @@ void CProjector::UpdateCL()
     }
 
     // Update searchlight
-    angle_lerp(_current.yaw, _target.yaw, bone_x.velocity, Device.fTimeDelta);
-    angle_lerp(_current.pitch, _target.pitch, bone_y.velocity, Device.fTimeDelta);
+    angle_lerp(_current.yaw, _target.yaw, bone_x.velocity, xray::engine::GetDevice().fTimeDelta);
+    angle_lerp(_current.pitch, _target.pitch, bone_y.velocity, xray::engine::GetDevice().fTimeDelta);
 }
 
-bool CProjector::UsedAI_Locations() { return (FALSE); }
+bool CProjector::UsedAI_Locations()
+{
+    return (FALSE);
+}
 bool CProjector::bfAssignWatch(CScriptEntityAction* tpEntityAction)
 {
     if (!inherited::bfAssignWatch(tpEntityAction))
@@ -174,8 +183,8 @@ bool CProjector::bfAssignWatch(CScriptEntityAction* tpEntityAction)
 
     CScriptWatchAction& l_tWatchAction = tpEntityAction->m_tWatchAction;
 
-    (!l_tWatchAction.m_tpObjectToWatch) ? SetTarget(l_tWatchAction.m_tTargetPoint) :
-                                          SetTarget(l_tWatchAction.m_tpObjectToWatch->Position());
+    (!l_tWatchAction.m_tpObjectToWatch) ? SetTarget(l_tWatchAction.m_tTargetPoint)
+                                        : SetTarget(l_tWatchAction.m_tpObjectToWatch->Position());
 
     float delta_yaw = angle_difference(_current.yaw, _target.yaw);
     float delta_pitch = angle_difference(_current.pitch, _target.pitch);
@@ -220,4 +229,7 @@ void CProjector::SetTarget(const Fvector& target_pos)
     _target.pitch = tp;
 }
 
-Fvector CProjector::GetCurrentDirection() { return (Fvector().setHP(_current.yaw, _current.pitch)); }
+Fvector CProjector::GetCurrentDirection()
+{
+    return (Fvector().setHP(_current.yaw, _current.pitch));
+}

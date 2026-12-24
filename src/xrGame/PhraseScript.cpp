@@ -10,9 +10,8 @@
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "Actor.h"
 
-//загрузка содержания последовательности тагов в контейнер строк
-template <class T>
-void LoadSequence(CUIXml* uiXml, const XML_NODE phrase_node, cpcstr tag, T& str_vector)
+// загрузка содержания последовательности тагов в контейнер строк
+template <class T> void LoadSequence(CUIXml* uiXml, const XML_NODE phrase_node, cpcstr tag, T& str_vector)
 {
     const size_t tag_num = uiXml->GetNodesNum(phrase_node, tag);
     str_vector.clear();
@@ -24,7 +23,7 @@ void LoadSequence(CUIXml* uiXml, const XML_NODE phrase_node, cpcstr tag, T& str_
     }
 }
 
-//загрузка из XML файла
+// загрузка из XML файла
 void CDialogScriptHelper::Load(CUIXml* uiXml, const XML_NODE phrase_node)
 {
     LoadSequence(uiXml, phrase_node, "precondition", m_Preconditions);
@@ -79,18 +78,16 @@ void CDialogScriptHelper::TransferInfo(const CInventoryOwner* pOwner) const
 }
 
 pcstr CDialogScriptHelper::GetScriptText(cpcstr str_to_translate, const CGameObject* pSpeakerGO1,
-    const CGameObject* pSpeakerGO2, cpcstr dialog_id, cpcstr phrase_id) const
+                                         const CGameObject* pSpeakerGO2, cpcstr dialog_id, cpcstr phrase_id) const
 {
     if (m_sScriptTextFunc.empty())
         return str_to_translate;
 
     luabind::functor<pcstr> lua_function;
 
-    const bool functor_exists = GEnv.ScriptEngine->functor(m_sScriptTextFunc.c_str(), lua_function);
+    const bool functor_exists = xray::engine::Runtime().script_engine->functor(m_sScriptTextFunc.c_str(), lua_function);
     R_ASSERT3_CURE(functor_exists, "Cannot find phrase script text", m_sScriptTextFunc.c_str(),
-    {
-        return str_to_translate;
-    });
+                   { return str_to_translate; });
 
     cpcstr res = lua_function(pSpeakerGO1->lua_game_object(), pSpeakerGO2->lua_game_object(), dialog_id, phrase_id);
     return res;
@@ -113,15 +110,16 @@ bool CDialogScriptHelper::Precondition(const CGameObject* pSpeakerGO, LPCSTR dia
     {
         if (precondition.empty())
         {
-            Msg("! Missing precondition name for phrase[%] dialog[%s]. Speaker[%s].",
-                phrase_id, dialog_id, pSpeakerGO->cNameSect().c_str());
+            Msg("! Missing precondition name for phrase[%] dialog[%s]. Speaker[%s].", phrase_id, dialog_id,
+                pSpeakerGO->cNameSect().c_str());
             continue;
         }
 
         luabind::functor<bool> lua_function;
-        if (!GEnv.ScriptEngine->functor(precondition.c_str(), lua_function))
+        if (!xray::engine::Runtime().script_engine->functor(precondition.c_str(), lua_function))
         {
-            Msg("! Cannot find phrase precondition[%s] for phrase[%s] dialog[%s]. First speaker[%s], second speaker[%s].",
+            Msg("! Cannot find phrase precondition[%s] for phrase[%s] dialog[%s]. First speaker[%s], second "
+                "speaker[%s].",
                 precondition.c_str(), phrase_id, dialog_id, pSpeakerGO->cNameSect().c_str());
             continue;
         }
@@ -145,16 +143,16 @@ void CDialogScriptHelper::Action(const CGameObject* pSpeakerGO, LPCSTR dialog_id
     {
         if (action.empty())
         {
-            Msg("! Missing action name for phrase[%] dialog[%s]. Speaker[%s].",
-                phrase_id, dialog_id, pSpeakerGO->cNameSect().c_str());
+            Msg("! Missing action name for phrase[%] dialog[%s]. Speaker[%s].", phrase_id, dialog_id,
+                pSpeakerGO->cNameSect().c_str());
             continue;
         }
 
         luabind::functor<void> lua_function;
-        if (!GEnv.ScriptEngine->functor(action.c_str(), lua_function))
+        if (!xray::engine::Runtime().script_engine->functor(action.c_str(), lua_function))
         {
-            Msg("! Cannot find action function[%s] for phrase[%s] dialog[%s]. Speaker[%s].",
-                action.c_str(), phrase_id, dialog_id, pSpeakerGO->cNameSect().c_str());
+            Msg("! Cannot find action function[%s] for phrase[%s] dialog[%s]. Speaker[%s].", action.c_str(), phrase_id,
+                dialog_id, pSpeakerGO->cNameSect().c_str());
             continue;
         }
 
@@ -164,7 +162,7 @@ void CDialogScriptHelper::Action(const CGameObject* pSpeakerGO, LPCSTR dialog_id
 }
 
 bool CDialogScriptHelper::Precondition(const CGameObject* pSpeakerGO1, const CGameObject* pSpeakerGO2, LPCSTR dialog_id,
-    LPCSTR phrase_id, LPCSTR next_phrase_id) const
+                                       LPCSTR phrase_id, LPCSTR next_phrase_id) const
 {
     bool predicate_result = true;
 
@@ -186,15 +184,17 @@ bool CDialogScriptHelper::Precondition(const CGameObject* pSpeakerGO1, const CGa
         }
 
         luabind::functor<bool> lua_function;
-        if (!GEnv.ScriptEngine->functor(precondition.c_str(), lua_function))
+        if (!xray::engine::Runtime().script_engine->functor(precondition.c_str(), lua_function))
         {
-            Msg("! Cannot find phrase precondition[%s] for phrase[%s] dialog[%s]. First speaker[%s], second speaker[%s].",
-                precondition.c_str(), phrase_id, dialog_id, pSpeakerGO1->cNameSect().c_str(), pSpeakerGO2->cNameSect().c_str());
+            Msg("! Cannot find phrase precondition[%s] for phrase[%s] dialog[%s]. First speaker[%s], second "
+                "speaker[%s].",
+                precondition.c_str(), phrase_id, dialog_id, pSpeakerGO1->cNameSect().c_str(),
+                pSpeakerGO2->cNameSect().c_str());
             continue;
         }
 
-        predicate_result = lua_function(pSpeakerGO1->lua_game_object(), pSpeakerGO2->lua_game_object(),
-            dialog_id, phrase_id, next_phrase_id);
+        predicate_result = lua_function(pSpeakerGO1->lua_game_object(), pSpeakerGO2->lua_game_object(), dialog_id,
+                                        phrase_id, next_phrase_id);
         if (!predicate_result)
         {
 #ifdef DEBUG
@@ -207,8 +207,8 @@ bool CDialogScriptHelper::Precondition(const CGameObject* pSpeakerGO1, const CGa
     return predicate_result;
 }
 
-void CDialogScriptHelper::Action(
-    const CGameObject* pSpeakerGO1, const CGameObject* pSpeakerGO2, LPCSTR dialog_id, LPCSTR phrase_id) const
+void CDialogScriptHelper::Action(const CGameObject* pSpeakerGO1, const CGameObject* pSpeakerGO2, LPCSTR dialog_id,
+                                 LPCSTR phrase_id) const
 {
     TransferInfo(smart_cast<const CInventoryOwner*>(pSpeakerGO1));
 
@@ -216,16 +216,17 @@ void CDialogScriptHelper::Action(
     {
         if (action.empty())
         {
-            Msg("! Missing action name for phrase[%] dialog[%s]. First speaker[%s], second speaker[%s].",
-                phrase_id, dialog_id, pSpeakerGO1->cNameSect().c_str(), pSpeakerGO2->cNameSect().c_str());
+            Msg("! Missing action name for phrase[%] dialog[%s]. First speaker[%s], second speaker[%s].", phrase_id,
+                dialog_id, pSpeakerGO1->cNameSect().c_str(), pSpeakerGO2->cNameSect().c_str());
             continue;
         }
 
         luabind::functor<void> lua_function;
-        if (!GEnv.ScriptEngine->functor(action.c_str(), lua_function))
+        if (!xray::engine::Runtime().script_engine->functor(action.c_str(), lua_function))
         {
             Msg("! Cannot find action function[%s] for phrase[%s] dialog[%s]. First speaker[%s], second speaker[%s].",
-                action.c_str(), phrase_id, dialog_id, pSpeakerGO1->cNameSect().c_str(), pSpeakerGO2->cNameSect().c_str());
+                action.c_str(), phrase_id, dialog_id, pSpeakerGO1->cNameSect().c_str(),
+                pSpeakerGO2->cNameSect().c_str());
             continue;
         }
 

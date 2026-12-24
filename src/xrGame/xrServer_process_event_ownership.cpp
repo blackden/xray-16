@@ -4,11 +4,11 @@
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "xrServer_svclient_validation.h"
 #include "xrNetServer/NET_Messages.h"
-#include "xrServerEntities/xrMessages.h"
+#include "xrMessages.h"
 
 void ReplaceOwnershipHeader(NET_Packet& P)
 {
-    //способ очень грубый, но на данный момент иного выбора нет. Заранее приношу извинения
+    // способ очень грубый, но на данный момент иного выбора нет. Заранее приношу извинения
     u16 NewType = GE_OWNERSHIP_TAKE;
     CopyMemory(&P.B.data[6], &NewType, 2);
 };
@@ -30,7 +30,7 @@ void xrServer::Process_event_ownership(NET_Packet& P, ClientID sender, u32 time,
     if (!e_parent)
     {
         Msg("! ERROR on ownership: parent not found. parent_id = [%d], entity_id = [%d], frame = [%d].", id_parent,
-            id_entity, Device.dwFrame);
+            id_entity, xray::engine::GetDevice().dwFrame);
         return;
     }
     if (!e_entity)
@@ -45,7 +45,7 @@ void xrServer::Process_event_ownership(NET_Packet& P, ClientID sender, u32 time,
         Msg("! ERROR on ownership: parent object is not valid on sv client. parent_id = [%d], entity_id = [%d], frame "
             "= "
             "[%d]",
-            id_parent, id_entity, Device.dwFrame);
+            id_parent, id_entity, xray::engine::GetDevice().dwFrame);
         return;
     }
 
@@ -54,7 +54,7 @@ void xrServer::Process_event_ownership(NET_Packet& P, ClientID sender, u32 time,
         Msg("! ERROR on ownership: entity object is not valid on sv client. parent_id = [%d], entity_id = [%d], frame "
             "= "
             "[%d]",
-            id_parent, id_entity, Device.dwFrame);
+            id_parent, id_entity, xray::engine::GetDevice().dwFrame);
         return;
     }
 
@@ -76,7 +76,7 @@ void xrServer::Process_event_ownership(NET_Packet& P, ClientID sender, u32 time,
     {
 #ifdef MP_LOGGING
         Msg("--- SV: WARNING: dead player [%d] tries to take item [%d]", id_parent, id_entity);
-#endif //#ifdef MP_LOGGING
+#endif // #ifdef MP_LOGGING
         return;
     };
 

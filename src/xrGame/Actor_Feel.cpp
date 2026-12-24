@@ -136,11 +136,11 @@ void CActor::PickupModeUpdate()
     feel_touch_update(Position(), m_fPickupInfoRadius);
 
     CFrustum frustum;
-    frustum.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB | FRUSTUM_P_FAR);
+    frustum.CreateFromMatrix(xray::engine::GetDevice().mFullTransform, FRUSTUM_P_LRTB | FRUSTUM_P_FAR);
 
     for (xr_vector<IGameObject*>::iterator it = feel_touch.begin(); it != feel_touch.end(); ++it)
     {
-        if (CanPickItem(frustum, Device.vCameraPosition, *it))
+        if (CanPickItem(frustum, xray::engine::GetDevice().vCameraPosition, *it))
             PickupInfoDraw(*it);
     }
 }
@@ -159,7 +159,7 @@ void CActor::PickupModeUpdate_COD()
     };
 
     CFrustum frustum;
-    frustum.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB | FRUSTUM_P_FAR);
+    frustum.CreateFromMatrix(xray::engine::GetDevice().mFullTransform, FRUSTUM_P_LRTB | FRUSTUM_P_FAR);
 
     ISpatialResult.clear();
     g_pGamePersistent->SpatialSpace.q_frustum(ISpatialResult, 0, STYPE_COLLIDEABLE, frustum);
@@ -210,8 +210,8 @@ void CActor::PickupModeUpdate_COD()
     if (pNearestItem)
     {
         CFrustum frustum;
-        frustum.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB | FRUSTUM_P_FAR);
-        if (!CanPickItem(frustum, Device.vCameraPosition, &pNearestItem->object()))
+        frustum.CreateFromMatrix(xray::engine::GetDevice().mFullTransform, FRUSTUM_P_LRTB | FRUSTUM_P_FAR);
+        if (!CanPickItem(frustum, xray::engine::GetDevice().vCameraPosition, &pNearestItem->object()))
             pNearestItem = NULL;
     }
     if (pNearestItem && pNearestItem->cast_game_object())
@@ -303,7 +303,7 @@ void CActor::PickupInfoDraw(IGameObject* object)
         return;
 
     Fmatrix res;
-    res.mul(Device.mFullTransform, object->XFORM());
+    res.mul(xray::engine::GetDevice().mFullTransform, object->XFORM());
     Fvector4 v_res;
     Fvector shift;
 
@@ -317,8 +317,8 @@ void CActor::PickupInfoDraw(IGameObject* object)
     if (v_res.x < -1.f || v_res.x > 1.f || v_res.y < -1.f || v_res.y > 1.f)
         return;
 
-    float x = (1.f + v_res.x) / 2.f * (Device.dwWidth);
-    float y = (1.f - v_res.y) / 2.f * (Device.dwHeight);
+    float x = (1.f + v_res.x) / 2.f * (xray::engine::GetDevice().dwWidth);
+    float y = (1.f - v_res.y) / 2.f * (xray::engine::GetDevice().dwHeight);
 
     UI().Font().pFontLetterica16Russian->SetAligment(IUIFont::alCenter);
     UI().Font().pFontLetterica16Russian->SetColor(PICKUP_INFO_COLOR);
@@ -343,7 +343,7 @@ void CActor::Feel_Grenade_Update(float rad)
     Center(pos_actor);
 
     q_nearest.clear();
-    g_pGameLevel->ObjectSpace.GetNearest(q_nearest, pos_actor, rad, NULL);
+    xray::engine::GetGameLevel()->ObjectSpace.GetNearest(q_nearest, pos_actor, rad, NULL);
 
     xr_vector<IGameObject*>::iterator it_b = q_nearest.begin();
     xr_vector<IGameObject*>::iterator it_e = q_nearest.end();

@@ -123,9 +123,15 @@ void CControllerPsyHit::on_event(ControlCom::EEventType type, ControlCom::IEvent
 
             switch (m_current_index)
             {
-            case 1: death_glide_start(); break;
-            case 2: hit(); break;
-            case 3: death_glide_end(); break;
+            case 1:
+                death_glide_start();
+                break;
+            case 2:
+                hit();
+                break;
+            case 3:
+                death_glide_end();
+                break;
             }
         }
         else
@@ -247,8 +253,9 @@ void CControllerPsyHit::death_glide_start()
     float const base_fov = g_fov;
     float const dest_fov = g_fov - (g_fov - 10.f) * actor_psy_immunity;
 
-    Actor()->Cameras().AddCamEffector(xr_new<CControllerPsyHitCamEffector>(eCEControllerPsyHit, src_pos, target_pos,
-        m_man->animation().motion_time(m_stage[1], m_object->Visual()), base_fov, dest_fov));
+    Actor()->Cameras().AddCamEffector(xr_new<CControllerPsyHitCamEffector>(
+        eCEControllerPsyHit, src_pos, target_pos, m_man->animation().motion_time(m_stage[1], m_object->Visual()),
+        base_fov, dest_fov));
 
     smart_cast<CController*>(m_object)->draw_fire_particles();
 
@@ -289,7 +296,7 @@ void CControllerPsyHit::death_glide_end()
 
     m_object->Hit_Psy(Actor(), monster->m_tube_damage);
 
-    m_time_last_tube = Device.dwTimeGlobal;
+    m_time_last_tube = xray::engine::GetDevice().dwTimeGlobal;
     stop();
 }
 

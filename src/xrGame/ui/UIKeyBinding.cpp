@@ -8,20 +8,19 @@
 
 CUIKeyBinding::CUIKeyBinding()
     : CUIWindow(CUIKeyBinding::GetDebugType()),
-      m_header{ "Game actions header", "Primary bindings header", "Secondary bindings header" },
-      m_frame( "Frame" )
+      m_header{"Game actions header", "Primary bindings header", "Secondary bindings header"}, m_frame("Frame")
 {
     for (auto& header : m_header)
         AttachChild(&header);
 
     AttachChild(&m_frame);
 
-    pInput->RegisterKeyMapChangeWatcher(this, REG_PRIORITY_NORMAL);
+    xray::engine::GetInput()->RegisterKeyMapChangeWatcher(this, REG_PRIORITY_NORMAL);
 }
 
 CUIKeyBinding::~CUIKeyBinding()
 {
-    pInput->RemoveKeyMapChangeWatcher(this);
+    xray::engine::GetInput()->RemoveKeyMapChangeWatcher(this);
 }
 
 void CUIKeyBinding::InitFromXml(CUIXml& xml_doc, LPCSTR path)
@@ -47,7 +46,8 @@ void CUIKeyBinding::FillUpList(CUIXml& xml_doc_ui, LPCSTR path_ui)
 {
     string256 buf;
     CUIXml xml_doc;
-    xml_doc.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, m_isGamepadBinds ? "ui_keybinding_gamepad.xml" : "ui_keybinding.xml");
+    xml_doc.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT,
+                 m_isGamepadBinds ? "ui_keybinding_gamepad.xml" : "ui_keybinding.xml");
 
     int groupsCount = xml_doc.GetNodesNum("", 0, "group");
 

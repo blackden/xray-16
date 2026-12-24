@@ -7,7 +7,10 @@
 #include "xrEngine/LightAnimLibrary.h"
 #include "player_hud.h"
 
-CSimpleDetector::CSimpleDetector() { m_artefacts.m_af_rank = 1; }
+CSimpleDetector::CSimpleDetector()
+{
+    m_artefacts.m_af_rank = 1;
+}
 
 void CSimpleDetector::CreateUI()
 {
@@ -37,8 +40,7 @@ void CSimpleDetector::Scan()
         ui().Flash(true, fRelPow);
 }
 
-CUIArtefactDetectorSimple::CUIArtefactDetectorSimple(CSimpleDetector* parent)
-    : m_parent(parent)
+CUIArtefactDetectorSimple::CUIArtefactDetectorSimple(CSimpleDetector* parent) : m_parent(parent)
 {
     Flash(false, 0.0f);
 }
@@ -59,7 +61,7 @@ void CUIArtefactDetectorSimple::Flash(bool bOn, float fRelPower)
     if (bOn)
     {
         K->LL_SetBoneVisible(m_flash_bone, TRUE, TRUE);
-        m_turn_off_flash_time = Device.dwTimeGlobal + iFloor(fRelPower * 1000.0f);
+        m_turn_off_flash_time = xray::engine::GetDevice().dwTimeGlobal + iFloor(fRelPower * 1000.0f);
     }
     else
     {
@@ -73,14 +75,14 @@ void CUIArtefactDetectorSimple::Flash(bool bOn, float fRelPower)
 void CUIArtefactDetectorSimple::setup_internals()
 {
     R_ASSERT(!m_flash_light);
-    m_flash_light = GEnv.Render->light_create();
+    m_flash_light = xray::engine::Runtime().render->light_create();
     m_flash_light->set_shadow(false);
     m_flash_light->set_type(IRender_Light::POINT);
     m_flash_light->set_range(pSettings->r_float(m_parent->HudItemData()->m_sect_name, "flash_light_range"));
     m_flash_light->set_hud_mode(true);
 
     R_ASSERT(!m_on_off_light);
-    m_on_off_light = GEnv.Render->light_create();
+    m_on_off_light = xray::engine::Runtime().render->light_create();
     m_on_off_light->set_shadow(false);
     m_on_off_light->set_type(IRender_Light::POINT);
     m_on_off_light->set_range(pSettings->r_float(m_parent->HudItemData()->m_sect_name, "onoff_light_range"));
@@ -111,7 +113,7 @@ void CUIArtefactDetectorSimple::update()
         if (m_flash_bone == BI_NONE)
             setup_internals();
 
-        if (m_turn_off_flash_time && m_turn_off_flash_time < Device.dwTimeGlobal)
+        if (m_turn_off_flash_time && m_turn_off_flash_time < xray::engine::GetDevice().dwTimeGlobal)
             Flash(false, 0.0f);
 
         firedeps fd;
@@ -124,7 +126,7 @@ void CUIArtefactDetectorSimple::update()
             m_on_off_light->set_active(true);
 
         int frame = 0;
-        const u32 clr = m_pOnOfLAnim->CalculateRGB(Device.fTimeGlobal, frame);
+        const u32 clr = m_pOnOfLAnim->CalculateRGB(xray::engine::GetDevice().fTimeGlobal, frame);
         m_on_off_light->set_color(Fcolor(clr));
     }
 }

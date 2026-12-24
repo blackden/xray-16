@@ -22,16 +22,18 @@ void CObjectFactory::register_script_class(LPCSTR client_class, LPCSTR server_cl
     Msg("* CObjectFactory: registering script class '%s'", clsid);
 #endif
     luabind::object client;
-    if (!GEnv.ScriptEngine->function_object(client_class, client, LUA_TUSERDATA))
+    if (!xray::engine::Runtime().script_engine->function_object(client_class, client, LUA_TUSERDATA))
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "Cannot register class %s", client_class);
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error, "Cannot register class %s",
+                                                          client_class);
         return;
     }
 
     luabind::object server;
-    if (!GEnv.ScriptEngine->function_object(server_class, server, LUA_TUSERDATA))
+    if (!xray::engine::Runtime().script_engine->function_object(server_class, server, LUA_TUSERDATA))
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "Cannot register class %s", server_class);
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error, "Cannot register class %s",
+                                                          server_class);
         return;
     }
 
@@ -46,9 +48,10 @@ void CObjectFactory::register_script_class(LPCSTR unknown_class, LPCSTR clsid, L
     Msg("* CObjectFactory: registering script class '%s'", clsid);
 #endif
     luabind::object creator;
-    if (!GEnv.ScriptEngine->function_object(unknown_class, creator, LUA_TUSERDATA))
+    if (!xray::engine::Runtime().script_engine->function_object(unknown_class, creator, LUA_TUSERDATA))
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "Cannot register class %s", unknown_class);
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error, "Cannot register class %s",
+                                                          unknown_class);
         return;
     }
     add(xr_new<CObjectItemScript>(creator, creator, TEXT2CLSID(clsid), script_clsid));
@@ -76,7 +79,7 @@ void CObjectFactory::register_script() const
     for (; I != E; ++I)
         instance.enum_("_clsid")[luabind::value((*I)->script_clsid().c_str(), int(I - B))];
 
-    luabind::module(GEnv.ScriptEngine->lua())[instance];
+    luabind::module(xray::engine::Runtime().script_engine->lua())[instance];
 }
 
 void CObjectFactory::script_register(lua_State* luaState)

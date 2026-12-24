@@ -1266,7 +1266,7 @@ void CUIActorMenu::PropertiesBoxForUsing(PIItem item, bool& b_show)
     if (functor_name)
     {
         luabind::functor<pcstr> funct1;
-        if (GEnv.ScriptEngine->functor(functor_name, funct1))
+        if (xray::engine::Runtime().script_engine->functor(functor_name, funct1))
         {
             act_str = funct1(GO->lua_game_object());
             if (act_str)
@@ -1282,7 +1282,7 @@ void CUIActorMenu::PropertiesBoxForUsing(PIItem item, bool& b_show)
     if (functor_name)
     {
         luabind::functor<pcstr> funct1;
-        if (GEnv.ScriptEngine->functor(functor_name, funct1))
+        if (xray::engine::Runtime().script_engine->functor(functor_name, funct1))
         {
             act_str = funct1(GO->lua_game_object());
             if (act_str)
@@ -1298,7 +1298,7 @@ void CUIActorMenu::PropertiesBoxForUsing(PIItem item, bool& b_show)
     if (functor_name)
     {
         luabind::functor<pcstr> funct1;
-        if (GEnv.ScriptEngine->functor(functor_name, funct1))
+        if (xray::engine::Runtime().script_engine->functor(functor_name, funct1))
         {
             act_str = funct1(GO->lua_game_object());
             if (act_str)
@@ -1314,7 +1314,7 @@ void CUIActorMenu::PropertiesBoxForUsing(PIItem item, bool& b_show)
     if (functor_name)
     {
         luabind::functor<pcstr> funct1;
-        if (GEnv.ScriptEngine->functor(functor_name, funct1))
+        if (xray::engine::Runtime().script_engine->functor(functor_name, funct1))
         {
             act_str = funct1(GO->lua_game_object());
             if (act_str)
@@ -1408,7 +1408,7 @@ void CUIActorMenu::ProcessPropertiesBoxClicked(CUIWindow* w, void* d)
         if (cpcstr functor_name = READ_IF_EXISTS(pSettings, r_string, GO->cNameSect(), "use1_action_functor", nullptr))
         {
             luabind::functor<bool> funct1;
-            if (GEnv.ScriptEngine->functor(functor_name, funct1))
+            if (xray::engine::Runtime().script_engine->functor(functor_name, funct1))
             {
                 if (funct1(GO->lua_game_object()))
                     TryUseItem(cell_item);
@@ -1422,7 +1422,7 @@ void CUIActorMenu::ProcessPropertiesBoxClicked(CUIWindow* w, void* d)
         if (cpcstr functor_name = READ_IF_EXISTS(pSettings, r_string, GO->cNameSect(), "use2_action_functor", nullptr))
         {
             luabind::functor<bool> funct2;
-            if (GEnv.ScriptEngine->functor(functor_name, funct2))
+            if (xray::engine::Runtime().script_engine->functor(functor_name, funct2))
             {
                 if (funct2(GO->lua_game_object()))
                     TryUseItem(cell_item);
@@ -1436,7 +1436,7 @@ void CUIActorMenu::ProcessPropertiesBoxClicked(CUIWindow* w, void* d)
         if (cpcstr functor_name = READ_IF_EXISTS(pSettings, r_string, GO->cNameSect(), "use3_action_functor", nullptr))
         {
             luabind::functor<bool> funct3;
-            if (GEnv.ScriptEngine->functor(functor_name, funct3))
+            if (xray::engine::Runtime().script_engine->functor(functor_name, funct3))
             {
                 if (funct3(GO->lua_game_object()))
                     TryUseItem(cell_item);
@@ -1450,7 +1450,7 @@ void CUIActorMenu::ProcessPropertiesBoxClicked(CUIWindow* w, void* d)
         if (cpcstr functor_name = READ_IF_EXISTS(pSettings, r_string, GO->cNameSect(), "use4_action_functor", nullptr))
         {
             luabind::functor<bool> funct4;
-            if (GEnv.ScriptEngine->functor(functor_name, funct4))
+            if (xray::engine::Runtime().script_engine->functor(functor_name, funct4))
             {
                 if (funct4(GO->lua_game_object()))
                     TryUseItem(cell_item);

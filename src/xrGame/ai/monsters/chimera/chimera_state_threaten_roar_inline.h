@@ -1,12 +1,13 @@
 #pragma once
 
-#define TEMPLATE_SPECIALIZATION \
-    template <typename _Object\
->
+#define TEMPLATE_SPECIALIZATION template <typename _Object>
 #define CStateChimeraThreatenRoarAbstract CStateChimeraThreatenRoar<_Object>
 
 TEMPLATE_SPECIALIZATION
-void CStateChimeraThreatenRoarAbstract::initialize() { inherited::initialize(); }
+void CStateChimeraThreatenRoarAbstract::initialize()
+{
+    inherited::initialize();
+}
 TEMPLATE_SPECIALIZATION
 void CStateChimeraThreatenRoarAbstract::execute()
 {
@@ -21,7 +22,7 @@ void CStateChimeraThreatenRoarAbstract::execute()
 TEMPLATE_SPECIALIZATION
 bool CStateChimeraThreatenRoarAbstract::check_completion()
 {
-    if (time_state_started + STATE_TIME_OUT < Device.dwTimeGlobal)
+    if (time_state_started + STATE_TIME_OUT < xray::engine::GetDevice().dwTimeGlobal)
         return true;
     return false;
 }

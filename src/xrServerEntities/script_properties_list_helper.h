@@ -11,8 +11,8 @@
 #include "cdb/xrCDB.h"
 #include "xrSound/Sound.h"
 
-#include "xrServerEntities/xrEProps.h"
-#include "xrServerEntities/script_rtoken_list.h"
+#include "xrEProps.h"
+#include "script_rtoken_list.h"
 
 class CScriptTokenList;
 

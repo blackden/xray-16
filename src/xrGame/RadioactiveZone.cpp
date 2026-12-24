@@ -10,7 +10,10 @@
 
 CRadioactiveZone::CRadioactiveZone(void) {}
 CRadioactiveZone::~CRadioactiveZone(void) {}
-void CRadioactiveZone::Load(LPCSTR section) { inherited::Load(section); }
+void CRadioactiveZone::Load(LPCSTR section)
+{
+    inherited::Load(section);
+}
 bool CRadioactiveZone::BlowoutState()
 {
     bool result = inherited::BlowoutState();
@@ -22,9 +25,9 @@ bool CRadioactiveZone::BlowoutState()
 void CRadioactiveZone::Affect(SZoneObjectInfo* O)
 {
     float one = 0.1f;
-    float tg = Device.fTimeGlobal;
+    float tg = xray::engine::GetDevice().fTimeGlobal;
 
-    if (!O->object || O->f_time_affected + one > Device.fTimeGlobal)
+    if (!O->object || O->f_time_affected + one > xray::engine::GetDevice().fTimeGlobal)
         return;
 
     clamp(O->f_time_affected, tg - (one * 3), tg);
@@ -47,7 +50,7 @@ void CRadioactiveZone::Affect(SZoneObjectInfo* O)
     while (O->f_time_affected + one < tg)
     {
         CreateHit(O->object->ID(), ID(), dir, send_power, BI_NONE, Fvector().set(0.0f, 0.0f, 0.0f), impulse,
-            m_eHitTypeBlowout);
+                  m_eHitTypeBlowout);
 #ifdef DEBUG
 //		if(bDebug)
 /*		Msg			(	"Zone[%s]-hit->[%s] Power=%3.3f Frame=%d Time=%3.3f",
@@ -70,7 +73,7 @@ void CRadioactiveZone::feel_touch_new(IGameObject* O)
         if (smart_cast<CActor*>(O))
         {
             CreateHit(O->ID(), ID(), Fvector().set(0, 0, 0), 0.0f, BI_NONE, Fvector().set(0, 0, 0), 0.0f,
-                m_eHitTypeBlowout); // ALife::eHitTypeRadiation
+                      m_eHitTypeBlowout); // ALife::eHitTypeRadiation
         }
     };
 };

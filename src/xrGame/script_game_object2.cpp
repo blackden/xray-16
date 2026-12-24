@@ -43,12 +43,14 @@ void CScriptGameObject::explode(u32 level_time)
     CExplosive* explosive = smart_cast<CExplosive*>(&object());
     if (object().H_Parent())
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CExplosive : cannot explode object wiht parent!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CExplosive : cannot explode object wiht parent!");
         return;
     }
 
     if (!explosive)
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CExplosive : cannot access class member explode!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CExplosive : cannot access class member explode!");
     else
     {
         Fvector normal;
@@ -63,7 +65,7 @@ bool CScriptGameObject::active_zone_contact(u16 id)
     CScriptZone* script_zone = smart_cast<CScriptZone*>(&object());
     if (!script_zone)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CScriptZone : cannot access class member active_zone_contact!");
         return (false);
     }
@@ -75,13 +77,13 @@ CScriptGameObject* CScriptGameObject::best_weapon()
     CObjectHandler* object_handler = smart_cast<CAI_Stalker*>(&object());
     if (!object_handler)
     {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CScriptEntity : cannot access class member best_weapon!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CScriptEntity : cannot access class member best_weapon!");
         return (0);
     }
     else
     {
-        //Alundaio: extra security
+        // Alundaio: extra security
         CGameObject* game_object = object_handler->best_weapon() ? &object_handler->best_weapon()->object() : nullptr;
         if (!game_object)
             return nullptr;
@@ -97,7 +99,8 @@ void CScriptGameObject::set_item(MonsterSpace::EObjectAction object_action)
 {
     CObjectHandler* object_handler = smart_cast<CAI_Stalker*>(&object());
     if (!object_handler)
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CObjectHandler : cannot access class member set_item!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CObjectHandler : cannot access class member set_item!");
     else
         object_handler->set_goal(object_action);
 }
@@ -106,31 +109,34 @@ void CScriptGameObject::set_item(MonsterSpace::EObjectAction object_action, CScr
 {
     CObjectHandler* object_handler = smart_cast<CAI_Stalker*>(&object());
     if (!object_handler)
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CObjectHandler : cannot access class member set_item!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CObjectHandler : cannot access class member set_item!");
     else
         object_handler->set_goal(object_action, lua_game_object ? &lua_game_object->object() : 0);
 }
 
-void CScriptGameObject::set_item(
-    MonsterSpace::EObjectAction object_action, CScriptGameObject* lua_game_object, u32 queue_size)
+void CScriptGameObject::set_item(MonsterSpace::EObjectAction object_action, CScriptGameObject* lua_game_object,
+                                 u32 queue_size)
 {
     CObjectHandler* object_handler = smart_cast<CAI_Stalker*>(&object());
     if (!object_handler)
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CObjectHandler : cannot access class member set_item!");
-    else
-        object_handler->set_goal(
-            object_action, lua_game_object ? &lua_game_object->object() : 0, queue_size, queue_size);
-}
-
-void CScriptGameObject::set_item(
-    MonsterSpace::EObjectAction object_action, CScriptGameObject* lua_game_object, u32 queue_size, u32 queue_interval)
-{
-    CObjectHandler* object_handler = smart_cast<CAI_Stalker*>(&object());
-    if (!object_handler)
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CObjectHandler : cannot access class member set_item!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CObjectHandler : cannot access class member set_item!");
     else
         object_handler->set_goal(object_action, lua_game_object ? &lua_game_object->object() : 0, queue_size,
-            queue_size, queue_interval, queue_interval);
+                                 queue_size);
+}
+
+void CScriptGameObject::set_item(MonsterSpace::EObjectAction object_action, CScriptGameObject* lua_game_object,
+                                 u32 queue_size, u32 queue_interval)
+{
+    CObjectHandler* object_handler = smart_cast<CAI_Stalker*>(&object());
+    if (!object_handler)
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CObjectHandler : cannot access class member set_item!");
+    else
+        object_handler->set_goal(object_action, lua_game_object ? &lua_game_object->object() : 0, queue_size,
+                                 queue_size, queue_interval, queue_interval);
 }
 
 void CScriptGameObject::play_cycle(LPCSTR anim, bool mix_in)
@@ -143,16 +149,21 @@ void CScriptGameObject::play_cycle(LPCSTR anim, bool mix_in)
             sa->PlayCycle(m, (BOOL)mix_in);
         else
         {
-            GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CGameObject : has not cycle %s", anim);
+            xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error, "CGameObject : has not cycle %s",
+                                                              anim);
         }
     }
     else
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CGameObject : is not animated object");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CGameObject : is not animated object");
     }
 }
 
-void CScriptGameObject::play_cycle(LPCSTR anim) { play_cycle(anim, true); }
+void CScriptGameObject::play_cycle(LPCSTR anim)
+{
+    play_cycle(anim, true);
+}
 void CScriptGameObject::Hit(CScriptHit* tpLuaHit)
 {
     CScriptHit& tLuaHit = *tpLuaHit;
@@ -160,21 +171,21 @@ void CScriptGameObject::Hit(CScriptHit* tpLuaHit)
     SHit HS;
     HS.GenHeader(GE_HIT, object().ID()); //	object().u_EventGen(P,GE_HIT,object().ID());
     THROW2(tLuaHit.m_tpDraftsman,
-        "Where is hit initiator??!"); //	THROW2			(tLuaHit.m_tpDraftsman,"Where is hit initiator??!");
+           "Where is hit initiator??!");         //	THROW2			(tLuaHit.m_tpDraftsman,"Where is hit initiator??!");
     HS.whoID = u16(tLuaHit.m_tpDraftsman->ID()); //	P.w_u16			(u16(tLuaHit.m_tpDraftsman->ID()));
-    HS.weaponID = 0; //	P.w_u16			(0);
-    HS.dir = tLuaHit.m_tDirection; //	P.w_dir			(tLuaHit.m_tDirection);
-    HS.power = tLuaHit.m_fPower; //	P.w_float		(tLuaHit.m_fPower);
+    HS.weaponID = 0;                             //	P.w_u16			(0);
+    HS.dir = tLuaHit.m_tDirection;               //	P.w_dir			(tLuaHit.m_tDirection);
+    HS.power = tLuaHit.m_fPower;                 //	P.w_float		(tLuaHit.m_fPower);
     IKinematics* V = smart_cast<IKinematics*>(
-        object().Visual()); //	IKinematics		*V = smart_cast<IKinematics*>(object().Visual());
-    VERIFY(V); //	VERIFY			(V);
+        object().Visual());              //	IKinematics		*V = smart_cast<IKinematics*>(object().Visual());
+    VERIFY(V);                           //	VERIFY			(V);
     if (xr_strlen(tLuaHit.m_caBoneName)) //	if (xr_strlen	(tLuaHit.m_caBoneName))
         HS.boneID = (V->LL_BoneID(tLuaHit.m_caBoneName)); //		P.w_s16		(V->LL_BoneID(tLuaHit.m_caBoneName));
-    else //	else
-        HS.boneID = (s16(0)); //		P.w_s16		(s16(0));
-    HS.p_in_bone_space = Fvector().set(0, 0, 0); //	P.w_vec3		(Fvector().set(0,0,0));
-    HS.impulse = tLuaHit.m_fImpulse; //	P.w_float		(tLuaHit.m_fImpulse);
-    HS.hit_type = (ALife::EHitType)(tLuaHit.m_tHitType); //	P.w_u16			(u16(tLuaHit.m_tHitType));
+    else                                                  //	else
+        HS.boneID = (s16(0));                             //		P.w_s16		(s16(0));
+    HS.p_in_bone_space = Fvector().set(0, 0, 0);          //	P.w_vec3		(Fvector().set(0,0,0));
+    HS.impulse = tLuaHit.m_fImpulse;                      //	P.w_float		(tLuaHit.m_fImpulse);
+    HS.hit_type = (ALife::EHitType)(tLuaHit.m_tHitType);  //	P.w_u16			(u16(tLuaHit.m_tHitType));
     HS.Write_Packet(P);
 
     object().u_EventSend(P);
@@ -182,7 +193,10 @@ void CScriptGameObject::Hit(CScriptHit* tpLuaHit)
 
 #pragma todo("Dima to Dima : find out why user defined conversion operators work incorrect")
 
-CScriptGameObject::operator IGameObject*() { return (&object()); }
+CScriptGameObject::operator IGameObject*()
+{
+    return (&object());
+}
 CScriptGameObject* CScriptGameObject::GetBestEnemy()
 {
     const CCustomMonster* monster = smart_cast<const CCustomMonster*>(&object());
@@ -222,7 +236,8 @@ u32 CScriptGameObject::memory_time(const CScriptGameObject& lua_game_object)
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&object());
     if (!monster)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CScriptEntity : cannot access class member memory!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CScriptEntity : cannot access class member memory!");
         return (0);
     }
     else
@@ -234,7 +249,8 @@ Fvector CScriptGameObject::memory_position(const CScriptGameObject& lua_game_obj
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&object());
     if (!monster)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CScriptEntity : cannot access class member memory!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CScriptEntity : cannot access class member memory!");
         return (Fvector().set(0.f, 0.f, 0.f));
     }
     else
@@ -245,7 +261,7 @@ void CScriptGameObject::enable_memory_object(CScriptGameObject* game_object, boo
 {
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&object());
     if (!monster)
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CGameObject : cannot access class member enable_memory_object!");
     else
         monster->memory().enable(&game_object->object(), enable);
@@ -256,7 +272,7 @@ const xr_vector<CNotYetVisibleObject>& CScriptGameObject::not_yet_visible_object
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&object());
     if (!monster)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CGameObject : cannot access class member not_yet_visible_objects!");
         NODEFAULT;
     }
@@ -268,7 +284,7 @@ float CScriptGameObject::visibility_threshold() const
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&object());
     if (!monster)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CGameObject : cannot access class member visibility_threshold!");
         NODEFAULT;
     }
@@ -280,7 +296,7 @@ void CScriptGameObject::enable_vision(bool value)
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&object());
     if (!monster)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CVisualMemoryManager : cannot access class member enable_vision!");
         return;
     }
@@ -292,7 +308,7 @@ bool CScriptGameObject::vision_enabled() const
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&object());
     if (!monster)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CVisualMemoryManager : cannot access class member vision_enabled!");
         return (false);
     }
@@ -304,7 +320,7 @@ void CScriptGameObject::set_sound_threshold(float value)
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&object());
     if (!monster)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CSoundMemoryManager : cannot access class member set_sound_threshold!");
         return;
     }
@@ -316,7 +332,7 @@ void CScriptGameObject::restore_sound_threshold()
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&object());
     if (!monster)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CSoundMemoryManager : cannot access class member restore_sound_threshold!");
         return;
     }
@@ -357,7 +373,7 @@ void CScriptGameObject::SetActorPosition(Fvector pos)
         //		actor->XFORM().c = pos;
     }
     else
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "ScriptGameObject : attempt to call SetActorPosition method for non-actor object");
 }
 
@@ -375,7 +391,8 @@ void CScriptGameObject::SetNpcPosition(Fvector pos)
         //		actor->XFORM().c = pos;
     }
     else
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error,
+        xray::engine::Runtime().script_engine->script_log(
+            LuaMessageType::Error,
             "ScriptGameObject : attempt to call SetActorPosition method for non-CCustomMonster object");
 }
 
@@ -388,7 +405,7 @@ void CScriptGameObject::SetActorDirection(float dir)
         //		actor->XFORM().setXYZ(0,dir,0);
     }
     else
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "ScriptGameObject : attempt to call SetActorDirection method for non-actor object");
 }
 
@@ -398,7 +415,7 @@ void CScriptGameObject::DisableHitMarks(bool disable)
     if (actor)
         actor->DisableHitMarks(disable);
     else
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "ScriptGameObject : attempt to call DisableHitMarks method for non-actor object");
 }
 
@@ -409,7 +426,7 @@ bool CScriptGameObject::DisableHitMarks() const
         return actor->DisableHitMarks();
     else
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "ScriptGameObject : attempt to call DisableHitMarks method for non-actor object");
         return false;
     }
@@ -420,7 +437,7 @@ Fvector CScriptGameObject::GetMovementSpeed() const
     CActor* actor = smart_cast<CActor*>(&object());
     if (!actor)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "ScriptGameObject : attempt to call GetMovementSpeed method for non-actor object");
         NODEFAULT;
     }
@@ -442,7 +459,7 @@ void CScriptGameObject::set_ignore_monster_threshold(float ignore_monster_thresh
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());
     if (!stalker)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CAI_Stalker : cannot access class member set_ignore_monster_threshold!");
         return;
     }
@@ -455,7 +472,7 @@ void CScriptGameObject::restore_ignore_monster_threshold()
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());
     if (!stalker)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CAI_Stalker : cannot access class member restore_ignore_monster_threshold!");
         return;
     }
@@ -467,7 +484,7 @@ float CScriptGameObject::ignore_monster_threshold() const
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());
     if (!stalker)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CAI_Stalker : cannot access class member ignore_monster_threshold!");
         return (0.f);
     }
@@ -479,7 +496,7 @@ void CScriptGameObject::set_max_ignore_monster_distance(const float& max_ignore_
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());
     if (!stalker)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CAI_Stalker : cannot access class member set_max_ignore_monster_distance!");
         return;
     }
@@ -491,7 +508,7 @@ void CScriptGameObject::restore_max_ignore_monster_distance()
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());
     if (!stalker)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CAI_Stalker : cannot access class member restore_max_ignore_monster_distance!");
         return;
     }
@@ -503,7 +520,7 @@ float CScriptGameObject::max_ignore_monster_distance() const
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());
     if (!stalker)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CAI_Stalker : cannot access class member max_ignore_monster_distance!");
         return (0.f);
     }
@@ -515,7 +532,8 @@ CCar* CScriptGameObject::get_car()
     CCar* car = smart_cast<CCar*>(&object());
     if (!car)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CGameObject : cannot access class member get_car!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CGameObject : cannot access class member get_car!");
         NODEFAULT;
     }
     return car;
@@ -527,8 +545,8 @@ void CScriptGameObject::debug_planner(const script_planner* planner)
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());
     if (!stalker)
     {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CAI_Stalker : cannot access class member debug_planner!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CAI_Stalker : cannot access class member debug_planner!");
         return;
     }
 
@@ -540,7 +558,7 @@ u32 CScriptGameObject::location_on_path(float distance, Fvector* location)
 {
     if (!location)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CAI_Stalker : location_on_path -> specify destination location!");
         return (u32(-1));
     }
@@ -548,8 +566,8 @@ u32 CScriptGameObject::location_on_path(float distance, Fvector* location)
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&object());
     if (!monster)
     {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CAI_Stalker : cannot access class member location_on_path!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CAI_Stalker : cannot access class member location_on_path!");
         return (u32(-1));
     }
 
@@ -562,7 +580,7 @@ bool CScriptGameObject::is_there_items_to_pickup() const
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());
     if (!stalker)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CAI_Stalker : cannot access class member is_there_items_to_pickup!");
         return false;
     }
@@ -610,7 +628,7 @@ void CScriptGameObject::ResetBoneProtections(pcstr imm_sect, pcstr bone_sect)
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());
     if (!stalker)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CAI_Stalker : cannot access class member ResetBoneProtections!");
         return;
     }
@@ -618,5 +636,11 @@ void CScriptGameObject::ResetBoneProtections(pcstr imm_sect, pcstr bone_sect)
     stalker->ResetBoneProtections(imm_sect, bone_sect);
 }
 
-void CScriptGameObject::set_visual_name(pcstr visual) { object().cNameVisual_set(visual); }
-pcstr CScriptGameObject::get_visual_name() const { return object().cNameVisual().c_str(); }
+void CScriptGameObject::set_visual_name(pcstr visual)
+{
+    object().cNameVisual_set(visual);
+}
+pcstr CScriptGameObject::get_visual_name() const
+{
+    return object().cNameVisual().c_str();
+}

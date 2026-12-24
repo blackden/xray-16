@@ -40,7 +40,7 @@
 void CUIActorMenu::SetActor(CInventoryOwner* io)
 {
     R_ASSERT(!IsShown());
-    m_last_time = Device.dwTimeGlobal;
+    m_last_time = xray::engine::GetDevice().dwTimeGlobal;
     m_pActorInvOwner = io;
 }
 
@@ -220,7 +220,7 @@ void CUIActorMenu::ShowDialog(bool bDoHideIndicators)
         break;
     }
 
-    if (bag && bag->ItemsCount() && pInput->IsCurrentInputTypeController())
+    if (bag && bag->ItemsCount() && xray::engine::GetInput()->IsCurrentInputTypeController())
     {
         UI().Focus().SetFocused(bag->GetItemIdx(0));
     }
@@ -244,7 +244,7 @@ void CUIActorMenu::Draw()
 void CUIActorMenu::Update()
 {
     { // all mode
-        m_last_time = Device.dwTimeGlobal;
+        m_last_time = xray::engine::GetDevice().dwTimeGlobal;
         m_ActorStateInfo->UpdateActorInfo(m_pActorInvOwner);
     }
 

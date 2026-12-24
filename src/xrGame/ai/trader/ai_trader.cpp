@@ -12,7 +12,7 @@
 #include "script_entity_action.h"
 #include "script_game_object.h"
 #include "Inventory.h"
-#include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
+#include "xrServer_Objects_ALife_Monsters.h"
 #include "Artefact.h"
 #include "xrServer.h"
 #include "relation_registry.h"
@@ -22,9 +22,12 @@
 #include "xrScriptEngine/script_callback_ex.h"
 #include "game_object_space.h"
 #include "trader_animation.h"
-#include "xrServerEntities/clsid_game.h"
+#include "clsid_game.h"
 
-CAI_Trader::CAI_Trader() { AnimMan = xr_new<CTraderAnimation>(this); }
+CAI_Trader::CAI_Trader()
+{
+    AnimMan = xr_new<CTraderAnimation>(this);
+}
 CAI_Trader::~CAI_Trader()
 {
     xr_delete(m_sound_player);
@@ -124,7 +127,7 @@ bool CAI_Trader::net_Spawn(CSE_Abstract* DC)
     CSE_ALifeTrader* l_tpTrader = smart_cast<CSE_ALifeTrader*>(e);
     R_ASSERT(l_tpTrader);
 
-    //проспавнить PDA у InventoryOwner
+    // проспавнить PDA у InventoryOwner
     if (!CInventoryOwner::net_Spawn(DC))
         return (FALSE);
 
@@ -208,7 +211,8 @@ void CAI_Trader::OnEvent(NET_Packet& P, u16 type)
         //	Obj->H_SetParent(0, just_before_destroy); //moved to DropItem
     }
     break;
-    case GE_TRANSFER_AMMO: break;
+    case GE_TRANSFER_AMMO:
+        break;
     }
 }
 
@@ -276,7 +280,10 @@ void CAI_Trader::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
 }
 
 void CAI_Trader::Think() {}
-void CAI_Trader::Die(IGameObject* who) { inherited::Die(who); }
+void CAI_Trader::Die(IGameObject* who)
+{
+    inherited::Die(who);
+}
 void CAI_Trader::net_Destroy()
 {
     inherited::net_Destroy();
@@ -286,13 +293,16 @@ void CAI_Trader::net_Destroy()
 void CAI_Trader::UpdateCL()
 {
     inherited::UpdateCL();
-    sound().update(Device.fTimeDelta);
+    sound().update(xray::engine::GetDevice().fTimeDelta);
 
     if (!GetScriptControl() && !bfScriptAnimation())
         animation().update_frame();
 }
 
-bool CAI_Trader::UsedAI_Locations() { return (TRUE); }
+bool CAI_Trader::UsedAI_Locations()
+{
+    return (TRUE);
+}
 void CAI_Trader::OnStartTrade()
 {
     m_busy_now = true;
@@ -307,8 +317,14 @@ void CAI_Trader::OnStopTrade()
 
 ////////////////////////////////////////////////////////////////////////////////////////////
 
-bool CAI_Trader::can_attach(const CInventoryItem* inventory_item) const { return (false); }
-bool CAI_Trader::use_bolts() const { return (false); }
+bool CAI_Trader::can_attach(const CInventoryItem* inventory_item) const
+{
+    return (false);
+}
+bool CAI_Trader::use_bolts() const
+{
+    return (false);
+}
 void CAI_Trader::spawn_supplies()
 {
     inherited::spawn_supplies();
@@ -326,9 +342,12 @@ void CAI_Trader::load(IReader& input_packet)
     CInventoryOwner::load(input_packet);
 }
 
-//проверяет список артефактов в заказах
-u32 CAI_Trader::ArtefactPrice(CArtefact* pArtefact) { return pArtefact->Cost(); }
-//продажа артефакта, с последуещим изменением списка заказов (true - если артефакт был в списке)
+// проверяет список артефактов в заказах
+u32 CAI_Trader::ArtefactPrice(CArtefact* pArtefact)
+{
+    return pArtefact->Cost();
+}
+// продажа артефакта, с последуещим изменением списка заказов (true - если артефакт был в списке)
 bool CAI_Trader::BuyArtefact(CArtefact* pArtefact)
 {
     VERIFY(pArtefact);
@@ -372,5 +391,11 @@ bool CAI_Trader::AllowItemToTrade(CInventoryItem const* item, const SInvItemPlac
     return (CInventoryOwner::AllowItemToTrade(item, place));
 }
 
-void CAI_Trader::dialog_sound_start(LPCSTR phrase) { animation().external_sound_start(phrase); }
-void CAI_Trader::dialog_sound_stop() { animation().external_sound_stop(); }
+void CAI_Trader::dialog_sound_start(LPCSTR phrase)
+{
+    animation().external_sound_start(phrase);
+}
+void CAI_Trader::dialog_sound_stop()
+{
+    animation().external_sound_stop();
+}

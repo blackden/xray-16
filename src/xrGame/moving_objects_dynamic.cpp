@@ -121,7 +121,7 @@ void moving_objects::fill_nearest_moving(moving_object* object)
     float radius = (max_linear_velocity + linear_velocity) * time_to_check;
     m_tree->nearest(object->position(), radius, m_nearest_moving);
 #if 0
-	Msg							("%6d nearest moving[%d] object[%s]", Device.dwFrame, m_nearest_moving.size(),object->object().cName().c_str());
+	Msg							("%6d nearest moving[%d] object[%s]", xray::engine::GetDevice().dwFrame, m_nearest_moving.size(),object->object().cName().c_str());
 	{
 		NEAREST_MOVING::const_iterator	I = m_nearest_moving.begin();
 		NEAREST_MOVING::const_iterator	E = m_nearest_moving.end();
@@ -136,7 +136,10 @@ void moving_objects::fill_nearest_moving(moving_object* object)
 
     struct already_computed
     {
-        static IC bool predicate(moving_object* const& object) { return (object->action_frame() == Device.dwFrame); }
+        static IC bool predicate(moving_object* const& object)
+        {
+            return (object->action_frame() == xray::engine::GetDevice().dwFrame);
+        }
     };
 
     m_nearest_moving.erase(
@@ -148,8 +151,8 @@ void moving_objects::fill_nearest_moving(moving_object* object)
     std::copy(m_nearest_moving.begin(), m_nearest_moving.end(), temp);
     std::sort(temp, temp + size);
     m_nearest_moving.erase(std::set_difference(temp, temp + size, m_visited_emitters.begin(), m_visited_emitters.end(),
-                               m_nearest_moving.begin()),
-        m_nearest_moving.end());
+                                               m_nearest_moving.begin()),
+                           m_nearest_moving.end());
 }
 
 void moving_objects::remove_already_waited()
@@ -182,10 +185,10 @@ void moving_objects::generate_emitters()
     u32 size = m_collision_emitters.size();
     m_collision_emitters.resize(size + m_nearest_moving.size());
 
-    m_collision_emitters.erase(
-        std::set_difference(m_nearest_moving.begin(), m_nearest_moving.end(), m_collision_emitters.begin(),
-            m_collision_emitters.begin() + size, m_collision_emitters.begin() + size),
-        m_collision_emitters.end());
+    m_collision_emitters.erase(std::set_difference(m_nearest_moving.begin(), m_nearest_moving.end(),
+                                                   m_collision_emitters.begin(), m_collision_emitters.begin() + size,
+                                                   m_collision_emitters.begin() + size),
+                               m_collision_emitters.end());
 
     std::inplace_merge(m_collision_emitters.begin(), m_collision_emitters.begin() + size, m_collision_emitters.end());
 }
@@ -260,8 +263,8 @@ bool moving_objects::fill_collisions(moving_object* object, const Fvector& objec
                 VERIFY(action == possible_action_1_can_wait_2);
         }
 
-        m_collisions.emplace_back(time_to_check,
-            std::make_pair(action, std::make_pair(priority ? object : (*I), !priority ? object : (*I))));
+        m_collisions.emplace_back(
+            time_to_check, std::make_pair(action, std::make_pair(priority ? object : (*I), !priority ? object : (*I))));
 
         if (break_cycle)
             return (false);
@@ -298,7 +301,7 @@ bool moving_objects::fill_collisions(moving_object* object, const Fvector& objec
 
             m_collisions.emplace_back(
                 time_to_check, std::make_pair(priority ? possible_action_2_can_wait_1 : possible_action_1_can_wait_2,
-                                   std::make_pair(priority ? object : test, !priority ? object : test)));
+                                              std::make_pair(priority ? object : test, !priority ? object : test)));
         }
 
         VERIFY(m_collisions.size() >= collision_count);
@@ -472,7 +475,8 @@ void moving_objects::resolve_collisions()
                 (*I).second.second.first->dynamic_query().add(&object->first->object());
                 continue;
             }
-            default: NODEFAULT;
+            default:
+                NODEFAULT;
             }
         }
     }
@@ -491,7 +495,7 @@ void moving_objects::query_action_dynamic(moving_object* object)
     if (psAI_Flags.test(aiObstaclesAvoidingStatic))
         return;
 
-    if (object->action_frame() == Device.dwFrame)
+    if (object->action_frame() == xray::engine::GetDevice().dwFrame)
         return;
 
     m_visited_emitters.clear();
@@ -504,8 +508,8 @@ void moving_objects::query_action_dynamic(moving_object* object)
         moving_object* object = m_collision_emitters.back();
         m_collision_emitters.pop_back();
 
-        m_visited_emitters.insert(
-            std::lower_bound(m_visited_emitters.begin(), m_visited_emitters.end(), object), object);
+        m_visited_emitters.insert(std::lower_bound(m_visited_emitters.begin(), m_visited_emitters.end(), object),
+                                  object);
 
         fill_nearest_moving(object);
         generate_emitters();
@@ -519,8 +523,8 @@ void moving_objects::query_action_dynamic(moving_object* object)
             (*I)->dynamic_query().clear();
     }
 
-#if 0 // def DEBUG
-	Msg							("%6d end of iteration", Device.dwFrame);
+#if 0  // def DEBUG
+	Msg							("%6d end of iteration", xray::engine::GetDevice().dwFrame);
 #endif // DEBUG
 
     if (!m_collisions.empty())
@@ -531,9 +535,9 @@ void moving_objects::query_action_dynamic(moving_object* object)
 
     m_previous_collisions = m_collisions;
 
-#if 0 // def DEBUG
+#if 0  // def DEBUG
 	{
-		Msg							("Frame[%d], collisions[%d]",Device.dwFrame, m_visited_emitters.size());
+		Msg							("Frame[%d], collisions[%d]",xray::engine::GetDevice().dwFrame, m_visited_emitters.size());
 		NEAREST_MOVING::iterator	I = m_visited_emitters.begin();
 		NEAREST_MOVING::iterator	E = m_visited_emitters.end();
 		for ( ; I != E; ++I)

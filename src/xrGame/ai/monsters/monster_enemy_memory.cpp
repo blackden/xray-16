@@ -51,7 +51,7 @@ void CMonsterEnemyMemory::update()
         SoundElem sound;
         bool dangerous;
         monster->SoundMemory.GetSound(sound, dangerous);
-        if (dangerous && Device.dwTimeGlobal < sound.time + 2000)
+        if (dangerous && xray::engine::GetDevice().dwTimeGlobal < sound.time + 2000)
         {
             if (CEntityAlive const* enemy = smart_cast<CEntityAlive const*>(sound.who))
             {
@@ -79,8 +79,7 @@ void CMonsterEnemyMemory::update()
 
     for (const auto& enemy : objects)
     {
-        const bool feel_enemy =
-            monster->Position().distance_to(enemy->Position()) < feel_enemy_max_distance;
+        const bool feel_enemy = monster->Position().distance_to(enemy->Position()) < feel_enemy_max_distance;
 
         if (feel_enemy || monster->memory().visual().visible_now(enemy))
             add_enemy(enemy);
@@ -114,11 +113,10 @@ void CMonsterEnemyMemory::update()
 
 void CMonsterEnemyMemory::add_enemy(const CEntityAlive* enemy)
 {
-    SMonsterEnemy enemy_info
-    {
+    SMonsterEnemy enemy_info{
         .position = enemy->Position(),
         .vertex = enemy->ai_location().level_vertex_id(),
-        .time = Device.dwTimeGlobal,
+        .time = xray::engine::GetDevice().dwTimeGlobal,
         .danger = 0.f,
     };
 
@@ -137,8 +135,7 @@ void CMonsterEnemyMemory::add_enemy(const CEntityAlive* enemy)
 
 void CMonsterEnemyMemory::add_enemy(const CEntityAlive* enemy, const Fvector& pos, u32 vertex, u32 time)
 {
-    SMonsterEnemy enemy_info
-    {
+    SMonsterEnemy enemy_info{
         .position = pos,
         .vertex = vertex,
         .time = time,
@@ -160,7 +157,7 @@ void CMonsterEnemyMemory::add_enemy(const CEntityAlive* enemy, const Fvector& po
 
 void CMonsterEnemyMemory::remove_non_actual()
 {
-    TTime cur_time = Device.dwTimeGlobal;
+    TTime cur_time = xray::engine::GetDevice().dwTimeGlobal;
 
     // удалить 'старых' врагов и тех, расстояние до которых > 30м и др.
     for (ENEMIES_MAP_IT it = m_objects.begin(), nit; it != m_objects.end(); it = nit)

@@ -26,15 +26,15 @@ static SLuaWpnParams* g_lua_wpn_params = nullptr;
 SLuaWpnParams::SLuaWpnParams()
 {
     [[maybe_unused]] bool functor_exists;
-    functor_exists = GEnv.ScriptEngine->functor("ui_wpn_params.GetRPM", m_functorRPM);
+    functor_exists = xray::engine::Runtime().script_engine->functor("ui_wpn_params.GetRPM", m_functorRPM);
     VERIFY(functor_exists);
-    functor_exists = GEnv.ScriptEngine->functor("ui_wpn_params.GetDamage", m_functorDamage);
+    functor_exists = xray::engine::Runtime().script_engine->functor("ui_wpn_params.GetDamage", m_functorDamage);
     VERIFY(functor_exists);
-    functor_exists = GEnv.ScriptEngine->functor("ui_wpn_params.GetDamageMP", m_functorDamageMP);
+    functor_exists = xray::engine::Runtime().script_engine->functor("ui_wpn_params.GetDamageMP", m_functorDamageMP);
     VERIFY(functor_exists);
-    functor_exists = GEnv.ScriptEngine->functor("ui_wpn_params.GetHandling", m_functorHandling);
+    functor_exists = xray::engine::Runtime().script_engine->functor("ui_wpn_params.GetHandling", m_functorHandling);
     VERIFY(functor_exists);
-    functor_exists = GEnv.ScriptEngine->functor("ui_wpn_params.GetAccuracy", m_functorAccuracy);
+    functor_exists = xray::engine::Runtime().script_engine->functor("ui_wpn_params.GetAccuracy", m_functorAccuracy);
     VERIFY(functor_exists);
 }
 
@@ -119,9 +119,9 @@ void CUIWpnParams::SetInfo(CInventoryItem* slot_wpn, CInventoryItem& cur_wpn)
     float cur_rpm = iFloor(g_lua_wpn_params->m_functorRPM(cur_section, str_upgrades) * 53.0f) / 53.0f;
     float cur_accur = iFloor(g_lua_wpn_params->m_functorAccuracy(cur_section, str_upgrades) * 53.0f) / 53.0f;
     float cur_hand = iFloor(g_lua_wpn_params->m_functorHandling(cur_section, str_upgrades) * 53.0f) / 53.0f;
-    float cur_damage = (GameID() == eGameIDSingle) ?
-        iFloor(g_lua_wpn_params->m_functorDamage(cur_section, str_upgrades) * 53.0f) / 53.0f :
-        iFloor(g_lua_wpn_params->m_functorDamageMP(cur_section, str_upgrades) * 53.0f) / 53.0f;
+    float cur_damage = (GameID() == eGameIDSingle)
+                           ? iFloor(g_lua_wpn_params->m_functorDamage(cur_section, str_upgrades) * 53.0f) / 53.0f
+                           : iFloor(g_lua_wpn_params->m_functorDamageMP(cur_section, str_upgrades) * 53.0f) / 53.0f;
 
     float slot_rpm = cur_rpm;
     float slot_accur = cur_accur;
@@ -137,9 +137,9 @@ void CUIWpnParams::SetInfo(CInventoryItem* slot_wpn, CInventoryItem& cur_wpn)
         slot_rpm = iFloor(g_lua_wpn_params->m_functorRPM(slot_section, str_upgrades) * 53.0f) / 53.0f;
         slot_accur = iFloor(g_lua_wpn_params->m_functorAccuracy(slot_section, str_upgrades) * 53.0f) / 53.0f;
         slot_hand = iFloor(g_lua_wpn_params->m_functorHandling(slot_section, str_upgrades) * 53.0f) / 53.0f;
-        slot_damage = (GameID() == eGameIDSingle) ?
-            iFloor(g_lua_wpn_params->m_functorDamage(slot_section, str_upgrades) * 53.0f) / 53.0f :
-            iFloor(g_lua_wpn_params->m_functorDamageMP(slot_section, str_upgrades) * 53.0f) / 53.0f;
+        slot_damage = (GameID() == eGameIDSingle)
+                          ? iFloor(g_lua_wpn_params->m_functorDamage(slot_section, str_upgrades) * 53.0f) / 53.0f
+                          : iFloor(g_lua_wpn_params->m_functorDamageMP(slot_section, str_upgrades) * 53.0f) / 53.0f;
     }
 
     m_progressAccuracy.SetTwoPos(cur_accur, slot_accur);
@@ -232,13 +232,13 @@ bool CUIWpnParams::Check(const shared_str& wpn_section)
 {
     if (pSettings->line_exist(wpn_section, "fire_dispersion_base"))
     {
-        //Alundaio: Most likely a fake weapon or melee weapon
+        // Alundaio: Most likely a fake weapon or melee weapon
         if (pSettings->line_exist(wpn_section, "ammo_mag_size"))
             if (pSettings->r_u32(wpn_section, "ammo_mag_size") == 0)
                 return false;
 
-		if (0 == xr_strcmp(pSettings->r_string(wpn_section,"class"), "WP_KNIFE"))
-			return false;
+        if (0 == xr_strcmp(pSettings->r_string(wpn_section, "class"), "WP_KNIFE"))
+            return false;
         if (0 == xr_strcmp(wpn_section, "wpn_addon_silencer"))
             return false;
         if (0 == xr_strcmp(wpn_section, "wpn_binoc"))
@@ -253,8 +253,7 @@ bool CUIWpnParams::Check(const shared_str& wpn_section)
 
 // -------------------------------------------------------------------------------------------------
 
-CUIConditionParams::CUIConditionParams()
-    : CUIWindow("Condition Params"), m_text("Text")
+CUIConditionParams::CUIConditionParams() : CUIWindow("Condition Params"), m_text("Text")
 {
     AttachChild(&m_progress);
     AttachChild(&m_text);
@@ -286,7 +285,7 @@ void CUIConditionParams::SetInfo(CInventoryItem const* slot_item, CInventoryItem
 
     if (slot_item &&
         (slot_item !=
-            &cur_item) /*&& (cur_item.object().cNameSect()._get() == slot_item->object().cNameSect()._get())*/)
+         &cur_item) /*&& (cur_item.object().cNameSect()._get() == slot_item->object().cNameSect()._get())*/)
     {
         slot_value = slot_item->GetConditionToShow() * 100.0f + 1.0f - EPS;
     }

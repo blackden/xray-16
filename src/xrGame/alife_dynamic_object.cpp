@@ -44,7 +44,7 @@ void CSE_ALifeDynamicObject::on_before_register() {}
 void CSE_ALifeDynamicObject::on_unregister()
 {
     luabind::functor<void> funct;
-    if (GEnv.ScriptEngine->functor("_G.CSE_ALifeDynamicObject_on_unregister", funct))
+    if (xray::engine::Runtime().script_engine->functor("_G.CSE_ALifeDynamicObject_on_unregister", funct))
         funct(ID);
     Level().MapManager().OnObjectDestroyNotify(ID);
 }
@@ -74,8 +74,8 @@ void CSE_ALifeDynamicObject::add_online(const bool& update_registries)
     alife().graph().remove(this, m_tGraphID, false);
 }
 
-void CSE_ALifeDynamicObject::add_offline(
-    const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries)
+void CSE_ALifeDynamicObject::add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children,
+                                         const bool& update_registries)
 {
     if (!update_registries)
         return;
@@ -179,7 +179,10 @@ void CSE_ALifeDynamicObject::try_switch_offline()
     alife().switch_offline(this);
 }
 
-bool CSE_ALifeDynamicObject::redundant() const { return (false); }
+bool CSE_ALifeDynamicObject::redundant() const
+{
+    return (false);
+}
 /// ---------------------------- CSE_ALifeInventoryBox ---------------------------------------------
 
 void CSE_ALifeInventoryBox::add_online(const bool& update_registries)
@@ -188,8 +191,8 @@ void CSE_ALifeInventoryBox::add_online(const bool& update_registries)
 
     NET_Packet tNetPacket;
     ClientID clientID;
-    clientID.set(
-        object->alife().server().GetServerClient() ? object->alife().server().GetServerClient()->ID.value() : 0);
+    clientID.set(object->alife().server().GetServerClient() ? object->alife().server().GetServerClient()->ID.value()
+                                                            : 0);
 
     ALife::OBJECT_IT I = object->children.begin();
     ALife::OBJECT_IT E = object->children.end();
@@ -198,7 +201,7 @@ void CSE_ALifeInventoryBox::add_online(const bool& update_registries)
         CSE_ALifeDynamicObject* l_tpALifeDynamicObject = ai().alife().objects().object(*I);
         CSE_ALifeInventoryItem* l_tpALifeInventoryItem = smart_cast<CSE_ALifeInventoryItem*>(l_tpALifeDynamicObject);
         R_ASSERT2(l_tpALifeInventoryItem, "Non inventory item object has parent?!");
-        l_tpALifeInventoryItem->base()->s_flags._or (M_SPAWN_UPDATE);
+        l_tpALifeInventoryItem->base()->s_flags._or(M_SPAWN_UPDATE);
         CSE_Abstract* l_tpAbstract = smart_cast<CSE_Abstract*>(l_tpALifeInventoryItem);
         object->alife().server().entity_Destroy(l_tpAbstract);
 
@@ -206,23 +209,23 @@ void CSE_ALifeInventoryBox::add_online(const bool& update_registries)
         //		if (psAI_Flags.test(aiALife))
         //			Msg					("[LSS] Spawning item
         //[%s][%s][%d]",l_tpALifeInventoryItem->base()->name_replace(),*l_tpALifeInventoryItem->base()->s_name,l_tpALifeDynamicObject->ID);
-        Msg("[LSS][%d] Going online [%d][%s][%d] with parent [%d][%s] on '%s'", Device.dwFrame, Device.dwTimeGlobal,
-            l_tpALifeInventoryItem->base()->name_replace(), l_tpALifeInventoryItem->base()->ID, ID, name_replace(),
-            "*SERVER*");
+        Msg("[LSS][%d] Going online [%d][%s][%d] with parent [%d][%s] on '%s'", xray::engine::GetDevice().dwFrame,
+            xray::engine::GetDevice().dwTimeGlobal, l_tpALifeInventoryItem->base()->name_replace(),
+            l_tpALifeInventoryItem->base()->ID, ID, name_replace(), "*SERVER*");
 #endif
 
         l_tpALifeDynamicObject->o_Position = object->o_Position;
         l_tpALifeDynamicObject->m_tNodeID = object->m_tNodeID;
         object->alife().server().Process_spawn(tNetPacket, clientID, FALSE, l_tpALifeInventoryItem->base());
-        l_tpALifeDynamicObject->s_flags._and (u16(-1) ^ M_SPAWN_UPDATE);
+        l_tpALifeDynamicObject->s_flags._and(u16(-1) ^ M_SPAWN_UPDATE);
         l_tpALifeDynamicObject->m_bOnline = true;
     }
 
     CSE_ALifeDynamicObjectVisual::add_online(update_registries);
 }
 
-void CSE_ALifeInventoryBox::add_offline(
-    const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries)
+void CSE_ALifeInventoryBox::add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children,
+                                        const bool& update_registries)
 {
     CSE_ALifeDynamicObjectVisual* object = (this);
 
@@ -239,8 +242,9 @@ void CSE_ALifeInventoryBox::add_offline(
         //		if (psAI_Flags.test(aiALife))
         //			Msg					("[LSS] Destroying item
         //[%s][%s][%d]",inventory_item->base()->name_replace(),*inventory_item->base()->s_name,inventory_item->base()->ID);
-        Msg("[LSS][%d] Going offline [%d][%s][%d] with parent [%d][%s] on '%s'", Device.dwFrame, Device.dwTimeGlobal,
-            inventory_item->base()->name_replace(), inventory_item->base()->ID, ID, name_replace(), "*SERVER*");
+        Msg("[LSS][%d] Going offline [%d][%s][%d] with parent [%d][%s] on '%s'", xray::engine::GetDevice().dwFrame,
+            xray::engine::GetDevice().dwTimeGlobal, inventory_item->base()->name_replace(), inventory_item->base()->ID,
+            ID, name_replace(), "*SERVER*");
 #endif
 
         ALife::_OBJECT_ID item_id = inventory_item->base()->ID;
@@ -274,4 +278,7 @@ void CSE_ALifeDynamicObject::clear_client_data()
         client_data.clear();
 }
 
-void CSE_ALifeDynamicObject::on_failed_switch_online() { clear_client_data(); }
+void CSE_ALifeDynamicObject::on_failed_switch_online()
+{
+    clear_client_data();
+}

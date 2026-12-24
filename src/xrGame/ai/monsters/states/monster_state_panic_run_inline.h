@@ -1,7 +1,6 @@
 #pragma once
 
-#define TEMPLATE_SPECIALIZATION \
-    template <typename _Object>
+#define TEMPLATE_SPECIALIZATION template <typename _Object>
 
 #define CStateMonsterPanicRunAbstract CStateMonsterPanicRun<_Object>
 
@@ -27,7 +26,7 @@ TEMPLATE_SPECIALIZATION
 bool CStateMonsterPanicRunAbstract::check_completion()
 {
     const float dist_to_enemy = this->object->Position().distance_to(this->object->EnemyMan.get_enemy_position());
-    const u32 time_delta = Device.dwTimeGlobal - this->object->EnemyMan.get_enemy_time_last_seen();
+    const u32 time_delta = xray::engine::GetDevice().dwTimeGlobal - this->object->EnemyMan.get_enemy_time_last_seen();
 
     if (dist_to_enemy < MIN_DIST_TO_ENEMY)
         return false;

@@ -6,9 +6,7 @@
 #include "Level.h"
 #include "level_debug.h"
 
-#define TEMPLATE_SPECIALIZATION \
-    template <typename _Object\
->
+#define TEMPLATE_SPECIALIZATION template <typename _Object>
 #define CStateControllerHideLiteAbstract CStateControlHideLite<_Object>
 
 TEMPLATE_SPECIALIZATION
@@ -38,7 +36,10 @@ void CStateControllerHideLiteAbstract::execute()
 }
 
 TEMPLATE_SPECIALIZATION
-bool CStateControllerHideLiteAbstract::check_start_conditions() { return true; }
+bool CStateControllerHideLiteAbstract::check_start_conditions()
+{
+    return true;
+}
 TEMPLATE_SPECIALIZATION
 void CStateControllerHideLiteAbstract::reinit()
 {
@@ -50,7 +51,7 @@ TEMPLATE_SPECIALIZATION
 void CStateControllerHideLiteAbstract::finalize()
 {
     inherited::finalize();
-    m_time_finished = Device.dwTimeGlobal;
+    m_time_finished = xray::engine::GetDevice().dwTimeGlobal;
 }
 
 TEMPLATE_SPECIALIZATION

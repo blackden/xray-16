@@ -42,13 +42,13 @@ void base::callback(CBoneInstance* bone)
     VERIFY2(_valid(bone->mTransform), "base::callback ");
 }
 
-void base::aim_at_position(
-    Fvector const& bone_position, Fvector const& object_position, Fvector object_direction, Fmatrix& result)
+void base::aim_at_position(Fvector const& bone_position, Fvector const& object_position, Fvector object_direction,
+                           Fmatrix& result)
 {
 #if 0
     Msg									(
         "[%d][%s] bone_position[%f][%f][%f] object_position[%f][%f][%f] object_direction[%f][%f][%f]",
-        Device.dwFrame,
+        xray::engine::GetDevice().dwFrame,
         m_animated.LL_MotionDefName_dbg(m_animation_id).first,
         VPUSH(bone_position),
         VPUSH(object_position),
@@ -89,8 +89,8 @@ void base::aim_at_position(
     float const invert_magnitude = 1.f / direction_target.magnitude();
     direction_target.mul(invert_magnitude);
     VERIFY2(fsimilar(direction_target.magnitude(), 1.f),
-        make_string("[%f][%f] [%f][%f][%f] [%f][%f][%f]", direction_target.magnitude(), invert_magnitude,
-            VPUSH(m_target), VPUSH(bone_position)));
+            make_string("[%f][%f] [%f][%f][%f] [%f][%f][%f]", direction_target.magnitude(), invert_magnitude,
+                        VPUSH(m_target), VPUSH(bone_position)));
 
     float const to_circle_center = sphere_radius_sqr * invert_magnitude;
     VERIFY(_valid(to_circle_center));
@@ -99,7 +99,7 @@ void base::aim_at_position(
 
     Fplane const plane = Fplane().build(circle_center, direction_target);
     VERIFY2(_valid(plane), make_string("[%f][%f][%f] [%f][%f][%f] [%f][%f][%f] %f", VPUSH(circle_center),
-                               VPUSH(direction_target), VPUSH(plane.n), plane.d));
+                                       VPUSH(direction_target), VPUSH(plane.n), plane.d));
     Fvector projection;
     plane.project(projection, current_point);
     VERIFY(_valid(projection));
