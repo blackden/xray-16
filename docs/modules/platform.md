@@ -37,12 +37,11 @@ lists on `null` instead of calling `SDL_GetDisplays()`.
 ## Public Contract (`include/platform/`)
 - `Platform.hpp`: `AvailableBackends()`, `DefaultBackend()`, `BackendName()`,
   `ParseBackend()`, `SelectBackend(cmdline)`, `CreatePlatform(backend)`.
-- `IPlatform.hpp`: `IPlatform` — `Initialize(PlatformDesc)` / `Shutdown()`,
-  `InstallCoreHooks()`, `PumpEvents()`, `QuitRequested()` (pumps and peeks;
-  SDL2 `SDL_QuitRequested` replacement), `RequestQuit()`, `GetExecutableDir()`,
-  `GetUserPrefDir()`, clipboard, `ShowMessage()`, `GetLastError()`,
-  `GetDisplays()`, `CreateWindow(WindowDesc)`, `WrapWindow(void*)`,
-  `GetInput()`, `SetGammaRamp(window, r, g, b, size)`.
+- `IPlatform.hpp`: `IPlatform` — `Initialize`/`Shutdown`, `InstallCoreHooks`,
+  `PumpEvents`, `QuitRequested`/`RequestQuit`, paths, clipboard, `ShowMessage`
+  (SDL3 dialogs truncate long messages via `TruncateAlertMessage`; Cancel unbinds
+  `Esc`/`Enter` so key presses never abort), `GetDisplays`, `CreateWindow`,
+  `WrapWindow`, `GetInput`, `SetGammaRamp`.
 - `IWindow.hpp`: `IWindow` — native handle (`SDL_Window*` / `nullptr`), id,
   title, show/hide/raise, position, logical size vs `GetSizeInPixels()`,
   `SetMode(Windowed|Borderless|Fullscreen, DisplayMode*)`, borders, resizable,
@@ -68,11 +67,10 @@ lists on `null` instead of calling `SDL_GetDisplays()`.
   (Cocoa pins FullScreenNone), high pixel density, fullscreen = desktop Space;
   `linux`/`null`: SDL2 parity; `ResolveWindowMode` (macOS `Fullscreen` →
   `Borderless`; `SdlWindow::SetMode` applies it, no exclusive CGDisplayMode).
-- `TextInput.hpp` (#27): `ScrollAccumulator` (fractional wheel deltas → whole
-  steps, reversal drops the remainder); `SanitizeTextInput` (drops ASCII
-  control bytes); `Utf8ToCp1251(utf8, fallback)` (locale-independent, unmapped
-  or malformed → `fallback`); `IsStaleTextEvent(event_ns, changed_ns)` (text
-  queued before the last start/stop is dropped).
+- `TextInput.hpp` (#27): `ScrollAccumulator`, `SanitizeTextInput`, `Utf8ToCp1251`,
+  `IsStaleTextEvent`.
+- `AlertFormat.hpp` (#51; pure, headless): `TruncateAlertMessage(msg, maxLines=16, maxBytes=1024)`
+  (UTF-8 codepoint-safe, trims `\r`, appends `... (truncated; full trace in log)`).
 
 ## Engine wiring (M2.4)
 - `CApplication` (`xrEngine/x_ray.cpp`) owns `std::unique_ptr<IPlatform>`:

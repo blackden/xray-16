@@ -7,7 +7,7 @@
 
 Flags32 psSoundFlags = {ss_Hardware | ss_EFX | ss_UseFloat32};
 
-int psSoundTargets = 32;
+int psSoundTargets = 64;
 float psSoundOcclusionScale = 0.5f;
 float psSoundTimeFactor = 1.0f;
 float psSoundCull = 0.01f;
@@ -19,6 +19,13 @@ float psSoundVFactor = 1.0f;
 float psSoundVMusic = 1.f;
 int psSoundCacheSizeMB = 32;
 int psSoundEFXPreset = 0;
+u32 psSoundHrtfMode = 0;
+const xr_token snd_hrtf_token[] = {
+    {"auto", 0},
+    {"on", 1},
+    {"off", 2},
+    {nullptr, -1},
+};
 
 CSoundRender_Core* SoundRender = nullptr;
 

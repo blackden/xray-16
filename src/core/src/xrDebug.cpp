@@ -203,10 +203,16 @@ AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, cons
 #ifdef USE_BUG_TRAP
             BT_SetUserMessage(assertionInfo);
 #endif
-            // calling DEBUG_BREAK with no debugger will trigger BugTrap
-            // we must hide the window
-            if (windowHandler && !DebuggerIsPresent())
-                windowHandler->OnFatalError();
+            // Without an attached debugger, DEBUG_BREAK raises SIGTRAP and leaves macOS apps
+            // suspended in TX state; tear down cleanly and exit(1) instead.
+            if (!DebuggerIsPresent())
+            {
+                if (windowHandler)
+                    windowHandler->OnFatalError();
+                FlushLog();
+                StopWatchdog();
+                _exit(1);
+            }
             DEBUG_BREAK;
         } // switch (result)
     }
