@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstring>
+
 #include "math/_vector3d.h"
 #include "math/_matrix.h"
 
@@ -379,7 +381,12 @@ public:
         return false;
     };
 
-    u32& IntRref(float& x) { return (u32&)x; }
+    static u32 IntRref(float x) noexcept
+    {
+        u32 bits = 0;
+        std::memcpy(&bits, &x, sizeof(bits));
+        return bits;
+    }
 
     enum ERP_Result : u32
     {

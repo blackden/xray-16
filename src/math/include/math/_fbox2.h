@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstring>
+
 #include "math/_vector2.h"
 
 struct Fbox2
@@ -264,7 +266,12 @@ struct Fbox2
         return false;
     }
 
-    u32& IR(float& x) { return (u32&)x; }
+    static u32 IR(float x) noexcept
+    {
+        u32 bits = 0;
+        std::memcpy(&bits, &x, sizeof(bits));
+        return bits;
+    }
 
     BOOL Pick2(const Fvector2& origin, const Fvector2& dir, Fvector2& coord)
     {
