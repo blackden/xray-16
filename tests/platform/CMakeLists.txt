@@ -4,3 +4,4 @@
 xr_add_l0_test(platform_backend      SOURCES platform_backend_test.cpp      LIBS xrPlatform LABELS platform LAYER l1)
 xr_add_l0_test(platform_display_math SOURCES platform_display_math_test.cpp LIBS xrPlatform LABELS platform LAYER l1)
 xr_add_l0_test(platform_text_input   SOURCES platform_text_input_test.cpp   LIBS xrPlatform LABELS platform LAYER l1 ICONV)
+xr_add_l0_test(platform_alert        SOURCES platform_alert_test.cpp        LIBS xrPlatform LABELS platform LAYER l1)

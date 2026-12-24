@@ -11,6 +11,20 @@
 namespace
 {
 #ifdef ALC_SOFT_HRTF
+ALCint alc_hrtf_value()
+{
+    switch (xray::audio::ResolveHrtfRequest(xray::audio::NormalizeHrtfMode(psSoundHrtfMode)))
+    {
+    case xray::audio::HrtfRequest::Enable:
+        return ALC_TRUE;
+    case xray::audio::HrtfRequest::Disable:
+        return ALC_FALSE;
+    case xray::audio::HrtfRequest::DontCare:
+    default:
+        return ALC_DONT_CARE_SOFT;
+    }
+}
+
 pcstr hrtf_status_name(ALCint status)
 {
     switch (status)
@@ -44,6 +58,20 @@ CSoundRender_CoreA::CSoundRender_CoreA(xray::audio::OpenALAudio& p) : CSoundRend
 void CSoundRender_CoreA::_restart()
 {
     inherited::_restart();
+#ifdef ALC_SOFT_HRTF
+    if (pDevice && alcIsExtensionPresent(pDevice, "ALC_SOFT_HRTF") == ALC_TRUE)
+    {
+        const auto resetDevice =
+            reinterpret_cast<LPALCRESETDEVICESOFT>(alcGetProcAddress(pDevice, "alcResetDeviceSOFT"));
+        if (resetDevice)
+        {
+            const ALCint attrs[] = {ALC_HRTF_SOFT, alc_hrtf_value(), 0};
+            if (resetDevice(pDevice, attrs) != ALC_TRUE)
+                Log("~ SOUND: OpenAL: alcResetDeviceSOFT failed");
+            query_hrtf(true);
+        }
+    }
+#endif
 }
 
 void CSoundRender_CoreA::_initialize_devices_list()
@@ -60,19 +88,18 @@ void CSoundRender_CoreA::_initialize_devices_list()
     bPresent = true;
 }
 
-ALCcontext* CSoundRender_CoreA::create_context(bool requestHrtf)
+ALCcontext* CSoundRender_CoreA::create_context(bool hrtfExtension)
 {
 #ifdef ALC_SOFT_HRTF
-    if (requestHrtf)
+    if (hrtfExtension)
     {
-        // Ask for binaural rendering; OpenAL Soft may still deny it (speakers, format).
-        const ALCint attrs[] = {ALC_HRTF_SOFT, ALC_TRUE, 0};
+        const ALCint attrs[] = {ALC_HRTF_SOFT, alc_hrtf_value(), 0};
         if (ALCcontext* context = alcCreateContext(pDevice, attrs))
             return context;
         Log("~ SOUND: OpenAL: context with ALC_HRTF_SOFT failed, falling back to the default context");
     }
 #else
-    (void)requestHrtf;
+    (void)hrtfExtension;
 #endif
     return alcCreateContext(pDevice, nullptr);
 }

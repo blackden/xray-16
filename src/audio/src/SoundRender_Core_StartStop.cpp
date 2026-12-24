@@ -21,6 +21,8 @@ void CSoundRender_Core::i_start(CSoundRender_Emitter* E) const
         }
     }
 
+    R_ASSERT1_CURE(T, { return; });
+
     // Stop currently playing
     if (T->get_emitter())
         T->get_emitter()->cancel();

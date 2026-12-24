@@ -3,6 +3,7 @@
 
 #include "sdl/SdlPlatform.hpp"
 #include "sdl/SdlWindow.hpp"
+#include "platform/AlertFormat.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -17,20 +18,22 @@ constexpr SDL_MessageBoxButtonData assert_buttons[] = {
     /* .flags, .buttonID, .text */
     {0, static_cast<int>(AssertionResult::ignore), "Continue"},
     {0, static_cast<int>(AssertionResult::tryAgain), "Try again"},
-    {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT,
-     static_cast<int>(AssertionResult::abort), "Cancel"},
+    {0, static_cast<int>(AssertionResult::abort), "Cancel"},
 };
 
 AssertionResult show_message(pcstr title, pcstr message, bool simple, SDL_Window* parent)
 {
+    const std::string formatted = message ? TruncateAlertMessage(message) : std::string{};
+    pcstr displayMessage = formatted.c_str();
+
     if (simple)
     {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, message, parent);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, displayMessage, parent);
         return AssertionResult::ok;
     }
 
     const SDL_MessageBoxData data = {
-        SDL_MESSAGEBOX_ERROR, parent, title, message, static_cast<int>(SDL_arraysize(assert_buttons)),
+        SDL_MESSAGEBOX_ERROR, parent, title, displayMessage, static_cast<int>(SDL_arraysize(assert_buttons)),
         assert_buttons,       nullptr};
 
     int button = -1;

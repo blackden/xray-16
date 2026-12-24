@@ -58,7 +58,7 @@ class CSoundRender_CoreA : public CSoundRender_Core
     ALCcontext* pContext;
     ALDeviceList* pDeviceList;
 
-    ALCcontext* create_context(bool requestHrtf);
+    ALCcontext* create_context(bool hrtfExtension);
     void query_hrtf(bool hrtfExtension);
 
 protected:
