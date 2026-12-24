@@ -2,11 +2,13 @@
 
 #include "vfs/XML/XMLDocument.hpp"
 
+#include <cstring>
+
 pcstr UI_PATH = UI_PATH_DEFAULT;
 pcstr UI_PATH_WITH_DELIMITER = UI_PATH_DEFAULT_WITH_DELIMITER;
 
 XMLDocument::XMLDocument()
-    : m_xml_file_name(), m_root(nullptr), m_pLocalRoot(nullptr), m_bIgnoreMissingEndTagError(false)
+    : m_xml_file_name(), m_root(nullptr), m_pLocalRoot(nullptr), m_bIgnoreMissingEndTagError(false), m_hasUtf8Bom(false)
 {
 }
 
@@ -18,6 +20,9 @@ XMLDocument::~XMLDocument()
 void XMLDocument::ClearInternal()
 {
     m_Doc.Clear();
+    m_root = nullptr;
+    m_pLocalRoot = nullptr;
+    m_hasUtf8Bom = false;
 }
 
 enum class ParseIncludeResult
@@ -98,6 +103,7 @@ void ParseFile(pcstr path, CMemoryWriter& W, IReader* F, XMLDocument* xml, bool 
         }
     };
 
+    bool first_line = true;
     while (!F->eof())
     {
         string4096 str;
@@ -106,6 +112,18 @@ void ParseFile(pcstr path, CMemoryWriter& W, IReader* F, XMLDocument* xml, bool 
             R_ASSERT3(!fatal, "XML file[%s] parsing failed. Line is too long (>= 4096)", path);
             Msg("! XML file[%s] parsing failed. Line is too long (>= 4096)", path);
             return;
+        }
+
+        if (first_line)
+        {
+            first_line = false;
+            const auto* bytes = reinterpret_cast<const unsigned char*>(str);
+            if (bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+            {
+                std::memmove(str, str + 3, xr_strlen(str + 3) + 1);
+                if (include_depth == 0 && xml)
+                    xml->MarkUtf8Bom();
+            }
         }
 
         pcstr inc_name;
@@ -180,18 +198,30 @@ bool XMLDocument::Load(pcstr path, pcstr xml_filename, bool fatal)
     }
 
     xr_strcpy(m_xml_file_name, xml_filename);
+    m_hasUtf8Bom = false;
 
     CMemoryWriter W;
     ParseFile(path, W, F, this, fatal, 0);
     W.w_stringZ("");
     FS.r_close(F);
 
-    return Set(reinterpret_cast<pcstr>(W.pointer()), fatal);
+    const bool bom_from_file = m_hasUtf8Bom;
+    const bool ok = Set(reinterpret_cast<pcstr>(W.pointer()), fatal);
+    if (bom_from_file)
+        m_hasUtf8Bom = true;
+    return ok;
 }
 
 bool XMLDocument::Set(pcstr text, bool fatal)
 {
     R_ASSERT(text != nullptr);
+    ClearInternal();
+    const auto* bytes = reinterpret_cast<const unsigned char*>(text);
+    if (bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+    {
+        m_hasUtf8Bom = true;
+        text += 3;
+    }
     m_Doc.Parse(&m_Doc, text);
 
     if (m_Doc.Error())
@@ -216,6 +246,28 @@ bool XMLDocument::IsErrored() const
 pcstr XMLDocument::GetErrorDesc() const
 {
     return m_Doc.ErrorDesc();
+}
+
+bool XMLDocument::IsUtf8() const
+{
+    if (m_hasUtf8Bom)
+        return true;
+
+    for (const TiXmlNode* node = m_Doc.FirstChild(); node != nullptr; node = node->NextSibling())
+    {
+        if (const TiXmlDeclaration* dec = node->ToDeclaration())
+        {
+            const char* enc = dec->Encoding();
+            if (enc && (xr_stricmp(enc, "utf-8") == 0 || xr_stricmp(enc, "utf8") == 0))
+                return true;
+        }
+        else if (node->ToElement())
+        {
+            break;
+        }
+    }
+
+    return false;
 }
 
 XML_NODE XMLDocument::NavigateToNode(CONST_XML_NODE start_node, pcstr path, const size_t node_index) const

@@ -3,6 +3,7 @@
 
 #include "xr_level_controller.h"
 
+#include "core/Text/StringConversion.hpp"
 #include "xrCore/XML/XMLDocument.hpp"
 #include "xrCore/Threading/ParallelForEach.hpp"
 
@@ -212,6 +213,11 @@ void CStringTable::Load(LPCSTR xml_file_full)
 
     uiXml.Load(CONFIG_PATH, _s, xml_file_full);
 
+    const bool use_cp1251_font =
+        pData->m_fontPrefix.empty() || (pData->m_sLanguage && (0 == xr_strcmp(pData->m_sLanguage, "rus") ||
+                                                               0 == xr_strcmp(pData->m_sLanguage, "ukr")));
+    const bool convert_utf8_to_cp1251 = uiXml.IsUtf8() && use_cp1251_font;
+
     // общий список всех записей таблицы в файле
     const size_t string_num = uiXml.GetNodesNum(uiXml.GetRoot(), "string");
 
@@ -226,6 +232,13 @@ void CStringTable::Load(LPCSTR xml_file_full)
             Msg("! [%s] string table entry[%s] doesn't have a translation (no 'text' tag)", xml_file_full, string_name);
 #endif
             continue;
+        }
+
+        xr_string converted;
+        if (convert_utf8_to_cp1251)
+        {
+            converted = StringFromUTF8(string_text, Cp1251Locale());
+            string_text = converted.c_str();
         }
 
         [[maybe_unused]] bool duplicate{};

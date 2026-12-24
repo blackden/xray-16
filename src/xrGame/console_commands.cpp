@@ -110,6 +110,7 @@ int g_inv_highlight_equipped = 0;
 int g_first_person_death = 0;
 int g_normalize_mouse_sens = 0;
 int g_normalize_upgrade_mouse_sens = 0;
+int g_save_restrictions = 0;
 
 //-----------------------------------------------------------
 
@@ -643,29 +644,33 @@ public:
         CTimer timer;
         timer.Start();
 #endif
-        if (!xr_strlen(S))
-        {
+        const bool is_quicksave = !xr_strlen(S);
+        if (is_quicksave)
             strconcat(sizeof(S), S, Core.UserName, " - ", "quicksave");
-            NET_Packet net_packet;
-            net_packet.w_begin(M_SAVE_GAME);
-            net_packet.w_stringZ(S);
-            net_packet.w_u8(0);
-            Level().Send(net_packet, net_flags(TRUE));
-        }
-        else
+        else if (!valid_saved_game_name(S))
         {
-            if (!valid_saved_game_name(S))
-            {
-                Msg("! Save failed: invalid file name - %s", S);
-                return;
-            }
-
-            NET_Packet net_packet;
-            net_packet.w_begin(M_SAVE_GAME);
-            net_packet.w_stringZ(S);
-            net_packet.w_u8(1);
-            Level().Send(net_packet, net_flags(TRUE));
+            Msg("! Save failed: invalid file name - %s", S);
+            return;
         }
+
+        if (g_save_restrictions != 0 && xray::engine::Runtime().script_engine)
+        {
+            luabind::functor<bool> can_save_fn;
+            if (xray::engine::Runtime().script_engine->functor("dc_director.can_save", can_save_fn))
+            {
+                if (!can_save_fn(static_cast<pcstr>(S)))
+                {
+                    Msg("~ [DC] Save '%s' blocked by dc_director.can_save", S);
+                    return;
+                }
+            }
+        }
+
+        NET_Packet net_packet;
+        net_packet.w_begin(M_SAVE_GAME);
+        net_packet.w_stringZ(S);
+        net_packet.w_u8(is_quicksave ? 0 : 1);
+        Level().Send(net_packet, net_flags(TRUE));
 #ifdef DEBUG
         Msg("Game save overhead  : %f milliseconds", timer.GetElapsed_sec() * 1000.f);
 #endif
@@ -2553,6 +2558,7 @@ void CCC_RegisterCommands()
     CMD3(CCC_String, "slot_3", g_quick_use_slots[3], 32);
 
     CMD4(CCC_Integer, "keypress_on_start", &g_keypress_on_start, 0, 1);
+    CMD4(CCC_Integer, "g_save_restrictions", &g_save_restrictions, 0, 1);
     CMD1(CCC_UI_Time_Factor, "ui_time_factor");
     CMD2(CCC_UI_Time_Dilation_Mode, "time_dilation_inventory", UITimeDilator::Inventory);
     CMD2(CCC_UI_Time_Dilation_Mode, "time_dilation_pda", UITimeDilator::Pda);

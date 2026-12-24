@@ -36,6 +36,8 @@ public:
 
     bool IsErrored() const;
     pcstr GetErrorDesc() const;
+    bool IsUtf8() const;
+    void MarkUtf8Bom() noexcept { m_hasUtf8Bom = true; }
 
     // чтение элементов
     pcstr Read(pcstr path, const size_t index, pcstr default_str_val) const;
@@ -97,6 +99,7 @@ protected:
     XML_NODE m_root;
     XML_NODE m_pLocalRoot;
     bool m_bIgnoreMissingEndTagError;
+    bool m_hasUtf8Bom;
 
     // буфферный вектор для проверки уникальность аттрибутов
     xr_vector<shared_str> m_AttribValues;
