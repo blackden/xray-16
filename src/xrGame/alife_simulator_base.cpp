@@ -49,8 +49,14 @@ CALifeSimulatorBase::CALifeSimulatorBase(IPureServer* server, LPCSTR section)
     m_can_register_objects = true;
 }
 
-CALifeSimulatorBase::~CALifeSimulatorBase() { VERIFY(!m_initialized); }
-void CALifeSimulatorBase::destroy() { unload(); }
+CALifeSimulatorBase::~CALifeSimulatorBase()
+{
+    VERIFY(!m_initialized);
+}
+void CALifeSimulatorBase::destroy()
+{
+    unload();
+}
 void CALifeSimulatorBase::unload()
 {
     xr_delete(m_objects);
@@ -66,7 +72,7 @@ void CALifeSimulatorBase::unload()
     xr_delete(m_upgrade_manager);
     m_initialized = false;
 
-    if (g_pGameLevel)
+    if (xray::engine::GetGameLevel())
         Level().OnAlifeSimulatorUnLoaded();
 }
 
@@ -87,7 +93,7 @@ void CALifeSimulatorBase::reload(LPCSTR section)
 }
 
 CSE_Abstract* CALifeSimulatorBase::spawn_item(LPCSTR section, const Fvector& position, u32 level_vertex_id,
-    GameGraph::_GRAPH_ID game_vertex_id, u16 parent_id, bool registration)
+                                              GameGraph::_GRAPH_ID game_vertex_id, u16 parent_id, bool registration)
 {
     CSE_Abstract* abstract = F_entity_Create(section);
     R_ASSERT3(abstract, "Cannot find item with section", section);
@@ -116,7 +122,7 @@ CSE_Abstract* CALifeSimulatorBase::spawn_item(LPCSTR section, const Fvector& pos
     CSE_ALifeDynamicObject* dynamic_object = smart_cast<CSE_ALifeDynamicObject*>(abstract);
     VERIFY(dynamic_object);
 
-    //оружие спавним с полным магазинои
+    // оружие спавним с полным магазинои
     CSE_ALifeItemWeapon* weapon = smart_cast<CSE_ALifeItemWeapon*>(dynamic_object);
     if (weapon)
         weapon->a_elapsed = weapon->get_ammo_magsize();
@@ -311,7 +317,7 @@ void CALifeSimulatorBase::append_item_vector(OBJECT_VECTOR& tObjectVector, ITEM_
 }
 
 void CALifeSimulatorBase::assign_death_position(CSE_ALifeCreatureAbstract* tpALifeCreatureAbstract,
-    GameGraph::_GRAPH_ID tGraphID, CSE_ALifeSchedulable* tpALifeSchedulable)
+                                                GameGraph::_GRAPH_ID tGraphID, CSE_ALifeSchedulable* tpALifeSchedulable)
 {
     tpALifeCreatureAbstract->set_health(0.f);
 
@@ -346,8 +352,8 @@ void CALifeSimulatorBase::assign_death_position(CSE_ALifeCreatureAbstract* tpALi
     tpALifeCreatureAbstract->o_Position = (*i).level_point();
     tpALifeCreatureAbstract->m_tNodeID = (*i).level_vertex_id();
     R_ASSERT2((ai().game_graph().vertex(tGraphID)->level_id() != graph().level().level_id()) ||
-            ai().level_graph().valid_vertex_id(tpALifeCreatureAbstract->m_tNodeID),
-        "Invalid vertex");
+                  ai().level_graph().valid_vertex_id(tpALifeCreatureAbstract->m_tNodeID),
+              "Invalid vertex");
     tpALifeCreatureAbstract->m_fDistance = (*i).distance();
     CSE_ALifeMonsterAbstract* l_tpALifeMonsterAbstract = smart_cast<CSE_ALifeMonsterAbstract*>(tpALifeCreatureAbstract);
     if (l_tpALifeMonsterAbstract)

@@ -20,14 +20,14 @@ extern float psHUD_FOV;
 
 CHudTuner::CHudTuner()
 {
-    ImGui::SetCurrentContext(Device.GetImGuiContext());
-    paused = fsimilar(Device.time_factor(), EPS);
-    Device.editor().RegisterTool(*this); // the legacy ide_tool registered itself the same way
+    ImGui::SetCurrentContext(xray::engine::GetDevice().GetImGuiContext());
+    paused = fsimilar(xray::engine::GetDevice().time_factor(), EPS);
+    xray::engine::GetDevice().editor().RegisterTool(*this); // the legacy ide_tool registered itself the same way
 }
 
 bool CHudTuner::is_active() const
 {
-    return is_open() && Device.editor().IsActiveState();
+    return is_open() && xray::engine::GetDevice().editor().IsActiveState();
 }
 
 void CHudTuner::ResetToDefaultValues()
@@ -89,7 +89,7 @@ void CHudTuner::on_tool_frame()
         ResetToDefaultValues();
     }
 
-    if (ImGui::Begin(tool_name(), &get_open_state(), Device.editor().GetToolWindowFlags()))
+    if (ImGui::Begin(tool_name(), &get_open_state(), xray::engine::GetDevice().editor().GetToolWindowFlags()))
     {
         if (ImGui::BeginMenuBar())
         {
@@ -101,7 +101,7 @@ void CHudTuner::on_tool_frame()
                 {
                     time_factor = EPS;
                 }
-                Device.time_factor(time_factor);
+                xray::engine::GetDevice().time_factor(time_factor);
             }
 
             ImGui::EndMenuBar();

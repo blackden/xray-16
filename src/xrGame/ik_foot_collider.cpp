@@ -177,7 +177,7 @@ bool Pick(ik_pick_result& r, const ik_pick_query& q, IGameObject* ignore_object)
     bool collided = false;
     Fvector pos = q.pos();
 
-    while (g_pGameLevel->ObjectSpace.RayPick(pos, q.dir(), range, collide::rqtBoth, R, ignore_object))
+    while (xray::engine::GetGameLevel()->ObjectSpace.RayPick(pos, q.dir(), range, collide::rqtBoth, R, ignore_object))
     {
         Fvector next_pos = pos;
         float next_range = range;

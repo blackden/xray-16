@@ -33,7 +33,7 @@ void CLevel::pump_object_removal()
     psNET_Flags.set(NETFLAG_MINIMIZEUPDATES, FALSE);
     // ugly hack for checks that update is twice on frame
     // we need it since we do updates for checking network messages
-    ++(Device.dwFrame);
+    ++(xray::engine::GetDevice().dwFrame);
     psDeviceFlags.set(rsDisableObjectsAsCrows, TRUE);
     ClientReceive();
     ProcessGameEvents();
@@ -108,14 +108,14 @@ void CLevel::remove_objects()
     psDeviceFlags.set(rsDisableObjectsAsCrows, b_stored);
     g_b_ClearGameCaptions = true;
 
-    GEnv.ScriptEngine->collect_all_garbage();
+    xray::engine::Runtime().script_engine->collect_all_garbage();
 
     stalker_animation_data_storage().clear();
 
-    VERIFY(GEnv.Render);
-    GEnv.Render->models_Clear(FALSE);
+    VERIFY(xray::engine::Runtime().render);
+    xray::engine::Runtime().render->models_Clear(FALSE);
 
-    GEnv.Render->clear_static_wallmarks();
+    xray::engine::Runtime().render->clear_static_wallmarks();
 
 #ifdef DEBUG
     if (!client_spawn_manager().registry().empty())
@@ -179,7 +179,7 @@ void CLevel::net_Stop()
         xr_delete(Server);
     }
 
-    GEnv.ScriptEngine->collect_all_garbage();
+    xray::engine::Runtime().script_engine->collect_all_garbage();
 
 #ifdef DEBUG
     show_animation_stats();
@@ -317,7 +317,7 @@ void CLevel::Send(NET_Packet& P, u32 dwFlags, u32 dwTimeout)
     else
         IPureClient::Send(P, dwFlags, dwTimeout);
 
-    if (g_pGameLevel && Level().game && GameID() != eGameIDSingle)
+    if (xray::engine::GetGameLevel() && Level().game && GameID() != eGameIDSingle)
     {
         // anti-cheat
         phTimefactor = 1.f;
@@ -345,8 +345,8 @@ struct _NetworkProcessor : public pureFrame
 {
     virtual void OnFrame()
     {
-        if (g_pGameLevel && !Device.Paused())
-            g_pGameLevel->net_Update();
+        if (xray::engine::GetGameLevel() && !xray::engine::GetDevice().Paused())
+            xray::engine::GetGameLevel()->net_Update();
     }
 } NET_processor;
 

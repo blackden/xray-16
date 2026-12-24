@@ -430,7 +430,7 @@ void game_sv_GameState::Create(shared_str& options)
     }
 
     // loading scripts
-    auto& scriptEngine = *GEnv.ScriptEngine;
+    auto& scriptEngine = *xray::engine::Runtime().script_engine;
     scriptEngine.remove_script_process(ScriptProcessor::Game);
     string_path S;
     FS.update_path(S, "$game_config$", "script.ltx");
@@ -463,7 +463,7 @@ void game_sv_GameState::Create(shared_str& options)
         sscanf(strstr(Core.Params, svcfg_ltx_name) + sz, "%[^ ] ", svcfg_name);
         //		if (FS.exist(svcfg_name))
         {
-            Console->ExecuteScript(svcfg_name);
+            xray::engine::GetConsole()->ExecuteScript(svcfg_name);
         }
     };
     //---------------------------------------------------------------------
@@ -478,7 +478,7 @@ void game_sv_GameState::ReadOptions(shared_str& options)
     //.	if (!FS.exist(MAPROT_LIST))
     FS.update_path(MAPROT_LIST, "$app_data_root$", MAPROT_LIST_NAME);
     if (FS.exist(MAPROT_LIST))
-        Console->ExecuteScript(MAPROT_LIST);
+        xray::engine::GetConsole()->ExecuteScript(MAPROT_LIST);
 
     g_sv_base_iVotingEnabled = get_option_i(options.c_str(), "vote", (g_sv_base_iVotingEnabled));
     //---------------------------
@@ -634,7 +634,7 @@ void game_sv_GameState::Update()
 
     if (Level().game)
     {
-        CScriptProcess* script_process = GEnv.ScriptEngine->script_process(ScriptProcessor::Game);
+        CScriptProcess* script_process = xray::engine::Runtime().script_engine->script_process(ScriptProcessor::Game);
         if (script_process)
             script_process->update();
     }
@@ -643,7 +643,7 @@ void game_sv_GameState::Update()
 void game_sv_GameState::OnDestroyObject(u16 eid_who) {}
 game_sv_GameState::game_sv_GameState()
 {
-    VERIFY(g_pGameLevel);
+    VERIFY(xray::engine::GetGameLevel());
     m_server = Level().Server;
     m_event_queue = xr_new<GameEventQueue>();
 
@@ -659,7 +659,7 @@ game_sv_GameState::game_sv_GameState()
 
 game_sv_GameState::~game_sv_GameState()
 {
-    GEnv.ScriptEngine->remove_script_process(ScriptProcessor::Game);
+    xray::engine::Runtime().script_engine->remove_script_process(ScriptProcessor::Game);
     xr_delete(m_event_queue);
 
     SaveMapList();
@@ -770,7 +770,7 @@ void game_sv_GameState::OnEvent(NET_Packet& tNetPacket, u16 type, u32 time, Clie
         R_ASSERT2(CL, make_string("M_CREATE_PLAYER_STATE: client 0x%08x not found", sender.value()).c_str());
         CL->ps = createPlayerState(&tNetPacket);
         CL->ps->m_online_time = Level().timeServer();
-        CL->ps->DeathTime = Device.dwTimeGlobal;
+        CL->ps->DeathTime = xray::engine::GetDevice().dwTimeGlobal;
 
         if (psNET_direct_connect) // IsGameTypeSingle())
             break;

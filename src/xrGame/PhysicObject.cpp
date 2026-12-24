@@ -20,9 +20,14 @@
 BOOL dbg_draw_doors = false;
 CPhysicObject::CPhysicObject(void)
     : m_type(epotBox), m_mass(10.f), m_collision_hit_callback(nullptr), m_anim_blend(nullptr),
-      bones_snd_player(nullptr), m_net_updateData(nullptr), m_just_after_spawn(false), m_activated(false) {}
+      bones_snd_player(nullptr), m_net_updateData(nullptr), m_just_after_spawn(false), m_activated(false)
+{
+}
 
-CPhysicObject::~CPhysicObject(void) { xr_delete(m_net_updateData); }
+CPhysicObject::~CPhysicObject(void)
+{
+    xr_delete(m_net_updateData);
+}
 bool CPhysicObject::net_Spawn(CSE_Abstract* DC)
 {
     CSE_Abstract* e = (CSE_Abstract*)(DC);
@@ -197,9 +202,9 @@ void CPhysicObject::RunStartupAnim(CSE_Abstract* D)
             R_ASSERT2(visual->startup_animation.c_str(), "no startup animation");
 
             VERIFY2((!!PKinematicsAnimated->LL_MotionID(visual->startup_animation.c_str()).valid()),
-                (make_string(" animation %s not faund ", visual->startup_animation.c_str()) +
-                    dbg_object_base_dump_string(this))
-                    .c_str());
+                    (make_string(" animation %s not faund ", visual->startup_animation.c_str()) +
+                     dbg_object_base_dump_string(this))
+                        .c_str());
             m_anim_blend = m_anim_script_callback.play_cycle(PKinematicsAnimated, visual->startup_animation);
         }
         smart_cast<IKinematics*>(Visual())->CalculateBones_Invalidate();
@@ -299,8 +304,8 @@ void CPhysicObject::CreateSkeleton(CSE_ALifeObjectPhysic* po)
     LPCSTR fixed_bones = po->fixed_bones.c_str();
     m_pPhysicsShell = P_build_Shell(this, !po->_flags.test(CSE_PHSkeleton::flActive), fixed_bones);
     ApplySpawnIniToPhysicShell(&po->spawn_ini(), m_pPhysicsShell, fixed_bones[0] != '\0');
-    ApplySpawnIniToPhysicShell(
-        smart_cast<IKinematics*>(Visual())->LL_UserData(), m_pPhysicsShell, fixed_bones[0] != '\0');
+    ApplySpawnIniToPhysicShell(smart_cast<IKinematics*>(Visual())->LL_UserData(), m_pPhysicsShell,
+                               fixed_bones[0] != '\0');
 }
 
 void CPhysicObject::Load(LPCSTR section)
@@ -326,8 +331,8 @@ void CPhysicObject::UpdateCL()
 {
     inherited::UpdateCL();
 
-    //Если наш физический объект анимированный, то
-    //двигаем объект за анимацией
+    // Если наш физический объект анимированный, то
+    // двигаем объект за анимацией
     if (m_pPhysicsShell->PPhysicsShellAnimator())
     {
         m_pPhysicsShell->AnimatorOnFrame();
@@ -351,7 +356,7 @@ void CPhysicObject::UpdateCL()
 
     if (!is_active(bones_snd_player))
         return;
-    bones_snd_player->update(Device.fTimeDelta, *this);
+    bones_snd_player->update(xray::engine::GetDevice().fTimeDelta, *this);
 }
 void CPhysicObject::PHObjectPositionUpdate()
 {
@@ -456,7 +461,10 @@ bool CPhysicObject::net_SaveRelevant()
     return TRUE; //! m_flags.test(CSE_ALifeObjectPhysic::flSpawnCopy);
 }
 
-bool CPhysicObject::UsedAI_Locations() { return (FALSE); }
+bool CPhysicObject::UsedAI_Locations()
+{
+    return (FALSE);
+}
 void CPhysicObject::InitServerObject(CSE_Abstract* D)
 {
     CPHSkeleton::InitServerObject(D);
@@ -465,7 +473,10 @@ void CPhysicObject::InitServerObject(CSE_Abstract* D)
         return;
     l_tpALifePhysicObject->type = u32(m_type);
 }
-ICollisionHitCallback* CPhysicObject::get_collision_hit_callback() { return m_collision_hit_callback; }
+ICollisionHitCallback* CPhysicObject::get_collision_hit_callback()
+{
+    return m_collision_hit_callback;
+}
 void CPhysicObject::set_collision_hit_callback(ICollisionHitCallback* cc)
 {
     xr_delete(m_collision_hit_callback);
@@ -643,7 +654,7 @@ void CPhysicObject::net_Import(NET_Packet& P)
     }*/
 
     net_update_PItem N;
-    N.dwTimeStamp = Device.dwTimeGlobal;
+    N.dwTimeStamp = xray::engine::GetDevice().dwTimeGlobal;
 
     net_Import_PH_Params(P, N, num_items);
     ////////////////////////////////////////////
@@ -726,9 +737,9 @@ void CPhysicObject::net_Import_PH_Params(NET_Packet& P, net_update_PItem& N, mas
 
 //-----------
 
-void CPhysicObject::PH_B_CrPr(){};
+void CPhysicObject::PH_B_CrPr() {};
 void CPhysicObject::PH_I_CrPr() // actions & operations between two phisic prediction steps
-    {};
+{};
 void CPhysicObject::PH_A_CrPr()
 {
     if (m_just_after_spawn)
@@ -812,11 +823,11 @@ void CPhysicObject::Interpolate()
     }
 }
 
-float CPhysicObject::interpolate_states(
-    net_update_PItem const& first, net_update_PItem const& last, SPHNetState& current)
+float CPhysicObject::interpolate_states(net_update_PItem const& first, net_update_PItem const& last,
+                                        SPHNetState& current)
 {
     float ret_val = 0.f;
-    u32 CurTime = Device.dwTimeGlobal;
+    u32 CurTime = xray::engine::GetDevice().dwTimeGlobal;
 
     if (CurTime == last.dwTimeStamp)
         return 0.f;
@@ -907,7 +918,7 @@ bool CPhysicObject::get_door_vectors(Fvector& closed, Fvector& open) const
     start_pos.transform_dir(open);
     start_pos.transform_dir(closed);
 
-// DBG_OpenCashedDraw( );
+    // DBG_OpenCashedDraw( );
 
 #ifdef DEBUG
     if (dbg_draw_doors)

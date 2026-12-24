@@ -122,7 +122,10 @@ void CControlPathBuilder::on_travel_point_change(const u32& previous_travel_poin
     m_man->notify(ControlCom::eventTravelPointChange, 0);
 }
 
-void CControlPathBuilder::on_build_path() { m_man->notify(ControlCom::eventPathBuilt, 0); }
+void CControlPathBuilder::on_build_path()
+{
+    m_man->notify(ControlCom::eventPathBuilt, 0);
+}
 //////////////////////////////////////////////////////////////////////////
 // Special Build Path
 //////////////////////////////////////////////////////////////////////////
@@ -135,8 +138,8 @@ bool CControlPathBuilder::build_special(const Fvector& target, u32 node, u32 vel
     {
         // нода в прямой видимости?
         restrictions().add_border(object().Position(), target);
-        node = ai().level_graph().check_position_in_direction(
-            object().ai_location().level_vertex_id(), object().Position(), target);
+        node = ai().level_graph().check_position_in_direction(object().ai_location().level_vertex_id(),
+                                                              object().Position(), target);
         restrictions().remove_border();
 
         if (!ai().level_graph().valid_vertex_id(node) || !accessible(node))
@@ -161,7 +164,7 @@ bool CControlPathBuilder::build_special(const Fvector& target, u32 node, u32 vel
     update_path();
 
     // check if path built successfully
-    if (!path_completed() && (detail().time_path_built() >= Device.dwTimeGlobal))
+    if (!path_completed() && (detail().time_path_built() >= xray::engine::GetDevice().dwTimeGlobal))
         return true;
 
     return false;
@@ -204,7 +207,7 @@ bool CControlPathBuilder::is_path_end(float dist_to_end)
 bool CControlPathBuilder::valid_destination(const Fvector& pos, u32 node)
 {
     return (ai().level_graph().valid_vertex_id(node) && ai().level_graph().valid_vertex_position(pos) &&
-        ai().level_graph().inside(node, pos));
+            ai().level_graph().inside(node, pos));
 }
 
 bool CControlPathBuilder::valid_and_accessible(Fvector& pos, u32 node)
@@ -234,7 +237,7 @@ void CControlPathBuilder::fix_position(const Fvector& pos, u32 node, Fvector& re
                 VPUSH(res_pos));
         }
         VERIFY3((level_vertex_id == node) || show_restrictions(m_restricted_object),
-            "Invalid restrictions (see log for details) for object ", CControl_Com::m_object->cName().c_str());
+                "Invalid restrictions (see log for details) for object ", CControl_Com::m_object->cName().c_str());
 #endif
     }
 }
@@ -244,8 +247,8 @@ bool CControlPathBuilder::is_moving_on_path()
     return (!detail().completed(inherited_com::m_object->Position()) && enabled());
 }
 
-bool CControlPathBuilder::get_node_in_radius(
-    u32 src_node, float min_radius, float max_radius, u32 attempts, u32& dest_node)
+bool CControlPathBuilder::get_node_in_radius(u32 src_node, float min_radius, float max_radius, u32 attempts,
+                                             u32& dest_node)
 {
     Fvector vertex_position = ai().level_graph().vertex_position(src_node);
 
@@ -289,17 +292,20 @@ bool CControlPathBuilder::can_use_distributed_computations(u32 option) const
     return inherited::can_use_distributed_computations(option);
 }
 
-u32 CControlPathBuilder::find_nearest_vertex(
-    const u32& level_vertex_id, const Fvector& target_position, const float& range)
+u32 CControlPathBuilder::find_nearest_vertex(const u32& level_vertex_id, const Fvector& target_position,
+                                             const float& range)
 {
     xr_vector<u32> temp;
 
     ai().graph_engine().search(ai().level_graph(), level_vertex_id, level_vertex_id, &temp,
-        GraphEngineSpace::CNearestVertexParameters(target_position, range));
+                               GraphEngineSpace::CNearestVertexParameters(target_position, range));
 
     VERIFY(!temp.empty());
     VERIFY(temp.size() == 1);
     return (temp.front());
 }
 
-bool CControlPathBuilder::is_path_built() { return actual_all(); }
+bool CControlPathBuilder::is_path_built()
+{
+    return actual_all();
+}

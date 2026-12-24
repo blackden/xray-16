@@ -8,17 +8,18 @@
 
 #include "pch.hpp"
 
-#include "patrol_path_params.h"
-#include "patrol_path_storage.h"
-#include "AISpaceBase.hpp"
+#include "xrAICore/Navigation/PatrolPath/patrol_path_params.h"
+#include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
+#include "xrAICore/AISpaceBase.hpp"
 
+#include "xrEngine/EngineRuntime.hpp"
 #include "xrScriptEngine/script_engine.hpp"
 
 CPatrolPathParams::CPatrolPathParams(LPCSTR caPatrolPathToGo, EPatrolStartType tPatrolPathStart,
-    EPatrolRouteType tPatrolPathStop, bool bRandom, u32 index)
+                                     EPatrolRouteType tPatrolPathStop, bool bRandom, u32 index)
     : m_path_name(caPatrolPathToGo)
 {
-    m_path = GEnv.AISpace->patrol_paths().path(m_path_name, true);
+    m_path = AISpaceBase::Instance().patrol_paths().path(m_path_name, true);
 
     THROW3(m_path, "There is no patrol path", caPatrolPathToGo);
 
@@ -41,8 +42,9 @@ const Fvector& CPatrolPathParams::point(u32 index) const
     VERIFY(!m_path->vertices().empty());
     if (!m_path->vertex(index))
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error,
-            "Can't get information about patrol point number %d in the patrol way %s", index, m_path_name.c_str());
+        xray::engine::Runtime().script_engine->script_log(
+            LuaMessageType::Error, "Can't get information about patrol point number %d in the patrol way %s", index,
+            m_path_name.c_str());
         index = (*m_path->vertices().begin()).second->vertex_id();
     }
     VERIFY(m_path->vertex(index));
@@ -68,7 +70,10 @@ u32 CPatrolPathParams::point(LPCSTR name) const
     return (u32(-1));
 }
 
-u32 CPatrolPathParams::point(const Fvector& point) const { return (m_path->point(point)->vertex_id()); }
+u32 CPatrolPathParams::point(const Fvector& point) const
+{
+    return (m_path->point(point)->vertex_id());
+}
 bool CPatrolPathParams::flag(u32 index, u8 flag_index) const
 {
     VERIFY(m_path->vertex(index));

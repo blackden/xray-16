@@ -3,7 +3,7 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "ai_space.h"
 #include "alife_simulator.h"
-#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServer_Object_Base.h"
 #include "xrServer.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "Level.h"
@@ -16,7 +16,7 @@
 #include "ai/monsters/pseudodog/psy_dog_aura.h"
 #include "ai/monsters/pseudodog/psy_dog_state_manager.h"
 #include "alife_object_registry.h"
-#include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
+#include "xrServer_Objects_ALife_Monsters.h"
 #include "xrNetServer/NET_Messages.h"
 
 CPsyDog::CPsyDog()
@@ -62,12 +62,18 @@ void CPsyDog::reinit()
     inherited::reinit();
     m_aura->reinit();
 }
-void CPsyDog::reload(LPCSTR section) { inherited::reload(section); }
+void CPsyDog::reload(LPCSTR section)
+{
+    inherited::reload(section);
+}
 //////////////////////////////////////////////////////////////////////////
 // Register/Unregister
 //////////////////////////////////////////////////////////////////////////
 
-void CPsyDog::register_phantom(CPsyDogPhantom* phantom) { m_storage.push_back(phantom); }
+void CPsyDog::register_phantom(CPsyDogPhantom* phantom)
+{
+    m_storage.push_back(phantom);
+}
 
 void CPsyDog::unregister_phantom(CPsyDogPhantom* phantom)
 {
@@ -94,10 +100,12 @@ bool CPsyDog::spawn_phantom()
         return false;
 
     // set id to created server object
-    //Alundaio:
-    pcstr phantomSection = READ_IF_EXISTS(pSettings, r_string, this->get_section(), "phantom_section", "psy_dog_phantom");
-    CSE_Abstract* phantom = Level().spawn_item(phantomSection, ai().level_graph().vertex_position(node), node, 0xffff, true);
-    //Alundaio: END
+    // Alundaio:
+    pcstr phantomSection =
+        READ_IF_EXISTS(pSettings, r_string, this->get_section(), "phantom_section", "psy_dog_phantom");
+    CSE_Abstract* phantom =
+        Level().spawn_item(phantomSection, ai().level_graph().vertex_position(node), node, 0xffff, true);
+    // Alundaio: END
     CSE_ALifeMonsterBase* pSE_Monster = smart_cast<CSE_ALifeMonsterBase*>(phantom);
     VERIFY(pSE_Monster);
 
@@ -166,8 +174,14 @@ void CPsyDog::Die(IGameObject* who)
     delete_all_phantoms();
 }
 
-IStateManagerBase* CPsyDog::create_state_manager() { return xr_new<CStateManagerPsyDog>(this); }
-u8 CPsyDog::get_phantoms_count() { return u8(m_storage.size()); }
+IStateManagerBase* CPsyDog::create_state_manager()
+{
+    return xr_new<CStateManagerPsyDog>(this);
+}
+u8 CPsyDog::get_phantoms_count()
+{
+    return u8(m_storage.size());
+}
 //////////////////////////////////////////////////////////////////////////
 // Phantom Psy Dog
 //////////////////////////////////////////////////////////////////////////
@@ -263,8 +277,9 @@ void CPsyDogPhantom::Think()
     if (EnemyMan.get_enemy() != Actor())
         return;
 
-    Actor()->Cameras().AddCamEffector(xr_new<CMonsterEffectorHit>(m_appear_effector.ce_time, m_appear_effector.ce_amplitude,
-        m_appear_effector.ce_period_number, m_appear_effector.ce_power));
+    Actor()->Cameras().AddCamEffector(
+        xr_new<CMonsterEffectorHit>(m_appear_effector.ce_time, m_appear_effector.ce_amplitude,
+                                    m_appear_effector.ce_period_number, m_appear_effector.ce_power));
     Actor()->Cameras().AddPPEffector(xr_new<CMonsterEffector>(
         m_appear_effector.ppi, m_appear_effector.time, m_appear_effector.time_attack, m_appear_effector.time_release));
 }
@@ -317,7 +332,7 @@ void CPsyDogPhantom::try_to_register_to_parent()
         m_parent->register_phantom(this);
 
         movement().restrictions().add_restrictions(m_parent->movement().restrictions().out_restrictions(),
-            m_parent->movement().restrictions().in_restrictions());
+                                                   m_parent->movement().restrictions().in_restrictions());
 
         m_state = eWaitToAppear;
     }

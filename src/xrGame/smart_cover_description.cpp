@@ -44,10 +44,10 @@ IC void delete_data(const CGraphAbstract<_data_type, _edge_weight_type, _vertex_
 namespace smart_cover
 {
 using detail::parse_float;
-using detail::parse_string;
-using detail::parse_table;
 using detail::parse_fvector;
 using detail::parse_int;
+using detail::parse_string;
+using detail::parse_table;
 
 class enterable_predicate
 {
@@ -95,7 +95,7 @@ void description::load_loopholes(shared_str const& table_id)
     m_table_id = table_id;
 
     luabind::object loopholes;
-    [[maybe_unused]] bool result = GEnv.ScriptEngine->function_object(temp, loopholes, LUA_TTABLE);
+    [[maybe_unused]] bool result = xray::engine::Runtime().script_engine->function_object(temp, loopholes, LUA_TTABLE);
     VERIFY2(result, make_string("bad or missing loopholes table in smart_cover [%s]", table_id.c_str()));
 
     luabind::iterator it(loopholes), end;
@@ -112,7 +112,8 @@ void description::load_loopholes(shared_str const& table_id)
 
         auto* loophole = xr_new<smart_cover::loophole>(table);
         VERIFY(m_loopholes.end() == std::find_if(m_loopholes.begin(), m_loopholes.end(),
-            [=](smart_cover::loophole* const lh) { return loophole->id()._get() == lh->id()._get(); }));
+                                                 [=](smart_cover::loophole* const lh)
+                                                 { return loophole->id()._get() == lh->id()._get(); }));
 
         m_loopholes.push_back(loophole);
         ++it;
@@ -120,7 +121,7 @@ void description::load_loopholes(shared_str const& table_id)
 
     VERIFY2(!m_loopholes.empty(), make_string("smart_cover [%s] doesn't have loopholes", m_table_id.c_str()));
     VERIFY2(std::find_if(m_loopholes.begin(), m_loopholes.end(), usable_predicate()) != m_loopholes.end(),
-        make_string("smart_cover [%s] doesn't have usable loopholes", m_table_id.c_str()));
+            make_string("smart_cover [%s] doesn't have usable loopholes", m_table_id.c_str()));
 }
 
 void description::process_loopholes()
@@ -136,10 +137,10 @@ void description::process_loopholes()
     }
 
     VERIFY2(std::find_if(m_loopholes.begin(), m_loopholes.end(), enterable_predicate()) != m_loopholes.end(),
-        make_string("smart_cover [%s] doesn't have enterable loopholes", m_table_id.c_str()));
+            make_string("smart_cover [%s] doesn't have enterable loopholes", m_table_id.c_str()));
 
     VERIFY2(std::find_if(m_loopholes.begin(), m_loopholes.end(), exitable_predicate()) != m_loopholes.end(),
-        make_string("smart_cover [%s] doesn't have exitable loopholes", m_table_id.c_str()));
+            make_string("smart_cover [%s] doesn't have exitable loopholes", m_table_id.c_str()));
 }
 
 void description::load_transitions(shared_str const& table_id)
@@ -150,7 +151,8 @@ void description::load_transitions(shared_str const& table_id)
     xr_strcat(temp, ".transitions");
 
     luabind::object transitions;
-    [[maybe_unused]] bool result = GEnv.ScriptEngine->function_object(temp, transitions, LUA_TTABLE);
+    [[maybe_unused]] bool result =
+        xray::engine::Runtime().script_engine->function_object(temp, transitions, LUA_TTABLE);
     VERIFY(result);
     for (luabind::iterator I(transitions), E; I != E; ++I)
     {

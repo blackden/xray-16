@@ -13,23 +13,23 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrPhysics/IPHWorld.h"
 // extern CPHWorld*	ph_world;
-#define CHOOSE_MAX(x, inst_x, y, inst_y, z, inst_z) \
-    if (x > y)                                      \
-        if (x > z)                                  \
-        {                                           \
-            inst_x;                                 \
-        }                                           \
-        else                                        \
-        {                                           \
-            inst_z;                                 \
-        }                                           \
-    else if (y > z)                                 \
-    {                                               \
-        inst_y;                                     \
-    }                                               \
-    else                                            \
-    {                                               \
-        inst_z;                                     \
+#define CHOOSE_MAX(x, inst_x, y, inst_y, z, inst_z)                                                                    \
+    if (x > y)                                                                                                         \
+        if (x > z)                                                                                                     \
+        {                                                                                                              \
+            inst_x;                                                                                                    \
+        }                                                                                                              \
+        else                                                                                                           \
+        {                                                                                                              \
+            inst_z;                                                                                                    \
+        }                                                                                                              \
+    else if (y > z)                                                                                                    \
+    {                                                                                                                  \
+        inst_y;                                                                                                        \
+    }                                                                                                                  \
+    else                                                                                                               \
+    {                                                                                                                  \
+        inst_z;                                                                                                        \
     }
 
 CGraviArtefact::CGraviArtefact(void)
@@ -62,11 +62,12 @@ void CGraviArtefact::UpdateCLChild()
             dir.set(0, -1.f, 0);
             collide::rq_result RQ;
 
-            //проверить высоту артифакта
+            // проверить высоту артифакта
             if (Level().ObjectSpace.RayPick(Position(), dir, m_fJumpHeight, collide::rqtBoth, RQ, this))
             {
                 dir.y = 1.f;
-                m_pPhysicsShell->applyImpulse(dir, 30.f * Device.fTimeDelta * m_pPhysicsShell->getMass());
+                m_pPhysicsShell->applyImpulse(dir,
+                                              30.f * xray::engine::GetDevice().fTimeDelta * m_pPhysicsShell->getMass());
             }
         }
     }

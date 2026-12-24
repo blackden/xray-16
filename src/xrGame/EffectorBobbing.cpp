@@ -14,8 +14,7 @@
 //////////////////////////////////////////////////////////////////////
 
 CEffectorBobbing::CEffectorBobbing()
-    : CEffectorCam(eCEBobbing, 10000.f), fYAmplitude(0),
-      fSpeed(0), dwMState(0), m_bZoomMode(false)
+    : CEffectorCam(eCEBobbing, 10000.f), fYAmplitude(0), fSpeed(0), dwMState(0), m_bZoomMode(false)
 {
     fTime = 0;
     fReminderFactor = 0;
@@ -40,18 +39,18 @@ void CEffectorBobbing::SetState(u32 mstate, bool limping, bool ZoomMode)
 
 bool CEffectorBobbing::ProcessCam(SCamEffectorInfo& info)
 {
-    fTime += Device.fTimeDelta;
+    fTime += xray::engine::GetDevice().fTimeDelta;
     if (dwMState & ACTOR_DEFS::mcAnyMove)
     {
         if (fReminderFactor < 1.f)
-            fReminderFactor += SPEED_REMINDER * Device.fTimeDelta;
+            fReminderFactor += SPEED_REMINDER * xray::engine::GetDevice().fTimeDelta;
         else
             fReminderFactor = 1.f;
     }
     else
     {
         if (fReminderFactor > 0.f)
-            fReminderFactor -= SPEED_REMINDER * Device.fTimeDelta;
+            fReminderFactor -= SPEED_REMINDER * xray::engine::GetDevice().fTimeDelta;
         else
             fReminderFactor = 0.f;
     }

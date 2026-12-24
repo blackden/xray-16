@@ -2,8 +2,8 @@
 
 #include "xrUICore/Windows/UIWindow.h"
 
-#include "xrServerEntities/alife_space.h"
-#include "xrServerEntities/inventory_space.h"
+#include "alife_space.h"
+#include "inventory_space.h"
 
 #include "actor_defs.h"
 #include "CustomDetector.h" // for CZonesList
@@ -30,7 +30,7 @@ private:
     CUIStatic* m_ui_weapon_cur_ammo;
     CUIStatic* m_ui_weapon_fmj_ammo;
     CUIStatic* m_ui_weapon_ap_ammo;
-    CUIStatic* m_ui_weapon_third_ammo; //Alundaio
+    CUIStatic* m_ui_weapon_third_ammo; // Alundaio
     CUIStatic* m_fire_mode;
     CUIStatic* m_ui_grenade;
 

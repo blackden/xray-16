@@ -466,7 +466,7 @@ void CWeaponMagazined::OnStateSwitch(u32 S, u32 oldState)
 void CWeaponMagazined::UpdateCL()
 {
     inherited::UpdateCL();
-    float dt = Device.fTimeDelta;
+    float dt = xray::engine::GetDevice().fTimeDelta;
 
     // когда происходит апдейт состояния оружия
     // ничего другого не делать
@@ -504,10 +504,10 @@ void CWeaponMagazined::UpdateCL()
 
 void CWeaponMagazined::UpdateSounds()
 {
-    if (Device.dwFrame == dwUpdateSounds_Frame)
+    if (xray::engine::GetDevice().dwFrame == dwUpdateSounds_Frame)
         return;
 
-    dwUpdateSounds_Frame = Device.dwFrame;
+    dwUpdateSounds_Frame = xray::engine::GetDevice().dwFrame;
 
     Fvector P = get_LastFP();
     m_sounds.SetPosition("sndShow", P);

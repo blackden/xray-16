@@ -68,10 +68,10 @@ void UITimeDilator::SetCurrentMode(UIMode mode)
 void UITimeDilator::startTimeDilation()
 {
     if (enabledModes.is(currMode) && currMode != None)
-        Device.time_factor(uiTimeFactor);
+        xray::engine::GetDevice().time_factor(uiTimeFactor);
 }
 
 void UITimeDilator::stopTimeDilation()
 {
-    Device.time_factor(1.0f);
+    xray::engine::GetDevice().time_factor(1.0f);
 }

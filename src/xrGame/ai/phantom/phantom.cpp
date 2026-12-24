@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "phantom.h"
 #include "Level.h"
-#include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
+#include "xrServer_Objects_ALife_Monsters.h"
 #include "xrCore/Animation/Motion.hpp"
 #include "Include/xrRender/RenderVisual.h"
 #include "Include/xrRender/KinematicsAnimated.h"
@@ -131,9 +131,15 @@ void CPhantom::animation_end_callback(CBlend* B)
     CPhantom* phantom = (CPhantom*)B->CallbackParam;
     switch (phantom->m_CurState)
     {
-    case stBirth: phantom->SwitchToState(stFly); break;
-    case stContact: phantom->SwitchToState(stIdle); break;
-    case stShoot: phantom->SwitchToState(stIdle); break;
+    case stBirth:
+        phantom->SwitchToState(stFly);
+        break;
+    case stContact:
+        phantom->SwitchToState(stIdle);
+        break;
+    case stShoot:
+        phantom->SwitchToState(stIdle);
+        break;
     }
 }
 //---------------------------------------------------------------------
@@ -150,8 +156,10 @@ void CPhantom::SwitchToState_internal(EState new_state)
         // after event
         switch (m_CurState)
         {
-        case stBirth: break;
-        case stFly: break;
+        case stBirth:
+            break;
+        case stFly:
+            break;
         case stContact:
         {
             SStateData& sdata = m_state_data[m_CurState];
@@ -172,7 +180,8 @@ void CPhantom::SwitchToState_internal(EState new_state)
             PlayParticles(sdata.particles.c_str(), FALSE, xform);
             break;
         }
-        case stIdle: break;
+        case stIdle:
+            break;
         }
 
         // before event
@@ -210,7 +219,7 @@ void CPhantom::SwitchToState_internal(EState new_state)
             PlayParticles(sdata.particles.c_str(), TRUE, xform);
             sdata.sound.play_at_pos(0, xform.c);
             K->PlayCycle(sdata.motion, TRUE, animation_end_callback, this);
-        break;
+            break;
         }
         case stIdle:
         {
@@ -225,7 +234,10 @@ void CPhantom::SwitchToState_internal(EState new_state)
     }
 }
 
-void CPhantom::OnIdleState() { DestroyObject(); }
+void CPhantom::OnIdleState()
+{
+    DestroyObject();
+}
 void CPhantom::OnFlyState()
 {
     UpdateFlyMedia();
@@ -240,12 +252,15 @@ void CPhantom::OnFlyState()
             float power = 1000.0f;
             float impulse = 100.0f;
             SHit HDS(power, Fvector().set(0, 0, 1), this, BI_NONE, Fvector().set(0, 0, 0), impulse,
-                ALife::eHitTypeFireWound, 0.0f, false);
+                     ALife::eHitTypeFireWound, 0.0f, false);
             Hit(&HDS);
         }
     }
 }
-void CPhantom::OnDeadState() { UpdateFlyMedia(); }
+void CPhantom::OnDeadState()
+{
+    UpdateFlyMedia();
+}
 void CPhantom::UpdateFlyMedia()
 {
     if (!m_enemy)
@@ -294,7 +309,7 @@ void CPhantom::Hit(SHit* pHDS)
         SwitchToState(stShoot);
     if (g_Alive())
     {
-        //SetfHealth(-1.f);
+        // SetfHealth(-1.f);
         //		inherited::Hit	(P,dir,who,element,p_in_object_space,impulse/100.f, hit_type);
         inherited::Hit(pHDS);
     }
@@ -324,29 +339,29 @@ void CPhantom::UpdatePosition(const Fvector& tgt_pos)
     tgt_dir.sub(tgt_pos, Position());
     tgt_dir.getHP(tgt_h, tgt_p);
 
-    angle_lerp(vHP.x, tgt_h, fASpeed, Device.fTimeDelta);
-    angle_lerp(vHP.y, tgt_p, fASpeed, Device.fTimeDelta);
+    angle_lerp(vHP.x, tgt_h, fASpeed, xray::engine::GetDevice().fTimeDelta);
+    angle_lerp(vHP.y, tgt_p, fASpeed, xray::engine::GetDevice().fTimeDelta);
 
     cur_dir.setHP(vHP.x, vHP.y);
 
     Fvector prev_pos = Position();
     XFORM().rotateY(-vHP.x);
-    Position().mad(prev_pos, cur_dir, fSpeed * Device.fTimeDelta);
+    Position().mad(prev_pos, cur_dir, fSpeed * xray::engine::GetDevice().fTimeDelta);
 }
 
 void CPhantom::PsyHit(const IGameObject* object, float value)
 {
     NET_Packet P;
     SHit HS;
-    HS.GenHeader(GE_HIT, object->ID()); //				//	u_EventGen		(P,GE_HIT, object->ID());
-    HS.whoID = (ID()); // own			//	P.w_u16			(object->ID());
-    HS.weaponID = (ID()); // own			//	P.w_u16			(object->ID());
-    HS.dir = (Fvector().set(0.f, 1.f, 0.f)); // direction	//	P.w_dir			(Fvector().set(0.f,1.f,0.f));
-    HS.power = (value); // hit value	//	P.w_float		(value);
-    HS.boneID = (BI_NONE); // bone			//	P.w_s16			(BI_NONE);
+    HS.GenHeader(GE_HIT, object->ID());                  //				//	u_EventGen		(P,GE_HIT, object->ID());
+    HS.whoID = (ID());                                   // own			//	P.w_u16			(object->ID());
+    HS.weaponID = (ID());                                // own			//	P.w_u16			(object->ID());
+    HS.dir = (Fvector().set(0.f, 1.f, 0.f));             // direction	//	P.w_dir			(Fvector().set(0.f,1.f,0.f));
+    HS.power = (value);                                  // hit value	//	P.w_float		(value);
+    HS.boneID = (BI_NONE);                               // bone			//	P.w_s16			(BI_NONE);
     HS.p_in_bone_space = (Fvector().set(0.f, 0.f, 0.f)); //	P.w_vec3		(Fvector().set(0.f,0.f,0.f));
-    HS.impulse = (0.f); //	P.w_float		(0.f);
-    HS.hit_type = (ALife::eHitTypeTelepatic); //	P.w_u16			(u16(ALife::eHitTypeTelepatic));
+    HS.impulse = (0.f);                                  //	P.w_float		(0.f);
+    HS.hit_type = (ALife::eHitTypeTelepatic);            //	P.w_u16			(u16(ALife::eHitTypeTelepatic));
     HS.Write_Packet(P);
 
     u_EventSend(P);
@@ -356,11 +371,11 @@ void CPhantom::PsyHit(const IGameObject* object, float value)
 // Core events
 void CPhantom::save(NET_Packet& output_packet)
 {
-    //output_packet.w_s32(s32(m_CurState));
+    // output_packet.w_s32(s32(m_CurState));
 }
 void CPhantom::load(IReader& input_packet)
 {
-    //SwitchToState(EState(input_packet.r_s32()));
+    // SwitchToState(EState(input_packet.r_s32()));
 }
 void CPhantom::net_Export(NET_Packet& P) // export to server
 {
@@ -374,7 +389,7 @@ void CPhantom::net_Export(NET_Packet& P) // export to server
     P.w_u32(0);
     P.w_u32(0);
 
-    P.w_u32(Device.dwTimeGlobal);
+    P.w_u32(xray::engine::GetDevice().dwTimeGlobal);
     P.w_u8(flags);
 
     float yaw, pitch, bank;

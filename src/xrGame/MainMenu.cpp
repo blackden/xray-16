@@ -11,7 +11,7 @@
 #include <SDL3/SDL.h>
 #include "xrUICore/Buttons/UIBtnHint.h"
 #include "xrUICore/Cursor/UICursor.h"
-#include "xrGame/game_type.h"
+#include "game_type.h"
 
 #include "DemoInfo.h"
 #include "DemoInfo_Loader.h"
@@ -78,7 +78,7 @@ CMainMenu::CMainMenu()
     m_Flags.zero();
     m_startDialog = NULL;
     m_screenshotFrame = u32(-1);
-    if (Device.b_is_Ready)
+    if (xray::engine::GetDevice().b_is_Ready)
         OnDeviceCreate();
     g_btnHint = NULL;
     g_statHint = NULL;
@@ -102,12 +102,12 @@ CMainMenu::CMainMenu()
         }
     }
 
-    Device.seqFrame.Add(this, REG_PRIORITY_LOW - 1000);
+    xray::engine::GetDevice().seqFrame.Add(this, REG_PRIORITY_LOW - 1000);
 }
 
 CMainMenu::~CMainMenu()
 {
-    Device.seqFrame.Remove(this);
+    xray::engine::GetDevice().seqFrame.Remove(this);
 
     xr_delete(g_btnHint);
     xr_delete(g_statHint);
@@ -126,8 +126,9 @@ void CMainMenu::Activate(bool bActivate)
         return;
     if (m_Flags.test(flGameSaveScreenshot))
         return;
-    if ((m_screenshotFrame == Device.dwFrame) || (m_screenshotFrame == Device.dwFrame - 1) ||
-        (m_screenshotFrame == Device.dwFrame + 1))
+    if ((m_screenshotFrame == xray::engine::GetDevice().dwFrame) ||
+        (m_screenshotFrame == xray::engine::GetDevice().dwFrame - 1) ||
+        (m_screenshotFrame == xray::engine::GetDevice().dwFrame + 1))
         return;
 
     bool b_is_single = IsGameTypeSingle();
@@ -135,7 +136,7 @@ void CMainMenu::Activate(bool bActivate)
     if (bActivate)
     {
         b_shniaganeed_pp = true;
-        Device.Pause(TRUE, FALSE, TRUE, "mm_activate1");
+        xray::engine::GetDevice().Pause(TRUE, FALSE, TRUE, "mm_activate1");
         m_Flags.set(flActive | flNeedChangeCapture, TRUE);
 
         m_Flags.set(flRestoreCursor, GetUICursor().IsVisible());
@@ -143,69 +144,69 @@ void CMainMenu::Activate(bool bActivate)
         if (!ReloadUI())
             return;
 
-        m_Flags.set(flRestoreConsole, Console->bVisible);
+        m_Flags.set(flRestoreConsole, xray::engine::GetConsole()->bVisible);
 
         if (b_is_single)
-            m_Flags.set(flRestorePause, Device.Paused());
+            m_Flags.set(flRestorePause, xray::engine::GetDevice().Paused());
 
-        Console->Hide();
+        xray::engine::GetConsole()->Hide();
 
         if (b_is_single)
         {
             m_Flags.set(flRestorePauseStr, bShowPauseString);
             bShowPauseString = FALSE;
             if (!m_Flags.test(flRestorePause))
-                Device.Pause(TRUE, TRUE, FALSE, "mm_activate2");
+                xray::engine::GetDevice().Pause(TRUE, TRUE, FALSE, "mm_activate2");
         }
 
-        if (g_pGameLevel)
+        if (xray::engine::GetGameLevel())
         {
             if (b_is_single)
             {
-                Device.seqFrame.Remove(g_pGameLevel);
+                xray::engine::GetDevice().seqFrame.Remove(xray::engine::GetGameLevel());
             }
-            Device.seqRender.Remove(g_pGameLevel);
+            xray::engine::GetDevice().seqRender.Remove(xray::engine::GetGameLevel());
             CCameraManager::ResetPP();
         };
-        Device.seqRender.Add(this, 4); // 1-console 2-cursor 3-tutorial
+        xray::engine::GetDevice().seqRender.Add(this, 4); // 1-console 2-cursor 3-tutorial
 
-        Console->Execute("stat_memory");
+        xray::engine::GetConsole()->Execute("stat_memory");
     }
     else
     {
-        m_deactivated_frame = Device.dwFrame;
+        m_deactivated_frame = xray::engine::GetDevice().dwFrame;
         m_Flags.set(flActive, FALSE);
         m_Flags.set(flNeedChangeCapture, TRUE);
 
-        Device.seqRender.Remove(this);
+        xray::engine::GetDevice().seqRender.Remove(this);
 
-        const bool show = Console->bVisible;
+        const bool show = xray::engine::GetConsole()->bVisible;
         if (show)
-            Console->Hide();
+            xray::engine::GetConsole()->Hide();
 
         IR_Release();
         if (show)
-            Console->Show();
+            xray::engine::GetConsole()->Show();
 
         if (m_startDialog->IsShown())
             m_startDialog->HideDialog();
 
         CleanInternals();
-        if (g_pGameLevel)
+        if (xray::engine::GetGameLevel())
         {
             if (b_is_single)
             {
-                Device.seqFrame.Add(g_pGameLevel);
+                xray::engine::GetDevice().seqFrame.Add(xray::engine::GetGameLevel());
             }
-            Device.seqRender.Add(g_pGameLevel);
+            xray::engine::GetDevice().seqRender.Add(xray::engine::GetGameLevel());
         };
         if (m_Flags.test(flRestoreConsole))
-            Console->Show();
+            xray::engine::GetConsole()->Show();
 
         if (b_is_single)
         {
             if (!m_Flags.test(flRestorePause))
-                Device.Pause(FALSE, TRUE, FALSE, "mm_deactivate1");
+                xray::engine::GetDevice().Pause(FALSE, TRUE, FALSE, "mm_deactivate1");
 
             bShowPauseString = m_Flags.test(flRestorePauseStr);
         }
@@ -213,7 +214,7 @@ void CMainMenu::Activate(bool bActivate)
         if (m_Flags.test(flRestoreCursor))
             GetUICursor().Show();
 
-        Device.Pause(FALSE, TRUE, TRUE, "mm_deactivate2");
+        xray::engine::GetDevice().Pause(FALSE, TRUE, TRUE, "mm_deactivate2");
 
         /* Xottab_DUTY:
 
@@ -235,10 +236,10 @@ void CMainMenu::Activate(bool bActivate)
         {
             m_Flags.set(flNeedVidRestart, FALSE);
 #ifdef NDEBUG
-            Device.Reset();
+            xray::engine::GetDevice().Reset();
 #else
             // Do only a precache for Debug and Mixed
-            Device.PreCache(20, false);
+            xray::engine::GetDevice().PreCache(20, false);
 #endif
         }
     }
@@ -252,7 +253,7 @@ bool CMainMenu::ReloadUI()
             m_startDialog->HideDialog();
         CleanInternals();
     }
-    IFactoryObject* dlg = NEW_INSTANCE(xray::make_clsid("MAIN_MNU"));
+    IFactoryObject* dlg = xray::engine::GetEngine().External.pCreate(xray::make_clsid("MAIN_MNU"));
     if (!dlg)
     {
         m_Flags.set(flActive | flNeedChangeCapture, FALSE);
@@ -324,26 +325,28 @@ void CMainMenu::IR_OnKeyboardPress(int dik)
     if (!IsActive())
         return;
 
-    if ((pInput->iGetAsyncKeyState(SDL_SCANCODE_LALT) || pInput->iGetAsyncKeyState(SDL_SCANCODE_RALT)) &&
-        (pInput->iGetAsyncKeyState(SDL_SCANCODE_LGUI) || pInput->iGetAsyncKeyState(SDL_SCANCODE_RGUI)))
+    if ((xray::engine::GetInput()->iGetAsyncKeyState(SDL_SCANCODE_LALT) ||
+         xray::engine::GetInput()->iGetAsyncKeyState(SDL_SCANCODE_RALT)) &&
+        (xray::engine::GetInput()->iGetAsyncKeyState(SDL_SCANCODE_LGUI) ||
+         xray::engine::GetInput()->iGetAsyncKeyState(SDL_SCANCODE_RGUI)))
     {
         IWantMyMouseBackScreamed = true;
-        pInput->GrabInput(false);
-        Device.SetWindowDraggable(true);
+        xray::engine::GetInput()->GrabInput(false);
+        xray::engine::GetDevice().SetWindowDraggable(true);
     }
 
     switch (GetBindedAction(dik))
     {
     case kSCREENSHOT:
-        GEnv.Render->Screenshot();
+        xray::engine::Runtime().render->Screenshot();
         return;
 
     case kCONSOLE:
-        Console->Show();
+        xray::engine::GetConsole()->Show();
         return;
 
     case kEDITOR:
-        Device.editor().SwitchToNextState();
+        xray::engine::GetDevice().editor().SwitchToNextState();
         return;
     }
 
@@ -358,8 +361,8 @@ void CMainMenu::IR_OnKeyboardRelease(int dik)
     if (IWantMyMouseBackScreamed)
     {
         IWantMyMouseBackScreamed = false;
-        pInput->GrabInput(true);
-        Device.SetWindowDraggable(false);
+        xray::engine::GetInput()->GrabInput(true);
+        xray::engine::GetDevice().SetWindowDraggable(false);
     }
 
     CDialogHolder::IR_UIOnKeyboardRelease(dik);
@@ -440,7 +443,7 @@ void CMainMenu::OnRender()
     if (m_Flags.test(flGameSaveScreenshot))
         return;
 
-    GEnv.Render->RenderMenu();
+    xray::engine::Runtime().render->RenderMenu();
     if (!OnRenderPPUI_query())
     {
         DoRenderDialogs();
@@ -505,19 +508,19 @@ void CMainMenu::OnFrame()
     CDialogHolder::OnFrame();
 
     // screenshot stuff
-    if (m_Flags.test(flGameSaveScreenshot) && Device.dwFrame > m_screenshotFrame)
+    if (m_Flags.test(flGameSaveScreenshot) && xray::engine::GetDevice().dwFrame > m_screenshotFrame)
     {
         m_Flags.set(flGameSaveScreenshot, FALSE);
-        GEnv.Render->Screenshot(IRender::SM_FOR_GAMESAVE, m_screenshot_name);
+        xray::engine::Runtime().render->Screenshot(IRender::SM_FOR_GAMESAVE, m_screenshot_name);
 
-        if (g_pGameLevel && m_Flags.test(flActive))
+        if (xray::engine::GetGameLevel() && m_Flags.test(flActive))
         {
-            Device.seqFrame.Remove(g_pGameLevel);
-            Device.seqRender.Remove(g_pGameLevel);
+            xray::engine::GetDevice().seqFrame.Remove(xray::engine::GetGameLevel());
+            xray::engine::GetDevice().seqRender.Remove(xray::engine::GetGameLevel());
         };
 
         if (m_Flags.test(flRestoreConsole))
-            Console->Show();
+            xray::engine::GetConsole()->Show();
     }
 
     if (IsActive())
@@ -537,20 +540,20 @@ void CMainMenu::Screenshot(IRender::ScreenshotMode mode, LPCSTR name)
 {
     if (mode != IRender::SM_FOR_GAMESAVE)
     {
-        GEnv.Render->Screenshot(mode, name);
+        xray::engine::Runtime().render->Screenshot(mode, name);
     }
     else
     {
         m_Flags.set(flGameSaveScreenshot, TRUE);
         xr_strcpy(m_screenshot_name, name);
-        if (g_pGameLevel && m_Flags.test(flActive))
+        if (xray::engine::GetGameLevel() && m_Flags.test(flActive))
         {
-            Device.seqFrame.Add(g_pGameLevel);
-            Device.seqRender.Add(g_pGameLevel);
+            xray::engine::GetDevice().seqFrame.Add(xray::engine::GetGameLevel());
+            xray::engine::GetDevice().seqRender.Add(xray::engine::GetGameLevel());
         };
-        m_screenshotFrame = Device.dwFrame + 1;
-        m_Flags.set(flRestoreConsole, Console->bVisible);
-        Console->Hide();
+        m_screenshotFrame = xray::engine::GetDevice().dwFrame + 1;
+        m_Flags.set(flRestoreConsole, xray::engine::GetConsole()->bVisible);
+        xray::engine::GetConsole()->Hide();
     }
 }
 
@@ -607,7 +610,7 @@ bool CMainMenu::FillDebugTree(const CUIDebugState& debugState)
 
 void CMainMenu::DestroyInternal(bool bForce)
 {
-    if (m_startDialog && ((m_deactivated_frame < Device.dwFrame + 4) || bForce))
+    if (m_startDialog && ((m_deactivated_frame < xray::engine::GetDevice().dwFrame + 4) || bForce))
     {
         m_startDialog->HideDialog();
         xr_delete(m_startDialog);
@@ -616,10 +619,10 @@ void CMainMenu::DestroyInternal(bool bForce)
 
 void CMainMenu::OnSessionTerminate(LPCSTR reason)
 {
-    if (m_NeedErrDialog == SessionTerminate && (Device.dwTimeGlobal - m_start_time) < 8000)
+    if (m_NeedErrDialog == SessionTerminate && (xray::engine::GetDevice().dwTimeGlobal - m_start_time) < 8000)
         return;
 
-    m_start_time = Device.dwTimeGlobal;
+    m_start_time = xray::engine::GetDevice().dwTimeGlobal;
     LPCSTR str = StringTable().translate("ui_st_kicked_by_server").c_str();
     pstr text;
 
@@ -652,7 +655,7 @@ void CMainMenu::SetNeedVidRestart()
 }
 void CMainMenu::OnDeviceReset()
 {
-    if (IsActive() && g_pGameLevel)
+    if (IsActive() && xray::engine::GetGameLevel())
         SetNeedVidRestart();
 }
 

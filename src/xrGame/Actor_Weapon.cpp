@@ -22,7 +22,7 @@ static const float VEL_A_MAX = 10.f;
 
 #define GetWeaponParam(pWeapon, func_name, def_value) ((pWeapon) ? (pWeapon->func_name) : def_value)
 
-//возвращает текуший разброс стрельбы (в радианах)с учетом движения
+// возвращает текуший разброс стрельбы (в радианах)с учетом движения
 float CActor::GetWeaponAccuracy() const
 {
     CWeapon* W = smart_cast<CWeapon*>(inventory().ActiveItem());
@@ -115,10 +115,10 @@ void CActor::SetWeaponHideState(u16 State, bool bSet)
     };
 }
 static u16 BestWeaponSlots[] = {
-    INV_SLOT_3, // 2
-    INV_SLOT_2, // 1
+    INV_SLOT_3,   // 2
+    INV_SLOT_2,   // 1
     GRENADE_SLOT, // 3
-    KNIFE_SLOT, // 0
+    KNIFE_SLOT,   // 0
 };
 void CActor::SelectBestWeapon(IGameObject* O)
 {
@@ -164,7 +164,8 @@ void CActor::SelectBestWeapon(IGameObject* O)
                 if (best_item && best_item->can_kill())
                 {
 #ifdef DEBUG
-                    Msg("--- Selecting best weapon [%d], Frame[%d]", BestWeaponSlots[i], Device.dwFrame);
+                    Msg("--- Selecting best weapon [%d], Frame[%d]", BestWeaponSlots[i],
+                        xray::engine::GetDevice().dwFrame);
 #endif // #ifdef DEBUG
                     inventory().Activate(BestWeaponSlots[i]);
                 }
@@ -249,7 +250,10 @@ void CActor::on_weapon_shot_update()
     }
 }
 
-void CActor::on_weapon_shot_remove(CWeapon* weapon) { Cameras().RemoveCamEffector(eCEShot); }
+void CActor::on_weapon_shot_remove(CWeapon* weapon)
+{
+    Cameras().RemoveCamEffector(eCEShot);
+}
 void CActor::on_weapon_shot_stop()
 {
     CCameraShotEffector* effector = smart_cast<CCameraShotEffector*>(Cameras().GetCamEffector(eCEShot));

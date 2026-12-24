@@ -181,9 +181,9 @@ void CUIArtefactDetectorElite::Draw()
 
     Fmatrix M, Mc;
     float h, p;
-    Device.vCameraDirection.getHP(h, p);
+    xray::engine::GetDevice().vCameraDirection.getHP(h, p);
     Mc.setHPB(h, 0, 0);
-    Mc.c.set(Device.vCameraPosition);
+    Mc.c.set(xray::engine::GetDevice().vCameraPosition);
     M.invert(Mc);
 
     UI().ScreenFrustumLIT().CreateFromRect(Frect().set(rp.x, rp.y, wrk_sz.x, wrk_sz.y));

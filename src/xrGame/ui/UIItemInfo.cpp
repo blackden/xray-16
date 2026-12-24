@@ -20,7 +20,7 @@
 #include "ActorHelmet.h"
 #include "eatable_item.h"
 #include "UICellItem.h"
-#include "xrGame/game_type.h"
+#include "game_type.h"
 #include "UIHelper.h"
 
 extern const LPCSTR g_inventory_upgrade_xml;
@@ -92,7 +92,7 @@ bool CUIItemInfo::InitItemInfo(cpcstr xml_name)
     UICost = UIHelper::CreateStatic(uiXml, "static_cost", this, false);
     UITradeTip = UIHelper::CreateStatic(uiXml, "static_no_trade", this, false);
 
-    const bool descr_list         = !!uiXml.NavigateToNode("descr_list", 0);
+    const bool descr_list = !!uiXml.NavigateToNode("descr_list", 0);
     const bool condition_progress = !!uiXml.NavigateToNode("condition_progress", 0);
 
     if (descr_list || condition_progress)
@@ -206,7 +206,7 @@ void CUIItemInfo::InitItem(CUICellItem* pCellItem, CInventoryItem* pCompareItem,
 
         if (!fis_zero(weight))
         {
-            if (/*CWeaponAmmo* ammo =*/ smart_cast<CWeaponAmmo*>(pInvItem))
+            if (/*CWeaponAmmo* ammo =*/smart_cast<CWeaponAmmo*>(pInvItem))
             {
                 // its helper item, m_boxCur is zero, so recalculate via CInventoryItem::Weight()
                 weight = pInvItem->CInventoryItem::Weight();
@@ -332,11 +332,8 @@ void CUIItemInfo::InitItem(CUICellItem* pCellItem, CInventoryItem* pCompareItem,
         UIItemImage->TextureOn();
         UIItemImage->SetStretchTexture(true);
 
-        Fvector2 v_r =
-        {
-            item_grid_rect.x2 * (soc_style ? INV_GRID_WIDTH : INV_GRID_WIDTH2),
-            item_grid_rect.y2 * (soc_style ? INV_GRID_HEIGHT : INV_GRID_HEIGHT2)
-        };
+        Fvector2 v_r = {item_grid_rect.x2 * (soc_style ? INV_GRID_WIDTH : INV_GRID_WIDTH2),
+                        item_grid_rect.y2 * (soc_style ? INV_GRID_HEIGHT : INV_GRID_HEIGHT2)};
         v_r.x *= UI().get_current_kx();
 
         UIItemImage->GetUIStaticItem().SetSize(v_r);

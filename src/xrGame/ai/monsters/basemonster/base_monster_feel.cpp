@@ -76,7 +76,7 @@ void CBaseMonster::feel_sound_new(IGameObject* who, int eType, const CSound_User
     // register in sound memory
     if (power >= db().m_fSoundThreshold)
     {
-        SoundMemory.HearSound(who, eType, position, power, Device.dwTimeGlobal);
+        SoundMemory.HearSound(who, eType, position, power, xray::engine::GetDevice().dwTimeGlobal);
     }
 }
 #define MAX_LOCK_TIME 2.f
@@ -128,7 +128,7 @@ void CBaseMonster::HitEntity(const CEntity* pEntity, float fDamage, float impuls
             StaticDrawableWrapper* s = CurrentGameUI()->AddCustomStatic("monster_claws", false);
 
             float h1, p1;
-            Device.vCameraDirection.getHP(h1, p1);
+            xray::engine::GetDevice().vCameraDirection.getHP(h1, p1);
             Fvector hd = hit_dir;
             hd.mul(-1);
             float d = -h1 + hd.getH();
@@ -215,7 +215,7 @@ void CBaseMonster::HitEntity(const CEntity* pEntity, float fDamage, float impuls
 
         Morale.on_attack_success();
 
-        m_time_last_attack_success = Device.dwTimeGlobal;
+        m_time_last_attack_success = xray::engine::GetDevice().dwTimeGlobal;
     }
 }
 

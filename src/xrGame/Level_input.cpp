@@ -62,7 +62,7 @@ void CLevel::IR_OnMouseWheel(float x, float y)
     if (!psActorFlags.test(AF_NO_CLIP))
 #endif
     {
-        if (Device.Paused())
+        if (xray::engine::GetDevice().Paused())
             return;
     }
 
@@ -105,7 +105,7 @@ void CLevel::IR_OnMouseMove(int dx, int dy)
     if (!psActorFlags.test(AF_NO_CLIP))
 #endif
     {
-        if (Device.Paused() && !IsDemoPlay())
+        if (xray::engine::GetDevice().Paused() && !IsDemoPlay())
             return;
     }
 
@@ -131,7 +131,7 @@ extern float g_separate_radius;
 
 void CLevel::IR_OnKeyboardPress(int key)
 {
-    if (Device.dwPrecacheFrame)
+    if (xray::engine::GetDevice().dwPrecacheFrame)
         return;
 
     bool b_ui_exist = !!CurrentGameUI();
@@ -146,7 +146,7 @@ void CLevel::IR_OnKeyboardPress(int key)
 
     if (_curr == kPAUSE)
     {
-        if (Device.editor_mode())
+        if (xray::engine::GetDevice().editor_mode())
             return;
 
         if (!g_block_pause && (IsGameTypeSingle() || IsDemoPlay()))
@@ -156,14 +156,14 @@ void CLevel::IR_OnKeyboardPress(int key)
 #else
             pcstr reason = psActorFlags.test(AF_NO_CLIP) ? "li_pause_key_no_clip" : "li_pause_key";
 #endif
-            Device.Pause(!Device.Paused(), TRUE, TRUE, reason);
+            xray::engine::GetDevice().Pause(!xray::engine::GetDevice().Paused(), TRUE, TRUE, reason);
         }
         return;
     }
 
     if (_curr == kEDITOR)
     {
-        Device.editor().SwitchToNextState();
+        xray::engine::GetDevice().editor().SwitchToNextState();
         return;
     }
 
@@ -173,16 +173,16 @@ void CLevel::IR_OnKeyboardPress(int key)
     switch (_curr)
     {
     case kSCREENSHOT:
-        GEnv.Render->Screenshot();
+        xray::engine::Runtime().render->Screenshot();
         return;
 
     case kCONSOLE:
-        Console->Show();
+        xray::engine::GetConsole()->Show();
         return;
 
     case kQUIT:
     {
-        if (b_ui_exist && CurrentGameUI()->TopInputReceiver() && !Device.Paused())
+        if (b_ui_exist && CurrentGameUI()->TopInputReceiver() && !xray::engine::GetDevice().Paused())
         {
             if (CurrentGameUI()->IR_UIOnKeyboardPress(key))
                 return; // special case for mp and main_menu
@@ -190,14 +190,14 @@ void CLevel::IR_OnKeyboardPress(int key)
         }
         else
         {
-            Console->Execute("main_menu");
+            xray::engine::GetConsole()->Execute("main_menu");
         }
         return;
     }
     case kALIFE_CMD:
     {
         luabind::functor<void> functor;
-        if (GEnv.ScriptEngine->functor("sim_combat.start_attack", functor))
+        if (xray::engine::Runtime().script_engine->functor("sim_combat.start_attack", functor))
             functor();
 #ifndef MASTER_GOLD
         else
@@ -219,7 +219,7 @@ void CLevel::IR_OnKeyboardPress(int key)
     if (!psActorFlags.test(AF_NO_CLIP))
 #endif
     {
-        if (Device.Paused() && !IsDemoPlay())
+        if (xray::engine::GetDevice().Paused() && !IsDemoPlay())
             return;
     }
 
@@ -227,7 +227,7 @@ void CLevel::IR_OnKeyboardPress(int key)
         return;
 
     luabind::functor<bool> funct;
-    if (GEnv.ScriptEngine->functor("level_input.on_key_press", funct))
+    if (xray::engine::Runtime().script_engine->functor("level_input.on_key_press", funct))
     {
         if (funct(key, _curr))
             return;
@@ -235,7 +235,7 @@ void CLevel::IR_OnKeyboardPress(int key)
 
     if (_curr == kQUICK_SAVE && IsGameTypeSingle())
     {
-        Console->Execute("save");
+        xray::engine::GetConsole()->Execute("save");
         return;
     }
     if (_curr == kQUICK_LOAD && IsGameTypeSingle())
@@ -251,7 +251,7 @@ void CLevel::IR_OnKeyboardPress(int key)
             return;
 
         strconcat(sizeof(command), command, "load ", saved_game);
-        Console->Execute(command);
+        xray::engine::GetConsole()->Execute(command);
         return;
     }
 
@@ -277,10 +277,10 @@ void CLevel::IR_OnKeyboardPress(int key)
             Msg("For this game type Demo Record is disabled.");
             ///				return;
         };
-        if (!pInput->iGetAsyncKeyState(SDL_SCANCODE_LSHIFT))
+        if (!xray::engine::GetInput()->iGetAsyncKeyState(SDL_SCANCODE_LSHIFT))
         {
-            Console->Hide();
-            Console->Execute("demo_record 1");
+            xray::engine::GetConsole()->Hide();
+            xray::engine::GetConsole()->Execute("demo_record 1");
         }
     }
     break;
@@ -324,16 +324,16 @@ void CLevel::IR_OnKeyboardPress(int key)
     }
     case SDL_SCANCODE_BACKSPACE:
         if (GameID() == eGameIDSingle)
-            GEnv.DRender->NextSceneMode();
+            xray::engine::Runtime().debug_render->NextSceneMode();
         // HW.Caps.SceneMode			= (HW.Caps.SceneMode+1)%3;
         return;
 
     case SDL_SCANCODE_F4:
     {
-        if (pInput->iGetAsyncKeyState(SDL_SCANCODE_LALT))
+        if (xray::engine::GetInput()->iGetAsyncKeyState(SDL_SCANCODE_LALT))
             break;
 
-        if (pInput->iGetAsyncKeyState(SDL_SCANCODE_RALT))
+        if (xray::engine::GetInput()->iGetAsyncKeyState(SDL_SCANCODE_RALT))
             break;
 
         bool bOk = false;
@@ -380,11 +380,11 @@ void CLevel::IR_OnKeyboardPress(int key)
                 }
                 if (tpObject)
                 {
-                    Engine.Sheduler.Unregister(tpObject);
-                    Engine.Sheduler.Register(tpObject, TRUE);
+                    xray::engine::GetEngine().Sheduler.Unregister(tpObject);
+                    xray::engine::GetEngine().Sheduler.Register(tpObject, TRUE);
                 };
-                Engine.Sheduler.Unregister(*I);
-                Engine.Sheduler.Register(*I, TRUE);
+                xray::engine::GetEngine().Sheduler.Unregister(*I);
+                xray::engine::GetEngine().Sheduler.Register(*I, TRUE);
 
                 CActor* pActor = smart_cast<CActor*>(*I);
                 if (pActor)
@@ -416,7 +416,7 @@ void CLevel::IR_OnKeyboardPress(int key)
         if (GameID() != eGameIDSingle)
             break;
 
-        if (pInput->iGetAsyncKeyState(SDL_SCANCODE_LALT))
+        if (xray::engine::GetInput()->iGetAsyncKeyState(SDL_SCANCODE_LALT))
         {
             if (smart_cast<CActor*>(CurrentEntity()))
                 try_change_current_entity();
@@ -472,7 +472,7 @@ void CLevel::IR_OnKeyboardRelease(int key)
     if (!psActorFlags.test(AF_NO_CLIP))
 #endif
     {
-        if (Device.Paused())
+        if (xray::engine::GetDevice().Paused())
             return;
     }
 
@@ -499,25 +499,25 @@ void CLevel::IR_OnKeyboardHold(int key)
     // Lain: added
     if (key == SDL_SCANCODE_UP)
     {
-        static u32 time = Device.dwTimeGlobal;
-        if (Device.dwTimeGlobal - time > 20)
+        static u32 time = xray::engine::GetDevice().dwTimeGlobal;
+        if (xray::engine::GetDevice().dwTimeGlobal - time > 20)
         {
             if (smart_cast<CBaseMonster*>(CurrentEntity()))
             {
                 DBG().debug_info_up();
-                time = Device.dwTimeGlobal;
+                time = xray::engine::GetDevice().dwTimeGlobal;
             }
         }
     }
     else if (key == SDL_SCANCODE_DOWN)
     {
-        static u32 time = Device.dwTimeGlobal;
-        if (Device.dwTimeGlobal - time > 20)
+        static u32 time = xray::engine::GetDevice().dwTimeGlobal;
+        if (xray::engine::GetDevice().dwTimeGlobal - time > 20)
         {
             if (smart_cast<CBaseMonster*>(CurrentEntity()))
             {
                 DBG().debug_info_down();
-                time = Device.dwTimeGlobal;
+                time = xray::engine::GetDevice().dwTimeGlobal;
             }
         }
     }
@@ -531,7 +531,7 @@ void CLevel::IR_OnKeyboardHold(int key)
     if (!psActorFlags.test(AF_NO_CLIP))
 #endif
     {
-        if (Device.Paused() && !IsDemoPlay())
+        if (xray::engine::GetDevice().Paused() && !IsDemoPlay())
             return;
     }
 
@@ -583,7 +583,7 @@ void CLevel::IR_OnControllerPress(int key, const ControllerAxisState& state)
     if (!psActorFlags.test(AF_NO_CLIP))
 #endif
     {
-        if (Device.Paused() && !IsDemoPlay())
+        if (xray::engine::GetDevice().Paused() && !IsDemoPlay())
             return;
     }
 
@@ -619,7 +619,7 @@ void CLevel::IR_OnControllerRelease(int key, const ControllerAxisState& state)
     if (!psActorFlags.test(AF_NO_CLIP))
 #endif
     {
-        if (Device.Paused() && !IsDemoPlay())
+        if (xray::engine::GetDevice().Paused() && !IsDemoPlay())
             return;
     }
 
@@ -655,7 +655,7 @@ void CLevel::IR_OnControllerHold(int key, const ControllerAxisState& state)
     if (!psActorFlags.test(AF_NO_CLIP))
 #endif
     {
-        if (Device.Paused() && !IsDemoPlay())
+        if (xray::engine::GetDevice().Paused() && !IsDemoPlay())
             return;
     }
 
@@ -681,7 +681,7 @@ void CLevel::IR_OnControllerAttitudeChange(Fvector change)
     if (!psActorFlags.test(AF_NO_CLIP))
 #endif
     {
-        if (Device.Paused() && !IsDemoPlay())
+        if (xray::engine::GetDevice().Paused() && !IsDemoPlay())
             return;
     }
 
@@ -698,7 +698,7 @@ void CLevel::IR_OnActivate()
     if (CUIGameCustom* ui = CurrentGameUI())
         ui->MarkForemost(true);
 
-    if (!pInput)
+    if (!xray::engine::GetInput())
         return;
 
     for (int i = 0; i < CInput::COUNT_KB_BUTTONS; i++)

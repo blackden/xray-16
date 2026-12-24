@@ -122,7 +122,7 @@ void CUIZoneMap::Init(bool motionIconAttached, CUIXml& maingameXml)
 
 void CUIZoneMap::Update(const CActor* actor)
 {
-    if (!(Device.dwFrame % 20) && IsGameTypeSingle())
+    if (!(xray::engine::GetDevice().dwFrame % 20) && IsGameTypeSingle())
     {
         string16 text_str{};
 
@@ -137,9 +137,9 @@ void CUIZoneMap::Update(const CActor* actor)
         m_Counter_text.SetText(text_str);
     }
 
-    UpdateRadar(Device.vCameraPosition);
+    UpdateRadar(xray::engine::GetDevice().vCameraPosition);
     float h, p;
-    Device.vCameraDirection.getHP(h, p);
+    xray::engine::GetDevice().vCameraDirection.getHP(h, p);
     SetHeading(-h);
 
     if (m_clock_wnd)
@@ -152,7 +152,6 @@ void CUIZoneMap::FillDebugInfo()
 {
 #ifndef MASTER_GOLD
     CUIWindow::FillDebugInfo();
-
 
 #endif
 }
@@ -183,8 +182,14 @@ void CUIZoneMap::UpdateRadar(Fvector pos)
     }
 }
 
-bool CUIZoneMap::ZoomIn() { return true; }
-bool CUIZoneMap::ZoomOut() { return true; }
+bool CUIZoneMap::ZoomIn()
+{
+    return true;
+}
+bool CUIZoneMap::ZoomOut()
+{
+    return true;
+}
 
 void CUIZoneMap::SetupCurrentMap()
 {
@@ -203,9 +208,9 @@ void CUIZoneMap::SetupCurrentMap()
         if (pGameIni->line_exist(ln, "minimap_zoom"))
             zoom_factor *= pGameIni->r_float(ln, "minimap_zoom");
     }
-    else if (g_pGameLevel->pLevel->section_exist("minimap_zoom"))
+    else if (xray::engine::GetGameLevel()->pLevel->section_exist("minimap_zoom"))
     {
-        zoom_factor *= g_pGameLevel->pLevel->r_float("minimap_zoom", "value");
+        zoom_factor *= xray::engine::GetGameLevel()->pLevel->r_float("minimap_zoom", "value");
     }
     wnd_size.x = m_activeMap->BoundRect().width() * zoom_factor;
     wnd_size.y = m_activeMap->BoundRect().height() * zoom_factor;
@@ -214,16 +219,16 @@ void CUIZoneMap::SetupCurrentMap()
 
 void CUIZoneMap::OnSectorChanged(IRender_Sector::sector_id_t sector)
 {
-    if (!g_pGameLevel->pLevel->section_exist("sub_level_map"))
+    if (!xray::engine::GetGameLevel()->pLevel->section_exist("sub_level_map"))
         return;
     u8 map_idx = u8(-1);
     string64 s_sector;
     xr_sprintf(s_sector, "%zd", sector);
 
-    if (!g_pGameLevel->pLevel->line_exist("sub_level_map", s_sector))
+    if (!xray::engine::GetGameLevel()->pLevel->line_exist("sub_level_map", s_sector))
         return;
 
-    map_idx = g_pGameLevel->pLevel->r_u8("sub_level_map", s_sector);
+    map_idx = xray::engine::GetGameLevel()->pLevel->r_u8("sub_level_map", s_sector);
     if (m_current_map_idx == map_idx)
         return;
 
@@ -238,4 +243,7 @@ void CUIZoneMap::OnSectorChanged(IRender_Sector::sector_id_t sector)
     m_activeMap->InitTextureEx(sub_texture, m_activeMap->m_shader_name.c_str());
 }
 
-void CUIZoneMap::Counter_ResetClrAnimation() { m_Counter_text.ResetColorAnimation(); }
+void CUIZoneMap::Counter_ResetClrAnimation()
+{
+    m_Counter_text.ResetColorAnimation();
+}

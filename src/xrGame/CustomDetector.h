@@ -176,7 +176,7 @@ public:
         }
         else
         {
-            item_info.snd_time += Device.fTimeDelta;
+            item_info.snd_time += xray::engine::GetDevice().fTimeDelta;
         }
     }
 

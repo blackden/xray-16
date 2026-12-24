@@ -155,7 +155,7 @@ static void full_memory_stats()
 {
     Memory.mem_compact();
     u32 m_base = 0, c_base = 0, m_lmaps = 0, c_lmaps = 0;
-    GEnv.Render->ResourcesGetMemoryUsage(m_base, c_base, m_lmaps, c_lmaps);
+    xray::engine::Runtime().render->ResourcesGetMemoryUsage(m_base, c_base, m_lmaps, c_lmaps);
     log_vminfo();
     size_t _process_heap = ::Memory.mem_usage();
     const auto [_eco_strings_bytes, _eco_strings_count] = g_pStringContainer->stat_economy();
@@ -188,7 +188,7 @@ public:
     virtual void Execute(LPCSTR args)
     {
         CCC_Token::Execute(args);
-        if (g_pGameLevel && Level().game)
+        if (xray::engine::GetGameLevel() && Level().game)
         {
             // #ifndef	DEBUG
             if (GameID() != eGameIDSingle)
@@ -216,9 +216,9 @@ public:
         CCC_Token::Execute(args);
         StringTable().ReloadLanguage();
 
-        Device.seqUIReset.Process();
+        xray::engine::GetDevice().seqUIReset.Process();
 
-        if (!g_pGameLevel)
+        if (!xray::engine::GetGameLevel())
             return;
 
         for (u16 id = 0; id < 0xffff; id++)
@@ -303,7 +303,7 @@ public:
     virtual void Save(IWriter* F) {};
     void GetStatus(TStatus& S) override
     {
-        if (!g_pGameLevel)
+        if (!xray::engine::GetGameLevel())
             return;
 
         float v = Level().GetGameTimeFactor();
@@ -424,13 +424,13 @@ public:
     CCC_DemoRecord(LPCSTR N) : IConsole_Command(N) {}
     virtual void Execute(LPCSTR args)
     {
-        if (!g_pGameLevel) // level not loaded
+        if (!xray::engine::GetGameLevel()) // level not loaded
         {
             Log("Demo Record is disabled when level is not loaded.");
             return;
         }
 
-        Console->Hide();
+        xray::engine::GetConsole()->Hide();
 
         // close main menu if it is open
         if (MainMenu()->IsActive())
@@ -441,7 +441,7 @@ public:
         string_path fn;
         FS.update_path(fn, "$game_saves$", fn_);
 
-        g_pGameLevel->Cameras().AddCamEffector(xr_new<CDemoRecord>(fn));
+        xray::engine::GetGameLevel()->Cameras().AddCamEffector(xr_new<CDemoRecord>(fn));
     }
 };
 
@@ -482,13 +482,13 @@ public:
 //	return;
 //};
 #endif
-        if (0 == g_pGameLevel)
+        if (0 == xray::engine::GetGameLevel())
         {
             Msg("! There are no level(s) started");
         }
         else
         {
-            Console->Hide();
+            xray::engine::GetConsole()->Hide();
             string_path fn;
             u32 loops = 0;
             pstr comma = strchr(const_cast<pstr>(args), ',');
@@ -499,7 +499,7 @@ public:
             }
             strconcat(sizeof(fn), fn, args, ".xrdemo");
             FS.update_path(fn, "$game_saves$", fn);
-            g_pGameLevel->Cameras().AddCamEffector(xr_new<CDemoPlay>(fn, 1.0f, loops));
+            xray::engine::GetGameLevel()->Cameras().AddCamEffector(xr_new<CDemoPlay>(fn, 1.0f, loops));
         }
     }
 };
@@ -511,7 +511,7 @@ public:
 
     void Execute(pcstr args) override
     {
-        if (!g_pGameLevel)
+        if (!xray::engine::GetGameLevel())
             return;
 
         if (!IsGameTypeSingle())
@@ -540,7 +540,7 @@ public:
 
     void Execute(pcstr args) override
     {
-        if (!g_pGameLevel)
+        if (!xray::engine::GetGameLevel())
             return;
 
         if (!IsGameTypeSingle())
@@ -633,7 +633,7 @@ public:
             return;
         }
 
-        Console->Execute("stat_memory");
+        xray::engine::GetConsole()->Execute("stat_memory");
 
         string_path S, S1;
         S[0] = 0;
@@ -749,10 +749,10 @@ public:
         if (MainMenu()->IsActive())
             MainMenu()->Activate(false);
 
-        Console->Execute("stat_memory");
+        xray::engine::GetConsole()->Execute("stat_memory");
 
-        if (Device.Paused())
-            Device.Pause(FALSE, TRUE, TRUE, "CCC_ALifeLoadFrom");
+        if (xray::engine::GetDevice().Paused())
+            xray::engine::GetDevice().Pause(FALSE, TRUE, TRUE, "CCC_ALifeLoadFrom");
 
         NET_Packet net_packet;
         net_packet.w_begin(M_LOAD_GAME);
@@ -809,12 +809,12 @@ public:
         if (ai().get_alife())
         {
             STRCONCAT(command, "load ", g_last_saved_game);
-            Console->Execute(command);
+            xray::engine::GetConsole()->Execute(command);
             return;
         }
 
         STRCONCAT(command, "start server(", g_last_saved_game, "/single/alife/load)");
-        Console->Execute(command);
+        xray::engine::GetConsole()->Execute(command);
     }
 
     virtual void Save(IWriter* F)
@@ -859,7 +859,7 @@ public:
 #ifdef _DEBUG
         CCC_Float::Execute(args);
 #else
-        if (!g_pGameLevel || GameID() == eGameIDSingle)
+        if (!xray::engine::GetGameLevel() || GameID() == eGameIDSingle)
             CCC_Float::Execute(args);
         else
         {
@@ -881,7 +881,7 @@ public:
     virtual void Execute(LPCSTR args)
     {
         CCC_Integer::Execute(args);
-        if ((*value_blin > 0) && g_pGameLevel)
+        if ((*value_blin > 0) && xray::engine::GetGameLevel())
         {
             g_dwInputUpdateDelta = 1000 / (*value_blin);
         };
@@ -951,7 +951,7 @@ public:
     {
         if (strstr(cName, "script_debug_break") == cName)
         {
-            CScriptDebugger* d = GEnv.ScriptEngine->debugger();
+            CScriptDebugger* d = xray::engine::Runtime().script_engine->debugger();
             if (d)
             {
                 if (d->Active())
@@ -964,11 +964,11 @@ public:
         }
         else if (strstr(cName, "script_debug_stop") == cName)
         {
-            GEnv.ScriptEngine->stopDebugger();
+            xray::engine::Runtime().script_engine->stopDebugger();
         }
         else if (strstr(cName, "script_debug_restart") == cName)
         {
-            GEnv.ScriptEngine->restartDebugger();
+            xray::engine::Runtime().script_engine->restartDebugger();
         };
     };
 
@@ -1172,7 +1172,7 @@ public:
         if (!physics_world())
             return;
 #ifndef DEBUG
-        if (g_pGameLevel && Level().game && GameID() != eGameIDSingle)
+        if (xray::engine::GetGameLevel() && Level().game && GameID() != eGameIDSingle)
         {
             Msg("Command is not available in Multiplayer");
             return;
@@ -1262,7 +1262,7 @@ struct CCC_ToggleNoClip : public IConsole_Command
     {
         psActorFlags.invert(AF_NO_CLIP);
 
-        if (!g_pGameLevel)
+        if (!xray::engine::GetGameLevel())
             return;
 
         CActor* actor = smart_cast<CActor*>(Level().CurrentViewEntity());
@@ -1335,8 +1335,10 @@ public:
             P->m_Flags.set(FS_Path::flNeedRescan, TRUE);
             FS.rescan_pathes();
             // run script
-            if (GEnv.ScriptEngine->script_process(ScriptProcessor::Level))
-                GEnv.ScriptEngine->script_process(ScriptProcessor::Level)->add_script(args, false, true);
+            if (xray::engine::Runtime().script_engine->script_process(ScriptProcessor::Level))
+                xray::engine::Runtime()
+                    .script_engine->script_process(ScriptProcessor::Level)
+                    ->add_script(args, false, true);
         }
     }
 
@@ -1359,28 +1361,33 @@ public:
             Log("* Specify string to run!");
         else
         {
-            if (GEnv.ScriptEngine->script_process(ScriptProcessor::Level))
+            if (xray::engine::Runtime().script_engine->script_process(ScriptProcessor::Level))
             {
-                GEnv.ScriptEngine->script_process(ScriptProcessor::Level)->add_script(args, true, true);
+                xray::engine::Runtime()
+                    .script_engine->script_process(ScriptProcessor::Level)
+                    ->add_script(args, true, true);
                 return;
             }
 
             string4096 S;
             shared_str m_script_name = "console command";
             xr_sprintf(S, "%s\n", args);
-            int l_iErrorCode = luaL_loadbuffer(GEnv.ScriptEngine->lua(), S, xr_strlen(S), "@console_command");
+            int l_iErrorCode =
+                luaL_loadbuffer(xray::engine::Runtime().script_engine->lua(), S, xr_strlen(S), "@console_command");
             if (!l_iErrorCode)
             {
-                l_iErrorCode = lua_pcall(GEnv.ScriptEngine->lua(), 0, 0, 0);
+                l_iErrorCode = lua_pcall(xray::engine::Runtime().script_engine->lua(), 0, 0, 0);
                 if (l_iErrorCode)
                 {
-                    GEnv.ScriptEngine->print_output(GEnv.ScriptEngine->lua(), m_script_name.c_str(), l_iErrorCode);
-                    GEnv.ScriptEngine->on_error(GEnv.ScriptEngine->lua());
+                    xray::engine::Runtime().script_engine->print_output(xray::engine::Runtime().script_engine->lua(),
+                                                                        m_script_name.c_str(), l_iErrorCode);
+                    xray::engine::Runtime().script_engine->on_error(xray::engine::Runtime().script_engine->lua());
                     return;
                 }
             }
 
-            GEnv.ScriptEngine->print_output(GEnv.ScriptEngine->lua(), m_script_name.c_str(), l_iErrorCode);
+            xray::engine::Runtime().script_engine->print_output(xray::engine::Runtime().script_engine->lua(),
+                                                                m_script_name.c_str(), l_iErrorCode);
         }
     } // void	Execute
 
@@ -1409,14 +1416,14 @@ public:
     {
         float time_factor = (float)atof(args);
         clamp(time_factor, EPS, 1000.f);
-        Device.time_factor(time_factor);
+        xray::engine::GetDevice().time_factor(time_factor);
     }
-    void GetStatus(TStatus& S) override { xr_sprintf(S, sizeof(S), "%f", Device.time_factor()); }
+    void GetStatus(TStatus& S) override { xr_sprintf(S, sizeof(S), "%f", xray::engine::GetDevice().time_factor()); }
     virtual void Info(TInfo& I) { xr_strcpy(I, "[0.001 - 1000.0]"); }
     virtual void fill_tips(vecTips& tips, u32 mode)
     {
         TStatus str;
-        xr_sprintf(str, sizeof(str), "%3.3f  (current)  [0.001 - 1000.0]", Device.time_factor());
+        xr_sprintf(str, sizeof(str), "%3.3f  (current)  [0.001 - 1000.0]", xray::engine::GetDevice().time_factor());
         tips.push_back(str);
         IConsole_Command::fill_tips(tips, mode);
     }
@@ -1437,16 +1444,16 @@ public:
         switch (*value)
         {
         case 0:
-            lua_gc(GEnv.ScriptEngine->lua(), LUA_GCSTOP, 0);
+            lua_gc(xray::engine::Runtime().script_engine->lua(), LUA_GCSTOP, 0);
             break;
         case 1:
         case 2:
             if (prev == 0)
-                lua_gc(GEnv.ScriptEngine->lua(), LUA_GCRESTART, 0);
+                lua_gc(xray::engine::Runtime().script_engine->lua(), LUA_GCRESTART, 0);
             break;
         case 3:
             // Perform a full garbage collection cycle and return to previous strategy.
-            lua_gc(GEnv.ScriptEngine->lua(), LUA_GCCOLLECT, 0);
+            lua_gc(xray::engine::Runtime().script_engine->lua(), LUA_GCCOLLECT, 0);
             *value = prev;
             break;
         }
@@ -1516,7 +1523,7 @@ struct CCC_StartTimeSingle : public IConsole_Command
         day = _max(day, 1);
         g_qwStartGameTime = generate_time(year, month, day, hours, mins, secs, milisecs);
 
-        if (!g_pGameLevel)
+        if (!xray::engine::GetGameLevel())
             return;
 
         if (!Level().Server)
@@ -1544,7 +1551,7 @@ struct CCC_TimeFactorSingle : public CCC_Float
     {
         CCC_Float::Execute(args);
 
-        if (!g_pGameLevel)
+        if (!xray::engine::GetGameLevel())
             return;
 
         if (!Level().Server)
@@ -1607,10 +1614,10 @@ void CCC_RadioMask::Execute(LPCSTR args)
                                                                                                                        \
     {                                                                                                                  \
         static CCC_RadioMask x##CCC_RadioMask1(p1, p2, p3);                                                            \
-        Console->AddCommand(&x##CCC_RadioMask1);                                                                       \
+        xray::engine::GetConsole()->AddCommand(&x##CCC_RadioMask1);                                                    \
                                                                                                                        \
         static CCC_RadioMask x##CCC_RadioMask2(p4, p5, p6);                                                            \
-        Console->AddCommand(&x##CCC_RadioMask2);                                                                       \
+        xray::engine::GetConsole()->AddCommand(&x##CCC_RadioMask2);                                                    \
                                                                                                                        \
         static CCC_RadioGroupMask2 x##CCC_RadioGroupMask2(&x##CCC_RadioMask1, &x##CCC_RadioMask2);                     \
     }
@@ -1717,11 +1724,11 @@ public:
             return;
         }
 
-        IRenderVisual* visual = GEnv.Render->model_Create(arguments);
+        IRenderVisual* visual = xray::engine::Runtime().render->model_Create(arguments);
         IKinematics* kinematics = smart_cast<IKinematics*>(visual);
         if (!kinematics)
         {
-            GEnv.Render->model_Delete(visual);
+            xray::engine::Runtime().render->model_Delete(visual);
             Msg("! Invalid visual type \"%s\" (not a IKinematics)", arguments);
             return;
         }
@@ -1730,7 +1737,7 @@ public:
         for (u16 i = 0, n = kinematics->LL_BoneCount(); i < n; ++i)
             Msg("%s", kinematics->LL_GetData(i).name.c_str());
 
-        GEnv.Render->model_Delete(visual);
+        xray::engine::Runtime().render->model_Delete(visual);
     }
 };
 
@@ -1762,7 +1769,7 @@ public:
     CCC_InvUpgradesCurItem(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
     virtual void Execute(LPCSTR args)
     {
-        if (!g_pGameLevel)
+        if (!xray::engine::GetGameLevel())
         {
             return;
         }
@@ -1789,7 +1796,7 @@ public:
     CCC_InvDropAllItems(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
     virtual void Execute(LPCSTR args)
     {
-        if (!g_pGameLevel)
+        if (!xray::engine::GetGameLevel())
         {
             return;
         }
@@ -1955,7 +1962,7 @@ public:
 
     void Execute(pcstr args) override
     {
-        CScriptProfiler* profiler = GEnv.ScriptEngine->m_profiler;
+        CScriptProfiler* profiler = xray::engine::Runtime().script_engine->m_profiler;
 
         if (strstr(cName, COMMAND_LUA_PROFILER_STATUS) == cName)
         {

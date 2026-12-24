@@ -61,7 +61,7 @@ void CHUDManager::Render_First(u32 context_id)
         return;
     if (0 == pUIGame)
         return;
-    IGameObject* O = g_pGameLevel->CurrentViewEntity();
+    IGameObject* O = xray::engine::GetGameLevel()->CurrentViewEntity();
     if (0 == O)
         return;
     CActor* A = smart_cast<CActor*>(O);
@@ -73,7 +73,7 @@ void CHUDManager::Render_First(u32 context_id)
     {
         const auto root = O->H_Root();
         ScopeLock lock{&render_lock};
-        root->renderable_Invisible(GEnv.Render->GenerationIsR1());
+        root->renderable_Invisible(xray::engine::Runtime().render->GenerationIsR1());
         O->renderable_Render(context_id, root);
         root->renderable_Invisible(false);
     }
@@ -81,10 +81,10 @@ void CHUDManager::Render_First(u32 context_id)
 
 bool need_render_hud()
 {
-    if (Device.IsAnselActive)
+    if (xray::engine::GetDevice().IsAnselActive)
         return false;
 
-    IGameObject* O = g_pGameLevel ? g_pGameLevel->CurrentViewEntity() : NULL;
+    IGameObject* O = xray::engine::GetGameLevel() ? xray::engine::GetGameLevel()->CurrentViewEntity() : NULL;
     if (0 == O)
         return false;
 
@@ -110,7 +110,7 @@ void CHUDManager::Render_Last(u32 context_id)
     if (!need_render_hud())
         return;
 
-    IGameObject* O = g_pGameLevel->CurrentViewEntity();
+    IGameObject* O = xray::engine::GetGameLevel()->CurrentViewEntity();
     // hud itself
     {
         const auto root = O->H_Root();
@@ -167,7 +167,7 @@ void CHUDManager::RenderUI()
 
     m_pHUDTarget->Render();
 
-    if (Device.Paused() && bShowPauseString)
+    if (xray::engine::GetDevice().Paused() && bShowPauseString)
     {
         IUIFont* pFont = UI().Font().pFontGraffiti50Russian;
         pFont->SetColor(0x80FF0000);
@@ -258,7 +258,7 @@ void CHUDManager::OnDisconnected()
 
     b_online = false;
     if (pUIGame)
-        Device.seqFrame.Remove(pUIGame);
+        xray::engine::GetDevice().seqFrame.Remove(pUIGame);
 }
 
 void CHUDManager::OnConnected()
@@ -270,7 +270,7 @@ void CHUDManager::OnConnected()
 
     b_online = true;
     if (pUIGame)
-        Device.seqFrame.Add(pUIGame, REG_PRIORITY_LOW - 1000);
+        xray::engine::GetDevice().seqFrame.Add(pUIGame, REG_PRIORITY_LOW - 1000);
 }
 
 void CHUDManager::net_Relcase(IGameObject* obj)

@@ -1,11 +1,12 @@
 #pragma once
 
 #include "ai_monster_defs.h"
-#include "xrServerEntities/ai_sounds.h"
+#include "ai_sounds.h"
 
 class CBaseMonster;
 
-typedef enum {
+typedef enum
+{
     WEAPON_SHOOTING = 0,
     MONSTER_ATTACKING,
     WEAPON_BULLET_RICOCHET,
@@ -38,7 +39,7 @@ typedef enum {
 struct SoundElem
 {
     const IGameObject* who{};
-    TSoundDangerValue type{ NONE_DANGEROUS_SOUND };
+    TSoundDangerValue type{NONE_DANGEROUS_SOUND};
     Fvector position{}; // позиция звука, не объекта, издавшего звук
     float power{};
     TTime time{}; // время обнаружения звука
@@ -48,17 +49,22 @@ struct SoundElem
     SoundElem() = default;
 
     SoundElem(const IGameObject* who, const int eType, const Fvector& position, const float power, const TTime time)
-        : who(who), type(ConvertSoundType((ESoundTypes)eType)), position(position), power(power), time(time){}
+        : who(who), type(ConvertSoundType((ESoundTypes)eType)), position(position), power(power), time(time)
+    {
+    }
 
     void CalcValue(const TTime cur_time, const Fvector& cur_pos)
     {
         value = FACTOR_SOUND_TYPE * u32(NONE_DANGEROUS_SOUND - WEAPON_SHOOTING) -
-            iFloor(FACTOR_DISTANCE * cur_pos.distance_to(position)) -
-            FACTOR_DELTA_TIME * iFloor(float((cur_time - time) / 1000)) + FACTOR_SOUND_POWER * iFloor(power);
+                iFloor(FACTOR_DISTANCE * cur_pos.distance_to(position)) -
+                FACTOR_DELTA_TIME * iFloor(float((cur_time - time) / 1000)) + FACTOR_SOUND_POWER * iFloor(power);
     }
 
     [[nodiscard]]
-    bool operator<(const SoundElem& s) const { return value < s.value; }
+    bool operator<(const SoundElem& s) const
+    {
+        return value < s.value;
+    }
 
     static TSoundDangerValue ConvertSoundType(ESoundTypes stype);
 };
@@ -71,7 +77,7 @@ class CMonsterSoundMemory
     CBaseMonster* monster{};
 
     u32 m_time_help_sound{};
-    u32 m_help_node{ u32(-1) };
+    u32 m_help_node{u32(-1)};
 
 public:
     CMonsterSoundMemory();
@@ -86,11 +92,17 @@ public:
     void HearSound(const IGameObject* who, int eType, const Fvector& Position, float power, TTime time);
 
     [[nodiscard]]
-    bool IsRememberSound() const { return !Sounds.empty(); }
+    bool IsRememberSound() const
+    {
+        return !Sounds.empty();
+    }
 
     // Lain: added
     [[nodiscard]]
-    auto GetNumSounds() const { return Sounds.size(); }
+    auto GetNumSounds() const
+    {
+        return Sounds.size();
+    }
     void GetFirstSound(SoundElem& s, bool& bDangerous) const;
 
     [[nodiscard]]

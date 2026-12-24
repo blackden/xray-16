@@ -20,7 +20,10 @@ struct CSpaceRestrictionManager::CClientRestriction
     shared_str m_base_in_restrictions;
 };
 
-CSpaceRestrictionManager::CSpaceRestrictionManager() { m_clients = xr_new<CLIENT_RESTRICTIONS>(); }
+CSpaceRestrictionManager::CSpaceRestrictionManager()
+{
+    m_clients = xr_new<CLIENT_RESTRICTIONS>();
+}
 CSpaceRestrictionManager::~CSpaceRestrictionManager()
 {
     xr_delete(m_clients);
@@ -102,7 +105,7 @@ void CSpaceRestrictionManager::collect_garbage()
     for (; I != E;)
     {
         if ((*I).second->released() &&
-            Device.dwTimeGlobal >= (*I).second->m_last_time_dec + TIME_TO_REMOVE_GARBAGE)
+            xray::engine::GetDevice().dwTimeGlobal >= (*I).second->m_last_time_dec + TIME_TO_REMOVE_GARBAGE)
         {
             J = I;
             ++I;
@@ -129,7 +132,7 @@ void CSpaceRestrictionManager::restrict(ALife::_OBJECT_ID id, shared_str out_res
 
     [[maybe_unused]] auto I = m_clients->find(id);
     VERIFY2((m_clients->end() == I) || !(*I).second.m_restriction || !(*I).second.m_restriction->applied(),
-        "Restriction cannot be changed since its border is still applied!");
+            "Restriction cannot be changed since its border is still applied!");
     (*m_clients)[id].m_restriction = restriction(merged_out_restrictions, merged_in_restrictions);
     (*m_clients)[id].m_base_out_restrictions = out_restrictors;
     (*m_clients)[id].m_base_in_restrictions = in_restrictors;
@@ -161,8 +164,8 @@ bool CSpaceRestrictionManager::accessible(ALife::_OBJECT_ID id, u32 level_vertex
     return (true);
 }
 
-CSpaceRestrictionManager::CRestrictionPtr CSpaceRestrictionManager::restriction(
-    shared_str out_restrictors, shared_str in_restrictors)
+CSpaceRestrictionManager::CRestrictionPtr CSpaceRestrictionManager::restriction(shared_str out_restrictors,
+                                                                                shared_str in_restrictors)
 {
     string4096 m_temp;
     if (!xr_strlen(out_restrictors) && !xr_strlen(in_restrictors))
@@ -231,8 +234,8 @@ void CSpaceRestrictionManager::difference_restrictions(shared_str& restrictions,
     restrictions = shared_str(m_temp2);
 }
 
-void CSpaceRestrictionManager::add_restrictions(
-    ALife::_OBJECT_ID id, shared_str add_out_restrictions, shared_str add_in_restrictions)
+void CSpaceRestrictionManager::add_restrictions(ALife::_OBJECT_ID id, shared_str add_out_restrictions,
+                                                shared_str add_in_restrictions)
 {
     CRestrictionPtr _client_restriction = restriction(id);
     if (!_client_restriction)
@@ -254,8 +257,8 @@ void CSpaceRestrictionManager::add_restrictions(
     restrict(id, new_out_restrictions, new_in_restrictions);
 }
 
-void CSpaceRestrictionManager::remove_restrictions(
-    ALife::_OBJECT_ID id, shared_str remove_out_restrictions, shared_str remove_in_restrictions)
+void CSpaceRestrictionManager::remove_restrictions(ALife::_OBJECT_ID id, shared_str remove_out_restrictions,
+                                                   shared_str remove_in_restrictions)
 {
     CRestrictionPtr _client_restriction = restriction(id);
     if (!_client_restriction)
@@ -275,7 +278,8 @@ void CSpaceRestrictionManager::remove_restrictions(
 }
 
 void CSpaceRestrictionManager::change_restrictions(ALife::_OBJECT_ID id, shared_str add_out_restrictions,
-    shared_str add_in_restrictions, shared_str remove_out_restrictions, shared_str remove_in_restrictions)
+                                                   shared_str add_in_restrictions, shared_str remove_out_restrictions,
+                                                   shared_str remove_in_restrictions)
 {
     CRestrictionPtr _client_restriction = restriction(id);
     if (!_client_restriction)

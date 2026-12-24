@@ -4,15 +4,13 @@
 
 template <typename Object>
 CStateBurerAttackTele<Object>::CStateBurerAttackTele(Object* obj)
-    : inherited(obj), selected_object(nullptr), time_started(0),
-      m_action(), m_end_tick(0), m_initial_health(0)
+    : inherited(obj), selected_object(nullptr), time_started(0), m_action(), m_end_tick(0), m_initial_health(0)
 {
     m_anim_end_tick = 0;
     m_last_grenade_scan = 0;
 }
 
-template <typename Object>
-void CStateBurerAttackTele<Object>::initialize()
+template <typename Object> void CStateBurerAttackTele<Object>::initialize()
 {
     inherited::initialize();
 
@@ -31,8 +29,7 @@ void CStateBurerAttackTele<Object>::initialize()
     this->object->set_script_capture(false);
 }
 
-template <typename Object>
-void CStateBurerAttackTele<Object>::execute()
+template <typename Object> void CStateBurerAttackTele<Object>::execute()
 {
     HandleGrenades();
     // 	if ( object->EnemyMan.see_enemy_now() )
@@ -48,7 +45,7 @@ void CStateBurerAttackTele<Object>::execute()
         {
             float const time = this->object->anim().get_animation_length(eAnimTelekinesis, 0);
             m_anim_end_tick = xr_current_time() + TTime(time * 1000);
-            time_started = Device.dwTimeGlobal;
+            time_started = xray::engine::GetDevice().dwTimeGlobal;
         }
         else
         {
@@ -88,14 +85,14 @@ void CStateBurerAttackTele<Object>::execute()
             }
         }
 
-    case ACTION_COMPLETED: break;
+    case ACTION_COMPLETED:
+        break;
     }
 
     this->object->face_enemy();
 }
 
-template <typename Object>
-void CStateBurerAttackTele<Object>::deactivate()
+template <typename Object> void CStateBurerAttackTele<Object>::deactivate()
 {
     tele_objects.clear();
     // clear particles on active objects
@@ -115,7 +112,7 @@ void CStateBurerAttackTele<Object>::deactivate()
         }
     }
 
-    for (u32 i = 0; i <this->object->CTelekinesis::get_objects_total_count(); ++i)
+    for (u32 i = 0; i < this->object->CTelekinesis::get_objects_total_count(); ++i)
     {
         CPhysicsShellHolder* const cur_object = this->object->CTelekinesis::get_object_by_index(i).object;
         if (!cur_object || !cur_object->m_pPhysicsShell || !cur_object->m_pPhysicsShell->isActive())
@@ -131,28 +128,24 @@ void CStateBurerAttackTele<Object>::deactivate()
     this->object->set_script_capture(true);
 }
 
-template <typename Object>
-void CStateBurerAttackTele<Object>::finalize()
+template <typename Object> void CStateBurerAttackTele<Object>::finalize()
 {
     deactivate();
     inherited::finalize();
 }
 
-template <typename Object>
-void CStateBurerAttackTele<Object>::critical_finalize()
+template <typename Object> void CStateBurerAttackTele<Object>::critical_finalize()
 {
     deactivate();
     inherited::critical_finalize();
 }
 
-template <typename Object>
-bool CStateBurerAttackTele<Object>::check_start_conditions()
+template <typename Object> bool CStateBurerAttackTele<Object>::check_start_conditions()
 {
     return CheckTeleStart();
 }
 
-template <typename Object>
-bool CStateBurerAttackTele<Object>::check_completion()
+template <typename Object> bool CStateBurerAttackTele<Object>::check_completion()
 {
     const float dist = this->object->EnemyMan.get_enemy()->Position().distance_to(this->object->Position());
 
@@ -201,7 +194,7 @@ void CStateBurerAttackTele<Object>::FindFreeObjects(xr_vector<IGameObject*>& tpO
             !obj || !obj->PPhysicsShell() || !obj->PPhysicsShell()->isActive() || custom_monster ||
             (obj->spawn_ini() && obj->spawn_ini()->section_exist("ph_heavy")) ||
             (obj->m_pPhysicsShell->getMass() < this->object->m_tele_object_min_mass) ||
-            (obj->m_pPhysicsShell->getMass() >this->object->m_tele_object_max_mass) || (obj == this->object) ||
+            (obj->m_pPhysicsShell->getMass() > this->object->m_tele_object_max_mass) || (obj == this->object) ||
             this->object->CTelekinesis::is_active_object(obj) || !obj->m_pPhysicsShell->get_ApplyByGravity())
             continue;
 
@@ -209,8 +202,7 @@ void CStateBurerAttackTele<Object>::FindFreeObjects(xr_vector<IGameObject*>& tpO
     }
 }
 
-template <typename Object>
-void CStateBurerAttackTele<Object>::FindObjects()
+template <typename Object> void CStateBurerAttackTele<Object>::FindObjects()
 {
     u32 res_size = tele_objects.size();
     tele_objects.clear();
@@ -238,8 +230,7 @@ void CStateBurerAttackTele<Object>::FindObjects()
     tele_objects.erase(std::unique(tele_objects.begin(), tele_objects.end()), tele_objects.end());
 }
 
-template <typename Object>
-void CStateBurerAttackTele<Object>::FireAllToEnemy()
+template <typename Object> void CStateBurerAttackTele<Object>::FireAllToEnemy()
 {
     if (!this->object->CTelekinesis::is_active())
     {
@@ -273,10 +264,9 @@ void CStateBurerAttackTele<Object>::FireAllToEnemy()
     this->object->sound().play(CBurer::eMonsterSoundTeleAttack);
 }
 
-template <typename Object>
-void CStateBurerAttackTele<Object>::ExecuteTeleContinue()
+template <typename Object> void CStateBurerAttackTele<Object>::ExecuteTeleContinue()
 {
-    if (time_started + this->object->m_tele_time_to_hold > Device.dwTimeGlobal)
+    if (time_started + this->object->m_tele_time_to_hold > xray::engine::GetDevice().dwTimeGlobal)
         return;
 
     if (!this->object->EnemyMan.see_enemy_now())
@@ -290,7 +280,8 @@ void CStateBurerAttackTele<Object>::ExecuteTeleContinue()
     {
         tele_object = this->object->CTelekinesis::get_object_by_index(i);
 
-        if ((tele_object.get_state() == TS_Keep) && (tele_object.time_keep_started + 1500 < Device.dwTimeGlobal))
+        if ((tele_object.get_state() == TS_Keep) &&
+            (tele_object.time_keep_started + 1500 < xray::engine::GetDevice().dwTimeGlobal))
         {
             object_found = true;
             break;
@@ -304,15 +295,14 @@ void CStateBurerAttackTele<Object>::ExecuteTeleContinue()
     }
     else
     {
-        if (!IsActiveObjects() || (time_started + MAX_TIME_CHECK_FAILURE < Device.dwTimeGlobal))
+        if (!IsActiveObjects() || (time_started + MAX_TIME_CHECK_FAILURE < xray::engine::GetDevice().dwTimeGlobal))
         {
             m_action = ACTION_COMPLETED;
         }
     }
 }
 
-template <typename Object>
-void CStateBurerAttackTele<Object>::ExecuteTeleFire()
+template <typename Object> void CStateBurerAttackTele<Object>::ExecuteTeleFire()
 {
     Fvector enemy_pos = get_head_position(const_cast<CEntityAlive*>(this->object->EnemyMan.get_enemy()));
 
@@ -325,14 +315,12 @@ void CStateBurerAttackTele<Object>::ExecuteTeleFire()
     this->object->sound().play(CBurer::eMonsterSoundTeleAttack);
 }
 
-template <typename Object>
-bool CStateBurerAttackTele<Object>::IsActiveObjects()
+template <typename Object> bool CStateBurerAttackTele<Object>::IsActiveObjects()
 {
     return (this->object->CTelekinesis::get_objects_count() > 0);
 }
 
-template <typename Object>
-bool CStateBurerAttackTele<Object>::CheckTeleStart()
+template <typename Object> bool CStateBurerAttackTele<Object>::CheckTeleStart()
 {
     // проверка на текущую активность
     if (IsActiveObjects())
@@ -407,19 +395,15 @@ public:
 };
 } // namespace detail::burer_attack_tele
 
-template <typename Object>
-void CStateBurerAttackTele<Object>::SelectObjects()
+template <typename Object> void CStateBurerAttackTele<Object>::SelectObjects()
 {
     const size_t max = std::min(tele_objects.size(), (size_t)this->object->m_tele_max_handled_objects);
     if (this->object->CTelekinesis::get_objects_count() > max)
         return;
 
     std::sort(tele_objects.begin(), tele_objects.end(),
-        ::detail::burer_attack_tele::best_object_predicate2(
-            this->object->Position(),
-            this->object->EnemyMan.get_enemy()->Position()
-        )
-    );
+              ::detail::burer_attack_tele::best_object_predicate2(this->object->Position(),
+                                                                  this->object->EnemyMan.get_enemy()->Position()));
 
     // выбрать объект
     for (u32 i = 0; i < max; ++i)
@@ -448,14 +432,12 @@ void CStateBurerAttackTele<Object>::SelectObjects()
     tele_objects.erase(tele_objects.begin(), tele_objects.begin() + max);
 }
 
-template <typename Object>
-void CStateBurerAttackTele<Object>::OnGrenadeDestroyed(CGrenade* const grenade)
+template <typename Object> void CStateBurerAttackTele<Object>::OnGrenadeDestroyed(CGrenade* const grenade)
 {
     this->object->CTelekinesis::remove_links(grenade);
 }
 
-template <typename Object>
-void CStateBurerAttackTele<Object>::HandleGrenades()
+template <typename Object> void CStateBurerAttackTele<Object>::HandleGrenades()
 {
     if (xr_current_time() < m_last_grenade_scan + 1000)
     {

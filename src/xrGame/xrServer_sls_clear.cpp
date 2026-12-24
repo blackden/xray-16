@@ -45,7 +45,7 @@ void xrServer::Perform_destroy(CSE_Abstract* object, u32 mode)
 
     NET_Packet P;
     P.w_begin(M_EVENT);
-    P.w_u32(Device.dwTimeGlobal - 2 * NET_Latency);
+    P.w_u32(xray::engine::GetDevice().dwTimeGlobal - 2 * NET_Latency);
     P.w_u16(GE_DESTROY);
     P.w_u16(object_id);
     SendBroadcast(BroadcastCID, P, mode);

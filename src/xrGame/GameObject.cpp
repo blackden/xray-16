@@ -100,7 +100,7 @@ void CGameObject::MakeMeCrow()
     if (!processing_enabled())
         return;
 
-    u32 const device_frame_id = Device.dwFrame;
+    u32 const device_frame_id = xray::engine::GetDevice().dwFrame;
     u32 object_frame_id = dwFrame_AsCrow.load(std::memory_order_relaxed);
     if (object_frame_id == device_frame_id)
         return;
@@ -108,7 +108,7 @@ void CGameObject::MakeMeCrow()
     if (dwFrame_AsCrow.compare_exchange_strong(object_frame_id, device_frame_id, std::memory_order_acq_rel))
     {
         VERIFY(dwFrame_AsCrow.load(std::memory_order_acquire) == device_frame_id);
-        g_pGameLevel->Objects.o_crow(this);
+        xray::engine::GetGameLevel()->Objects.o_crow(this);
         Props.crow = 1;
     }
 }
@@ -132,7 +132,7 @@ void CGameObject::cNameVisual_set(shared_str N)
     {
         IRenderVisual* old_v = renderable.visual;
         NameVisual = N;
-        renderable.visual = GEnv.Render->model_Create(N.c_str());
+        renderable.visual = xray::engine::Runtime().render->model_Create(N.c_str());
         IKinematics* old_k = old_v ? old_v->dcast_PKinematics() : NULL;
         IKinematics* new_k = renderable.visual->dcast_PKinematics();
         /*
@@ -146,11 +146,11 @@ void CGameObject::cNameVisual_set(shared_str N)
             new_k->SetUpdateCallback(old_k->GetUpdateCallback());
             new_k->SetUpdateCallbackParam(old_k->GetUpdateCallbackParam());
         }
-        GEnv.Render->model_Delete(old_v);
+        xray::engine::Runtime().render->model_Delete(old_v);
     }
     else
     {
-        GEnv.Render->model_Delete(renderable.visual);
+        xray::engine::Runtime().render->model_Delete(renderable.visual);
         NameVisual = nullptr;
     }
     OnChangeVisual();
@@ -163,7 +163,7 @@ void CGameObject::processing_activate()
             cName().c_str());
     Props.bActiveCounter++;
     if (!(Props.bActiveCounter - 1))
-        g_pGameLevel->Objects.o_activate(this);
+        xray::engine::GetGameLevel()->Objects.o_activate(this);
 }
 
 void CGameObject::processing_deactivate()
@@ -171,7 +171,7 @@ void CGameObject::processing_deactivate()
     VERIFY3(Props.bActiveCounter, "Invalid sequence of processing enable/disable calls: underflow", cName().c_str());
     Props.bActiveCounter--;
     if (!Props.bActiveCounter)
-        g_pGameLevel->Objects.o_sleep(this);
+        xray::engine::GetGameLevel()->Objects.o_sleep(this);
 }
 
 void CGameObject::setEnabled(bool _enabled)
@@ -309,7 +309,7 @@ void CGameObject::net_Destroy()
     }
     else
     {
-        g_pGameLevel->Objects.net_Unregister(this);
+        xray::engine::GetGameLevel()->Objects.net_Unregister(this);
     }
 
     if (this == Level().CurrentEntity())
@@ -403,7 +403,7 @@ void CGameObject::OnEvent(NET_Packet& P, u16 type)
         if (H_Parent())
         {
             Msg("! ERROR (GameObject): GE_DESTROY arrived to object[%d][%s], that has parent[%d][%s], frame[%d]", ID(),
-                cNameSect().c_str(), H_Parent()->ID(), H_Parent()->cName().c_str(), Device.dwFrame);
+                cNameSect().c_str(), H_Parent()->ID(), H_Parent()->cName().c_str(), xray::engine::GetDevice().dwFrame);
 
             // This object will be destroy on call function <H_Parent::Destroy>
             // or it will be call <H_Parent::Reject>  ==>  H_Parent = NULL
@@ -427,7 +427,7 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
 {
     VERIFY(!m_spawned);
     m_spawned = true;
-    m_spawn_time = Device.dwFrame;
+    m_spawn_time = xray::engine::GetDevice().dwFrame;
     m_ai_obstacle = xr_new<ai_obstacle>(this);
 
     CSE_Abstract* E = (CSE_Abstract*)DC;
@@ -512,7 +512,7 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
 
     setReady(TRUE);
     if (!demo_spectator)
-        g_pGameLevel->Objects.net_Register(this);
+        xray::engine::GetGameLevel()->Objects.net_Register(this);
 
     m_server_flags.one();
     if (O)
@@ -884,7 +884,7 @@ void CGameObject::spatial_update(float eps_P, float eps_R)
         // Empty
         bUpdate = TRUE;
         PositionStack.push_back(GameObjectSavedPosition());
-        PositionStack.back().dwTime = Device.dwTimeGlobal;
+        PositionStack.back().dwTime = xray::engine::GetDevice().dwTimeGlobal;
         PositionStack.back().vPosition = Position();
     }
     else
@@ -892,7 +892,7 @@ void CGameObject::spatial_update(float eps_P, float eps_R)
         if (PositionStack.back().vPosition.similar(Position(), eps_P))
         {
             // Just update time
-            PositionStack.back().dwTime = Device.dwTimeGlobal;
+            PositionStack.back().dwTime = xray::engine::GetDevice().dwTimeGlobal;
         }
         else
         {
@@ -908,7 +908,7 @@ void CGameObject::spatial_update(float eps_P, float eps_R)
                 PositionStack[1] = PositionStack[2];
                 PositionStack[2] = PositionStack[3];
             }
-            PositionStack.back().dwTime = Device.dwTimeGlobal;
+            PositionStack.back().dwTime = xray::engine::GetDevice().dwTimeGlobal;
             PositionStack.back().vPosition = Position();
         }
     }
@@ -1037,17 +1037,17 @@ void CGameObject::setDestroy(bool _destroy)
     Props.bDestroy = _destroy ? 1 : 0;
     if (_destroy)
     {
-        g_pGameLevel->Objects.register_object_to_destroy(this);
+        xray::engine::GetGameLevel()->Objects.register_object_to_destroy(this);
 #ifdef DEBUG
         if (debug_destroy)
-            Msg("cl setDestroy [%d][%d]", ID(), Device.dwFrame);
+            Msg("cl setDestroy [%d][%d]", ID(), xray::engine::GetDevice().dwFrame);
 #endif
 #ifdef MP_LOGGING
-        Msg("cl setDestroy [%d][%d]", ID(), Device.dwFrame);
+        Msg("cl setDestroy [%d][%d]", ID(), xray::engine::GetDevice().dwFrame);
 #endif // #ifdef MP_LOGGING
     }
     else
-        VERIFY(!g_pGameLevel->Objects.registered_object_to_destroy(this));
+        VERIFY(!xray::engine::GetGameLevel()->Objects.registered_object_to_destroy(this));
 }
 
 Fvector CGameObject::get_new_local_point_on_mesh(u16& bone_id) const
@@ -1082,8 +1082,8 @@ void CGameObject::renderable_Render(u32 context_id, IRenderable* root)
     //
     MakeMeCrow();
     // ~
-    GEnv.Render->add_Visual(context_id, root, Visual(), XFORM());
-    Visual()->getVisData().hom_frame = Device.dwFrame;
+    xray::engine::Runtime().render->add_Visual(context_id, root, Visual(), XFORM());
+    Visual()->getVisData().hom_frame = xray::engine::GetDevice().dwFrame;
 }
 
 /*
@@ -1203,7 +1203,7 @@ void CGameObject::shedule_Update(u32 dt)
     if (NeedToDestroyObject())
     {
 #ifndef MASTER_GOLD
-        Msg("--NeedToDestroyObject for [%d][%d]", ID(), Device.dwFrame);
+        Msg("--NeedToDestroyObject for [%d][%d]", ID(), xray::engine::GetDevice().dwFrame);
 #endif // #ifndef MASTER_GOLD
         DestroyObject();
     }
@@ -1399,9 +1399,9 @@ void CGameObject::UpdateCL()
 // consistency check
 #ifdef DEBUG
     VERIFY2(_valid(renderable.xform), cName().c_str());
-    if (Device.dwFrame == dbg_update_cl)
+    if (xray::engine::GetDevice().dwFrame == dbg_update_cl)
         xrDebug::Fatal(DEBUG_INFO, "'UpdateCL' called twice per frame for %s", cName().c_str());
-    dbg_update_cl = Device.dwFrame;
+    dbg_update_cl = xray::engine::GetDevice().dwFrame;
     if (Parent && spatial.node_ptr)
         xrDebug::Fatal(DEBUG_INFO, "Object %s has parent but is still registered inside spatial DB", cName().c_str());
     if (!CForm && (spatial.type & STYPE_COLLIDEABLE))
@@ -1409,14 +1409,14 @@ void CGameObject::UpdateCL()
 #endif
     spatial_update(base_spu_epsP * 5, base_spu_epsR * 5);
     // crow
-    if (Parent == g_pGameLevel->CurrentViewEntity() || AlwaysTheCrow())
+    if (Parent == xray::engine::GetGameLevel()->CurrentViewEntity() || AlwaysTheCrow())
         MakeMeCrow();
     else
     {
-        float dist = Device.vCameraPosition.distance_to_sqr(Position());
+        float dist = xray::engine::GetDevice().vCameraPosition.distance_to_sqr(Position());
         if (dist < CROW_RADIUS * CROW_RADIUS)
             MakeMeCrow();
-        else if ((Visual() && Visual()->getVisData().hom_frame + 2 > Device.dwFrame) &&
+        else if ((Visual() && Visual()->getVisData().hom_frame + 2 > xray::engine::GetDevice().dwFrame) &&
                  dist < CROW_RADIUS2 * CROW_RADIUS2)
             MakeMeCrow();
     }

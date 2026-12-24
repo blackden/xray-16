@@ -11,20 +11,18 @@ class CZoneEffector;
 
 #define SMALL_OBJECT_RADIUS 0.6f
 
-//информация о объекте, находящемся в зоне
+// информация о объекте, находящемся в зоне
 struct SZoneObjectInfo
 {
-    SZoneObjectInfo() : f_time_affected(Device.fTimeGlobal)
-    {
-    }
+    SZoneObjectInfo() : f_time_affected(xray::engine::GetDevice().fTimeGlobal) {}
     CGameObject* object{};
     bool small_object{};
     bool nonalive_object{};
-    //игнорирование объекта в зоне
+    // игнорирование объекта в зоне
     bool zone_ignore{};
-    //присоединенные партиклы
+    // присоединенные партиклы
     xr_vector<CParticlesObject*> particles_vector;
-    //время прибывания в зоне
+    // время прибывания в зоне
     u32 dw_time_in_zone{};
     float f_time_affected;
 
@@ -66,25 +64,26 @@ public:
 
     float GetMaxPower() { return m_fMaxPower; }
     void SetMaxPower(float p) { m_fMaxPower = p; }
-    //вычисление силы хита в зависимости от расстояния до центра зоны
-    //относительный размер силы (от 0 до 1)
+    // вычисление силы хита в зависимости от расстояния до центра зоны
+    // относительный размер силы (от 0 до 1)
     float RelativePower(float dist, float nearest_shape_radius);
-    //абсолютный размер
+    // абсолютный размер
     float Power(float dist, float nearest_shape_radius);
 
     virtual CCustomZone* cast_custom_zone() { return this; }
-    //различные состояния в которых может находиться зона
+    // различные состояния в которых может находиться зона
     typedef enum
     {
-        eZoneStateIdle = 0, //состояние зоны, когда внутри нее нет активных объектов
-        eZoneStateAwaking, //пробуждение зоны (объект попал в зону)
-        eZoneStateBlowout, //выброс
-        eZoneStateAccumulate, //накапливание энергии, после выброса
+        eZoneStateIdle = 0,   // состояние зоны, когда внутри нее нет активных объектов
+        eZoneStateAwaking,    // пробуждение зоны (объект попал в зону)
+        eZoneStateBlowout,    // выброс
+        eZoneStateAccumulate, // накапливание энергии, после выброса
         eZoneStateDisabled,
         eZoneStateMax
     } EZoneState;
 
     IC ALife::EHitType GetHitType() { return m_eHitTypeBlowout; }
+
 protected:
     enum EZoneFlags
     {
@@ -114,25 +113,25 @@ protected:
     u32 m_ttl;
     Flags32 m_zone_flags;
 
-    //максимальная сила заряда зоны
+    // максимальная сила заряда зоны
     float m_fMaxPower;
-    //сила постоянного небольшого демеджа (для огненных и ядовитых мин)
+    // сила постоянного небольшого демеджа (для огненных и ядовитых мин)
     float m_fSecondaryHitPower;
 
-    //линейный коэффициент затухания в зависимости от расстояния
+    // линейный коэффициент затухания в зависимости от расстояния
     float m_fAttenuation;
-    //процент удара зоны, который пойдет на физический импульс
+    // процент удара зоны, который пойдет на физический импульс
     float m_fHitImpulseScale;
-    //размер радиуса в процентах от оригинального,
-    //где действует зона
+    // размер радиуса в процентах от оригинального,
+    // где действует зона
     float m_fEffectiveRadius;
 
-    //тип наносимого хита
+    // тип наносимого хита
     ALife::EHitType m_eHitTypeBlowout;
 
     EZoneState m_eZoneState;
 
-    //текущее время пребывания зоны в определенном состоянии
+    // текущее время пребывания зоны в определенном состоянии
     int m_iStateTime;
     int m_iPreviousStateTime;
 
@@ -141,8 +140,8 @@ protected:
     u32 m_TimeShift;
     u32 m_StartTime;
 
-    //массив с временами, сколько каждое состояние должно
-    //длиться (если 0, то мгновенно -1 - бесконечность,
+    // массив с временами, сколько каждое состояние должно
+    // длиться (если 0, то мгновенно -1 - бесконечность,
     //-2 - вообще не должно вызываться)
     typedef svector<int, eZoneStateMax> StateTimeSVec;
     StateTimeSVec m_StateTime;
@@ -150,13 +149,13 @@ protected:
     virtual void SwitchZoneState(EZoneState new_state);
     virtual void OnStateSwitch(EZoneState new_state);
     virtual void CheckForAwaking();
-    //обработка зоны в различных состояниях
+    // обработка зоны в различных состояниях
     virtual bool IdleState();
     virtual bool AwakingState();
     virtual bool BlowoutState();
     virtual bool AccumulateState();
 
-    virtual void UpdateSecondaryHit(){};
+    virtual void UpdateSecondaryHit() {};
 
     virtual bool Enable();
     virtual bool Disable();
@@ -171,26 +170,26 @@ public:
     EZoneState ZoneState() { return m_eZoneState; }
 
 protected:
-    //воздействие зоной на объект
+    // воздействие зоной на объект
     virtual void Affect(SZoneObjectInfo* O) {}
-    //воздействовать на все объекты в зоне
+    // воздействовать на все объекты в зоне
     void AffectObjects();
 
     u32 m_dwAffectFrameNum;
 
-    //параметры для выброса, с какой задержкой
-    //включать эффекты и логику
+    // параметры для выброса, с какой задержкой
+    // включать эффекты и логику
     u32 m_dwBlowoutParticlesTime;
     u32 m_dwBlowoutLightTime;
     u32 m_dwBlowoutSoundTime;
     u32 m_dwBlowoutExplosionTime;
     void UpdateBlowout();
 
-    //ветер
+    // ветер
     u32 m_dwBlowoutWindTimeStart;
     u32 m_dwBlowoutWindTimePeak;
     u32 m_dwBlowoutWindTimeEnd;
-    //сила ветра (увеличение текущего) (0,1) когда в аномалию попадает актер
+    // сила ветра (увеличение текущего) (0,1) когда в аномалию попадает актер
     float m_fBlowoutWindPowerMax;
     float m_fStoreWindPower;
 
@@ -198,30 +197,30 @@ protected:
     void StopWind();
     void UpdateWind();
 
-    //время, через которое, зона перестает реагировать
-    //на объект мертвый объект (-1 если не указано)
+    // время, через которое, зона перестает реагировать
+    // на объект мертвый объект (-1 если не указано)
     int m_iDisableHitTime;
-    //тоже самое но для маленьких объектов
+    // тоже самое но для маленьких объектов
     int m_iDisableHitTimeSmall;
     int m_iDisableIdleTime;
 
     ////////////////////////////////
     // имена партиклов зоны
-    //обычное состояние зоны
+    // обычное состояние зоны
     shared_str m_sIdleParticles;
-    //выброс зоны
+    // выброс зоны
     shared_str m_sBlowoutParticles;
     BOOL m_bBlowoutOnce;
     shared_str m_sAccumParticles;
     shared_str m_sAwakingParticles;
 
-    //появление большого и мальнекого объекта в зоне
+    // появление большого и мальнекого объекта в зоне
     shared_str m_sEntranceParticlesSmall;
     shared_str m_sEntranceParticlesBig;
-    //поражение большого и мальнекого объекта в зоне
+    // поражение большого и мальнекого объекта в зоне
     shared_str m_sHitParticlesSmall;
     shared_str m_sHitParticlesBig;
-    //нахождение большого и мальнекого объекта в зоне
+    // нахождение большого и мальнекого объекта в зоне
     shared_str m_sIdleObjectParticlesSmall;
     shared_str m_sIdleObjectParticlesBig;
     shared_str m_sBoltEntranceParticles;
@@ -233,13 +232,13 @@ protected:
     ref_sound m_hit_sound;
     ref_sound m_entrance_sound;
 
-    //объект партиклов обычного состояния зоны
+    // объект партиклов обычного состояния зоны
     CParticlesObject* m_pIdleParticles;
 
     //////////////////////////////
-    //подсветка аномалии
+    // подсветка аномалии
 
-    //подсветка idle состояния
+    // подсветка idle состояния
     ref_light m_pIdleLight;
     Fcolor m_IdleLightColor;
     float m_fIdleLightRange;
@@ -251,7 +250,7 @@ protected:
     void StopIdleLight();
     void UpdateIdleLight();
 
-    //подсветка выброса
+    // подсветка выброса
     ref_light m_pLight;
     float m_fLightRange;
     Fcolor m_LightColor;
@@ -263,16 +262,16 @@ protected:
     void StopBlowoutLight();
     void UpdateBlowoutLight();
 
-    //список партиклов для объетов внутри зоны
+    // список партиклов для объетов внутри зоны
     using OBJECT_INFO_VEC = xr_vector<SZoneObjectInfo>;
     OBJECT_INFO_VEC m_ObjectInfoMap;
 
     void CreateHit(u16 id_to, u16 id_from, const Fvector& hit_dir, float hit_power, s16 bone_id,
-        const Fvector& pos_in_bone, float hit_impulse, ALife::EHitType hit_type);
+                   const Fvector& pos_in_bone, float hit_impulse, ALife::EHitType hit_type);
 
     virtual void Hit(SHit* pHDS);
 
-    //для визуализации зоны
+    // для визуализации зоны
     virtual void PlayIdleParticles(bool bIdleLight = true);
     virtual void StopIdleParticles(bool bIdleLight = true);
     void PlayAccumParticles();
@@ -289,25 +288,22 @@ protected:
 
     virtual bool IsVisibleForZones() { return false; }
 
-    //обновление, если зона передвигается
+    // обновление, если зона передвигается
     virtual void OnMove();
     Fvector m_vPrevPos;
     u32 m_dwLastTimeMoved;
 
-    //видимость зоны детектором
+    // видимость зоны детектором
 public:
-    bool VisibleByDetector() const
-    {
-        return m_zone_flags.test(eVisibleByDetector);
-    }
+    bool VisibleByDetector() const { return m_zone_flags.test(eVisibleByDetector); }
 
     //////////////////////////////////////////////////////////////////////////
     // список артефактов
 protected:
-    //рождение артефакта в зоне, во время ее срабатывания
-    //и присоединение его к зоне
+    // рождение артефакта в зоне, во время ее срабатывания
+    // и присоединение его к зоне
     void BornArtefact();
-    //выброс артефактов из зоны
+    // выброс артефактов из зоны
     void ThrowOutArtefact(CArtefact* pArtefact);
 
     void PrefetchArtefacts() const;
@@ -316,28 +312,28 @@ protected:
 protected:
     xr_vector<CArtefact*> m_SpawnedArtefacts;
 
-    //вероятность того, что артефакт засповниться при единичном
-    //срабатывании аномалии
+    // вероятность того, что артефакт засповниться при единичном
+    // срабатывании аномалии
     float m_fArtefactSpawnProbability;
-    //величина импульса выкидывания артефакта из зоны
+    // величина импульса выкидывания артефакта из зоны
     float m_fThrowOutPower;
-    //высота над центром зоны, где будет появляться артефакт
+    // высота над центром зоны, где будет появляться артефакт
     float m_fArtefactSpawnHeight;
 
-    //имя партиклов, которые проигрываются во время и на месте рождения артефакта
+    // имя партиклов, которые проигрываются во время и на месте рождения артефакта
     shared_str m_sArtefactSpawnParticles;
-    //звук рождения артефакта
+    // звук рождения артефакта
     ref_sound m_ArtefactBornSound;
 
     struct ARTEFACT_SPAWN
     {
         shared_str section;
-        float      probability;
+        float probability;
     };
 
     xr_vector<ARTEFACT_SPAWN> m_ArtefactSpawn;
 
-    //расстояние от зоны до текущего актера
+    // расстояние от зоны до текущего актера
     float m_fDistanceToCurEntity;
 
 protected:

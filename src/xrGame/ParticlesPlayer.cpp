@@ -20,8 +20,8 @@ CParticlesPlayer::SParticlesInfo* CParticlesPlayer::SBoneInfo::FindParticles(con
             return &(*it);
     return 0;
 }
-CParticlesPlayer::SParticlesInfo* CParticlesPlayer::SBoneInfo::AppendParticles(
-    IGameObject* object, const shared_str& ps_name)
+CParticlesPlayer::SParticlesInfo* CParticlesPlayer::SBoneInfo::AppendParticles(IGameObject* object,
+                                                                               const shared_str& ps_name)
 {
     SParticlesInfo* pi = FindParticles(ps_name);
     if (pi)
@@ -68,15 +68,18 @@ CParticlesPlayer::CParticlesPlayer()
     m_self_object = 0;
 }
 
-CParticlesPlayer::~CParticlesPlayer() { VERIFY(!m_self_object); }
+CParticlesPlayer::~CParticlesPlayer()
+{
+    VERIFY(!m_self_object);
+}
 void CParticlesPlayer::LoadParticles(IKinematics* K)
 {
     VERIFY(K);
 
     m_Bones.clear();
 
-    //считать список косточек и соответствующих
-    //офсетов  куда можно вешать партиклы
+    // считать список косточек и соответствующих
+    // офсетов  куда можно вешать партиклы
     CInifile* ini = K->LL_UserData();
     if (ini && ini->section_exist("particle_bones"))
     {
@@ -98,7 +101,7 @@ void CParticlesPlayer::LoadParticles(IKinematics* K)
         m_Bones.push_back(SBoneInfo(K->LL_GetBoneRoot(), Fvector().set(0, 0, 0)));
     }
 }
-//уничтожение партиклов на net_Destroy
+// уничтожение партиклов на net_Destroy
 void CParticlesPlayer::net_DestroyParticles()
 {
     VERIFY(m_self_object);
@@ -125,15 +128,15 @@ CParticlesPlayer::SBoneInfo* CParticlesPlayer::get_nearest_bone_info(IKinematics
     return get_bone_info(play_bone);
 }
 
-void CParticlesPlayer::StartParticles(
-    const shared_str& particles_name, u16 bone_num, const Fvector& dir, u16 sender_id, int life_time, bool auto_stop)
+void CParticlesPlayer::StartParticles(const shared_str& particles_name, u16 bone_num, const Fvector& dir, u16 sender_id,
+                                      int life_time, bool auto_stop)
 {
     Fmatrix xform;
     generate_orthonormal_basis(dir, xform);
     StartParticles(particles_name, bone_num, xform, sender_id, life_time, auto_stop);
 }
-void CParticlesPlayer::StartParticles(
-    const shared_str& particles_name, u16 bone_num, const Fmatrix& xform, u16 sender_id, int life_time, bool auto_stop)
+void CParticlesPlayer::StartParticles(const shared_str& particles_name, u16 bone_num, const Fmatrix& xform,
+                                      u16 sender_id, int life_time, bool auto_stop)
 {
     VERIFY(fis_zero(xform.c.magnitude()));
     R_ASSERT(particles_name.c_str());
@@ -162,8 +165,8 @@ void CParticlesPlayer::StartParticles(
     m_bActiveBones = true;
 }
 
-void CParticlesPlayer::StartParticles(
-    const shared_str& ps_name, const Fmatrix& xform, u16 sender_id, int life_time, bool auto_stop)
+void CParticlesPlayer::StartParticles(const shared_str& ps_name, const Fmatrix& xform, u16 sender_id, int life_time,
+                                      bool auto_stop)
 {
     IGameObject* object = m_self_object;
     VERIFY(object);
@@ -174,7 +177,7 @@ void CParticlesPlayer::StartParticles(
 
         particles_info.life_time = auto_stop ? life_time : u32(-1);
         xform.getHPB(particles_info.angles);
-        //начать играть партиклы
+        // начать играть партиклы
 
         Fmatrix m;
         m.set(xform);
@@ -187,8 +190,8 @@ void CParticlesPlayer::StartParticles(
     m_bActiveBones = true;
 }
 
-void CParticlesPlayer::StartParticles(
-    const shared_str& ps_name, const Fvector& dir, u16 sender_id, int life_time, bool auto_stop)
+void CParticlesPlayer::StartParticles(const shared_str& ps_name, const Fvector& dir, u16 sender_id, int life_time,
+                                      bool auto_stop)
 {
     Fmatrix xform;
     generate_orthonormal_basis(dir, xform);
@@ -227,7 +230,7 @@ void CParticlesPlayer::StopParticles(const shared_str& ps_name, u16 bone_id, boo
     UpdateParticles();
 }
 
-//остановка партиклов, по истечении их времени жизни
+// остановка партиклов, по истечении их времени жизни
 void CParticlesPlayer::AutoStopParticles(const shared_str& ps_name, u16 bone_id, u32 life_time)
 {
     if (BI_NONE == bone_id)
@@ -267,17 +270,17 @@ void CParticlesPlayer::UpdateParticles()
             SParticlesInfo& p_info = *p_it;
             if (!p_info.ps)
                 continue;
-            //обновить позицию партиклов
+            // обновить позицию партиклов
             Fmatrix xform;
             xform.setHPB(p_info.angles.x, p_info.angles.y, p_info.angles.z);
             GetBonePos(object, b_info.index, b_info.offset, xform.c);
             p_info.ps->UpdateParent(xform, parent_vel);
 
-            //обновить время существования
+            // обновить время существования
             if (p_info.life_time != u32(-1))
             {
-                if (p_info.life_time > Device.dwTimeDelta)
-                    p_info.life_time -= Device.dwTimeDelta;
+                if (p_info.life_time > xray::engine::GetDevice().dwTimeDelta)
+                    p_info.life_time -= xray::engine::GetDevice().dwTimeDelta;
                 else
                 {
                     p_info.ps->Stop();
@@ -292,10 +295,8 @@ void CParticlesPlayer::UpdateParticles()
                 m_bActiveBones = true;
         }
 
-        const auto RI = std::remove_if(b_info.particles.begin(), b_info.particles.end(), [](const SParticlesInfo& pi)
-        {
-            return pi.ps == nullptr;
-        });
+        const auto RI = std::remove_if(b_info.particles.begin(), b_info.particles.end(),
+                                       [](const SParticlesInfo& pi) { return pi.ps == nullptr; });
         b_info.particles.erase(RI, b_info.particles.end());
     }
 }
@@ -312,8 +313,8 @@ void CParticlesPlayer::GetBonePos(IGameObject* pObject, u16 bone_id, const Fvect
     pObject->XFORM().transform_tiny(result);
 }
 
-void CParticlesPlayer::MakeXFORM(
-    IGameObject* pObject, u16 bone_id, const Fvector& dir, const Fvector& offset, Fmatrix& result)
+void CParticlesPlayer::MakeXFORM(IGameObject* pObject, u16 bone_id, const Fvector& dir, const Fvector& offset,
+                                 Fmatrix& result)
 {
     generate_orthonormal_basis(dir, result);
     GetBonePos(pObject, bone_id, offset, result.c);

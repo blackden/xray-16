@@ -96,8 +96,8 @@ void RELATION_REGISTRY::Action(CEntityAlive* from, CEntityAlive* to, ERelationAc
     CAI_Stalker* stalker_from = smart_cast<CAI_Stalker*>(from);
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(to);
 
-    //вычисление изменения репутации и рейтинга пока ведется
-    //только для актера
+    // вычисление изменения репутации и рейтинга пока ведется
+    // только для актера
     if (!inv_owner_from || from->cast_base_monster())
         return;
 
@@ -114,16 +114,16 @@ void RELATION_REGISTRY::Action(CEntityAlive* from, CEntityAlive* to, ERelationAc
     {
         if (actor)
         {
-            //учитывать ATTACK и FIGHT_HELP, только если прошло время
-            // min_attack_delta_time
+            // учитывать ATTACK и FIGHT_HELP, только если прошло время
+            //  min_attack_delta_time
             FIGHT_DATA* fight_data_from = FindFight(from->ID(), true);
-            if (Device.dwTimeGlobal - fight_data_from->attack_time < min_attack_delta_time)
+            if (xray::engine::GetDevice().dwTimeGlobal - fight_data_from->attack_time < min_attack_delta_time)
                 break;
 
-            fight_data_from->attack_time = Device.dwTimeGlobal;
+            fight_data_from->attack_time = xray::engine::GetDevice().dwTimeGlobal;
 
-            //если мы атаковали персонажа или монстра, который
-            //кого-то атаковал, то мы помогли тому, кто защищался
+            // если мы атаковали персонажа или монстра, который
+            // кого-то атаковал, то мы помогли тому, кто защищался
             FIGHT_DATA* fight_data = FindFight(to->ID(), true);
             if (fight_data)
             {
@@ -182,14 +182,14 @@ void RELATION_REGISTRY::Action(CEntityAlive* from, CEntityAlive* to, ERelationAc
             }
             };
 
-            //сталкер при нападении на членов своей же группировки отношения не меняют
+            // сталкер при нападении на членов своей же группировки отношения не меняют
             //(считается, что такое нападение всегда случайно)
-            // change relation only for pairs actor->stalker, do not use pairs stalker->stalker
+            //  change relation only for pairs actor->stalker, do not use pairs stalker->stalker
             bool stalker_attack_team_mate = stalker && stalker_from;
             if (delta_goodwill && !stalker_attack_team_mate)
             {
-                //изменить отношение ко всем членам атакованой группы (если такая есть)
-                //как к тому кого атаковали
+                // изменить отношение ко всем членам атакованой группы (если такая есть)
+                // как к тому кого атаковали
                 CGroupHierarchyHolder& group = Level()
                                                    .seniority_holder()
                                                    .team(stalker->g_Team())
@@ -221,8 +221,8 @@ void RELATION_REGISTRY::Action(CEntityAlive* from, CEntityAlive* to, ERelationAc
         {
             // FIGHT_DATA* fight_data_from = FindFight (from->ID(), true);
 
-            //мы помним то, какое отношение обороняющегося к атакующему
-            //было перед началом драки
+            // мы помним то, какое отношение обороняющегося к атакующему
+            // было перед началом драки
             ALife::ERelationType relation_before_attack = ALife::eRelationTypeDummy;
             // if(fight_data_from)
             //	relation_before_attack = fight_data_from->defender_to_attacker;
@@ -254,14 +254,14 @@ void RELATION_REGISTRY::Action(CEntityAlive* from, CEntityAlive* to, ERelationAc
             }
             };
 
-            //сталкер при нападении на членов своей же группировки отношения не меняют
+            // сталкер при нападении на членов своей же группировки отношения не меняют
             //(считается, что такое нападение всегда случайно)
             bool stalker_kills_team_mate = stalker_from && (stalker_from->Community() == stalker->Community());
 
             if (delta_goodwill && !stalker_kills_team_mate)
             {
-                //изменить отношение ко всем членам группы (если такая есть)
-                //убитого, кроме него самого
+                // изменить отношение ко всем членам группы (если такая есть)
+                // убитого, кроме него самого
                 CGroupHierarchyHolder& group = Level()
                                                    .seniority_holder()
                                                    .team(stalker->g_Team())
@@ -328,8 +328,8 @@ void RELATION_REGISTRY::Action(CEntityAlive* from, CEntityAlive* to, ERelationAc
 
             if (delta_goodwill)
             {
-                //изменить отношение ко всем членам атакованой группы (если такая есть)
-                //как к тому кого атаковали
+                // изменить отношение ко всем членам атакованой группы (если такая есть)
+                // как к тому кого атаковали
                 CGroupHierarchyHolder& group = Level()
                                                    .seniority_holder()
                                                    .team(stalker->g_Team())

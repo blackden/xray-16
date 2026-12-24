@@ -12,7 +12,10 @@ CMosquitoBald::CMosquitoBald(void)
 }
 
 CMosquitoBald::~CMosquitoBald(void) {}
-void CMosquitoBald::Load(LPCSTR section) { inherited::Load(section); }
+void CMosquitoBald::Load(LPCSTR section)
+{
+    inherited::Load(section);
+}
 bool CMosquitoBald::BlowoutState()
 {
     bool result = inherited::BlowoutState();
@@ -72,11 +75,11 @@ void CMosquitoBald::Affect(SZoneObjectInfo* O)
 
 void CMosquitoBald::UpdateSecondaryHit()
 {
-    if (m_dwAffectFrameNum == Device.dwFrame)
+    if (m_dwAffectFrameNum == xray::engine::GetDevice().dwFrame)
         return;
 
-    m_dwAffectFrameNum = Device.dwFrame;
-    if (Device.dwPrecacheFrame)
+    m_dwAffectFrameNum = xray::engine::GetDevice().dwFrame;
+    if (xray::engine::GetDevice().dwPrecacheFrame)
         return;
 
     for (auto it = m_ObjectInfoMap.begin(); m_ObjectInfoMap.end() != it; ++it)

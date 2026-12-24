@@ -9,8 +9,7 @@
 #include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 
-CUIAchievements::CUIAchievements(CUIScrollView* parent)
-    : CUIWindow(CUIAchievements::GetDebugType()), m_parent(parent)
+CUIAchievements::CUIAchievements(CUIScrollView* parent) : CUIWindow(CUIAchievements::GetDebugType()), m_parent(parent)
 {
     UI().Focus().RegisterFocusable(this);
 }
@@ -43,7 +42,7 @@ void CUIAchievements::Update()
         return;
 
     luabind::functor<bool> f;
-    R_ASSERT(GEnv.ScriptEngine->functor(m_functor_str, f));
+    R_ASSERT(xray::engine::Runtime().script_engine->functor(m_functor_str, f));
     if (f())
     {
         if (!ParentHasMe())
@@ -66,7 +65,10 @@ bool CUIAchievements::ParentHasMe()
     WINDOW_LIST::const_iterator it = std::find(m_parent->Items().begin(), m_parent->Items().end(), this);
     return it != m_parent->Items().end();
 }
-void CUIAchievements::SetName(LPCSTR name) { m_name->SetTextST(name); }
+void CUIAchievements::SetName(LPCSTR name)
+{
+    m_name->SetTextST(name);
+}
 void CUIAchievements::SetDescription(LPCSTR desc)
 {
     m_descr->SetTextST(desc);
@@ -77,15 +79,24 @@ void CUIAchievements::SetDescription(LPCSTR desc)
         SetWndSize(Fvector2().set(GetWndSize().x, descr_size.y));
 }
 
-void CUIAchievements::SetHint(LPCSTR hint) { m_hint->set_text(StringTable().translate(hint).c_str()); }
-void CUIAchievements::SetIcon(LPCSTR icon) { m_icon->InitTexture(icon); }
+void CUIAchievements::SetHint(LPCSTR hint)
+{
+    m_hint->set_text(StringTable().translate(hint).c_str());
+}
+void CUIAchievements::SetIcon(LPCSTR icon)
+{
+    m_icon->InitTexture(icon);
+}
 void CUIAchievements::SetFunctor(LPCSTR func)
 {
     //	string128 str = "xr_statistic.";
     xr_sprintf(m_functor_str, sizeof(m_functor_str), "%s", func);
 }
 
-void CUIAchievements::SetRepeatable(bool repeat) { m_repeat = repeat; }
+void CUIAchievements::SetRepeatable(bool repeat)
+{
+    m_repeat = repeat;
+}
 void CUIAchievements::DrawHint()
 {
     Frect r;

@@ -26,7 +26,10 @@ IC Fvector random_position(const Fvector& center, float R)
     return v;
 }
 
-IC bool from_right(float ty, float cy) { return ((angle_normalize_signed(ty - cy) > 0)); }
+IC bool from_right(float ty, float cy)
+{
+    return ((angle_normalize_signed(ty - cy) > 0));
+}
 IC bool is_angle_between(float yaw, float yaw_from, float yaw_to)
 {
     float diff = angle_difference(yaw_from, yaw_to);
@@ -76,7 +79,10 @@ IC void def_lerp(float& _cur, float _target, float _vel, float _dt)
     }
 }
 
-IC u32 time() { return Device.dwTimeGlobal; }
+IC u32 time()
+{
+    return xray::engine::GetDevice().dwTimeGlobal;
+}
 //////////////////////////////////////////////////////////////////////////
 // bone routines
 //////////////////////////////////////////////////////////////////////////

@@ -78,7 +78,7 @@ bool UIInvUpgradeInfo::init_upgrade(Upgrade_type* upgr, CInventoryItem* inv_item
         {
             luabind::functor<LPCSTR> cost_func;
             pcstr cost_func_str = "inventory_upgrades.get_upgrade_cost";
-            R_ASSERT2(GEnv.ScriptEngine->functor(cost_func_str, cost_func), "Failed to get cost");
+            R_ASSERT2(xray::engine::Runtime().script_engine->functor(cost_func_str, cost_func), "Failed to get cost");
             m_cost->SetText(cost_func(m_upgrade->section()));
             m_cost->Show(true);
         }

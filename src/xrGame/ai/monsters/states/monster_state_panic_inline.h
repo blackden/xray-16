@@ -7,8 +7,7 @@
 #include "monster_state_panic_run.h"
 #include "monster_state_home_point_attack.h"
 
-#define TEMPLATE_SPECIALIZATION \
-    template <typename _Object>
+#define TEMPLATE_SPECIALIZATION template <typename _Object>
 
 #define CStateMonsterPanicAbstract CStateMonsterPanic<_Object>
 
@@ -23,7 +22,10 @@ CStateMonsterPanicAbstract::CStateMonsterPanic(_Object* obj) : inherited(obj)
 TEMPLATE_SPECIALIZATION
 CStateMonsterPanicAbstract::~CStateMonsterPanic() {}
 TEMPLATE_SPECIALIZATION
-void CStateMonsterPanicAbstract::initialize() { inherited::initialize(); }
+void CStateMonsterPanicAbstract::initialize()
+{
+    inherited::initialize();
+}
 TEMPLATE_SPECIALIZATION
 void CStateMonsterPanicAbstract::reselect_state()
 {
@@ -66,13 +68,13 @@ void CStateMonsterPanicAbstract::check_force_state()
     if ((this->current_substate == eStatePanic_FaceUnprotectedArea))
     {
         // если видит врага
-        if (this->object->EnemyMan.get_enemy_time_last_seen() == Device.dwTimeGlobal)
+        if (this->object->EnemyMan.get_enemy_time_last_seen() == xray::engine::GetDevice().dwTimeGlobal)
         {
             this->select_state(eStatePanic_Run);
             return;
         }
         // если получил hit
-        if (this->object->HitMemory.get_last_hit_time() + 5000 > Device.dwTimeGlobal)
+        if (this->object->HitMemory.get_last_hit_time() + 5000 > xray::engine::GetDevice().dwTimeGlobal)
         {
             this->select_state(eStatePanic_Run);
             return;

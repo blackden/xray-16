@@ -1,9 +1,7 @@
 #pragma once
 #include "ai_monster_effector.h"
 
-#define TEMPLATE_SPECIALIZATION \
-    template <typename _Object\
->
+#define TEMPLATE_SPECIALIZATION template <typename _Object>
 
 #define CScanningAbilityAbstract CScanningAbility<_Object>
 
@@ -40,11 +38,11 @@ void CScanningAbilityAbstract::load(LPCSTR section)
     VERIFY(!fis_zero(m_effector_info.noise.fps));
 
     sscanf(pSettings->r_string(ppi_section, "color_base"), "%f,%f,%f", &m_effector_info.color_base.r,
-        &m_effector_info.color_base.g, &m_effector_info.color_base.b);
+           &m_effector_info.color_base.g, &m_effector_info.color_base.b);
     sscanf(pSettings->r_string(ppi_section, "color_gray"), "%f,%f,%f", &m_effector_info.color_gray.r,
-        &m_effector_info.color_gray.g, &m_effector_info.color_gray.b);
+           &m_effector_info.color_gray.g, &m_effector_info.color_gray.b);
     sscanf(pSettings->r_string(ppi_section, "color_add"), "%f,%f,%f", &m_effector_info.color_add.r,
-        &m_effector_info.color_add.g, &m_effector_info.color_add.b);
+           &m_effector_info.color_add.g, &m_effector_info.color_add.b);
 
     m_effector_time = pSettings->r_float(ppi_section, "time");
     m_effector_time_attack = pSettings->r_float(ppi_section, "time_attack");
@@ -98,9 +96,9 @@ void CScanningAbilityAbstract::schedule_update()
         if (vel > velocity_threshold)
         {
             // трейсить не чаще, чем scan_trace_time_freq
-            if (time_last_trace + u32(1000 / scan_trace_time_freq) < Device.dwTimeGlobal)
+            if (time_last_trace + u32(1000 / scan_trace_time_freq) < xray::engine::GetDevice().dwTimeGlobal)
             {
-                time_last_trace = Device.dwTimeGlobal;
+                time_last_trace = xray::engine::GetDevice().dwTimeGlobal;
                 scan_value += vel;
             }
 

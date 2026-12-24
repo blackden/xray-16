@@ -9,7 +9,7 @@
 #pragma once
 
 #include "action_script_base.h"
-#include "xrGame/ai/stalker/ai_stalker.h"
+#include "ai/stalker/ai_stalker.h"
 
 //////////////////////////////////////////////////////////////////////////
 // CStalkerActionBase

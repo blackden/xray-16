@@ -4,9 +4,7 @@
 #include "xrEngine/CameraBase.h"
 #include "HUDManager.h"
 
-#define TEMPLATE_SPECIALIZATION \
-    template <typename _Object\
->
+#define TEMPLATE_SPECIALIZATION template <typename _Object>
 
 #define CStateBloodsuckerVampireExecuteAbstract CStateBloodsuckerVampireExecute<_Object>
 
@@ -62,7 +60,9 @@ void CStateBloodsuckerVampireExecuteAbstract::execute()
         m_action = eActionContinue;
         break;
 
-    case eActionContinue: execute_vampire_continue(); break;
+    case eActionContinue:
+        execute_vampire_continue();
+        break;
 
     case eActionFire:
         execute_vampire_hit();
@@ -75,7 +75,8 @@ void CStateBloodsuckerVampireExecuteAbstract::execute()
             m_action = eActionCompleted;
         }
 
-    case eActionCompleted: break;
+    case eActionCompleted:
+        break;
     }
 
     this->object->dir().face_target(this->object->EnemyMan.get_enemy());
@@ -156,8 +157,8 @@ bool CStateBloodsuckerVampireExecuteAbstract::check_start_conditions()
     if (!this->object->done_enough_hits_before_vampire())
         return false;
 
-    u32 const vertex_id = ai().level_graph().check_position_in_direction(
-        this->object->ai_location().level_vertex_id(), this->object->Position(), enemy->Position());
+    u32 const vertex_id = ai().level_graph().check_position_in_direction(this->object->ai_location().level_vertex_id(),
+                                                                         this->object->Position(), enemy->Position());
     if (!ai().level_graph().valid_vertex_id(vertex_id))
         return false;
 
@@ -189,14 +190,17 @@ bool CStateBloodsuckerVampireExecuteAbstract::check_start_conditions()
 }
 
 TEMPLATE_SPECIALIZATION
-bool CStateBloodsuckerVampireExecuteAbstract::check_completion() { return (m_action == eActionCompleted); }
+bool CStateBloodsuckerVampireExecuteAbstract::check_completion()
+{
+    return (m_action == eActionCompleted);
+}
 //////////////////////////////////////////////////////////////////////////
 
 TEMPLATE_SPECIALIZATION
 void CStateBloodsuckerVampireExecuteAbstract::execute_vampire_prepare()
 {
     this->object->com_man().ta_activate(this->object->anim_triple_vampire);
-    time_vampire_started = Device.dwTimeGlobal;
+    time_vampire_started = xray::engine::GetDevice().dwTimeGlobal;
 
     this->object->sound().play(CAI_Bloodsucker::eVampireGrasp);
 }
@@ -217,7 +221,7 @@ void CStateBloodsuckerVampireExecuteAbstract::execute_vampire_continue()
     this->object->sound().play(CAI_Bloodsucker::eVampireSucking);
 
     // проверить на грави удар
-    if (time_vampire_started + VAMPIRE_TIME_HOLD < Device.dwTimeGlobal)
+    if (time_vampire_started + VAMPIRE_TIME_HOLD < xray::engine::GetDevice().dwTimeGlobal)
     {
         m_action = eActionFire;
     }

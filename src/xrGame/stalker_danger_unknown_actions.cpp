@@ -87,7 +87,10 @@ void CStalkerActionDangerUnknownTakeCover::execute()
     set_property(eWorldPropertyCoverReached, true);
 }
 
-void CStalkerActionDangerUnknownTakeCover::finalize() { inherited::finalize(); }
+void CStalkerActionDangerUnknownTakeCover::finalize()
+{
+    inherited::finalize();
+}
 //////////////////////////////////////////////////////////////////////////
 // CStalkerActionDangerUnknownLookAround
 //////////////////////////////////////////////////////////////////////////
@@ -127,7 +130,10 @@ void CStalkerActionDangerUnknownLookAround::execute()
         set_property(eWorldPropertyLookedAround, true);
 }
 
-void CStalkerActionDangerUnknownLookAround::finalize() { inherited::finalize(); }
+void CStalkerActionDangerUnknownLookAround::finalize()
+{
+    inherited::finalize();
+}
 //////////////////////////////////////////////////////////////////////////
 // CStalkerActionDangerUnknownSearch
 //////////////////////////////////////////////////////////////////////////
@@ -137,7 +143,10 @@ CStalkerActionDangerUnknownSearch::CStalkerActionDangerUnknownSearch(CAI_Stalker
 {
 }
 
-void CStalkerActionDangerUnknownSearch::initialize() { inherited::initialize(); }
+void CStalkerActionDangerUnknownSearch::initialize()
+{
+    inherited::initialize();
+}
 void CStalkerActionDangerUnknownSearch::execute()
 {
     inherited::execute();
@@ -145,8 +154,8 @@ void CStalkerActionDangerUnknownSearch::execute()
     if (object().agent_manager().member().member(&object()).cover())
     {
         object().agent_manager().location().add(
-            xr_new<CDangerCoverLocation>(object().agent_manager().member().member(&object()).cover(), Device.dwTimeGlobal,
-                DANGER_INTERVAL, DANGER_DISTANCE));
+            xr_new<CDangerCoverLocation>(object().agent_manager().member().member(&object()).cover(),
+                                         xray::engine::GetDevice().dwTimeGlobal, DANGER_INTERVAL, DANGER_DISTANCE));
         return;
     }
 
@@ -154,4 +163,7 @@ void CStalkerActionDangerUnknownSearch::execute()
     set_property(eWorldPropertyLookedAround, false);
 }
 
-void CStalkerActionDangerUnknownSearch::finalize() { inherited::finalize(); }
+void CStalkerActionDangerUnknownSearch::finalize()
+{
+    inherited::finalize();
+}

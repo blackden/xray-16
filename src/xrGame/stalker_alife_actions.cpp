@@ -29,7 +29,7 @@
 using namespace StalkerSpace;
 
 #ifdef _DEBUG
-//#	define STALKER_DEBUG_MODE
+// #	define STALKER_DEBUG_MODE
 #endif
 
 #ifdef STALKER_DEBUG_MODE
@@ -57,7 +57,7 @@ void CStalkerActionNoALife::initialize()
     object().movement().set_mental_state(eMentalStateFree);
     object().sight().setup(CSightAction(SightManager::eSightTypeCover, false, true));
 
-    m_stop_weapon_handling_time = Device.dwTimeGlobal;
+    m_stop_weapon_handling_time = xray::engine::GetDevice().dwTimeGlobal;
     if (object().inventory().ActiveItem() && object().best_weapon() &&
         (object().inventory().ActiveItem()->object().ID() == object().best_weapon()->object().ID()))
         m_stop_weapon_handling_time += ::Random32.random(30000) + 30000;
@@ -71,8 +71,8 @@ void CStalkerActionNoALife::initialize()
     object().movement().set_detail_path_type(DetailPathManager::eDetailPathTypeSmooth);
     object().movement().set_nearest_accessible_position();
     object().sight().setup(CSightAction(SightManager::eSightTypeCurrentDirection));
-    object().CObjectHandler::set_goal(
-        eObjectActionFire1, object().inventory().ItemFromSlot(INV_SLOT_2), 0, 1, 2500, 3000);
+    object().CObjectHandler::set_goal(eObjectActionFire1, object().inventory().ItemFromSlot(INV_SLOT_2), 0, 1, 2500,
+                                      3000);
 //	object().movement().patrol().set_path		("way_0000",ePatrolStartTypeNearest);
 #endif
 }
@@ -94,7 +94,7 @@ void CStalkerActionNoALife::execute()
     inherited::execute();
 #ifndef STALKER_DEBUG_MODE
     object().sound().play(eStalkerSoundHumming, 60000, 10000);
-    if (Device.dwTimeGlobal >= m_stop_weapon_handling_time)
+    if (xray::engine::GetDevice().dwTimeGlobal >= m_stop_weapon_handling_time)
         if (!object().best_weapon())
             object().CObjectHandler::set_goal(eObjectActionIdle);
         else

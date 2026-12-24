@@ -54,7 +54,10 @@ void SLocationKey::load(IReader& stream)
     location->load(stream);
 }
 
-void SLocationKey::destroy() { delete_data(location); }
+void SLocationKey::destroy()
+{
+    delete_data(location);
+}
 void CMapLocationRegistry::save(IWriter& stream)
 {
     stream.w_u32((u32)objects().size());
@@ -136,7 +139,10 @@ CMapLocation* CMapManager::AddRelationLocation(CInventoryOwner* pInvOwner)
     return l;
 }
 
-void CMapManager::Destroy(CMapLocation* ml) { m_deffered_destroy_queue.push_back(ml); }
+void CMapManager::Destroy(CMapLocation* ml)
+{
+    m_deffered_destroy_queue.push_back(ml);
+}
 
 void CMapManager::OnUIReset()
 {
@@ -245,7 +251,7 @@ void CMapManager::Update()
 
     for (u32 idx = 0; it != it_e; ++it, ++idx)
     {
-        bool bForce = Device.dwFrame % 3 == idx % 3;
+        bool bForce = xray::engine::GetDevice().dwFrame % 3 == idx % 3;
         (*it).actual = (*it).location->Update();
 
         if ((*it).actual && bForce)
@@ -284,7 +290,10 @@ vLocations& CMapManager::Locations()
     return *m_locations;
 }
 
-void CMapManager::OnObjectDestroyNotify(u16 id) { RemoveMapLocationByObjectID(id); }
+void CMapManager::OnObjectDestroyNotify(u16 id)
+{
+    RemoveMapLocationByObjectID(id);
+}
 #ifdef DEBUG
 void CMapManager::Dump()
 {

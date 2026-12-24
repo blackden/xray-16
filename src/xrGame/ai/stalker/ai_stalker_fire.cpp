@@ -63,13 +63,13 @@ static float const FLOOR_DISTANCE = 2.f;
 static float const NEAR_DISTANCE = 2.5f;
 static u32 const FIRE_MAKE_SENSE_INTERVAL = 10000;
 
-//static float const min_throw_distance = 10.f;
+// static float const min_throw_distance = 10.f;
 
 float CAI_Stalker::GetWeaponAccuracy() const
 {
     float base = PI / 180.f;
 
-    //влияние ранга на меткость
+    // влияние ранга на меткость
     base *= m_fRankDisperison;
 
     if (!movement().path_completed())
@@ -202,7 +202,8 @@ void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
 
         return;
     }
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
 
 #ifdef DEBUG
@@ -226,16 +227,16 @@ void CAI_Stalker::g_WeaponBones(int& L, int& R1, int& R2)
 
 void CAI_Stalker::Hit(SHit* pHDS)
 {
-    //хит может меняться в зависимости от ранга (новички получают больше хита, чем ветераны)
+    // хит может меняться в зависимости от ранга (новички получают больше хита, чем ветераны)
     SHit HDS = *pHDS;
     HDS.add_wound = true;
 
-    //AVO: get bone names from IDs
-    //if (HDS.whoID == 0) // if shot by actor
+    // AVO: get bone names from IDs
+    // if (HDS.whoID == 0) // if shot by actor
     //{
-    //    pcstr bone_name = smart_cast<IKinematics*>(Visual())->LL_BoneName_dbg(HDS.boneID);
-    //    Msg("Bone [%d]->[%s]", HDS.boneID, bone_name);
-    //}
+    //     pcstr bone_name = smart_cast<IKinematics*>(Visual())->LL_BoneName_dbg(HDS.boneID);
+    //     Msg("Bone [%d]->[%s]", HDS.boneID, bone_name);
+    // }
     //-AVO
 
     float hit_power = HDS.power * m_fRankImmunity;
@@ -313,8 +314,8 @@ void CAI_Stalker::Hit(SHit* pHDS)
             if (!invulnerable() && cover && HDS.initiator() && (HDS.initiator()->ID() != ID()) &&
                 !fis_zero(HDS.damage()) && brain().affect_cover())
             {
-                agent_manager().location().add(
-                    xr_new<CDangerCoverLocation>(cover, Device.dwTimeGlobal, DANGER_INTERVAL, DANGER_DISTANCE));
+                agent_manager().location().add(xr_new<CDangerCoverLocation>(
+                    cover, xray::engine::GetDevice().dwTimeGlobal, DANGER_INTERVAL, DANGER_DISTANCE));
             }
         }
 
@@ -327,9 +328,9 @@ void CAI_Stalker::Hit(SHit* pHDS)
             //				sound().play		(eStalkerSoundInjuringByFriend);
         }
 
-//        int weapon_type = -1;
-//        if (best_weapon())
-//            weapon_type = best_weapon()->object().ef_weapon_type();
+        //        int weapon_type = -1;
+        //        if (best_weapon())
+        //            weapon_type = best_weapon()->object().ef_weapon_type();
 
         if (!wounded() && !already_critically_wounded)
         {
@@ -355,7 +356,7 @@ void CAI_Stalker::Hit(SHit* pHDS)
                 }
 #endif
                 //				int						fx_index =
-                //iFloor(tpKinematics->LL_GetBoneInstance(HDS.bone()).get_param(1)
+                // iFloor(tpKinematics->LL_GetBoneInstance(HDS.bone()).get_param(1)
                 //+
                 //(angle_difference(movement().m_body.current.yaw,-yaw) <= PI_DIV_2 ? 0 : 1));
                 //				if (fx_index != -1)
@@ -427,11 +428,11 @@ void CAI_Stalker::update_best_item_info()
 void CAI_Stalker::update_best_item_info_impl()
 {
     luabind::functor<CScriptGameObject*> funct;
-    if (GEnv.ScriptEngine->functor("ai_stalker.update_best_weapon", funct))
+    if (xray::engine::Runtime().script_engine->functor("ai_stalker.update_best_weapon", funct))
     {
         CGameObject* cur_itm = smart_cast<CGameObject*>(m_best_item_to_kill);
-        CScriptGameObject* GO = funct(lua_game_object(),cur_itm ? cur_itm->lua_game_object() : nullptr);
-        CInventoryItem* bw = GO ? smart_cast<CInventoryItem*>(&GO->object()): nullptr;
+        CScriptGameObject* GO = funct(lua_game_object(), cur_itm ? cur_itm->lua_game_object() : nullptr);
+        CInventoryItem* bw = GO ? smart_cast<CInventoryItem*>(&GO->object()) : nullptr;
         if (bw)
         {
             m_best_item_to_kill = bw;
@@ -607,8 +608,8 @@ bool CAI_Stalker::remember_ammo()
 bool CAI_Stalker::ready_to_kill()
 {
     return (m_best_item_to_kill && inventory().ActiveItem() &&
-        (inventory().ActiveItem()->object().ID() == m_best_item_to_kill->object().ID()) &&
-        m_best_item_to_kill->ready_to_kill());
+            (inventory().ActiveItem()->object().ID() == m_best_item_to_kill->object().ID()) &&
+            m_best_item_to_kill->ready_to_kill());
 }
 
 bool CAI_Stalker::ready_to_detour()
@@ -687,8 +688,8 @@ IC bool ray_query_callback(collide::rq_result& result, LPVOID params)
 }
 } // namespace detail::stalker::fire
 
-void CAI_Stalker::can_kill_entity(
-    const Fvector& position, const Fvector& direction, float distance, collide::rq_results& rq_storage)
+void CAI_Stalker::can_kill_entity(const Fvector& position, const Fvector& direction, float distance,
+                                  collide::rq_results& rq_storage)
 {
     using namespace ::detail::stalker::fire;
 
@@ -759,10 +760,10 @@ float CAI_Stalker::pick_distance()
 
 void CAI_Stalker::update_can_kill_info()
 {
-    if (m_pick_frame_id == Device.dwFrame)
+    if (m_pick_frame_id == xray::engine::GetDevice().dwFrame)
         return;
 
-    m_pick_frame_id = Device.dwFrame;
+    m_pick_frame_id = xray::engine::GetDevice().dwFrame;
     m_can_kill_member = false;
     m_can_kill_enemy = false;
 
@@ -774,8 +775,8 @@ void CAI_Stalker::update_can_kill_info()
 
 bool CAI_Stalker::undetected_anomaly()
 {
-    return (
-        inside_anomaly() || brain().CStalkerPlanner::m_storage.property(StalkerDecisionSpace::eWorldPropertyAnomaly));
+    return (inside_anomaly() ||
+            brain().CStalkerPlanner::m_storage.property(StalkerDecisionSpace::eWorldPropertyAnomaly));
 }
 
 bool CAI_Stalker::inside_anomaly()
@@ -818,7 +819,8 @@ bool CAI_Stalker::zoom_state() const
     case ObjectHandlerSpace::eWorldOperatorReload1:
     case ObjectHandlerSpace::eWorldOperatorReload2:
     case ObjectHandlerSpace::eWorldOperatorForceReload1:
-    case ObjectHandlerSpace::eWorldOperatorForceReload2: return (true);
+    case ObjectHandlerSpace::eWorldOperatorForceReload2:
+        return (true);
     }
 
     return (false);
@@ -833,7 +835,7 @@ void CAI_Stalker::update_range_fov(float& new_range, float& new_fov, float start
 
     VERIFY2(start_fov < 180.f, make_string("[%s] %f", cName().c_str(), start_fov));
     VERIFY2(fov < 180.f, make_string("fix addon multiplier for weapon or scope %s (fov=%f)",
-                             inventory().ActiveItem()->object().cName().c_str(), fov));
+                                     inventory().ActiveItem()->object().cName().c_str(), fov));
 
     return (inherited::update_range_fov(new_range, new_fov, range, fov));
 }
@@ -861,7 +863,7 @@ bool CAI_Stalker::fire_make_sense()
     if (last_time_seen == u32(-1))
         return (false);
 
-    if (Device.dwTimeGlobal > last_time_seen + FIRE_MAKE_SENSE_INTERVAL)
+    if (xray::engine::GetDevice().dwTimeGlobal > last_time_seen + FIRE_MAKE_SENSE_INTERVAL)
         return (false);
 
     // if we do not have a weapon
@@ -968,8 +970,14 @@ bool CAI_Stalker::wounded(const CRestrictedObject* object) const
     return (true);
 }
 
-bool CAI_Stalker::use_default_throw_force() { return (false); }
-bool CAI_Stalker::use_throw_randomness() { return (false); }
+bool CAI_Stalker::use_default_throw_force()
+{
+    return (false);
+}
+bool CAI_Stalker::use_throw_randomness()
+{
+    return (false);
+}
 float CAI_Stalker::missile_throw_force()
 {
     update_throw_params();
@@ -1016,8 +1024,8 @@ void CAI_Stalker::throw_target(const Fvector& position, u32 const vertex_id, IGa
 }
 
 // delete this function!!!!
-bool CAI_Stalker::throw_check_error(
-    float low, float high, const Fvector& position, const Fvector& velocity, const Fvector& gravity)
+bool CAI_Stalker::throw_check_error(float low, float high, const Fvector& position, const Fvector& velocity,
+                                    const Fvector& gravity)
 {
     return true;
 }
@@ -1037,8 +1045,8 @@ void CAI_Stalker::check_throw_trajectory(const float& throw_time)
     // Fvector box_size				=	{ 0.1f, 0.1f , 0.1f };
 
     if (!trajectory_intersects_geometry(throw_time, m_throw_position, m_throw_target_position, m_throw_velocity,
-            m_throw_collide_position, this, m_throw_ignore_object, rq_storage, trajectory_picks, collide_tris,
-            box_size))
+                                        m_throw_collide_position, this, m_throw_ignore_object, rq_storage,
+                                        trajectory_picks, collide_tris, box_size))
     {
         m_throw_collide_position = Fvector().set(flt_max, flt_max, flt_max);
         m_throw_enabled = true;
@@ -1117,7 +1125,7 @@ void CAI_Stalker::update_throw_params()
 void CAI_Stalker::on_throw_completed()
 {
     agent_manager().member().on_throw_completed();
-    m_last_throw_time = Device.dwTimeGlobal;
+    m_last_throw_time = xray::engine::GetDevice().dwTimeGlobal;
 }
 
 bool CAI_Stalker::critically_wounded()
@@ -1155,7 +1163,8 @@ bool CAI_Stalker::critical_wound_external_conditions_suitable()
     case 2: // automatic weapon
     case 3: // rifles
         break;
-    default: return (false);
+    default:
+        return (false);
     }
 
     if (!agent_manager().member().registered_in_combat(this))
@@ -1210,7 +1219,8 @@ bool CAI_Stalker::can_cry_enemy_is_wounded() const
     case StalkerDecisionSpace::eWorldOperatorThrowGrenade:
     case StalkerDecisionSpace::eWorldOperatorGetDistance:
     case StalkerDecisionSpace::eWorldOperatorLowCover:
-    case StalkerDecisionSpace::eWorldOperatorInSmartCover: return (true);
+    case StalkerDecisionSpace::eWorldOperatorInSmartCover:
+        return (true);
     case StalkerDecisionSpace::eWorldOperatorGetItemToKill:
     case StalkerDecisionSpace::eWorldOperatorRetreatFromEnemy:
     case StalkerDecisionSpace::eWorldOperatorPostCombatWait:
@@ -1218,8 +1228,10 @@ bool CAI_Stalker::can_cry_enemy_is_wounded() const
     case StalkerDecisionSpace::eWorldOperatorSuddenAttack:
     case StalkerDecisionSpace::eWorldOperatorKillEnemyIfPlayerOnThePath:
     case StalkerDecisionSpace::eWorldOperatorKillWoundedEnemy:
-    case StalkerDecisionSpace::eWorldOperatorCriticallyWounded: return (false);
-    default: NODEFAULT;
+    case StalkerDecisionSpace::eWorldOperatorCriticallyWounded:
+        return (false);
+    default:
+        NODEFAULT;
     }
 #ifdef DEBUG
     return (false);

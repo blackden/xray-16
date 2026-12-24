@@ -61,7 +61,7 @@ using namespace StalkerDecisionSpace;
 typedef CStalkerActionBase::edge_value_type _edge_value_type;
 
 #ifdef _DEBUG
-//#	define SILENT_COMBAT
+// #	define SILENT_COMBAT
 #endif
 
 //////////////////////////////////////////////////////////////////////////
@@ -101,7 +101,8 @@ void CStalkerActionGetItemToKill::finalize()
 void CStalkerActionGetItemToKill::execute()
 {
 #ifdef TEST_MENTAL_STATE
-    VERIFY((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
+    VERIFY((start_level_time() == xray::engine::GetDevice().dwTimeGlobal) ||
+           (object().movement().mental_state() == eMentalStateDanger));
 #endif // TEST_MENTAL_STATE
 
     inherited::execute();
@@ -115,8 +116,8 @@ void CStalkerActionGetItemToKill::execute()
     object().movement().set_desired_direction(0);
     object().movement().set_path_type(MovementManager::ePathTypeLevelPath);
     object().movement().set_detail_path_type(DetailPathManager::eDetailPathTypeSmooth);
-    object().movement().set_body_state(
-        object().movement().body_state() == eBodyStateCrouch ? eBodyStateCrouch : eBodyStateStand);
+    object().movement().set_body_state(object().movement().body_state() == eBodyStateCrouch ? eBodyStateCrouch
+                                                                                            : eBodyStateStand);
     object().movement().set_movement_type(eMovementTypeWalk);
     object().set_goal(eObjectActionIdle);
 }
@@ -137,10 +138,13 @@ void CStalkerActionMakeItemKilling::initialize()
     object().sound().remove_active_sounds(u32(eStalkerSoundMaskNoHumming));
 
     object().sight().clear();
-    object().sight().add_action(eSightActionTypeWatchItem,
+    object().sight().add_action(
+        eSightActionTypeWatchItem,
         xr_new<CSightControlAction>(1.f, 3000, CSightAction(SightManager::eSightTypePathDirection)));
-    object().sight().add_action(eSightActionTypeWatchEnemy,
-        xr_new<CSightControlAction>(1.f, 3000,
+    object().sight().add_action(
+        eSightActionTypeWatchEnemy,
+        xr_new<CSightControlAction>(
+            1.f, 3000,
             CSightAction(SightManager::eSightTypePosition, object().memory().enemy().selected()->Position(), false)));
 
     object().movement().set_mental_state(eMentalStateDanger);
@@ -162,7 +166,8 @@ void CStalkerActionMakeItemKilling::finalize()
 void CStalkerActionMakeItemKilling::execute()
 {
 #ifdef TEST_MENTAL_STATE
-    VERIFY((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
+    VERIFY((start_level_time() == xray::engine::GetDevice().dwTimeGlobal) ||
+           (object().movement().mental_state() == eMentalStateDanger));
 #endif // TEST_MENTAL_STATE
 
     inherited::execute();
@@ -190,7 +195,10 @@ CStalkerActionRetreatFromEnemy::CStalkerActionRetreatFromEnemy(CAI_Stalker* obje
 {
 }
 
-void CStalkerActionRetreatFromEnemy::initialize() { inherited::initialize(); }
+void CStalkerActionRetreatFromEnemy::initialize()
+{
+    inherited::initialize();
+}
 void CStalkerActionRetreatFromEnemy::finalize()
 {
     inherited::finalize();
@@ -219,13 +227,13 @@ void CStalkerActionRetreatFromEnemy::execute()
     if (mem_object.m_object)
     {
         object().m_ce_far->setup(mem_object.m_object_params.m_position, 0.f, 300.f);
-        point = ai().cover_manager().best_cover(
-            object().Position(), 30.f, *object().m_ce_far, CStalkerMovementRestrictor(m_object, true));
+        point = ai().cover_manager().best_cover(object().Position(), 30.f, *object().m_ce_far,
+                                                CStalkerMovementRestrictor(m_object, true));
         if (!point)
         {
             object().m_ce_far->setup(mem_object.m_object_params.m_position, 0.f, 300.f);
-            point = ai().cover_manager().best_cover(
-                object().Position(), 50.f, *object().m_ce_far, CStalkerMovementRestrictor(m_object, true));
+            point = ai().cover_manager().best_cover(object().Position(), 50.f, *object().m_ce_far,
+                                                    CStalkerMovementRestrictor(m_object, true));
         }
     }
 
@@ -242,12 +250,12 @@ void CStalkerActionRetreatFromEnemy::execute()
         {
             object().movement().set_mental_state(eMentalStateDanger);
             //			u32												min_queue_size, max_queue_size,
-            //min_queue_interval,
+            // min_queue_interval,
             // max_queue_interval;
             //			float											distance =
             // object().memory().enemy().selected()->Position().distance_to(object().Position());
             //			select_queue_params								(distance,min_queue_size, max_queue_size,
-            //min_queue_interval,
+            // min_queue_interval,
             // max_queue_interval);
             //			object().CObjectHandler::set_goal
             //(eObjectActionFire1,object().best_weapon(),min_queue_size,
@@ -267,8 +275,8 @@ void CStalkerActionRetreatFromEnemy::execute()
 #endif
 }
 
-_edge_value_type CStalkerActionRetreatFromEnemy::weight(
-    const CSConditionState& condition0, const CSConditionState& condition1) const
+_edge_value_type CStalkerActionRetreatFromEnemy::weight(const CSConditionState& condition0,
+                                                        const CSConditionState& condition1) const
 {
     return (_edge_value_type(100));
 }
@@ -277,8 +285,8 @@ _edge_value_type CStalkerActionRetreatFromEnemy::weight(
 // CStalkerActionGetReadyToKill
 //////////////////////////////////////////////////////////////////////////
 
-CStalkerActionGetReadyToKill::CStalkerActionGetReadyToKill(
-    bool affect_properties, CAI_Stalker* object, LPCSTR action_name)
+CStalkerActionGetReadyToKill::CStalkerActionGetReadyToKill(bool affect_properties, CAI_Stalker* object,
+                                                           LPCSTR action_name)
     : inherited(object, action_name)
 {
     m_affect_properties = affect_properties;
@@ -323,7 +331,8 @@ void CStalkerActionGetReadyToKill::finalize()
 void CStalkerActionGetReadyToKill::execute()
 {
 #ifdef TEST_MENTAL_STATE
-    VERIFY((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
+    VERIFY((start_level_time() == xray::engine::GetDevice().dwTimeGlobal) ||
+           (object().movement().mental_state() == eMentalStateDanger));
 #endif // TEST_MENTAL_STATE
 
     inherited::execute();
@@ -426,16 +435,20 @@ void CStalkerActionKillEnemy::initialize()
     object().brain().affect_cover(true);
 }
 
-void CStalkerActionKillEnemy::finalize() { inherited::finalize(); }
+void CStalkerActionKillEnemy::finalize()
+{
+    inherited::finalize();
+}
 void CStalkerActionKillEnemy::execute()
 {
 #ifdef TEST_MENTAL_STATE
-    VERIFY((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
+    VERIFY((start_level_time() == xray::engine::GetDevice().dwTimeGlobal) ||
+           (object().movement().mental_state() == eMentalStateDanger));
 #endif // TEST_MENTAL_STATE
 
     inherited::execute();
 
-    //Alundaio: Prevent Stalkers from shooting at walls for prolonged periods due to kill if not visible
+    // Alundaio: Prevent Stalkers from shooting at walls for prolonged periods due to kill if not visible
     const CEntityAlive* enemy = object().memory().enemy().selected();
     if (enemy && enemy->g_Alive())
     {
@@ -452,7 +465,8 @@ void CStalkerActionKillEnemy::execute()
         {
             aim_ready();
             if (mem_object.m_object)
-                object().sight().setup(CSightAction(SightManager::eSightTypePosition, mem_object.m_object_params.m_position, true));
+                object().sight().setup(
+                    CSightAction(SightManager::eSightTypePosition, mem_object.m_object_params.m_position, true));
         }
     }
     else
@@ -499,16 +513,20 @@ void CStalkerActionTakeCover::initialize()
 #endif
 }
 
-void CStalkerActionTakeCover::finalize() { inherited::finalize(); }
+void CStalkerActionTakeCover::finalize()
+{
+    inherited::finalize();
+}
 void CStalkerActionTakeCover::execute()
 {
 #ifdef TEST_MENTAL_STATE
-    VERIFY((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
+    VERIFY((start_level_time() == xray::engine::GetDevice().dwTimeGlobal) ||
+           (object().movement().mental_state() == eMentalStateDanger));
 #endif // TEST_MENTAL_STATE
 
     inherited::execute();
 
-    //Alundaio: verify enemy
+    // Alundaio: verify enemy
     const CEntityAlive* enemy = object().memory().enemy().selected();
     if (!enemy)
         return;
@@ -539,7 +557,11 @@ void CStalkerActionTakeCover::execute()
         object().brain().affect_cover(true);
     }
 
-    if (object().movement().path_completed()) // && (object().memory().enemy().selected()->Position().distance_to_sqr(object().Position()) >= 10.f))
+    if (object()
+            .movement()
+            .path_completed()) // &&
+                               // (object().memory().enemy().selected()->Position().distance_to_sqr(object().Position())
+                               // >= 10.f))
     {
         object().best_cover_can_try_advance();
         m_storage->set_property(eWorldPropertyInCover, true);
@@ -553,20 +575,18 @@ void CStalkerActionTakeCover::execute()
     else
     {
         aim_ready();
-        //Alundaio: Prevent stalkers from staring at floor or ceiling for this action
+        // Alundaio: Prevent stalkers from staring at floor or ceiling for this action
         u32 const level_time = object().memory().visual().visible_object_time_last_seen(mem_object.m_object);
-        if (Device.dwTimeGlobal >= level_time + 3000 && _abs(
-            object().Position().y - mem_object.m_object_params.m_position.y) > 3.5f)
+        if (xray::engine::GetDevice().dwTimeGlobal >= level_time + 3000 &&
+            _abs(object().Position().y - mem_object.m_object_params.m_position.y) > 3.5f)
         {
-            Fvector3 Vpos = {
-                mem_object.m_object_params.m_position.x, object().Position().y + 1.f,
-                mem_object.m_object_params.m_position.z
-            };
+            Fvector3 Vpos = {mem_object.m_object_params.m_position.x, object().Position().y + 1.f,
+                             mem_object.m_object_params.m_position.z};
             object().sight().setup(CSightAction(SightManager::eSightTypePosition, Vpos, true));
         }
         else
-            object().sight().setup(CSightAction(SightManager::eSightTypePosition, mem_object.m_object_params.m_position,
-                                                true));
+            object().sight().setup(
+                CSightAction(SightManager::eSightTypePosition, mem_object.m_object_params.m_position, true));
     }
     //-Alundaio
 }
@@ -585,10 +605,10 @@ void CStalkerActionLookOut::initialize()
 {
     inherited::initialize();
 
-    if (Device.dwTimeGlobal >= m_last_change_time + CROUCH_LOOK_OUT_DELTA)
+    if (xray::engine::GetDevice().dwTimeGlobal >= m_last_change_time + CROUCH_LOOK_OUT_DELTA)
     {
         m_storage->set_property(eWorldPropertyUseCrouchToLookOut, !!m_crouch_look_out_random.random(2));
-        m_last_change_time = Device.dwTimeGlobal;
+        m_last_change_time = xray::engine::GetDevice().dwTimeGlobal;
     }
 
     object().movement().set_desired_direction(0);
@@ -596,8 +616,8 @@ void CStalkerActionLookOut::initialize()
     object().movement().set_detail_path_type(DetailPathManager::eDetailPathTypeSmooth);
     object().movement().set_mental_state(eMentalStateDanger);
 
-    object().movement().set_body_state(
-        m_storage->property(eWorldPropertyUseCrouchToLookOut) ? eBodyStateCrouch : eBodyStateStand);
+    object().movement().set_body_state(m_storage->property(eWorldPropertyUseCrouchToLookOut) ? eBodyStateCrouch
+                                                                                             : eBodyStateStand);
     object().movement().set_movement_type(eMovementTypeWalk);
     object().movement().set_nearest_accessible_position();
 
@@ -627,11 +647,15 @@ float current_cover(CAI_Stalker* object)
     return (ray_query_result.range);
 }
 
-void CStalkerActionLookOut::finalize() { inherited::finalize(); }
+void CStalkerActionLookOut::finalize()
+{
+    inherited::finalize();
+}
 void CStalkerActionLookOut::execute()
 {
 #ifdef TEST_MENTAL_STATE
-    VERIFY((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
+    VERIFY((start_level_time() == xray::engine::GetDevice().dwTimeGlobal) ||
+           (object().movement().mental_state() == eMentalStateDanger));
 #endif // TEST_MENTAL_STATE
 
     inherited::execute();
@@ -644,20 +668,18 @@ void CStalkerActionLookOut::execute()
     if (!mem_object.m_object)
         return;
 
-    //Alundaio: Prevent stalkers from staring at floor or ceiling for this action
+    // Alundaio: Prevent stalkers from staring at floor or ceiling for this action
     u32 const level_time = object().memory().visual().visible_object_time_last_seen(mem_object.m_object);
-    if (Device.dwTimeGlobal >= level_time + 3000 && _abs(
-        object().Position().y - mem_object.m_object_params.m_position.y) > 3.5f)
+    if (xray::engine::GetDevice().dwTimeGlobal >= level_time + 3000 &&
+        _abs(object().Position().y - mem_object.m_object_params.m_position.y) > 3.5f)
     {
-        Fvector3 Vpos = {
-            mem_object.m_object_params.m_position.x, object().Position().y + 1.f,
-            mem_object.m_object_params.m_position.z
-        };
+        Fvector3 Vpos = {mem_object.m_object_params.m_position.x, object().Position().y + 1.f,
+                         mem_object.m_object_params.m_position.z};
         object().sight().setup(CSightAction(SightManager::eSightTypePosition, Vpos, true));
     }
     else
-        object().sight().setup(CSightAction(SightManager::eSightTypePosition,
-                                            mem_object.m_object_params.m_position, true));
+        object().sight().setup(
+            CSightAction(SightManager::eSightTypePosition, mem_object.m_object_params.m_position, true));
 
     object().best_cover(mem_object.m_object_params.m_position);
     //-Alundaio
@@ -711,8 +733,8 @@ void CStalkerActionHoldPosition::initialize()
     object().movement().set_detail_path_type(DetailPathManager::eDetailPathTypeSmooth);
     object().movement().set_nearest_accessible_position();
     object().movement().set_mental_state(eMentalStateDanger);
-    object().movement().set_body_state(
-        m_storage->property(eWorldPropertyUseCrouchToLookOut) ? eBodyStateCrouch : eBodyStateStand);
+    object().movement().set_body_state(m_storage->property(eWorldPropertyUseCrouchToLookOut) ? eBodyStateCrouch
+                                                                                             : eBodyStateStand);
     object().movement().set_movement_type(eMovementTypeStand);
 
     aim_ready();
@@ -721,16 +743,20 @@ void CStalkerActionHoldPosition::initialize()
     object().brain().affect_cover(true);
 }
 
-void CStalkerActionHoldPosition::finalize() { inherited::finalize(); }
+void CStalkerActionHoldPosition::finalize()
+{
+    inherited::finalize();
+}
 void CStalkerActionHoldPosition::execute()
 {
 #ifdef TEST_MENTAL_STATE
-    VERIFY((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
+    VERIFY((start_level_time() == xray::engine::GetDevice().dwTimeGlobal) ||
+           (object().movement().mental_state() == eMentalStateDanger));
 #endif // TEST_MENTAL_STATE
 
     inherited::execute();
 
-    //Alundaio: Cleaned up
+    // Alundaio: Cleaned up
     const CEntityAlive* enemy = object().memory().enemy().selected();
     if (!enemy)
         return;
@@ -744,28 +770,24 @@ void CStalkerActionHoldPosition::execute()
     if (current_cover(m_object) < 3.f)
         m_storage->set_property(eWorldPropertyLookedOut, false);
 
-    //Alundaio: Prevent stalkers from staring at floor or ceiling for this action
+    // Alundaio: Prevent stalkers from staring at floor or ceiling for this action
     u32 const level_time = object().memory().visual().visible_object_time_last_seen(mem_object.m_object);
-    if (Device.dwTimeGlobal >= level_time + 3000 && _abs(
-        object().Position().y - mem_object.m_object_params.m_position.y) > 3.5f)
+    if (xray::engine::GetDevice().dwTimeGlobal >= level_time + 3000 &&
+        _abs(object().Position().y - mem_object.m_object_params.m_position.y) > 3.5f)
     {
-        Fvector3 Vpos = {
-            mem_object.m_object_params.m_position.x, object().Position().y + 1.f,
-            mem_object.m_object_params.m_position.z
-        };
+        Fvector3 Vpos = {mem_object.m_object_params.m_position.x, object().Position().y + 1.f,
+                         mem_object.m_object_params.m_position.z};
         object().sight().setup(CSightAction(SightManager::eSightTypePosition, Vpos, true));
     }
     else
-        object().sight().setup(CSightAction(SightManager::eSightTypePosition, mem_object.m_object_params.m_position,
-                                            true));
+        object().sight().setup(
+            CSightAction(SightManager::eSightTypePosition, mem_object.m_object_params.m_position, true));
     //-Alundaio
 
     if (completed())
     {
-        if (object().agent_manager().member().can_detour() ||
-            !object().agent_manager().member().cover_detouring() ||
-            !fire_make_sense()
-        )
+        if (object().agent_manager().member().can_detour() || !object().agent_manager().member().cover_detouring() ||
+            !fire_make_sense())
         {
             m_storage->set_property(eWorldPropertyPositionHolded, true);
             m_storage->set_property(eWorldPropertyInCover, false);
@@ -807,19 +829,20 @@ void CStalkerActionDetourEnemy::initialize()
 
 #ifdef DISABLE_COVER_BEFORE_DETOUR
     if (/**(Random.randF(1.f) < .8f) && **/ object().agent_manager().member().member(m_object).cover())
-        object().agent_manager().location().add(
-            xr_new<CDangerCoverLocation>(object().agent_manager().member().member(m_object).cover(), Device.dwTimeGlobal,
-                TEMP_DANGER_INTERVAL, TEMP_DANGER_DISTANCE, object().agent_manager().member().mask(&object())));
+        object().agent_manager().location().add(xr_new<CDangerCoverLocation>(
+            object().agent_manager().member().member(m_object).cover(), xray::engine::GetDevice().dwTimeGlobal,
+            TEMP_DANGER_INTERVAL, TEMP_DANGER_DISTANCE, object().agent_manager().member().mask(&object())));
 #endif
 
     object().agent_manager().member().member(m_object).cover(0);
 
-//#ifndef SILENT_COMBAT
-    //Alundaio: Added sanity to make sure enemy exists
-    if (object().memory().enemy().selected() && object().memory().enemy().selected()->human_being() && object().agent_manager().member().group_behaviour())
-        //object().sound().play(eStalkerSoundNeedBackup);
+    // #ifndef SILENT_COMBAT
+    // Alundaio: Added sanity to make sure enemy exists
+    if (object().memory().enemy().selected() && object().memory().enemy().selected()->human_being() &&
+        object().agent_manager().member().group_behaviour())
+        // object().sound().play(eStalkerSoundNeedBackup);
         object().sound().play(eStalkerSoundDetour);
-//#endif
+    // #endif
 }
 
 void CStalkerActionDetourEnemy::finalize()
@@ -833,7 +856,8 @@ void CStalkerActionDetourEnemy::finalize()
 void CStalkerActionDetourEnemy::execute()
 {
 #ifdef TEST_MENTAL_STATE
-    VERIFY((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
+    VERIFY((start_level_time() == xray::engine::GetDevice().dwTimeGlobal) ||
+           (object().movement().mental_state() == eMentalStateDanger));
 #endif // TEST_MENTAL_STATE
 
     inherited::execute();
@@ -852,14 +876,14 @@ void CStalkerActionDetourEnemy::execute()
         Fvector position = mem_object.m_object_params.m_position;
 
         object().m_ce_angle->setup(position, 10.f, object().ffGetRange(), mem_object.m_object_params.m_level_vertex_id);
-        const CCoverPoint* point = ai().cover_manager().best_cover(
-            object().Position(), 10.f, *object().m_ce_angle, CStalkerMovementRestrictor(m_object, true));
+        const CCoverPoint* point = ai().cover_manager().best_cover(object().Position(), 10.f, *object().m_ce_angle,
+                                                                   CStalkerMovementRestrictor(m_object, true));
         if (!point)
         {
-            object().m_ce_angle->setup(
-                position, 10.f, object().ffGetRange(), mem_object.m_object_params.m_level_vertex_id);
-            point = ai().cover_manager().best_cover(
-                object().Position(), 30.f, *object().m_ce_angle, CStalkerMovementRestrictor(m_object, true));
+            object().m_ce_angle->setup(position, 10.f, object().ffGetRange(),
+                                       mem_object.m_object_params.m_level_vertex_id);
+            point = ai().cover_manager().best_cover(object().Position(), 30.f, *object().m_ce_angle,
+                                                    CStalkerMovementRestrictor(m_object, true));
         }
 
         if (point)
@@ -874,20 +898,18 @@ void CStalkerActionDetourEnemy::execute()
             m_storage->set_property(eWorldPropertyEnemyDetoured, true);
     }
 
-    //Alundaio: Prevent stalkers from staring at floor or ceiling for this action
+    // Alundaio: Prevent stalkers from staring at floor or ceiling for this action
     u32 const level_time = object().memory().visual().visible_object_time_last_seen(mem_object.m_object);
-    if (Device.dwTimeGlobal >= level_time + 3000 && _abs(
-        object().Position().y - mem_object.m_object_params.m_position.y) > 3.5f)
+    if (xray::engine::GetDevice().dwTimeGlobal >= level_time + 3000 &&
+        _abs(object().Position().y - mem_object.m_object_params.m_position.y) > 3.5f)
     {
-        Fvector3 Vpos = {
-            mem_object.m_object_params.m_position.x, object().Position().y + 1.f,
-            mem_object.m_object_params.m_position.z
-        };
+        Fvector3 Vpos = {mem_object.m_object_params.m_position.x, object().Position().y + 1.f,
+                         mem_object.m_object_params.m_position.z};
         object().sight().setup(CSightAction(SightManager::eSightTypePosition, Vpos, true));
     }
     else
-        object().sight().setup(CSightAction(SightManager::eSightTypePosition,
-                                            mem_object.m_object_params.m_position, true));
+        object().sight().setup(
+            CSightAction(SightManager::eSightTypePosition, mem_object.m_object_params.m_position, true));
     //-Alundaio
 }
 
@@ -907,7 +929,7 @@ void CStalkerActionPostCombatWait::initialize()
     if (object().movement().current_params().cover())
         return;
 
-    object().movement().set_movement_type(eMovementTypeRun); //Alundaio: Changed from walk to run. (eMovementTypeStand)
+    object().movement().set_movement_type(eMovementTypeRun); // Alundaio: Changed from walk to run. (eMovementTypeStand)
     EObjectAction action = eObjectActionAimReady1;
     if (m_storage->property(eWorldPropertyKilledWounded))
         action = eObjectActionIdle;
@@ -934,8 +956,14 @@ void CStalkerActionPostCombatWait::initialize()
         object().sight().setup(CSightAction(object().memory().enemy().last_enemy(), true, true));
 }
 
-void CStalkerActionPostCombatWait::execute() { inherited::execute(); }
-void CStalkerActionPostCombatWait::finalize() { inherited::finalize(); }
+void CStalkerActionPostCombatWait::execute()
+{
+    inherited::execute();
+}
+void CStalkerActionPostCombatWait::finalize()
+{
+    inherited::finalize();
+}
 //////////////////////////////////////////////////////////////////////////
 // CStalkerActionHideFromGrenade
 //////////////////////////////////////////////////////////////////////////
@@ -968,7 +996,8 @@ void CStalkerActionHideFromGrenade::initialize()
 void CStalkerActionHideFromGrenade::execute()
 {
 #ifdef TEST_MENTAL_STATE
-    VERIFY((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
+    VERIFY((start_level_time() == xray::engine::GetDevice().dwTimeGlobal) ||
+           (object().movement().mental_state() == eMentalStateDanger));
 #endif // TEST_MENTAL_STATE
 
     inherited::execute();
@@ -1024,7 +1053,10 @@ void CStalkerActionHideFromGrenade::execute()
         object().movement().set_body_state(eBodyStateCrouch);
 }
 
-void CStalkerActionHideFromGrenade::finalize() { inherited::finalize(); }
+void CStalkerActionHideFromGrenade::finalize()
+{
+    inherited::finalize();
+}
 //////////////////////////////////////////////////////////////////////////
 // CStalkerActionSuddenAttack
 //////////////////////////////////////////////////////////////////////////
@@ -1049,19 +1081,23 @@ void CStalkerActionSuddenAttack::initialize()
     aim_ready();
 }
 
-void CStalkerActionSuddenAttack::finalize() { inherited::finalize(); }
+void CStalkerActionSuddenAttack::finalize()
+{
+    inherited::finalize();
+}
 void CStalkerActionSuddenAttack::execute()
 {
 #ifdef TEST_MENTAL_STATE
-    VERIFY((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
+    VERIFY((start_level_time() == xray::engine::GetDevice().dwTimeGlobal) ||
+           (object().movement().mental_state() == eMentalStateDanger));
 #endif // TEST_MENTAL_STATE
 
     inherited::execute();
 
-    //Alundaio: Removed check to allow stalkers to sneak up on enemy even if they are in a group.
-    //if (object().agent_manager().member().combat_members().size() > 1)
-    //    m_storage->set_property(eWorldPropertyUseSuddenness,false);
-    //Alundaio: END
+    // Alundaio: Removed check to allow stalkers to sneak up on enemy even if they are in a group.
+    // if (object().agent_manager().member().combat_members().size() > 1)
+    //     m_storage->set_property(eWorldPropertyUseSuddenness,false);
+    // Alundaio: END
 
     const CEntityAlive* enemy = object().memory().enemy().selected();
     if (!enemy)
@@ -1083,22 +1119,18 @@ void CStalkerActionSuddenAttack::execute()
         object().sight().setup(CSightAction(enemy, true));
     else
     {
-        //Alundaio: Prevent stalkers from staring at floor or ceiling for this action
+        // Alundaio: Prevent stalkers from staring at floor or ceiling for this action
         u32 const level_time = object().memory().visual().visible_object_time_last_seen(mem_object.m_object);
-        if (Device.dwTimeGlobal >= level_time + 3000 &&
+        if (xray::engine::GetDevice().dwTimeGlobal >= level_time + 3000 &&
             _abs(object().Position().y - mem_object.m_object_params.m_position.y) > 3.5f)
         {
-            const Fvector3 Vpos =
-            {
-                mem_object.m_object_params.m_position.x,
-                object().Position().y + 1.f,
-                mem_object.m_object_params.m_position.z
-            };
+            const Fvector3 Vpos = {mem_object.m_object_params.m_position.x, object().Position().y + 1.f,
+                                   mem_object.m_object_params.m_position.z};
             object().sight().setup(CSightAction(SightManager::eSightTypePosition, Vpos, true));
         }
         else
-            object().sight().setup(CSightAction(SightManager::eSightTypePosition,
-                                                mem_object.m_object_params.m_position, true));
+            object().sight().setup(
+                CSightAction(SightManager::eSightTypePosition, mem_object.m_object_params.m_position, true));
         //-Alundaio
     }
 
@@ -1171,8 +1203,8 @@ void CStalkerActionSuddenAttack::execute()
 // CStalkerActionKillEnemyIfPlayerOnThePath
 //////////////////////////////////////////////////////////////////////////
 
-CStalkerActionKillEnemyIfPlayerOnThePath::CStalkerActionKillEnemyIfPlayerOnThePath(
-    CAI_Stalker* object, LPCSTR action_name)
+CStalkerActionKillEnemyIfPlayerOnThePath::CStalkerActionKillEnemyIfPlayerOnThePath(CAI_Stalker* object,
+                                                                                   LPCSTR action_name)
     : inherited(object, action_name)
 {
 }
@@ -1205,15 +1237,16 @@ void CStalkerActionKillEnemyIfPlayerOnThePath::finalize()
 void CStalkerActionKillEnemyIfPlayerOnThePath::execute()
 {
 #ifdef TEST_MENTAL_STATE
-    VERIFY((start_level_time() == Device.dwTimeGlobal) || (object().movement().mental_state() == eMentalStateDanger));
+    VERIFY((start_level_time() == xray::engine::GetDevice().dwTimeGlobal) ||
+           (object().movement().mental_state() == eMentalStateDanger));
 #endif // TEST_MENTAL_STATE
 
     inherited::execute();
 
-    //Alundaio: Sanity
+    // Alundaio: Sanity
     if (!object().memory().enemy().selected())
         return;
-    //Alundaio: END
+    // Alundaio: END
 
     object().sight().setup(CSightAction(object().memory().enemy().selected(), true, true));
 
@@ -1247,7 +1280,8 @@ void CStalkerActionCriticalHit::initialize()
     object().brain().affect_cover(false);
     object().movement().set_movement_type(eMovementTypeStand);
 
-    if (object().inventory().ActiveItem() && object().best_weapon() && (object().inventory().ActiveItem()->object().ID() == object().best_weapon()->object().ID()))
+    if (object().inventory().ActiveItem() && object().best_weapon() &&
+        (object().inventory().ActiveItem()->object().ID() == object().best_weapon()->object().ID()))
     {
         if (object().memory().enemy().selected())
         {
@@ -1273,7 +1307,10 @@ void CStalkerActionCriticalHit::finalize()
     m_storage->set_property(eWorldPropertyCriticallyWounded, false);
 }
 
-void CStalkerActionCriticalHit::execute() { inherited::execute(); }
+void CStalkerActionCriticalHit::execute()
+{
+    inherited::execute();
+}
 //////////////////////////////////////////////////////////////////////////
 // CStalkerCombatActionThrowGrenade
 //////////////////////////////////////////////////////////////////////////
@@ -1360,8 +1397,8 @@ void CStalkerCombatActionThrowGrenade::execute()
     u32 min_queue_size, max_queue_size, min_queue_interval, max_queue_interval;
     float distance = enemy->Position().distance_to(object().Position());
     select_queue_params(distance, min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
-    object().CObjectHandler::set_goal(
-        eObjectActionFire1, &grenade->object(), min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
+    object().CObjectHandler::set_goal(eObjectActionFire1, &grenade->object(), min_queue_size, max_queue_size,
+                                      min_queue_interval, max_queue_interval);
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -1420,7 +1457,7 @@ void CStalkerCombatActionSmartCover::execute()
         return;
 
     u32 const level_time = object().memory().visual().visible_object_time_last_seen(enemy);
-    if (level_time + s_wait_enemy_in_smart_cover_time >= Device.dwTimeGlobal)
+    if (level_time + s_wait_enemy_in_smart_cover_time >= xray::engine::GetDevice().dwTimeGlobal)
         return;
 
     if (object().agent_manager().member().can_detour() || !object().agent_manager().member().cover_detouring() ||

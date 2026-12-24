@@ -40,8 +40,8 @@ public:
 
     IC const u32& dest_vertex_id() const { return (m_dest_vertex_id); }
     IC void use_delay_after_fail(bool const value) { m_use_delay_after_fail = value; }
-    IC void setup(
-        const u32& start_vertex_id, const u32& dest_vertex_id, bool extrapolate_path, const Fvector* precise_position)
+    IC void setup(const u32& start_vertex_id, const u32& dest_vertex_id, bool extrapolate_path,
+                  const Fvector* precise_position)
     {
         VERIFY(ai().level_graph().valid_vertex_id(start_vertex_id));
         m_start_vertex_id = start_vertex_id;
@@ -62,10 +62,11 @@ public:
     void register_to_process()
     {
         m_object->m_wait_for_distributed_computation = true;
-        if (Device.dwTimeGlobal < m_last_fail_time + time_to_wait_after_fail)
+        if (xray::engine::GetDevice().dwTimeGlobal < m_last_fail_time + time_to_wait_after_fail)
             return;
 
-        Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(this, &CLevelPathBuilder::process));
+        xray::engine::GetDevice().seqParallel.push_back(
+            fastdelegate::FastDelegate0<>(this, &CLevelPathBuilder::process));
     }
 
     void process_impl()
@@ -76,7 +77,7 @@ public:
         if (m_object->level_path().failed())
         {
             if (m_use_delay_after_fail)
-                m_last_fail_time = Device.dwTimeGlobal;
+                m_last_fail_time = xray::engine::GetDevice().dwTimeGlobal;
 
             m_object->m_path_state = CMovementManager::ePathStateBuildLevelPath;
             return;
@@ -99,7 +100,7 @@ public:
 
     void process()
     {
-        if (Device.dwTimeGlobal < m_last_fail_time + time_to_wait_after_fail)
+        if (xray::engine::GetDevice().dwTimeGlobal < m_last_fail_time + time_to_wait_after_fail)
             return;
 
         m_object->build_level_path();
@@ -110,6 +111,7 @@ public:
         if (m_object->m_wait_for_distributed_computation)
             m_object->m_wait_for_distributed_computation = false;
 
-        Device.remove_from_seq_parallel(fastdelegate::FastDelegate0<>(this, &CLevelPathBuilder::process));
+        xray::engine::GetDevice().remove_from_seq_parallel(
+            fastdelegate::FastDelegate0<>(this, &CLevelPathBuilder::process));
     }
 };

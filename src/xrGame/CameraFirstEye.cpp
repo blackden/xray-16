@@ -29,9 +29,9 @@ void CCameraFirstEye::UpdateLookat()
     if (fsimilar(yaw, xyz.y, EPS) && fsimilar(pitch, xyz.x, EPS))
         lookat_active = false;
 
-    yaw = angle_inertion_var(yaw, xyz.y, 1.0f, PI, PI, Device.fTimeDelta);
+    yaw = angle_inertion_var(yaw, xyz.y, 1.0f, PI, PI, xray::engine::GetDevice().fTimeDelta);
 
-    pitch = angle_inertion_var(pitch, xyz.x, 1.0f, PI, PI, Device.fTimeDelta);
+    pitch = angle_inertion_var(pitch, xyz.x, 1.0f, PI, PI, xray::engine::GetDevice().fTimeDelta);
 }
 
 void CCameraFirstEye::Update(const Fvector& point, Fvector& noise_dangle)
@@ -76,10 +76,18 @@ void CCameraFirstEye::Move(int cmd, float val, float factor)
     };
     switch (cmd)
     {
-    case kDOWN: pitch -= val ? val : (rot_speed.y * Device.fTimeDelta / factor); break;
-    case kUP: pitch += val ? val : (rot_speed.y * Device.fTimeDelta / factor); break;
-    case kLEFT: yaw -= val ? val : (rot_speed.x * Device.fTimeDelta / factor); break;
-    case kRIGHT: yaw += val ? val : (rot_speed.x * Device.fTimeDelta / factor); break;
+    case kDOWN:
+        pitch -= val ? val : (rot_speed.y * xray::engine::GetDevice().fTimeDelta / factor);
+        break;
+    case kUP:
+        pitch += val ? val : (rot_speed.y * xray::engine::GetDevice().fTimeDelta / factor);
+        break;
+    case kLEFT:
+        yaw -= val ? val : (rot_speed.x * xray::engine::GetDevice().fTimeDelta / factor);
+        break;
+    case kRIGHT:
+        yaw += val ? val : (rot_speed.x * xray::engine::GetDevice().fTimeDelta / factor);
+        break;
     }
     if (bClampYaw)
         clamp(yaw, lim_yaw[0], lim_yaw[1]);

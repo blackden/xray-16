@@ -2,9 +2,7 @@
 
 #include "sound_player.h"
 
-#define TEMPLATE_SPECIALIZATION \
-    template <typename _Object\
->
+#define TEMPLATE_SPECIALIZATION template <typename _Object>
 
 #define CStateMonsterLookToUnprotectedAreaAbstract CStateMonsterLookToUnprotectedArea<_Object>
 
@@ -20,8 +18,8 @@ void CStateMonsterLookToUnprotectedAreaAbstract::initialize()
     Fvector position = this->object->Position();
     position.y += 0.3f;
 
-    const float angle = ai().level_graph().vertex_high_cover_angle(
-        this->object->ai_location().level_vertex_id(), PI_DIV_6, std::less<float>());
+    const float angle = ai().level_graph().vertex_high_cover_angle(this->object->ai_location().level_vertex_id(),
+                                                                   PI_DIV_6, std::less<float>());
 
     Fvector dir;
     dir.set(1.f, 0.f, 0.f);
@@ -52,7 +50,7 @@ bool CStateMonsterLookToUnprotectedAreaAbstract::check_completion()
 {
     if (data.time_out != 0)
     {
-        if (this->time_state_started + data.time_out < Device.dwTimeGlobal)
+        if (this->time_state_started + data.time_out < xray::engine::GetDevice().dwTimeGlobal)
             return true;
     }
     else if (!this->object->control().direction().is_turning())

@@ -3,8 +3,8 @@
 #include "xrServer_Objects.h"
 #include "xrNetServer/NET_Messages.h"
 
-bool xrServer::Process_event_reject(
-    NET_Packet& P, const ClientID sender, const u32 time, const u16 id_parent, const u16 id_entity, bool send_message)
+bool xrServer::Process_event_reject(NET_Packet& P, const ClientID sender, const u32 time, const u16 id_parent,
+                                    const u16 id_entity, bool send_message)
 {
     // Parse message
     CSE_Abstract* e_parent = game->get_entity_from_eid(id_parent);
@@ -13,24 +13,24 @@ bool xrServer::Process_event_reject(
     //	R_ASSERT2( e_entity, make_string( "entity not found. parent_id = [%d], entity_id = [%d], frame = [%d]",
     // id_parent, id_entity, Device.dwFrame ).c_str() );
     VERIFY2(e_entity, make_string("entity not found. parent_id = [%d], entity_id = [%d], frame = [%d]", id_parent,
-                          id_entity, Device.dwFrame)
+                                  id_entity, xray::engine::GetDevice().dwFrame)
                           .c_str());
     if (!e_entity)
     {
         Msg("! ERROR on rejecting: entity not found. parent_id = [%d], entity_id = [%d], frame = [%d].", id_parent,
-            id_entity, Device.dwFrame);
+            id_entity, xray::engine::GetDevice().dwFrame);
         return false;
     }
 
     //	R_ASSERT2( e_parent, make_string( "parent not found. parent_id = [%d], entity_id = [%d], frame = [%d]",
     // id_parent, id_entity, Device.dwFrame ).c_str() );
     VERIFY2(e_parent, make_string("parent not found. parent_id = [%d], entity_id = [%d], frame = [%d]", id_parent,
-                          id_entity, Device.dwFrame)
+                                  id_entity, xray::engine::GetDevice().dwFrame)
                           .c_str());
     if (!e_parent)
     {
         Msg("! ERROR on rejecting: parent not found. parent_id = [%d], entity_id = [%d], frame = [%d].", id_parent,
-            id_entity, Device.dwFrame);
+            id_entity, xray::engine::GetDevice().dwFrame);
         return false;
     }
 
@@ -63,7 +63,7 @@ bool xrServer::Process_event_reject(
     if (e_entity->ID_Parent != id_parent)
     {
         Msg("! ERROR: e_entity->ID_Parent = [%d]  parent = [%d][%s]  entity_id = [%d]  frame = [%d]",
-            e_entity->ID_Parent, id_parent, e_parent->name_replace(), id_entity, Device.dwFrame);
+            e_entity->ID_Parent, id_parent, e_parent->name_replace(), id_entity, xray::engine::GetDevice().dwFrame);
         // it can't be !!!
     }
 

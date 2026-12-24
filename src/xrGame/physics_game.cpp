@@ -75,7 +75,7 @@ public:
         : CPHParticlesPlayCall(contact, invert_n, psn), b_called(false)
     {
         static const u32 time_to_call_remove = 3000;
-        remove_time = Device.dwTimeGlobal + time_to_call_remove;
+        remove_time = xray::engine::GetDevice().dwTimeGlobal + time_to_call_remove;
     }
     const Fvector& position() const { return cast_fv(c.pos); }
 
@@ -88,7 +88,7 @@ private:
         b_called = true;
         CPHParticlesPlayCall::run();
     }
-    virtual bool obsolete() const { return Device.dwTimeGlobal > remove_time; }
+    virtual bool obsolete() const { return xray::engine::GetDevice().dwTimeGlobal > remove_time; }
 };
 
 class CPHLiquidParticlesCondition : public CPHCondition, public CPHReqComparerV
@@ -146,7 +146,8 @@ public:
     virtual void run()
     {
         // добавить отметку на материале
-        GEnv.Render->add_StaticWallmark(pWallmarkShader, pos, 0.09f, T, Level().ObjectSpace.GetStaticVerts());
+        xray::engine::Runtime().render->add_StaticWallmark(pWallmarkShader, pos, 0.09f, T,
+                                                           Level().ObjectSpace.GetStaticVerts());
     };
     virtual bool obsolete() const { return false; }
 };
@@ -212,7 +213,7 @@ template <class Pars> void TContactShotMark(CDB::TRI* T, dContactGeom* c)
     if (!ContactShotMarkGetEffectPars(c, data, vel_cret, b_invert_normal))
         return;
     Fvector to_camera;
-    to_camera.sub(cast_fv(c->pos), Device.vCameraPosition);
+    to_camera.sub(cast_fv(c->pos), xray::engine::GetDevice().vCameraPosition);
     float square_cam_dist = to_camera.square_magnitude();
     if (data)
     {

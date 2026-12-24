@@ -1,5 +1,6 @@
 #pragma once
 #include "Common/object_interfaces.h"
+#include "EngineResetNotifier.h"
 #include "map_location_defs.h"
 
 class CMapLocationWrapper;

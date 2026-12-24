@@ -1,20 +1,23 @@
 #include "pch.hpp"
-#include "AISpaceBase.hpp"
-#include "Navigation/game_graph.h"
-#include "Navigation/level_graph.h"
-#include "Navigation/PatrolPath/patrol_path_storage.h"
-#include "Navigation/graph_engine.h"
+#include "xrAICore/AISpaceBase.hpp"
+#include "xrAICore/Navigation/game_graph.h"
+#include "xrAICore/Navigation/level_graph.h"
+#include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
+#include "xrAICore/Navigation/graph_engine.h"
+
+AISpaceBase* AISpaceBase::s_instance = nullptr;
 
 AISpaceBase::AISpaceBase()
 {
-    GEnv.AISpace = this;
+    VERIFY(!s_instance);
+    s_instance = this;
 }
 AISpaceBase::~AISpaceBase()
 {
     xr_delete(m_patrol_path_storage);
     xr_delete(m_graph_engine);
     VERIFY(!m_game_graph);
-    GEnv.AISpace = nullptr;
+    s_instance = nullptr;
 }
 
 void AISpaceBase::Load(const char* levelName)

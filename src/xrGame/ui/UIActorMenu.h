@@ -2,7 +2,7 @@
 
 #include "UIDialogWnd.h"
 #include "xrUICore/Callbacks/UIWndCallback.h"
-#include "xrServerEntities/inventory_space.h"
+#include "inventory_space.h"
 #include "xrUICore/Hint/UIHint.h"
 
 class CUICharacterInfo;
@@ -34,7 +34,7 @@ namespace upgrade
 {
 class Upgrade;
 }
-} // namespace upgrade, inventory
+} // namespace inventory
 
 enum EDDListType
 {
@@ -205,6 +205,7 @@ public:
     CInventoryOwner* GetPartner() { return m_pPartnerInvOwner; };
     void SetInvBox(CInventoryBox* box);
     CInventoryBox* GetInvBox() { return m_pInvBox; };
+
 private:
     void PropertiesBoxForSlots(PIItem item, bool& b_show);
     void PropertiesBoxForWeapon(CUICellItem* cell_item, PIItem item, bool& b_show);
@@ -213,7 +214,7 @@ private:
     void PropertiesBoxForPlaying(PIItem item, bool& b_show);
     void PropertiesBoxForDrop(CUICellItem* cell_item, PIItem item, bool& b_show);
     void PropertiesBoxForRepair(PIItem item, bool& b_show);
-    void PropertiesBoxForDonate(PIItem item, bool& b_show); //Alundaio
+    void PropertiesBoxForDonate(PIItem item, bool& b_show); // Alundaio
 
 private:
     void clear_highlight_lists();
@@ -254,7 +255,7 @@ protected:
     EDDListType GetListType(CUIDragDropListEx* l);
 
 public:
-    CUIDragDropListEx* GetListByType(EDDListType t); //Alundaio: Made public
+    CUIDragDropListEx* GetListByType(EDDListType t); // Alundaio: Made public
 
 protected:
     CUIDragDropListEx* GetSlotList(u16 slot_idx);
@@ -264,7 +265,8 @@ protected:
     bool AllowItemDrops(EDDListType from, EDDListType to);
 
     bool OnItemDrop(CUICellItem* itm);
-    bool DropItemOnAnotherItem(EDDListType t_old, EDDListType t_new, CUIDragDropListEx* old_owner, CUIDragDropListEx* new_owner);
+    bool DropItemOnAnotherItem(EDDListType t_old, EDDListType t_new, CUIDragDropListEx* old_owner,
+                               CUIDragDropListEx* new_owner);
     bool OnItemStartDrag(CUICellItem* itm);
     bool OnItemDbClick(CUICellItem* itm);
     bool OnItemSelected(CUICellItem* itm);
@@ -292,7 +294,7 @@ protected:
     void RepairEffect_CurItem();
 
 public:
-    //Alundaio: Made public
+    // Alundaio: Made public
     void SetCurrentItem(CUICellItem* itm);
     CUICellItem* CurrentItem();
 
@@ -400,17 +402,17 @@ public:
 
     IC UIHint* get_hint_wnd() { return m_hint_wnd; }
 
-	//AxelDominator && Alundaio consumable use condition
-	void RefreshCurrentItemCell();
+    // AxelDominator && Alundaio consumable use condition
+    void RefreshCurrentItemCell();
 
-	CScriptGameObject* GetCurrentItemAsGameObject();
-	void HighlightSectionInSlot(pcstr section, EDDListType type, u16 slot_id = 0);
-	void HighlightForEachInSlot(const luabind::functor<bool>& functor, EDDListType type, u16 slot_id);
+    CScriptGameObject* GetCurrentItemAsGameObject();
+    void HighlightSectionInSlot(pcstr section, EDDListType type, u16 slot_id = 0);
+    void HighlightForEachInSlot(const luabind::functor<bool>& functor, EDDListType type, u16 slot_id);
     bool ToSlotScript(CScriptGameObject* GO, bool force_place, u16 slot_id);
     bool ToBeltScript(CScriptGameObject* GO, bool b_use_cursor_pos);
 
-	//-AxelDominator && Alundaio consumable use condition
-	void DonateCurrentItem(CUICellItem* cell_item); //Alundaio: Donate item via context menu while in trade menu
+    //-AxelDominator && Alundaio consumable use condition
+    void DonateCurrentItem(CUICellItem* cell_item); // Alundaio: Donate item via context menu while in trade menu
 
     pcstr GetDebugType() override { return "CUIActorMenu"; }
 

@@ -19,12 +19,12 @@
 #include "Inventory.h"
 #include "Artefact.h"
 #include "PHMovementControl.h"
-#include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
+#include "xrServer_Objects_ALife_Monsters.h"
 #include "cover_evaluators.h"
 #include "xrServer.h"
 #include "xrEngine/xr_level_controller.h"
 #include "Include/xrRender/Kinematics.h"
-#include "xrServerEntities/character_info.h"
+#include "character_info.h"
 #include "Actor.h"
 #include "relation_registry.h"
 #include "stalker_animation_manager.h"
@@ -51,7 +51,7 @@
 #include "EffectorShot.h"
 #include "visual_memory_manager.h"
 #include "enemy_manager.h"
-#include "xrServerEntities/alife_human_brain.h"
+#include "alife_human_brain.h"
 #include "xrEngine/profiler.h"
 #include "BoneProtections.h"
 #include "stalker_animation_names.h"
@@ -108,7 +108,7 @@ void CAI_Stalker::reinit()
     animation().reinit();
     //	movement().reinit				();
 
-    //загрузка спецевической звуковой схемы для сталкера согласно m_SpecificCharacter
+    // загрузка спецевической звуковой схемы для сталкера согласно m_SpecificCharacter
     sound().sound_prefix(SpecificCharacter().sound_voice_prefix());
 
     LoadSounds(cNameSect().c_str());
@@ -184,106 +184,116 @@ void CAI_Stalker::LoadSounds(LPCSTR section)
 {
     LPCSTR head_bone_name = pSettings->r_string(section, "bone_head");
     sound().add(pSettings->r_string(section, "sound_death"), 100, SOUND_TYPE_MONSTER_DYING, 0,
-        u32(eStalkerSoundMaskDie), eStalkerSoundDie, head_bone_name, xr_new<CStalkerSoundData>(this));
+                u32(eStalkerSoundMaskDie), eStalkerSoundDie, head_bone_name, xr_new<CStalkerSoundData>(this));
     sound().add(pSettings->r_string(section, "sound_anomaly_death"), 100, SOUND_TYPE_MONSTER_DYING, 0,
-        u32(eStalkerSoundMaskDieInAnomaly), eStalkerSoundDieInAnomaly, head_bone_name, 0);
+                u32(eStalkerSoundMaskDieInAnomaly), eStalkerSoundDieInAnomaly, head_bone_name, 0);
     sound().add(pSettings->r_string(section, "sound_hit"), 100, SOUND_TYPE_MONSTER_INJURING, 1,
-        u32(eStalkerSoundMaskInjuring), eStalkerSoundInjuring, head_bone_name, xr_new<CStalkerSoundData>(this));
+                u32(eStalkerSoundMaskInjuring), eStalkerSoundInjuring, head_bone_name, xr_new<CStalkerSoundData>(this));
     sound().add(pSettings->r_string(section, "sound_friendly_fire"), 100, SOUND_TYPE_MONSTER_INJURING, 1,
-        u32(eStalkerSoundMaskInjuringByFriend), eStalkerSoundInjuringByFriend, head_bone_name,
-        xr_new<CStalkerSoundData>(this));
+                u32(eStalkerSoundMaskInjuringByFriend), eStalkerSoundInjuringByFriend, head_bone_name,
+                xr_new<CStalkerSoundData>(this));
     sound().add(pSettings->r_string(section, "sound_panic_human"), 100, SOUND_TYPE_MONSTER_TALKING, 2,
-        u32(eStalkerSoundMaskPanicHuman), eStalkerSoundPanicHuman, head_bone_name, xr_new<CStalkerSoundData>(this));
+                u32(eStalkerSoundMaskPanicHuman), eStalkerSoundPanicHuman, head_bone_name,
+                xr_new<CStalkerSoundData>(this));
     sound().add(pSettings->r_string(section, "sound_panic_monster"), 100, SOUND_TYPE_MONSTER_TALKING, 2,
-        u32(eStalkerSoundMaskPanicMonster), eStalkerSoundPanicMonster, head_bone_name, xr_new<CStalkerSoundData>(this));
+                u32(eStalkerSoundMaskPanicMonster), eStalkerSoundPanicMonster, head_bone_name,
+                xr_new<CStalkerSoundData>(this));
     sound().add(pSettings->r_string(section, "sound_grenade_alarm"), 100, SOUND_TYPE_MONSTER_TALKING, 3,
-        u32(eStalkerSoundMaskGrenadeAlarm), eStalkerSoundGrenadeAlarm, head_bone_name, xr_new<CStalkerSoundData>(this));
+                u32(eStalkerSoundMaskGrenadeAlarm), eStalkerSoundGrenadeAlarm, head_bone_name,
+                xr_new<CStalkerSoundData>(this));
     sound().add(pSettings->r_string(section, "sound_friendly_grenade_alarm"), 100, SOUND_TYPE_MONSTER_TALKING, 3,
-        u32(eStalkerSoundMaskFriendlyGrenadeAlarm), eStalkerSoundFriendlyGrenadeAlarm, head_bone_name,
-        xr_new<CStalkerSoundData>(this));
+                u32(eStalkerSoundMaskFriendlyGrenadeAlarm), eStalkerSoundFriendlyGrenadeAlarm, head_bone_name,
+                xr_new<CStalkerSoundData>(this));
     sound().add(pSettings->r_string(section, "sound_tolls"), 100, SOUND_TYPE_MONSTER_TALKING, 4,
-        u32(eStalkerSoundMaskTolls), eStalkerSoundTolls, head_bone_name, xr_new<CStalkerSoundData>(this));
+                u32(eStalkerSoundMaskTolls), eStalkerSoundTolls, head_bone_name, xr_new<CStalkerSoundData>(this));
     if (pSettings->line_exist(section, "sound_wounded"))
     {
         sound().add(pSettings->r_string(section, "sound_wounded"), 100, SOUND_TYPE_MONSTER_TALKING, 4,
-            u32(eStalkerSoundMaskWounded), eStalkerSoundWounded, head_bone_name, xr_new<CStalkerSoundData>(this));
+                    u32(eStalkerSoundMaskWounded), eStalkerSoundWounded, head_bone_name,
+                    xr_new<CStalkerSoundData>(this));
     }
     else
     {
         sound().add(pSettings->r_string(section, "sound_tolls"), 100, SOUND_TYPE_MONSTER_TALKING, 4,
-            u32(eStalkerSoundMaskWounded), eStalkerSoundWounded, head_bone_name, xr_new<CStalkerSoundData>(this));
+                    u32(eStalkerSoundMaskWounded), eStalkerSoundWounded, head_bone_name,
+                    xr_new<CStalkerSoundData>(this));
     }
     sound().add(pSettings->r_string(section, "sound_alarm"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-        u32(eStalkerSoundMaskAlarm), eStalkerSoundAlarm, head_bone_name, xr_new<CStalkerSoundData>(this));
+                u32(eStalkerSoundMaskAlarm), eStalkerSoundAlarm, head_bone_name, xr_new<CStalkerSoundData>(this));
     sound().add(pSettings->r_string(section, "sound_attack_no_allies"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-        u32(eStalkerSoundMaskAttackNoAllies), eStalkerSoundAttackNoAllies, head_bone_name, xr_new<CStalkerSoundData>(this));
+                u32(eStalkerSoundMaskAttackNoAllies), eStalkerSoundAttackNoAllies, head_bone_name,
+                xr_new<CStalkerSoundData>(this));
     sound().add(pSettings->r_string(section, "sound_attack_allies_single_enemy"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-        u32(eStalkerSoundMaskAttackAlliesSingleEnemy), eStalkerSoundAttackAlliesSingleEnemy, head_bone_name,
-        xr_new<CStalkerSoundData>(this));
+                u32(eStalkerSoundMaskAttackAlliesSingleEnemy), eStalkerSoundAttackAlliesSingleEnemy, head_bone_name,
+                xr_new<CStalkerSoundData>(this));
     sound().add(pSettings->r_string(section, "sound_attack_allies_several_enemies"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-        u32(eStalkerSoundMaskAttackAlliesSeveralEnemies), eStalkerSoundAttackAlliesSeveralEnemies, head_bone_name,
-        xr_new<CStalkerSoundData>(this));
+                u32(eStalkerSoundMaskAttackAlliesSeveralEnemies), eStalkerSoundAttackAlliesSeveralEnemies,
+                head_bone_name, xr_new<CStalkerSoundData>(this));
     sound().add(pSettings->r_string(section, "sound_backup"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-        u32(eStalkerSoundMaskBackup), eStalkerSoundBackup, head_bone_name, xr_new<CStalkerSoundData>(this));
+                u32(eStalkerSoundMaskBackup), eStalkerSoundBackup, head_bone_name, xr_new<CStalkerSoundData>(this));
     sound().add(pSettings->r_string(section, "sound_detour"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-        u32(eStalkerSoundMaskDetour), eStalkerSoundDetour, head_bone_name, xr_new<CStalkerSoundData>(this));
+                u32(eStalkerSoundMaskDetour), eStalkerSoundDetour, head_bone_name, xr_new<CStalkerSoundData>(this));
     sound().add(pSettings->r_string(section, "sound_search1_no_allies"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-        u32(eStalkerSoundMaskSearch1NoAllies), eStalkerSoundSearch1NoAllies, head_bone_name,
-        xr_new<CStalkerSoundData>(this));
+                u32(eStalkerSoundMaskSearch1NoAllies), eStalkerSoundSearch1NoAllies, head_bone_name,
+                xr_new<CStalkerSoundData>(this));
     sound().add(pSettings->r_string(section, "sound_search1_with_allies"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-        u32(eStalkerSoundMaskSearch1WithAllies), eStalkerSoundSearch1WithAllies, head_bone_name,
-        xr_new<CStalkerSoundData>(this));
+                u32(eStalkerSoundMaskSearch1WithAllies), eStalkerSoundSearch1WithAllies, head_bone_name,
+                xr_new<CStalkerSoundData>(this));
     if (pSettings->line_exist(section, "sound_enemy_lost_no_allies"))
     {
         sound().add(pSettings->r_string(section, "sound_enemy_lost_no_allies"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-            u32(eStalkerSoundMaskEnemyLostNoAllies), eStalkerSoundEnemyLostNoAllies, head_bone_name,
-            xr_new<CStalkerSoundData>(this));
+                    u32(eStalkerSoundMaskEnemyLostNoAllies), eStalkerSoundEnemyLostNoAllies, head_bone_name,
+                    xr_new<CStalkerSoundData>(this));
     }
     else
     {
         sound().add(pSettings->r_string(section, "sound_search1_no_allies"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-            u32(eStalkerSoundMaskEnemyLostNoAllies), eStalkerSoundEnemyLostNoAllies, head_bone_name,
-            xr_new<CStalkerSoundData>(this));
+                    u32(eStalkerSoundMaskEnemyLostNoAllies), eStalkerSoundEnemyLostNoAllies, head_bone_name,
+                    xr_new<CStalkerSoundData>(this));
     }
     if (pSettings->line_exist(section, "sound_enemy_lost_with_allies"))
     {
         sound().add(pSettings->r_string(section, "sound_enemy_lost_with_allies"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-            u32(eStalkerSoundMaskEnemyLostWithAllies), eStalkerSoundEnemyLostWithAllies, head_bone_name,
-            xr_new<CStalkerSoundData>(this));
+                    u32(eStalkerSoundMaskEnemyLostWithAllies), eStalkerSoundEnemyLostWithAllies, head_bone_name,
+                    xr_new<CStalkerSoundData>(this));
     }
     else
     {
         sound().add(pSettings->r_string(section, "sound_search1_with_allies"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-            u32(eStalkerSoundMaskEnemyLostWithAllies), eStalkerSoundEnemyLostWithAllies, head_bone_name,
-            xr_new<CStalkerSoundData>(this));
+                    u32(eStalkerSoundMaskEnemyLostWithAllies), eStalkerSoundEnemyLostWithAllies, head_bone_name,
+                    xr_new<CStalkerSoundData>(this));
     }
     sound().add(pSettings->r_string(section, "sound_humming"), 100, SOUND_TYPE_MONSTER_TALKING, 6,
-        u32(eStalkerSoundMaskHumming), eStalkerSoundHumming, head_bone_name, 0);
+                u32(eStalkerSoundMaskHumming), eStalkerSoundHumming, head_bone_name, 0);
     sound().add(pSettings->r_string(section, "sound_need_backup"), 100, SOUND_TYPE_MONSTER_TALKING, 4,
-        u32(eStalkerSoundMaskNeedBackup), eStalkerSoundNeedBackup, head_bone_name, xr_new<CStalkerSoundData>(this));
+                u32(eStalkerSoundMaskNeedBackup), eStalkerSoundNeedBackup, head_bone_name,
+                xr_new<CStalkerSoundData>(this));
     sound().add(pSettings->r_string(section, "sound_running_in_danger"), 100, SOUND_TYPE_MONSTER_TALKING, 6,
-        u32(eStalkerSoundMaskMovingInDanger), eStalkerSoundRunningInDanger, head_bone_name,
-        xr_new<CStalkerSoundData>(this));
+                u32(eStalkerSoundMaskMovingInDanger), eStalkerSoundRunningInDanger, head_bone_name,
+                xr_new<CStalkerSoundData>(this));
     //	sound().add						(pSettings->r_string(section,"sound_walking_in_danger"),			100,
     // SOUND_TYPE_MONSTER_TALKING,	6, u32(eStalkerSoundMaskMovingInDanger),			eStalkerSoundWalkingInDanger,
     // head_bone_name, new CStalkerSoundData(this));
     sound().add(pSettings->r_string(section, "sound_kill_wounded"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-        u32(eStalkerSoundMaskKillWounded), eStalkerSoundKillWounded, head_bone_name, xr_new<CStalkerSoundData>(this));
+                u32(eStalkerSoundMaskKillWounded), eStalkerSoundKillWounded, head_bone_name,
+                xr_new<CStalkerSoundData>(this));
     sound().add(pSettings->r_string(section, "sound_enemy_critically_wounded"), 100, SOUND_TYPE_MONSTER_TALKING, 4,
-        u32(eStalkerSoundMaskEnemyCriticallyWounded), eStalkerSoundEnemyCriticallyWounded, head_bone_name,
-        xr_new<CStalkerSoundData>(this));
+                u32(eStalkerSoundMaskEnemyCriticallyWounded), eStalkerSoundEnemyCriticallyWounded, head_bone_name,
+                xr_new<CStalkerSoundData>(this));
     sound().add(pSettings->r_string(section, "sound_enemy_killed_or_wounded"), 100, SOUND_TYPE_MONSTER_TALKING, 4,
-        u32(eStalkerSoundMaskEnemyKilledOrWounded), eStalkerSoundEnemyKilledOrWounded, head_bone_name,
-        xr_new<CStalkerSoundData>(this));
+                u32(eStalkerSoundMaskEnemyKilledOrWounded), eStalkerSoundEnemyKilledOrWounded, head_bone_name,
+                xr_new<CStalkerSoundData>(this));
     if (pSettings->line_exist(section, "sound_throw_grenade"))
     {
         sound().add(pSettings->r_string(section, "sound_throw_grenade"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-            u32(eStalkerSoundMaskKillWounded), eStalkerSoundThrowGrenade, head_bone_name, xr_new<CStalkerSoundData>(this));
+                    u32(eStalkerSoundMaskKillWounded), eStalkerSoundThrowGrenade, head_bone_name,
+                    xr_new<CStalkerSoundData>(this));
     }
     else
     {
         sound().add(pSettings->r_string(section, "sound_grenade_alarm"), 100, SOUND_TYPE_MONSTER_TALKING, 5,
-            u32(eStalkerSoundMaskKillWounded), eStalkerSoundThrowGrenade, head_bone_name, xr_new<CStalkerSoundData>(this));
+                    u32(eStalkerSoundMaskKillWounded), eStalkerSoundThrowGrenade, head_bone_name,
+                    xr_new<CStalkerSoundData>(this));
     }
 }
 
@@ -390,18 +400,24 @@ void CAI_Stalker::reload(LPCSTR section)
     {
         const u32 min_queue_size_far = pSettings->read_if_exists<u32>(queue_sect, "weapon_min_queue_size_far", 1);
         const u32 max_queue_size_far = pSettings->read_if_exists<u32>(queue_sect, "weapon_max_queue_size_far", 6);
-        const u32 min_queue_interval_far = pSettings->read_if_exists<u32>(queue_sect, "weapon_min_queue_interval_far", 500);
-        const u32 max_queue_interval_far = pSettings->read_if_exists<u32>(queue_sect, "weapon_max_queue_interval_far", 1000);
+        const u32 min_queue_interval_far =
+            pSettings->read_if_exists<u32>(queue_sect, "weapon_min_queue_interval_far", 500);
+        const u32 max_queue_interval_far =
+            pSettings->read_if_exists<u32>(queue_sect, "weapon_max_queue_interval_far", 1000);
 
         const u32 min_queue_size_medium = pSettings->read_if_exists<u32>(queue_sect, "weapon_min_queue_size_medium", 4);
         const u32 max_queue_size_medium = pSettings->read_if_exists<u32>(queue_sect, "weapon_max_queue_size_medium", 6);
-        const u32 min_queue_interval_medium = pSettings->read_if_exists<u32>(queue_sect, "weapon_min_queue_interval_medium", 500);
-        const u32 max_queue_interval_medium = pSettings->read_if_exists<u32>(queue_sect, "weapon_max_queue_interval_medium", 750);
+        const u32 min_queue_interval_medium =
+            pSettings->read_if_exists<u32>(queue_sect, "weapon_min_queue_interval_medium", 500);
+        const u32 max_queue_interval_medium =
+            pSettings->read_if_exists<u32>(queue_sect, "weapon_max_queue_interval_medium", 750);
 
         const u32 min_queue_size_close = pSettings->read_if_exists<u32>(queue_sect, "weapon_min_queue_size_close", 4);
         const u32 max_queue_size_close = pSettings->read_if_exists<u32>(queue_sect, "weapon_max_queue_size_close", 10);
-        const u32 min_queue_interval_close = pSettings->read_if_exists<u32>(queue_sect, "weapon_min_queue_interval_close", 300);
-        const u32 max_queue_interval_close = pSettings->read_if_exists<u32>(queue_sect, "weapon_max_queue_interval_close", 500);
+        const u32 min_queue_interval_close =
+            pSettings->read_if_exists<u32>(queue_sect, "weapon_min_queue_interval_close", 300);
+        const u32 max_queue_interval_close =
+            pSettings->read_if_exists<u32>(queue_sect, "weapon_max_queue_interval_close", 500);
 
         m_auto_min_queue_size_far = tryToRead("auto_min_queue_size_far", min_queue_size_far);
         m_auto_max_queue_size_far = tryToRead("auto_max_queue_size_far", max_queue_size_far);
@@ -420,27 +436,32 @@ void CAI_Stalker::reload(LPCSTR section)
     }
 
     {
-        // m_pstl_queue_fire_dist_close = READ_IF_EXISTS(pSettings, r_float, queue_sect, "pstl_queue_fire_dist_close", 15.0f);
+        // m_pstl_queue_fire_dist_close = READ_IF_EXISTS(pSettings, r_float, queue_sect,
+        // "pstl_queue_fire_dist_close", 15.0f);
         m_pstl_queue_fire_dist_med = READ_IF_EXISTS(pSettings, r_float, queue_sect, "pstl_queue_fire_dist_med", 15.0f);
         m_pstl_queue_fire_dist_far = READ_IF_EXISTS(pSettings, r_float, queue_sect, "pstl_queue_fire_dist_far", 30.0f);
     }
     {
-        // m_shtg_queue_fire_dist_close = READ_IF_EXISTS(pSettings, r_float, queue_sect, "shtg_queue_fire_dist_close", 15.0f);
+        // m_shtg_queue_fire_dist_close = READ_IF_EXISTS(pSettings, r_float, queue_sect,
+        // "shtg_queue_fire_dist_close", 15.0f);
         m_shtg_queue_fire_dist_med = READ_IF_EXISTS(pSettings, r_float, queue_sect, "shtg_queue_fire_dist_med", 15.0f);
         m_shtg_queue_fire_dist_far = READ_IF_EXISTS(pSettings, r_float, queue_sect, "shtg_queue_fire_dist_far", 30.0f);
     }
     {
-        // m_snp_queue_fire_dist_close = READ_IF_EXISTS(pSettings, r_float, queue_sect, "snp_queue_fire_dist_close", 15.0f);
+        // m_snp_queue_fire_dist_close = READ_IF_EXISTS(pSettings, r_float, queue_sect,
+        // "snp_queue_fire_dist_close", 15.0f);
         m_snp_queue_fire_dist_med = READ_IF_EXISTS(pSettings, r_float, queue_sect, "snp_queue_fire_dist_med", 15.0f);
         m_snp_queue_fire_dist_far = READ_IF_EXISTS(pSettings, r_float, queue_sect, "snp_queue_fire_dist_far", 30.0f);
     }
     {
-        // m_mchg_queue_fire_dist_close = READ_IF_EXISTS(pSettings, r_float, queue_sect, "mchg_queue_fire_dist_close", 15.0f);
+        // m_mchg_queue_fire_dist_close = READ_IF_EXISTS(pSettings, r_float, queue_sect,
+        // "mchg_queue_fire_dist_close", 15.0f);
         m_mchg_queue_fire_dist_med = READ_IF_EXISTS(pSettings, r_float, queue_sect, "mchg_queue_fire_dist_med", 15.0f);
         m_mchg_queue_fire_dist_far = READ_IF_EXISTS(pSettings, r_float, queue_sect, "mchg_queue_fire_dist_far", 30.0f);
     }
     {
-        // m_auto_queue_fire_dist_close = READ_IF_EXISTS(pSettings,r_float,queue_sect,"auto_queue_fire_dist_close", 15.0f);
+        // m_auto_queue_fire_dist_close =
+        // READ_IF_EXISTS(pSettings,r_float,queue_sect,"auto_queue_fire_dist_close", 15.0f);
         m_auto_queue_fire_dist_med = READ_IF_EXISTS(pSettings, r_float, queue_sect, "auto_queue_fire_dist_med", 15.0f);
         m_auto_queue_fire_dist_far = READ_IF_EXISTS(pSettings, r_float, queue_sect, "auto_queue_fire_dist_far", 30.0f);
     }
@@ -466,12 +487,12 @@ void CAI_Stalker::Die(IGameObject* who)
     }
 
     m_hammer_is_clutched = m_clutched_hammer_enabled &&
-        !CObjectHandler::planner().m_storage.property(ObjectHandlerSpace::eWorldPropertyStrapped) &&
-        !::Random.randI(0, 2);
+                           !CObjectHandler::planner().m_storage.property(ObjectHandlerSpace::eWorldPropertyStrapped) &&
+                           !::Random.randI(0, 2);
 
     inherited::Die(who);
 
-    //запретить использование слотов в инвенторе
+    // запретить использование слотов в инвенторе
     inventory().SetSlotsUseful(false);
 
     if (inventory().GetActiveSlot() == NO_ACTIVE_SLOT)
@@ -546,8 +567,8 @@ bool CAI_Stalker::net_Spawn(CSE_Abstract* DC)
         movement().set_game_dest_vertex(tpHuman->m_tNextGraphID);
 
     R_ASSERT2(ai().get_game_graph() && ai().get_level_graph() && ai().get_cross_table() &&
-            (ai().level_graph().level_id() != u32(-1)),
-        "There is no AI-Map, level graph, cross table, or graph is not compiled into the game graph!");
+                  (ai().level_graph().level_id() != u32(-1)),
+              "There is no AI-Map, level graph, cross table, or graph is not compiled into the game graph!");
 
     setEnabled(TRUE);
 
@@ -557,7 +578,7 @@ bool CAI_Stalker::net_Spawn(CSE_Abstract* DC)
     if (!g_Alive())
         sound().set_sound_mask(u32(eStalkerSoundMaskDie));
 
-    //загрузить иммунитеты из модельки сталкера
+    // загрузить иммунитеты из модельки сталкера
     IKinematics* pKinematics = smart_cast<IKinematics*>(Visual());
     VERIFY(pKinematics);
     CInifile* ini = pKinematics->LL_UserData();
@@ -576,7 +597,7 @@ bool CAI_Stalker::net_Spawn(CSE_Abstract* DC)
         }
     }
 
-    //вычислить иммунета в зависимости от ранга
+    // вычислить иммунета в зависимости от ранга
     static float novice_rank_immunity = pSettings->r_float("ranks_properties", "immunities_novice_k");
     static float expirienced_rank_immunity = pSettings->r_float("ranks_properties", "immunities_experienced_k");
 
@@ -628,14 +649,15 @@ void CAI_Stalker::net_Destroy()
     m_pPhysics_support->in_NetDestroy();
 
     // XXX: task scheduler
-    //TaskScheduler->RemoveTask({ this, &CAI_Stalker::update_object_handler });
-    Device.remove_from_seq_parallel(fastdelegate::FastDelegate0<>(this, &CAI_Stalker::update_object_handler));
+    // TaskScheduler->RemoveTask({ this, &CAI_Stalker::update_object_handler });
+    xray::engine::GetDevice().remove_from_seq_parallel(
+        fastdelegate::FastDelegate0<>(this, &CAI_Stalker::update_object_handler));
 
 #ifdef DEBUG
     fastdelegate::FastDelegate0<> f = fastdelegate::FastDelegate0<>(this, &CAI_Stalker::update_object_handler);
     xr_vector<fastdelegate::FastDelegate0<>>::const_iterator I;
-    I = std::find(Device.seqParallel.begin(), Device.seqParallel.end(), f);
-    VERIFY(I == Device.seqParallel.end());
+    I = std::find(xray::engine::GetDevice().seqParallel.begin(), xray::engine::GetDevice().seqParallel.end(), f);
+    VERIFY(I == xray::engine::GetDevice().seqParallel.end());
 #endif
 
     xr_delete(m_ce_close);
@@ -653,7 +675,10 @@ void CAI_Stalker::net_Save(NET_Packet& P)
     m_pPhysics_support->in_NetSave(P);
 }
 
-bool CAI_Stalker::net_SaveRelevant() { return (inherited::net_SaveRelevant() || (PPhysicsShell() != NULL)); }
+bool CAI_Stalker::net_SaveRelevant()
+{
+    return (inherited::net_SaveRelevant() || (PPhysicsShell() != NULL));
+}
 void CAI_Stalker::net_Export(NET_Packet& P)
 {
     R_ASSERT(Local());
@@ -782,12 +807,11 @@ void CAI_Stalker::update_object_handler()
 
 bool CAI_Stalker::mt_object_handler_update_allowed() const
 {
-    return m_client_updated &&
-        (g_pGameLevel->WorldRendered() || g_pGamePersistent->IsMainMenuActive())
+    return m_client_updated && (xray::engine::GetGameLevel()->WorldRendered() || g_pGamePersistent->IsMainMenuActive())
 #ifdef DEBUG
-        && !ShouldProcessOnRender()
+           && !ShouldProcessOnRender()
 #endif
-    ;
+        ;
 }
 
 void CAI_Stalker::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation)
@@ -825,17 +849,19 @@ void CAI_Stalker::UpdateCL()
         if (g_mt_config.test(mtObjectHandler) && CObjectHandler::planner().initialized())
         {
             // XXX: task scheduler
-            //TaskScheduler->AddTask("CAI_Stalker::update_object_handler",
+            // TaskScheduler->AddTask("CAI_Stalker::update_object_handler",
             //    { this, &CAI_Stalker::update_object_handler },
             //    { this, &CAI_Stalker::mt_object_handler_update_allowed });
 
 #ifdef DEBUG
             fastdelegate::FastDelegate0<> f = fastdelegate::FastDelegate0<>(this, &CAI_Stalker::update_object_handler);
             xr_vector<fastdelegate::FastDelegate0<>>::const_iterator I;
-            I = std::find(Device.seqParallel.begin(), Device.seqParallel.end(), f);
-            VERIFY(I == Device.seqParallel.end());
+            I = std::find(xray::engine::GetDevice().seqParallel.begin(), xray::engine::GetDevice().seqParallel.end(),
+                          f);
+            VERIFY(I == xray::engine::GetDevice().seqParallel.end());
 #endif
-            Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(this, &CAI_Stalker::update_object_handler));
+            xray::engine::GetDevice().seqParallel.push_back(
+                fastdelegate::FastDelegate0<>(this, &CAI_Stalker::update_object_handler));
         }
         else
         {
@@ -899,8 +925,14 @@ void CAI_Stalker::UpdateCL()
     STOP_PROFILE
 }
 
-void CAI_Stalker::PHHit(SHit& H) { m_pPhysics_support->in_Hit(H, false); }
-CPHDestroyable* CAI_Stalker::ph_destroyable() { return smart_cast<CPHDestroyable*>(character_physics_support()); }
+void CAI_Stalker::PHHit(SHit& H)
+{
+    m_pPhysics_support->in_Hit(H, false);
+}
+CPHDestroyable* CAI_Stalker::ph_destroyable()
+{
+    return smart_cast<CPHDestroyable*>(character_physics_support());
+}
 #include "enemy_manager.h"
 
 void CAI_Stalker::shedule_Update(u32 DT)
@@ -942,7 +974,8 @@ void CAI_Stalker::shedule_Update(u32 DT)
 		memory().visual().check_visibles();
 #endif
         if (false && g_mt_config.test(mtAiVision))
-            Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(this, &CCustomMonster::Exec_Visibility));
+            xray::engine::GetDevice().seqParallel.push_back(
+                fastdelegate::FastDelegate0<>(this, &CCustomMonster::Exec_Visibility));
         else
         {
             START_PROFILE("stalker/schedule_update/vision")
@@ -980,10 +1013,10 @@ void CAI_Stalker::shedule_Update(u32 DT)
             ProcessScripts();
         else
 #ifdef DEBUG
-            if (Device.dwFrame > (spawn_time() + g_AI_inactive_time))
+            if (xray::engine::GetDevice().dwFrame > (spawn_time() + g_AI_inactive_time))
 #endif
             Think();
-        m_dwLastUpdateTime = Device.dwTimeGlobal;
+        m_dwLastUpdateTime = xray::engine::GetDevice().dwTimeGlobal;
         Level().AIStats.Think.End();
         VERIFY(_valid(Position()));
 
@@ -1028,11 +1061,11 @@ void CAI_Stalker::shedule_Update(u32 DT)
     UpdateInventoryOwner(DT);
     STOP_PROFILE
 
-    //#ifdef DEBUG
+    // #ifdef DEBUG
     //	if (psAI_Flags.test(aiALife)) {
     //		smart_cast<CSE_ALifeHumanStalker*>(ai().alife().objects().object(ID()))->check_inventory_consistency();
     //	}
-    //#endif
+    // #endif
 
     START_PROFILE("stalker/schedule_update/physics")
     VERIFY(_valid(Position()));
@@ -1061,7 +1094,7 @@ void CAI_Stalker::spawn_supplies()
 void CAI_Stalker::Think()
 {
     START_PROFILE("stalker/schedule_update/think")
-    u32 update_delta = Device.dwTimeGlobal - m_dwLastUpdateTime;
+    u32 update_delta = xray::engine::GetDevice().dwTimeGlobal - m_dwLastUpdateTime;
 
     START_PROFILE("stalker/schedule_update/think/brain")
     //	try {
@@ -1100,7 +1133,7 @@ void CAI_Stalker::Think()
     //	try {
     movement().update(update_delta);
 //	}
-#if 0 // def DEBUG
+#if 0  // def DEBUG
 	catch (const luabind::cast_failed& message) {
 		Msg						("! Expression \"%s\" from luabind::object to %s",message.what(),message.info().name());
 		movement().initialize	();
@@ -1127,12 +1160,18 @@ void CAI_Stalker::Think()
 
 void CAI_Stalker::SelectAnimation(const Fvector& view, const Fvector& move, float speed)
 {
-    if (!Device.Paused())
+    if (!xray::engine::GetDevice().Paused())
         animation().update();
 }
 
-const SRotation CAI_Stalker::Orientation() const { return (movement().m_head.current); }
-const MonsterSpace::SBoneRotation& CAI_Stalker::head_orientation() const { return (movement().head_orientation()); }
+const SRotation CAI_Stalker::Orientation() const
+{
+    return (movement().m_head.current);
+}
+const MonsterSpace::SBoneRotation& CAI_Stalker::head_orientation() const
+{
+    return (movement().head_orientation());
+}
 void CAI_Stalker::net_Relcase(IGameObject* O)
 {
     inherited::net_Relcase(O);
@@ -1157,7 +1196,10 @@ CSound_UserDataVisitor* CAI_Stalker::create_sound_visitor()
     return (m_sound_user_data_visitor = xr_new<CStalkerSoundDataVisitor>(this));
 }
 
-CMemoryManager* CAI_Stalker::create_memory_manager() { return (xr_new<CMemoryManager>(this, create_sound_visitor())); }
+CMemoryManager* CAI_Stalker::create_memory_manager()
+{
+    return (xr_new<CMemoryManager>(this, create_sound_visitor()));
+}
 IFactoryObject* CAI_Stalker::_construct()
 {
     m_pPhysics_support = xr_new<CCharacterPhysicsSupport>(CCharacterPhysicsSupport::etStalker, this);
@@ -1174,20 +1216,23 @@ IFactoryObject* CAI_Stalker::_construct()
     return (this);
 }
 
-bool CAI_Stalker::use_center_to_aim() const { return (!wounded() && (movement().body_state() != eBodyStateCrouch)); }
+bool CAI_Stalker::use_center_to_aim() const
+{
+    return (!wounded() && (movement().body_state() != eBodyStateCrouch));
+}
 void CAI_Stalker::UpdateCamera()
 {
     float new_range = eye_range, new_fov = eye_fov;
     Fvector temp = eye_matrix.k;
     if (g_Alive())
     {
-        update_range_fov(
-            new_range, new_fov, memory().visual().current_state().m_max_view_distance * eye_range, eye_fov);
+        update_range_fov(new_range, new_fov, memory().visual().current_state().m_max_view_distance * eye_range,
+                         eye_fov);
         if (weapon_shot_effector().IsActive())
             temp = weapon_shot_effector_direction(temp);
     }
 
-    g_pGameLevel->Cameras().Update(eye_matrix.c, temp, eye_matrix.j, new_fov, .75f, new_range, 0);
+    xray::engine::GetGameLevel()->Cameras().Update(eye_matrix.c, temp, eye_matrix.j, new_fov, .75f, new_range, 0);
 }
 
 bool CAI_Stalker::can_attach(const CInventoryItem* inventory_item) const
@@ -1265,7 +1310,10 @@ void CAI_Stalker::aim_bone_id(shared_str const& bone_id)
     m_aim_bone_id = bone_id;
 }
 
-shared_str const& CAI_Stalker::aim_bone_id() const { return (m_aim_bone_id); }
+shared_str const& CAI_Stalker::aim_bone_id() const
+{
+    return (m_aim_bone_id);
+}
 void aim_target(shared_str const& aim_bone_id, Fvector& result, const CGameObject* object)
 {
     IKinematics* kinematics = smart_cast<IKinematics*>(object->Visual());
@@ -1322,7 +1370,10 @@ bool CAI_Stalker::can_fire_right_now()
     return best_weapon.GetAmmoElapsed() > 0;
 }
 
-bool CAI_Stalker::unlimited_ammo() { return infinite_ammo() && CObjectHandler::planner().object().g_Alive(); }
+bool CAI_Stalker::unlimited_ammo()
+{
+    return infinite_ammo() && CObjectHandler::planner().object().g_Alive();
+}
 
 void CAI_Stalker::ResetBoneProtections(pcstr imm_sect, pcstr bone_sect)
 {

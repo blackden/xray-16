@@ -136,7 +136,7 @@ void attachable_hud_item::set_bone_visible(const shared_str& bone_name, BOOL bVi
 
 void attachable_hud_item::update(bool bForce)
 {
-    if (!bForce && m_upd_firedeps_frame == Device.dwFrame)
+    if (!bForce && m_upd_firedeps_frame == xray::engine::GetDevice().dwFrame)
         return;
 
     const bool is_16x9 = UICore::is_widescreen();
@@ -150,7 +150,7 @@ void attachable_hud_item::update(bool bForce)
         m_measures.update(m_attach_offset);
 
     m_parent->calc_transform(m_attach_place_idx, m_attach_offset, m_item_transform);
-    m_upd_firedeps_frame = Device.dwFrame;
+    m_upd_firedeps_frame = xray::engine::GetDevice().dwFrame;
 
     if (IKinematicsAnimated* ka = m_model->dcast_PKinematicsAnimated())
     {
@@ -216,7 +216,7 @@ bool attachable_hud_item::need_renderable() const
 
 void attachable_hud_item::render(u32 context_id, IRenderable* root)
 {
-    GEnv.Render->add_Visual(context_id, root, m_model->dcast_RenderVisual(), m_item_transform);
+    xray::engine::Runtime().render->add_Visual(context_id, root, m_model->dcast_RenderVisual(), m_item_transform);
     m_parent_hud_item->render_hud_mode();
 }
 
@@ -404,7 +404,7 @@ void hud_item_measures::update(Fmatrix& attach_offset)
 attachable_hud_item::~attachable_hud_item()
 {
     IRenderVisual* v = m_model->dcast_RenderVisual();
-    GEnv.Render->model_Delete(v);
+    xray::engine::Runtime().render->model_Delete(v);
 }
 
 attachable_hud_item::attachable_hud_item(player_hud* parent, const shared_str& sect_name,
@@ -424,7 +424,7 @@ attachable_hud_item::attachable_hud_item(player_hud* parent, const shared_str& s
     }
     R_ASSERT3(!m_visual_name.empty(), "Missing 'item_visual' from weapon hud section.", m_sect_name.c_str());
 
-    m_model = smart_cast<IKinematics*>(GEnv.Render->model_Create(m_visual_name.c_str()));
+    m_model = smart_cast<IKinematics*>(xray::engine::Runtime().render->model_Create(m_visual_name.c_str()));
 
     m_attach_place_idx = pSettings->read_if_exists<u16>(m_sect_name, "attach_place_idx", 0);
 
@@ -537,7 +537,7 @@ player_hud::~player_hud()
     if (m_model)
     {
         IRenderVisual* v = m_model->dcast_RenderVisual();
-        GEnv.Render->model_Delete(v);
+        xray::engine::Runtime().render->model_Delete(v);
     }
 
     for (auto& [name, item] : m_pool)
@@ -558,7 +558,7 @@ void player_hud::load(const shared_str& player_hud_sect)
     if (m_model)
     {
         IRenderVisual* v = m_model->dcast_RenderVisual();
-        GEnv.Render->model_Delete(v);
+        xray::engine::Runtime().render->model_Delete(v);
     }
 
     if (!pSettings->section_exist(m_sect_name))
@@ -576,7 +576,7 @@ void player_hud::load(const shared_str& player_hud_sect)
     }
 
     const shared_str& model_name = pSettings->r_string(m_sect_name, "visual");
-    m_model = smart_cast<IKinematicsAnimated*>(GEnv.Render->model_Create(model_name.c_str()));
+    m_model = smart_cast<IKinematicsAnimated*>(xray::engine::Runtime().render->model_Create(model_name.c_str()));
     load_ancors();
     // Msg("hands visual changed to [%s] [%s] [%s]", model_name.c_str(), b_reload ? "R" : "", m_attached_items[0] ? "Y"
     // : "");
@@ -645,7 +645,7 @@ void player_hud::render_hud(u32 context_id, IRenderable* root)
         return;
 
     if (m_model)
-        GEnv.Render->add_Visual(context_id, root, m_model->dcast_RenderVisual(), m_transform);
+        xray::engine::Runtime().render->add_Visual(context_id, root, m_model->dcast_RenderVisual(), m_transform);
 
     if (item0)
         item0->render(context_id, root);
@@ -849,7 +849,7 @@ void player_hud::update_inertion(Fmatrix& trans) const
             _origin_offset *= power_factor;
         }
 
-        st_last_dir.mad(diff_dir, _tendto_speed * Device.fTimeDelta);
+        st_last_dir.mad(diff_dir, _tendto_speed * xray::engine::GetDevice().fTimeDelta);
         origin.mad(diff_dir, _origin_offset);
 
         // pitch compensation

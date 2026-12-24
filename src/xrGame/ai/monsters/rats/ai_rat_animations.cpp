@@ -101,8 +101,8 @@ void CAI_Rat::SelectAnimation(const Fvector& /**_view**/, const Fvector& /**_mov
     {
         IKinematicsAnimated* skeleton_animated = smart_cast<IKinematicsAnimated*>(Visual());
         const pcstr anim_name = skeleton_animated->LL_MotionDefName_dbg(m_tpCurrentGlobalAnimation).first;
-        Msg("%6d %s animation : %s (%f,%f)", Device.dwTimeGlobal, "Global",
-            anim_name, movement().m_body.current.yaw, movement().m_body.target.yaw);
+        Msg("%6d %s animation : %s (%f,%f)", xray::engine::GetDevice().dwTimeGlobal, "Global", anim_name,
+            movement().m_body.current.yaw, movement().m_body.target.yaw);
     }
 #endif
 }

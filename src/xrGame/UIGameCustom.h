@@ -4,6 +4,7 @@
 #include "inventory_space.h"
 #include "gametype_chooser.h"
 #include "UIDialogHolder.h"
+#include "EngineResetNotifier.h"
 #include "xrEngine/CustomHUD.h"
 #include "script_game_object.h"
 #include "xrCommon/xr_string.h"
@@ -103,8 +104,8 @@ public:
     IC CUIPdaWnd& GetPdaMenu() const { return *PdaMenu; }
     bool ShowActorMenu();
     void HideActorMenu();
-    void UpdateActorMenu(); //Alundaio
-    CScriptGameObject* CurrentItemAtCell(); //Alundaio
+    void UpdateActorMenu();                 // Alundaio
+    CScriptGameObject* CurrentItemAtCell(); // Alundaio
     bool ShowPdaMenu();
     void HidePdaMenu();
     void ShowMessagesWindow();

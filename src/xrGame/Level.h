@@ -450,7 +450,7 @@ private:
 // XXX nitrocaster: should not cast to inherited
 IC CLevel& Level()
 {
-    return *(CLevel*)g_pGameLevel;
+    return *(CLevel*)xray::engine::GetGameLevel();
 }
 IC game_cl_GameState& Game()
 {

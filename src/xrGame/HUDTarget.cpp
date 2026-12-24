@@ -97,8 +97,8 @@ void CHUDTarget::CursorOnFrame()
 {
     Fvector p1, dir;
 
-    p1 = Device.vCameraPosition;
-    dir = Device.vCameraDirection;
+    p1 = xray::engine::GetDevice().vCameraPosition;
+    dir = xray::engine::GetDevice().vCameraDirection;
 
     // Render cursor
     if (Level().CurrentEntity())
@@ -138,8 +138,8 @@ void CHUDTarget::Render()
     if (0 == E)
         return;
 
-    Fvector p1 = Device.vCameraPosition;
-    Fvector dir = Device.vCameraDirection;
+    Fvector p1 = xray::engine::GetDevice().vCameraPosition;
+    Fvector dir = xray::engine::GetDevice().vCameraDirection;
 
     // Render cursor
     u32 C = C_DEFAULT;
@@ -147,7 +147,7 @@ void CHUDTarget::Render()
     Fvector p2;
     p2.mad(p1, dir, PP.RQ.range);
     Fvector4 pt;
-    Device.mFullTransform.transform(pt, p2);
+    xray::engine::GetDevice().mFullTransform.transform(pt, p2);
     pt.y = -pt.y;
     float di_size = C_SIZE / powf(pt.w, .2f);
 
@@ -205,7 +205,7 @@ void CHUDTarget::Render()
                         }
                     }
 
-                    fuzzyShowInfo += SHOW_INFO_SPEED * Device.fTimeDelta;
+                    fuzzyShowInfo += SHOW_INFO_SPEED * xray::engine::GetDevice().fTimeDelta;
                 }
                 else if (l_pI && our_inv_owner && PP.RQ.range < 2.0f * 2.0f)
                 {
@@ -214,7 +214,7 @@ void CHUDTarget::Render()
                         F->SetColor(subst_alpha(C, u8(iFloor(255.f * (fuzzyShowInfo - 0.5f) * 2.f))));
                         F->OutNext("%s", l_pI->NameItem());
                     }
-                    fuzzyShowInfo += SHOW_INFO_SPEED * Device.fTimeDelta;
+                    fuzzyShowInfo += SHOW_INFO_SPEED * xray::engine::GetDevice().fTimeDelta;
                 }
             }
             else
@@ -236,12 +236,12 @@ void CHUDTarget::Render()
                         {
                             const float ddist = (PP.RQ.range - recon_mindist) / (recon_maxdist - recon_mindist);
                             const float dspeed = recon_minspeed + (recon_maxspeed - recon_minspeed) * ddist;
-                            fuzzyShowInfo += Device.fTimeDelta / dspeed;
+                            fuzzyShowInfo += xray::engine::GetDevice().fTimeDelta / dspeed;
                         }
                         else
                         {
                             if (PP.RQ.range < recon_mindist)
-                                fuzzyShowInfo += recon_minspeed * Device.fTimeDelta;
+                                fuzzyShowInfo += recon_minspeed * xray::engine::GetDevice().fTimeDelta;
                             else
                                 fuzzyShowInfo = 0;
                         };
@@ -260,7 +260,7 @@ void CHUDTarget::Render()
         }
         else
         {
-            fuzzyShowInfo -= HIDE_INFO_SPEED * Device.fTimeDelta;
+            fuzzyShowInfo -= HIDE_INFO_SPEED * xray::engine::GetDevice().fTimeDelta;
         }
         clamp(fuzzyShowInfo, 0.f, 1.f);
     }
@@ -282,7 +282,7 @@ void CHUDTarget::Render()
         UIRender().StartPrimitive(6, IUIRenderBackend::ptTriList, UI().m_currentPointType);
 
         Fvector2 scr_size;
-        scr_size.set(float(Device.dwWidth), float(Device.dwHeight));
+        scr_size.set(float(xray::engine::GetDevice().dwWidth), float(xray::engine::GetDevice().dwHeight));
         float size_x = scr_size.x * di_size;
         float size_y = scr_size.y * di_size;
 

@@ -17,8 +17,8 @@ void CScriptPropertyEvaluatorWrapper::setup(CScriptGameObject* object, CProperty
     luabind::call_member<void>(this, "setup", object, storage);
 }
 
-void CScriptPropertyEvaluatorWrapper::setup_static(
-    CScriptPropertyEvaluator* evaluator, CScriptGameObject* object, CPropertyStorage* storage)
+void CScriptPropertyEvaluatorWrapper::setup_static(CScriptPropertyEvaluator* evaluator, CScriptGameObject* object,
+                                                   CPropertyStorage* storage)
 {
     evaluator->CScriptPropertyEvaluator::setup(object, storage);
 }
@@ -33,20 +33,22 @@ bool CScriptPropertyEvaluatorWrapper::evaluate()
     catch (const luabind::cast_failed& exception)
     {
 #ifdef LOG_ACTION
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error,
-            "SCRIPT RUNTIME ERROR : evaluator [%s] returns value with not a %s type!", m_evaluator_name,
-            exception.info().name());
+        xray::engine::Runtime().script_engine->script_log(
+            LuaMessageType::Error, "SCRIPT RUNTIME ERROR : evaluator [%s] returns value with not a %s type!",
+            m_evaluator_name, exception.info().name());
 #else
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error,
-            "SCRIPT RUNTIME ERROR : evaluator returns value with not a %s type!", exception.info().name());
+        xray::engine::Runtime().script_engine->script_log(
+            LuaMessageType::Error, "SCRIPT RUNTIME ERROR : evaluator returns value with not a %s type!",
+            exception.info().name());
 #endif
     }
 #endif
     catch (...)
     {
-        //Alundaio: m_evaluator_name
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "SCRIPT RUNTIME ERROR : evaluator [%s] returns value with not a bool type!", m_evaluator_name);
+        // Alundaio: m_evaluator_name
+        xray::engine::Runtime().script_engine->script_log(
+            LuaMessageType::Error, "SCRIPT RUNTIME ERROR : evaluator [%s] returns value with not a bool type!",
+            m_evaluator_name);
     }
     return (false);
 }

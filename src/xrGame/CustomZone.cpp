@@ -357,7 +357,7 @@ bool CCustomZone::net_Spawn(CSE_Abstract* DC)
     m_fAttenuation = pSettings->r_float(cNameSect(), "attenuation");
     m_owner_id = Z->m_owner_id;
     if (m_owner_id != u32(-1))
-        m_ttl = Device.dwTimeGlobal + 40000; // 40 sec
+        m_ttl = xray::engine::GetDevice().dwTimeGlobal + 40000; // 40 sec
     else
         m_ttl = u32(-1);
 
@@ -367,16 +367,16 @@ bool CCustomZone::net_Spawn(CSE_Abstract* DC)
     m_TimeToDisable = Z->m_disabled_time * 1000;
     m_TimeToEnable = Z->m_enabled_time * 1000;
     m_TimeShift = Z->m_start_time_shift * 1000;
-    m_StartTime = Device.dwTimeGlobal;
+    m_StartTime = xray::engine::GetDevice().dwTimeGlobal;
     m_zone_flags.set(eUseOnOffTime, (m_TimeToDisable != 0) && (m_TimeToEnable != 0));
 
     // добавить источники света
-    const bool br1 = GEnv.Render->GenerationIsR1();
+    const bool br1 = xray::engine::Runtime().render->GenerationIsR1();
     const bool render_ver_allowed = !br1 || (br1 && m_zone_flags.test(eIdleLightR1));
 
     if (m_zone_flags.test(eIdleLight) && render_ver_allowed)
     {
-        m_pIdleLight = GEnv.Render->light_create();
+        m_pIdleLight = xray::engine::Runtime().render->light_create();
         m_pIdleLight->set_shadow(m_zone_flags.test(eIdleLightShadow));
 
         if (m_zone_flags.test(eIdleLightVolumetric))
@@ -390,7 +390,7 @@ bool CCustomZone::net_Spawn(CSE_Abstract* DC)
 
     if (m_zone_flags.test(eBlowoutLight))
     {
-        m_pLight = GEnv.Render->light_create();
+        m_pLight = xray::engine::Runtime().render->light_create();
         m_pLight->set_shadow(true);
     }
     else
@@ -402,7 +402,7 @@ bool CCustomZone::net_Spawn(CSE_Abstract* DC)
 
     m_iPreviousStateTime = m_iStateTime = 0;
 
-    m_dwLastTimeMoved = Device.dwTimeGlobal;
+    m_dwLastTimeMoved = xray::engine::GetDevice().dwTimeGlobal;
     m_vPrevPos.set(Position());
 
     if (spawn_ini() && spawn_ini()->line_exist("fast_mode", "always_fast"))
@@ -523,7 +523,7 @@ void CCustomZone::UpdateWorkload(u32 dt)
 
     if (Level().CurrentEntity())
     {
-        Fvector P = Device.vCameraPosition;
+        Fvector P = xray::engine::GetDevice().vCameraPosition;
         P.y -= 0.9f;
         float radius = 1.0f;
         CalcDistanceTo(P, m_fDistanceToCurEntity, radius);
@@ -548,7 +548,7 @@ void CCustomZone::UpdateCL()
 {
     inherited::UpdateCL();
     if (m_zone_flags.test(eFastMode))
-        UpdateWorkload(Device.dwTimeDelta);
+        UpdateWorkload(xray::engine::GetDevice().dwTimeDelta);
 }
 
 // called as usual
@@ -602,7 +602,7 @@ void CCustomZone::shedule_Update(u32 dt)
         inherited::shedule_Update(dt);
 
         // check "fast-mode" border
-        float cam_distance = Device.vCameraPosition.distance_to(P) - s.R;
+        float cam_distance = xray::engine::GetDevice().vCameraPosition.distance_to(P) - s.R;
 
         if (cam_distance > FASTMODE_DISTANCE && !m_zone_flags.test(eAlwaysFastmode))
             o_switch_2_slow();
@@ -617,7 +617,7 @@ void CCustomZone::shedule_Update(u32 dt)
 
     if (!IsGameTypeSingle() && Local())
     {
-        if (Device.dwTimeGlobal > m_ttl)
+        if (xray::engine::GetDevice().dwTimeGlobal > m_ttl)
             DestroyObject();
     }
 }
@@ -779,7 +779,7 @@ void CCustomZone::UpdateIdleLight()
     VERIFY(m_pIdleLAnim);
 
     int frame = 0;
-    u32 clr = m_pIdleLAnim->CalculateBGR(Device.fTimeGlobal, frame); // возвращает в формате BGR
+    u32 clr = m_pIdleLAnim->CalculateBGR(xray::engine::GetDevice().fTimeGlobal, frame); // возвращает в формате BGR
     Fcolor fclr;
     fclr.set((float)color_get_B(clr) / 255.f, (float)color_get_G(clr) / 255.f, (float)color_get_R(clr) / 255.f, 1.f);
 
@@ -1039,7 +1039,7 @@ void CCustomZone::StartBlowoutLight()
     if (!m_pLight || m_fLightTime <= 0.f)
         return;
 
-    m_fLightTimeLeft = (float)Device.dwTimeGlobal + m_fLightTime * 1000.0f;
+    m_fLightTimeLeft = (float)xray::engine::GetDevice().dwTimeGlobal + m_fLightTime * 1000.0f;
 
     m_pLight->set_color(m_LightColor.r, m_LightColor.g, m_LightColor.b);
     m_pLight->set_range(m_fLightRange);
@@ -1058,9 +1058,9 @@ void CCustomZone::StopBlowoutLight()
 
 void CCustomZone::UpdateBlowoutLight()
 {
-    if (m_fLightTimeLeft > (float)Device.dwTimeGlobal)
+    if (m_fLightTimeLeft > (float)xray::engine::GetDevice().dwTimeGlobal)
     {
-        float time_k = m_fLightTimeLeft - (float)Device.dwTimeGlobal;
+        float time_k = m_fLightTimeLeft - (float)xray::engine::GetDevice().dwTimeGlobal;
 
         //		m_fLightTimeLeft -= Device.fTimeDelta;
         clamp(time_k, 0.0f, m_fLightTime * 1000.0f);
@@ -1082,12 +1082,12 @@ void CCustomZone::UpdateBlowoutLight()
 
 void CCustomZone::AffectObjects()
 {
-    if (m_dwAffectFrameNum == Device.dwFrame)
+    if (m_dwAffectFrameNum == xray::engine::GetDevice().dwFrame)
         return;
 
-    m_dwAffectFrameNum = Device.dwFrame;
+    m_dwAffectFrameNum = xray::engine::GetDevice().dwFrame;
 
-    if (Device.dwPrecacheFrame)
+    if (xray::engine::GetDevice().dwPrecacheFrame)
         return;
 
     for (auto it = m_ObjectInfoMap.begin(); m_ObjectInfoMap.end() != it; ++it)
@@ -1125,13 +1125,13 @@ void CCustomZone::OnMove()
 {
     if (m_dwLastTimeMoved == 0)
     {
-        m_dwLastTimeMoved = Device.dwTimeGlobal;
+        m_dwLastTimeMoved = xray::engine::GetDevice().dwTimeGlobal;
         m_vPrevPos.set(Position());
     }
     else
     {
-        float time_delta = float(Device.dwTimeGlobal - m_dwLastTimeMoved) / 1000.f;
-        m_dwLastTimeMoved = Device.dwTimeGlobal;
+        float time_delta = float(xray::engine::GetDevice().dwTimeGlobal - m_dwLastTimeMoved) / 1000.f;
+        m_dwLastTimeMoved = xray::engine::GetDevice().dwTimeGlobal;
 
         Fvector vel;
 
@@ -1511,7 +1511,7 @@ void CCustomZone::UpdateOnOffState()
         return;
 
     bool dest_state;
-    u32 t = (Device.dwTimeGlobal - m_StartTime + m_TimeShift) % (m_TimeToEnable + m_TimeToDisable);
+    u32 t = (xray::engine::GetDevice().dwTimeGlobal - m_StartTime + m_TimeShift) % (m_TimeToEnable + m_TimeToDisable);
     if (t < m_TimeToEnable)
     {
         dest_state = true;

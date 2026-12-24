@@ -25,8 +25,14 @@
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
 
-CEntity::CEntity() { m_registered_member = false; }
-CEntity::~CEntity() { xr_delete(m_entity_condition); }
+CEntity::CEntity()
+{
+    m_registered_member = false;
+}
+CEntity::~CEntity()
+{
+    xr_delete(m_entity_condition);
+}
 CEntityConditionSimple* CEntity::create_entity_condition(CEntityConditionSimple* ec)
 {
     if (!ec)
@@ -79,7 +85,7 @@ void CEntity::Die(IGameObject* who)
         Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).unregister_member(this);
 }
 
-//обновление состояния
+// обновление состояния
 float CEntity::CalcCondition(float hit)
 {
     // If Local() - perform some logic
@@ -91,9 +97,8 @@ float CEntity::CalcCondition(float hit)
     return hit;
 }
 
-// void CEntity::Hit			(float perc, Fvector &dir, IGameObject* who, s16 element,Fvector position_in_object_space,
-// float
-// impulse, ALife::EHitType hit_type)
+// void CEntity::Hit			(float perc, Fvector &dir, IGameObject* who, s16 element,Fvector
+// position_in_object_space, float impulse, ALife::EHitType hit_type)
 void CEntity::Hit(SHit* pHDS)
 {
     //	if (bDebug)				Log("Process HIT: ", *cName());
@@ -143,7 +148,7 @@ void CEntity::Load(LPCSTR section)
 #pragma todo("Jim to Dima: no specific figures or comments needed")
     m_fMorale = 66.f;
 
-    //время убирания тела с уровня
+    // время убирания тела с уровня
     m_dwBodyRemoveTime = READ_IF_EXISTS(pSettings, r_u32, section, "body_remove_time", BODY_REMOVE_TIME);
     //////////////////////////////////////
 }
@@ -163,9 +168,9 @@ bool CEntity::net_Spawn(CSE_Abstract* DC)
         SetfHealth(E->get_health());
 
         R_ASSERT2(!((E->get_killer_id() != ALife::_OBJECT_ID(-1)) && g_Alive()),
-            make_string(
-                "server entity [%s][%d] has an killer [%d] and not dead", E->name_replace(), E->ID, E->get_killer_id())
-                .c_str());
+                  make_string("server entity [%s][%d] has an killer [%d] and not dead", E->name_replace(), E->ID,
+                              E->get_killer_id())
+                      .c_str());
 
         m_killer_id = E->get_killer_id();
         if (m_killer_id == ID())
@@ -183,8 +188,8 @@ bool CEntity::net_Spawn(CSE_Abstract* DC)
         CSE_ALifeHelicopter* H = smart_cast<CSE_ALifeHelicopter*>(e);
 
         R_ASSERT2(C || T || H,
-            "Invalid entity (no inheritance from CSE_CreatureAbstract, CSE_ALifeItemCar and CSE_ALifeTrader and "
-            "CSE_ALifeHelicopter)!");
+                  "Invalid entity (no inheritance from CSE_CreatureAbstract, CSE_ALifeItemCar and CSE_ALifeTrader and "
+                  "CSE_ALifeHelicopter)!");
         id_Team = id_Squad = id_Group = 0;
     }
     else
@@ -213,7 +218,7 @@ bool CEntity::net_Spawn(CSE_Abstract* DC)
 
     if (!g_Alive())
     {
-        m_level_death_time = Device.dwTimeGlobal;
+        m_level_death_time = xray::engine::GetDevice().dwTimeGlobal;
         m_game_death_time = E->m_game_death_time;
         ;
     }
@@ -257,9 +262,10 @@ void CEntity::KillEntity(u16 whoID, bool bypass_actor_check)
     {
         Actor()->use_HolderEx(nullptr, true);
 #ifdef ACTOR_BEFORE_DEATH_CALLBACK
-        //AVO: allow scripts to process actor condition and prevent actor's death or kill him if desired.
-        //IMPORTANT: if you wish to kill actor you need to call db.actor:kill(level:object_by_id(whoID), true) in actor_before_death callback, to ensure all objects are properly destroyed
-        // this will bypass below if block and go to normal KillEntity routine.
+        // AVO: allow scripts to process actor condition and prevent actor's death or kill him if desired.
+        // IMPORTANT: if you wish to kill actor you need to call db.actor:kill(level:object_by_id(whoID), true) in
+        // actor_before_death callback, to ensure all objects are properly destroyed
+        //  this will bypass below if block and go to normal KillEntity routine.
         if (bypass_actor_check == false)
         {
             Actor()->callback(GameObject::eActorBeforeDeath)(whoID);
@@ -313,7 +319,10 @@ void CEntity::KillEntity(u16 whoID, bool bypass_actor_check)
 //	if (who) KillEntity(who->ID());
 //}
 
-void CEntity::reinit() { inherited::reinit(); }
+void CEntity::reinit()
+{
+    inherited::reinit();
+}
 void CEntity::reload(LPCSTR section)
 {
     inherited::reload(section);
@@ -322,12 +331,18 @@ void CEntity::reload(LPCSTR section)
 
 void CEntity::set_death_time()
 {
-    m_level_death_time = Device.dwTimeGlobal;
+    m_level_death_time = xray::engine::GetDevice().dwTimeGlobal;
     m_game_death_time = ai().get_alife() ? ai().alife().time_manager().game_time() : Level().GetGameTime();
 }
 
-bool CEntity::IsFocused() const { return (smart_cast<const CEntity*>(g_pGameLevel->CurrentEntity()) == this); }
-bool CEntity::IsMyCamera() const { return (smart_cast<const CEntity*>(g_pGameLevel->CurrentViewEntity()) == this); }
+bool CEntity::IsFocused() const
+{
+    return (smart_cast<const CEntity*>(xray::engine::GetGameLevel()->CurrentEntity()) == this);
+}
+bool CEntity::IsMyCamera() const
+{
+    return (smart_cast<const CEntity*>(xray::engine::GetGameLevel()->CurrentViewEntity()) == this);
+}
 void CEntity::set_ready_to_save() {}
 IFactoryObject* CEntity::_construct()
 {
@@ -344,7 +359,7 @@ void CEntity::shedule_Update(u32 dt)
     inherited::shedule_Update(dt);
     if (!getDestroy() && !g_Alive() && (m_killer_id != u16(-1)))
     {
-        if (Device.dwTimeGlobal > m_level_death_time + FORGET_KILLER_TIME)
+        if (xray::engine::GetDevice().dwTimeGlobal > m_level_death_time + FORGET_KILLER_TIME)
         {
             m_killer_id = u16(-1);
             NET_Packet P;

@@ -11,7 +11,6 @@
 CMonsterEnemyManager::CMonsterEnemyManager()
 {
     flags.zero();
-
 }
 
 void CMonsterEnemyManager::init_external(CBaseMonster* m)
@@ -81,53 +80,57 @@ void CMonsterEnemyManager::update()
     danger_type = eNone;
 
     switch (dwfChooseAction(0, monster->panic_threshold(), 0.f, 0.f, 0.f, monster->g_Team(), monster->g_Squad(),
-        monster->g_Group(), 0, 1, 2, 3, 4, monster, 30.f))
+                            monster->g_Group(), 0, 1, 2, 3, 4, monster, 30.f))
     {
     case 4:
     case 3:
     case 2:
-    case 1: danger_type = eStrong; break;
-    case 0: danger_type = eWeak; break;
+    case 1:
+        danger_type = eStrong;
+        break;
+    case 0:
+        danger_type = eWeak;
+        break;
     }
 
     // обновить флаги
     flags.zero();
 
-    if ((prev_enemy == enemy) && (time_last_seen != Device.dwTimeGlobal))
-        flags._or (FLAG_ENEMY_LOST_SIGHT);
+    if ((prev_enemy == enemy) && (time_last_seen != xray::engine::GetDevice().dwTimeGlobal))
+        flags._or(FLAG_ENEMY_LOST_SIGHT);
     if (prev_enemy && !prev_enemy->g_Alive())
-        flags._or (FLAG_ENEMY_DIE);
+        flags._or(FLAG_ENEMY_DIE);
     if (!enemy_see_me)
-        flags._or (FLAG_ENEMY_DOESNT_SEE_ME);
+        flags._or(FLAG_ENEMY_DOESNT_SEE_ME);
 
     if (prev_enemy == enemy)
     {
-        const float dist_now  = position.distance_to(monster->Position());
+        const float dist_now = position.distance_to(monster->Position());
         const float dist_prev = prev_enemy_position.distance_to(monster->Position());
 
         if (_abs(dist_now - dist_prev) < 0.2f)
-            flags._or (FLAG_ENEMY_STANDING);
+            flags._or(FLAG_ENEMY_STANDING);
         else
         {
             if (dist_now < dist_prev)
-                flags._or (FLAG_ENEMY_GO_CLOSER);
+                flags._or(FLAG_ENEMY_GO_CLOSER);
             else
-                flags._or (FLAG_ENEMY_GO_FARTHER);
+                flags._or(FLAG_ENEMY_GO_FARTHER);
 
             if (_abs(dist_now - dist_prev) < 1.2f)
             {
                 if (dist_now < dist_prev)
-                    flags._or (FLAG_ENEMY_GO_CLOSER_FAST);
+                    flags._or(FLAG_ENEMY_GO_CLOSER_FAST);
                 else
-                    flags._or (FLAG_ENEMY_GO_FARTHER_FAST);
+                    flags._or(FLAG_ENEMY_GO_FARTHER_FAST);
             }
         }
 
         if (flags.is(FLAG_ENEMY_STANDING) && flags.is(FLAG_ENEMY_DOESNT_SEE_ME))
-            flags._or (FLAG_ENEMY_DOESNT_KNOW_ABOUT_ME);
+            flags._or(FLAG_ENEMY_DOESNT_KNOW_ABOUT_ME);
     }
     else
-        flags._or (FLAG_ENEMY_STATS_NOT_READY);
+        flags._or(FLAG_ENEMY_STATS_NOT_READY);
 
     // сохранить текущего врага
     prev_enemy = enemy;
@@ -246,14 +249,14 @@ bool CMonsterEnemyManager::is_faced(const CEntityAlive* object0, const CEntityAl
         return false;
     }
 
-
     Fvector tPosition = object0->Position();
 
     float yaw1 = object0->Orientation().yaw;
     float pitch1 = object0->Orientation().pitch;
     float fYawFov = angle_normalize_signed(object0->ffGetFov() * PI / 180.f);
     // float fRange = object0->ffGetRange();
-    fYawFov = angle_normalize_signed((_abs(fYawFov) + _abs(atanf(1.f / tPosition.distance_to(object1->Position())))) / 2.f);
+    fYawFov =
+        angle_normalize_signed((_abs(fYawFov) + _abs(atanf(1.f / tPosition.distance_to(object1->Position())))) / 2.f);
     float fPitchFov = angle_normalize_signed(fYawFov * 1.f);
     tPosition.sub(object1->Position());
     tPosition.mul(-1);
@@ -279,7 +282,8 @@ void CMonsterEnemyManager::transfer_enemy(CBaseMonster* friend_monster)
         return;
 
     monster->EnemyMemory.add_enemy(friend_monster->EnemyMan.get_enemy(), friend_monster->EnemyMan.get_enemy_position(),
-        friend_monster->EnemyMan.get_enemy_vertex(), friend_monster->EnemyMan.get_enemy_time_last_seen());
+                                   friend_monster->EnemyMan.get_enemy_vertex(),
+                                   friend_monster->EnemyMan.get_enemy_time_last_seen());
 }
 
 u32 CMonsterEnemyManager::see_enemy_duration() const

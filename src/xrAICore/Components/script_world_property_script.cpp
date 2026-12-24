@@ -8,8 +8,8 @@
 
 #include "pch.hpp"
 
-#include "operator_abstract.h"
-#include "Navigation/graph_engine_space.h"
+#include "xrAICore/Components/operator_abstract.h"
+#include "xrAICore/Navigation/graph_engine_space.h"
 
 #include "xrScriptEngine/script_space.hpp"
 
@@ -20,14 +20,11 @@ void CScriptWorldProperty::script_register(lua_State* luaState)
     using namespace luabind;
     using GraphEngineSpace::CWorldProperty;
 
-    module(luaState)
-    [
-        class_<CWorldProperty>("world_property")
-            .def(constructor<CWorldProperty::condition_type, CWorldProperty::value_type>())
-            .def("condition", &CWorldProperty::condition)
-            .def("value", &CWorldProperty::value)
-            .def(const_self < other<CWorldProperty>())
-            .def(const_self == other<CWorldProperty>())
-    ];
+    module(luaState)[class_<CWorldProperty>("world_property")
+                         .def(constructor<CWorldProperty::condition_type, CWorldProperty::value_type>())
+                         .def("condition", &CWorldProperty::condition)
+                         .def("value", &CWorldProperty::value)
+                         .def(const_self < other<CWorldProperty>())
+                         .def(const_self == other<CWorldProperty>())];
 }
-}  // namespace GraphEngineSpace
+} // namespace GraphEngineSpace

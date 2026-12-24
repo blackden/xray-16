@@ -108,7 +108,7 @@ void CUIMMShniaga::InitShniaga(CUIXml& xml_doc, LPCSTR path)
     strconcat(sizeof(_path), _path, path, ":shniaga:magnifire:y_offset");
     m_offset = xml_doc.ReadFlt(_path, 0, 0);
 
-    if (!g_pGameLevel || !g_pGameLevel->bReady)
+    if (!xray::engine::GetGameLevel() || !xray::engine::GetGameLevel()->bReady)
     {
         if (!*g_last_saved_game || !CSavedGameWrapper::valid_saved_game(g_last_saved_game))
             CreateList(m_buttons, xml_doc, "menu_main");
@@ -346,7 +346,7 @@ void CUIMMShniaga::Draw()
 }
 void CUIMMShniaga::Update()
 {
-    if (m_start_time > Device.dwTimeContinual - m_run_time)
+    if (m_start_time > xray::engine::GetDevice().dwTimeContinual - m_run_time)
     {
         Fvector2 pos = m_shniaga->GetWndPos();
 
@@ -360,13 +360,13 @@ void CUIMMShniaga::Update()
                 m_anims[1]->SetHeading(a);
         }
 
-        pos.y = this->pos(m_origin, m_destination, Device.dwTimeContinual - m_start_time);
+        pos.y = this->pos(m_origin, m_destination, xray::engine::GetDevice().dwTimeContinual - m_start_time);
         m_shniaga->SetWndPos(pos);
     }
     else
         ProcessEvent(E_Stop);
 
-    if (m_start_time > Device.dwTimeContinual - m_run_time * 10 / 100)
+    if (m_start_time > xray::engine::GetDevice().dwTimeContinual - m_run_time * 10 / 100)
         ProcessEvent(E_Finilize);
 
     ProcessEvent(E_Update);
@@ -542,7 +542,7 @@ void CUIMMShniaga::ProcessEvent(EVENT ev)
         m_sound->whell_Play();
 
         // calculate moving params
-        m_start_time = Device.dwTimeContinual;
+        m_start_time = xray::engine::GetDevice().dwTimeContinual;
         m_origin = m_shniaga->GetWndPos().y;
         m_destination = m_selected->GetWndPos().y - m_magnifier->GetWndPos().y;
         m_destination += m_offset;

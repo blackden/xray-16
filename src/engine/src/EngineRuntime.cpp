@@ -62,6 +62,5 @@ void SetGameLevel(IGame_Level* level) noexcept
     if (!s_bound || s_bound->game_level == level)
         return;
     s_bound->game_level = level;
-    s_bound->NotifyChanged();
 }
 } // namespace xray::engine

@@ -2,7 +2,7 @@
 
 #include "PHMovementControl.h"
 #include "cdb/Intersect.hpp"
-#include "xrServerEntities/alife_space.h"
+#include "alife_space.h"
 
 #include "xrPhysics/PHCharacter.h"
 #include "xrPhysics/IPHCapture.h"
@@ -1394,8 +1394,8 @@ void CPHMovementControl::TraceBorder(const Fvector& prev_position)
 
     STraceBorderQParams p{this, dir};
     storage.r_clear();
-    g_pGameLevel->ObjectSpace.RayQuery(storage, RD, BorderTraceCallback, &p, NULL,
-                                       smart_cast<IGameObject*>(m_character->PhysicsRefObject()));
+    xray::engine::GetGameLevel()->ObjectSpace.RayQuery(storage, RD, BorderTraceCallback, &p, NULL,
+                                                       smart_cast<IGameObject*>(m_character->PhysicsRefObject()));
 }
 
 void CPHMovementControl::UpdateObjectBox(CPHCharacter* ach)
@@ -1420,7 +1420,7 @@ void CPHMovementControl::UpdateObjectBox(CPHCharacter* ach)
     if (plane_dist > EPS_S)
         poses_dir.mul(1.f / plane_dist);
     Fvector2 plane_cam;
-    plane_cam.set(Device.vCameraDirection.x, Device.vCameraDirection.z);
+    plane_cam.set(xray::engine::GetDevice().vCameraDirection.x, xray::engine::GetDevice().vCameraDirection.z);
     plane_cam.normalize_safe();
     Fvector2 plane_i;
     plane_i.set(pObject->XFORM().i.x, pObject->XFORM().i.z);

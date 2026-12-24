@@ -59,19 +59,19 @@ public:
             return;
 
         Load();
-        Device.seqUIReset.Add(this);
+        xray::engine::GetDevice().seqUIReset.Add(this);
     }
 
     void OnAppEnd() override
     {
         Clear();
-        Device.seqUIReset.Remove(this);
+        xray::engine::GetDevice().seqUIReset.Remove(this);
     }
 
     void OnUIReset() override
     {
         Clear();
-        if (g_pGameLevel)
+        if (xray::engine::GetGameLevel())
             Load();
     }
 
@@ -137,10 +137,10 @@ void CWeapon::Hit(SHit* pHDS)
 }
 void CWeapon::UpdateXForm()
 {
-    if (Device.dwFrame == dwXF_Frame)
+    if (xray::engine::GetDevice().dwFrame == dwXF_Frame)
         return;
 
-    dwXF_Frame = Device.dwFrame;
+    dwXF_Frame = xray::engine::GetDevice().dwFrame;
 
     if (!H_Parent())
         return;
@@ -205,9 +205,9 @@ void CWeapon::UpdateXForm()
 
 void CWeapon::UpdateFireDependencies_internal()
 {
-    if (Device.dwFrame != dwFP_Frame)
+    if (xray::engine::GetDevice().dwFrame != dwFP_Frame)
     {
-        dwFP_Frame = Device.dwFrame;
+        dwFP_Frame = xray::engine::GetDevice().dwFrame;
 
         UpdateXForm();
 
@@ -877,7 +877,7 @@ void CWeapon::UpdateCL()
         if (pActor && !pActor->AnyMove() && this == pActor->inventory().ActiveItem())
         {
             if (!GamePersistent().GetHudTuner().is_active() && GetState() == eIdle &&
-                (Device.dwTimeGlobal - m_dw_curr_substate_time > 20000) && !IsZoomed() &&
+                (xray::engine::GetDevice().dwTimeGlobal - m_dw_curr_substate_time > 20000) && !IsZoomed() &&
                 g_player_hud->attached_item(1) == nullptr)
             {
                 if (AllowBore())
@@ -996,7 +996,8 @@ bool CWeapon::Action(u16 cmd, u32 flags)
                 {
                     const bool left = IsBinded(kWPN_FIRE, XR_CONTROLLER_AXIS_TRIGGER_LEFT);
                     const bool right = IsBinded(kWPN_FIRE, XR_CONTROLLER_AXIS_TRIGGER_RIGHT);
-                    pInput->Feedback(CInput::FeedbackTriggers, left ? 0.5f : 0.0f, right ? 0.5f : 0.0f, 0.1f);
+                    xray::engine::GetInput()->Feedback(CInput::FeedbackTriggers, left ? 0.5f : 0.0f,
+                                                       right ? 0.5f : 0.0f, 0.1f);
                 }
                 FireStart();
             }
@@ -1167,7 +1168,7 @@ int CWeapon::GetSuitableAmmoTotal(bool use_item_to_spawn) const
     {
         return ae_count + m_iAmmoCurrentTotal;
     }
-    m_BriefInfo_CalcFrame = Device.dwFrame;
+    m_BriefInfo_CalcFrame = xray::engine::GetDevice().dwFrame;
 
     m_iAmmoCurrentTotal = 0;
     for (u8 i = 0; i < u8(m_ammoTypes.size()); ++i)
@@ -1755,9 +1756,11 @@ void CWeapon::UpdateHudAdditonal(Fmatrix& trans)
         trans.mulB_43(hud_rotation);
 
         if (pActor->IsZoomAimingMode())
-            m_zoom_params.m_fZoomRotationFactor += Device.fTimeDelta / m_zoom_params.m_fZoomRotateTime;
+            m_zoom_params.m_fZoomRotationFactor +=
+                xray::engine::GetDevice().fTimeDelta / m_zoom_params.m_fZoomRotateTime;
         else
-            m_zoom_params.m_fZoomRotationFactor -= Device.fTimeDelta / m_zoom_params.m_fZoomRotateTime;
+            m_zoom_params.m_fZoomRotationFactor -=
+                xray::engine::GetDevice().fTimeDelta / m_zoom_params.m_fZoomRotateTime;
 
         clamp(m_zoom_params.m_fZoomRotationFactor, 0.f, 1.f);
     }

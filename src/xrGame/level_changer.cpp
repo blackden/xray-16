@@ -24,8 +24,14 @@
 xr_vector<CLevelChanger*> g_lchangers;
 
 CLevelChanger::~CLevelChanger() {}
-void CLevelChanger::Center(Fvector& C) const { XFORM().transform_tiny(C, GetCForm()->getSphere().P); }
-float CLevelChanger::Radius() const { return GetCForm()->getRadius(); }
+void CLevelChanger::Center(Fvector& C) const
+{
+    XFORM().transform_tiny(C, GetCForm()->getSphere().P);
+}
+float CLevelChanger::Radius() const
+{
+    return GetCForm()->getRadius();
+}
 void CLevelChanger::net_Destroy()
 {
     inherited::net_Destroy();
@@ -129,10 +135,10 @@ void CLevelChanger::feel_touch_new(IGameObject* tpObject)
     bool b = get_reject_pos(p, r);
     CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
     if (pGameSP)
-        pGameSP->ChangeLevel(
-            m_game_vertex_id, m_level_vertex_id, m_position, m_angles, p, r, b, m_invite_str, m_b_enabled);
+        pGameSP->ChangeLevel(m_game_vertex_id, m_level_vertex_id, m_position, m_angles, p, r, b, m_invite_str,
+                             m_b_enabled);
 
-    m_entrance_time = Device.fTimeGlobal;
+    m_entrance_time = xray::engine::GetDevice().fTimeGlobal;
 }
 
 bool CLevelChanger::get_reject_pos(Fvector& p, Fvector& r)
@@ -184,17 +190,17 @@ void CLevelChanger::update_actor_invitation()
         if (!l_tpActor->g_Alive())
             continue;
 
-        if (m_entrance_time + 5.0f < Device.fTimeGlobal)
+        if (m_entrance_time + 5.0f < xray::engine::GetDevice().fTimeGlobal)
         {
             CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
             Fvector p, r;
             bool b = get_reject_pos(p, r);
 
             if (pGameSP)
-                pGameSP->ChangeLevel(
-                    m_game_vertex_id, m_level_vertex_id, m_position, m_angles, p, r, b, m_invite_str, m_b_enabled);
+                pGameSP->ChangeLevel(m_game_vertex_id, m_level_vertex_id, m_position, m_angles, p, r, b, m_invite_str,
+                                     m_b_enabled);
 
-            m_entrance_time = Device.fTimeGlobal;
+            m_entrance_time = xray::engine::GetDevice().fTimeGlobal;
         }
     }
 }

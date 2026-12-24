@@ -15,7 +15,7 @@ CEffectorFall::CEffectorFall(float power, float life_time) : CEffectorCam(eCEFal
 
 bool CEffectorFall::ProcessCam(SCamEffectorInfo& info)
 {
-    fPhase += FALL_SPEED * Device.fTimeDelta;
+    fPhase += FALL_SPEED * xray::engine::GetDevice().fTimeDelta;
     if (fPhase < 1)
         info.p.y -= FALL_MAXDIST * fPower * _sin(M_PI * fPhase + M_PI);
     else
@@ -26,12 +26,12 @@ bool CEffectorFall::ProcessCam(SCamEffectorInfo& info)
 CEffectorDOF::CEffectorDOF(const Fvector4& dof) : CEffectorCam(eCEDOF, 100000)
 {
     GamePersistent().SetEffectorDOF(Fvector().set(dof.x, dof.y, dof.z));
-    m_fPhase = Device.fTimeGlobal + dof.w;
+    m_fPhase = xray::engine::GetDevice().fTimeGlobal + dof.w;
 }
 
 bool CEffectorDOF::ProcessCam(SCamEffectorInfo& info)
 {
-    if (m_fPhase < Device.fTimeGlobal)
+    if (m_fPhase < xray::engine::GetDevice().fTimeGlobal)
     {
         GamePersistent().RestoreEffectorDOF();
         fLifeTime = -1;

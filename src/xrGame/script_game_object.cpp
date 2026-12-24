@@ -39,7 +39,7 @@
 #include "smart_cover.h"
 #include "smart_cover_description.h"
 #include "CharacterPhysicsSupport.h" //Alundaio: For set_visual
-#include "damage_manager.h" //Alundaio: For set_visual
+#include "damage_manager.h"          //Alundaio: For set_visual
 #include "ai/phantom/phantom.h"
 
 #include "UIGameCustom.h"
@@ -90,20 +90,29 @@ BIND_FUNCTION01(&object(), CScriptGameObject::SetPower, CEntityAlive, conditions
 BIND_FUNCTION01(&object(), CScriptGameObject::ChangeSatiety, CEntityAlive, conditions().ChangeSatiety, float, float);
 BIND_FUNCTION01(&object(), CScriptGameObject::SetRadiation, CEntityAlive, conditions().ChangeRadiation, float, float);
 BIND_FUNCTION01(&object(), CScriptGameObject::SetBleeding, CEntityAlive, conditions().ChangeBleeding, float, float);
-BIND_FUNCTION01(
-    &object(), CScriptGameObject::SetCircumspection, CEntityAlive, conditions().ChangeCircumspection, float, float);
+BIND_FUNCTION01(&object(), CScriptGameObject::SetCircumspection, CEntityAlive, conditions().ChangeCircumspection, float,
+                float);
 BIND_FUNCTION01(&object(), CScriptGameObject::SetMorale, CEntityAlive, conditions().ChangeEntityMorale, float, float);
-BIND_FUNCTION02(
-    &object(), CScriptGameObject::SetScriptControl, CScriptEntity, SetScriptControl, bool, LPCSTR, bool, shared_str);
+BIND_FUNCTION02(&object(), CScriptGameObject::SetScriptControl, CScriptEntity, SetScriptControl, bool, LPCSTR, bool,
+                shared_str);
 BIND_FUNCTION10(&object(), CScriptGameObject::GetScriptControl, CScriptEntity, GetScriptControl, bool, false);
 BIND_FUNCTION10(&object(), CScriptGameObject::GetScriptControlName, CScriptEntity, GetScriptControlName, LPCSTR, "");
 BIND_FUNCTION10(&object(), CScriptGameObject::GetEnemyStrength, CScriptEntity, get_enemy_strength, int, 0);
 BIND_FUNCTION10(&object(), CScriptGameObject::GetActionCount, CScriptEntity, GetActionCount, u32, 0);
 BIND_FUNCTION10(&object(), CScriptGameObject::can_script_capture, CScriptEntity, can_script_capture, bool, 0);
 
-u32 CScriptGameObject::level_vertex_id() const { return (object().ai_location().level_vertex_id()); }
-u32 CScriptGameObject::game_vertex_id() const { return (object().ai_location().game_vertex_id()); }
-CScriptIniFile* CScriptGameObject::spawn_ini() const { return ((CScriptIniFile*)object().spawn_ini()); }
+u32 CScriptGameObject::level_vertex_id() const
+{
+    return (object().ai_location().level_vertex_id());
+}
+u32 CScriptGameObject::game_vertex_id() const
+{
+    return (object().ai_location().game_vertex_id());
+}
+CScriptIniFile* CScriptGameObject::spawn_ini() const
+{
+    return ((CScriptIniFile*)object().spawn_ini());
+}
 //////////////////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////////////////
@@ -112,7 +121,7 @@ void CScriptGameObject::ResetActionQueue()
 {
     CScriptEntity* l_tpScriptMonster = smart_cast<CScriptEntity*>(&object());
     if (!l_tpScriptMonster)
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CSciptEntity : cannot access class member ResetActionQueue!");
     else
         l_tpScriptMonster->ClearActionQueue();
@@ -122,7 +131,7 @@ CScriptEntityAction* CScriptGameObject::GetCurrentAction() const
 {
     CScriptEntity* l_tpScriptMonster = smart_cast<CScriptEntity*>(&object());
     if (!l_tpScriptMonster)
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CSciptEntity : cannot access class member GetCurrentAction!");
     else if (l_tpScriptMonster->GetCurrentAction())
         return (xr_new<CScriptEntityAction>(l_tpScriptMonster->GetCurrentAction()));
@@ -133,7 +142,8 @@ void CScriptGameObject::AddAction(const CScriptEntityAction* tpEntityAction, boo
 {
     CScriptEntity* l_tpScriptMonster = smart_cast<CScriptEntity*>(&object());
     if (!l_tpScriptMonster)
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CSciptEntity : cannot access class member AddAction!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CSciptEntity : cannot access class member AddAction!");
     else
         l_tpScriptMonster->AddAction(tpEntityAction, bHighPriority);
 }
@@ -143,7 +153,7 @@ const CScriptEntityAction* CScriptGameObject::GetActionByIndex(u32 action_index)
     CScriptEntity* l_tpScriptMonster = smart_cast<CScriptEntity*>(&object());
     if (!l_tpScriptMonster)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CScriptEntity : cannot access class member GetActionByIndex!");
         return (0);
     }
@@ -177,8 +187,8 @@ CHelicopter* CScriptGameObject::get_helicopter()
     CHelicopter* helicopter = smart_cast<CHelicopter*>(&object());
     if (!helicopter)
     {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CGameObject : cannot access class member get_helicopter!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CGameObject : cannot access class member get_helicopter!");
         NODEFAULT;
     }
     return helicopter;
@@ -189,7 +199,7 @@ CHangingLamp* CScriptGameObject::get_hanging_lamp()
     CHangingLamp* lamp = smart_cast<CHangingLamp*>(&object());
     if (!lamp)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CGameObject : it is not a lamp!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error, "CGameObject : it is not a lamp!");
         NODEFAULT;
     }
     return lamp;
@@ -200,7 +210,7 @@ CHolderCustom* CScriptGameObject::get_custom_holder()
     CHolderCustom* holder = smart_cast<CHolderCustom*>(&object());
     if (!holder)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CGameObject : it is not a holder!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error, "CGameObject : it is not a holder!");
     }
     return holder;
 }
@@ -213,12 +223,12 @@ LPCSTR CScriptGameObject::WhoHitName()
 {
     CEntityAlive* entity_alive = smart_cast<CEntityAlive*>(&object());
     if (entity_alive)
-        return entity_alive->conditions().GetWhoHitLastTime() ?
-            (entity_alive->conditions().GetWhoHitLastTime()->cName().c_str()) :
-            NULL;
+        return entity_alive->conditions().GetWhoHitLastTime()
+                   ? (entity_alive->conditions().GetWhoHitLastTime()->cName().c_str())
+                   : NULL;
     else
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CScriptGameObject : cannot access class member  WhoHitName()");
         return NULL;
     }
@@ -228,12 +238,12 @@ LPCSTR CScriptGameObject::WhoHitSectionName()
 {
     CEntityAlive* entity_alive = smart_cast<CEntityAlive*>(&object());
     if (entity_alive)
-        return entity_alive->conditions().GetWhoHitLastTime() ?
-            (entity_alive->conditions().GetWhoHitLastTime()->cNameSect().c_str()) :
-            NULL;
+        return entity_alive->conditions().GetWhoHitLastTime()
+                   ? (entity_alive->conditions().GetWhoHitLastTime()->cNameSect().c_str())
+                   : NULL;
     else
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CScriptGameObject : cannot access class member  WhoHitName()");
         return NULL;
     }
@@ -244,7 +254,7 @@ bool CScriptGameObject::CheckObjectVisibility(const CScriptGameObject* tpLuaGame
     CEntityAlive* entity_alive = smart_cast<CEntityAlive*>(&object());
     if (entity_alive && !entity_alive->g_Alive())
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CScriptGameObject : cannot check visibility of dead object!");
         return (false);
     }
@@ -255,7 +265,7 @@ bool CScriptGameObject::CheckObjectVisibility(const CScriptGameObject* tpLuaGame
         CActor* actor = smart_cast<CActor*>(&object());
         if (!actor)
         {
-            GEnv.ScriptEngine->script_log(
+            xray::engine::Runtime().script_engine->script_log(
                 LuaMessageType::Error, "CScriptGameObject : cannot access class member CheckObjectVisibility!");
             return (false);
         }
@@ -269,13 +279,19 @@ bool CScriptGameObject::CheckObjectVisibility(const CScriptGameObject* tpLuaGame
 //////////////////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////////////////
 
-CScriptBinderObject* CScriptGameObject::binded_object() { return (object().GetScriptBinderObject()); }
-void CScriptGameObject::bind_object(CScriptBinderObject* game_object) { object().SetScriptBinderObject(game_object); }
+CScriptBinderObject* CScriptGameObject::binded_object()
+{
+    return (object().GetScriptBinderObject());
+}
+void CScriptGameObject::bind_object(CScriptBinderObject* game_object)
+{
+    object().SetScriptBinderObject(game_object);
+}
 void CScriptGameObject::set_previous_point(int point_index)
 {
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&object());
     if (!monster)
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CGameObject : cannot access class member set_previous_point!");
     else
         monster->movement().patrol().set_previous_point(point_index);
@@ -285,8 +301,8 @@ void CScriptGameObject::set_start_point(int point_index)
 {
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&object());
     if (!monster)
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CGameObject : cannot access class member set_start_point!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CGameObject : cannot access class member set_start_point!");
     else
         monster->movement().patrol().set_start_point(point_index);
 }
@@ -296,7 +312,7 @@ u32 CScriptGameObject::get_current_patrol_point_index()
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&object());
     if (!monster)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CGameObject : cannot call [get_current_patrol_point_index()]!");
         return (u32(-1));
     }
@@ -316,8 +332,8 @@ Fvector CScriptGameObject::bone_position(LPCSTR bone_name) const
         bone_id = smart_cast<IKinematics*>(object().Visual())->LL_GetBoneRoot();
 
     Fmatrix matrix;
-    matrix.mul_43(
-        object().XFORM(), smart_cast<IKinematics*>(object().Visual())->LL_GetBoneInstance(bone_id).mTransform);
+    matrix.mul_43(object().XFORM(),
+                  smart_cast<IKinematics*>(object().Visual())->LL_GetBoneInstance(bone_id).mTransform);
     return (matrix.c);
 }
 
@@ -341,7 +357,7 @@ void CScriptGameObject::SetAmmoElapsed(int ammo_elapsed)
     weapon->SetAmmoElapsed(ammo_elapsed);
 }
 
-//Alundaio
+// Alundaio
 int CScriptGameObject::GetAmmoCount(u8 type)
 {
     CWeapon* weapon = smart_cast<CWeapon*>(&object());
@@ -445,7 +461,7 @@ void CScriptGameObject::SetQueueSize(u32 queue_size)
     CWeaponMagazined* weapon = smart_cast<CWeaponMagazined*>(&object());
     if (!weapon)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CWeaponMagazined : cannot access class member SetQueueSize!");
         return;
     }
@@ -461,7 +477,8 @@ u32 CScriptGameObject::Cost() const
     CInventoryItem* inventory_item = smart_cast<CInventoryItem*>(&object());
     if (!inventory_item)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CSciptEntity : cannot access class member Cost!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CSciptEntity : cannot access class member Cost!");
         return (false);
     }
     return (inventory_item->Cost());
@@ -472,8 +489,8 @@ float CScriptGameObject::GetCondition() const
     CInventoryItem* inventory_item = smart_cast<CInventoryItem*>(&object());
     if (!inventory_item)
     {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CSciptEntity : cannot access class member GetCondition!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CSciptEntity : cannot access class member GetCondition!");
         return (false);
     }
     return (inventory_item->GetCondition());
@@ -484,8 +501,8 @@ void CScriptGameObject::SetCondition(float val)
     CInventoryItem* inventory_item = smart_cast<CInventoryItem*>(&object());
     if (!inventory_item)
     {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CSciptEntity : cannot access class member SetCondition!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CSciptEntity : cannot access class member SetCondition!");
         return;
     }
     val -= inventory_item->GetCondition();
@@ -496,21 +513,24 @@ void CScriptGameObject::eat(CScriptGameObject* item)
 {
     if (!item)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CSciptEntity : cannot access class member eat!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CSciptEntity : cannot access class member eat!");
         return;
     }
 
     CInventoryItem* inventory_item = smart_cast<CInventoryItem*>(&item->object());
     if (!inventory_item)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CSciptEntity : cannot access class member eat!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CSciptEntity : cannot access class member eat!");
         return;
     }
 
     CInventoryOwner* inventory_owner = smart_cast<CInventoryOwner*>(&object());
     if (!inventory_owner)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CSciptEntity : cannot access class member eat!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CSciptEntity : cannot access class member eat!");
         return;
     }
 
@@ -522,7 +542,8 @@ bool CScriptGameObject::inside(const Fvector& position, float epsilon) const
     CSpaceRestrictor* space_restrictor = smart_cast<CSpaceRestrictor*>(&object());
     if (!space_restrictor)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CSpaceRestrictor : cannot access class member inside!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CSpaceRestrictor : cannot access class member inside!");
         return (false);
     }
     Fsphere sphere;
@@ -531,26 +552,29 @@ bool CScriptGameObject::inside(const Fvector& position, float epsilon) const
     return (space_restrictor->inside(sphere));
 }
 
-bool CScriptGameObject::inside(const Fvector& position) const { return (inside(position, EPS_L)); }
+bool CScriptGameObject::inside(const Fvector& position) const
+{
+    return (inside(position, EPS_L));
+}
 void CScriptGameObject::set_patrol_extrapolate_callback(const luabind::functor<bool>& functor)
 {
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&object());
     if (!monster)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CCustomMonster : cannot access class member set_patrol_extrapolate_callback!");
         return;
     }
     monster->movement().patrol().extrapolate_callback().set(functor);
 }
 
-void CScriptGameObject::set_patrol_extrapolate_callback(
-    const luabind::functor<bool>& functor, const luabind::object& object)
+void CScriptGameObject::set_patrol_extrapolate_callback(const luabind::functor<bool>& functor,
+                                                        const luabind::object& object)
 {
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&this->object());
     if (!monster)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CCustomMonster : cannot access class member set_patrol_extrapolate_callback!");
         return;
     }
@@ -562,7 +586,7 @@ void CScriptGameObject::set_patrol_extrapolate_callback()
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&this->object());
     if (!monster)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CCustomMonster : cannot access class member set_patrol_extrapolate_callback!");
         return;
     }
@@ -574,7 +598,7 @@ void CScriptGameObject::extrapolate_length(float extrapolate_length)
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&this->object());
     if (!monster)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CCustomMonster : cannot access class member extrapolate_length!");
         return;
     }
@@ -586,7 +610,7 @@ float CScriptGameObject::extrapolate_length() const
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&this->object());
     if (!monster)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CCustomMonster : cannot access class member extrapolate_length!");
         return (0.f);
     }
@@ -598,7 +622,8 @@ void CScriptGameObject::set_fov(float new_fov)
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&this->object());
     if (!monster)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CCustomMonster : cannot access class member set_fov!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CCustomMonster : cannot access class member set_fov!");
         return;
     }
     monster->set_fov(new_fov);
@@ -609,8 +634,8 @@ void CScriptGameObject::set_range(float new_range)
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&this->object());
     if (!monster)
     {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CCustomMonster : cannot access class member set_range!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CCustomMonster : cannot access class member set_range!");
         return;
     }
     monster->set_range(new_range);
@@ -621,14 +646,14 @@ u32 CScriptGameObject::vertex_in_direction(u32 level_vertex_id, Fvector directio
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&object());
     if (!monster)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CCustomMonster : cannot access class member vertex_in_direction!");
         return (u32(-1));
     }
 
     if (!monster->movement().restrictions().accessible(level_vertex_id))
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "CCustomMonster::vertex_in_direction - start vertex id is not accessible!");
         return (u32(-1));
     }
@@ -649,8 +674,8 @@ bool CScriptGameObject::invulnerable() const
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&object());
     if (!monster)
     {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CCustomMonster : cannot access class member invulnerable!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CCustomMonster : cannot access class member invulnerable!");
         return (false);
     }
 
@@ -662,8 +687,8 @@ void CScriptGameObject::invulnerable(bool invulnerable)
     CCustomMonster* monster = smart_cast<CCustomMonster*>(&object());
     if (!monster)
     {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CCustomMonster : cannot access class member invulnerable!");
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                          "CCustomMonster : cannot access class member invulnerable!");
         return;
     }
 
@@ -675,7 +700,7 @@ pcstr CScriptGameObject::get_smart_cover_description() const
     smart_cover::object* smart_cover_object = smart_cast<smart_cover::object*>(&object());
     if (!smart_cover_object)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "smart_cover::object : cannot access class member get_smart_cover_description!");
         return nullptr;
     }

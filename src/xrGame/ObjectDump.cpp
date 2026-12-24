@@ -7,13 +7,17 @@ std::string dbg_object_base_dump_string(const CObject* obj)
     if (!obj)
         return make_string("object: NULL ptr");
     return make_string("object name: %s, section name: %s, visual name: %s \n", obj->cName().c_str(),
-        obj->cNameSect().c_str(), obj->Visual() ? obj->cNameVisual().c_str() : "none");
+                       obj->cNameSect().c_str(), obj->Visual() ? obj->cNameVisual().c_str() : "none");
 }
-std::string get_string(const Fvector& v) { return make_string("( %f, %f, %f )", v.x, v.y, v.z); }
+std::string get_string(const Fvector& v)
+{
+    return make_string("( %f, %f, %f )", v.x, v.y, v.z);
+}
 std::string get_string(const Fmatrix& dop)
 {
     return make_string("\n%f,%f,%f,%f\n%f,%f,%f,%f\n%f,%f,%f,%f\n%f,%f,%f,%f\n", dop.i.x, dop.i.y, dop.i.z, dop._14_,
-        dop.j.x, dop.j.y, dop.j.z, dop._24_, dop.k.x, dop.k.y, dop.k.z, dop._34_, dop.c.x, dop.c.y, dop.c.z, dop._44_);
+                       dop.j.x, dop.j.y, dop.j.z, dop._24_, dop.k.x, dop.k.y, dop.k.z, dop._34_, dop.c.x, dop.c.y,
+                       dop.c.z, dop._44_);
 }
 std::string get_string(const Fbox& box)
 {
@@ -44,9 +48,12 @@ std::string dbg_object_visual_geom_dump_string(const CObject* obj)
     obj->Center(c);
 
     return make_string("\n visual box: %s \n visual center: %s \n visual radius: %f ", get_string(box).c_str(),
-        get_string(c).c_str(), obj->Radius());
+                       get_string(c).c_str(), obj->Radius());
 }
-std::string get_string(bool v) { return v ? std::string("true") : std::string("false"); }
+std::string get_string(bool v)
+{
+    return v ? std::string("true") : std::string("false");
+}
 /*
         struct
         {
@@ -82,15 +89,16 @@ std::string dbg_object_props_dump_string(const CObject* obj)
                get_string(bool(!!props.net_Local)).c_str(), get_string(bool(!!props.net_Ready)).c_str(),
                get_string(bool(!!props.net_SV_Update)).c_str(), get_string(bool(!!props.crow)).c_str(),
                get_string(bool(!!props.bPreDestroy)).c_str()) +
-        make_string(
-            "\n dbg_update_cl: %d, dwFrame_UpdateCL: %d, dwFrame_AsCrow :%d, Device.dwFrame :%d, Device.dwTimeGlobal: "
-            "%d  \n",
-            obj->dbg_update_cl, obj->dwFrame_UpdateCL, obj->dwFrame_AsCrow, Device.dwFrame, Device.dwTimeGlobal);
+           make_string("\n dbg_update_cl: %d, dwFrame_UpdateCL: %d, dwFrame_AsCrow :%d, Device.dwFrame :%d, "
+                       "Device.dwTimeGlobal: "
+                       "%d  \n",
+                       obj->dbg_update_cl, obj->dwFrame_UpdateCL, obj->dwFrame_AsCrow,
+                       xray::engine::GetDevice().dwFrame, xray::engine::GetDevice().dwTimeGlobal);
 }
 std::string dbg_object_full_dump_string(const CObject* obj)
 {
     return dbg_object_base_dump_string(obj) + dbg_object_props_dump_string(obj) + dbg_object_poses_dump_string(obj) +
-        dbg_object_visual_geom_dump_string(obj);
+           dbg_object_visual_geom_dump_string(obj);
 }
 std::string dbg_object_full_capped_dump_string(const CObject* obj)
 {

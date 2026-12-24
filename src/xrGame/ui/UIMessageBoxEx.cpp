@@ -11,7 +11,10 @@ CUIMessageBoxEx::CUIMessageBoxEx() : CUIDialogWnd(CUIMessageBoxEx::GetDebugType(
     AttachChild(m_pMessageBox);
 }
 
-CUIMessageBoxEx::~CUIMessageBoxEx() { xr_delete(m_pMessageBox); }
+CUIMessageBoxEx::~CUIMessageBoxEx()
+{
+    xr_delete(m_pMessageBox);
+}
 
 bool CUIMessageBoxEx::InitMessageBox(LPCSTR xml_template)
 {
@@ -23,13 +26,13 @@ bool CUIMessageBoxEx::InitMessageBox(LPCSTR xml_template)
     SetWndSize(m_pMessageBox->GetWndSize());
     m_pMessageBox->SetWndPos(Fvector2().set(0, 0));
 
-    AddCallback(
-        m_pMessageBox, MESSAGE_BOX_YES_CLICKED, CUIWndCallback::void_function(this, &CUIMessageBoxEx::OnOKClicked));
+    AddCallback(m_pMessageBox, MESSAGE_BOX_YES_CLICKED,
+                CUIWndCallback::void_function(this, &CUIMessageBoxEx::OnOKClicked));
     CUIMessageBox::E_MESSAGEBOX_STYLE style = m_pMessageBox->GetBoxStyle();
     if (style == CUIMessageBox::MESSAGEBOX_YES_NO || style == CUIMessageBox::MESSAGEBOX_QUIT_WINDOWS ||
         style == CUIMessageBox::MESSAGEBOX_QUIT_GAME)
-        AddCallback(
-            m_pMessageBox, MESSAGE_BOX_NO_CLICKED, CUIWndCallback::void_function(this, &CUIMessageBoxEx::OnNOClicked));
+        AddCallback(m_pMessageBox, MESSAGE_BOX_NO_CLICKED,
+                    CUIWndCallback::void_function(this, &CUIMessageBoxEx::OnNOClicked));
 
     return true;
 }
@@ -52,7 +55,7 @@ void CUIMessageBoxEx::OnNOClicked(CUIWindow* w, void* d)
 
 bool CUIMessageBoxEx::NeedCursor() const
 {
-    if (pInput->IsCurrentInputTypeKeyboardMouse())
+    if (xray::engine::GetInput()->IsCurrentInputTypeKeyboardMouse())
         return true;
 
     switch (m_pMessageBox->GetBoxStyle())
@@ -67,8 +70,14 @@ bool CUIMessageBoxEx::NeedCursor() const
     return false;
 }
 
-void CUIMessageBoxEx::SetText(LPCSTR text) { m_pMessageBox->SetText(text); }
-LPCSTR CUIMessageBoxEx::GetText() { return m_pMessageBox->GetText(); }
+void CUIMessageBoxEx::SetText(LPCSTR text)
+{
+    m_pMessageBox->SetText(text);
+}
+LPCSTR CUIMessageBoxEx::GetText()
+{
+    return m_pMessageBox->GetText();
+}
 void CUIMessageBoxEx::SendMessage(CUIWindow* pWnd, s16 msg, void* pData /* = NULL */)
 {
     CUIWndCallback::OnEvent(pWnd, msg, pData);
@@ -81,7 +90,8 @@ void CUIMessageBoxEx::SendMessage(CUIWindow* pWnd, s16 msg, void* pData /* = NUL
         case MESSAGE_BOX_NO_CLICKED:
         case MESSAGE_BOX_CANCEL_CLICKED:
         case MESSAGE_BOX_QUIT_WIN_CLICKED:
-        case MESSAGE_BOX_QUIT_GAME_CLICKED: HideDialog();
+        case MESSAGE_BOX_QUIT_GAME_CLICKED:
+            HideDialog();
         }
 
         if (GetMessageTarget())
@@ -89,8 +99,20 @@ void CUIMessageBoxEx::SendMessage(CUIWindow* pWnd, s16 msg, void* pData /* = NUL
     }
 }
 
-LPCSTR CUIMessageBoxEx::GetHost() { return m_pMessageBox->GetHost(); }
-LPCSTR CUIMessageBoxEx::GetPassword() { return m_pMessageBox->GetPassword(); }
+LPCSTR CUIMessageBoxEx::GetHost()
+{
+    return m_pMessageBox->GetHost();
+}
+LPCSTR CUIMessageBoxEx::GetPassword()
+{
+    return m_pMessageBox->GetPassword();
+}
 
-void CUIMessageBoxEx::SetTextEditURL(LPCSTR text) { m_pMessageBox->SetTextEditURL(text); }
-LPCSTR CUIMessageBoxEx::GetTextEditURL() { return m_pMessageBox->GetTextEditURL(); }
+void CUIMessageBoxEx::SetTextEditURL(LPCSTR text)
+{
+    m_pMessageBox->SetTextEditURL(text);
+}
+LPCSTR CUIMessageBoxEx::GetTextEditURL()
+{
+    return m_pMessageBox->GetTextEditURL();
+}

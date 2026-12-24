@@ -92,7 +92,10 @@ void CStalkerCombatPlanner::setup(CAI_Stalker* object, CPropertyStorage* storage
     object->movement().property_storage(storage);
 }
 
-void CStalkerCombatPlanner::execute() { inherited::execute(); }
+void CStalkerCombatPlanner::execute()
+{
+    inherited::execute();
+}
 void CStalkerCombatPlanner::update()
 {
     inherited::update();
@@ -144,8 +147,8 @@ void CStalkerCombatPlanner::initialize()
     {
         CVisualMemoryManager* visual_memory_manager = object().memory().enemy().selected()->visual_memory();
         VERIFY(visual_memory_manager);
-        CScriptActionPlanner::m_storage.set_property(
-            eWorldPropertyUseSuddenness, !visual_memory_manager->visible_now(&object()));
+        CScriptActionPlanner::m_storage.set_property(eWorldPropertyUseSuddenness,
+                                                     !visual_memory_manager->visible_now(&object()));
     }
 
     m_loaded = false;
@@ -175,7 +178,7 @@ void CStalkerCombatPlanner::finalize()
     if (!object().g_Alive())
         return;
 
-    object().memory().danger().time_line(Device.dwTimeGlobal + 3000);
+    object().memory().danger().time_line(xray::engine::GetDevice().dwTimeGlobal + 3000);
     if (object().agent_manager().member().registered_in_combat(m_object))
         object().agent_manager().member().unregister_in_combat(m_object);
 
@@ -195,51 +198,60 @@ void CStalkerCombatPlanner::finalize()
 void CStalkerCombatPlanner::add_evaluators()
 {
     add_evaluator(eWorldPropertyPureEnemy, xr_new<CStalkerPropertyEvaluatorEnemies>(m_object, "is_there_enemies", 0));
-    add_evaluator(eWorldPropertyEnemy, xr_new<CStalkerPropertyEvaluatorEnemies>(m_object, "is_there_enemies_delayed",
-                                           POST_COMBAT_WAIT_INTERVAL, &m_last_wounded));
+    add_evaluator(eWorldPropertyEnemy,
+                  xr_new<CStalkerPropertyEvaluatorEnemies>(m_object, "is_there_enemies_delayed",
+                                                           POST_COMBAT_WAIT_INTERVAL, &m_last_wounded));
     add_evaluator(eWorldPropertySeeEnemy, xr_new<CStalkerPropertyEvaluatorSeeEnemy>(m_object, "see enemy"));
     add_evaluator(eWorldPropertyEnemySeeMe, xr_new<CStalkerPropertyEvaluatorEnemySeeMe>(m_object, "enemy see me"));
     add_evaluator(eWorldPropertyItemToKill, xr_new<CStalkerPropertyEvaluatorItemToKill>(m_object, "item to kill"));
     add_evaluator(eWorldPropertyItemCanKill, xr_new<CStalkerPropertyEvaluatorItemCanKill>(m_object, "item can kill"));
-    add_evaluator(
-        eWorldPropertyFoundItemToKill, xr_new<CStalkerPropertyEvaluatorFoundItemToKill>(m_object, "found item to kill"));
+    add_evaluator(eWorldPropertyFoundItemToKill,
+                  xr_new<CStalkerPropertyEvaluatorFoundItemToKill>(m_object, "found item to kill"));
     add_evaluator(eWorldPropertyFoundAmmo, xr_new<CStalkerPropertyEvaluatorFoundAmmo>(m_object, "found ammo"));
     add_evaluator(eWorldPropertyReadyToKill, xr_new<CStalkerPropertyEvaluatorReadyToKill>(m_object, "ready to kill"));
-    add_evaluator(eWorldPropertyReadyToDetour, xr_new<CStalkerPropertyEvaluatorReadyToDetour>(m_object, "ready to detour"));
+    add_evaluator(eWorldPropertyReadyToDetour,
+                  xr_new<CStalkerPropertyEvaluatorReadyToDetour>(m_object, "ready to detour"));
     add_evaluator(eWorldPropertyPanic, xr_new<CStalkerPropertyEvaluatorPanic>(m_object, "panic"));
     add_evaluator(eWorldPropertyDangerGrenade,
-        xr_new<CStalkerPropertyEvaluatorGrenadeToExplode>(m_object, "is there grenade to explode"));
-    add_evaluator(eWorldPropertyEnemyWounded, xr_new<CStalkerPropertyEvaluatorEnemyWounded>(m_object, "is enemy wounded"));
-    add_evaluator(
-        eWorldPropertyPlayerOnThePath, xr_new<CStalkerPropertyEvaluatorPlayerOnThePath>(m_object, "player on the path"));
+                  xr_new<CStalkerPropertyEvaluatorGrenadeToExplode>(m_object, "is there grenade to explode"));
+    add_evaluator(eWorldPropertyEnemyWounded,
+                  xr_new<CStalkerPropertyEvaluatorEnemyWounded>(m_object, "is enemy wounded"));
+    add_evaluator(eWorldPropertyPlayerOnThePath,
+                  xr_new<CStalkerPropertyEvaluatorPlayerOnThePath>(m_object, "player on the path"));
     add_evaluator(eWorldPropertyEnemyCriticallyWounded,
-        xr_new<CStalkerPropertyEvaluatorEnemyCriticallyWounded>(m_object, "enemy_critically_wounded"));
-    add_evaluator(
-        eWorldPropertyTooFarToKillEnemy, xr_new<CStalkerPropertyEvaluatorTooFarToKillEnemy>(m_object, "too far to kill"));
+                  xr_new<CStalkerPropertyEvaluatorEnemyCriticallyWounded>(m_object, "enemy_critically_wounded"));
+    add_evaluator(eWorldPropertyTooFarToKillEnemy,
+                  xr_new<CStalkerPropertyEvaluatorTooFarToKillEnemy>(m_object, "too far to kill"));
 
-    add_evaluator(eWorldPropertyInCover,
-        xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0, eWorldPropertyInCover, true, true, "in cover"));
+    add_evaluator(eWorldPropertyInCover, xr_new<CStalkerPropertyEvaluatorMember>(
+                                             (CPropertyStorage*)0, eWorldPropertyInCover, true, true, "in cover"));
     add_evaluator(eWorldPropertyLookedOut,
-        xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0, eWorldPropertyLookedOut, true, true, "looked out"));
-    add_evaluator(eWorldPropertyPositionHolded, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0,
-                                                    eWorldPropertyPositionHolded, true, true, "position holded"));
-    add_evaluator(eWorldPropertyEnemyDetoured, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0,
-                                                   eWorldPropertyEnemyDetoured, true, true, "enemy detoured"));
-    add_evaluator(eWorldPropertyUseSuddenness, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0,
-                                                   eWorldPropertyUseSuddenness, true, true, "use suddenness"));
+                  xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0, eWorldPropertyLookedOut, true, true,
+                                                          "looked out"));
+    add_evaluator(eWorldPropertyPositionHolded,
+                  xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0, eWorldPropertyPositionHolded, true,
+                                                          true, "position holded"));
+    add_evaluator(eWorldPropertyEnemyDetoured,
+                  xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0, eWorldPropertyEnemyDetoured, true, true,
+                                                          "enemy detoured"));
+    add_evaluator(eWorldPropertyUseSuddenness,
+                  xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0, eWorldPropertyUseSuddenness, true, true,
+                                                          "use suddenness"));
     add_evaluator(eWorldPropertyCriticallyWounded,
-        xr_new<CStalkerPropertyEvaluatorMember>(&object().brain().CStalkerPlanner::m_storage,
-            eWorldPropertyCriticallyWounded, true, true, "critically wounded"));
-    add_evaluator(
-        eWorldPropertyKilledWounded, xr_new<CStalkerPropertyEvaluatorMember>(&object().brain().CStalkerPlanner::m_storage,
-                                         eWorldPropertyKilledWounded, true, true, "killed critically wounded"));
+                  xr_new<CStalkerPropertyEvaluatorMember>(&object().brain().CStalkerPlanner::m_storage,
+                                                          eWorldPropertyCriticallyWounded, true, true,
+                                                          "critically wounded"));
+    add_evaluator(eWorldPropertyKilledWounded,
+                  xr_new<CStalkerPropertyEvaluatorMember>(&object().brain().CStalkerPlanner::m_storage,
+                                                          eWorldPropertyKilledWounded, true, true,
+                                                          "killed critically wounded"));
 
     add_evaluator(eWorldPropertyShouldThrowGrenade,
-        xr_new<CStalkerPropertyEvaluatorShouldThrowGrenade>(m_object, "should throw grenade"));
+                  xr_new<CStalkerPropertyEvaluatorShouldThrowGrenade>(m_object, "should throw grenade"));
     add_evaluator(eWorldPropertyLowCover, xr_new<CStalkerPropertyEvaluatorLowCover>(m_object, "using low cover"));
 
-    add_evaluator(
-        eWorldPropertyInSmartCover, xr_new<smart_cover::evaluators::in_cover_evaluator>(m_object, "in smart cover"));
+    add_evaluator(eWorldPropertyInSmartCover,
+                  xr_new<smart_cover::evaluators::in_cover_evaluator>(m_object, "in smart cover"));
 }
 
 void CStalkerCombatPlanner::add_actions()
@@ -464,7 +476,7 @@ void CStalkerCombatPlanner::add_actions()
     add_condition(action, eWorldPropertyUseSuddenness, true);
     add_condition(action, eWorldPropertyEnemyWounded, false);
     add_condition(action, eWorldPropertyInSmartCover, false);
-	add_condition(action, eWorldPropertyEnemy, true);
+    add_condition(action, eWorldPropertyEnemy, true);
     add_effect(action, eWorldPropertyEnemy, false);
     add_operator(eWorldOperatorSuddenAttack, action);
 
@@ -558,5 +570,11 @@ void CStalkerCombatPlanner::add_actions()
     add_operator(eWorldOperatorInSmartCover, action);
 }
 
-void CStalkerCombatPlanner::save(NET_Packet& packet) { inherited::save(packet); }
-void CStalkerCombatPlanner::load(IReader& packet) { inherited::load(packet); }
+void CStalkerCombatPlanner::save(NET_Packet& packet)
+{
+    inherited::save(packet);
+}
+void CStalkerCombatPlanner::load(IReader& packet)
+{
+    inherited::load(packet);
+}

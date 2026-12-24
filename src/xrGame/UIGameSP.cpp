@@ -67,7 +67,7 @@ void CUIGameSP::OnFrame()
 {
     inherited::OnFrame();
 
-    if (Device.Paused())
+    if (xray::engine::GetDevice().Paused())
         return;
 
     if (m_game_objective)
@@ -76,7 +76,7 @@ void CUIGameSP::OnFrame()
         ForAllActionKeys(kSCORES,
                          [&](size_t /*keyboard_index*/, int key)
                          {
-                             if (pInput->iGetAsyncKeyState(key))
+                             if (xray::engine::GetInput()->iGetAsyncKeyState(key))
                              {
                                  keyPressed = true;
                                  return true;
@@ -103,7 +103,7 @@ bool CUIGameSP::IR_UIOnKeyboardPress(int dik)
 {
     if (inherited::IR_UIOnKeyboardPress(dik))
         return true;
-    if (Device.Paused())
+    if (xray::engine::GetDevice().Paused())
         return false;
 
     CInventoryOwner* pInvOwner = smart_cast<CInventoryOwner*>(Level().CurrentEntity());
@@ -402,13 +402,13 @@ void CChangeLevelWnd::Show(bool status)
         m_messageBox->SetText(m_message_str.c_str());
 
         g_block_pause = true;
-        Device.Pause(TRUE, TRUE, TRUE, "CChangeLevelWnd_show");
+        xray::engine::GetDevice().Pause(TRUE, TRUE, TRUE, "CChangeLevelWnd_show");
         bShowPauseString = false;
     }
     else
     {
         g_block_pause = false;
-        Device.Pause(FALSE, TRUE, TRUE, "CChangeLevelWnd_hide");
+        xray::engine::GetDevice().Pause(FALSE, TRUE, TRUE, "CChangeLevelWnd_hide");
     }
 }
 
@@ -424,7 +424,7 @@ void CChangeLevelWnd::ShowDialog(bool bDoHideIndicators)
     m_messageBox->SetText(m_message_str.c_str());
 
     g_block_pause = true;
-    Device.Pause(TRUE, TRUE, TRUE, "CChangeLevelWnd_show");
+    xray::engine::GetDevice().Pause(TRUE, TRUE, TRUE, "CChangeLevelWnd_show");
     bShowPauseString = false;
     inherited::ShowDialog(bDoHideIndicators);
 }
@@ -432,7 +432,7 @@ void CChangeLevelWnd::ShowDialog(bool bDoHideIndicators)
 void CChangeLevelWnd::HideDialog()
 {
     g_block_pause = false;
-    Device.Pause(FALSE, TRUE, TRUE, "CChangeLevelWnd_hide");
+    xray::engine::GetDevice().Pause(FALSE, TRUE, TRUE, "CChangeLevelWnd_hide");
     inherited::HideDialog();
 }
 

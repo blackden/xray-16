@@ -23,7 +23,6 @@
 
 LPCSTR alife_section = "alife";
 
-
 CALifeSimulator::CALifeSimulator(IPureServer* server, shared_str* command_line)
     : CALifeSimulatorBase(server, alife_section), CALifeUpdateManager(server, alife_section),
       CALifeInteractionManager(server, alife_section)
@@ -42,7 +41,7 @@ CALifeSimulator::CALifeSimulator(IPureServer* server, shared_str* command_line)
     params& p = g_pGamePersistent->m_game_params;
 
     R_ASSERT2(xr_strlen(p.m_game_or_spawn) && !xr_strcmp(p.m_alife, "alife") && !xr_strcmp(p.m_game_type, "single"),
-        "Invalid server options!");
+              "Invalid server options!");
 
     string256 temp;
     xr_strcpy(temp, p.m_game_or_spawn);
@@ -56,7 +55,8 @@ CALifeSimulator::CALifeSimulator(IPureServer* server, shared_str* command_line)
 
     LPCSTR start_game_callback = pSettings->r_string(alife_section, "start_game_callback");
     luabind::functor<void> functor;
-    R_ASSERT2(GEnv.ScriptEngine->functor(start_game_callback, functor), "failed to get start game callback");
+    R_ASSERT2(xray::engine::Runtime().script_engine->functor(start_game_callback, functor),
+              "failed to get start game callback");
     functor(isNewGame);
 
     load(p.m_game_or_spawn, !xr_strcmp(p.m_new_or_load, "load") ? false : true, !xr_strcmp(p.m_new_or_load, "new"));
@@ -86,7 +86,10 @@ void CALifeSimulator::setup_simulator(CSE_ALifeObject* object)
     object->m_alife_simulator = this;
 }
 
-void CALifeSimulator::reload(LPCSTR section) { CALifeUpdateManager::reload(section); }
+void CALifeSimulator::reload(LPCSTR section)
+{
+    CALifeUpdateManager::reload(section);
+}
 struct string_prdicate
 {
     shared_str m_value;
@@ -130,4 +133,4 @@ bool object_exists_in_alife_registry(u32 id)
     return false;
 }
 
-} // detail
+} // namespace detail

@@ -86,7 +86,10 @@ CEntityCondition::CEntityCondition(CEntityAlive* object) : CEntityConditionSimpl
     m_bCanBeHarmed = true;
 }
 
-CEntityCondition::~CEntityCondition(void) { ClearWounds(); }
+CEntityCondition::~CEntityCondition(void)
+{
+    ClearWounds();
+}
 void CEntityCondition::ClearWounds()
 {
     for (auto it = m_WoundVector.begin(); m_WoundVector.end() != it; ++it)
@@ -159,14 +162,29 @@ void CEntityCondition::ChangeHealth(const float value)
     m_fDeltaHealth += (CanBeHarmed() || (value > 0)) ? value : 0;
 }
 
-void CEntityCondition::ChangePower(const float value) { m_fDeltaPower += value; }
-void CEntityCondition::ChangeRadiation(const float value) { m_fDeltaRadiation += value; }
-void CEntityCondition::ChangePsyHealth(const float value) { m_fDeltaPsyHealth += value; }
-void CEntityCondition::ChangeCircumspection(const float value) { m_fDeltaCircumspection += value; }
-void CEntityCondition::ChangeEntityMorale(const float value) { m_fDeltaEntityMorale += value; }
+void CEntityCondition::ChangePower(const float value)
+{
+    m_fDeltaPower += value;
+}
+void CEntityCondition::ChangeRadiation(const float value)
+{
+    m_fDeltaRadiation += value;
+}
+void CEntityCondition::ChangePsyHealth(const float value)
+{
+    m_fDeltaPsyHealth += value;
+}
+void CEntityCondition::ChangeCircumspection(const float value)
+{
+    m_fDeltaCircumspection += value;
+}
+void CEntityCondition::ChangeEntityMorale(const float value)
+{
+    m_fDeltaEntityMorale += value;
+}
 void CEntityCondition::ChangeBleeding(const float percent)
 {
-    //затянуть раны
+    // затянуть раны
     for (auto it = m_WoundVector.begin(); m_WoundVector.end() != it; ++it)
     {
         (*it)->Incarnation(percent, m_fMinWoundSize);
@@ -187,9 +205,9 @@ bool RemoveWoundPred(CWound* pWound)
 
 void CEntityCondition::UpdateWounds()
 {
-    //убрать все зашившие раны из списка
-    m_WoundVector.erase(
-        std::remove_if(m_WoundVector.begin(), m_WoundVector.end(), &RemoveWoundPred), m_WoundVector.end());
+    // убрать все зашившие раны из списка
+    m_WoundVector.erase(std::remove_if(m_WoundVector.begin(), m_WoundVector.end(), &RemoveWoundPred),
+                        m_WoundVector.end());
 }
 
 void CEntityCondition::UpdateConditionTime()
@@ -221,7 +239,7 @@ void CEntityCondition::UpdateConditionTime()
     m_iLastTimeCalled = _cur_time;
 }
 
-//вычисление параметров с ходом игрового времени
+// вычисление параметров с ходом игрового времени
 void CEntityCondition::UpdateCondition()
 {
     if (GetHealth() <= 0)
@@ -261,13 +279,13 @@ void CEntityCondition::UpdateCondition()
 
     UpdateEntityMorale();
 
-    if (Device.fTimeGlobal > m_fInvulnerableTime)
+    if (xray::engine::GetDevice().fTimeGlobal > m_fInvulnerableTime)
     {
         float curr_health = GetHealth();
         if (curr_health > m_fKillHitTreshold && curr_health + m_fDeltaHealth < 0)
         {
             SetHealth(m_fLastChanceHealth);
-            m_fInvulnerableTime = Device.fTimeGlobal + m_fInvulnerableTimeDelta;
+            m_fInvulnerableTime = xray::engine::GetDevice().fTimeGlobal + m_fInvulnerableTimeDelta;
         }
         else
             SetHealth(curr_health + m_fDeltaHealth);
@@ -293,8 +311,8 @@ void CEntityCondition::UpdateCondition()
     clamp(m_fPsyHealth, 0.0f, m_fPsyHealthMax);
 }
 
-float CEntityCondition::HitOutfitEffect(
-    float hit_power, ALife::EHitType hit_type, s16 element, float ap, bool& add_wound)
+float CEntityCondition::HitOutfitEffect(float hit_power, ALife::EHitType hit_type, s16 element, float ap,
+                                        bool& add_wound)
 {
     CInventoryOwner* pInvOwner = smart_cast<CInventoryOwner*>(m_object);
     if (!pInvOwner)
@@ -335,10 +353,10 @@ float CEntityCondition::HitPowerEffect(float power_loss)
 
 CWound* CEntityCondition::AddWound(float hit_power, ALife::EHitType hit_type, u16 element)
 {
-    //максимальное число косточек 64
+    // максимальное число косточек 64
     VERIFY(element < 64 || BI_NONE == element);
 
-    //запомнить кость по которой ударили и силу удара
+    // запомнить кость по которой ударили и силу удара
     auto it = m_WoundVector.begin();
     for (; it != m_WoundVector.end(); ++it)
     {
@@ -348,14 +366,14 @@ CWound* CEntityCondition::AddWound(float hit_power, ALife::EHitType hit_type, u1
 
     CWound* pWound = NULL;
 
-    //новая рана
+    // новая рана
     if (it == m_WoundVector.end())
     {
         pWound = xr_new<CWound>(element);
         pWound->AddHit(hit_power * ::Random.randF(0.5f, 1.5f), hit_type);
         m_WoundVector.push_back(pWound);
     }
-    //старая
+    // старая
     else
     {
         pWound = *it;
@@ -368,7 +386,7 @@ CWound* CEntityCondition::AddWound(float hit_power, ALife::EHitType hit_type, u1
 
 CWound* CEntityCondition::ConditionHit(SHit* pHDS)
 {
-    //кто нанес последний хит
+    // кто нанес последний хит
     m_pWho = pHDS->who;
     m_iWhoID = (NULL != pHDS->who) ? pHDS->who->ID() : 0;
 
@@ -454,7 +472,9 @@ CWound* CEntityCondition::ConditionHit(SHit* pHDS)
         m_fDeltaHealth -= CanBeHarmed() ? m_fHealthLost : 0;
         m_fDeltaPower -= hit_power * m_fPowerHitPart;
         break;
-    default: { R_ASSERT2(0, "unknown hit type");
+    default:
+    {
+        R_ASSERT2(0, "unknown hit type");
     }
     break;
     }
@@ -465,7 +485,7 @@ CWound* CEntityCondition::ConditionHit(SHit* pHDS)
             smart_cast<IKinematics*>(m_object->Visual())->LL_BoneName_dbg(pHDS->boneID), m_fHealthLost * 100.0f,
             hit_power_org);
     }
-    //раны добавляются только живому
+    // раны добавляются только живому
     if (bAddWound && GetHealth() > 0)
     {
         return AddWound(hit_power * m_fWoundBoneScale, pHDS->hit_type, pHDS->boneID);
@@ -498,7 +518,10 @@ void CEntityCondition::UpdateHealth()
 }
 
 void CEntityCondition::UpdatePower() {}
-void CEntityCondition::UpdatePsyHealth() { m_fDeltaPsyHealth += m_change_v.m_fV_PsyHealth * m_fDeltaTime; }
+void CEntityCondition::UpdatePsyHealth()
+{
+    m_fDeltaPsyHealth += m_change_v.m_fV_PsyHealth * m_fDeltaTime;
+}
 void CEntityCondition::UpdateRadiation()
 {
     if (m_fRadiation > 0)
@@ -608,7 +631,10 @@ bool CEntityCondition::ApplyInfluence(const SMedicineInfluenceValues& V, const s
     return true;
 }
 
-bool CEntityCondition::ApplyBooster(const SBooster& B, const shared_str& sect) { return true; }
+bool CEntityCondition::ApplyBooster(const SBooster& B, const shared_str& sect)
+{
+    return true;
+}
 void SMedicineInfluenceValues::Load(const shared_str& sect)
 {
     fHealth = pSettings->r_float(sect.c_str(), "eat_health");
@@ -628,25 +654,58 @@ void SBooster::Load(const shared_str& sect, EBoostParams type)
     m_type = type;
     switch (type)
     {
-    case eBoostHpRestore: fBoostValue = pSettings->r_float(sect.c_str(), "boost_health_restore"); break;
-    case eBoostPowerRestore: fBoostValue = pSettings->r_float(sect.c_str(), "boost_power_restore"); break;
-    case eBoostRadiationRestore: fBoostValue = pSettings->r_float(sect.c_str(), "boost_radiation_restore"); break;
-    case eBoostBleedingRestore: fBoostValue = pSettings->r_float(sect.c_str(), "boost_bleeding_restore"); break;
-    case eBoostMaxWeight: fBoostValue = pSettings->r_float(sect.c_str(), "boost_max_weight"); break;
-    case eBoostBurnImmunity: fBoostValue = pSettings->r_float(sect.c_str(), "boost_burn_immunity"); break;
-    case eBoostShockImmunity: fBoostValue = pSettings->r_float(sect.c_str(), "boost_shock_immunity"); break;
-    case eBoostRadiationImmunity: fBoostValue = pSettings->r_float(sect.c_str(), "boost_radiation_immunity"); break;
-    case eBoostTelepaticImmunity: fBoostValue = pSettings->r_float(sect.c_str(), "boost_telepat_immunity"); break;
-    case eBoostChemicalBurnImmunity: fBoostValue = pSettings->r_float(sect.c_str(), "boost_chemburn_immunity"); break;
-    case eBoostExplImmunity: fBoostValue = pSettings->r_float(sect.c_str(), "boost_explosion_immunity"); break;
-    case eBoostStrikeImmunity: fBoostValue = pSettings->r_float(sect.c_str(), "boost_strike_immunity"); break;
-    case eBoostFireWoundImmunity: fBoostValue = pSettings->r_float(sect.c_str(), "boost_fire_wound_immunity"); break;
-    case eBoostWoundImmunity: fBoostValue = pSettings->r_float(sect.c_str(), "boost_wound_immunity"); break;
-    case eBoostRadiationProtection: fBoostValue = pSettings->r_float(sect.c_str(), "boost_radiation_protection"); break;
-    case eBoostTelepaticProtection: fBoostValue = pSettings->r_float(sect.c_str(), "boost_telepat_protection"); break;
+    case eBoostHpRestore:
+        fBoostValue = pSettings->r_float(sect.c_str(), "boost_health_restore");
+        break;
+    case eBoostPowerRestore:
+        fBoostValue = pSettings->r_float(sect.c_str(), "boost_power_restore");
+        break;
+    case eBoostRadiationRestore:
+        fBoostValue = pSettings->r_float(sect.c_str(), "boost_radiation_restore");
+        break;
+    case eBoostBleedingRestore:
+        fBoostValue = pSettings->r_float(sect.c_str(), "boost_bleeding_restore");
+        break;
+    case eBoostMaxWeight:
+        fBoostValue = pSettings->r_float(sect.c_str(), "boost_max_weight");
+        break;
+    case eBoostBurnImmunity:
+        fBoostValue = pSettings->r_float(sect.c_str(), "boost_burn_immunity");
+        break;
+    case eBoostShockImmunity:
+        fBoostValue = pSettings->r_float(sect.c_str(), "boost_shock_immunity");
+        break;
+    case eBoostRadiationImmunity:
+        fBoostValue = pSettings->r_float(sect.c_str(), "boost_radiation_immunity");
+        break;
+    case eBoostTelepaticImmunity:
+        fBoostValue = pSettings->r_float(sect.c_str(), "boost_telepat_immunity");
+        break;
+    case eBoostChemicalBurnImmunity:
+        fBoostValue = pSettings->r_float(sect.c_str(), "boost_chemburn_immunity");
+        break;
+    case eBoostExplImmunity:
+        fBoostValue = pSettings->r_float(sect.c_str(), "boost_explosion_immunity");
+        break;
+    case eBoostStrikeImmunity:
+        fBoostValue = pSettings->r_float(sect.c_str(), "boost_strike_immunity");
+        break;
+    case eBoostFireWoundImmunity:
+        fBoostValue = pSettings->r_float(sect.c_str(), "boost_fire_wound_immunity");
+        break;
+    case eBoostWoundImmunity:
+        fBoostValue = pSettings->r_float(sect.c_str(), "boost_wound_immunity");
+        break;
+    case eBoostRadiationProtection:
+        fBoostValue = pSettings->r_float(sect.c_str(), "boost_radiation_protection");
+        break;
+    case eBoostTelepaticProtection:
+        fBoostValue = pSettings->r_float(sect.c_str(), "boost_telepat_protection");
+        break;
     case eBoostChemicalBurnProtection:
         fBoostValue = pSettings->r_float(sect.c_str(), "boost_chemburn_protection");
         break;
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
 }

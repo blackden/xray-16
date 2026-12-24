@@ -43,7 +43,7 @@ public:
             from_pos = cp;
             cur_pos = cp;
             target_pos = tp;
-            time_last_update = Device.dwTimeGlobal;
+            time_last_update = xray::engine::GetDevice().dwTimeGlobal;
             enemy = e;
         }
 
@@ -162,6 +162,7 @@ public:
 
     void set_force_gravi_attack(bool force_gravi) { m_force_gravi_attack = force_gravi; }
     bool get_force_gravi_attack() const { return m_force_gravi_attack; }
+
 private:
     bool m_force_gravi_attack;
 

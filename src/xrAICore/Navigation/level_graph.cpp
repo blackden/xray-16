@@ -7,11 +7,10 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch.hpp"
-#include "level_graph.h"
+#include "xrAICore/Navigation/level_graph.h"
 #include "xrEngine/profiler.h"
 
-CLevelGraph::CLevelGraph(const char* fileName)
-    : m_level_id(GameGraph::_LEVEL_ID(-1))
+CLevelGraph::CLevelGraph(const char* fileName) : m_level_id(GameGraph::_LEVEL_ID(-1))
 {
     string256 filePath;
     strconcat(sizeof(filePath), filePath, fileName, LEVEL_GRAPH_NAME);
@@ -41,7 +40,10 @@ void CLevelGraph::Initialize(const char* filePath)
     unpack_xz(vertex_position(box.vMax), m_max_x, m_max_z);
 }
 
-CLevelGraph::~CLevelGraph() { FS.r_close(m_reader); }
+CLevelGraph::~CLevelGraph()
+{
+    FS.r_close(m_reader);
+}
 u32 CLevelGraph::vertex(const Fvector& position) const
 {
     CLevelGraph::CPosition _node_position;
@@ -196,7 +198,7 @@ u32 CLevelGraph::vertex(u32 current_node_id, const Fvector& position) const
 u32 CLevelGraph::vertex_id(const Fvector& position) const
 {
     VERIFY2(valid_vertex_position(position),
-        make_string("invalid position for CLevelGraph::vertex_id specified: [%f][%f][%f]", VPUSH(position)));
+            make_string("invalid position for CLevelGraph::vertex_id specified: [%f][%f][%f]", VPUSH(position)));
 
     CPosition _vertex_position = vertex_position(position);
     CLevelVertex* B = m_nodes->begin();
@@ -231,19 +233,19 @@ u32 CLevelGraph::vertex_id(const Fvector& position) const
         else
             // so, current node is over the specified position
             if (_y <= position.y)
-        {
-            // so, new node is under the specified position
-            y = _y;
-            best_vertex_id = new_vertex_id;
-        }
-        else
-            // so, new node is over the specified position
-            if (_y - position.y < y - position.y)
-        {
-            // so, new node is closer to the specified position
-            y = _y;
-            best_vertex_id = new_vertex_id;
-        }
+            {
+                // so, new node is under the specified position
+                y = _y;
+                best_vertex_id = new_vertex_id;
+            }
+            else
+                // so, new node is over the specified position
+                if (_y - position.y < y - position.y)
+                {
+                    // so, new node is closer to the specified position
+                    y = _y;
+                    best_vertex_id = new_vertex_id;
+                }
     }
 
     return (best_vertex_id);

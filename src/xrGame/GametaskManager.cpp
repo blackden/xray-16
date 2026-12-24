@@ -88,8 +88,8 @@ CGameTask* CGameTaskManager::HasGameTask(const TASK_ID& id, bool only_inprocess)
     return 0;
 }
 
-CGameTask* CGameTaskManager::GiveGameTaskToActor(const TASK_ID& id,
-    u32 timeToComplete, bool bCheckExisting /*= true*/, u32 timer_ttl /*= 0*/)
+CGameTask* CGameTaskManager::GiveGameTaskToActor(const TASK_ID& id, u32 timeToComplete, bool bCheckExisting /*= true*/,
+                                                 u32 timer_ttl /*= 0*/)
 {
     if (bCheckExisting && HasGameTask(id, false))
         return nullptr;
@@ -114,7 +114,7 @@ CGameTask* CGameTaskManager::GiveGameTaskToActor(CGameTask* t, u32 timeToComplet
     key.game_task = t;
     t->m_ReceiveTime = Level().GetGameTime();
     t->m_TimeToComplete = t->m_ReceiveTime + timeToComplete * 1000; // ms
-    t->m_timer_finish = t->m_ReceiveTime + timer_ttl * 1000; // ms
+    t->m_timer_finish = t->m_ReceiveTime + timer_ttl * 1000;        // ms
 
     std::stable_sort(GetGameTasks().begin(), GetGameTasks().end(), task_prio_pred);
 
@@ -135,7 +135,7 @@ CGameTask* CGameTaskManager::GiveGameTaskToActor(CGameTask* t, u32 timeToComplet
         }
     }
 
-    //установить флажок необходимости прочтения тасков в PDA
+    // установить флажок необходимости прочтения тасков в PDA
     if (CurrentGameUI())
         CurrentGameUI()->UpdatePda();
 
@@ -144,7 +144,8 @@ CGameTask* CGameTaskManager::GiveGameTaskToActor(CGameTask* t, u32 timeToComplet
     return t;
 }
 
-void CGameTaskManager::SetTaskState(CGameTask* task, ETaskState state, TASK_OBJECTIVE_ID objective_id /*= ROOT_TASK_OBJECTIVE*/)
+void CGameTaskManager::SetTaskState(CGameTask* task, ETaskState state,
+                                    TASK_OBJECTIVE_ID objective_id /*= ROOT_TASK_OBJECTIVE*/)
 {
     m_flags.set(eChanged, TRUE);
 
@@ -154,7 +155,7 @@ void CGameTaskManager::SetTaskState(CGameTask* task, ETaskState state, TASK_OBJE
 
     task->SetTaskState(state, objective_id);
 
-    const bool isRoot      = objective_id == ROOT_TASK_OBJECTIVE;
+    const bool isRoot = objective_id == ROOT_TASK_OBJECTIVE;
     const bool isActiveObj = task->ActiveObjectiveIdx() == objective_id;
 
     if ((isRoot || !task->HasObjectiveInProgress()) && ActiveTask() == task)
@@ -170,7 +171,8 @@ void CGameTaskManager::SetTaskState(CGameTask* task, ETaskState state, TASK_OBJE
         CurrentGameUI()->UpdatePda();
 }
 
-void CGameTaskManager::SetTaskState(const TASK_ID& id, ETaskState state, TASK_OBJECTIVE_ID objective_id /*= ROOT_TASK_OBJECTIVE*/)
+void CGameTaskManager::SetTaskState(const TASK_ID& id, ETaskState state,
+                                    TASK_OBJECTIVE_ID objective_id /*= ROOT_TASK_OBJECTIVE*/)
 {
     const bool objectiveSpecified = objective_id != ROOT_TASK_OBJECTIVE;
     CGameTask* t = HasGameTask(id, objectiveSpecified);
@@ -184,7 +186,7 @@ void CGameTaskManager::SetTaskState(const TASK_ID& id, ETaskState state, TASK_OB
 
 void CGameTaskManager::UpdateTasks()
 {
-    if (Device.Paused())
+    if (xray::engine::GetDevice().Paused())
         return;
 
     ZoneScoped;
@@ -196,8 +198,8 @@ void CGameTaskManager::UpdateTasks()
 
     {
         typedef buffer_vector<SGameTaskKey> Tasks;
-        Tasks tasks(
-            xr_alloca(task_count * sizeof(SGameTaskKey)), task_count, GetGameTasks().begin(), GetGameTasks().end());
+        Tasks tasks(xr_alloca(task_count * sizeof(SGameTaskKey)), task_count, GetGameTasks().begin(),
+                    GetGameTasks().end());
 
         for (const SGameTaskKey& taskKey : tasks)
         {
@@ -251,7 +253,7 @@ void CGameTaskManager::UpdateActiveTask()
     }
 
     m_flags.set(eChanged, FALSE);
-    m_actual_frame = Device.dwFrame;
+    m_actual_frame = xray::engine::GetDevice().dwFrame;
 }
 
 CGameTask* CGameTaskManager::ActiveTask(ETaskType type)
@@ -409,17 +411,18 @@ u32 CGameTaskManager::GetTaskCount(ETaskState state, ETaskType type)
     return res;
 }
 
-constexpr pcstr sTaskStates[] = { "TaskStateFail", "TaskStateInProgress", "TaskStateCompleted", "TaskStateDummy" };
-constexpr pcstr sTaskTypes[] = { "TaskTypeStoryline", "TaskTypeAdditional", "TaskTypeInsignificant", };
+constexpr pcstr sTaskStates[] = {"TaskStateFail", "TaskStateInProgress", "TaskStateCompleted", "TaskStateDummy"};
+constexpr pcstr sTaskTypes[] = {
+    "TaskTypeStoryline",
+    "TaskTypeAdditional",
+    "TaskTypeInsignificant",
+};
 void CGameTaskManager::DumpTasks()
 {
     for (auto& it : GetGameTasks())
     {
         const CGameTask* gt = it.game_task;
-        Msg("ID=[%s] type=[%s] state=[%s] prio=[%d] ",
-            gt->m_ID.c_str(),
-            sTaskTypes[gt->GetTaskType()],
-            sTaskStates[gt->GetTaskState()],
-            gt->m_priority);
+        Msg("ID=[%s] type=[%s] state=[%s] prio=[%d] ", gt->m_ID.c_str(), sTaskTypes[gt->GetTaskType()],
+            sTaskStates[gt->GetTaskState()], gt->m_priority);
     }
 }

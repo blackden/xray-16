@@ -21,15 +21,21 @@
 #include "debug_renderer.h"
 #endif
 
-//Alundaio
+// Alundaio
 #include "RadioactiveZone.h"
 #include "ZoneCampfire.h"
 BOOL g_ai_die_in_anomaly = 0;
 //-Alundaio
 
 CSpaceRestrictor::~CSpaceRestrictor() {}
-void CSpaceRestrictor::Center(Fvector& C) const { XFORM().transform_tiny(C, GetCForm()->getSphere().P); }
-float CSpaceRestrictor::Radius() const { return (GetCForm()->getRadius()); }
+void CSpaceRestrictor::Center(Fvector& C) const
+{
+    XFORM().transform_tiny(C, GetCForm()->getSphere().P);
+}
+float CSpaceRestrictor::Radius() const
+{
+    return (GetCForm()->getRadius());
+}
 bool CSpaceRestrictor::net_Spawn(CSE_Abstract* data)
 {
     actual(false);
@@ -68,16 +74,16 @@ bool CSpaceRestrictor::net_Spawn(CSE_Abstract* data)
     if (!result)
         return (FALSE);
 
-	//Alundaio: zone visible for ai if g_ai_die_in_anomaly = 1 unless it's Radioactive Zone or Campfire
-	CCustomZone* zone = smart_cast<CCustomZone*>(this);
-	if (g_ai_die_in_anomaly == 0 || !zone || smart_cast<CRadioactiveZone*>(zone) || smart_cast<CZoneCampfire*>(zone))
+    // Alundaio: zone visible for ai if g_ai_die_in_anomaly = 1 unless it's Radioactive Zone or Campfire
+    CCustomZone* zone = smart_cast<CCustomZone*>(this);
+    if (g_ai_die_in_anomaly == 0 || !zone || smart_cast<CRadioactiveZone*>(zone) || smart_cast<CZoneCampfire*>(zone))
         spatial.type &= ~STYPE_VISIBLEFORAI;
 
     setEnabled(FALSE);
     setVisible(FALSE);
 
     if (!ai().get_level_graph() || (RestrictionSpace::ERestrictorTypes(se_shape->m_space_restrictor_type) ==
-                                       RestrictionSpace::eRestrictorTypeNone))
+                                    RestrictionSpace::eRestrictorTypeNone))
         return (TRUE);
 
     Level().space_restriction_manager().register_restrictor(
@@ -110,7 +116,10 @@ bool CSpaceRestrictor::inside(const Fsphere& sphere) const
     return (prepared_inside(sphere));
 }
 
-bool CSpaceRestrictor::UsedAI_Locations() { return (FALSE); }
+bool CSpaceRestrictor::UsedAI_Locations()
+{
+    return (FALSE);
+}
 void CSpaceRestrictor::spatial_move()
 {
     inherited::spatial_move();
@@ -181,7 +190,8 @@ void CSpaceRestrictor::prepare() const
 
             break;
         }
-        default: NODEFAULT;
+        default:
+            NODEFAULT;
         }
     }
 
@@ -230,7 +240,7 @@ void CSpaceRestrictor::OnRender()
     if (!(dbg_net_Draw_Flags.is_any(dbg_draw_customzone)))
         return;
     // RCache.OnFrameEnd();
-    GEnv.DRender->OnFrameEnd();
+    xray::engine::Runtime().debug_render->OnFrameEnd();
     Fvector l_half;
     l_half.set(.5f, .5f, .5f);
     Fmatrix l_ball, l_box;
@@ -275,7 +285,7 @@ void CSpaceRestrictor::OnRender()
         // DRAW name
 
         Fmatrix res;
-        res.mul(Device.mFullTransform, XFORM());
+        res.mul(xray::engine::GetDevice().mFullTransform, XFORM());
 
         Fvector4 v_res;
 
@@ -296,8 +306,8 @@ void CSpaceRestrictor::OnRender()
             return;
 
         // get real (x,y)
-        float x = (1.f + v_res.x) / 2.f * (Device.dwWidth);
-        float y = (1.f - v_res.y) / 2.f * (Device.dwHeight) - delta_height;
+        float x = (1.f + v_res.x) / 2.f * (xray::engine::GetDevice().dwWidth);
+        float y = (1.f - v_res.y) / 2.f * (xray::engine::GetDevice().dwHeight) - delta_height;
 
         UI().Font().pFontMedium->SetColor(0xffff0000);
         UI().Font().pFontMedium->OutSet(x, y -= delta_height);
@@ -308,11 +318,21 @@ void CSpaceRestrictor::OnRender()
             string64 str;
             switch (z->ZoneState())
             {
-            case CCustomZone::eZoneStateIdle: xr_strcpy(str, "IDLE"); break;
-            case CCustomZone::eZoneStateAwaking: xr_strcpy(str, "AWAKING"); break;
-            case CCustomZone::eZoneStateBlowout: xr_strcpy(str, "BLOWOUT"); break;
-            case CCustomZone::eZoneStateAccumulate: xr_strcpy(str, "ACCUMULATE"); break;
-            case CCustomZone::eZoneStateDisabled: xr_strcpy(str, "DISABLED"); break;
+            case CCustomZone::eZoneStateIdle:
+                xr_strcpy(str, "IDLE");
+                break;
+            case CCustomZone::eZoneStateAwaking:
+                xr_strcpy(str, "AWAKING");
+                break;
+            case CCustomZone::eZoneStateBlowout:
+                xr_strcpy(str, "BLOWOUT");
+                break;
+            case CCustomZone::eZoneStateAccumulate:
+                xr_strcpy(str, "ACCUMULATE");
+                break;
+            case CCustomZone::eZoneStateDisabled:
+                xr_strcpy(str, "DISABLED");
+                break;
             };
             UI().Font().pFontMedium->OutNext(str);
         }

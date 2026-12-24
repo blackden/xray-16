@@ -15,7 +15,7 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "ai_space.h"
 #include "alife_simulator.h"
-#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServer_Object_Base.h"
 #include "xrServer.h"
 #endif
 
@@ -32,7 +32,10 @@ IFactoryObject* CAI_PseudoDog::_construct()
     return (this);
 }
 
-CAI_PseudoDog::~CAI_PseudoDog() { xr_delete(StateMan); }
+CAI_PseudoDog::~CAI_PseudoDog()
+{
+    xr_delete(StateMan);
+}
 void CAI_PseudoDog::reinit()
 {
     inherited::reinit();
@@ -135,11 +138,11 @@ void CAI_PseudoDog::reload(LPCSTR section)
 
     // load additional sounds
     sound().add(pSettings->r_string(section, "sound_psy_attack"), DEFAULT_SAMPLE_COUNT, SOUND_TYPE_MONSTER_ATTACKING,
-        MonsterSound::eHighPriority + 3, MonsterSound::eBaseChannel, ePsyAttack, "bip01_head");
+                MonsterSound::eHighPriority + 3, MonsterSound::eBaseChannel, ePsyAttack, "bip01_head");
 
     // load jump params
     com_man().load_jump_data(0, "run_jamp_0", "run_jamp_1", "run_jamp_2", MonsterMovement::eVelocityParameterRunNormal,
-        MonsterMovement::eVelocityParameterRunNormal, 0);
+                             MonsterMovement::eVelocityParameterRunNormal, 0);
 }
 
 void CAI_PseudoDog::CheckSpecParams(u32 spec_params)
@@ -165,4 +168,7 @@ void CAI_PseudoDog::HitEntityInJump(const CEntity* pEntity)
 void CAI_PseudoDog::debug_on_key(int key) {}
 #endif
 
-IStateManagerBase* CAI_PseudoDog::create_state_manager() { return xr_new<CStateManagerPseudodog>(this); }
+IStateManagerBase* CAI_PseudoDog::create_state_manager()
+{
+    return xr_new<CStateManagerPseudodog>(this);
+}

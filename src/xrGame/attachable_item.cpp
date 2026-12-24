@@ -19,7 +19,10 @@
 CAttachableItem* CAttachableItem::m_dbgItem = NULL;
 #endif
 
-CPhysicsShellHolder& CAttachableItem::object() const { return (item().object()); }
+CPhysicsShellHolder& CAttachableItem::object() const
+{
+    return (item().object());
+}
 IFactoryObject* CAttachableItem::_construct()
 {
     VERIFY(!m_item);
@@ -61,10 +64,13 @@ void CAttachableItem::OnH_A_Chield()
 
 void CAttachableItem::renderable_Render(u32 context_id, IRenderable* root)
 {
-    GEnv.Render->add_Visual(context_id, root, object().Visual(), object().XFORM());
+    xray::engine::Runtime().render->add_Visual(context_id, root, object().Visual(), object().XFORM());
 }
 
-void CAttachableItem::OnH_A_Independent() { enable(false); }
+void CAttachableItem::OnH_A_Independent()
+{
+    enable(false);
+}
 void CAttachableItem::enable(bool value)
 {
     if (!object().H_Parent())

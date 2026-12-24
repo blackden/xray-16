@@ -32,9 +32,9 @@ includes.
 - `xrEngine/EngineContext.hpp`: `xray::engine::EngineContext` — non-owning
   service table (L1 `platform`/`main_window`/`input`, L2 `audio`/`sound`/
   `render*`/`physics`/`script_engine`/`ui`/`devtools`, L3 `render_frontend`/
-  `events`/`console`/`engine`/`device`/`engine_input`/`game_level`) plus
-  `on_changed` + `NotifyChanged()` for L4's legacy mirror and scoped clears
-  (`ClearRender()`, `ClearGame()`, `ClearSound()`, `ClearServices()`, `Clear()`).
+  `events`/`console`/`engine`/`device`/`engine_input`/`game_level`) and scoped
+  clears (`ClearRender()`, `ClearGame()`, `ClearSound()`, `ClearServices()`,
+  `Clear()`).
 - `xrEngine/EngineRuntime.hpp`: `BindRuntime()` (`CApplication` only),
   `TryRuntime()`, `Runtime()`, `GetEngine()`, `GetDevice()`, `GetConsole()`,
   `GetInput()`, `GetGameLevel()`, `SetGameLevel()`.
@@ -45,11 +45,12 @@ includes.
   `src/engine/include/` until M4.1.
 
 ## Invariants & Ownership
-- Zero L0–L3 singletons: `CApplication` owns `m_context` (first), `m_platform`,
-  `m_device`, `m_engine`, `m_console`, `m_input`, and binds `EngineRuntime` for
-  its full lifetime. L4 mirrors legacy names (`Device`, `Engine`, `GEnv`,
-  `pInput`, `Console`, `g_pGameLevel`) in `xrServerEntities/legacy/EngineGlobals.hpp`
-  and `xrGame/legacy_globals.cpp` via `on_changed`.
+- Zero singletons across L0–L4 (`xrAPI`/`GEnv` deleted in M4.1 #50):
+  `CApplication` owns `m_context` (first), `m_platform`, `m_device`, `m_engine`,
+  `m_console`, `m_input`, and binds `EngineRuntime` for its full lifetime. L4
+  (`xrGame`, `xrServerEntities`, `xrAICore`) reads `EngineContext` directly via
+  `EngineRuntime.hpp` (`Runtime()`, `GetDevice()`, `GetEngine()`, `GetConsole()`,
+  `GetInput()`, `GetGameLevel()`).
 - 3-layer deterministic shutdown (`~CApplication`):
   1. **L4 game**: `OnAppEnd()` → `destroy_persistent()` → `ClearGame()`.
   2. **L3 engine & L2 services**: drop `engine_input`, `destroySettings()`,

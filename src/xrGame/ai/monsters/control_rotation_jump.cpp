@@ -46,7 +46,8 @@ void CControlRotationJump::on_release()
     m_man->release_pure(this);
     m_man->unsubscribe(this, ControlCom::eventAnimationEnd);
 
-    m_time_next_rotation_jump = Device.dwTimeGlobal + Random.randI(ROTATION_JUMP_DELAY_MIN, ROTATION_JUMP_DELAY_MAX);
+    m_time_next_rotation_jump =
+        xray::engine::GetDevice().dwTimeGlobal + Random.randI(ROTATION_JUMP_DELAY_MIN, ROTATION_JUMP_DELAY_MAX);
 }
 
 bool CControlRotationJump::check_start_conditions()
@@ -58,7 +59,7 @@ bool CControlRotationJump::check_start_conditions()
 
     if (!m_object->EnemyMan.get_enemy())
         return false;
-    if (m_time_next_rotation_jump > Device.dwTimeGlobal)
+    if (m_time_next_rotation_jump > xray::engine::GetDevice().dwTimeGlobal)
         return false;
 
     Fvector enemy_position;

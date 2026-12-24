@@ -53,11 +53,11 @@ void CAI_Stalker::on_best_cover_changed(const CCoverPoint* new_cover, const CCov
 #if 0
 	if (new_cover) {
 		if (!new_cover->m_is_smart_cover)
-			Msg							("[%6d][%s], now it is cover", Device.dwTimeGlobal, cName().c_str());
+			Msg							("[%6d][%s], now it is cover", xray::engine::GetDevice().dwTimeGlobal, cName().c_str());
 		else
 			Msg							(
 				"[%6d][%s], now it is smart cover %s",
-				Device.dwTimeGlobal,
+				xray::engine::GetDevice().dwTimeGlobal,
 				cName().c_str(),
 				static_cast<smart_cover::cover const *>(new_cover)->object().cName().c_str()
 			);
@@ -177,8 +177,8 @@ void CAI_Stalker::update_best_cover_actuality(const Fvector& position_to_cover_f
     {
         float value;
         smart_cover::cover const* cover = static_cast<smart_cover::cover const*>(m_best_cover);
-        smart_cover::loophole* loophole = cover->best_loophole(
-            position_to_cover_from, value, false, movement().current_params().cover() == m_best_cover);
+        smart_cover::loophole* loophole = cover->best_loophole(position_to_cover_from, value, false,
+                                                               movement().current_params().cover() == m_best_cover);
         if (!loophole)
         {
             m_ce_best->invalidate();
@@ -191,7 +191,7 @@ void CAI_Stalker::update_best_cover_actuality(const Fvector& position_to_cover_f
     {
         m_best_cover_actual = false;
 #if 0 // def _DEBUG
-		Msg								("* [%6d][%s] enemy too close",Device.dwTimeGlobal,*cName());
+		Msg								("* [%6d][%s] enemy too close",xray::engine::GetDevice().dwTimeGlobal,*cName());
 #endif
         return;
     }
@@ -201,7 +201,7 @@ void CAI_Stalker::update_best_cover_actuality(const Fvector& position_to_cover_f
     {
         m_best_cover_actual = false;
 #if 0 // def _DEBUG
-		Msg								("* [%6d][%s] cover became too bad",Device.dwTimeGlobal,*cName());
+		Msg								("* [%6d][%s] cover became too bad",xray::engine::GetDevice().dwTimeGlobal,*cName());
 #endif
         return;
     }
@@ -269,7 +269,7 @@ void CAI_Stalker::on_restrictions_change()
     inherited::on_restrictions_change();
     m_best_cover_actual = false;
 #ifdef _DEBUG
-    Msg("* [%6d][%s] on_restrictions_change", Device.dwTimeGlobal, cName().c_str());
+    Msg("* [%6d][%s] on_restrictions_change", xray::engine::GetDevice().dwTimeGlobal, cName().c_str());
 #endif
 }
 
@@ -329,7 +329,10 @@ void CAI_Stalker::on_cover_blocked(const CCoverPoint* cover)
     m_best_cover_actual = false;
 }
 
-void CAI_Stalker::best_cover_invalidate() { m_best_cover_actual = false; }
+void CAI_Stalker::best_cover_invalidate()
+{
+    m_best_cover_actual = false;
+}
 bool CAI_Stalker::use_smart_covers_only() const
 {
     VERIFY(m_ce_best);

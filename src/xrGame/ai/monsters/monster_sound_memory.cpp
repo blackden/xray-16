@@ -2,10 +2,10 @@
 #include "monster_sound_memory.h"
 #include "basemonster/base_monster.h"
 
-#define CHECK_SOUND_TYPE(a, b, c) \
-    {                             \
-        if ((a & b) == b)         \
-            return c;             \
+#define CHECK_SOUND_TYPE(a, b, c)                                                                                      \
+    {                                                                                                                  \
+        if ((a & b) == b)                                                                                              \
+            return c;                                                                                                  \
     }
 
 const u32 time_help_sound_remember = 10000;
@@ -68,7 +68,7 @@ void CMonsterSoundMemory::HearSound(const SoundElem& s)
 
 void CMonsterSoundMemory::HearSound(const IGameObject* who, int eType, const Fvector& Position, float power, TTime time)
 {
-    SoundElem s{ who, eType, Position, power, time };
+    SoundElem s{who, eType, Position, power, time};
     s.CalcValue(time, monster->Position());
     HearSound(s);
 }
@@ -135,13 +135,13 @@ struct pred_remove_nonactual_sounds
 void CMonsterSoundMemory::UpdateHearing()
 {
     // удаление устаревших звуков
-    Sounds.erase(
-        std::remove_if(Sounds.begin(), Sounds.end(), pred_remove_nonactual_sounds(Device.dwTimeGlobal - time_memory)),
-        Sounds.end());
+    Sounds.erase(std::remove_if(Sounds.begin(), Sounds.end(),
+                                pred_remove_nonactual_sounds(xray::engine::GetDevice().dwTimeGlobal - time_memory)),
+                 Sounds.end());
 
     // пересчитать value
     for (auto& sound : Sounds)
-        sound.CalcValue(Device.dwTimeGlobal, monster->Position());
+        sound.CalcValue(xray::engine::GetDevice().dwTimeGlobal, monster->Position());
 
     // update help sound
     if (m_time_help_sound + time_help_sound_remember < time())
@@ -174,13 +174,14 @@ bool CMonsterSoundMemory::get_sound_from_object(const IGameObject* obj, SoundEle
 void CMonsterSoundMemory::remove_links(const IGameObject* O)
 {
     // удаление устаревших звуков
-    const auto it = std::remove_if(Sounds.begin(), Sounds.end(), [O](const SoundElem& x)
-    {
-        if (x.who == O)
-            return true;
+    const auto it = std::remove_if(Sounds.begin(), Sounds.end(),
+                                   [O](const SoundElem& x)
+                                   {
+                                       if (x.who == O)
+                                           return true;
 
-        return false;
-    });
+                                       return false;
+                                   });
     Sounds.erase(it, Sounds.end());
 }
 

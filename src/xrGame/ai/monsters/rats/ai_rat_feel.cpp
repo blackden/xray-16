@@ -10,7 +10,7 @@
 #include "ai/monsters/rats/ai_rat.h"
 #include "memory_manager.h"
 #include "enemy_manager.h"
-#include "xrServerEntities/ai_sounds.h"
+#include "ai_sounds.h"
 
 bool CAI_Rat::feel_vision_isRelevant(IGameObject* O)
 {
@@ -22,8 +22,8 @@ bool CAI_Rat::feel_vision_isRelevant(IGameObject* O)
     return true;
 }
 
-void CAI_Rat::feel_sound_new(IGameObject* who, int eType, const CSound_UserDataPtr& user_data,
-    const Fvector& position, float power)
+void CAI_Rat::feel_sound_new(IGameObject* who, int eType, const CSound_UserDataPtr& user_data, const Fvector& position,
+                             float power)
 {
     if (!g_Alive())
         return;
@@ -36,14 +36,14 @@ void CAI_Rat::feel_sound_new(IGameObject* who, int eType, const CSound_UserDataP
         if ((this != who) && ((m_tLastSound.dwTime <= m_dwLastUpdateTime) || (m_tLastSound.fPower <= power)))
         {
             m_tLastSound.eSoundType = ESoundTypes(eType);
-            m_tLastSound.dwTime = Device.dwTimeGlobal;
+            m_tLastSound.dwTime = xray::engine::GetDevice().dwTimeGlobal;
             m_tLastSound.fPower = power;
             m_tLastSound.tSavedPosition = position;
             m_tLastSound.tpEntity = smart_cast<CEntityAlive*>(who);
             if ((eType & SOUND_TYPE_MONSTER_DYING) == SOUND_TYPE_MONSTER_DYING)
                 m_fMorale += m_fMoraleDeathQuant;
             else if (((eType & SOUND_TYPE_WEAPON_SHOOTING) == SOUND_TYPE_WEAPON_SHOOTING) &&
-                !memory().enemy().selected())
+                     !memory().enemy().selected())
                 m_fMorale += m_fMoraleFearQuant; /// fDistance;
             else if ((eType & SOUND_TYPE_MONSTER_ATTACKING) == SOUND_TYPE_MONSTER_ATTACKING)
                 m_fMorale += m_fMoraleSuccessAttackQuant; /// fDistance;
@@ -53,4 +53,7 @@ void CAI_Rat::feel_sound_new(IGameObject* who, int eType, const CSound_UserDataP
     inherited::feel_sound_new(who, eType, user_data, position, power);
 }
 
-bool CAI_Rat::feel_touch_on_contact(IGameObject* O) { return (inherited::feel_touch_on_contact(O)); }
+bool CAI_Rat::feel_touch_on_contact(IGameObject* O)
+{
+    return (inherited::feel_touch_on_contact(O));
+}

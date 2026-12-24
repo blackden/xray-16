@@ -38,7 +38,7 @@ void CAgentManager::init_scheduler()
     shedule.t_min = 1000;
     shedule.t_max = 1000;
     shedule_register();
-#else // USE_SCHEDULER_IN_AGENT_MANAGER
+#else  // USE_SCHEDULER_IN_AGENT_MANAGER
     m_last_update_time = 0;
     m_update_rate = 1000;
 #endif // USE_SCHEDULER_IN_AGENT_MANAGER
@@ -57,7 +57,10 @@ void CAgentManager::init_components()
 }
 
 #ifdef USE_SCHEDULER_IN_AGENT_MANAGER
-void CAgentManager::remove_scheduler() { shedule_unregister(); }
+void CAgentManager::remove_scheduler()
+{
+    shedule_unregister();
+}
 #endif // USE_SCHEDULER_IN_AGENT_MANAGER
 
 void CAgentManager::remove_components()
@@ -107,18 +110,21 @@ void CAgentManager::shedule_Update(u32 time_delta)
     STOP_PROFILE
 }
 
-float CAgentManager::shedule_Scale() const { return (.5f); }
+float CAgentManager::shedule_Scale() const
+{
+    return (.5f);
+}
 #else // USE_SCHEDULER_IN_AGENT_MANAGER
 
 void CAgentManager::update()
 {
-    if (Device.dwTimeGlobal <= m_last_update_time)
+    if (xray::engine::GetDevice().dwTimeGlobal <= m_last_update_time)
         return;
 
-    if (Device.dwTimeGlobal - m_last_update_time < m_update_rate)
+    if (xray::engine::GetDevice().dwTimeGlobal - m_last_update_time < m_update_rate)
         return;
 
-    m_last_update_time = Device.dwTimeGlobal;
+    m_last_update_time = xray::engine::GetDevice().dwTimeGlobal;
     update_impl();
 }
 

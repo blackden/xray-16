@@ -55,15 +55,15 @@ void CALifeSwitchManager::add_online(CSE_ALifeDynamicObject* object, bool update
     NET_Packet tNetPacket;
     CSE_Abstract* l_tpAbstract = smart_cast<CSE_Abstract*>(object);
     server().entity_Destroy(l_tpAbstract);
-    object->s_flags._or (M_SPAWN_UPDATE);
+    object->s_flags._or(M_SPAWN_UPDATE);
     ClientID clientID;
     clientID.set(server().GetServerClient() ? server().GetServerClient()->ID.value() : 0);
     server().Process_spawn(tNetPacket, clientID, FALSE, l_tpAbstract);
-    object->s_flags._and (u16(-1) ^ M_SPAWN_UPDATE);
+    object->s_flags._and(u16(-1) ^ M_SPAWN_UPDATE);
 
-	//Alundaio: Workaround for crash with corpses that end up outside AI map
-    //R_ASSERT3(!object->used_ai_locations() || ai().level_graph().valid_vertex_id(object->m_tNodeID),
-    //          "Invalid vertex for object ", object->name_replace());
+    // Alundaio: Workaround for crash with corpses that end up outside AI map
+    // R_ASSERT3(!object->used_ai_locations() || ai().level_graph().valid_vertex_id(object->m_tNodeID),
+    //           "Invalid vertex for object ", object->name_replace());
 
 #ifndef MASTER_GOLD
     if (psAI_Flags.test(aiALife))
@@ -108,8 +108,8 @@ void CALifeSwitchManager::switch_online(CSE_ALifeDynamicObject* object)
     START_PROFILE("ALife/switch/switch_online")
 #ifdef DEBUG
     //	if (psAI_Flags.test(aiALife))
-    Msg("[LSS][%d] Going online [%d][%s][%d] ([%f][%f][%f] : [%f][%f][%f]), on '%s'", Device.dwFrame,
-        Device.dwTimeGlobal, object->name_replace(), object->ID, VPUSH(graph().actor()->o_Position),
+    Msg("[LSS][%d] Going online [%d][%s][%d] ([%f][%f][%f] : [%f][%f][%f]), on '%s'", xray::engine::GetDevice().dwFrame,
+        xray::engine::GetDevice().dwTimeGlobal, object->name_replace(), object->ID, VPUSH(graph().actor()->o_Position),
         VPUSH(object->o_Position), "*SERVER*");
 #endif
     object->switch_online();
@@ -121,9 +121,9 @@ void CALifeSwitchManager::switch_offline(CSE_ALifeDynamicObject* object)
     START_PROFILE("ALife/switch/switch_offline")
 #ifdef DEBUG
     //	if (psAI_Flags.test(aiALife))
-    Msg("[LSS][%d] Going offline [%d][%s][%d] ([%f][%f][%f] : [%f][%f][%f]), on '%s'", Device.dwFrame,
-        Device.dwTimeGlobal, object->name_replace(), object->ID, VPUSH(graph().actor()->o_Position),
-        VPUSH(object->o_Position), "*SERVER*");
+    Msg("[LSS][%d] Going offline [%d][%s][%d] ([%f][%f][%f] : [%f][%f][%f]), on '%s'",
+        xray::engine::GetDevice().dwFrame, xray::engine::GetDevice().dwTimeGlobal, object->name_replace(), object->ID,
+        VPUSH(graph().actor()->o_Position), VPUSH(object->o_Position), "*SERVER*");
 #endif
     object->switch_offline();
     STOP_PROFILE
@@ -134,7 +134,7 @@ bool CALifeSwitchManager::synchronize_location(CSE_ALifeDynamicObject* I)
     START_PROFILE("ALife/switch/synchronize_location")
 #ifdef DEBUG
     VERIFY3(ai().level_graph().level_id() == ai().game_graph().vertex(I->m_tGraphID)->level_id(), I->s_name.c_str(),
-        I->name_replace());
+            I->name_replace());
     if (!I->children.empty())
     {
         u32 size = I->children.size();
@@ -182,7 +182,7 @@ void CALifeSwitchManager::try_switch_online(CSE_ALifeDynamicObject* I)
                 Msg("! uncontrolled situation [%d][%d][%s][%f]", I->ID, I->ID_Parent,
                     l_tpALifeCreatureAbstract->name_replace(), l_tpALifeCreatureAbstract->get_health());
             VERIFY2(!l_tpALifeCreatureAbstract || (l_tpALifeCreatureAbstract->get_health() >= EPS_L),
-                "Parent online, item offline...");
+                    "Parent online, item offline...");
             if (objects().object(I->ID_Parent)->m_bOnline)
                 Msg("! uncontrolled situation [%d][%d][%s][%f]", I->ID, I->ID_Parent,
                     l_tpALifeCreatureAbstract->name_replace(), l_tpALifeCreatureAbstract->get_health());
@@ -193,9 +193,10 @@ void CALifeSwitchManager::try_switch_online(CSE_ALifeDynamicObject* I)
     }
 
     VERIFY2((ai().game_graph().vertex(I->m_tGraphID)->level_id() != ai().level_graph().level_id()) ||
-            !Level().Objects.net_Find(I->ID) || Level().Objects.dump_all_objects(),
-        make_string("frame [%d] time [%d] object [%s] with id [%d] is offline, but is on the level", Device.dwFrame,
-            Device.dwTimeGlobal, I->name_replace(), I->ID));
+                !Level().Objects.net_Find(I->ID) || Level().Objects.dump_all_objects(),
+            make_string("frame [%d] time [%d] object [%s] with id [%d] is offline, but is on the level",
+                        xray::engine::GetDevice().dwFrame, xray::engine::GetDevice().dwTimeGlobal, I->name_replace(),
+                        I->ID));
 
     I->try_switch_online();
 
@@ -220,8 +221,8 @@ void CALifeSwitchManager::try_switch_offline(CSE_ALifeDynamicObject* I)
                 l_tpALifeCreatureAbstract->name_replace(), l_tpALifeCreatureAbstract->get_health());
 
         VERIFY2(!smart_cast<CSE_ALifeCreatureAbstract*>(objects().object(I->ID_Parent)) ||
-                (smart_cast<CSE_ALifeCreatureAbstract*>(objects().object(I->ID_Parent))->get_health() >= EPS_L),
-            "Parent offline, item online...");
+                    (smart_cast<CSE_ALifeCreatureAbstract*>(objects().object(I->ID_Parent))->get_health() >= EPS_L),
+                "Parent offline, item online...");
 
         if (!objects().object(I->ID_Parent)->m_bOnline)
             Msg("! uncontrolled situation [%d][%d][%s][%f]", I->ID, I->ID_Parent,

@@ -27,7 +27,10 @@ bool CAI_Rat::switch_to_attack_melee()
     return false;
 }
 
-const CEntityAlive* CAI_Rat::get_enemy() { return memory().enemy().selected(); }
+const CEntityAlive* CAI_Rat::get_enemy()
+{
+    return memory().enemy().selected();
+}
 bool CAI_Rat::switch_if_home()
 {
     if (Position().distance_to(m_home_position) < m_fMaxHomeRadius)
@@ -91,7 +94,10 @@ bool CAI_Rat::get_if_tp_entity()
     return false;
 }
 
-void CAI_Rat::set_previous_query_time() { m_previous_query_time = Device.dwTimeGlobal; }
+void CAI_Rat::set_previous_query_time()
+{
+    m_previous_query_time = xray::engine::GetDevice().dwTimeGlobal;
+}
 SRotation CAI_Rat::sub_rotation()
 {
     Fvector tTemp;
@@ -105,8 +111,9 @@ SRotation CAI_Rat::sub_rotation()
 CAI_Rat::ERatStates CAI_Rat::get_state()
 {
     return ERatStates(dwfChooseAction(m_dwActionRefreshRate, m_fAttackSuccessProbability, m_fAttackSuccessProbability,
-        m_fAttackSuccessProbability, m_fAttackSuccessProbability, g_Team(), g_Squad(), g_Group(), aiRatAttackMelee,
-        aiRatAttackMelee, aiRatAttackMelee, aiRatRetreat, aiRatRetreat, this, 30.f));
+                                      m_fAttackSuccessProbability, m_fAttackSuccessProbability, g_Team(), g_Squad(),
+                                      g_Group(), aiRatAttackMelee, aiRatAttackMelee, aiRatAttackMelee, aiRatRetreat,
+                                      aiRatRetreat, this, 30.f));
 }
 
 bool CAI_Rat::switch_if_porsuit()
@@ -120,7 +127,7 @@ bool CAI_Rat::switch_if_porsuit()
 
 void CAI_Rat::set_dir()
 {
-    if ((Device.dwTimeGlobal - m_previous_query_time > TIME_TO_GO) || !m_previous_query_time)
+    if ((xray::engine::GetDevice().dwTimeGlobal - m_previous_query_time > TIME_TO_GO) || !m_previous_query_time)
     {
         CMonsterSquad* squad = monster_squad().get_squad(this);
         Fvector m_enemy_position = memory().enemy().selected()->Position();
@@ -146,25 +153,29 @@ void CAI_Rat::set_dir()
 
 void CAI_Rat::set_dir_m()
 {
-    if ((Device.dwTimeGlobal - m_previous_query_time > TIME_TO_GO) || !m_previous_query_time)
+    if ((xray::engine::GetDevice().dwTimeGlobal - m_previous_query_time > TIME_TO_GO) || !m_previous_query_time)
         m_tGoalDir.set(memory().memory(memory().enemy().selected()).m_object_params.m_position);
 }
 
 void CAI_Rat::set_sp_dir()
 {
-    if ((Device.dwTimeGlobal - m_previous_query_time > TIME_TO_GO) || !m_previous_query_time)
+    if ((xray::engine::GetDevice().dwTimeGlobal - m_previous_query_time > TIME_TO_GO) || !m_previous_query_time)
         m_tGoalDir = m_tSpawnPosition;
 }
 
-void CAI_Rat::set_way_point() { m_tGoalDir = get_next_target_point(); }
+void CAI_Rat::set_way_point()
+{
+    m_tGoalDir = get_next_target_point();
+}
 bool CAI_Rat::switch_if_no_enemy()
 {
     if (!switch_if_enemy() ||
         (switch_if_enemy() &&
-            (!switch_if_alife() ||
-                ((Device.dwTimeGlobal - memory().memory(memory().enemy().selected()).m_level_time > m_dwRetreatTime) &&
-                    ((m_tLastSound.dwTime < m_dwLastUpdateTime) || !m_tLastSound.tpEntity ||
-                        (m_tLastSound.tpEntity->g_Team() == g_Team()) || !bfCheckIfSoundFrightful())))))
+         (!switch_if_alife() ||
+          ((xray::engine::GetDevice().dwTimeGlobal - memory().memory(memory().enemy().selected()).m_level_time >
+            m_dwRetreatTime) &&
+           ((m_tLastSound.dwTime < m_dwLastUpdateTime) || !m_tLastSound.tpEntity ||
+            (m_tLastSound.tpEntity->g_Team() == g_Team()) || !bfCheckIfSoundFrightful())))))
     {
         memory().enable(memory().enemy().selected(), false);
         return true;
@@ -176,8 +187,8 @@ bool CAI_Rat::switch_to_free_recoil()
 {
     if ((m_tLastSound.dwTime >= m_dwLastUpdateTime) &&
         (!m_tLastSound.tpEntity ||
-            ((!switch_to_eat() || (memory().item().selected()->ID() != m_tLastSound.tpEntity->ID())) &&
-                (m_tLastSound.tpEntity->g_Team() != g_Team()))) &&
+         ((!switch_to_eat() || (memory().item().selected()->ID() != m_tLastSound.tpEntity->ID())) &&
+          (m_tLastSound.tpEntity->g_Team() != g_Team()))) &&
         !switch_if_enemy())
     {
         return true;
@@ -188,7 +199,8 @@ bool CAI_Rat::switch_to_free_recoil()
 bool CAI_Rat::switch_if_lost_time()
 {
     if (switch_if_enemy() &&
-        (Device.dwTimeGlobal - memory().memory(memory().enemy().selected()).m_level_time >= m_dwLostMemoryTime))
+        (xray::engine::GetDevice().dwTimeGlobal - memory().memory(memory().enemy().selected()).m_level_time >=
+         m_dwLostMemoryTime))
     {
         memory().enable(memory().enemy().selected(), false);
         return true;
@@ -198,7 +210,8 @@ bool CAI_Rat::switch_if_lost_time()
 
 bool CAI_Rat::switch_if_lost_rtime()
 {
-    if (Device.dwTimeGlobal - memory().memory(memory().enemy().selected()).m_level_time >= m_dwLostRecoilTime)
+    if (xray::engine::GetDevice().dwTimeGlobal - memory().memory(memory().enemy().selected()).m_level_time >=
+        m_dwLostRecoilTime)
     {
         return true;
     }
@@ -274,11 +287,14 @@ void CAI_Rat::set_rew_cur_position()
 
 void CAI_Rat::set_home_pos()
 {
-    if ((Device.dwTimeGlobal - m_previous_query_time > TIME_TO_GO) || !m_previous_query_time)
+    if ((xray::engine::GetDevice().dwTimeGlobal - m_previous_query_time > TIME_TO_GO) || !m_previous_query_time)
         m_tGoalDir.set(m_home_position);
 }
 
-void CAI_Rat::set_goal_time(float f_val) { m_fGoalChangeTime = 0; }
+void CAI_Rat::set_goal_time(float f_val)
+{
+    m_fGoalChangeTime = 0;
+}
 bool CAI_Rat::get_alife()
 {
     if (!g_Alive())
@@ -297,7 +313,7 @@ void CAI_Rat::set_movement_type(bool bCanAdjustSpeed, bool bStraightForward)
 
 bool CAI_Rat::check_completion_no_way()
 {
-    if (time_to_next_attack + time_old_attack < Device.dwTimeGlobal)
+    if (time_to_next_attack + time_old_attack < xray::engine::GetDevice().dwTimeGlobal)
         return true;
     return false;
 }

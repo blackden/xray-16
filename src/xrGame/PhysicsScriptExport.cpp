@@ -11,7 +11,7 @@
 #include "xrPhysics/PHSimpleCalls.h"
 #include "physics/HitType.hpp"
 
-#include "xrServerEntities/alife_space.h"
+#include "alife_space.h"
 #include "xrScriptEngine/ScriptExporter.hpp"
 
 // physics/HitType.hpp names two ALife hit types by value; keep them in sync with the full enum.

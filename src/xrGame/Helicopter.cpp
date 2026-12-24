@@ -56,7 +56,7 @@ void CHelicopter::init()
     m_min_rocket_dist = 20.0f;
     m_max_rocket_dist = 200.0f;
     m_time_between_rocket_attack = 0;
-    m_last_rocket_attack = Device.dwTimeGlobal;
+    m_last_rocket_attack = xray::engine::GetDevice().dwTimeGlobal;
 
     SetfHealth(1.0f);
 }
@@ -228,7 +228,7 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
     m_stepRemains = 0.0f;
 
     // lighting
-    m_light_render = GEnv.Render->light_create();
+    m_light_render = xray::engine::Runtime().render->light_create();
     m_light_render->set_shadow(false);
     m_light_render->set_type(IRender_Light::POINT);
     m_light_render->set_range(m_light_range);
@@ -240,7 +240,7 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
     if (pUserData->section_exist("destroyed"))
         CPHDestroyable::Load(pUserData, "destroyed");
 #ifdef DEBUG
-    Device.seqRender.Add(this, REG_PRIORITY_LOW - 1);
+    xray::engine::GetDevice().seqRender.Add(this, REG_PRIORITY_LOW - 1);
 #endif
 
     return TRUE;
@@ -260,7 +260,7 @@ void CHelicopter::net_Destroy()
     m_light_render.destroy();
     m_movement.net_Destroy();
 #ifdef DEBUG
-    Device.seqRender.Remove(this);
+    xray::engine::GetDevice().seqRender.Remove(this);
 #endif
 }
 
@@ -400,7 +400,7 @@ void CHelicopter::UpdateCL()
 
     m_movement.Update();
 
-    m_stepRemains += Device.fTimeDelta;
+    m_stepRemains += xray::engine::GetDevice().fTimeDelta;
     while (m_stepRemains > STEP)
     {
         MoveStep();

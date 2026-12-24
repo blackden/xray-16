@@ -41,7 +41,7 @@ SBullet::SBullet(const Fvector& position, const Fvector& direction, float starti
 
     start_position = position;
     start_velocity.mul(direction, starting_speed);
-    born_time = Device.dwTimeGlobal;
+    born_time = xray::engine::GetDevice().dwTimeGlobal;
 
     VERIFY(direction.magnitude() > 0.f);
     dir.normalize(direction);
@@ -76,7 +76,7 @@ SBullet::SBullet(const Fvector& position, const Fvector& direction, float starti
     flags.magnetic_beam = !!cartridge.m_flags.test(CCartridge::cfMagneticBeam);
     //	flags.skipped_frame		= 0;
 
-    init_frame_num = Device.dwFrame;
+    init_frame_num = xray::engine::GetDevice().dwFrame;
 }
 
 CBulletManager::CBulletManager()
@@ -210,7 +210,7 @@ void CBulletManager::UpdateWorkload()
 
     rq_storage.r_clear();
 
-    u32 const time_delta = Device.dwTimeDelta;
+    u32 const time_delta = xray::engine::GetDevice().dwTimeDelta;
     if (!time_delta)
         return;
 
@@ -835,7 +835,7 @@ void CBulletManager::Render()
         extern xr_vector<Fvector> g_hit[];
         u32 C[3] = {0xffff0000, 0xff00ff00, 0xff0000ff};
         // RCache.set_xform_world(Fidentity);
-        GEnv.DRender->CacheSetXformWorld(Fidentity);
+        xray::engine::Runtime().debug_render->CacheSetXformWorld(Fidentity);
         for (int i = 0; i < 3; ++i)
         {
             for (auto it = g_hit[i].begin(); it != g_hit[i].end(); ++it)
@@ -877,7 +877,8 @@ void CBulletManager::Render()
             length = m_fTracerLengthMax;
 
         float width = m_fTracerWidth;
-        float dist2segSqr = SqrDistancePointToSegment(Device.vCameraPosition, bullet->bullet_pos, tracer);
+        float dist2segSqr =
+            SqrDistancePointToSegment(xray::engine::GetDevice().vCameraPosition, bullet->bullet_pos, tracer);
         //---------------------------------------------
         float MaxDistSqr = 1.0f;
         float MinDistSqr = 0.09f;
@@ -888,9 +889,9 @@ void CBulletManager::Render()
 
             width *= _sqrt(dist2segSqr / MaxDistSqr);
         }
-        if (Device.vCameraPosition.distance_to_sqr(bullet->bullet_pos) < (length * length))
+        if (xray::engine::GetDevice().vCameraPosition.distance_to_sqr(bullet->bullet_pos) < (length * length))
         {
-            length = Device.vCameraPosition.distance_to(bullet->bullet_pos) - 0.3f;
+            length = xray::engine::GetDevice().vCameraPosition.distance_to(bullet->bullet_pos) - 0.3f;
         }
 
         Fvector center;
@@ -916,7 +917,8 @@ void CBulletManager::CommitRenderSet() // @ the end of frame
     m_BulletsRendered = m_Bullets;
     if (g_mt_config.test(mtBullets))
     {
-        Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(this, &CBulletManager::UpdateWorkload));
+        xray::engine::GetDevice().seqParallel.push_back(
+            fastdelegate::FastDelegate0<>(this, &CBulletManager::UpdateWorkload));
     }
     else
     {

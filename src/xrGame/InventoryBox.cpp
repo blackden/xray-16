@@ -86,9 +86,15 @@ void CInventoryBox::OnEvent(NET_Packet& P, u16 type)
     };
 }
 
-void CInventoryBox::UpdateCL() { inherited::UpdateCL(); }
-void CInventoryBox::net_Destroy() { inherited::net_Destroy(); }
-#include "xrServerEntities/xrServer_Objects_ALife.h"
+void CInventoryBox::UpdateCL()
+{
+    inherited::UpdateCL();
+}
+void CInventoryBox::net_Destroy()
+{
+    inherited::net_Destroy();
+}
+#include "xrServer_Objects_ALife.h"
 bool CInventoryBox::net_Spawn(CSE_Abstract* DC)
 {
     inherited::net_Spawn(DC);
@@ -107,7 +113,10 @@ bool CInventoryBox::net_Spawn(CSE_Abstract* DC)
     return TRUE;
 }
 
-void CInventoryBox::net_Relcase(IGameObject* O) { inherited::net_Relcase(O); }
+void CInventoryBox::net_Relcase(IGameObject* O)
+{
+    inherited::net_Relcase(O);
+}
 #include "inventory_item.h"
 void CInventoryBox::AddAvailableItems(TIItemContainer& items_container) const
 {

@@ -3,13 +3,16 @@
 #include "UIXmlInit.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 
-void CUIDetectorWave::SetVelocity(float v) { m_curr_v = v; }
+void CUIDetectorWave::SetVelocity(float v)
+{
+    m_curr_v = v;
+}
 
 void CUIDetectorWave::Update()
 {
     Fvector2 P = GetWndPos();
 
-    float dp = m_curr_v * Device.fTimeDelta;
+    float dp = m_curr_v * xray::engine::GetDevice().fTimeDelta;
 
     P.x += dp;
     if (P.x > 0)

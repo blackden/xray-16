@@ -18,9 +18,8 @@ constexpr pcstr s_enable_for_dead_string = "_enable_for_dead";
 } // namespace detail::monster_aura
 
 monster_aura::monster_aura(CBaseMonster* const object, pcstr const name)
-    : m_object(object), m_linear_factor(0), m_quadratic_factor(0),
-      m_max_power(0), m_max_distance(0), m_pp_highest_at(0),
-      m_pp_effector_name(nullptr), m_pp_index(0)
+    : m_object(object), m_linear_factor(0), m_quadratic_factor(0), m_max_power(0), m_max_distance(0),
+      m_pp_highest_at(0), m_pp_effector_name(nullptr), m_pp_index(0)
 {
     xr_strcpy(m_name, sizeof(m_name), name);
     m_detect_snd_time = 0.0f;
@@ -28,7 +27,10 @@ monster_aura::monster_aura(CBaseMonster* const object, pcstr const name)
     m_enable_for_dead = false;
 }
 
-monster_aura::~monster_aura() { remove_pp_effector(); }
+monster_aura::~monster_aura()
+{
+    remove_pp_effector();
+}
 float monster_aura::override_if_debug([[maybe_unused]] pcstr var_name, float const value) const
 {
 #ifdef DEBUG
@@ -36,7 +38,7 @@ float monster_aura::override_if_debug([[maybe_unused]] pcstr var_name, float con
     STRCONCAT(full_var_name, m_name, var_name);
 
     return m_object->override_if_debug(full_var_name, value);
-#else // DEBUG
+#else  // DEBUG
     return value;
 #endif // DEBUG
 }
@@ -169,7 +171,7 @@ void monster_aura::play_detector_sound()
             m_detect_snd_time = 0.0f;
         }
         else
-            m_detect_snd_time += Device.fTimeDelta;
+            m_detect_snd_time += xray::engine::GetDevice().fTimeDelta;
     }
 }
 
@@ -209,8 +211,8 @@ void monster_aura::update_schedule()
         if (!m_pp_index)
         {
             m_pp_index = Actor()->Cameras().RequestPPEffectorId();
-            AddEffector(
-                Actor(), m_pp_index, m_pp_effector_name, GET_KOEFF_FUNC(this, &monster_aura::get_post_process_factor));
+            AddEffector(Actor(), m_pp_index, m_pp_effector_name,
+                        GET_KOEFF_FUNC(this, &monster_aura::get_post_process_factor));
         }
     }
     else if (m_pp_index != 0)

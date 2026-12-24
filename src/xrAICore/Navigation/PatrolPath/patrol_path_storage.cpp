@@ -7,14 +7,17 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch.hpp"
-#include "patrol_path_storage.h"
-#include "patrol_path.h"
-#include "patrol_point.h"
+#include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
+#include "xrAICore/Navigation/PatrolPath/patrol_path.h"
+#include "xrAICore/Navigation/PatrolPath/patrol_point.h"
 #include "Common/LevelGameDef.h"
 
-CPatrolPathStorage::~CPatrolPathStorage() { delete_data(m_registry); }
-void CPatrolPathStorage::load_raw(
-    const CLevelGraph* level_graph, const CGameLevelCrossTable* cross, const CGameGraph* game_graph, IReader& stream)
+CPatrolPathStorage::~CPatrolPathStorage()
+{
+    delete_data(m_registry);
+}
+void CPatrolPathStorage::load_raw(const CLevelGraph* level_graph, const CGameLevelCrossTable* cross,
+                                  const CGameGraph* game_graph, IReader& stream)
 {
     ZoneScoped;
 
@@ -34,9 +37,8 @@ void CPatrolPathStorage::load_raw(
         shared_str patrol_name;
         sub_chunk->r_stringZ(patrol_name);
         VERIFY3(m_registry.find(patrol_name) == m_registry.end(), "Duplicated patrol path found", patrol_name.c_str());
-        m_registry.emplace(
-            patrol_name, &(xr_new<CPatrolPath>(patrol_name))->load_raw(level_graph, cross, game_graph, *sub_chunk)
-		);
+        m_registry.emplace(patrol_name,
+                           &(xr_new<CPatrolPath>(patrol_name))->load_raw(level_graph, cross, game_graph, *sub_chunk));
     }
 
     chunk->close();
@@ -118,6 +120,6 @@ const CPatrolPath* CPatrolPathStorage::add_alias_if_exist(shared_str patrol_name
     if (it == patrol_paths().end())
         return nullptr;
 
-    m_registry.emplace(duplicate_name, it->second );
+    m_registry.emplace(duplicate_name, it->second);
     return it->second;
 }

@@ -2,9 +2,7 @@
 
 #include "ai/monsters/states/state_move_to_point.h"
 
-#define TEMPLATE_SPECIALIZATION \
-    template <typename _Object\
->
+#define TEMPLATE_SPECIALIZATION template <typename _Object>
 
 #define CBloodsuckerStateAttackAbstract CBloodsuckerStateAttack<_Object>
 
@@ -44,7 +42,7 @@ namespace detail::bloodsucker
 const u32 encircle_time = 3000;
 const float loose_health_diff = 0.15f;
 const u32 change_behaviour_time = 1000;
-} // namespace detailbloodsucker
+} // namespace detail::bloodsucker
 
 TEMPLATE_SPECIALIZATION
 void CBloodsuckerStateAttackAbstract::execute()
@@ -87,18 +85,18 @@ void CBloodsuckerStateAttackAbstract::execute()
         else
             // установить целевое состояние
             if (b_melee)
-        {
-            // check if enemy is behind me for a long time
-            // [TODO] make specific state and replace run_away state (to avoid ratation jumps)
-            // if (check_behinder())
-            //	select_state(eStateAttack_RunAway);
-            // else
-            select_state(eStateAttack_Melee);
-        }
-        else
-        {
-            select_state(eStateAttack_Run);
-        }
+            {
+                // check if enemy is behind me for a long time
+                // [TODO] make specific state and replace run_away state (to avoid ratation jumps)
+                // if (check_behinder())
+                //	select_state(eStateAttack_RunAway);
+                // else
+                select_state(eStateAttack_Melee);
+            }
+            else
+            {
+                select_state(eStateAttack_Run);
+            }
     }
 
     // clear behinder var if not melee state selected
@@ -207,34 +205,33 @@ void CBloodsuckerStateAttackAbstract::setup_substates()
 // CStateMonsterMoveToPointEx with path rebuild options
 //////////////////////////////////////////////////////////////////////////
 
-template <class _Object>
-void CStateMonsterBackstubEnemy<_Object>::initialize()
+template <class _Object> void CStateMonsterBackstubEnemy<_Object>::initialize()
 {
     inherited::initialize();
     object->path().prepare_builder();
     m_last_health = object->conditions().GetHealth();
     m_encircle = data.start_with_encircle;
-    m_encircle_end_tick = Device.dwTimeGlobal + ::detail::bloodsucker::encircle_time;
+    m_encircle_end_tick = xray::engine::GetDevice().dwTimeGlobal + ::detail::bloodsucker::encircle_time;
     m_next_change_behaviour_tick = 0;
 }
 
-template <class _Object>
-void CStateMonsterBackstubEnemy<_Object>::execute()
+template <class _Object> void CStateMonsterBackstubEnemy<_Object>::execute()
 {
     // on hit, change behaviour
     if (object->conditions().GetHealth() < m_last_health - ::detail::bloodsucker::loose_health_diff &&
-        Device.dwTimeGlobal > m_next_change_behaviour_tick)
+        xray::engine::GetDevice().dwTimeGlobal > m_next_change_behaviour_tick)
     {
-        m_next_change_behaviour_tick = Device.dwTimeGlobal + ::detail::bloodsucker::change_behaviour_time;
+        m_next_change_behaviour_tick =
+            xray::engine::GetDevice().dwTimeGlobal + ::detail::bloodsucker::change_behaviour_time;
         m_last_health = object->conditions().GetHealth();
         m_encircle = !m_encircle;
         if (m_encircle)
         {
-            m_encircle_end_tick = Device.dwTimeGlobal + ::detail::bloodsucker::encircle_time;
+            m_encircle_end_tick = xray::engine::GetDevice().dwTimeGlobal + ::detail::bloodsucker::encircle_time;
         }
     }
 
-    if (Device.dwTimeGlobal > m_encircle_end_tick)
+    if (xray::engine::GetDevice().dwTimeGlobal > m_encircle_end_tick)
     {
         if (object->EnemyMan.enemy_see_me_now())
         {
@@ -285,8 +282,7 @@ void CStateMonsterBackstubEnemy<_Object>::execute()
     }
 }
 
-template <class _Object>
-bool CStateMonsterBackstubEnemy<_Object>::check_start_conditions()
+template <class _Object> bool CStateMonsterBackstubEnemy<_Object>::check_start_conditions()
 {
     if (!object->Home->at_home(object->EnemyMan.get_enemy_position()))
     {
@@ -298,17 +294,17 @@ bool CStateMonsterBackstubEnemy<_Object>::check_start_conditions()
     return dist > object->MeleeChecker.get_min_distance();
 }
 
-template <class _Object>
-bool CStateMonsterBackstubEnemy<_Object>::check_completion()
+template <class _Object> bool CStateMonsterBackstubEnemy<_Object>::check_completion()
 {
     if (!object->Home->at_home(object->EnemyMan.get_enemy_position()))
     {
         return true;
     }
 
-    const bool real_path_end = fis_zero(data.completion_dist) ?
-        (data.point.distance_to_xz(object->Position()) < ai().level_graph().header().cell_size()) :
-        true;
+    const bool real_path_end =
+        fis_zero(data.completion_dist)
+            ? (data.point.distance_to_xz(object->Position()) < ai().level_graph().header().cell_size())
+            : true;
 
     if (object->control().path_builder().is_path_end(data.completion_dist) && real_path_end)
     {

@@ -98,7 +98,7 @@ void CCarWeapon::UpdateCL()
 
 void CCarWeapon::UpdateFire()
 {
-    fShotTimeCounter -= Device.fTimeDelta;
+    fShotTimeCounter -= xray::engine::GetDevice().fTimeDelta;
 
     inheritedShooting::UpdateFlameParticles();
     inheritedShooting::UpdateLight();
@@ -126,7 +126,10 @@ void CCarWeapon::UpdateFire()
     }
 }
 
-void CCarWeapon::Render_internal() { RenderLight(); }
+void CCarWeapon::Render_internal()
+{
+    RenderLight();
+}
 void CCarWeapon::SetBoneCallbacks()
 {
     //	m_object->PPhysicsShell()->EnabledCallbacks(FALSE);
@@ -178,21 +181,26 @@ void CCarWeapon::UpdateBarrelDir()
         clamp(m_tgt_y_rot, -m_lim_y_rot.y, -m_lim_y_rot.x);
     }
 
-    m_cur_x_rot = angle_inertion_var(m_cur_x_rot, m_tgt_x_rot, m_min_gun_speed, m_max_gun_speed, PI, Device.fTimeDelta);
-    m_cur_y_rot = angle_inertion_var(m_cur_y_rot, m_tgt_y_rot, m_min_gun_speed, m_max_gun_speed, PI, Device.fTimeDelta);
+    m_cur_x_rot = angle_inertion_var(m_cur_x_rot, m_tgt_x_rot, m_min_gun_speed, m_max_gun_speed, PI,
+                                     xray::engine::GetDevice().fTimeDelta);
+    m_cur_y_rot = angle_inertion_var(m_cur_y_rot, m_tgt_y_rot, m_min_gun_speed, m_max_gun_speed, PI,
+                                     xray::engine::GetDevice().fTimeDelta);
     static float dir_eps = deg2rad(5.0f);
     if (!fsimilar(m_cur_x_rot, m_tgt_x_rot, dir_eps) || !fsimilar(m_cur_y_rot, m_tgt_y_rot, dir_eps))
         m_allow_fire = FALSE;
 
 #if (0)
-    if (Device.dwFrame % 200 == 0)
+    if (xray::engine::GetDevice().dwFrame % 200 == 0)
     {
         Msg("m_cur_x_rot=[%f]", m_cur_x_rot);
         Msg("m_cur_y_rot=[%f]", m_cur_y_rot);
     }
 #endif
 }
-bool CCarWeapon::AllowFire() { return m_allow_fire; }
+bool CCarWeapon::AllowFire()
+{
+    return m_allow_fire;
+}
 float CCarWeapon::FireDirDiff()
 {
     Fvector d1, d2;
@@ -201,9 +209,18 @@ float CCarWeapon::FireDirDiff()
     return rad2deg(acos(d1.dotproduct(d2)));
 }
 
-const Fvector& CCarWeapon::get_CurrentFirePoint() { return m_fire_pos; }
-const Fmatrix& CCarWeapon::get_ParticlesXFORM() { return m_fire_bone_xform; }
-void CCarWeapon::FireStart() { inheritedShooting::FireStart(); }
+const Fvector& CCarWeapon::get_CurrentFirePoint()
+{
+    return m_fire_pos;
+}
+const Fmatrix& CCarWeapon::get_ParticlesXFORM()
+{
+    return m_fire_bone_xform;
+}
+void CCarWeapon::FireStart()
+{
+    inheritedShooting::FireStart();
+}
 void CCarWeapon::FireEnd()
 {
     inheritedShooting::FireEnd();
@@ -212,8 +229,8 @@ void CCarWeapon::FireEnd()
 
 void CCarWeapon::OnShot()
 {
-    FireBullet(m_fire_pos, m_fire_dir, fireDispersionBase,
-        *m_Ammo, m_object->ID(), m_object->ID(), SendHitAllowed(m_object), ::Random.randI(0,30));
+    FireBullet(m_fire_pos, m_fire_dir, fireDispersionBase, *m_Ammo, m_object->ID(), m_object->ID(),
+               SendHitAllowed(m_object), ::Random.randI(0, 30));
 
     StartShotParticles();
 
@@ -259,7 +276,9 @@ void CCarWeapon::Action(u16 id, u32 flags)
             m_bAutoFire = false;
     }
     break;
-    case eWpnToDefaultDir: { SetParam(eWpnDesiredDir, Fvector2().set(m_bind_y_rot, m_bind_x_rot));
+    case eWpnToDefaultDir:
+    {
+        SetParam(eWpnDesiredDir, Fvector2().set(m_bind_y_rot, m_bind_x_rot));
     }
     break;
     }
@@ -269,7 +288,9 @@ void CCarWeapon::SetParam(int id, Fvector2 val)
 {
     switch (id)
     {
-    case eWpnDesiredDir: m_destEnemyDir.setHP(val.x, val.y); break;
+    case eWpnDesiredDir:
+        m_destEnemyDir.setHP(val.x, val.y);
+        break;
     }
 }
 
@@ -277,9 +298,20 @@ void CCarWeapon::SetParam(int id, Fvector val)
 {
     switch (id)
     {
-    case eWpnDesiredPos: m_destEnemyDir.sub(val, m_fire_pos).normalize_safe(); break;
+    case eWpnDesiredPos:
+        m_destEnemyDir.sub(val, m_fire_pos).normalize_safe();
+        break;
     }
 }
-const Fvector& CCarWeapon::ViewCameraPos() { return m_fire_pos; }
-const Fvector& CCarWeapon::ViewCameraDir() { return m_fire_dir; }
-const Fvector& CCarWeapon::ViewCameraNorm() { return m_fire_norm; }
+const Fvector& CCarWeapon::ViewCameraPos()
+{
+    return m_fire_pos;
+}
+const Fvector& CCarWeapon::ViewCameraDir()
+{
+    return m_fire_dir;
+}
+const Fvector& CCarWeapon::ViewCameraNorm()
+{
+    return m_fire_norm;
+}

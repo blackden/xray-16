@@ -49,7 +49,7 @@ xrServer::EConnect xrServer::Connect(shared_str& session_name, GameDescriptionDa
     game = NULL;
 
     CLASS_ID clsid = game_GameState::getCLASS_ID(type, true);
-    game = smart_cast<game_sv_GameState*>(NEW_INSTANCE(clsid));
+    game = smart_cast<game_sv_GameState*>(xray::engine::GetEngine().External.pCreate(clsid));
 
     // Options
     if (0 == game)

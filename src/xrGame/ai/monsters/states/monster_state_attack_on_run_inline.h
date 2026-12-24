@@ -5,7 +5,7 @@
 
 #include "xrCore/_vector3d_ext.h"
 #include "xrAICore/Navigation/level_graph.h"
-#include "xrGame/ai_space.h"
+#include "ai_space.h"
 
 #define TEMPLATE_SIGNATURE template <typename _Object>
 
@@ -326,7 +326,7 @@ void ATTACK_ON_RUN_STATE::update_movement_target()
         Fvector const predicted2self = -self2predicted;
 
         Fvector const predicted2part = cr_fvector3(predicted2self.x * cos_alpha - predicted2self.z * sin_alpha, 0,
-            predicted2self.x * sin_alpha + predicted2self.z * cos_alpha);
+                                                   predicted2self.x * sin_alpha + predicted2self.z * cos_alpha);
 
         Fvector const predicted2target = normalize(predicted2part) * far_radius;
         self2target = self2predicted + predicted2target;
@@ -341,7 +341,7 @@ void ATTACK_ON_RUN_STATE::update_movement_target()
         float const sin_alpha = (attack_radius / self2predicted_mag) * (m_attack_side == right ? -1.f : 1.f);
 
         Fvector const self2atack_point = cr_fvector3(self2predicted.x * cos_alpha - self2predicted.z * sin_alpha, 0,
-            self2predicted.x * sin_alpha + self2predicted.z * cos_alpha);
+                                                     self2predicted.x * sin_alpha + self2predicted.z * cos_alpha);
 
         float const self2atack_mag = self2atack_point.magnitude();
         float const attack2target_mag = 3;

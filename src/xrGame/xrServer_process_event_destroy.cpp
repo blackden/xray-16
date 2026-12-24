@@ -8,7 +8,7 @@
 #include "ai_space.h"
 #include "alife_object_registry.h"
 #include "xrNetServer/NET_Messages.h"
-#include "xrServerEntities/xrMessages.h"
+#include "xrMessages.h"
 
 xr_string xrServer::ent_name_safe(u16 eid)
 {
@@ -29,7 +29,7 @@ void xrServer::Process_event_destroy(NET_Packet& P, ClientID sender, u32 time, u
     u16 id_dest = ID;
 #ifdef DEBUG
     if (dbg_net_Draw_Flags.test(dbg_destroy))
-        Msg("sv destroy object %s [%d]", ent_name_safe(id_dest).c_str(), Device.dwFrame);
+        Msg("sv destroy object %s [%d]", ent_name_safe(id_dest).c_str(), xray::engine::GetDevice().dwFrame);
 #endif
 
     CSE_Abstract* e_dest = game->get_entity_from_eid(id_dest); // кто должен быть уничтожен
@@ -45,12 +45,12 @@ void xrServer::Process_event_destroy(NET_Packet& P, ClientID sender, u32 time, u
     xrClientData* c_dest = e_dest->owner; // клиент, чей юнит
     R_ASSERT(c_dest);
     xrClientData* c_from = ID_to_client(sender); // клиент, кто прислал
-    R_ASSERT(c_dest == c_from); // assure client ownership of event
+    R_ASSERT(c_dest == c_from);                  // assure client ownership of event
     u16 parent_id = e_dest->ID_Parent;
 
 #ifdef MP_LOGGING
     Msg("--- SV: Process destroy: parent [%d] item [%d][%s]", parent_id, id_dest, e_dest->name());
-#endif //#ifdef MP_LOGGING
+#endif // #ifdef MP_LOGGING
 
     //---------------------------------------------
     NET_Packet P2, *pEventPack = pEPack;

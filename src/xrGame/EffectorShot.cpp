@@ -81,7 +81,7 @@ void CWeaponShotEffector::Relax()
     float time_to_relax = _abs(m_angle_vert) / m_cam_recoil.RelaxSpeed;
     float relax_speed_horz = (fis_zero(time_to_relax)) ? 0.0f : _abs(m_angle_horz) / time_to_relax;
 
-    float dt = Device.fTimeDelta;
+    float dt = xray::engine::GetDevice().fTimeDelta;
 
     if (m_angle_horz >= 0.0f) // h
     {
@@ -154,14 +154,14 @@ void CWeaponShotEffector::SetRndSeed(s32 Seed)
     {
         m_LastSeed = Seed;
         //		m_Random.seed		(Seed);
-        m_Random.seed(Device.dwFrame);
+        m_Random.seed(xray::engine::GetDevice().dwFrame);
     }
 }
 
 void CWeaponShotEffector::ChangeHP(float* pitch, float* yaw)
 {
     *pitch -= m_delta_vert; // y = pitch = p = vert
-    *yaw -= m_delta_horz; // x = yaw   = h = horz
+    *yaw -= m_delta_horz;   // x = yaw   = h = horz
 
     //	if ( m_first_shot )
     //	{

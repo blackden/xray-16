@@ -27,7 +27,10 @@ public:
     IC bool operator()(const CMemberOrder* order) const { return (order->object().ID() == m_object_id); }
 };
 
-CAgentMemberManager::~CAgentMemberManager() { delete_data(m_members); }
+CAgentMemberManager::~CAgentMemberManager()
+{
+    delete_data(m_members);
+}
 void CAgentMemberManager::add(CEntity* member)
 {
     CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(member);
@@ -35,8 +38,9 @@ void CAgentMemberManager::add(CEntity* member)
         return;
 
     VERIFY2(sizeof(squad_mask_type) * 8 > members().size(),
-        make_string("too many stalkers in group ([team:%d][squad:%d][group:%d]!", m_members.front()->object().g_Team(),
-            m_members.front()->object().g_Squad(), m_members.front()->object().g_Group()));
+            make_string("too many stalkers in group ([team:%d][squad:%d][group:%d]!",
+                        m_members.front()->object().g_Team(), m_members.front()->object().g_Squad(),
+                        m_members.front()->object().g_Group()));
 
     [[maybe_unused]] const auto I = std::find_if(m_members.begin(), m_members.end(), CMemberPredicate(stalker));
     VERIFY(I == m_members.end());
@@ -93,13 +97,13 @@ void CAgentMemberManager::remove_links(IGameObject* object)
 
 void CAgentMemberManager::register_in_combat(const CAI_Stalker* object)
 {
-//	if (!object->group_behaviour())
-//		return;
+    //	if (!object->group_behaviour())
+    //		return;
 
-#if 0 // def DEBUG
+#if 0  // def DEBUG
 	Msg							(
 		"%6d registering stalker %s in combat: 0x%08x -> 0x%08x",
-		Device.dwTimeGlobal,
+		xray::engine::GetDevice().dwTimeGlobal,
 		*object->cName(),
 		m_combat_mask,
 		m_combat_mask | mask(object)
@@ -113,15 +117,15 @@ void CAgentMemberManager::register_in_combat(const CAI_Stalker* object)
 
 void CAgentMemberManager::unregister_in_combat(const CAI_Stalker* object)
 {
-//	if (!object->group_behaviour()) {
-//		VERIFY					(!registered_in_combat(object));
-//		return;
-//	}
+    //	if (!object->group_behaviour()) {
+    //		VERIFY					(!registered_in_combat(object));
+    //		return;
+    //	}
 
-#if 0 // def DEBUG
+#if 0  // def DEBUG
 	Msg							(
 		"%6d UNregistering stalker %s in combat: 0x%08x -> 0x%08x",
-		Device.dwTimeGlobal,
+		xray::engine::GetDevice().dwTimeGlobal,
 		*object->cName(),
 		m_combat_mask,
 		(m_combat_mask & (squad_mask_type(-1) ^ mask(object)))
@@ -234,7 +238,7 @@ CMemberOrder* CAgentMemberManager::get_member(const ALife::_OBJECT_ID& object_id
 
 bool CAgentMemberManager::can_throw_grenade(const Fvector& location) const
 {
-    if (Device.dwTimeGlobal <= m_last_throw_time + m_throw_time_interval)
+    if (xray::engine::GetDevice().dwTimeGlobal <= m_last_throw_time + m_throw_time_interval)
         return (false);
 
     typedef CAgentMemberManager::MEMBER_STORAGE MEMBER_STORAGE;
@@ -257,4 +261,7 @@ bool CAgentMemberManager::can_throw_grenade(const Fvector& location) const
     return (true);
 }
 
-void CAgentMemberManager::on_throw_completed() { m_last_throw_time = Device.dwTimeGlobal; }
+void CAgentMemberManager::on_throw_completed()
+{
+    m_last_throw_time = xray::engine::GetDevice().dwTimeGlobal;
+}

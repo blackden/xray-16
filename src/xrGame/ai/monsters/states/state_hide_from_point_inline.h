@@ -1,8 +1,6 @@
 #pragma once
 
-#define TEMPLATE_SPECIALIZATION \
-    template <typename _Object\
->
+#define TEMPLATE_SPECIALIZATION template <typename _Object>
 
 #define CStateMonsterHideFromPointAbstract CStateMonsterHideFromPoint<_Object>
 
@@ -40,7 +38,7 @@ bool CStateMonsterHideFromPointAbstract::check_completion()
 {
     if (data.action.time_out != 0)
     {
-        if (this->time_state_started + data.action.time_out < Device.dwTimeGlobal)
+        if (this->time_state_started + data.action.time_out < xray::engine::GetDevice().dwTimeGlobal)
             return true;
     }
 

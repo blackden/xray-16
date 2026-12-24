@@ -20,16 +20,16 @@ public:
     CMonsterStateInterface(CBaseMonster* p_object) : m_object(p_object) {}
     virtual ~CMonsterStateInterface() {}
     virtual void* get_data() = 0 {}
-    virtual void initialize() { time_state_started = Device.dwTimeGlobal; }
+    virtual void initialize() { time_state_started = xray::engine::GetDevice().dwTimeGlobal; }
     virtual void execute() {}
     virtual bool check_completion() { return true; }
+
 protected:
     CBaseMonster* m_object;
     u32 time_state_started;
 };
 
-template <typename _Object>
-class CMonsterStateAdapter : public CState<_Object>
+template <typename _Object> class CMonsterStateAdapter : public CState<_Object>
 {
     typedef CState<_Object> inherited;
 
@@ -44,6 +44,7 @@ public:
     virtual void execute() { m_impl->execute(); }
     virtual bool check_completion() { return m_impl->check_completion(); }
     virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
+
 private:
     CMonsterStateInterface* m_impl;
 };

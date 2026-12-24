@@ -187,8 +187,9 @@ void CBulletManager::FireShotmark(SBullet* bullet, const Fvector& vDir, const Fv
             // добавить отметку на материале
             Fvector p;
             p.mad(bullet->bullet_pos, bullet->dir, R.range - 0.01f);
-            GEnv.Render->add_SkeletonWallmark(&R.O->XFORM(), PKinematics(R.O->Visual()), &*mtl_media->CollideMarks, p,
-                                              bullet->dir, bullet->wallmark_size);
+            xray::engine::Runtime().render->add_SkeletonWallmark(&R.O->XFORM(), PKinematics(R.O->Visual()),
+                                                                 &*mtl_media->CollideMarks, p, bullet->dir,
+                                                                 bullet->wallmark_size);
         }
     }
     else
@@ -201,7 +202,8 @@ void CBulletManager::FireShotmark(SBullet* bullet, const Fvector& vDir, const Fv
         if (mtl_media && !mtl_media->CollideMarks->empty() && ShowMark)
         {
             // добавить отметку на материале
-            GEnv.Render->add_StaticWallmark(&*mtl_media->CollideMarks, vEnd, bullet->wallmark_size, pTri, pVerts);
+            xray::engine::Runtime().render->add_StaticWallmark(&*mtl_media->CollideMarks, vEnd, bullet->wallmark_size,
+                                                               pTri, pVerts);
         }
     }
 

@@ -4,7 +4,7 @@
 #pragma once
 
 #include "xrUICore/Windows/UIWindow.h"
-#include "xrServerEntities/alife_space.h"
+#include "alife_space.h"
 #include "character_info_defs.h"
 
 class CUIStatic;
@@ -52,7 +52,7 @@ protected:
     // Biography
     CUIScrollView* pUIBio{};
     bool m_bForceUpdate{};
-    u16 m_ownerID{ u16(-1) };
+    u16 m_ownerID{u16(-1)};
 
     CUIStatic* m_icons[eMaxCaption]{};
     shared_str m_texture_name;
@@ -96,10 +96,7 @@ public:
         VERIFY(m_icons[eCommunityCaption]);
         return *m_icons[eCommunityCaption];
     }
-    CUIStatic* GetIcon(UIItemType icon) const
-    {
-        return m_icons[icon];
-    }
+    CUIStatic* GetIcon(UIItemType icon) const { return m_icons[icon]; }
 
     const shared_str& IconName() const { return m_texture_name; }
     static bool get_actor_community(shared_str* our, shared_str* enemy);

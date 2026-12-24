@@ -87,9 +87,18 @@ void CAI_Crow::SSound::Unload()
         sound.destroy();
 }
 
-void cb_OnHitEndPlaying(CBlend* B) { ((CAI_Crow*)B->CallbackParam)->OnHitEndPlaying(B); }
-void CAI_Crow::OnHitEndPlaying(CBlend* /**B**/) { bPlayDeathIdle = true; }
-CAI_Crow::CAI_Crow() { init(); }
+void cb_OnHitEndPlaying(CBlend* B)
+{
+    ((CAI_Crow*)B->CallbackParam)->OnHitEndPlaying(B);
+}
+void CAI_Crow::OnHitEndPlaying(CBlend* /**B**/)
+{
+    bPlayDeathIdle = true;
+}
+CAI_Crow::CAI_Crow()
+{
+    init();
+}
 CAI_Crow::~CAI_Crow()
 {
     // removing all data no more being neded
@@ -101,7 +110,7 @@ void CAI_Crow::init()
     st_current = eUndef;
     st_target = eFlyIdle;
     vGoalDir.set(10.0f * (Random.randF() - Random.randF()), 10.0f * (Random.randF() - Random.randF()),
-        10.0f * (Random.randF() - Random.randF()));
+                 10.0f * (Random.randF() - Random.randF()));
     vCurrentDir.set(0, 0, 1);
     vHPB.set(0, 0, 0);
     fDHeading = 0;
@@ -196,8 +205,14 @@ void CAI_Crow::net_Destroy()
 }
 
 // crow update
-void CAI_Crow::switch2_FlyUp() { smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(m_Anims.m_fly.GetRandom()); }
-void CAI_Crow::switch2_FlyIdle() { smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(m_Anims.m_idle.GetRandom()); }
+void CAI_Crow::switch2_FlyUp()
+{
+    smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(m_Anims.m_fly.GetRandom());
+}
+void CAI_Crow::switch2_FlyIdle()
+{
+    smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(m_Anims.m_idle.GetRandom());
+}
 void CAI_Crow::switch2_DeathDead()
 {
     // AI need to pickup this
@@ -303,14 +318,18 @@ void CAI_Crow::Die(IGameObject* who)
 };
 void CAI_Crow::UpdateWorkload(float fdt)
 {
-    if (o_workload_frame == Device.dwFrame)
+    if (o_workload_frame == xray::engine::GetDevice().dwFrame)
         return;
-    o_workload_frame = Device.dwFrame;
+    o_workload_frame = xray::engine::GetDevice().dwFrame;
     switch (st_current)
     {
     case eFlyIdle:
-    case eFlyUp: state_Flying(fdt); break;
-    case eDeathFall: state_DeathFall(); break;
+    case eFlyUp:
+        state_Flying(fdt);
+        break;
+    case eDeathFall:
+        state_DeathFall();
+        break;
     }
 }
 void CAI_Crow::UpdateCL()
@@ -325,9 +344,9 @@ void CAI_Crow::UpdateCL()
 }
 void CAI_Crow::renderable_Render(u32 context_id, IRenderable* root)
 {
-    UpdateWorkload(Device.fTimeDelta * (Device.dwFrame - o_workload_frame));
+    UpdateWorkload(xray::engine::GetDevice().fTimeDelta * (xray::engine::GetDevice().dwFrame - o_workload_frame));
     inherited::renderable_Render(context_id, root);
-    o_workload_rframe = Device.dwFrame;
+    o_workload_rframe = xray::engine::GetDevice().dwFrame;
 }
 void CAI_Crow::shedule_Update(u32 DT)
 {
@@ -340,10 +359,18 @@ void CAI_Crow::shedule_Update(u32 DT)
     {
         switch (st_target)
         {
-        case eFlyUp: switch2_FlyUp(); break;
-        case eFlyIdle: switch2_FlyIdle(); break;
-        case eDeathFall: switch2_DeathFall(); break;
-        case eDeathDead: switch2_DeathDead(); break;
+        case eFlyUp:
+            switch2_FlyUp();
+            break;
+        case eFlyIdle:
+            switch2_FlyIdle();
+            break;
+        case eDeathFall:
+            switch2_DeathFall();
+            break;
+        case eDeathDead:
+            switch2_DeathDead();
+            break;
         }
         st_current = st_target;
     }
@@ -388,7 +415,7 @@ void CAI_Crow::shedule_Update(u32 DT)
     m_Sounds.m_idle.SetPosition(Position());
 
     // work
-    if (o_workload_rframe < (Device.dwFrame - 2))
+    if (o_workload_rframe < (xray::engine::GetDevice().dwFrame - 2))
         UpdateWorkload(fDT);
 
     VERIFY2(valid_pos(Position()), dbg_valide_pos_string(Position(), this, " CAI_Crow::shedule_Update		(u32 DT)"));
@@ -469,8 +496,8 @@ void CAI_Crow::HitImpulse(float /**amount**/, Fvector& /**vWorldDir**/, Fvector&
 void CAI_Crow::CreateSkeleton()
 {
     m_pPhysicsShell = P_build_Shell(this, false, (BONE_P_MAP*)0); // P_build_SimpleShell(this,0.3f,false);
-    m_pPhysicsShell->SetMaterial(smart_cast<IKinematics*>(
-        Visual())->LL_GetData(smart_cast<IKinematics*>(Visual())->LL_GetBoneRoot())
+    m_pPhysicsShell->SetMaterial(smart_cast<IKinematics*>(Visual())
+                                     ->LL_GetData(smart_cast<IKinematics*>(Visual())->LL_GetBoneRoot())
                                      .game_mtl_idx);
 }
 
@@ -487,7 +514,10 @@ void CAI_Crow::Hit(SHit* pHDS)
     callback(GameObject::eHit)(lua_game_object(), who_object ? who_object->lua_game_object() : 0);
 }
 
-bool CAI_Crow::UsedAI_Locations() { return (FALSE); }
+bool CAI_Crow::UsedAI_Locations()
+{
+    return (FALSE);
+}
 void CAI_Crow::create_physic_shell()
 {
     // do not delete!!!

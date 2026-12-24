@@ -40,19 +40,19 @@ void CActor::AddEncyclopediaArticle(const CInfoPortion* info_portion) const
     auto E = last_end;
 
     for (ARTICLE_ID_VECTOR::const_iterator it = info_portion->ArticlesDisable().begin();
-        it != info_portion->ArticlesDisable().end(); it++)
+         it != info_portion->ArticlesDisable().end(); it++)
     {
         FindArticleByIDPred pred(*it);
         last_end = std::remove_if(B, last_end, pred);
     }
     article_vector.erase(last_end, E);
 
-
-    for (ARTICLE_ID_VECTOR::const_iterator it = info_portion->Articles().begin();
-        it != info_portion->Articles().end(); it++)
+    for (ARTICLE_ID_VECTOR::const_iterator it = info_portion->Articles().begin(); it != info_portion->Articles().end();
+         it++)
     {
         FindArticleByIDPred pred(*it);
-        if (std::find_if(article_vector.begin(), article_vector.end(), pred) != article_vector.end()) continue;
+        if (std::find_if(article_vector.begin(), article_vector.end(), pred) != article_vector.end())
+            continue;
 
         CEncyclopediaArticle article;
 
@@ -91,7 +91,6 @@ void CActor::AddEncyclopediaArticle(const CInfoPortion* info_portion) const
             CurrentGameUI()->UpdatePda();
         }
     }
-
 }
 
 void CActor::AddGameTask(const CInfoPortion* info_portion) const
@@ -148,7 +147,7 @@ bool CActor::OnReceiveInfo(shared_str info_id) const
 
     if (!CurrentGameUI())
         return false;
-    //только если находимся в режиме single
+    // только если находимся в режиме single
     CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
     if (!pGameSP)
         return false;
@@ -175,7 +174,7 @@ void CActor::OnDisableInfo(shared_str info_id) const
     if (!CurrentGameUI())
         return;
 
-    //только если находимся в режиме single
+    // только если находимся в режиме single
     CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
     if (!pGameSP)
         return;
@@ -186,7 +185,7 @@ void CActor::OnDisableInfo(shared_str info_id) const
 
 void CActor::ReceivePhrase(DIALOG_SHARED_PTR& phrase_dialog)
 {
-    //только если находимся в режиме single
+    // только если находимся в режиме single
     CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
     if (!pGameSP)
         return;
@@ -207,7 +206,7 @@ void CActor::UpdateAvailableDialogs(CPhraseDialogManager* partner)
         auto& infoPortionRegistry = *m_known_info_registry->registry().objects_ptr();
         for (const INFO_DATA& info_data : infoPortionRegistry)
         {
-            //подгрузить кусочек информации с которым мы работаем
+            // подгрузить кусочек информации с которым мы работаем
             CInfoPortion info_portion;
             info_portion.Load(info_data.info_id);
 
@@ -217,7 +216,7 @@ void CActor::UpdateAvailableDialogs(CPhraseDialogManager* partner)
         }
     }
 
-    //добавить актерский диалог собеседника
+    // добавить актерский диалог собеседника
     CInventoryOwner* pInvOwnerPartner = smart_cast<CInventoryOwner*>(partner);
     VERIFY(pInvOwnerPartner);
 
@@ -237,7 +236,7 @@ void CActor::TryToTalk()
 
 void CActor::RunTalkDialog(CInventoryOwner* talk_partner, bool disable_break)
 {
-    //предложить поговорить с нами
+    // предложить поговорить с нами
     if (talk_partner->OfferTalk(this))
     {
         StartTalk(talk_partner);
@@ -292,7 +291,7 @@ void CActor::LostPdaContact(CInventoryOwner* pInvOwner)
 
 void CActor::AddGameNews_deffered(GAME_NEWS_DATA&& news_data, u32 delay)
 {
-    m_defferedMessages.emplace_back(SDefNewsMsg{ std::move(news_data), Device.dwTimeGlobal + delay });
+    m_defferedMessages.emplace_back(SDefNewsMsg{std::move(news_data), xray::engine::GetDevice().dwTimeGlobal + delay});
     std::sort(m_defferedMessages.begin(), m_defferedMessages.end());
 }
 
@@ -301,7 +300,7 @@ void CActor::UpdateDefferedMessages()
     while (!m_defferedMessages.empty())
     {
         auto& [news_data, time] = m_defferedMessages.back();
-        if (time <= Device.dwTimeGlobal)
+        if (time <= xray::engine::GetDevice().dwTimeGlobal)
         {
             AddGameNews(std::move(news_data));
             m_defferedMessages.pop_back();
@@ -332,5 +331,8 @@ bool CActor::OnDialogSoundHandlerStop(CInventoryOwner* inv_owner)
 }
 
 #ifdef DEBUG
-void CActor::DumpTasks() { Level().GameTaskManager().DumpTasks(); }
+void CActor::DumpTasks()
+{
+    Level().GameTaskManager().DumpTasks();
+}
 #endif // DEBUG

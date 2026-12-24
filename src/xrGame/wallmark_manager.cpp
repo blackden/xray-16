@@ -35,7 +35,8 @@ void CWalmarkManager::AddWallmark(const Fvector& dir, const Fvector& start_pos, 
 
         if (!wallmarks_vector.empty())
         {
-            GEnv.Render->add_StaticWallmark(&wallmarks_vector, end_point, wallmark_size, pTri, pVerts);
+            xray::engine::Runtime().render->add_StaticWallmark(&wallmarks_vector, end_point, wallmark_size, pTri,
+                                                               pVerts);
         }
 
         /*
@@ -170,7 +171,7 @@ void CWalmarkManager::StartWorkflow()
 
         if (dist <= m_trace_dist)
         {
-            GEnv.Render->add_StaticWallmark(&*m_wallmarks, end_point, m_wallmark_size, _t, V_array);
+            xray::engine::Runtime().render->add_StaticWallmark(&*m_wallmarks, end_point, m_wallmark_size, _t, V_array);
             ++wm_count;
         }
         else

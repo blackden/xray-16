@@ -18,12 +18,14 @@
 
 CIKLimbsController::CIKLimbsController()
 #ifdef DEBUG
-    : m_legs_blend(nullptr), m_object(nullptr), anim_name(nullptr), anim_set_name(nullptr) {}
+    : m_legs_blend(nullptr), m_object(nullptr), anim_name(nullptr), anim_set_name(nullptr){}
 #else
-    : m_legs_blend(nullptr), m_object(nullptr) {}
+    : m_legs_blend(nullptr), m_object(nullptr)
+{
+}
 #endif
 
-void CIKLimbsController::Create(CGameObject* O)
+      void CIKLimbsController::Create(CGameObject * O)
 {
     VERIFY(O);
     m_legs_blend = 0;
@@ -58,7 +60,8 @@ void CIKLimbsController::LimbSetup()
 
 void CIKLimbsController::LimbCalculate(SCalculateData& cd)
 {
-    cd.do_collide = m_legs_blend &&
+    cd.do_collide =
+        m_legs_blend &&
         !cd.m_limb->KinematicsAnimated()->LL_GetMotionDef(m_legs_blend->motionID)->marks.empty(); // m_legs_blend->;
     cd.m_limb->ApplyState(cd);
 }
@@ -152,7 +155,7 @@ float CIKLimbsController::StaticObjectShift(const SCalculateData cd[max_size])
 }
 
 static float doun_shift_to_correct = 0.3f;
-//static float doun_shift_correct = 0.1f;
+// static float doun_shift_correct = 0.1f;
 
 bool CIKLimbsController::PredictObjectShift(const SCalculateData cd[max_size])
 {
@@ -207,7 +210,7 @@ bool CIKLimbsController::PredictObjectShift(const SCalculateData cd[max_size])
     //}
 
     if (predict_time_shift < EPS_S)
-        predict_time_shift = Device.fTimeDelta;
+        predict_time_shift = xray::engine::GetDevice().fTimeDelta;
     _object_shift.set_taget(predict_shift, predict_time_shift);
     return true;
 }
@@ -223,7 +226,7 @@ void CIKLimbsController::ObjectShift(float static_shift, const SCalculateData cd
     [[maybe_unused]] auto sh = smart_cast<CPhysicsShellHolder*>(m_object);
     VERIFY(sh);
     // CCharacterPhysicsSupport *ch = sh->character_physics_support();
-    _object_shift.freeze(!!Device.Paused()); // ch->is_interactive_motion() ||
+    _object_shift.freeze(!!xray::engine::GetDevice().Paused()); // ch->is_interactive_motion() ||
 
     if (cnt_in_step != sz && PredictObjectShift(cd)) // cnt_in_step > 0 &&
         return;
@@ -333,8 +336,8 @@ void CIKLimbsController::Destroy(CGameObject* O)
 
 void CIKLimbsController::IKVisualCallback(IKinematics* K)
 {
-// if (Device.Paused())
-//	return;
+    // if (Device.Paused())
+    //	return;
 
 #ifdef DEBUG
     if (ph_dbg_draw_mask1.test(phDbgIKOff))

@@ -54,14 +54,10 @@ extern "C"
     }
 }
 
-void xrGameModule::initialize(xray::engine::EngineContext& context, Factory_Create*& pCreate,
+void xrGameModule::initialize([[maybe_unused]] xray::engine::EngineContext& context, Factory_Create*& pCreate,
                               Factory_Destroy*& pDestroy)
 {
     ZoneScoped;
-
-    // Legacy names for the engine's objects (GEnv, Device, Engine, Console, pInput,
-    // g_pGameLevel), first thing: everything below uses them (M3.7 #39).
-    xray::game::legacy::Bind(context);
 
     pCreate = &xrFactory_Create;
     pDestroy = &xrFactory_Destroy;
@@ -95,8 +91,6 @@ void xrGameModule::finalize()
 #ifdef DEBUG
     xr_delete(g_profiler);
 #endif
-
-    xray::game::legacy::Unbind(); // last: the engine destroys its objects after this
 }
 
 IGame_Persistent* xrGameModule::create_persistent()

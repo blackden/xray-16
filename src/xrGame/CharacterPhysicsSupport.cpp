@@ -54,7 +54,10 @@ extern BOOL death_anim_debug;
 //	do_colide = false;
 //}
 
-IC bool is_imotion(interactive_motion* im) { return im && im->is_enabled(); }
+IC bool is_imotion(interactive_motion* im)
+{
+    return im && im->is_enabled();
+}
 
 CCharacterPhysicsSupport::~CCharacterPhysicsSupport()
 {
@@ -174,9 +177,9 @@ void CCharacterPhysicsSupport::in_NetSpawn(CSE_Abstract* e)
             ka->PlayCycle("death_init");
     }
     else if (!m_EntityAlife.animation_movement_controlled())
-        ka->PlayCycle("death_init"); ///непонятно зачем это вообще надо запускать
-    ///этот хак нужен, потому что некоторым монстрам
-    ///анимация после спона, может быть вообще не назначена
+        ka->PlayCycle("death_init"); /// непонятно зачем это вообще надо запускать
+    /// этот хак нужен, потому что некоторым монстрам
+    /// анимация после спона, может быть вообще не назначена
     pK->CalculateBones_Invalidate();
     pK->CalculateBones(TRUE);
 
@@ -245,7 +248,7 @@ void CCharacterPhysicsSupport::SpawnInitPhysics(CSE_Abstract* e)
 #ifdef USE_IK
         if (etStalker == m_eType || etActor == m_eType ||
             (m_EntityAlife.Visual()->dcast_PKinematics()->LL_UserData() &&
-                m_EntityAlife.Visual()->dcast_PKinematics()->LL_UserData()->section_exist("ik")))
+             m_EntityAlife.Visual()->dcast_PKinematics()->LL_UserData()->section_exist("ik")))
             CreateIKController();
 #endif
         VERIFY(pSettings);
@@ -298,7 +301,10 @@ void CCharacterPhysicsSupport::SpawnCharacterCreate()
     //	m_collision_activating_delay = new activating_character_delay(this);
     //}
 }
-void CCharacterPhysicsSupport::destroy_imotion() { destroy(m_interactive_motion); }
+void CCharacterPhysicsSupport::destroy_imotion()
+{
+    destroy(m_interactive_motion);
+}
 void CCharacterPhysicsSupport::in_NetDestroy()
 {
     destroy(m_interactive_motion);
@@ -326,7 +332,10 @@ void CCharacterPhysicsSupport::in_NetDestroy()
     xr_delete(m_collision_activating_delay);
 }
 
-void CCharacterPhysicsSupport::in_NetSave(NET_Packet& P) { CPHSkeleton::SaveNetState(P); }
+void CCharacterPhysicsSupport::in_NetSave(NET_Packet& P)
+{
+    CPHSkeleton::SaveNetState(P);
+}
 void CCharacterPhysicsSupport::in_Init() {}
 void CCharacterPhysicsSupport::UpdateCollisionActivatingDellay()
 {
@@ -468,14 +477,14 @@ const u32 hit_valide_time = 1000;
 void CCharacterPhysicsSupport::in_Hit(SHit& H, bool is_killing)
 {
     m_sv_hit = H;
-    m_hit_valide_time = Device.dwTimeGlobal + hit_valide_time;
+    m_hit_valide_time = xray::engine::GetDevice().dwTimeGlobal + hit_valide_time;
     if (esRemoved == m_eState)
         return;
     if (m_flags.test(fl_block_hit))
     {
         VERIFY2(!m_EntityAlife.g_Alive(),
-            make_string("entity [%s][%d] is dead", m_EntityAlife.Name(), m_EntityAlife.ID()).c_str());
-        if (Device.dwTimeGlobal - m_EntityAlife.GetLevelDeathTime() >= 2000)
+                make_string("entity [%s][%d] is dead", m_EntityAlife.Name(), m_EntityAlife.ID()).c_str());
+        if (xray::engine::GetDevice().dwTimeGlobal - m_EntityAlife.GetLevelDeathTime() >= 2000)
             m_flags.set(fl_block_hit, FALSE);
         else
             return;
@@ -539,7 +548,7 @@ BOOL dbg_draw_character_physics_pones = false;
 
 void dbg_draw_geoms(xr_vector<CODEGeom*>& m_weapon_geoms)
 {
-    xr_vector<CODEGeom *>::iterator ii = m_weapon_geoms.begin(), ee = m_weapon_geoms.end();
+    xr_vector<CODEGeom*>::iterator ii = m_weapon_geoms.begin(), ee = m_weapon_geoms.end();
     for (; ii != ee; ++ii)
     {
         CODEGeom* g = (*ii);
@@ -576,7 +585,7 @@ void CCharacterPhysicsSupport::in_UpdateCL()
     if (m_pPhysicsShell)
     {
         VERIFY(m_pPhysicsShell->isFullActive());
-        m_pPhysicsShell->SetRagDoll(); //Теперь шела относиться к классу объектов cbClassRagDoll
+        m_pPhysicsShell->SetRagDoll(); // Теперь шела относиться к классу объектов cbClassRagDoll
 
         if (!is_imotion(m_interactive_motion)) //! m_flags.test(fl_use_death_motion)
             m_pPhysicsShell->InterpolateGlobalTransform(&mXFORM);
@@ -654,7 +663,8 @@ void CCharacterPhysicsSupport::CreateSkeleton(CPhysicsShell*& pShell)
     pShell->Build();
 
 #ifdef DEBUG
-    Msg("shell for %s[%d] created in %f ms", m_EntityAlife.cName().c_str(), m_EntityAlife.ID(), t.GetElapsed_sec() * 1000.f);
+    Msg("shell for %s[%d] created in %f ms", m_EntityAlife.cName().c_str(), m_EntityAlife.ID(),
+        t.GetElapsed_sec() * 1000.f);
 #endif
 }
 
@@ -703,8 +713,8 @@ bool CCharacterPhysicsSupport::CollisionCorrectObjPos(const Fvector& start_from,
     Fvector activation_res = Fvector().set(0, 0, 0);
     ////////////////
 
-    bool ret = ActivateShapeCharacterPhysicsSupport(
-        activation_res, vbox, activation_pos, mXFORM, not_collide_characters, set_rotation, &m_EntityAlife);
+    bool ret = ActivateShapeCharacterPhysicsSupport(activation_res, vbox, activation_pos, mXFORM,
+                                                    not_collide_characters, set_rotation, &m_EntityAlife);
     //////////////////
 
     m_EntityAlife.Position().sub(activation_res, shift);
@@ -789,7 +799,8 @@ void CCharacterPhysicsSupport::destroy_animation_collision()
 }
 void CCharacterPhysicsSupport::create_animation_collision()
 {
-    m_physics_shell_animated_time_destroy = Device.dwTimeGlobal + physics_shell_animated_destroy_delay;
+    m_physics_shell_animated_time_destroy =
+        xray::engine::GetDevice().dwTimeGlobal + physics_shell_animated_destroy_delay;
     if (m_physics_shell_animated)
         return;
     m_physics_shell_animated = xr_new<physics_shell_animated>(&m_EntityAlife, true);
@@ -801,7 +812,7 @@ void CCharacterPhysicsSupport::update_animation_collision()
     {
         animation_collision()->update(mXFORM);
         // animation_collision( )->shell()->set_LinearVel( movement()->GetVelocity() );
-        if (Device.dwTimeGlobal > m_physics_shell_animated_time_destroy)
+        if (xray::engine::GetDevice().dwTimeGlobal > m_physics_shell_animated_time_destroy)
             destroy_animation_collision();
     }
 }
@@ -856,7 +867,7 @@ void CCharacterPhysicsSupport::RemoveActiveWeaponCollision()
     VERIFY(m_pPhysicsShell);
     VERIFY(m_weapon_attach_bone);
     VERIFY(!m_weapon_geoms.empty());
-    xr_vector<CODEGeom *>::iterator ii = m_weapon_geoms.begin(), ee = m_weapon_geoms.end();
+    xr_vector<CODEGeom*>::iterator ii = m_weapon_geoms.begin(), ee = m_weapon_geoms.end();
     Fmatrix m0;
     (*ii)->get_xform(m0);
     CPhysicsElement* root = m_active_item_obj->PPhysicsShell()->get_ElementByStoreOrder(0);
@@ -903,7 +914,7 @@ void CCharacterPhysicsSupport::RemoveActiveWeaponCollision()
 }
 void CCharacterPhysicsSupport::bone_fix_clear()
 {
-    xr_vector<anim_bone_fix *>::iterator i = m_weapon_bone_fixes.begin(), e = m_weapon_bone_fixes.end();
+    xr_vector<anim_bone_fix*>::iterator i = m_weapon_bone_fixes.begin(), e = m_weapon_bone_fixes.end();
     for (; i != e; ++i)
     {
         (*i)->deinit();
@@ -977,7 +988,7 @@ void CCharacterPhysicsSupport::AddActiveWeaponCollision()
     u16 geom_num = weapon_element->numberOfGeoms();
     for (u16 i = 0; i < geom_num; ++i)
         m_weapon_geoms.push_back(weapon_element->geometry(i));
-    xr_vector<CODEGeom *>::iterator ii = m_weapon_geoms.begin(), ee = m_weapon_geoms.end();
+    xr_vector<CODEGeom*>::iterator ii = m_weapon_geoms.begin(), ee = m_weapon_geoms.end();
 
     // DBG_OpenCashedDraw();
 
@@ -1011,11 +1022,11 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     CBoneInstance& BR = K->LL_GetBoneInstance(K->LL_GetBoneRoot());
     Fmatrix start_xform;
     start_xform.identity();
-    //CBlend* anim_mov_blend = 0;
+    // CBlend* anim_mov_blend = 0;
     if (anim_mov_ctrl)
     {
         m_EntityAlife.animation_movement()->ObjStartXform(start_xform);
-        //anim_mov_blend = m_EntityAlife.animation_movement()->ControlBlend();
+        // anim_mov_blend = m_EntityAlife.animation_movement()->ControlBlend();
 
         m_EntityAlife.destroy_anim_mov_ctrl();
         BR.set_callback_overwrite(TRUE);
@@ -1112,8 +1123,8 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     m_pPhysicsShell->SetIgnoreSmall();
     AddActiveWeaponCollision();
 }
-void CCharacterPhysicsSupport::EndActivateFreeShell(
-    IGameObject* who, const Fvector& inital_entity_position, const Fvector& dp, const Fvector& velocity)
+void CCharacterPhysicsSupport::EndActivateFreeShell(IGameObject* who, const Fvector& inital_entity_position,
+                                                    const Fvector& dp, const Fvector& velocity)
 {
     VERIFY(m_pPhysicsShell);
     VERIFY(m_eState == esDead);
@@ -1281,7 +1292,10 @@ void CCharacterPhysicsSupport::set_collision_hit_callback(ICollisionHitCallback*
     xr_delete(m_collision_hit_callback);
     m_collision_hit_callback = cc;
 }
-ICollisionHitCallback* CCharacterPhysicsSupport::get_collision_hit_callback() { return m_collision_hit_callback; }
+ICollisionHitCallback* CCharacterPhysicsSupport::get_collision_hit_callback()
+{
+    return m_collision_hit_callback;
+}
 void CCharacterPhysicsSupport::FlyTo(const Fvector& disp)
 {
     R_ASSERT(m_pPhysicsShell);
@@ -1346,7 +1360,10 @@ void CCharacterPhysicsSupport::on_destroy_anim_mov_ctrl()
     anim_mov_state.active = false;
 }
 
-bool CCharacterPhysicsSupport::is_interactive_motion() { return is_imotion(m_interactive_motion); }
+bool CCharacterPhysicsSupport::is_interactive_motion()
+{
+    return is_imotion(m_interactive_motion);
+}
 bool CCharacterPhysicsSupport::can_drop_active_weapon()
 {
     return !is_interactive_motion() && m_flags.test(fl_death_anim_on);
@@ -1354,7 +1371,7 @@ bool CCharacterPhysicsSupport::can_drop_active_weapon()
 
 void CCharacterPhysicsSupport::in_Die()
 {
-    if (m_hit_valide_time < Device.dwTimeGlobal || !m_sv_hit.is_valide())
+    if (m_hit_valide_time < xray::engine::GetDevice().dwTimeGlobal || !m_sv_hit.is_valide())
     {
         ActivateShell(NULL);
         m_PhysicMovementControl->DestroyCharacter();

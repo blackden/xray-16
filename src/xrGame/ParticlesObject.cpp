@@ -24,7 +24,7 @@ void CParticlesObject::Init(LPCSTR p_name, IRender_Sector::sector_id_t sector_id
     float time_limit = 0.0f;
 
     // create visual
-    renderable.visual = GEnv.Render->model_CreateParticles(p_name);
+    renderable.visual = xray::engine::Runtime().render->model_CreateParticles(p_name);
     VERIFY(renderable.visual);
     IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
     VERIFY(V);
@@ -56,7 +56,7 @@ void CParticlesObject::Init(LPCSTR p_name, IRender_Sector::sector_id_t sector_id
     shedule.t_max = 50;
     shedule_register();
 
-    dwLastTime = Device.dwTimeGlobal;
+    dwLastTime = xray::engine::GetDevice().dwTimeGlobal;
     mt_dt = 0;
 }
 
@@ -118,7 +118,7 @@ void CParticlesObject::Play(bool bHudMode)
         V->SetHudMode(bHudMode);
 
     V->Play();
-    dwLastTime = Device.dwTimeGlobal - 33ul;
+    dwLastTime = xray::engine::GetDevice().dwTimeGlobal - 33ul;
     mt_dt = 0;
     PerformAllTheWork(0);
     m_bStopping = false;
@@ -132,7 +132,7 @@ void CParticlesObject::play_at_pos(const Fvector& pos, BOOL xform)
     m.translate(pos);
     V->UpdateParent(m, zero_vel, xform);
     V->Play();
-    dwLastTime = Device.dwTimeGlobal - 33ul;
+    dwLastTime = xray::engine::GetDevice().dwTimeGlobal - 33ul;
     mt_dt = 0;
     PerformAllTheWork(0);
     m_bStopping = false;
@@ -153,14 +153,14 @@ void CParticlesObject::shedule_Update(u32 _dt)
     // Update
     if (m_bDead)
         return;
-    u32 dt = Device.dwTimeGlobal - dwLastTime;
+    u32 dt = xray::engine::GetDevice().dwTimeGlobal - dwLastTime;
     if (dt)
     {
         if (0)
         { //.psDeviceFlags.test(mtParticles))	{    //. AlexMX comment this line// NO UNCOMMENT - DON'T WORK PROPERLY
             mt_dt = dt;
             fastdelegate::FastDelegate0<> delegate(this, &CParticlesObject::PerformAllTheWork_mt);
-            Device.seqParallel.push_back(delegate);
+            xray::engine::GetDevice().seqParallel.push_back(delegate);
         }
         else
         {
@@ -169,7 +169,7 @@ void CParticlesObject::shedule_Update(u32 _dt)
             VERIFY(V);
             V->OnFrame(dt);
         }
-        dwLastTime = Device.dwTimeGlobal;
+        dwLastTime = xray::engine::GetDevice().dwTimeGlobal;
     }
     UpdateSpatial();
 }
@@ -177,13 +177,13 @@ void CParticlesObject::shedule_Update(u32 _dt)
 void CParticlesObject::PerformAllTheWork(u32 _dt)
 {
     // Update
-    u32 dt = Device.dwTimeGlobal - dwLastTime;
+    u32 dt = xray::engine::GetDevice().dwTimeGlobal - dwLastTime;
     if (dt)
     {
         IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
         VERIFY(V);
         V->OnFrame(dt);
-        dwLastTime = Device.dwTimeGlobal;
+        dwLastTime = xray::engine::GetDevice().dwTimeGlobal;
     }
     UpdateSpatial();
 }
@@ -223,7 +223,7 @@ Fvector& CParticlesObject::Position() const
 
 float CParticlesObject::shedule_Scale() const
 {
-    return Device.vCameraPosition.distance_to(Position()) / 200.f;
+    return xray::engine::GetDevice().vCameraPosition.distance_to(Position()) / 200.f;
 }
 
 void CParticlesObject::renderable_Render(u32 context_id, IRenderable* root)
@@ -232,16 +232,16 @@ void CParticlesObject::renderable_Render(u32 context_id, IRenderable* root)
         return;
 
     VERIFY(renderable.visual);
-    const auto dt = Device.dwTimeGlobal - dwLastTime;
+    const auto dt = xray::engine::GetDevice().dwTimeGlobal - dwLastTime;
     if (dt)
     {
         IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
         VERIFY(V);
         V->OnFrame(dt);
-        dwLastTime = Device.dwTimeGlobal;
+        dwLastTime = xray::engine::GetDevice().dwTimeGlobal;
     }
 
-    GEnv.Render->add_Visual(context_id, root, renderable.visual, renderable.xform);
+    xray::engine::Runtime().render->add_Visual(context_id, root, renderable.visual, renderable.xform);
 }
 
 bool CParticlesObject::IsAutoRemove()

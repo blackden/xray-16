@@ -16,7 +16,7 @@
 #include "Include/xrRender/UIShader.h"
 
 #define BUY_MENU_TEXTURE "ui" DELIMITER "ui_mp_buy_menu"
-#define EQUIPMENT_ICONS  "ui" DELIMITER "ui_icon_equipment"
+#define EQUIPMENT_ICONS "ui" DELIMITER "ui_icon_equipment"
 #define CHAR_ICONS "ui" DELIMITER "ui_icons_npc"
 #define MAP_ICONS "ui" DELIMITER "ui_icons_map"
 #define MP_CHAR_ICONS "ui" DELIMITER "ui_models_multiplayer"
@@ -27,15 +27,15 @@ const LPCSTR reputationgField = "reputation_names";
 const LPCSTR goodwillField = "goodwill_names";
 
 const LPCSTR st_months[12] = // StringTable for GetDateAsString()
-    {"month_january", "month_february", "month_march", "month_april", "month_may", "month_june", "month_july",
-        "month_august", "month_september", "month_october", "month_november", "month_december"};
+    {"month_january", "month_february", "month_march",     "month_april",   "month_may",      "month_june",
+     "month_july",    "month_august",   "month_september", "month_october", "month_november", "month_december"};
 
 ui_shader* g_BuyMenuShader = NULL;
 ui_shader* g_EquipmentIconsShader = NULL;
 ui_shader* g_MPCharIconsShader = NULL;
 ui_shader* g_OutfitUpgradeIconsShader = NULL;
 ui_shader* g_WeaponUpgradeIconsShader = NULL;
-//static CUIStatic* GetUIStatic();
+// static CUIStatic* GetUIStatic();
 
 typedef std::pair<CHARACTER_RANK_VALUE, shared_str> CharInfoStringID;
 using CharInfoStrings = xr_map<CHARACTER_RANK_VALUE, shared_str>;
@@ -107,8 +107,8 @@ bool InventoryUtilities::FreeRoom_inBelt(TIItemContainer& item_list, PIItem _ite
     {
         PIItem pItem = *it;
         Ivector2 iWH = pItem->GetInvGridRect().rb;
-        //проверить можно ли разместить элемент,
-        //проверяем последовательно каждую клеточку
+        // проверить можно ли разместить элемент,
+        // проверяем последовательно каждую клеточку
         found_place = false;
 
         for (i = 0; (i < height - iWH.y + 1) && !found_place; ++i)
@@ -135,7 +135,7 @@ bool InventoryUtilities::FreeRoom_inBelt(TIItemContainer& item_list, PIItem _ite
             }
         }
 
-        //разместить элемент на найденном месте
+        // разместить элемент на найденном месте
         if (found_place)
         {
             for (k = 0; k < iWH.y; ++k)
@@ -151,7 +151,7 @@ bool InventoryUtilities::FreeRoom_inBelt(TIItemContainer& item_list, PIItem _ite
     // remove
     item_list.erase(std::remove(item_list.begin(), item_list.end(), _item), item_list.end());
 
-    //для какого-то элемента места не нашлось
+    // для какого-то элемента места не нашлось
     if (!found_place)
         return false;
 
@@ -243,8 +243,8 @@ shared_str InventoryUtilities::Get_GameTimeAndDate_AsString()
 
 //////////////////////////////////////////////////////////////////////////
 
-shared_str InventoryUtilities::GetTimeAsString(
-    ALife::_TIME_ID time, ETimePrecision timePrec, char timeSeparator, bool full_mode)
+shared_str InventoryUtilities::GetTimeAsString(ALife::_TIME_ID time, ETimePrecision timePrec, char timeSeparator,
+                                               bool full_mode)
 {
     string32 bufTime;
 
@@ -257,7 +257,9 @@ shared_str InventoryUtilities::GetTimeAsString(
     // Time
     switch (timePrec)
     {
-    case etpTimeToHours: xr_sprintf(bufTime, "%02i", hours); break;
+    case etpTimeToHours:
+        xr_sprintf(bufTime, "%02i", hours);
+        break;
     case etpTimeToMinutes:
         if (full_mode || hours > 0)
         {
@@ -281,22 +283,24 @@ shared_str InventoryUtilities::GetTimeAsString(
         break;
     case etpTimeToMilisecs:
         xr_sprintf(bufTime, "%02i%c%02i%c%02i%c%02i", hours, timeSeparator, mins, timeSeparator, secs, timeSeparator,
-            milisecs);
+                   milisecs);
         break;
     case etpTimeToSecondsAndDay:
     {
         int total_day = (int)(time / (1000 * 60 * 60 * 24));
         xr_sprintf(bufTime, sizeof(bufTime), "%dd %02i%c%02i%c%02i", total_day, hours, timeSeparator, mins,
-            timeSeparator, secs);
+                   timeSeparator, secs);
         break;
     }
-    default: R_ASSERT(!"Unknown type of date precision");
+    default:
+        R_ASSERT(!"Unknown type of date precision");
     }
 
     return bufTime;
 }
 
-shared_str InventoryUtilities::GetDateAsString(ALife::_TIME_ID time, EDatePrecision datePrec, char dateSeparator, bool numericMonth)
+shared_str InventoryUtilities::GetDateAsString(ALife::_TIME_ID time, EDatePrecision datePrec, char dateSeparator,
+                                               bool numericMonth)
 {
     string64 bufDate;
 
@@ -331,7 +335,8 @@ shared_str InventoryUtilities::GetDateAsString(ALife::_TIME_ID time, EDatePrecis
         xr_sprintf(bufDate, "%s %d%c %04i", month_str, day, dateSeparator, year);
         break;
 
-    default: R_ASSERT(!"Unknown type of date precision");
+    default:
+        R_ASSERT(!"Unknown type of date precision");
     }
 
     return bufDate;
@@ -351,20 +356,24 @@ LPCSTR InventoryUtilities::GetTimePeriodAsString(pstr _buff, u32 buff_sz, ALife:
     u8 yrdiff = ((year2 - year1) * 12);
 
     if (month1 != month2 || yrdiff > 0)
-        cnt = xr_sprintf(_buff + cnt, buff_sz - cnt, "%d %s", month2 + (yrdiff - month1), CStringTable().translate("ui_st_months").c_str());
+        cnt = xr_sprintf(_buff + cnt, buff_sz - cnt, "%d %s", month2 + (yrdiff - month1),
+                         CStringTable().translate("ui_st_months").c_str());
 
     if (!cnt && day1 != day2)
-        cnt = xr_sprintf(_buff + cnt, buff_sz - cnt, "%d %s", day2 - day1, StringTable().translate("ui_st_days").c_str());
+        cnt =
+            xr_sprintf(_buff + cnt, buff_sz - cnt, "%d %s", day2 - day1, StringTable().translate("ui_st_days").c_str());
 
     if (!cnt && hours1 != hours2)
-        cnt =
-            xr_sprintf(_buff + cnt, buff_sz - cnt, "%d %s", hours2 - hours1, StringTable().translate("ui_st_hours").c_str());
+        cnt = xr_sprintf(_buff + cnt, buff_sz - cnt, "%d %s", hours2 - hours1,
+                         StringTable().translate("ui_st_hours").c_str());
 
     if (!cnt && mins1 != mins2)
-        cnt = xr_sprintf(_buff + cnt, buff_sz - cnt, "%d %s", mins2 - mins1, StringTable().translate("ui_st_mins").c_str());
+        cnt = xr_sprintf(_buff + cnt, buff_sz - cnt, "%d %s", mins2 - mins1,
+                         StringTable().translate("ui_st_mins").c_str());
 
     if (!cnt && secs1 != secs2)
-        cnt = xr_sprintf(_buff + cnt, buff_sz - cnt, "%d %s", secs2 - secs1, StringTable().translate("ui_st_secs").c_str());
+        cnt = xr_sprintf(_buff + cnt, buff_sz - cnt, "%d %s", secs2 - secs1,
+                         StringTable().translate("ui_st_secs").c_str());
 
     return _buff;
 }
@@ -545,14 +554,14 @@ void InventoryUtilities::SendInfoToLuaScripts(shared_str info)
     {
         int mode = 10; // now Menu is Talk Dialog (show)
         luabind::functor<void> funct;
-        if (GEnv.ScriptEngine->functor("pda.actor_menu_mode", funct))
+        if (xray::engine::Runtime().script_engine->functor("pda.actor_menu_mode", funct))
             funct(mode);
     }
     if (info == shared_str("ui_talk_hide"))
     {
         int mode = 11; // Talk Dialog hide
         luabind::functor<void> funct;
-        if (GEnv.ScriptEngine->functor("pda.actor_menu_mode", funct))
+        if (xray::engine::Runtime().script_engine->functor("pda.actor_menu_mode", funct))
             funct(mode);
     }
 }
@@ -597,10 +606,17 @@ u32 InventoryUtilities::GetRelationColor(ALife::ERelationType relation)
 {
     switch (relation)
     {
-    case ALife::eRelationTypeFriend: return 0xff00ff00; break;
-    case ALife::eRelationTypeNeutral: return 0xffc0c0c0; break;
-    case ALife::eRelationTypeEnemy: return 0xffff0000; break;
-    default: NODEFAULT;
+    case ALife::eRelationTypeFriend:
+        return 0xff00ff00;
+        break;
+    case ALife::eRelationTypeNeutral:
+        return 0xffc0c0c0;
+        break;
+    case ALife::eRelationTypeEnemy:
+        return 0xffff0000;
+        break;
+    default:
+        NODEFAULT;
     }
 #ifdef DEBUG
     return 0xffffffff;

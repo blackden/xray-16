@@ -24,13 +24,8 @@
 ALife::_STORY_ID story_id(cpcstr story_id)
 {
     using namespace luabind;
-    const int res = object_cast<int>(
-        object(
-            globals(GEnv.ScriptEngine->lua())
-                ["story_ids"]
-        )
-        [story_id]
-    );
+    const int res =
+        object_cast<int>(object(globals(xray::engine::Runtime().script_engine->lua())["story_ids"])[story_id]);
     return ALife::_STORY_ID(res);
 }
 
@@ -54,21 +49,18 @@ u16 storyId2GameId(ALife::_STORY_ID id)
 }
 
 SGameTaskObjective::SGameTaskObjective()
-    : m_task_state(eTaskStateDummy),
-      m_task_type(eTaskTypeDummy),
-      m_idx(ROOT_TASK_OBJECTIVE) {}
+    : m_task_state(eTaskStateDummy), m_task_type(eTaskTypeDummy), m_idx(ROOT_TASK_OBJECTIVE)
+{
+}
 
 SGameTaskObjective::SGameTaskObjective(CGameTask* parent, TASK_OBJECTIVE_ID idx)
-    : m_parent(parent),
-      m_task_state(eTaskStateDummy),
-      m_task_type(eTaskTypeDummy),
-      m_idx(idx) {}
+    : m_parent(parent), m_task_state(eTaskStateDummy), m_task_type(eTaskTypeDummy), m_idx(idx)
+{
+}
 
-CGameTask::CGameTask()
-    : SGameTaskObjective(this, ROOT_TASK_OBJECTIVE) {}
+CGameTask::CGameTask() : SGameTaskObjective(this, ROOT_TASK_OBJECTIVE) {}
 
-CGameTask::CGameTask(const TASK_ID& id)
-    : SGameTaskObjective(this, ROOT_TASK_OBJECTIVE)
+CGameTask::CGameTask(const TASK_ID& id) : SGameTaskObjective(this, ROOT_TASK_OBJECTIVE)
 {
     Load(id);
 }
@@ -105,9 +97,7 @@ void CGameTask::Load(const TASK_ID& id)
         const XML_NODE l_root = gameTaskXml.NavigateToNode("objective", i);
         gameTaskXml.SetLocalRoot(l_root);
 
-        SGameTaskObjective& objective = (i == ROOT_TASK_OBJECTIVE)
-                                        ? *this
-                                        : m_Objectives.emplace_back(this, i);
+        SGameTaskObjective& objective = (i == ROOT_TASK_OBJECTIVE) ? *this : m_Objectives.emplace_back(this, i);
 
         //.
         pcstr tag_text = gameTaskXml.Read(l_root, "text", 0, nullptr);
@@ -132,7 +122,8 @@ void CGameTask::Load(const TASK_ID& id)
             {
                 objective.m_icon_rect = CUITextureMaster::GetTextureRect(objective.m_icon_texture_name.c_str());
                 objective.m_icon_rect.rb.sub(objective.m_icon_rect.rb, objective.m_icon_rect.lt);
-                objective.m_icon_texture_name = CUITextureMaster::GetTextureFileName(objective.m_icon_texture_name.c_str());
+                objective.m_icon_texture_name =
+                    CUITextureMaster::GetTextureFileName(objective.m_icon_texture_name.c_str());
             }
             else if (objective.m_icon_texture_name.size())
             {
@@ -153,7 +144,7 @@ void CGameTask::Load(const TASK_ID& id)
         [[maybe_unused]] const bool b1 = (0 == objective.m_map_location.size());
         [[maybe_unused]] const bool b2 = (nullptr == object_story_id);
         VERIFY3(b1 == b2, "check [map_location_type] and [object_story_id] fields in objective definition for: ",
-            objective.m_Description.c_str());
+                objective.m_Description.c_str());
 
         //.
         objective.m_map_object_id = u16(-1);
@@ -216,7 +207,8 @@ void CGameTask::Load(const TASK_ID& id)
             for (int j = 0; j < info_num; ++j)
             {
                 cpcstr str = gameTaskXml.Read(l_root, "function_complete", j, nullptr);
-                [[maybe_unused]] const bool functor_exists = GEnv.ScriptEngine->functor(str, objective.m_complete_lua_functions[j]);
+                [[maybe_unused]] const bool functor_exists =
+                    xray::engine::Runtime().script_engine->functor(str, objective.m_complete_lua_functions[j]);
                 THROW3(functor_exists, "Cannot find script function described in task objective  ", str);
             }
         }
@@ -228,7 +220,8 @@ void CGameTask::Load(const TASK_ID& id)
             for (int j = 0; j < info_num; ++j)
             {
                 cpcstr str = gameTaskXml.Read(l_root, "function_fail", j, nullptr);
-                [[maybe_unused]] const bool functor_exists = GEnv.ScriptEngine->functor(str, objective.m_fail_lua_functions[j]);
+                [[maybe_unused]] const bool functor_exists =
+                    xray::engine::Runtime().script_engine->functor(str, objective.m_fail_lua_functions[j]);
                 THROW3(functor_exists, "Cannot find script function described in task objective  ", str);
             }
         }
@@ -240,7 +233,8 @@ void CGameTask::Load(const TASK_ID& id)
             for (int i = 0; i < info_num; ++i)
             {
                 cpcstr str = gameTaskXml.Read(l_root, "function_call_complete", i, nullptr);
-                [[maybe_unused]] const bool functor_exists = GEnv.ScriptEngine->functor(str, objective.m_lua_functions_on_complete[i]);
+                [[maybe_unused]] const bool functor_exists =
+                    xray::engine::Runtime().script_engine->functor(str, objective.m_lua_functions_on_complete[i]);
                 THROW3(functor_exists, "Cannot find script function described in task objective  ", str);
             }
         }
@@ -252,7 +246,8 @@ void CGameTask::Load(const TASK_ID& id)
             for (int j = 0; j < info_num; ++j)
             {
                 cpcstr str = gameTaskXml.Read(l_root, "function_call_fail", j, nullptr);
-                [[maybe_unused]] const bool functor_exists = GEnv.ScriptEngine->functor(str, objective.m_lua_functions_on_fail[j]);
+                [[maybe_unused]] const bool functor_exists =
+                    xray::engine::Runtime().script_engine->functor(str, objective.m_lua_functions_on_fail[j]);
                 THROW3(functor_exists, "Cannot find script function described in task objective  ", str);
             }
         }
@@ -318,8 +313,7 @@ void CGameTask::SetActiveObjective(TASK_OBJECTIVE_ID idx)
 TASK_OBJECTIVE_ID CGameTask::GetObjectivesCount(bool without_root /*= false*/) const
 {
     const auto size = m_Objectives.size();
-    return without_root ? size
-                        : size + 1; // plus task itself (root objective)
+    return without_root ? size : size + 1; // plus task itself (root objective)
 }
 
 void CGameTask::SetTaskState(ETaskState state, TASK_OBJECTIVE_ID objective_id)
@@ -375,7 +369,8 @@ void CGameTask::FillEncyclopedia() const
         if (!obj.m_article_id.size())
             continue;
 
-        if (article_vector.end() != std::find_if(article_vector.begin(), article_vector.end(), FindArticleByIDPred(obj.m_article_id)))
+        if (article_vector.end() !=
+            std::find_if(article_vector.begin(), article_vector.end(), FindArticleByIDPred(obj.m_article_id)))
             continue;
 
         CEncyclopediaArticle article;
@@ -645,17 +640,41 @@ void SGameTaskObjective::SetIconName_script(pcstr tex)
     m_icon_rect.rb.sub(m_icon_rect.rb, m_icon_rect.lt);
 }
 
-void SGameTaskObjective::AddCompleteInfo_script(pcstr str) { m_completeInfos.emplace_back(str); }
-void SGameTaskObjective::AddCompleteFunc_script(pcstr str) { m_pScriptHelper.m_s_complete_lua_functions.emplace_back(str); }
+void SGameTaskObjective::AddCompleteInfo_script(pcstr str)
+{
+    m_completeInfos.emplace_back(str);
+}
+void SGameTaskObjective::AddCompleteFunc_script(pcstr str)
+{
+    m_pScriptHelper.m_s_complete_lua_functions.emplace_back(str);
+}
 
-void SGameTaskObjective::AddOnCompleteInfo_script(pcstr str) { m_infos_on_complete.emplace_back(str); }
-void SGameTaskObjective::AddOnCompleteFunc_script(pcstr str) { m_pScriptHelper.m_s_lua_functions_on_complete.emplace_back(str); }
+void SGameTaskObjective::AddOnCompleteInfo_script(pcstr str)
+{
+    m_infos_on_complete.emplace_back(str);
+}
+void SGameTaskObjective::AddOnCompleteFunc_script(pcstr str)
+{
+    m_pScriptHelper.m_s_lua_functions_on_complete.emplace_back(str);
+}
 
-void SGameTaskObjective::AddFailInfo_script(pcstr str) { m_failInfos.emplace_back(str); }
-void SGameTaskObjective::AddFailFunc_script(pcstr str) { m_pScriptHelper.m_s_fail_lua_functions.emplace_back(str); }
+void SGameTaskObjective::AddFailInfo_script(pcstr str)
+{
+    m_failInfos.emplace_back(str);
+}
+void SGameTaskObjective::AddFailFunc_script(pcstr str)
+{
+    m_pScriptHelper.m_s_fail_lua_functions.emplace_back(str);
+}
 
-void SGameTaskObjective::AddOnFailInfo_script(pcstr str) { m_infos_on_fail.emplace_back(str); }
-void SGameTaskObjective::AddOnFailFunc_script(pcstr str) { m_pScriptHelper.m_s_lua_functions_on_fail.emplace_back(str); }
+void SGameTaskObjective::AddOnFailInfo_script(pcstr str)
+{
+    m_infos_on_fail.emplace_back(str);
+}
+void SGameTaskObjective::AddOnFailFunc_script(pcstr str)
+{
+    m_pScriptHelper.m_s_lua_functions_on_fail.emplace_back(str);
+}
 
 void SGameTaskObjective::CommitScriptHelperContents()
 {
@@ -673,7 +692,7 @@ void SScriptTaskHelper::init_functors(xr_vector<shared_str>& v_src, task_state_f
 
     for (u32 idx = 0; it != it_e; ++it, ++idx)
     {
-        const bool functor_exists = GEnv.ScriptEngine->functor(it->c_str(), v_dest[idx]);
+        const bool functor_exists = xray::engine::Runtime().script_engine->functor(it->c_str(), v_dest[idx]);
         if (!functor_exists)
             Log("Cannot find script function described in task objective  ", it->c_str());
     }
@@ -707,4 +726,7 @@ void SGameTaskKey::load(IReader& stream)
     task_id = game_task->m_ID;
 }
 
-void SGameTaskKey::destroy() { delete_data(game_task); }
+void SGameTaskKey::destroy()
+{
+    delete_data(game_task);
+}

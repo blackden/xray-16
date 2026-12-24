@@ -21,8 +21,8 @@
 #define MSG(...)
 #endif
 
-IC MagicBox3& moving_objects::continuous_box(
-    moving_object* object, const Fvector& position, MagicBox3& result, const bool& use_box_enlargement) const
+IC MagicBox3& moving_objects::continuous_box(moving_object* object, const Fvector& position, MagicBox3& result,
+                                             const bool& use_box_enlargement) const
 {
     result = object->object().obstacle().min_box();
     object->object().Center(result.Center());
@@ -61,8 +61,8 @@ struct boxes
     MagicBox3 _1;
 };
 
-void moving_objects::resolve_collision_first(
-    boxes& current, moving_object* object0, moving_object* object1, possible_actions& action) const
+void moving_objects::resolve_collision_first(boxes& current, moving_object* object0, moving_object* object1,
+                                             possible_actions& action) const
 {
     boxes start;
     continuous_box(object0, object0->position(), start._0, false);
@@ -74,42 +74,48 @@ void moving_objects::resolve_collision_first(
 
     if (target._0.intersects(start._1))
     {
-        MSG("%6d [t0s1] [%s][%s]", Device.dwFrame, *object0->object().cName(), *object1->object().cName());
+        MSG("%6d [t0s1] [%s][%s]", xray::engine::GetDevice().dwFrame, *object0->object().cName(),
+            *object1->object().cName());
         action = possible_action_1_can_wait_2;
         return;
     }
 
     if (target._1.intersects(start._0))
     {
-        MSG("%6d [t1s0] [%s][%s]", Device.dwFrame, *object0->object().cName(), *object1->object().cName());
+        MSG("%6d [t1s0] [%s][%s]", xray::engine::GetDevice().dwFrame, *object0->object().cName(),
+            *object1->object().cName());
         action = possible_action_2_can_wait_1;
         return;
     }
 
     if (start._0.intersects(current._1))
     {
-        MSG("%6d [s0c1] [%s][%s]", Device.dwFrame, *object0->object().cName(), *object1->object().cName());
+        MSG("%6d [s0c1] [%s][%s]", xray::engine::GetDevice().dwFrame, *object0->object().cName(),
+            *object1->object().cName());
         action = possible_action_2_can_wait_1;
         return;
     }
 
     if (start._1.intersects(current._0))
     {
-        MSG("%6d [s1c0] [%s][%s]", Device.dwFrame, *object0->object().cName(), *object1->object().cName());
+        MSG("%6d [s1c0] [%s][%s]", xray::engine::GetDevice().dwFrame, *object0->object().cName(),
+            *object1->object().cName());
         action = possible_action_1_can_wait_2;
         return;
     }
 
     if (current._0.intersects(target._1))
     {
-        MSG("%6d [c0t1] [%s][%s]", Device.dwFrame, *object0->object().cName(), *object1->object().cName());
+        MSG("%6d [c0t1] [%s][%s]", xray::engine::GetDevice().dwFrame, *object0->object().cName(),
+            *object1->object().cName());
         action = possible_action_2_can_wait_1;
         return;
     }
 
     if (current._1.intersects(target._0))
     {
-        MSG("%6d [c1t0] [%s][%s]", Device.dwFrame, *object0->object().cName(), *object1->object().cName());
+        MSG("%6d [c1t0] [%s][%s]", xray::engine::GetDevice().dwFrame, *object0->object().cName(),
+            *object1->object().cName());
         action = possible_action_1_can_wait_2;
         return;
     }
@@ -117,8 +123,8 @@ void moving_objects::resolve_collision_first(
     action = possible_action_1_can_wait_2;
 }
 
-void moving_objects::resolve_collision_previous(
-    boxes& current, moving_object* object0, moving_object* object1, possible_actions& action) const
+void moving_objects::resolve_collision_previous(boxes& current, moving_object* object0, moving_object* object1,
+                                                possible_actions& action) const
 {
     boxes start;
     continuous_box(object0, object0->position(), start._0, true);
@@ -131,19 +137,22 @@ void moving_objects::resolve_collision_previous(
     action = possible_action_1_can_wait_2;
     if (target._0.intersects(start._1))
     {
-        MSG("%6d [t0s1] [%s][%s]", Device.dwFrame, *object0->object().cName(), *object1->object().cName());
+        MSG("%6d [t0s1] [%s][%s]", xray::engine::GetDevice().dwFrame, *object0->object().cName(),
+            *object1->object().cName());
         return;
     }
 
     if (start._1.intersects(current._0))
     {
-        MSG("%6d [s1c0] [%s][%s]", Device.dwFrame, *object0->object().cName(), *object1->object().cName());
+        MSG("%6d [s1c0] [%s][%s]", xray::engine::GetDevice().dwFrame, *object0->object().cName(),
+            *object1->object().cName());
         return;
     }
 
     if (current._1.intersects(target._0))
     {
-        MSG("%6d [c1t0] [%s][%s]", Device.dwFrame, *object0->object().cName(), *object1->object().cName());
+        MSG("%6d [c1t0] [%s][%s]", xray::engine::GetDevice().dwFrame, *object0->object().cName(),
+            *object1->object().cName());
         return;
     }
 
@@ -152,19 +161,22 @@ void moving_objects::resolve_collision_previous(
     {
         if (target._1.intersects(start._0))
         {
-            MSG("%6d [t1s0] [%s][%s]", Device.dwFrame, *object0->object().cName(), *object1->object().cName());
+            MSG("%6d [t1s0] [%s][%s]", xray::engine::GetDevice().dwFrame, *object0->object().cName(),
+                *object1->object().cName());
             return;
         }
 
         if (start._0.intersects(current._1))
         {
-            MSG("%6d [s0c1] [%s][%s]", Device.dwFrame, *object0->object().cName(), *object1->object().cName());
+            MSG("%6d [s0c1] [%s][%s]", xray::engine::GetDevice().dwFrame, *object0->object().cName(),
+                *object1->object().cName());
             return;
         }
 
         if (current._0.intersects(target._1))
         {
-            MSG("%6d [c0t1] [%s][%s]", Device.dwFrame, *object0->object().cName(), *object1->object().cName());
+            MSG("%6d [c0t1] [%s][%s]", xray::engine::GetDevice().dwFrame, *object0->object().cName(),
+                *object1->object().cName());
             return;
         }
     }
@@ -173,11 +185,11 @@ void moving_objects::resolve_collision_previous(
 }
 
 void moving_objects::resolve_collision(boxes& current, moving_object* object0, const Fvector& position0,
-    moving_object* object1, const Fvector& position1, possible_actions& action) const
+                                       moving_object* object1, const Fvector& position1, possible_actions& action) const
 {
 #if 0
-	if (object0->action_frame() == Device.dwFrame) {
-		Msg						("%6d Oooooooops",Device.dwFrame);
+	if (object0->action_frame() == xray::engine::GetDevice().dwFrame) {
+		Msg						("%6d Oooooooops",xray::engine::GetDevice().dwFrame);
 		{
 			Msg					("  visited emitters[%d]",m_visited_emitters.size());
 			NEAREST_MOVING::const_iterator	I = m_visited_emitters.begin();
@@ -202,19 +214,22 @@ void moving_objects::resolve_collision(boxes& current, moving_object* object0, c
 				Msg				("    %s",(*I)->object().cName().c_str());
 			}
 		}
-		Msg						("%6d Eng of \"Oooooooops\"",Device.dwFrame);
+		Msg						("%6d Eng of \"Oooooooops\"",xray::engine::GetDevice().dwFrame);
 	}
 #endif // 0
-    VERIFY2(
-        object0->action_frame() != Device.dwFrame, make_string("%d %s", Device.dwFrame, object0->object().cName().c_str()));
-    VERIFY2(object0->action_frame() < Device.dwFrame, make_string("%d %s", Device.dwFrame, object0->object().cName().c_str()));
+    VERIFY2(object0->action_frame() != xray::engine::GetDevice().dwFrame,
+            make_string("%d %s", xray::engine::GetDevice().dwFrame, object0->object().cName().c_str()));
+    VERIFY2(object0->action_frame() < xray::engine::GetDevice().dwFrame,
+            make_string("%d %s", xray::engine::GetDevice().dwFrame, object0->object().cName().c_str()));
 
-    VERIFY2(
-        object1->action_frame() != Device.dwFrame, make_string("%d %s", Device.dwFrame, object0->object().cName().c_str()));
-    VERIFY2(object1->action_frame() < Device.dwFrame, make_string("%d %s", Device.dwFrame, object0->object().cName().c_str()));
+    VERIFY2(object1->action_frame() != xray::engine::GetDevice().dwFrame,
+            make_string("%d %s", xray::engine::GetDevice().dwFrame, object0->object().cName().c_str()));
+    VERIFY2(object1->action_frame() < xray::engine::GetDevice().dwFrame,
+            make_string("%d %s", xray::engine::GetDevice().dwFrame, object0->object().cName().c_str()));
 
-    bool first_time = (std::find_if(m_previous_collisions.begin(), m_previous_collisions.end(),
-                           collision_predicate(std::make_pair(object0, object1))) == m_previous_collisions.end());
+    bool first_time =
+        (std::find_if(m_previous_collisions.begin(), m_previous_collisions.end(),
+                      collision_predicate(std::make_pair(object0, object1))) == m_previous_collisions.end());
 
     if (first_time)
     {
@@ -235,26 +250,27 @@ void moving_objects::resolve_collision(boxes& current, moving_object* object0, c
         return;
     }
 
-    VERIFY2(false, make_string("NODEFAULT: [%s][%s]", object0->object().cName().c_str(), object1->object().cName().c_str()));
+    VERIFY2(false,
+            make_string("NODEFAULT: [%s][%s]", object0->object().cName().c_str(), object1->object().cName().c_str()));
 }
 
 bool moving_objects::collided_dynamic(moving_object* object0, const Fvector& position0, moving_object* object1,
-    const Fvector& position1, boxes& result) const
+                                      const Fvector& position1, boxes& result) const
 {
     continuous_box(object0, position0, result._0, true);
     continuous_box(object1, position1, result._1, true);
     return (result._0.intersects(result._1));
 }
 
-bool moving_objects::collided_dynamic(
-    moving_object* object0, const Fvector& position0, moving_object* object1, const Fvector& position1) const
+bool moving_objects::collided_dynamic(moving_object* object0, const Fvector& position0, moving_object* object1,
+                                      const Fvector& position1) const
 {
     boxes temp;
     return (collided_dynamic(object0, position0, object1, position1, temp));
 }
 
 bool moving_objects::collided_dynamic(moving_object* object0, const Fvector& position0, moving_object* object1,
-    const Fvector& position1, possible_actions& action) const
+                                      const Fvector& position1, possible_actions& action) const
 {
 #ifdef DEBUG
     COLLISIONS::const_iterator I = m_collisions.begin();

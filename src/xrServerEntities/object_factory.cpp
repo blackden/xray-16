@@ -22,7 +22,7 @@ CObjectFactory::CObjectFactory()
     m_actual = false;
     register_classes();
 #ifndef MASTER_GOLD
-    Device.editor().RegisterTool(*this); // the legacy ide_tool registered itself the same way
+    xray::engine::GetDevice().editor().RegisterTool(*this); // the legacy ide_tool registered itself the same way
 #endif
 }
 

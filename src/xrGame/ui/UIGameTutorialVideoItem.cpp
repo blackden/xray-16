@@ -106,7 +106,7 @@ void CUISequenceVideoItem::Load(CUIXml* xml, int idx)
             m_sound[1].create(right, st_Effect, sg_Undefined);
         }
 
-        VERIFY(m_sound[0]._handle() || !Engine.Sound.IsSoundEnabled());
+        VERIFY(m_sound[0]._handle() || !xray::engine::GetEngine().Sound.IsSoundEnabled());
     }
 
     xml->SetLocalRoot(_stored_root);
@@ -121,7 +121,7 @@ void CUISequenceVideoItem::Update()
         GetUICursor().Hide();
     }
     // deferred start
-    if (Device.dwTimeContinual >= m_time_start)
+    if (xray::engine::GetDevice().dwTimeContinual >= m_time_start)
     {
         if (m_flags.test(etiDelayed))
         {
@@ -139,7 +139,7 @@ void CUISequenceVideoItem::Update()
         return;
 
     const u32 sync_tm = (0 == m_sound[0]._handle())
-                            ? Device.dwTimeContinual
+                            ? xray::engine::GetDevice().dwTimeContinual
                             : (m_sound[0]._feedback() ? m_sound[0]._feedback()->play_time() : m_sync_time);
     m_sync_time = sync_tm;
     // processing A&V
@@ -193,25 +193,25 @@ void CUISequenceVideoItem::OnRender()
 void CUISequenceVideoItem::Start()
 {
     inherited::Start();
-    m_flags.set(etiStoredPauseState, Device.Paused());
+    m_flags.set(etiStoredPauseState, xray::engine::GetDevice().Paused());
 
     if (m_flags.test(etiNeedPauseOn) && !m_flags.test(etiStoredPauseState))
     {
-        Device.Pause(TRUE, TRUE, TRUE, "videoitem_start");
+        xray::engine::GetDevice().Pause(TRUE, TRUE, TRUE, "videoitem_start");
         bShowPauseString = FALSE;
     }
 
     if (m_flags.test(etiNeedPauseOff) && m_flags.test(etiStoredPauseState))
-        Device.Pause(FALSE, TRUE, TRUE, "videoitem_start");
+        xray::engine::GetDevice().Pause(FALSE, TRUE, TRUE, "videoitem_start");
 
     if (m_flags.test(etiNeedPauseSound))
-        Device.Pause(TRUE, FALSE, TRUE, "videoitem_start");
+        xray::engine::GetDevice().Pause(TRUE, FALSE, TRUE, "videoitem_start");
 
     m_flags.set(etiPlaying, TRUE);
     m_flags.set(etiNeedStart, TRUE);
 
     m_sync_time = 0;
-    m_time_start = Device.dwTimeContinual + iFloor(m_delay * 1000.f);
+    m_time_start = xray::engine::GetDevice().dwTimeContinual + iFloor(m_delay * 1000.f);
     m_flags.set(etiDelayed, TRUE);
 
     if (m_flags.test(etiBackVisible))
@@ -233,7 +233,7 @@ bool CUISequenceVideoItem::Stop(bool bForce)
     m_flags.set(etiPlaying, FALSE);
 
     m_wnd->Show(false);
-    if (Device.dwTimeContinual >= m_time_start && m_wnd->GetParent() == m_owner->MainWnd())
+    if (xray::engine::GetDevice().dwTimeContinual >= m_time_start && m_wnd->GetParent() == m_owner->MainWnd())
         m_owner->MainWnd()->DetachChild(m_wnd);
 
     for (ref_sound& channel : m_sound)
@@ -241,13 +241,13 @@ bool CUISequenceVideoItem::Stop(bool bForce)
     m_texture->ResetTexture();
 
     if (m_flags.test(etiNeedPauseOn) && !m_flags.test(etiStoredPauseState))
-        Device.Pause(FALSE, TRUE, TRUE, "videoitem_stop");
+        xray::engine::GetDevice().Pause(FALSE, TRUE, TRUE, "videoitem_stop");
 
     if (m_flags.test(etiNeedPauseOff) && m_flags.test(etiStoredPauseState))
-        Device.Pause(TRUE, TRUE, TRUE, "videoitem_stop");
+        xray::engine::GetDevice().Pause(TRUE, TRUE, TRUE, "videoitem_stop");
 
     if (m_flags.test(etiNeedPauseSound))
-        Device.Pause(FALSE, FALSE, TRUE, "videoitem_stop");
+        xray::engine::GetDevice().Pause(FALSE, FALSE, TRUE, "videoitem_stop");
 
     inherited::Stop();
     return true;

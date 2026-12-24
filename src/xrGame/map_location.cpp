@@ -288,7 +288,8 @@ const Fvector2& CMapLocation::CalcDirection()
 {
     if (Level().CurrentViewEntity() && Level().CurrentViewEntity()->ID() == m_objectID)
     {
-        m_cached.m_Direction.set(Device.vCameraDirection.x, Device.vCameraDirection.z);
+        m_cached.m_Direction.set(xray::engine::GetDevice().vCameraDirection.x,
+                                 xray::engine::GetDevice().vCameraDirection.z);
     }
     else
     {
@@ -308,7 +309,7 @@ const Fvector2& CMapLocation::CalcDirection()
         if (pObject)
         {
             Fvector2 dcp, obj_pos;
-            dcp.set(Device.vCameraPosition.x, Device.vCameraPosition.z);
+            dcp.set(xray::engine::GetDevice().vCameraPosition.x, xray::engine::GetDevice().vCameraPosition.z);
             obj_pos.set(pObject->Position().x, pObject->Position().z);
             m_cached.m_Direction.sub(obj_pos, dcp);
             m_cached.m_Direction.normalize_safe();
@@ -338,14 +339,14 @@ void CMapLocation::CalcLevelName()
 
 bool CMapLocation::Update() // returns actual
 {
-    R_ASSERT1_CURE(m_cached.m_updatedFrame != Device.dwFrame, return m_cached.m_Actuality);
+    R_ASSERT1_CURE(m_cached.m_updatedFrame != xray::engine::GetDevice().dwFrame, return m_cached.m_Actuality);
 
     if (m_flags.test(eTTL))
     {
-        if (m_actual_time < Device.dwTimeGlobal)
+        if (m_actual_time < xray::engine::GetDevice().dwTimeGlobal)
         {
             m_cached.m_Actuality = false;
-            m_cached.m_updatedFrame = Device.dwFrame;
+            m_cached.m_updatedFrame = xray::engine::GetDevice().dwFrame;
             return m_cached.m_Actuality;
         }
     }
@@ -363,7 +364,7 @@ bool CMapLocation::Update() // returns actual
     else
         m_cached.m_Actuality = false;
 
-    m_cached.m_updatedFrame = Device.dwFrame;
+    m_cached.m_updatedFrame = xray::engine::GetDevice().dwFrame;
     return m_cached.m_Actuality;
 }
 
@@ -371,7 +372,7 @@ void CMapLocation::UpdateTTL()
 {
     if (!m_flags.test(eTTL))
         return;
-    m_actual_time = Device.dwTimeGlobal + m_ttl * 1000;
+    m_actual_time = xray::engine::GetDevice().dwTimeGlobal + m_ttl * 1000;
 }
 
 extern xr_vector<CLevelChanger*> g_lchangers;
@@ -473,15 +474,15 @@ void CMapLocation::UpdateSpot(CUICustomMap* map, CMapSpot* sp)
         if (g_actor)
         {
             GraphEngineSpace::CGameVertexParams params(Actor()->locations().vertex_types(), flt_max);
-            res = ai().graph_engine().search(ai().game_graph(), Actor()->ai_location().game_vertex_id(),
-                dest_graph_id, &map_point_path, params);
+            res = ai().graph_engine().search(ai().game_graph(), Actor()->ai_location().game_vertex_id(), dest_graph_id,
+                                             &map_point_path, params);
         }
 
         if (res)
         {
             // XXX: wtf?
-            //xr_vector<u32>::reverse_iterator it = map_point_path.rbegin();
-            //xr_vector<u32>::reverse_iterator it_e = map_point_path.rend();
+            // xr_vector<u32>::reverse_iterator it = map_point_path.rbegin();
+            // xr_vector<u32>::reverse_iterator it_e = map_point_path.rend();
 
             xr_vector<CLevelChanger*>::iterator lit = g_lchangers.begin();
             // xr_vector<CLevelChanger*>::iterator lit_e = g_lchangers.end();
@@ -511,7 +512,7 @@ void CMapLocation::UpdateSpot(CUICustomMap* map, CMapSpot* sp)
                         ai().game_graph().header().level(ai().game_graph().vertex(*it)->level_id()).name().c_str());
                 }
                 Msg("- Available LevelChangers:");
-                xr_vector<CLevelChanger *>::iterator lit, lit_e;
+                xr_vector<CLevelChanger*>::iterator lit, lit_e;
                 lit_e = g_lchangers.end();
                 for (lit = g_lchangers.begin(); lit != lit_e; ++lit)
                 {
@@ -519,8 +520,8 @@ void CMapLocation::UpdateSpot(CUICustomMap* map, CMapSpot* sp)
                     Msg("[%d]", gid);
                     Fvector p = ai().game_graph().vertex(gid)->level_point();
                     Msg("lch_name=%s pos=%f %f %f",
-                        ai().game_graph().header().level(ai().game_graph().vertex(gid)->level_id()).name().c_str(), p.x, p.y,
-                        p.z);
+                        ai().game_graph().header().level(ai().game_graph().vertex(gid)->level_id()).name().c_str(), p.x,
+                        p.y, p.z);
                 }
             };
             if (bDone)
@@ -849,40 +850,41 @@ bool CRelationMapLocation::Update()
         else
             vis_res = false;
     }
-    else switch (m_last_relation)
-    {
-    case ALife::eRelationTypeEnemy:
-    case ALife::eRelationTypeWorstEnemy:
-    {
-        const auto* go = smart_cast<const CGameObject*>(Level().Objects.net_Find(m_objectID));
-        const auto* actor = smart_cast<const CActor*>(Level().Objects.net_Find(m_pInvOwnerActorID));
-        if (go && actor)
+    else
+        switch (m_last_relation)
         {
-            // Show enemies only if they're visible to the actor or within the helmet's sensor range.
-            //
-            // Note: visible_now() has noticeable latency, causing enemies to remain displayed
-            // for some time after the actor loses sight of them.
-            // We allow this latency on lower single-player difficulties or when the helmet is sensor-capable.
-            //
-            // Note 2: visible_right_now() also has latency, but it's much shorter.
-            const auto* helm = smart_cast<const CHelmet*>(actor->inventory().ItemFromSlot(HELMET_SLOT));
-            if (helm && helm->m_fShowNearestEnemiesDistance > 0.0f)
+        case ALife::eRelationTypeEnemy:
+        case ALife::eRelationTypeWorstEnemy:
+        {
+            const auto* go = smart_cast<const CGameObject*>(Level().Objects.net_Find(m_objectID));
+            const auto* actor = smart_cast<const CActor*>(Level().Objects.net_Find(m_pInvOwnerActorID));
+            if (go && actor)
             {
-                if (actor->Position().distance_to(go->Position()) < helm->m_fShowNearestEnemiesDistance)
-                    vis_res = true;
+                // Show enemies only if they're visible to the actor or within the helmet's sensor range.
+                //
+                // Note: visible_now() has noticeable latency, causing enemies to remain displayed
+                // for some time after the actor loses sight of them.
+                // We allow this latency on lower single-player difficulties or when the helmet is sensor-capable.
+                //
+                // Note 2: visible_right_now() also has latency, but it's much shorter.
+                const auto* helm = smart_cast<const CHelmet*>(actor->inventory().ItemFromSlot(HELMET_SLOT));
+                if (helm && helm->m_fShowNearestEnemiesDistance > 0.0f)
+                {
+                    if (actor->Position().distance_to(go->Position()) < helm->m_fShowNearestEnemiesDistance)
+                        vis_res = true;
+                    else
+                        vis_res = actor->memory().visual().visible_now(go);
+                }
+                else if (!IsGameTypeSingle() || g_SingleGameDifficulty >= egdVeteran)
+                    vis_res = actor->memory().visual().visible_right_now(go);
                 else
                     vis_res = actor->memory().visual().visible_now(go);
             }
-            else if (!IsGameTypeSingle() || g_SingleGameDifficulty >= egdVeteran)
-                vis_res = actor->memory().visual().visible_right_now(go);
             else
-                vis_res = actor->memory().visual().visible_now(go);
+                vis_res = false;
+            break;
         }
-        else
-            vis_res = false;
-        break;
-    }
-    } // switch (m_last_relation)
+        } // switch (m_last_relation)
 
     if (m_b_visible == false && vis_res == true)
         m_minimap_spot->ResetXformAnimation();

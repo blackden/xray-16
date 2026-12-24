@@ -11,14 +11,14 @@
 
 ESingleGameDifficulty g_SingleGameDifficulty = egdStalker;
 
-extern const  xr_token difficulty_type_token[] = {
+extern const xr_token difficulty_type_token[] = {
     {"gd_novice", egdNovice}, {"gd_stalker", egdStalker}, {"gd_veteran", egdVeteran}, {"gd_master", egdMaster}, {0, 0}};
 
 game_cl_Single::game_cl_Single() {}
 CUIGameCustom* game_cl_Single::createGameUI()
 {
     CLASS_ID clsid = CLSID_GAME_UI_SINGLE;
-    CUIGameSP* pUIGame = smart_cast<CUIGameSP*>(NEW_INSTANCE(clsid));
+    CUIGameSP* pUIGame = smart_cast<CUIGameSP*>(xray::engine::GetEngine().External.pCreate(clsid));
     R_ASSERT(pUIGame);
     pUIGame->Load();
     pUIGame->SetClGame(this);
@@ -28,8 +28,14 @@ CUIGameCustom* game_cl_Single::createGameUI()
     return pUIGame;
 }
 
-pcstr game_cl_Single::getTeamSection(int Team) { return NULL; };
-void game_cl_Single::OnDifficultyChanged() { Actor()->OnDifficultyChanged(); }
+pcstr game_cl_Single::getTeamSection(int Team)
+{
+    return NULL;
+};
+void game_cl_Single::OnDifficultyChanged()
+{
+    Actor()->OnDifficultyChanged();
+}
 ALife::_TIME_ID game_cl_Single::GetGameTime()
 {
     if (ai().get_alife() && ai().alife().initialized())

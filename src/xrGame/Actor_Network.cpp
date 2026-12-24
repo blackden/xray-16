@@ -630,7 +630,7 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
 
     setEnabled(E->s_flags.is(M_SPAWN_OBJECT_LOCAL));
 
-    Engine.Sheduler.Register(this, TRUE);
+    xray::engine::GetEngine().Sheduler.Register(this, TRUE);
 
     if (!IsGameTypeSingle())
     {
@@ -776,7 +776,7 @@ void CActor::net_Destroy()
     if (g_actor == this)
         g_actor = NULL;
 
-    Engine.Sheduler.Unregister(this);
+    xray::engine::GetEngine().Sheduler.Unregister(this);
 
     if (actor_camera_shell && actor_camera_shell->get_ElementByStoreOrder(0)->PhysicsRefObject() == this)
         destroy_physics_shell(actor_camera_shell);
@@ -1479,10 +1479,10 @@ void dbg_draw_piramid(Fvector pos, Fvector dir, float size, float xdir, u32 colo
 
     if (!Double)
     {
-        GEnv.DRender->dbg_DrawTRI(t, p0, p1, p4, color);
-        GEnv.DRender->dbg_DrawTRI(t, p1, p2, p4, color);
-        GEnv.DRender->dbg_DrawTRI(t, p2, p3, p4, color);
-        GEnv.DRender->dbg_DrawTRI(t, p3, p0, p4, color);
+        xray::engine::Runtime().debug_render->dbg_DrawTRI(t, p0, p1, p4, color);
+        xray::engine::Runtime().debug_render->dbg_DrawTRI(t, p1, p2, p4, color);
+        xray::engine::Runtime().debug_render->dbg_DrawTRI(t, p2, p3, p4, color);
+        xray::engine::Runtime().debug_render->dbg_DrawTRI(t, p3, p0, p4, color);
         // RCache.dbg_DrawTRI(t, p0, p1, p4, color);
         // RCache.dbg_DrawTRI(t, p1, p2, p4, color);
         // RCache.dbg_DrawTRI(t, p2, p3, p4, color);
@@ -1510,7 +1510,7 @@ void dbg_draw_piramid(Fvector pos, Fvector dir, float size, float xdir, u32 colo
 void CActor::OnRender_Network()
 {
     // RCache.OnFrameEnd();
-    GEnv.DRender->OnFrameEnd();
+    xray::engine::Runtime().debug_render->OnFrameEnd();
 
     //-----------------------------------------------------------------------------------------------------
     float size = 0.2f;

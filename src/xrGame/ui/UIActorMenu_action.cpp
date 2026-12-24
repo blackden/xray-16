@@ -37,7 +37,7 @@ bool CUIActorMenu::AllowItemDrops(EDDListType from, EDDListType to)
 }
 class CUITrashIcon : public ICustomDrawDragItem
 {
-    CUIStatic m_icon{ "Trash icon" };
+    CUIStatic m_icon{"Trash icon"};
 
 public:
     CUITrashIcon()
@@ -70,13 +70,14 @@ void CUIActorMenu::OnDragItemOnTrash(CUIDragItem* item, bool b_receive)
         item->SetCustomDraw(NULL);
 }
 
-bool CUIActorMenu::DropItemOnAnotherItem(EDDListType t_old, EDDListType t_new, CUIDragDropListEx* old_owner, CUIDragDropListEx* new_owner)
+bool CUIActorMenu::DropItemOnAnotherItem(EDDListType t_old, EDDListType t_new, CUIDragDropListEx* old_owner,
+                                         CUIDragDropListEx* new_owner)
 {
-    //Alundaio: Here we export the action of dragging one inventory item on top of another!
+    // Alundaio: Here we export the action of dragging one inventory item on top of another!
     luabind::functor<bool> funct1;
-    if (GEnv.ScriptEngine->functor("actor_menu_inventory.CUIActorMenu_OnItemDropped", funct1))
+    if (xray::engine::Runtime().script_engine->functor("actor_menu_inventory.CUIActorMenu_OnItemDropped", funct1))
     {
-        //If list only has 1 item, get it, otherwise try to get item at current drag position
+        // If list only has 1 item, get it, otherwise try to get item at current drag position
         CUICellItem* _citem = new_owner->ItemsCount() == 1 ? new_owner->GetItemIdx(0) : nullptr;
         if (!_citem)
         {
@@ -99,7 +100,8 @@ bool CUIActorMenu::DropItemOnAnotherItem(EDDListType t_old, EDDListType t_new, C
         CGameObject* GO1 = smart_cast<CGameObject*>(CurrentIItem());
         CGameObject* GO2 = smart_cast<CGameObject*>(_iitem);
 
-        return funct1(GO1 ? GO1->lua_game_object() : nullptr, GO2 ? GO2->lua_game_object() : nullptr, (int)t_old, (int)t_new);
+        return funct1(GO1 ? GO1->lua_game_object() : nullptr, GO2 ? GO2->lua_game_object() : nullptr, (int)t_old,
+                      (int)t_new);
     }
 
     return true;
@@ -185,7 +187,7 @@ bool CUIActorMenu::OnItemDrop(CUICellItem* itm)
     case iDeadBodyBag:
     {
         ToDeadBodyBag(itm, true);
-    break;
+        break;
     }
     case iQuickSlot:
     {
@@ -248,8 +250,8 @@ bool CUIActorMenu::OnItemDbClick(CUICellItem* itm)
             break;
         }
         PIItem iitem_to_place = static_cast<PIItem>(itm->m_pData);
-        if (!m_pActorInvOwner->inventory().SlotIsPersistent(iitem_to_place->BaseSlot())
-            && m_pActorInvOwner->inventory().ItemFromSlot(iitem_to_place->BaseSlot()) == iitem_to_place)
+        if (!m_pActorInvOwner->inventory().SlotIsPersistent(iitem_to_place->BaseSlot()) &&
+            m_pActorInvOwner->inventory().ItemFromSlot(iitem_to_place->BaseSlot()) == iitem_to_place)
         {
             ToBag(itm, false);
         }
@@ -322,15 +324,15 @@ bool CUIActorMenu::OnItemFocusReceive(CUICellItem* itm)
     itm->m_selected = true;
     set_highlight_item(itm);
 
-	luabind::functor<bool> funct1;
-	if (GEnv.ScriptEngine->functor("actor_menu_inventory.CUIActorMenu_OnItemFocusReceive", funct1))
-	{
-		PIItem _iitem = (PIItem)itm->m_pData;
+    luabind::functor<bool> funct1;
+    if (xray::engine::Runtime().script_engine->functor("actor_menu_inventory.CUIActorMenu_OnItemFocusReceive", funct1))
+    {
+        PIItem _iitem = (PIItem)itm->m_pData;
 
         const CGameObject* GO = _iitem ? smart_cast<CGameObject*>(_iitem) : nullptr;
-		if (GO)
-			funct1(GO->lua_game_object());
-	}
+        if (GO)
+            funct1(GO->lua_game_object());
+    }
     return true;
 }
 
@@ -343,15 +345,15 @@ bool CUIActorMenu::OnItemFocusLost(CUICellItem* itm)
     InfoCurItem(NULL);
     clear_highlight_lists();
 
-	luabind::functor<bool> funct1;
-	if (GEnv.ScriptEngine->functor("actor_menu_inventory.CUIActorMenu_OnItemFocusLost", funct1))
-	{
-		PIItem _iitem = (PIItem)itm->m_pData;
+    luabind::functor<bool> funct1;
+    if (xray::engine::Runtime().script_engine->functor("actor_menu_inventory.CUIActorMenu_OnItemFocusLost", funct1))
+    {
+        PIItem _iitem = (PIItem)itm->m_pData;
 
         const CGameObject* GO = _iitem ? smart_cast<CGameObject*>(_iitem) : nullptr;
-		if (GO)
-			funct1(GO->lua_game_object());
-	}
+        if (GO)
+            funct1(GO->lua_game_object());
+    }
 
     return true;
 }
@@ -366,7 +368,8 @@ bool CUIActorMenu::OnItemFocusedUpdate(CUICellItem* itm)
             set_highlight_item(itm);
         }
     }
-    if (Device.dwTimeGlobal < itm->FocusReceiveTime() + (m_ItemInfo ? m_ItemInfo->delay * Device.time_factor() : 0))
+    if (xray::engine::GetDevice().dwTimeGlobal <
+        itm->FocusReceiveTime() + (m_ItemInfo ? m_ItemInfo->delay * xray::engine::GetDevice().time_factor() : 0))
     {
         return true; // false
     }
@@ -407,7 +410,7 @@ bool CUIActorMenu::OnKeyboardAction(int dik, EUIMessages keyboard_action)
     {
         if (WINDOW_KEY_PRESSED == keyboard_action)
         {
-            if (pInput->iGetAsyncKeyState(SDL_SCANCODE_LCTRL))
+            if (xray::engine::GetInput()->iGetAsyncKeyState(SDL_SCANCODE_LCTRL))
             {
                 OnPressUserKey(false);
             }
@@ -419,8 +422,7 @@ bool CUIActorMenu::OnKeyboardAction(int dik, EUIMessages keyboard_action)
         return true;
     }
 
-    if (IsBinded(kQUIT, dik) || IsBinded(kINVENTORY, dik) ||
-        IsBinded(kUI_BACK, dik, EKeyContext::UI))
+    if (IsBinded(kQUIT, dik) || IsBinded(kINVENTORY, dik) || IsBinded(kUI_BACK, dik, EKeyContext::UI))
     {
         if (WINDOW_KEY_PRESSED == keyboard_action)
         {
@@ -436,12 +438,16 @@ void CUIActorMenu::OnPressUserKey(bool take)
 {
     switch (m_currMenuMode)
     {
-    case mmUndefined: break;
-    case mmInventory: break;
+    case mmUndefined:
+        break;
+    case mmInventory:
+        break;
     case mmTrade:
         //		OnBtnPerformTrade( this, 0 );
         break;
-    case mmUpgrade: TrySetCurUpgrade(); break;
+    case mmUpgrade:
+        TrySetCurUpgrade();
+        break;
     case mmDeadBodySearch:
     {
         if (take)
@@ -450,7 +456,9 @@ void CUIActorMenu::OnPressUserKey(bool take)
             StoreAllToPartner(this, 0);
         break;
     }
-    default: R_ASSERT(0); break;
+    default:
+        R_ASSERT(0);
+        break;
     }
 }
 
@@ -464,9 +472,12 @@ void CUIActorMenu::OnMesBoxYes(CUIWindow*, void*)
 {
     switch (m_currMenuMode)
     {
-    case mmUndefined: break;
-    case mmInventory: break;
-    case mmTrade: break;
+    case mmUndefined:
+        break;
+    case mmInventory:
+        break;
+    case mmTrade:
+        break;
     case mmUpgrade:
     {
         if (m_repair_mode)
@@ -480,8 +491,11 @@ void CUIActorMenu::OnMesBoxYes(CUIWindow*, void*)
         }
         break;
     }
-    case mmDeadBodySearch: break;
-    default: R_ASSERT(0); break;
+    case mmDeadBodySearch:
+        break;
+    default:
+        R_ASSERT(0);
+        break;
     }
     UpdateItemsPlace();
 }
@@ -490,12 +504,20 @@ void CUIActorMenu::OnMesBoxNo(CUIWindow*, void*)
 {
     switch (m_currMenuMode)
     {
-    case mmUndefined: break;
-    case mmInventory: break;
-    case mmTrade: break;
-    case mmUpgrade: m_repair_mode = false; break;
-    case mmDeadBodySearch: break;
-    default: R_ASSERT(0); break;
+    case mmUndefined:
+        break;
+    case mmInventory:
+        break;
+    case mmTrade:
+        break;
+    case mmUpgrade:
+        m_repair_mode = false;
+        break;
+    case mmDeadBodySearch:
+        break;
+    default:
+        R_ASSERT(0);
+        break;
     }
     UpdateItemsPlace();
 }

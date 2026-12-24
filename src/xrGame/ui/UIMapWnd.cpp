@@ -46,7 +46,7 @@ CUIMapWnd::CUIMapWnd(UIHint* hint) : CUIWindow("CUIMapWnd"), m_ActionPlanner(nul
 
     m_UIMainMapHeader = nullptr;
     m_scroll_mode = false;
-    m_nav_timing = Device.dwTimeGlobal;
+    m_nav_timing = xray::engine::GetDevice().dwTimeGlobal;
     hint_wnd = hint;
     g_map_wnd = this;
     m_cur_location = nullptr;
@@ -517,7 +517,7 @@ bool CUIMapWnd::OnMouseAction(float x, float y, EUIMessages mouse_action)
             break;
 
         case WINDOW_MOUSE_MOVE:
-            if (pInput->iGetAsyncKeyState(MOUSE_1))
+            if (xray::engine::GetInput()->iGetAsyncKeyState(MOUSE_1))
             {
                 GlobalMap()->MoveWndDelta(GetUICursor().GetCursorPositionDelta());
                 UpdateScroll();
@@ -581,7 +581,7 @@ void CUIMapWnd::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
     if (pWnd == m_UIPropertiesBox && msg == PROPERTY_CLICKED && m_UIPropertiesBox->GetClickedItem())
     {
         luabind::functor<void> funct;
-        if (GEnv.ScriptEngine->functor("pda.property_box_clicked", funct))
+        if (xray::engine::Runtime().script_engine->functor("pda.property_box_clicked", funct))
             funct(m_UIPropertiesBox, m_cur_location);
     }
 }
@@ -599,7 +599,7 @@ void CUIMapWnd::ActivatePropertiesBox(CUIWindow* w)
         return;
 
     luabind::functor<void> funct;
-    if (GEnv.ScriptEngine->functor("pda.property_box_add_properties", funct))
+    if (xray::engine::Runtime().script_engine->functor("pda.property_box_add_properties", funct))
     {
         funct(m_UIPropertiesBox, m_cur_location->ObjectID(), (LPCSTR)m_cur_location->GetLevelName().c_str(),
               m_cur_location->GetHint());

@@ -58,16 +58,16 @@ protected:
     virtual void OnActiveItem();
     virtual void OnHiddenItem();
 
-    //для сети
+    // для сети
     virtual void net_Relcase(IGameObject* O);
 
 protected:
-    //время нахождения в текущем состоянии
+    // время нахождения в текущем состоянии
     u32 m_dwStateTime;
     bool m_throw;
-    bool m_motion_marks_available{ true };
+    bool m_motion_marks_available{true};
 
-    //время уничтожения
+    // время уничтожения
     u32 m_dwDestroyTime;
     u32 m_dwDestroyTimeMax;
 
@@ -76,7 +76,7 @@ protected:
 
     CMissile* m_fake_missile;
 
-    //параметры броска
+    // параметры броска
 
     float m_fMinForce, m_fConstForce, m_fMaxForce, m_fForceGrowSpeed;
     // private:
@@ -84,7 +84,7 @@ protected:
     float m_fThrowForce;
 
 protected:
-    //относительная точка и направление вылета гранаты
+    // относительная точка и направление вылета гранаты
     Fvector m_vThrowPoint;
     Fvector m_vThrowDir;
 
@@ -96,7 +96,10 @@ public:
     virtual void activate_physic_shell();
     virtual void setup_physic_shell();
     virtual void create_physic_shell();
-    IC void set_destroy_time(u32 delta_destroy_time) { m_dwDestroyTime = delta_destroy_time + Device.dwTimeGlobal; }
+    IC void set_destroy_time(u32 delta_destroy_time)
+    {
+        m_dwDestroyTime = delta_destroy_time + xray::engine::GetDevice().dwTimeGlobal;
+    }
     virtual void PH_A_CrPr();
 
 protected:
@@ -105,7 +108,10 @@ protected:
 public:
     virtual u32 ef_weapon_type() const;
     IC u32 destroy_time() const { return m_dwDestroyTime; }
-    IC int time_from_begin_throw() const { return (Device.dwTimeGlobal + m_dwDestroyTimeMax - m_dwDestroyTime); }
-    static void ExitContactCallback(
-        bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/);
+    IC int time_from_begin_throw() const
+    {
+        return (xray::engine::GetDevice().dwTimeGlobal + m_dwDestroyTimeMax - m_dwDestroyTime);
+    }
+    static void ExitContactCallback(bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/,
+                                    SGameMtl* /*material_2*/);
 };

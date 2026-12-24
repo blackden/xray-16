@@ -41,12 +41,12 @@ public:
     IC void SetState(u32 v)
     {
         m_hud_item_state = v;
-        m_dw_curr_state_time = Device.dwTimeGlobal;
+        m_dw_curr_state_time = xray::engine::GetDevice().dwTimeGlobal;
         ResetSubStateTime();
     }
     IC void SetNextState(u32 v) { m_nextState = v; }
-    IC u32 CurrStateTime() const { return Device.dwTimeGlobal - m_dw_curr_state_time; }
-    IC void ResetSubStateTime() { m_dw_curr_substate_time = Device.dwTimeGlobal; }
+    IC u32 CurrStateTime() const { return xray::engine::GetDevice().dwTimeGlobal - m_dw_curr_state_time; }
+    IC void ResetSubStateTime() { m_dw_curr_substate_time = xray::engine::GetDevice().dwTimeGlobal; }
     virtual void SwitchState(u32 S) = 0;
     virtual void OnStateSwitch(u32 S, u32 oldState) = 0;
 };
@@ -80,7 +80,7 @@ protected:
 public:
     virtual void Load(LPCSTR section);
     virtual bool net_Spawn(CSE_Abstract* DC) { return true; };
-    virtual void net_Destroy(){};
+    virtual void net_Destroy() {};
     virtual void OnEvent(NET_Packet& P, u16 type);
 
     virtual void OnH_A_Chield();
@@ -89,7 +89,7 @@ public:
     virtual void OnH_A_Independent();
 
     virtual void PlaySound(LPCSTR alias, const Fvector& position);
-    virtual void PlaySound(pcstr alias, const Fvector& position, u8 index); //Alundaio: Play at index
+    virtual void PlaySound(pcstr alias, const Fvector& position, u8 index); // Alundaio: Play at index
     virtual bool Action(u16 cmd, u32 flags) { return false; }
     void OnMovementChanged(ACTOR_DEFS::EMoveCommand cmd);
 
@@ -102,8 +102,8 @@ public:
     virtual bool ActivateItem();
     virtual void DeactivateItem();
     virtual void SendDeactivateItem();
-    virtual void OnActiveItem(){};
-    virtual void OnHiddenItem(){};
+    virtual void OnActiveItem() {};
+    virtual void OnHiddenItem() {};
     virtual void SendHiddenItem(); // same as OnHiddenItem but for client... (sends message to a server)...
     virtual void OnMoveToRuck(const SInvItemPlace& prev);
 
@@ -114,7 +114,7 @@ public:
     virtual void OnStateSwitch(u32 S, u32 oldState);
 
     virtual void OnAnimationEnd(u32 state);
-    virtual void OnMotionMark(u32 state, const motion_marks&){};
+    virtual void OnMotionMark(u32 state, const motion_marks&) {};
 
     virtual void PlayAnimIdle();
     virtual void PlayAnimBore();
@@ -142,18 +142,19 @@ public:
     virtual void on_b_hud_detach();
     IC BOOL HudInertionEnabled() const { return m_huditem_flags.test(fl_inertion_enable); }
     IC BOOL HudInertionAllowed() const { return m_huditem_flags.test(fl_inertion_allow); }
-    virtual float GetInertionFactor() { return 1.f; }; //--#SM+#--
+    virtual float GetInertionFactor() { return 1.f; };      //--#SM+#--
     virtual float GetInertionPowerFactor() { return 1.f; }; //--#SM+#--
-    virtual void render_hud_mode(){};
+    virtual void render_hud_mode() {};
     virtual bool need_renderable() { return true; };
     virtual void render_item_3d_ui() {}
     virtual bool render_item_3d_ui_query() { return false; }
     virtual bool CheckCompatibility(CHudItem*) { return true; }
+
 protected:
     IC void SetPending(BOOL H) { m_huditem_flags.set(fl_pending, H); }
     shared_str hud_sect;
 
-    //кадры момента пересчета XFORM и FirePos
+    // кадры момента пересчета XFORM и FirePos
     u32 dwFP_Frame;
     u32 dwXF_Frame;
 
@@ -183,7 +184,7 @@ public:
     virtual void on_renderable_Render(u32 context_id, IRenderable* root) = 0;
 
     virtual CHudItem* cast_hud_item() { return this; }
-    void PlayAnimIdleMovingCrouch(); //AVO: new crouch idle animation
+    void PlayAnimIdleMovingCrouch(); // AVO: new crouch idle animation
     bool isHUDAnimationExist(pcstr anim_name, bool silent = false) const;
     pcstr WhichHUDAnimationExist(pcstr anim_name, pcstr anim_name2, bool silent = false) const;
 };

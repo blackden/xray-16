@@ -7,8 +7,8 @@
 #endif
 #ifdef DEBUG
 
-void object_shift::dbg_draw(
-    const Fmatrix& current_pos, const extrapolation::points& predict, const Fvector& start) const
+void object_shift::dbg_draw(const Fmatrix& current_pos, const extrapolation::points& predict,
+                            const Fvector& start) const
 {
     Fvector p0;
     current_pos.transform_tiny(p0, start);
@@ -18,7 +18,7 @@ void object_shift::dbg_draw(
     predicted_pos.transform_tiny(p1, start);
     const u16 nb_points = 200;
 
-    float time_global = Device.fTimeGlobal;
+    float time_global = xray::engine::GetDevice().fTimeGlobal;
     if (time_global > taget_time)
         time_global = taget_time;
 
@@ -43,14 +43,14 @@ void object_shift::dbg_draw(
     float start_shift = current + delta_shift(time_passed);
     float end_shift = current + delta_shift(time_passed + time);
     DBG_DrawLine(Fvector().add(p0, Fvector().set(0, start_shift, 0)), Fvector().add(p1, Fvector().set(0, end_shift, 0)),
-        color_xrgb(255, 0, 0));
+                 color_xrgb(255, 0, 0));
 }
 #endif
 
 static const float global_max_shift = 1.0f;
 float object_shift::shift() const
 {
-    float time_global = Device.fTimeGlobal;
+    float time_global = xray::engine::GetDevice().fTimeGlobal;
     if (time_global > taget_time)
         time_global = taget_time;
     return shift(time_global);
@@ -125,8 +125,8 @@ void object_shift::reset()
 {
     current = 0.f;
     taget = 0.f;
-    taget_time = Device.fTimeGlobal;
-    current_time = Device.fTimeGlobal;
+    taget_time = xray::engine::GetDevice().fTimeGlobal;
+    current_time = xray::engine::GetDevice().fTimeGlobal;
     speed = 0.f;
     accel = 0.f;
     aaccel = 0.f;
@@ -141,7 +141,7 @@ void object_shift::set_taget(float taget_, float time)
     //	return;
     taget = taget_;
 
-    float time_global = Device.fTimeGlobal;
+    float time_global = xray::engine::GetDevice().fTimeGlobal;
 
     if (fis_zero(taget_ - shift(time_global + time)))
     {
@@ -150,7 +150,7 @@ void object_shift::set_taget(float taget_, float time)
     }
 
     if (time < EPS_S)
-        time = Device.fTimeDelta;
+        time = xray::engine::GetDevice().fTimeDelta;
 
     current = shift();
 

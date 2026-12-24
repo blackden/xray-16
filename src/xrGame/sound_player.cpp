@@ -26,7 +26,10 @@ CSoundPlayer::CSoundPlayer(IGameObject* object)
     m_sound_prefix = "";
 }
 
-CSoundPlayer::~CSoundPlayer() { clear(); }
+CSoundPlayer::~CSoundPlayer()
+{
+    clear();
+}
 void CSoundPlayer::clear()
 {
     m_sounds.clear();
@@ -56,7 +59,7 @@ void CSoundPlayer::unload()
 }
 
 u32 CSoundPlayer::add(LPCSTR prefix, u32 max_count, ESoundTypes type, u32 priority, u32 mask, u32 internal_type,
-    LPCSTR bone_name, CSound_UserDataPtr data)
+                      LPCSTR bone_name, CSound_UserDataPtr data)
 {
     SOUND_COLLECTIONS::iterator I = m_sounds.find(internal_type);
     if (m_sounds.end() != I)
@@ -93,9 +96,9 @@ bool CSoundPlayer::check_sound_legacy(u32 internal_type) const
     if (m_sounds.end() == J)
     {
 #ifdef DEBUG
-        GEnv.ScriptEngine->script_log(LuaMessageType::Message,
-            "Can't find sound with internal type %d (sound_script = %d)", internal_type,
-            StalkerSpace::eStalkerSoundScript);
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Message,
+                                                          "Can't find sound with internal type %d (sound_script = %d)",
+                                                          internal_type, StalkerSpace::eStalkerSoundScript);
 #endif
         return (false);
     }
@@ -137,7 +140,7 @@ void CSoundPlayer::update_playing_sounds()
     {
         if ((*I).m_sound->_feedback())
             (*I).m_sound->_feedback()->set_position(compute_sound_point(*I));
-        else if (!(*I).started() && (Device.dwTimeGlobal >= (*I).m_start_time))
+        else if (!(*I).started() && (xray::engine::GetDevice().dwTimeGlobal >= (*I).m_start_time))
             (*I).play_at_pos(m_object, compute_sound_point(*I));
     }
 }
@@ -150,14 +153,14 @@ bool CSoundPlayer::need_bone_data() const
     {
         if ((*I).m_sound->_feedback())
             return (true);
-        else if (!(*I).started() && (Device.dwTimeGlobal >= (*I).m_start_time))
+        else if (!(*I).started() && (xray::engine::GetDevice().dwTimeGlobal >= (*I).m_start_time))
             return (true);
     }
     return (false);
 }
 
-void CSoundPlayer::play(
-    u32 internal_type, u32 max_start_time, u32 min_start_time, u32 max_stop_time, u32 min_stop_time, u32 id)
+void CSoundPlayer::play(u32 internal_type, u32 max_start_time, u32 min_start_time, u32 max_stop_time, u32 min_stop_time,
+                        u32 id)
 {
     if (!check_sound_legacy(internal_type))
         return;
@@ -208,10 +211,10 @@ void CSoundPlayer::play(
     u32 random_time = 0;
 
     if (max_start_time)
-        random_time = (max_start_time > min_start_time) ? random(max_start_time - min_start_time) + min_start_time :
-                                                          max_start_time;
+        random_time = (max_start_time > min_start_time) ? random(max_start_time - min_start_time) + min_start_time
+                                                        : max_start_time;
 
-    sound_single.m_start_time = Device.dwTimeGlobal + random_time;
+    sound_single.m_start_time = xray::engine::GetDevice().dwTimeGlobal + random_time;
 
     random_time = 0;
     if (max_stop_time)
@@ -222,7 +225,7 @@ void CSoundPlayer::play(
         sound_single.m_start_time + iFloor(sound_single.m_sound->get_length_sec() * 1000.0f) + random_time;
     m_playing_sounds.push_back(sound_single);
 
-    if (Device.dwTimeGlobal >= m_playing_sounds.back().m_start_time)
+    if (xray::engine::GetDevice().dwTimeGlobal >= m_playing_sounds.back().m_start_time)
         m_playing_sounds.back().play_at_pos(m_object, compute_sound_point(m_playing_sounds.back()));
 }
 
@@ -230,12 +233,11 @@ IC Fvector CSoundPlayer::compute_sound_point(const CSoundSingle& sound)
 {
     Fmatrix l_tMatrix;
     l_tMatrix.mul_43(m_object->XFORM(),
-        smart_cast<IKinematics*>(m_object->Visual())->LL_GetBoneInstance(sound.m_bone_id).mTransform);
+                     smart_cast<IKinematics*>(m_object->Visual())->LL_GetBoneInstance(sound.m_bone_id).mTransform);
     return (l_tMatrix.c);
 }
 
-CSoundPlayer::CSoundCollection::CSoundCollection(const CSoundCollectionParams& params)
-    : m_last_sound_id(u32(-1))
+CSoundPlayer::CSoundCollection::CSoundCollection(const CSoundCollectionParams& params) : m_last_sound_id(u32(-1))
 {
     seed(u32(CPU::QPC() & 0xffffffff));
     m_sounds.clear();

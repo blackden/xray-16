@@ -66,7 +66,7 @@ void CCustomRocket::reinit()
     inherited::reinit();
 
     m_pTrailLight.destroy();
-    m_pTrailLight = GEnv.Render->light_create();
+    m_pTrailLight = xray::engine::Runtime().render->light_create();
     m_pTrailLight->set_shadow(true);
 
     m_pEngineParticles = NULL;
@@ -105,7 +105,8 @@ void CCustomRocket::SetLaunchParams(const Fmatrix& xform, const Fvector& vel, co
     //		Msg("set p start v:	%f,%f,%f	\n",m_vLaunchVelocity.x,m_vLaunchVelocity.y,m_vLaunchVelocity.z);
     //	}
     m_vLaunchAngularVelocity = angular_vel;
-    m_time_to_explode = Device.fTimeGlobal + pSettings->r_float(cNameSect(), "force_explode_time") / 1000.0f;
+    m_time_to_explode =
+        xray::engine::GetDevice().fTimeGlobal + pSettings->r_float(cNameSect(), "force_explode_time") / 1000.0f;
 #ifdef DEBUG
     gbg_rocket_speed1 = 0;
     gbg_rocket_speed2 = 0;
@@ -398,7 +399,7 @@ void CCustomRocket::OnH_A_Independent()
 {
     inherited::OnH_A_Independent();
 
-    if (!g_pGameLevel->bReady || !m_bLaunched)
+    if (!xray::engine::GetGameLevel()->bReady || !m_bLaunched)
         return;
     setVisible(true);
     StartFlying();
@@ -429,7 +430,7 @@ void CCustomRocket::UpdateCL()
 
     if (m_eState == eEngine || m_eState == eFlying)
     {
-        if (m_time_to_explode < Device.fTimeGlobal)
+        if (m_time_to_explode < xray::engine::GetDevice().fTimeGlobal)
         {
             Contact(Position(), Direction());
             // Msg("--contact");
@@ -503,7 +504,8 @@ void CCustomRocket::UpdateEngine()
 
     if (!getVisible())
     {
-        Msg("! CCustomRocket::UpdateEngine called, but false==getVisible() id[%d] frame[%d]", ID(), Device.dwFrame);
+        Msg("! CCustomRocket::UpdateEngine called, but false==getVisible() id[%d] frame[%d]", ID(),
+            xray::engine::GetDevice().dwFrame);
     }
 
     if (m_dwEngineTime <= 0)
@@ -512,7 +514,7 @@ void CCustomRocket::UpdateEngine()
         return;
     }
 
-    m_dwEngineTime -= Device.dwTimeDelta;
+    m_dwEngineTime -= xray::engine::GetDevice().dwTimeDelta;
 }
 
 //////////////////////////////////////////////////////////////////////////

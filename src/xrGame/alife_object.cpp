@@ -12,7 +12,10 @@
 #include "xrServer_Objects_ALife_Items.h"
 #include "xrCommon/xr_vector.h"
 
-void CSE_ALifeObject::spawn_supplies() { spawn_supplies(m_ini_string.c_str()); }
+void CSE_ALifeObject::spawn_supplies()
+{
+    spawn_supplies(m_ini_string.c_str());
+}
 
 void CSE_ALifeObject::spawn_supplies(LPCSTR ini_string)
 {
@@ -23,7 +26,7 @@ void CSE_ALifeObject::spawn_supplies(LPCSTR ini_string)
         return;
 
     luabind::functor<bool> funct;
-    if (GEnv.ScriptEngine->functor("ai_stalker.CSE_ALifeObject_spawn_supplies", funct))
+    if (xray::engine::Runtime().script_engine->functor("ai_stalker.CSE_ALifeObject_spawn_supplies", funct))
     {
         if (funct(this, ID, ini_string))
             return;
@@ -38,9 +41,9 @@ void CSE_ALifeObject::spawn_supplies(LPCSTR ini_string)
     string32 loadoutSection = "spawn_loadout";
 
     // Alundaio: This will spawn a single random section listed in [spawn_loadout].
-    // No need to spawn ammo, this will automatically spawn 1 box for weapon and if ammo_type is specified it will spawn that type.
-    // Count is used only for ammo boxes (ie wpn_pm = 3) will spawn 3 boxes, not 3 wpn_pm.
-    // Supports few loadout options, iterates over `spawn_loadout`, `spawn_loadout2` ... `spawn_loadoutN`.
+    // No need to spawn ammo, this will automatically spawn 1 box for weapon and if ammo_type is specified it will spawn
+    // that type. Count is used only for ammo boxes (ie wpn_pm = 3) will spawn 3 boxes, not 3 wpn_pm. Supports few
+    // loadout options, iterates over `spawn_loadout`, `spawn_loadout2` ... `spawn_loadoutN`.
     while (ini.section_exist(loadoutSection))
     {
         pcstr itmSection, V;
@@ -83,7 +86,7 @@ void CSE_ALifeObject::spawn_supplies(LPCSTR ini_string)
                         if (n > 0)
                         {
                             string64 tmp;
-                            spawnCount = atoi(_GetItem(V, 0, tmp)); //count
+                            spawnCount = atoi(_GetItem(V, 0, tmp)); // count
                         }
 
                         bScope = is_spawn_supplies_flag_set(V, "scope");
@@ -109,7 +112,7 @@ void CSE_ALifeObject::spawn_supplies(LPCSTR ini_string)
                         if (W->m_grenade_launcher_status == ALife::eAddonAttachable)
                             W->m_addon_flags.set(CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher, bLauncher);
 
-                        //spawn count box(es) of the correct ammo for weapon
+                        // spawn count box(es) of the correct ammo for weapon
                         if (pSettings->line_exist(itmSection, "ammo_class"))
                         {
                             pcstr ammo_class = pSettings->r_string(itmSection, "ammo_class");
@@ -126,7 +129,8 @@ void CSE_ALifeObject::spawn_supplies(LPCSTR ini_string)
                                     alife().spawn_item(ammoSec, o_Position, m_tNodeID, m_tGraphID, ID);
                         }
                     }
-                    // If not weapon item, handle count as literal count, not ammo (useful for grenades and consumables).
+                    // If not weapon item, handle count as literal count, not ammo (useful for grenades and
+                    // consumables).
                     else
                     {
                         for (u32 i = 1; i <= spawnCount - 1; ++i)
@@ -152,7 +156,7 @@ void CSE_ALifeObject::spawn_supplies(LPCSTR ini_string)
         {
             VERIFY(xr_strlen(N));
 
-            if (pSettings->section_exist(N)) //Alundaio: verify item section exists!
+            if (pSettings->section_exist(N)) // Alundaio: verify item section exists!
             {
                 float fCond = 1.0f;
                 bool bScope = false;
@@ -184,7 +188,7 @@ void CSE_ALifeObject::spawn_supplies(LPCSTR ini_string)
                     if (randF(1.f) < p)
                     {
                         CSE_Abstract* E = alife().spawn_item(N, o_Position, m_tNodeID, m_tGraphID, ID);
-                        //подсоединить аддоны к оружию, если включены соответствующие флажки
+                        // подсоединить аддоны к оружию, если включены соответствующие флажки
                         CSE_ALifeItemWeapon* W = smart_cast<CSE_ALifeItemWeapon*>(E);
                         if (W)
                         {
@@ -205,7 +209,10 @@ void CSE_ALifeObject::spawn_supplies(LPCSTR ini_string)
     }
 }
 
-bool CSE_ALifeObject::keep_saved_data_anyway() const /* noexcept */ { return false; }
+bool CSE_ALifeObject::keep_saved_data_anyway() const /* noexcept */
+{
+    return false;
+}
 
 /// Check if spawn supplies section flag was set.
 /// Comparing to original `section = value, scope, silencer, launcher, cond=0.5`,

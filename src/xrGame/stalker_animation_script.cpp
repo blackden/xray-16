@@ -26,7 +26,7 @@ void CStalkerAnimationManager::script_play_callback(CBlend* blend)
 #if 0
     Msg							(
         "%6d Script callback [%s]",
-        Device.dwTimeGlobal,
+        xray::engine::GetDevice().dwTimeGlobal,
         animations.empty()
         ?
         "unknown"
@@ -44,13 +44,13 @@ void CStalkerAnimationManager::script_play_callback(CBlend* blend)
     pair.on_animation_end();
 }
 
-void CStalkerAnimationManager::add_script_animation(
-    LPCSTR animation, bool hand_usage, Fvector position, Fvector rotation, bool local_animation)
+void CStalkerAnimationManager::add_script_animation(LPCSTR animation, bool hand_usage, Fvector position,
+                                                    Fvector rotation, bool local_animation)
 {
     const MotionID& motion = m_skeleton_animated->ID_Cycle_Safe(animation);
     if (!motion)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "There is no animation %s (object %s)!", animation, object().cName().c_str());
         return;
     }
@@ -74,7 +74,7 @@ void CStalkerAnimationManager::add_script_animation(LPCSTR animation, bool hand_
     const MotionID& motion = m_skeleton_animated->ID_Cycle_Safe(animation);
     if (!motion)
     {
-        GEnv.ScriptEngine->script_log(
+        xray::engine::Runtime().script_engine->script_log(
             LuaMessageType::Error, "There is no animation %s (object %s)!", animation, object().cName().c_str());
         return;
     }

@@ -2,8 +2,7 @@
 #include "first_bullet_controller.h"
 #include "Level.h"
 
-first_bullet_controller::first_bullet_controller()
-    : m_actor_velocity_limit(0), m_use_first_bullet(false)
+first_bullet_controller::first_bullet_controller() : m_actor_velocity_limit(0), m_use_first_bullet(false)
 {
     m_last_short_time = 0;
     m_shot_timeout = 0;
@@ -28,7 +27,10 @@ bool first_bullet_controller::is_bullet_first(float actor_linear_velocity) const
     if (m_actor_velocity_limit < actor_linear_velocity)
         return false;
 
-    return ((m_last_short_time + m_shot_timeout) <= Device.dwTimeGlobal);
+    return ((m_last_short_time + m_shot_timeout) <= xray::engine::GetDevice().dwTimeGlobal);
 }
 
-void first_bullet_controller::make_shot() { m_last_short_time = Device.dwTimeGlobal; }
+void first_bullet_controller::make_shot()
+{
+    m_last_short_time = xray::engine::GetDevice().dwTimeGlobal;
+}

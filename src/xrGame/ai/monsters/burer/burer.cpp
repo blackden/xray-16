@@ -48,21 +48,30 @@ void CBurer::reinit()
     time_last_scan = 0;
 }
 
-void CBurer::net_Destroy() { inherited::net_Destroy(); }
+void CBurer::net_Destroy()
+{
+    inherited::net_Destroy();
+}
 void CBurer::reload(LPCSTR section)
 {
     inherited::reload(section);
 
     // add specific sounds
     sound().add(pSettings->r_string(section, "sound_gravi_attack"), DEFAULT_SAMPLE_COUNT, SOUND_TYPE_MONSTER_ATTACKING,
-        MonsterSound::eHighPriority + 2, u32(MonsterSound::eBaseChannel), eMonsterSoundGraviAttack, "head");
+                MonsterSound::eHighPriority + 2, u32(MonsterSound::eBaseChannel), eMonsterSoundGraviAttack, "head");
 
     sound().add(pSettings->r_string(section, "sound_tele_attack"), DEFAULT_SAMPLE_COUNT, SOUND_TYPE_MONSTER_ATTACKING,
-        MonsterSound::eHighPriority + 3, u32(MonsterSound::eBaseChannel), eMonsterSoundTeleAttack, "head");
+                MonsterSound::eHighPriority + 3, u32(MonsterSound::eBaseChannel), eMonsterSoundTeleAttack, "head");
 }
 
-void CBurer::ActivateShield() { m_shield_active = true; }
-void CBurer::DeactivateShield() { m_shield_active = false; }
+void CBurer::ActivateShield()
+{
+    m_shield_active = true;
+}
+void CBurer::DeactivateShield()
+{
+    m_shield_active = false;
+}
 void CBurer::Load(LPCSTR section)
 {
     inherited::Load(section);
@@ -123,13 +132,13 @@ void CBurer::Load(LPCSTR section)
     SVelocityParam& velocity_none = move().get_velocity(MonsterMovement::eVelocityParameterIdle);
     SVelocityParam& velocity_turn = move().get_velocity(MonsterMovement::eVelocityParameterStand);
     SVelocityParam& velocity_walk = move().get_velocity(MonsterMovement::eVelocityParameterWalkNormal);
-    SVelocityParam& velocity_run  = move().get_velocity(MonsterMovement::eVelocityParameterRunNormal);
+    SVelocityParam& velocity_run = move().get_velocity(MonsterMovement::eVelocityParameterRunNormal);
 
     SVelocityParam& velocity_walk_dmg = move().get_velocity(MonsterMovement::eVelocityParameterWalkDamaged);
-    SVelocityParam& velocity_run_dmg  = move().get_velocity(MonsterMovement::eVelocityParameterRunDamaged);
-    SVelocityParam& velocity_steal    = move().get_velocity(MonsterMovement::eVelocityParameterSteal);
+    SVelocityParam& velocity_run_dmg = move().get_velocity(MonsterMovement::eVelocityParameterRunDamaged);
+    SVelocityParam& velocity_steal = move().get_velocity(MonsterMovement::eVelocityParameterSteal);
 
-    const SAnimItem::Effects fxs{ "fx_stand_f", "fx_stand_b", "fx_stand_l", "fx_stand_r" };
+    const SAnimItem::Effects fxs{"fx_stand_f", "fx_stand_b", "fx_stand_l", "fx_stand_r"};
 
     // Stand idle + damaged + turn + look around
     anim().AddAnim(eAnimStandIdle, "stand_idle_", -1, &velocity_none, PS_STAND);
@@ -304,7 +313,7 @@ void CBurer::UpdateGraviObject()
         return;
     }
 
-    float dt = float(Device.dwTimeGlobal - m_gravi_object.time_last_update);
+    float dt = float(xray::engine::GetDevice().dwTimeGlobal - m_gravi_object.time_last_update);
     float dist = dt * float(m_gravi.speed) / 1000.f;
 
     if (dist < m_gravi.step)
@@ -354,7 +363,7 @@ void CBurer::UpdateGraviObject()
                 impulse_dir.normalize();
 
                 HitEntity(m_gravi_object.enemy, m_gravi.hit_power, m_gravi.impulse_to_enemy, impulse_dir,
-                    ALife::eHitTypeStrike, false);
+                          ALife::eHitTypeStrike, false);
                 m_gravi_object.deactivate();
                 return;
             }
@@ -362,7 +371,7 @@ void CBurer::UpdateGraviObject()
     }
 
     m_gravi_object.cur_pos = new_pos;
-    m_gravi_object.time_last_update = Device.dwTimeGlobal;
+    m_gravi_object.time_last_update = xray::engine::GetDevice().dwTimeGlobal;
 
     // ---------------------------------------------------------------------
     // draw particle
@@ -453,7 +462,8 @@ void CBurer::StopTeleObjectParticle(CGameObject* pO)
 
 void CBurer::Hit(SHit* pHDS)
 {
-    if (m_shield_active && pHDS->hit_type == ALife::eHitTypeFireWound && Device.dwFrame != last_hit_frame)
+    if (m_shield_active && pHDS->hit_type == ALife::eHitTypeFireWound &&
+        xray::engine::GetDevice().dwFrame != last_hit_frame)
     {
         // вычислить позицию и направленность партикла
         Fmatrix pos;
@@ -471,7 +481,7 @@ void CBurer::Hit(SHit* pHDS)
         inherited::Hit(pHDS);
     }
 
-    last_hit_frame = Device.dwFrame;
+    last_hit_frame = xray::engine::GetDevice().dwFrame;
 }
 
 void CBurer::Die(IGameObject* who)
@@ -505,8 +515,8 @@ CBaseMonster::SDebugInfo CBurer::show_debug_info()
 
     string128 text;
     DBG().text(this).add_item(text, info.x, info.y += info.delta_y, info.color);
-    DBG().text(this).add_item(
-        "---------------------------------------", info.x, info.y += info.delta_y, info.delimiter_color);
+    DBG().text(this).add_item("---------------------------------------", info.x, info.y += info.delta_y,
+                              info.delimiter_color);
 
     return CBaseMonster::SDebugInfo();
 }

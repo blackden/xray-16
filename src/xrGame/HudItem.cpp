@@ -203,7 +203,8 @@ void CHudItem::UpdateCL()
             if (!marks.empty())
             {
                 float motion_prev_time = ((float)m_dwMotionCurrTm - (float)m_dwMotionStartTm) / 1000.0f;
-                float motion_curr_time = ((float)Device.dwTimeGlobal - (float)m_dwMotionStartTm) / 1000.0f;
+                float motion_curr_time =
+                    ((float)xray::engine::GetDevice().dwTimeGlobal - (float)m_dwMotionStartTm) / 1000.0f;
 
                 xr_vector<motion_marks>::const_iterator it = marks.begin();
                 xr_vector<motion_marks>::const_iterator it_e = marks.end();
@@ -222,7 +223,7 @@ void CHudItem::UpdateCL()
                 }
             }
 
-            m_dwMotionCurrTm = Device.dwTimeGlobal;
+            m_dwMotionCurrTm = xray::engine::GetDevice().dwTimeGlobal;
             if (m_dwMotionCurrTm > m_dwMotionEndTm)
             {
                 m_current_motion_def = NULL;
@@ -295,7 +296,7 @@ u32 CHudItem::PlayHUDMotion(const shared_str& M, BOOL bMixIn, CHudItem* W, u32 s
     if (anim_time > 0)
     {
         m_bStopAtEndAnimIsRunning = true;
-        m_dwMotionStartTm = Device.dwTimeGlobal;
+        m_dwMotionStartTm = xray::engine::GetDevice().dwTimeGlobal;
         m_dwMotionCurrTm = m_dwMotionStartTm;
         m_dwMotionEndTm = m_dwMotionStartTm + anim_time;
         m_startedMotionState = state;
@@ -325,7 +326,8 @@ u32 CHudItem::PlayHUDMotion_noCB(const shared_str& motion_name, BOOL bMixIn)
     if (bDebug && item().m_pInventory)
     {
         Msg("-[%s] as[%d] [%d]anim_play [%s][%d]", HudItemData() ? "HUD" : "Simulating",
-            item().m_pInventory->GetActiveSlot(), item().object_id(), motion_name.c_str(), Device.dwFrame);
+            item().m_pInventory->GetActiveSlot(), item().object_id(), motion_name.c_str(),
+            xray::engine::GetDevice().dwFrame);
     }
     if (HudItemData())
     {
@@ -469,7 +471,7 @@ void CHudItem::TransformPosFromWorldToHud(Fvector& worldPos)
     CActor* actor = smart_cast<CActor*>(object().H_Parent());
 
     Fmatrix mView;
-    mView.set(Device.mView);
+    mView.set(xray::engine::GetDevice().mView);
     if (GetHUDmode() && actor)
     {
         Fmatrix trans;
@@ -478,13 +480,13 @@ void CHudItem::TransformPosFromWorldToHud(Fvector& worldPos)
     }
 
     Fmatrix hud_project;
-    hud_project.build_projection(deg2rad(psHUD_FOV * Device.fFOV), Device.fASPECT, HUD_VIEWPORT_NEAR,
-                                 g_pGamePersistent->Environment().CurrentEnv.far_plane);
+    hud_project.build_projection(deg2rad(psHUD_FOV * xray::engine::GetDevice().fFOV), xray::engine::GetDevice().fASPECT,
+                                 HUD_VIEWPORT_NEAR, g_pGamePersistent->Environment().CurrentEnv.far_plane);
 
     mView.transform_tiny(worldPos);
     hud_project.transform_tiny(worldPos);
 
-    Fmatrix().set(Device.mProject).invert().transform_tiny(worldPos);
+    Fmatrix().set(xray::engine::GetDevice().mProject).invert().transform_tiny(worldPos);
     Fmatrix().set(mView).invert().transform_tiny(worldPos);
 }
 
@@ -493,7 +495,7 @@ void CHudItem::TransformDirFromWorldToHud(Fvector& worldDir)
     CActor* actor = smart_cast<CActor*>(object().H_Parent());
 
     Fmatrix mView;
-    mView.set(Device.mView);
+    mView.set(xray::engine::GetDevice().mView);
     if (GetHUDmode() && actor)
     {
         Fmatrix trans;
@@ -502,13 +504,13 @@ void CHudItem::TransformDirFromWorldToHud(Fvector& worldDir)
     }
 
     Fmatrix hud_project;
-    hud_project.build_projection(deg2rad(psHUD_FOV * Device.fFOV), Device.fASPECT, HUD_VIEWPORT_NEAR,
-                                 g_pGamePersistent->Environment().CurrentEnv.far_plane);
+    hud_project.build_projection(deg2rad(psHUD_FOV * xray::engine::GetDevice().fFOV), xray::engine::GetDevice().fASPECT,
+                                 HUD_VIEWPORT_NEAR, g_pGamePersistent->Environment().CurrentEnv.far_plane);
 
     mView.transform_dir(worldDir);
     hud_project.transform_dir(worldDir);
 
-    Fmatrix().set(Device.mProject).invert().transform_dir(worldDir);
+    Fmatrix().set(xray::engine::GetDevice().mProject).invert().transform_dir(worldDir);
     Fmatrix().set(mView).invert().transform_dir(worldDir);
 }
 

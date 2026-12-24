@@ -44,7 +44,7 @@ void CInvisibility::deactivate()
 void CInvisibility::start_blink()
 {
     m_blink = true;
-    m_time_start_blink = Device.dwTimeGlobal;
+    m_time_start_blink = xray::engine::GetDevice().dwTimeGlobal;
     m_time_last_blink = 0;
 }
 
@@ -61,7 +61,7 @@ void CInvisibility::update_blink()
     if (!m_blink)
         return;
 
-    u32 cur_time = Device.dwTimeGlobal;
+    u32 cur_time = xray::engine::GetDevice().dwTimeGlobal;
 
     // check for whole blink time
     if (m_time_start_blink + timeBlink < cur_time)
@@ -88,14 +88,17 @@ void CInvisibility::frame_update()
     if (!m_manual)
     {
         if (m_active)
-            m_energy -= m_speed * Device.fTimeDelta;
+            m_energy -= m_speed * xray::engine::GetDevice().fTimeDelta;
         else
-            m_energy += m_speed * Device.fTimeDelta;
+            m_energy += m_speed * xray::engine::GetDevice().fTimeDelta;
         clamp(m_energy, 0.f, 1.f);
     }
 }
 
-void CInvisibility::set_manual_control(bool b_man) { m_manual = b_man; }
+void CInvisibility::set_manual_control(bool b_man)
+{
+    m_manual = b_man;
+}
 void CInvisibility::manual_activate()
 {
     if (m_manual)

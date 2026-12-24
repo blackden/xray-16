@@ -50,8 +50,8 @@ public:
 };
 
 CALifeUpdateManager::CALifeUpdateManager(IPureServer* server, LPCSTR section)
-    : CALifeSimulatorBase(server, section), CALifeSwitchManager(server, section),
-      CALifeSurgeManager(server, section), CALifeStorageManager(server, section)
+    : CALifeSimulatorBase(server, section), CALifeSwitchManager(server, section), CALifeSurgeManager(server, section),
+      CALifeStorageManager(server, section)
 {
     shedule.t_min = pSettings->r_s32(section, "schedule_min");
     shedule.t_max = pSettings->r_s32(section, "schedule_max");
@@ -67,7 +67,8 @@ CALifeUpdateManager::CALifeUpdateManager(IPureServer* server, LPCSTR section)
 CALifeUpdateManager::~CALifeUpdateManager()
 {
     shedule_unregister();
-    Device.remove_from_seq_parallel(fastdelegate::FastDelegate0<>(this, &CALifeUpdateManager::update));
+    xray::engine::GetDevice().remove_from_seq_parallel(
+        fastdelegate::FastDelegate0<>(this, &CALifeUpdateManager::update));
 }
 
 float CALifeUpdateManager::shedule_Scale() const
@@ -80,7 +81,7 @@ void CALifeUpdateManager::update_switch()
     init_ef_storage();
 
     START_PROFILE("ALife/switch");
-    graph().level().update(CSwitchPredicate(this), Device.dwPrecacheFrame > 0);
+    graph().level().update(CSwitchPredicate(this), xray::engine::GetDevice().dwPrecacheFrame > 0);
     STOP_PROFILE
 }
 
@@ -109,7 +110,8 @@ void CALifeUpdateManager::shedule_Update(u32 dt)
 
     if (!m_first_time && g_mt_config.test(mtALife))
     {
-        Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(this, &CALifeUpdateManager::update));
+        xray::engine::GetDevice().seqParallel.push_back(
+            fastdelegate::FastDelegate0<>(this, &CALifeUpdateManager::update));
         return;
     }
 
@@ -130,14 +132,17 @@ void CALifeUpdateManager::objects_per_update(const u32& objects_per_update)
     scheduled().objects_per_update(objects_per_update);
 }
 
-void CALifeUpdateManager::init_ef_storage() const { ai().ef_storage().alife_evaluation(true); }
+void CALifeUpdateManager::init_ef_storage() const
+{
+    ai().ef_storage().alife_evaluation(true);
+}
 bool CALifeUpdateManager::change_level(NET_Packet& net_packet)
 {
     if (m_changing_level)
         return (false);
 
     luabind::functor<void> funct;
-    if (GEnv.ScriptEngine->functor("_G.CALifeUpdateManager__on_before_change_level", funct))
+    if (xray::engine::Runtime().script_engine->functor("_G.CALifeUpdateManager__on_before_change_level", funct))
         funct(&net_packet);
 
     //	prepare_objects_for_save		();
@@ -262,14 +267,14 @@ void CALifeUpdateManager::load(LPCSTR game_name, bool no_assert, bool new_only)
         new_game(game_name);
     }
 
-    if (g_pGameLevel)
+    if (xray::engine::GetGameLevel())
         Level().OnAlifeSimulatorLoaded();
 
 #ifdef DEBUG
     Msg("* Loading alife simulator is successfully completed (%7.3f Mb)",
         float(Memory.mem_usage() - memory_usage) / 1048576.0);
 #endif
-    g_pGamePersistent->LoadTitle("st_server_connecting", true, g_pGameLevel->name());
+    g_pGamePersistent->LoadTitle("st_server_connecting", true, xray::engine::GetGameLevel()->name());
 }
 
 void CALifeUpdateManager::reload(LPCSTR section)
@@ -332,8 +337,8 @@ void CALifeUpdateManager::jump_to_level(LPCSTR level_name) const
     const CGameGraph::SLevel& level = ai().game_graph().header().level(level_name);
     GameGraph::_GRAPH_ID dest = GameGraph::_GRAPH_ID(-1);
     GraphEngineSpace::CGameLevelParams evaluator(level.id());
-    bool failed = !ai().graph_engine().search(
-        ai().game_graph(), graph().actor()->m_tGraphID, GameGraph::_GRAPH_ID(-1), 0, evaluator);
+    bool failed = !ai().graph_engine().search(ai().game_graph(), graph().actor()->m_tGraphID, GameGraph::_GRAPH_ID(-1),
+                                              0, evaluator);
     if (failed)
     {
 #ifndef MASTER_GOLD
@@ -373,8 +378,8 @@ void CALifeUpdateManager::jump_to_level(LPCSTR level_name) const
     Level().Send(net_packet, net_flags(TRUE));
 }
 
-void CALifeUpdateManager::teleport_object(
-    ALife::_OBJECT_ID id, GameGraph::_GRAPH_ID game_vertex_id, u32 level_vertex_id, const Fvector& position)
+void CALifeUpdateManager::teleport_object(ALife::_OBJECT_ID id, GameGraph::_GRAPH_ID game_vertex_id,
+                                          u32 level_vertex_id, const Fvector& position)
 {
     CSE_ALifeDynamicObject* object = objects().object(id, true);
     if (!object)
@@ -406,8 +411,8 @@ void CALifeUpdateManager::teleport_object(
         monster_abstract->m_tNextGraphID = object->m_tGraphID;
 }
 
-void CALifeUpdateManager::add_restriction(
-    ALife::_OBJECT_ID id, ALife::_OBJECT_ID restriction_id, const RestrictionSpace::ERestrictorTypes& restriction_type)
+void CALifeUpdateManager::add_restriction(ALife::_OBJECT_ID id, ALife::_OBJECT_ID restriction_id,
+                                          const RestrictionSpace::ERestrictorTypes& restriction_type)
 {
     CSE_ALifeDynamicObject* object = objects().object(id, true);
     if (!object)
@@ -451,10 +456,11 @@ void CALifeUpdateManager::add_restriction(
 
     switch (restriction_type)
     {
-    case RestrictionSpace::eRestrictorTypeOut: {
+    case RestrictionSpace::eRestrictorTypeOut:
+    {
 #ifdef DEBUG
         if (std::find(creature->m_dynamic_out_restrictions.begin(), creature->m_dynamic_out_restrictions.end(),
-                restriction_id) != creature->m_dynamic_out_restrictions.end())
+                      restriction_id) != creature->m_dynamic_out_restrictions.end())
         {
             Msg("! cannot add out-restriction with id %d, name %s to the entity with id %d, name %s, because it is "
                 "already "
@@ -468,10 +474,11 @@ void CALifeUpdateManager::add_restriction(
 
         break;
     }
-    case RestrictionSpace::eRestrictorTypeIn: {
+    case RestrictionSpace::eRestrictorTypeIn:
+    {
 #ifdef DEBUG
         if (std::find(creature->m_dynamic_in_restrictions.begin(), creature->m_dynamic_in_restrictions.end(),
-                restriction_id) != creature->m_dynamic_in_restrictions.end())
+                      restriction_id) != creature->m_dynamic_in_restrictions.end())
         {
             xrDebug::LogStackTrace("cannot add in-restriction stack trace");
             Msg("! cannot add in-restriction with id %d, name %s to the entity with id %d, name %s, because it is "
@@ -495,8 +502,8 @@ void CALifeUpdateManager::add_restriction(
     }
 }
 
-void CALifeUpdateManager::remove_restriction(
-    ALife::_OBJECT_ID id, ALife::_OBJECT_ID restriction_id, const RestrictionSpace::ERestrictorTypes& restriction_type)
+void CALifeUpdateManager::remove_restriction(ALife::_OBJECT_ID id, ALife::_OBJECT_ID restriction_id,
+                                             const RestrictionSpace::ERestrictorTypes& restriction_type)
 {
     CSE_ALifeDynamicObject* object = objects().object(id, true);
     if (!object)
@@ -554,8 +561,8 @@ void CALifeUpdateManager::remove_restriction(
     }
     case RestrictionSpace::eRestrictorTypeIn:
     {
-        xr_vector<ALife::_OBJECT_ID>::iterator I = std::find(
-            creature->m_dynamic_in_restrictions.begin(), creature->m_dynamic_in_restrictions.end(), restriction_id);
+        xr_vector<ALife::_OBJECT_ID>::iterator I = std::find(creature->m_dynamic_in_restrictions.begin(),
+                                                             creature->m_dynamic_in_restrictions.end(), restriction_id);
         if (I == creature->m_dynamic_in_restrictions.end())
         {
             Msg("~ cannot remove restriction with id [%d][%s] to the entity with id [%d][%s], because it is not added",
@@ -575,8 +582,8 @@ void CALifeUpdateManager::remove_restriction(
     }
 }
 
-void CALifeUpdateManager::remove_all_restrictions(
-    ALife::_OBJECT_ID id, const RestrictionSpace::ERestrictorTypes& restriction_type)
+void CALifeUpdateManager::remove_all_restrictions(ALife::_OBJECT_ID id,
+                                                  const RestrictionSpace::ERestrictorTypes& restriction_type)
 {
     CSE_ALifeDynamicObject* object = objects().object(id, true);
     if (!object)
@@ -608,6 +615,7 @@ void CALifeUpdateManager::remove_all_restrictions(
         creature->m_dynamic_in_restrictions.clear();
         break;
     }
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
 }

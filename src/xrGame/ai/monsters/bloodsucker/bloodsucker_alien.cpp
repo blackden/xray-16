@@ -51,7 +51,7 @@ bool CAlienEffectorPP::Process(SPPInfo& pp)
         target_factor = (target_factor > 0.5f) ? .3f : .6f;
     }
 
-    def_lerp(factor, target_factor, PERIOD_SPEED, Device.fTimeDelta);
+    def_lerp(factor, target_factor, PERIOD_SPEED, xray::engine::GetDevice().fTimeDelta);
     pp.lerp(pp_identity, state, factor);
 
     return TRUE;
@@ -97,11 +97,10 @@ public:
     virtual bool ProcessCam(SCamEffectorInfo& info);
 };
 
-
 CAlienEffector::CAlienEffector(ECamEffectorType type, CAI_Bloodsucker* obj) : inherited(type, flt_max)
 {
     dangle_target.set(angle_normalize(Random.randFs(DELTA_ANGLE_X)), angle_normalize(Random.randFs(DELTA_ANGLE_Y)),
-        angle_normalize(Random.randFs(DELTA_ANGLE_Z)));
+                      angle_normalize(Random.randFs(DELTA_ANGLE_Z)));
     dangle_current.set(0.f, 0.f, 0.f);
 
     monster = obj;
@@ -124,17 +123,17 @@ bool CAlienEffector::ProcessCam(SCamEffectorInfo& info)
     Mdef.c.set(info.p);
 
     // set angle
-    if (angle_lerp(dangle_current.x, dangle_target.x, ANGLE_SPEED, Device.fTimeDelta))
+    if (angle_lerp(dangle_current.x, dangle_target.x, ANGLE_SPEED, xray::engine::GetDevice().fTimeDelta))
     {
         dangle_target.x = angle_normalize(Random.randFs(DELTA_ANGLE_X));
     }
 
-    if (angle_lerp(dangle_current.y, dangle_target.y, ANGLE_SPEED, Device.fTimeDelta))
+    if (angle_lerp(dangle_current.y, dangle_target.y, ANGLE_SPEED, xray::engine::GetDevice().fTimeDelta))
     {
         dangle_target.y = angle_normalize(Random.randFs(DELTA_ANGLE_Y));
     }
 
-    if (angle_lerp(dangle_current.z, dangle_target.z, ANGLE_SPEED, Device.fTimeDelta))
+    if (angle_lerp(dangle_current.z, dangle_target.z, ANGLE_SPEED, xray::engine::GetDevice().fTimeDelta))
     {
         dangle_target.z = angle_normalize(Random.randFs(DELTA_ANGLE_Z));
     }
@@ -147,7 +146,7 @@ bool CAlienEffector::ProcessCam(SCamEffectorInfo& info)
     float rel_dist = m_prev_eye_matrix.c.distance_to(cur_matrix.c) / MAX_CAMERA_DIST;
     clamp(rel_dist, 0.f, 1.f);
 
-    def_lerp(m_inertion, 1 - rel_dist, rel_dist, Device.fTimeDelta);
+    def_lerp(m_inertion, 1 - rel_dist, rel_dist, xray::engine::GetDevice().fTimeDelta);
 
     // set pos and dir with inertion
     m_prev_eye_matrix.c.inertion(cur_matrix.c, m_inertion);
@@ -162,7 +161,7 @@ bool CAlienEffector::ProcessCam(SCamEffectorInfo& info)
     clamp(rel_speed, 0.f, 1.f);
 
     float m_target_fov = MIN_FOV + (MAX_FOV - MIN_FOV) * rel_speed;
-    def_lerp(m_current_fov, m_target_fov, FOV_SPEED, Device.fTimeDelta);
+    def_lerp(m_current_fov, m_target_fov, FOV_SPEED, xray::engine::GetDevice().fTimeDelta);
 
     info.fFov = m_current_fov;
     //////////////////////////////////////////////////////////////////////////
@@ -185,9 +184,15 @@ bool CAlienEffector::ProcessCam(SCamEffectorInfo& info)
 //
 ///////////////////////////////////////////////////////////////////////////////////////////
 
-CBloodsuckerAlien::CBloodsuckerAlien() { m_object = 0; }
+CBloodsuckerAlien::CBloodsuckerAlien()
+{
+    m_object = 0;
+}
 CBloodsuckerAlien::~CBloodsuckerAlien() {}
-void CBloodsuckerAlien::init_external(CAI_Bloodsucker* obj) { m_object = obj; }
+void CBloodsuckerAlien::init_external(CAI_Bloodsucker* obj)
+{
+    m_object = obj;
+}
 void CBloodsuckerAlien::reinit()
 {
     m_active = false;

@@ -76,7 +76,7 @@ CInventoryItem::~CInventoryItem()
             Msg("parent name is [%s]", p->cName().c_str());
 
         Msg("! ERROR item_id[%d] H_Parent=[%s][%d] [%d]", object().ID(), p ? p->cName().c_str() : "none",
-            p ? p->ID() : -1, Device.dwFrame);
+            p ? p->ID() : -1, xray::engine::GetDevice().dwFrame);
     }
 #endif // #ifndef MASTER_GOLD
 }
@@ -227,12 +227,12 @@ void CInventoryItem::UpdateCL()
     {
         if (dbg_net_Draw_Flags.test(dbg_draw_invitem))
         {
-            Device.seqRender.Remove(this);
-            Device.seqRender.Add(this);
+            xray::engine::GetDevice().seqRender.Remove(this);
+            xray::engine::GetDevice().seqRender.Add(this);
         }
         else
         {
-            Device.seqRender.Remove(this);
+            xray::engine::GetDevice().seqRender.Remove(this);
         }
     }
 
@@ -411,7 +411,7 @@ void CInventoryItem::net_Import(NET_Packet& P)
     }*/
 
     net_update_IItem N;
-    N.dwTimeStamp = Device.dwTimeGlobal;
+    N.dwTimeStamp = xray::engine::GetDevice().dwTimeGlobal;
 
     net_Import_PH_Params(P, N, num_items);
     ////////////////////////////////////////////
@@ -1175,7 +1175,7 @@ float CInventoryItem::interpolate_states(net_update_IItem const& first, net_upda
                                          SPHNetState& current)
 {
     float ret_val = 0.f;
-    u32 CurTime = Device.dwTimeGlobal;
+    u32 CurTime = xray::engine::GetDevice().dwTimeGlobal;
 
     if (CurTime == last.dwTimeStamp)
         return 0.f;

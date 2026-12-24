@@ -20,7 +20,7 @@
 #include "alife_group_registry.h"
 #include "alife_object_registry.h"
 #include "xrCore/_vector3d_ext.h"
-#include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
+#include "xrServer_Objects_ALife_Monsters.h"
 
 using namespace MonsterSpace;
 using namespace MonsterSound;
@@ -36,7 +36,7 @@ void CBaseMonster::GenerateNewOffsetFromLeader()
     Fvector offset = Fvector().set(offset_magnitude, 0, 0);
 
     m_offset_from_leader = rotate_point(offset, deg2rad(360.f) * Random.randF(1.f));
-    m_offset_from_leader_chosen_tick = Device.dwTimeGlobal;
+    m_offset_from_leader_chosen_tick = xray::engine::GetDevice().dwTimeGlobal;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -134,16 +134,26 @@ bool CBaseMonster::bfAssignMovement(CScriptEntityAction* tpEntityAction)
     // translate script.action into anim().action
     switch (l_tMovementAction.m_tMoveAction)
     {
-    case eMA_WalkBkwd: anim().m_tAction = ACT_WALK_BKWD; break;
-    case eMA_Drag: anim().m_tAction = ACT_DRAG; break;
-    case eMA_Steal: anim().m_tAction = ACT_STEAL; break;
+    case eMA_WalkBkwd:
+        anim().m_tAction = ACT_WALK_BKWD;
+        break;
+    case eMA_Drag:
+        anim().m_tAction = ACT_DRAG;
+        break;
+    case eMA_Steal:
+        anim().m_tAction = ACT_STEAL;
+        break;
 
     case eMA_WalkWithLeader:
-    case eMA_WalkFwd: anim().m_tAction = ACT_WALK_FWD; break;
+    case eMA_WalkFwd:
+        anim().m_tAction = ACT_WALK_FWD;
+        break;
 
     case eMA_RunWithLeader:
-    case eMA_Run: anim().m_tAction = ACT_RUN; break;
-    //case eMA_Jump: anim().m_tAction = ACT_JUMP; break;
+    case eMA_Run:
+        anim().m_tAction = ACT_RUN;
+        break;
+        // case eMA_Jump: anim().m_tAction = ACT_JUMP; break;
     }
 
     m_force_real_speed = (l_tMovementAction.m_tSpeedParam == eSP_ForceSpeed);
@@ -208,7 +218,7 @@ bool CBaseMonster::bfAssignMovement(CScriptEntityAction* tpEntityAction)
         {
             Fvector const leader_pos = leader->Position();
 
-            if (Device.dwTimeGlobal > m_offset_from_leader_chosen_tick + 5000)
+            if (xray::engine::GetDevice().dwTimeGlobal > m_offset_from_leader_chosen_tick + 5000)
             {
                 GenerateNewOffsetFromLeader();
             }
@@ -328,15 +338,33 @@ bool CBaseMonster::bfAssignAnimation(CScriptEntityAction* tpEntityAction)
     // translate animation.action into anim().action
     switch (l_tAnimAction.m_tAnimAction)
     {
-    case eAA_StandIdle: anim().m_tAction = ACT_STAND_IDLE; break;
-    case eAA_CapturePrepare: anim().m_tAction = ACT_CAPTURE_PREPARE; break;
-    case eAA_SitIdle: anim().m_tAction = ACT_SIT_IDLE; break;
-    case eAA_LieIdle: anim().m_tAction = ACT_LIE_IDLE; break;
-    case eAA_Eat: anim().m_tAction = ACT_EAT; break;
-    case eAA_Sleep: anim().m_tAction = ACT_SLEEP; break;
-    case eAA_Rest: anim().m_tAction = ACT_REST; break;
-    case eAA_Attack: anim().m_tAction = ACT_ATTACK; break;
-    case eAA_LookAround: anim().m_tAction = ACT_LOOK_AROUND; break;
+    case eAA_StandIdle:
+        anim().m_tAction = ACT_STAND_IDLE;
+        break;
+    case eAA_CapturePrepare:
+        anim().m_tAction = ACT_CAPTURE_PREPARE;
+        break;
+    case eAA_SitIdle:
+        anim().m_tAction = ACT_SIT_IDLE;
+        break;
+    case eAA_LieIdle:
+        anim().m_tAction = ACT_LIE_IDLE;
+        break;
+    case eAA_Eat:
+        anim().m_tAction = ACT_EAT;
+        break;
+    case eAA_Sleep:
+        anim().m_tAction = ACT_SLEEP;
+        break;
+    case eAA_Rest:
+        anim().m_tAction = ACT_REST;
+        break;
+    case eAA_Attack:
+        anim().m_tAction = ACT_ATTACK;
+        break;
+    case eAA_LookAround:
+        anim().m_tAction = ACT_LOOK_AROUND;
+        break;
     }
 
     return true;
@@ -358,15 +386,18 @@ bool CBaseMonster::bfAssignSound(CScriptEntityAction* tpEntityAction)
     {
     case eMonsterSoundIdle:
         sound().play(eMonsterSoundIdle, 0, 0,
-            (l_tAction.m_monster_sound_delay == int(-1)) ? db().m_dwIdleSndDelay : l_tAction.m_monster_sound_delay);
+                     (l_tAction.m_monster_sound_delay == int(-1)) ? db().m_dwIdleSndDelay
+                                                                  : l_tAction.m_monster_sound_delay);
         break;
     case eMonsterSoundEat:
         sound().play(eMonsterSoundEat, 0, 0,
-            (l_tAction.m_monster_sound_delay == int(-1)) ? db().m_dwEatSndDelay : l_tAction.m_monster_sound_delay);
+                     (l_tAction.m_monster_sound_delay == int(-1)) ? db().m_dwEatSndDelay
+                                                                  : l_tAction.m_monster_sound_delay);
         break;
     case eMonsterSoundAggressive:
         sound().play(eMonsterSoundAggressive, 0, 0,
-            (l_tAction.m_monster_sound_delay == int(-1)) ? db().m_dwAttackSndDelay : l_tAction.m_monster_sound_delay);
+                     (l_tAction.m_monster_sound_delay == int(-1)) ? db().m_dwAttackSndDelay
+                                                                  : l_tAction.m_monster_sound_delay);
         break;
     case eMonsterSoundAttackHit:
         sound().play(eMonsterSoundAttackHit);
@@ -379,15 +410,18 @@ bool CBaseMonster::bfAssignSound(CScriptEntityAction* tpEntityAction)
         break;
     case eMonsterSoundThreaten:
         sound().play(eMonsterSoundThreaten, 0, 0,
-            (l_tAction.m_monster_sound_delay == int(-1)) ? db().m_dwAttackSndDelay : l_tAction.m_monster_sound_delay);
+                     (l_tAction.m_monster_sound_delay == int(-1)) ? db().m_dwAttackSndDelay
+                                                                  : l_tAction.m_monster_sound_delay);
         break;
     case eMonsterSoundSteal:
         sound().play(eMonsterSoundSteal, 0, 0,
-            (l_tAction.m_monster_sound_delay == int(-1)) ? db().m_dwAttackSndDelay : l_tAction.m_monster_sound_delay);
+                     (l_tAction.m_monster_sound_delay == int(-1)) ? db().m_dwAttackSndDelay
+                                                                  : l_tAction.m_monster_sound_delay);
         break;
     case eMonsterSoundPanic:
         sound().play(eMonsterSoundPanic, 0, 0,
-            (l_tAction.m_monster_sound_delay == int(-1)) ? db().m_dwAttackSndDelay : l_tAction.m_monster_sound_delay);
+                     (l_tAction.m_monster_sound_delay == int(-1)) ? db().m_dwAttackSndDelay
+                                                                  : l_tAction.m_monster_sound_delay);
         break;
     }
 
@@ -534,7 +568,10 @@ CEntity* CBaseMonster::GetCurrentCorpse()
 
     return (corpse);
 }
-void CBaseMonster::SetEnemy(const CEntityAlive* sent) { EnemyMan.script_enemy(*sent); }
+void CBaseMonster::SetEnemy(const CEntityAlive* sent)
+{
+    EnemyMan.script_enemy(*sent);
+}
 void CBaseMonster::SetScriptControl(const bool bScriptControl, shared_str caScriptName)
 {
     if (StateMan)
@@ -559,14 +596,21 @@ int CBaseMonster::get_enemy_strength()
     {
         switch (EnemyMan.get_danger_type())
         {
-        case eVeryStrong: return (4);
-        case eStrong: return (3);
-        case eNormal: return (2);
-        case eWeak: return (1);
+        case eVeryStrong:
+            return (4);
+        case eStrong:
+            return (3);
+        case eNormal:
+            return (2);
+        case eWeak:
+            return (1);
         }
     }
 
     return (0);
 }
 
-void CBaseMonster::vfFinishAction(CScriptEntityAction* tpEntityAction) { inherited::vfFinishAction(tpEntityAction); }
+void CBaseMonster::vfFinishAction(CScriptEntityAction* tpEntityAction)
+{
+    inherited::vfFinishAction(tpEntityAction);
+}

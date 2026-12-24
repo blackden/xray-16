@@ -2,12 +2,12 @@
 #include "trajectories.h"
 #include "Level.h"
 #include "xrPhysics/IPHWorld.h"
-#include "xrGame/ai_debug_variables.h"
+#include "ai_debug_variables.h"
 #include "xrEngine/xr_object.h"
 #include "xrCore/_vector3d_ext.h"
 
-static void trajectory_get_position(
-    Fvector& result, const Fvector& start_position, const Fvector& velocity, const Fvector& gravity, const float& time)
+static void trajectory_get_position(Fvector& result, const Fvector& start_position, const Fvector& velocity,
+                                    const Fvector& gravity, const float& time)
 {
     // result = start_position + velocity*t + gravity*t^2/2
     result.mad(start_position, velocity, time).mad(gravity, _sqr(time) * .5f);
@@ -15,8 +15,8 @@ static void trajectory_get_position(
 
 float trajectory_max_error_time(float t0, float t1);
 
-static float trajectory_pick_error(
-    float low, float high, const Fvector& position, const Fvector& velocity, const Fvector& gravity)
+static float trajectory_pick_error(float low, float high, const Fvector& position, const Fvector& velocity,
+                                   const Fvector& gravity)
 {
     const float max_error_time = trajectory_max_error_time(low, high);
 
@@ -39,7 +39,7 @@ static float trajectory_pick_error(
 }
 
 static float trajectory_select_pick_time(const float& start_low, float high, const Fvector& start,
-    const Fvector& velocity, const Fvector& gravity, const float& epsilon)
+                                         const Fvector& velocity, const Fvector& gravity, const float& epsilon)
 {
     float low = start_low;
     float check_time = high;
@@ -66,9 +66,11 @@ IC bool trajectory_query_callback(collide::rq_result& result, LPVOID params)
 }
 
 static bool trajectory_check_collision(float low, float high, Fvector const& position, Fvector const& velocity,
-    Fvector const& gravity, IGameObject* const self_object, IGameObject* const ignored_object,
-    Fvector& collide_position, collide::rq_results& temp_rq_results, Fvector box_size,
-    xr_vector<trajectory_pick>* const out_trajectory_picks, xr_vector<Fvector>* const out_collide_tris)
+                                       Fvector const& gravity, IGameObject* const self_object,
+                                       IGameObject* const ignored_object, Fvector& collide_position,
+                                       collide::rq_results& temp_rq_results, Fvector box_size,
+                                       xr_vector<trajectory_pick>* const out_trajectory_picks,
+                                       xr_vector<Fvector>* const out_collide_tris)
 {
     Fvector start;
     trajectory_get_position(start, position, velocity, gravity, low);
@@ -155,10 +157,11 @@ static bool trajectory_check_collision(float low, float high, Fvector const& pos
 }
 
 bool trajectory_intersects_geometry(float trajectory_time, Fvector const& trajectory_start,
-    Fvector const& trajectory_end, Fvector const& trajectory_velocity, Fvector& collide_position,
-    IGameObject* const self_object, IGameObject* const ignored_object, collide::rq_results& temp_rq_results,
-    xr_vector<trajectory_pick>* const out_trajectory_picks, xr_vector<Fvector>* const out_collide_tris,
-    Fvector const& box_size)
+                                    Fvector const& trajectory_end, Fvector const& trajectory_velocity,
+                                    Fvector& collide_position, IGameObject* const self_object,
+                                    IGameObject* const ignored_object, collide::rq_results& temp_rq_results,
+                                    xr_vector<trajectory_pick>* const out_trajectory_picks,
+                                    xr_vector<Fvector>* const out_collide_tris, Fvector const& box_size)
 {
 #ifdef DEBUG
     if (out_trajectory_picks)
@@ -177,7 +180,8 @@ bool trajectory_intersects_geometry(float trajectory_time, Fvector const& trajec
         float time = trajectory_select_pick_time(low, high, trajectory_start, trajectory_start, gravity, epsilon);
 
         if (!trajectory_check_collision(low, time, trajectory_start, trajectory_velocity, gravity, self_object,
-                ignored_object, collide_position, temp_rq_results, box_size, out_trajectory_picks, out_collide_tris))
+                                        ignored_object, collide_position, temp_rq_results, box_size,
+                                        out_trajectory_picks, out_collide_tris))
         {
             if (fsimilar(time, high) && collide_position.similar(trajectory_end, .2f))
                 break;

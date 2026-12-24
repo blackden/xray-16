@@ -15,11 +15,10 @@ bool CMonsterHitMemory::is_hit(const IGameObject* pO)
 
 void CMonsterHitMemory::add_hit(IGameObject* who, const EHitSide side)
 {
-    SMonsterHit new_hit_info
-    {
+    SMonsterHit new_hit_info{
         .object = who,
         .position = monster->Position(),
-        .time = Device.dwTimeGlobal,
+        .time = xray::engine::GetDevice().dwTimeGlobal,
         .side = side,
     };
 
@@ -31,8 +30,9 @@ void CMonsterHitMemory::add_hit(IGameObject* who, const EHitSide side)
 
 void CMonsterHitMemory::remove_non_actual()
 {
-    const auto it = std::remove_if(m_hits.begin(), m_hits.end(),
-        [mem_time = time_memory, cur_time = Device.dwTimeGlobal](const SMonsterHit& hit_info)
+    const auto it = std::remove_if(
+        m_hits.begin(), m_hits.end(),
+        [mem_time = time_memory, cur_time = xray::engine::GetDevice().dwTimeGlobal](const SMonsterHit& hit_info)
         {
             if ((mem_time + hit_info.time) < cur_time)
                 return true;
@@ -43,8 +43,7 @@ void CMonsterHitMemory::remove_non_actual()
                     return true;
             }
             return false;
-        }
-    );
+        });
     m_hits.erase(it, m_hits.end());
 }
 
@@ -70,9 +69,15 @@ Fvector CMonsterHitMemory::get_last_hit_dir() const
 
         switch (last_hit.side)
         {
-        case eSideBack: h += PI; break;
-        case eSideLeft: h += PI_DIV_2; break;
-        case eSideRight: h -= PI_DIV_2; break;
+        case eSideBack:
+            h += PI;
+            break;
+        case eSideLeft:
+            h += PI_DIV_2;
+            break;
+        case eSideRight:
+            h -= PI_DIV_2;
+            break;
         }
 
         dir.setHP(h, p);
@@ -124,10 +129,6 @@ Fvector CMonsterHitMemory::get_last_hit_position() const
 void CMonsterHitMemory::remove_hit_info(const IGameObject* obj)
 {
     const auto it = std::remove_if(m_hits.begin(), m_hits.end(),
-        [obj](const SMonsterHit& hit_info)
-        {
-            return obj == hit_info.object;
-        }
-    );
+                                   [obj](const SMonsterHit& hit_info) { return obj == hit_info.object; });
     m_hits.erase(it, m_hits.end());
 }

@@ -16,7 +16,10 @@ CZombie::CZombie()
     CControlled::init_external(this);
 }
 
-CZombie::~CZombie() { xr_delete(StateMan); }
+CZombie::~CZombie()
+{
+    xr_delete(StateMan);
+}
 void CZombie::Load(LPCSTR section)
 {
     inherited::Load(section);
@@ -36,7 +39,7 @@ void CZombie::Load(LPCSTR section)
     // SVelocityParam &velocity_steal		= move().get_velocity(MonsterMovement::eVelocityParameterSteal);
     // SVelocityParam &velocity_drag		= move().get_velocity(MonsterMovement::eVelocityParameterDrag);
 
-    const SAnimItem::Effects fxs{ "fx_stand_f", "fx_stand_b", "fx_stand_l", "fx_stand_r" };
+    const SAnimItem::Effects fxs{"fx_stand_f", "fx_stand_b", "fx_stand_l", "fx_stand_r"};
 
     anim().AddAnim(eAnimStandIdle, "stand_idle_", -1, &velocity_none, PS_STAND, fxs);
     anim().AddAnim(eAnimStandTurnLeft, "stand_turn_ls_", -1, &velocity_turn, PS_STAND, fxs);
@@ -96,7 +99,7 @@ void CZombie::BoneCallback(CBoneInstance* B)
     CZombie* this_class = static_cast<CZombie*>(B->callback_param());
 
     START_PROFILE("Zombie/Bones Update");
-    this_class->Bones.Update(B, Device.dwTimeGlobal);
+    this_class->Bones.Update(B, xray::engine::GetDevice().dwTimeGlobal);
     STOP_PROFILE
 }
 
@@ -145,19 +148,19 @@ void CZombie::Hit(SHit* pHDS)
     if (!g_Alive())
         return;
 
-    if ((pHDS->hit_type == ALife::eHitTypeFireWound) && (Device.dwFrame != last_hit_frame))
+    if ((pHDS->hit_type == ALife::eHitTypeFireWound) && (xray::engine::GetDevice().dwFrame != last_hit_frame))
     {
-        if (!com_man().ta_is_active() && (time_resurrect + TIME_RESURRECT_RESTORE < Device.dwTimeGlobal) &&
+        if (!com_man().ta_is_active() &&
+            (time_resurrect + TIME_RESURRECT_RESTORE < xray::engine::GetDevice().dwTimeGlobal) &&
             (conditions().GetHealth() < health_death_threshold))
         {
-            if (conditions().GetHealth() <
-                (health_death_threshold -
-                    float(fake_death_count - fake_death_left) * health_death_threshold / fake_death_count))
+            if (conditions().GetHealth() < (health_death_threshold - float(fake_death_count - fake_death_left) *
+                                                                         health_death_threshold / fake_death_count))
             {
                 active_triple_idx = u8(Random.randI(FAKE_DEATH_TYPES_COUNT));
                 com_man().ta_activate(anim_triple_death[active_triple_idx]);
                 move().stop();
-                time_dead_start = Device.dwTimeGlobal;
+                time_dead_start = xray::engine::GetDevice().dwTimeGlobal;
 
                 if (fake_death_left == 0)
                     fake_death_left = 1;
@@ -166,7 +169,7 @@ void CZombie::Hit(SHit* pHDS)
         }
     }
 
-    last_hit_frame = Device.dwFrame;
+    last_hit_frame = xray::engine::GetDevice().dwFrame;
 }
 
 void CZombie::shedule_Update(u32 dt)
@@ -175,13 +178,13 @@ void CZombie::shedule_Update(u32 dt)
 
     if (time_dead_start != 0)
     {
-        if (time_dead_start + TIME_FAKE_DEATH < Device.dwTimeGlobal)
+        if (time_dead_start + TIME_FAKE_DEATH < xray::engine::GetDevice().dwTimeGlobal)
         {
             time_dead_start = 0;
 
             com_man().ta_pointbreak();
 
-            time_resurrect = Device.dwTimeGlobal;
+            time_resurrect = xray::engine::GetDevice().dwTimeGlobal;
         }
     }
 }
@@ -220,10 +223,14 @@ void CZombie::debug_on_key(int key)
 {
     switch (key)
     {
-    case SDL_SCANCODE_MINUS: { fake_death_fall_down();
+    case SDL_SCANCODE_MINUS:
+    {
+        fake_death_fall_down();
     }
     break;
-    case SDL_SCANCODE_EQUALS: { fake_death_stand_up();
+    case SDL_SCANCODE_EQUALS:
+    {
+        fake_death_stand_up();
     }
     break;
     }

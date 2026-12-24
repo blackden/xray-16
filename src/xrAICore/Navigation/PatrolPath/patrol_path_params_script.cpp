@@ -8,7 +8,7 @@
 
 #include "pch.hpp"
 
-#include "patrol_path_params.h"
+#include "xrAICore/Navigation/PatrolPath/patrol_path_params.h"
 
 #include "xrScriptEngine/script_space.hpp"
 
@@ -23,37 +23,26 @@ void CPatrolPathParams::script_register(lua_State* luaState)
     using namespace luabind;
 
     module(luaState)
-    [
-        class_<CPatrolPathParams>("patrol")
-            .enum_("start")
-            [
-                value("start", int(ePatrolStartTypeFirst)),
-                value("stop", int(ePatrolStartTypeLast)),
-                value("nearest", int(ePatrolStartTypeNearest)),
-                value("custom", int(ePatrolStartTypePoint)),
-                value("next", int(ePatrolStartTypeNext)),
-                value("dummy", int(ePatrolStartTypeDummy))
-            ]
-            .enum_("stop")
-            [
-                value("stop", int(ePatrolRouteTypeStop)),
-                value("continue", int(ePatrolRouteTypeContinue)),
-                value("dummy", int(ePatrolRouteTypeDummy))
-            ]
-            .def(constructor<pcstr>())
-            .def(constructor<pcstr, EPatrolStartType>())
-            .def(constructor<pcstr, EPatrolStartType, EPatrolRouteType>())
-            .def(constructor<pcstr, EPatrolStartType, EPatrolRouteType, bool>())
-            .def(constructor<pcstr, EPatrolStartType, EPatrolRouteType, bool, u32>())
-            .def("count", &CPatrolPathParams::count)
-            .def("level_vertex_id", &CPatrolPathParams::level_vertex_id)
-            .def("game_vertex_id", &CPatrolPathParams::game_vertex_id)
-            .def("point", &CPatrolPathParams__point)
-            .def("name", &CPatrolPathParams::name)
-            .def("index", (u32(CPatrolPathParams::*)(pcstr) const)(&CPatrolPathParams::point))
-            .def("get_nearest", (u32(CPatrolPathParams::*)(const Fvector&) const)(&CPatrolPathParams::point))
-            .def("flag", &CPatrolPathParams::flag)
-            .def("flags", &CPatrolPathParams::flags)
-            .def("terminal", &CPatrolPathParams::terminal)
-    ];
+        [class_<CPatrolPathParams>("patrol")
+             .enum_(
+                 "start")[value("start", int(ePatrolStartTypeFirst)), value("stop", int(ePatrolStartTypeLast)),
+                          value("nearest", int(ePatrolStartTypeNearest)), value("custom", int(ePatrolStartTypePoint)),
+                          value("next", int(ePatrolStartTypeNext)), value("dummy", int(ePatrolStartTypeDummy))]
+             .enum_("stop")[value("stop", int(ePatrolRouteTypeStop)), value("continue", int(ePatrolRouteTypeContinue)),
+                            value("dummy", int(ePatrolRouteTypeDummy))]
+             .def(constructor<pcstr>())
+             .def(constructor<pcstr, EPatrolStartType>())
+             .def(constructor<pcstr, EPatrolStartType, EPatrolRouteType>())
+             .def(constructor<pcstr, EPatrolStartType, EPatrolRouteType, bool>())
+             .def(constructor<pcstr, EPatrolStartType, EPatrolRouteType, bool, u32>())
+             .def("count", &CPatrolPathParams::count)
+             .def("level_vertex_id", &CPatrolPathParams::level_vertex_id)
+             .def("game_vertex_id", &CPatrolPathParams::game_vertex_id)
+             .def("point", &CPatrolPathParams__point)
+             .def("name", &CPatrolPathParams::name)
+             .def("index", (u32(CPatrolPathParams::*)(pcstr) const)(&CPatrolPathParams::point))
+             .def("get_nearest", (u32(CPatrolPathParams::*)(const Fvector&) const)(&CPatrolPathParams::point))
+             .def("flag", &CPatrolPathParams::flag)
+             .def("flags", &CPatrolPathParams::flags)
+             .def("terminal", &CPatrolPathParams::terminal)];
 }

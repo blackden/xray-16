@@ -26,7 +26,10 @@ CZoneCampfire::~CZoneCampfire()
     m_disabled_sound.destroy();
 }
 
-void CZoneCampfire::Load(LPCSTR section) { inherited::Load(section); }
+void CZoneCampfire::Load(LPCSTR section)
+{
+    inherited::Load(section);
+}
 void CZoneCampfire::GoEnabledState()
 {
     inherited::GoEnabledState();
@@ -64,9 +67,9 @@ void CZoneCampfire::GoDisabledState()
 #define OVL_TIME 3000
 void CZoneCampfire::turn_on_script()
 {
-    if (GEnv.Render->GenerationIsR2OrHigher())
+    if (xray::engine::Runtime().render->GenerationIsR2OrHigher())
     {
-        m_turn_time = Device.dwTimeGlobal + OVL_TIME;
+        m_turn_time = xray::engine::GetDevice().dwTimeGlobal + OVL_TIME;
         m_turned_on = true;
         GoEnabledState();
     }
@@ -74,15 +77,18 @@ void CZoneCampfire::turn_on_script()
 
 void CZoneCampfire::turn_off_script()
 {
-    if (GEnv.Render->GenerationIsR2OrHigher())
+    if (xray::engine::Runtime().render->GenerationIsR2OrHigher())
     {
-        m_turn_time = Device.dwTimeGlobal + OVL_TIME;
+        m_turn_time = xray::engine::GetDevice().dwTimeGlobal + OVL_TIME;
         m_turned_on = false;
         GoDisabledState();
     }
 }
 
-bool CZoneCampfire::is_on() { return m_turned_on; }
+bool CZoneCampfire::is_on()
+{
+    return m_turned_on;
+}
 void CZoneCampfire::shedule_Update(u32 dt)
 {
     if (!IsEnabled() && m_turn_time)
@@ -93,8 +99,8 @@ void CZoneCampfire::shedule_Update(u32 dt)
     if (m_pIdleParticles)
     {
         Fvector vel;
-        vel.mul(
-            GamePersistent().Environment().wind_blast_direction, GamePersistent().Environment().wind_strength_factor);
+        vel.mul(GamePersistent().Environment().wind_blast_direction,
+                GamePersistent().Environment().wind_strength_factor);
         m_pIdleParticles->UpdateParent(XFORM(), vel);
     }
     inherited::shedule_Update(dt);
@@ -102,7 +108,7 @@ void CZoneCampfire::shedule_Update(u32 dt)
 
 void CZoneCampfire::PlayIdleParticles(bool bIdleLight)
 {
-    if (m_turn_time == 0 || m_turn_time - Device.dwTimeGlobal < (OVL_TIME - 2000))
+    if (m_turn_time == 0 || m_turn_time - xray::engine::GetDevice().dwTimeGlobal < (OVL_TIME - 2000))
     {
         inherited::PlayIdleParticles(bIdleLight);
         if (m_pEnablingParticles)
@@ -115,7 +121,7 @@ void CZoneCampfire::PlayIdleParticles(bool bIdleLight)
 
 void CZoneCampfire::StopIdleParticles(bool bIdleLight)
 {
-    if (m_turn_time == 0 || m_turn_time - Device.dwTimeGlobal < (OVL_TIME - 500))
+    if (m_turn_time == 0 || m_turn_time - xray::engine::GetDevice().dwTimeGlobal < (OVL_TIME - 500))
         inherited::StopIdleParticles(bIdleLight);
 }
 
@@ -130,9 +136,9 @@ bool CZoneCampfire::AlwaysTheCrow()
 void CZoneCampfire::UpdateWorkload(u32 dt)
 {
     inherited::UpdateWorkload(dt);
-    if (m_turn_time > Device.dwTimeGlobal)
+    if (m_turn_time > xray::engine::GetDevice().dwTimeGlobal)
     {
-        float k = float(m_turn_time - Device.dwTimeGlobal) / float(OVL_TIME);
+        float k = float(m_turn_time - xray::engine::GetDevice().dwTimeGlobal) / float(OVL_TIME);
 
         if (m_turned_on)
         {
@@ -149,10 +155,10 @@ void CZoneCampfire::UpdateWorkload(u32 dt)
         {
             VERIFY(m_pIdleLAnim);
             int frame = 0;
-            u32 clr = m_pIdleLAnim->CalculateBGR(Device.fTimeGlobal, frame);
+            u32 clr = m_pIdleLAnim->CalculateBGR(xray::engine::GetDevice().fTimeGlobal, frame);
             Fcolor fclr;
             fclr.set(((float)color_get_B(clr) / 255.f) * k, ((float)color_get_G(clr) / 255.f) * k,
-                ((float)color_get_R(clr) / 255.f) * k, 1.f);
+                     ((float)color_get_R(clr) / 255.f) * k, 1.f);
 
             float range = m_fIdleLightRange + 0.25f * ::Random.randF(-1.f, 1.f);
             range *= k;

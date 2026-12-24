@@ -37,7 +37,7 @@ bool stalker_movement_manager_obstacles::simulate_path_navigation()
 
         if (!m_static_obstacles.process_query(false))
         {
-            m_last_fail_time = Device.dwTimeGlobal;
+            m_last_fail_time = xray::engine::GetDevice().dwTimeGlobal;
             m_failed_to_build_path = true;
             restore_current_state();
             return (false);

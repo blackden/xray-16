@@ -6,8 +6,8 @@
 
 typedef CActionBase<CUIMapWnd> WORLD_OPERATOR;
 static const float map_resize_speed = 350.f; // y.e./sec
-static const float map_zoom_time = 0.5f; // sec
-static const float min_move_time = 0.25f; // sec
+static const float map_zoom_time = 0.5f;     // sec
+static const float min_move_time = 0.25f;    // sec
 // actions
 class CSomeMapAction : public WORLD_OPERATOR
 {
@@ -82,7 +82,7 @@ private:
 
 public:
     CSomeMapEvaluator(LPCSTR evaluator_name) : inherited((CUIMapWnd*)NULL, evaluator_name) {}
-    virtual ~CSomeMapEvaluator(){};
+    virtual ~CSomeMapEvaluator() {};
 };
 
 class CEvaluatorTargetMapShown : public CSomeMapEvaluator
@@ -91,7 +91,7 @@ private:
     typedef CSomeMapEvaluator inherited;
 
 public:
-    CEvaluatorTargetMapShown(LPCSTR evaluator_name = 0) : inherited(evaluator_name){};
+    CEvaluatorTargetMapShown(LPCSTR evaluator_name = 0) : inherited(evaluator_name) {};
     virtual bool evaluate();
 };
 
@@ -101,7 +101,7 @@ private:
     typedef CSomeMapEvaluator inherited;
 
 public:
-    CEvaluatorMapMinimized(LPCSTR evaluator_name = 0) : inherited(evaluator_name){};
+    CEvaluatorMapMinimized(LPCSTR evaluator_name = 0) : inherited(evaluator_name) {};
     virtual bool evaluate();
 };
 
@@ -111,7 +111,7 @@ private:
     typedef CSomeMapEvaluator inherited;
 
 public:
-    CEvaluatorMapResized(LPCSTR evaluator_name = 0) : inherited(evaluator_name){};
+    CEvaluatorMapResized(LPCSTR evaluator_name = 0) : inherited(evaluator_name) {};
     virtual bool evaluate();
 };
 
@@ -130,7 +130,10 @@ using namespace UIMapWndActionsSpace;
 
 CMapActionPlanner::CMapActionPlanner() {}
 CMapActionPlanner::~CMapActionPlanner() {}
-LPCSTR CMapActionPlanner::object_name() const { return (""); }
+LPCSTR CMapActionPlanner::object_name() const
+{
+    return ("");
+}
 void CMapActionPlanner::setup(CUIMapWnd* object)
 {
 #ifdef LOG_ACTION
@@ -182,13 +185,13 @@ void CMapActionZoomControl::init_internal()
     float dist = m_object->GlobalMap()->CalcOpenRect(m_object->m_tgtCenter, m_desiredMapRect, m_targetZoom);
     bool bMove = !fis_zero(dist, EPS_L);
     bool bZoom = !fsimilar(m_targetZoom, m_object->GlobalMap()->GetCurrentZoom().x, EPS_L);
-    m_endMovingTime = Device.fTimeGlobal;
+    m_endMovingTime = xray::engine::GetDevice().fTimeGlobal;
     if (bZoom && bMove)
-        m_endMovingTime += std::max(map_zoom_time, dist / map_resize_speed) * Device.time_factor();
+        m_endMovingTime += std::max(map_zoom_time, dist / map_resize_speed) * xray::engine::GetDevice().time_factor();
     else if (bZoom)
-        m_endMovingTime += map_zoom_time * Device.time_factor();
+        m_endMovingTime += map_zoom_time * xray::engine::GetDevice().time_factor();
     else if (bMove)
-        m_endMovingTime += std::max(dist / map_resize_speed, min_move_time) * Device.time_factor();
+        m_endMovingTime += std::max(dist / map_resize_speed, min_move_time) * xray::engine::GetDevice().time_factor();
 }
 
 void CMapActionZoomControl::update_target_state()
@@ -212,11 +215,11 @@ void CMapActionZoomControl::execute()
     update_target_state();
     inherited::execute();
     CUIGlobalMap* gm = m_object->GlobalMap();
-    float gt = Device.fTimeGlobal;
+    float gt = xray::engine::GetDevice().fTimeGlobal;
     float time_to = m_endMovingTime - gt;
-    float dt = _min(Device.fTimeDelta, time_to);
+    float dt = _min(xray::engine::GetDevice().fTimeDelta, time_to);
 
-    if (m_endMovingTime > Device.fTimeGlobal)
+    if (m_endMovingTime > xray::engine::GetDevice().fTimeGlobal)
     {
         Frect current_rect = gm->GetWndRect();
         current_rect.x1 += ((m_desiredMapRect.x1 - current_rect.x1) / time_to) * dt;
@@ -241,22 +244,31 @@ void CMapActionResize::initialize()
     inherited::initialize();
 }
 
-void CMapActionResize::finalize() { inherited::finalize(); }
+void CMapActionResize::finalize()
+{
+    inherited::finalize();
+}
 void CMapActionMinimize::initialize()
 {
     m_targetZoom = m_object->GlobalMap()->GetMinZoom();
     inherited::initialize();
-    m_endMovingTime = Device.fTimeGlobal + map_zoom_time;
+    m_endMovingTime = xray::engine::GetDevice().fTimeGlobal + map_zoom_time;
 }
 
-void CMapActionMinimize::finalize() { inherited::finalize(); }
+void CMapActionMinimize::finalize()
+{
+    inherited::finalize();
+}
 void CMapActionIdle::initialize()
 {
     inherited::initialize();
     m_object->UpdateScroll();
 }
 
-void CMapActionIdle::finalize() { inherited::finalize(); }
+void CMapActionIdle::finalize()
+{
+    inherited::finalize();
+}
 void CMapActionIdle::execute()
 {
     inherited::execute();

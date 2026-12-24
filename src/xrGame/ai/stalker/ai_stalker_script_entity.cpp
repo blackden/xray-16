@@ -20,7 +20,10 @@
 #include "stalker_movement_manager_smart_cover.h"
 #include "ai_space.h"
 
-CWeapon* CAI_Stalker::GetCurrentWeapon() const { return (smart_cast<CWeapon*>(inventory().ActiveItem())); }
+CWeapon* CAI_Stalker::GetCurrentWeapon() const
+{
+    return (smart_cast<CWeapon*>(inventory().ActiveItem()));
+}
 u32 CAI_Stalker::GetWeaponAmmo() const
 {
     if (!GetCurrentWeapon())
@@ -45,7 +48,10 @@ CInventoryItem* CAI_Stalker::GetFood() const
     return 0;
 }
 
-void CAI_Stalker::ResetScriptData(void* P) { inherited::ResetScriptData(P); }
+void CAI_Stalker::ResetScriptData(void* P)
+{
+    inherited::ResetScriptData(P);
+}
 bool CAI_Stalker::bfAssignMovement(CScriptEntityAction* tpEntityAction)
 {
     if (!inherited::bfAssignMovement(tpEntityAction))
@@ -64,7 +70,7 @@ bool CAI_Stalker::bfAssignMovement(CScriptEntityAction* tpEntityAction)
     movement().set_movement_type(l_tMovementAction.m_tMovementType);
     movement().set_mental_state(l_tAnimationAction.m_tMentalState);
     sight().setup(l_tWatchAction.m_tWatchType, &l_tWatchAction.m_tWatchVector);
-    movement().update(Device.dwTimeDelta);
+    movement().update(xray::engine::GetDevice().dwTimeDelta);
     sight().update();
 
     return (true);
@@ -106,7 +112,9 @@ bool CAI_Stalker::bfAssignWatch(CScriptEntityAction* tpEntityAction)
         sight().setup(l_tWatchAction.m_tWatchType, &l_tWatchAction.m_tWatchVector);
         break;
     }
-    case CScriptWatchAction::eGoalTypeWatchType: { break;
+    case CScriptWatchAction::eGoalTypeWatchType:
+    {
+        break;
     }
     case CScriptWatchAction::eGoalTypeCurrent:
     {
@@ -114,7 +122,8 @@ bool CAI_Stalker::bfAssignWatch(CScriptEntityAction* tpEntityAction)
         l_tWatchAction.m_bCompleted = true;
         return (false);
     }
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
 
     if ((CScriptWatchAction::eGoalTypeWatchType != l_tWatchAction.m_tGoalType) &&
@@ -241,8 +250,8 @@ bool CAI_Stalker::bfAssignObject(CScriptEntityAction* tpEntityAction)
                 l_tObjectAction.m_bCompleted = true;
         }
         else
-            GEnv.ScriptEngine->script_log(
-                LuaMessageType::Error, "cannot reload active item because it is not selected!");
+            xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                              "cannot reload active item because it is not selected!");
 
         //			if (inventory().ActiveItem()) {
         //				inventory().Action(kWPN_FIRE,	CMD_STOP);
@@ -298,7 +307,8 @@ bool CAI_Stalker::bfAssignObject(CScriptEntityAction* tpEntityAction)
     {
         if (inventory().GetItemFromInventory(l_tObjectAction.m_tpObject->cName().c_str()))
         {
-            GEnv.ScriptEngine->script_log(LuaMessageType::Error, "item is already in the inventory!");
+            xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error,
+                                                              "item is already in the inventory!");
             return ((l_tObjectAction.m_bCompleted = true) == false);
         }
         feel_touch_new(l_tObjectAction.m_tpObject);
@@ -309,13 +319,14 @@ bool CAI_Stalker::bfAssignObject(CScriptEntityAction* tpEntityAction)
     {
         if (!inventory().GetItemFromInventory(l_tObjectAction.m_tpObject->cName().c_str()))
         {
-            GEnv.ScriptEngine->script_log(LuaMessageType::Error, "item is not in the inventory!");
+            xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error, "item is not in the inventory!");
             return ((l_tObjectAction.m_bCompleted = true) == false);
         }
         DropItemSendMessage(l_tObjectAction.m_tpObject);
         break;
     }
-    default: NODEFAULT;
+    default:
+        NODEFAULT;
     }
 
     return (true);

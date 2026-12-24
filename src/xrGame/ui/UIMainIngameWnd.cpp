@@ -10,20 +10,20 @@
 #include "CustomOutfit.h"
 #include "ActorHelmet.h"
 #include "PDA.h"
-#include "xrServerEntities/character_info.h"
+#include "character_info.h"
 #include "Inventory.h"
 #include "UIGameSP.h"
 #include "WeaponMagazined.h"
 #include "Missile.h"
 #include "Grenade.h"
-#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrServer_Objects_ALife.h"
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
 #include "game_cl_base.h"
 #include "Level.h"
 #include "seniority_hierarchy_holder.h"
 #include "date_time.h"
-#include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
+#include "xrServer_Objects_ALife_Monsters.h"
 #include "xrEngine/LightAnimLibrary.h"
 #include "UIInventoryUtilities.h"
 #include "UIHelper.h"
@@ -303,7 +303,7 @@ void CUIMainIngameWnd::Update()
 
     UpdatePickUpItem();
 
-    if (Device.dwFrame % 10)
+    if (xray::engine::GetDevice().dwFrame % 10)
         return;
 
     game_PlayerState* lookat_player = Game().local_player;

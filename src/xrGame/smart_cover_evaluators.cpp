@@ -34,20 +34,20 @@ shared_str transform_vertex(shared_str const& vertex_id, bool const& in);
 };
 
 using namespace StalkerDecisionSpace;
-using smart_cover::evaluators::in_cover_evaluator;
+using smart_cover::animation_planner;
+using smart_cover::evaluators::can_exit_loophole_with_animation;
+using smart_cover::evaluators::can_fire_at_enemy_evaluator;
 using smart_cover::evaluators::cover_actual_evaluator;
 using smart_cover::evaluators::cover_entered_evaluator;
-using smart_cover::evaluators::loophole_actual_evaluator;
-using smart_cover::evaluators::loophole_hit_long_ago_evaluator;
-using smart_cover::evaluators::is_action_available_evaluator;
-using smart_cover::evaluators::loophole_planner_const_evaluator;
-using smart_cover::evaluators::loophole_exitable_evaluator;
-using smart_cover::evaluators::can_exit_loophole_with_animation;
 using smart_cover::evaluators::default_behaviour_evaluator;
-using smart_cover::evaluators::can_fire_at_enemy_evaluator;
 using smart_cover::evaluators::idle_time_interval_passed_evaluator;
+using smart_cover::evaluators::in_cover_evaluator;
+using smart_cover::evaluators::is_action_available_evaluator;
 using smart_cover::evaluators::lookout_time_interval_passed_evaluator;
-using smart_cover::animation_planner;
+using smart_cover::evaluators::loophole_actual_evaluator;
+using smart_cover::evaluators::loophole_exitable_evaluator;
+using smart_cover::evaluators::loophole_hit_long_ago_evaluator;
+using smart_cover::evaluators::loophole_planner_const_evaluator;
 
 typedef CStalkerPropertyEvaluator::_value_type _value_type;
 
@@ -60,7 +60,10 @@ in_cover_evaluator::in_cover_evaluator(CAI_Stalker* object, LPCSTR evaluator_nam
 {
 }
 
-_value_type in_cover_evaluator::evaluate() { return (!!object().movement().current_params().cover()); }
+_value_type in_cover_evaluator::evaluate()
+{
+    return (!!object().movement().current_params().cover());
+}
 //////////////////////////////////////////////////////////////////////////
 // cover_actual_evaluator
 //////////////////////////////////////////////////////////////////////////
@@ -85,13 +88,16 @@ cover_entered_evaluator::cover_entered_evaluator(CAI_Stalker* object, LPCSTR eva
 {
 }
 
-_value_type cover_entered_evaluator::evaluate() { return (!!object().movement().current_params().cover()); }
+_value_type cover_entered_evaluator::evaluate()
+{
+    return (!!object().movement().current_params().cover());
+}
 //////////////////////////////////////////////////////////////////////////
 // loophole_actual_evaluator
 //////////////////////////////////////////////////////////////////////////
 
-loophole_actual_evaluator::loophole_actual_evaluator(
-    CAI_Stalker* object, LPCSTR evaluator_name, animation_planner* planner, u32 const& loophole_value)
+loophole_actual_evaluator::loophole_actual_evaluator(CAI_Stalker* object, LPCSTR evaluator_name,
+                                                     animation_planner* planner, u32 const& loophole_value)
     : inherited(object ? object->lua_game_object() : 0, evaluator_name), m_loophole_value(loophole_value),
       m_planner(planner)
 {
@@ -112,23 +118,23 @@ _value_type loophole_actual_evaluator::evaluate()
 // loophole_hit_long_ago_evaluator
 //////////////////////////////////////////////////////////////////////////
 
-loophole_hit_long_ago_evaluator::loophole_hit_long_ago_evaluator(
-    animation_planner* object, LPCSTR evaluator_name, u32 const& time_to_wait)
+loophole_hit_long_ago_evaluator::loophole_hit_long_ago_evaluator(animation_planner* object, LPCSTR evaluator_name,
+                                                                 u32 const& time_to_wait)
     : inherited(object, evaluator_name), m_time_to_wait(time_to_wait)
 {
 }
 
 _value_type loophole_hit_long_ago_evaluator::evaluate()
 {
-    return ((m_object->time_object_hit() + m_time_to_wait) < Device.dwTimeGlobal);
+    return ((m_object->time_object_hit() + m_time_to_wait) < xray::engine::GetDevice().dwTimeGlobal);
 }
 
 //////////////////////////////////////////////////////////////////////////
 // is_action_available_evaluator
 //////////////////////////////////////////////////////////////////////////
 
-is_action_available_evaluator::is_action_available_evaluator(
-    animation_planner* object, LPCSTR evaluator_name, LPCSTR action_id)
+is_action_available_evaluator::is_action_available_evaluator(animation_planner* object, LPCSTR evaluator_name,
+                                                             LPCSTR action_id)
     : inherited(object, evaluator_name), m_action_id(action_id)
 {
 }
@@ -148,13 +154,16 @@ _value_type is_action_available_evaluator::evaluate()
 // loophole_planner_const_evaluator
 //////////////////////////////////////////////////////////////////////////
 
-loophole_planner_const_evaluator::loophole_planner_const_evaluator(
-    animation_planner* object, LPCSTR evaluator_name, bool const& value)
+loophole_planner_const_evaluator::loophole_planner_const_evaluator(animation_planner* object, LPCSTR evaluator_name,
+                                                                   bool const& value)
     : inherited(object, evaluator_name), m_value(value)
 {
 }
 
-_value_type loophole_planner_const_evaluator::evaluate() { return (m_value); }
+_value_type loophole_planner_const_evaluator::evaluate()
+{
+    return (m_value);
+}
 //////////////////////////////////////////////////////////////////////////
 // loophole_exitable_evaluator
 //////////////////////////////////////////////////////////////////////////
@@ -255,8 +264,9 @@ _value_type can_fire_at_enemy_evaluator::evaluate()
 // idle_time_interval_passed_evaluator
 //////////////////////////////////////////////////////////////////////////
 
-idle_time_interval_passed_evaluator::idle_time_interval_passed_evaluator(
-    animation_planner* object, LPCSTR evaluator_name, u32 const& time_interval)
+idle_time_interval_passed_evaluator::idle_time_interval_passed_evaluator(animation_planner* object,
+                                                                         LPCSTR evaluator_name,
+                                                                         u32 const& time_interval)
     : inherited(object, evaluator_name), m_time_interval(time_interval)
 {
 }
@@ -266,7 +276,7 @@ _value_type idle_time_interval_passed_evaluator::evaluate()
     if (!m_object->stay_idle())
         return (false);
 
-    u32 const& current_time = Device.dwTimeGlobal;
+    u32 const& current_time = xray::engine::GetDevice().dwTimeGlobal;
     if (current_time <= m_object->last_idle_time() + m_time_interval)
     {
         m_object->stay_idle(true);
@@ -287,8 +297,9 @@ _value_type idle_time_interval_passed_evaluator::evaluate()
 // lookout_time_interval_passed_evaluator
 //////////////////////////////////////////////////////////////////////////
 
-lookout_time_interval_passed_evaluator::lookout_time_interval_passed_evaluator(
-    animation_planner* object, LPCSTR evaluator_name, u32 const& time_interval)
+lookout_time_interval_passed_evaluator::lookout_time_interval_passed_evaluator(animation_planner* object,
+                                                                               LPCSTR evaluator_name,
+                                                                               u32 const& time_interval)
     : inherited(object, evaluator_name), m_time_interval(time_interval)
 {
 }
@@ -298,7 +309,7 @@ _value_type lookout_time_interval_passed_evaluator::evaluate()
     if (m_object->stay_idle())
         return (false);
 
-    u32 const& current_time = Device.dwTimeGlobal;
+    u32 const& current_time = xray::engine::GetDevice().dwTimeGlobal;
     if (current_time <= m_object->last_lookout_time() + m_time_interval)
     {
         m_object->stay_idle(false);

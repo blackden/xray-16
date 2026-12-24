@@ -56,7 +56,10 @@ bool CDetailPathManager::valid() const
     return (b);
 }
 
-bool CDetailPathManager::valid(const Fvector& position) const { return (!!_valid(position)); }
+bool CDetailPathManager::valid(const Fvector& position) const
+{
+    return (!!_valid(position));
+}
 Fvector CDetailPathManager::direction() const
 {
     if ((m_path.size() < 2) || (m_path.size() <= m_current_travel_point + 1))
@@ -109,7 +112,8 @@ void CDetailPathManager::build_path(const xr_vector<u32>& level_path, u32 interm
             build_smooth_path(level_path, intermediate_index);
             break;
         }
-        default: NODEFAULT;
+        default:
+            NODEFAULT;
         }
         if (failed())
         {
@@ -138,7 +142,7 @@ void CDetailPathManager::build_path(const xr_vector<u32>& level_path, u32 interm
         {
             m_actuality = true;
             m_current_travel_point = 0;
-            m_time_path_built = Device.dwTimeGlobal;
+            m_time_path_built = xray::engine::GetDevice().dwTimeGlobal;
         }
     }
 }
@@ -200,7 +204,7 @@ u32 CDetailPathManager::location_on_path(const CGameObject* object, float distan
 }
 
 void CDetailPathManager::assign_angle(float& angle, const float start_yaw, const float dest_yaw, const bool positive,
-    const EDirectionType direction_type, const bool start) const
+                                      const EDirectionType direction_type, const bool start) const
 {
     if (positive)
         if (dest_yaw >= start_yaw)

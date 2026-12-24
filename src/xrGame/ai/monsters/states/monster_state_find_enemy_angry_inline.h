@@ -1,7 +1,6 @@
 #pragma once
 
-#define TEMPLATE_SPECIALIZATION \
-    template <typename _Object>
+#define TEMPLATE_SPECIALIZATION template <typename _Object>
 
 #define CStateMonsterFindEnemyAngryAbstract CStateMonsterFindEnemyAngry<_Object>
 
@@ -20,7 +19,7 @@ void CStateMonsterFindEnemyAngryAbstract::execute()
 TEMPLATE_SPECIALIZATION
 bool CStateMonsterFindEnemyAngryAbstract::check_completion()
 {
-    if (this->time_state_started + 4000 > Device.dwTimeGlobal)
+    if (this->time_state_started + 4000 > xray::engine::GetDevice().dwTimeGlobal)
         return false;
     return true;
 }

@@ -13,8 +13,7 @@
 #include "entity_alive.h"
 #include "Actor.h"
 
-#define TEMPLATE_SPECIALIZATION \
-    template <typename _Object>
+#define TEMPLATE_SPECIALIZATION template <typename _Object>
 
 #define CStateGroupAttackAbstract CStateGroupAttack<_Object>
 
@@ -266,7 +265,7 @@ void CStateGroupAttackAbstract::execute()
 
                         this->object->set_current_animation(6);
                         this->object->b_state_check = false;
-                        m_time_start_drive_out = Device.dwTimeGlobal;
+                        m_time_start_drive_out = xray::engine::GetDevice().dwTimeGlobal;
                         this->select_state(eStateAttack_ControlFire);
                     }
                     else
@@ -281,14 +280,16 @@ void CStateGroupAttackAbstract::execute()
 
                 case eStateAttack_ControlFire:
                     if (this->object->Position().distance_to(enemy_pos) > 7.f + m_delta_distance ||
-                        Device.dwTimeGlobal - m_time_start_drive_out > this->object->m_drive_out_time)
+                        xray::engine::GetDevice().dwTimeGlobal - m_time_start_drive_out >
+                            this->object->m_drive_out_time)
                     {
                         if (this->object->get_custom_anim_state())
                         {
                             this->object->anim_end_reinit();
                         }
 
-                        if (Device.dwTimeGlobal - m_time_start_drive_out > this->object->m_drive_out_time)
+                        if (xray::engine::GetDevice().dwTimeGlobal - m_time_start_drive_out >
+                            this->object->m_drive_out_time)
                         {
                             m_drive_out = true;
                         }
@@ -308,7 +309,9 @@ void CStateGroupAttackAbstract::execute()
                     }
                     break;
 
-                default: this->select_state(eStateAttack_Steal); break;
+                default:
+                    this->select_state(eStateAttack_Steal);
+                    break;
                 }
             }
         }
@@ -375,7 +378,7 @@ void CStateGroupAttackAbstract::setup_substates()
         data.vertex = 0;
         data.point = this->object->EnemyMan.get_enemy()->Position();
         data.action.action = ACT_RUN;
-        data.action.time_out = 0; // do not use time out
+        data.action.time_out = 0;                       // do not use time out
         data.completion_dist = 15.f + m_delta_distance; // get exactly to the point
         data.time_to_rebuild = this->object->get_attack_rebuild_time();
         data.accelerated = true;
@@ -396,7 +399,7 @@ void CStateGroupAttackAbstract::setup_substates()
         data.vertex = 0;
         data.point = this->object->EnemyMan.get_enemy()->Position();
         data.action.action = ACT_WALK_FWD;
-        data.action.time_out = 0; // do not use time out
+        data.action.time_out = 0;                       // do not use time out
         data.completion_dist = 10.f + m_delta_distance; // get exactly to the point
         data.time_to_rebuild = this->object->get_attack_rebuild_time();
         data.accelerated = true;
@@ -475,7 +478,8 @@ bool CStateGroupAttackAbstract::check_behinder()
         if (m_time_start_check_behinder == 0)
         {
             // - check if object is behind
-            if (!this->object->control().direction().is_face_target(this->object->EnemyMan.get_enemy(), ANGLE_START_CHECK_BEHINDER))
+            if (!this->object->control().direction().is_face_target(this->object->EnemyMan.get_enemy(),
+                                                                    ANGLE_START_CHECK_BEHINDER))
             {
                 m_time_start_check_behinder = time();
             }
@@ -485,8 +489,8 @@ bool CStateGroupAttackAbstract::check_behinder()
             // if we already in check mode
 
             // - check if object is not behind (break checker)
-            if (this->object->control().direction().is_face_target(
-                this->object->EnemyMan.get_enemy(), ANGLE_CONTINUE_CHECK_BEHINDER))
+            if (this->object->control().direction().is_face_target(this->object->EnemyMan.get_enemy(),
+                                                                   ANGLE_CONTINUE_CHECK_BEHINDER))
             {
                 m_time_start_check_behinder = 0;
             }

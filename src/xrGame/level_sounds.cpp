@@ -34,7 +34,7 @@ void SStaticSound::Update(u32 game_time, u32 global_time)
         if (0 == m_Source._feedback())
         {
             Fvector occ[3];
-            const float occluder_volume = g_pGameLevel->Sound->get_occlusion(m_Position, .2f, occ);
+            const float occluder_volume = xray::engine::GetGameLevel()->Sound->get_occlusion(m_Position, .2f, occ);
             const float vol = m_Volume * occluder_volume;
 
             if ((0 == m_PauseTime.x) && (0 == m_PauseTime.y))
@@ -56,7 +56,7 @@ void SStaticSound::Update(u32 game_time, u32 global_time)
                     {
                         m_StopTime = 0xFFFFFFFF;
                         m_NextTime = global_time + iFloor(m_Source.get_length_sec() * 1000.0f) +
-                            Random.randI(m_PauseTime.x, m_PauseTime.y);
+                                     Random.randI(m_PauseTime.x, m_PauseTime.y);
                     }
                     else
                     {
@@ -68,7 +68,7 @@ void SStaticSound::Update(u32 game_time, u32 global_time)
         }
         else
         {
-            if (Device.dwTimeGlobal >= m_StopTime)
+            if (xray::engine::GetDevice().dwTimeGlobal >= m_StopTime)
                 m_Source.stop_deferred();
         }
     }
@@ -108,7 +108,7 @@ void SMusicTrack::Load(LPCSTR fn, LPCSTR params)
         ++m_PauseTime.y;
 
     m_ActiveTime.mul(60 * 60 * 1000); // convert hour to ms
-    m_PauseTime.mul(1000); // convert sec to ms
+    m_PauseTime.mul(1000);            // convert sec to ms
 }
 
 BOOL SMusicTrack::in(u32 game_time)
@@ -165,7 +165,10 @@ void SMusicTrack::Stop()
 //-----------------------------------------------------------------------------
 // level sound manager
 //-----------------------------------------------------------------------------
-CLevelSoundManager::CLevelSoundManager() : m_CurrentTrack(0) { m_NextTrackTime = 0; }
+CLevelSoundManager::CLevelSoundManager() : m_CurrentTrack(0)
+{
+    m_NextTrackTime = 0;
+}
 
 void CLevelSoundManager::Load()
 {
@@ -226,13 +229,13 @@ void CLevelSoundManager::Update()
 {
     ZoneScoped;
 
-    if (Device.Paused())
+    if (xray::engine::GetDevice().Paused())
         return;
-    if (Device.dwPrecacheFrame != 0)
+    if (xray::engine::GetDevice().dwPrecacheFrame != 0)
         return;
     // static sounds
     u32 game_time = Level().GetGameDayTimeMS();
-    u32 engine_time = Device.dwTimeGlobal;
+    u32 engine_time = xray::engine::GetDevice().dwTimeGlobal;
 
     for (u32 k = 0; k < m_StaticSounds.size(); ++k)
     {

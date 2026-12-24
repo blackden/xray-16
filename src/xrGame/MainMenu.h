@@ -15,6 +15,7 @@ class demo_info_loader;
 #include "xrUICore/Callbacks/UIWndCallback.h"
 #include "xrUICore/ui_base.h"
 #include "DemoInfo.h"
+#include "EngineResetNotifier.h"
 #include "ai_space.h"
 
 class CMainMenu : public IMainMenu,

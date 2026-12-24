@@ -40,7 +40,7 @@ using namespace StalkerSpace;
 using namespace StalkerDecisionSpace;
 
 #ifdef DEBUG
-//#define GRENADE_TEST
+// #define GRENADE_TEST
 #endif // #ifdef DEBUG
 
 #ifdef GRENADE_TEST
@@ -61,7 +61,7 @@ void CStalkerActionSolveZonePuzzle::initialize()
     inherited::initialize();
 
 #ifndef GRENADE_TEST
-    m_stop_weapon_handling_time = Device.dwTimeGlobal;
+    m_stop_weapon_handling_time = xray::engine::GetDevice().dwTimeGlobal;
     if (object().inventory().ActiveItem() && object().best_weapon() &&
         (object().inventory().ActiveItem()->object().ID() == object().best_weapon()->object().ID()))
         m_stop_weapon_handling_time += ::Random32.random(30000) + 30000;
@@ -93,8 +93,8 @@ void CStalkerActionSolveZonePuzzle::initialize()
     object().movement().set_desired_direction(0);
     object().movement().set_path_type(MovementManager::ePathTypePatrolPath);
     object().movement().set_detail_path_type(DetailPathManager::eDetailPathTypeSmooth);
-    object().movement().patrol().set_path(
-        "test_sight", ePatrolStartTypeNearest, PatrolPathManager::ePatrolRouteTypeContinue);
+    object().movement().patrol().set_path("test_sight", ePatrolStartTypeNearest,
+                                          PatrolPathManager::ePatrolRouteTypeContinue);
     //		object().movement().set_nearest_accessible_position();
     object().sight().setup(CSightAction(SightManager::eSightTypePathDirection));
 //		object().CObjectHandler::set_goal
@@ -120,7 +120,7 @@ void CStalkerActionSolveZonePuzzle::execute()
     inherited::execute();
 
 #ifndef GRENADE_TEST
-    if (Device.dwTimeGlobal >= m_stop_weapon_handling_time)
+    if (xray::engine::GetDevice().dwTimeGlobal >= m_stop_weapon_handling_time)
         if (!object().best_weapon())
             object().CObjectHandler::set_goal(eObjectActionIdle);
         else
@@ -150,7 +150,8 @@ void CStalkerActionSolveZonePuzzle::execute()
 #else
     const CWeapon* weapon = smart_cast<const CWeapon*>(object().best_weapon());
     VERIFY(weapon);
-    //			Msg										("weapon %s is strapped : %c",*weapon->cName(),weapon->strapped_mode() ? '+'
+    //			Msg										("weapon %s is strapped :
+    //%c",*weapon->cName(),weapon->strapped_mode() ? '+'
     //:
     //'-');
 
@@ -159,8 +160,8 @@ void CStalkerActionSolveZonePuzzle::execute()
     if (!object().inventory().ActiveItem() || (object().inventory().GetActiveSlot() == INV_SLOT_2))
     {
         if (!m_time_to_strap)
-            m_time_to_strap = Device.dwTimeGlobal + 10000;
-        if (Device.dwTimeGlobal >= m_time_to_strap)
+            m_time_to_strap = xray::engine::GetDevice().dwTimeGlobal + 10000;
+        if (xray::engine::GetDevice().dwTimeGlobal >= m_time_to_strap)
         {
             m_time_to_idle = 0;
             object().CObjectHandler::set_goal(eObjectActionStrapped, object().best_weapon());
@@ -173,8 +174,8 @@ void CStalkerActionSolveZonePuzzle::execute()
         if (weapon->strapped_mode())
         {
             if (!m_time_to_idle)
-                m_time_to_idle = Device.dwTimeGlobal + 10000;
-            if (Device.dwTimeGlobal >= m_time_to_idle)
+                m_time_to_idle = xray::engine::GetDevice().dwTimeGlobal + 10000;
+            if (xray::engine::GetDevice().dwTimeGlobal >= m_time_to_idle)
             {
                 m_time_to_strap = 0;
                 object().CObjectHandler::set_goal(eObjectActionIdle, object().inventory().ItemFromSlot(INV_SLOT_2));

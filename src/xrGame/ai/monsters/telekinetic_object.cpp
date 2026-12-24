@@ -78,23 +78,37 @@ void CTelekineticObject::update_state()
 {
     switch (get_state())
     {
-    case TS_Raise: raise_update(); break;
-    case TS_Keep: keep_update(); break;
-    case TS_Fire: fire_update(); break;
-    case TS_None: break;
+    case TS_Raise:
+        raise_update();
+        break;
+    case TS_Keep:
+        keep_update();
+        break;
+    case TS_Fire:
+        fire_update();
+        break;
+    case TS_None:
+        break;
     }
 }
 
 void CTelekineticObject::switch_state(ETelekineticState new_state)
 {
-    u32 time = Device.dwTimeGlobal;
+    u32 time = xray::engine::GetDevice().dwTimeGlobal;
 
     switch (new_state)
     {
-    case TS_Raise: time_raise_started = time; break;
-    case TS_Keep: time_keep_started = time; break;
-    case TS_Fire: time_fire_started = time; break;
-    case TS_None: break;
+    case TS_Raise:
+        time_raise_started = time;
+        break;
+    case TS_Keep:
+        time_keep_started = time;
+        break;
+    case TS_Fire:
+        time_fire_started = time;
+        break;
+    case TS_None:
+        break;
     }
     state = new_state;
 }
@@ -127,14 +141,14 @@ void CTelekineticObject::prepare_keep()
 
 bool CTelekineticObject::time_keep_elapsed()
 {
-    if (time_keep_started + time_to_keep < Device.dwTimeGlobal)
+    if (time_keep_started + time_to_keep < xray::engine::GetDevice().dwTimeGlobal)
         return true;
     return false;
 }
 
 bool CTelekineticObject::time_fire_elapsed()
 {
-    if (time_fire_started + FIRE_TIME < Device.dwTimeGlobal)
+    if (time_fire_started + FIRE_TIME < xray::engine::GetDevice().dwTimeGlobal)
         return true;
     return false;
 }
@@ -169,7 +183,7 @@ void CTelekineticObject::keep()
         (object->m_pPhysicsShell->get_ElementByStoreOrder(0))->applyGravityAccel(dir);
 
     // установить время последнего обновления
-    time_keep_updated = Device.dwTimeGlobal;
+    time_keep_updated = xray::engine::GetDevice().dwTimeGlobal;
 
     update_hold_sound();
 }
@@ -250,7 +264,7 @@ bool CTelekineticObject::check_height()
 }
 bool CTelekineticObject::check_raise_time_out()
 {
-    if (time_raise_started + RAISE_MAX_TIME < Device.dwTimeGlobal)
+    if (time_raise_started + RAISE_MAX_TIME < xray::engine::GetDevice().dwTimeGlobal)
         return true;
 
     return false;
@@ -276,7 +290,10 @@ void CTelekineticObject::rotate()
         object->m_pPhysicsShell->applyImpulse(dir, 2.5f * object->m_pPhysicsShell->getMass());
 }
 
-bool CTelekineticObject::can_activate(CPhysicsShellHolder* obj) { return (obj && obj->m_pPhysicsShell); }
+bool CTelekineticObject::can_activate(CPhysicsShellHolder* obj)
+{
+    return (obj && obj->m_pPhysicsShell);
+}
 void CTelekineticObject::update_hold_sound()
 {
     if (!sound_hold._handle())

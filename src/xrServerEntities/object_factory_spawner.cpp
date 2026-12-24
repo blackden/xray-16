@@ -414,17 +414,18 @@ void CObjectFactory::on_tool_frame()
             if (!selected_smart)
             {
                 const auto& smarts = alife->smart_terrains().objects();
-                const auto it = std::min_element(
-                    smarts.begin(), smarts.end(),
-                    [](const auto& left, const auto& right)
-                    {
-                        if (!left.second->m_bOnline)
-                            return false;
+                const auto it = std::min_element(smarts.begin(), smarts.end(),
+                                                 [](const auto& left, const auto& right)
+                                                 {
+                                                     if (!left.second->m_bOnline)
+                                                         return false;
 
-                        const float d1 = left.second->Position().distance_to_sqr(Device.vCameraPosition);
-                        const float d2 = right.second->Position().distance_to_sqr(Device.vCameraPosition);
-                        return d1 < d2;
-                    });
+                                                     const float d1 = left.second->Position().distance_to_sqr(
+                                                         xray::engine::GetDevice().vCameraPosition);
+                                                     const float d2 = right.second->Position().distance_to_sqr(
+                                                         xray::engine::GetDevice().vCameraPosition);
+                                                     return d1 < d2;
+                                                 });
                 if (it != smarts.end() && it->second->m_bOnline)
                     selected_smart = it->second;
             }
@@ -467,7 +468,7 @@ void CObjectFactory::on_tool_frame()
     ImGui::EndChild();
 
     // Finita la comedia.
-    if (spawn_section && g_pGameLevel)
+    if (spawn_section && xray::engine::GetGameLevel())
     {
         auto entity = Level().CurrentViewEntity();
         if (!entity)
@@ -494,7 +495,7 @@ void CObjectFactory::on_tool_frame()
             }
             else if (ai().get_level_graph() && ai().get_cross_table())
             {
-                pos = Device.vCameraPosition;
+                pos = xray::engine::GetDevice().vCameraPosition;
                 level_vertex_id = ai().level_graph().vertex_id(pos);
                 game_vertex_id = ai().cross_table().vertex(level_vertex_id).game_vertex_id();
             }

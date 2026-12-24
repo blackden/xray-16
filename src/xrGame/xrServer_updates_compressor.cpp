@@ -23,7 +23,7 @@ last_updates_cache::last_updates_cache()
 u16 last_updates_cache::add_update(u16 const entity_id, NET_Packet const& update)
 {
     last_update_t* tmp_entity = search_entity(entity_id);
-    u32 current_time = Device.dwTimeGlobal;
+    u32 current_time = xray::engine::GetDevice().dwTimeGlobal;
     if (!tmp_entity)
     {
         tmp_entity = search_most_expired(current_time, update.B.count);
@@ -68,8 +68,8 @@ last_updates_cache::last_update_t* last_updates_cache::search_entity(u16 const e
     return NULL;
 }
 
-last_updates_cache::last_update_t* last_updates_cache::search_most_expired(
-    u32 const current_time, u32 const update_size)
+last_updates_cache::last_update_t* last_updates_cache::search_most_expired(u32 const current_time,
+                                                                           u32 const update_size)
 {
     static_assert(cache_entities_size > 1, "Cache entities size must be greater than one.");
     last_update_t* min_time = &m_cache[0];
@@ -127,7 +127,7 @@ server_updates_compressor::~server_updates_compressor()
 void server_updates_compressor::init_compression()
 {
     const bool ppmd_available = compression::init_ppmd_trained_stream(m_trained_stream);
-    const bool lzo_available  = compression::init_lzo(m_lzo_working_memory, m_lzo_working_buffer, m_lzo_dictionary);
+    const bool lzo_available = compression::init_lzo(m_lzo_working_memory, m_lzo_working_buffer, m_lzo_dictionary);
     g_sv_available_traffic_optimization_level.set(eto_ppmd_compression, ppmd_available);
     g_sv_available_traffic_optimization_level.set(eto_lzo_compression, lzo_available);
     g_sv_available_traffic_optimization_level.set(eto_last_change, true);
@@ -162,7 +162,10 @@ void server_updates_compressor::begin_updates()
     }
 }
 
-NET_Packet* server_updates_compressor::get_current_dest() { return m_ready_for_send[m_current_update]; }
+NET_Packet* server_updates_compressor::get_current_dest()
+{
+    return m_ready_for_send[m_current_update];
+}
 NET_Packet* server_updates_compressor::goto_next_dest()
 {
     ++m_current_update;
@@ -201,14 +204,14 @@ void server_updates_compressor::flush_accumulative_buffer()
         {
             R_ASSERT(m_trained_stream);
             m_compress_buf.B.count = ppmd_trained_compress(m_compress_buf.B.data, sizeof(m_compress_buf.B.data),
-                m_acc_buff.B.data, m_acc_buff.B.count, m_trained_stream);
+                                                           m_acc_buff.B.data, m_acc_buff.B.count, m_trained_stream);
         }
         else if (g_sv_traffic_optimization_level.test(eto_lzo_compression))
         {
             R_ASSERT(m_lzo_dictionary.data);
             m_compress_buf.B.count = sizeof(m_compress_buf.B.data);
             lzo_compress_dict(m_acc_buff.B.data, m_acc_buff.B.count, m_compress_buf.B.data, m_compress_buf.B.count,
-                m_lzo_working_memory, m_lzo_dictionary.data, m_lzo_dictionary.size);
+                              m_lzo_working_memory, m_lzo_dictionary.data, m_lzo_dictionary.size);
         }
         else
         {
@@ -257,8 +260,8 @@ void server_updates_compressor::write_update_for(u16 const enity, NET_Packet& up
     m_acc_buff.w(update.B.data, update.B.count);
 }
 
-void server_updates_compressor::end_updates(
-    send_ready_updates_t::const_iterator& b, send_ready_updates_t::const_iterator& e)
+void server_updates_compressor::end_updates(send_ready_updates_t::const_iterator& b,
+                                            send_ready_updates_t::const_iterator& e)
 {
     if (m_acc_buff.w_tell() > 2)
         flush_accumulative_buffer();

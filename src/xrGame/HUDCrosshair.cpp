@@ -29,9 +29,9 @@ void CHUDCrosshair::SetDispersion(float disp)
 {
     Fvector4 r;
     Fvector R = {VIEWPORT_NEAR * _sin(disp), 0.f, VIEWPORT_NEAR};
-    Device.mProject.transform(r, R);
+    xray::engine::GetDevice().mProject.transform(r, R);
 
-    Fvector2 scr_size{float(Device.dwWidth), float(Device.dwHeight)};
+    Fvector2 scr_size{float(xray::engine::GetDevice().dwWidth), float(xray::engine::GetDevice().dwHeight)};
     float radius_pixels = _abs(r.x) * scr_size.x / 2.0f;
     target_radius = radius_pixels;
 }
@@ -41,9 +41,9 @@ void CHUDCrosshair::SetFirstBulletDispertion(float fbdisp)
 {
     Fvector4 r;
     Fvector R = {VIEWPORT_NEAR * _sin(fbdisp), 0.f, VIEWPORT_NEAR};
-    Device.mProject.transform(r, R);
+    xray::engine::GetDevice().mProject.transform(r, R);
 
-    Fvector2 scr_size{float(Device.dwWidth), float(Device.dwHeight)};
+    Fvector2 scr_size{float(xray::engine::GetDevice().dwWidth), float(xray::engine::GetDevice().dwHeight)};
     fb_radius = _abs(r.x) * scr_size.x / 2.0f;
 }
 
@@ -53,7 +53,7 @@ void CHUDCrosshair::OnRenderFirstBulletDispertion()
 {
     VERIFY(g_bRendering);
 
-    Fvector2 scr_size{float(Device.dwWidth), float(Device.dwHeight)};
+    Fvector2 scr_size{float(xray::engine::GetDevice().dwWidth), float(xray::engine::GetDevice().dwHeight)};
     Fvector2 center{scr_size.x / 2.0f, scr_size.y / 2.0f};
 
     UIRender().StartPrimitive(10, IUIRenderBackend::ptLineList, UI().m_currentPointType);
@@ -100,7 +100,7 @@ void CHUDCrosshair::OnRender()
 {
     VERIFY(g_bRendering);
 
-    Fvector2 scr_size{float(Device.dwWidth), float(Device.dwHeight)};
+    Fvector2 scr_size{float(xray::engine::GetDevice().dwWidth), float(xray::engine::GetDevice().dwHeight)};
     Fvector2 center{scr_size.x / 2.0f, scr_size.y / 2.0f};
 
     UIRender().StartPrimitive(10, IUIRenderBackend::ptLineList, UI().m_currentPointType);

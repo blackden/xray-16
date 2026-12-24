@@ -104,8 +104,8 @@ public:
 
     static void HitSignal_static(CEntity* self, float P, Fvector& local_dir, IGameObject* who, s16 element)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error,
-                                      "You are trying to call a pure virtual function CEntity::HitSignal!");
+        xray::engine::Runtime().script_engine->script_log(
+            LuaMessageType::Error, "You are trying to call a pure virtual function CEntity::HitSignal!");
     }
 
     virtual void HitImpulse(float P, Fvector& vWorldDir, Fvector& vLocalDir)
@@ -115,8 +115,8 @@ public:
 
     static void HitImpulse_static(float P, Fvector& vWorldDir, Fvector& vLocalDir)
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error,
-                                      "You are trying to call a pure virtual function CEntity::HitImpulse!");
+        xray::engine::Runtime().script_engine->script_log(
+            LuaMessageType::Error, "You are trying to call a pure virtual function CEntity::HitImpulse!");
     }
 };
 

@@ -25,7 +25,8 @@ void CScriptSoundAction::SetSound(LPCSTR caSoundToPlay)
     }
     else
     {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "File not found \"%s\"!", l_caFileName);
+        xray::engine::Runtime().script_engine->script_log(LuaMessageType::Error, "File not found \"%s\"!",
+                                                          l_caFileName);
         m_bStartedToPlay = true;
         m_bCompleted = true;
     }

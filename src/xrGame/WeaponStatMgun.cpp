@@ -31,8 +31,8 @@ void CWeaponStatMgun::BoneCallbackY(CBoneInstance* B)
 CWeaponStatMgun::CWeaponStatMgun()
 {
     m_Ammo = xr_new<CCartridge>();
-    camera = xr_new<CCameraFirstEye>(
-        this, CCameraBase::flRelativeLink | CCameraBase::flPositionRigid | CCameraBase::flDirectionRigid);
+    camera = xr_new<CCameraFirstEye>(this, CCameraBase::flRelativeLink | CCameraBase::flPositionRigid |
+                                               CCameraBase::flDirectionRigid);
     camera->Load("mounted_weapon_cam");
 }
 
@@ -78,7 +78,8 @@ void CWeaponStatMgun::Load(cpcstr section)
     m_overheat_time_quant = pSettings->read_if_exists<float>(section, "overheat_time_quant", 0.025f);
     m_overheat_decr_quant = pSettings->read_if_exists<float>(section, "overheat_decr_quant", 0.002f);
     m_overheat_threshold = pSettings->read_if_exists<float>(section, "overheat_threshold", 110.f);
-    m_overheat_particles = pSettings->read_if_exists<pcstr>(section, "overheat_particles", "damage_fx\\burn_creatures00");
+    m_overheat_particles =
+        pSettings->read_if_exists<pcstr>(section, "overheat_particles", "damage_fx\\burn_creatures00");
 
     m_bEnterLocked = pSettings->read_if_exists<bool>(section, "lock_enter", false);
     m_bExitLocked = pSettings->read_if_exists<bool>(section, "lock_exit", false);
@@ -175,7 +176,7 @@ void CWeaponStatMgun::UpdateCL()
 
     if (OwnerActor() && OwnerActor()->IsMyCamera())
     {
-        cam_Update(Device.fTimeDelta, g_fov);
+        cam_Update(xray::engine::GetDevice().fTimeDelta, g_fov);
         OwnerActor()->Cameras().UpdateFromCamera(Camera());
         OwnerActor()->Cameras().ApplyDevice();
     }
@@ -227,8 +228,10 @@ void CWeaponStatMgun::UpdateBarrelDir()
             m_allow_fire = FALSE;
     }
 
-    m_cur_x_rot = angle_inertion_var(m_cur_x_rot, m_tgt_x_rot, 0.5f, 3.5f, PI_DIV_6, Device.fTimeDelta);
-    m_cur_y_rot = angle_inertion_var(m_cur_y_rot, m_tgt_y_rot, 0.5f, 3.5f, PI_DIV_6, Device.fTimeDelta);
+    m_cur_x_rot =
+        angle_inertion_var(m_cur_x_rot, m_tgt_x_rot, 0.5f, 3.5f, PI_DIV_6, xray::engine::GetDevice().fTimeDelta);
+    m_cur_y_rot =
+        angle_inertion_var(m_cur_y_rot, m_tgt_y_rot, 0.5f, 3.5f, PI_DIV_6, xray::engine::GetDevice().fTimeDelta);
 }
 
 void CWeaponStatMgun::cam_Update(float dt, float fov)
@@ -249,8 +252,10 @@ void CWeaponStatMgun::cam_Update(float dt, float fov)
     d.getHP(des_cam_dir.x, des_cam_dir.y);
     des_cam_dir.mul(-1.0f);
 
-    Camera()->yaw = angle_inertion_var(Camera()->yaw, des_cam_dir.x, 0.5f, 7.5f, PI_DIV_6, Device.fTimeDelta);
-    Camera()->pitch = angle_inertion_var(Camera()->pitch, des_cam_dir.y, 0.5f, 7.5f, PI_DIV_6, Device.fTimeDelta);
+    Camera()->yaw =
+        angle_inertion_var(Camera()->yaw, des_cam_dir.x, 0.5f, 7.5f, PI_DIV_6, xray::engine::GetDevice().fTimeDelta);
+    Camera()->pitch =
+        angle_inertion_var(Camera()->pitch, des_cam_dir.y, 0.5f, 7.5f, PI_DIV_6, xray::engine::GetDevice().fTimeDelta);
 
     if (OwnerActor())
     {
@@ -270,7 +275,10 @@ void CWeaponStatMgun::renderable_Render(u32 context_id, IRenderable* root)
     RenderLight();
 }
 
-void CWeaponStatMgun::SetDesiredDir(float h, float p) { m_destEnemyDir.setHP(h, p); }
+void CWeaponStatMgun::SetDesiredDir(float h, float p)
+{
+    m_destEnemyDir.setHP(h, p);
+}
 void CWeaponStatMgun::Action(u16 id, u32 flags)
 {
     inheritedHolder::Action(id, flags);
@@ -292,7 +300,9 @@ void CWeaponStatMgun::SetParam(int id, Fvector2 val)
     inheritedHolder::SetParam(id, val);
     switch (id)
     {
-    case DESIRED_DIR: SetDesiredDir(val.x, val.y); break;
+    case DESIRED_DIR:
+        SetDesiredDir(val.x, val.y);
+        break;
     }
 }
 

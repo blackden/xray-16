@@ -11,12 +11,12 @@ class CBaseMonster;
 //////////////////////////////////////////////////////////////////////////
 enum EMemberGoalType
 {
-    MG_AttackEnemy, // entity
-    MG_PanicFromEnemy, // entity
+    MG_AttackEnemy,      // entity
+    MG_PanicFromEnemy,   // entity
     MG_InterestingSound, // position
-    MG_DangerousSound, // position
-    MG_WalkGraph, // node
-    MG_Rest, // node, position
+    MG_DangerousSound,   // position
+    MG_WalkGraph,        // node
+    MG_Rest,             // node, position
     MG_None,
 };
 
@@ -185,12 +185,16 @@ public:
 
     // Lain: added
     MEMBER_COMMAND_MAP* get_commands() { return &m_commands; }
-    bool home_in_danger() { return Device.dwTimeGlobal < m_home_danger_end_tick; }
-    void set_home_in_danger() { m_home_danger_end_tick = Device.dwTimeGlobal + m_home_danger_mode_time; }
+    bool home_in_danger() { return xray::engine::GetDevice().dwTimeGlobal < m_home_danger_end_tick; }
+    void set_home_in_danger()
+    {
+        m_home_danger_end_tick = xray::engine::GetDevice().dwTimeGlobal + m_home_danger_mode_time;
+    }
+
 private:
     // danger mode is turns on when monsters hear dangerous sound or get a hit
     // danger mode turns off after m_danger_mode_time miliseconds
-    u32 m_home_danger_mode_time{ 8000 };
+    u32 m_home_danger_mode_time{8000};
     u32 m_home_danger_end_tick{};
 
     void assign_monsters_target_dirs(ENTITY_VEC& members, const CEntity* enemy);

@@ -11,13 +11,13 @@
 #include "ai_space.h"
 #endif
 
-#define TEMPLATE_SPECIALIZATION                                                                                     \
-    template <typename _object_type, bool _reverse_search, typename _world_operator, typename _condition_evaluator, \
-        typename _world_operator_ptr, typename _condition_evaluator_ptr>
+#define TEMPLATE_SPECIALIZATION                                                                                        \
+    template <typename _object_type, bool _reverse_search, typename _world_operator, typename _condition_evaluator,    \
+              typename _world_operator_ptr, typename _condition_evaluator_ptr>
 
-#define CPlanner                                                                                              \
-    CActionPlanner<_object_type, _reverse_search, _world_operator, _condition_evaluator, _world_operator_ptr, \
-        _condition_evaluator_ptr>
+#define CPlanner                                                                                                       \
+    CActionPlanner<_object_type, _reverse_search, _world_operator, _condition_evaluator, _world_operator_ptr,          \
+                   _condition_evaluator_ptr>
 
 TEMPLATE_SPECIALIZATION
 IC CPlanner::CActionPlanner() : m_initialized(false), m_loaded(false), m_solving(false)
@@ -28,7 +28,10 @@ IC CPlanner::CActionPlanner() : m_initialized(false), m_loaded(false), m_solving
 }
 
 TEMPLATE_SPECIALIZATION
-IC CPlanner::~CActionPlanner() { m_object = 0; }
+IC CPlanner::~CActionPlanner()
+{
+    m_object = 0;
+}
 TEMPLATE_SPECIALIZATION
 void CPlanner::setup(_object_type* object)
 {
@@ -62,36 +65,39 @@ void CPlanner::update()
         {
             show_current_world_state();
             show_target_world_state();
-            Msg("%6d : Solution for object %s [%d vertices searched]", Device.dwTimeGlobal, object_name(),
-                ai().graph_engine().solver_algorithm().data_storage().get_visited_node_count());
+            Msg("%6d : Solution for object %s [%d vertices searched]", xray::engine::GetDevice().dwTimeGlobal,
+                object_name(), ai().graph_engine().solver_algorithm().data_storage().get_visited_node_count());
             for (int i = 0; i < (int)this->solution().size(); ++i)
                 Msg("%s", action2string(this->solution()[i]));
         }
     }
 #endif
-	//Alundaio: debug action
-	static bool bDbgAct = strstr(Core.Params, "-dbgact") != NULL;
+    // Alundaio: debug action
+    static bool bDbgAct = strstr(Core.Params, "-dbgact") != NULL;
 
 #ifdef LOG_ACTION
     if (this->m_failed)
     {
         // printing current world state
         show();
-        Msg("! ERROR: there is no action sequence, which can transfer current world state to the target one: action[%s] object[%s], time[%6d]",
-            object_name(), current_action().m_action_name, Device.dwTimeGlobal);
+        Msg("! ERROR: there is no action sequence, which can transfer current world state to the target one: "
+            "action[%s] object[%s], time[%6d]",
+            object_name(), current_action().m_action_name, xray::engine::GetDevice().dwTimeGlobal);
         show_current_world_state();
         show_target_world_state();
     }
 #else
-	if (bDbgAct && this->m_failed && current_action().m_action_name)
-		Msg("! ERROR: there is no action sequence, which can transfer current world state to the target one: action[%s]", current_action().m_action_name);
+    if (bDbgAct && this->m_failed && current_action().m_action_name)
+        Msg("! ERROR: there is no action sequence, which can transfer current world state to the target one: "
+            "action[%s]",
+            current_action().m_action_name);
 #endif
 
     THROW(!this->solution().empty());
-	//Alundaio:
-	if (this->solution().empty())
-		return;
-	//-Alundaio
+    // Alundaio:
+    if (this->solution().empty())
+        return;
+    //-Alundaio
 
     if (initialized())
     {
@@ -99,7 +105,7 @@ void CPlanner::update()
         {
             current_action().finalize();
             m_current_action_id = this->solution().front();
-            //Alundaio: More detailed logging for initializing action
+            // Alundaio: More detailed logging for initializing action
             if (bDbgAct)
                 Msg("DEBUG: Action [%s] initializing", current_action().m_action_name);
             current_action().initialize();
@@ -109,13 +115,14 @@ void CPlanner::update()
     {
         m_initialized = true;
         m_current_action_id = this->solution().front();
-        //Alundaio: More detailed logging for initializing action
+        // Alundaio: More detailed logging for initializing action
         if (bDbgAct)
             Msg("DEBUG: Action [%s] initializing", current_action().m_action_name);
         current_action().initialize();
     }
 
-    //Alundaio: More detailed logging for executing action; Knowing the last executing action before a crash can be very useful for debugging
+    // Alundaio: More detailed logging for executing action; Knowing the last executing action before a crash can be
+    // very useful for debugging
     if (bDbgAct)
         Msg("DEBUG: Action [%s] executing", current_action().m_action_name);
     //-Alundaio: Debug Action
@@ -145,19 +152,26 @@ IC typename CPlanner::CConditionEvaluator& CPlanner::evaluator(const _condition_
 TEMPLATE_SPECIALIZATION
 IC typename CPlanner::_action_id_type CPlanner::current_action_id() const
 {
-    VERIFY2(initialized(), make_string("ERROR: action by id [%d] not initialized!", m_current_action_id)); //Alundaio: More detailed information needed
+    VERIFY2(initialized(), make_string("ERROR: action by id [%d] not initialized!",
+                                       m_current_action_id)); // Alundaio: More detailed information needed
     return (m_current_action_id);
 }
 
 TEMPLATE_SPECIALIZATION
-IC typename CPlanner::COperator& CPlanner::current_action() { return (action(current_action_id())); }
+IC typename CPlanner::COperator& CPlanner::current_action()
+{
+    return (action(current_action_id()));
+}
 TEMPLATE_SPECIALIZATION
-IC bool CPlanner::initialized() const { return m_initialized; }
+IC bool CPlanner::initialized() const
+{
+    return m_initialized;
+}
 TEMPLATE_SPECIALIZATION
 IC void CPlanner::add_condition(_world_operator* action, _condition_type condition_id, _value_type condition_value)
 {
     VERIFY2(!m_solving, make_string("do not change preconditions during planner update, object %s, id[%d]",
-                            object_name(), condition_id));
+                                    object_name(), condition_id));
     action->add_condition(CWorldProperty(condition_id, condition_value));
 }
 
@@ -165,13 +179,16 @@ TEMPLATE_SPECIALIZATION
 IC void CPlanner::add_effect(_world_operator* action, _condition_type condition_id, _value_type condition_value)
 {
     VERIFY2(!m_solving,
-        make_string("do not change effects during planner update, object %s, id[%d]", object_name(), condition_id));
+            make_string("do not change effects during planner update, object %s, id[%d]", object_name(), condition_id));
     action->add_effect(CWorldProperty(condition_id, condition_value));
 }
 
 #ifdef LOG_ACTION
 TEMPLATE_SPECIALIZATION
-LPCSTR CPlanner::action2string(const _action_id_type& action_id) { return (action(action_id).m_action_name); }
+LPCSTR CPlanner::action2string(const _action_id_type& action_id)
+{
+    return (action(action_id).m_action_name);
+}
 TEMPLATE_SPECIALIZATION
 LPCSTR CPlanner::property2string(const _condition_type& property_id)
 {
@@ -179,14 +196,17 @@ LPCSTR CPlanner::property2string(const _condition_type& property_id)
 }
 
 TEMPLATE_SPECIALIZATION
-pcstr CPlanner::object_name() const { return m_object->cName().c_str(); }
+pcstr CPlanner::object_name() const
+{
+    return m_object->cName().c_str();
+}
 #endif
 
 TEMPLATE_SPECIALIZATION
 IC void CPlanner::add_operator(const _edge_type& operator_id, _operator_ptr _operator)
 {
     VERIFY2(!m_solving,
-        make_string("do not add operators during planner update, object %s, id[%d]", object_name(), operator_id));
+            make_string("do not add operators during planner update, object %s, id[%d]", object_name(), operator_id));
     inherited::add_operator(operator_id, _operator);
     _operator->setup(m_object, &m_storage);
 #ifdef LOG_ACTION
@@ -197,8 +217,8 @@ IC void CPlanner::add_operator(const _edge_type& operator_id, _operator_ptr _ope
 TEMPLATE_SPECIALIZATION
 IC void CPlanner::remove_operator(const _edge_type& operator_id)
 {
-    VERIFY2(!m_solving,
-        make_string("do not remove operators during planner update, object %s, id[%d]", object_name(), operator_id));
+    VERIFY2(!m_solving, make_string("do not remove operators during planner update, object %s, id[%d]", object_name(),
+                                    operator_id));
     inherited::remove_operator(operator_id);
 }
 
@@ -206,7 +226,7 @@ TEMPLATE_SPECIALIZATION
 IC void CPlanner::add_evaluator(const _condition_type& condition_id, _condition_evaluator_ptr evaluator)
 {
     VERIFY2(!m_solving,
-        make_string("do not add evaluators during planner update, object %s, id[%d]", object_name(), condition_id));
+            make_string("do not add evaluators during planner update, object %s, id[%d]", object_name(), condition_id));
     inherited::add_evaluator(condition_id, evaluator);
     evaluator->setup(m_object, &m_storage);
 }
@@ -214,8 +234,8 @@ IC void CPlanner::add_evaluator(const _condition_type& condition_id, _condition_
 TEMPLATE_SPECIALIZATION
 IC void CPlanner::remove_evaluator(const _condition_type& condition_id)
 {
-    VERIFY2(!m_solving,
-        make_string("do not remove evaluators during planner update, object %s, id[%d]", object_name(), condition_id));
+    VERIFY2(!m_solving, make_string("do not remove evaluators during planner update, object %s, id[%d]", object_name(),
+                                    condition_id));
     inherited::remove_evaluator(condition_id);
 }
 
@@ -235,7 +255,7 @@ IC void CPlanner::show_current_world_state()
     for (const auto& it : this->evaluators())
     {
         auto J = std::lower_bound(this->current_state().conditions().cbegin(),
-            this->current_state().conditions().cend(), CWorldProperty(it.first, false));
+                                  this->current_state().conditions().cend(), CWorldProperty(it.first, false));
         char temp = '?';
         if ((J != this->current_state().conditions().end()) && ((*J).condition() == it.first))
         {
@@ -251,8 +271,8 @@ IC void CPlanner::show_target_world_state()
     Msg("Target world state :");
     for (const auto& it : this->evaluators())
     {
-        auto J = std::lower_bound(
-            this->target_state().conditions().cbegin(), this->target_state().conditions().cend(), CWorldProperty(it.first, false));
+        auto J = std::lower_bound(this->target_state().conditions().cbegin(), this->target_state().conditions().cend(),
+                                  CWorldProperty(it.first, false));
         char temp = '?';
         if ((J != this->target_state().conditions().end()) && ((*J).condition() == it.first))
         {
@@ -272,10 +292,10 @@ IC void CPlanner::show(LPCSTR offset)
     for (const auto& it : this->evaluators())
     {
         auto J = std::lower_bound(this->current_state().conditions().cbegin(),
-            this->current_state().conditions().cend(), CWorldProperty(it.first, false));
+                                  this->current_state().conditions().cend(), CWorldProperty(it.first, false));
         char current = '?';
 
-         if ((J != this->current_state().conditions().end()) && ((*J).condition() == it.first))
+        if ((J != this->current_state().conditions().end()) && ((*J).condition() == it.first))
         {
             current = (*J).value() ? '+' : '-';
         }
