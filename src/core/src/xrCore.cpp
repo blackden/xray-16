@@ -13,6 +13,7 @@
 #include "core/_std_extensions.h"
 #include "core/Threading/TaskManager.hpp"
 #include "core/OsPaths.h"
+#include "core/Text/StringConversion.hpp"
 
 #if __has_include(".GitInfo.hpp")
 #include ".GitInfo.hpp"
@@ -225,9 +226,13 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
         struct passwd* pw = getpwuid(uid);
         if (pw)
         {
-            strncpy(UserName, pw->pw_gecos, sizeof(UserName) - 1);
-            if (UserName[0] == '\0')
-                strncpy(UserName, pw->pw_name, sizeof(UserName) - 1);
+            const pcstr raw_name = (pw->pw_gecos && pw->pw_gecos[0] != '\0') ? pw->pw_gecos : pw->pw_name;
+            if (raw_name && raw_name[0] != '\0')
+            {
+                const xr_string cp1251_name = StringFromUTF8(raw_name, Cp1251Locale());
+                std::strncpy(UserName, cp1251_name.c_str(), sizeof(UserName) - 1);
+                UserName[sizeof(UserName) - 1] = '\0';
+            }
         }
         else
             Msg("! Failed to get user name");
@@ -249,7 +254,7 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
                 return false;
             for (pcstr p = str; *p; ++p)
             {
-                if (*p != '_')
+                if (*p != '_' && *p != '?')
                     return true;
             }
             return false;

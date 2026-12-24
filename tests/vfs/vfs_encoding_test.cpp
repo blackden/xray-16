@@ -1,0 +1,385 @@
+// CTest `vfs_encoding` (M4/vfs #41): CP1251 <-> UTF-8 path normalization on POSIX/APFS.
+//  - Pure round-trips (`PathEncoding.hpp`): ASCII fast-path, separator normalization,
+//    unconditional CP1251 Cyrillic + 0x80..0xBF punctuation round-trip (zero heuristic
+//    false-positives on "Пё"/"Тё"/"Сё"/"Дё"/"В№1"), macOS NFD folding, registered
+//    non-CP1251 OS root prefix, and invalid UTF-8 raw-byte preservation.
+//  - CLocatorAPI filesystem round-trips (`TempDir`, ASan+UBSan): `FS.w_open`, NFC UTF-8
+//    disk names, `FS.rescan_path`, `FS.file_list`, `FS.file_list_open`, `FS.exist`,
+//    `FS.r_open`, `FS.file_rename`, `FS.file_delete`, pre-existing NFD + non-CP1251
+//    `-overlaypath`, and legacy raw-CP1251 disk fallback when permitted by host FS.
+
+#include "common/temp_dir.hpp"
+#include "common/xr_test.hpp"
+
+#include "vfs/vfs.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <set>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace fs = std::filesystem;
+using namespace xray::vfs;
+using xr_test::TempDir;
+
+namespace
+{
+std::string S(const xr_string& s)
+{
+    return std::string(s.data(), s.size());
+}
+
+std::string ReadVfs(pcstr alias, pcstr name)
+{
+    IReader* r = FS.r_open(alias, name);
+    if (!r)
+        return "<missing>";
+    std::string s(static_cast<const char*>(r->pointer()), r->length());
+    FS.r_close(r);
+    CHECK(r == nullptr);
+    return s;
+}
+
+bool WriteVfs(pcstr alias, pcstr name, std::string_view payload)
+{
+    IWriter* w = FS.w_open(alias, name);
+    if (!w)
+        return false;
+    w->w(payload.data(), static_cast<u32>(payload.size()));
+    FS.w_close(w);
+    return w == nullptr;
+}
+
+bool HasDiskFile(const fs::path& dir, std::string_view utf8Filename)
+{
+    std::error_code ec;
+    for (const auto& entry : fs::directory_iterator(dir, ec))
+    {
+        if (entry.path().filename().string() == utf8Filename)
+            return true;
+    }
+    return false;
+}
+
+void test_pure_ascii_and_separators()
+{
+    CHECK_STR(S(ToPosixPath(nullptr)), "");
+    CHECK_STR(S(ToPosixPath("")), "");
+    CHECK_STR(S(FromPosixPath(nullptr)), "");
+    CHECK_STR(S(FromPosixPath("")), "");
+    CHECK_STR(S(Cp1251ToUtf8("")), "");
+    CHECK_STR(S(Utf8ToCp1251Path("")), "");
+
+    constexpr const char* kVfs = "gamedata\\configs\\system.ltx";
+    constexpr const char* kPosix = "gamedata/configs/system.ltx";
+    CHECK_STR(S(ToPosixPath(kVfs)), kPosix);
+    CHECK_STR(S(FromPosixPath(kPosix)), kVfs);
+    CHECK_STR(S(ToPosixNfdPath(kVfs)), kPosix);
+    CHECK_STR(S(Cp1251ToUtf8(kVfs)), kVfs);
+}
+
+void test_pure_cp1251_roundtrip_and_no_false_positive()
+{
+    struct Pair
+    {
+        const char* cp1251;
+        const char* utf8;
+    };
+    const Pair cases[] = {
+        // "сейв_тест"
+        {"\xF1\xE5\xE9\xE2_\xF2\xE5\xF1\xF2", "\xD1\x81\xD0\xB5\xD0\xB9\xD0\xB2_\xD1\x82\xD0\xB5\xD1\x81\xD1\x82"},
+        // "Ёжик"
+        {"\xA8\xE6\xE8\xEA", "\xD0\x81\xD0\xB6\xD0\xB8\xD0\xBA"},
+        // "новый_скрипт"
+        {"\xED\xEE\xE2\xFB\xE9_\xF1\xEA\xF0\xE8\xEF\xF2",
+         "\xD0\xBD\xD0\xBE\xD0\xB2\xD1\x8B\xD0\xB9_\xD1\x81\xD0\xBA\xD1\x80\xD0\xB8\xD0\xBF\xD1\x82"},
+        // Heuristic traps: valid 2-byte UTF-8 bit patterns in raw CP1251 ("Пё", "Тё", "Сё", "Дё", "В№1")
+        {"\xCF\xB8", "\xD0\x9F\xD1\x91"},
+        {"\xD2\xB8", "\xD0\xA2\xD1\x91"},
+        {"\xD1\xB8", "\xD0\xA1\xD1\x91"},
+        {"\xC4\xB8", "\xD0\x94\xD1\x91"},
+        {"\xC2\xB9"
+         "1",
+         "\xD0\x92\xE2\x84\x96"
+         "1"},
+        // 0x80..0xBF punctuation/symbols (€, …, —, «, », №, ™, §, °)
+        {"\x88\x85\x97\xAB\xBB\xB9\x99\xA7\xB0",
+         "\xE2\x82\xAC\xE2\x80\xA6\xE2\x80\x94\xC2\xAB\xC2\xBB\xE2\x84\x96\xE2\x84\xA2\xC2\xA7\xC2\xB0"},
+    };
+
+    for (const auto& c : cases)
+    {
+        const xr_string utf8 = ToPosixPath(c.cp1251);
+        CHECK_STR(S(utf8), c.utf8);
+        CHECK_STR(S(FromPosixPath(utf8.c_str())), c.cp1251);
+        CHECK_STR(S(Cp1251ToUtf8(c.cp1251)), c.utf8);
+    }
+
+    // Nested path separator + CP1251 round-trip.
+    const char* nestedCp = "saves\\\xCF\xB8\\\xED\xEE\xE2\xFB\xE9_\xF1\xEA\xF0\xE8\xEF\xF2.scop";
+    const char* nestedUtf8 =
+        "saves/\xD0\x9F\xD1\x91/"
+        "\xD0\xBD\xD0\xBE\xD0\xB2\xD1\x8B\xD0\xB9_\xD1\x81\xD0\xBA\xD1\x80\xD0\xB8\xD0\xBF\xD1\x82.scop";
+    CHECK_STR(S(ToPosixPath(nestedCp)), nestedUtf8);
+    CHECK_STR(S(FromPosixPath(nestedUtf8)), nestedCp);
+
+    // Every CP1251 high byte 0x80..0xFF (except unassigned 0x98) round-trips cleanly.
+    for (int b = 0x80; b <= 0xFF; ++b)
+    {
+        const char ch = static_cast<char>(b);
+        const xr_string utf8 = Cp1251ToUtf8(std::string_view(&ch, 1));
+        if (b == 0x98)
+        {
+            CHECK_STR(S(utf8), "\xEF\xBF\xBD"); // U+FFFD
+            continue;
+        }
+        const xr_string back = Utf8ToCp1251Path(S(utf8));
+        CHECK_STR(S(back), std::string(1, ch));
+    }
+}
+
+void test_pure_nfd_folding_and_decomposition()
+{
+    struct NfdCase
+    {
+        const char* nfdUtf8;
+        const char* expectedCp1251;
+    };
+    const NfdCase cases[] = {
+        // "новыи\u0306" -> "новый"
+        {"\xD0\xBD\xD0\xBE\xD0\xB2\xD1\x8B\xD0\xB8\xCC\x86", "\xED\xEE\xE2\xFB\xE9"},
+        // "е\u0308жик" -> "ёжик"
+        {"\xD0\xB5\xCC\x88\xD0\xB6\xD0\xB8\xD0\xBA", "\xB8\xE6\xE8\xEA"},
+        // "И\u0306" -> "Й", "Е\u0308" -> "Ё"
+        {"\xD0\x98\xCC\x86", "\xC9"},
+        {"\xD0\x95\xCC\x88", "\xA8"},
+        // Ukrainian/Belarusian/Macedonian/Serbian NFD pairs supported in CP1251
+        {"\xD0\x86\xCC\x88", "\xAF"}, // Ї
+        {"\xD1\x96\xCC\x88", "\xBF"}, // ї
+        {"\xD0\x93\xCC\x81", "\x81"}, // Ѓ
+        {"\xD0\xB3\xCC\x81", "\x83"}, // ѓ
+        {"\xD0\x9A\xCC\x81", "\x8D"}, // Ќ
+        {"\xD0\xBA\xCC\x81", "\x9D"}, // ќ
+        {"\xD0\xA3\xCC\x86", "\xA1"}, // Ў
+        {"\xD1\x83\xCC\x86", "\xA2"}, // ў
+    };
+
+    for (const auto& c : cases)
+        CHECK_STR(S(FromPosixPath(c.nfdUtf8)), c.expectedCp1251);
+
+    // ToPosixNfdPath decomposes Й/й/Ё/ё for ENOENT fallback.
+    CHECK_STR(S(ToPosixNfdPath("\xED\xEE\xE2\xFB\xE9\\\xB8\xE6\xE8\xEA.scop")),
+              "\xD0\xBD\xD0\xBE\xD0\xB2\xD1\x8B\xD0\xB8\xCC\x86/\xD0\xB5\xCC\x88\xD0\xB6\xD0\xB8\xD0\xBA.scop");
+}
+
+void test_pure_os_prefix_and_invalid_utf8()
+{
+    ClearOsRootPrefixes();
+
+    // Non-CP1251 OS root prefix: "/Users/田中/savedgames"
+    const char* osRoot = "/Users/\xE7\x94\xB0\xE4\xB8\xAD/savedgames";
+    const char* vfsRoot = "\\Users\\\xE7\x94\xB0\xE4\xB8\xAD\\savedgames";
+    RegisterOsRootPrefix(osRoot, osRoot);
+
+    const char* osFile = "/Users/\xE7\x94\xB0\xE4\xB8\xAD/savedgames/\xD1\x82\xD0\xB5\xD1\x81\xD1\x82.scop";
+    const char* vfsFile = "\\Users\\\xE7\x94\xB0\xE4\xB8\xAD\\savedgames\\\xF2\xE5\xF1\xF2.scop";
+
+    CHECK_STR(S(FromPosixPath(osFile)), vfsFile);
+    CHECK_STR(S(ToPosixPath(vfsFile)), osFile);
+    CHECK_STR(S(ToPosixNfdPath(vfsFile)), osFile);
+    CHECK_STR(S(ToPosixPath(vfsRoot)), osRoot);
+
+    ClearOsRootPrefixes();
+
+    // Legacy raw-CP1251 bytes on disk (invalid UTF-8 component) are preserved unchanged.
+    const char* legacyRawDisk = "/saves/\xF1\xE5\xE9\xE2_\xF2\xE5\xF1\xF2.scop";
+    const char* legacyVfs = "\\saves\\\xF1\xE5\xE9\xE2_\xF2\xE5\xF1\xF2.scop";
+    CHECK_STR(S(FromPosixPath(legacyRawDisk)), legacyVfs);
+
+    // Mixed valid-UTF-8 directory + invalid-UTF-8 filename component.
+    const char* mixedDisk = "/\xD1\x81\xD0\xB5\xD0\xB9\xD0\xB2/\xED\xEE\xE2\xFB\xE9.scop";
+    const char* mixedVfs = "\\\xF1\xE5\xE9\xE2\\\xED\xEE\xE2\xFB\xE9.scop";
+    CHECK_STR(S(FromPosixPath(mixedDisk)), mixedVfs);
+}
+
+void test_locator_utf8_roundtrips()
+{
+    TempDir root("vfs_enc_root");
+    TempDir overlayBase("vfs_enc_ov");
+    CHECK(root.ok() && overlayBase.ok());
+    if (!root.ok() || !overlayBase.ok())
+        return;
+
+    // Non-CP1251 + Cyrillic overlay path (e.g. "/tmp/.../путь_田中"): tests OS root prefix
+    // registration end-to-end inside CLocatorAPI.
+    const fs::path overlay = overlayBase.path() / "\xD0\xBF\xD1\x83\xD1\x82\xD1\x8C_\xE7\x94\xB0\xE4\xB8\xAD";
+    const fs::path savesDir = overlay / "appdata" / "savedgames";
+    const fs::path shotsDir = overlay / "appdata" / "screenshots";
+    fs::create_directories(root.path() / "gamedata");
+    fs::create_directories(savesDir);
+    fs::create_directories(shotsDir);
+
+    xr_test::WriteFile(root.path() / "fsgame.ltx", "$arch_dir$ = false| false| $fs_root$\r\n"
+                                                   "$game_data$ = true| true| $fs_root$| gamedata\\\r\n"
+                                                   "$app_data_root$ = false| false| $fs_root$| appdata\\\r\n"
+                                                   "$game_saves$ = true| false| $app_data_root$| savedgames\\\r\n"
+                                                   "$screenshots$ = true| false| $app_data_root$| screenshots\\\r\n"
+                                                   "$downloads$ = false| false| $app_data_root$\r\n"
+                                                   "$logs$ = true| false| $app_data_root$| logs\\\r\n");
+
+    // Pre-existing UTF-8 NFD files on disk: "новыи\u0306.scop" and "е\u0308жик.scop".
+    const std::string nfdNovyi = "\xD0\xBD\xD0\xBE\xD0\xB2\xD1\x8B\xD0\xB8\xCC\x86.scop";
+    const std::string nfdEzhik = "\xD0\xB5\xCC\x88\xD0\xB6\xD0\xB8\xD0\xBA.scop";
+    xr_test::WriteFile(savesDir / nfdNovyi, "nfd_novyi");
+    xr_test::WriteFile(savesDir / nfdEzhik, "nfd_ezhik");
+
+    // Optional legacy raw-CP1251 file ("старый.scop"): Linux ext4/tmpfs accepts raw bytes;
+    // macOS APFS may reject invalid UTF-8 with EILSEQ.
+    const std::string rawLegacyName = "\xF1\xF2\xE0\xF0\xFB\xE9.scop";
+    bool hasLegacyRaw = false;
+    {
+        std::ofstream rawOut(savesDir / rawLegacyName, std::ios::binary);
+        if (rawOut.good())
+        {
+            rawOut << "legacy_raw";
+            rawOut.flush();
+            hasLegacyRaw = rawOut.good() && HasDiskFile(savesDir, rawLegacyName);
+        }
+    }
+
+    const std::string fsgame = (root.path() / "fsgame.ltx").string();
+    const std::string params = "-overlaypath " + overlay.string();
+
+    RegisterCoreHooks();
+    Core.Initialize("vfs_encoding", params.c_str(), /*init_fs=*/true, fsgame.c_str());
+    CHECK(xr_FS != nullptr);
+    if (xr_FS)
+    {
+        // 1. Pre-existing NFD files appear as composed CP1251 in file_list and can be read/renamed/deleted.
+        const char* cpNovyi = "\xED\xEE\xE2\xFB\xE9.scop";
+        const char* cpEzhik = "\xB8\xE6\xE8\xEA.scop";
+        {
+            FS_FileSet list;
+            FS.file_list(list, "$game_saves$", FS_ListFiles);
+            CHECK(list.find(FS_File(cpNovyi)) != list.end());
+            CHECK(list.find(FS_File(cpEzhik)) != list.end());
+        }
+        CHECK(FS.exist("$game_saves$", cpNovyi));
+        CHECK(FS.exist("$game_saves$", cpEzhik));
+        CHECK_STR(ReadVfs("$game_saves$", cpNovyi), "nfd_novyi");
+        CHECK_STR(ReadVfs("$game_saves$", cpEzhik), "nfd_ezhik");
+
+        if (hasLegacyRaw)
+        {
+            CHECK(FS.exist("$game_saves$", rawLegacyName.c_str()));
+            CHECK_STR(ReadVfs("$game_saves$", rawLegacyName.c_str()), "legacy_raw");
+            FS.file_delete("$game_saves$", rawLegacyName.c_str());
+            CHECK(!FS.exist("$game_saves$", rawLegacyName.c_str()));
+            CHECK(!HasDiskFile(savesDir, rawLegacyName));
+        }
+
+        const char* cpRenamedNfd = "\xEF\xE5\xF0\xE5\xE8\xEC\xE5\xED\xEE\xE2\xE0\xED.scop"; // "переименован.scop"
+        string_path nfdSrc, nfdDst;
+        FS.update_path(nfdSrc, "$game_saves$", cpNovyi);
+        FS.update_path(nfdDst, "$game_saves$", cpRenamedNfd);
+        FS.file_rename(nfdSrc, nfdDst);
+        CHECK(!FS.exist("$game_saves$", cpNovyi));
+        CHECK(FS.exist("$game_saves$", cpRenamedNfd));
+        CHECK_STR(ReadVfs("$game_saves$", cpRenamedNfd), "nfd_novyi");
+        FS.file_delete("$game_saves$", cpRenamedNfd);
+        FS.file_delete("$game_saves$", cpEzhik);
+        CHECK(!FS.exist("$game_saves$", cpRenamedNfd));
+        CHECK(!FS.exist("$game_saves$", cpEzhik));
+
+        // 2. Write CP1251 save/screenshot names via FS.w_open -> verify NFC UTF-8 on disk.
+        struct SaveCase
+        {
+            const char* cp1251;
+            const char* nfcUtf8;
+            const char* payload;
+        };
+        const SaveCase writes[] = {
+            {"\xCF\xB8.scop", "\xD0\x9F\xD1\x91.scop", "save_pyo"},
+            {"\xED\xEE\xE2\xFB\xE9.scop", "\xD0\xBD\xD0\xBE\xD0\xB2\xD1\x8B\xD0\xB9.scop", "save_novyi"},
+            {"\xB8\xE6\xE8\xEA.scop", "\xD1\x91\xD0\xB6\xD0\xB8\xD0\xBA.scop", "save_ezhik"},
+        };
+        for (const auto& w : writes)
+        {
+            CHECK(WriteVfs("$game_saves$", w.cp1251, w.payload));
+            CHECK(HasDiskFile(savesDir, w.nfcUtf8));
+        }
+
+        const char* cpShot = "\xF1\xEA\xF0\xE8\xED_\xF2\xE5\xF1\xF2.dds";
+        const char* utf8Shot = "\xD1\x81\xD0\xBA\xD1\x80\xD0\xB8\xD0\xBD_\xD1\x82\xD0\xB5\xD1\x81\xD1\x82.dds";
+        CHECK(WriteVfs("$screenshots$", cpShot, "dds_bytes"));
+        CHECK(HasDiskFile(shotsDir, utf8Shot));
+        CHECK(FS.exist("$screenshots$", cpShot));
+        CHECK_STR(ReadVfs("$screenshots$", cpShot), "dds_bytes");
+
+        // 3. Rescan + file_list + file_list_open return CP1251 names; exist/r_open succeed.
+        FS_Path* savesPath = FS.get_path("$game_saves$");
+        CHECK(savesPath != nullptr);
+        if (savesPath)
+            FS.rescan_path(savesPath->m_Path, false);
+
+        FS_FileSet fileSet;
+        FS.file_list(fileSet, "$game_saves$", FS_ListFiles);
+        xr_vector<pstr>* rawList = FS.file_list_open("$game_saves$", "", FS_ListFiles);
+        CHECK(rawList != nullptr);
+
+        std::set<std::string> openedNames;
+        if (rawList)
+        {
+            for (const pstr entry : *rawList)
+                openedNames.emplace(entry);
+            FS.file_list_close(rawList);
+            CHECK(rawList == nullptr);
+        }
+
+        for (const auto& w : writes)
+        {
+            CHECK(fileSet.find(FS_File(w.cp1251)) != fileSet.end());
+            CHECK(openedNames.count(w.cp1251) == 1u);
+            CHECK(FS.exist("$game_saves$", w.cp1251));
+            CHECK_STR(ReadVfs("$game_saves$", w.cp1251), w.payload);
+        }
+
+        // 4. Rename & delete CP1251 files through CLocatorAPI -> NFC UTF-8 on disk updated.
+        const char* cpTyo = "\xD2\xB8.scop"; // "Тё.scop"
+        const char* utf8Tyo = "\xD0\xA2\xD1\x91.scop";
+        string_path srcPath, dstPath;
+        FS.update_path(srcPath, "$game_saves$", writes[0].cp1251);
+        FS.update_path(dstPath, "$game_saves$", cpTyo);
+        FS.file_rename(srcPath, dstPath);
+
+        CHECK(!FS.exist("$game_saves$", writes[0].cp1251));
+        CHECK(!HasDiskFile(savesDir, writes[0].nfcUtf8));
+        CHECK(FS.exist("$game_saves$", cpTyo));
+        CHECK(HasDiskFile(savesDir, utf8Tyo));
+        CHECK_STR(ReadVfs("$game_saves$", cpTyo), "save_pyo");
+
+        FS.file_delete("$game_saves$", cpTyo);
+        CHECK(!FS.exist("$game_saves$", cpTyo));
+        CHECK(!HasDiskFile(savesDir, utf8Tyo));
+    }
+    Core._destroy();
+
+    CHECK(xr_FS == nullptr);
+    CHECK(xr_EFS == nullptr);
+    ClearOsRootPrefixes();
+}
+} // namespace
+
+int main()
+{
+    test_pure_ascii_and_separators();
+    test_pure_cp1251_roundtrip_and_no_false_positive();
+    test_pure_nfd_folding_and_decomposition();
+    test_pure_os_prefix_and_invalid_utf8();
+    test_locator_utf8_roundtrips();
+
+    return xr_test::finish("vfs_encoding");
+}

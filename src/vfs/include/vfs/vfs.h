@@ -9,6 +9,7 @@
 #include "vfs/FS_internal.h"
 #include "vfs/GameDataResolver.hpp"
 #include "vfs/ConfigSave.hpp"
+#include "vfs/PathEncoding.hpp"
 
 namespace xray::vfs
 {

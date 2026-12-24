@@ -45,7 +45,11 @@ and saves console config safely (`ConfigSave`). CMake `STATIC` target `xrVfs`
   false for empty/whitespace/extension-only names (never `.ltx`) and for any
   `..` path component (`..`, `../x`, `a/../b`, `a\..\b`);
   `AtomicWriteFile(path, data, size)` — `<path>.tmp` + fflush + fsync + rename,
-  `.tmp` removed on failure. Used by `cfg_save` (`xrEngine/xr_ioc_cmd.cpp`).
+  `.tmp` removed on failure (encodes via `ToPosixPath`). Used by `cfg_save`
+  (`xrEngine/xr_ioc_cmd.cpp`).
+- `PathEncoding.hpp` (#41): locale-independent CP1251 <-> UTF-8 path encoding
+  (`RegisterOsRootPrefix`, `ClearOsRootPrefixes`, `Cp1251ToUtf8`, `ToPosixPath`,
+  `ToPosixNfdPath`, `Utf8ToCp1251Path`, `FromPosixPath`).
 - `xr_ini.h` (`CInifile`), `FileSystem.h` (`EFS_Utils`), `FS_internal.h`
   (`CFileWriter`, `VerifyPath`), `stream_reader.h`, `XML/*`.
 - `include/xrCore/*.h`: legacy forwarders to `vfs/*` (transitional).
@@ -59,8 +63,17 @@ and saves console config safely (`ConfigSave`). CMake `STATIC` target `xrVfs`
 - `-overlaypath <dir>` (`apply_overlay_path`): moves `$logs$` and
   `$app_data_root$`, then rebases every alias whose `m_Root` starts with the old
   `$app_data_root$` path (`$game_saves$`, `$screenshots$`, `$downloads$`, …).
-- `FS_Path` keeps paths in backslash form internally; convert with
-  `convert_path_separators` before any libc call.
+- `FS_Path` keeps CP1251 paths in backslash form internally; every POSIX write/create
+  encodes unconditionally via `ToPosixPath` (never heuristic UTF-8/CP1251 guessing
+  on filenames), and `RegisterOsRootPrefix()` preserves non-CP1251 OS roots.
+- OS-originated UTF-8 entry points (`setup_fs_ltx`, `setup_fs_path`,
+  `mount_shader_overlay`, `apply_overlay_path`, `Core.ApplicationPath`) are
+  opened directly via `OpenOsFileHandle` or converted once via `FromPosixPath`,
+  never double-encoded through `ToPosixPath`.
+- Reads, stats, deletes, and `file_rename` sources resolve via
+  `m_disk_path_overrides` (populated in `Recurse` when raw OS paths differ from
+  `ToPosixPath`), then NFC `ToPosixPath`, then on `ENOENT` fallback to NFD
+  (`ToPosixNfdPath` for APFS/HFS+ decomposed Cyrillic) and raw CP1251 bytes.
 - Files written outside `CLocatorAPI` (atomic `cfg_save`) are re-indexed with
   `FS.rescan_path(dir, false)`.
 - `FS`/`EFS` are created by the `init_fs` hook and destroyed by `destroy_fs` on

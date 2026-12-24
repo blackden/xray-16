@@ -10,6 +10,8 @@
 // #include "xrCore/Threading/Lock.hpp"
 #include "xrCommon/xr_map.h"
 #include "xrCommon/xr_smart_pointers.h"
+#include "xrCommon/xr_string.h"
+#include "xrCommon/xr_unordered_map.h"
 #include "xrCommon/predicates.h"
 #include "Common/Noncopyable.hpp"
 
@@ -155,6 +157,11 @@ private:
 
     files_set m_files;
     bool bNoRecurse{true};
+    xr_unordered_map<xr_string, xr_string> m_disk_path_overrides;
+
+    void SetDiskPathOverride(pcstr vfsPath, pcstr rawOsPath);
+    void EraseDiskPathOverride(pcstr vfsPath);
+    void EraseDiskPathOverridesInDir(pcstr vfsDir, bool recursive);
 
     const file* RegisterExternal(pcstr name);
     const file* Register(pcstr name, size_t vfs, u32 crc, u32 ptr, u32 size_real, u32 size_compressed, u32 modif);
@@ -272,6 +279,8 @@ public:
     void rescan_pathes();
     void lock_rescan();
     void unlock_rescan();
+
+    bool FindDiskPathOverride(pcstr vfsPath, xr_string& outOsPath) const;
 };
 
 extern xr_unique_ptr<CLocatorAPI> xr_FS;

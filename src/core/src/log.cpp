@@ -12,6 +12,7 @@
 #include "resource.h"
 #include "core/log.h"
 #include "VfsAccess.h"
+#include "core/Text/StringConversion.hpp"
 #include "core/Threading/Lock.hpp"
 
 bool LogExecCB = true;
@@ -358,8 +359,15 @@ void CreateLog(bool nl)
 
     {
         const stdfs::path log_path(ToGenericSeparators(log_file_name));
-        const std::string log_dir = log_path.has_parent_path() ? log_path.parent_path().string() : std::string(".");
-        RotateLogs(log_dir.c_str(), base_name);
+        const std::string log_dir_cp1251 =
+            log_path.has_parent_path() ? log_path.parent_path().string() : std::string(".");
+#if defined(XR_PLATFORM_POSIX)
+        const xr_string log_dir_utf8 = StringToUTF8(log_dir_cp1251.c_str(), Cp1251Locale());
+        const xr_string base_name_utf8 = StringToUTF8(base_name, Cp1251Locale());
+        RotateLogs(log_dir_utf8.c_str(), base_name_utf8.c_str());
+#else
+        RotateLogs(log_dir_cp1251.c_str(), base_name);
+#endif
     }
 
     if (const auto w = core::vfs_access::w_open(log_file_name))
