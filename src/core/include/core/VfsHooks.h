@@ -7,6 +7,7 @@
 // `Core.Initialize(...)`. Every pointer defaults to `nullptr` (= no file system registered).
 
 #include "core/xr_types.h"
+#include "xrCommon/xr_string.h"
 
 class IReader;
 class IWriter;
@@ -31,6 +32,10 @@ struct VfsHooks
     pcstr (*update_path)(string_path& dest, pcstr alias, pcstr src, bool crash_on_not_found) = nullptr;
 
     void (*file_rename)(pcstr src, pcstr dest, bool overwrite) = nullptr;
+
+    // Convert between VFS internal CP1251 (`\`) and OS UTF-8 (`/`), honoring registered OS root prefixes.
+    xr_string (*to_posix_path)(pcstr vfs_path) = nullptr;
+    xr_string (*from_posix_path)(pcstr os_path) = nullptr;
 
     // Called by `xrCore::Initialize`: creates the VFS objects on first use and mounts them
     // (reads `fsgame.ltx`) when `mount` is true.

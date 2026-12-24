@@ -4,6 +4,8 @@
 #pragma hdrstop
 
 #include "vfs/FS_internal.h"
+#include "vfs/PathEncoding.hpp"
+#include "PosixPath.hpp"
 
 #if defined(XR_PLATFORM_POSIX)
 #include <sys/mman.h>
@@ -70,26 +72,25 @@ void dump_file_mappings()
 //---------------------------------------------------
 void VerifyPath(pcstr path)
 {
-    string1024 tmp;
-    for (int i = 0; path[i]; i++)
+    if (!path || !path[0])
+        return;
+
+    xr_string os_path = xray::vfs::ToPosixPath(path);
+    for (size_t i = 1; i < os_path.size(); ++i)
     {
-        if (path[i] != _DELIMITER || i == 0)
+        if (os_path[i] != '/' && os_path[i] != '\\')
             continue;
-        CopyMemory(tmp, path, i);
-        tmp[i] = 0;
-        convert_path_separators(tmp);
-        _mkdir(tmp);
+        const char saved = os_path[i];
+        os_path[i] = '\0';
+        _mkdir(os_path.c_str());
+        os_path[i] = saved;
     }
 }
 
 static int open_internal(pcstr fn, int& handle)
 {
 #if defined(XR_PLATFORM_POSIX)
-    pstr conv_fn = xr_strdup(fn);
-    convert_path_separators(conv_fn);
-    handle = open(conv_fn, _O_RDONLY);
-    xr_free(conv_fn);
-
+    handle = xray::vfs::PosixOpenRead(fn);
     return (handle == -1);
 #else
 #error Select or add implementation for your platform
@@ -141,7 +142,8 @@ void FileCompress(pcstr fn, pcstr sign, void* data, size_t size)
     MARK M;
     mk_mark(M, sign);
 
-    int H = _open(fn, O_BINARY | O_CREAT | O_WRONLY | O_TRUNC, S_IREAD | S_IWRITE);
+    const xr_string os_fn = xray::vfs::ToPosixPath(fn);
+    int H = _open(os_fn.c_str(), O_BINARY | O_CREAT | O_WRONLY | O_TRUNC, S_IREAD | S_IWRITE);
     R_ASSERT2(H > 0, fn);
     std::ignore = _write(H, &M, 8);
     _writeLZ(H, data, size);
@@ -153,7 +155,7 @@ void* FileDecompress(pcstr fn, pcstr sign, size_t* size)
     MARK M, F;
     mk_mark(M, sign);
 
-    int H = _open(fn, O_BINARY | O_RDONLY);
+    int H = xray::vfs::PosixOpenRead(fn);
     R_ASSERT2(H > 0, fn);
     std::ignore = _read(H, &F, 8);
     if (strncmp(M, F, 8) != 0)
@@ -208,12 +210,7 @@ CCompressedReader::~CCompressedReader()
 CVirtualFileRW::CVirtualFileRW(pcstr cFileName)
 {
 #if defined(XR_PLATFORM_POSIX)
-    pstr conv_path = xr_strdup(cFileName);
-    convert_path_separators(conv_path);
-    hSrcFile = ::open(conv_path, O_RDWR | O_CREAT,
-                      S_IRUSR | S_IWUSR | S_IRGRP |
-                          S_IROTH); // за такое использование указателя нужно убивать, но пока пусть будет
-    xr_free(conv_path);
+    hSrcFile = xray::vfs::PosixOpenReadWriteCreate(cFileName, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
     R_ASSERT3(hSrcFile != -1, cFileName, xrDebug::ErrorToString(GetLastError()));
     struct stat file_info;
     ::fstat(hSrcFile, &file_info);
@@ -246,12 +243,7 @@ CVirtualFileRW::~CVirtualFileRW()
 CVirtualFileReader::CVirtualFileReader(pcstr cFileName)
 {
 #if defined(XR_PLATFORM_POSIX)
-    pstr conv_path = xr_strdup(cFileName);
-    convert_path_separators(conv_path);
-    hSrcFile = ::open(conv_path, O_RDONLY | O_CREAT,
-                      S_IRUSR | S_IWUSR | S_IRGRP |
-                          S_IROTH); // за такое использование указателя нужно убивать, но пока пусть будет
-    xr_free(conv_path);
+    hSrcFile = xray::vfs::PosixOpenRead(cFileName);
     R_ASSERT3(hSrcFile != -1, cFileName, xrDebug::ErrorToString(GetLastError()));
     struct stat file_info;
     ::fstat(hSrcFile, &file_info);

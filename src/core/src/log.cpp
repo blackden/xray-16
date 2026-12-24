@@ -12,6 +12,7 @@
 #include "resource.h"
 #include "core/log.h"
 #include "VfsAccess.h"
+#include "core/Text/StringConversion.hpp"
 #include "core/Threading/Lock.hpp"
 
 bool LogExecCB = true;
@@ -340,8 +341,11 @@ void CreateLog(bool nl)
     const core::VfsHooks& hooks = core::GetVfsHooks();
     if (!g_log_directory.empty())
     {
+        xr_string vfs_dir = hooks.from_posix_path ? hooks.from_posix_path(g_log_directory.c_str()) : g_log_directory;
+        if (!vfs_dir.empty() && vfs_dir.back() != '/' && vfs_dir.back() != '\\')
+            vfs_dir.push_back(hooks.from_posix_path ? '\\' : '/');
         string_path full_name;
-        strconcat(full_name, g_log_directory.c_str(), "/", log_file_name);
+        strconcat(full_name, vfs_dir.c_str(), log_file_name);
         xr_strcpy(log_file_name, full_name);
     }
     else if (hooks.update_path)
@@ -357,9 +361,35 @@ void CreateLog(bool nl)
         return; // no VFS registered (standalone `core`): keep the log in memory, do not touch files on disk
 
     {
-        const stdfs::path log_path(ToGenericSeparators(log_file_name));
-        const std::string log_dir = log_path.has_parent_path() ? log_path.parent_path().string() : std::string(".");
+#if defined(XR_PLATFORM_POSIX)
+        const xr_string base_name_utf8 = StringToUTF8(base_name, Cp1251Locale());
+        xr_string log_dir_utf8;
+        if (!g_log_directory.empty())
+        {
+            log_dir_utf8 = g_log_directory;
+        }
+        else
+        {
+            const stdfs::path log_path(ToGenericSeparators(log_file_name));
+            const std::string log_dir_vfs =
+                log_path.has_parent_path() ? log_path.parent_path().string() : std::string(".");
+            log_dir_utf8 = hooks.to_posix_path ? hooks.to_posix_path(log_dir_vfs.c_str())
+                                               : StringToUTF8(log_dir_vfs.c_str(), Cp1251Locale());
+        }
+        RotateLogs(log_dir_utf8.c_str(), base_name_utf8.c_str());
+#else
+        std::string log_dir;
+        if (!g_log_directory.empty())
+        {
+            log_dir.assign(g_log_directory.data(), g_log_directory.size());
+        }
+        else
+        {
+            const stdfs::path log_path(ToGenericSeparators(log_file_name));
+            log_dir = log_path.has_parent_path() ? log_path.parent_path().string() : std::string(".");
+        }
         RotateLogs(log_dir.c_str(), base_name);
+#endif
     }
 
     if (const auto w = core::vfs_access::w_open(log_file_name))

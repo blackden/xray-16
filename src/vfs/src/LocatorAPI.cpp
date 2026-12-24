@@ -10,6 +10,8 @@
 #endif
 
 #include "vfs/FS_internal.h"
+#include "vfs/PathEncoding.hpp"
+#include "PosixPath.hpp"
 #include "vfs/stream_reader.h"
 #include "vfs/file_stream_reader.h"
 #include "core/Threading/Lock.hpp"
@@ -171,7 +173,7 @@ CLocatorAPI::~CLocatorAPI()
 const CLocatorAPI::file* CLocatorAPI::RegisterExternal(pcstr name)
 {
     struct stat buffer;
-    if (stat(name, &buffer) == -1)
+    if (xray::vfs::PosixStat(name, &buffer) == -1)
         return nullptr;
     return Register(name, size_t(-1), 0, 0, buffer.st_size, buffer.st_size, u32(buffer.st_mtime));
 }
@@ -181,7 +183,7 @@ const CLocatorAPI::file* CLocatorAPI::Register(pcstr name, size_t vfs, u32 crc, 
 {
     ZoneScoped;
 
-    string256 temp_file_name;
+    string_path temp_file_name;
     xr_strcpy(temp_file_name, sizeof temp_file_name, name);
     xr_fs_strlwr(temp_file_name);
 
@@ -398,17 +400,14 @@ void CLocatorAPI::archive::open()
     if (hSrcFile)
         return;
 
-    pstr conv_path = xr_strdup(path.c_str());
-    convert_path_separators(conv_path);
-    hSrcFile = ::open(conv_path, O_RDONLY, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
+    hSrcFile = xray::vfs::PosixOpenRead(path.c_str());
     R_ASSERT(hSrcFile != -1);
-    stat(conv_path, &file_info);
+    ::fstat(hSrcFile, &file_info);
 #ifdef XR_PLATFORM_APPLE
     modif = file_info.st_mtimespec.tv_sec;
 #else
     modif = file_info.st_mtim.tv_sec;
 #endif
-    xr_free(conv_path);
 #else
 #error Select or add implementation for your platform
 #endif
@@ -557,10 +556,8 @@ void CLocatorAPI::ProcessOne(pcstr path, const _finddata_t& entry)
 bool ignore_path(pcstr _path)
 {
 #if defined(XR_PLATFORM_POSIX)
-    pstr conv_path = xr_strdup(_path);
-    convert_path_separators(conv_path);
-    int h = ::open(conv_path, O_RDONLY | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
-    xr_free(conv_path);
+    const xr_string os_path = xray::vfs::ToPosixPath(_path);
+    int h = ::open(os_path.c_str(), O_RDONLY | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
     if (h != -1)
     {
         ::close(h);
@@ -573,6 +570,84 @@ bool ignore_path(pcstr _path)
 #endif
 }
 
+namespace
+{
+xr_string NormalizeDiskOverrideKey(pcstr vfsPath)
+{
+    if (!vfsPath || !vfsPath[0])
+        return {};
+    xr_string key(vfsPath);
+    std::replace(key.begin(), key.end(), '/', '\\');
+    while (key.size() > 1 && key.back() == '\\')
+        key.pop_back();
+    return key;
+}
+} // namespace
+
+void CLocatorAPI::ClearStaleDiskOverride(pcstr fname)
+{
+    xr_string old_os_path;
+    if (!FindDiskPathOverride(fname, old_os_path))
+        return;
+
+    const xr_string new_os_path = xray::vfs::ToPosixPath(fname);
+    if (old_os_path != new_os_path)
+        ::unlink(old_os_path.c_str());
+    EraseDiskPathOverride(fname);
+}
+
+void CLocatorAPI::SetDiskPathOverride(pcstr vfsPath, pcstr rawOsPath)
+{
+    const xr_string key = NormalizeDiskOverrideKey(vfsPath);
+    if (!key.empty() && rawOsPath && rawOsPath[0])
+        m_disk_path_overrides[key] = rawOsPath;
+}
+
+void CLocatorAPI::EraseDiskPathOverride(pcstr vfsPath)
+{
+    const xr_string key = NormalizeDiskOverrideKey(vfsPath);
+    if (!key.empty())
+        m_disk_path_overrides.erase(key);
+}
+
+void CLocatorAPI::EraseDiskPathOverridesInDir(pcstr vfsDir, bool recursive)
+{
+    const xr_string prefix = NormalizeDiskOverrideKey(vfsDir);
+    if (prefix.empty())
+        return;
+
+    for (auto it = m_disk_path_overrides.begin(); it != m_disk_path_overrides.end();)
+    {
+        const xr_string& key = it->first;
+        bool match = false;
+        if (prefix == "\\")
+        {
+            if (key.size() > 1 && key[0] == '\\')
+                match = recursive || (key.find('\\', 1) == xr_string::npos);
+        }
+        else if (key.size() > prefix.size() && key.compare(0, prefix.size(), prefix) == 0 && key[prefix.size()] == '\\')
+        {
+            match = recursive || (key.find('\\', prefix.size() + 1) == xr_string::npos);
+        }
+        if (match)
+            it = m_disk_path_overrides.erase(it);
+        else
+            ++it;
+    }
+}
+
+bool CLocatorAPI::FindDiskPathOverride(pcstr vfsPath, xr_string& outOsPath) const
+{
+    const xr_string key = NormalizeDiskOverrideKey(vfsPath);
+    if (key.empty())
+        return false;
+    const auto it = m_disk_path_overrides.find(key);
+    if (it == m_disk_path_overrides.end())
+        return false;
+    outOsPath = it->second;
+    return true;
+}
+
 bool CLocatorAPI::Recurse(pcstr path)
 {
     ZoneScoped;
@@ -580,21 +655,83 @@ bool CLocatorAPI::Recurse(pcstr path)
     string_path scanPath = {0};
     xr_strcpy(scanPath, sizeof scanPath, path);
     xr_strcat(scanPath, ".xrignore");
-    struct stat buffer;
-    if (!stat(scanPath, &buffer))
+    struct stat buffer{};
+    if (!xray::vfs::PosixStat(scanPath, &buffer))
         return true;
+    {
+        xr_string override_dir;
+        if (FindDiskPathOverride(path, override_dir))
+        {
+            xr_string ignore_os = override_dir;
+            if (!ignore_os.empty() && ignore_os.back() != '/')
+                ignore_os.push_back('/');
+            ignore_os.append(".xrignore");
+            if (::stat(ignore_os.c_str(), &buffer) == 0)
+                return true;
+        }
+    }
+
     xr_strcpy(scanPath, sizeof scanPath, path);
     xr_strcat(scanPath, "*");
     _finddata_t findData;
-    convert_path_separators(scanPath);
 #if defined(XR_PLATFORM_POSIX)
-    glob_t globbuf;
+    glob_t globbuf{};
 
-    globbuf.gl_offs = 256;
-    int result = glob(scanPath, GLOB_NOSORT, NULL, &globbuf);
+    int result = -1;
+    xr_string override_dir;
+    if (FindDiskPathOverride(path, override_dir))
+    {
+        xr_string pattern = override_dir;
+        if (!pattern.empty() && pattern.back() != '/')
+            pattern.push_back('/');
+        pattern.push_back('*');
+        result = glob(pattern.c_str(), GLOB_NOSORT, NULL, &globbuf);
+    }
+    else
+    {
+        const xr_string nfc_pattern = xray::vfs::ToPosixPath(scanPath);
+        result = glob(nfc_pattern.c_str(), GLOB_NOSORT, NULL, &globbuf);
+        if (result != 0)
+        {
+            xr_string nfc_dir = xray::vfs::ToPosixPath(path);
+            while (nfc_dir.size() > 1 && nfc_dir.back() == '/')
+                nfc_dir.pop_back();
+            struct stat dir_st{};
+            if (!nfc_dir.empty() && ::stat(nfc_dir.c_str(), &dir_st) != 0 && errno == ENOENT)
+            {
+                const xr_string nfd_pattern = xray::vfs::ToPosixNfdPath(scanPath);
+                if (nfd_pattern != nfc_pattern)
+                {
+                    globfree(&globbuf);
+                    globbuf = glob_t{};
+                    result = glob(nfd_pattern.c_str(), GLOB_NOSORT, NULL, &globbuf);
+                }
+                if (result != 0)
+                {
+                    xr_string nfd_dir = xray::vfs::ToPosixNfdPath(path);
+                    while (nfd_dir.size() > 1 && nfd_dir.back() == '/')
+                        nfd_dir.pop_back();
+                    if (nfd_dir.empty() || ::stat(nfd_dir.c_str(), &dir_st) != 0)
+                    {
+                        xr_string raw_pattern(scanPath);
+                        std::replace(raw_pattern.begin(), raw_pattern.end(), '\\', '/');
+                        if (raw_pattern != nfc_pattern && raw_pattern != nfd_pattern)
+                        {
+                            globfree(&globbuf);
+                            globbuf = glob_t{};
+                            result = glob(raw_pattern.c_str(), GLOB_NOSORT, NULL, &globbuf);
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     if (0 != result)
+    {
+        globfree(&globbuf);
         return false;
+    }
 
     intptr_t handle = globbuf.gl_pathc - 1;
 #else
@@ -607,9 +744,27 @@ bool CLocatorAPI::Recurse(pcstr path)
     while (done != -1)
     {
 #if defined(XR_PLATFORM_POSIX)
-        xr_strcpy(findData.name, globbuf.gl_pathv[handle - done]);
-        struct stat fi;
-        stat(findData.name, &fi);
+        pcstr raw_os_path = globbuf.gl_pathv[handle - done];
+        struct stat fi{};
+        if (::stat(raw_os_path, &fi) != 0)
+        {
+            done--;
+            continue;
+        }
+        const xr_string vfs_path = xray::vfs::FromPosixPath(raw_os_path);
+        const size_t max_entry_len = std::min(sizeof(findData.name), sizeof(string_path) - 1);
+        if (vfs_path.size() >= max_entry_len)
+        {
+            Msg("! FS: skipping path exceeding %zu bytes: %s", max_entry_len - 1, raw_os_path);
+            done--;
+            continue;
+        }
+        if (xray::vfs::ToPosixPath(vfs_path.c_str()) != raw_os_path)
+            SetDiskPathOverride(vfs_path.c_str(), raw_os_path);
+        else
+            EraseDiskPathOverride(vfs_path.c_str());
+
+        xr_strcpy(findData.name, sizeof(findData.name), vfs_path.c_str());
         findData.size = fi.st_size;
 #ifdef XR_PLATFORM_APPLE
         findData.time_access = fi.st_atimespec.tv_sec;
@@ -632,25 +787,10 @@ bool CLocatorAPI::Recurse(pcstr path)
             findData.attrib = _A_HIDDEN;
             break; // Skip
         }
-        restore_path_separators(findData.name);
 #else
 #error Select or add implementation for your platform
 #endif
-        string1024 fullPath;
-        bool ignore = false;
-        if (m_Flags.test(flNeedCheck))
-        {
-#if defined(XR_PLATFORM_POSIX)
-            xr_strcpy(fullPath, sizeof fullPath, findData.name); // glob return full path to file
-            ignore = ignore_name(findData.name);
-#else
-#error Select or add implementation for your platform
-#endif
-        }
-        else
-        {
-            ignore = ignore_name(findData.name);
-        }
+        const bool ignore = ignore_name(findData.name);
         if (!ignore)
             rec_files.push_back(findData);
 #if defined(XR_PLATFORM_POSIX)
@@ -802,6 +942,10 @@ void CLocatorAPI::setup_fs_path(pcstr fs_name)
             std::snprintf(full_current_directory, sizeof full_current_directory, "%s", pref_path);
         }
     }
+    const xr_string os_fs_root = full_current_directory;
+    const xr_string vfs_fs_root = xray::vfs::FromPosixPath(os_fs_root.c_str());
+    xray::vfs::MaybeRegisterOsRootPrefix(vfs_fs_root, os_fs_root);
+    xr_strcpy(full_current_directory, sizeof full_current_directory, vfs_fs_root.c_str());
 #else
 #error Select or add implementation for your platform
 #endif
@@ -837,14 +981,13 @@ void CLocatorAPI::mount_shader_overlay()
     // symlinked gamedata/, packaged install): keep them.
     string_path gl_dir;
     strconcat(gl_dir, shaders->m_Path, "gl");
-    convert_path_separators(gl_dir);
-    if (access(gl_dir, F_OK) == 0)
+    const xr_string os_gl_dir = xray::vfs::ToPosixPath(gl_dir);
+    if (access(os_gl_dir.c_str(), F_OK) == 0)
         return;
 
-    string_path overlay_root;
-    xr_strcpy(overlay_root, overlay.c_str());
-    restore_path_separators(overlay_root); // FS_Path keeps the backslash form internally
-    shaders->_set_root(overlay_root);
+    const xr_string vfs_overlay = xray::vfs::FromPosixPath(overlay.c_str());
+    xray::vfs::MaybeRegisterOsRootPrefix(vfs_overlay, overlay);
+    shaders->_set_root(vfs_overlay.c_str());
     bNoRecurse = !shaders->m_Flags.is(FS_Path::flRecurse);
     Recurse(shaders->m_Path);
     Msg("* FS: $game_shaders$ overlay = %s", shaders->m_Path);
@@ -862,9 +1005,11 @@ void CLocatorAPI::apply_overlay_path()
         Msg("! FS: -overlaypath without a directory, ignored");
         return;
     }
-    // FS_Path keeps the backslash form internally (m_files is keyed by it): an OS-form `/x/y` root
-    // would leave `$app_data_root$` & co. with mixed separators that no exist()/r_open() matches.
-    restore_path_separators(c_newAppPathRoot);
+    // FS_Path keeps VFS CP1251 + backslash form internally: convert OS UTF-8 -> VFS CP1251
+    // and register any non-CP1251 OS root prefix so subsequent ToPosixPath() calls preserve it.
+    const xr_string os_overlay_root = c_newAppPathRoot;
+    const xr_string vfs_overlay_root = xray::vfs::FromPosixPath(os_overlay_root.c_str());
+    xray::vfs::MaybeRegisterOsRootPrefix(vfs_overlay_root, os_overlay_root);
 
     FS_Path* pLogsPath = nullptr;
     FS_Path* pAppdataPath = nullptr;
@@ -872,14 +1017,14 @@ void CLocatorAPI::apply_overlay_path()
     get_path("$app_data_root$", &pAppdataPath);
 
     if (pLogsPath)
-        pLogsPath->_set_root(c_newAppPathRoot);
+        pLogsPath->_set_root(vfs_overlay_root.c_str());
     if (!pAppdataPath)
         return;
 
     // Children (`$game_saves$`, `$screenshots$`, `$downloads$`, ...) were built with
     // m_Root == old `$app_data_root$`->m_Path; move them along, or they keep writing to the old place.
     const xr_string old_appdata = pAppdataPath->m_Path;
-    pAppdataPath->_set_root(c_newAppPathRoot);
+    pAppdataPath->_set_root(vfs_overlay_root.c_str());
 
     const bool appdata_recurse = pAppdataPath->m_Flags.is(FS_Path::flRecurse);
     xr_vector<FS_Path*> rebased;
@@ -920,7 +1065,7 @@ IReader* CLocatorAPI::setup_fs_ltx(pcstr fs_name)
 
     int file_handle;
     size_t file_size;
-    CHECK_OR_EXIT(file_handle_internal(fs_file_name, file_size, file_handle),
+    CHECK_OR_EXIT(xray::vfs::OpenOsFileHandle(fs_file_name, file_size, file_handle),
                   make_string("Cannot open file \"%s\".\nCheck your working folder.", fs_file_name));
 
     void* buffer = FileDownload(fs_file_name, file_handle, file_size);
@@ -956,7 +1101,11 @@ void CLocatorAPI::_initialize(u32 flags, pcstr target_folder, pcstr fs_name)
 
     // append application path
     if (m_Flags.is(flScanAppRoot))
-        append_path("$app_root$", Core.ApplicationPath, nullptr, false);
+    {
+        const xr_string vfs_app_root = xray::vfs::FromPosixPath(Core.ApplicationPath);
+        xray::vfs::MaybeRegisterOsRootPrefix(vfs_app_root, Core.ApplicationPath);
+        append_path("$app_root$", vfs_app_root.c_str(), nullptr, false);
+    }
 
     //-----------------------------------------------------------
     // append application data path
@@ -1045,11 +1194,14 @@ void CLocatorAPI::_initialize(u32 flags, pcstr target_folder, pcstr fs_name)
     //-----------------------------------------------------------
 
     {
-        // `core` does not resolve aliases (M2.2 #24): hand it the crash-report directories.
+        // `core` does not resolve aliases (M2.2 #24): hand it the crash-report directories in OS UTF-8.
         string_path dir{};
-        xrDebug::SetLogsDirectory(update_path(dir, "$logs$", "", false) ? dir : "");
+        const xr_string os_logs_dir = update_path(dir, "$logs$", "", false) ? xray::vfs::ToPosixPath(dir) : xr_string{};
+        xrDebug::SetLogsDirectory(os_logs_dir.c_str());
         string_path reports{};
-        xrDebug::SetReportsDirectory(update_path(reports, "$app_data_root$", "reports", false) ? reports : "");
+        const xr_string os_reports_dir =
+            update_path(reports, "$app_data_root$", "reports", false) ? xray::vfs::ToPosixPath(reports) : xr_string{};
+        xrDebug::SetReportsDirectory(os_reports_dir.c_str());
     }
 
     CreateLog(nullptr != strstr(Core.Params, "-nolog"));
@@ -1086,6 +1238,8 @@ void CLocatorAPI::_destroy()
         it.close();
     }
     m_archives.clear();
+    m_disk_path_overrides.clear();
+    xray::vfs::ClearOsRootPrefixes();
 }
 
 const CLocatorAPI::file* CLocatorAPI::GetFileDesc(pcstr path)
@@ -1105,7 +1259,7 @@ FileStatus CLocatorAPI::exist(pcstr fn, FSType fsType /*= FSType::Virtual*/)
     if ((fsType | FSType::External) == FSType::External)
     {
         struct stat buffer;
-        return FileStatus(stat(fn, &buffer) == 0, true);
+        return FileStatus(xray::vfs::PosixStat(fn, &buffer) == 0, true);
     }
     return FileStatus(false, false);
 }
@@ -1628,6 +1782,7 @@ IWriter* CLocatorAPI::w_open(pcstr path, pcstr _fname)
 
     if (path && path[0])
         update_path(fname, path, fname);
+    ClearStaleDiskOverride(fname);
     CFileWriter* W = xr_new<CFileWriter>(fname, false);
 #ifdef _EDITOR
     if (!W->valid())
@@ -1644,6 +1799,7 @@ IWriter* CLocatorAPI::w_open_ex(pcstr path, pcstr _fname)
 
     if (path && path[0])
         update_path(fname, path, fname);
+    ClearStaleDiskOverride(fname);
     CFileWriter* W = xr_new<CFileWriter>(fname, true);
 #ifdef _EDITOR
     if (!W->valid())
@@ -1664,10 +1820,11 @@ void CLocatorAPI::w_close(IWriter*& S)
 
         if (bReg)
         {
+            EraseDiskPathOverride(fname);
 #if defined(XR_PLATFORM_POSIX)
-            struct stat st;
-            ::stat(fname, &st);
-            Register(fname, VFS_STANDARD_FILE, 0, 0, st.st_size, st.st_size, (u32)st.st_mtime);
+            struct stat st{};
+            if (xray::vfs::PosixStat(fname, &st) == 0)
+                Register(fname, VFS_STANDARD_FILE, 0, 0, st.st_size, st.st_size, (u32)st.st_mtime);
 #else
 #error Select or add implementation for your platform
 #endif
@@ -1717,7 +1874,8 @@ bool CLocatorAPI::dir_delete(pcstr initial, pcstr nm, bool remove_files)
                 // const char* entry_begin = entry.name+base_len;
                 if (!remove_files)
                     return false;
-                xr_unlink(entry.name);
+                xray::vfs::PosixUnlink(entry.name);
+                EraseDiskPathOverride(entry.name);
                 m_files.erase(cur_item);
             }
             else
@@ -1733,7 +1891,8 @@ bool CLocatorAPI::dir_delete(pcstr initial, pcstr nm, bool remove_files)
         const char* end_symbol = r_it->name + xr_strlen(r_it->name) - 1;
         if (*end_symbol == _DELIMITER)
         {
-            _rmdir(r_it->name);
+            xray::vfs::PosixRmdir(r_it->name);
+            EraseDiskPathOverride(r_it->name);
             m_files.erase(*r_it);
         }
     }
@@ -1752,7 +1911,8 @@ void CLocatorAPI::file_delete(pcstr path, pcstr nm)
     if (I != m_files.end())
     {
         // remove file
-        xr_unlink(I->name);
+        xray::vfs::PosixUnlink(I->name);
+        EraseDiskPathOverride(I->name);
         auto str = pstr(I->name);
         xr_free(str);
         m_files.erase(I);
@@ -1787,11 +1947,22 @@ void CLocatorAPI::file_rename(pcstr src, pcstr dest, bool overwrite)
         {
             if (!overwrite)
                 return;
-            xr_unlink(D->name);
+            xray::vfs::PosixUnlink(D->name);
+            EraseDiskPathOverride(D->name);
             auto str = pstr(D->name);
             xr_free(str);
             m_files.erase(D);
         }
+        else if (overwrite)
+        {
+            xray::vfs::PosixUnlink(dest);
+            EraseDiskPathOverride(dest);
+        }
+
+        // physically rename file before erasing S->name / its override entry
+        VerifyPath(dest);
+        xray::vfs::PosixRename(src, dest);
+        EraseDiskPathOverride(S->name);
 
         file new_desc = *S;
         // remove existing item
@@ -1800,14 +1971,8 @@ void CLocatorAPI::file_rename(pcstr src, pcstr dest, bool overwrite)
         m_files.erase(S);
         // insert updated item
         new_desc.name = xr_fs_strlwr(xr_strdup(dest));
+        restore_path_separators(const_cast<pstr>(new_desc.name));
         m_files.insert(new_desc);
-
-        // physically rename file
-        VerifyPath(dest);
-        pstr conv_dest = xr_strdup(dest);
-        convert_path_separators(conv_dest);
-        rename(src, conv_dest);
-        xr_free(conv_dest);
     }
 }
 
@@ -1817,7 +1982,7 @@ int CLocatorAPI::file_length(pcstr src)
     if (it != m_files.end())
         return it->size_real;
     struct stat buffer;
-    if (stat(src, &buffer) != -1)
+    if (xray::vfs::PosixStat(src, &buffer) != -1)
         return buffer.st_size;
     return -1;
 }
@@ -1893,7 +2058,7 @@ void CLocatorAPI::set_file_age(pcstr nm, u32 age)
     _utimbuf tm;
     tm.actime = age;
     tm.modtime = age;
-    int res = _utime(nm, &tm);
+    int res = xray::vfs::PosixUtime(nm, &tm);
     if (0 != res)
     {
         string1024 error;
@@ -1939,6 +2104,7 @@ void CLocatorAPI::rescan_path(pcstr full_path, bool bRecurse)
         xr_free(str);
         m_files.erase(cur_item);
     }
+    EraseDiskPathOverridesInDir(full_path, bRecurse);
     bNoRecurse = !bRecurse;
     Recurse(full_path);
 }
@@ -1986,11 +2152,12 @@ bool CLocatorAPI::can_write_to_folder(pcstr path)
         string_path temp;
         pcstr fn = "$!#%TEMP%#!$.$$$";
         strconcat(sizeof temp, temp, path, path[xr_strlen(path) - 1] != _DELIMITER ? DELIMITER : "", fn);
-        FILE* hf = fopen(temp, "wb");
+        const xr_string os_temp = xray::vfs::ToPosixPath(temp);
+        FILE* hf = fopen(os_temp.c_str(), "wb");
         if (hf == nullptr)
             return false;
         fclose(hf);
-        xr_unlink(temp);
+        ::unlink(os_temp.c_str());
         return true;
     }
     return false;
@@ -2005,7 +2172,7 @@ bool CLocatorAPI::can_write_to_alias(pcstr path)
 
 bool CLocatorAPI::can_modify_file(pcstr fname)
 {
-    FILE* hf = fopen(fname, "r+b");
+    FILE* hf = xray::vfs::PosixFopenModify(fname);
     if (hf)
     {
         fclose(hf);
