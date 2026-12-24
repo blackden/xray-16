@@ -1,0 +1,269 @@
+-- Master coordinator for S.T.A.L.K.E.R.: Call of Pripyat - Director's Cut
+bypass_once = false
+
+local first_update_done = false
+local welcome_trigger_tg = 0
+local last_block_msg_tg = 0
+local quit_after_save_frames = 0
+
+local BASE_SMARTS = {
+	zat_stalker_base_smart = 55,
+	jup_a6 = 50,
+	jup_b41 = 35,
+	pri_a16 = 45,
+}
+
+local function notify_pda(cap_id, msg_id, icon, showtime)
+	if not db.actor then
+		return
+	end
+	local cap = game.translate_string(cap_id)
+	local msg = game.translate_string(msg_id)
+	if xr_sound and xr_sound.set_sound_play then
+		pcall(xr_sound.set_sound_play, db.actor:id(), "pda_tips")
+	end
+	db.actor:give_game_news(cap, msg, icon or "ui_iconsTotal_grouping", 0, showtime or 5000, 0)
+end
+
+local function notify_save_block(msg_id)
+	local now = time_global()
+	if now - last_block_msg_tg < 1500 then
+		return
+	end
+	last_block_msg_tg = now
+	notify_pda("dc_save_cap", msg_id, "ui_iconsTotal_grouping", 5000)
+end
+
+local function is_actor_in_safe_base()
+	if bind_stalker and bind_stalker.check_for_weapon_hide_by_zones then
+		if bind_stalker.check_for_weapon_hide_by_zones() then
+			return true
+		end
+	end
+	if not db.actor then
+		return false
+	end
+	local actor_pos = db.actor:position()
+	local board = sim_board and sim_board.get_sim_board and sim_board.get_sim_board()
+	if board and board.smarts_by_names then
+		for smart_name, radius in pairs(BASE_SMARTS) do
+			local smart = board.smarts_by_names[smart_name]
+			if smart and smart.position and smart.position:distance_to(actor_pos) <= radius then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function is_actor_near_campfire()
+	if not db.actor or not bind_campfire or not bind_campfire.dc_campfires then
+		return false
+	end
+	local actor_pos = db.actor:position()
+	for id, cf_obj in pairs(bind_campfire.dc_campfires) do
+		if cf_obj and cf_obj:position():distance_to(actor_pos) <= 7.5 then
+			return true
+		end
+	end
+	return false
+end
+
+local function is_actor_in_combat()
+	if not db.actor then
+		return false
+	end
+	local actor_id = db.actor:id()
+	local actor_pos = db.actor:position()
+	if xr_combat_ignore and xr_combat_ignore.fighting_with_actor_npcs then
+		for id, _ in pairs(xr_combat_ignore.fighting_with_actor_npcs) do
+			local npc = level.object_by_id(id)
+			if npc and (IsStalker(npc) or IsMonster(npc)) and npc:alive() and npc:position():distance_to(actor_pos) <= 50 then
+				return true
+			end
+		end
+	end
+	for id, st in pairs(db.storage) do
+		if id ~= actor_id and st then
+			local obj = level.object_by_id(id)
+			if obj and (IsStalker(obj) or IsMonster(obj)) and obj:alive() then
+				local dist = obj:position():distance_to(actor_pos)
+				if dist <= 35 then
+					local hostile = false
+					if IsStalker(obj) and obj:relation(db.actor) == game_object.enemy then
+						hostile = true
+					elseif IsMonster(obj) then
+						hostile = true
+					end
+					if hostile then
+						if obj:see(db.actor) then
+							return true
+						end
+						local best = obj:best_enemy()
+						if best and best:id() == actor_id then
+							return true
+						end
+					end
+				end
+			end
+		end
+	end
+	return false
+end
+
+function can_save(save_name)
+	if bypass_once then
+		bypass_once = false
+		return true
+	end
+	if save_name then
+		if string.find(save_name, "dc_exit_save", 1, true) or string.find(save_name, "autosave", 1, true) then
+			return true
+		end
+	end
+	if not db.actor or not db.actor:alive() then
+		return false
+	end
+	if surge_manager and surge_manager.is_started and surge_manager.is_started() then
+		notify_save_block("dc_save_err_surge")
+		return false
+	end
+	if db.actor.bleeding and db.actor.bleeding >= 0.12 then
+		notify_save_block("dc_save_err_bleed")
+		return false
+	end
+	if is_actor_in_combat() then
+		notify_save_block("dc_save_err_combat")
+		return false
+	end
+	if is_actor_in_safe_base() or is_actor_near_campfire() then
+		return true
+	end
+	notify_save_block("dc_save_err_campfire")
+	return false
+end
+
+function do_exit_save()
+	if not db.actor or not db.actor:alive() then
+		return false
+	end
+	if quit_after_save_frames > 0 then
+		return true
+	end
+	xr_logic.pstor_store(db.actor, "dc_exit_slot", 1)
+	bypass_once = true
+	local console = get_console()
+	console:execute("main_menu off")
+	console:execute("save dc_exit_save")
+	level.disable_input()
+	quit_after_save_frames = 4
+	log1("* [DC] Exit-Save initiated; waiting 4 frames before quit")
+	return true
+end
+
+function on_net_spawn()
+	first_update_done = false
+	welcome_trigger_tg = 0
+	quit_after_save_frames = 0
+end
+
+local function consume_exit_save_if_loaded()
+	local flag = xr_logic.pstor_retrieve(db.actor, "dc_exit_slot", 0)
+	if flag == 1 then
+		xr_logic.pstor_store(db.actor, "dc_exit_slot", 0)
+		local fs = getFS()
+		if fs then
+			pcall(function()
+				if fs:exist("$game_saves$", "dc_exit_save.scop") then
+					fs:file_delete("$game_saves$", "dc_exit_save.scop")
+				end
+				if fs:exist("$game_saves$", "dc_exit_save.dds") then
+					fs:file_delete("$game_saves$", "dc_exit_save.dds")
+				end
+			end)
+		end
+		notify_pda("dc_save_cap", "dc_exit_save_used", "ui_iconsTotal_grouping", 7000)
+		log1("* [DC] Exit-Save slot consumed")
+	end
+end
+
+function on_update(delta)
+	if not db.actor then
+		return
+	end
+	if quit_after_save_frames > 0 then
+		quit_after_save_frames = quit_after_save_frames - 1
+		if quit_after_save_frames == 0 then
+			log1("* [DC] Exit-Save flushed, quitting")
+			get_console():execute("quit")
+		end
+		return
+	end
+	if not first_update_done and time_global() > 300 then
+		first_update_done = true
+		pcall(function()
+			get_console():execute("ai_use_torch_dynamic_lights 1")
+		end)
+		consume_exit_save_if_loaded()
+		if xr_logic.pstor_retrieve(db.actor, "dc_welcome", 0) == 0 then
+			welcome_trigger_tg = time_global() + 7000
+		end
+		if dc_anomalies and dc_anomalies.on_first_update then
+			local ok, err = pcall(dc_anomalies.on_first_update)
+			if not ok then log1("! [DC] dc_anomalies.on_first_update err: " .. tostring(err)) end
+		end
+		if dc_backpack and dc_backpack.on_first_update then
+			local ok, err = pcall(dc_backpack.on_first_update)
+			if not ok then log1("! [DC] dc_backpack.on_first_update err: " .. tostring(err)) end
+		end
+		if dc_alife_radio and dc_alife_radio.on_first_update then
+			local ok, err = pcall(dc_alife_radio.on_first_update)
+			if not ok then log1("! [DC] dc_alife_radio.on_first_update err: " .. tostring(err)) end
+		end
+		log1("* [DC] Director's Cut modules initialized")
+	end
+	if welcome_trigger_tg > 0 and time_global() >= welcome_trigger_tg then
+		welcome_trigger_tg = 0
+		xr_logic.pstor_store(db.actor, "dc_welcome", 1)
+		if xr_sound and xr_sound.set_sound_play then
+			pcall(xr_sound.set_sound_play, db.actor:id(), "pda_news")
+		end
+		db.actor:give_game_news(
+			game.translate_string("dc_welcome_cap"),
+			game.translate_string("dc_welcome_msg"),
+			"ui_inGame2_PD_Iskatel",
+			0,
+			11000,
+			0
+		)
+	end
+	if dc_combat_med and dc_combat_med.on_update then
+		pcall(dc_combat_med.on_update, delta)
+	end
+	if dc_backpack and dc_backpack.on_update then
+		pcall(dc_backpack.on_update, delta)
+	end
+	if dc_alife_radio and dc_alife_radio.on_update then
+		pcall(dc_alife_radio.on_update, delta)
+	end
+end
+
+function on_key_press(key)
+	if not db.actor or not db.actor:alive() then
+		return
+	end
+	if device():paused() or level.main_input_receiver() ~= nil or db.actor:is_talking() then
+		return
+	end
+	if key == DIK_keys.DIK_B then
+		if dc_backpack and dc_backpack.toggle then
+			local ok, err = pcall(dc_backpack.toggle)
+			if not ok then log1("! [DC] dc_backpack.toggle err: " .. tostring(err)) end
+		end
+	elseif key == DIK_keys.DIK_H then
+		if dc_combat_med and dc_combat_med.check_weapon_status then
+			local ok, err = pcall(dc_combat_med.check_weapon_status)
+			if not ok then log1("! [DC] dc_combat_med.check_weapon_status err: " .. tostring(err)) end
+		end
+	end
+end

@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<string_table>
+	<string id="dc_welcome_cap">
+		<text>Частота сталкеров: предупреждение</text>
+	</string>
+	<string id="dc_welcome_msg">
+		<text>После вчерашнего Выброса Зона перекроила тропы. Проверенные тайники пустуют или разграблены, патроны на вес золота. Ключи выживания: [B] - сбросить/подобрать рюкзак налегке, [H] - проверить магазин и ствол, [F8] в меню паузы - одноразовый выход с сохранением.</text>
+	</string>
+
+	<string id="dc_save_cap">
+		<text>ПДА: запись заблокирована</text>
+	</string>
+	<string id="dc_save_err_surge">
+		<text>Во время Выброса сигнал ПДА срывается - сохранение невозможно.</text>
+	</string>
+	<string id="dc_save_err_bleed">
+		<text>Сильное кровотечение - сперва перевяжи рану, потом делай запись.</text>
+	</string>
+	<string id="dc_save_err_combat">
+		<text>Враг рядом и держит тебя на мушке - сейчас не время для записи.</text>
+	</string>
+	<string id="dc_save_err_campfire">
+		<text>Сохранение доступно только на базе сталкеров, у костра или через [F8] в меню паузы (выход с сохранением).</text>
+	</string>
+	<string id="dc_exit_save_used">
+		<text>Временная запись выхода загружена и удалена. Впереди - только Зона и твои решения.</text>
+	</string>
+
+	<string id="dc_bp_cap">
+		<text>Снаряжение: рюкзак</text>
+	</string>
+	<string id="dc_bp_spot">
+		<text>Сброшенный рюкзак</text>
+	</string>
+	<string id="dc_bp_dropped">
+		<text>Рюкзак сброшен под ноги (-%d кг). Налегке двигаешься и маневрируешь быстрее - не забудь вернуться за вещами.</text>
+	</string>
+	<string id="dc_bp_picked_up">
+		<text>Рюкзак подобран, вещи и хабар снова с тобой.</text>
+	</string>
+	<string id="dc_bp_far">
+		<text>Твой рюкзак уже лежит в %d м отсюда - сначала вернись за ним.</text>
+	</string>
+	<string id="dc_bp_nothing_heavy">
+		<text>Лишнего груза почти нет - сбрасывать нечего.</text>
+	</string>
+
+	<string id="dc_mag_cap">
+		<text>Осмотр оружия</text>
+	</string>
+	<string id="dc_no_weapon">
+		<text>В руках нет огнестрельного оружия.</text>
+	</string>
+	<string id="dc_mag_full">
+		<text>Магазин почти полон</text>
+	</string>
+	<string id="dc_mag_half">
+		<text>Примерно половина магазина</text>
+	</string>
+	<string id="dc_mag_low">
+		<text>На донышке - меньше трети магазина</text>
+	</string>
+	<string id="dc_mag_empty">
+		<text>Магазин пуст</text>
+	</string>
+	<string id="dc_cond_good">
+		<text>механизм чистый</text>
+	</string>
+	<string id="dc_cond_worn">
+		<text>затвор загрязнен</text>
+	</string>
+	<string id="dc_cond_bad">
+		<text>высокий износ, возможны осечки</text>
+	</string>
+	<string id="dc_cond_jam">
+		<text>ствол на грани клина!</text>
+	</string>
+
+	<string id="dc_ai_cap">
+		<text>Перехват рации</text>
+	</string>
+	<string id="dc_ai_bandage_1">
+		<text>Цепляют... откатился, заматываюсь - прикройте!</text>
+	</string>
+	<string id="dc_ai_bandage_2">
+		<text>Перевязался, держу сектор. Не подставляйтесь!</text>
+	</string>
+	<string id="dc_ai_flank_1">
+		<text>Наш лег! Прижать его огнем, заходим с фланга!</text>
+	</string>
+	<string id="dc_ai_flank_2">
+		<text>Минус один! Не давайте ему уйти в укрытие, режьте угол!</text>
+	</string>
+	<string id="dc_ai_push_heal_1">
+		<text>Он ранен, убрал ствол! Дожимаем, пока перевязывается!</text>
+	</string>
+	<string id="dc_ai_push_heal_2">
+		<text>Вижу, бинтуется! Дави его сейчас!</text>
+	</string>
+
+	<string id="dc_radio_cap">
+		<text>Общий канал сталкеров</text>
+	</string>
+	<string id="dc_radio_surge_soon">
+		<text>ПДА фонит, птицы снялись с деревьев... Похоже, скоро накроет Выброс.</text>
+	</string>
+	<string id="dc_radio_surge_after">
+		<text>Выброс стих. Старые тропы могли закрыться свежими аномалиями - проверяйте путь болтом.</text>
+	</string>
+	<string id="dc_radio_night_1">
+		<text>Над водой сгущается туман. Ночью из плавней выходят кровососы - без фонаря и ушей не суйтесь.</text>
+	</string>
+	<string id="dc_radio_night_2">
+		<text>Кто в поле после полуночи - гасите свет, если слышите шорох. Химеры на огонь идут быстрее пули.</text>
+	</string>
+	<string id="dc_radio_death_gun">
+		<text>Сигнал маячка потерян: %s (%s), %s. Стреляли из автомата.</text>
+	</string>
+	<string id="dc_radio_death_mutant">
+		<text>Зафиксирована гибель сталкера: %s (%s), %s. Судя по следам - порвали мутанты.</text>
+	</string>
+	<string id="dc_radio_death_anom">
+		<text>Ушел в аномалию: %s (%s), %s. Очередная жертва спешки без болта.</text>
+	</string>
+	<string id="dc_radio_monster_down">
+		<text>Кто-то только что завалил крупную тварь (%s), %s. Осторожнее - рядом еще могут быть хищники.</text>
+	</string>
+
+	<string id="dc_loc_near">
+		<text>район: %s</text>
+	</string>
+	<string id="dc_loc_zone">
+		<text>глушь Зоны</text>
+	</string>
+
+	<string id="dc_fac_stalker">
+		<text>вольный</text>
+	</string>
+	<string id="dc_fac_bandit">
+		<text>бандит</text>
+	</string>
+	<string id="dc_fac_dolg">
+		<text>боец Долга</text>
+	</string>
+	<string id="dc_fac_freedom">
+		<text>свободовец</text>
+	</string>
+	<string id="dc_fac_killer">
+		<text>наемник</text>
+	</string>
+	<string id="dc_fac_army">
+		<text>военный</text>
+	</string>
+	<string id="dc_fac_ecolog">
+		<text>ученый</text>
+	</string>
+	<string id="dc_fac_zombied">
+		<text>зомбированный</text>
+	</string>
+	<string id="dc_fac_monolith">
+		<text>монолитовец</text>
+	</string>
+
+	<string id="dc_mut_bloodsucker">
+		<text>кровосос</text>
+	</string>
+	<string id="dc_mut_chimera">
+		<text>химера</text>
+	</string>
+	<string id="dc_mut_giant">
+		<text>псевдогигант</text>
+	</string>
+	<string id="dc_mut_controller">
+		<text>контролер</text>
+	</string>
+	<string id="dc_mut_burer">
+		<text>бюрер</text>
+	</string>
+	<string id="dc_mut_snork">
+		<text>снорк</text>
+	</string>
+	<string id="dc_mut_pseudodog">
+		<text>псевдособака</text>
+	</string>
+</string_table>

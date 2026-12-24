@@ -1,0 +1,152 @@
+-- Delayed medicine animation/weapon-hide, low-HP audio stress, and diegetic weapon inspection [H]
+
+local USE_HIDE_MS = {
+	bandage = 2300,
+	medkit = 3500,
+	medkit_army = 2900,
+	medkit_scientic = 3200,
+	antirad = 2300,
+	drug_coagulant = 2000,
+	drug_psy_blockade = 2000,
+	drug_radioprotector = 2000,
+	drug_antidot = 2000,
+	drug_booster = 2000,
+	bread = 2200,
+	kolbasa = 2400,
+	conserva = 2600,
+	vodka = 2400,
+	energy_drink = 1800,
+}
+
+local MEDICAL_ITEMS = {
+	bandage = true,
+	medkit = true,
+	medkit_army = true,
+	medkit_scientic = true,
+	antirad = true,
+}
+
+local hiding_active = false
+local hide_until_tg = 0
+local healing_until_tg = 0
+local last_stress_tg = 0
+local last_status_tg = 0
+
+function is_healing()
+	return hiding_active and time_global() < healing_until_tg
+end
+
+local function safe_restore_weapon()
+	if not hiding_active then
+		return
+	end
+	hiding_active = false
+	if not db.actor then
+		return
+	end
+	local in_no_weap = bind_stalker and bind_stalker.check_for_weapon_hide_by_zones and bind_stalker.check_for_weapon_hide_by_zones()
+	if not db.actor:is_talking() and not in_no_weap then
+		db.actor:restore_weapon()
+	end
+end
+
+function on_use_item(obj)
+	if not obj or not db.actor then
+		return
+	end
+	local sect = obj:section()
+	local dur = USE_HIDE_MS[sect]
+	if not dur then
+		return
+	end
+	local now = time_global()
+	local in_no_weap = bind_stalker and bind_stalker.check_for_weapon_hide_by_zones and bind_stalker.check_for_weapon_hide_by_zones()
+	if not db.actor:is_talking() and not in_no_weap then
+		if not hiding_active then
+			db.actor:hide_weapon()
+			hiding_active = true
+		end
+		if now + dur > hide_until_tg then
+			hide_until_tg = now + dur
+		end
+	end
+	if MEDICAL_ITEMS[sect] then
+		if now + dur > healing_until_tg then
+			healing_until_tg = now + dur
+		end
+		if dc_tactical_ai and dc_tactical_ai.on_actor_healing then
+			pcall(dc_tactical_ai.on_actor_healing)
+		end
+	end
+end
+
+function on_update(delta)
+	if not db.actor or not db.actor:alive() then
+		hiding_active = false
+		return
+	end
+	local now = time_global()
+	if hiding_active and now >= hide_until_tg then
+		safe_restore_weapon()
+	end
+	if db.actor.health < 0.36 and now - last_stress_tg >= 3800 then
+		last_stress_tg = now
+		pcall(function()
+			local snd_name = (db.actor.health < 0.22) and "affects\\heartbeat" or "actor\\breath_1"
+			local s = sound_object(snd_name)
+			if s then
+				s:play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 0.42)
+			end
+		end)
+	end
+end
+
+function check_weapon_status()
+	if not db.actor then
+		return
+	end
+	local now = time_global()
+	if now - last_status_tg < 600 then
+		return
+	end
+	last_status_tg = now
+
+	local wpn = db.actor:active_item()
+	if not wpn or not isWeapon(wpn) then
+		wpn = db.actor:item_in_slot(3) or db.actor:item_in_slot(2)
+	end
+	if not wpn or not isWeapon(wpn) or wpn:section() == "wpn_knife" or wpn:section() == "bolt" then
+		db.actor:give_game_news(game.translate_string("dc_mag_cap"), game.translate_string("dc_no_weapon"), "ui_iconsTotal_grouping", 0, 2600, 0)
+		return
+	end
+
+	local sect = wpn:section()
+	local ini = system_ini()
+	local mag_size = 1
+	if ini and ini:line_exist(sect, "ammo_mag_size") then
+		mag_size = math.max(1, ini:r_u32(sect, "ammo_mag_size"))
+	end
+	local elapsed = wpn:get_ammo_in_magazine() or 0
+	local ratio = elapsed / mag_size
+	local mag_key = "dc_mag_low"
+	if elapsed <= 0 then
+		mag_key = "dc_mag_empty"
+	elseif ratio >= 0.72 then
+		mag_key = "dc_mag_full"
+	elseif ratio >= 0.35 then
+		mag_key = "dc_mag_half"
+	end
+
+	local cond = wpn:condition() or 1.0
+	local cond_key = "dc_cond_good"
+	if cond < 0.35 then
+		cond_key = "dc_cond_jam"
+	elseif cond < 0.58 then
+		cond_key = "dc_cond_bad"
+	elseif cond < 0.80 then
+		cond_key = "dc_cond_worn"
+	end
+
+	local text = game.translate_string(mag_key) .. ", " .. game.translate_string(cond_key) .. "."
+	db.actor:give_game_news(game.translate_string("dc_mag_cap"), text, "ui_iconsTotal_grouping", 0, 3200, 0)
+end
