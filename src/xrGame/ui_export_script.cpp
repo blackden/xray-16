@@ -13,6 +13,58 @@
 #include "ui/UIMMShniaga.h"
 #include "ui/UISleepStatic.h"
 
+namespace
+{
+struct NullLoginMngr
+{
+    luabind::object get_current_profile() const { return luabind::object{}; }
+    void logout() const {}
+    pcstr get_nick_from_registry() const { return ""; }
+    bool get_remember_me_from_registry() const { return false; }
+};
+
+struct NullAccountMngr
+{
+};
+
+struct NullProfileStore
+{
+};
+
+struct NullPatchProgress
+{
+    bool GetInProgress() const { return false; }
+    float GetProgress() const { return 0.f; }
+    pcstr GetFlieName() const { return ""; }
+};
+
+NullLoginMngr* GetNullLoginMngr(CMainMenu*)
+{
+    static NullLoginMngr instance;
+    return &instance;
+}
+
+NullAccountMngr* GetNullAccountMngr(CMainMenu*)
+{
+    static NullAccountMngr instance;
+    return &instance;
+}
+
+NullProfileStore* GetNullProfileStore(CMainMenu*)
+{
+    static NullProfileStore instance;
+    return &instance;
+}
+
+NullPatchProgress* GetNullPatchProgress(CMainMenu*)
+{
+    static NullPatchProgress instance;
+    return &instance;
+}
+
+void CancelNullDownload(CMainMenu*) {}
+} // namespace
+
 void CDialogHolder::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -57,9 +109,29 @@ void CMainMenu::script_register(lua_State* luaState)
                           "EAligment")[value("alLeft", int(IUIFont::alLeft)), value("alRight", int(IUIFont::alRight)),
                                        value("alCenter", int(IUIFont::alCenter))],
 
+                  class_<NullLoginMngr>("NullLoginMngr")
+                      .def("get_current_profile", &NullLoginMngr::get_current_profile)
+                      .def("logout", &NullLoginMngr::logout)
+                      .def("get_nick_from_registry", &NullLoginMngr::get_nick_from_registry)
+                      .def("get_remember_me_from_registry", &NullLoginMngr::get_remember_me_from_registry),
+
+                  class_<NullAccountMngr>("NullAccountMngr"),
+
+                  class_<NullProfileStore>("NullProfileStore"),
+
+                  class_<NullPatchProgress>("NullPatchProgress")
+                      .def("GetInProgress", &NullPatchProgress::GetInProgress)
+                      .def("GetProgress", &NullPatchProgress::GetProgress)
+                      .def("GetFlieName", &NullPatchProgress::GetFlieName),
+
                   class_<CMainMenu, CDialogHolder>("CMainMenu")
                       .def("GetGSVer", &CMainMenu::GetGSVer)
-                      .def("GetDemoInfo", &CMainMenu::GetDemoInfo),
+                      .def("GetDemoInfo", &CMainMenu::GetDemoInfo)
+                      .def("GetLoginMngr", &GetNullLoginMngr)
+                      .def("GetAccountMngr", &GetNullAccountMngr)
+                      .def("GetProfileStore", &GetNullProfileStore)
+                      .def("GetPatchProgress", &GetNullPatchProgress)
+                      .def("CancelDownload", &CancelNullDownload),
 
                   class_<CUIMMShniaga, CUIWindow>("CUIMMShniaga")
                       .enum_("enum_page_id")[value("epi_main", CUIMMShniaga::epi_main),
