@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+# Build an "all-in-one" DMG: OpenXRay.app + STALKER-CoP/ game data side-by-side.
+# Receiver mounts the DMG and drags both into /Applications/ — no steamcmd, no
+# CLI work, just double-click.
+#
+# Inputs (env, with defaults matching CMakePresets.json):
+#   GAMEDATA_SRC   Directory containing fsgame.ltx + game data (default:
+#                  $HOME/Games/STALKER-CoP)
+#   HOST_ARCH      arm64 | x86_64 (default: $(uname -m))
+#   BUILD_TYPE     CMake config of the built engine (default: Release)
+#   APP_VERSION    Version string passed through to package_app.sh (default: dev)
+#
+# Output: dist/OpenXRay-AllInOne.dmg
+
+set -euo pipefail
+
+GAMEDATA_SRC="${GAMEDATA_SRC:-${HOME}/Games/STALKER-CoP}"
+HOST_ARCH="${HOST_ARCH:-$(uname -m)}"
+BUILD_TYPE="${BUILD_TYPE:-Release}"
+APP_VERSION="${APP_VERSION:-dev}"
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+DIST_DIR="${REPO_ROOT}/dist"
+STAGE_DIR="${DIST_DIR}/all-in-one"
+DMG_PATH="${DIST_DIR}/OpenXRay-AllInOne.dmg"
+VOL_NAME="OpenXRay-AllInOne"
+
+# --- 1. Validate the game data source --------------------------------------
+
+if [ ! -f "${GAMEDATA_SRC}/fsgame.ltx" ]; then
+    echo "ERROR: ${GAMEDATA_SRC}/fsgame.ltx not found." >&2
+    echo "       Pass GAMEDATA_SRC=/path/to/STALKER-CoP," >&2
+    echo "       or run 'make install-game STEAM_LOGIN=...' first." >&2
+    exit 1
+fi
+for required in levels resources localization; do
+    if [ ! -d "${GAMEDATA_SRC}/${required}" ]; then
+        echo "ERROR: ${GAMEDATA_SRC}/${required}/ is missing — incomplete game install?" >&2
+        exit 1
+    fi
+done
+
+# --- 2. Build the .app bundle into the staging dir --------------------------
+
+echo "==> Cleaning ${STAGE_DIR}"
+rm -rf "${STAGE_DIR}"
+mkdir -p "${STAGE_DIR}"
+
+echo "==> Building OpenXRay.app via scripts/mac/package_app.sh"
+BUILD_TYPE="${BUILD_TYPE}" \
+HOST_ARCH="${HOST_ARCH}" \
+APP_VERSION="${APP_VERSION}" \
+DEFAULT_FSGAME_LTX="/Applications/STALKER-CoP/fsgame.ltx" \
+    "${REPO_ROOT}/scripts/mac/package_app.sh"
+
+if [ ! -d "${DIST_DIR}/OpenXRay.app" ]; then
+    echo "ERROR: ${DIST_DIR}/OpenXRay.app not produced by package_app.sh" >&2
+    exit 1
+fi
+echo "==> Moving OpenXRay.app into staging dir"
+mv "${DIST_DIR}/OpenXRay.app" "${STAGE_DIR}/OpenXRay.app"
+
+# --- 3. Copy game data subset -----------------------------------------------
+
+GAME_OUT="${STAGE_DIR}/STALKER-CoP"
+mkdir -p "${GAME_OUT}"
+
+echo "==> Copying root files (fsgame.ltx, user.ltx)"
+cp "${GAMEDATA_SRC}/fsgame.ltx" "${GAME_OUT}/fsgame.ltx"
+if [ -f "${GAMEDATA_SRC}/user.ltx" ]; then
+    cp "${GAMEDATA_SRC}/user.ltx" "${GAME_OUT}/user.ltx"
+fi
+
+copy_dir() {
+    local name="$1"
+    local src="${GAMEDATA_SRC}/${name}"
+    if [ ! -e "${src}" ]; then
+        echo "  (skip: ${name}/ not present)"
+        return
+    fi
+    local size
+    size=$(du -sh "${src}" 2>/dev/null | awk '{print $1}')
+    echo "  ${name}/  (${size})"
+    rsync -aL --exclude '_appdata_' "${src}/" "${GAME_OUT}/${name}/"
+}
+
+echo "==> Copying game data subset to ${GAME_OUT}"
+for d in gamedata levels localization mp patches resources; do
+    copy_dir "$d"
+done
+
+# Seed/merge OpenXRay overlay assets (configs, scripts, GL shaders) so
+# openxray.ltx and updated UI/script definitions work out of the box even
+# when GAMEDATA_SRC came from a fresh SteamCMD install without gamedata/.
+echo "==> Seeding missing OpenXRay gamedata/{configs,scripts,shaders/gl}"
+mkdir -p "${GAME_OUT}/gamedata"
+for sub in configs scripts shaders/gl; do
+    src_sub="${REPO_ROOT}/res/gamedata/${sub}"
+    dst_sub="${GAME_OUT}/gamedata/${sub}"
+    if [ -d "${src_sub}" ]; then
+        mkdir -p "${dst_sub}"
+        rsync -a --ignore-existing "${src_sub}/" "${dst_sub}/"
+    fi
+done
+
+if [ -e "${GAME_OUT}/_appdata_" ]; then
+    echo "==> Removing stray ${GAME_OUT}/_appdata_ (saves go to ~/Library/Application Support/OpenXRay/)"
+    rm -rf "${GAME_OUT}/_appdata_"
+fi
+
+# --- 4. README.txt for the receiver -----------------------------------------
+
+echo "==> Writing README.txt"
+cat > "${STAGE_DIR}/README.txt" <<'EOF'
+OpenXRay All-in-One for macOS
+=============================
+
+Contents:
+  - OpenXRay.app    -- OpenXRay engine (S.T.A.L.K.E.R.: Call of Pripyat)
+  - STALKER-CoP/    -- Game data and OpenXRay gamedata overlay
+
+Installation (one-time):
+  1. Drag BOTH items into /Applications/:
+       - OpenXRay.app
+       - STALKER-CoP
+  2. Open /Applications/OpenXRay.app
+       - On first launch of an unsigned/ad-hoc build downloaded from the web,
+         right-click -> Open -> Open (or allow it in System Settings ->
+         Privacy & Security).
+
+Notes:
+  - To force windowed mode on launch if needed for troubleshooting, run:
+      OPENXRAY_SAFE_VIDEO=1 open /Applications/OpenXRay.app
+  - To pass a custom fsgame.ltx path (spaces supported), set:
+      OPENXRAY_FSGAME_LTX="/path/to/fsgame.ltx" open /Applications/OpenXRay.app
+
+Storage locations:
+  - Game data       : /Applications/STALKER-CoP/
+  - Saves & config  : ~/Library/Application Support/OpenXRay/
+  - Launcher log    : ~/Library/Logs/OpenXRay/openxray.log
+  - Engine logs     : ~/Library/Application Support/OpenXRay/logs/
+
+Requirements:
+  - macOS 14.0 (Sonoma) or newer
+  - Apple Silicon (arm64)
+EOF
+
+# --- 5. Build the DMG -------------------------------------------------------
+
+echo "==> Building DMG at ${DMG_PATH}"
+rm -f "${DMG_PATH}"
+hdiutil create \
+    -volname "${VOL_NAME}" \
+    -srcfolder "${STAGE_DIR}" \
+    -ov \
+    -format UDZO \
+    "${DMG_PATH}" >/dev/null
+
+DMG_SIZE=$(du -h "${DMG_PATH}" | awk '{print $1}')
+STAGE_SIZE=$(du -sh "${STAGE_DIR}" | awk '{print $1}')
+
+echo
+echo "==> Done"
+echo "  Staging dir : ${STAGE_DIR}  (${STAGE_SIZE} on disk)"
+echo "  DMG         : ${DMG_PATH}  (${DMG_SIZE})"
+echo
+echo "Smoke test:"
+echo "  hdiutil attach '${DMG_PATH}'"
+echo "  open '/Volumes/${VOL_NAME}/OpenXRay.app'"
+echo "  hdiutil detach '/Volumes/${VOL_NAME}'"

@@ -11,6 +11,7 @@
 # exclude binaries and temporary files
 [Bb]in/
 [Bb]uild*/
+dist/
 
 # User-specific files
 *.user
