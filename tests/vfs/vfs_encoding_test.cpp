@@ -413,7 +413,7 @@ void test_locator_utf8_roundtrips()
         const std::string logBase = "vfs_encoding_" + userUtf8;
         {
             CloseLog();
-            const fs::path logsDir = overlay / "appdata" / "logs";
+            const fs::path logsDir = overlay / "logs";
             fs::create_directories(logsDir);
             xr_test::WriteFile(logsDir / (logBase + ".log"), "overlay_prev_0");
             xr_test::WriteFile(logsDir / (logBase + ".log.1"), "overlay_prev_1");
