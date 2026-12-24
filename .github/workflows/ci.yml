@@ -24,6 +24,10 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Validate workflow YAML
+        run: |
+          ruby -ryaml -e 'Dir[".github/workflows/*.yml"].sort.each { |f| YAML.safe_load_file(f, aliases: true) }'
+
       - name: Install clang-format-19
         run: |
           sudo apt-get update
