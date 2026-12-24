@@ -11,6 +11,7 @@ target_sources(xrVfs PRIVATE
     include/vfs/GameDataResolver.hpp
     include/vfs/LocatorAPI.h
     include/vfs/LocatorAPI_defs.h
+    include/vfs/PathEncoding.hpp
     include/vfs/XML/XMLDocument.hpp
     include/vfs/XML/tinystr.h
     include/vfs/XML/tinyxml.h
@@ -41,6 +42,9 @@ target_sources(xrVfs PRIVATE
     src/GameDataResolver.cpp
     src/LocatorAPI.cpp
     src/LocatorAPI_defs.cpp
+    src/PathEncoding.cpp
+    src/PosixPath.cpp
+    src/PosixPath.hpp
     src/XML/XMLDocument.cpp
     src/XML/tinystr.cpp
     src/XML/tinyxml.cpp

@@ -1,6 +1,7 @@
 #include "stdafx.h"
 
 #include "vfs/ConfigSave.hpp"
+#include "vfs/PathEncoding.hpp"
 
 #include <cctype>
 #include <cstdio>
@@ -94,7 +95,8 @@ bool AtomicWriteFile(pcstr targetPath, const void* data, size_t size)
     if (!targetPath || !targetPath[0] || (size != 0 && !data))
         return false;
 
-    const std::string tmp_path = std::string(targetPath) + ".tmp";
+    const xr_string os_target = ToPosixPath(targetPath);
+    const xr_string tmp_path = os_target + ".tmp";
     std::FILE* f = std::fopen(tmp_path.c_str(), "wb");
     if (!f)
         return false;
@@ -107,7 +109,7 @@ bool AtomicWriteFile(pcstr targetPath, const void* data, size_t size)
     ok = (std::fclose(f) == 0) && ok;
 
     if (ok)
-        ok = std::rename(tmp_path.c_str(), targetPath) == 0;
+        ok = std::rename(tmp_path.c_str(), os_target.c_str()) == 0;
 
     if (!ok)
         std::remove(tmp_path.c_str());

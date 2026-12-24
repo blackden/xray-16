@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "vfs/file_stream_reader.h"
+#include "PosixPath.hpp"
 
 #if defined(XR_PLATFORM_POSIX)
 #include <fcntl.h>
@@ -8,10 +9,7 @@
 void CFileStreamReader::construct(pcstr file_name, const size_t& window_size)
 {
 #if defined(XR_PLATFORM_POSIX)
-    pstr conv_fn = xr_strdup(file_name);
-    convert_path_separators(conv_fn);
-    m_file_handle = ::open(conv_fn, O_RDONLY);
-    xr_free(conv_fn);
+    m_file_handle = xray::vfs::PosixOpenRead(file_name);
     VERIFY(m_file_handle != -1);
     struct stat file_info;
     ::fstat(m_file_handle, &file_info);

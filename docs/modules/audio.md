@@ -37,10 +37,13 @@ accepted but never attaches an emitter, so `ref_sound::_feedback()` stays
 
 ## Public Contract (`include/`)
 - `audio/AudioTypes.hpp` (no OpenAL, no engine types): `AudioBackend`
-  (`OpenAL`, `Null`), `BackendName()`, `AudioCapabilities` (`present`,
-  `efx_active`, `hrtf_active`, `hrtf_status`, `device_name`; defaults describe
-  "no audio": all `false`, `hrtf_status_unknown`, empty name), `AudioStats`,
-  `AUDIO_GAME_TYPE_WORLD_AMBIENT`.
+  (`OpenAL`, `Null`), `BackendName()`, `HrtfMode` (`Auto=0`, `On=1`, `Off=2`),
+  `HrtfRequest` (`DontCare`, `Enable`, `Disable`), `ResolveHrtfRequest()`,
+  `NormalizeHrtfMode()`, `HrtfModeName()`, `ComputeEmitterPriority()` (no 3D
+  attenuation for `b2D` sources, `1.15x` hysteresis for playing voices),
+  `AudioCapabilities` (`present`, `efx_active`, `hrtf_active`, `hrtf_status`,
+  `device_name`; defaults describe "no audio": all `false`,
+  `hrtf_status_unknown`, empty name), `AudioStats`, `AUDIO_GAME_TYPE_WORLD_AMBIENT`.
 - `audio/IAudio.hpp`: `IAudio` — `GetBackend()`, `EnumerateDevices()`,
   `Initialize()`, `Shutdown()`, `GetSoundManager()`, `IsSoundEnabled()`,
   `GetCapabilities()`, `GetDevicesList()` (`snd_device` tokens, terminated by
@@ -67,8 +70,10 @@ accepted but never attaches an emitter, so `ref_sound::_feedback()` stays
   into `GEnv.Sound`. `ClearSound()` clears both before `Destroy()`.
 - `CStats::Show()` routes `snd_stats` through `FontAudioStatsSink`.
 - Console: `snd_efx` (`ss_EFX`), `snd_efx_preset` 0..5 (new: 0 = level
-  environment, 1..5 = fixed EFX reverb preset), `snd_device`, `snd_restart`,
-  `snd_targets`, `snd_cache_size`, `snd_volume_*`.
+  environment, 1..5 = fixed EFX reverb preset), `snd_hrtf` (`auto`/`on`/`off`,
+  default `auto` → `ALC_DONT_CARE_SOFT`; runtime switch via `alcResetDeviceSOFT`),
+  `snd_device`, `snd_restart`, `snd_targets` (default `64`), `snd_cache_size`,
+  `snd_volume_*`.
 - `xrEngine` links `xrSound` `PUBLIC`: `Engine.h` includes `audio/IAudio.hpp`,
   so L4 targets see the audio headers through `xrEngine` until they link it.
 
