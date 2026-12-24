@@ -4,9 +4,12 @@
 #include "xrCore/_fbox.h"
 #include "cdb/xrCDB.h"
 
+#include <bit>
+
 #if defined(XR_ARCHITECTURE_X64)
 #include <xmmintrin.h>
 #elif defined(XR_ARCHITECTURE_ARM64)
+#define SSE2NEON_PRECISE_MINMAX 1
 #include "sse2neon/sse2neon.h"
 #else
 #error Add your platform here
@@ -18,7 +21,7 @@ using namespace Opcode;
 
 struct alignas(16) vec_t : public Fvector3
 {
-    float pad;
+    float pad = 0.f;
 };
 // static vec_t	vec_c	( float _x, float _y, float _z)	{ vec_t v; v.x=_x;v.y=_y;v.z=_z;v.pad=0; return v; }
 
@@ -35,9 +38,9 @@ struct alignas(16) ray_t
     vec_t fwd_dir;
 };
 
-ICF u32& uf(float& x)
+ICF u32 uf(float x)
 {
-    return (u32&)x;
+    return std::bit_cast<u32>(x);
 }
 ICF bool isect_fpu(const Fvector& min, const Fvector& max, const ray_t& ray, Fvector& coord)
 {
@@ -229,8 +232,11 @@ public:
         tris = T;
         verts = V;
         ray.pos.set(C);
+        ray.pos.pad = 0.f;
         ray.inv_dir.set(1.f, 1.f, 1.f).div(D);
+        ray.inv_dir.pad = 1.f;
         ray.fwd_dir.set(D);
+        ray.fwd_dir.pad = 0.f;
         rRange = R;
         rRange2 = R * R;
         if constexpr (!bUseSSE)
@@ -277,6 +283,8 @@ public:
 
         _mm_store_ps((float*)&box.min, _mm_sub_ps(CN, EX));
         _mm_store_ps((float*)&box.max, _mm_add_ps(CN, EX));
+        box.min.pad = -flt_plus_inf;
+        box.max.pad = flt_plus_inf;
 
         return isect_sse(box, ray, dist);
     }
