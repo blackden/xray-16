@@ -123,7 +123,7 @@ function actor_binder:reinit()
 	self.object:set_callback(callback.key_press, self.on_key_press, self)
 end
 function actor_binder:on_key_press(key)
-	if dc_director and dc_director.on_key_press then pcall(dc_director.on_key_press, key) end
+	if dc_director and dc_director.on_key_press then local ok, err = pcall(dc_director.on_key_press, key); if not ok then log1("! [DC] on_key_press err: " .. tostring(err)) end end
 end
 ----------------------------------------------------------------------------------------------------------------------
 function actor_binder:take_item_from_box(box, item)
