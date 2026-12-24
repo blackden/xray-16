@@ -24,7 +24,8 @@ Use `xr-dev` for all OpenXRay C++/CMake/ratchet work. Do not run raw `cmake`, `c
    ```bash
    xr-dev build linux-headless-debug --jobs 2 --errors-only && xr-dev test && xr-dev check
    ```
-   - On `forge` (4 vCPU / 7.6 GiB RAM), always cap `--jobs 2` under concurrent worktrees.
+   - While `hal9000` is online, keep `forge` to `xr-dev check` and targeted single-module builds (`--target <mod> --jobs 2`) while full `linux-headless-debug` / `linux-asan-ubsan` builds and `CTest` run on `hal9000` via `xr-dev hal` (Lead/Owner).
+   - If building locally on `forge` when `hal9000` is unavailable, cap `--jobs 2` under concurrent worktrees.
    - Fix any `.clang-format`, doc-budget, or ratchet regression reported by `xr-dev check` before finishing.
 
 4. **Verify zero scope drift:**
@@ -34,5 +35,5 @@ Use `xr-dev` for all OpenXRay C++/CMake/ratchet work. Do not run raw `cmake`, `c
    Confirm every modified file belongs to the Issue's allowed module corridor.
 
 ## Restrictions
-- Never run `xr-dev air15`, `git push`, `sudo`, or `rm -rf` from `claude-worker`.
+- Never run `xr-dev air15`, `xr-dev mac`, `xr-dev hal`, `git push`, `sudo`, or `rm -rf` from `claude-worker`.
 - Never create `notes/` or `.claude/agents/`.
