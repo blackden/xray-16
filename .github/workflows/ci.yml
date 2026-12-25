@@ -51,6 +51,15 @@ jobs:
       - name: Run architecture ratchet and format checks
         run: ./tools-rs/target/release/xr-dev check
 
+      - name: Verify base gamedata packs
+        run: ./tools-rs/target/release/xr-dev pak verify res/gamedata --allowlist scripts/qa/pak_legacy_allowlist.json
+
+      - name: Verify Director's Cut overlay gamedata packs
+        run: ./tools-rs/target/release/xr-dev pak verify mods/cop-directors-cut/gamedata --allowlist scripts/qa/pak_legacy_allowlist.json
+
+      - name: Verify save corpus script & manifest
+        run: bash -n scripts/qa/verify_save_corpus.sh && ./scripts/qa/verify_save_corpus.sh
+
   linux-cpp:
     name: Linux C++ Build & Tests (Debug + ASan/UBSan)
     runs-on: ubuntu-latest

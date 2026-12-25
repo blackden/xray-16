@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "alife_version": 7,
+  "saves": [
+    {
+      "name": "cop_100_zaton_day",
+      "rel_path": "v1.0.0/zaton_day.scop",
+      "profile": "v1.0.0"
+    },
+    {
+      "name": "cop_101_jupiter_station",
+      "rel_path": "v1.0.1/jupiter_station.scop",
+      "profile": "v1.0.1"
+    },
+    {
+      "name": "cop_dc_pripyat_hub",
+      "rel_path": "directors-cut/pripyat_hub.scop",
+      "profile": "directors-cut"
+    }
+  ]
+}

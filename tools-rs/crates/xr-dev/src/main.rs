@@ -16,6 +16,7 @@ mod git;
 mod graph;
 mod hal;
 mod layers;
+mod pak;
 mod presets;
 mod ratchet;
 mod report;
@@ -61,6 +62,7 @@ fn main() -> ExitCode {
             Command::Check(args) => check::run(&cwd, args),
             Command::Graph(args) => graph::run(&cwd, args),
             Command::Diff(args) => diff::run(&cwd, args, &process_env),
+            Command::Pak { command } => pak::run(&cwd, command),
             Command::Air15 { host, command } => air15::run(&cwd, host, command, &process_env),
             Command::Mac { host, command } => {
                 let host = air15::mac_host(host.as_deref(), &process_env);
