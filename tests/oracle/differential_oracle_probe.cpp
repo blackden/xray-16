@@ -426,18 +426,18 @@ void RunLevelStructureProbe(std::mt19937& rng, std::vector<ProbeCase>& out)
         auto* n13d = ::new (buf13_direct.data() + off3) NodeCompressed13{};
 
         const std::array<u32, 4> links23 = {
-            rng() & NodeCompressed10::LINK_MASK,
-            rng() & NodeCompressed10::LINK_MASK,
-            rng() & NodeCompressed10::LINK_MASK,
-            rng() & NodeCompressed10::LINK_MASK,
+            static_cast<u32>(rng() & NodeCompressed10::LINK_MASK),
+            static_cast<u32>(rng() & NodeCompressed10::LINK_MASK),
+            static_cast<u32>(rng() & NodeCompressed10::LINK_MASK),
+            static_cast<u32>(rng() & NodeCompressed10::LINK_MASK),
         };
         const std::array<u32, 4> links26 = {
-            rng() & NodeCompressed13::LINK_MASK,
-            rng() & NodeCompressed13::LINK_MASK,
-            rng() & NodeCompressed13::LINK_MASK,
-            rng() & NodeCompressed13::LINK_MASK,
+            static_cast<u32>(rng() & NodeCompressed13::LINK_MASK),
+            static_cast<u32>(rng() & NodeCompressed13::LINK_MASK),
+            static_cast<u32>(rng() & NodeCompressed13::LINK_MASK),
+            static_cast<u32>(rng() & NodeCompressed13::LINK_MASK),
         };
-        const u32 xz = rng() & NodePosition4::MAX_XZ;
+        const u32 xz = static_cast<u32>(rng() & NodePosition4::MAX_XZ);
         const u16 y = static_cast<u16>(rng() & NodePosition4::MAX_Y);
 
         for (u8 l = 0; l < 4; ++l)
