@@ -61,9 +61,9 @@ private:
 public:
     // Platform backend for `commandLine` (`xray::platform::SelectBackend`), or nullopt when
     // the engine cannot start on it. `null` (`-platform null`, `-headless`, `-dedicated`) has
-    // no display: it boots only with `-nogame` (no splash, no `shaders.xr`, renderer modules
-    // that need no window, see the entry point). Prints the reason to stderr; the entry point
-    // exits with EXIT_FAILURE instead of aborting mid-startup.
+    // no display: it boots only with `-nogame`, `-qa_headless`, or `-qa <scenario>` (no splash,
+    // no `shaders.xr`, renderer modules that need no window, see the entry point). Prints the
+    // reason to stderr; the entry point exits with EXIT_FAILURE instead of aborting mid-startup.
     static std::optional<xray::platform::Backend> SelectPlatform(pcstr commandLine);
 
     // `backend` comes from SelectPlatform().

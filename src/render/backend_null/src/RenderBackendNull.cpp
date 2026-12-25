@@ -1,5 +1,7 @@
 #include "render/RenderBackendNull.hpp"
 
+#include "NullServices.hpp"
+
 #include <cstring>
 #include <unordered_map>
 #include <vector>
@@ -184,16 +186,37 @@ public:
     }
 
     bool CheckGameRequirements() override { return true; } // no shaders, no GPU
-    // The null renderer exposes no legacy IRender: L3 drives it through GetRenderBackend().
     void SetupEnv(pcstr) override {}
-    void ClearEnv() override { m_modes.clear(); }
+    void ClearEnv() override
+    {
+        m_render.ReleaseResources();
+        m_modes.clear();
+    }
     IRenderBackend* GetRenderBackend() noexcept override { return &m_backend; }
-    void BindEngineHost(IRenderEngineHost*) noexcept override {} // headless: needs no engine state
-    RendererModuleServices GetServices() noexcept override { return {}; }
+    void BindEngineHost(IRenderEngineHost* host) noexcept override { m_render.BindHost(host); }
+    RendererModuleServices GetServices() noexcept override
+    {
+        RendererModuleServices services;
+        services.render = &m_render;
+        services.factory = &m_factory;
+        services.draw_utils = &m_draw_utils;
+        services.ui = &m_ui_render;
+#ifdef DEBUG
+        services.debug = &m_debug_render;
+#endif
+        return services;
+    }
 
 private:
     xr_vector<std::pair<pcstr, int>> m_modes;
     RenderBackendNull m_backend;
+    NullRender m_render;
+    NullRenderFactory m_factory;
+    NullDrawUtils m_draw_utils;
+    NullUIRender m_ui_render;
+#ifdef DEBUG
+    NullDebugRender m_debug_render;
+#endif
 };
 } // namespace
 

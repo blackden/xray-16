@@ -107,6 +107,16 @@ protected:
     void GoldenAutotestParse();
     void GoldenAutotestUpdate();
 
+    // Headless QA autotest hook: `-qa <scenario_id>` drives res/gamedata/scripts/xr_qa_bot.script.
+    struct QaAutotest
+    {
+        bool requested{};
+        bool started{};
+        string128 scenario_id{};
+    } m_qa;
+    void QaAutotestParse();
+    void QaAutotestUpdate();
+
     CLevelSoundManager* m_level_sound_manager = nullptr;
     CSpaceRestrictionManager* m_space_restriction_manager = nullptr;
     CSeniorityHierarchyHolder* m_seniority_hierarchy_holder = nullptr;

@@ -106,6 +106,9 @@ static void DumpSpatialStatistics(IGameFont& font, IPerformanceAlert* alert, ISp
 
 void CStats::Show()
 {
+    if (!statsFont)
+        return;
+
     gTestTimer0.FrameEnd();
     gTestTimer1.FrameEnd();
     gTestTimer2.FrameEnd();

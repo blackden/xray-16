@@ -6,9 +6,34 @@
 
 #include "render/IRenderFrontend.hpp"
 #include "render/RenderBackendNull.hpp"
+#include "render/RendererModule.hpp"
+#include "Include/xrRender/EnvironmentRender.h"
+#include "Include/xrRender/FactoryPtr.h"
+#include "Include/xrRender/FontRender.h"
+#include "Include/xrRender/IRender.h"
+#include "Include/xrRender/ImGuiRender.h"
+#include "Include/xrRender/Kinematics.h"
+#include "Include/xrRender/KinematicsAnimated.h"
+#include "Include/xrRender/LensFlareRender.h"
+#include "Include/xrRender/ObjectSpaceRender.h"
+#include "Include/xrRender/ParticleCustom.h"
+#include "Include/xrRender/RainRender.h"
+#include "Include/xrRender/RenderFactory.h"
+#include "Include/xrRender/RenderVisual.h"
+#include "Include/xrRender/StatGraphRender.h"
+#include "Include/xrRender/ThunderboltDescRender.h"
+#include "Include/xrRender/ThunderboltRender.h"
+#include "Include/xrRender/UISequenceVideoItem.h"
+#include "Include/xrRender/UIShader.h"
+#include "Include/xrRender/WallMarkArray.h"
+#include "xrCore/Animation/Bone.hpp"
+#include "xrCore/FMesh.hpp"
+#include "xrCore/FS.h"
+#include "xrCore/xrCore.h"
 #include "xrParticles/psystem.h"
 
 #include <array>
+#include <cstring>
 
 using namespace xray::render;
 
@@ -339,6 +364,169 @@ void test_particles_link()
     CHECK_EQ(pm->CreateEffect(8), effect); // freed slot is reused
     pm->DestroyEffect(effect);
 }
+
+void test_null_services_factory_and_kinematics()
+{
+    Core.Initialize("render_null", "", false);
+
+    RendererModule* module = GetNullRendererModule();
+    CHECK(module != nullptr);
+    if (!module)
+    {
+        Core._destroy();
+        return;
+    }
+
+    module->SetupEnv(RENDERER_NULL_MODE);
+    const RendererModuleServices services = module->GetServices();
+    CHECK(services.render != nullptr);
+    CHECK(services.factory != nullptr);
+    CHECK(services.draw_utils != nullptr);
+    CHECK(services.ui != nullptr);
+#ifdef DEBUG
+    CHECK(services.debug != nullptr);
+#endif
+    if (!services.render || !services.factory)
+    {
+        module->ClearEnv();
+        Core._destroy();
+        return;
+    }
+
+    CHECK_EQ(services.render->GetGeneration(), IRender::GENERATION_R2);
+    CHECK(!services.render->GenerationIsR1());
+    CHECK(services.render->GetDeviceState() == DeviceState::Normal);
+    CHECK(!services.render->GetForceGPU_REF());
+    CHECK_EQ(services.render->get_dx_level(), 0u);
+
+    SetActiveRenderFactory(services.factory);
+    {
+        FactoryPtr<IUISequenceVideoItem> video;
+        FactoryPtr<IUIShader> ui_shader;
+        FactoryPtr<IStatGraphRender> stat_graph;
+        FactoryPtr<IWallMarkArray> wallmarks;
+        FactoryPtr<IEnvironmentRender> env;
+        FactoryPtr<IEnvDescriptorRender> env_desc;
+        FactoryPtr<IRainRender> rain;
+        FactoryPtr<ILensFlareRender> lens_flare;
+        FactoryPtr<IImGuiRender> imgui;
+        FactoryPtr<IThunderboltRender> thunderbolt;
+        FactoryPtr<IThunderboltDescRender> thunderbolt_desc;
+        FactoryPtr<IFlareRender> flare;
+        FactoryPtr<IFontRender> font;
+#ifdef DEBUG
+        FactoryPtr<IObjectSpaceRender> obj_space;
+        CHECK(static_cast<bool>(obj_space));
+#endif
+        CHECK(static_cast<bool>(video));
+        CHECK(static_cast<bool>(ui_shader));
+        CHECK(static_cast<bool>(stat_graph));
+        CHECK(static_cast<bool>(wallmarks));
+        CHECK(static_cast<bool>(env));
+        CHECK(static_cast<bool>(env_desc));
+        CHECK(static_cast<bool>(rain));
+        CHECK(static_cast<bool>(lens_flare));
+        CHECK(static_cast<bool>(imgui));
+        CHECK(static_cast<bool>(thunderbolt));
+        CHECK(static_cast<bool>(thunderbolt_desc));
+        CHECK(static_cast<bool>(flare));
+        CHECK(static_cast<bool>(font));
+
+        const Ivector2 font_ts = font->GetTextureSize();
+        CHECK(font_ts.x > 0 && font_ts.y > 0);
+
+        ui_shader->create("hud\\default", "ui\\ui_common");
+        Fvector2 tex_res{};
+        CHECK(ui_shader->GetBaseTextureResolution(tex_res));
+        CHECK(tex_res.x > 0.f && tex_res.y > 0.f);
+    }
+
+    // Particle visual returns non-null IParticleCustom with finite positive time limit.
+    IRenderVisual* pvis = services.render->model_CreateParticles("test_fx");
+    CHECK(pvis != nullptr);
+    if (pvis)
+    {
+        IParticleCustom* pc = pvis->dcast_ParticleCustom();
+        CHECK(pc != nullptr);
+        if (pc)
+        {
+            CHECK(pc->GetTimeLimit() > 0.f);
+            pc->Play();
+            CHECK(pc->IsPlaying());
+            pc->Stop(FALSE);
+            CHECK(!pc->IsPlaying());
+        }
+        services.render->model_Delete(pvis, true);
+        CHECK(pvis == nullptr);
+    }
+
+    // ROS lifecycle
+    IRender_ObjectSpecific* ros = services.render->ros_create(nullptr);
+    CHECK(ros != nullptr);
+    services.render->ros_destroy(ros);
+    CHECK(ros == nullptr);
+
+    // Synthetic MT_SKELETON_RIGID .ogf loading and IKinematics contract
+    CMemoryWriter writer;
+    ogf_header hdr{};
+    hdr.format_version = xrOGF_FormatVersion;
+    hdr.type = MT_SKELETON_RIGID;
+    hdr.shader_id = 1;
+    hdr.bb.min.set(-1.f, -1.f, -1.f);
+    hdr.bb.max.set(1.f, 1.f, 1.f);
+    hdr.bs.c.set(0.f, 0.f, 0.f);
+    hdr.bs.r = 1.732f;
+    writer.w_chunk(OGF_HEADER, &hdr, sizeof(hdr));
+
+    writer.open_chunk(OGF_S_BONE_NAMES);
+    writer.w_u32(2);
+    Fobb obb{};
+    obb.m_rotate.identity();
+    obb.m_translate.set(0.f, 0.f, 0.f);
+    obb.m_halfsize.set(0.5f, 0.5f, 0.5f);
+    writer.w_stringZ("root");
+    writer.w_stringZ("");
+    writer.w(&obb, sizeof(obb));
+    writer.w_stringZ("door");
+    writer.w_stringZ("root");
+    writer.w(&obb, sizeof(obb));
+    writer.close_chunk();
+
+    IReader reader(writer.pointer(), static_cast<int>(writer.size()));
+    IRenderVisual* skel_vis = services.render->model_Create("synthetic_door", &reader);
+    CHECK(skel_vis != nullptr);
+    if (skel_vis)
+    {
+        IKinematics* kin = skel_vis->dcast_PKinematics();
+        CHECK(kin != nullptr);
+        if (kin)
+        {
+            CHECK_EQ(kin->LL_BoneCount(), 2u);
+            CHECK_EQ(kin->LL_BoneID("root"), 0u);
+            CHECK_EQ(kin->LL_BoneID("door"), 1u);
+            CHECK_EQ(kin->LL_GetBoneRoot(), 0u);
+            kin->CalculateBones(TRUE);
+            CHECK(kin->LL_GetBoneVisible(1));
+        }
+
+        IRenderVisual* dup = services.render->model_Duplicate(skel_vis);
+        CHECK(dup != nullptr);
+        if (dup)
+        {
+            CHECK(dup->dcast_PKinematics() != nullptr);
+            CHECK_EQ(dup->dcast_PKinematics()->LL_BoneCount(), 2u);
+            services.render->model_Delete(dup, true);
+            CHECK(dup == nullptr);
+        }
+
+        services.render->model_Delete(skel_vis, true);
+        CHECK(skel_vis == nullptr);
+    }
+
+    SetActiveRenderFactory(nullptr);
+    module->ClearEnv();
+    Core._destroy();
+}
 } // namespace
 
 int main()
@@ -350,5 +538,6 @@ int main()
     test_backend_textures_and_targets();
     test_backend_imgui_noop();
     test_particles_link();
+    test_null_services_factory_and_kinematics();
     return xr_test::finish("render_null");
 }

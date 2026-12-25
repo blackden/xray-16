@@ -110,6 +110,7 @@ CLevel::CLevel()
     g_player_hud = xr_new<player_hud>();
     g_player_hud->load_default();
     GoldenAutotestParse();
+    QaAutotestParse();
 }
 
 void CLevel::GoldenAutotestParse()
@@ -172,6 +173,72 @@ void CLevel::GoldenAutotestUpdate()
     {
         Msg("[GOLDEN] ERROR %s %s: unknown exception", m_golden.scene_id, function);
         m_golden.requested = false;
+        xray::engine::GetConsole()->Execute("flush");
+        xray::engine::GetConsole()->Execute("quit");
+    }
+}
+
+void CLevel::QaAutotestParse()
+{
+    pcstr arg = strstr(Core.Params, "-qa ");
+    if (!arg)
+        return;
+
+    string128 scenario_id{};
+    if (sscanf(arg + xr_strlen("-qa "), "%127[A-Za-z0-9_]", scenario_id) != 1)
+    {
+        Msg("! [QA] FAIL unknown malformed_qa_argument");
+        return;
+    }
+
+    xr_strcpy(m_qa.scenario_id, scenario_id);
+    m_qa.requested = true;
+    Msg("* [QA] requested scenario=%s", m_qa.scenario_id);
+}
+
+void CLevel::QaAutotestUpdate()
+{
+    if (!IsGameTypeSingle() || g_actor == nullptr || !bReady || xray::engine::GetDevice().Paused() ||
+        xray::engine::GetDevice().dwPrecacheFrame != 0 || load_screen_renderer.IsActive())
+    {
+        return;
+    }
+
+    // Process-wide init counter prevents save_load_cycle from restarting infinitely on reload.
+    static u32 s_qa_init_count = 0;
+
+    pcstr function = m_qa.started ? "xr_qa_bot.on_frame" : "xr_qa_bot.init";
+    try
+    {
+        if (!m_qa.started)
+        {
+            m_qa.started = true;
+            const bool resumed = s_qa_init_count > 0;
+            ++s_qa_init_count;
+            luabind::functor<void> init;
+            if (!xray::engine::Runtime().script_engine->functor(function, init))
+                throw std::runtime_error("functor not found");
+            init(static_cast<pcstr>(m_qa.scenario_id), resumed);
+        }
+        else
+        {
+            luabind::functor<void> on_frame;
+            if (!xray::engine::Runtime().script_engine->functor(function, on_frame))
+                throw std::runtime_error("functor not found");
+            on_frame(xray::engine::GetDevice().fTimeDeltaReal);
+        }
+    }
+    catch (const std::exception& e)
+    {
+        Msg("[QA] FAIL %s %s: %s", m_qa.scenario_id, function, e.what());
+        m_qa.requested = false;
+        xray::engine::GetConsole()->Execute("flush");
+        xray::engine::GetConsole()->Execute("quit");
+    }
+    catch (...)
+    {
+        Msg("[QA] FAIL %s %s: unknown exception", m_qa.scenario_id, function);
+        m_qa.requested = false;
         xray::engine::GetConsole()->Execute("flush");
         xray::engine::GetConsole()->Execute("quit");
     }
@@ -609,6 +676,8 @@ void CLevel::OnFrame()
     xray::engine::Runtime().script_engine->script_process(ScriptProcessor::Level)->update();
     if (m_golden.requested)
         GoldenAutotestUpdate();
+    if (m_qa.requested)
+        QaAutotestUpdate();
     m_ph_commander->update();
     m_ph_commander_scripts->update();
     stats.BulletManagerCommit.Begin();
