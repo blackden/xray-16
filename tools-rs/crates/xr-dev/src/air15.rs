@@ -556,7 +556,7 @@ pub fn run(
             }
             r
         }
-        Air15Command::Verify(args) => run_verify(cwd, &root, host, &label, args),
+        Air15Command::Verify(args) => run_verify(cwd, &root, host, &label, args, env),
     }
 }
 
@@ -580,7 +580,14 @@ pub fn parse_verify(log: &str) -> (Option<String>, Vec<String>) {
 }
 
 /// `verify`: validate, one ssh run, scp of the results, local verdict.
-fn run_verify(cwd: &Path, root: &Path, host: &str, label: &str, args: &Air15VerifyArgs) -> Report {
+fn run_verify(
+    cwd: &Path,
+    root: &Path,
+    host: &str,
+    label: &str,
+    args: &Air15VerifyArgs,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Report {
     let plan = match verify::validate(host, args) {
         Ok(p) => p,
         Err(msg) => {
@@ -719,6 +726,7 @@ fn run_verify(cwd: &Path, root: &Path, host: &str, label: &str, args: &Air15Veri
             &out_dir,
             plan.max_flip,
             &scene_filters,
+            env,
             &mut r,
         )
         .err()
@@ -745,6 +753,7 @@ fn run_flip_diff(
     cand_dir: &Path,
     max_flip: f64,
     scene_filters: &[&str],
+    env: &dyn Fn(&str) -> Option<String>,
     report: &mut Report,
 ) -> Result<(), String> {
     let script_path = root.join(verify::VISUAL_DIFF_SCRIPT);
@@ -755,8 +764,9 @@ fn run_flip_diff(
         ));
     }
     let flip_out_dir = cand_dir.join("flip");
+    let python = verify::flip_python_executable(env);
     let argv = verify::flip_diff_argv(
-        "python3",
+        &python,
         &script_path,
         ref_dir,
         cand_dir,
@@ -1448,6 +1458,7 @@ present\n\
         std::fs::write(ref_dir.join("golden_01_zaton_day.ppm"), ppm(10, 20, 30)).unwrap();
         std::fs::write(cand_dir.join("golden_01_zaton_day.ppm"), ppm(10, 20, 30)).unwrap();
         let log = LogSession::create(&base, "flip-test").unwrap();
+        let env = |k: &str| std::env::var(k).ok();
         let mut rep = Report::new("air13 verify");
         run_flip_diff(
             &root,
@@ -1456,6 +1467,7 @@ present\n\
             &cand_dir,
             0.15,
             &["golden_01_zaton_day"],
+            &env,
             &mut rep,
         )
         .unwrap();
@@ -1480,6 +1492,7 @@ present\n\
             &cand_dir,
             0.15,
             &["golden_01_zaton_day"],
+            &env,
             &mut fail_rep,
         )
         .unwrap_err();

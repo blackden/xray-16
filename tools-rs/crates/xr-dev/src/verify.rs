@@ -298,6 +298,27 @@ pub fn resolve_compare_dir(cwd: &Path, dir: &Path) -> Result<PathBuf, String> {
     Ok(resolved)
 }
 
+/// Relative path under `$HOME` for the optional `xr-dev` Python QA virtualenv
+/// (with `flip-evaluator`, `Pillow`, and `numpy`).
+pub const QA_VENV_PYTHON_REL: &str = ".local/share/xr-dev/qa-venv/bin/python3";
+
+/// Choose the Python interpreter for `scripts/qa/visual_diff_flip.py`:
+/// 1. `$XR_DEV_PYTHON` if set and non-empty.
+/// 2. `$HOME/.local/share/xr-dev/qa-venv/bin/python3` if it exists as a file.
+/// 3. Fallback `"python3"`.
+pub fn flip_python_executable(env: &dyn Fn(&str) -> Option<String>) -> String {
+    if let Some(p) = env("XR_DEV_PYTHON").filter(|s| !s.is_empty()) {
+        return p;
+    }
+    if let Some(home) = env("HOME").filter(|s| !s.is_empty()) {
+        let venv_py = Path::new(&home).join(QA_VENV_PYTHON_REL);
+        if venv_py.is_file() {
+            return venv_py.display().to_string();
+        }
+    }
+    "python3".to_string()
+}
+
 /// Build argv for `scripts/qa/visual_diff_flip.py`.
 pub fn flip_diff_argv(
     python: &str,
@@ -1322,6 +1343,51 @@ pub(crate) mod tests {
         let strict = evaluate_flip_diff(&ok_doc, 0.02).unwrap();
         assert!(!strict.overall_pass);
         assert_eq!(strict.failed, ["golden_01_zaton_day"]);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn flip_python_executable_resolution() {
+        let base =
+            std::env::temp_dir().join(format!("xr-dev-flip-py-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let venv_py = base.join(QA_VENV_PYTHON_REL);
+        std::fs::create_dir_all(venv_py.parent().unwrap()).unwrap();
+        std::fs::write(&venv_py, "").unwrap();
+
+        let home_str = base.display().to_string();
+        let with_home = |k: &str| (k == "HOME").then(|| home_str.clone());
+        assert_eq!(
+            flip_python_executable(&with_home),
+            venv_py.display().to_string()
+        );
+
+        // XR_DEV_PYTHON takes precedence over the venv when non-empty.
+        let with_override = |k: &str| match k {
+            "XR_DEV_PYTHON" => Some("/custom/python3".to_string()),
+            "HOME" => Some(home_str.clone()),
+            _ => None,
+        };
+        assert_eq!(flip_python_executable(&with_override), "/custom/python3");
+
+        // Empty XR_DEV_PYTHON falls through to the venv; missing venv falls back to "python3".
+        let with_empty_override = |k: &str| match k {
+            "XR_DEV_PYTHON" => Some(String::new()),
+            "HOME" => Some(home_str.clone()),
+            _ => None,
+        };
+        assert_eq!(
+            flip_python_executable(&with_empty_override),
+            venv_py.display().to_string()
+        );
+
+        let none_env = |_: &str| None;
+        assert_eq!(flip_python_executable(&none_env), "python3");
+
+        let no_venv_home = base.join("empty_home").display().to_string();
+        let without_venv = |k: &str| (k == "HOME").then(|| no_venv_home.clone());
+        assert_eq!(flip_python_executable(&without_venv), "python3");
+
         let _ = std::fs::remove_dir_all(&base);
     }
 

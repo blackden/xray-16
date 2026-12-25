@@ -554,7 +554,7 @@ def compute_flip_map(
             .astype(_np.float32)
             / 255.0
         )
-        err_map, mean_flip, _ = _flip.evaluate(ref_f, cand_f, "LDR")
+        err_map, mean_flip, _ = _flip.evaluate(ref_f, cand_f, "LDR", applyMagma=False)
         err_arr = _np.clip(_np.squeeze(_np.asarray(err_map, dtype=_np.float32)), 0.0, 1.0)
         return (
             "nvidia_flip",
