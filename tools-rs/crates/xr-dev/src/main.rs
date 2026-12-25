@@ -11,6 +11,7 @@ mod cli;
 mod cmake;
 mod ctest;
 mod diag;
+mod diff;
 mod git;
 mod graph;
 mod hal;
@@ -59,6 +60,7 @@ fn main() -> ExitCode {
             Command::Test(args) => ctest::run(&cwd, args, &process_env),
             Command::Check(args) => check::run(&cwd, args),
             Command::Graph(args) => graph::run(&cwd, args),
+            Command::Diff(args) => diff::run(&cwd, args, &process_env),
             Command::Air15 { host, command } => air15::run(&cwd, host, command, &process_env),
             Command::Mac { host, command } => {
                 let host = air15::mac_host(host.as_deref(), &process_env);

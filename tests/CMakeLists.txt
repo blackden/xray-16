@@ -13,14 +13,15 @@
 # public L0 headers); xr_add_l0_test() adds -Wall -Wextra -Werror on top, like the L0 modules do.
 add_compile_options(${XRAY_ENABLE_WARNINGS})
 
-# Builds every L0 / L1 / L2 / L3 test binary (and only the libraries they need).
+# Builds every L0 / L1 / L2 / L3 / oracle test binary (and only the libraries they need).
 add_custom_target(l0_tests)
 add_custom_target(l1_tests)
 add_custom_target(l2_tests)
 add_custom_target(l3_tests)
+add_custom_target(oracle_tests)
 
-# Sanitizer runtime knobs for `linux-asan-ubsan` (XRAY_USE_ASAN): fail the test on the first UB
-# report and on any leak instead of only printing.
+# Sanitizer runtime knobs for `linux-asan-ubsan` (XRAY_USE_ASAN) and `linux-ubsan-opt`
+# (XRAY_USE_UBSAN_OPT): fail the test on the first UB report and on any leak.
 set(XRAY_TEST_SANITIZER_ENV "")
 if (XRAY_USE_ASAN)
     list(APPEND XRAY_TEST_SANITIZER_ENV
@@ -41,6 +42,10 @@ if (XRAY_USE_ASAN)
             list(APPEND XRAY_TEST_SANITIZER_ENV "LD_LIBRARY_PATH=${XRAY_ASAN_RUNTIME_DIR}")
         endif()
     endif()
+elseif (XRAY_USE_UBSAN_OPT)
+    list(APPEND XRAY_TEST_SANITIZER_ENV
+        "UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1"
+    )
 endif()
 
 # xr_add_l0_test(<name> SOURCES <src...> LIBS <targets...> [LABELS <label...>] [ICONV] [LAYER l0|l1|l2|l3])
@@ -96,3 +101,4 @@ add_subdirectory(physics)
 add_subdirectory(ui_core)
 add_subdirectory(devtools)
 add_subdirectory(engine)
+add_subdirectory(oracle)

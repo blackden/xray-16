@@ -5,8 +5,9 @@ use std::path::PathBuf;
 use clap::{ArgGroup, Args, Parser, Subcommand, value_parser};
 
 use crate::air15::{DEFAULT_MAC_HOST, HOST as DEFAULT_AIR15_HOST, MAC_HOST_ENV};
+use crate::diff::{DEFAULT_CAND_PRESET, DEFAULT_EPS, DEFAULT_REF_PRESET, DEFAULT_SEED};
 use crate::hal::{DEFAULT_HAL_HOST, DEFAULT_HAL_JOBS, HAL_HOST_ENV};
-use crate::util::is_safe_host;
+use crate::util::{is_safe_host, is_safe_name};
 use crate::verify::{DEFAULT_GAME_DIR, DEFAULT_GOLDEN_DIR, parse_remote_dir, parse_scene};
 
 /// Preset used by `xr-dev air15 build` / `xr-dev mac build` when `--preset` is omitted.
@@ -39,6 +40,35 @@ fn parse_min_ssim(s: &str) -> Result<f64, String> {
     }
 }
 
+/// `--ref-preset` / `--cand-preset` value parser.
+fn parse_preset_name(s: &str) -> Result<String, String> {
+    if is_safe_name(s) {
+        Ok(s.to_string())
+    } else {
+        Err(format!("invalid preset name '{s}'"))
+    }
+}
+
+/// `--eps` value parser: a finite number >= 0.
+fn parse_eps(s: &str) -> Result<f64, String> {
+    match s.parse::<f64>() {
+        Ok(v) if v.is_finite() && v >= 0.0 => Ok(v),
+        _ => Err(format!(
+            "invalid --eps '{s}' (must be a finite number >= 0)"
+        )),
+    }
+}
+
+/// `--seed` value parser: decimal or `0x` hex u32.
+fn parse_seed(s: &str) -> Result<u32, String> {
+    let parsed = if let Some(hex) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
+        u32::from_str_radix(hex, 16)
+    } else {
+        s.parse::<u32>()
+    };
+    parsed.map_err(|_| format!("invalid --seed '{s}' (expected u32 or 0x... hex)"))
+}
+
 #[derive(Debug, Parser)]
 #[command(
     name = "xr-dev",
@@ -66,6 +96,8 @@ pub enum Command {
     Check(CheckArgs),
     /// Module dependency X-ray, CMake link cycles, singleton refs, PR scope check
     Graph(GraphArgs),
+    /// Compare differential oracle probe outputs between two local presets
+    Diff(DiffArgs),
     /// macOS test machine bridge over ssh, host air15 (Owner & Tech Lead only)
     Air15 {
         /// ssh host alias of the Mac
@@ -231,6 +263,50 @@ pub enum HalCommand {
     Build(HalBuildArgs),
     /// Run CTest in ~/build/openxray-<preset> on the runner
     Test(TestArgs),
+    /// Run differential oracle probe on the runner (and optionally a Mac host)
+    Diff(HalDiffArgs),
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct DiffArgs {
+    /// Reference configure preset
+    #[arg(long, value_name = "PRESET", default_value = DEFAULT_REF_PRESET, value_parser = parse_preset_name)]
+    pub ref_preset: String,
+
+    /// Candidate configure preset
+    #[arg(long, value_name = "PRESET", default_value = DEFAULT_CAND_PRESET, value_parser = parse_preset_name)]
+    pub cand_preset: String,
+
+    /// Maximum allowed absolute difference for floating-point values
+    #[arg(long, value_name = "F64", default_value_t = DEFAULT_EPS, value_parser = parse_eps)]
+    pub eps: f64,
+
+    /// Deterministic PRNG seed passed to differential_oracle_probe
+    #[arg(long, value_name = "U32", default_value_t = DEFAULT_SEED, value_parser = parse_seed)]
+    pub seed: u32,
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct HalDiffArgs {
+    /// Reference configure preset on hal
+    #[arg(long, value_name = "PRESET", default_value = DEFAULT_REF_PRESET, value_parser = parse_preset_name)]
+    pub ref_preset: String,
+
+    /// Candidate configure preset on hal
+    #[arg(long, value_name = "PRESET", default_value = DEFAULT_CAND_PRESET, value_parser = parse_preset_name)]
+    pub cand_preset: String,
+
+    /// Also compare hal reference preset against this Mac ssh host
+    #[arg(long, value_name = "HOST", value_parser = parse_host)]
+    pub with_mac: Option<String>,
+
+    /// Maximum allowed absolute difference for floating-point values
+    #[arg(long, value_name = "F64", default_value_t = DEFAULT_EPS, value_parser = parse_eps)]
+    pub eps: f64,
+
+    /// Deterministic PRNG seed passed to differential_oracle_probe
+    #[arg(long, value_name = "U32", default_value_t = DEFAULT_SEED, value_parser = parse_seed)]
+    pub seed: u32,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -745,5 +821,80 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(msg.contains("invalid host name '../bad'"), "{msg}");
+    }
+
+    #[test]
+    fn diff_and_hal_diff_defaults_and_overrides() {
+        let Command::Diff(d) = parse(&["diff"]).unwrap().command else {
+            panic!("expected diff")
+        };
+        assert_eq!(d.ref_preset, DEFAULT_REF_PRESET);
+        assert_eq!(d.cand_preset, DEFAULT_CAND_PRESET);
+        assert_eq!(d.eps, DEFAULT_EPS);
+        assert_eq!(d.seed, DEFAULT_SEED);
+
+        let Command::Diff(d) = parse(&[
+            "diff",
+            "--ref-preset",
+            "linux-asan-ubsan",
+            "--cand-preset",
+            "linux-ubsan-opt",
+            "--eps",
+            "0.001",
+            "--seed",
+            "0x1234",
+        ])
+        .unwrap()
+        .command
+        else {
+            panic!("expected diff")
+        };
+        assert_eq!(d.ref_preset, "linux-asan-ubsan");
+        assert_eq!(d.cand_preset, "linux-ubsan-opt");
+        assert_eq!(d.eps, 0.001);
+        assert_eq!(d.seed, 0x1234);
+
+        let (_, cmd) = hal(&["hal", "diff"]).unwrap();
+        let HalCommand::Diff(hd) = cmd else {
+            panic!("expected hal diff")
+        };
+        assert_eq!(hd.ref_preset, DEFAULT_REF_PRESET);
+        assert_eq!(hd.cand_preset, DEFAULT_CAND_PRESET);
+        assert_eq!(hd.with_mac, None);
+        assert_eq!(hd.eps, DEFAULT_EPS);
+        assert_eq!(hd.seed, DEFAULT_SEED);
+
+        let (_, cmd) = hal(&[
+            "hal",
+            "diff",
+            "--with-mac",
+            "air13",
+            "--eps",
+            "0",
+            "--seed",
+            "42",
+        ])
+        .unwrap();
+        let HalCommand::Diff(hd) = cmd else {
+            panic!("expected hal diff")
+        };
+        assert_eq!(hd.with_mac.as_deref(), Some("air13"));
+        assert_eq!(hd.eps, 0.0);
+        assert_eq!(hd.seed, 42);
+
+        for bad in [
+            &["diff", "--eps", "-0.1"][..],
+            &["diff", "--eps", "NaN"],
+            &["diff", "--eps", "inf"],
+            &["diff", "--ref-preset", "../bad"],
+            &["diff", "--cand-preset", "a;b"],
+            &["diff", "--seed", "not-a-num"],
+            &["hal", "diff", "--with-mac", "-oProxyCommand=x"],
+            &["hal", "diff", "--with-mac", "../bad"],
+            &["hal", "diff", "--eps", "-1"],
+        ] {
+            let err = parse(bad).unwrap_err();
+            assert_eq!(err.exit_code(), 2, "{bad:?}");
+        }
     }
 }
