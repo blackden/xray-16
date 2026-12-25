@@ -60,7 +60,8 @@ IC CGameLevelCrossTable::~CGameLevelCrossTable()
 {
     if (m_chunk)
         m_chunk->close();
-    FS.r_close(m_tpCrossTableVFS);
+    if (m_tpCrossTableVFS)
+        FS.r_close(m_tpCrossTableVFS);
 }
 
 IC const CGameLevelCrossTable::CCell& CGameLevelCrossTable::vertex(u32 level_vertex_id) const
