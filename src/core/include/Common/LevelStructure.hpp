@@ -1,7 +1,31 @@
 #pragma once
 
+#include <cstring>
+
 #include "Common/GUID.hpp"
 #include "math/_fbox.h"
+
+namespace detail
+{
+inline u32 read_u32_unaligned(const u8* ptr) noexcept
+{
+    u32 val{};
+    std::memcpy(&val, ptr, sizeof(val));
+    return val;
+}
+
+inline u16 read_u16_unaligned(const u8* ptr) noexcept
+{
+    u16 val{};
+    std::memcpy(&val, ptr, sizeof(val));
+    return val;
+}
+
+inline void write_u32_unaligned(u8* ptr, u32 val) noexcept
+{
+    std::memcpy(ptr, &val, sizeof(val));
+}
+} // namespace detail
 
 constexpr cpcstr LEVEL_GRAPH_NAME = "level.ai";
 
@@ -102,7 +126,7 @@ public:
     [[nodiscard]]
     ICF u32 xz() const
     {
-        return ((*((u32*)data)) & 0x00ffffff);
+        return (detail::read_u32_unaligned(data) & 0x00ffffff);
     }
 
     [[nodiscard]]
@@ -120,7 +144,7 @@ public:
     [[nodiscard]]
     ICF u32 y() const
     {
-        return (*((u16*)(data + 3)));
+        return detail::read_u16_unaligned(data + 3);
     }
 
     friend class CLevelGraph;
@@ -235,13 +259,13 @@ public:
         switch (index)
         {
         case 0:
-            return ((*(u32*)data) & LINK_MASK);
+            return (detail::read_u32_unaligned(data) & LINK_MASK);
         case 1:
-            return (((*(u32*)(data + 2)) >> 7) & LINK_MASK);
+            return ((detail::read_u32_unaligned(data + 2) >> 7) & LINK_MASK);
         case 2:
-            return (((*(u32*)(data + 5)) >> 6) & LINK_MASK);
+            return ((detail::read_u32_unaligned(data + 5) >> 6) & LINK_MASK);
         case 3:
-            return (((*(u32*)(data + 8)) >> 5) & LINK_MASK);
+            return ((detail::read_u32_unaligned(data + 8) >> 5) & LINK_MASK);
         default:
             NODEFAULT;
         }
@@ -269,23 +293,23 @@ private:
         switch (link_index)
         {
         case 0:
-            value |= *(u32*)data & ~(LINK_MASK << 0);
-            CopyMemory(data, &value, sizeof(u32));
+            value |= detail::read_u32_unaligned(data) & ~(LINK_MASK << 0);
+            detail::write_u32_unaligned(data, value);
             break;
         case 1:
             value <<= 7;
-            value |= *(u32*)(data + 2) & ~(LINK_MASK << 7);
-            CopyMemory(data + 2, &value, sizeof(u32));
+            value |= detail::read_u32_unaligned(data + 2) & ~(LINK_MASK << 7);
+            detail::write_u32_unaligned(data + 2, value);
             break;
         case 2:
             value <<= 6;
-            value |= *(u32*)(data + 5) & ~(LINK_MASK << 6);
-            CopyMemory(data + 5, &value, sizeof(u32));
+            value |= detail::read_u32_unaligned(data + 5) & ~(LINK_MASK << 6);
+            detail::write_u32_unaligned(data + 5, value);
             break;
         case 3:
             value <<= 5;
-            value |= *(u32*)(data + 8) & ~(LINK_MASK << 5);
-            CopyMemory(data + 8, &value, sizeof(u32));
+            value |= detail::read_u32_unaligned(data + 8) & ~(LINK_MASK << 5);
+            detail::write_u32_unaligned(data + 8, value);
             break;
         }
     }
@@ -303,13 +327,13 @@ public:
         switch (index)
         {
         case 0:
-            return ((*(u32*)data) & LINK_MASK);
+            return (detail::read_u32_unaligned(data) & LINK_MASK);
         case 1:
-            return (((*(u32*)(data + 2)) >> 7) & LINK_MASK);
+            return ((detail::read_u32_unaligned(data + 2) >> 7) & LINK_MASK);
         case 2:
-            return (((*(u32*)(data + 5)) >> 6) & LINK_MASK);
+            return ((detail::read_u32_unaligned(data + 5) >> 6) & LINK_MASK);
         case 3:
-            return (((*(u32*)(data + 8)) >> 5) & LINK_MASK);
+            return ((detail::read_u32_unaligned(data + 8) >> 5) & LINK_MASK);
         default:
             NODEFAULT;
         }
@@ -344,29 +368,29 @@ private:
         {
         case 0:
         {
-            value |= (*(u32*)data) & ~LINK_MASK_0;
-            CopyMemory(data, &value, sizeof(u32));
+            value |= detail::read_u32_unaligned(data) & ~LINK_MASK_0;
+            detail::write_u32_unaligned(data, value);
             break;
         }
         case 1:
         {
             value <<= 1;
-            value |= (*(u32*)(data + 3)) & ~LINK_MASK_1;
-            CopyMemory(data + 3, &value, sizeof(u32));
+            value |= detail::read_u32_unaligned(data + 3) & ~LINK_MASK_1;
+            detail::write_u32_unaligned(data + 3, value);
             break;
         }
         case 2:
         {
             value <<= 2;
-            value |= (*(u32*)(data + 6)) & ~LINK_MASK_2;
-            CopyMemory(data + 6, &value, sizeof(u32));
+            value |= detail::read_u32_unaligned(data + 6) & ~LINK_MASK_2;
+            detail::write_u32_unaligned(data + 6, value);
             break;
         }
         case 3:
         {
             value <<= 3;
-            value |= (*(u32*)(data + 9)) & ~LINK_MASK_3;
-            CopyMemory(data + 9, &value, sizeof(u32));
+            value |= detail::read_u32_unaligned(data + 9) & ~LINK_MASK_3;
+            detail::write_u32_unaligned(data + 9, value);
             break;
         }
         }
@@ -385,13 +409,13 @@ public:
         switch (index)
         {
         case 0:
-            return ((*(u32*)data) & LINK_MASK_0);
+            return (detail::read_u32_unaligned(data) & LINK_MASK_0);
         case 1:
-            return (((*(u32*)(data + 3)) >> 1) & LINK_MASK_0);
+            return ((detail::read_u32_unaligned(data + 3) >> 1) & LINK_MASK_0);
         case 2:
-            return (((*(u32*)(data + 6)) >> 2) & LINK_MASK_0);
+            return ((detail::read_u32_unaligned(data + 6) >> 2) & LINK_MASK_0);
         case 3:
-            return (((*(u32*)(data + 9)) >> 3) & LINK_MASK_0);
+            return ((detail::read_u32_unaligned(data + 9) >> 3) & LINK_MASK_0);
         default:
             NODEFAULT;
         }
@@ -426,29 +450,29 @@ private:
         {
         case 0:
         {
-            value |= (*(u32*)data) & ~LINK_MASK_0;
-            CopyMemory(data, &value, sizeof(u32));
+            value |= detail::read_u32_unaligned(data) & ~LINK_MASK_0;
+            detail::write_u32_unaligned(data, value);
             break;
         }
         case 1:
         {
             value <<= 1;
-            value |= (*(u32*)(data + 3)) & ~LINK_MASK_1;
-            CopyMemory(data + 3, &value, sizeof(u32));
+            value |= detail::read_u32_unaligned(data + 3) & ~LINK_MASK_1;
+            detail::write_u32_unaligned(data + 3, value);
             break;
         }
         case 2:
         {
             value <<= 2;
-            value |= (*(u32*)(data + 6)) & ~LINK_MASK_2;
-            CopyMemory(data + 6, &value, sizeof(u32));
+            value |= detail::read_u32_unaligned(data + 6) & ~LINK_MASK_2;
+            detail::write_u32_unaligned(data + 6, value);
             break;
         }
         case 3:
         {
             value <<= 3;
-            value |= (*(u32*)(data + 9)) & ~LINK_MASK_3;
-            CopyMemory(data + 9, &value, sizeof(u32));
+            value |= detail::read_u32_unaligned(data + 9) & ~LINK_MASK_3;
+            detail::write_u32_unaligned(data + 9, value);
             break;
         }
         }
@@ -467,13 +491,13 @@ public:
         switch (index)
         {
         case 0:
-            return ((*(u32*)data) & LINK_MASK_0);
+            return (detail::read_u32_unaligned(data) & LINK_MASK_0);
         case 1:
-            return (((*(u32*)(data + 3)) >> 1) & LINK_MASK_0);
+            return ((detail::read_u32_unaligned(data + 3) >> 1) & LINK_MASK_0);
         case 2:
-            return (((*(u32*)(data + 6)) >> 2) & LINK_MASK_0);
+            return ((detail::read_u32_unaligned(data + 6) >> 2) & LINK_MASK_0);
         case 3:
-            return (((*(u32*)(data + 9)) >> 3) & LINK_MASK_0);
+            return ((detail::read_u32_unaligned(data + 9) >> 3) & LINK_MASK_0);
         default:
             NODEFAULT;
         }
@@ -535,29 +559,29 @@ public:
         {
         case 0:
         {
-            value |= (*(u32*)data) & ~LINK_MASK_0;
-            CopyMemory(data, &value, sizeof(u32));
+            value |= detail::read_u32_unaligned(data) & ~LINK_MASK_0;
+            detail::write_u32_unaligned(data, value);
             break;
         }
         case 1:
         {
             value <<= 2;
-            value |= (*(u32*)(data + 3)) & ~LINK_MASK_1;
-            CopyMemory(data + 3, &value, sizeof(u32));
+            value |= detail::read_u32_unaligned(data + 3) & ~LINK_MASK_1;
+            detail::write_u32_unaligned(data + 3, value);
             break;
         }
         case 2:
         {
             value <<= 4;
-            value |= (*(u32*)(data + 6)) & ~LINK_MASK_2;
-            CopyMemory(data + 6, &value, sizeof(u32));
+            value |= detail::read_u32_unaligned(data + 6) & ~LINK_MASK_2;
+            detail::write_u32_unaligned(data + 6, value);
             break;
         }
         case 3:
         {
             value <<= 6;
-            value |= (*(u32*)(data + 9)) & ~LINK_MASK_3;
-            CopyMemory(data + 9, &value, sizeof(u32));
+            value |= detail::read_u32_unaligned(data + 9) & ~LINK_MASK_3;
+            detail::write_u32_unaligned(data + 9, value);
             break;
         }
         }
@@ -575,13 +599,13 @@ public:
         switch (index)
         {
         case 0:
-            return ((*(u32*)data) & LINK_MASK_0);
+            return (detail::read_u32_unaligned(data) & LINK_MASK_0);
         case 1:
-            return (((*(u32*)(data + 3)) >> 2) & LINK_MASK_0);
+            return ((detail::read_u32_unaligned(data + 3) >> 2) & LINK_MASK_0);
         case 2:
-            return (((*(u32*)(data + 6)) >> 4) & LINK_MASK_0);
+            return ((detail::read_u32_unaligned(data + 6) >> 4) & LINK_MASK_0);
         case 3:
-            return (((*(u32*)(data + 9)) >> 6) & LINK_MASK_0);
+            return ((detail::read_u32_unaligned(data + 9) >> 6) & LINK_MASK_0);
         default:
             NODEFAULT;
         }

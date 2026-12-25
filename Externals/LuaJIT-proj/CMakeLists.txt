@@ -612,6 +612,7 @@ target_compile_options(xrLuaJIT
     # Disable ASan+UBSan instrumentation on third-party xrLuaJIT only; both stay
     # active on all first-party code and xrLuabind.
     $<$<AND:$<BOOL:${XRAY_USE_ASAN}>,$<COMPILE_LANG_AND_ID:C,Clang,AppleClang,GNU>>:-fno-sanitize=address,undefined>
+    $<$<AND:$<BOOL:${XRAY_USE_UBSAN_OPT}>,$<COMPILE_LANG_AND_ID:C,Clang,AppleClang,GNU>>:-fno-sanitize=undefined>
 )
 
 set_target_properties(xrLuaJIT PROPERTIES
