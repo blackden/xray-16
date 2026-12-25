@@ -477,3 +477,186 @@ fn verify_copies_results_and_maps_exit_codes() {
     assert!(!out_dir.exists());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn diff_rejects_bad_args_and_missing_binaries_with_exit_2() {
+    let dir = temp_dir("diffusage");
+    for args in [
+        &["diff", "--eps", "-1", "--json"][..],
+        &["diff", "--eps", "NaN", "--json"],
+        &["diff", "--ref-preset", "../bad", "--json"],
+        &["diff", "--cand-preset", "a;b", "--json"],
+        &["hal", "diff", "--with-mac", "../bad", "--json"],
+        &["hal", "diff", "--with-mac", "-oProxyCommand=x", "--json"],
+        &["hal", "diff", "--ref-preset", "macos-arm64-debug", "--json"],
+    ] {
+        let out = xr_dev(&dir, args);
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+    }
+
+    // No CMakePresets.json for local `xr-dev diff` -> exit 2.
+    let out = xr_dev(&dir, &["diff", "--json"]);
+    assert_eq!(out.status.code(), Some(2));
+
+    // CMakePresets.json present, probe binaries missing -> exit 2.
+    fs::write(
+        dir.join("CMakePresets.json"),
+        r#"{"version":6,"configurePresets":[
+            {"name":"linux-headless-debug","binaryDir":"${sourceDir}/build/${presetName}"},
+            {"name":"linux-release","binaryDir":"${sourceDir}/build/${presetName}"}]}"#,
+    )
+    .unwrap();
+    let out = xr_dev(&dir, &["diff", "--json"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(
+        json(&out)["error"]
+            .as_str()
+            .unwrap()
+            .contains("missing probe binary")
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn diff_local_probes_pass_fail_and_malformed_json() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = temp_dir("difflocal");
+    fs::write(
+        dir.join("CMakePresets.json"),
+        r#"{"version":6,"configurePresets":[
+            {"name":"linux-headless-debug","binaryDir":"${sourceDir}/build/${presetName}"},
+            {"name":"linux-release","binaryDir":"${sourceDir}/build/${presetName}"}]}"#,
+    )
+    .unwrap();
+    let ref_bin = dir.join("build/linux-headless-debug/tests/oracle/differential_oracle_probe");
+    let cand_bin = dir.join("build/linux-release/tests/oracle/differential_oracle_probe");
+    fs::create_dir_all(ref_bin.parent().unwrap()).unwrap();
+    fs::create_dir_all(cand_bin.parent().unwrap()).unwrap();
+
+    let write_probe = |p: &PathBuf, json_body: &str| {
+        let script = format!("#!/bin/sh\ncat <<'EOF'\n{json_body}\nEOF\n");
+        fs::write(p, script).unwrap();
+        fs::set_permissions(p, fs::Permissions::from_mode(0o755)).unwrap();
+    };
+
+    // Matching within eps (even with different crc32) -> exit 0.
+    write_probe(
+        &ref_bin,
+        r#"{"version":1,"seed":1481785689,"crc32":"0x11111111","cases":[{"id":"fbox:0","i":[2],"f":[0.0,0.0,0.1]}]}"#,
+    );
+    write_probe(
+        &cand_bin,
+        r#"{"version":1,"seed":1481785689,"crc32":"0x22222222","cases":[{"id":"fbox:0","i":[2],"f":[0.0,0.0,0.100005]}]}"#,
+    );
+    let out = xr_dev(&dir, &["diff", "--json"]);
+    let v = json(&out);
+    assert_eq!(out.status.code(), Some(0), "{v}");
+    assert_eq!(v["mismatch_count"], 0);
+    assert_eq!(v["cases_compared"], 1);
+    assert_eq!(v["ref_crc32"], "0x11111111");
+    assert_eq!(v["cand_crc32"], "0x22222222");
+
+    // Divergence > eps -> exit 1.
+    write_probe(
+        &cand_bin,
+        r#"{"version":1,"seed":1481785689,"crc32":"0x22222222","cases":[{"id":"fbox:0","i":[2],"f":[0.0,0.0,0.2]}]}"#,
+    );
+    let out = xr_dev(&dir, &["diff", "--json"]);
+    let v = json(&out);
+    assert_eq!(out.status.code(), Some(1), "{v}");
+    assert_eq!(v["mismatch_count"], 1);
+    assert_eq!(v["mismatches"][0]["field"], "f[2]");
+
+    // Malformed JSON -> exit 2.
+    write_probe(&cand_bin, "{not valid json");
+    let out = xr_dev(&dir, &["diff", "--json"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(
+        json(&out)["error"]
+            .as_str()
+            .unwrap()
+            .contains("malformed JSON")
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn hal_diff_with_fake_ssh_pass_fail_and_with_mac() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = temp_dir("haldiff");
+    let bin = dir.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    let ssh = bin.join("ssh");
+    fs::write(
+        &ssh,
+        r#"#!/bin/sh
+for a; do last=$a; done
+case "$XR_FAKE_MODE" in
+  prereq) echo 'xr-dev: missing probe binary' >&2; exit 3 ;;
+  pass)
+    case "$last" in
+      *@@mac*)
+        printf '@@mac\n{"version":1,"seed":1481785689,"crc32":"0x33333333","cases":[{"id":"fbox:0","i":[2],"f":[0.0,0.0,0.100004]}]}\n@@end\n'
+        ;;
+      *)
+        printf '@@ref\n{"version":1,"seed":1481785689,"crc32":"0x11111111","cases":[{"id":"fbox:0","i":[2],"f":[0.0,0.0,0.1]}]}\n@@cand\n{"version":1,"seed":1481785689,"crc32":"0x22222222","cases":[{"id":"fbox:0","i":[2],"f":[0.0,0.0,0.100002]}]}\n@@end\n'
+        ;;
+    esac
+    ;;
+  mac_fail)
+    case "$last" in
+      *@@mac*)
+        printf '@@mac\n{"version":1,"seed":1481785689,"crc32":"0x33333333","cases":[{"id":"fbox:0","i":[1],"f":[0.0,0.0,0.1]}]}\n@@end\n'
+        ;;
+      *)
+        printf '@@ref\n{"version":1,"seed":1481785689,"crc32":"0x11111111","cases":[{"id":"fbox:0","i":[2],"f":[0.0,0.0,0.1]}]}\n@@cand\n{"version":1,"seed":1481785689,"crc32":"0x11111111","cases":[{"id":"fbox:0","i":[2],"f":[0.0,0.0,0.1]}]}\n@@end\n'
+        ;;
+    esac
+    ;;
+esac
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&ssh, fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!("{}:/usr/bin:/bin", bin.display());
+
+    // Pass including --with-mac and differing crc32 within eps -> exit 0.
+    let out = Command::new(env!("CARGO_BIN_EXE_xr-dev"))
+        .args(["hal", "diff", "--with-mac", "air13", "--json"])
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env("XR_FAKE_MODE", "pass")
+        .output()
+        .unwrap();
+    let v = json(&out);
+    assert_eq!(out.status.code(), Some(0), "{v}");
+    assert_eq!(v["mismatch_count"], 0);
+    assert_eq!(v["mac"]["host"], "air13");
+    assert_eq!(v["mac"]["mismatch_count"], 0);
+
+    // Mac integer mismatch -> exit 1.
+    let out = Command::new(env!("CARGO_BIN_EXE_xr-dev"))
+        .args(["hal", "diff", "--with-mac", "air13", "--json"])
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env("XR_FAKE_MODE", "mac_fail")
+        .output()
+        .unwrap();
+    let v = json(&out);
+    assert_eq!(out.status.code(), Some(1), "{v}");
+    assert_eq!(v["mismatch_count"], 0);
+    assert_eq!(v["mac"]["mismatch_count"], 1);
+
+    // Missing probe binary (exit 3) -> exit 2.
+    let out = Command::new(env!("CARGO_BIN_EXE_xr-dev"))
+        .args(["hal", "diff", "--json"])
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env("XR_FAKE_MODE", "prereq")
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    fs::remove_dir_all(&dir).unwrap();
+}

@@ -16,13 +16,14 @@ use crate::air15::{
     self, EXIT_PREREQ, PRESET_MARKER, REMOTE_SRC, REPO_URL, execute, parse_df, process_list,
     sections,
 };
-use crate::cli::{BuildOpts, HalBuildArgs, HalCommand};
+use crate::cli::{BuildOpts, HalBuildArgs, HalCommand, HalDiffArgs};
 use crate::ctest::{self, CtestSummary};
 use crate::diag;
-use crate::presets::ResolvedPreset;
+use crate::diff::{self, PROBE_REL_PATH};
+use crate::presets::{self, ResolvedPreset};
 use crate::report::{EXIT_FAILURE, EXIT_USAGE, Report};
 use crate::runner::child_lines;
-use crate::util::{find_repo_root, is_safe_host, is_safe_name, sh_quote};
+use crate::util::{find_presets_root, find_repo_root, is_safe_host, is_safe_name, sh_quote};
 
 /// Default ssh alias of the runner.
 pub const DEFAULT_HAL_HOST: &str = "hal";
@@ -266,7 +267,201 @@ fn subcommand_name(cmd: &HalCommand) -> &'static str {
         HalCommand::Sync { .. } => "sync",
         HalCommand::Build(_) => "build",
         HalCommand::Test(_) => "test",
+        HalCommand::Diff(_) => "diff",
     }
+}
+
+/// Run `differential_oracle_probe` for two presets on `hal`.
+pub fn diff_script(ref_preset: &str, cand_preset: &str, seed: u32) -> String {
+    let ref_dir = remote_build_dir(ref_preset);
+    let cand_dir = remote_build_dir(cand_preset);
+    format!(
+        r#"{PATH_EXPORT}
+REF_BIN="{ref_dir}/{PROBE_REL_PATH}"
+CAND_BIN="{cand_dir}/{PROBE_REL_PATH}"
+[ -x "$REF_BIN" ] || {{ echo "xr-dev: missing probe binary $REF_BIN (run: xr-dev hal build --preset {ref_preset} --target differential_oracle_probe)" >&2; exit {EXIT_PREREQ}; }}
+[ -x "$CAND_BIN" ] || {{ echo "xr-dev: missing probe binary $CAND_BIN (run: xr-dev hal build --preset {cand_preset} --target differential_oracle_probe)" >&2; exit {EXIT_PREREQ}; }}
+errf=$(mktemp) || exit 1
+trap 'rm -f "$errf"' EXIT
+echo @@ref
+"$REF_BIN" --seed {seed} 2>"$errf" || {{ cat "$errf" >&2; exit 1; }}
+echo @@cand
+"$CAND_BIN" --seed {seed} 2>"$errf" || {{ cat "$errf" >&2; exit 1; }}
+echo @@end"#
+    )
+}
+
+/// Run `differential_oracle_probe` on a Mac host (`~/build/openxray/...`).
+pub fn mac_diff_script(seed: u32) -> String {
+    format!(
+        r#"export PATH="/opt/homebrew/bin:$PATH"
+MAC_BIN="{}/{PROBE_REL_PATH}"
+[ -x "$MAC_BIN" ] || {{ echo "xr-dev: missing probe binary $MAC_BIN (run: xr-dev mac build --target differential_oracle_probe)" >&2; exit {EXIT_PREREQ}; }}
+errf=$(mktemp) || exit 1
+trap 'rm -f "$errf"' EXIT
+echo @@mac
+"$MAC_BIN" --seed {seed} 2>"$errf" || {{ cat "$errf" >&2; exit 1; }}
+echo @@end"#,
+        air15::REMOTE_BUILD_DIR
+    )
+}
+
+fn validate_diff(
+    cwd: &Path,
+    args: &HalDiffArgs,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Result<(), String> {
+    if !args.eps.is_finite() || args.eps < 0.0 {
+        return Err(format!(
+            "invalid --eps '{}' (must be finite >= 0)",
+            args.eps
+        ));
+    }
+    if let Some(mac) = &args.with_mac
+        && !is_safe_host(mac)
+    {
+        return Err(format!(
+            "invalid --with-mac host name '{mac}' (an ssh alias such as air13 or air15)"
+        ));
+    }
+    for (flag, preset) in [
+        ("--ref-preset", args.ref_preset.as_str()),
+        ("--cand-preset", args.cand_preset.as_str()),
+    ] {
+        if !is_safe_name(preset) {
+            return Err(format!("invalid {flag} '{preset}'"));
+        }
+        if !preset.starts_with("linux-") {
+            return Err(format!(
+                "Linux hal diff accepts only linux-* presets for {flag}, got '{preset}'"
+            ));
+        }
+        if let Some(root) = find_presets_root(cwd) {
+            presets::load(&root, preset, env).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+fn parse_section_json(text: &str, key: &str, side: &str) -> Result<Value, String> {
+    let lines = sections(text)
+        .remove(key)
+        .ok_or_else(|| format!("missing @@{key} output from {side} probe"))?;
+    let body = lines.join("\n");
+    serde_json::from_str::<Value>(&body)
+        .map_err(|e| format!("malformed JSON from {side} probe ({e})"))
+}
+
+fn run_hal_diff(
+    cwd: &Path,
+    root: &Path,
+    host: &str,
+    label: &str,
+    args: &HalDiffArgs,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Report {
+    if let Err(msg) = validate_diff(cwd, args, env) {
+        let mut r = Report::usage(label, msg);
+        r.set("host", host);
+        r.set("ref_preset", args.ref_preset.as_str());
+        r.set("cand_preset", args.cand_preset.as_str());
+        return r;
+    }
+
+    let script = diff_script(&args.ref_preset, &args.cand_preset, args.seed);
+    let (mut r, text) = execute(root, host, label, &script);
+    r.set("ref_preset", args.ref_preset.as_str());
+    r.set("cand_preset", args.cand_preset.as_str());
+    r.set("eps", args.eps);
+    r.set("seed", args.seed);
+    if !r.ok {
+        return r;
+    }
+
+    let ref_doc = match parse_section_json(&text, "ref", &args.ref_preset) {
+        Ok(v) => v,
+        Err(msg) => {
+            r.fail(EXIT_USAGE, msg);
+            return r;
+        }
+    };
+    let cand_doc = match parse_section_json(&text, "cand", &args.cand_preset) {
+        Ok(v) => v,
+        Err(msg) => {
+            r.fail(EXIT_USAGE, msg);
+            return r;
+        }
+    };
+
+    let verdict = match diff::compare_probes(&ref_doc, &cand_doc, args.eps) {
+        Ok(v) => v,
+        Err(msg) => {
+            r.fail(EXIT_USAGE, msg);
+            return r;
+        }
+    };
+    diff::apply_verdict(&mut r, &verdict);
+
+    let mut fail_msgs = Vec::new();
+    if verdict.mismatch_count > 0 {
+        fail_msgs.push(format!(
+            "{} mismatch(es) between {} and {}",
+            verdict.mismatch_count, args.ref_preset, args.cand_preset
+        ));
+    }
+
+    if let Some(mac_host) = &args.with_mac {
+        let mac_label = format!("hal diff {mac_host}");
+        let (mac_r, mac_text) = execute(root, mac_host, &mac_label, &mac_diff_script(args.seed));
+        if !mac_r.ok {
+            r.fail(
+                mac_r.exit_code,
+                mac_r
+                    .error
+                    .unwrap_or_else(|| format!("Mac probe failed on {mac_host}")),
+            );
+            if !mac_r.output.is_empty() {
+                r.output = mac_r.output;
+            }
+            return r;
+        }
+        let mac_doc = match parse_section_json(&mac_text, "mac", mac_host) {
+            Ok(v) => v,
+            Err(msg) => {
+                r.fail(EXIT_USAGE, msg);
+                return r;
+            }
+        };
+        let mac_verdict = match diff::compare_probes(&ref_doc, &mac_doc, args.eps) {
+            Ok(v) => v,
+            Err(msg) => {
+                r.fail(EXIT_USAGE, msg);
+                return r;
+            }
+        };
+        r.set(
+            "mac",
+            json!({
+                "host": mac_host,
+                "cases_compared": mac_verdict.cases_compared,
+                "mismatch_count": mac_verdict.mismatch_count,
+                "mismatches": mac_verdict.mismatches,
+                "ref_crc32": mac_verdict.ref_crc32,
+                "mac_crc32": mac_verdict.cand_crc32,
+            }),
+        );
+        if mac_verdict.mismatch_count > 0 {
+            fail_msgs.push(format!(
+                "{} mismatch(es) between {} and {mac_host}",
+                mac_verdict.mismatch_count, args.ref_preset
+            ));
+        }
+    }
+
+    if !fail_msgs.is_empty() {
+        r.fail(EXIT_FAILURE, fail_msgs.join("; "));
+    }
+    r
 }
 
 /// Run `cmd` on the runner `host`. The host is validated here as well as in
@@ -349,6 +544,7 @@ pub fn run(
             finish_test(&mut r, host, &text);
             r
         }
+        HalCommand::Diff(args) => run_hal_diff(cwd, &root, host, &label, args, env),
     }
 }
 
@@ -413,6 +609,13 @@ mod tests {
                 },
                 HalCommand::Build(build_args("linux-headless-debug", None, None)),
                 HalCommand::Test(TestArgs::default()),
+                HalCommand::Diff(HalDiffArgs {
+                    ref_preset: "linux-headless-debug".into(),
+                    cand_preset: "linux-release".into(),
+                    with_mac: None,
+                    eps: 1e-5,
+                    seed: 0x5852_4159,
+                }),
             ] {
                 let r = run(&cwd, bad, &cmd, &env);
                 assert_eq!(r.exit_code, EXIT_USAGE, "{bad:?}");
@@ -421,7 +624,7 @@ mod tests {
                 assert_eq!(r.details["host"], bad);
             }
         }
-        // Bad preset / target / module / branch: usage errors, still no ssh.
+        // Bad preset / target / module / branch / with-mac: usage errors, still no ssh.
         for cmd in [
             HalCommand::Build(build_args("macos-arm64-debug", None, None)),
             HalCommand::Build(build_args("linux-x;id", None, None)),
@@ -433,6 +636,20 @@ mod tests {
             HalCommand::Sync {
                 branch: Some("a..b".into()),
             },
+            HalCommand::Diff(HalDiffArgs {
+                ref_preset: "macos-arm64-debug".into(),
+                cand_preset: "linux-release".into(),
+                with_mac: None,
+                eps: 1e-5,
+                seed: 1,
+            }),
+            HalCommand::Diff(HalDiffArgs {
+                ref_preset: "linux-headless-debug".into(),
+                cand_preset: "linux-release".into(),
+                with_mac: Some("-oProxyCommand=x".into()),
+                eps: 1e-5,
+                seed: 1,
+            }),
         ] {
             let r = run(&cwd, "hal", &cmd, &env);
             assert_eq!(r.exit_code, EXIT_USAGE, "{cmd:?}");
@@ -991,6 +1208,7 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
             ),
             test_script("linux-asan-ubsan", Some("core")),
             test_script("linux-headless-debug", None),
+            diff_script("linux-headless-debug", "linux-release", 0x5852_4159),
         ];
         for s in &scripts {
             assert!(s.starts_with(PATH_EXPORT));
@@ -1002,5 +1220,12 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
                 .unwrap();
             assert_eq!(String::from_utf8(out.stdout).unwrap(), *s);
         }
+        let mac_s = mac_diff_script(0x5852_4159);
+        assert!(mac_s.starts_with(r#"export PATH="/opt/homebrew/bin:$PATH""#));
+        let ok = Command::new("sh")
+            .args(["-n", "-c", &mac_s])
+            .status()
+            .unwrap();
+        assert!(ok.success(), "sh -n rejected mac_diff_script:\n{mac_s}");
     }
 }
