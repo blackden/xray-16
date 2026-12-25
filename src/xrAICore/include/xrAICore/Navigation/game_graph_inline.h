@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <cstring>
+
 inline void CGameGraph::Initialize(IReader& stream, bool own)
 {
     ownReader = own;
@@ -20,9 +22,9 @@ inline void CGameGraph::Initialize(IReader& stream, bool own)
 
     if (header().version() >= XRAI_VERSION_PRIQUEL)
     {
-        u8* temp = (u8*)(m_nodes + header().vertex_count());
-        temp += header().edge_count() * sizeof(CGameGraph::CEdge);
-        m_cross_tables = (u32*)(((CLevelPoint*)temp) + header().death_point_count());
+        const u8* temp = reinterpret_cast<const u8*>(m_nodes + header().vertex_count());
+        temp += static_cast<size_t>(header().edge_count()) * sizeof(CGameGraph::CEdge);
+        m_cross_tables = temp + static_cast<size_t>(header().death_point_count()) * sizeof(CLevelPoint);
         m_current_level_cross_table = nullptr;
     }
 }
@@ -102,12 +104,12 @@ IC void CGameGraph::begin(u32 const vertex_id, const_iterator& start, const_iter
           vertex(_GRAPH_ID(vertex_id))->edge_count();
 }
 
-IC const CGameGraph::_GRAPH_ID& CGameGraph::value(u32 const /*vertex_id*/, const_iterator& i) const
+IC CGameGraph::_GRAPH_ID CGameGraph::value(u32 const /*vertex_id*/, const_iterator& i) const
 {
     return (i->vertex_id());
 }
 
-IC const float& CGameGraph::edge_weight(const_iterator i) const
+IC float CGameGraph::edge_weight(const_iterator i) const
 {
     return (i->distance());
 }
@@ -194,13 +196,17 @@ IC const xrGUID& CGameGraph::CHeader::guid() const
 {
     return (m_guid);
 }
-IC const Fvector& GameGraph::CGameVertex::level_point() const
+IC Fvector GameGraph::CGameVertex::level_point() const
 {
-    return (tLocalPoint);
+    Fvector out;
+    std::memcpy(&out, &tLocalPoint, sizeof(out));
+    return out;
 }
-IC const Fvector& GameGraph::CGameVertex::game_point() const
+IC Fvector GameGraph::CGameVertex::game_point() const
 {
-    return (tGlobalPoint);
+    Fvector out;
+    std::memcpy(&out, &tGlobalPoint, sizeof(out));
+    return out;
 }
 IC GameGraph::_LEVEL_ID GameGraph::CGameVertex::level_id() const
 {
@@ -214,29 +220,41 @@ IC const u8* GameGraph::CGameVertex::vertex_type() const
 {
     return (tVertexTypes);
 }
-IC const u8& GameGraph::CGameVertex::edge_count() const
+IC u8 GameGraph::CGameVertex::edge_count() const
 {
-    return (tNeighbourCount);
+    u8 out;
+    std::memcpy(&out, &tNeighbourCount, sizeof(out));
+    return out;
 }
-IC const u8& GameGraph::CGameVertex::death_point_count() const
+IC u8 GameGraph::CGameVertex::death_point_count() const
 {
-    return (tDeathPointCount);
+    u8 out;
+    std::memcpy(&out, &tDeathPointCount, sizeof(out));
+    return out;
 }
-IC const u32& GameGraph::CGameVertex::edge_offset() const
+IC u32 GameGraph::CGameVertex::edge_offset() const
 {
-    return (dwEdgeOffset);
+    u32 out;
+    std::memcpy(&out, &dwEdgeOffset, sizeof(out));
+    return out;
 }
-IC const u32& GameGraph::CGameVertex::death_point_offset() const
+IC u32 GameGraph::CGameVertex::death_point_offset() const
 {
-    return (dwPointOffset);
+    u32 out;
+    std::memcpy(&out, &dwPointOffset, sizeof(out));
+    return out;
 }
-IC const GameGraph::_GRAPH_ID& GameGraph::CEdge::vertex_id() const
+IC GameGraph::_GRAPH_ID GameGraph::CEdge::vertex_id() const
 {
-    return (m_vertex_id);
+    _GRAPH_ID out;
+    std::memcpy(&out, &m_vertex_id, sizeof(out));
+    return out;
 }
-IC const float& GameGraph::CEdge::distance() const
+IC float GameGraph::CEdge::distance() const
 {
-    return (m_path_distance);
+    float out;
+    std::memcpy(&out, &m_path_distance, sizeof(out));
+    return out;
 }
 IC void CGameGraph::begin_spawn(u32 const vertex_id, const_spawn_iterator& start, const_spawn_iterator& end) const
 {
@@ -322,18 +340,22 @@ IC void CGameGraph::set_current_level(u32 const level_id)
     xr_delete(m_current_level_cross_table);
     if (header().version() >= XRAI_VERSION_PRIQUEL)
     {
-        u32* current_cross_table = m_cross_tables;
+        const u8* current_cross_table = m_cross_tables;
         GameGraph::LEVEL_MAP::const_iterator I = header().levels().begin();
         GameGraph::LEVEL_MAP::const_iterator E = header().levels().end();
         for (; I != E; ++I)
         {
+            u32 cross_table_size = 0;
+            std::memcpy(&cross_table_size, current_cross_table, sizeof(cross_table_size));
             if (level_id != (*I).first)
             {
-                current_cross_table = (u32*)((u8*)current_cross_table + *current_cross_table);
+                current_cross_table += cross_table_size;
                 continue;
             }
 
-            m_current_level_cross_table = xr_new<CGameLevelCrossTable>(current_cross_table + 1, *current_cross_table);
+            R_ASSERT(cross_table_size >= sizeof(u32) + CGameLevelCrossTable::CHeader::kDiskSize);
+            m_current_level_cross_table = xr_new<CGameLevelCrossTable>(
+                current_cross_table + sizeof(u32), cross_table_size - static_cast<u32>(sizeof(u32)));
             break;
         }
     }
@@ -368,22 +390,23 @@ IC void CGameGraph::save(IWriter& stream)
 {
     m_header.save(&stream);
 
-    u8* buffer = (u8*)m_nodes;
+    const u8* buffer = reinterpret_cast<const u8*>(m_nodes);
     stream.w(buffer, header().vertex_count() * sizeof(CGameVertex));
-    buffer += header().vertex_count() * sizeof(CGameVertex);
+    buffer += static_cast<size_t>(header().vertex_count()) * sizeof(CGameVertex);
 
     stream.w(buffer, header().edge_count() * sizeof(CGameGraph::CEdge));
-    buffer += header().edge_count() * sizeof(CGameGraph::CEdge);
+    buffer += static_cast<size_t>(header().edge_count()) * sizeof(CGameGraph::CEdge);
 
     stream.w(buffer, header().death_point_count() * sizeof(CLevelPoint));
-    buffer += header().death_point_count() * sizeof(CLevelPoint);
+    buffer += static_cast<size_t>(header().death_point_count()) * sizeof(CLevelPoint);
 
-    VERIFY((u8*)m_cross_tables == buffer);
+    VERIFY(m_cross_tables == buffer);
     GameGraph::LEVEL_MAP::const_iterator I = header().levels().begin();
     GameGraph::LEVEL_MAP::const_iterator E = header().levels().end();
     for (; I != E; ++I)
     {
-        u32 size = *(u32*)buffer;
+        u32 size = 0;
+        std::memcpy(&size, buffer, sizeof(size));
         stream.w(buffer, size);
         buffer += size;
     }

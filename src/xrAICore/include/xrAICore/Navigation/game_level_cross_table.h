@@ -8,6 +8,9 @@
 
 #pragma once
 
+#include <cstddef>
+#include <cstring>
+
 #include "Common/LevelStructure.hpp"
 #include "xrAICore/Navigation/game_graph_space.h"
 
@@ -26,7 +29,6 @@ class CGameLevelCrossTable
 #endif // AI_COMPILER
 
 public:
-#pragma pack(push, 2)
     class CHeader
     {
         u32 dwVersion;
@@ -36,6 +38,9 @@ public:
         xrGUID m_game_guid;
 
     public:
+        static constexpr size_t kDiskSize = 44;
+
+        IC void load(const void* data);
         IC u32 version() const;
         IC u32 level_vertex_count() const;
         IC u32 game_vertex_count() const;
@@ -49,7 +54,9 @@ public:
         friend class CGameGraphBuilder;
 #endif // AI_COMPILER
     };
+    static_assert(alignof(CHeader) >= alignof(xrGUID), "CHeader must preserve natural xrGUID alignment");
 
+#pragma pack(push, 1)
     class CCell
     {
         GameGraph::_GRAPH_ID tGraphIndex;
@@ -66,6 +73,7 @@ public:
 #endif // AI_COMPILER
     };
 #pragma pack(pop)
+    static_assert(sizeof(CCell) == 6 && alignof(CCell) == 1, "CCell must be 6B packed");
 
 private:
     CHeader m_tCrossTableHeader;

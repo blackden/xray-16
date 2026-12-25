@@ -8,6 +8,18 @@
 
 #pragma once
 
+#include <cstring>
+
+IC void CGameLevelCrossTable::CHeader::load(const void* data)
+{
+    const auto* bytes = static_cast<const u8*>(data);
+    std::memcpy(&dwVersion, bytes + 0, sizeof(dwVersion));
+    std::memcpy(&dwNodeCount, bytes + 4, sizeof(dwNodeCount));
+    std::memcpy(&dwGraphPointCount, bytes + 8, sizeof(dwGraphPointCount));
+    std::memcpy(&m_level_guid, bytes + 12, sizeof(m_level_guid));
+    std::memcpy(&m_game_guid, bytes + 28, sizeof(m_game_guid));
+}
+
 IC CGameLevelCrossTable::CGameLevelCrossTable(LPCSTR fName)
 {
     m_tpCrossTableVFS = FS.r_open(fName);
@@ -15,7 +27,10 @@ IC CGameLevelCrossTable::CGameLevelCrossTable(LPCSTR fName)
 
     IReader* chunk = m_tpCrossTableVFS->open_chunk(CROSS_TABLE_CHUNK_VERSION);
     R_ASSERT2(chunk, "Cross table is corrupted!");
-    chunk->r(&m_tCrossTableHeader, sizeof(m_tCrossTableHeader));
+    R_ASSERT2(chunk->length() >= CHeader::kDiskSize, "Cross table is corrupted!");
+    u8 hdr_raw[CHeader::kDiskSize];
+    chunk->r(hdr_raw, CHeader::kDiskSize);
+    m_tCrossTableHeader.load(hdr_raw);
     chunk->close();
 
     ASSERT_XRAI_VERSION_MATCH(m_tCrossTableHeader.version(), "Cross table");
@@ -25,12 +40,16 @@ IC CGameLevelCrossTable::CGameLevelCrossTable(LPCSTR fName)
     m_tpaCrossTable = (CCell*)m_chunk->pointer();
 }
 
-IC CGameLevelCrossTable::CGameLevelCrossTable(const void* buffer, const u32& /*buffer_size*/)
+IC CGameLevelCrossTable::CGameLevelCrossTable(const void* buffer, const u32& buffer_size)
 {
-    memcpy(&m_tCrossTableHeader, buffer, sizeof(m_tCrossTableHeader));
-    buffer = (const u8*)buffer + sizeof(m_tCrossTableHeader);
+    R_ASSERT2(buffer_size >= CHeader::kDiskSize, "Cross table buffer is truncated!");
+    m_tCrossTableHeader.load(buffer);
+    buffer = static_cast<const u8*>(buffer) + CHeader::kDiskSize;
 
     ASSERT_XRAI_VERSION_MATCH(m_tCrossTableHeader.version(), "Cross table");
+    R_ASSERT2(buffer_size - CHeader::kDiskSize >=
+                  static_cast<size_t>(m_tCrossTableHeader.level_vertex_count()) * sizeof(CCell),
+              "Cross table buffer is truncated!");
 
     m_tpaCrossTable = (CCell*)buffer;
     m_chunk = nullptr;
@@ -72,11 +91,15 @@ IC const xrGUID& CGameLevelCrossTable::CHeader::game_guid() const
 }
 IC GameGraph::_GRAPH_ID CGameLevelCrossTable::CCell::game_vertex_id() const
 {
-    return (tGraphIndex);
+    GameGraph::_GRAPH_ID out;
+    std::memcpy(&out, &tGraphIndex, sizeof(out));
+    return out;
 }
 IC float CGameLevelCrossTable::CCell::distance() const
 {
-    return (fDistance);
+    float out;
+    std::memcpy(&out, &fDistance, sizeof(out));
+    return out;
 }
 IC const CGameLevelCrossTable::CHeader& CGameLevelCrossTable::header() const
 {

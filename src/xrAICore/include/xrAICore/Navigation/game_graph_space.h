@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <cstring>
+
 #include "xrCore/Containers/AssociativeVector.hpp"
 #include "xrCore/FixedVector.h"
 #include "Common/GUID.hpp"
@@ -63,8 +65,8 @@ class
     float m_path_distance;
 
 public:
-    IC const _GRAPH_ID& vertex_id() const;
-    IC const float& distance() const;
+    IC _GRAPH_ID vertex_id() const;
+    IC float distance() const;
 };
 class CGameVertex
 {
@@ -84,15 +86,15 @@ private:
     u8 tDeathPointCount;
 
 public:
-    IC const Fvector& level_point() const;
-    IC const Fvector& game_point() const;
+    IC Fvector level_point() const;
+    IC Fvector game_point() const;
     IC _LEVEL_ID level_id() const;
     IC u32 level_vertex_id() const;
     IC const u8* vertex_type() const;
-    IC const u8& edge_count() const;
-    IC const u32& edge_offset() const;
-    IC const u8& death_point_count() const;
-    IC const u32& death_point_offset() const;
+    IC u8 edge_count() const;
+    IC u32 edge_offset() const;
+    IC u8 death_point_count() const;
+    IC u32 death_point_offset() const;
     friend class CGameGraph;
 };
 #pragma pack(pop)
@@ -129,6 +131,7 @@ public:
     friend class CGameGraph;
 };
 
+#pragma pack(push, 1)
 #ifdef AI_COMPILER
 struct
 #else
@@ -141,10 +144,27 @@ class
     float fDistance;
 
 public:
-    IC const Fvector& level_point() const { return (tPoint); }
-    IC u32 level_vertex_id() const { return (tNodeID); }
-    IC float distance() const { return (fDistance); }
+    IC Fvector level_point() const
+    {
+        Fvector out;
+        std::memcpy(&out, &tPoint, sizeof(out));
+        return out;
+    }
+    IC u32 level_vertex_id() const
+    {
+        u32 out;
+        std::memcpy(&out, &tNodeID, sizeof(out));
+        return out;
+    }
+    IC float distance() const
+    {
+        float out;
+        std::memcpy(&out, &fDistance, sizeof(out));
+        return out;
+    }
 };
+#pragma pack(pop)
+static_assert(sizeof(CLevelPoint) == 20 && alignof(CLevelPoint) == 1, "CLevelPoint must be 20B packed");
 
 struct STerrainPlace
 {
