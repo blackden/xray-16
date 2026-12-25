@@ -51,6 +51,7 @@ target_sources(xrCore PRIVATE
     include/core/Crypto/xr_dsa_signer.h
     include/core/Crypto/xr_dsa_verifyer.h
     include/core/Crypto/xr_sha.h
+    include/core/Debug/FlightRecorder.h
     include/core/Debug/StackTrace.h
     include/core/Events/Notifier.h
     include/core/FMesh.hpp
@@ -238,6 +239,7 @@ target_sources(xrCore PRIVATE
     src/Crypto/xr_dsa_signer.cpp
     src/Crypto/xr_dsa_verifyer.cpp
     src/Crypto/xr_sha.cpp
+    src/Debug/FlightRecorder.cpp
     src/Debug/StackTrace.cpp
     src/FMesh.cpp
     src/FS.cpp
