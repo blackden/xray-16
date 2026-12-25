@@ -108,11 +108,13 @@ jobs:
 
           DMG_FILENAME="OpenXRay-${RELEASE_VERSION}-macOS-arm64.dmg"
           APP_ZIP_FILENAME="OpenXRay-${RELEASE_VERSION}-macOS-arm64-app.zip"
+          DSYM_ZIP_FILENAME="OpenXRay-${RELEASE_VERSION}-macOS-arm64-dSYM.zip"
 
           {
             echo "RELEASE_VERSION=${RELEASE_VERSION}"
             echo "DMG_FILENAME=${DMG_FILENAME}"
             echo "APP_ZIP_FILENAME=${APP_ZIP_FILENAME}"
+            echo "DSYM_ZIP_FILENAME=${DSYM_ZIP_FILENAME}"
           } >> "${GITHUB_ENV}"
           echo "release_version=${RELEASE_VERSION}" >> "${GITHUB_OUTPUT}"
 
@@ -149,7 +151,10 @@ jobs:
 
       - name: Configure and build macos-arm64-release
         run: |
-          cmake --preset macos-arm64-release -DXRAY_FORK_VERSION="${RELEASE_VERSION}"
+          cmake --preset macos-arm64-release \
+            -DXRAY_FORK_VERSION="${RELEASE_VERSION}" \
+            -DCMAKE_C_FLAGS_RELEASE="-O3 -g -DNDEBUG -fstack-protector-strong" \
+            -DCMAKE_CXX_FLAGS_RELEASE="-O3 -g -DNDEBUG -fstack-protector-strong"
           cmake --build build/macos-arm64-release --parallel "$(sysctl -n hw.ncpu)"
           ccache --show-stats
           test -x bin/arm64/Release/xr_3da
@@ -157,11 +162,30 @@ jobs:
       - name: Run Release CTest suite
         run: ctest --test-dir build/macos-arm64-release --output-on-failure --no-tests=error
 
+      - name: Generate and verify macOS .dSYM bundle
+        run: |
+          mkdir -p dist
+          DSYM_BUNDLE="dist/OpenXRay-${RELEASE_VERSION}-macOS-arm64.dSYM"
+          rm -rf "${DSYM_BUNDLE}"
+          dsymutil bin/arm64/Release/xr_3da -o "${DSYM_BUNDLE}"
+          test -d "${DSYM_BUNDLE}/Contents/Resources/DWARF"
+          dwarfdump --uuid "${DSYM_BUNDLE}" | grep -q "arm64"
+          dwarfdump --debug-line "${DSYM_BUNDLE}" | grep -q "Line Table"
+          ditto -c -k --sequesterRsrc --keepParent \
+            "${DSYM_BUNDLE}" \
+            "dist/${DSYM_ZIP_FILENAME}"
+
       - name: Package standalone OpenXRay.app and verify bundle
         run: |
           BUILD_TYPE=Release HOST_ARCH=arm64 APP_VERSION="${RELEASE_VERSION}" bash scripts/mac/package_app.sh
 
           codesign --verify --deep --strict --verbose=2 dist/OpenXRay.app
+          test ! -e dist/OpenXRay.app/Contents/MacOS/*.dSYM
+          test -z "$(find dist/OpenXRay.app -name '*.dSYM')"
+          APP_UUID="$(dwarfdump --uuid dist/OpenXRay.app/Contents/MacOS/xr_3da | awk '/arm64/ {print $2; exit}')"
+          DSYM_UUID="$(dwarfdump --uuid "dist/OpenXRay-${RELEASE_VERSION}-macOS-arm64.dSYM" | awk '/arm64/ {print $2; exit}')"
+          test -n "${APP_UUID}"
+          test "${APP_UUID}" = "${DSYM_UUID}"
 
           binaries=(dist/OpenXRay.app/Contents/MacOS/xr_3da)
           if [ -f dist/OpenXRay.app/Contents/MacOS/xrUnpack ]; then
@@ -244,7 +268,7 @@ jobs:
           rmdir "${MOUNT_DIR}" 2>/dev/null || true
 
           ditto -c -k --sequesterRsrc --keepParent dist/OpenXRay.app "dist/${APP_ZIP_FILENAME}"
-          (cd dist && shasum -a 256 "${DMG_FILENAME}" "${APP_ZIP_FILENAME}" > SHA256SUMS.txt)
+          (cd dist && shasum -a 256 "${DMG_FILENAME}" "${APP_ZIP_FILENAME}" "${DSYM_ZIP_FILENAME}" > SHA256SUMS.txt)
 
       - name: Upload release artifacts
         uses: actions/upload-artifact@v4
@@ -255,6 +279,7 @@ jobs:
           path: |
             dist/${{ env.DMG_FILENAME }}
             dist/${{ env.APP_ZIP_FILENAME }}
+            dist/${{ env.DSYM_ZIP_FILENAME }}
             dist/SHA256SUMS.txt
 
   publish:
