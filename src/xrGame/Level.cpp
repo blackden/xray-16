@@ -133,14 +133,20 @@ void CLevel::GoldenAutotestParse()
     Msg("* [GOLDEN] requested mode=%s scene=%s", m_golden.mode, m_golden.scene_id);
 }
 
+extern bool bShowPauseString;
+
 void CLevel::GoldenAutotestUpdate()
 {
     // g_actor check first: Actor() asserts on a null actor.
-    if (!IsGameTypeSingle() || g_actor == nullptr || !bReady || xray::engine::GetDevice().Paused() ||
-        xray::engine::GetDevice().dwPrecacheFrame != 0 || load_screen_renderer.IsActive())
+    if (!IsGameTypeSingle() || g_actor == nullptr || !bReady ||
+        (!m_golden.started && xray::engine::GetDevice().Paused()) || xray::engine::GetDevice().dwPrecacheFrame != 0 ||
+        load_screen_renderer.IsActive())
     {
         return;
     }
+
+    if (m_golden.started && xray::engine::GetDevice().Paused())
+        bShowPauseString = false;
 
     pcstr function = m_golden.started ? "xr_golden.on_frame" : "xr_golden.init";
     try
@@ -160,6 +166,8 @@ void CLevel::GoldenAutotestUpdate()
                 throw std::runtime_error("functor not found");
             on_frame(xray::engine::GetDevice().fTimeDeltaReal);
         }
+        if (m_golden.started && xray::engine::GetDevice().Paused())
+            bShowPauseString = false;
     }
     catch (const std::exception& e)
     {

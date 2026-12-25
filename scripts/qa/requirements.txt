@@ -1,0 +1,6 @@
+# Optional packages for accelerated/official NVIDIA FLIP visual diffing in
+# scripts/qa/visual_diff_flip.py. The script runs without them on Python 3.9+
+# stdlib using a labeled perceptual Lab Delta-E fallback.
+flip-evaluator>=1.6
+Pillow>=10.0
+numpy>=1.24

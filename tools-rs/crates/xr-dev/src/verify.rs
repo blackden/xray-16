@@ -9,6 +9,8 @@
 //! copies those files with `scp` and [`evaluate`] re-checks every gate locally
 //! with the CLI thresholds, so a stale or partial `autotest.json` cannot pass.
 
+use std::path::{Path, PathBuf};
+
 use serde_json::{Value, json};
 
 use crate::air15::EXIT_PREREQ;
@@ -38,6 +40,8 @@ pub const AUTOTEST_VERSION: u64 = 1;
 /// SCENE_DONE → process exit must stay below this.
 pub const MAX_QUIT_MS: u64 = 15_000;
 pub const MAX_NEW_GL_ERRORS: u64 = 0;
+pub const DEFAULT_MAX_FLIP: f64 = 0.15;
+pub const VISUAL_DIFF_SCRIPT: &str = "scripts/qa/visual_diff_flip.py";
 /// Game install entries linked read-only into the golden dir.
 pub const GAME_LINKS: [&str; 5] = ["resources", "localization", "levels", "patches", "mp"];
 
@@ -137,6 +141,7 @@ pub struct VerifyPlan {
     pub game_word: String,
     pub timeout: u32,
     pub thresholds: Thresholds,
+    pub max_flip: f64,
 }
 
 impl VerifyPlan {
@@ -252,6 +257,13 @@ pub fn validate(host: &str, args: &Air15VerifyArgs) -> Result<VerifyPlan, String
     if !(0.0..=1.0).contains(&args.min_ssim) {
         return Err(format!("--min-ssim {} must be within 0..=1", args.min_ssim));
     }
+    if args.max_flip.is_some() && args.compare_dir.is_none() {
+        return Err("--max-flip requires --compare-dir".to_string());
+    }
+    let max_flip = args.max_flip.unwrap_or(DEFAULT_MAX_FLIP);
+    if !max_flip.is_finite() || !(0.0..=1.0).contains(&max_flip) {
+        return Err(format!("--max-flip {max_flip} must be within 0..=1"));
+    }
     Ok(VerifyPlan {
         host: host.to_string(),
         generate: args.generate,
@@ -266,6 +278,111 @@ pub fn validate(host: &str, args: &Air15VerifyArgs) -> Result<VerifyPlan, String
             max_quit_ms: MAX_QUIT_MS,
             max_new_gl_errors: MAX_NEW_GL_ERRORS,
         },
+        max_flip,
+    })
+}
+
+/// Resolve `--compare-dir` relative to `cwd` and verify it exists as a directory.
+pub fn resolve_compare_dir(cwd: &Path, dir: &Path) -> Result<PathBuf, String> {
+    let resolved = if dir.is_absolute() {
+        dir.to_path_buf()
+    } else {
+        cwd.join(dir)
+    };
+    if !resolved.is_dir() {
+        return Err(format!(
+            "--compare-dir '{}' does not exist or is not a directory",
+            resolved.display()
+        ));
+    }
+    Ok(resolved)
+}
+
+/// Build argv for `scripts/qa/visual_diff_flip.py`.
+pub fn flip_diff_argv(
+    python: &str,
+    script: &Path,
+    ref_dir: &Path,
+    cand_dir: &Path,
+    out_dir: &Path,
+    max_flip: f64,
+    scene_filters: &[&str],
+) -> Vec<String> {
+    let mut argv = vec![
+        python.to_string(),
+        script.display().to_string(),
+        "--ref-dir".to_string(),
+        ref_dir.display().to_string(),
+        "--cand-dir".to_string(),
+        cand_dir.display().to_string(),
+        "--out-dir".to_string(),
+        out_dir.display().to_string(),
+        "--max-flip".to_string(),
+        format!("{max_flip}"),
+        "--json".to_string(),
+    ];
+    for s in scene_filters {
+        argv.push("--scene".to_string());
+        argv.push((*s).to_string());
+    }
+    argv
+}
+
+/// Local verdict over `visual_diff.json` produced by `visual_diff_flip.py`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FlipEvaluation {
+    pub overall_pass: bool,
+    pub method: String,
+    pub heatmaps: Vec<String>,
+    pub scenes: Vec<Value>,
+    pub failed: Vec<String>,
+}
+
+/// Validate `visual_diff.json` against `max_flip`.
+pub fn evaluate_flip_diff(doc: &Value, max_flip: f64) -> Result<FlipEvaluation, String> {
+    let version = doc.get("version").and_then(Value::as_u64);
+    if version != Some(AUTOTEST_VERSION) {
+        return Err(format!("visual_diff.json version {version:?}, expected 1"));
+    }
+    let method = doc
+        .get("method")
+        .and_then(Value::as_str)
+        .unwrap_or("unknown")
+        .to_string();
+    let reported = doc
+        .get("scenes")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "visual_diff.json missing scenes array".to_string())?;
+    if reported.is_empty() {
+        return Err("visual_diff.json contains 0 scenes".to_string());
+    }
+    let mut heatmaps = Vec::new();
+    let mut failed = Vec::new();
+    for s in reported {
+        let id = s
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or("<unknown>")
+            .to_string();
+        if let Some(hm) = s.get("heatmap_path").and_then(Value::as_str) {
+            heatmaps.push(hm.to_string());
+        }
+        let scene_pass = s.get("pass").and_then(Value::as_bool) == Some(true);
+        let mean_ok = s
+            .get("mean_flip")
+            .and_then(Value::as_f64)
+            .is_some_and(|m| m.is_finite() && m <= max_flip);
+        if !(scene_pass && mean_ok) {
+            failed.push(id);
+        }
+    }
+    let remote_overall = doc.get("overall_pass").and_then(Value::as_bool) == Some(true);
+    Ok(FlipEvaluation {
+        overall_pass: remote_overall && failed.is_empty(),
+        method,
+        heatmaps,
+        scenes: reported.clone(),
+        failed,
     })
 }
 
@@ -999,6 +1116,8 @@ pub(crate) mod tests {
             timeout: 300,
             min_fps: 15.0,
             min_ssim: 0.85,
+            compare_dir: None,
+            max_flip: None,
         }
     }
 
@@ -1126,8 +1245,84 @@ pub(crate) mod tests {
         assert!(bad(&|a| a.min_fps = f64::NAN).contains("--min-fps"));
         assert!(bad(&|a| a.min_fps = -1.0).contains("--min-fps"));
         assert!(bad(&|a| a.min_ssim = 1.5).contains("--min-ssim"));
+        assert!(bad(&|a| a.max_flip = Some(0.1)).contains("--max-flip requires --compare-dir"));
+        assert!(
+            bad(&|a| {
+                a.compare_dir = Some(PathBuf::from("/tmp"));
+                a.max_flip = Some(1.2);
+            })
+            .contains("--max-flip")
+        );
         assert!(bad(&|a| a.golden_dir = "$HOME/../x".into()).contains("'..'"));
         assert!(bad(&|a| a.game_dir = "/a\nb".into()).contains("control"));
+    }
+
+    #[test]
+    fn compare_dir_and_flip_evaluation() {
+        let base = std::env::temp_dir().join(format!("xr-dev-flip-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let rel = PathBuf::from("refs");
+        std::fs::create_dir_all(base.join(&rel)).unwrap();
+        let resolved = resolve_compare_dir(&base, &rel).unwrap();
+        assert_eq!(resolved, base.join("refs"));
+        assert!(resolve_compare_dir(&base, Path::new("missing")).is_err());
+
+        let argv = flip_diff_argv(
+            "python3",
+            Path::new("/repo/scripts/qa/visual_diff_flip.py"),
+            &resolved,
+            Path::new("/tmp/cand"),
+            Path::new("/tmp/cand/flip"),
+            0.15,
+            &["golden_01_zaton_day"],
+        );
+        assert_eq!(
+            argv,
+            [
+                "python3",
+                "/repo/scripts/qa/visual_diff_flip.py",
+                "--ref-dir",
+                &resolved.display().to_string(),
+                "--cand-dir",
+                "/tmp/cand",
+                "--out-dir",
+                "/tmp/cand/flip",
+                "--max-flip",
+                "0.15",
+                "--json",
+                "--scene",
+                "golden_01_zaton_day",
+            ]
+        );
+
+        let ok_doc = json!({
+            "version": 1,
+            "method": "nvidia_flip",
+            "max_flip_threshold": 0.15,
+            "overall_pass": true,
+            "scenes": [{
+                "id": "golden_01_zaton_day",
+                "method": "nvidia_flip",
+                "mean_flip": 0.04,
+                "max_flip": 0.2,
+                "ssim": 0.99,
+                "heatmap_path": "/tmp/cand/flip/golden_01_zaton_day_diff.png",
+                "pass": true
+            }]
+        });
+        let ev = evaluate_flip_diff(&ok_doc, 0.15).unwrap();
+        assert!(ev.overall_pass);
+        assert_eq!(ev.method, "nvidia_flip");
+        assert_eq!(
+            ev.heatmaps,
+            ["/tmp/cand/flip/golden_01_zaton_day_diff.png"]
+        );
+
+        // Local threshold stricter than remote JSON still fails.
+        let strict = evaluate_flip_diff(&ok_doc, 0.02).unwrap();
+        assert!(!strict.overall_pass);
+        assert_eq!(strict.failed, ["golden_01_zaton_day"]);
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
