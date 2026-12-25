@@ -556,7 +556,7 @@ pub fn run(
             }
             r
         }
-        Air15Command::Verify(args) => run_verify(cwd, &root, host, &label, args),
+        Air15Command::Verify(args) => run_verify(cwd, &root, host, &label, args, env),
     }
 }
 
@@ -580,7 +580,14 @@ pub fn parse_verify(log: &str) -> (Option<String>, Vec<String>) {
 }
 
 /// `verify`: validate, one ssh run, scp of the results, local verdict.
-fn run_verify(cwd: &Path, root: &Path, host: &str, label: &str, args: &Air15VerifyArgs) -> Report {
+fn run_verify(
+    cwd: &Path,
+    root: &Path,
+    host: &str,
+    label: &str,
+    args: &Air15VerifyArgs,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Report {
     let plan = match verify::validate(host, args) {
         Ok(p) => p,
         Err(msg) => {
@@ -588,6 +595,17 @@ fn run_verify(cwd: &Path, root: &Path, host: &str, label: &str, args: &Air15Veri
             r.set("host", host);
             return r;
         }
+    };
+    let compare_dir = match &args.compare_dir {
+        Some(p) => match verify::resolve_compare_dir(cwd, p) {
+            Ok(d) => Some(d),
+            Err(msg) => {
+                let mut r = Report::usage(label, msg);
+                r.set("host", host);
+                return r;
+            }
+        },
+        None => None,
     };
     let out_dir: PathBuf = match &args.out_dir {
         Some(p) => cwd.join(p),
@@ -603,6 +621,10 @@ fn run_verify(cwd: &Path, root: &Path, host: &str, label: &str, args: &Air15Veri
     r.set("requested_scenes", plan.scenes.clone());
     r.set("timeout_s", plan.timeout);
     r.set("thresholds", plan.thresholds.to_json());
+    if let Some(ref_dir) = &compare_dir {
+        r.set("compare_dir", ref_dir.display().to_string());
+        r.set("max_flip", plan.max_flip);
+    }
     let log = match LogSession::create(root, &label.replace(' ', "-")) {
         Ok(l) => l,
         Err(e) => {
@@ -691,15 +713,106 @@ fn run_verify(cwd: &Path, root: &Path, host: &str, label: &str, args: &Air15Veri
     };
     r.set("overall_pass", eval.overall_pass);
     r.set("scenes", eval.scenes);
+    let flip_err = compare_dir.as_ref().and_then(|ref_dir| {
+        let scene_filters: Vec<&str> = if args.scene.is_empty() {
+            Vec::new()
+        } else {
+            plan.scenes.clone()
+        };
+        run_flip_diff(
+            root,
+            &log,
+            ref_dir,
+            &out_dir,
+            plan.max_flip,
+            &scene_filters,
+            env,
+            &mut r,
+        )
+        .err()
+    });
     if !eval.overall_pass {
-        r.fail(
-            EXIT_FAILURE,
-            format!("golden scenes failed: {}", eval.failed.join(", ")),
-        );
+        let mut msg = format!("golden scenes failed: {}", eval.failed.join(", "));
+        if let Some(fe) = flip_err {
+            msg.push_str("; ");
+            msg.push_str(&fe);
+        }
+        r.fail(EXIT_FAILURE, msg);
+    } else if let Some(fe) = flip_err {
+        return fail_with_tail(r, EXIT_FAILURE, fe);
     } else if let Some((code, msg)) = remote {
         return fail_with_tail(r, code, msg);
     }
     r
+}
+
+fn run_flip_diff(
+    root: &Path,
+    log: &LogSession,
+    ref_dir: &Path,
+    cand_dir: &Path,
+    max_flip: f64,
+    scene_filters: &[&str],
+    env: &dyn Fn(&str) -> Option<String>,
+    report: &mut Report,
+) -> Result<(), String> {
+    let script_path = root.join(verify::VISUAL_DIFF_SCRIPT);
+    if !script_path.is_file() {
+        return Err(format!(
+            "missing visual diff script at {}",
+            script_path.display()
+        ));
+    }
+    let flip_out_dir = cand_dir.join("flip");
+    let python = verify::flip_python_executable(env);
+    let argv = verify::flip_diff_argv(
+        &python,
+        &script_path,
+        ref_dir,
+        cand_dir,
+        &flip_out_dir,
+        max_flip,
+        scene_filters,
+    );
+    let status = match log.run(root, &argv, &[]) {
+        Ok(st) => st,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            return Err(format!("{} not found in PATH", argv[0]));
+        }
+        Err(e) => return Err(format!("failed to start {}: {e}", argv[0])),
+    };
+    let json_path = flip_out_dir.join("visual_diff.json");
+    let doc_text = std::fs::read_to_string(&json_path).map_err(|e| {
+        let code = status.code().map_or("signal".into(), |c| c.to_string());
+        format!(
+            "visual_diff_flip.py failed (exit {code}) without writing {}: {e}",
+            json_path.display()
+        )
+    })?;
+    let doc: Value = serde_json::from_str(&doc_text)
+        .map_err(|e| format!("bad {}: {e}", json_path.display()))?;
+    let eval = verify::evaluate_flip_diff(&doc, max_flip)?;
+    report.set(
+        "flip_diff",
+        serde_json::json!({
+            "method": eval.method,
+            "max_flip_threshold": max_flip,
+            "overall_pass": eval.overall_pass && status.success(),
+            "compare_dir": ref_dir.display().to_string(),
+            "out_dir": flip_out_dir.display().to_string(),
+            "json_path": json_path.display().to_string(),
+            "heatmaps": eval.heatmaps,
+            "scenes": eval.scenes,
+        }),
+    );
+    if !eval.overall_pass {
+        return Err(format!("FLIP visual diff failed: {}", eval.failed.join(", ")));
+    }
+    if !status.success() {
+        let code = status.code().map_or("signal".into(), |c| c.to_string());
+        return Err(format!("visual_diff_flip.py exited with {code}"));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -1305,6 +1418,14 @@ present\n\
                 timeout: 5,
                 ..ok.clone()
             },
+            Air15VerifyArgs {
+                compare_dir: Some(cwd.join("no-such-compare-dir")),
+                ..ok.clone()
+            },
+            Air15VerifyArgs {
+                max_flip: Some(0.1),
+                ..ok.clone()
+            },
         ] {
             let r = run(&cwd, "air13", &Air15Command::Verify(bad.clone()), &env);
             assert_eq!(r.exit_code, EXIT_USAGE, "{bad:?}");
@@ -1313,6 +1434,71 @@ present\n\
         }
         assert!(!cwd.join(LOG_DIR).exists(), "no log, no ssh");
         std::fs::remove_dir_all(&cwd).unwrap();
+    }
+
+    #[test]
+    fn run_flip_diff_attaches_report_and_enforces_threshold() {
+        let root = find_repo_root(Path::new(env!("CARGO_MANIFEST_DIR")));
+        if !root.join(verify::VISUAL_DIFF_SCRIPT).is_file() {
+            return;
+        }
+        let base = std::env::temp_dir().join(format!("xr-dev-air15-flip-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let ref_dir = base.join("ref");
+        let cand_dir = base.join("cand");
+        std::fs::create_dir_all(&ref_dir).unwrap();
+        std::fs::create_dir_all(&cand_dir).unwrap();
+        let ppm = |r: u8, g: u8, b: u8| -> Vec<u8> {
+            let mut out = b"P6\n8 8\n255\n".to_vec();
+            for _ in 0..64 {
+                out.extend_from_slice(&[r, g, b]);
+            }
+            out
+        };
+        std::fs::write(ref_dir.join("golden_01_zaton_day.ppm"), ppm(10, 20, 30)).unwrap();
+        std::fs::write(cand_dir.join("golden_01_zaton_day.ppm"), ppm(10, 20, 30)).unwrap();
+        let log = LogSession::create(&base, "flip-test").unwrap();
+        let env = |k: &str| std::env::var(k).ok();
+        let mut rep = Report::new("air13 verify");
+        run_flip_diff(
+            &root,
+            &log,
+            &ref_dir,
+            &cand_dir,
+            0.15,
+            &["golden_01_zaton_day"],
+            &env,
+            &mut rep,
+        )
+        .unwrap();
+        assert_eq!(rep.details["flip_diff"]["overall_pass"], true);
+        assert_eq!(
+            rep.details["flip_diff"]["heatmaps"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        let hm = rep.details["flip_diff"]["heatmaps"][0].as_str().unwrap();
+        assert!(Path::new(hm).is_file(), "heatmap missing: {hm}");
+
+        // Overwrite candidate with white -> exceeds 0.15 max_flip.
+        std::fs::write(cand_dir.join("golden_01_zaton_day.ppm"), ppm(250, 250, 250)).unwrap();
+        let mut fail_rep = Report::new("air13 verify");
+        let err = run_flip_diff(
+            &root,
+            &log,
+            &ref_dir,
+            &cand_dir,
+            0.15,
+            &["golden_01_zaton_day"],
+            &env,
+            &mut fail_rep,
+        )
+        .unwrap_err();
+        assert!(err.contains("golden_01_zaton_day"), "{err}");
+        assert_eq!(fail_rep.details["flip_diff"]["overall_pass"], false);
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]

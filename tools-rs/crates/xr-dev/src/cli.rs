@@ -44,6 +44,14 @@ fn parse_min_ssim(s: &str) -> Result<f64, String> {
     }
 }
 
+/// `--max-flip` value parser: a finite number within 0..=1.
+fn parse_max_flip(s: &str) -> Result<f64, String> {
+    match s.parse::<f64>() {
+        Ok(v) if v.is_finite() && (0.0..=1.0).contains(&v) => Ok(v),
+        _ => Err(format!("invalid --max-flip '{s}' (a number within 0..=1)")),
+    }
+}
+
 /// `--ref-preset` / `--cand-preset` value parser.
 fn parse_preset_name(s: &str) -> Result<String, String> {
     if is_safe_name(s) {
@@ -441,6 +449,19 @@ pub struct Air15VerifyArgs {
     /// Minimum luminance SSIM against the reference (verify mode)
     #[arg(long, value_name = "F64", default_value_t = 0.85, value_parser = parse_min_ssim)]
     pub min_ssim: f64,
+
+    /// Local reference screenshot directory for NVIDIA FLIP visual diffing
+    #[arg(long, value_name = "PATH")]
+    pub compare_dir: Option<PathBuf>,
+
+    /// Maximum allowed mean FLIP error (0..=1; default 0.15 when --compare-dir is set)
+    #[arg(
+        long,
+        value_name = "F64",
+        requires = "compare_dir",
+        value_parser = parse_max_flip
+    )]
+    pub max_flip: Option<f64>,
 }
 
 #[cfg(test)]
@@ -761,6 +782,8 @@ mod tests {
         assert_eq!(v.timeout, 300);
         assert_eq!(v.min_fps, 15.0);
         assert_eq!(v.min_ssim, 0.85);
+        assert_eq!(v.compare_dir, None);
+        assert_eq!(v.max_flip, None);
         let (host, _) = verify_args(&["air15", "verify", "--json"]).unwrap();
         assert_eq!(host.as_deref(), Some("air15"));
     }
@@ -788,6 +811,10 @@ mod tests {
             "20.5",
             "--min-ssim",
             "1",
+            "--compare-dir",
+            "/tmp/ref",
+            "--max-flip",
+            "0.1",
         ])
         .unwrap();
         assert_eq!(host.as_deref(), Some("air15"));
@@ -799,6 +826,8 @@ mod tests {
         assert_eq!(v.timeout, 600);
         assert_eq!(v.min_fps, 20.5);
         assert_eq!(v.min_ssim, 1.0);
+        assert_eq!(v.compare_dir, Some(PathBuf::from("/tmp/ref")));
+        assert_eq!(v.max_flip, Some(0.1));
     }
 
     #[test]
@@ -814,6 +843,10 @@ mod tests {
             &["mac", "verify", "--min-fps", "inf"],
             &["mac", "verify", "--min-ssim", "1.01"],
             &["mac", "verify", "--min-ssim", "x"],
+            &["mac", "verify", "--max-flip", "0.1"],
+            &["mac", "verify", "--compare-dir", "/tmp", "--max-flip", "-0.1"],
+            &["mac", "verify", "--compare-dir", "/tmp", "--max-flip", "1.01"],
+            &["mac", "verify", "--compare-dir", "/tmp", "--max-flip", "NaN"],
             &["mac", "verify", "--golden-dir", "$HOME/../etc"],
             &["mac", "verify", "--golden-dir", "relative"],
             &["air15", "verify", "--game-dir", "/a b"],

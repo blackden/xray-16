@@ -439,6 +439,9 @@ end
 
 local function finish()
     state.phase = "done"
+    if device():is_paused() then
+        device():pause(false)
+    end
     console_exec("flush")
     console_exec("quit")
 end
@@ -486,6 +489,13 @@ local function step_sample(dt)
 end
 
 local function step_capture()
+    if state.mode == "verify" and not state.capture_frozen then
+        state.capture_frozen = true
+        level.set_time_factor(0)
+        device():pause(true)
+        mark_visual_change()
+        return
+    end
     if not settled() then
         return -- a late visual change (e.g. weather pin) must reach the back buffer first
     end
