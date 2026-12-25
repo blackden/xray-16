@@ -6,6 +6,7 @@ use clap::{ArgGroup, Args, Parser, Subcommand, value_parser};
 
 use crate::air15::{DEFAULT_MAC_HOST, HOST as DEFAULT_AIR15_HOST, MAC_HOST_ENV};
 use crate::diff::{DEFAULT_CAND_PRESET, DEFAULT_EPS, DEFAULT_REF_PRESET, DEFAULT_SEED};
+use crate::fuzz::resolve_targets;
 use crate::hal::{DEFAULT_HAL_HOST, DEFAULT_HAL_JOBS, HAL_HOST_ENV};
 use crate::util::{is_safe_host, is_safe_name};
 use crate::verify::{DEFAULT_GAME_DIR, DEFAULT_GOLDEN_DIR, parse_remote_dir, parse_scene};
@@ -67,6 +68,11 @@ fn parse_seed(s: &str) -> Result<u32, String> {
         s.parse::<u32>()
     };
     parsed.map_err(|_| format!("invalid --seed '{s}' (expected u32 or 0x... hex)"))
+}
+
+/// `--target` value parser for `xr-dev hal fuzz`.
+fn parse_fuzz_target(s: &str) -> Result<String, String> {
+    resolve_targets(s).map(|_| s.to_string())
 }
 
 #[derive(Debug, Parser)]
@@ -270,6 +276,8 @@ pub enum HalCommand {
     Test(TestArgs),
     /// Run differential oracle probe on the runner (and optionally a Mac host)
     Diff(HalDiffArgs),
+    /// Build `linux-fuzzer` and run libFuzzer parser targets on the runner
+    Fuzz(HalFuzzArgs),
 }
 
 #[derive(Debug, Subcommand)]
@@ -349,6 +357,17 @@ pub struct HalBuildArgs {
 
     #[command(flatten)]
     pub opts: BuildOpts,
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct HalFuzzArgs {
+    /// Fuzz target (`all`, `fuzz_inifile`, `fuzz_xml_encoding`, `fuzz_level_node`, or `fuzz_vfs_header`)
+    #[arg(long, value_name = "TARGET", default_value = "all", value_parser = parse_fuzz_target)]
+    pub target: String,
+
+    /// Seconds to fuzz per target (1..=3600)
+    #[arg(long, value_name = "SECS", default_value_t = 60, value_parser = value_parser!(u32).range(1..=3600))]
+    pub seconds: u32,
 }
 
 /// `verify` options (shared by `xr-dev mac verify` and `xr-dev air15 verify`).
@@ -965,5 +984,39 @@ mod tests {
 
         assert_eq!(parse(&["pak"]).unwrap_err().exit_code(), 2);
         assert_eq!(parse(&["pak", "verify"]).unwrap_err().exit_code(), 2);
+    }
+
+    #[test]
+    fn hal_fuzz_defaults_and_validation() {
+        let (_, cmd) = hal(&["hal", "fuzz"]).unwrap();
+        let HalCommand::Fuzz(f) = cmd else {
+            panic!("expected hal fuzz")
+        };
+        assert_eq!(f.target, "all");
+        assert_eq!(f.seconds, 60);
+
+        let (_, cmd) = hal(&[
+            "hal",
+            "fuzz",
+            "--target",
+            "fuzz_inifile",
+            "--seconds",
+            "45",
+        ])
+        .unwrap();
+        let HalCommand::Fuzz(f) = cmd else {
+            panic!("expected hal fuzz")
+        };
+        assert_eq!(f.target, "fuzz_inifile");
+        assert_eq!(f.seconds, 45);
+
+        for bad in [
+            &["hal", "fuzz", "--target", "fuzz_unknown"][..],
+            &["hal", "fuzz", "--seconds", "0"],
+            &["hal", "fuzz", "--seconds", "3601"],
+        ] {
+            let err = parse(bad).unwrap_err();
+            assert_eq!(err.exit_code(), 2, "{bad:?}");
+        }
     }
 }
