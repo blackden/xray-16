@@ -483,9 +483,25 @@ void NullRender::models_Clear(bool b_complete)
         m_pool->Clear(b_complete);
 }
 
-void NullRender::Create(SDL_Window*, u32&, u32&, float&, float&)
+void NullRender::Create(SDL_Window*, u32& dwWidth, u32& dwHeight, float& fWidth_2, float& fHeight_2)
 {
+    if (dwWidth == 0)
+        dwWidth = 1280u;
+    if (dwHeight == 0)
+        dwHeight = 720u;
+    fWidth_2 = float(dwWidth) * 0.5f;
+    fHeight_2 = float(dwHeight) * 0.5f;
     EnsurePool();
+}
+
+void NullRender::Reset(SDL_Window*, u32& dwWidth, u32& dwHeight, float& fWidth_2, float& fHeight_2)
+{
+    if (dwWidth == 0)
+        dwWidth = 1280u;
+    if (dwHeight == 0)
+        dwHeight = 720u;
+    fWidth_2 = float(dwWidth) * 0.5f;
+    fHeight_2 = float(dwHeight) * 0.5f;
 }
 
 void NullRender::OnDeviceDestroy(bool)

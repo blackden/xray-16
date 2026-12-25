@@ -229,7 +229,7 @@ public:
 
     void OnDeviceDestroy(bool) override;
     void Destroy() override;
-    void Reset(SDL_Window*, u32&, u32&, float&, float&) override {}
+    void Reset(SDL_Window*, u32& dwWidth, u32& dwHeight, float& fWidth_2, float& fHeight_2) override;
 
     void ObtainRequiredWindowFlags(u32&) override {}
     void SetupStates() override {}
