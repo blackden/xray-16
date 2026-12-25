@@ -99,12 +99,13 @@ void CObjectSpace::Load(IReader* F, CDB::build_callback build_callback, CDB::ser
     hdrCFORM H;
     F->r(&H, sizeof(hdrCFORM));
 
-    Fvector* verts = (Fvector*)F->pointer();
-    CDB::TRI* tris = (CDB::TRI*)(verts + H.vertcount);
+    const auto* verts_raw = static_cast<const u8*>(F->pointer());
+    const auto* tris_raw = verts_raw + static_cast<size_t>(H.vertcount) * sizeof(Fvector);
 
     // SkyLoader: Check for the new format
     IReader* cacheStream = nullptr;
-    size_t totalGeomSize = (static_cast<size_t>(H.vertcount) * sizeof(Fvector)) + (H.facecount * sizeof(CDB::TRI));
+    size_t totalGeomSize =
+        (static_cast<size_t>(H.vertcount) * sizeof(Fvector)) + (static_cast<size_t>(H.facecount) * sizeof(CDB::TRI));
     F->advance(totalGeomSize);
     if (F->elapsed() > static_cast<intptr_t>(sizeof(u32)))
     {
@@ -113,12 +114,12 @@ void CObjectSpace::Load(IReader* F, CDB::build_callback build_callback, CDB::ser
             cacheStream = F;
     }
 
-    Create(verts, tris, H, build_callback, serialize_callback, deserialize_callback, remapping_materials_callback,
-           cacheStream);
+    Create(verts_raw, tris_raw, H, build_callback, serialize_callback, deserialize_callback,
+           remapping_materials_callback, cacheStream);
     FS.r_close(F);
 }
 
-void CObjectSpace::Create(Fvector* verts, CDB::TRI* tris, const hdrCFORM& H, CDB::build_callback build_callback,
+void CObjectSpace::Create(const void* verts, const void* tris, const hdrCFORM& H, CDB::build_callback build_callback,
                           CDB::serialize_callback serialize_callback, CDB::deserialize_callback deserialize_callback,
                           CDB::remapping_materials_callback remapping_materials_callback,
                           IReader* cacheStream /*= nullptr*/)

@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <memory>
 #include <vector>
 
@@ -601,6 +602,84 @@ void test_multidepth_aabb_traversal_and_options()
         }
     }
 }
+
+void test_unaligned_cform_build_and_load_geom()
+{
+    std::vector<Fvector> verts;
+    for (const float y : {0.f, kCeilingY})
+    {
+        verts.push_back(V(0, y, 0));
+        verts.push_back(V(0, y, 10));
+        verts.push_back(V(10, y, 0));
+        verts.push_back(V(10, y, 10));
+    }
+    std::vector<CDB::TRI> tris = {
+        Tri(0, 1, 2, kFloorMaterial),
+        Tri(3, 2, 1, kFloorMaterial),
+        Tri(4, 5, 6, kCeilingMaterial),
+        Tri(7, 6, 5, kCeilingMaterial),
+    };
+
+    const size_t vertsBytes = verts.size() * sizeof(Fvector);
+    const size_t trisBytes = tris.size() * sizeof(CDB::TRI);
+    alignas(8) u8 vertsBuf[8 * sizeof(Fvector) + 8]{};
+    alignas(8) u8 trisBuf[4 * sizeof(CDB::TRI) + 8]{};
+
+    for (size_t offset = 1; offset <= 7; ++offset)
+    {
+        const void* rawVerts = vertsBuf + offset;
+        const void* rawTris = trisBuf + offset;
+        std::memcpy(vertsBuf + offset, verts.data(), vertsBytes);
+        std::memcpy(trisBuf + offset, tris.data(), trisBytes);
+
+        {
+            CDB::MODEL m;
+            m.build(rawVerts, static_cast<u32>(verts.size()), rawTris, static_cast<u32>(tris.size()));
+            CHECK(m.get_verts_count() == verts.size());
+            CHECK(m.get_tris_count() == tris.size());
+            CHECK_NEAR(m.get_verts()[7].x, 10.0, 0.0);
+            CHECK(m.get_tris()[1].material == kFloorMaterial);
+
+            CDB::COLLIDER c;
+            c.ray_query(0, &m, V(2, 10, 3), kDown, 100.f);
+            CHECK(c.r_count() == 2u);
+            const CDB::RESULT* floor = FindId(c, 0);
+            const CDB::RESULT* ceiling = FindId(c, 2);
+            CHECK(floor != nullptr);
+            CHECK(ceiling != nullptr);
+            if (floor)
+            {
+                CHECK_NEAR(floor->range, 10.0, 1e-4);
+                CHECK(floor->material == kFloorMaterial);
+            }
+            if (ceiling)
+            {
+                CHECK_NEAR(ceiling->range, 5.0, 1e-4);
+                CHECK(ceiling->material == kCeilingMaterial);
+            }
+        }
+
+        {
+            CDB::MODEL m;
+            m.load_geom(rawVerts, static_cast<u32>(verts.size()), rawTris, static_cast<u32>(tris.size()));
+            CHECK(m.get_verts_count() == verts.size());
+            CHECK(m.get_tris_count() == tris.size());
+            for (size_t i = 0; i < verts.size(); ++i)
+            {
+                CHECK_NEAR(m.get_verts()[i].x, verts[i].x, 0.0);
+                CHECK_NEAR(m.get_verts()[i].y, verts[i].y, 0.0);
+                CHECK_NEAR(m.get_verts()[i].z, verts[i].z, 0.0);
+            }
+            for (size_t i = 0; i < tris.size(); ++i)
+            {
+                CHECK(m.get_tris()[i].verts[0] == tris[i].verts[0]);
+                CHECK(m.get_tris()[i].verts[1] == tris[i].verts[1]);
+                CHECK(m.get_tris()[i].verts[2] == tris[i].verts[2]);
+                CHECK(m.get_tris()[i].dummy == tris[i].dummy);
+            }
+        }
+    }
+}
 } // namespace
 
 int main()
@@ -619,6 +698,7 @@ int main()
         test_collider_result_management();
         test_grazing_and_axis_aligned_boundary_rays();
         test_multidepth_aabb_traversal_and_options();
+        test_unaligned_cform_build_and_load_geom();
     }
     Core._destroy();
     return xr_test::finish("cdb_raycast");
