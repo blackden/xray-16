@@ -9,8 +9,6 @@
 #include "gametype_chooser.h"
 #include "player_account.h"
 
-#pragma pack(push, 1)
-
 struct game_PlayerState; // fw
 class NET_Packet;
 
@@ -138,8 +136,6 @@ enum ETeam
 };
 //--------------
 
-#pragma pack(pop)
-
 class XR_NOVTABLE IGameState
 {
 public:
@@ -177,7 +173,7 @@ protected:
 
 protected:
     virtual void switch_Phase(u32 new_phase);
-    virtual void OnSwitchPhase(u32 old_phase, u32 new_phase){};
+    virtual void OnSwitchPhase(u32 old_phase, u32 new_phase) {};
 
 public:
     game_GameState();

@@ -6,6 +6,7 @@
 
 use std::io;
 use std::path::Path;
+use std::process::Command;
 
 use crate::cli::TestArgs;
 use crate::presets::{self, PRESETS_FILE};
@@ -15,10 +16,13 @@ use crate::util::{find_presets_root, is_safe_name};
 
 const MAX_FAILED_LISTED: usize = 25;
 const FAILURE_TAIL: usize = 10;
+pub const TSAN_SUPPRESSIONS_REL: &str = "tools/tsan_suppressions.txt";
 
 /// Preset for the flags and host OS (`std::env::consts::OS`).
-pub fn select_preset(args: &TestArgs, os: &str) -> &'static str {
-    if args.asan {
+pub fn select_preset<'a>(args: &'a TestArgs, os: &str) -> &'a str {
+    if let Some(p) = args.preset.as_deref() {
+        p
+    } else if args.asan {
         "linux-asan-ubsan"
     } else if args.headless || os != "macos" {
         "linux-headless-debug"
@@ -27,7 +31,7 @@ pub fn select_preset(args: &TestArgs, os: &str) -> &'static str {
     }
 }
 
-pub fn ctest_argv(binary_dir: &Path, filter: Option<&str>) -> Vec<String> {
+pub fn ctest_argv(binary_dir: &Path, filter: Option<&str>, include_flaky: bool) -> Vec<String> {
     let mut v: Vec<String> = vec![
         "ctest".into(),
         "--test-dir".into(),
@@ -35,10 +39,79 @@ pub fn ctest_argv(binary_dir: &Path, filter: Option<&str>) -> Vec<String> {
         "--output-on-failure".into(),
         "--no-tests=ignore".into(),
     ];
+    if !include_flaky {
+        v.extend(["-LE".to_string(), "flaky".to_string()]);
+    }
     if let Some(f) = filter {
         v.extend(["-R".to_string(), f.to_string()]);
     }
     v
+}
+
+pub fn ctest_flaky_count_argv(binary_dir: &Path) -> Vec<String> {
+    vec![
+        "ctest".into(),
+        "--test-dir".into(),
+        binary_dir.to_string_lossy().into_owned(),
+        "-L".into(),
+        "flaky".into(),
+        "-N".into(),
+    ]
+}
+
+/// Parse `Total Tests: <N>` from `ctest -N` output.
+pub fn parse_ctest_total_tests(out: &str) -> u64 {
+    for line in out.lines().rev() {
+        let t = line.trim();
+        if let Some(rest) = t.strip_prefix("Total Tests:")
+            && let Ok(n) = rest.trim().parse::<u64>()
+        {
+            return n;
+        }
+    }
+    0
+}
+
+/// Build `TSAN_OPTIONS` for `linux-tsan` when `tools/tsan_suppressions.txt` exists.
+pub fn tsan_options_env(
+    root: &Path,
+    preset: &str,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Vec<(String, String)> {
+    if preset != "linux-tsan" {
+        return Vec::new();
+    }
+    let supp = root.join(TSAN_SUPPRESSIONS_REL);
+    if !supp.is_file() {
+        return Vec::new();
+    }
+    let supp_opt = format!("suppressions={}", supp.display());
+    let val = match env("TSAN_OPTIONS").map(|s| s.trim().to_string()) {
+        Some(existing) if !existing.is_empty() => {
+            let mut parts = vec![existing.clone()];
+            if !existing.contains("suppressions=") {
+                parts.push(supp_opt);
+            }
+            if !existing.contains("halt_on_error=") {
+                parts.push("halt_on_error=1".into());
+            }
+            parts.join(" ")
+        }
+        _ => format!("{supp_opt} halt_on_error=1"),
+    };
+    vec![("TSAN_OPTIONS".to_string(), val)]
+}
+
+fn query_flaky_count(root: &Path, binary_dir: &Path) -> u64 {
+    let argv = ctest_flaky_count_argv(binary_dir);
+    let Ok(out) = Command::new(&argv[0])
+        .args(&argv[1..])
+        .current_dir(root)
+        .output()
+    else {
+        return 0;
+    };
+    parse_ctest_total_tests(&String::from_utf8_lossy(&out.stdout))
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -111,6 +184,10 @@ pub fn run(cwd: &Path, args: &TestArgs, env: &dyn Fn(&str) -> Option<String>) ->
         return r;
     }
     let preset_name = select_preset(args, std::env::consts::OS);
+    if !is_safe_name(preset_name) {
+        r.fail(EXIT_USAGE, format!("invalid preset name '{preset_name}'"));
+        return r;
+    }
     r.set("preset", preset_name);
     let Some(root) = find_presets_root(cwd) else {
         r.fail(
@@ -143,9 +220,17 @@ pub fn run(cwd: &Path, args: &TestArgs, env: &dyn Fn(&str) -> Option<String>) ->
     }
     if !bin.join("CTestTestfile.cmake").is_file() {
         set_counts(&mut r, &CtestSummary::default());
+        r.set("quarantined_flaky_count", 0u64);
         r.set("note", "no CTestTestfile.cmake: no tests registered yet");
         return r;
     }
+
+    let quarantined_flaky = if args.include_flaky {
+        0
+    } else {
+        query_flaky_count(&root, &bin)
+    };
+    r.set("quarantined_flaky_count", quarantined_flaky);
 
     let log = match LogSession::create(&root, &format!("test-{preset_name}")) {
         Ok(l) => l,
@@ -158,7 +243,12 @@ pub fn run(cwd: &Path, args: &TestArgs, env: &dyn Fn(&str) -> Option<String>) ->
         }
     };
     r.log_path = Some(log.path.clone());
-    let status = match log.run(&root, &ctest_argv(&bin, filter), &[]) {
+    let extra_env = tsan_options_env(&root, preset_name, env);
+    let status = match log.run(
+        &root,
+        &ctest_argv(&bin, filter, args.include_flaky),
+        &extra_env,
+    ) {
         Ok(s) => s,
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
             r.fail(EXIT_USAGE, "ctest not found in PATH (missing prerequisite)");
@@ -218,11 +308,16 @@ mod tests {
             ..targs()
         };
         assert_eq!(select_preset(&headless, "macos"), "linux-headless-debug");
+        let explicit = TestArgs {
+            preset: Some("linux-tsan".into()),
+            ..targs()
+        };
+        assert_eq!(select_preset(&explicit, "macos"), "linux-tsan");
     }
 
     #[test]
     fn argv_shape() {
-        let a = ctest_argv(Path::new("/b"), Some("core"));
+        let a = ctest_argv(Path::new("/b"), Some("core"), false);
         assert_eq!(
             a,
             [
@@ -231,11 +326,65 @@ mod tests {
                 "/b",
                 "--output-on-failure",
                 "--no-tests=ignore",
+                "-LE",
+                "flaky",
                 "-R",
                 "core"
             ]
         );
-        assert!(!ctest_argv(Path::new("/b"), None).contains(&"-R".to_string()));
+        let inc = ctest_argv(Path::new("/b"), None, true);
+        assert!(!inc.contains(&"-LE".to_string()));
+        assert!(!inc.contains(&"-R".to_string()));
+        assert_eq!(
+            ctest_flaky_count_argv(Path::new("/b")),
+            ["ctest", "--test-dir", "/b", "-L", "flaky", "-N"]
+        );
+    }
+
+    #[test]
+    fn parses_total_tests_and_tsan_options() {
+        assert_eq!(
+            parse_ctest_total_tests("Test project /b\n  Test #1: race\n\nTotal Tests: 3\n"),
+            3
+        );
+        assert_eq!(
+            parse_ctest_total_tests("Test project /b\n\nTotal Tests: 0\n"),
+            0
+        );
+        assert_eq!(parse_ctest_total_tests("nothing"), 0);
+
+        let root = std::env::temp_dir().join(format!("xr-dev-tsan-opt-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("tools")).unwrap();
+        let none = |_: &str| None;
+        assert!(tsan_options_env(&root, "linux-tsan", &none).is_empty());
+
+        let supp = root.join(TSAN_SUPPRESSIONS_REL);
+        fs::write(&supp, "called_from_lib:libopenal.so\n").unwrap();
+        assert!(tsan_options_env(&root, "linux-headless-debug", &none).is_empty());
+
+        let vars = tsan_options_env(&root, "linux-tsan", &none);
+        assert_eq!(
+            vars,
+            vec![(
+                "TSAN_OPTIONS".to_string(),
+                format!("suppressions={} halt_on_error=1", supp.display())
+            )]
+        );
+
+        let existing = |k: &str| (k == "TSAN_OPTIONS").then(|| "history_size=7".to_string());
+        let vars = tsan_options_env(&root, "linux-tsan", &existing);
+        assert_eq!(
+            vars,
+            vec![(
+                "TSAN_OPTIONS".to_string(),
+                format!(
+                    "history_size=7 suppressions={} halt_on_error=1",
+                    supp.display()
+                )
+            )]
+        );
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
@@ -303,7 +452,7 @@ mod tests {
         fs::remove_dir_all(&root).unwrap();
     }
 
-    /// Real `ctest` against an empty CTestTestfile.cmake (skipped if absent).
+    /// Real `ctest` against CTestTestfile.cmake with a flaky-labeled test (skipped if absent).
     #[test]
     fn empty_ctest_file_runs_zero_tests() {
         if std::process::Command::new("ctest")
@@ -326,7 +475,40 @@ mod tests {
         let r = run(&root, &args, &|_: &str| None);
         assert_eq!(r.exit_code, 0, "{:?} {:?}", r.error, r.output);
         assert_eq!(r.details["tests_total"], 0);
+        assert_eq!(r.details["quarantined_flaky_count"], 0);
         assert!(r.log_path.as_ref().unwrap().is_file());
+
+        // Add one flaky test and one stable test; default excludes flaky and reports count 1.
+        fs::write(
+            bin.join("CTestTestfile.cmake"),
+            "add_test(stable_ok \"true\")\n\
+             add_test(flaky_skip \"false\")\n\
+             set_tests_properties(flaky_skip PROPERTIES LABELS \"flaky\")\n",
+        )
+        .unwrap();
+        let default_args = TestArgs {
+            headless: true,
+            all: true,
+            ..targs()
+        };
+        let r = run(&root, &default_args, &|_: &str| None);
+        assert_eq!(r.exit_code, 0, "{:?} {:?}", r.error, r.output);
+        assert_eq!(r.details["tests_total"], 1);
+        assert_eq!(r.details["passed"], 1);
+        assert_eq!(r.details["quarantined_flaky_count"], 1);
+        assert!(r.to_human().contains("  quarantined_flaky: 1\n"));
+
+        // --include-flaky runs the flaky test too (failing on `false`) and reports 0 quarantined.
+        let inc_args = TestArgs {
+            include_flaky: true,
+            ..default_args
+        };
+        let r = run(&root, &inc_args, &|_: &str| None);
+        assert_eq!(r.exit_code, EXIT_FAILURE);
+        assert_eq!(r.details["tests_total"], 2);
+        assert_eq!(r.details["failed"], 1);
+        assert_eq!(r.details["quarantined_flaky_count"], 0);
+
         fs::remove_dir_all(&root).unwrap();
     }
 }

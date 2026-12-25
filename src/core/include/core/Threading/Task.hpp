@@ -141,7 +141,7 @@ private:
 
         if (parent)
         {
-            VERIFY2(parent->m_data.jobs.load(std::memory_order_relaxed) > 0,
+            VERIFY2(parent->m_data.jobs.load(std::memory_order_acquire) > 0,
                     "Adding child task to a parent that has already finished.");
             [[maybe_unused]] const auto prev = parent->m_data.jobs.fetch_add(1, std::memory_order_acq_rel);
             VERIFY2(prev != std::numeric_limits<decltype(prev)>::max(), "Max jobs overflow. (too much children)");
@@ -170,7 +170,7 @@ public:
     [[nodiscard]]
     const T* GetData() const noexcept
     {
-        if (!m_data.has_result.load(std::memory_order_consume))
+        if (!m_data.has_result.load(std::memory_order_acquire))
             return nullptr;
         return reinterpret_cast<const T*>(m_user_data);
     }
@@ -178,7 +178,7 @@ public:
     [[nodiscard]]
     auto GetJobsCount() const noexcept
     {
-        return m_data.jobs.load(std::memory_order_relaxed);
+        return m_data.jobs.load(std::memory_order_acquire);
     }
 
     [[nodiscard]]

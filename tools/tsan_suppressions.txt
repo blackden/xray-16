@@ -1,0 +1,11 @@
+# ThreadSanitizer suppressions for external third-party / system libraries only.
+# Strictly forbidden: suppressing any OpenXRay src/ symbol (fix L0-L3 data races in code).
+
+called_from_lib:libopenal.so
+called_from_lib:libpulse.so
+called_from_lib:libpulsecommon-
+called_from_lib:libasound.so
+called_from_lib:libpipewire-
+called_from_lib:libGLX_mesa.so
+called_from_lib:libEGL_mesa.so
+called_from_lib:libLLVM

@@ -95,6 +95,8 @@ public:
     IC const u32& death_point_offset() const;
     friend class CGameGraph;
 };
+#pragma pack(pop)
+
 class CHeader
 {
 #ifdef AI_COMPILER
@@ -126,7 +128,6 @@ public:
     IC void save(IWriter* reader);
     friend class CGameGraph;
 };
-#pragma pack(pop)
 
 #ifdef AI_COMPILER
 struct

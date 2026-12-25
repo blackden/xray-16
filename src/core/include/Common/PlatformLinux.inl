@@ -303,7 +303,7 @@ inline int strncpy_s(char* dest, size_t dst_size, const char* source, size_t num
     for (i = 0; i < end && source[i]; i++)
         dest[i] = source[i];
 
-    if (!source[i] || end == num)
+    if (end == num || !source[i])
     {
         dest[i] = '\0';
         return 0;

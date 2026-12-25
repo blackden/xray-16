@@ -152,7 +152,8 @@ void CRenderDevice::RenderEnd(void)
             Msg("* MEMORY USAGE: %d K", Memory.mem_usage() / 1024);
             Msg("* End of synchronization A[%d] R[%d]", b_is_Active, b_is_Ready);
             FIND_CHUNK_COUNTER_FLUSH();
-            if (g_pGamePersistent->GameType() == 1 && !psDeviceFlags.test(rsAlwaysActive)) // haCk
+            const bool headless = m_platform && m_platform->GetBackend() == xray::platform::Backend::Null;
+            if (!headless && g_pGamePersistent->GameType() == 1 && !psDeviceFlags.test(rsAlwaysActive)) // haCk
             {
                 if (m_window && !m_window->HasInputFocus())
                     Pause(true, true, true, "application start");
@@ -175,6 +176,8 @@ void CRenderDevice::RenderEnd(void)
 
 void CRenderDevice::PreCache(u32 amount, bool wait_user_input)
 {
+    if (m_platform && m_platform->GetBackend() == xray::platform::Backend::Null)
+        wait_user_input = false;
     if (xray::engine::Runtime().render->GetForceGPU_REF())
         amount = 0;
 
@@ -564,6 +567,13 @@ void CRenderDevice::Run()
         const u32 time_system = CPU::GetTicks();
         const u32 time_local = TimerAsync();
         Timer_MM_Delta = time_system - time_local;
+    }
+
+    if ((m_platform && m_platform->GetBackend() == xray::platform::Backend::Null) || !m_sdlWnd)
+    {
+        b_is_Active = true;
+        b_is_InFocus = true;
+        return;
     }
 
     m_window->Hide(); // workaround for SDL bug

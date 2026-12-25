@@ -117,21 +117,29 @@ public:
     //  size_t will blow up the engine compatibility with it's resources)
     struct archive_file_header
     {
-        u16 size; // size of following members:
-        u32 size_real;
-        u32 size_compr;
-        u32 crc;
+        u16 size = 0; // size of following members:
+        u32 size_real = 0;
+        u32 size_compr = 0;
+        u32 crc = 0;
         // char name[]; // there's a string with variable size between crc and ptr
-        string_path name; // but we use fixed-size string for simplicity
-        u32 ptr;
+        string_path name{}; // but we use fixed-size string for simplicity
+        u32 ptr = 0;
 
         // Used in file name string size calculation
         static constexpr auto ELEMENTS_SIZE = sizeof(size_real) + sizeof(size_compr) + sizeof(crc) + sizeof(ptr);
 
+        archive_file_header() = default;
         archive_file_header(IReader& reader);
         archive_file_header(IWriter& writer, pcstr file_name, u32 real_size, u32 compressed_size, u32 crc_sum,
                             u32 pointer);
+
+        static bool TryParseArchiveHeader(IReader& reader, archive_file_header& out) noexcept;
     };
+
+    static bool TryParseArchiveHeader(IReader& reader, archive_file_header& out) noexcept
+    {
+        return archive_file_header::TryParseArchiveHeader(reader, out);
+    }
 
     using archives_vec = xr_vector<archive>;
     archives_vec m_archives;

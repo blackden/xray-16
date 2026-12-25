@@ -6,7 +6,11 @@ use clap::{ArgGroup, Args, Parser, Subcommand, value_parser};
 
 use crate::air15::{DEFAULT_MAC_HOST, HOST as DEFAULT_AIR15_HOST, MAC_HOST_ENV};
 use crate::diff::{DEFAULT_CAND_PRESET, DEFAULT_EPS, DEFAULT_REF_PRESET, DEFAULT_SEED};
+use crate::fuzz::resolve_targets;
 use crate::hal::{DEFAULT_HAL_HOST, DEFAULT_HAL_JOBS, HAL_HOST_ENV};
+use crate::qa::{
+    DEFAULT_QA_GAME_DIR, DEFAULT_QA_PRESET, DEFAULT_QA_TIMEOUT, parse_qa_preset, parse_qa_scenario,
+};
 use crate::util::{is_safe_host, is_safe_name};
 use crate::verify::{DEFAULT_GAME_DIR, DEFAULT_GOLDEN_DIR, parse_remote_dir, parse_scene};
 
@@ -75,6 +79,11 @@ fn parse_seed(s: &str) -> Result<u32, String> {
         s.parse::<u32>()
     };
     parsed.map_err(|_| format!("invalid --seed '{s}' (expected u32 or 0x... hex)"))
+}
+
+/// `--target` value parser for `xr-dev hal fuzz`.
+fn parse_fuzz_target(s: &str) -> Result<String, String> {
+    resolve_targets(s).map(|_| s.to_string())
 }
 
 #[derive(Debug, Parser)]
@@ -186,6 +195,19 @@ pub struct TestArgs {
     /// Use the linux-headless-debug preset (the default on Linux)
     #[arg(long)]
     pub headless: bool,
+
+    /// CMake configure preset (e.g. linux-tsan, linux-ubsan-opt)
+    #[arg(
+        long,
+        value_name = "PRESET",
+        conflicts_with_all = ["asan", "headless"],
+        value_parser = parse_preset_name
+    )]
+    pub preset: Option<String>,
+
+    /// Include tests labeled `flaky` (quarantined via -LE flaky by default)
+    #[arg(long)]
+    pub include_flaky: bool,
 }
 
 #[derive(Debug, Clone, Default, Args)]
@@ -278,6 +300,29 @@ pub enum HalCommand {
     Test(TestArgs),
     /// Run differential oracle probe on the runner (and optionally a Mac host)
     Diff(HalDiffArgs),
+    /// Run headless Zaton QA scenarios via xr_3da -platform null -qa_headless on the runner
+    Qa(HalQaArgs),
+    /// Build `linux-fuzzer` and run libFuzzer parser targets on the runner
+    Fuzz(HalFuzzArgs),
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct HalQaArgs {
+    /// Linux configure preset whose xr_3da binary to run
+    #[arg(long, value_name = "PRESET", default_value = DEFAULT_QA_PRESET, value_parser = parse_qa_preset)]
+    pub preset: String,
+
+    /// QA scenario to execute (or 'all' to run each in an isolated xr_3da process)
+    #[arg(long, value_name = "ID", default_value = "all", value_parser = parse_qa_scenario)]
+    pub scenario: String,
+
+    /// Read-only CoP install on the runner
+    #[arg(long, value_name = "PATH", default_value = DEFAULT_QA_GAME_DIR, value_parser = parse_remote_dir)]
+    pub game_dir: String,
+
+    /// Per-scenario engine timeout in seconds
+    #[arg(long, value_name = "SECS", default_value_t = DEFAULT_QA_TIMEOUT, value_parser = value_parser!(u32).range(10..=600))]
+    pub timeout: u32,
 }
 
 #[derive(Debug, Subcommand)]
@@ -357,6 +402,17 @@ pub struct HalBuildArgs {
 
     #[command(flatten)]
     pub opts: BuildOpts,
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct HalFuzzArgs {
+    /// Fuzz target (`all`, `fuzz_inifile`, `fuzz_xml_encoding`, `fuzz_level_node`, or `fuzz_vfs_header`)
+    #[arg(long, value_name = "TARGET", default_value = "all", value_parser = parse_fuzz_target)]
+    pub target: String,
+
+    /// Seconds to fuzz per target (1..=3600)
+    #[arg(long, value_name = "SECS", default_value_t = 60, value_parser = value_parser!(u32).range(1..=3600))]
+    pub seconds: u32,
 }
 
 /// `verify` options (shared by `xr-dev mac verify` and `xr-dev air15 verify`).
@@ -528,11 +584,35 @@ mod tests {
             panic!("expected test")
         };
         assert_eq!(t.module.as_deref(), Some("xrCore"));
+        assert!(!t.include_flaky && t.preset.is_none());
         let Command::Test(t) = parse(&["test", "--asan", "--all"]).unwrap().command else {
             panic!("expected test")
         };
         assert!(t.asan && t.all && t.module.is_none());
+        let Command::Test(t) = parse(&[
+            "test",
+            "--preset",
+            "linux-tsan",
+            "--include-flaky",
+            "xrCore",
+        ])
+        .unwrap()
+        .command
+        else {
+            panic!("expected test")
+        };
+        assert_eq!(t.preset.as_deref(), Some("linux-tsan"));
+        assert!(t.include_flaky);
+        assert_eq!(t.module.as_deref(), Some("xrCore"));
         assert!(parse(&["test", "--asan", "--headless"]).is_err());
+        assert!(parse(&["test", "--preset", "linux-tsan", "--asan"]).is_err());
+        assert!(parse(&["test", "--preset", "linux-tsan", "--headless"]).is_err());
+        assert_eq!(
+            parse(&["test", "--preset", "../bad"])
+                .unwrap_err()
+                .exit_code(),
+            2
+        );
         assert!(parse(&["test", "core", "--all"]).is_err());
     }
 
@@ -863,7 +943,22 @@ mod tests {
         let (host, a) = t(&["hal", "--host", "hal9000", "test", "xrCore", "--json"]).unwrap();
         assert_eq!(host.as_deref(), Some("hal9000"));
         assert_eq!(a.module.as_deref(), Some("xrCore"));
+        let (_, a) = t(&[
+            "hal",
+            "test",
+            "--preset",
+            "linux-ubsan-opt",
+            "--include-flaky",
+            "--all",
+        ])
+        .unwrap();
+        assert_eq!(a.preset.as_deref(), Some("linux-ubsan-opt"));
+        assert!(a.include_flaky);
+        assert!(a.all);
         assert!(t(&["hal", "test", "--asan", "--headless"]).is_err());
+        assert!(t(&["hal", "test", "--preset", "linux-tsan", "--asan"]).is_err());
+        assert!(t(&["hal", "test", "--preset", "linux-tsan", "--headless"]).is_err());
+        assert!(t(&["hal", "test", "--preset", "bad;cmd"]).is_err());
         assert!(t(&["hal", "test", "core", "--all"]).is_err());
     }
 
@@ -998,5 +1093,82 @@ mod tests {
 
         assert_eq!(parse(&["pak"]).unwrap_err().exit_code(), 2);
         assert_eq!(parse(&["pak", "verify"]).unwrap_err().exit_code(), 2);
+    }
+
+    #[test]
+    fn hal_qa_args() {
+        let (_, cmd) = hal(&["hal", "qa"]).unwrap();
+        let HalCommand::Qa(q) = cmd else {
+            panic!("expected hal qa")
+        };
+        assert_eq!(q.preset, "linux-asan-ubsan");
+        assert_eq!(q.scenario, "all");
+        assert_eq!(q.game_dir, "$HOME/Games/STALKER-CoP");
+        assert_eq!(q.timeout, 180);
+
+        let (_, cmd) = hal(&[
+            "hal",
+            "qa",
+            "--preset",
+            "linux-release",
+            "--scenario",
+            "weapon_fire_cdb",
+            "--game-dir",
+            "/srv/cop",
+            "--timeout",
+            "120",
+        ])
+        .unwrap();
+        let HalCommand::Qa(q) = cmd else {
+            panic!("expected hal qa")
+        };
+        assert_eq!(q.preset, "linux-release");
+        assert_eq!(q.scenario, "weapon_fire_cdb");
+        assert_eq!(q.game_dir, "/srv/cop");
+        assert_eq!(q.timeout, 120);
+
+        for bad in [
+            &["hal", "qa", "--preset", "linux-headless-debug"][..],
+            &["hal", "qa", "--scenario", "unknown"][..],
+            &["hal", "qa", "--timeout", "9"][..],
+            &["hal", "qa", "--game-dir", "relative"][..],
+        ] {
+            let err = parse(bad).unwrap_err();
+            assert_eq!(err.exit_code(), 2, "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn hal_fuzz_defaults_and_validation() {
+        let (_, cmd) = hal(&["hal", "fuzz"]).unwrap();
+        let HalCommand::Fuzz(f) = cmd else {
+            panic!("expected hal fuzz")
+        };
+        assert_eq!(f.target, "all");
+        assert_eq!(f.seconds, 60);
+
+        let (_, cmd) = hal(&[
+            "hal",
+            "fuzz",
+            "--target",
+            "fuzz_inifile",
+            "--seconds",
+            "45",
+        ])
+        .unwrap();
+        let HalCommand::Fuzz(f) = cmd else {
+            panic!("expected hal fuzz")
+        };
+        assert_eq!(f.target, "fuzz_inifile");
+        assert_eq!(f.seconds, 45);
+
+        for bad in [
+            &["hal", "fuzz", "--target", "fuzz_unknown"][..],
+            &["hal", "fuzz", "--seconds", "0"],
+            &["hal", "fuzz", "--seconds", "3601"],
+        ] {
+            let err = parse(bad).unwrap_err();
+            assert_eq!(err.exit_code(), 2, "{bad:?}");
+        }
     }
 }

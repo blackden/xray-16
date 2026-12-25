@@ -1,0 +1,577 @@
+--[[
+    xr_qa_bot.script -- deterministic headless QA bot driver for Zaton (CoP).
+
+    Driven from C++ (src/xrGame/Level.cpp) when the engine is started with
+        -platform null -qa_headless -qa <scenario_id>
+    C++ calls xr_qa_bot.init(scenario_id, resumed) on the first ready level frame
+    and xr_qa_bot.on_frame(dt_real_seconds) on every following ready frame.
+
+    Log markers (parsed by `xr-dev hal qa`):
+        [QA] START <scenario_id>
+        [QA] ASSERT_OK <scenario_id> <detail>
+        [QA] FAIL <scenario_id> <reason>
+        [QA] DONE <scenario_id>
+--]]
+
+local MAX_STEP_FRAMES = 2500
+local PISTOL_SLOT = 2
+local RIFLE_SLOT = 3
+local SAVE_NAME = "qa_bot_test"
+local SAVE_FILE = SAVE_NAME .. ".scop"
+
+local SCENARIO_ORDER = {
+    "skadovsk_door",
+    "npc_talk_trade",
+    "weapon_fire_cdb",
+    "save_load_cycle",
+}
+
+local state = nil
+
+local function qa_log(fmt, ...)
+    log1(string.format("[QA] " .. fmt, ...))
+end
+
+local function console_exec(cmd)
+    get_console():execute(cmd)
+end
+
+local function get_actor()
+    local db_mod = rawget(_G, "db")
+    if db_mod and db_mod.actor then
+        return db_mod.actor
+    end
+    return level.object_by_id(0)
+end
+
+local function find_skadovsk_anchor()
+    local sim = alife()
+    if not sim then
+        return nil
+    end
+    for _, name in ipairs({
+        "zat_a2_stalker_barmen",
+        "zat_b30_owl_stalker_trader",
+        "zat_a2_stalker_mechanic",
+    }) do
+        local se = sim:object(name)
+        if se then
+            return se
+        end
+    end
+    for id = 1, 65534 do
+        local se = sim:object(id)
+        if se then
+            local nm = se:name()
+            if nm and string.find(nm, "zat_a2", 1, true) then
+                return se
+            end
+        end
+    end
+    return nil
+end
+
+------------------------------------------------------------------------------
+-- Scenario 1: skadovsk_door
+------------------------------------------------------------------------------
+
+local function find_unlocked_door()
+    local db_mod = rawget(_G, "db")
+    if not db_mod or not db_mod.storage then
+        return nil, nil
+    end
+    local fallback_obj, fallback_st = nil, nil
+    for id, st in pairs(db_mod.storage) do
+        if type(st) == "table" and st.ph_door and not st.ph_door.locked and st.ph_door.on_use and st.active_scheme == "ph_door" then
+            local obj = level.object_by_id(id)
+            if obj then
+                local nm = obj:name() or ""
+                if string.find(nm, "zat_a2", 1, true) or string.find(nm, "skadovsk", 1, true) then
+                    return obj, st.ph_door
+                end
+                if not fallback_obj then
+                    fallback_obj = obj
+                    fallback_st = st.ph_door
+                end
+            end
+        end
+    end
+    return fallback_obj, fallback_st
+end
+
+local function step_skadovsk_door(ctx)
+    local actor = get_actor()
+    if not actor then
+        return false, "no_actor"
+    end
+
+    if not ctx.phase then
+        ctx.phase = "move_to_skadovsk"
+        ctx.wait_frames = 0
+        local anchor = find_skadovsk_anchor()
+        if anchor then
+            actor:set_actor_position(anchor.position)
+        end
+        return false
+    end
+
+    if ctx.phase == "move_to_skadovsk" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        local door_obj, door_st = find_unlocked_door()
+        if door_obj and door_st then
+            ctx.door_id = door_obj:id()
+            local db_mod = rawget(_G, "db")
+            local full_st = db_mod and db_mod.storage and db_mod.storage[ctx.door_id]
+            ctx.initial_closed = door_st.closed == true
+            ctx.initial_section = full_st and full_st.active_section or ""
+            local door_pos = door_obj:position()
+            local stand_pos = vector():set(door_pos.x + 1.0, door_pos.y, door_pos.z + 1.0)
+            actor:set_actor_position(stand_pos)
+            actor:actor_look_at_point(door_pos)
+            ctx.phase = "pre_use"
+            ctx.wait_frames = 0
+            return false
+        end
+        if ctx.wait_frames > 300 then
+            return false, "no_unlocked_ph_door_found"
+        end
+        return false
+    end
+
+    if ctx.phase == "pre_use" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames < 2 then
+            return false
+        end
+        local door_obj = level.object_by_id(ctx.door_id)
+        if not door_obj then
+            return false, "door_went_offline"
+        end
+        door_obj:use(actor)
+        qa_log("ASSERT_OK %s door_used id=%d closed=%s section=%s", state.current_id, ctx.door_id,
+            tostring(ctx.initial_closed), tostring(ctx.initial_section))
+        ctx.phase = "wait_state_change"
+        ctx.wait_frames = 0
+        return false
+    end
+
+    if ctx.phase == "wait_state_change" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        local db_mod = rawget(_G, "db")
+        local st = db_mod and db_mod.storage and db_mod.storage[ctx.door_id]
+        local cur_closed = st and st.ph_door and (st.ph_door.closed == true)
+        local cur_section = st and st.active_section or ""
+        if st and st.ph_door and (cur_closed ~= ctx.initial_closed or cur_section ~= ctx.initial_section) then
+            qa_log("ASSERT_OK %s state_changed closed:%s->%s section:%s->%s", state.current_id,
+                tostring(ctx.initial_closed), tostring(cur_closed),
+                tostring(ctx.initial_section), tostring(cur_section))
+            return true
+        end
+        if ctx.wait_frames > 180 then
+            return false, string.format("door_state_unchanged:closed=%s,section=%s",
+                tostring(cur_closed), tostring(cur_section))
+        end
+        return false
+    end
+
+    return false, "invalid_door_phase"
+end
+
+------------------------------------------------------------------------------
+-- Scenario 2: npc_talk_trade
+------------------------------------------------------------------------------
+
+local function find_talkable_npc()
+    local preferred = nil
+    local fallback = nil
+    level.iterate_online_objects(function(obj)
+        if obj and obj:is_stalker() and obj:alive() and obj:is_talk_enabled() then
+            local nm = obj:name() or ""
+            if nm == "zat_b30_owl_stalker_trader" or nm == "zat_a2_stalker_barmen" then
+                preferred = obj
+                return true
+            end
+            if not fallback then
+                fallback = obj
+            end
+        end
+        return false
+    end)
+    return preferred or fallback
+end
+
+local function step_npc_talk_trade(ctx)
+    local actor = get_actor()
+    if not actor then
+        return false, "no_actor"
+    end
+
+    if not ctx.phase then
+        ctx.phase = "move_to_npc"
+        ctx.wait_frames = 0
+        local anchor = find_skadovsk_anchor()
+        if anchor then
+            actor:set_actor_position(anchor.position)
+        end
+        return false
+    end
+
+    if ctx.phase == "move_to_npc" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        local npc = find_talkable_npc()
+        if npc then
+            ctx.npc_id = npc:id()
+            local npc_pos = npc:position()
+            local near_pos = vector():set(npc_pos.x + 1.0, npc_pos.y, npc_pos.z + 1.0)
+            actor:set_actor_position(near_pos)
+            actor:actor_look_at_point(npc_pos)
+            ctx.phase = "open_talk"
+            ctx.wait_frames = 0
+            return false
+        end
+        if ctx.wait_frames > 300 then
+            return false, "no_talkable_npc_found"
+        end
+        return false
+    end
+
+    if ctx.phase == "open_talk" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames < 2 then
+            return false
+        end
+        local npc = level.object_by_id(ctx.npc_id)
+        if not npc then
+            return false, "npc_went_offline"
+        end
+        actor:run_talk_dialog(npc, false)
+        ctx.phase = "verify_talk"
+        ctx.wait_frames = 0
+        return false
+    end
+
+    if ctx.phase == "verify_talk" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames < 2 then
+            return false
+        end
+        if not actor:is_talking() then
+            return false, "actor_not_talking"
+        end
+        qa_log("ASSERT_OK %s talk_opened npc=%d", state.current_id, ctx.npc_id)
+        actor:switch_to_trade()
+        ctx.phase = "verify_trade"
+        ctx.wait_frames = 0
+        return false
+    end
+
+    if ctx.phase == "verify_trade" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames < 2 then
+            return false
+        end
+        local wnd = level.main_input_receiver()
+        if not wnd then
+            local npc = level.object_by_id(ctx.npc_id)
+            if npc and not ctx.retried_trade then
+                ctx.retried_trade = true
+                npc:start_trade(actor)
+                ctx.wait_frames = 0
+                return false
+            end
+            return false, "trade_ui_not_open"
+        end
+        qa_log("ASSERT_OK %s trade_opened", state.current_id)
+        wnd:HideDialog()
+        actor:stop_talk()
+        ctx.phase = "close_talk"
+        ctx.wait_frames = 0
+        return false
+    end
+
+    if ctx.phase == "close_talk" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames < 2 then
+            return false
+        end
+        if actor:is_talking() then
+            actor:stop_talk()
+        end
+        qa_log("ASSERT_OK %s talk_closed", state.current_id)
+        return true
+    end
+
+    return false, "invalid_talk_phase"
+end
+
+------------------------------------------------------------------------------
+-- Scenario 3: weapon_fire_cdb
+------------------------------------------------------------------------------
+
+local function find_actor_weapon(actor)
+    for _, slot in ipairs({ PISTOL_SLOT, RIFLE_SLOT }) do
+        local item = actor:item_in_slot(slot)
+        if item then
+            return item, slot
+        end
+    end
+    return nil, nil
+end
+
+local function step_weapon_fire_cdb(ctx)
+    local actor = get_actor()
+    if not actor then
+        return false, "no_actor"
+    end
+
+    if not ctx.phase then
+        ctx.phase = "ensure_weapon"
+        ctx.wait_frames = 0
+        return false
+    end
+
+    if ctx.phase == "ensure_weapon" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        local wpn, slot = find_actor_weapon(actor)
+        if not wpn then
+            if not ctx.spawned then
+                alife():create("wpn_pm", actor:position(), actor:level_vertex_id(), actor:game_vertex_id(), actor:id())
+                alife():create("ammo_9x18_fmj", actor:position(), actor:level_vertex_id(), actor:game_vertex_id(),
+                    actor:id())
+                ctx.spawned = true
+            elseif ctx.wait_frames > 150 then
+                return false, "spawned_weapon_missing"
+            end
+            return false
+        end
+        ctx.wpn_id = wpn:id()
+        ctx.slot = slot
+        actor:activate_slot(slot)
+        ctx.phase = "wait_idle"
+        ctx.wait_frames = 0
+        return false
+    end
+
+    if ctx.phase == "wait_idle" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if not ctx.wait_start_ms then
+            ctx.wait_start_ms = time_global()
+        end
+        local active = actor:active_item()
+        if active and active:id() == ctx.wpn_id and active:get_state() == 0 then
+            local ammo = active:get_ammo_in_magazine()
+            if ammo <= 0 then
+                return false, "weapon_empty_magazine"
+            end
+            ctx.ammo_before = ammo
+
+            local dev = device()
+            local look_target = vector():set(dev.cam_pos):mad(dev.cam_dir, 10.0)
+            look_target.y = look_target.y - 1.5
+            actor:actor_look_at_point(look_target)
+
+            local rq = rq_result()
+            local picked = level.ray_pick(dev.cam_pos, dev.cam_dir, 200.0, rq_target.rqtBoth, rq, actor)
+            ctx.ray_picked = picked
+            qa_log("ASSERT_OK %s cdb_ray_pick hit=%s ammo_before=%d", state.current_id, tostring(picked), ammo)
+
+            if not level.qa_fire_active_weapon(true) then
+                return false, "qa_fire_press_failed"
+            end
+            ctx.phase = "fire_hold"
+            ctx.wait_frames = 0
+            return false
+        end
+        if ctx.wait_frames > 1500 and (time_global() - ctx.wait_start_ms) > 5000 then
+            local aid = active and active:id() or -1
+            local ast = active and active:get_state() or -1
+            local anm = active and active:name() or "none"
+            return false, string.format("weapon_not_idle:active=%s(%d) state=%d target=%d slot=%d",
+                anm, aid, ast, ctx.wpn_id, ctx.slot)
+        end
+        return false
+    end
+
+    if ctx.phase == "fire_hold" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames < 2 then
+            return false
+        end
+        level.qa_fire_active_weapon(false)
+        ctx.phase = "post_fire"
+        ctx.wait_frames = 0
+        return false
+    end
+
+    if ctx.phase == "post_fire" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames < 5 then
+            return false
+        end
+        local wpn = level.object_by_id(ctx.wpn_id)
+        if not wpn then
+            return false, "weapon_lost"
+        end
+        local ammo_after = wpn:get_ammo_in_magazine()
+        if ammo_after >= ctx.ammo_before then
+            return false, string.format("ammo_unchanged:%d->%d", ctx.ammo_before, ammo_after)
+        end
+        qa_log("ASSERT_OK %s fired ammo=%d->%d", state.current_id, ctx.ammo_before, ammo_after)
+        return true
+    end
+
+    return false, "invalid_fire_phase"
+end
+
+------------------------------------------------------------------------------
+-- Scenario 4: save_load_cycle
+------------------------------------------------------------------------------
+
+local function step_save_load_cycle(ctx)
+    local actor = get_actor()
+    if not actor or not actor:alive() then
+        return false, "actor_dead_or_missing"
+    end
+
+    if state.resumed then
+        qa_log("ASSERT_OK %s reloaded actor_alive=true", state.current_id)
+        return true
+    end
+
+    if not ctx.phase then
+        local fs = getFS()
+        if fs:exist("$game_saves$", SAVE_FILE) ~= nil then
+            fs:file_delete("$game_saves$", SAVE_FILE)
+        end
+        console_exec("save " .. SAVE_NAME)
+        ctx.phase = "wait_save"
+        ctx.wait_frames = 0
+        return false
+    end
+
+    if ctx.phase == "wait_save" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        local fs = getFS()
+        if fs:exist("$game_saves$", SAVE_FILE) ~= nil then
+            ctx.phase = "settle_save"
+            ctx.wait_frames = 0
+            return false
+        end
+        if ctx.wait_frames > 180 then
+            return false, "save_file_not_written"
+        end
+        return false
+    end
+
+    if ctx.phase == "settle_save" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames < 2 then
+            return false
+        end
+        qa_log("ASSERT_OK %s saved %s", state.current_id, SAVE_FILE)
+        console_exec("load " .. SAVE_NAME)
+        ctx.phase = "loading"
+        ctx.wait_frames = 0
+        return false
+    end
+
+    if ctx.phase == "loading" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames > 600 then
+            return false, "load_did_not_restart_level"
+        end
+        return false
+    end
+
+    return false, "invalid_save_load_phase"
+end
+
+local runners = {
+    skadovsk_door = step_skadovsk_door,
+    npc_talk_trade = step_npc_talk_trade,
+    weapon_fire_cdb = step_weapon_fire_cdb,
+    save_load_cycle = step_save_load_cycle,
+}
+
+------------------------------------------------------------------------------
+-- Driver state machine
+------------------------------------------------------------------------------
+
+local function finish()
+    state.done = true
+    console_exec("flush")
+    console_exec("quit")
+end
+
+local function fail(reason)
+    if not state or state.done then
+        return
+    end
+    qa_log("FAIL %s %s", tostring(state.current_id or state.scenario_id), tostring(reason))
+    finish()
+end
+
+function init(scenario_id, resumed)
+    state = {
+        scenario_id = scenario_id,
+        resumed = resumed == true,
+        queue = {},
+        queue_idx = 1,
+        current_id = nil,
+        ctx = {},
+        frame = 0,
+        done = false,
+    }
+
+    if scenario_id == "all" then
+        if state.resumed then
+            state.queue = { "save_load_cycle" }
+        else
+            state.queue = SCENARIO_ORDER
+        end
+    elseif runners[scenario_id] then
+        state.queue = { scenario_id }
+    else
+        state.current_id = scenario_id
+        qa_log("START %s", tostring(scenario_id))
+        return fail("unknown_scenario")
+    end
+
+    state.current_id = state.queue[1]
+    qa_log("START %s", state.current_id)
+end
+
+function on_frame(_dt)
+    if not state or state.done then
+        return
+    end
+    state.frame = state.frame + 1
+    if state.frame > MAX_STEP_FRAMES then
+        return fail("scenario_timeout")
+    end
+
+    local runner = runners[state.current_id]
+    if not runner then
+        return fail("missing_runner")
+    end
+
+    local ok, completed, err = pcall(runner, state.ctx)
+    if not ok then
+        return fail("exception:" .. tostring(completed))
+    end
+    if err then
+        return fail(err)
+    end
+    if completed then
+        qa_log("DONE %s", state.current_id)
+        if state.queue_idx < #state.queue then
+            state.queue_idx = state.queue_idx + 1
+            state.current_id = state.queue[state.queue_idx]
+            state.ctx = {}
+            state.frame = 0
+            qa_log("START %s", state.current_id)
+        else
+            finish()
+        end
+    end
+end

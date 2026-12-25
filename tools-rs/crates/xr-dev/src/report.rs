@@ -85,28 +85,33 @@ impl Report {
             let _ = writeln!(s, "  error: {e}");
         }
         for (k, v) in &self.details {
+            let label = if k == "quarantined_flaky_count" {
+                "quarantined_flaky"
+            } else {
+                k.as_str()
+            };
             match v {
                 Value::Null => {}
                 Value::Array(items) if items.is_empty() => {
-                    let _ = writeln!(s, "  {k}: (none)");
+                    let _ = writeln!(s, "  {label}: (none)");
                 }
                 Value::Array(items) => {
-                    let _ = writeln!(s, "  {k}:");
+                    let _ = writeln!(s, "  {label}:");
                     for item in items {
                         let _ = writeln!(s, "    {}", plain(item));
                     }
                 }
                 Value::Object(fields) if fields.is_empty() => {
-                    let _ = writeln!(s, "  {k}: (none)");
+                    let _ = writeln!(s, "  {label}: (none)");
                 }
                 Value::Object(fields) => {
-                    let _ = writeln!(s, "  {k}:");
+                    let _ = writeln!(s, "  {label}:");
                     for (fk, fv) in fields {
                         let _ = writeln!(s, "    {fk}: {}", plain(fv));
                     }
                 }
                 other => {
-                    let _ = writeln!(s, "  {k}: {}", plain(other));
+                    let _ = writeln!(s, "  {label}: {}", plain(other));
                 }
             }
         }
@@ -194,5 +199,11 @@ mod tests {
         let h = r.to_human();
         assert!(h.contains("  metrics:\n    a: 1\n    b: 2\n"), "{h}");
         assert!(h.contains("  baseline: (none)\n"), "{h}");
+
+        let mut r = Report::new("test");
+        r.set("quarantined_flaky_count", 2u64);
+        assert!(r.to_human().contains("  quarantined_flaky: 2\n"));
+        let v: Value = serde_json::from_str(&r.to_json()).unwrap();
+        assert_eq!(v["quarantined_flaky_count"], 2);
     }
 }

@@ -51,7 +51,6 @@ class IKinematics;
 
 template <typename _return_type> class CScriptCallbackEx;
 
-#pragma pack(push, 4)
 class CGameObject : public IGameObject,
                     public FactoryObjectBase,
                     public SpatialBase,
@@ -394,6 +393,5 @@ private: // XXX: move to GameObjectBase
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
-#pragma pack(pop)
 
 #endif // !defined(AFX_GAMEOBJECT_H__3DA72D03_C759_4688_AEBB_89FA812AA873__INCLUDED_)

@@ -2191,6 +2191,33 @@ bool CLocatorAPI::can_modify_file(pcstr path, pcstr name)
     return can_modify_file(temp);
 }
 
+bool CLocatorAPI::archive_file_header::TryParseArchiveHeader(IReader& reader, archive_file_header& out) noexcept
+{
+    if (reader.elapsed() < static_cast<intptr_t>(sizeof(u16) + ELEMENTS_SIZE))
+        return false;
+
+    const u16 entry_size = reader.r_u16();
+    if (entry_size < ELEMENTS_SIZE)
+        return false;
+
+    const size_t name_length = static_cast<size_t>(entry_size) - ELEMENTS_SIZE;
+    if (name_length >= sizeof(out.name))
+        return false;
+
+    if (reader.elapsed() < static_cast<intptr_t>(name_length + ELEMENTS_SIZE))
+        return false;
+
+    out.size = entry_size;
+    out.size_real = reader.r_u32();
+    out.size_compr = reader.r_u32();
+    out.crc = reader.r_u32();
+    if (name_length > 0)
+        reader.r(&out.name, name_length);
+    out.name[name_length] = 0;
+    out.ptr = reader.r_u32();
+    return true;
+}
+
 CLocatorAPI::archive_file_header::archive_file_header(IReader& reader)
 {
     size = reader.r_u16();
