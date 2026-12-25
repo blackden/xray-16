@@ -6,6 +6,7 @@ add_library(xrRenderNull STATIC)
 
 target_sources(xrRenderNull PRIVATE
     ../include/render/RenderBackendNull.hpp
+    src/NullRendererModule.cpp
     src/NullServices.hpp
     src/NullServices.cpp
     src/NullVisuals.hpp

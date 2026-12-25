@@ -532,6 +532,10 @@ void test_null_services_factory_and_kinematics()
 }
 } // namespace
 
+// L3 (`src/engine/src/Render.cpp`) defines these destructors; provide local stubs for the L2-only test binary.
+IRender_Light::~IRender_Light() = default;
+IRender_Glow::~IRender_Glow() = default;
+
 int main()
 {
     test_frontend_defaults_and_frame_data();
