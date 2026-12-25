@@ -482,7 +482,7 @@ void RunLevelStructureProbe(std::mt19937& rng, std::vector<ProbeCase>& out)
 struct OdeCollideCtx
 {
     dWorldID world{};
-    dJointGroupID contact_group{};
+    std::vector<dJointID> step_joints;
     int contacts{};
 };
 
@@ -505,8 +505,9 @@ void OdeNearCallback(void* data, dGeomID o1, dGeomID o2)
         contact.surface.bounce = 0.4f;
         contact.surface.bounce_vel = 0.1f;
         contact.geom = geoms[i];
-        dJointID j = dJointCreateContact(ctx->world, ctx->contact_group, &contact);
+        dJointID j = dJointCreateContact(ctx->world, nullptr, &contact);
         dJointAttach(j, b1, b2);
+        ctx->step_joints.push_back(j);
         ++ctx->contacts;
     }
 }
@@ -520,7 +521,6 @@ void RunOdeProbe(std::mt19937& rng, std::vector<ProbeCase>& out)
 
     dSpaceID space = dSimpleSpaceCreate(0);
     dCreatePlane(space, 0.0f, 1.0f, 0.0f, 0.0f);
-    dJointGroupID contact_group = dJointGroupCreate(0);
 
     const float vx0 = 1.2f + UniformFloat(rng, -0.15f, 0.15f);
     const float vz0 = -0.4f + UniformFloat(rng, -0.15f, 0.15f);
@@ -545,14 +545,17 @@ void RunOdeProbe(std::mt19937& rng, std::vector<ProbeCase>& out)
     dGeomID g1 = dCreateSphere(space, 0.4f);
     dGeomSetBody(g1, b1);
 
-    OdeCollideCtx ctx{world, contact_group, 0};
+    OdeCollideCtx ctx{world, {}, 0};
+    ctx.step_joints.reserve(16);
 
     for (int step = 0; step < kOdeSteps; ++step)
     {
         ctx.contacts = 0;
         dSpaceCollide(space, &ctx, &OdeNearCallback);
         dWorldStep(world, 0.01f);
-        dJointGroupEmpty(contact_group);
+        for (dJointID j : ctx.step_joints)
+            dJointDestroy(j);
+        ctx.step_joints.clear();
 
         const dReal* pos0 = dBodyGetPosition(b0);
         const dReal* vel0 = dBodyGetLinearVel(b0);
@@ -569,7 +572,6 @@ void RunOdeProbe(std::mt19937& rng, std::vector<ProbeCase>& out)
         out.push_back(std::move(c));
     }
 
-    dJointGroupDestroy(contact_group);
     dSpaceDestroy(space);
     dWorldDestroy(world);
     dCloseODE();
