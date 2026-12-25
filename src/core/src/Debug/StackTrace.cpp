@@ -53,6 +53,7 @@ xr_vector<xr_string> BuildStackTrace(u16 maxFramesCount)
             result.emplace_back(functionName);
         }
         ::free(demangledName);
+        ::free(strings);
     }
 
     return result;
