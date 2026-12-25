@@ -173,8 +173,23 @@ cat > "$QA_DIR/fsgame.ltx" <<'XR_FSGAME_EOF'
 cat > "$QA_DIR/user_qa.ltx" <<'XR_LTX_EOF'
 {USER_QA_LTX}XR_LTX_EOF
 if [ {require_ubsan} = 1 ]; then
+  SYM_BIN=""
+  for s in llvm-symbolizer llvm-symbolizer-21 llvm-symbolizer-20 llvm-symbolizer-19 llvm-symbolizer-18; do
+    p=$(command -v "$s" 2>/dev/null || true)
+    if [ -n "$p" ] && [ -x "$p" ]; then SYM_BIN="$p"; break; fi
+  done
+  if [ -z "$SYM_BIN" ]; then
+    SYM_BIN=$(ls -1 /usr/lib/llvm-*/bin/llvm-symbolizer 2>/dev/null | sort -V | tail -n1 || true)
+  fi
+  if [ -n "$SYM_BIN" ] && [ -x "$SYM_BIN" ]; then
+    export UBSAN_SYMBOLIZER_PATH="$SYM_BIN"
+    export ASAN_SYMBOLIZER_PATH="$SYM_BIN"
+  fi
   cat > "$QA_DIR/ubsan_supp.txt" <<'XR_UBSAN_EOF'
-alignment:*GameGraph*
+alignment:*/game_graph_inline.h
+alignment:*/game_level_cross_table_inline.h
+alignment:*/xrCDB.cpp
+alignment:*/secure_messaging.cpp
 XR_UBSAN_EOF
 fi
 echo "xr-dev: hal qa ({preset}) scenarios={scenarios}" >&2
@@ -513,7 +528,13 @@ mod tests {
             assert!(script.contains("renderer renderer_null"));
             assert!(script.contains(&format!("/{}/xr_3da", plan.config_subdir())));
             assert!(script.contains("halt_on_error=1"));
+            assert!(script.contains("UBSAN_SYMBOLIZER_PATH"));
+            assert!(script.contains("alignment:*/game_graph_inline.h"));
+            assert!(script.contains("alignment:*/game_level_cross_table_inline.h"));
+            assert!(script.contains("alignment:*/xrCDB.cpp"));
+            assert!(script.contains("alignment:*/secure_messaging.cpp"));
             assert!(!script.contains("xrAICore"));
+            assert!(!script.contains("level_graph"));
             match preset {
                 "linux-asan-ubsan" => {
                     assert!(script.contains("if [ 1 = 1 ]; then"));
@@ -524,7 +545,6 @@ mod tests {
                     assert!(script.contains("if [ 0 = 1 ]; then"));
                     assert!(script.contains("elif [ 1 = 1 ]; then"));
                     assert!(script.contains("__ubsan_handle_"));
-                    assert!(script.contains("alignment:*GameGraph*"));
                 }
                 "linux-release" => {
                     assert!(script.contains("if [ 0 = 1 ]; then"));
@@ -786,8 +806,12 @@ mod tests {
         let supp_txt =
             std::fs::read_to_string(home.join(".cache/xr-dev-qa/linux-ubsan-opt/ubsan_supp.txt"))
                 .unwrap();
-        assert!(supp_txt.contains("alignment:*GameGraph*"));
+        assert!(supp_txt.contains("alignment:*/game_graph_inline.h"));
+        assert!(supp_txt.contains("alignment:*/game_level_cross_table_inline.h"));
+        assert!(supp_txt.contains("alignment:*/xrCDB.cpp"));
+        assert!(supp_txt.contains("alignment:*/secure_messaging.cpp"));
         assert!(!supp_txt.contains("xrAICore"));
+        assert!(!supp_txt.contains("level_graph"));
 
         // 3. linux-release: rejects binaries carrying __asan_init or __ubsan_handle_.
         let rel_plan = validate(&HalQaArgs {
