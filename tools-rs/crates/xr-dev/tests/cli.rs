@@ -660,3 +660,142 @@ esac
     assert_eq!(out.status.code(), Some(2));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn pak_verify_usage_valid_broken_and_flags() {
+    let dir = temp_dir("pakverify");
+
+    // Missing directory -> exit 2.
+    let out = xr_dev(&dir, &["pak", "verify", "no_such_dir", "--json"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert_eq!(json(&out)["exit_code"], 2);
+
+    // Non-directory file -> exit 2.
+    fs::write(dir.join("file.txt"), b"x").unwrap();
+    let out = xr_dev(&dir, &["pak", "verify", "file.txt", "--json"]);
+    assert_eq!(out.status.code(), Some(2));
+
+    // Missing allowlist -> exit 2.
+    let gamedata = dir.join("gamedata");
+    fs::create_dir_all(gamedata.join("configs/text/eng")).unwrap();
+    fs::create_dir_all(gamedata.join("configs/ui")).unwrap();
+    fs::create_dir_all(gamedata.join("scripts")).unwrap();
+    let out = xr_dev(
+        &dir,
+        &[
+            "pak",
+            "verify",
+            "gamedata",
+            "--allowlist",
+            "missing.json",
+            "--json",
+        ],
+    );
+    assert_eq!(out.status.code(), Some(2));
+
+    // Valid content + overlay include + CP1251 script.
+    fs::write(
+        gamedata.join("configs/mod.ltx"),
+        b"#include \"base_game.ltx\"\n[sect_a]:base\n[00:00:00]\n",
+    )
+    .unwrap();
+    fs::write(
+        gamedata.join("configs/ui/wnd.xml"),
+        b"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<w><box x=0 y=0/></w>\n",
+    )
+    .unwrap();
+    fs::write(
+        gamedata.join("configs/text/eng/a_str.xml"),
+        b"<?xml version=\"1.0\" encoding=\"windows-1251\"?>\n<string_table><string id=\"id1\"><text>\xef\xf0\xe8\xe2\xe5\xf2</text></string></string_table>\n",
+    )
+    .unwrap();
+    fs::write(
+        gamedata.join("scripts/main.script"),
+        b"-- \xef\xf0\xe8\xe2\xe5\xf2\nfunction main() return true end\n",
+    )
+    .unwrap();
+
+    let out = xr_dev(&dir, &["pak", "verify", "gamedata", "--json"]);
+    let v = json(&out);
+    assert_eq!(out.status.code(), Some(0), "{v}");
+    assert_eq!(v["files_checked"]["ltx"], 1);
+    assert_eq!(v["files_checked"]["xml"], 2);
+    assert_eq!(v["files_checked"]["script"], 1);
+    assert_eq!(v["unresolved_include_count"], 1);
+    assert!(v["skipped_lua_check"].is_boolean());
+
+    // --strict-includes fails on unresolved overlay include.
+    let out = xr_dev(
+        &dir,
+        &["pak", "verify", "gamedata", "--strict-includes", "--json"],
+    );
+    assert_eq!(out.status.code(), Some(1));
+
+    // --strict-utf8 fails on CP1251 bytes.
+    let out = xr_dev(
+        &dir,
+        &["pak", "verify", "gamedata", "--strict-utf8", "--json"],
+    );
+    assert_eq!(out.status.code(), Some(1));
+
+    // Broken XML + duplicate string ID fail by default, pass with explicit --allowlist.
+    fs::write(
+        gamedata.join("configs/text/eng/dup.xml"),
+        b"<string_table><string id=\"id1\"><text>dup</text></string></string_table>",
+    )
+    .unwrap();
+    fs::write(
+        gamedata.join("configs/ui/bad.xml"),
+        b"<_window><item/></window>",
+    )
+    .unwrap();
+    let out = xr_dev(&dir, &["pak", "verify", "gamedata", "--json"]);
+    let v = json(&out);
+    assert_eq!(out.status.code(), Some(1), "{v}");
+    assert_eq!(v["error_count"], 3);
+
+    fs::write(
+        dir.join("allow.json"),
+        r#"{
+          "version": 1,
+          "duplicate_string_ids": [
+            { "file": "configs/text/eng/dup.xml", "lang": "eng", "id": "id1" }
+          ],
+          "xml_tag_mismatches": [
+            { "file": "configs/ui/bad.xml", "open": "_window", "close": "window" }
+          ]
+        }"#,
+    )
+    .unwrap();
+    let out = xr_dev(
+        &dir,
+        &[
+            "pak",
+            "verify",
+            "gamedata",
+            "--allowlist",
+            "allow.json",
+            "--json",
+        ],
+    );
+    let v = json(&out);
+    assert_eq!(out.status.code(), Some(0), "{v}");
+    assert_eq!(v["allowlisted_count"], 2);
+
+    // Adding a broken LTX fails even with allowlist.
+    fs::write(gamedata.join("configs/bad.ltx"), b"[unclosed\n").unwrap();
+    let out = xr_dev(
+        &dir,
+        &[
+            "pak",
+            "verify",
+            "gamedata",
+            "--allowlist",
+            "allow.json",
+            "--json",
+        ],
+    );
+    assert_eq!(out.status.code(), Some(1));
+
+    fs::remove_dir_all(&dir).unwrap();
+}

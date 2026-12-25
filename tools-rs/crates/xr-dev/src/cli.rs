@@ -98,6 +98,11 @@ pub enum Command {
     Graph(GraphArgs),
     /// Compare differential oracle probe outputs between two local presets
     Diff(DiffArgs),
+    /// Validate OpenXRay gamedata content packs (.ltx, .xml, .script)
+    Pak {
+        #[command(subcommand)]
+        command: PakCommand,
+    },
     /// macOS test machine bridge over ssh, host air15 (Owner & Tech Lead only)
     Air15 {
         /// ssh host alias of the Mac
@@ -265,6 +270,30 @@ pub enum HalCommand {
     Test(TestArgs),
     /// Run differential oracle probe on the runner (and optionally a Mac host)
     Diff(HalDiffArgs),
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PakCommand {
+    /// Validate .ltx, .xml and .script files inside a gamedata directory
+    Verify(PakVerifyArgs),
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct PakVerifyArgs {
+    /// Gamedata directory to validate
+    pub dir: PathBuf,
+
+    /// Require strict UTF-8 across all .ltx, .xml and .script files
+    #[arg(long)]
+    pub strict_utf8: bool,
+
+    /// Fail on unresolved #include targets (by default recorded as diagnostics for overlay mods)
+    #[arg(long)]
+    pub strict_includes: bool,
+
+    /// Optional JSON allowlist for frozen legacy content anomalies
+    #[arg(long, value_name = "FILE")]
+    pub allowlist: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -896,5 +925,45 @@ mod tests {
             let err = parse(bad).unwrap_err();
             assert_eq!(err.exit_code(), 2, "{bad:?}");
         }
+    }
+
+    #[test]
+    fn pak_verify_args() {
+        let Command::Pak {
+            command: PakCommand::Verify(v),
+        } = parse(&["pak", "verify", "res/gamedata"]).unwrap().command
+        else {
+            panic!("expected pak verify")
+        };
+        assert_eq!(v.dir, PathBuf::from("res/gamedata"));
+        assert!(!v.strict_utf8);
+        assert!(!v.strict_includes);
+        assert_eq!(v.allowlist, None);
+
+        let Command::Pak {
+            command: PakCommand::Verify(v),
+        } = parse(&[
+            "pak",
+            "verify",
+            "mods/cop-directors-cut/gamedata",
+            "--strict-utf8",
+            "--strict-includes",
+            "--allowlist",
+            "scripts/qa/pak_legacy_allowlist.json",
+        ])
+        .unwrap()
+        .command
+        else {
+            panic!("expected pak verify")
+        };
+        assert!(v.strict_utf8);
+        assert!(v.strict_includes);
+        assert_eq!(
+            v.allowlist,
+            Some(PathBuf::from("scripts/qa/pak_legacy_allowlist.json"))
+        );
+
+        assert_eq!(parse(&["pak"]).unwrap_err().exit_code(), 2);
+        assert_eq!(parse(&["pak", "verify"]).unwrap_err().exit_code(), 2);
     }
 }

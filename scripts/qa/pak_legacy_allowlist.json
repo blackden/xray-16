@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "duplicate_string_ids": [
+    {
+      "file": "configs/text/ger/openxray.xml",
+      "lang": "ger",
+      "id": "cze"
+    },
+    {
+      "file": "configs/text/ger/openxray.xml",
+      "lang": "ger",
+      "id": "ukr"
+    }
+  ],
+  "xml_tag_mismatches": [
+    {
+      "file": "configs/ui/styles_/ui_style_cs/ingame_msglog_mp.xml",
+      "open": "_window",
+      "close": "window"
+    },
+    {
+      "file": "configs/ui/styles_/ui_style_cs/ingame_msglog_sp.xml",
+      "open": "_window",
+      "close": "window"
+    }
+  ]
+}
