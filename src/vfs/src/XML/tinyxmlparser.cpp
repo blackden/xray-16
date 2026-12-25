@@ -622,8 +622,9 @@ const char* TiXmlBase::ReadText(const char* p, TIXML_STRING* text, bool trimWhit
             }
         }
     }
-    if (p)
-        p += xr_strlen(endTag);
+    if (!p || !*p)
+        return 0;
+    p += xr_strlen(endTag);
     return p;
 }
 
@@ -1322,8 +1323,13 @@ const char* TiXmlComment::Parse(TiXmlDocument* document, const char* p, TiXmlPar
         value.append(p, 1);
         ++p;
     }
-    if (p)
-        p += xr_strlen(endTag);
+    if (!p || !*p)
+    {
+        if (document)
+            document->SetError(TIXML_ERROR_PARSING_COMMENT, p, data, encoding);
+        return 0;
+    }
+    p += xr_strlen(endTag);
 
     return p;
 }

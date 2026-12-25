@@ -12,6 +12,7 @@ mod cmake;
 mod ctest;
 mod diag;
 mod diff;
+mod fuzz;
 mod git;
 mod graph;
 mod hal;

@@ -96,6 +96,19 @@
       }
     },
     {
+      "name": "linux-fuzzer",
+      "displayName": "Linux RelWithDebInfo with libFuzzer + ASan + UBSan",
+      "description": "Coverage-guided parser fuzzing build",
+      "inherits": "linux-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_C_FLAGS_RELWITHDEBINFO": "-O1 -g -DNDEBUG",
+        "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-O1 -g -DNDEBUG",
+        "XRAY_USE_FUZZER": "ON",
+        "MEMORY_ALLOCATOR": "standard"
+      }
+    },
+    {
       "name": "macos-arm64-debug",
       "displayName": "macOS arm64 Debug",
       "description": "air15 daily incremental build",
@@ -131,6 +144,7 @@
     { "name": "linux-release", "configurePreset": "linux-release" },
     { "name": "linux-ubsan-opt", "configurePreset": "linux-ubsan-opt" },
     { "name": "linux-tsan", "configurePreset": "linux-tsan" },
+    { "name": "linux-fuzzer", "configurePreset": "linux-fuzzer" },
     { "name": "macos-arm64-debug", "configurePreset": "macos-arm64-debug" },
     { "name": "macos-arm64-release", "configurePreset": "macos-arm64-release" },
     { "name": "macos-arm64-tracy", "configurePreset": "macos-arm64-tracy" }
