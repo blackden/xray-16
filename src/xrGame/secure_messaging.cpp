@@ -1,11 +1,16 @@
-#include "StdAfx.h"
+#include "core/xrCore.h"
 #include "secure_messaging.h"
+
+#include <cstring>
 
 namespace secure_messaging
 {
-seed_generator::seed_generator() : m_random(static_cast<s32>(CPU::QPC() & u32(-1))){};
+seed_generator::seed_generator() : m_random(static_cast<s32>(CPU::QPC() & u32(-1))) {}
 seed_generator::~seed_generator() {}
-s32 seed_generator::genrate() { return m_random.randI(); }
+s32 seed_generator::genrate()
+{
+    return m_random.randI();
+}
 u32 generate_key(s32 const seed, key_t& result_key)
 {
     CRandom tmp_random(seed);
@@ -40,16 +45,17 @@ enum enum_xray_crypt_action // do not add any, identifier !
 inline u32 xray_crypt(void* buffer, u32 buffer_size, key_t const& sec_key, enum_xray_crypt_action crypt_action)
 {
     s32 last_word = -1;
-    s32* current_word = static_cast<s32*>(buffer);
+    u8* current_byte = static_cast<u8*>(buffer);
     u32 words_count = buffer_size / sizeof(s32);
     u32 key_word_index = 0;
     u32 ret_checksum = 0;
-    s32 raw_word = 0;
 
     for (u32 cwi = 0; cwi < words_count; ++cwi)
     {
-        raw_word = *current_word;
-        *current_word = (raw_word ^ sec_key.m_key[key_word_index]) ^ last_word;
+        s32 raw_word = 0;
+        std::memcpy(&raw_word, current_byte, sizeof(s32));
+        const s32 encrypted = (raw_word ^ sec_key.m_key[key_word_index]) ^ last_word;
+        std::memcpy(current_byte, &encrypted, sizeof(s32));
 
         if (crypt_action == xr_encrypt)
         {
@@ -59,12 +65,12 @@ inline u32 xray_crypt(void* buffer, u32 buffer_size, key_t const& sec_key, enum_
         else
         {
             VERIFY(crypt_action == xr_decrypt);
-            last_word = *current_word;
-            ret_checksum += *current_word;
+            last_word = encrypted;
+            ret_checksum += encrypted;
         }
 
         ++key_word_index;
-        ++current_word;
+        current_byte += sizeof(s32);
         if (key_word_index >= sec_key.m_key_length)
         {
             key_word_index = 0;
@@ -74,11 +80,10 @@ inline u32 xray_crypt(void* buffer, u32 buffer_size, key_t const& sec_key, enum_
     if (!rest_bytes)
         return ret_checksum;
 
-    s32 next_raw_word = 0;
-    CopyMemory(&next_raw_word, current_word, rest_bytes);
-    raw_word = next_raw_word;
-    next_raw_word = (raw_word ^ sec_key.m_key[key_word_index]) ^ last_word;
-    CopyMemory(current_word, &next_raw_word, rest_bytes);
+    s32 raw_word = 0;
+    std::memcpy(&raw_word, current_byte, rest_bytes);
+    const s32 next_word = (raw_word ^ sec_key.m_key[key_word_index]) ^ last_word;
+    std::memcpy(current_byte, &next_word, rest_bytes);
 
     if (crypt_action == xr_encrypt)
     {
@@ -88,7 +93,7 @@ inline u32 xray_crypt(void* buffer, u32 buffer_size, key_t const& sec_key, enum_
     {
         VERIFY(crypt_action == xr_decrypt);
         u32 shift_value = (sizeof(s32) - rest_bytes) * 8;
-        ret_checksum += u32(next_raw_word) & (u32(-1) >> shift_value);
+        ret_checksum += u32(next_word) & (u32(-1) >> shift_value);
     }
     return ret_checksum;
 }

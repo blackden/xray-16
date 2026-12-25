@@ -106,3 +106,37 @@ endif()
 
 add_dependencies(oracle_tests ai_game_graph)
 
+# Regression test (Issue #91): secure_messaging on unaligned buffers.
+add_executable(game_secure_messaging
+    secure_messaging_test.cpp
+    "${XRAY_SOURCE_DIR}/src/xrGame/secure_messaging.cpp"
+)
+
+target_include_directories(game_secure_messaging PRIVATE
+    "${XRAY_SOURCE_DIR}/tests"
+    "${XRAY_SOURCE_DIR}/src/xrGame"
+)
+
+target_link_libraries(game_secure_messaging PRIVATE
+    xrCore
+)
+
+target_compile_features(game_secure_messaging PRIVATE cxx_std_20)
+target_compile_options(game_secure_messaging PRIVATE -Wall -Wextra -Werror -Wno-pessimizing-move)
+
+set_target_properties(game_secure_messaging PROPERTIES
+    UNITY_BUILD OFF
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+)
+
+add_test(NAME game_secure_messaging COMMAND game_secure_messaging)
+set_tests_properties(game_secure_messaging PROPERTIES
+    LABELS "oracle"
+    TIMEOUT 120
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+)
+if (XRAY_TEST_SANITIZER_ENV)
+    set_tests_properties(game_secure_messaging PROPERTIES ENVIRONMENT "${XRAY_TEST_SANITIZER_ENV}")
+endif()
+
+add_dependencies(oracle_tests game_secure_messaging)
