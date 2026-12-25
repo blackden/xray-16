@@ -22,19 +22,20 @@ void CRenderDevice::Destroy()
     ZoneScoped;
     Log("Destroying Render...");
     b_is_Ready = false;
-    Statistic->OnDeviceDestroy();
-    // Headless (`renderer_null`, M3.7 #39) publishes no IRender.
+    xray::render::IRenderFrontend* frontend = xray::engine::Runtime().render_frontend;
+    xray::render::IRenderBackend* backend = frontend ? frontend->GetBackend() : nullptr;
+    const bool null_backend = (m_platform && m_platform->GetBackend() == xray::platform::Backend::Null) ||
+                              (backend && backend->GetKind() == xray::render::RenderBackendKind::Null);
+    if (!null_backend && Statistic)
+        Statistic->OnDeviceDestroy();
     if (IRender* render = xray::engine::Runtime().render)
     {
         render->OnDeviceDestroy(false);
         Memory.mem_compact();
         render->Destroy();
     }
-    else if (xray::render::IRenderFrontend* frontend = xray::engine::Runtime().render_frontend)
-    {
-        if (xray::render::IRenderBackend* backend = frontend->GetBackend(); backend && backend->IsCreated())
-            backend->Destroy();
-    }
+    if (backend && backend->IsCreated())
+        backend->Destroy();
     seqRender.Clear();
     seqAppActivate.Clear();
     seqAppDeactivate.Clear();

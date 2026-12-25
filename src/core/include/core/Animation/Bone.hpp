@@ -322,9 +322,9 @@ public:
     {
         flSelected = (1u << 0u),
     };
-    SJointIKData IK_data;
+    alignas(4) SJointIKData IK_data;
     shared_str game_mtl;
-    SBoneShape shape;
+    alignas(4) SBoneShape shape;
 
     float mass;
     Fvector center_of_mass;
@@ -450,10 +450,10 @@ public:
 
     Fmatrix bind_transform;
     Fmatrix m2b_transform; // model to bone conversion transform
-    SBoneShape shape;
+    alignas(4) SBoneShape shape;
     shared_str game_mtl_name;
     u16 game_mtl_idx;
-    SJointIKData IK_data;
+    alignas(4) SJointIKData IK_data;
     float mass;
     Fvector center_of_mass;
 

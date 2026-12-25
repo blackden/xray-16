@@ -14,14 +14,12 @@
 #include "level_debug.h"
 #endif
 
-#define TEMPLATE_SPECIALIZATION \
-    template <typename _Object\
->
+#define TEMPLATE_SPECIALIZATION template <typename _Object>
 
 #define CStateMonsterEatAbstract CStateMonsterEat<_Object>
 
 TEMPLATE_SPECIALIZATION
-CStateMonsterEatAbstract::CStateMonsterEat(_Object* obj) : inherited(obj)
+CStateMonsterEatAbstract::CStateMonsterEat(_Object* obj) : inherited(obj), corpse(nullptr)
 {
     this->add_state(eStateEat_CorpseApproachRun, xr_new<CStateMonsterMoveToPoint<_Object>>(obj));
     this->add_state(eStateEat_CorpseApproachWalk, xr_new<CStateMonsterMoveToPoint<_Object>>(obj));
@@ -39,6 +37,7 @@ void CStateMonsterEatAbstract::reinit()
 {
     inherited::reinit();
 
+    corpse = nullptr;
     m_time_last_eat = 0;
 }
 
@@ -153,7 +152,8 @@ void CStateMonsterEatAbstract::setup_substates()
             nearest_bone_pos = corpse->Position();
         }
         else
-            nearest_bone_pos = this->object->character_physics_support()->movement()->PHCaptureGetNearestElemPos(corpse);
+            nearest_bone_pos =
+                this->object->character_physics_support()->movement()->PHCaptureGetNearestElemPos(corpse);
 
 #ifdef _DEBUG // XXX: Not sure, but maybe this should be under DEBUG, not _DEBUG
         DBG().level_info(this).clear();
@@ -236,7 +236,8 @@ void CStateMonsterEatAbstract::setup_substates()
             nearest_bone_pos = corpse->Position();
         }
         else
-            nearest_bone_pos = this->object->character_physics_support()->movement()->PHCaptureGetNearestElemPos(corpse);
+            nearest_bone_pos =
+                this->object->character_physics_support()->movement()->PHCaptureGetNearestElemPos(corpse);
 
         SStateDataMoveToPoint data;
         data.point = nearest_bone_pos;
@@ -268,8 +269,9 @@ bool CStateMonsterEatAbstract::check_completion()
 TEMPLATE_SPECIALIZATION
 bool CStateMonsterEatAbstract::check_start_conditions()
 {
-    return (this->object->CorpseMan.get_corpse() && this->object->Home->at_home(this->object->CorpseMan.get_corpse()->Position()) &&
-        hungry() && !monster_squad().get_squad(this->object)->is_locked_corpse(this->object->CorpseMan.get_corpse()));
+    return (this->object->CorpseMan.get_corpse() &&
+            this->object->Home->at_home(this->object->CorpseMan.get_corpse()->Position()) && hungry() &&
+            !monster_squad().get_squad(this->object)->is_locked_corpse(this->object->CorpseMan.get_corpse()));
 }
 
 TEMPLATE_SPECIALIZATION

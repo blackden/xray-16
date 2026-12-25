@@ -12,7 +12,7 @@ Everything except `backend_opengl` builds and runs headless.
 |--------------------|---------------------------|--------|------------|
 | `xrParticles`      | `src/render/particles/`   | STATIC | L0: `xrCore`, `xrVfs`, `xrMiscMath` |
 | `xrRenderFrontend` | `src/render/frontend/`    | STATIC | L0 + `xrParticles` |
-| `xrRenderNull`     | `src/render/backend_null/`| STATIC | `xrRenderFrontend` |
+| `xrRenderNull`     | `src/render/backend_null/`| STATIC | `xrRenderFrontend` + L0 (`xrVfs`, `xrCDB`, `xrMaterialSystem`) |
 | `xrRender_GL`      | `src/render/backend_opengl/` | default (`BUILD_SHARED_LIBS`) | frontend + L0 (`xrCore`, `xrCDB`, `xrVfs`, `xrMaterialSystem`) + L1 `xrPlatform` + `xrLuabind`, `xrImGui`, SDL3 |
 
 All four targets compile as C++20 with `-Wall -Wextra -Werror` and have no
@@ -87,7 +87,7 @@ Frontend-internal (`frontend/include/render/frontend/`): `occRasterizer.h`
 | name     | module mode     | target         | notes |
 |----------|-----------------|----------------|-------|
 | `opengl` | `renderer_r3`   | `xrRender_GL`  | deferred R2 path (`backend_opengl/deferred/`), legacy `IRender` via `SetupEnv` |
-| `null`   | `renderer_null` | `xrRenderNull` | headless: no GL/SDL/shaders; resources are in-memory records, frames counted, ImGui is a no-op |
+| `null`   | `renderer_null` | `xrRenderNull` | headless: no GL/SDL/shaders; no-op `IRender`/factory + `.ogf`/`.omf` kinematics for QA |
 
 ## Engine Wiring (L3, `src/xrEngine/`)
 1. `CEngine::Initialize()` creates and owns the frontend, published as

@@ -538,7 +538,6 @@ bool TiXmlBase::StringEqual(const char* p, const char* tag, bool ignoreCase, TiX
     assert(tag);
     if (!p || !*p)
     {
-        assert(0);
         return false;
     }
 
@@ -622,8 +621,9 @@ const char* TiXmlBase::ReadText(const char* p, TIXML_STRING* text, bool trimWhit
             }
         }
     }
-    if (p)
-        p += xr_strlen(endTag);
+    if (!p || !*p)
+        return 0;
+    p += xr_strlen(endTag);
     return p;
 }
 
@@ -1322,8 +1322,13 @@ const char* TiXmlComment::Parse(TiXmlDocument* document, const char* p, TiXmlPar
         value.append(p, 1);
         ++p;
     }
-    if (p)
-        p += xr_strlen(endTag);
+    if (!p || !*p)
+    {
+        if (document)
+            document->SetError(TIXML_ERROR_PARSING_COMMENT, p, data, encoding);
+        return 0;
+    }
+    p += xr_strlen(endTag);
 
     return p;
 }
@@ -1491,6 +1496,8 @@ const char* TiXmlDeclaration::Parse(TiXmlDocument* document, const char* p, TiXm
         }
 
         p = SkipWhiteSpace(p, _encoding);
+        if (!p || !*p)
+            return 0;
         if (StringEqual(p, "version", true, _encoding))
         {
             TiXmlAttribute attrib;

@@ -267,7 +267,7 @@ bool _parse(pstr dest, pcstr src)
                     continue;
                 }
 
-                while (*src && isspace(*src))
+                while (*src && isspace((u8)*src))
                     ++src;
 
                 continue;
@@ -324,6 +324,42 @@ bool CInifile::Sect::line_exist(pcstr line, pcstr* value)
     return false;
 }
 //------------------------------------------------------------------------------
+
+CInifile::CInifile() noexcept
+{
+    m_file_name[0] = 0;
+    m_flags.zero();
+    m_flags.set(eSaveAtEnd, false);
+    m_flags.set(eReadOnly, true);
+    m_flags.set(eOverrideNames, false);
+}
+
+bool CInifile::TryParse(IReader* F, CInifile& out, allow_include_func_t allow_include_func, pcstr path)
+{
+    for (auto* val : out.DATA)
+    {
+        xr_delete(val);
+    }
+    out.DATA.clear();
+    out.m_includes.clear();
+    out.m_file_name[0] = 0;
+    out.m_flags.zero();
+    out.m_flags.set(eSaveAtEnd, false);
+    out.m_flags.set(eReadOnly, true);
+    out.m_flags.set(eOverrideNames, false);
+
+    if (!out.Load(F, path, allow_include_func, /*fatal=*/false, 0))
+    {
+        for (auto* val : out.DATA)
+        {
+            xr_delete(val);
+        }
+        out.DATA.clear();
+        out.m_includes.clear();
+        return false;
+    }
+    return true;
+}
 
 CInifile::CInifile(IReader* F, pcstr path, allow_include_func_t allow_include_func)
 {
@@ -392,6 +428,8 @@ static void insert_item(CInifile::Sect* tgt, const CInifile::Item& I)
 
 IC bool is_empty_line_now(IReader* F)
 {
+    if (F->tell() < 4)
+        return false;
     char* a0 = (char*)F->pointer() - 4;
     char* a1 = (char*)F->pointer() - 3;
     char* a2 = (char*)F->pointer() - 2;
@@ -400,11 +438,18 @@ IC bool is_empty_line_now(IReader* F)
     return *a0 == 13 && *a1 == 10 && *a2 == 13 && *a3 == 10;
 };
 
-void CInifile::Load(IReader* F, pcstr path, allow_include_func_t allow_include_func)
+bool CInifile::Load(IReader* F, pcstr path, allow_include_func_t allow_include_func, bool fatal, u32 include_depth)
 {
     ZoneScoped;
 
-    R_ASSERT(F);
+    if (!F)
+    {
+        R_ASSERT(!fatal);
+        return false;
+    }
+    if (!fatal && include_depth >= 64)
+        return false;
+
     Sect* Current = nullptr;
     string4096 str;
     string4096 str2;
@@ -413,7 +458,15 @@ void CInifile::Load(IReader* F, pcstr path, allow_include_func_t allow_include_f
 
     while (!F->eof())
     {
-        F->r_string(str, sizeof str);
+        if (fatal)
+        {
+            F->r_string(str, sizeof str);
+        }
+        else if (!F->try_r_string(str, sizeof str))
+        {
+            xr_delete(Current);
+            return false;
+        }
         _Trim(str);
         pstr comm = strchr(str, ';');
         pstr comm_1 = strchr(str, '/');
@@ -453,15 +506,33 @@ void CInifile::Load(IReader* F, pcstr path, allow_include_func_t allow_include_f
         if (str[0] && str[0] == '#' && strstr(str, "#include")) // handle includes
         {
             string_path inc_name;
-            R_ASSERT(path && path[0]);
+            if (!path || !path[0])
+            {
+                if (!fatal)
+                {
+                    xr_delete(Current);
+                    return false;
+                }
+                R_ASSERT(path && path[0]);
+            }
             if (_GetItem(str, 1, inc_name, '"'))
             {
                 string_path fn, inc_path, folder;
+                if (!fatal && xr_strlen(path) + xr_strlen(inc_name) >= sizeof(fn))
+                {
+                    xr_delete(Current);
+                    return false;
+                }
                 strconcat(sizeof(fn), fn, path, inc_name);
                 _splitpath(fn, inc_path, folder, 0, 0);
+                if (!fatal && xr_strlen(inc_path) + xr_strlen(folder) >= sizeof(inc_path))
+                {
+                    xr_delete(Current);
+                    return false;
+                }
                 xr_strcat(inc_path, sizeof(inc_path), folder);
 
-                const auto loadFile = [&](const string_path _fn, const string_path name)
+                const auto loadFile = [&](const string_path _fn, const string_path name) -> bool
                 {
                     if (!allow_include_func || allow_include_func(_fn))
                     {
@@ -472,10 +543,17 @@ void CInifile::Load(IReader* F, pcstr path, allow_include_func_t allow_include_f
                             strconcat(fn, path, inc_name);
                             I = FS.r_open(fn);
                         }
-                        R_ASSERT3(I, "Can't find include file:", name);
-                        Load(I, inc_path, allow_include_func);
+                        if (!I)
+                        {
+                            if (!fatal)
+                                return false;
+                            R_ASSERT3(I, "Can't find include file:", name);
+                        }
+                        const bool ok = Load(I, inc_path, allow_include_func, fatal, include_depth + 1);
                         FS.r_close(I);
+                        return ok;
                     }
+                    return true;
                 };
 
                 if (strstr(inc_name, "*.ltx"))
@@ -487,12 +565,24 @@ void CInifile::Load(IReader* F, pcstr path, allow_include_func_t allow_include_f
                     {
                         LPCSTR _name = it->name.c_str();
                         string_path _fn;
+                        if (!fatal && xr_strlen(inc_path) + xr_strlen(_name) >= sizeof(_fn))
+                        {
+                            xr_delete(Current);
+                            return false;
+                        }
                         strconcat(sizeof(_fn), _fn, inc_path, _name);
-                        loadFile(_fn, _name);
+                        if (!loadFile(_fn, _name))
+                        {
+                            xr_delete(Current);
+                            return false;
+                        }
                     }
                 }
-                else
-                    loadFile(fn, inc_name);
+                else if (!loadFile(fn, inc_name))
+                {
+                    xr_delete(Current);
+                    return false;
+                }
             }
         }
         else if (str[0] && str[0] == '[') // new section ?
@@ -503,41 +593,85 @@ void CInifile::Load(IReader* F, pcstr path, allow_include_func_t allow_include_f
                 // store previous section
                 auto I = std::lower_bound(DATA.begin(), DATA.end(), Current->Name.c_str(), sect_pred);
                 if (I != DATA.end() && (*I)->Name == Current->Name)
+                {
+                    if (!fatal)
+                    {
+                        xr_delete(Current);
+                        return false;
+                    }
                     xrDebug::Fatal(DEBUG_INFO, "Duplicate section '%s' found.", Current->Name.c_str());
+                }
                 DATA.insert(I, Current);
+                Current = nullptr;
             }
             Current = xr_new<Sect>();
             Current->Name = nullptr;
             // start new section
-            R_ASSERT3(strchr(str, ']'), "Bad ini section found: ", str);
+            char* close_bracket = strchr(str, ']');
+            if (!close_bracket)
+            {
+                if (!fatal)
+                {
+                    xr_delete(Current);
+                    return false;
+                }
+                R_ASSERT3(close_bracket, "Bad ini section found: ", str);
+            }
             pcstr inherited_names = strstr(str, "]:");
             if (nullptr != inherited_names)
             {
-                VERIFY2(m_flags.test(eReadOnly), "Allow for readonly mode only.");
+                if (!m_flags.test(eReadOnly))
+                {
+                    if (!fatal)
+                    {
+                        xr_delete(Current);
+                        return false;
+                    }
+                    VERIFY2(m_flags.test(eReadOnly), "Allow for readonly mode only.");
+                }
                 inherited_names += 2;
                 u32 cnt = _GetItemCount(inherited_names);
+                if (!fatal && cnt > 64)
+                {
+                    xr_delete(Current);
+                    return false;
+                }
                 u32 total_count = 0;
                 u32 k = 0;
+                xr_vector<const Sect*> parents;
+                parents.reserve(cnt);
                 for (k = 0; k < cnt; ++k)
                 {
                     string512 tmp;
                     _GetItem(inherited_names, k, tmp);
-                    Sect& inherited_section = r_section(tmp);
-                    total_count += inherited_section.Data.size();
+                    const Sect* inherited_section = find_section(tmp);
+                    if (!inherited_section)
+                    {
+                        if (!fatal)
+                        {
+                            xr_delete(Current);
+                            return false;
+                        }
+                        inherited_section = &r_section(tmp);
+                    }
+                    total_count += inherited_section->Data.size();
+                    if (!fatal && total_count > 65536)
+                    {
+                        xr_delete(Current);
+                        return false;
+                    }
+                    parents.push_back(inherited_section);
                 }
 
                 Current->Data.reserve(Current->Data.size() + total_count);
 
-                for (k = 0; k < cnt; ++k)
+                for (const Sect* inherited_section : parents)
                 {
-                    string512 tmp;
-                    _GetItem(inherited_names, k, tmp);
-                    Sect& inherited_section = r_section(tmp);
-                    for (auto it = inherited_section.Data.begin(); it != inherited_section.Data.end(); ++it)
+                    for (auto it = inherited_section->Data.begin(); it != inherited_section->Data.end(); ++it)
                         insert_item(Current, *it);
                 }
             }
-            *strchr(str, ']') = 0;
+            *close_bracket = 0;
             Current->Name = xr_strlwr(str + 1);
         }
         else // name = value
@@ -561,11 +695,28 @@ void CInifile::Load(IReader* F, pcstr path, allow_include_func_t allow_include_f
 
                         bool incorrectFormat = false;
                         const size_t prevPos = F->tell();
-                        while (bInsideSTR)
+                        while (bInsideSTR && !F->eof())
                         {
+                            if (xr_strlen(value_raw) + 2 >= sizeof value_raw)
+                            {
+                                _Trim(prevStr, '\"');
+                                xr_strcpy(str2, prevStr);
+                                F->seek(prevPos);
+                                break;
+                            }
                             xr_strcat(value_raw, sizeof value_raw, "\r\n");
                             string4096 str_add_raw;
-                            F->r_string(str_add_raw, sizeof str_add_raw);
+                            if (fatal)
+                            {
+                                F->r_string(str_add_raw, sizeof str_add_raw);
+                            }
+                            else if (!F->try_r_string(str_add_raw, sizeof str_add_raw))
+                            {
+                                _Trim(prevStr, '\"');
+                                xr_strcpy(str2, prevStr);
+                                F->seek(prevPos);
+                                break;
+                            }
 
                             cpstr sectionNameTester = strchr(str_add_raw, '[');
                             if (sectionNameTester)
@@ -579,10 +730,13 @@ void CInifile::Load(IReader* F, pcstr path, allow_include_func_t allow_include_f
 
                             if (!(xr_strlen(value_raw) + xr_strlen(str_add_raw) < sizeof value_raw) || incorrectFormat)
                             {
-                                Msg("! Incorrect inifile format: section[%s], variable[%s]. Odd number of quotes "
-                                    "(\") found, but "
-                                    "should be even. Trimming it to the first new line.",
-                                    Current->Name.c_str(), name);
+                                if (fatal)
+                                {
+                                    Msg("! Incorrect inifile format: section[%s], variable[%s]. Odd number of quotes "
+                                        "(\") found, but "
+                                        "should be even. Trimming it to the first new line.",
+                                        Current->Name.c_str(), name);
+                                }
                                 _Trim(prevStr, '\"');
                                 xr_strcpy(str2, prevStr);
                                 F->seek(prevPos);
@@ -594,7 +748,16 @@ void CInifile::Load(IReader* F, pcstr path, allow_include_func_t allow_include_f
                             if (bInsideSTR)
                             {
                                 if (is_empty_line_now(F))
+                                {
+                                    if (xr_strlen(value_raw) + 2 >= sizeof value_raw)
+                                    {
+                                        _Trim(prevStr, '\"');
+                                        xr_strcpy(str2, prevStr);
+                                        F->seek(prevPos);
+                                        break;
+                                    }
                                     xr_strcat(value_raw, sizeof value_raw, "\r\n");
+                                }
                             }
                         }
                     }
@@ -633,9 +796,17 @@ void CInifile::Load(IReader* F, pcstr path, allow_include_func_t allow_include_f
     {
         auto I = std::lower_bound(DATA.begin(), DATA.end(), Current->Name.c_str(), sect_pred);
         if (I != DATA.end() && (*I)->Name == Current->Name)
+        {
+            if (!fatal)
+            {
+                xr_delete(Current);
+                return false;
+            }
             xrDebug::Fatal(DEBUG_INFO, "Duplicate section '%s' found.", Current->Name.c_str());
+        }
         DATA.insert(I, Current);
     }
+    return true;
 }
 
 void CInifile::save_as(IWriter& writer, bool bcheck) const
@@ -757,6 +928,19 @@ bool CInifile::section_exist(const shared_str& S) const
 //--------------------------------------------------------------------------------------
 // Read functions
 //--------------------------------------------------------------------------------------
+const CInifile::Sect* CInifile::find_section(pcstr S) const noexcept
+{
+    if (!S || xr_strlen(S) >= 256)
+        return nullptr;
+    char section[256];
+    xr_strcpy(section, sizeof section, S);
+    xr_strlwr(section);
+    auto I = std::lower_bound(DATA.cbegin(), DATA.cend(), section, sect_pred);
+    if (I == DATA.cend() || xr_strcmp((*I)->Name.c_str(), section) != 0)
+        return nullptr;
+    return *I;
+}
+
 CInifile::Sect& CInifile::r_section(pcstr S) const
 {
     char section[256];

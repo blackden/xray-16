@@ -716,6 +716,8 @@ CUICellContainer::CUICellContainer(CUIDragDropListEx* parent) : CUIWindow(CUICel
     m_pParentDragDropList = parent;
     hShader->create("hud" DELIMITER "fog_of_war", "ui" DELIMITER "ui_grid");
     //	hShader_selected->create	( "hud" DELIMITER "fog_of_war", "ui_grid_selected" );
+    m_cellSize.set(0, 0);
+    m_cellsCapacity.set(0, 0);
     m_cellSpacing.set(0, 0);
 }
 

@@ -23,6 +23,8 @@
 #include "render/IRenderFrontend.hpp"
 #include "xr_input.h"
 
+#include <cctype>
+
 // global variables
 constexpr size_t MAX_WINDOW_EVENTS = 32;
 
@@ -117,6 +119,26 @@ void CApplication::DestroyConsole()
 [[maybe_unused]] constexpr pcstr FRAME_MARK_APPLICATION_SHUTDOWN = "Application shutdown";
 [[maybe_unused]] constexpr pcstr FRAME_MARK_APPLICATION_RUN = "Application run";
 
+namespace
+{
+bool HasWhitespaceDelimitedFlag(pcstr commandLine, pcstr flag, bool requireTrailingSpace = false)
+{
+    if (!commandLine || !flag)
+        return false;
+    const size_t flagLen = xr_strlen(flag);
+    for (pcstr p = strstr(commandLine, flag); p; p = strstr(p + 1, flag))
+    {
+        const bool leftOk = (p == commandLine) || std::isspace(static_cast<unsigned char>(p[-1]));
+        const char after = p[flagLen];
+        const bool rightOk = requireTrailingSpace ? std::isspace(static_cast<unsigned char>(after))
+                                                  : (after == '\0' || std::isspace(static_cast<unsigned char>(after)));
+        if (leftOk && rightOk)
+            return true;
+    }
+    return false;
+}
+} // namespace
+
 std::optional<xray::platform::Backend> CApplication::SelectPlatform(pcstr commandLine)
 {
     using namespace xray::platform;
@@ -124,14 +146,17 @@ std::optional<xray::platform::Backend> CApplication::SelectPlatform(pcstr comman
     if (backend != Backend::Null)
         return backend;
 
-    // Headless boot (M3.7 #39): `null` has no display and no GL context, so only the engine
-    // without the game (`-nogame`) can run on it, with a renderer module that needs no window.
-    if (commandLine && strstr(commandLine, "-nogame"))
+    // Headless boot (M3.7 #39, M5.0 #80): `null` has no display and no GL context, so it
+    // requires `-nogame` (headless engine boot) or `-qa_headless` / `-qa <scenario>` (QA bot).
+    if (commandLine && (strstr(commandLine, "-nogame") || HasWhitespaceDelimitedFlag(commandLine, "-qa_headless") ||
+                        HasWhitespaceDelimitedFlag(commandLine, "-qa", true)))
+    {
         return backend;
+    }
 
     std::fprintf(stderr,
                  "OpenXRay: platform backend '%s' (-platform null, -headless, -dedicated) has no display;"
-                 " the game needs a window. Use -platform %s, or -nogame for a headless engine boot.\n",
+                 " the game needs a window. Use -platform %s, -nogame, or -qa_headless for a headless boot.\n",
                  BackendName(backend), BackendName(DefaultBackend()));
     std::fflush(stderr);
     return std::nullopt;

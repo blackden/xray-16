@@ -66,22 +66,30 @@ static_assert(xrMemory::SMALL_SIZE_MAX <= MI_SMALL_SIZE_MAX, "Please, adjust SMA
 #include <malloc.h>
 #endif
 
+// Additional bytes of memory to hide memory problems on Release
+// But for Debug or any sanitizer / fuzzer build we must not pad allocations,
+// otherwise 1..8B overflows are masked.
 #if defined(__has_feature)
-#if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer) || __has_feature(undefined_behavior_sanitizer)
-#define XRAY_SANITIZER_ACTIVE 1
-#endif
-#endif
-#if !defined(XRAY_SANITIZER_ACTIVE) && (defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__))
-#define XRAY_SANITIZER_ACTIVE 1
+#define XR_HAS_ASAN __has_feature(address_sanitizer)
+#define XR_HAS_TSAN __has_feature(thread_sanitizer)
+#define XR_HAS_UBSAN __has_feature(undefined_behavior_sanitizer)
+#else
+#define XR_HAS_ASAN 0
+#define XR_HAS_TSAN 0
+#define XR_HAS_UBSAN 0
 #endif
 
-// Additional bytes of memory to hide memory problems on Release
-// But for Debug or sanitizer builds we don't need this if we want to find these problems
-#if defined(NDEBUG) && !defined(XRAY_SANITIZER_ACTIVE)
+#if defined(NDEBUG) && !defined(XRAY_USE_ASAN) && !defined(XRAY_USE_UBSAN_OPT) && !defined(XRAY_USE_TSAN) &&           \
+    !defined(XRAY_USE_FUZZER) && !defined(__SANITIZE_ADDRESS__) && !defined(__SANITIZE_THREAD__) && !XR_HAS_ASAN &&    \
+    !XR_HAS_TSAN && !XR_HAS_UBSAN
 constexpr size_t xr_reserved_tail = 8;
 #else
 constexpr size_t xr_reserved_tail = 0;
 #endif
+
+#undef XR_HAS_ASAN
+#undef XR_HAS_TSAN
+#undef XR_HAS_UBSAN
 
 inline void* xr_pure_malloc_aligned(size_t size, size_t alignment) noexcept
 {

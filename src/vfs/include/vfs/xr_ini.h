@@ -71,13 +71,19 @@ private:
     Root DATA;
     xr_vector<xr_string> m_includes;
 
-    void Load(IReader* F, pcstr path, allow_include_func_t allow_include_func = nullptr);
+    bool Load(IReader* F, pcstr path, allow_include_func_t allow_include_func = nullptr, bool fatal = true,
+              u32 include_depth = 0);
+    const Sect* find_section(pcstr S) const noexcept;
 
 public:
+    CInifile() noexcept;
     CInifile(IReader* F, pcstr path = nullptr, allow_include_func_t allow_include_func = nullptr);
 
     CInifile(pcstr fileName, bool readOnly = true, bool loadAtStart = true, bool saveAtEnd = true, u32 sect_count = 0,
              allow_include_func_t allow_include_func = nullptr);
+
+    static bool TryParse(IReader* F, CInifile& out, allow_include_func_t allow_include_func = nullptr,
+                         pcstr path = nullptr);
 
     virtual ~CInifile();
     bool save_as(pcstr new_fname = nullptr);

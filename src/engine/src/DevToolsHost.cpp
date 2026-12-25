@@ -339,7 +339,10 @@ void DevToolsHost::OnDeviceCreate()
     ImGuiContext* ctx = GetImGuiContext();
     if (!ctx || m_imgui_render)
         return;
-    if (xray::engine::Runtime().render_factory)
+    const render::IRenderBackend* backend = ActiveRenderBackend();
+    const bool use_null_imgui =
+        !xray::engine::Runtime().render_factory || (backend && backend->GetKind() == render::RenderBackendKind::Null);
+    if (!use_null_imgui)
     {
         m_imgui_render = xray::engine::Runtime().render_factory->CreateImGuiRender();
         m_owns_null_imgui_render = false;
