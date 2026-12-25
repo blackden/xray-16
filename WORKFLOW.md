@@ -1,6 +1,6 @@
 # Modular X-Ray Engine — Engineering Workflow & Operating Standard
 
-**Companion Documents:** `PLAN.md` (Architecture Blueprint), `ROADMAP.md` (Milestones M0–M5+), `TOOLING.md` (Agent Rails & `xr-dev`)
+**Companion Documents:** `PLAN.md` (Architecture Blueprint), `ROADMAP.md` (Milestones M0–M5+), `TOOLING.md` (Agent Rails & `xr-dev`), `docs/standards/STUDIO_ENGINEERING_STANDARD.md` (10-Pillar Studio Standard)
 **Primary Repository:** `github.com/blackden/xray-16` (`main` branch, protected)
 **Task Tracker:** GitHub Projects (Kanban) + GitHub Issues + Milestones (`M0`..`M5`)
 
@@ -109,7 +109,8 @@ To permanently prevent repository bloat (such as the legacy 184k-line `notes/` d
 2. **`AGENTS.md` (strictly ≤ 150 lines):** Concise machine-facing rules for `claude-worker` (presets, L0–L4 layer laws, verification commands, forbidden patterns).
 3. **`docs/adr/NNNN-slug.md` (≤ 1 page each):** Architecture Decision Records (`Proposed` / `Accepted` / `Superseded`). Any boundary or dependency change requires an ADR.
 4. **`docs/modules/<module>.md` (≤ 150 lines each):** Authoritative module passport for every L0–L4 module (created/updated in the **same PR** that isolates or changes the module's public contract — enforced at `Review`).
-5. **`CHANGELOG.md`:** User-facing milestone release notes updated during Milestone Ceremony.
+5. **`docs/standards/*.md`:** Cross-project studio engineering standards and adoption briefs (e.g., `STUDIO_ENGINEERING_STANDARD.md`, `LIBREMAGICKA_ADOPTION_BRIEF.md`).
+6. **`CHANGELOG.md`:** User-facing milestone release notes updated during Milestone Ceremony.
 
 ### 6.2 Strictly Forbidden in Git (Blocked by `arch-ratchet`)
 - No `notes/` directory, no `.claude/agents/` role dumps, no raw compiler/IWYU/complexity dumps, no temporary session diaries.
@@ -145,6 +146,20 @@ A Milestone is closed **only** when all 6 steps complete:
 - **Interactive sessions:** Best for `ADR` design, tricky `Air15` debugging, and Milestone closeouts (1–2 cards per session).
 - **Batch `/goal` sessions:** Owner moves 2–5 independent `Ready` cards (typically `gate:auto-merge` or up to `Air15` queue); Tech Lead executes them sequentially/in parallel worktrees and leaves a concise summary with PR links.
 - **Quota Guard:** At `<=20%` quota remaining, finish only the active atomic step and pause new subagents; at `<=10%`, save a clean checkpoint comment on the active GitHub Issue and stop cleanly.
+
+### 7.4 1-to-1 Regression Rule (`fix` PRs)
+Every `fix` PR `MUST` include at least one deterministic regression test (`CTest`, Rust unit test, or `xr-dev` validator/ratchet check) that fails on the unpatched defect and passes after the fix (`RED -> FIX -> GREEN`). Merging a bug fix without a mechanical regression guard requires an explicit waiver in the PR summary explaining why the failure mode cannot be tested deterministically.
+
+### 7.5 24-Hour Flaky Test Quarantine (`RFC 2119`)
+Tests `MUST` remain deterministic (`fixed_dt`, fixed PRNG seed, zero wall-clock time dependencies inside simulation). Any test that fails non-deterministically on an unchanged commit `MUST` be fixed or tagged `flaky` (with a linked `bug` Issue referencing the failure log) within **24 hours**. Leaving unquarantined flaky tests active in the `main` gate is `FORBIDDEN`.
+
+### 7.6 Feature Flags (`cvar`) for Long-Lived Work
+Multi-session features and major subsystem migrations (such as `SDL_GPU` rendering or experimental gameplay modes) `MUST NOT` linger in stale long-lived branches. They `MUST` land incrementally on `main` behind a default-off runtime console variable (`cvar`) / kill switch (e.g., `r_backend opengl|sdl_gpu`) so default user builds remain unaffected while CI and targeted runs exercise both paths continuously.
+
+### 7.7 Blameless 5-Whys -> Mechanical Ban
+After any escaped defect reaches `main` or a tagged release, the fix or follow-up Issue `MUST` record two outputs in the PR/Issue thread:
+1. **Blameless 5-Whys Root Cause:** Identify which missing compiler flag, sanitizer, oracle, or validation gate allowed the bug class to pass (never blame an actor).
+2. **Mechanical Ban:** Add a new automated check in `xr-dev`, `CMake`, CI, or `CTest` so that entire bug class is blocked mechanically going forward.
 
 ---
 

@@ -26,11 +26,13 @@ xr-dev graph <module>                                   # 1. Inspect CMake links
 xr-dev build linux-headless-debug --jobs 2 --errors-only  # 2. Build (cap --jobs 2 on forge)
 xr-dev test                                             # 3. Run CTest suite
 xr-dev check                                            # 4. Run 4-metric ratchet, .clang-format & doc budget
-xr-dev graph --scope-check origin/main                  # 5. Verify zero out-of-scope file drift
+xr-dev diff                                             # 5. Compare Debug vs Release (-O3) differential oracle
+xr-dev pak verify <dir>                                 # 6. Validate .ltx/.xml/.script content tree
+xr-dev graph --scope-check origin/main                  # 7. Verify zero out-of-scope file drift
 ```
 
 ### Forbidden Commands for `claude-worker`
-- **BANNED** once `xr-dev` is active: raw `cmake`, `ctest`, `clang-format` invocations, or ad-hoc `grep`/`python` ratchet/dependency scripts. Use `xr-dev build|test|check|graph`.
+- **BANNED** once `xr-dev` is active: raw `cmake`, `ctest`, `clang-format` invocations, or ad-hoc `grep`/`python` ratchet/dependency scripts. Use `xr-dev build|test|check|graph|diff|pak`.
 - **STRICTLY FORBIDDEN** for `claude-worker`:
   - `xr-dev air15`, `xr-dev mac`, `xr-dev hal` (they SSH to remote hosts; reserved for Owner & Tech Lead only)
   - `git push` (any form, especially `--force`)
@@ -38,9 +40,10 @@ xr-dev graph --scope-check origin/main                  # 5. Verify zero out-of-
   - Self-accepting changes without Lead diff inspection + fresh `reviewer`
 
 ## 3. Build, Concurrency & Fork Safety (`forge`)
-- **Presets (`CMakePresets.json`):** `linux-headless-debug`, `linux-asan-ubsan`, `linux-release`, `macos-arm64-debug`, `macos-arm64-release`, `macos-arm64-tracy`.
-- **Resource cap on `forge` (4 vCPU / 7.6 GiB RAM):** While `hal9000` is online, do **NOT** run full Linux C++ builds on `forge` (avoids CPU/swap starvation). Run only `xr-dev check`, `xr-dev graph`, or targeted single-module builds (`--target <mod> --jobs 2`) on `forge`, sharing `CCACHE_DIR` (`$HOME/.cache/ccache`).
-- **Remote Linux runner `hal9000` (WSL2, 12 threads; Lead/Owner only):** Run all full `linux-headless-debug`, `linux-asan-ubsan`, and `CTest` suites on `hal9000` via `xr-dev hal status|sync|build|test` (`--host`, else `$XR_DEV_HAL_HOST`, else `hal`; `--jobs` default 10, clang 19 in `/usr/local/bin`, per-preset dir `~/build/openxray-<preset>`). GitHub Actions runs `Fast Checks` on PRs and heavy `Linux C++ Build & Tests` nightly (`schedule`) / manual (`workflow_dispatch`).
+- **Presets (`CMakePresets.json`):** `linux-headless-debug`, `linux-asan-ubsan`, `linux-ubsan-opt`, `linux-tsan`, `linux-release`, `macos-arm64-debug`, `macos-arm64-release`, `macos-arm64-tracy`.
+- **Resource cap on `forge` (4 vCPU / 7.6 GiB RAM):** While `hal9000` is online, do **NOT** run full Linux C++ builds on `forge` (avoids CPU/swap starvation). Run only `xr-dev check`, `xr-dev graph`, `xr-dev pak verify`, or targeted single-module builds (`--target <mod> --jobs 2`) on `forge`, sharing `CCACHE_DIR` (`$HOME/.cache/ccache`).
+- **Remote Linux runner `hal9000` (WSL2, 12 threads; Lead/Owner only):** Run all full `linux-headless-debug`, `linux-asan-ubsan`, `linux-ubsan-opt`, `linux-tsan`, `CTest`, and differential oracle suites on `hal9000` via `xr-dev hal status|sync|build|test|diff` (`--host`, else `$XR_DEV_HAL_HOST`, else `hal`; `--jobs` default 10, clang 19 in `/usr/local/bin`, per-preset dir `~/build/openxray-<preset>`). GitHub Actions runs `Fast Checks` on PRs and heavy `Linux C++ Build & Tests` nightly (`schedule`) / manual (`workflow_dispatch`).
+- **1-to-1 Regression Rule:** Every `fix` commit/PR MUST add a deterministic regression test (`CTest`, Rust unit test, or `xr-dev` check) reproducing the fixed bug class (`WORKFLOW.md §7.4`).
 - **Per-module hygiene:** Rebuilt L0–L3 modules must compile with `C++20` and `-Wall -Wextra -Werror` and have zero `${XRAY_SOURCE_DIR}/src` / `${CMAKE_SOURCE_DIR}/src` root includes.
 - **Fork-safe PRs & branches:** Branch format `m<milestone>/<issue>-<slug>`. Conventional Commits (`<type>(<module>): <summary> (#NN)`). PRs (created by Lead/Owner only) MUST explicitly target the fork:
   `gh pr create -R blackden/xray-16 -B main`
