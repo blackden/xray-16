@@ -1,7 +1,7 @@
 #include "common/xr_test.hpp"
 
-#include "core/Threading/TaskManager.hpp"
 #include "core/xrCore.h"
+#include "core/Threading/TaskManager.hpp"
 
 #include <cstddef>
 #include <vector>
