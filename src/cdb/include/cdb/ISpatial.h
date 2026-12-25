@@ -190,6 +190,8 @@ public:
     }
 };
 
+#pragma pack(pop)
+
 class ISpatial_DB : private Noncopyable
 {
 public:
@@ -293,5 +295,3 @@ public:
     void q_sphere(xr_vector<ISpatial*>& R, u32 _o, u32 _mask_or, const Fvector& _center, const float _radius);
     void q_frustum(xr_vector<ISpatial*>& R, u32 _o, u32 _mask_or, const CFrustum& _frustum);
 };
-
-#pragma pack(pop)

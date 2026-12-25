@@ -36,20 +36,20 @@ void CRenderDevice::Create()
     fASPECT = 1.f;
 
     UpdateWindowProps();
-    // Headless boot (`-platform null -nogame`, `renderer_null`, M3.7 #39): the selected module
-    // publishes no IRender, so there is no render device to create and no `shaders.xr` to load.
+    xray::render::IRenderFrontend* frontend = xray::engine::Runtime().render_frontend;
+    xray::render::IRenderBackend* backend = frontend ? frontend->GetBackend() : nullptr;
+    const bool null_backend = (m_platform && m_platform->GetBackend() == xray::platform::Backend::Null) ||
+                              (backend && backend->GetKind() == xray::render::RenderBackendKind::Null);
+
     IRender* render = xray::engine::Runtime().render;
     if (render)
         render->Create(m_sdlWnd, dwWidth, dwHeight, fWidth_2, fHeight_2);
-    else if (xray::render::IRenderFrontend* frontend = xray::engine::Runtime().render_frontend)
+    if (backend && !backend->IsCreated())
     {
-        if (xray::render::IRenderBackend* backend = frontend->GetBackend(); backend && !backend->IsCreated())
-        {
-            xray::render::RenderInitDesc desc;
-            desc.width = dwWidth ? dwWidth : 1280u;
-            desc.height = dwHeight ? dwHeight : 720u;
-            backend->Create(desc);
-        }
+        xray::render::RenderInitDesc desc;
+        desc.width = dwWidth ? dwWidth : 1280u;
+        desc.height = dwHeight ? dwHeight : 720u;
+        backend->Create(desc);
     }
 
     Memory.mem_compact();
@@ -58,11 +58,18 @@ void CRenderDevice::Create()
     SetupStates();
     if (render)
     {
-        string_path fname;
-        FS.update_path(fname, "$game_data$", "shaders.xr");
-        render->OnDeviceCreate(fname);
-        if (xray::engine::Runtime().render_factory)
-            Statistic->OnDeviceCreate();
+        if (null_backend)
+        {
+            render->OnDeviceCreate(nullptr);
+        }
+        else
+        {
+            string_path fname;
+            FS.update_path(fname, "$game_data$", "shaders.xr");
+            render->OnDeviceCreate(fname);
+            if (xray::engine::Runtime().render_factory)
+                Statistic->OnDeviceCreate();
+        }
     }
     m_devtools->OnDeviceCreate(); // renderer ImGui backend (or NullImGuiRender when headless)
     dwFrame = 0;

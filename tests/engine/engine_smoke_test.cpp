@@ -88,6 +88,27 @@ void test_select_platform_null_with_nogame()
         CHECK(*backend == xray::platform::Backend::Null);
 }
 
+void test_select_platform_null_with_qa_headless()
+{
+    const auto qa_headless = CApplication::SelectPlatform("-platform null -qa_headless -qa skadovsk_door");
+    CHECK(qa_headless.has_value());
+    if (qa_headless)
+        CHECK(*qa_headless == xray::platform::Backend::Null);
+
+    const auto qa_only = CApplication::SelectPlatform("-platform null -qa skadovsk_door");
+    CHECK(qa_only.has_value());
+    if (qa_only)
+        CHECK(*qa_only == xray::platform::Backend::Null);
+
+    const auto headless_qa = CApplication::SelectPlatform("-headless -qa_headless");
+    CHECK(headless_qa.has_value());
+    if (headless_qa)
+        CHECK(*headless_qa == xray::platform::Backend::Null);
+
+    // Substring traps without flag boundaries must stay rejected.
+    CHECK(!CApplication::SelectPlatform("-platform null -fsltx /tmp/-qa_extra/fsgame.ltx").has_value());
+}
+
 void test_application_headless_boot_and_shutdown()
 {
     xr_test::TempDir root("engine_smoke");
@@ -246,6 +267,7 @@ int main()
 {
     test_select_platform_requires_nogame_for_null();
     test_select_platform_null_with_nogame();
+    test_select_platform_null_with_qa_headless();
     test_application_headless_boot_and_shutdown();
     test_os_quit_disconnects_active_level();
     return xr_test::finish("engine_smoke_test");

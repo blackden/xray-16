@@ -172,29 +172,6 @@ private:
     ImageMap m_textures;
     ImageMap m_targets;
 };
-
-class NullRendererModule final : public RendererModule
-{
-public:
-    const xr_vector<std::pair<pcstr, int>>& ObtainSupportedModes() override
-    {
-        if (m_modes.empty())
-            m_modes.emplace_back(RENDERER_NULL_MODE, 0);
-        return m_modes;
-    }
-
-    bool CheckGameRequirements() override { return true; } // no shaders, no GPU
-    // The null renderer exposes no legacy IRender: L3 drives it through GetRenderBackend().
-    void SetupEnv(pcstr) override {}
-    void ClearEnv() override { m_modes.clear(); }
-    IRenderBackend* GetRenderBackend() noexcept override { return &m_backend; }
-    void BindEngineHost(IRenderEngineHost*) noexcept override {} // headless: needs no engine state
-    RendererModuleServices GetServices() noexcept override { return {}; }
-
-private:
-    xr_vector<std::pair<pcstr, int>> m_modes;
-    RenderBackendNull m_backend;
-};
 } // namespace
 
 std::unique_ptr<IRenderBackend> CreateNullRenderBackend()
@@ -207,11 +184,5 @@ NullBackendStats GetNullBackendStats(const IRenderBackend& backend) noexcept
     if (const auto* null_backend = dynamic_cast<const RenderBackendNull*>(&backend))
         return null_backend->Stats();
     return {};
-}
-
-RendererModule* GetNullRendererModule()
-{
-    static NullRendererModule s_module;
-    return &s_module;
 }
 } // namespace xray::render

@@ -41,6 +41,7 @@
 #include "UIZoneMap.h"
 #include "cdb/xr_collide_defs.h"
 #include "xrNetServer/NET_Messages.h"
+#include "xrEngine/xr_level_controller.h"
 
 LPCSTR command_line()
 {
@@ -957,7 +958,18 @@ void CLevel::script_register(lua_State* luaState)
             return id == u32(-1) ? id + 1 : id; // reproduce original behaviour
         }),
         def("game_id", &GameID),
-        def("ray_pick", &ray_pick)
+        def("ray_pick", &ray_pick),
+        def("qa_fire_active_weapon", +[](bool press) -> bool
+        {
+            CActor* actor = Actor();
+            if (!actor || !actor->g_Alive())
+                return false;
+            if (press)
+                actor->IR_OnKeyboardPress(kWPN_FIRE);
+            else
+                actor->IR_OnKeyboardRelease(kWPN_FIRE);
+            return true;
+        })
     ];
 
     module(luaState, "actor_stats")[def("add_points", &add_actor_points), def("add_points_str", &add_actor_points_str),

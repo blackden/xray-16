@@ -19,6 +19,7 @@ mod hal;
 mod layers;
 mod pak;
 mod presets;
+mod qa;
 mod ratchet;
 mod report;
 mod runner;
