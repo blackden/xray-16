@@ -84,6 +84,8 @@ target_compile_definitions(xrOPCODE
     $<$<BOOL:${BUILD_SHARED_LIBS}>:OPCODE_EXPORTS>
 )
 
+target_compile_options(xrOPCODE PRIVATE ${XRAY_LEGACY_ALIASING_FLAGS})
+
 set_target_properties(xrOPCODE PROPERTIES
     PREFIX ""
 )

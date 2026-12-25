@@ -7,3 +7,4 @@ xr_add_l0_test(core_utf8_boundary    SOURCES utf8_boundary_test.cpp    LIBS xrCo
 xr_add_l0_test(core_utf8_decode      SOURCES utf8_decode_test.cpp      LIBS xrCore LABELS core)
 xr_add_l0_test(core_utf8_validator   SOURCES utf8_validator_test.cpp   LIBS xrCore LABELS core)
 xr_add_l0_test(core_hardening        SOURCES core_hardening_test.cpp   LIBS xrCore LABELS core)
+xr_add_l0_test(core_level_structure  SOURCES level_structure_test.cpp  LIBS xrCore LABELS core)
