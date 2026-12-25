@@ -91,7 +91,10 @@ target_compile_definitions(xrODE
     "$<$<CONFIG:Release,ReleaseMasterGold>:dNODEBUG>"
 )
 
-target_compile_options(xrODE PRIVATE ${XRAY_LEGACY_ALIASING_FLAGS})
+target_compile_options(xrODE PRIVATE
+    ${XRAY_LEGACY_ALIASING_FLAGS}
+    $<$<AND:$<OR:$<BOOL:${XRAY_USE_ASAN}>,$<BOOL:${XRAY_USE_UBSAN_OPT}>>,$<OR:$<COMPILE_LANG_AND_ID:C,Clang,AppleClang>,$<COMPILE_LANG_AND_ID:CXX,Clang,AppleClang>>>:-fno-sanitize=function>
+)
 
 set_target_properties(xrODE PROPERTIES
     PREFIX ""
