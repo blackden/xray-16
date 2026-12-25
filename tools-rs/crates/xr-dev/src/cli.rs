@@ -178,6 +178,19 @@ pub struct TestArgs {
     /// Use the linux-headless-debug preset (the default on Linux)
     #[arg(long)]
     pub headless: bool,
+
+    /// CMake configure preset (e.g. linux-tsan, linux-ubsan-opt)
+    #[arg(
+        long,
+        value_name = "PRESET",
+        conflicts_with_all = ["asan", "headless"],
+        value_parser = parse_preset_name
+    )]
+    pub preset: Option<String>,
+
+    /// Include tests labeled `flaky` (quarantined via -LE flaky by default)
+    #[arg(long)]
+    pub include_flaky: bool,
 }
 
 #[derive(Debug, Clone, Default, Args)]
@@ -507,11 +520,35 @@ mod tests {
             panic!("expected test")
         };
         assert_eq!(t.module.as_deref(), Some("xrCore"));
+        assert!(!t.include_flaky && t.preset.is_none());
         let Command::Test(t) = parse(&["test", "--asan", "--all"]).unwrap().command else {
             panic!("expected test")
         };
         assert!(t.asan && t.all && t.module.is_none());
+        let Command::Test(t) = parse(&[
+            "test",
+            "--preset",
+            "linux-tsan",
+            "--include-flaky",
+            "xrCore",
+        ])
+        .unwrap()
+        .command
+        else {
+            panic!("expected test")
+        };
+        assert_eq!(t.preset.as_deref(), Some("linux-tsan"));
+        assert!(t.include_flaky);
+        assert_eq!(t.module.as_deref(), Some("xrCore"));
         assert!(parse(&["test", "--asan", "--headless"]).is_err());
+        assert!(parse(&["test", "--preset", "linux-tsan", "--asan"]).is_err());
+        assert!(parse(&["test", "--preset", "linux-tsan", "--headless"]).is_err());
+        assert_eq!(
+            parse(&["test", "--preset", "../bad"])
+                .unwrap_err()
+                .exit_code(),
+            2
+        );
         assert!(parse(&["test", "core", "--all"]).is_err());
     }
 
@@ -830,7 +867,22 @@ mod tests {
         let (host, a) = t(&["hal", "--host", "hal9000", "test", "xrCore", "--json"]).unwrap();
         assert_eq!(host.as_deref(), Some("hal9000"));
         assert_eq!(a.module.as_deref(), Some("xrCore"));
+        let (_, a) = t(&[
+            "hal",
+            "test",
+            "--preset",
+            "linux-ubsan-opt",
+            "--include-flaky",
+            "--all",
+        ])
+        .unwrap();
+        assert_eq!(a.preset.as_deref(), Some("linux-ubsan-opt"));
+        assert!(a.include_flaky);
+        assert!(a.all);
         assert!(t(&["hal", "test", "--asan", "--headless"]).is_err());
+        assert!(t(&["hal", "test", "--preset", "linux-tsan", "--asan"]).is_err());
+        assert!(t(&["hal", "test", "--preset", "linux-tsan", "--headless"]).is_err());
+        assert!(t(&["hal", "test", "--preset", "bad;cmd"]).is_err());
         assert!(t(&["hal", "test", "core", "--all"]).is_err());
     }
 

@@ -66,9 +66,18 @@ static_assert(xrMemory::SMALL_SIZE_MAX <= MI_SMALL_SIZE_MAX, "Please, adjust SMA
 #include <malloc.h>
 #endif
 
+#if defined(__has_feature)
+#if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer) || __has_feature(undefined_behavior_sanitizer)
+#define XRAY_SANITIZER_ACTIVE 1
+#endif
+#endif
+#if !defined(XRAY_SANITIZER_ACTIVE) && (defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__))
+#define XRAY_SANITIZER_ACTIVE 1
+#endif
+
 // Additional bytes of memory to hide memory problems on Release
-// But for Debug we don't need this if we want to find these problems
-#ifdef NDEBUG
+// But for Debug or sanitizer builds we don't need this if we want to find these problems
+#if defined(NDEBUG) && !defined(XRAY_SANITIZER_ACTIVE)
 constexpr size_t xr_reserved_tail = 8;
 #else
 constexpr size_t xr_reserved_tail = 0;
@@ -277,6 +286,9 @@ pstr xr_strdup(pcstr string)
 #endif
 }
 
+// Omit global operator new/delete overrides under ThreadSanitizer so
+// libclang_rt.tsan_cxx owns C++ allocation interception without duplicate symbols.
+#if !(defined(__has_feature) && __has_feature(thread_sanitizer)) && !defined(__SANITIZE_THREAD__)
 [[nodiscard]] void* operator new(size_t size)
 {
     return Memory.mem_alloc(size);
@@ -356,6 +368,7 @@ void operator delete[](void* ptr, size_t, std::align_val_t alignment) noexcept
 {
     Memory.mem_free(ptr, static_cast<size_t>(alignment));
 }
+#endif
 
 void* xr_malloc(size_t size)
 {

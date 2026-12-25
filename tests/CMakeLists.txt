@@ -46,6 +46,10 @@ elseif (XRAY_USE_UBSAN_OPT)
     list(APPEND XRAY_TEST_SANITIZER_ENV
         "UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1"
     )
+elseif (XRAY_USE_TSAN)
+    list(APPEND XRAY_TEST_SANITIZER_ENV
+        "TSAN_OPTIONS=suppressions=${XRAY_SOURCE_DIR}/tools/tsan_suppressions.txt:halt_on_error=1"
+    )
 endif()
 
 # xr_add_l0_test(<name> SOURCES <src...> LIBS <targets...> [LABELS <label...>] [ICONV] [LAYER l0|l1|l2|l3])

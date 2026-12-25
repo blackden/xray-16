@@ -75,7 +75,9 @@ public:
 #define CopyMemory(dst, src, size) memcpy(dst, src, size)
 #define FillMemory(dst, size, val) memset(dst, val, size)
 
-// Global C++ new/delete overrides.
+// Global C++ new/delete overrides (omitted under ThreadSanitizer, where
+// libclang_rt.tsan_cxx provides intercepted operator new/delete symbols).
+#if !(defined(__has_feature) && __has_feature(thread_sanitizer)) && !defined(__SANITIZE_THREAD__)
 [[nodiscard]] void* operator new(size_t size);
 [[nodiscard]] void* operator new[](size_t size);
 [[nodiscard]] void* operator new(size_t size, const std::nothrow_t&) noexcept;
@@ -93,6 +95,7 @@ void operator delete(void* ptr, size_t) noexcept;
 void operator delete[](void* ptr, size_t) noexcept;
 void operator delete(void* ptr, size_t, std::align_val_t alignment) noexcept;
 void operator delete[](void* ptr, size_t, std::align_val_t alignment) noexcept;
+#endif
 
 // generic "C"-like allocations/deallocations
 

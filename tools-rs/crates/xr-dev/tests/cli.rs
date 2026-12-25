@@ -799,3 +799,43 @@ fn pak_verify_usage_valid_broken_and_flags() {
 
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn test_and_hal_test_preset_and_flaky_validation() {
+    let dir = temp_dir("testpreset");
+    fs::write(
+        dir.join("CMakePresets.json"),
+        r#"{"version":6,"configurePresets":[
+            {"name":"linux-headless-debug","binaryDir":"${sourceDir}/build/${presetName}"},
+            {"name":"linux-tsan","binaryDir":"${sourceDir}/build/${presetName}"}]}"#,
+    )
+    .unwrap();
+
+    // Conflicting flags -> exit 2.
+    let out = xr_dev(
+        &dir,
+        &["test", "--preset", "linux-tsan", "--asan", "--json"],
+    );
+    assert_eq!(out.status.code(), Some(2));
+
+    // Unknown preset -> exit 2.
+    let out = xr_dev(&dir, &["test", "--preset", "linux-nope", "--json"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(json(&out)["error"].as_str().unwrap().contains("not found"));
+
+    // hal test rejects macos-* preset before ssh -> exit 2.
+    let out = xr_dev(
+        &dir,
+        &["hal", "test", "--preset", "macos-arm64-debug", "--json"],
+    );
+    assert_eq!(out.status.code(), Some(2));
+    assert!(
+        json(&out)["error"]
+            .as_str()
+            .unwrap()
+            .contains("only linux-* presets")
+    );
+    assert!(!dir.join(".xr-dev-logs").exists(), "no ssh attempted");
+
+    fs::remove_dir_all(&dir).unwrap();
+}

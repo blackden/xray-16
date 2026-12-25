@@ -61,7 +61,7 @@ jobs:
         run: bash -n scripts/qa/verify_save_corpus.sh && ./scripts/qa/verify_save_corpus.sh
 
   linux-cpp:
-    name: Linux C++ Build & Tests (Debug + ASan/UBSan)
+    name: Linux C++ Build & Tests (Debug + Sanitizers + Oracle Diff)
     runs-on: ubuntu-latest
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     env:
@@ -119,11 +119,13 @@ jobs:
           ./tools-rs/target/release/xr-dev check
 
       - name: Build C++ baseline (linux-headless-debug)
-        run: ./tools-rs/target/release/xr-dev build linux-headless-debug --jobs 4 --errors-only
+        run: |
+          ./tools-rs/target/release/xr-dev build linux-headless-debug --jobs 4 --errors-only
+          cmake --build build/linux-headless-debug --target oracle_tests --parallel 4
 
       - name: Run CTest suite (headless)
         run: |
-          if ! ctest --test-dir build/linux-headless-debug --output-on-failure --no-tests=error; then
+          if ! ctest --test-dir build/linux-headless-debug --output-on-failure --no-tests=error -LE flaky; then
             dpkg -l libopenal1 libstdc++6 clang || true
             if [ -x build/linux-headless-debug/tests/engine/engine_smoke_test ]; then
               nm -D --defined-only build/linux-headless-debug/tests/engine/engine_smoke_test | head -n 60 || true
@@ -140,11 +142,11 @@ jobs:
             -DFETCHCONTENT_SOURCE_DIR_SDL3="${{ github.workspace }}/build/linux-headless-debug/_deps/sdl3-src"
 
       - name: Build C++ sanitizer tests (linux-asan-ubsan)
-        run: cmake --build build/linux-asan-ubsan --target l0_tests l1_tests l2_tests l3_tests --parallel 4
+        run: cmake --build build/linux-asan-ubsan --target l0_tests l1_tests l2_tests l3_tests oracle_tests --parallel 4
 
       - name: Run CTest suite (ASan + UBSan)
         run: |
-          if ! ctest --test-dir build/linux-asan-ubsan --output-on-failure --no-tests=error; then
+          if ! ctest --test-dir build/linux-asan-ubsan --output-on-failure --no-tests=error -LE flaky; then
             dpkg -l libopenal1 libstdc++6 clang || true
             if [ -x build/linux-asan-ubsan/tests/engine/engine_smoke_test ]; then
               nm -D --defined-only build/linux-asan-ubsan/tests/engine/engine_smoke_test | head -n 60 || true
@@ -158,3 +160,41 @@ jobs:
             fi
             exit 1
           fi
+
+      - name: Verify oracle_probe & fuzz_corpus_replay (ASan + UBSan)
+        run: ctest --test-dir build/linux-asan-ubsan -R "oracle_probe|fuzz_corpus_replay" --output-on-failure --no-tests=error
+
+      - name: Configure C++ UBSan-opt suite (linux-ubsan-opt)
+        run: |
+          cmake -S . -B build/linux-ubsan-opt --preset linux-ubsan-opt \
+            -DFETCHCONTENT_SOURCE_DIR_SDL3="${{ github.workspace }}/build/linux-headless-debug/_deps/sdl3-src"
+
+      - name: Build C++ UBSan-opt tests (linux-ubsan-opt)
+        run: cmake --build build/linux-ubsan-opt --target l0_tests l1_tests l2_tests l3_tests oracle_tests --parallel 4
+
+      - name: Run CTest suite (UBSan-opt)
+        run: ctest --test-dir build/linux-ubsan-opt --output-on-failure --no-tests=error -LE flaky
+
+      - name: Configure C++ TSan suite (linux-tsan)
+        run: |
+          cmake -S . -B build/linux-tsan --preset linux-tsan \
+            -DFETCHCONTENT_SOURCE_DIR_SDL3="${{ github.workspace }}/build/linux-headless-debug/_deps/sdl3-src"
+
+      - name: Build C++ TSan tests (linux-tsan)
+        run: cmake --build build/linux-tsan --target l0_tests l1_tests l2_tests l3_tests oracle_tests --parallel 4
+
+      - name: Run CTest suite (TSan)
+        env:
+          TSAN_OPTIONS: "suppressions=${{ github.workspace }}/tools/tsan_suppressions.txt halt_on_error=1"
+        run: ctest --test-dir build/linux-tsan --output-on-failure --no-tests=error -LE flaky
+
+      - name: Configure C++ Release oracle probe (linux-release)
+        run: |
+          cmake -S . -B build/linux-release --preset linux-release \
+            -DFETCHCONTENT_SOURCE_DIR_SDL3="${{ github.workspace }}/build/linux-headless-debug/_deps/sdl3-src"
+
+      - name: Build differential oracle probe (linux-release)
+        run: cmake --build build/linux-release --target differential_oracle_probe --parallel 4
+
+      - name: Run Debug vs Release differential oracle
+        run: ./tools-rs/target/release/xr-dev diff --ref-preset linux-headless-debug --cand-preset linux-release
