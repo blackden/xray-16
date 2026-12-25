@@ -6,6 +6,9 @@
 #include "core/FMesh.hpp"
 #include "render/vis_common.h"
 
+class IReader;
+class CInifile;
+
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Include/xrRender/ParticleCustom.h"
@@ -15,9 +18,6 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
-
-class IReader;
-class CInifile;
 
 namespace xray::render
 {
