@@ -637,7 +637,7 @@ void EmitJson(u32 seed, u32 diag_crc, const std::vector<ProbeCase>& cases)
         {
             if (fi > 0)
                 out += ',';
-            std::snprintf(num, sizeof(num), "%.7g", c.floats[fi]);
+            std::snprintf(num, sizeof(num), "%.9g", c.floats[fi]);
             out += num;
         }
         out += "]}";
