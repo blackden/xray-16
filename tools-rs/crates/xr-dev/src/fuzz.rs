@@ -74,6 +74,7 @@ ART="$B/artifacts/{t}"
 [ -x "$BIN" ] || {{ echo "xr-dev: missing fuzz binary $BIN" >&2; exit {EXIT_PREREQ}; }}
 [ -d "$CORPUS" ] || {{ echo "xr-dev: missing seed corpus $CORPUS" >&2; exit {EXIT_PREREQ}; }}
 mkdir -p "$ART"
+find "$ART" -maxdepth 1 -type f -delete || true
 echo @@fuzz_start:{t}
 "$BIN" -max_total_time={seconds} -artifact_prefix="$ART/" "$CORPUS/"
 rc=$?
