@@ -46,6 +46,12 @@ elseif (XRAY_USE_UBSAN_OPT)
     list(APPEND XRAY_TEST_SANITIZER_ENV
         "UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1"
     )
+elseif (XRAY_USE_FUZZER)
+    list(APPEND XRAY_TEST_SANITIZER_ENV
+        "ASAN_OPTIONS=detect_leaks=1:halt_on_error=1:abort_on_error=0:detect_stack_use_after_return=1:strict_string_checks=1"
+        "UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1"
+        "LSAN_OPTIONS=report_objects=1"
+    )
 endif()
 
 # xr_add_l0_test(<name> SOURCES <src...> LIBS <targets...> [LABELS <label...>] [ICONV] [LAYER l0|l1|l2|l3])
@@ -102,3 +108,4 @@ add_subdirectory(ui_core)
 add_subdirectory(devtools)
 add_subdirectory(engine)
 add_subdirectory(oracle)
+add_subdirectory(fuzz)

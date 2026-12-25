@@ -20,6 +20,7 @@ use crate::cli::{BuildOpts, HalBuildArgs, HalCommand, HalDiffArgs};
 use crate::ctest::{self, CtestSummary};
 use crate::diag;
 use crate::diff::{self, PROBE_REL_PATH};
+use crate::fuzz;
 use crate::presets::{self, ResolvedPreset};
 use crate::report::{EXIT_FAILURE, EXIT_USAGE, Report};
 use crate::runner::child_lines;
@@ -268,6 +269,7 @@ fn subcommand_name(cmd: &HalCommand) -> &'static str {
         HalCommand::Build(_) => "build",
         HalCommand::Test(_) => "test",
         HalCommand::Diff(_) => "diff",
+        HalCommand::Fuzz(_) => "fuzz",
     }
 }
 
@@ -545,6 +547,7 @@ pub fn run(
             r
         }
         HalCommand::Diff(args) => run_hal_diff(cwd, &root, host, &label, args, env),
+        HalCommand::Fuzz(args) => fuzz::run_hal_fuzz(cwd, &root, host, &label, args, env),
     }
 }
 
@@ -616,6 +619,10 @@ mod tests {
                     eps: 1e-5,
                     seed: 0x5852_4159,
                 }),
+                HalCommand::Fuzz(crate::cli::HalFuzzArgs {
+                    target: "all".into(),
+                    seconds: 60,
+                }),
             ] {
                 let r = run(&cwd, bad, &cmd, &env);
                 assert_eq!(r.exit_code, EXIT_USAGE, "{bad:?}");
@@ -665,6 +672,7 @@ mod tests {
         let ok = |a: HalBuildArgs| validate_build(&nowhere, &a, &env);
         assert!(ok(build_args("linux-headless-debug", Some("xrCore"), None)).is_ok());
         assert!(ok(build_args("linux-asan-ubsan", None, Some(4))).is_ok());
+        assert!(ok(build_args("linux-fuzzer", Some("fuzz_targets"), None)).is_ok());
         assert!(ok(build_args("linux-release", Some("xr_3da"), None)).is_ok());
         let err = ok(build_args("macos-arm64-debug", None, None)).unwrap_err();
         assert_eq!(
@@ -1227,5 +1235,24 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
             .status()
             .unwrap();
         assert!(ok.success(), "sh -n rejected mac_diff_script:\n{mac_s}");
+    }
+
+    #[test]
+    fn hal_fuzz_rejects_invalid_target_before_ssh() {
+        let cwd = tmp("fuzz-bad-target");
+        let env = |_: &str| None;
+        let r = run(
+            &cwd,
+            "hal",
+            &HalCommand::Fuzz(crate::cli::HalFuzzArgs {
+                target: "fuzz_bad".into(),
+                seconds: 30,
+            }),
+            &env,
+        );
+        assert_eq!(r.exit_code, EXIT_USAGE);
+        assert!(r.error.as_deref().unwrap().contains("unknown fuzz target"));
+        assert!(!cwd.join(LOG_DIR).exists());
+        std::fs::remove_dir_all(&cwd).unwrap();
     }
 }

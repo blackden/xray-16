@@ -100,9 +100,11 @@ endif()
 
 option(XRAY_USE_UBSAN_OPT "Use UBSan under -O2" OFF)
 option(XRAY_USE_TSAN "Use ThreadSanitizer" OFF)
+option(XRAY_USE_FUZZER "Use libFuzzer + ASan + UBSan" OFF)
 
 # TODO test
 if (XRAY_USE_ASAN)
+    add_compile_definitions(XRAY_USE_ASAN=1)
     add_compile_options(
         -fsanitize=address
         -fsanitize=leak
@@ -121,6 +123,7 @@ if (XRAY_USE_ASAN)
 endif()
 
 if (XRAY_USE_UBSAN_OPT)
+    add_compile_definitions(XRAY_USE_UBSAN_OPT=1)
     add_compile_options(
         -fsanitize=undefined
         -fno-sanitize-recover=undefined
@@ -135,6 +138,7 @@ if (XRAY_USE_UBSAN_OPT)
 endif()
 
 if (XRAY_USE_TSAN)
+    add_compile_definitions(XRAY_USE_TSAN=1)
     add_compile_options(
         -fsanitize=thread
         -fno-omit-frame-pointer
@@ -142,6 +146,21 @@ if (XRAY_USE_TSAN)
 
     add_link_options(
         -fsanitize=thread
+    )
+endif()
+
+if (XRAY_USE_FUZZER)
+    add_compile_definitions(XRAY_USE_FUZZER=1)
+    add_compile_options(
+        -O1
+        -g
+        -fsanitize=fuzzer-no-link,address,undefined
+        -fno-omit-frame-pointer
+        -fno-sanitize=vptr
+    )
+
+    add_link_options(
+        -fsanitize=address,undefined
     )
 endif()
 
@@ -173,8 +192,8 @@ find_package(Theora REQUIRED)
 find_package(LZO REQUIRED)
 find_package(mimalloc NAMES mimalloc2 mimalloc2.0 mimalloc)
 
-# Memory allocator option (ASan/LSan/UBSan-opt/TSan conflicts with mimalloc's custom heap hooks)
-if (XRAY_USE_ASAN OR XRAY_USE_UBSAN_OPT OR XRAY_USE_TSAN)
+# Memory allocator option (ASan/LSan/UBSan-opt/TSan/Fuzzer conflicts with mimalloc's custom heap hooks)
+if (XRAY_USE_ASAN OR XRAY_USE_UBSAN_OPT OR XRAY_USE_TSAN OR XRAY_USE_FUZZER)
     if (DEFINED MEMORY_ALLOCATOR AND NOT MEMORY_ALLOCATOR STREQUAL "standard")
         message(STATUS "Sanitizer enabled: forcing MEMORY_ALLOCATOR=standard (was '${MEMORY_ALLOCATOR}')")
     endif()
