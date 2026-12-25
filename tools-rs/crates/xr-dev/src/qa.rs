@@ -121,6 +121,19 @@ GAMEDATA="{REMOTE_SRC}/res/gamedata"
 QA_DIR="$HOME/.cache/xr-dev-qa/{preset}"
 [ -f "$XR_BIN" ] && [ -x "$XR_BIN" ] || prereq "$XR_BIN missing or not executable (run: xr-dev hal build --preset {preset} --target xr_3da)"
 if [ {require_asan} = 1 ]; then
+  ASAN_SO_DIR=""
+  for cc in clang++ clang++-19 g++; do
+    if command -v "$cc" >/dev/null 2>&1; then
+      p=$("$cc" -print-file-name=libclang_rt.asan-x86_64.so 2>/dev/null || true)
+      if [ -f "$p" ]; then ASAN_SO_DIR=$(dirname "$p"); break; fi
+    fi
+  done
+  if [ -z "$ASAN_SO_DIR" ]; then
+    ASAN_SO_DIR=$(find /usr/lib/llvm-* /usr/local/lib -name 'libclang_rt.asan*.so' -printf '%h\n' 2>/dev/null | head -n1 || true)
+  fi
+  if [ -n "$ASAN_SO_DIR" ]; then
+    export LD_LIBRARY_PATH="${{ASAN_SO_DIR}}${{LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}}"
+  fi
   if ! ( (command -v ldd >/dev/null 2>&1 && ldd "$XR_BIN" 2>/dev/null | grep -qE 'libclang_rt\.asan|libasan') || \
          (command -v nm >/dev/null 2>&1 && (nm -D "$XR_BIN" 2>/dev/null | grep -q '__asan_init' || nm "$XR_BIN" 2>/dev/null | grep -q '__asan_init')) ); then
     prereq "$XR_BIN is not ASan-instrumented (overwritten by linux-headless-debug?); run: xr-dev hal build --preset linux-asan-ubsan --target xr_3da"
