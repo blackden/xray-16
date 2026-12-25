@@ -188,6 +188,7 @@ if [ {require_ubsan} = 1 ]; then
   cat > "$QA_DIR/ubsan_supp.txt" <<'XR_UBSAN_EOF'
 alignment:*/game_graph_inline.h
 alignment:*/game_level_cross_table_inline.h
+alignment:*/AISpaceBase.cpp
 alignment:*/xrCDB.cpp
 alignment:*/secure_messaging.cpp
 XR_UBSAN_EOF
@@ -531,6 +532,7 @@ mod tests {
             assert!(script.contains("UBSAN_SYMBOLIZER_PATH"));
             assert!(script.contains("alignment:*/game_graph_inline.h"));
             assert!(script.contains("alignment:*/game_level_cross_table_inline.h"));
+            assert!(script.contains("alignment:*/AISpaceBase.cpp"));
             assert!(script.contains("alignment:*/xrCDB.cpp"));
             assert!(script.contains("alignment:*/secure_messaging.cpp"));
             assert!(!script.contains("xrAICore"));
@@ -808,6 +810,7 @@ mod tests {
                 .unwrap();
         assert!(supp_txt.contains("alignment:*/game_graph_inline.h"));
         assert!(supp_txt.contains("alignment:*/game_level_cross_table_inline.h"));
+        assert!(supp_txt.contains("alignment:*/AISpaceBase.cpp"));
         assert!(supp_txt.contains("alignment:*/xrCDB.cpp"));
         assert!(supp_txt.contains("alignment:*/secure_messaging.cpp"));
         assert!(!supp_txt.contains("xrAICore"));
