@@ -4,13 +4,19 @@
 
 #include "common/xr_test.hpp"
 
+#include "xrCore/xrCore.h"
+#include "xrCore/Animation/Bone.hpp"
+#include "xrCore/FMesh.hpp"
+#include "xrCore/FS.h"
+
 #include "render/IRenderFrontend.hpp"
 #include "render/RenderBackendNull.hpp"
 #include "render/RendererModule.hpp"
+
+#include "Include/xrRender/IRender.h"
 #include "Include/xrRender/EnvironmentRender.h"
 #include "Include/xrRender/FactoryPtr.h"
 #include "Include/xrRender/FontRender.h"
-#include "Include/xrRender/IRender.h"
 #include "Include/xrRender/ImGuiRender.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
@@ -26,10 +32,6 @@
 #include "Include/xrRender/UISequenceVideoItem.h"
 #include "Include/xrRender/UIShader.h"
 #include "Include/xrRender/WallMarkArray.h"
-#include "xrCore/Animation/Bone.hpp"
-#include "xrCore/FMesh.hpp"
-#include "xrCore/FS.h"
-#include "xrCore/xrCore.h"
 #include "xrParticles/psystem.h"
 
 #include <array>

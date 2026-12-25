@@ -1,8 +1,10 @@
 #pragma once
 
+#include "core/xrCore.h"
+#include "Include/xrRender/IRender.h"
+
 #include "Include/xrRender/DebugRender.h"
 #include "Include/xrRender/DrawUtils.h"
-#include "Include/xrRender/IRender.h"
 #include "Include/xrRender/RenderFactory.h"
 #include "Include/xrRender/UIRender.h"
 

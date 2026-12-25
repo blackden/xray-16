@@ -1,15 +1,15 @@
 #pragma once
 
+#include "core/xrCore.h"
+#include "core/Animation/Bone.hpp"
+#include "core/Animation/SkeletonMotions.hpp"
+#include "core/FMesh.hpp"
+#include "render/vis_common.h"
+
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Include/xrRender/ParticleCustom.h"
 #include "Include/xrRender/RenderVisual.h"
-#include "render/vis_common.h"
-
-#include "xrCore/Animation/Bone.hpp"
-#include "xrCore/Animation/SkeletonMotions.hpp"
-#include "xrCore/FMesh.hpp"
-#include "xrCore/xrCore.h"
 
 #include <memory>
 #include <string>
