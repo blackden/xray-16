@@ -19,7 +19,7 @@ IC CLevelGraph::const_vertex_iterator CLevelGraph::end() const
 }
 IC const CLevelGraph::CHeader& CLevelGraph::header() const
 {
-    return (*m_header);
+    return (m_header);
 }
 ICF bool CLevelGraph::valid_vertex_id(u32 id) const
 {
@@ -101,7 +101,7 @@ IC const CLevelGraph::CPosition& CLevelGraph::vertex_position(CPosition& dest_po
 
     const int packed_xz = iFloor((source_position.x - box_x) / cell_size + .5f) * m_row_length +
                           iFloor((source_position.z - box_z) / cell_size + .5f);
-    VERIFY(packed_xz < NodePosition::MAX_XZ);
+    VERIFY(packed_xz >= 0 && u32(packed_xz) < NodePosition::MAX_XZ);
 
     int packed_y = iFloor(65535.f * (source_position.y - box_y) / header().factor_y() + EPS_S);
     clamp(packed_y, 0, 65535);
@@ -212,7 +212,7 @@ IC bool CLevelGraph::inside(const u32 vertex_id, const Fvector2& position) const
 
     const int packed_xz =
         iFloor((position.x - box_x) / cell_size + .5f) * m_row_length + iFloor((position.y - box_z) / cell_size + .5f);
-    VERIFY(packed_xz < NodePosition::MAX_XZ);
+    VERIFY(packed_xz >= 0 && u32(packed_xz) < NodePosition::MAX_XZ);
     const bool b = vertex(vertex_id)->position().xz() == u32(packed_xz);
     return b;
 }

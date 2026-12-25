@@ -13,7 +13,7 @@ use crate::verify::{FSGAME_LTX, GAME_LINKS, remote_dir_word};
 pub const DEFAULT_QA_PRESET: &str = "linux-asan-ubsan";
 pub const DEFAULT_QA_GAME_DIR: &str = "$HOME/Games/STALKER-CoP";
 pub const DEFAULT_QA_TIMEOUT: u32 = 180;
-pub const QA_PRESETS: [&str; 2] = ["linux-asan-ubsan", "linux-release"];
+pub const QA_PRESETS: [&str; 3] = ["linux-asan-ubsan", "linux-release", "linux-ubsan-opt"];
 pub const SCENARIOS: [&str; 4] = [
     "skadovsk_door",
     "npc_talk_trade",
@@ -60,15 +60,20 @@ pub struct QaPlan {
 
 impl QaPlan {
     pub fn config_subdir(&self) -> &'static str {
-        if self.preset == "linux-release" {
-            "Release"
-        } else {
-            "Debug"
+        match self.preset.as_str() {
+            "linux-release" => "Release",
+            "linux-asan-ubsan" => "AsanUbsan",
+            "linux-ubsan-opt" => "UbsanOpt",
+            _ => "Debug",
         }
     }
 
     pub fn require_asan(&self) -> bool {
         self.preset == "linux-asan-ubsan"
+    }
+
+    pub fn require_ubsan(&self) -> bool {
+        matches!(self.preset.as_str(), "linux-asan-ubsan" | "linux-ubsan-opt")
     }
 }
 
@@ -101,6 +106,7 @@ pub fn qa_script(plan: &QaPlan, path_export: &str) -> String {
     let links = GAME_LINKS.join(" ");
     let cfg_subdir = plan.config_subdir();
     let require_asan = u8::from(plan.require_asan());
+    let require_ubsan = u8::from(plan.require_ubsan());
     let cfg_json = sh_quote(
         &json!({
             "preset": plan.preset,
@@ -135,10 +141,20 @@ if [ {require_asan} = 1 ]; then
     export LD_LIBRARY_PATH="${{ASAN_SO_DIR}}${{LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}}"
   fi
   export ASAN_OPTIONS="detect_leaks=0:halt_on_error=1:abort_on_error=0:detect_stack_use_after_return=1:strict_string_checks=1"
-  export UBSAN_OPTIONS="print_stacktrace=1:suppressions=$QA_DIR/ubsan_supp.txt"
+  export UBSAN_OPTIONS="print_stacktrace=1:halt_on_error=1:suppressions=$QA_DIR/ubsan_supp.txt"
   if ! ( (command -v ldd >/dev/null 2>&1 && ldd "$XR_BIN" 2>/dev/null | grep -qE 'libclang_rt\.asan|libasan') || \
          (command -v nm >/dev/null 2>&1 && (nm -D "$XR_BIN" 2>/dev/null | grep -q '__asan_init' || nm "$XR_BIN" 2>/dev/null | grep -q '__asan_init')) ); then
-    prereq "$XR_BIN is not ASan-instrumented (overwritten by linux-headless-debug?); run: xr-dev hal build --preset linux-asan-ubsan --target xr_3da"
+    prereq "$XR_BIN is not ASan-instrumented (run: xr-dev hal build --preset linux-asan-ubsan --target xr_3da)"
+  fi
+elif [ {require_ubsan} = 1 ]; then
+  export UBSAN_OPTIONS="print_stacktrace=1:halt_on_error=1:suppressions=$QA_DIR/ubsan_supp.txt"
+  if ! (command -v nm >/dev/null 2>&1 && (nm -D "$XR_BIN" 2>/dev/null | grep -q '__ubsan_handle_' || nm "$XR_BIN" 2>/dev/null | grep -q '__ubsan_handle_')); then
+    prereq "$XR_BIN is not UBSan-instrumented (run: xr-dev hal build --preset linux-ubsan-opt --target xr_3da)"
+  fi
+else
+  if (command -v ldd >/dev/null 2>&1 && ldd "$XR_BIN" 2>/dev/null | grep -qE 'libclang_rt\.(asan|ubsan)|libasan|libubsan') || \
+     (command -v nm >/dev/null 2>&1 && (nm -D "$XR_BIN" 2>/dev/null | grep -qE '__asan_init|__ubsan_handle_' || nm "$XR_BIN" 2>/dev/null | grep -qE '__asan_init|__ubsan_handle_')); then
+    prereq "$XR_BIN is sanitizer-instrumented for clean release QA (run: xr-dev hal build --preset linux-release --target xr_3da)"
   fi
 fi
 [ -d "$GAME_DIR" ] || prereq "game dir $GAME_DIR missing"
@@ -156,10 +172,25 @@ cat > "$QA_DIR/fsgame.ltx" <<'XR_FSGAME_EOF'
 {FSGAME_LTX}XR_FSGAME_EOF
 cat > "$QA_DIR/user_qa.ltx" <<'XR_LTX_EOF'
 {USER_QA_LTX}XR_LTX_EOF
-if [ {require_asan} = 1 ]; then
+if [ {require_ubsan} = 1 ]; then
+  SYM_BIN=""
+  for s in llvm-symbolizer llvm-symbolizer-21 llvm-symbolizer-20 llvm-symbolizer-19 llvm-symbolizer-18; do
+    p=$(command -v "$s" 2>/dev/null || true)
+    if [ -n "$p" ] && [ -x "$p" ]; then SYM_BIN="$p"; break; fi
+  done
+  if [ -z "$SYM_BIN" ]; then
+    SYM_BIN=$(ls -1 /usr/lib/llvm-*/bin/llvm-symbolizer 2>/dev/null | sort -V | tail -n1 || true)
+  fi
+  if [ -n "$SYM_BIN" ] && [ -x "$SYM_BIN" ]; then
+    export UBSAN_SYMBOLIZER_PATH="$SYM_BIN"
+    export ASAN_SYMBOLIZER_PATH="$SYM_BIN"
+  fi
   cat > "$QA_DIR/ubsan_supp.txt" <<'XR_UBSAN_EOF'
-alignment:*xrAICore*
-alignment:*GameGraph*
+alignment:*/game_graph_inline.h
+alignment:*/game_level_cross_table_inline.h
+alignment:*/AISpaceBase.cpp
+alignment:*/xrCDB.cpp
+alignment:*/secure_messaging.cpp
 XR_UBSAN_EOF
 fi
 echo "xr-dev: hal qa ({preset}) scenarios={scenarios}" >&2
@@ -433,8 +464,19 @@ mod tests {
         let p = validate(&default_args()).unwrap();
         assert_eq!(p.preset, "linux-asan-ubsan");
         assert_eq!(p.scenarios, SCENARIOS);
-        assert_eq!(p.config_subdir(), "Debug");
+        assert_eq!(p.config_subdir(), "AsanUbsan");
         assert!(p.require_asan());
+        assert!(p.require_ubsan());
+
+        let ubsan_opt = validate(&HalQaArgs {
+            preset: "linux-ubsan-opt".into(),
+            scenario: "skadovsk_door".into(),
+            ..default_args()
+        })
+        .unwrap();
+        assert_eq!(ubsan_opt.config_subdir(), "UbsanOpt");
+        assert!(!ubsan_opt.require_asan());
+        assert!(ubsan_opt.require_ubsan());
 
         let rel = validate(&HalQaArgs {
             preset: "linux-release".into(),
@@ -445,6 +487,7 @@ mod tests {
         assert_eq!(rel.scenarios, ["skadovsk_door"]);
         assert_eq!(rel.config_subdir(), "Release");
         assert!(!rel.require_asan());
+        assert!(!rel.require_ubsan());
 
         for bad in [
             HalQaArgs {
@@ -484,7 +527,33 @@ mod tests {
             let script = qa_script(&plan, path_export);
             assert!(script.contains("-qa_headless"));
             assert!(script.contains("renderer renderer_null"));
-            assert!(script.contains("__asan_init"));
+            assert!(script.contains(&format!("/{}/xr_3da", plan.config_subdir())));
+            assert!(script.contains("halt_on_error=1"));
+            assert!(script.contains("UBSAN_SYMBOLIZER_PATH"));
+            assert!(script.contains("alignment:*/game_graph_inline.h"));
+            assert!(script.contains("alignment:*/game_level_cross_table_inline.h"));
+            assert!(script.contains("alignment:*/AISpaceBase.cpp"));
+            assert!(script.contains("alignment:*/xrCDB.cpp"));
+            assert!(script.contains("alignment:*/secure_messaging.cpp"));
+            assert!(!script.contains("xrAICore"));
+            assert!(!script.contains("level_graph"));
+            match preset {
+                "linux-asan-ubsan" => {
+                    assert!(script.contains("if [ 1 = 1 ]; then"));
+                    assert!(script.contains("__asan_init"));
+                    assert!(script.contains("print_stacktrace=1:halt_on_error=1:suppressions="));
+                }
+                "linux-ubsan-opt" => {
+                    assert!(script.contains("if [ 0 = 1 ]; then"));
+                    assert!(script.contains("elif [ 1 = 1 ]; then"));
+                    assert!(script.contains("__ubsan_handle_"));
+                }
+                "linux-release" => {
+                    assert!(script.contains("if [ 0 = 1 ]; then"));
+                    assert!(script.contains("elif [ 0 = 1 ]; then"));
+                }
+                _ => unreachable!("unexpected preset {preset}"),
+            }
             let ok = Command::new("sh")
                 .args(["-n", "-c", &script])
                 .status()
@@ -562,7 +631,7 @@ mod tests {
             std::env::temp_dir().join(format!("xr-dev-qa-sim-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let home = base.join("home");
-        let bin_dir = home.join("openxray/bin/fake_arch/Debug");
+        let bin_dir = home.join("openxray/bin/fake_arch/AsanUbsan");
         let game_dir = home.join("Games/STALKER-CoP");
         let gamedata = home.join("openxray/res/gamedata");
         let fakebin = base.join("fakebin");
@@ -653,6 +722,140 @@ mod tests {
         evaluate_report(&mut r_fail, &plan, &doc_fail);
         assert!(!r_fail.ok);
         assert_eq!(r_fail.exit_code, EXIT_FAILURE);
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn qa_script_simulates_ubsan_opt_and_release_guards() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let base: PathBuf =
+            std::env::temp_dir().join(format!("xr-dev-qa-ubsan-rel-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let home = base.join("home");
+        let game_dir = home.join("Games/STALKER-CoP");
+        let gamedata = home.join("openxray/res/gamedata");
+        let fakebin = base.join("fakebin");
+        std::fs::create_dir_all(&gamedata).unwrap();
+        std::fs::create_dir_all(&fakebin).unwrap();
+        for link in GAME_LINKS {
+            std::fs::create_dir_all(game_dir.join(link)).unwrap();
+        }
+
+        let write_exe = |path: &PathBuf, content: &str| {
+            std::fs::write(path, content).unwrap();
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        };
+        write_exe(&fakebin.join("uname"), "#!/bin/sh\necho fake_arch\n");
+        write_exe(&fakebin.join("ldd"), "#!/bin/sh\necho 'not dynamic'\n");
+        write_exe(
+            &fakebin.join("nm"),
+            "#!/bin/sh\n\
+             if [ \"$ASAN_PRESENT\" = 1 ]; then echo 'T __asan_init'; fi\n\
+             if [ \"$UBSAN_PRESENT\" = 1 ]; then echo 'T __ubsan_handle_type_mismatch_v1'; fi\n",
+        );
+
+        let fake_xr_body = "#!/bin/sh\n\
+             sc=\"\"\n\
+             prev=\"\"\n\
+             for a in \"$@\"; do\n\
+               if [ \"$prev\" = \"-qa\" ]; then sc=\"$a\"; fi\n\
+               prev=\"$a\"\n\
+             done\n\
+             echo \"[QA] START $sc\"\n\
+             echo \"[QA] ASSERT_OK $sc ok\"\n\
+             echo \"[QA] DONE $sc\"\n\
+             exit 0\n";
+
+        let ubsan_dir = home.join("openxray/bin/fake_arch/UbsanOpt");
+        let release_dir = home.join("openxray/bin/fake_arch/Release");
+        std::fs::create_dir_all(&ubsan_dir).unwrap();
+        std::fs::create_dir_all(&release_dir).unwrap();
+        write_exe(&ubsan_dir.join("xr_3da"), fake_xr_body);
+        write_exe(&release_dir.join("xr_3da"), fake_xr_body);
+
+        let path_export = format!("export PATH=\"{}:/usr/bin:/bin\"", fakebin.display());
+
+        // 1. linux-ubsan-opt: rejects clean binary lacking __ubsan_handle_.
+        let ubsan_plan = validate(&HalQaArgs {
+            preset: "linux-ubsan-opt".into(),
+            ..default_args()
+        })
+        .unwrap();
+        let ubsan_script = qa_script(&ubsan_plan, &path_export);
+
+        let out_no_ubsan = Command::new("sh")
+            .args(["-c", &ubsan_script])
+            .env("HOME", &home)
+            .output()
+            .unwrap();
+        assert_eq!(out_no_ubsan.status.code(), Some(EXIT_PREREQ));
+
+        // 2. linux-ubsan-opt: passes with __ubsan_handle_ and writes clean ubsan_supp.txt.
+        let out_ubsan_ok = Command::new("sh")
+            .args(["-c", &ubsan_script])
+            .env("HOME", &home)
+            .env("UBSAN_PRESENT", "1")
+            .output()
+            .unwrap();
+        assert!(
+            out_ubsan_ok.status.success(),
+            "stderr: {}",
+            String::from_utf8_lossy(&out_ubsan_ok.stderr)
+        );
+        let supp_txt =
+            std::fs::read_to_string(home.join(".cache/xr-dev-qa/linux-ubsan-opt/ubsan_supp.txt"))
+                .unwrap();
+        assert!(supp_txt.contains("alignment:*/game_graph_inline.h"));
+        assert!(supp_txt.contains("alignment:*/game_level_cross_table_inline.h"));
+        assert!(supp_txt.contains("alignment:*/AISpaceBase.cpp"));
+        assert!(supp_txt.contains("alignment:*/xrCDB.cpp"));
+        assert!(supp_txt.contains("alignment:*/secure_messaging.cpp"));
+        assert!(!supp_txt.contains("xrAICore"));
+        assert!(!supp_txt.contains("level_graph"));
+
+        // 3. linux-release: rejects binaries carrying __asan_init or __ubsan_handle_.
+        let rel_plan = validate(&HalQaArgs {
+            preset: "linux-release".into(),
+            ..default_args()
+        })
+        .unwrap();
+        let rel_script = qa_script(&rel_plan, &path_export);
+
+        let out_rel_asan = Command::new("sh")
+            .args(["-c", &rel_script])
+            .env("HOME", &home)
+            .env("ASAN_PRESENT", "1")
+            .output()
+            .unwrap();
+        assert_eq!(out_rel_asan.status.code(), Some(EXIT_PREREQ));
+
+        let out_rel_ubsan = Command::new("sh")
+            .args(["-c", &rel_script])
+            .env("HOME", &home)
+            .env("UBSAN_PRESENT", "1")
+            .output()
+            .unwrap();
+        assert_eq!(out_rel_ubsan.status.code(), Some(EXIT_PREREQ));
+
+        // 4. linux-release: passes clean uninstrumented binary.
+        let out_rel_ok = Command::new("sh")
+            .args(["-c", &rel_script])
+            .env("HOME", &home)
+            .output()
+            .unwrap();
+        assert!(
+            out_rel_ok.status.success(),
+            "stderr: {}",
+            String::from_utf8_lossy(&out_rel_ok.stderr)
+        );
+        let doc_rel = parse_qa_json(&String::from_utf8_lossy(&out_rel_ok.stdout)).unwrap();
+        let mut r_rel = Report::new("hal qa");
+        evaluate_report(&mut r_rel, &rel_plan, &doc_rel);
+        assert!(r_rel.ok);
+        assert_eq!(r_rel.details["overall_pass"], true);
 
         let _ = std::fs::remove_dir_all(&base);
     }

@@ -48,15 +48,16 @@ public:
     using CLevelGraphManager = LevelGraph::CLevelGraphManager;
 
 private:
-    IReader* m_reader;           // level graph virtual storage
-    CHeader* m_header;           // level graph header
-    CLevelGraphManager* m_nodes; // contains nodes array
+    IReader* m_reader{nullptr};           // level graph virtual storage
+    CHeader m_header{};                   // level graph header (copied aligned; stream buffer may be 4B-aligned)
+    CLevelGraphManager* m_nodes{nullptr}; // contains nodes array
+    bool m_own_reader{true};              // true when m_reader was opened via FS.r_open
     xr_vector<bool> m_access_mask;
-    GameGraph::_LEVEL_ID m_level_id; // unique level identifier
-    u32 m_row_length;
-    u32 m_column_length;
-    u32 m_max_x;
-    u32 m_max_z;
+    GameGraph::_LEVEL_ID m_level_id{GameGraph::_LEVEL_ID(-1)}; // unique level identifier
+    u32 m_row_length{0};
+    u32 m_column_length{0};
+    u32 m_max_x{0};
+    u32 m_max_z{0};
 
 public:
     mutable CStatTimer NodeTime;
@@ -85,9 +86,11 @@ public:
 
 private:
     void Initialize(const char* filePath);
+    void Initialize(IReader& stream);
 
 public:
     CLevelGraph();
+    explicit CLevelGraph(IReader& stream);
     // for ai compiler
     CLevelGraph(const char* fileName);
     virtual ~CLevelGraph();

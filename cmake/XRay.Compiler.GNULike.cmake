@@ -126,14 +126,12 @@ if (XRAY_USE_UBSAN_OPT)
     add_compile_definitions(XRAY_USE_UBSAN_OPT=1)
     add_compile_options(
         -fsanitize=undefined
-        -fno-sanitize-recover=undefined
         -fno-omit-frame-pointer
         -fno-sanitize=vptr
     )
 
     add_link_options(
         -fsanitize=undefined
-        -fno-sanitize-recover=undefined
     )
 endif()
 
