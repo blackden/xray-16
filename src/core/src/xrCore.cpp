@@ -11,6 +11,7 @@
 #endif
 #include "core/xrCore.h"
 #include "core/_std_extensions.h"
+#include "core/Debug/FlightRecorder.h"
 #include "core/Threading/TaskManager.hpp"
 #include "core/OsPaths.h"
 #include "core/Text/StringConversion.hpp"
@@ -294,6 +295,7 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
         R_ASSERT2(!init_fs, "core: no VFS registered, call xray::vfs::RegisterCoreHooks() before Core.Initialize()");
     }
     init_counter++;
+    xray::core::RecordFlightEvent(xray::core::FlightEventKind::EngineInit, _ApplicationName);
 }
 
 void xrCore::_destroy()
@@ -302,6 +304,7 @@ void xrCore::_destroy()
     if (0 == init_counter)
     {
         ZoneScoped;
+        xray::core::RecordFlightEvent(xray::core::FlightEventKind::Shutdown, "xrCore::_destroy");
         if (const auto destroy_vfs = core::GetVfsHooks().destroy_fs)
             destroy_vfs();
 

@@ -2,6 +2,7 @@
 #pragma hdrstop
 
 #include "core/xrDebug.h"
+#include "core/Debug/FlightRecorder.h"
 #include "core/Debug/StackTrace.h"
 #include "core/os_clipboard.h"
 #include "core/log.h"
@@ -10,11 +11,14 @@
 
 #include "core/PlatformHooks.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cerrno>
 #include <chrono>
 #include <condition_variable>
+#include <cstdarg>
 #include <csignal>
+#include <cstring>
 #include <mutex>
 #include <thread>
 
@@ -72,59 +76,130 @@ void xrDebug::LogStackTrace(const char* header)
     }
 }
 
+namespace
+{
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((format(printf, 3, 4)))
+#endif
+void AppendFormatted(char*& cursor, const char* end, const char* fmt, ...) noexcept
+{
+    if (!cursor || cursor >= end)
+        return;
+    const size_t remaining = static_cast<size_t>(end - cursor);
+    va_list args;
+    va_start(args, fmt);
+    const int written = std::vsnprintf(cursor, remaining, fmt, args);
+    va_end(args);
+    if (written <= 0)
+        return;
+    const size_t step = std::min(static_cast<size_t>(written), remaining - 1);
+    cursor += step;
+}
+
+template <size_t N> void SafeAppend(char (&dest)[N], const char* src) noexcept
+{
+    if (!src || !src[0])
+        return;
+    const size_t cur = strnlen(dest, N);
+    if (cur >= N - 1)
+        return;
+    const size_t avail = N - 1 - cur;
+    const size_t srcLen = std::strlen(src);
+    const size_t toCopy = std::min(srcLen, avail);
+    std::memcpy(dest + cur, src, toCopy);
+    dest[cur + toCopy] = '\0';
+}
+} // namespace
+
 void xrDebug::GatherInfo(char* assertionInfo, size_t bufferSize, const ErrorLocation& loc, const char* expr,
                          const char* desc, const char* arg1, const char* arg2)
 {
+    if (!assertionInfo || bufferSize == 0)
+        return;
+
+    assertionInfo[0] = '\0';
     char* buffer = assertionInfo;
     if (!expr)
         expr = "<no expression>";
-    bool extendedDesc = desc && strchr(desc, '\n');
+    if (!desc)
+        desc = "<no description>";
+    pcstr func = loc.Function ? loc.Function : "<unknown>";
+    pcstr file = loc.File ? loc.File : "<unknown>";
+    const bool extendedDesc = std::strchr(desc, '\n') != nullptr;
     pcstr prefix = "[error] ";
-    const char* oneAboveBuffer = assertionInfo + bufferSize;
-    buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "\nFATAL ERROR\n\n");
-    buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sExpression    : %s\n", prefix, expr);
-    buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sFunction      : %s\n", prefix, loc.Function);
-    buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sFile          : %s\n", prefix, loc.File);
-    buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sLine          : %d\n", prefix, loc.Line);
+
+    // Reserve >= 512 bytes of headroom for subsequent appends in Fail()/xr_terminate()
+    // so POSIX strcat_s cannot hit ERANGE and clear assertionInfo[0] = '\0'.
+    constexpr size_t kHeadroom = 512;
+    const size_t usableSize = (bufferSize > kHeadroom) ? (bufferSize - kHeadroom) : bufferSize;
+    const char* const oneAboveBuffer = assertionInfo + usableSize;
+
+    AppendFormatted(buffer, oneAboveBuffer, "\nFATAL ERROR\n\n");
+    AppendFormatted(buffer, oneAboveBuffer, "%sExpression    : %s\n", prefix, expr);
+    AppendFormatted(buffer, oneAboveBuffer, "%sFunction      : %s\n", prefix, func);
+    AppendFormatted(buffer, oneAboveBuffer, "%sFile          : %s\n", prefix, file);
+    AppendFormatted(buffer, oneAboveBuffer, "%sLine          : %d\n", prefix, loc.Line);
     if (extendedDesc)
     {
-        buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "\n%s\n", desc);
+        AppendFormatted(buffer, oneAboveBuffer, "\n%s\n", desc);
         if (arg1)
         {
-            buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%s\n", arg1);
+            AppendFormatted(buffer, oneAboveBuffer, "%s\n", arg1);
             if (arg2)
-                buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%s\n", arg2);
+                AppendFormatted(buffer, oneAboveBuffer, "%s\n", arg2);
         }
     }
     else
     {
-        buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sDescription   : %s\n", prefix, desc);
+        AppendFormatted(buffer, oneAboveBuffer, "%sDescription   : %s\n", prefix, desc);
         if (arg1)
         {
             if (arg2)
             {
-                buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sArgument 0    : %s\n", prefix, arg1);
-                buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sArgument 1    : %s\n", prefix, arg2);
+                AppendFormatted(buffer, oneAboveBuffer, "%sArgument 0    : %s\n", prefix, arg1);
+                AppendFormatted(buffer, oneAboveBuffer, "%sArgument 1    : %s\n", prefix, arg2);
             }
             else
-                buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sArguments     : %s\n", prefix, arg1);
+                AppendFormatted(buffer, oneAboveBuffer, "%sArguments     : %s\n", prefix, arg1);
         }
     }
-    buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "\n");
+    AppendFormatted(buffer, oneAboveBuffer, "\n");
 
     Log(assertionInfo);
     FlushLog();
 
     buffer = assertionInfo;
+    assertionInfo[0] = '\0';
 
     Log("stack trace:\n");
-    buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "stack trace:\n\n");
+    AppendFormatted(buffer, oneAboveBuffer, "stack trace:\n\n");
 
     xr_vector<xr_string> stackTrace = BuildStackTrace();
     for (size_t i = 2; i < stackTrace.size(); i++)
     {
         Log(stackTrace[i].c_str());
-        buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%s\n", stackTrace[i].c_str());
+        AppendFormatted(buffer, oneAboveBuffer, "%s\n", stackTrace[i].c_str());
+    }
+
+    char frDump[6144]{};
+    const size_t frBytes = xray::core::DumpFlightRecorder(frDump, sizeof(frDump));
+    Log("--- Flight Recorder (last 64 events) ---");
+    if (frBytes > 0)
+    {
+        AppendFormatted(buffer, oneAboveBuffer, "\n--- Flight Recorder ---\n%s", frDump);
+
+        char* lineStart = frDump;
+        while (*lineStart != '\0')
+        {
+            char* nl = std::strchr(lineStart, '\n');
+            if (nl)
+                *nl = '\0';
+            if (lineStart[0] != '\0')
+                Log(lineStart);
+            if (!nl)
+                break;
+            lineStart = nl + 1;
+        }
     }
 
     FlushLog();
@@ -163,11 +238,11 @@ AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, cons
 
     if (ShowErrorMessage)
     {
-        xr_strcat(assertionInfo, "\r\n"
-                                 "Press CANCEL to abort execution\r\n"
-                                 "Press TRY AGAIN to continue execution\r\n"
-                                 "Press CONTINUE to continue execution and ignore all the errors of this type\r\n"
-                                 "\r\n");
+        SafeAppend(assertionInfo, "\r\n"
+                                  "Press CANCEL to abort execution\r\n"
+                                  "Press TRY AGAIN to continue execution\r\n"
+                                  "Press CONTINUE to continue execution and ignore all the errors of this type\r\n"
+                                  "\r\n");
     }
 
     FlushLog();
@@ -195,7 +270,7 @@ AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, cons
             break;
 
         case AssertionResult::undefined:
-            xr_strcat(assertionInfo, core::PlatformLastError());
+            SafeAppend(assertionInfo, core::PlatformLastError());
             [[fallthrough]];
         case AssertionResult::abort:
             [[fallthrough]];
@@ -386,7 +461,7 @@ void xr_terminate()
                         "Unexpected application termination");
     if (xrDebug::WouldShowErrorMessage())
     {
-        xr_strcat(assertionInfo, "Press OK to abort execution\r\n");
+        SafeAppend(assertionInfo, "Press OK to abort execution\r\n");
         xrDebug::ShowMessage("Fatal Error", assertionInfo);
     }
     exit(-1);
@@ -399,16 +474,65 @@ static void handler_base(const char* reason)
     xrDebug::Fail(ignoreAlways, DEBUG_INFO, nullptr, reason, nullptr, nullptr);
 }
 
+#ifndef __SANITIZE_ADDRESS__
+namespace
+{
+std::atomic_flag s_crash_in_progress{};
+
+void WriteStderrAll(const char* buf, size_t len) noexcept
+{
+#if defined(XR_PLATFORM_POSIX)
+    size_t offset = 0;
+    while (offset < len)
+    {
+        const ssize_t n = ::write(STDERR_FILENO, buf + offset, len - offset);
+        if (n > 0)
+        {
+            offset += static_cast<size_t>(n);
+            continue;
+        }
+        if (n < 0 && errno == EINTR)
+            continue;
+        break;
+    }
+#else
+    (void)buf;
+    (void)len;
+#endif
+}
+
+void crash_signal_handler(int sig, const char* reason)
+{
+    std::signal(sig, SIG_DFL);
+    if (s_crash_in_progress.test_and_set(std::memory_order_acq_rel))
+    {
+        std::raise(sig);
+        _exit(128 + sig);
+    }
+
+    static constexpr char header[] = "\n=== Crash Flight Recorder (last 64 events) ===\n";
+    WriteStderrAll(header, sizeof(header) - 1);
+    char dump[6144];
+    const size_t n = xray::core::DumpFlightRecorder(dump, sizeof(dump));
+    if (n > 0)
+        WriteStderrAll(dump, n);
+    static constexpr char footer[] = "=== End Flight Recorder ===\n";
+    WriteStderrAll(footer, sizeof(footer) - 1);
+
+    handler_base(reason);
+    s_crash_in_progress.clear(std::memory_order_release);
+}
+} // namespace
+#endif // !__SANITIZE_ADDRESS__
+
 void xrDebug::OnThreadSpawn()
 {
 #ifndef __SANITIZE_ADDRESS__
     std::signal(SIGINT, nullptr);
-    std::signal(SIGILL, +[](int signal) { handler_base("illegal instruction"); });
-    std::signal(SIGFPE, +[](int signal) { handler_base("floating point error"); });
-#ifdef DEBUG
-    std::signal(SIGSEGV, +[](int signal) { handler_base("segmentation fault"); });
-#endif
-    std::signal(SIGABRT, +[](int signal) { handler_base("application is aborting"); });
+    std::signal(SIGILL, +[](int signal) { crash_signal_handler(signal, "illegal instruction"); });
+    std::signal(SIGFPE, +[](int signal) { crash_signal_handler(signal, "floating point error"); });
+    std::signal(SIGSEGV, +[](int signal) { crash_signal_handler(signal, "segmentation fault"); });
+    std::signal(SIGABRT, +[](int signal) { crash_signal_handler(signal, "application is aborting"); });
     // In silent mode an external SIGTERM (e.g. autotest timeout) must terminate the process
     // normally instead of going through xrDebug::Fail (which traps when no dialog is shown).
     if (ShowErrorMessage)

@@ -54,6 +54,16 @@ GUI-session services (clipboard, dialogs, event pump) through
   via `OnFatalError()` + `FlushLog()` + `StopWatchdog()` + `_exit(1)` when
   `!DebuggerIsPresent()` (prevents macOS `SIGTRAP`/`TX` hang), reserving
   `DEBUG_BREAK` for attached debuggers (#51).
+- `Debug/FlightRecorder.h` (#71): lock-free 64-slot x 96-byte ring buffer
+  (`RecordFlightEvent`, `DumpFlightRecorder`, `ResetFlightRecorderForTests`),
+  zero heap allocations, no mutex/locale, Apple Clang & TSan safe. `xrCore`
+  records `EngineInit` (`Initialize`) and `Shutdown` (`_destroy`).
+- `xrDebug` Release crash shield (#71): `OnThreadSpawn()` installs `SIGSEGV`
+  outside `#ifdef DEBUG` for all non-ASan builds with an `atomic_flag`
+  re-entrancy guard, `SIG_DFL` reset, and async-signal-safe `STDERR_FILENO`
+  `FlightRecorder` dump before `handler_base`; `GatherInfo()` dumps all 64
+  events to `Log()` and reserves `>= 512` bytes of headroom in `assertionInfo`
+  so `Fail()` appends never trip `strcat_s`.
 - `xrDebug.h` main-thread hang watchdog (M3.7 #39; #63, #75), POSIX, no-op
   elsewhere: `SetMainThread()` (called by `Initialize()`; installs the
   `SIGUSR1` handler with `sa_flags = 0`, no `SA_RESTART`), `Heartbeat()`
@@ -83,9 +93,7 @@ GUI-session services (clipboard, dialogs, event pump) through
 - Build: `xr-dev build linux-headless-debug --target xrCore --jobs 2 --errors-only`
 - Graph: `xr-dev graph core` → `cmake_links: pthread, xrMiscMath` (no SDL),
   `forbidden_includes_total: 0`, `has_root_src_include: false`, no singletons.
-- Unit tests: none in CTest yet; planned `ctest -R core`: `RotateLogs` on a temp
-  dir (numbered shift, `.bkp` removal, timestamped pruning, foreign user files
-  untouched), `_CopyVal`/`_GetItem` truncation at `dst_size`.
+- Unit tests: `ctest -R core` (`core_hardening`, `core_flight_recorder`, UTF-8/CP1251).
 - Live oracle: `-unique_logs` and plain runs keep ≤ 5 logs in `$logs$`.
 - Watchdog oracle: `-watchdog 2` plus a main-thread stall → `==> WATCHDOG:`
   lines on stderr, then exit code 137.
