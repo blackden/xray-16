@@ -45,7 +45,7 @@ void MODEL::syncronize_impl() const
     C->Leave();
 }
 
-void MODEL::build(Fvector* V, u32 Vcnt, TRI* T, u32 Tcnt, build_callback* bc, void* bcp)
+void MODEL::build(const void* V, u32 Vcnt, const void* T, u32 Tcnt, build_callback* bc, void* bcp)
 {
     ZoneScoped;
 
@@ -79,7 +79,7 @@ void MODEL::build(Fvector* V, u32 Vcnt, TRI* T, u32 Tcnt, build_callback* bc, vo
     }
 }
 
-void MODEL::build_internal(Fvector* V, u32 Vcnt, TRI* T, u32 Tcnt, build_callback* bc, void* bcp)
+void MODEL::build_internal(const void* V, u32 Vcnt, const void* T, u32 Tcnt, build_callback* bc, void* bcp)
 {
     ZoneScoped;
 
@@ -143,7 +143,7 @@ void MODEL::build_internal(Fvector* V, u32 Vcnt, TRI* T, u32 Tcnt, build_callbac
     xr_free(temp_tris);
 }
 
-void MODEL::load_geom(Fvector* V, u32 Vcnt, TRI* T, u32 Tcnt)
+void MODEL::load_geom(const void* V, u32 Vcnt, const void* T, u32 Tcnt)
 {
     xr_free(verts);
     xr_free(tris);
