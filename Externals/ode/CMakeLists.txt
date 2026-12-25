@@ -91,6 +91,8 @@ target_compile_definitions(xrODE
     "$<$<CONFIG:Release,ReleaseMasterGold>:dNODEBUG>"
 )
 
+target_compile_options(xrODE PRIVATE ${XRAY_LEGACY_ALIASING_FLAGS})
+
 set_target_properties(xrODE PROPERTIES
     PREFIX ""
     UNITY_BUILD OFF

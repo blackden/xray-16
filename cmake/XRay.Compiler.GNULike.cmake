@@ -98,6 +98,9 @@ else()
     add_compile_options(-Wl,--no-undefined)
 endif()
 
+option(XRAY_USE_UBSAN_OPT "Use UBSan under -O2" OFF)
+option(XRAY_USE_TSAN "Use ThreadSanitizer" OFF)
+
 # TODO test
 if (XRAY_USE_ASAN)
     add_compile_options(
@@ -114,6 +117,31 @@ if (XRAY_USE_ASAN)
         -fsanitize=address
         -fsanitize=leak
         -fsanitize=undefined
+    )
+endif()
+
+if (XRAY_USE_UBSAN_OPT)
+    add_compile_options(
+        -fsanitize=undefined
+        -fno-sanitize-recover=undefined
+        -fno-omit-frame-pointer
+        -fno-sanitize=vptr
+    )
+
+    add_link_options(
+        -fsanitize=undefined
+        -fno-sanitize-recover=undefined
+    )
+endif()
+
+if (XRAY_USE_TSAN)
+    add_compile_options(
+        -fsanitize=thread
+        -fno-omit-frame-pointer
+    )
+
+    add_link_options(
+        -fsanitize=thread
     )
 endif()
 
@@ -145,10 +173,10 @@ find_package(Theora REQUIRED)
 find_package(LZO REQUIRED)
 find_package(mimalloc NAMES mimalloc2 mimalloc2.0 mimalloc)
 
-# Memory allocator option (ASan/LSan conflicts with mimalloc's custom heap hooks)
-if (XRAY_USE_ASAN)
+# Memory allocator option (ASan/LSan/UBSan-opt/TSan conflicts with mimalloc's custom heap hooks)
+if (XRAY_USE_ASAN OR XRAY_USE_UBSAN_OPT OR XRAY_USE_TSAN)
     if (DEFINED MEMORY_ALLOCATOR AND NOT MEMORY_ALLOCATOR STREQUAL "standard")
-        message(STATUS "XRAY_USE_ASAN=ON: forcing MEMORY_ALLOCATOR=standard (was '${MEMORY_ALLOCATOR}')")
+        message(STATUS "Sanitizer enabled: forcing MEMORY_ALLOCATOR=standard (was '${MEMORY_ALLOCATOR}')")
     endif()
     set(MEMORY_ALLOCATOR "standard" CACHE STRING "Use specific memory allocator (mimalloc/standard)" FORCE)
 elseif (mimalloc_FOUND)
@@ -178,7 +206,6 @@ set(XRAY_ENABLE_WARNINGS
     -Wextra
     #-pedantic
     -Wno-unknown-pragmas
-    -Wno-strict-aliasing
     -Wno-parentheses
     -Wno-unused-label
     -Wno-unused-parameter
@@ -194,6 +221,11 @@ set(XRAY_ENABLE_WARNINGS
     #-Wno-newline-eof
     $<$<CXX_COMPILER_ID:GNU>:$<$<COMPILE_LANGUAGE:CXX>:-Wno-class-memaccess>>
     $<$<CXX_COMPILER_ID:GNU>:$<$<COMPILE_LANGUAGE:CXX>:-Wno-interference-size>>
+)
+
+set(XRAY_LEGACY_ALIASING_FLAGS
+    -fno-strict-aliasing
+    -Wno-strict-aliasing
 )
 
 set(XRAY_DISABLE_WARNINGS "-w")
