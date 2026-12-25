@@ -9,3 +9,4 @@ xr_add_l0_test(core_utf8_validator   SOURCES utf8_validator_test.cpp   LIBS xrCo
 xr_add_l0_test(core_hardening        SOURCES core_hardening_test.cpp   LIBS xrCore LABELS core)
 xr_add_l0_test(core_flight_recorder  SOURCES flight_recorder_test.cpp  LIBS xrCore LABELS core)
 xr_add_l0_test(core_level_structure  SOURCES level_structure_test.cpp  LIBS xrCore LABELS core)
+xr_add_l0_test(core_task_manager     SOURCES task_manager_test.cpp     LIBS xrCore LABELS core)

@@ -294,6 +294,9 @@ pstr xr_strdup(pcstr string)
 #endif
 }
 
+// Omit global operator new/delete overrides under ThreadSanitizer so
+// libclang_rt.tsan_cxx owns C++ allocation interception without duplicate symbols.
+#if !(defined(__has_feature) && __has_feature(thread_sanitizer)) && !defined(__SANITIZE_THREAD__)
 [[nodiscard]] void* operator new(size_t size)
 {
     return Memory.mem_alloc(size);
@@ -373,6 +376,7 @@ void operator delete[](void* ptr, size_t, std::align_val_t alignment) noexcept
 {
     Memory.mem_free(ptr, static_cast<size_t>(alignment));
 }
+#endif
 
 void* xr_malloc(size_t size)
 {

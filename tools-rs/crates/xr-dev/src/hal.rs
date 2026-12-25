@@ -191,21 +191,60 @@ fi
 /// CTest in `~/build/openxray-<preset>`. Missing `ctest` or an unconfigured
 /// dir exits [`EXIT_PREREQ`]; no `CTestTestfile.cmake` prints `@@no_tests` and
 /// exits 0; a failing ctest exits 1 (never a code ssh_exit reads otherwise).
-pub fn test_script(preset: &str, filter: Option<&str>) -> String {
+pub fn test_script(preset: &str, filter: Option<&str>, include_flaky: bool) -> String {
     let dir = remote_build_dir(preset);
     let mut ctest = r#"ctest --test-dir "$B" --output-on-failure --no-tests=ignore"#.to_string();
+    if !include_flaky {
+        ctest += " -LE flaky";
+    }
     if let Some(f) = filter {
         ctest += &format!(" -R {}", sh_quote(f));
     }
+    let tsan_export = if preset == "linux-tsan" {
+        format!(
+            "if [ -f \"{REMOTE_SRC}/{}\" ]; then\n  \
+             export TSAN_OPTIONS=\"${{TSAN_OPTIONS:+$TSAN_OPTIONS }}suppressions={REMOTE_SRC}/{} halt_on_error=1\"\n\
+             fi\n",
+            ctest::TSAN_SUPPRESSIONS_REL,
+            ctest::TSAN_SUPPRESSIONS_REL
+        )
+    } else {
+        String::new()
+    };
+    let flaky_query = if include_flaky {
+        String::new()
+    } else {
+        "echo @@flaky\nctest --test-dir \"$B\" -L flaky -N || true\n".to_string()
+    };
     format!(
         r#"{PATH_EXPORT}
 command -v ctest >/dev/null 2>&1 || {{ echo 'xr-dev: ctest not found on the Linux runner' >&2; exit {EXIT_PREREQ}; }}
 B="{dir}"
 [ -f "$B/CMakeCache.txt" ] || {{ echo 'xr-dev: {preset} is not configured on the runner (run: xr-dev hal build --preset {preset})' >&2; exit {EXIT_PREREQ}; }}
 if [ ! -f "$B/CTestTestfile.cmake" ]; then echo @@no_tests; exit 0; fi
-echo @@ctest
+{tsan_export}{flaky_query}echo @@ctest
 {ctest} || {{ rc=$?; echo "xr-dev: ctest exit $rc" >&2; exit 1; }}"#
     )
+}
+
+/// Policy checks for `hal test --preset`.
+pub fn validate_test(
+    cwd: &Path,
+    preset: &str,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Result<(), String> {
+    if !is_safe_name(preset) {
+        return Err(format!("invalid preset name '{preset}'"));
+    }
+    if !preset.starts_with("linux-") {
+        return Err(format!(
+            "Linux hal test accepts only linux-* presets, got '{preset}'"
+        ));
+    }
+    if let Some(root) = find_presets_root(cwd) {
+        presets::load(&root, preset, env).map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 /// Policy checks before anything touches the runner.
@@ -229,17 +268,31 @@ fn finish_build(r: &mut Report, text: &str, errors_only: bool) {
 
 /// Fill a `hal test` report from the remote output, as `ctest::run` does.
 /// Usage-class failures (ssh down, prerequisite missing) stay as they are.
-fn finish_test(r: &mut Report, host: &str, text: &str) {
+fn finish_test(r: &mut Report, host: &str, text: &str, include_flaky: bool) {
     if r.exit_code == EXIT_USAGE {
         return;
     }
-    if sections(text).contains_key("no_tests") {
+    let sec = sections(text);
+    if sec.contains_key("no_tests") {
         ctest::set_counts(r, &CtestSummary::default());
+        r.set("quarantined_flaky_count", 0u64);
         r.set("note", "no CTestTestfile.cmake: no tests registered yet");
         return;
     }
-    let child: Vec<&str> = child_lines(text).collect();
-    let summary = ctest::parse_ctest(&child.join("\n"));
+    let quarantined = if include_flaky {
+        0
+    } else {
+        sec.get("flaky")
+            .map(|lines| ctest::parse_ctest_total_tests(&lines.join("\n")))
+            .unwrap_or(0)
+    };
+    r.set("quarantined_flaky_count", quarantined);
+
+    let ctest_text = sec
+        .get("ctest")
+        .map(|lines| lines.join("\n"))
+        .unwrap_or_else(|| child_lines(text).collect::<Vec<_>>().join("\n"));
+    let summary = ctest::parse_ctest(&ctest_text);
     ctest::set_counts(r, &summary);
     if let Some(ms) = summary.test_time_ms {
         r.set("test_time_ms", ms);
@@ -255,6 +308,7 @@ fn finish_test(r: &mut Report, host: &str, text: &str) {
         );
         r.output.clear();
     } else {
+        let child: Vec<&str> = child_lines(text).collect();
         r.fail(EXIT_FAILURE, format!("ctest failed on {host} (see log)"));
         r.output = child[child.len().saturating_sub(FAILURE_TAIL)..]
             .iter()
@@ -552,6 +606,12 @@ pub fn run(
                 args.module.as_deref()
             };
             let preset = ctest::select_preset(args, "linux");
+            if let Err(msg) = validate_test(cwd, preset, env) {
+                let mut r = Report::usage(label, msg);
+                r.set("host", host);
+                r.set("preset", preset);
+                return r;
+            }
             if let Some(m) = filter
                 && !is_safe_name(m)
             {
@@ -560,13 +620,18 @@ pub fn run(
                 r.set("preset", preset);
                 return r;
             }
-            let (mut r, text) = execute(&root, host, &label, &test_script(preset, filter));
+            let (mut r, text) = execute(
+                &root,
+                host,
+                &label,
+                &test_script(preset, filter, args.include_flaky),
+            );
             r.set("preset", preset);
             r.set("binary_dir", display_build_dir(preset));
             if let Some(m) = filter {
                 r.set("module", m);
             }
-            finish_test(&mut r, host, &text);
+            finish_test(&mut r, host, &text, args.include_flaky);
             r
         }
         HalCommand::Diff(args) => run_hal_diff(cwd, &root, host, &label, args, env),
@@ -662,6 +727,14 @@ mod tests {
             HalCommand::Build(build_args("linux-headless-debug", Some("$(id)"), None)),
             HalCommand::Test(TestArgs {
                 module: Some("core;id".into()),
+                ..TestArgs::default()
+            }),
+            HalCommand::Test(TestArgs {
+                preset: Some("macos-arm64-debug".into()),
+                ..TestArgs::default()
+            }),
+            HalCommand::Test(TestArgs {
+                preset: Some("linux-x;id".into()),
                 ..TestArgs::default()
             }),
             HalCommand::Sync {
@@ -1078,25 +1151,68 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
 
     #[test]
     fn test_script_shape_and_filter() {
-        let s = test_script("linux-headless-debug", Some("core_utf8"));
+        let s = test_script("linux-headless-debug", Some("core_utf8"), false);
         assert!(s.starts_with(PATH_EXPORT));
         assert!(s.contains("\nB=\"$HOME/build/openxray-linux-headless-debug\"\n"));
         assert!(s.contains("command -v ctest >/dev/null 2>&1 ||"));
         assert!(s.contains(r#"[ -f "$B/CMakeCache.txt" ] ||"#));
+        assert!(s.contains("echo @@flaky\nctest --test-dir \"$B\" -L flaky -N || true\n"));
         assert!(s.contains(
-            r#"ctest --test-dir "$B" --output-on-failure --no-tests=ignore -R core_utf8 ||"#
+            r#"ctest --test-dir "$B" --output-on-failure --no-tests=ignore -LE flaky -R core_utf8 ||"#
         ));
-        let all = test_script("linux-asan-ubsan", None);
-        assert!(all.contains("openxray-linux-asan-ubsan"));
-        assert!(!all.contains(" -R "));
+        assert!(!s.contains("TSAN_OPTIONS"));
+
+        let inc = test_script("linux-asan-ubsan", None, true);
+        assert!(inc.contains("openxray-linux-asan-ubsan"));
+        assert!(!inc.contains(" -R "));
+        assert!(!inc.contains("-LE flaky"));
+        assert!(!inc.contains("@@flaky"));
+
+        let tsan = test_script("linux-tsan", None, false);
+        assert!(tsan.contains("tools/tsan_suppressions.txt"));
+        assert!(tsan.contains("export TSAN_OPTIONS="));
+        assert!(tsan.contains("halt_on_error=1"));
+
         // Preset selection is ctest's, pinned to Linux.
-        let preset = |a: &TestArgs| ctest::select_preset(a, "linux");
+        fn preset(a: &TestArgs) -> &str {
+            ctest::select_preset(a, "linux")
+        }
         assert_eq!(preset(&TestArgs::default()), "linux-headless-debug");
         let asan = TestArgs {
             asan: true,
             ..TestArgs::default()
         };
         assert_eq!(preset(&asan), "linux-asan-ubsan");
+        let custom = TestArgs {
+            preset: Some("linux-tsan".into()),
+            ..TestArgs::default()
+        };
+        assert_eq!(preset(&custom), "linux-tsan");
+    }
+
+    #[test]
+    fn test_policy_checks_linux_and_local_presets() {
+        let root = tmp("test-policy");
+        std::fs::write(
+            root.join(presets::PRESETS_FILE),
+            r#"{"configurePresets":[
+                {"name":"linux-headless-debug","binaryDir":"b"},
+                {"name":"linux-tsan","binaryDir":"b"}]}"#,
+        )
+        .unwrap();
+        let env = |_: &str| None;
+        assert!(validate_test(&root, "linux-tsan", &env).is_ok());
+        assert!(
+            validate_test(&root, "macos-arm64-debug", &env)
+                .unwrap_err()
+                .contains("only linux-* presets")
+        );
+        assert!(
+            validate_test(&root, "linux-nope", &env)
+                .unwrap_err()
+                .contains("not found")
+        );
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     /// Runs the real test script under local `sh` with a fake `ctest`:
@@ -1114,6 +1230,9 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
             &fake,
             "#!/bin/sh\n\
              echo \"args: $*\"\n\
+             for a in \"$@\"; do\n\
+               if [ \"$a\" = \"-N\" ]; then echo \"Total Tests: 2\"; exit 0; fi\n\
+             done\n\
              echo '67% tests passed, 1 tests failed out of 3'\n\
              echo 'Total Test time (real) =   1.50 sec'\n\
              echo 'The following tests FAILED:'\n\
@@ -1123,7 +1242,7 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
         .unwrap();
         std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
         let run = || {
-            let script = test_script("linux-headless-debug", Some("vfs"));
+            let script = test_script("linux-headless-debug", Some("vfs"), false);
             Command::new("sh")
                 .args(["-c", without_local_path(&script)])
                 .env("HOME", &home)
@@ -1145,8 +1264,11 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
         let out = run();
         assert_eq!(out.status.code(), Some(1), "ctest exit 8 maps to 1");
         let stdout = String::from_utf8_lossy(&out.stdout);
+        assert!(stdout.contains("-LE flaky"), "{stdout}");
         assert!(stdout.contains("-R vfs"), "{stdout}");
-        let s = ctest::parse_ctest(&stdout);
+        let sec = sections(&stdout);
+        assert_eq!(ctest::parse_ctest_total_tests(&sec["flaky"].join("\n")), 2);
+        let s = ctest::parse_ctest(&sec["ctest"].join("\n"));
         assert_eq!((s.total, s.passed, s.failed), (3, 2, 1));
         std::fs::remove_dir_all(&home).unwrap();
     }
@@ -1162,23 +1284,31 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
 
     #[test]
     fn test_report_from_remote_output() {
-        // All pass.
+        // All pass with quarantined flaky count.
         let mut r = remote_report(Some(0));
-        let pass = "[xr-dev] $ ssh hal x\n@@ctest\n100% tests passed, 0 tests failed out of 4\n\
+        let pass = "[xr-dev] $ ssh hal x\n@@flaky\nTotal Tests: 2\n\
+                    @@ctest\n100% tests passed, 0 tests failed out of 4\n\
                     Total Test time (real) =   0.25 sec\n[xr-dev] exit: 0\n";
-        finish_test(&mut r, "hal", pass);
+        finish_test(&mut r, "hal", pass, false);
         assert!(r.ok);
         assert_eq!(r.details["tests_total"], 4);
         assert_eq!(r.details["passed"], 4);
         assert_eq!(r.details["failed"], 0);
         assert_eq!(r.details["test_time_ms"], 250);
+        assert_eq!(r.details["quarantined_flaky_count"], 2);
+        assert!(r.to_human().contains("  quarantined_flaky: 2\n"));
+
+        // --include-flaky reports 0 quarantined.
+        let mut r = remote_report(Some(0));
+        finish_test(&mut r, "hal", pass, true);
+        assert_eq!(r.details["quarantined_flaky_count"], 0);
 
         // Failures: EXIT_FAILURE with the failed list, no raw tail.
         let mut r = remote_report(Some(1));
         let fail = "@@ctest\n67% tests passed, 1 tests failed out of 3\n\n\
                     Total Test time (real) =   1.50 sec\n\nThe following tests FAILED:\n\
                     \t  2 - vfs_db (Failed)\nxr-dev: ctest exit 8\n";
-        finish_test(&mut r, "hal", fail);
+        finish_test(&mut r, "hal", fail, false);
         assert_eq!(r.exit_code, EXIT_FAILURE);
         assert_eq!(r.error.as_deref(), Some("1 of 3 tests failed"));
         assert_eq!(r.details["failed_tests"], json!(["2 - vfs_db (Failed)"]));
@@ -1186,16 +1316,22 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
 
         // Non-zero exit without a summary: generic failure with a tail.
         let mut r = remote_report(Some(1));
-        finish_test(&mut r, "hal", "@@ctest\nsegfault\nxr-dev: ctest exit 1\n");
+        finish_test(
+            &mut r,
+            "hal",
+            "@@ctest\nsegfault\nxr-dev: ctest exit 1\n",
+            false,
+        );
         assert_eq!(r.exit_code, EXIT_FAILURE);
         assert_eq!(r.error.as_deref(), Some("ctest failed on hal (see log)"));
         assert_eq!(r.output.last().unwrap(), "xr-dev: ctest exit 1");
 
         // No CTestTestfile.cmake: clean zero.
         let mut r = remote_report(Some(0));
-        finish_test(&mut r, "hal", "@@no_tests\n");
+        finish_test(&mut r, "hal", "@@no_tests\n", false);
         assert!(r.ok);
         assert_eq!(r.details["tests_total"], 0);
+        assert_eq!(r.details["quarantined_flaky_count"], 0);
         assert_eq!(
             r.details["note"],
             "no CTestTestfile.cmake: no tests registered yet"
@@ -1204,7 +1340,7 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
         // Missing prerequisite / unreachable host: left as usage errors.
         for code in [EXIT_PREREQ, 255] {
             let mut r = remote_report(Some(code));
-            finish_test(&mut r, "hal", "xr-dev: ctest not found\n");
+            finish_test(&mut r, "hal", "xr-dev: ctest not found\n", false);
             assert_eq!(r.exit_code, EXIT_USAGE);
             assert!(r.details.get("tests_total").is_none());
         }
@@ -1238,8 +1374,9 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
                 },
                 &[("CCACHE_DIR".into(), "\"${HOME}/.cache/ccache\"".into())],
             ),
-            test_script("linux-asan-ubsan", Some("core")),
-            test_script("linux-headless-debug", None),
+            test_script("linux-asan-ubsan", Some("core"), false),
+            test_script("linux-headless-debug", None, true),
+            test_script("linux-tsan", None, false),
             diff_script("linux-headless-debug", "linux-release", 0x5852_4159),
         ];
         for s in &scripts {
