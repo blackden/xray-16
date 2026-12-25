@@ -20,6 +20,7 @@
 
 #include <atomic>
 #include <mutex>
+#include <shared_mutex>
 
 class TaskWorker;
 
@@ -28,7 +29,7 @@ class TaskManager final
 private:
     xr_vector<TaskWorker*> workers;
     xr_vector<std::thread> workerThreads;
-    std::mutex workersLock;
+    mutable std::shared_mutex workersLock;
 
     inline static Event newWorkArrived;
     std::atomic_size_t activeWorkersCount{};
