@@ -1,6 +1,6 @@
 # ADR-0005: Layered Studio QA Shield & Policy Enforcement
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-25
 
 ## Context
