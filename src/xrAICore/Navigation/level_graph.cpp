@@ -24,10 +24,22 @@ CLevelGraph::CLevelGraph()
     Initialize(filePath);
 }
 
+CLevelGraph::CLevelGraph(IReader& stream) : m_own_reader(false), m_level_id(GameGraph::_LEVEL_ID(-1))
+{
+    Initialize(stream);
+}
+
 void CLevelGraph::Initialize(const char* filePath)
 {
     m_reader = FS.r_open(filePath);
     R_ASSERT3(m_reader, "Please, compile AI for the level.", filePath);
+    m_own_reader = true;
+    Initialize(*m_reader);
+}
+
+void CLevelGraph::Initialize(IReader& stream)
+{
+    m_reader = &stream;
     // m_header & data: copy out of m_reader so packed/4B-aligned level.ai buffers cannot trigger CHeader alignment UB.
     static_assert(sizeof(CHeader) == sizeof(hdrNODES), "CLevelGraph::CHeader must match packed hdrNODES layout");
     m_reader->r(&m_header, sizeof(CHeader));
@@ -42,7 +54,9 @@ void CLevelGraph::Initialize(const char* filePath)
 
 CLevelGraph::~CLevelGraph()
 {
-    FS.r_close(m_reader);
+    xr_delete(m_nodes);
+    if (m_own_reader && m_reader)
+        FS.r_close(m_reader);
 }
 u32 CLevelGraph::vertex(const Fvector& position) const
 {
