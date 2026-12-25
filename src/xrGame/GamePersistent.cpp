@@ -69,8 +69,10 @@ CGamePersistent::CGamePersistent()
     }
 
     eQuickLoad = xray::engine::GetEngine().Event.Handler_Attach("Game:QuickLoad", this);
-    const Fvector3* DofValue = xray::engine::GetConsole()->GetFVectorPtr("r2_dof");
-    SetBaseDof(*DofValue);
+    if (const Fvector3* DofValue = xray::engine::GetConsole()->GetFVectorPtr("r2_dof"))
+        SetBaseDof(*DofValue);
+    else
+        SetBaseDof(Fvector3().set(-1.25f, 1.4f, 600.f));
 }
 
 CGamePersistent::~CGamePersistent()
