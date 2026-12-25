@@ -26,7 +26,7 @@ TTime const update_side_period = 5000;
 } // namespace detail
 
 TEMPLATE_SIGNATURE
-ATTACK_ON_RUN_STATE::CStateMonsterAttackOnRun(_Object* obj) : inherited(obj) {}
+ATTACK_ON_RUN_STATE::CStateMonsterAttackOnRun(_Object* obj) : inherited(obj), m_enemy_to_attack(nullptr) {}
 TEMPLATE_SIGNATURE
 void ATTACK_ON_RUN_STATE::initialize()
 {

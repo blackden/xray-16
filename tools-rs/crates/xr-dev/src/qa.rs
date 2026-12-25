@@ -134,6 +134,8 @@ if [ {require_asan} = 1 ]; then
   if [ -n "$ASAN_SO_DIR" ]; then
     export LD_LIBRARY_PATH="${{ASAN_SO_DIR}}${{LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}}"
   fi
+  export ASAN_OPTIONS="detect_leaks=0:halt_on_error=1:abort_on_error=0:detect_stack_use_after_return=1:strict_string_checks=1"
+  export UBSAN_OPTIONS="print_stacktrace=1"
   if ! ( (command -v ldd >/dev/null 2>&1 && ldd "$XR_BIN" 2>/dev/null | grep -qE 'libclang_rt\.asan|libasan') || \
          (command -v nm >/dev/null 2>&1 && (nm -D "$XR_BIN" 2>/dev/null | grep -q '__asan_init' || nm "$XR_BIN" 2>/dev/null | grep -q '__asan_init')) ); then
     prereq "$XR_BIN is not ASan-instrumented (overwritten by linux-headless-debug?); run: xr-dev hal build --preset linux-asan-ubsan --target xr_3da"

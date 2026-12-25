@@ -30,14 +30,14 @@ struct SCamEffectorInfo
     bool affected_on_hud{true};
 };
 
-enum ECamEffectorType
+enum ECamEffectorType : int
 {
     cefDemo = 0,
     cefAnsel,
     cefNext
 };
 
-enum EEffectorPPType
+enum EEffectorPPType : int
 {
     ppeNext = 0,
 };
