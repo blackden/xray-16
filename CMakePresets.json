@@ -59,6 +59,7 @@
       "inherits": "linux-headless-debug",
       "cacheVariables": {
         "XRAY_USE_ASAN": "ON",
+        "XRAY_OUTPUT_SUBDIR": "AsanUbsan",
         "MEMORY_ALLOCATOR": "standard"
       }
     },
@@ -81,6 +82,7 @@
         "CMAKE_C_FLAGS_RELEASE": "-O2 -g -DNDEBUG",
         "CMAKE_CXX_FLAGS_RELEASE": "-O2 -g -DNDEBUG",
         "XRAY_USE_UBSAN_OPT": "ON",
+        "XRAY_OUTPUT_SUBDIR": "UbsanOpt",
         "MEMORY_ALLOCATOR": "standard"
       }
     },
@@ -92,6 +94,7 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "XRAY_USE_TSAN": "ON",
+        "XRAY_OUTPUT_SUBDIR": "Tsan",
         "MEMORY_ALLOCATOR": "standard"
       }
     },
@@ -105,6 +108,7 @@
         "CMAKE_C_FLAGS_RELWITHDEBINFO": "-O1 -g -DNDEBUG",
         "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-O1 -g -DNDEBUG",
         "XRAY_USE_FUZZER": "ON",
+        "XRAY_OUTPUT_SUBDIR": "Fuzzer",
         "MEMORY_ALLOCATOR": "standard"
       }
     },

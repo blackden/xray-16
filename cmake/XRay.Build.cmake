@@ -3,8 +3,10 @@ include_guard()
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# Output all libraries and executables to one folder
-set(XRAY_COMPILE_OUTPUT_FOLDER "${XRAY_SOURCE_DIR}/bin/${CMAKE_SYSTEM_PROCESSOR}/$<CONFIG>")
+# Output all libraries and executables to one folder (overridable per-preset via XRAY_OUTPUT_SUBDIR
+# so sanitizer presets such as linux-ubsan-opt/linux-asan-ubsan never clobber Release/Debug binaries).
+set(XRAY_OUTPUT_SUBDIR "$<CONFIG>" CACHE STRING "Subdirectory under bin/<arch>/ for build outputs")
+set(XRAY_COMPILE_OUTPUT_FOLDER "${XRAY_SOURCE_DIR}/bin/${CMAKE_SYSTEM_PROCESSOR}/${XRAY_OUTPUT_SUBDIR}")
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${XRAY_COMPILE_OUTPUT_FOLDER}")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${XRAY_COMPILE_OUTPUT_FOLDER}")
 set(CMAKE_PDB_OUTPUT_DIRECTORY "${XRAY_COMPILE_OUTPUT_FOLDER}")

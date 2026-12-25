@@ -208,6 +208,37 @@ void test_node7_to_node13_conversion()
     CHECK_EQ(n13.p.xz(), u32(0x765432u));
     CHECK_EQ(n13.p.y(), u32(0x89ABu));
 }
+
+void test_hdrnodes_unaligned_load()
+{
+    // Regression test for CLevelGraph::Initialize reading hdrNODES from a 4B/unaligned stream buffer.
+    hdrNODES expected{};
+    expected.version = 10u;
+    expected.count = 6464u;
+    expected.size = 0.7f;
+    expected.size_y = 0.1f;
+    expected.aabb.set(-10.0f, -2.5f, -20.0f, 10.0f, 5.5f, 20.0f);
+    expected.guid.g[0] = 0x0123456789ABCDEFull;
+    expected.guid.g[1] = 0xFEDCBA9876543210ull;
+
+    for (size_t offset = 0; offset < 8; ++offset)
+    {
+        alignas(8) std::array<u8, sizeof(hdrNODES) + 16> raw{};
+        raw.fill(kCanary);
+        std::memcpy(raw.data() + offset, &expected, sizeof(hdrNODES));
+
+        hdrNODES loaded{};
+        std::memcpy(&loaded, raw.data() + offset, sizeof(hdrNODES));
+        CHECK_EQ(loaded.version, expected.version);
+        CHECK_EQ(loaded.count, expected.count);
+        CHECK(loaded.size == expected.size);
+        CHECK(loaded.size_y == expected.size_y);
+        CHECK(loaded.aabb.vMin.similar(expected.aabb.vMin));
+        CHECK(loaded.aabb.vMax.similar(expected.aabb.vMax));
+        CHECK_EQ(loaded.guid.g[0], expected.guid.g[0]);
+        CHECK_EQ(loaded.guid.g[1], expected.guid.g[1]);
+    }
+}
 } // namespace
 
 int main()
@@ -216,5 +247,6 @@ int main()
     test_unaligned_buffers_all_node_formats();
     test_packed_arrays();
     test_node7_to_node13_conversion();
+    test_hdrnodes_unaligned_load();
     return xr_test::finish("core_level_structure");
 }

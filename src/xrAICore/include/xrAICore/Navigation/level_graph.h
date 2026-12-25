@@ -49,7 +49,7 @@ public:
 
 private:
     IReader* m_reader;           // level graph virtual storage
-    CHeader* m_header;           // level graph header
+    CHeader m_header;            // level graph header (copied aligned; stream buffer may be 4B-aligned)
     CLevelGraphManager* m_nodes; // contains nodes array
     xr_vector<bool> m_access_mask;
     GameGraph::_LEVEL_ID m_level_id; // unique level identifier

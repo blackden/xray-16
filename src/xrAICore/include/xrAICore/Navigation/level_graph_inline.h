@@ -19,7 +19,7 @@ IC CLevelGraph::const_vertex_iterator CLevelGraph::end() const
 }
 IC const CLevelGraph::CHeader& CLevelGraph::header() const
 {
-    return (*m_header);
+    return (m_header);
 }
 ICF bool CLevelGraph::valid_vertex_id(u32 id) const
 {

@@ -28,10 +28,10 @@ void CLevelGraph::Initialize(const char* filePath)
 {
     m_reader = FS.r_open(filePath);
     R_ASSERT3(m_reader, "Please, compile AI for the level.", filePath);
-    // m_header & data
-    m_header = (CHeader*)m_reader->pointer();
+    // m_header & data: copy out of m_reader so packed/4B-aligned level.ai buffers cannot trigger CHeader alignment UB.
+    static_assert(sizeof(CHeader) == sizeof(hdrNODES), "CLevelGraph::CHeader must match packed hdrNODES layout");
+    m_reader->r(&m_header, sizeof(CHeader));
     ASSERT_XRAI_VERSION_MATCH(header().version(), "Level graph");
-    m_reader->advance(sizeof(CHeader));
     const auto& box = header().box();
     m_nodes = xr_new<CLevelGraphManager>(m_reader, header().vertex_count(), header().version());
     m_row_length = iFloor((box.vMax.z - box.vMin.z) / header().cell_size() + EPS_L + 1.5f);
