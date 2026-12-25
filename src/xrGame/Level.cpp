@@ -1219,6 +1219,7 @@ void CLevel::OnAlifeSimulatorLoaded()
 {
     MapManager().ResetStorage();
     GameTaskManager().ResetStorage();
+    m_qa.started = false;
 }
 
 void CLevel::OnSessionTerminate(pcstr reason)

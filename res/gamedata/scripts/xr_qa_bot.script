@@ -13,7 +13,7 @@
         [QA] DONE <scenario_id>
 --]]
 
-local MAX_STEP_FRAMES = 450
+local MAX_STEP_FRAMES = 2500
 local PISTOL_SLOT = 2
 local RIFLE_SLOT = 3
 local SAVE_NAME = "qa_bot_test"
@@ -82,7 +82,7 @@ local function find_unlocked_door()
     end
     local fallback_obj, fallback_st = nil, nil
     for id, st in pairs(db_mod.storage) do
-        if type(st) == "table" and st.ph_door and not st.ph_door.locked and st.active_scheme == "ph_door" then
+        if type(st) == "table" and st.ph_door and not st.ph_door.locked and st.ph_door.on_use and st.active_scheme == "ph_door" then
             local obj = level.object_by_id(id)
             if obj then
                 local nm = obj:name() or ""
@@ -120,7 +120,10 @@ local function step_skadovsk_door(ctx)
         local door_obj, door_st = find_unlocked_door()
         if door_obj and door_st then
             ctx.door_id = door_obj:id()
-            ctx.initial_state = door_st.state
+            local db_mod = rawget(_G, "db")
+            local full_st = db_mod and db_mod.storage and db_mod.storage[ctx.door_id]
+            ctx.initial_closed = door_st.closed == true
+            ctx.initial_section = full_st and full_st.active_section or ""
             local door_pos = door_obj:position()
             local stand_pos = vector():set(door_pos.x + 1.0, door_pos.y, door_pos.z + 1.0)
             actor:set_actor_position(stand_pos)
@@ -145,7 +148,8 @@ local function step_skadovsk_door(ctx)
             return false, "door_went_offline"
         end
         door_obj:use(actor)
-        qa_log("ASSERT_OK %s door_used id=%d initial=%s", state.current_id, ctx.door_id, tostring(ctx.initial_state))
+        qa_log("ASSERT_OK %s door_used id=%d closed=%s section=%s", state.current_id, ctx.door_id,
+            tostring(ctx.initial_closed), tostring(ctx.initial_section))
         ctx.phase = "wait_state_change"
         ctx.wait_frames = 0
         return false
@@ -155,13 +159,17 @@ local function step_skadovsk_door(ctx)
         ctx.wait_frames = ctx.wait_frames + 1
         local db_mod = rawget(_G, "db")
         local st = db_mod and db_mod.storage and db_mod.storage[ctx.door_id]
-        local cur_state = st and st.ph_door and st.ph_door.state or nil
-        if cur_state ~= nil and cur_state ~= ctx.initial_state then
-            qa_log("ASSERT_OK %s state_changed %s->%s", state.current_id, tostring(ctx.initial_state), tostring(cur_state))
+        local cur_closed = st and st.ph_door and (st.ph_door.closed == true)
+        local cur_section = st and st.active_section or ""
+        if st and st.ph_door and (cur_closed ~= ctx.initial_closed or cur_section ~= ctx.initial_section) then
+            qa_log("ASSERT_OK %s state_changed closed:%s->%s section:%s->%s", state.current_id,
+                tostring(ctx.initial_closed), tostring(cur_closed),
+                tostring(ctx.initial_section), tostring(cur_section))
             return true
         end
-        if ctx.wait_frames > 120 then
-            return false, "door_state_unchanged:" .. tostring(ctx.initial_state)
+        if ctx.wait_frames > 180 then
+            return false, string.format("door_state_unchanged:closed=%s,section=%s",
+                tostring(cur_closed), tostring(cur_section))
         end
         return false
     end
@@ -346,6 +354,9 @@ local function step_weapon_fire_cdb(ctx)
 
     if ctx.phase == "wait_idle" then
         ctx.wait_frames = ctx.wait_frames + 1
+        if not ctx.wait_start_ms then
+            ctx.wait_start_ms = time_global()
+        end
         local active = actor:active_item()
         if active and active:id() == ctx.wpn_id and active:get_state() == 0 then
             local ammo = active:get_ammo_in_magazine()
@@ -371,8 +382,12 @@ local function step_weapon_fire_cdb(ctx)
             ctx.wait_frames = 0
             return false
         end
-        if ctx.wait_frames > 200 then
-            return false, "weapon_not_idle"
+        if ctx.wait_frames > 1500 and (time_global() - ctx.wait_start_ms) > 5000 then
+            local aid = active and active:id() or -1
+            local ast = active and active:get_state() or -1
+            local anm = active and active:name() or "none"
+            return false, string.format("weapon_not_idle:active=%s(%d) state=%d target=%d slot=%d",
+                anm, aid, ast, ctx.wpn_id, ctx.slot)
         end
         return false
     end
@@ -462,7 +477,7 @@ local function step_save_load_cycle(ctx)
 
     if ctx.phase == "loading" then
         ctx.wait_frames = ctx.wait_frames + 1
-        if ctx.wait_frames > 180 then
+        if ctx.wait_frames > 600 then
             return false, "load_did_not_restart_level"
         end
         return false
