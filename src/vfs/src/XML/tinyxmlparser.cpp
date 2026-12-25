@@ -538,7 +538,6 @@ bool TiXmlBase::StringEqual(const char* p, const char* tag, bool ignoreCase, TiX
     assert(tag);
     if (!p || !*p)
     {
-        assert(0);
         return false;
     }
 
@@ -1497,6 +1496,8 @@ const char* TiXmlDeclaration::Parse(TiXmlDocument* document, const char* p, TiXm
         }
 
         p = SkipWhiteSpace(p, _encoding);
+        if (!p || !*p)
+            return 0;
         if (StringEqual(p, "version", true, _encoding))
         {
             TiXmlAttribute attrib;

@@ -71,12 +71,13 @@ pub fn fuzz_script(targets: &[&str], seconds: u32, env: &[(String, String)]) -> 
             r#"BIN="$B/tests/fuzz/{t}"
 CORPUS="{REMOTE_SRC}/tests/fuzz/seed_corpus/{subdir}"
 ART="$B/artifacts/{t}"
+WORK_CORPUS="$B/corpus/{t}"
 [ -x "$BIN" ] || {{ echo "xr-dev: missing fuzz binary $BIN" >&2; exit {EXIT_PREREQ}; }}
 [ -d "$CORPUS" ] || {{ echo "xr-dev: missing seed corpus $CORPUS" >&2; exit {EXIT_PREREQ}; }}
-mkdir -p "$ART"
+mkdir -p "$ART" "$WORK_CORPUS"
 find "$ART" -maxdepth 1 -type f -delete || true
 echo @@fuzz_start:{t}
-"$BIN" -max_total_time={seconds} -artifact_prefix="$ART/" "$CORPUS/"
+"$BIN" -max_total_time={seconds} -artifact_prefix="$ART/" "$WORK_CORPUS/" "$CORPUS/"
 rc=$?
 echo @@fuzz_rc:{t}
 echo "$rc"
@@ -319,7 +320,7 @@ mod tests {
         assert!(s.contains("--target fuzz_targets"));
         assert!(s.contains(r#"BIN="$B/tests/fuzz/fuzz_inifile""#));
         assert!(s.contains(r#"CORPUS="$HOME/openxray/tests/fuzz/seed_corpus/inifile""#));
-        assert!(s.contains(r#"-max_total_time=45 -artifact_prefix="$ART/" "$CORPUS/""#));
+        assert!(s.contains(r#"-max_total_time=45 -artifact_prefix="$ART/" "$WORK_CORPUS/" "$CORPUS/""#));
         assert!(s.contains("ASAN_OPTIONS=detect_leaks=1:halt_on_error=1"));
         assert!(s.contains("UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1"));
 
