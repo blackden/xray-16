@@ -8,6 +8,7 @@
 #include "xrCore/Animation/Bone.hpp"
 #include "xrCore/FMesh.hpp"
 #include "xrCore/FS.h"
+#include "vfs/xr_ini.h"
 
 #include "render/IRenderFrontend.hpp"
 #include "render/RenderBackendNull.hpp"
