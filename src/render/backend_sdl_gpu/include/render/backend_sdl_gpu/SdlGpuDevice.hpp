@@ -25,6 +25,9 @@ ResolveDepthStencilFormat(SDL_GPUDevice* device, RenderFormat requested = Render
 
 [[nodiscard]] SDL_GPUTextureFormat ResolveRenderTextureFormat(SDL_GPUDevice* device, RenderFormat format) noexcept;
 
+[[nodiscard]] SDL_GPUPresentMode ResolveDesiredPresentMode(bool vsync, bool supports_immediate,
+                                                           bool supports_mailbox) noexcept;
+
 class SdlGpuHW
 {
 public:
@@ -47,12 +50,14 @@ public:
 
     void OnAppActivate();
     void OnAppDeactivate();
+    void UpdateSwapchainPresentMode(bool vsync);
 
     [[nodiscard]] bool IsCreated() const noexcept { return m_device != nullptr; }
     [[nodiscard]] SDL_GPUDevice* GpuDevice() const noexcept { return m_device; }
     [[nodiscard]] SDL_Window* Window() const noexcept { return m_window; }
     [[nodiscard]] bool HasClaimedWindow() const noexcept { return m_window_claimed; }
     [[nodiscard]] bool OwnsVideoSubsystem() const noexcept { return m_owns_video_subsystem; }
+    [[nodiscard]] SDL_GPUPresentMode PresentMode() const noexcept { return m_present_mode; }
 
     [[nodiscard]] SDL_GPUTextureFormat DepthStencilFormat() const noexcept { return m_depth_stencil_format; }
     [[nodiscard]] SDL_GPUTextureFormat SwapchainFormat() const noexcept { return m_swapchain_format; }
@@ -72,6 +77,8 @@ private:
     bool m_window_claimed{};
     SDL_GPUTextureFormat m_depth_stencil_format{SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT};
     SDL_GPUTextureFormat m_swapchain_format{SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM};
+    int m_applied_vsync{-1};
+    SDL_GPUPresentMode m_present_mode{SDL_GPU_PRESENTMODE_VSYNC};
     std::string m_driver_name;
     std::string m_device_name;
 };

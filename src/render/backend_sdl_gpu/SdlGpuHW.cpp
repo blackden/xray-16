@@ -78,6 +78,17 @@ SDL_GPUTextureFormat ResolveRenderTextureFormat(SDL_GPUDevice* device, RenderFor
     return ResolveDepthStencilFormatWithProbe(format, nullptr, nullptr);
 }
 
+SDL_GPUPresentMode ResolveDesiredPresentMode(bool vsync, bool supports_immediate, bool supports_mailbox) noexcept
+{
+    if (vsync)
+        return SDL_GPU_PRESENTMODE_VSYNC;
+    if (supports_immediate)
+        return SDL_GPU_PRESENTMODE_IMMEDIATE;
+    if (supports_mailbox)
+        return SDL_GPU_PRESENTMODE_MAILBOX;
+    return SDL_GPU_PRESENTMODE_VSYNC;
+}
+
 SdlGpuHW::~SdlGpuHW()
 {
     DestroyDevice();
@@ -174,6 +185,8 @@ void SdlGpuHW::DestroyDevice()
 
     m_window_claimed = false;
     m_window = nullptr;
+    m_applied_vsync = -1;
+    m_present_mode = SDL_GPU_PRESENTMODE_VSYNC;
     m_driver_name.clear();
     m_device_name.clear();
 
@@ -192,6 +205,34 @@ void SdlGpuHW::SetPrimaryAttributes(uint32_t& window_flags) const noexcept
 #else
     window_flags |= static_cast<uint32_t>(SDL_WINDOW_VULKAN);
 #endif
+}
+
+void SdlGpuHW::UpdateSwapchainPresentMode(bool vsync)
+{
+    if (!m_window_claimed || !m_device || !m_window)
+        return;
+
+    const int want_vsync = vsync ? 1 : 0;
+    if (want_vsync == m_applied_vsync)
+        return;
+
+    const bool supports_immediate = SDL_WindowSupportsGPUPresentMode(m_device, m_window, SDL_GPU_PRESENTMODE_IMMEDIATE);
+    const bool supports_mailbox = SDL_WindowSupportsGPUPresentMode(m_device, m_window, SDL_GPU_PRESENTMODE_MAILBOX);
+    const SDL_GPUPresentMode mode = ResolveDesiredPresentMode(vsync, supports_immediate, supports_mailbox);
+
+    if (SDL_SetGPUSwapchainParameters(m_device, m_window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, mode))
+    {
+        m_present_mode = mode;
+        m_applied_vsync = want_vsync;
+        Msg("= [sdl][gpu][info]: swapchain present_mode=%d (vsync=%d immediate=%d mailbox=%d)", static_cast<int>(mode),
+            want_vsync, supports_immediate ? 1 : 0, supports_mailbox ? 1 : 0);
+    }
+    else
+    {
+        Msg("! [sdl][gpu][warn]: SDL_SetGPUSwapchainParameters(mode=%d) failed: %s", static_cast<int>(mode),
+            SDL_GetError());
+        m_applied_vsync = want_vsync;
+    }
 }
 
 void SdlGpuHW::OnAppActivate()
@@ -285,6 +326,7 @@ bool CHW::CreateDevice(SDL_Window* sdl_window, bool debug_mode)
     m_tape.Initialize(GpuDevice());
     m_pso_cache.Initialize(GpuDevice());
     CreateDummyTextures();
+    UpdateSwapchainPresentMode();
     return true;
 }
 
@@ -341,8 +383,17 @@ std::pair<u32, u32> CHW::GetSurfaceSize()
     return {1280u, 720u};
 }
 
+void CHW::UpdateSwapchainPresentMode()
+{
+    if (!HasClaimedWindow() || !GpuDevice() || !Window() || !g_device_state)
+        return;
+
+    SdlGpuHW::UpdateSwapchainPresentMode(RDevice().device_flags.test(rsVSync));
+}
+
 void CHW::BeginScene()
 {
+    UpdateSwapchainPresentMode();
     m_tape.BeginFrame();
 }
 
@@ -376,7 +427,7 @@ void CHW::InitImGui()
         return;
 
     ImGui_ImplSDLGPU3_InitInfo info{GpuDevice(), SwapchainFormat(), SDL_GPU_SAMPLECOUNT_1,
-                                    SDL_GPU_SWAPCHAINCOMPOSITION_SDR, SDL_GPU_PRESENTMODE_VSYNC};
+                                    SDL_GPU_SWAPCHAINCOMPOSITION_SDR, PresentMode()};
     if (ImGui_ImplSDLGPU3_Init(&info))
         m_imgui_initialized = true;
 }

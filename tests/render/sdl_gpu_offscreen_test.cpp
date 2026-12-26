@@ -1128,6 +1128,47 @@ void test_pos_decompress_and_texgen_parity()
 {
     CHECK(xray::render::render_sdlgpu::VerifyPosDecompressParamsAndTexgenParity());
 }
+
+void test_vsync_present_mode_resolution()
+{
+    // VSync ON always selects SDL_GPU_PRESENTMODE_VSYNC regardless of driver capabilities.
+    CHECK_EQ(ResolveDesiredPresentMode(true, false, false), SDL_GPU_PRESENTMODE_VSYNC);
+    CHECK_EQ(ResolveDesiredPresentMode(true, true, false), SDL_GPU_PRESENTMODE_VSYNC);
+    CHECK_EQ(ResolveDesiredPresentMode(true, false, true), SDL_GPU_PRESENTMODE_VSYNC);
+    CHECK_EQ(ResolveDesiredPresentMode(true, true, true), SDL_GPU_PRESENTMODE_VSYNC);
+
+    // VSync OFF prefers IMMEDIATE, falls back to MAILBOX, then VSYNC.
+    CHECK_EQ(ResolveDesiredPresentMode(false, true, true), SDL_GPU_PRESENTMODE_IMMEDIATE);
+    CHECK_EQ(ResolveDesiredPresentMode(false, true, false), SDL_GPU_PRESENTMODE_IMMEDIATE);
+    CHECK_EQ(ResolveDesiredPresentMode(false, false, true), SDL_GPU_PRESENTMODE_MAILBOX);
+    CHECK_EQ(ResolveDesiredPresentMode(false, false, false), SDL_GPU_PRESENTMODE_VSYNC);
+
+    // Calling UpdateSwapchainPresentMode() in headless mode (!HasClaimedWindow()) must be a safe no-op.
+    auto backend = CreateSdlGpuRenderBackend();
+    auto* sdl_gpu = dynamic_cast<RenderBackendSdlGpu*>(backend.get());
+    CHECK(sdl_gpu != nullptr);
+    if (!sdl_gpu)
+        return;
+
+    RenderInitDesc desc{};
+    desc.native_window = nullptr;
+    desc.width = 16;
+    desc.height = 16;
+    desc.vsync = false;
+    if (!sdl_gpu->Create(desc))
+    {
+        CHECK(false);
+        return;
+    }
+
+    CHECK(!sdl_gpu->GetHW().HasClaimedWindow());
+    CHECK_EQ(sdl_gpu->GetHW().PresentMode(), SDL_GPU_PRESENTMODE_VSYNC);
+    sdl_gpu->UpdateSwapchainPresentMode();
+    sdl_gpu->GetHW().UpdateSwapchainPresentMode(false);
+    sdl_gpu->GetHW().UpdateSwapchainPresentMode(true);
+    CHECK_EQ(sdl_gpu->GetHW().PresentMode(), SDL_GPU_PRESENTMODE_VSYNC);
+    sdl_gpu->Destroy();
+}
 } // namespace
 
 int main()
@@ -1141,5 +1182,6 @@ int main()
     test_viewport_and_scissor_clamping_debug_device();
     test_screen_res_refresh_and_luminance_8x8_fill();
     test_pos_decompress_and_texgen_parity();
+    test_vsync_present_mode_resolution();
     return xr_test::finish("sdl_gpu_offscreen_test");
 }

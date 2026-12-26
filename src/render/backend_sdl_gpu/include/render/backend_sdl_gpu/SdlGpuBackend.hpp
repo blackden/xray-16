@@ -35,6 +35,7 @@ public:
     bool ValidateContextAfterWake() override { return m_hw.ValidateContextAfterWake(); }
     void OnAppActivate() override { m_hw.OnAppActivate(); }
     void OnAppDeactivate() override { m_hw.OnAppDeactivate(); }
+    void UpdateSwapchainPresentMode();
 
     bool BeginFrame() override;
     void EndFrame() override;

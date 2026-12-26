@@ -99,6 +99,7 @@ bool RenderBackendSdlGpu::Create(const RenderInitDesc& desc)
     m_vsync = desc.vsync;
     m_in_frame = false;
     m_frame_cmd = nullptr;
+    UpdateSwapchainPresentMode();
 
     m_tape.Initialize(m_hw.GpuDevice());
     m_shader_cache.Initialize(m_hw.GpuDevice(), m_hw.CompilerTargetFormat());
@@ -272,6 +273,11 @@ void RenderBackendSdlGpu::Clear(const RenderClearDesc& desc)
                                                      color_tex ? 1u : 0u, depth_tex ? &depth_info : nullptr);
     if (pass)
         SDL_EndGPURenderPass(pass);
+}
+
+void RenderBackendSdlGpu::UpdateSwapchainPresentMode()
+{
+    m_hw.UpdateSwapchainPresentMode(m_vsync);
 }
 
 void RenderBackendSdlGpu::OnFrame()

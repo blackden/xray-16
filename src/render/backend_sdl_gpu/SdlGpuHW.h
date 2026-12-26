@@ -64,6 +64,7 @@ public:
     bool CreateDevice(SDL_Window* sdl_window, bool debug_mode = DEFAULT_DEBUG_MODE);
     void DestroyDevice();
     void Reset();
+    void UpdateSwapchainPresentMode();
 
     static std::pair<u32, u32> GetSurfaceSize();
 

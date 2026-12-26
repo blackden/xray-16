@@ -4,6 +4,7 @@
 #include "SdlGpuR_Backend_Runtime.h"
 
 #include <algorithm>
+#include <array>
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -288,10 +289,19 @@ void SdlGpuExecuteDraw(const SdlGpuDrawInputs& in)
 
     const SdlGpuContextState& ctx = HW.ActiveState(in.context_id);
 
-    SdlGpuPsoDesc pso_desc{};
+    thread_local SdlGpuPsoDesc pso_desc{};
+    pso_desc.vertex_buffers.clear();
+    pso_desc.vertex_attributes.clear();
+    pso_desc.color_targets.clear();
+    pso_desc.debug_label.clear();
     pso_desc.vertex_shader = vs_stage;
     pso_desc.fragment_shader = ps_stage;
     pso_desc.primitive_type = TranslateTopology(in.prim_type);
+    pso_desc.rasterizer_state = MakeDefaultRasterizerState();
+    pso_desc.multisample_state = MakeDefaultMultisampleState();
+    pso_desc.depth_stencil_state = MakeDefaultDepthStencilState();
+    pso_desc.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_INVALID;
+    pso_desc.has_depth_stencil_target = false;
 
     SDL_GPUBuffer* active_vb = in.vb;
     u32 active_stride = in.vb_stride;
@@ -377,31 +387,49 @@ void SdlGpuExecuteDraw(const SdlGpuDrawInputs& in)
             pso_desc.depth_stencil_format = HW.DepthStencilFormat();
     }
 
-    pso_desc.debug_label = FormatPsoDebugLabel(vs_stage->logical_name, ps_stage->logical_name, vs_stage->canonical_file,
-                                               ps_stage->canonical_file);
-
     std::string pso_err;
     SDL_GPUGraphicsPipeline* pso = HW.PsoCache().GetOrCreate(pso_desc, &pso_err);
     if (!pso)
     {
-        Msg("! [sdl][gpu][pso]: %s: %s", pso_desc.debug_label.c_str(), pso_err.c_str());
+        const std::string label = FormatPsoDebugLabel(vs_stage->logical_name, ps_stage->logical_name,
+                                                      vs_stage->canonical_file, ps_stage->canonical_file);
+        Msg("! [sdl][gpu][pso]: %s: %s", label.c_str(), pso_err.c_str());
         return;
     }
 
-    xr_vector<SDL_GPUTextureSamplerBinding> vs_bindings(vs_stage->metadata.samplers.size());
-    for (size_t i = 0; i < vs_stage->metadata.samplers.size(); ++i)
+    constexpr u32 kMaxSamplers = static_cast<u32>(CTexture::mtMaxCombinedShaderTextures);
+    std::array<SDL_GPUTextureSamplerBinding, CTexture::mtMaxCombinedShaderTextures> vs_bindings;
+    u32 vs_count = 0;
+    for (const auto& rs : vs_stage->metadata.samplers)
     {
-        const auto& rs = vs_stage->metadata.samplers[i];
+        if (rs.slot < kMaxSamplers)
+            vs_count = std::max(vs_count, rs.slot + 1);
+    }
+    if (vs_count > 0)
+        std::fill_n(vs_bindings.data(), vs_count, SDL_GPUTextureSamplerBinding{});
+    for (const auto& rs : vs_stage->metadata.samplers)
+    {
+        if (rs.slot >= kMaxSamplers)
+            continue;
         SDL_GPUTexture* tex = nullptr;
         SdlGpuSamplerKey skey{};
         ResolveTextureAndSampler(in, ctx, true, rs, ps_stage, tex, skey);
         vs_bindings[rs.slot] = SDL_GPUTextureSamplerBinding{tex, HW.GetOrCreateSampler(skey)};
     }
 
-    xr_vector<SDL_GPUTextureSamplerBinding> ps_bindings(ps_stage->metadata.samplers.size());
-    for (size_t i = 0; i < ps_stage->metadata.samplers.size(); ++i)
+    std::array<SDL_GPUTextureSamplerBinding, CTexture::mtMaxCombinedShaderTextures> ps_bindings;
+    u32 ps_count = 0;
+    for (const auto& rs : ps_stage->metadata.samplers)
     {
-        const auto& rs = ps_stage->metadata.samplers[i];
+        if (rs.slot < kMaxSamplers)
+            ps_count = std::max(ps_count, rs.slot + 1);
+    }
+    if (ps_count > 0)
+        std::fill_n(ps_bindings.data(), ps_count, SDL_GPUTextureSamplerBinding{});
+    for (const auto& rs : ps_stage->metadata.samplers)
+    {
+        if (rs.slot >= kMaxSamplers)
+            continue;
         SDL_GPUTexture* tex = nullptr;
         SdlGpuSamplerKey skey{};
         ResolveTextureAndSampler(in, ctx, false, rs, vs_stage, tex, skey);
@@ -449,11 +477,11 @@ void SdlGpuExecuteDraw(const SdlGpuDrawInputs& in)
 
     ShaderCensusRecordDraw(in.vs, in.ps, in.prim_count);
 
-    HW.Tape().RecordDraw(
-        targets, draw, in.constants ? in.constants->vs_data() : nullptr, vs_ubo_size,
-        in.constants ? in.constants->vs_dirty() : false, in.constants ? in.constants->ps_data() : nullptr, ps_ubo_size,
-        in.constants ? in.constants->ps_dirty() : false, vs_bindings.data(), static_cast<u32>(vs_bindings.size()),
-        ps_bindings.data(), static_cast<u32>(ps_bindings.size()));
+    HW.Tape().RecordDraw(targets, draw, in.constants ? in.constants->vs_data() : nullptr, vs_ubo_size,
+                         in.constants ? in.constants->vs_dirty() : false,
+                         in.constants ? in.constants->ps_data() : nullptr, ps_ubo_size,
+                         in.constants ? in.constants->ps_dirty() : false, vs_count ? vs_bindings.data() : nullptr,
+                         vs_count, ps_count ? ps_bindings.data() : nullptr, ps_count);
 
     if (in.constants)
     {
