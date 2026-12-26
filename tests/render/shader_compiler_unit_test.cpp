@@ -8,6 +8,7 @@
 
 #include "render/shader_compiler/ShaderCompiler.hpp"
 
+#include <algorithm>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
