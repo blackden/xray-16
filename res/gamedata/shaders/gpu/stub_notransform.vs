@@ -1,0 +1,19 @@
+#version 450
+#define XRAY_STAGE_VS 1
+
+#include "common.h"
+#include "iostructs/v_tl.h"
+
+//////////////////////////////////////////////////////////////////////////////////////////
+// Vertex
+v2p_TL _main ( v_TL I )
+{
+	v2p_TL O;
+
+	O.HPos = I.P;
+	O.Tex0 = I.Tex0;
+	//	Some shaders that use this stub don't need Color at all
+	O.Color = unpack_D3DCOLOR(I.Color);
+
+ 	return O;
+}

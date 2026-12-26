@@ -1,0 +1,34 @@
+#version 450
+#define XRAY_STAGE_PS 1
+
+#include "common.h"
+
+#ifndef ISAMPLE
+#define ISAMPLE uint(0)
+#endif
+
+#ifdef MSAA_OPTIMIZATION
+#endif
+layout(location = 0) out vec4 SV_Target0;
+
+layout(location = TEXCOORD0) in float4 tc;
+
+//////////////////////////////////////////////////////////////////////////////////////////
+// Pixel
+void main ()
+{
+	//return	tex2Dproj	(s_base,tc);
+
+#ifndef USE_MSAA
+	SV_Target0	=	tex2Dproj	( s_generic, tc );
+#else
+	//	Perform texture coordinates projection.
+    float4 w_tc = tc;
+	w_tc.xy /= w_tc.w;
+#ifdef MSAA_OPTIMIZATION
+	SV_Target0	=	texelFetch	( s_generic, int2( w_tc.xy * pos_decompression_params2.xy ), gl_SampleID );
+#else
+	SV_Target0	=	texelFetch	( s_generic, int2( w_tc.xy * pos_decompression_params2.xy ), ISAMPLE );
+#endif
+#endif
+}
