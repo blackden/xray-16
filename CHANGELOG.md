@@ -49,11 +49,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **PR #67 (`1c8c6a1fa`):** Auto-transcoded UTF-8 XML strings to CP1251 and added opt-in save hook.
 - **PR #68 (`a5ea8acc5`) & PR #69 (`4dbf9787f`):** Added standalone CoP Director's Cut overlay and fixed `B`/`H` hotkeys.
 
-### In Progress (Open Issues — Not Yet Merged on `origin/main` @ `80d96ad32`)
-- **`#127` (`OPEN`):** Variant 4 dual-contour legal package (`PolyForm-Noncommercial-1.0.0`) and replacement of GPL `liblzo2` with vendored MIT `lzokay`.
-- **`#128` (`OPEN`, M5.QA-2a):** Sanitizer `llvm-symbolizer` fail-closed gate (`R1`) and default `MTL_DEBUG_LAYER=1` (`R2`).
-- **`#129` (`OPEN`, M5.QA-2b):** Scoped `--fix-format` (`R4`), `pak` allowlist ceiling (`R8`), `atlas` accuracy, non-rewritable git history policy (`R3`), and roadmap/changelog sync.
-- **`#130` (`OPEN`, M5.QA-2c):** Golden `.xr` SHA-256 round-trip gate (`R5`), self-contained `core/FS.h`, test external-link hygiene check (`R6`), and CI sync.
+### M5.E — Multicore Job System & 3-Phase Frame (`#135–#138`, PRs `#139–#140`, `#137` pending)
+- **`#135` (PR #139, `b1278bd9d`):** Fixed placement-new lifetime UB in `Task.hpp`, replaced `TaskQueue` with a lock-free Chase-Lev circular work-stealing deque (direct atomic synchronization, epoch-guarded batch wake, startup barrier), switched `ParallelFor` to right-spine binary splits, made `CRandom` use an atomic `u32` CAS LCG, and converted `ISpatial_DB` to `std::shared_mutex` with stack-local query results.
+- **`#136` (PR #140, `a7b730474`):** Added `mt_job_system` cvar and 3-phase `CRenderDevice` frame pipeline (`seqPhase1Read`, `FlushPhase1ReadJobs()`, synchronous fallback when `mt_job_system == 0`, Lua `engine_total_ms`/`render_total_ms`), `IRenderEngineHost::IsMtJobSystemEnabled()`, parallel `PostUpdateCL` and rain sky-probe sweeps, thread-safe `CCF_Skeleton::_RayQuery`, lock-free parallel `ParticleRenderStream`, and per-skeleton `CKinematics` mutex with atomic `UCalc_Time`.
+- **`#137` (`in progress`):** Routes Phase-1A/1B AI vision, sound player, bullets, and particle updates through `seqPhase1Read`, guards `CEntityAlive` hit-bone lazy init with `m_hit_bones_mutex`, keeps LuaJIT GC / ALife / object handler / UI map+logs strictly on Phase-2 main thread, and adds `[GOLDEN] CPU_STATS` telemetry to `xr_golden.script`.
+
+### M5.QA-2 & Legal Package (`#127–#130`, PRs `#131–#134`)
+- **`#127` (PR #131):** Dual-contour legal package (`PolyForm-Noncommercial-1.0.0`) and replacement of GPL `liblzo2` with vendored MIT `lzokay`.
+- **`#128` (PR #132):** Sanitizer `llvm-symbolizer` fail-closed gate (`R1`) and default `MTL_DEBUG_LAYER=1` (`R2`).
+- **`#129` (PR #133):** Scoped `--fix-format` (`R4`), `pak` allowlist ceiling (`R8`), `atlas` fix, and non-rewritable git history policy (`R3`).
+- **`#130` (PR #134):** Golden `.xr` SHA-256 round-trip gate (`R5`), self-contained `core/FS.h`, test external-link hygiene check (`R6`), and CI sync.
 
 ## [1.0.1] - 2026-12-24
 
