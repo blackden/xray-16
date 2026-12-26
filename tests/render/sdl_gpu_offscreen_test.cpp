@@ -657,7 +657,6 @@ void test_resource_member_alignment()
     CHECK_NEAR(dst1w.v, 0.75f, 1e-6f);
     CHECK_EQ(dst1w.matrix, 7u);
 }
-} // namespace
 
 void test_viewport_and_scissor_clamping_debug_device()
 {
