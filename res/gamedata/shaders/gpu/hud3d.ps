@@ -1,0 +1,11 @@
+#version 450
+#define XRAY_STAGE_PS 1
+
+#include "common.h"
+#include "iostructs/p_tl.h"
+
+float4 	_main ( p_TL I )
+{
+	float4 r	= tex2D( s_base, I.Tex0 );
+	return r;
+}

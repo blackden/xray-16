@@ -5,3 +5,5 @@ xr_add_l0_test(render_null SOURCES render_null_test.cpp LIBS xrRenderNull xrPart
 xr_add_l0_test(render_color_grading SOURCES render_color_grading_test.cpp LIBS xrRenderNull LABELS render LAYER l2)
 # M5.A-2 #98: xrShaderCompiler (glslang + SPIRV-Cross), variants.ltx, reflection, MSL 2.4, .xsgc cache.
 xr_add_l0_test(shader_compiler_unit_test SOURCES shader_compiler_unit_test.cpp LIBS xrShaderCompiler xrVfs xrCore LABELS render LAYER l2)
+# M5.A-4 #100: unified res/gamedata/shaders/gpu corpus parity, variants.ltx resolution, SPIR-V/MSL matrix.
+xr_add_l0_test(shader_corpus_parity_test SOURCES shader_corpus_parity_test.cpp LIBS xrShaderCompiler xrVfs xrCore LABELS render LAYER l2)
