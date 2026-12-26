@@ -12,6 +12,7 @@
 #include "common/temp_dir.hpp"
 #include "common/xr_test.hpp"
 
+#include "Include/xrRender/IRender.h"
 #include "render/RenderBackendSdlGpu.hpp"
 #include "render/backend_sdl_gpu/SdlGpuBackend.hpp"
 #include "render/shader_compiler/ShaderCompiler.hpp"
