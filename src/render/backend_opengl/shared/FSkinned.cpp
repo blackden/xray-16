@@ -356,10 +356,11 @@ void CSkeletonX_ext::_CollectBoneFaces(Fvisual* V, u32 iBase, u32 iCount)
     {
         if (*Vertices1W)
         {
-            vertBoned1W* vertices = *Vertices1W;
+            const auto* vertices = reinterpret_cast<const u8*>(*Vertices1W);
             for (u32 idx = 0; idx < iCount; idx++)
             {
-                vertBoned1W& v = vertices[V->vBase + indices[idx]];
+                alignas(4) vertBoned1W v{};
+                std::memcpy(&v, vertices + static_cast<size_t>(V->vBase + indices[idx]) * sizeof(v), sizeof(v));
 #ifdef DEBUG
                 verify_vertex(v, V, Parent, iBase, iCount, indices, V->vBase + indices[idx], idx);
 #endif
@@ -369,10 +370,11 @@ void CSkeletonX_ext::_CollectBoneFaces(Fvisual* V, u32 iBase, u32 iCount)
         }
         else if (*Vertices2W)
         {
-            vertBoned2W* vertices = *Vertices2W;
+            const auto* vertices = reinterpret_cast<const u8*>(*Vertices2W);
             for (u32 idx = 0; idx < iCount; ++idx)
             {
-                vertBoned2W& v = vertices[V->vBase + indices[idx]];
+                alignas(4) vertBoned2W v{};
+                std::memcpy(&v, vertices + static_cast<size_t>(V->vBase + indices[idx]) * sizeof(v), sizeof(v));
 #ifdef DEBUG
                 verify_vertex(v, V, Parent, iBase, iCount, indices, V->vBase + indices[idx], idx);
 #endif
@@ -384,10 +386,11 @@ void CSkeletonX_ext::_CollectBoneFaces(Fvisual* V, u32 iBase, u32 iCount)
         }
         else if (*Vertices3W)
         {
-            vertBoned3W* vertices = *Vertices3W;
+            const auto* vertices = reinterpret_cast<const u8*>(*Vertices3W);
             for (u32 idx = 0; idx < iCount; ++idx)
             {
-                vertBoned3W& v = vertices[V->vBase + indices[idx]];
+                alignas(4) vertBoned3W v{};
+                std::memcpy(&v, vertices + static_cast<size_t>(V->vBase + indices[idx]) * sizeof(v), sizeof(v));
 #ifdef DEBUG
                 verify_vertex(v, V, Parent, iBase, iCount, indices, V->vBase + indices[idx], idx);
 #endif
@@ -401,10 +404,11 @@ void CSkeletonX_ext::_CollectBoneFaces(Fvisual* V, u32 iBase, u32 iCount)
         }
         else if (*Vertices4W)
         {
-            vertBoned4W* vertices = *Vertices4W;
+            const auto* vertices = reinterpret_cast<const u8*>(*Vertices4W);
             for (u32 idx = 0; idx < iCount; ++idx)
             {
-                vertBoned4W& v = vertices[V->vBase + indices[idx]];
+                alignas(4) vertBoned4W v{};
+                std::memcpy(&v, vertices + static_cast<size_t>(V->vBase + indices[idx]) * sizeof(v), sizeof(v));
 #ifdef DEBUG
                 verify_vertex(v, V, Parent, iBase, iCount, indices, V->vBase + indices[idx], idx);
 #endif

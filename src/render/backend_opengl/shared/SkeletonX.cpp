@@ -188,11 +188,12 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
     case 1:
     {
         size = dwVertCount * sizeof(vertBoned1W);
-        vertBoned1W* pVO = (vertBoned1W*)data->pointer();
+        const auto* pVO = static_cast<const u8*>(data->pointer());
 
         for (it = 0; it < dwVertCount; ++it)
         {
-            const vertBoned1W& VB = pVO[it];
+            alignas(4) vertBoned1W VB{};
+            std::memcpy(&VB, pVO + static_cast<size_t>(it) * sizeof(VB), sizeof(VB));
             u16 mid = (u16)VB.matrix;
 
             if (bids.end() == std::find(bids.begin(), bids.end(), mid))
@@ -233,11 +234,12 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
     case 2:
     {
         size = dwVertCount * sizeof(vertBoned2W);
-        vertBoned2W* pVO = (vertBoned2W*)data->pointer();
+        const auto* pVO = static_cast<const u8*>(data->pointer());
 
         for (it = 0; it < dwVertCount; ++it)
         {
-            const vertBoned2W& VB = pVO[it];
+            alignas(4) vertBoned2W VB{};
+            std::memcpy(&VB, pVO + static_cast<size_t>(it) * sizeof(VB), sizeof(VB));
             sw_bones_cnt = _max(sw_bones_cnt, VB.matrix0);
             sw_bones_cnt = _max(sw_bones_cnt, VB.matrix1);
 
@@ -268,11 +270,12 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
     case 3:
     {
         size = dwVertCount * sizeof(vertBoned3W);
-        vertBoned3W* pVO = (vertBoned3W*)data->pointer();
+        const auto* pVO = static_cast<const u8*>(data->pointer());
 
         for (it = 0; it < dwVertCount; ++it)
         {
-            const vertBoned3W& VB = pVO[it];
+            alignas(4) vertBoned3W VB{};
+            std::memcpy(&VB, pVO + static_cast<size_t>(it) * sizeof(VB), sizeof(VB));
             for (int i = 0; i < 3; ++i)
             {
                 sw_bones_cnt = _max(sw_bones_cnt, VB.m[i]);
@@ -300,11 +303,12 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
     case 4:
     {
         size = dwVertCount * sizeof(vertBoned4W);
-        vertBoned4W* pVO = (vertBoned4W*)data->pointer();
+        const auto* pVO = static_cast<const u8*>(data->pointer());
 
         for (it = 0; it < dwVertCount; ++it)
         {
-            const vertBoned4W& VB = pVO[it];
+            alignas(4) vertBoned4W VB{};
+            std::memcpy(&VB, pVO + static_cast<size_t>(it) * sizeof(VB), sizeof(VB));
 
             for (int i = 0; i < 4; ++i)
             {
@@ -516,7 +520,10 @@ void CSkeletonX::_FillVerticesSoft1W(const Fmatrix& view, CSkeletonWallmark& wm,
         CSkeletonWallmark::WMFace F;
         for (u32 k = 0; k < 3; k++)
         {
-            vertBoned1W& vert = Vertices1W[indices[idx + k]];
+            alignas(4) vertBoned1W vert{};
+            std::memcpy(&vert,
+                        reinterpret_cast<const u8*>(*Vertices1W) + static_cast<size_t>(indices[idx + k]) * sizeof(vert),
+                        sizeof(vert));
             F.bone_id[k][0] = (u16)vert.matrix;
             F.bone_id[k][1] = F.bone_id[k][0];
             F.bone_id[k][2] = F.bone_id[k][0];
@@ -562,7 +569,10 @@ void CSkeletonX::_FillVerticesSoft2W(const Fmatrix& view, CSkeletonWallmark& wm,
         {
             Fvector P0, P1;
 
-            vertBoned2W& vert = Vertices2W[indices[idx + k]];
+            alignas(4) vertBoned2W vert{};
+            std::memcpy(&vert,
+                        reinterpret_cast<const u8*>(*Vertices2W) + static_cast<size_t>(indices[idx + k]) * sizeof(vert),
+                        sizeof(vert));
             F.bone_id[k][0] = vert.matrix0;
             F.bone_id[k][1] = vert.matrix1;
             F.bone_id[k][2] = F.bone_id[k][1];
@@ -610,15 +620,18 @@ void CSkeletonX::_FillVerticesSoft3W(const Fmatrix& view, CSkeletonWallmark& wm,
 
         for (u32 k = 0; k < 3; k++)
         {
-            const vertBoned3W& vert = Vertices3W[indices[idx + k]];
+            alignas(4) vertBoned3W vert{};
+            std::memcpy(&vert,
+                        reinterpret_cast<const u8*>(*Vertices3W) + static_cast<size_t>(indices[idx + k]) * sizeof(vert),
+                        sizeof(vert));
             F.bone_id[k][0] = vert.m[0];
             F.bone_id[k][1] = vert.m[1];
             F.bone_id[k][2] = vert.m[2];
             F.bone_id[k][3] = F.bone_id[k][2];
-            F.weight[k][0] = vert.w[0];
-            F.weight[k][1] = vert.w[1];
+            std::memcpy(&F.weight[k][0], reinterpret_cast<const u8*>(&vert) + offsetof(vertBoned3W, w),
+                        sizeof(float) * 2);
             F.weight[k][2] = 0.f;
-            vert.get_pos(F.vert[k]);
+            std::memcpy(&F.vert[k], reinterpret_cast<const u8*>(&vert) + offsetof(vertBoned3W, P), sizeof(Fvector));
             get_pos_bones(vert, p[k], Parent);
         }
         Fvector test_normal;
@@ -654,15 +667,17 @@ void CSkeletonX::_FillVerticesSoft4W(const Fmatrix& view, CSkeletonWallmark& wm,
 
         for (u32 k = 0; k < 3; k++)
         {
-            const vertBoned4W& vert = Vertices4W[indices[idx + k]];
+            alignas(4) vertBoned4W vert{};
+            std::memcpy(&vert,
+                        reinterpret_cast<const u8*>(*Vertices4W) + static_cast<size_t>(indices[idx + k]) * sizeof(vert),
+                        sizeof(vert));
             F.bone_id[k][0] = vert.m[0];
             F.bone_id[k][1] = vert.m[1];
             F.bone_id[k][2] = vert.m[2];
             F.bone_id[k][3] = vert.m[3];
-            F.weight[k][0] = vert.w[0];
-            F.weight[k][1] = vert.w[1];
-            F.weight[k][2] = vert.w[2];
-            vert.get_pos(F.vert[k]);
+            std::memcpy(&F.weight[k][0], reinterpret_cast<const u8*>(&vert) + offsetof(vertBoned4W, w),
+                        sizeof(float) * 3);
+            std::memcpy(&F.vert[k], reinterpret_cast<const u8*>(&vert) + offsetof(vertBoned4W, P), sizeof(Fvector));
             get_pos_bones(vert, p[k], Parent);
         }
         Fvector test_normal;

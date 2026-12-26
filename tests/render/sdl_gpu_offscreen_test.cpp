@@ -540,6 +540,25 @@ void test_resource_member_alignment()
     CHECK_NEAR(read_p.y, expected_p.y, 1e-6f);
     CHECK_NEAR(read_p.z, expected_p.z, 1e-6f);
     CHECK_NEAR(read_w0, expected_w0, 1e-6f);
+
+    // Regression: .ogf chunks can start at odd byte offsets (+1 mod 2); copy vertBoned1W via
+    // memcpy into an aligned local before reading fields (SkeletonX::_Load UBSan).
+    alignas(4) std::array<uint8_t, sizeof(vertBoned1W) + 1> raw1w{};
+    alignas(4) vertBoned1W src1w{};
+    src1w.P = Fvector{0.5f, 1.5f, -2.25f};
+    src1w.u = 0.25f;
+    src1w.v = 0.75f;
+    src1w.matrix = 7u;
+    std::memcpy(raw1w.data() + 1, &src1w, sizeof(src1w));
+
+    alignas(4) vertBoned1W dst1w{};
+    std::memcpy(&dst1w, raw1w.data() + 1, sizeof(dst1w));
+    CHECK_NEAR(dst1w.P.x, 0.5f, 1e-6f);
+    CHECK_NEAR(dst1w.P.y, 1.5f, 1e-6f);
+    CHECK_NEAR(dst1w.P.z, -2.25f, 1e-6f);
+    CHECK_NEAR(dst1w.u, 0.25f, 1e-6f);
+    CHECK_NEAR(dst1w.v, 0.75f, 1e-6f);
+    CHECK_EQ(dst1w.matrix, 7u);
 }
 } // namespace
 
