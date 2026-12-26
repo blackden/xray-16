@@ -134,10 +134,7 @@ private:
         static_assert(sizeof(Invokable) <= USER_DATA_SIZE,
                       "Not enough storage to save your functor/lambda. Try to reduce its size.");
 
-        if constexpr (!std::is_empty_v<Invokable> || !std::is_trivially_copyable_v<Invokable>)
-        {
-            ::new (m_user_data) Invokable(std::move(func));
-        }
+        ::new (m_user_data) Invokable(std::move(func));
 
         if (parent)
         {

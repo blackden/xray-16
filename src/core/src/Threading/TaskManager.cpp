@@ -18,15 +18,12 @@
 #include "core/Threading/Task.hpp"
 #include "core/Threading/TaskManager.hpp"
 
-#include "core/Threading/ScopeLock.hpp"
-
 #include "core/PlatformHooks.h"
-
-#include <thread>
 
 #include "math/fast_lc16.hpp"
 
-#include <random>
+#include <algorithm>
+#include <thread>
 
 #if defined(XR_ARCHITECTURE_X64)
 #include <immintrin.h>
@@ -74,45 +71,73 @@ public:
     }
 } static thread_local s_tl_allocator;
 
-// Multi producer
-// Multi consumer
+// Single-owner (push_bottom/pop_bottom), multi-thief (steal_top) Chase-Lev
+// circular work-stealing deque. Synchronization edges sit directly on atomic
+// operations (no standalone atomic_thread_fence) for clean TSan / ARM64 behavior.
 class TaskQueue
 {
-    std::atomic_size_t m_head_pos{};
-    std::atomic_size_t m_tail_pos{};
-    std::atomic<Task*> m_storage[TASK_STORAGE_SIZE]{};
+    alignas(64) std::atomic<int64_t> m_top{0};
+    alignas(64) std::atomic<int64_t> m_bottom{0};
+    std::atomic<Task*> m_buffer[TASK_STORAGE_SIZE]{};
 
 public:
-    void push(Task* task) noexcept
+    void reset() noexcept
     {
-        const auto task_pos = m_tail_pos.fetch_add(1, std::memory_order_acq_rel);
-        VERIFY2(task_pos - m_head_pos.load(std::memory_order_acquire) < TASK_STORAGE_SIZE, "Task queue overflow");
-        m_storage[task_pos & TASK_STORAGE_MASK].store(task, std::memory_order_release);
+        m_top.store(0, std::memory_order_relaxed);
+        m_bottom.store(0, std::memory_order_relaxed);
     }
 
-    Task* pop() noexcept
+    void push_bottom(Task* task) noexcept
     {
-        size_t head_pos = m_head_pos.load(std::memory_order_acquire);
-        Task* task = m_storage[head_pos & TASK_STORAGE_MASK].load(std::memory_order_acquire);
-        if (!task)
-            return nullptr;
+        const int64_t b = m_bottom.load(std::memory_order_relaxed);
+        [[maybe_unused]] const int64_t t = m_top.load(std::memory_order_acquire);
+        VERIFY2(b - t < static_cast<int64_t>(TASK_STORAGE_SIZE), "Task queue overflow");
+        m_buffer[static_cast<size_t>(b) & TASK_STORAGE_MASK].store(task, std::memory_order_release);
+        m_bottom.store(b + 1, std::memory_order_seq_cst);
+    }
 
-        const bool success = m_head_pos.compare_exchange_weak(head_pos, head_pos + 1, std::memory_order_acq_rel);
-        if (success)
+    Task* pop_bottom() noexcept
+    {
+        const int64_t b = m_bottom.load(std::memory_order_relaxed) - 1;
+        m_bottom.store(b, std::memory_order_seq_cst);
+        int64_t t = m_top.load(std::memory_order_seq_cst);
+
+        if (t <= b)
         {
-            m_storage[head_pos & TASK_STORAGE_MASK].store(nullptr, std::memory_order_release);
+            Task* task = m_buffer[static_cast<size_t>(b) & TASK_STORAGE_MASK].load(std::memory_order_acquire);
+            if (t == b)
+            {
+                if (!m_top.compare_exchange_strong(t, t + 1, std::memory_order_seq_cst, std::memory_order_relaxed))
+                    task = nullptr;
+                m_bottom.store(b + 1, std::memory_order_seq_cst);
+            }
             return task;
         }
-        return nullptr;
+        else
+        {
+            m_bottom.store(b + 1, std::memory_order_seq_cst);
+            return nullptr;
+        }
     }
 
-    Task* steal() noexcept { return pop(); }
+    Task* steal_top() noexcept
+    {
+        int64_t t = m_top.load(std::memory_order_seq_cst);
+        const int64_t b = m_bottom.load(std::memory_order_seq_cst);
+        if (t >= b)
+            return nullptr;
+
+        Task* task = m_buffer[static_cast<size_t>(t) & TASK_STORAGE_MASK].load(std::memory_order_acquire);
+        if (!m_top.compare_exchange_strong(t, t + 1, std::memory_order_seq_cst, std::memory_order_relaxed))
+            return nullptr;
+        return task;
+    }
 
     size_t size() const noexcept
     {
-        const size_t tail = m_tail_pos.load(std::memory_order_acquire);
-        const size_t head = m_head_pos.load(std::memory_order_acquire);
-        return tail >= head ? tail - head : 0;
+        const int64_t b = m_bottom.load(std::memory_order_acquire);
+        const int64_t t = m_top.load(std::memory_order_acquire);
+        return b > t ? static_cast<size_t>(b - t) : 0;
     }
 
     bool empty() const noexcept { return size() == 0; }
@@ -135,20 +160,51 @@ public:
 TaskManager::TaskManager()
 {
     ZoneScoped;
-    workers.reserve(std::thread::hardware_concurrency());
+    const size_t max_workers = std::clamp<size_t>(std::thread::hardware_concurrency(), 2, MAX_WORKERS);
+    workers.reserve(max_workers);
     RegisterThisThreadAsWorker();
+    s_active_manager.store(this, std::memory_order_release);
 }
 
 void TaskManager::SpawnThreads()
 {
     ZoneScoped;
 
-    const u32 threads = workers.capacity() - OTHER_THREADS_COUNT;
+    const size_t max_workers = std::clamp<size_t>(std::thread::hardware_concurrency(), 2, MAX_WORKERS);
+    const size_t threads = max_workers - OTHER_THREADS_COUNT;
     workerThreads.reserve(threads);
 
-    for (u32 i = 0; i < threads; ++i)
+    {
+        std::lock_guard lock{m_startup_mutex};
+        m_registered_workers = 0;
+    }
+
+    for (size_t i = 0; i < threads; ++i)
     {
         workerThreads.emplace_back(Threading::RunThread("Task Worker", &TaskManager::TaskWorkerStart, this));
+    }
+
+    std::unique_lock lock{m_startup_mutex};
+    m_startup_cv.wait(lock, [this, threads]() { return m_registered_workers >= threads; });
+}
+
+void TaskManager::WakeOne() noexcept
+{
+    m_work_epoch.fetch_add(1, std::memory_order_seq_cst);
+    if (m_sleeping_workers.load(std::memory_order_seq_cst) > 0)
+    {
+        std::lock_guard lock{m_wake_mutex};
+        m_wake_cv.notify_one();
+    }
+}
+
+void TaskManager::WakeAll() noexcept
+{
+    m_work_epoch.fetch_add(1, std::memory_order_seq_cst);
+    if (m_sleeping_workers.load(std::memory_order_seq_cst) > 0)
+    {
+        std::lock_guard lock{m_wake_mutex};
+        m_wake_cv.notify_all();
     }
 }
 
@@ -156,35 +212,37 @@ TaskManager::~TaskManager()
 {
     ZoneScoped;
     shouldStop.store(true, std::memory_order_release);
+    WakeAll();
 
-    // Event::Set() wakes up only one thread
-    // Try to wake all of them
-    const auto count = workerThreads.size();
-    for (size_t i = 0; i < count; ++i)
-        newWorkArrived.Set();
-
-    // Finish all pending tasks
-    while (Task* t = s_tl_worker.pop())
+    // Finish pending tasks on the main thread while workers exit.
+    while (Task* t = s_tl_worker.pop_bottom())
     {
         ExecuteTask(*t);
     }
 
-    UnregisterThisThreadAsWorker();
-    for (;;)
-    {
-        {
-            std::shared_lock guard{workersLock};
-            if (workers.empty())
-                break;
-        }
-        newWorkArrived.Set();
-        Sleep(0);
-    }
     for (auto& thread : workerThreads)
     {
         if (thread.joinable())
             thread.join();
     }
+
+    // Drain any tasks pushed locally during teardown.
+    while (Task* t = s_tl_worker.pop_bottom())
+    {
+        ExecuteTask(*t);
+    }
+
+    {
+        std::unique_lock guard{workersLock};
+        for (size_t i = 0; i < MAX_WORKERS; ++i)
+            m_published_workers[i].store(nullptr, std::memory_order_release);
+        m_published_count.store(0, std::memory_order_release);
+    }
+
+    TaskManager* expected = this;
+    s_active_manager.compare_exchange_strong(expected, nullptr, std::memory_order_acq_rel);
+
+    UnregisterThisThreadAsWorker();
 }
 
 void TaskManager::RegisterThisThreadAsWorker()
@@ -192,32 +250,48 @@ void TaskManager::RegisterThisThreadAsWorker()
     ZoneScoped;
     std::unique_lock guard{workersLock};
 
-    R_ASSERT2(workers.size() < std::thread::hardware_concurrency(),
+    const size_t max_workers = std::clamp<size_t>(std::thread::hardware_concurrency(), 2, MAX_WORKERS);
+    R_ASSERT2(workers.size() < max_workers,
               "You must change OTHER_THREADS_COUNT if you want to register more custom threads.");
 
-    s_tl_worker.id = workers.size();
+    if (s_tl_worker.empty())
+        s_tl_worker.reset();
+
+    const size_t idx = workers.size();
+    s_tl_worker.id = idx;
     workers.emplace_back(&s_tl_worker);
+    m_published_workers[idx].store(&s_tl_worker, std::memory_order_release);
+    m_published_count.store(idx + 1, std::memory_order_release);
 }
 
 void TaskManager::UnregisterThisThreadAsWorker()
 {
     ZoneScoped;
-    // Wait for active workers outside workersLock so ExecuteOneTask() taking
-    // shared_lock cannot deadlock against us.
-    shouldPause.store(true, std::memory_order_release);
-    while (activeWorkersCount.load(std::memory_order_acquire))
-        Sleep(2);
+    const bool stopping = shouldStop.load(std::memory_order_acquire);
+    // Wait for active workers outside workersLock so readers cannot race with
+    // thread-local TaskWorker teardown.
+    if (!stopping)
+        shouldPause.store(true, std::memory_order_release);
+    while (activeWorkersCount.load(std::memory_order_acquire) != 0)
+        Sleep(1);
 
     {
         std::unique_lock guard{workersLock};
-        s_tl_worker.id = size_t(-1);
-
         const auto it = std::find(workers.begin(), workers.end(), &s_tl_worker);
         if (it != workers.end())
             workers.erase(it);
+
+        for (size_t i = 0; i < MAX_WORKERS; ++i)
+            m_published_workers[i].store(i < workers.size() ? workers[i] : nullptr, std::memory_order_release);
+        m_published_count.store(workers.size(), std::memory_order_release);
+        s_tl_worker.id = size_t(-1);
     }
 
-    shouldPause.store(false, std::memory_order_release);
+    if (!stopping)
+    {
+        shouldPause.store(false, std::memory_order_release);
+        WakeAllWorkers();
+    }
 }
 
 void TaskManager::SetThreadStatus(bool active) noexcept
@@ -233,6 +307,12 @@ void TaskManager::TaskWorkerStart()
     RegisterThisThreadAsWorker();
     SetThreadStatus(true);
 
+    {
+        std::lock_guard lock{m_startup_mutex};
+        ++m_registered_workers;
+    }
+    m_startup_cv.notify_all();
+
     while (!shouldStop.load(std::memory_order_acquire))
     {
         if (!shouldPause.load(std::memory_order_acquire))
@@ -241,52 +321,66 @@ void TaskManager::TaskWorkerStart()
                 continue;
         }
 
+        const u64 epoch = m_work_epoch.load(std::memory_order_seq_cst);
+
+        // Final check after capturing epoch to avoid sleeping past newly pushed work.
+        if (!shouldStop.load(std::memory_order_acquire) && !shouldPause.load(std::memory_order_acquire) &&
+            ExecuteOneTask())
+        {
+            continue;
+        }
+
         SetThreadStatus(false);
         {
-            do
-            {
-                newWorkArrived.Wait();
-            } while (shouldPause.load(std::memory_order_acquire) && !shouldStop.load(std::memory_order_acquire));
+            std::unique_lock lock{m_wake_mutex};
+            m_sleeping_workers.fetch_add(1, std::memory_order_seq_cst);
+            m_wake_cv.wait(lock,
+                           [this, epoch]()
+                           {
+                               const u64 cur_epoch = m_work_epoch.load(std::memory_order_seq_cst);
+                               return shouldStop.load(std::memory_order_acquire) ||
+                                      (cur_epoch != epoch && !shouldPause.load(std::memory_order_acquire));
+                           });
+            m_sleeping_workers.fetch_sub(1, std::memory_order_seq_cst);
         }
         SetThreadStatus(true);
     }
 
     SetThreadStatus(false);
 
-    // Finish all pending tasks
-    while (Task* t = s_tl_worker.pop())
+    // Finish all pending tasks on this worker.
+    while (Task* t = s_tl_worker.pop_bottom())
     {
         ExecuteTask(*t);
     }
 
-    // Prepare to exit
+    // Prepare to exit.
     UnregisterThisThreadAsWorker();
 }
 
-// Caller must hold workersLock (shared or unique).
+// Lock-free thief scan over published worker snapshot table.
 Task* TaskManager::TryToSteal() const
 {
-    if (workers.size() <= 1)
+    const size_t count = m_published_count.load(std::memory_order_acquire);
+    if (count <= 1)
         return nullptr;
 
-    std::uniform_int_distribution<u16> dist{0, static_cast<u16>(workers.size() - 1)};
-
-    int steal_attempts = 5;
-    int max_iters = 16;
-    while (steal_attempts > 0 && max_iters > 0)
+    const size_t start = static_cast<size_t>(s_tl_worker.random()) % count;
+    for (size_t step = 0; step < count; ++step)
     {
-        --max_iters;
-        const auto idx = dist(s_tl_worker.random);
-        TaskWorker* other = workers[idx];
-        if (other == &s_tl_worker)
+        const size_t idx = (start + step) % count;
+        TaskWorker* other = m_published_workers[idx].load(std::memory_order_acquire);
+        if (!other || other == &s_tl_worker)
             continue;
-        if (auto* task = other->steal())
+        if (Task* task = other->steal_top())
         {
             if (!other->empty())
-                newWorkArrived.Set();
+            {
+                if (auto* mgr = s_active_manager.load(std::memory_order_acquire))
+                    mgr->WakeOne();
+            }
             return task;
         }
-        --steal_attempts;
     }
     return nullptr;
 }
@@ -299,9 +393,16 @@ Task* TaskManager::AllocateTask() noexcept
 
 void TaskManager::PushTask(Task& task) noexcept
 {
-    s_tl_worker.push(&task);
-    newWorkArrived.Set();
+    s_tl_worker.push_bottom(&task);
+    if (auto* mgr = s_active_manager.load(std::memory_order_acquire))
+        mgr->WakeOne();
     s_tl_worker.pushedTasks.fetch_add(1, std::memory_order_relaxed);
+}
+
+void TaskManager::WakeAllWorkers() noexcept
+{
+    if (auto* mgr = s_active_manager.load(std::memory_order_acquire))
+        mgr->WakeAll();
 }
 
 void TaskManager::ExecuteTask(Task& task)
@@ -332,17 +433,10 @@ void TaskManager::Wait(const Task& task, bool updateSystemEvents /*= false*/) co
 
 bool TaskManager::ExecuteOneTask() const
 {
-    Task* task = s_tl_worker.pop();
+    Task* task = s_tl_worker.pop_bottom();
 
     if (!task)
-    {
-        std::shared_lock guard{workersLock};
-        if (!workers.empty())
-            task = workers[0]->steal();
-
-        if (!task)
-            task = TryToSteal();
-    }
+        task = TryToSteal();
 
     if (task)
     {
@@ -354,8 +448,7 @@ bool TaskManager::ExecuteOneTask() const
 
 size_t TaskManager::GetWorkersCount() const noexcept
 {
-    std::shared_lock guard{workersLock};
-    return workers.size();
+    return m_published_count.load(std::memory_order_acquire);
 }
 
 size_t TaskManager::GetCurrentWorkerID() noexcept

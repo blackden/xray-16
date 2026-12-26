@@ -16,9 +16,9 @@
 #pragma once
 
 #include "core/Threading/Task.hpp"
-#include "core/Threading/Event.hpp"
 
 #include <atomic>
+#include <condition_variable>
 #include <mutex>
 #include <shared_mutex>
 
@@ -27,11 +27,28 @@ class TaskWorker;
 class TaskManager final
 {
 private:
+    static constexpr size_t MAX_WORKERS = 64;
+
     xr_vector<TaskWorker*> workers;
     xr_vector<std::thread> workerThreads;
     mutable std::shared_mutex workersLock;
 
-    inline static Event newWorkArrived;
+    // Lock-free snapshot table for thief reads (never takes workersLock in TryToSteal).
+    std::atomic<TaskWorker*> m_published_workers[MAX_WORKERS]{};
+    std::atomic_size_t m_published_count{0};
+    inline static std::atomic<TaskManager*> s_active_manager{nullptr};
+
+    // Epoch + CV batch wake mechanism (replaces single-wake Event).
+    std::mutex m_wake_mutex;
+    std::condition_variable m_wake_cv;
+    std::atomic<u32> m_sleeping_workers{0};
+    std::atomic<u64> m_work_epoch{0};
+
+    // Startup barrier ensuring spawned workers are registered before SpawnThreads() returns.
+    std::mutex m_startup_mutex;
+    std::condition_variable m_startup_cv;
+    size_t m_registered_workers{0};
+
     std::atomic_size_t activeWorkersCount{};
 
     std::atomic_bool shouldPause{};
@@ -47,6 +64,9 @@ private:
     static void ExecuteTask(Task& task);
 
     void SetThreadStatus(bool active) noexcept;
+
+    void WakeOne() noexcept;
+    void WakeAll() noexcept;
 
 public:
     TaskManager();
@@ -73,6 +93,9 @@ public:
     // Run task in parallel
     static void PushTask(Task& task) noexcept;
 
+    // Wake all sleeping workers (used for batch work submission such as ParallelFor::Run)
+    static void WakeAllWorkers() noexcept;
+
     // Run task immediately in this thread
     static void RunTask(Task& task);
 
@@ -96,7 +119,12 @@ public:
     void Wait(const Task& task, bool updateSystemEvents = false) const;
     bool ExecuteOneTask() const;
 
-    void Pause(bool pause) { shouldPause.store(pause, std::memory_order_release); }
+    void Pause(bool pause)
+    {
+        shouldPause.store(pause, std::memory_order_release);
+        if (!pause)
+            WakeAllWorkers();
+    }
 
 public:
     [[nodiscard]] size_t GetWorkersCount() const noexcept;

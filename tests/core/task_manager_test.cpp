@@ -1,9 +1,16 @@
 #include "common/xr_test.hpp"
 
 #include "core/xrCore.h"
+#include "core/Threading/ParallelFor.hpp"
 #include "core/Threading/TaskManager.hpp"
+#include "math/_random.h"
 
+#include <array>
+#include <atomic>
+#include <chrono>
 #include <cstddef>
+#include <thread>
+#include <type_traits>
 #include <vector>
 
 namespace
@@ -71,12 +78,221 @@ void test_concurrent_batches_and_children()
     TaskScheduler->GetStats(end_alloc, end_pushed, end_finished);
     CHECK(end_finished >= kBatchSize + kChildren + 2);
 }
+
+void test_chase_lev_lifo_and_fifo_steal()
+{
+    CHECK(TaskScheduler != nullptr);
+    if (!TaskScheduler)
+        return;
+
+    // Part A: LIFO owner order while workers are paused.
+    TaskScheduler->Pause(true);
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+
+    constexpr size_t kLifoCount = 16;
+    std::vector<size_t> owner_order;
+    owner_order.reserve(kLifoCount);
+    std::vector<Task*> lifo_tasks;
+    lifo_tasks.reserve(kLifoCount);
+
+    for (size_t i = 0; i < kLifoCount; ++i)
+        lifo_tasks.push_back(&TaskManager::AddTask([&owner_order, i]() { owner_order.push_back(i); }));
+
+    for (size_t i = 0; i < kLifoCount; ++i)
+        CHECK(TaskScheduler->ExecuteOneTask());
+
+    for (Task* t : lifo_tasks)
+        TaskScheduler->Wait(*t);
+
+    CHECK_EQ(owner_order.size(), kLifoCount);
+    for (size_t i = 0; i < owner_order.size(); ++i)
+        CHECK_EQ(owner_order[i], kLifoCount - 1 - i);
+
+    // Part B: FIFO thief steal order when workers resume on a pre-filled deque.
+    constexpr size_t kStealCount = 32;
+    constexpr size_t kMaxWorkers = 64;
+    std::array<std::vector<size_t>, kMaxWorkers> worker_logs;
+    std::array<std::atomic<u32>, kStealCount> visits{};
+    std::atomic<size_t> done{0};
+    std::vector<Task*> steal_tasks;
+    steal_tasks.reserve(kStealCount);
+
+    for (size_t i = 0; i < kStealCount; ++i)
+    {
+        steal_tasks.push_back(&TaskManager::AddTask(
+            [&worker_logs, &visits, &done, i]()
+            {
+                const size_t wid = TaskManager::GetCurrentWorkerID();
+                if (wid < kMaxWorkers)
+                    worker_logs[wid].push_back(i);
+                visits[i].fetch_add(1, std::memory_order_relaxed);
+                done.fetch_add(1, std::memory_order_release);
+            }));
+    }
+
+    TaskScheduler->Pause(false);
+
+    if (TaskScheduler->GetWorkersCount() > 1)
+    {
+        // Wait without calling ExecuteOneTask() so worker threads must steal from the top (FIFO).
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        while (done.load(std::memory_order_acquire) < kStealCount && std::chrono::steady_clock::now() < deadline)
+            std::this_thread::yield();
+    }
+
+    for (Task* t : steal_tasks)
+        TaskScheduler->Wait(*t);
+
+    CHECK_EQ(done.load(std::memory_order_acquire), kStealCount);
+    for (size_t i = 0; i < kStealCount; ++i)
+        CHECK_EQ(visits[i].load(std::memory_order_acquire), u32{1});
+
+    if (TaskScheduler->GetWorkersCount() > 1)
+    {
+        size_t stolen_count = 0;
+        for (size_t wid = 1; wid < kMaxWorkers; ++wid)
+        {
+            const auto& log = worker_logs[wid];
+            stolen_count += log.size();
+            for (size_t j = 1; j < log.size(); ++j)
+                CHECK(log[j] > log[j - 1]);
+        }
+        CHECK_EQ(stolen_count, kStealCount);
+    }
+}
+
+void test_parallel_for_nested_and_grain1()
+{
+    constexpr size_t kItems = 2000;
+    {
+        std::vector<std::atomic<u32>> visits(kItems);
+        xr_parallel_for(TaskRange<size_t>(0, kItems, 1),
+                        [&visits](const TaskRange<size_t>& r)
+                        {
+                            for (size_t i = r.begin(); i < r.end(); ++i)
+                                visits[i].fetch_add(1, std::memory_order_relaxed);
+                        });
+
+        for (size_t i = 0; i < kItems; ++i)
+            CHECK_EQ(visits[i].load(std::memory_order_acquire), u32{1});
+    }
+
+    // Nested xr_parallel_for: 40 x 50 = 2000 cells, grain = 1 at both levels.
+    constexpr size_t kOuter = 40;
+    constexpr size_t kInner = 50;
+    {
+        std::vector<std::atomic<u32>> visits(kOuter * kInner);
+        xr_parallel_for(TaskRange<size_t>(0, kOuter, 1),
+                        [&visits](const TaskRange<size_t>& outer)
+                        {
+                            for (size_t y = outer.begin(); y < outer.end(); ++y)
+                            {
+                                xr_parallel_for(TaskRange<size_t>(0, kInner, 1),
+                                                [&visits, y](const TaskRange<size_t>& inner)
+                                                {
+                                                    for (size_t x = inner.begin(); x < inner.end(); ++x)
+                                                        visits[y * kInner + x].fetch_add(1, std::memory_order_relaxed);
+                                                });
+                            }
+                        });
+
+        for (size_t i = 0; i < kOuter * kInner; ++i)
+            CHECK_EQ(visits[i].load(std::memory_order_acquire), u32{1});
+    }
+}
+
+std::atomic<u32> g_stateless_hits{0};
+
+void test_stateless_empty_lambda_task()
+{
+    g_stateless_hits.store(0, std::memory_order_relaxed);
+
+    auto void_fn = []() { g_stateless_hits.fetch_add(1, std::memory_order_relaxed); };
+    auto aware_fn = [](Task&) { g_stateless_hits.fetch_add(1, std::memory_order_relaxed); };
+    auto value_fn = []() -> u32 { return 0xCAFEBABEu; };
+
+    static_assert(std::is_empty_v<decltype(void_fn)> && std::is_trivially_copyable_v<decltype(void_fn)>);
+    static_assert(std::is_empty_v<decltype(aware_fn)> && std::is_trivially_copyable_v<decltype(aware_fn)>);
+    static_assert(std::is_empty_v<decltype(value_fn)> && std::is_trivially_copyable_v<decltype(value_fn)>);
+
+    Task& t1 = TaskManager::AddTask(void_fn);
+    Task& t2 = TaskManager::AddTask(aware_fn);
+    Task& t3 = TaskManager::AddTask(value_fn);
+
+    TaskScheduler->Wait(t1);
+    TaskScheduler->Wait(t2);
+    TaskScheduler->Wait(t3);
+
+    CHECK_EQ(g_stateless_hits.load(std::memory_order_acquire), u32{2});
+    const u32* data = t3.GetData<u32>();
+    CHECK(data != nullptr);
+    if (data)
+        CHECK_EQ(*data, u32{0xCAFEBABEu});
+}
+
+void test_crandom_determinism_and_concurrency()
+{
+    constexpr std::array<s32, 5> kExpectedSeed1 = {41, 18467, 6334, 26500, 19169};
+
+    CRandom rng(1);
+    for (s32 expected : kExpectedSeed1)
+        CHECK_EQ(rng.randI(), expected);
+
+    rng.seed(1);
+    for (s32 expected : kExpectedSeed1)
+        CHECK_EQ(rng.randI(), expected);
+
+    CRandom copy_ctor(rng);
+    CRandom copy_assign(99);
+    copy_assign = rng;
+    CHECK_EQ(copy_ctor.randI(), copy_assign.randI());
+
+    constexpr size_t kThreads = 8;
+    constexpr size_t kItersPerThread = 4096;
+    CRandom shared(12345);
+    std::array<size_t, kThreads> out_of_range{};
+    std::array<size_t, kThreads> counts{};
+    std::vector<std::thread> threads;
+    threads.reserve(kThreads);
+
+    for (size_t tid = 0; tid < kThreads; ++tid)
+    {
+        threads.emplace_back(
+            [&shared, &out_of_range, &counts, tid]()
+            {
+                size_t bad = 0;
+                for (size_t i = 0; i < kItersPerThread; ++i)
+                {
+                    const s32 v = shared.randI();
+                    if (v < 0 || v > shared.maxI())
+                        ++bad;
+                }
+                out_of_range[tid] = bad;
+                counts[tid] = kItersPerThread;
+            });
+    }
+
+    for (std::thread& t : threads)
+        t.join();
+
+    size_t total = 0;
+    for (size_t tid = 0; tid < kThreads; ++tid)
+    {
+        CHECK_EQ(out_of_range[tid], size_t{0});
+        total += counts[tid];
+    }
+    CHECK_EQ(total, kThreads * kItersPerThread);
+}
 } // namespace
 
 int main()
 {
     Core.Initialize("core_task_manager", "", /*init_fs=*/false);
     test_concurrent_batches_and_children();
+    test_chase_lev_lifo_and_fifo_steal();
+    test_parallel_for_nested_and_grain1();
+    test_stateless_empty_lambda_task();
+    test_crandom_determinism_and_concurrency();
     Core._destroy();
 
     return xr_test::finish("core_task_manager");

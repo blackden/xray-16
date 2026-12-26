@@ -11,6 +11,8 @@
 
 #include "xrCDB.h"
 
+#include <shared_mutex>
+
 // Distance in meters an object may drift from the point where its sector was last detected before the cached
 // sector is invalidated. Exposed as the "r__sector_update_distance" console command; 0 re-detects on any move.
 extern float ps_r__sector_update_distance;
@@ -231,7 +233,7 @@ public:
     };
 
 private:
-    Lock cs;
+    mutable std::shared_mutex cs;
 
     poolSS<ISpatial_NODE, 128> allocator;
 

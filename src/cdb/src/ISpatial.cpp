@@ -3,8 +3,9 @@
 #include "cdb/ISpatial.h"
 
 #include "xrCore/_fbox.h"
-#include "xrCore/Threading/Lock.hpp"
-#include "xrCore/Threading/ScopeLock.hpp"
+
+#include <mutex>
+#include <shared_mutex>
 
 float ps_r__sector_update_distance = 1.f;
 
@@ -158,10 +159,6 @@ void ISpatial_NODE::_remove(ISpatial* S)
 //////////////////////////////////////////////////////////////////////////
 
 ISpatial_DB::ISpatial_DB(pcstr name)
-#ifdef CONFIG_PROFILE_LOCKS
-    : cs(MUTEX_PROFILE_ID(ISpatial_DB)),
-#endif // CONFIG_PROFILE_LOCKS
-
 {
     xr_strcpy(Name, name);
 }
@@ -183,6 +180,7 @@ ISpatial_DB::~ISpatial_DB()
 void ISpatial_DB::initialize(const Fbox& BB)
 {
     ZoneScoped;
+    std::unique_lock<std::shared_mutex> lock{cs};
 
     // initialize
     Fvector bbc, bbd;
@@ -268,7 +266,7 @@ void ISpatial_DB::_insert(ISpatial_NODE* N, Fvector& n_C, float n_R)
 
 void ISpatial_DB::insert(ISpatial* S)
 {
-    ScopeLock scope(&cs);
+    std::unique_lock<std::shared_mutex> lock{cs};
 #ifdef DEBUG
     Stats.Insert.Begin();
 
@@ -338,7 +336,7 @@ void ISpatial_DB::_remove(ISpatial_NODE* N, ISpatial_NODE* N_sub)
 
 void ISpatial_DB::remove(ISpatial* S)
 {
-    ScopeLock scope(&cs);
+    std::unique_lock<std::shared_mutex> lock{cs};
 #ifdef DEBUG
     Stats.Remove.Begin();
 #endif
@@ -357,9 +355,9 @@ void ISpatial_DB::remove(ISpatial* S)
 void ISpatial_DB::update(u32 /*nodes = 8 */)
 {
 #ifdef DEBUG
+    std::unique_lock<std::shared_mutex> lock{cs};
     if (0 == m_root)
         return;
-    ScopeLock scope(&cs);
     VERIFY(verify());
 #endif
 }
