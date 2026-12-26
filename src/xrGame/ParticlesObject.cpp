@@ -57,13 +57,19 @@ void CParticlesObject::Init(LPCSTR p_name, IRender_Sector::sector_id_t sector_id
     shedule_register();
 
     dwLastTime = xray::engine::GetDevice().dwTimeGlobal;
-    mt_dt = 0;
+    mt_dt.store(0, std::memory_order_release);
 }
 
 //----------------------------------------------------
 CParticlesObject::~CParticlesObject()
 {
-    VERIFY(0 == mt_dt);
+    if (mt_dt.load(std::memory_order_acquire) != 0)
+    {
+        xray::engine::GetDevice().remove_from_seq_parallel(
+            fastdelegate::FastDelegate0<>(this, &CParticlesObject::PerformAllTheWork_mt));
+        mt_dt.store(0, std::memory_order_release);
+    }
+    VERIFY(0 == mt_dt.load(std::memory_order_acquire));
 
     //	we do not need this since CPS_Instance does it
     //	shedule_unregister		();
@@ -119,7 +125,7 @@ void CParticlesObject::Play(bool bHudMode)
 
     V->Play();
     dwLastTime = xray::engine::GetDevice().dwTimeGlobal - 33ul;
-    mt_dt = 0;
+    mt_dt.store(0, std::memory_order_release);
     PerformAllTheWork(0);
     m_bStopping = false;
 }
@@ -133,7 +139,7 @@ void CParticlesObject::play_at_pos(const Fvector& pos, BOOL xform)
     V->UpdateParent(m, zero_vel, xform);
     V->Play();
     dwLastTime = xray::engine::GetDevice().dwTimeGlobal - 33ul;
-    mt_dt = 0;
+    mt_dt.store(0, std::memory_order_release);
     PerformAllTheWork(0);
     m_bStopping = false;
 }
@@ -156,15 +162,15 @@ void CParticlesObject::shedule_Update(u32 _dt)
     u32 dt = xray::engine::GetDevice().dwTimeGlobal - dwLastTime;
     if (dt)
     {
-        if (0)
-        { //.psDeviceFlags.test(mtParticles))	{    //. AlexMX comment this line// NO UNCOMMENT - DON'T WORK PROPERLY
-            mt_dt = dt;
-            fastdelegate::FastDelegate0<> delegate(this, &CParticlesObject::PerformAllTheWork_mt);
-            xray::engine::GetDevice().seqParallel.push_back(delegate);
+        if (xray::engine::GetDevice().IsMtJobSystemEnabled())
+        {
+            mt_dt.store(dt, std::memory_order_release);
+            xray::engine::GetDevice().AddPhase1ReadJob(
+                fastdelegate::FastDelegate0<>(this, &CParticlesObject::PerformAllTheWork_mt));
         }
         else
         {
-            mt_dt = 0;
+            mt_dt.store(0, std::memory_order_release);
             IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
             VERIFY(V);
             V->OnFrame(dt);
@@ -190,12 +196,12 @@ void CParticlesObject::PerformAllTheWork(u32 _dt)
 
 void CParticlesObject::PerformAllTheWork_mt()
 {
-    if (0 == mt_dt)
-        return; //???
+    const u32 dt = mt_dt.exchange(0, std::memory_order_acq_rel);
+    if (dt == 0)
+        return;
     IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
     VERIFY(V);
-    V->OnFrame(mt_dt);
-    mt_dt = 0;
+    V->OnFrame(dt);
 }
 
 void CParticlesObject::SetXFORM(const Fmatrix& m)

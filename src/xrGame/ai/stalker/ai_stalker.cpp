@@ -846,29 +846,10 @@ void CAI_Stalker::UpdateCL()
 
     if (g_Alive())
     {
-        if (g_mt_config.test(mtObjectHandler) && CObjectHandler::planner().initialized())
-        {
-            // XXX: task scheduler
-            // TaskScheduler->AddTask("CAI_Stalker::update_object_handler",
-            //    { this, &CAI_Stalker::update_object_handler },
-            //    { this, &CAI_Stalker::mt_object_handler_update_allowed });
-
-#ifdef DEBUG
-            fastdelegate::FastDelegate0<> f = fastdelegate::FastDelegate0<>(this, &CAI_Stalker::update_object_handler);
-            xr_vector<fastdelegate::FastDelegate0<>>::const_iterator I;
-            I = std::find(xray::engine::GetDevice().seqParallel.begin(), xray::engine::GetDevice().seqParallel.end(),
-                          f);
-            VERIFY(I == xray::engine::GetDevice().seqParallel.end());
-#endif
-            xray::engine::GetDevice().seqParallel.push_back(
-                fastdelegate::FastDelegate0<>(this, &CAI_Stalker::update_object_handler));
-        }
-        else
-        {
-            START_PROFILE("stalker/client_update/object_handler")
-            update_object_handler();
-            STOP_PROFILE
-        }
+        // Run GOAP object handler synchronously on the main thread in Phase 2.
+        START_PROFILE("stalker/client_update/object_handler")
+        update_object_handler();
+        STOP_PROFILE
 
         if ((movement().speed(character_physics_support()->movement()) > EPS_L) &&
             (eMovementTypeStand != movement().movement_type()) && (eMentalStateDanger == movement().mental_state()))
@@ -973,8 +954,8 @@ void CAI_Stalker::shedule_Update(u32 DT)
 #if 0 // def DEBUG
 		memory().visual().check_visibles();
 #endif
-        if (false && g_mt_config.test(mtAiVision))
-            xray::engine::GetDevice().seqParallel.push_back(
+        if (g_mt_config.test(mtAiVision) && xray::engine::GetDevice().IsMtJobSystemEnabled())
+            xray::engine::GetDevice().AddPhase1ReadJob(
                 fastdelegate::FastDelegate0<>(this, &CCustomMonster::Exec_Visibility));
         else
         {

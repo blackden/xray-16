@@ -583,14 +583,8 @@ void CLevel::OnFrame()
     ProcessGameEvents();
     if (m_bNeed_CrPr)
         make_NetCorrectionPrediction();
-    if (g_mt_config.test(mtMap))
-    {
-        R_ASSERT(m_map_manager);
-        xray::engine::GetDevice().seqParallel.push_back(
-            fastdelegate::FastDelegate0<>(m_map_manager, &CMapManager::Update));
-    }
-    else
-        MapManager().Update();
+    // Run map manager synchronously on the main thread in Phase 2 to avoid racing RenderUI().
+    MapManager().Update();
     if (IsGameTypeSingle() && xray::engine::GetDevice().dwPrecacheFrame == 0)
     {
         // XXX nitrocaster: was enabled in x-ray 1.5; to be restored or removed
@@ -701,13 +695,8 @@ void CLevel::OnFrame()
     else
         m_level_sound_manager->Update();
 
-    // defer LUA-GC-STEP
-    if (g_mt_config.test(mtLUA_GC))
-    {
-        xray::engine::GetDevice().seqParallel.push_back(fastdelegate::FastDelegate0<>(this, &CLevel::script_gc));
-    }
-    else
-        script_gc();
+    // Run LUA-GC-STEP synchronously on the main thread in Phase 2.
+    script_gc();
     if (pStatGraphR)
     {
         static float fRPC_Mult = 10.0f;

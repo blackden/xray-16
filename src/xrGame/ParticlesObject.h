@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+
 #include "xrEngine/PS_instance.h"
 
 extern const Fvector zero_vel;
@@ -14,11 +16,11 @@ class CParticlesObject : public CPS_Instance
     void UpdateSpatial();
 
 protected:
-    bool m_bLooped; //флаг, что система зациклена
-    bool m_bStopping; //вызвана функция Stop()
+    bool m_bLooped;   // флаг, что система зациклена
+    bool m_bStopping; // вызвана функция Stop()
 
 protected:
-    u32 mt_dt;
+    std::atomic<u32> mt_dt{0};
 
 protected:
     virtual ~CParticlesObject();
@@ -41,7 +43,7 @@ public:
     void play_at_pos(const Fvector& pos, BOOL xform = FALSE);
     virtual void Play(bool bHudMode);
     void Stop(BOOL bDefferedStop = TRUE);
-    virtual bool Locked() { return mt_dt; }
+    virtual bool Locked() { return mt_dt.load(std::memory_order_acquire) != 0; }
     bool IsLooped() { return m_bLooped; }
     bool IsAutoRemove();
     bool IsPlaying();

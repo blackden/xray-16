@@ -783,6 +783,7 @@ void CEntityAlive::OnChangeVisual()
 {
     inherited::OnChangeVisual();
 
+    std::scoped_lock<std::mutex> lock{m_hit_bones_mutex};
     m_hit_bone_surface_areas_actual = false;
 }
 
@@ -853,6 +854,7 @@ Fvector CEntityAlive::get_new_local_point_on_mesh(u16& bone_id) const
     if (!kinematics->LL_BoneCount())
         return inherited::get_new_local_point_on_mesh(bone_id);
 
+    std::scoped_lock<std::mutex> lock{m_hit_bones_mutex};
     if (!m_hit_bone_surface_areas_actual)
         fill_hit_bone_surface_areas();
 

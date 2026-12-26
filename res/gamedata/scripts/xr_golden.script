@@ -14,6 +14,7 @@
 
     Log markers (parsed by `xr-dev mac verify`):
         [GOLDEN] SCENE_START <scene_id> mode=<mode>
+        [GOLDEN] CPU_STATS <scene_id> engine_avg_ms=<M> engine_p95_ms=<M> render_avg_ms=<M> samples=<N>
         [GOLDEN] FRAME_STATS <scene_id> frames=<N> avg_fps=<F> min_fps=<F> max_fps=<F> avg_ms=<M> p95_ms=<M>
         [GOLDEN] STRING_CHECK <scene_id> ok                      (golden_05_ui_pda)
         [GOLDEN] EFX_SPAWN <scene_id> <section> dist=<m> blast_r=<m> (golden_04_combat_efx)
@@ -433,6 +434,32 @@ local function format_stats()
         p95_dt * 1000)
 end
 
+local function format_cpu_stats()
+    local eng = state.engine_ms_samples
+    local ren = state.render_ms_samples
+    local n = #eng
+    if n == 0 then
+        return nil
+    end
+    local eng_total = 0
+    local sorted = {}
+    for i = 1, n do
+        local v = eng[i]
+        eng_total = eng_total + v
+        sorted[i] = v
+    end
+    table.sort(sorted)
+    local eng_p95 = sorted[math.max(1, math.ceil(n * 0.95))]
+    local ren_total = 0
+    local rn = #ren
+    for i = 1, rn do
+        ren_total = ren_total + ren[i]
+    end
+    local ren_avg = rn > 0 and (ren_total / rn) or 0
+    return string.format("engine_avg_ms=%.3f engine_p95_ms=%.3f render_avg_ms=%.3f samples=%d", eng_total / n,
+        eng_p95, ren_avg, n)
+end
+
 ------------------------------------------------------------------------------
 -- state machine
 ------------------------------------------------------------------------------
@@ -467,11 +494,20 @@ local function step_warmup()
     if ready and state.frame >= WARMUP_FRAMES and settled() then
         state.phase = "sample"
         state.samples = {}
+        state.engine_ms_samples = {}
+        state.render_ms_samples = {}
     end
 end
 
 local function step_sample(dt)
     table.insert(state.samples, dt)
+    local dev = device()
+    if dev.engine_total_ms ~= nil then
+        table.insert(state.engine_ms_samples, dev:engine_total_ms())
+        if dev.render_total_ms ~= nil then
+            table.insert(state.render_ms_samples, dev:render_total_ms())
+        end
+    end
     local i = #state.samples
     if state.scene.on_sample then
         local reason = state.scene.on_sample(state.ctx, i, dt)
@@ -481,6 +517,10 @@ local function step_sample(dt)
     end
     keep_weather()
     if i >= SAMPLE_FRAMES and (not state.scene.sample_ready or state.scene.sample_ready(state.ctx)) then
+        local cpu_stats = format_cpu_stats()
+        if cpu_stats then
+            golden_log("CPU_STATS %s %s", state.scene_id, cpu_stats)
+        end
         golden_log("FRAME_STATS %s %s", state.scene_id, format_stats())
         state.phase = "capture"
     elseif i >= SAMPLE_MAX_FRAMES then

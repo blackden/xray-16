@@ -108,15 +108,9 @@ void CALifeUpdateManager::shedule_Update(u32 dt)
     if (!initialized())
         return;
 
-    if (!m_first_time && g_mt_config.test(mtALife))
-    {
-        xray::engine::GetDevice().seqParallel.push_back(
-            fastdelegate::FastDelegate0<>(this, &CALifeUpdateManager::update));
-        return;
-    }
-
     m_first_time = false;
 
+    // Run A-Life switches and scheduled updates synchronously on the main thread in Phase 2.
     START_PROFILE("ALife/update")
     update();
     STOP_PROFILE

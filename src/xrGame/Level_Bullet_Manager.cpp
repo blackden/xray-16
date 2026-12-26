@@ -97,6 +97,8 @@ CBulletManager::CBulletManager()
 
 CBulletManager::~CBulletManager()
 {
+    xray::engine::GetDevice().remove_from_seq_parallel(
+        fastdelegate::FastDelegate0<>(this, &CBulletManager::UpdateWorkload));
     m_Bullets.clear();
     m_WhineSounds.clear();
     m_Events.clear();
@@ -173,6 +175,8 @@ void CBulletManager::PlayWhineSound(SBullet* bullet, IGameObject* object, const 
 
 void CBulletManager::Clear()
 {
+    xray::engine::GetDevice().remove_from_seq_parallel(
+        fastdelegate::FastDelegate0<>(this, &CBulletManager::UpdateWorkload));
     m_Bullets.clear();
     m_Events.clear();
 }
@@ -915,9 +919,9 @@ void CBulletManager::Render()
 void CBulletManager::CommitRenderSet() // @ the end of frame
 {
     m_BulletsRendered = m_Bullets;
-    if (g_mt_config.test(mtBullets))
+    if (g_mt_config.test(mtBullets) && xray::engine::GetDevice().IsMtJobSystemEnabled())
     {
-        xray::engine::GetDevice().seqParallel.push_back(
+        xray::engine::GetDevice().AddPhase1ReadJob(
             fastdelegate::FastDelegate0<>(this, &CBulletManager::UpdateWorkload));
     }
     else
