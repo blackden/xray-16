@@ -31,6 +31,8 @@
 
 namespace fs = std::filesystem;
 
+extern int ps_mt_job_system;
+
 namespace
 {
 void build_scratch_game_tree(const fs::path& root)
@@ -328,7 +330,6 @@ void test_rain_pick_and_renew_sequences_height_before_renew()
 
 void test_phase1_read_job_queue_and_removal()
 {
-    extern int ps_mt_job_system;
     const int saved_mt = ps_mt_job_system;
 
     struct Counter
