@@ -38,7 +38,7 @@ void CBlender_accum_direct::Compile(CBlender_Compile& C)
         C.r_Sampler("s_lmap", r2_sunmask);
         if (b_HW_smap)
         {
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
             // FIX (macOS/Apple GL): s_smap is declared as sampler2DShadow in the GLSL
             // shaders (shadow.h). GL requires a comparison sampler object for shadow
             // samplers; without it textureProj() is undefined and Apple Metal returns

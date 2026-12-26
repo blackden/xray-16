@@ -37,7 +37,7 @@ void CBlender_accum_direct_cascade::Compile(CBlender_Compile& C)
         C.r_Sampler("s_lmap", r2_sunmask);
         if (b_HW_smap)
         {
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
             // FIX (macOS/Apple GL): the GLSL shader declares s_smap as sampler2DShadow.
             // OpenGL requires the sampler object bound to that unit to have
             // GL_TEXTURE_COMPARE_MODE = GL_COMPARE_REF_TO_TEXTURE, otherwise the result

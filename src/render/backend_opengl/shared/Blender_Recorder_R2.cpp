@@ -136,7 +136,7 @@ void CBlender_Compile::i_Filter(u32 s, u32 _min, u32 _mip, u32 _mag)
     i_Filter_Min(s, _min);
     i_Filter_Mip(s, _mip);
     i_Filter_Mag(s, _mag);
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
     if (_min == D3DTEXF_ANISOTROPIC && _mag == D3DTEXF_ANISOTROPIC)
         i_Filter_Aniso(s, ps_r__tf_Anisotropic);
 #endif
@@ -148,7 +148,7 @@ u32 CBlender_Compile::r_Sampler(LPCSTR _name, LPCSTR texture, bool b_ps1x_Projec
     dwStage = i_Sampler(_name);
     if (u32(-1) != dwStage)
     {
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
         i_Texture(dwStage, texture);
 #else
 #error No graphics API selected or enabled!
@@ -175,7 +175,7 @@ u32 CBlender_Compile::r_Sampler(LPCSTR _name, LPCSTR texture, bool b_ps1x_Projec
             fmag = D3DTEXF_ANISOTROPIC;
         }
 
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
         if (0 == xr_strcmp(_name, "s_position"))
         {
             address = D3DTADDRESS_CLAMP;

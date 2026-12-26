@@ -71,6 +71,9 @@ private:
     GLuint pFB;
     GLuint pRT[4];
     GLuint pZB;
+#elif defined(USE_SDL_GPU)
+    SDL_GPUTexture* pRT[4];
+    SDL_GPUTexture* pZB;
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -92,6 +95,10 @@ private:
     GLuint vs;
     GLuint gs;
     GLuint pp;
+#elif defined(USE_SDL_GPU)
+    SDL_GPUShader* ps;
+    SDL_GPUShader* vs;
+    SDL_GPUShader* gs;
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -213,6 +220,11 @@ public:
     IC GLuint get_FB();
     IC GLuint get_RT(u32 ID = 0);
     IC GLuint get_ZB();
+#elif defined(USE_SDL_GPU)
+    IC void set_RT(SDL_GPUTexture* RT, u32 ID = 0);
+    IC void set_ZB(SDL_GPUTexture* ZB);
+    IC SDL_GPUTexture* get_RT(u32 ID = 0);
+    IC SDL_GPUTexture* get_ZB();
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -225,6 +237,14 @@ public:
 
     IC bool ClearRTRect(GLuint rt, const Fcolor& color, size_t numRects, const Irect* rects);
     IC bool ClearZBRect(GLuint zb, float depth, size_t numRects, const Irect* rects);
+#elif defined(USE_SDL_GPU)
+    IC void ClearRT(SDL_GPUTexture* rt, const Fcolor& color);
+
+    IC void ClearZB(SDL_GPUTexture* zb, float depth);
+    IC void ClearZB(SDL_GPUTexture* zb, float depth, u8 stencil);
+
+    IC bool ClearRTRect(SDL_GPUTexture* rt, const Fcolor& color, size_t numRects, const Irect* rects);
+    IC bool ClearZBRect(SDL_GPUTexture* zb, float depth, size_t numRects, const Irect* rects);
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -241,6 +261,13 @@ public:
     ICF bool ClearZBRect(ref_rt& zb, float depth, size_t numRects, const Irect* rects)
     {
         return ClearZBRect(zb->pRT, depth, numRects, rects);
+    }
+#elif defined(USE_SDL_GPU)
+    ICF void ClearZB(ref_rt& zb, float depth) { ClearZB(zb->pZRT, depth); }
+    ICF void ClearZB(ref_rt& zb, float depth, u8 stencil) { ClearZB(zb->pZRT, depth, stencil); }
+    ICF bool ClearZBRect(ref_rt& zb, float depth, size_t numRects, const Irect* rects)
+    {
+        return ClearZBRect(zb->pZRT, depth, numRects, rects);
     }
 #else
 #error No graphics API selected or enabled!
@@ -272,6 +299,8 @@ public:
 private:
 #if defined(USE_OGL)
     ICF void set_PS(GLuint _ps, LPCSTR _n = 0);
+#elif defined(USE_SDL_GPU)
+    ICF void set_PS(SDL_GPUShader* _ps, LPCSTR _n = 0);
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -285,19 +314,23 @@ private:
 
     ICF void set_PP(GLuint _pp, pcstr _n = nullptr);
     ICF void set_PP(ref_pp& _pp) { set_PP(_pp->pp, _pp->cName.c_str()); }
+#elif defined(USE_SDL_GPU)
+    ICF void set_GS(SDL_GPUShader* _gs, LPCSTR _n = 0);
 #endif
 
     ICF void set_VS(ref_vs& _vs);
 
 #if defined(USE_OGL)
     ICF void set_VS(GLuint _vs, LPCSTR _n = 0);
+#elif defined(USE_SDL_GPU)
+    ICF void set_VS(SDL_GPUShader* _vs, LPCSTR _n = 0);
 #else
 #error No graphics API selected or enabled!
 #endif
 
 public:
 public:
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
     ICF bool is_TessEnabled() { return false; }
 #else
 #error No graphics API selected or enabled!

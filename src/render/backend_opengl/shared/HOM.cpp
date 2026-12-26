@@ -190,7 +190,7 @@ void CHOM::Render_DB(CFrustum& base)
 
     // Update projection matrices on every frame to ensure valid HOM culling
     float view_dim = occ_dim_0;
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
     Fmatrix m_viewport = {{{view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, -view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f,
                             view_dim / 2.f + 0 + 0, view_dim / 2.f + 0 + 0, 0.0f, 1.0f}}};
     Fmatrix m_viewport_01 = {{{1.f / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, -1.f / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f,

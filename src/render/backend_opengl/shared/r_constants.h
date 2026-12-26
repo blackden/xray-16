@@ -77,6 +77,10 @@ struct R_constant_load
     GLuint program;
 
     R_constant_load() : index(u16(-1)), cls(u16(-1)), location(0), program(0) {};
+#elif defined(USE_SDL_GPU)
+    u32 location;
+
+    R_constant_load() : index(u16(-1)), cls(u16(-1)), location(0) {};
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -85,6 +89,8 @@ struct R_constant_load
     {
 #if defined(USE_OGL)
         return (index == C.index) && (cls == C.cls) && (location == C.location) && (program == C.program);
+#elif defined(USE_SDL_GPU)
+        return (index == C.index) && (cls == C.cls) && (location == C.location);
 #else
 #error No graphics API selected or enabled!
 #endif

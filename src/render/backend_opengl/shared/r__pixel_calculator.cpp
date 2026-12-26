@@ -15,6 +15,8 @@ void r_pixel_calculator::begin()
     RCache.set_RT(rt->pRT);
 #if defined(USE_OGL)
     RCache.set_ZB(zb->pRT);
+#elif defined(USE_SDL_GPU)
+    RCache.set_ZB(zb->pZRT);
 #endif
 
     R_ASSERT(RHost().RenderBegin());
@@ -33,7 +35,7 @@ void r_pixel_calculator::end()
 
 r_aabb_ssa r_pixel_calculator::calculate(dxRender_Visual* V)
 {
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
     VERIFY(!"Not implemented!");
     return {};
 #else

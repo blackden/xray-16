@@ -69,7 +69,7 @@ public:
     void Compile(CBlender_Compile& C) override
     {
         C.r_Pass("sky2", "sky2", FALSE, TRUE, FALSE);
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
         C.r_Sampler_clf("s_sky0", "$null");
         C.r_Sampler_clf("s_sky1", "$null");
         C.r_Sampler_rtf("s_tonemap", "$user$tonemap"); //. hack
@@ -157,28 +157,34 @@ void dxEnvironmentRender::lerp(IEnvDescriptorRender* inA, IEnvDescriptorRender* 
     //. Setup skybox textures, somewhat ugly
     auto e0 = sky_r_textures[0].second->surface_get();
     auto e1 = sky_r_textures[1].second->surface_get();
-#ifdef USE_OGL
+#if defined(USE_OGL)
     tsky0->surface_set(GL_TEXTURE_CUBE_MAP, e0);
     tsky1->surface_set(GL_TEXTURE_CUBE_MAP, e1);
-#else  // USE_OGL
+#elif defined(USE_SDL_GPU)
+    tsky0->surface_set(e0);
+    tsky1->surface_set(e1);
+#else
     tsky0->surface_set(e0);
     _RELEASE(e0);
     tsky1->surface_set(e1);
     _RELEASE(e1);
-#endif // USE_OGL
+#endif
 
     const bool menu_pp = RHost().OnRenderPPUI_query();
     e0 = menu_pp ? 0 : pA->sky_texture_env->surface_get();
     e1 = menu_pp ? 0 : pB->sky_texture_env->surface_get();
-#ifdef USE_OGL
+#if defined(USE_OGL)
     t_envmap_0->surface_set(GL_TEXTURE_CUBE_MAP, e0);
     t_envmap_1->surface_set(GL_TEXTURE_CUBE_MAP, e1);
-#else  // USE_OGL
+#elif defined(USE_SDL_GPU)
+    t_envmap_0->surface_set(e0);
+    t_envmap_1->surface_set(e1);
+#else
     t_envmap_0->surface_set(e0);
     _RELEASE(e0);
     t_envmap_1->surface_set(e1);
     _RELEASE(e1);
-#endif // USE_OGL
+#endif
 }
 
 void dxEnvironmentRender::RenderSky(IEnvironmentSource& env)
@@ -209,7 +215,7 @@ void dxEnvironmentRender::RenderSky(IEnvironmentSource& env)
     RCache.set_xform_world(mSky);
     RCache.set_Geometry(sh_2geom);
     RCache.set_Shader(sh_2sky);
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
     if (HW.Caps.geometry.bVTF)
         RCache.set_Textures(&sky_r_textures);
 #else
@@ -217,7 +223,7 @@ void dxEnvironmentRender::RenderSky(IEnvironmentSource& env)
 #endif
     RCache.Render(D3DPT_TRIANGLELIST, v_offset, 0, 12, i_offset, 20);
 
-#ifdef USE_OGL
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
     // Sun must be rendered to generic0 only as it is done in DX
     if (!RImplementation.o.msaa)
         RImplementation.Target->u_setrt(RCache, RImplementation.Target->rt_Generic_0, nullptr, nullptr,
@@ -243,7 +249,7 @@ void dxEnvironmentRender::RenderSky(IEnvironmentSource& env)
     env.RenderSunFlare();
 #endif // RENDER != R_R1
 
-#ifdef USE_OGL
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
     // set low/hi RTs for clouds
     if (!RImplementation.o.msaa)
         RImplementation.Target->u_setrt(RCache, RImplementation.Target->rt_Generic_0,
@@ -356,6 +362,12 @@ void dxEnvironmentRender::OnDeviceDestroy()
     t_envmap_0->surface_set(GL_TEXTURE_CUBE_MAP, 0);
     t_envmap_1->surface_set(GL_TEXTURE_CUBE_MAP, 0);
     tonemap->surface_set(GL_TEXTURE_CUBE_MAP, 0);
+#elif defined(USE_SDL_GPU)
+    tsky0->surface_set(nullptr);
+    tsky1->surface_set(nullptr);
+    t_envmap_0->surface_set(nullptr);
+    t_envmap_1->surface_set(nullptr);
+    tonemap->surface_set(nullptr);
 #else
 #error No graphics API slected or defined!
 #endif

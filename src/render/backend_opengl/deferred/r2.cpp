@@ -68,7 +68,7 @@ static class cl_pos_decompress_params : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
         const float VertTan = tanf(deg2rad(RDevice().fFOV / 2.0f));
         const float HorzTan = VertTan / RDevice().fASPECT;
 #else
@@ -335,7 +335,7 @@ void CRender::create()
     //.	o.sunstatic			= (strstr(Core.Params,"-sunstatic"))?	TRUE	:FALSE	;
     o.sunstatic = ps_r2_sun_static;
     o.advancedpp = ps_r2_advanced_pp;
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
     // TODO: OGL: temporary disabled, need to fix it
     o.volumetricfog = false;
 #endif
@@ -353,7 +353,7 @@ void CRender::create()
     o.ssao_blur_on = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_BLUR) && (ps_r_ssao != 0);
     o.ssao_opt_data = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_OPT_DATA) && (ps_r_ssao != 0);
     o.ssao_half_data = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_HALF_DATA) && o.ssao_opt_data && (ps_r_ssao != 0);
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
     // TODO: OGL: temporary disabled HBAO/HDAO, need to fix it
     o.ssao_hbao = false;
     o.ssao_hdao = false;
@@ -367,14 +367,14 @@ void CRender::create()
     else
         o.hbao_vectorized = false;
 
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
     o.dx11_sm4_1 = true;
 #else
 #error No graphics API selected or enabled!
 #endif
 
     //	MSAA option dependencies
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
     // TODO: OGL: temporary disabled, need to fix it
     o.msaa = false;
     o.msaa_samples = 0;
@@ -578,7 +578,7 @@ void CRender::OnFrame()
         return;
 }
 
-#ifdef USE_OGL
+#if defined(USE_OGL)
 IRender::RenderContext CRender::GetCurrentContext() const
 {
     return HW.GetCurrentContext();
@@ -588,6 +588,13 @@ void CRender::MakeContextCurrent(RenderContext context)
 {
     R_ASSERT3(HW.MakeContextCurrent(context) == 0, "Failed to switch OpenGL context", SDL_GetError());
 }
+#elif defined(USE_SDL_GPU)
+IRender::RenderContext CRender::GetCurrentContext() const
+{
+    return PrimaryContext;
+}
+
+void CRender::MakeContextCurrent(RenderContext /*context*/) {}
 #endif
 
 // Implementation

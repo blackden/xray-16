@@ -22,7 +22,7 @@ void CRenderTarget::u_stencil_optimize(CBackend& cmd_list, eStencilOptimizeMode 
 {
     PIX_EVENT(stencil_optimize);
 
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
     //	TODO: OGL: should we implement stencil optimization?
     VERIFY(RImplementation.o.nvstencil);
     VERIFY(!"CRenderTarget::u_stencil_optimize no implemented");
@@ -35,7 +35,7 @@ void CRenderTarget::u_stencil_optimize(CBackend& cmd_list, eStencilOptimizeMode 
 // 2D texgen (texture adjustment matrix)
 void CRenderTarget::u_compute_texgen_screen(CBackend& cmd_list, Fmatrix& m_Texgen)
 {
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
     Fmatrix m_TexelAdjust = {
         {{0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.5f, 0.5f, 0.0f, 1.0f}}};
 #else
@@ -50,7 +50,7 @@ void CRenderTarget::u_compute_texgen_jitter(CBackend& cmd_list, Fmatrix& m_Texge
 {
     // place into 0..1 space
     Fmatrix m_TexelAdjust = {{{0.5f, 0.0f, 0.0f, 0.0f,
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
                                0.0f, 0.5f, 0.0f, 0.0f,
 #else
 #error No graphics API selected or enabled!
@@ -307,7 +307,7 @@ CRenderTarget::CRenderTarget()
 
         // We only need to create rt_smap_surf on DX9, on DX10+ it's always a NULL render target
         // TODO: OGL: Don't create a color buffer for the shadow map.
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
         rt_smap_surf.create(r2_RT_smap_surf, smapsize, smapsize, surf_format);
 #endif
 
@@ -656,6 +656,8 @@ CRenderTarget::~CRenderTarget()
 
     t_noise_mipped->surface_set(GL_TEXTURE_2D, 0);
     glDeleteTextures(1, &t_noise_surf_mipped);
+#elif defined(USE_SDL_GPU)
+    destroy_textures();
 #else
 #error No graphics API selected or enabled!
 #endif

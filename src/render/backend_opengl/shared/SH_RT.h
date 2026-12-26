@@ -32,6 +32,10 @@ public:
     GLuint pRT{};
     GLuint pZRT{};
     GLenum target{};
+#elif defined(USE_SDL_GPU)
+    SDL_GPUTexture* pRT{};
+    SDL_GPUTexture* pZRT{};
+    SDL_GPUTextureFormat gpu_format{SDL_GPU_TEXTUREFORMAT_INVALID};
 #else
 #error No graphics API selected or enabled!
 #endif

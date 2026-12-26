@@ -9,6 +9,12 @@ IC HRESULT GetData(GLuint query, void* pData, u32 DataSize);
 IC HRESULT BeginQuery(GLuint query);
 IC HRESULT EndQuery(GLuint query);
 IC HRESULT ReleaseQuery(GLuint pQuery);
+#elif defined(USE_SDL_GPU)
+IC HRESULT CreateQuery(u32* pQuery, D3D_QUERY type);
+IC HRESULT GetData(u32 query, void* pData, u32 DataSize);
+IC HRESULT BeginQuery(u32 query);
+IC HRESULT EndQuery(u32 query);
+IC HRESULT ReleaseQuery(u32 pQuery);
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -50,6 +56,38 @@ IC HRESULT EndQuery(GLuint query)
 IC HRESULT ReleaseQuery(GLuint query)
 {
     CHK_GL(glDeleteQueries(1, &query));
+    return S_OK;
+}
+
+#elif defined(USE_SDL_GPU)
+
+// Conservative non-culled occlusion fallback: SDL_GPU exposes no hardware occlusion query API.
+IC HRESULT CreateQuery(u32* pQuery, D3D_QUERY type)
+{
+    R_ASSERT(type == D3D_QUERY_OCCLUSION);
+    *pQuery = 1;
+    return S_OK;
+}
+
+IC HRESULT GetData(u32 /*query*/, void* pData, u32 DataSize)
+{
+    if (pData && DataSize)
+        memset(pData, 0xff, DataSize);
+    return S_OK;
+}
+
+IC HRESULT BeginQuery(u32 /*query*/)
+{
+    return S_OK;
+}
+
+IC HRESULT EndQuery(u32 /*query*/)
+{
+    return S_OK;
+}
+
+IC HRESULT ReleaseQuery(u32 /*query*/)
+{
     return S_OK;
 }
 

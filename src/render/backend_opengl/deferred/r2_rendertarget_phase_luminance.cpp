@@ -59,7 +59,7 @@ void CRenderTarget::phase_luminance()
         // Fill vertex buffer
         v_build* pv = (v_build*)RImplementation.Vertex.Lock(4, g_bloom_build->vb_stride, Offset);
 
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
         pv->p.set(eps, eps, eps, 1.f);
         pv->uv0.set(a_0.x, a_0.y);
         pv->uv1.set(a_1.x, a_1.y);
@@ -110,7 +110,7 @@ void CRenderTarget::phase_luminance()
 
         // Fill vertex buffer
         v_filter* pv = (v_filter*)RImplementation.Vertex.Lock(4, g_bloom_filter->vb_stride, Offset);
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
         pv->p.set(eps, eps, eps, 1.f);
         for (int t = 0; t < 8; t++)
             pv->uv[t].set(a[t].x, a[t].y, a[t + 8].y, a[t + 8].x); // xy/yx	- left+up
@@ -154,7 +154,7 @@ void CRenderTarget::phase_luminance()
 
         // Fill vertex buffer
         v_filter* pv = (v_filter*)RImplementation.Vertex.Lock(4, g_bloom_filter->vb_stride, Offset);
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
         pv->p.set(eps, eps, eps, 1.f);
         for (int t = 0; t < 8; t++)
             pv->uv[t].set(a[t].x, a[t].y, a[t + 8].y, a[t + 8].x); // xy/yx	- left+up

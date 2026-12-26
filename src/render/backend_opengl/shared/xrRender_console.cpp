@@ -256,7 +256,7 @@ public:
     {
         int val = *value;
         clamp(val, 1, 16);
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
         // OGL: don't set aniso here because it will be updated after vid restart
 #else
 #error No graphics API selected or enabled!

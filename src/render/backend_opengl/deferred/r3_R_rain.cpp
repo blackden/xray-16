@@ -5,7 +5,7 @@
 #include "Include/xrRender/IRenderable.h"
 #include "shared/FBasicVisual.h"
 
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
 namespace xray::render::RENDER_NAMESPACE
 {
 void XRMatrixOrthoOffCenterLH(Fmatrix* pout, float l, float r, float b, float t, float zn, float zf);
@@ -96,7 +96,7 @@ void render_rain::calculate()
         ex_project.build_projection(deg2rad(RDevice().fFOV /* * RDevice().fASPECT*/), RDevice().fASPECT, VIEWPORT_NEAR,
                                     fRainFar);
         ex_full.mul(ex_project, RDevice().mView);
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
         XRMatrixInverse(&ex_full_inverse, nullptr, ex_full);
 #else
 #error No graphics API selected or enabled!
@@ -202,7 +202,7 @@ void render_rain::calculate()
         bb.vMin.y = -fBoundingSphereRadius + vRectOffset.z;
         bb.vMax.y = fBoundingSphereRadius + vRectOffset.z;
 
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
         XRMatrixOrthoOffCenterLH(&mdir_Project, bb.vMin.x, bb.vMax.x, bb.vMin.y, bb.vMax.y,
                                  bb.vMin.z - tweak_rain_ortho_xform_initial_offs,
                                  bb.vMin.z + 2 * tweak_rain_ortho_xform_initial_offs);
@@ -217,7 +217,7 @@ void render_rain::calculate()
         // build viewport xform
         float view_dim = float(limit);
         float fTexelOffs = .5f / RImplementation.o.rain_smapsize;
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
         Fmatrix m_viewport = {{{view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f,
                                 0.0f, view_dim / 2.f + fTexelOffs, view_dim / 2.f + fTexelOffs, 0.0f, 1.0f}}};
         Fmatrix m_viewport_inv;

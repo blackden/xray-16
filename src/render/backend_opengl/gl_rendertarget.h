@@ -81,6 +81,7 @@ public:
     ref_rt rt_smap_depth_minmax; //	is used for min/max sm
 
     // Textures
+#if defined(USE_OGL)
     GLuint t_material_surf;
     ref_texture t_material;
 
@@ -88,6 +89,17 @@ public:
     ref_texture t_noise[TEX_jitter_count];
     GLuint t_noise_surf_mipped;
     ref_texture t_noise_mipped;
+#elif defined(USE_SDL_GPU)
+    SDL_GPUTexture* t_material_surf{};
+    ref_texture t_material;
+
+    SDL_GPUTexture* t_noise_surf[TEX_jitter_count]{};
+    ref_texture t_noise[TEX_jitter_count];
+    SDL_GPUTexture* t_noise_surf_mipped{};
+    ref_texture t_noise_mipped;
+#else
+#error No graphics API selected or enabled!
+#endif
 
     ref_texture t_base;
 
@@ -211,6 +223,9 @@ public:
     ~CRenderTarget();
 
     void build_textures();
+#if defined(USE_SDL_GPU)
+    void destroy_textures();
+#endif
 
     void accum_point_geom_create();
     void accum_point_geom_destroy();
@@ -222,6 +237,7 @@ public:
     void accum_volumetric_geom_create();
     void accum_volumetric_geom_destroy();
 
+#if defined(USE_OGL)
     GLuint get_base_rt() { return rt_Base[HW.CurrentBackBuffer]->pRT; }
     GLuint get_base_zb() { return rt_Base_Depth->pZRT; }
 
@@ -232,6 +248,22 @@ public:
     {
         u_setrt(cmd_list, W, H, _1, _2, _3, _zb ? _zb->pZRT : 0);
     }
+#elif defined(USE_SDL_GPU)
+    SDL_GPUTexture* get_base_rt() { return rt_Base[HW.CurrentBackBuffer]->pRT; }
+    SDL_GPUTexture* get_base_zb() { return rt_Base_Depth->pZRT; }
+
+    void u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& _2, const ref_rt& _3, const ref_rt& _zb);
+    void u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& _2, const ref_rt& _zb);
+    void u_setrt(CBackend& cmd_list, u32 W, u32 H, SDL_GPUTexture* _1, SDL_GPUTexture* _2, SDL_GPUTexture* _3,
+                 SDL_GPUTexture* zb);
+    void u_setrt(CBackend& cmd_list, u32 W, u32 H, SDL_GPUTexture* _1, SDL_GPUTexture* _2, SDL_GPUTexture* _3,
+                 const ref_rt& _zb)
+    {
+        u_setrt(cmd_list, W, H, _1, _2, _3, _zb ? _zb->pZRT : nullptr);
+    }
+#else
+#error No graphics API selected or enabled!
+#endif
 
     void u_stencil_optimize(CBackend& cmd_list, eStencilOptimizeMode eSOM = SO_Light);
     void u_compute_texgen_screen(CBackend& cmd_list, Fmatrix& dest);
