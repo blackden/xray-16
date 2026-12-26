@@ -580,4 +580,91 @@ bool VerifyPosDecompressParamsAndTexgenParity()
 
     return verify_matrix_at(0) && verify_matrix_at(64) && pdp_ok;
 }
+
+bool VerifyResetCtableInvalidationAndMultiContextState()
+{
+    std::unique_ptr<str_container> owned_str_container;
+    if (!g_pStringContainer)
+    {
+        owned_str_container = std::make_unique<str_container>();
+        g_pStringContainer = owned_str_container.get();
+    }
+    struct ScopedStrReset
+    {
+        bool active{};
+        ~ScopedStrReset()
+        {
+            if (active)
+                g_pStringContainer = nullptr;
+        }
+    } str_reset{owned_str_container != nullptr};
+
+    // 1. Regression for resolution-switch SIGSEGV: bind heap R_constant_table with "screen_res",
+    //    invalidate (as CRender::reset_begin() now does before Evict()), free it, then refresh_screen_res().
+    {
+        auto backend = std::make_unique<CBackend>();
+        backend->context_id = 0;
+        backend->curr_rt_width = 1280;
+        backend->curr_rt_height = 800;
+
+        auto* raw_ct = xr_new<R_constant_table>();
+        {
+            ref_constant sr = xr_new<R_constant>();
+            sr->name = "screen_res";
+            sr->destination = RC_dest_vertex;
+            sr->type = RC_float;
+            sr->vs.cls = RC_1x4;
+            sr->vs.location = 0;
+            sr->handler = GetScreenResConstantSetup();
+            raw_ct->table.push_back(sr);
+        }
+        backend->set_Constants(raw_ct);
+        backend->Invalidate();
+        xr_delete(raw_ct); // simulates Resources->Evict() freeing zero-ref ctable
+
+        backend->curr_rt_width = 2560;
+        backend->curr_rt_height = 1600;
+        backend->refresh_screen_res(); // must safely see ctable == nullptr (zero UAF)
+    }
+
+    // 2. Regression for shadow-map depth-test corruption: SdlGpuState::Apply(cmd_list) must target
+    //    the calling CBackend (context_id = 1) and never mutate RCache / context_id = 0.
+    {
+        auto ctx0 = std::make_unique<CBackend>();
+        auto ctx1 = std::make_unique<CBackend>();
+        ctx0->context_id = 0;
+        ctx1->context_id = 1;
+        ctx0->Invalidate();
+        ctx1->Invalidate();
+
+        // Set distinctive state on ctx0.
+        ctx0->set_ZFunc(D3DCMP_NEVER);
+        ctx0->set_Z(FALSE);
+        ctx0->set_CullMode(D3DCULL_NONE);
+        ctx0->set_Stencil(TRUE, D3DCMP_EQUAL, 5, 0xff, 0xff, D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP);
+        HW.MutableState(0).z_write = FALSE;
+
+        SdlGpuState* st = SdlGpuState::Create();
+        st->UpdateRenderState(D3DRS_ZENABLE, TRUE);
+        st->UpdateRenderState(D3DRS_ZWRITEENABLE, TRUE);
+        st->UpdateRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+        st->UpdateRenderState(D3DRS_CULLMODE, D3DCULL_CCW);
+        st->UpdateRenderState(D3DRS_STENCILENABLE, FALSE);
+        st->Apply(*ctx1);
+
+        const bool ctx1_ok = (ctx1->get_ZFunc() == D3DCMP_LESSEQUAL) && (ctx1->get_CullMode() == D3DCULL_CCW) &&
+                             (HW.ActiveState(1).z_write == TRUE);
+        const bool ctx0_untouched = (ctx0->get_ZFunc() == D3DCMP_NEVER) && (ctx0->get_CullMode() == D3DCULL_NONE) &&
+                                    (HW.ActiveState(0).z_write == FALSE);
+        const bool sentinel_safe = (SdlGpuStateUtils::ConvertCmpFunction(u32(-1)) == SDL_GPU_COMPAREOP_LESS_OR_EQUAL);
+
+        st->Release();
+        HW.MutableState(0).Reset();
+        HW.MutableState(1).Reset();
+        if (!ctx1_ok || !ctx0_untouched || !sentinel_safe)
+            return false;
+    }
+
+    return true;
+}
 } // namespace xray::render::RENDER_NAMESPACE

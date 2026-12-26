@@ -342,7 +342,7 @@ void SdlGpuExecuteDraw(const SdlGpuDrawInputs& in)
     pso_desc.depth_stencil_state.enable_depth_test = (in.z_enable != 0);
     pso_desc.depth_stencil_state.enable_depth_write = (ctx.z_write != 0);
     pso_desc.depth_stencil_state.compare_op = SdlGpuStateUtils::ConvertCmpFunction(in.z_func);
-    pso_desc.depth_stencil_state.enable_stencil_test = (in.stencil_enable != 0);
+    pso_desc.depth_stencil_state.enable_stencil_test = (in.stencil_enable != 0 && in.stencil_enable != u32(-1));
     pso_desc.depth_stencil_state.compare_mask = static_cast<u8>(in.stencil_mask & 0xFFu);
     pso_desc.depth_stencil_state.write_mask = static_cast<u8>(in.stencil_writemask & 0xFFu);
 
@@ -354,7 +354,8 @@ void SdlGpuExecuteDraw(const SdlGpuDrawInputs& in)
     pso_desc.depth_stencil_state.front_stencil_state = st_op;
     pso_desc.depth_stencil_state.back_stencil_state = st_op;
 
-    const u8 write_mask = ConvertColorMask(in.colorwrite_mask);
+    const u8 write_mask =
+        (in.colorwrite_mask == u32(-1)) ? static_cast<u8>(0xFu) : ConvertColorMask(in.colorwrite_mask);
     pso_desc.color_targets.reserve(num_color_targets);
     for (u32 i = 0; i < num_color_targets; ++i)
     {
@@ -390,12 +391,7 @@ void SdlGpuExecuteDraw(const SdlGpuDrawInputs& in)
     std::string pso_err;
     SDL_GPUGraphicsPipeline* pso = HW.PsoCache().GetOrCreate(pso_desc, &pso_err);
     if (!pso)
-    {
-        const std::string label = FormatPsoDebugLabel(vs_stage->logical_name, ps_stage->logical_name,
-                                                      vs_stage->canonical_file, ps_stage->canonical_file);
-        Msg("! [sdl][gpu][pso]: %s: %s", label.c_str(), pso_err.c_str());
         return;
-    }
 
     constexpr u32 kMaxSamplers = static_cast<u32>(CTexture::mtMaxCombinedShaderTextures);
     std::array<SDL_GPUTextureSamplerBinding, CTexture::mtMaxCombinedShaderTextures> vs_bindings;

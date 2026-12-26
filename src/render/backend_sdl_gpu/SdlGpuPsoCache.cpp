@@ -295,6 +295,14 @@ void SdlGpuPsoCache::Shutdown()
 {
     Clear();
     m_device = nullptr;
+    m_create_fn = nullptr;
+    m_create_userdata = nullptr;
+}
+
+void SdlGpuPsoCache::SetPipelineCreateHookForTesting(PipelineCreateFn fn, void* userdata) noexcept
+{
+    m_create_fn = fn;
+    m_create_userdata = userdata;
 }
 
 void SdlGpuPsoCache::Clear()
@@ -309,6 +317,7 @@ void SdlGpuPsoCache::Clear()
         }
     }
     m_pipelines.clear();
+    m_valid_pipeline_count = 0;
 }
 
 SDL_GPUGraphicsPipeline* SdlGpuPsoCache::GetOrCreate(const SdlGpuPsoDesc& desc, std::string* out_error)
@@ -322,7 +331,11 @@ SDL_GPUGraphicsPipeline* SdlGpuPsoCache::GetOrCreate(const SdlGpuPsoDesc& desc, 
     }
 
     if (const auto it = m_pipelines.find(desc); it != m_pipelines.end())
+    {
+        if (!it->second.pipeline && out_error)
+            *out_error = it->second.error;
         return it->second.pipeline;
+    }
 
     std::string label =
         desc.debug_label.empty()
@@ -353,7 +366,8 @@ SDL_GPUGraphicsPipeline* SdlGpuPsoCache::GetOrCreate(const SdlGpuPsoDesc& desc, 
     info.target_info.has_depth_stencil_target = desc.has_depth_stencil_target;
     info.props = props;
 
-    SDL_GPUGraphicsPipeline* pipeline = SDL_CreateGPUGraphicsPipeline(m_device, &info);
+    SDL_GPUGraphicsPipeline* pipeline =
+        m_create_fn ? m_create_fn(m_device, &info, m_create_userdata) : SDL_CreateGPUGraphicsPipeline(m_device, &info);
     if (props)
         SDL_DestroyProperties(props);
 
@@ -363,12 +377,15 @@ SDL_GPUGraphicsPipeline* SdlGpuPsoCache::GetOrCreate(const SdlGpuPsoDesc& desc, 
         std::string err =
             std::string("SDL_CreateGPUGraphicsPipeline failed for '") + label + "': " + (sdl_err ? sdl_err : "unknown");
         Msg("! [sdl][gpu][error]: %s", err.c_str());
+        Msg("! [sdl][gpu][pso]: %s: %s", label.c_str(), err.c_str());
         if (out_error)
-            *out_error = std::move(err);
+            *out_error = err;
+        m_pipelines.emplace(desc, Entry{nullptr, std::move(label), std::move(err)});
         return nullptr;
     }
 
-    m_pipelines.emplace(desc, Entry{pipeline, std::move(label)});
+    m_pipelines.emplace(desc, Entry{pipeline, std::move(label), {}});
+    ++m_valid_pipeline_count;
     return pipeline;
 }
 

@@ -216,9 +216,11 @@ private:
 
     std::vector<uint8_t> m_ubo_arena;
     std::vector<SDL_GPUTextureSamplerBinding> m_sampler_arena;
+    const void* m_last_vs_ubo_src{};
     uint32_t m_last_vs_ubo_offset{};
     uint32_t m_last_vs_ubo_size{};
     bool m_has_last_vs_ubo{};
+    const void* m_last_ps_ubo_src{};
     uint32_t m_last_ps_ubo_offset{};
     uint32_t m_last_ps_ubo_size{};
     bool m_has_last_ps_ubo{};

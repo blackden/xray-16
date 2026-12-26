@@ -18,13 +18,21 @@ struct	_input
 	float4	pos2d		; // SV_Position;
 };
 
+#ifdef USE_VTF
 layout(location = TEXCOORD0)	in float4 	p_depth_tc0	; // TEXCOORD0;
+#else
+layout(location = TEXCOORD0)	in float2 	p_depth_tc0	; // TEXCOORD0;
+#endif
 layout(location = TEXCOORD1)	in float2	p_depth_tcJ	; // TEXCOORD1;
 
 void main ()
 {
 	_input		I;
+#ifdef USE_VTF
 	I.tc0			= p_depth_tc0;
+#else
+	I.tc0			= float4(p_depth_tc0, 0.0, 0.0);
+#endif
 	I.tcJ			= p_depth_tcJ;
 	I.pos2d		= gl_FragCoord;
 

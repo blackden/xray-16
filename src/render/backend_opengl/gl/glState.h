@@ -4,6 +4,8 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
+class CBackend;
+
 typedef struct
 {
     BOOL DepthEnable;
@@ -47,6 +49,7 @@ public:
     static glState* Create();
 
     void Apply();
+    void Apply(CBackend&) { Apply(); }
     void Release();
 
     void UpdateRenderState(u32 name, u32 value);

@@ -165,5 +165,8 @@ public:
                                             std::string* error = nullptr);
     [[nodiscard]] static bool WriteCacheFile(const std::filesystem::path& path, const CompiledShader& shader,
                                              std::string* error = nullptr);
+    [[nodiscard]] static bool ValidateSpirvStageInterface(const std::vector<uint8_t>& vs_spirv,
+                                                          const std::vector<uint8_t>& ps_spirv,
+                                                          std::string* error = nullptr);
 };
 } // namespace xray::render::shader_compiler

@@ -54,6 +54,9 @@ SDL_GPUCompareOp ConvertCmpFunction(u32 func) noexcept
     case D3DCMP_GREATEREQUAL:
         return SDL_GPU_COMPAREOP_GREATER_OR_EQUAL;
     case D3DCMP_ALWAYS:
+        return SDL_GPU_COMPAREOP_ALWAYS;
+    case 0xFFFFFFFFu: // Uninitialized sentinel after CBackend::Invalidate()
+        return SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
     default:
         return SDL_GPU_COMPAREOP_ALWAYS;
     }
@@ -187,16 +190,21 @@ SdlGpuState* SdlGpuState::Create()
 
 void SdlGpuState::Apply()
 {
-    RCache.set_CullMode(rasterizerCullMode);
-    RCache.set_Z(m_pDepthStencilState.DepthEnable);
-    RCache.set_ZFunc(m_pDepthStencilState.DepthFunc);
-    RCache.set_Stencil(m_pDepthStencilState.StencilEnable, m_pDepthStencilState.StencilFunc,
-                       m_pDepthStencilState.StencilRef, m_pDepthStencilState.StencilMask,
-                       m_pDepthStencilState.StencilWriteMask, m_pDepthStencilState.StencilFailOp,
-                       m_pDepthStencilState.StencilPassOp, m_pDepthStencilState.StencilDepthFailOp);
-    RCache.set_ColorWriteEnable(m_pBlendState.ColorMask);
+    Apply(RCache);
+}
 
-    auto& ctx_state = HW.MutableState(RCache.context_id);
+void SdlGpuState::Apply(CBackend& cmd_list)
+{
+    cmd_list.set_CullMode(rasterizerCullMode);
+    cmd_list.set_Z(m_pDepthStencilState.DepthEnable);
+    cmd_list.set_ZFunc(m_pDepthStencilState.DepthFunc);
+    cmd_list.set_Stencil(m_pDepthStencilState.StencilEnable, m_pDepthStencilState.StencilFunc,
+                         m_pDepthStencilState.StencilRef, m_pDepthStencilState.StencilMask,
+                         m_pDepthStencilState.StencilWriteMask, m_pDepthStencilState.StencilFailOp,
+                         m_pDepthStencilState.StencilPassOp, m_pDepthStencilState.StencilDepthFailOp);
+    cmd_list.set_ColorWriteEnable(m_pBlendState.ColorMask);
+
+    auto& ctx_state = HW.MutableState(cmd_list.context_id);
     ctx_state.z_write = m_pDepthStencilState.DepthWriteMask;
     ctx_state.blend = m_pBlendState;
     for (u32 stage = 0; stage < CTexture::mtMaxCombinedShaderTextures; ++stage)

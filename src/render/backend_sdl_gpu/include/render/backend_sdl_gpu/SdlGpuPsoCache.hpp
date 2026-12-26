@@ -53,19 +53,24 @@ public:
     SdlGpuPsoCache(const SdlGpuPsoCache&) = delete;
     SdlGpuPsoCache& operator=(const SdlGpuPsoCache&) = delete;
 
+    using PipelineCreateFn = SDL_GPUGraphicsPipeline* (*)(SDL_GPUDevice*, const SDL_GPUGraphicsPipelineCreateInfo*,
+                                                          void*);
+
     void Initialize(SDL_GPUDevice* device);
     void Shutdown();
     void Clear();
+    void SetPipelineCreateHookForTesting(PipelineCreateFn fn, void* userdata = nullptr) noexcept;
 
     [[nodiscard]] SDL_GPUGraphicsPipeline* GetOrCreate(const SdlGpuPsoDesc& desc, std::string* out_error = nullptr);
     [[nodiscard]] std::string GetDebugLabel(SDL_GPUGraphicsPipeline* pipeline) const;
-    [[nodiscard]] size_t CachedPipelineCount() const noexcept { return m_pipelines.size(); }
+    [[nodiscard]] size_t CachedPipelineCount() const noexcept { return m_valid_pipeline_count; }
 
 private:
     struct Entry
     {
         SDL_GPUGraphicsPipeline* pipeline{};
         std::string debug_label;
+        std::string error;
     };
 
     struct KeyHash
@@ -79,6 +84,9 @@ private:
     };
 
     SDL_GPUDevice* m_device{};
+    PipelineCreateFn m_create_fn{};
+    void* m_create_userdata{};
     std::unordered_map<SdlGpuPsoDesc, Entry, KeyHash, KeyEqual> m_pipelines;
+    size_t m_valid_pipeline_count{};
 };
 } // namespace xray::render

@@ -153,5 +153,7 @@ namespace render_sdlgpu
 [[nodiscard]] bool VerifyScreenResRefreshOnRtSwitch();
 // Regression check: verifies pos_decompression_params and m_texgen/mVPTexgen preserve bottom-up GL parity.
 [[nodiscard]] bool VerifyPosDecompressParamsAndTexgenParity();
+// Regression check: verifies Reset() ctable invalidation prevents UAF and SdlGpuState::Apply(cmd_list) isolates ctxs.
+[[nodiscard]] bool VerifyResetCtableInvalidationAndMultiContextState();
 } // namespace render_sdlgpu
 } // namespace xray::render

@@ -40,3 +40,7 @@ xr_string StringToUTF8(const char* string, const std::locale& locale);
 // independent of the user's locale: `std::locale("")` is UTF-8 on macOS / Linux and turned
 // Cyrillic into '?' / mojibake. Characters CP1251 lacks narrow to the default char.
 const std::locale& Cp1251Locale();
+
+// Converts valid UTF-8 strings containing Cyrillic (from pre-fix legacy savegames) to CP1251;
+// leaves pure ASCII, already-CP1251 strings, and non-lossless/non-Cyrillic inputs untouched.
+xr_string NormalizeLegacyUtf8ToCp1251(const char* in);
