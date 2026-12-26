@@ -3,9 +3,11 @@
 
 #include "common/xr_test.hpp"
 
+#include "Common/Platform.hpp"
 #include "platform/Platform.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <string>
 
 using namespace xray::platform;
@@ -179,6 +181,55 @@ void test_null_clipboard_roundtrip()
     CHECK(platform->SetClipboardText(nullptr));
     CHECK(!platform->GetClipboardText(out));
 }
+
+#if !defined(XR_PLATFORM_APPLE)
+void test_sdl_offscreen_displays()
+{
+    const char* prev_driver = std::getenv("SDL_VIDEODRIVER");
+    const std::string saved_driver = prev_driver ? prev_driver : "";
+    const bool had_driver = (prev_driver != nullptr);
+
+    for (const char* driver : {"offscreen", "dummy"})
+    {
+        setenv("SDL_VIDEODRIVER", driver, 1);
+
+        const auto platform = CreatePlatform(DefaultBackend());
+        CHECK(platform != nullptr);
+        if (!platform)
+            continue;
+
+        PlatformDesc desc;
+        desc.video = true;
+        desc.gamepad = false;
+        CHECK(platform->Initialize(desc));
+
+        // SDL_VIDEODRIVER=offscreen|dummy has 0 fullscreen modes and NULL array;
+        // GetDisplays() must skip SDL_GetFullscreenDisplayModes (UBSan null-pointer memcpy).
+        const auto displays = platform->GetDisplays();
+        CHECK(!displays.empty());
+        if (!displays.empty())
+        {
+            CHECK(displays[0].desktop.width > 0);
+            CHECK(displays[0].desktop.height > 0);
+        }
+
+        WindowDesc win_desc;
+        win_desc.width = 640;
+        win_desc.height = 480;
+        win_desc.hidden = true;
+        win_desc.opengl = false;
+        if (const auto window = platform->CreateWindow(win_desc))
+            (void)window->SetMode(WindowMode::Fullscreen);
+
+        platform->Shutdown();
+    }
+
+    if (had_driver)
+        setenv("SDL_VIDEODRIVER", saved_driver.c_str(), 1);
+    else
+        unsetenv("SDL_VIDEODRIVER");
+}
+#endif
 } // namespace
 
 int main()
@@ -188,5 +239,8 @@ int main()
     test_null_window_bookkeeping();
     test_null_clipboard_roundtrip();
     test_null_host_extensions();
+#if !defined(XR_PLATFORM_APPLE)
+    test_sdl_offscreen_displays();
+#endif
     return xr_test::finish("platform_backend");
 }

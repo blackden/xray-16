@@ -10,10 +10,31 @@
 
 #include <cstring>
 
+#if defined(__linux__)
+#if defined(__has_feature)
+#define XR_SDLGPU_HAS_ASAN __has_feature(address_sanitizer)
+#else
+#define XR_SDLGPU_HAS_ASAN 0
+#endif
+#if defined(__SANITIZE_ADDRESS__) || XR_SDLGPU_HAS_ASAN
+#define XR_SDLGPU_LINUX_ASAN 1
+#include <dlfcn.h>
+#endif
+#undef XR_SDLGPU_HAS_ASAN
+#endif
+
 namespace xray::render
 {
 namespace
 {
+void PinLavapipeForLsan() noexcept
+{
+#if defined(XR_SDLGPU_LINUX_ASAN)
+    // Pin libvulkan_lvp.so before vkDestroyInstance dlcloses it so LSan can scan
+    // Lavapipe's .bss root pointers at atexit (no-op unless Lavapipe is loaded).
+    (void)dlopen("libvulkan_lvp.so", RTLD_LAZY | RTLD_NOLOAD | RTLD_NODELETE);
+#endif
+}
 bool QueryGpuDepthSupport(SDL_GPUTextureFormat format, void* user_data)
 {
     auto* device = static_cast<SDL_GPUDevice*>(user_data);
@@ -99,6 +120,7 @@ bool SdlGpuHW::CreateDevice(SDL_Window* sdl_window, bool debug_mode)
         if (!SDL_ClaimWindowForGPUDevice(m_device, m_window))
         {
             Msg("! [sdl][gpu][error]: SDL_ClaimWindowForGPUDevice failed: %s", SDL_GetError());
+            PinLavapipeForLsan();
             SDL_DestroyGPUDevice(m_device);
             m_device = nullptr;
             m_window = nullptr;
@@ -139,6 +161,7 @@ void SdlGpuHW::DestroyDevice()
         SDL_WaitForGPUIdle(m_device);
         if (m_window_claimed && m_window)
             SDL_ReleaseWindowFromGPUDevice(m_device, m_window);
+        PinLavapipeForLsan();
         SDL_DestroyGPUDevice(m_device);
         m_device = nullptr;
     }
