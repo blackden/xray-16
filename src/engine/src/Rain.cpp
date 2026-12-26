@@ -137,9 +137,15 @@ bool CEffect_Rain::Born(Item& dest, float radius)
     }
 #endif
 
-    float height = max_distance;
-    RenewItem(dest, height, RayPick(dest.P, dest.D, height, collide::rqtBoth));
+    PickAndRenew(*this, dest, max_distance);
     return true;
+}
+
+void CEffect_Rain::PickAndRenew(xray::render::RainState& state, Item& dest, float max_dist)
+{
+    float height = max_dist;
+    const bool hit = state.RayPick(dest.P, dest.D, height, collide::rqtBoth);
+    state.RenewItem(dest, height, hit);
 }
 
 bool CEffect_Rain::RayPick(const Fvector& s, const Fvector& d, float& range, collide::rq_target tgt)

@@ -2,7 +2,7 @@
 # (`-platform null -nogame -nosound -max_frames 5 -fsltx <scratch>`), with `xrRenderNull`.
 xr_add_l0_test(engine_smoke_test
     SOURCES engine_smoke_test.cpp
-    LIBS xrEngine xrRenderNull xrCore xrVfs xrMiscMath
+    LIBS xrEngine xrRenderNull xrCDB xrCore xrVfs xrMiscMath
     LABELS engine
     LAYER l3
 )
