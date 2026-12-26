@@ -21,7 +21,12 @@ public:
         u32 dwTime_Life;
         u32 dwTime_Hit;
         u32 uv_set;
-        void invalidate() { dwTime_Life = 0; }
+        void invalidate()
+        {
+            dwTime_Life = 0;
+            dwTime_Hit = type_max<u32>;
+        }
+        [[nodiscard]] bool invalidated() const { return dwTime_Life == 0 && dwTime_Hit == type_max<u32>; }
         // Born() parked it under cover until dwTime_Life: not advanced, drawn or splashed.
         void park(u32 until)
         {

@@ -8,13 +8,89 @@ static const int max_desired_items = 2500;
 static const float source_radius = 12.5f;
 static const float source_offset = 40.f;
 static const float max_distance = source_offset * 1.25f;
-static const float sink_offset = -(max_distance - source_offset);
 static const float drop_length = 5.f;
 static const float drop_width = 0.30f;
 // drop_angle / drop_max_* / drop_speed_* / max_particles: simulation constants, live in L3 Rain.cpp
 
 const int particles_cache = 400;
 const float particles_time = .3f;
+
+bool StepRainDrop(RainState& owner, RainState::Item& one, const Fvector& vEye, const Fplane& src_plane,
+                  u32 dwTimeGlobal, float dt, float source_radius, float source_offset, float max_distance)
+{
+    if (one.dwTime_Hit < dwTimeGlobal)
+        owner.Hit(one.Phit);
+    if (one.dwTime_Life < dwTimeGlobal)
+        owner.Born(one, source_radius);
+    if (one.parked())
+        return false; // under static cover until its dwTime_Life: no streak
+
+    // RenewItem(..., true) sets dwTime_Hit == dwTime_Life for real surface hits;
+    // open-air items have dwTime_Hit > dwTime_Life.
+    const bool has_surface_hit = (one.dwTime_Hit <= one.dwTime_Life);
+
+    one.P.mad(one.D, one.fSpeed * dt);
+
+    const float b_radius_wrap_sqr = _sqr(source_radius + 0.5f);
+    const float sink_offset = -(max_distance - source_offset);
+
+    Fvector wdir;
+    wdir.set(one.P.x - vEye.x, 0.f, one.P.z - vEye.z);
+    float wlen = wdir.square_magnitude();
+    if (wlen > b_radius_wrap_sqr)
+    {
+        wlen = _sqrt(wlen);
+        if ((one.P.y - vEye.y) < sink_offset)
+        {
+            one.invalidate();
+            return false;
+        }
+
+        Fvector inv_dir, src_p;
+        inv_dir.invert(one.D);
+        wdir.div(wlen);
+        one.P.mad(one.P, wdir, -(wlen + source_radius));
+        Fplane plane = src_plane; // Fplane::intersectRayPoint is non-const
+        if (plane.intersectRayPoint(one.P, inv_dir, src_p))
+        {
+            const float dist_sqr = one.P.distance_to_sqr(src_p);
+            float height = max_distance;
+            if (owner.RayPick(src_p, one.D, height, collide::rqtBoth))
+            {
+                if (_sqr(height) <= dist_sqr)
+                {
+                    // Wrapped position landed under a roof/cover: respawn next frame, never draw indoors.
+                    one.invalidate();
+                    return false;
+                }
+                owner.RenewItem(one, height - _sqrt(dist_sqr), TRUE);
+            }
+            else
+            {
+                owner.RenewItem(one, max_distance - _sqrt(dist_sqr), FALSE);
+            }
+        }
+        else
+        {
+            one.invalidate();
+            return false;
+        }
+    }
+    else if (has_surface_hit)
+    {
+        Fvector past_hit;
+        past_hit.sub(one.P, one.Phit);
+        if (past_hit.dotproduct(one.D) >= 0.f)
+        {
+            // Final-frame dt pushed tip past roof/ground Phit: splash on top of Phit and skip indoor pierce.
+            owner.Hit(one.Phit);
+            one.invalidate();
+            return false;
+        }
+    }
+
+    return true;
+}
 
 dxRainRender::dxRainRender()
 {
@@ -66,8 +142,6 @@ void dxRainRender::Render(RainState& owner)
     const Fvector3 f_rain_color = REnv().CurrentDesc().rain_color;
     const u32 u_rain_color = color_rgba_f(f_rain_color.x, f_rain_color.y, f_rain_color.z, factor_visual);
 
-    const float b_radius_wrap_sqr = _sqr((source_radius + .5f));
-
     // build source plane
     Fplane src_plane;
     Fvector norm = {0.f, -1.f, 0.f};
@@ -85,68 +159,9 @@ void dxRainRender::Render(RainState& owner)
         // physics and time control
         RainState::Item& one = owner.items[I];
 
-        if (one.dwTime_Hit < RDevice().dwTimeGlobal)
-            owner.Hit(one.Phit);
-        if (one.dwTime_Life < RDevice().dwTimeGlobal)
-            owner.Born(one, source_radius);
-        if (one.parked())
-            continue; // under static cover until its dwTime_Life: no streak
-
-        // последняя дельта ??
-        //.		float xdt		= float(one.dwTime_Hit-Device.dwTimeGlobal)/1000.f;
-        //.		float dt		= Device.fTimeDelta;//xdt<Device.fTimeDelta?xdt:Device.fTimeDelta;
-        float dt = RDevice().fTimeDelta;
-        one.P.mad(one.D, one.fSpeed * dt);
-        Fvector wdir;
-        wdir.set(one.P.x - vEye.x, 0, one.P.z - vEye.z);
-        float wlen = wdir.square_magnitude();
-        if (wlen > b_radius_wrap_sqr)
-        {
-            wlen = _sqrt(wlen);
-            //.			Device.Statistic->TEST3.Begin();
-            if ((one.P.y - vEye.y) < sink_offset)
-            {
-                // need born
-                one.invalidate();
-            }
-            else
-            {
-                Fvector inv_dir, src_p;
-                inv_dir.invert(one.D);
-                wdir.div(wlen);
-                one.P.mad(one.P, wdir, -(wlen + source_radius));
-                if (src_plane.intersectRayPoint(one.P, inv_dir, src_p))
-                {
-                    float dist_sqr = one.P.distance_to_sqr(src_p);
-                    float height = max_distance;
-                    if (owner.RayPick(src_p, one.D, height, collide::rqtBoth))
-                    {
-                        if (_sqr(height) <= dist_sqr)
-                        {
-                            one.invalidate(); // need born
-                            //							Log("1");
-                        }
-                        else
-                        {
-                            owner.RenewItem(one, height - _sqrt(dist_sqr), TRUE); // fly to point
-                            //							Log("2",height-dist);
-                        }
-                    }
-                    else
-                    {
-                        owner.RenewItem(one, max_distance - _sqrt(dist_sqr), FALSE); // fly ...
-                        //						Log("3",1.5f*b_height-dist);
-                    }
-                }
-                else
-                {
-                    // need born
-                    one.invalidate();
-                    //					Log("4");
-                }
-            }
-            //.			Device.Statistic->TEST3.End();
-        }
+        if (!StepRainDrop(owner, one, vEye, src_plane, RDevice().dwTimeGlobal, RDevice().fTimeDelta, source_radius,
+                          source_offset, max_distance))
+            continue;
         // Build line
         Fvector& pos_head = one.P;
         Fvector pos_trail;

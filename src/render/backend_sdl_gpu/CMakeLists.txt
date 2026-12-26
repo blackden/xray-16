@@ -97,6 +97,7 @@ target_compile_options(xrRender_SDLGPU PRIVATE -Wall -Wextra -Werror)
 target_compile_definitions(xrRender_SDLGPU
     PRIVATE
     USE_SDL_GPU
+    GLM_FORCE_DEPTH_ZERO_TO_ONE
     RENDER_NAMESPACE=render_sdlgpu
     PURE_DYNAMIC_CAST
 )

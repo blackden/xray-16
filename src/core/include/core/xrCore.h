@@ -117,6 +117,8 @@ public:
     static pcstr GetBuildDate() { return buildDate; }
     static pcstr GetBuildCommit() { return buildCommit; }
     static pcstr GetBuildBranch() { return buildBranch; }
+    static pcstr SelectPosixLoginName(pcstr pw_name, pcstr pw_gecos, pcstr env_user = nullptr,
+                                      pcstr env_logname = nullptr) noexcept;
 
 private:
     void CalculateBuildId();

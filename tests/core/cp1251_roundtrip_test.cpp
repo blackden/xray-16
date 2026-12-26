@@ -147,6 +147,16 @@ void test_normalize_legacy_utf8_to_cp1251()
     CHECK_STR(norm("Major Degtyarev"), "Major Degtyarev");
     CHECK_STR(norm(""), "");
     CHECK_STR(norm(nullptr), "");
+
+    // Two-stage save load: server CSE_ALifeTraderAbstract::m_character_name + client CInventoryOwner::m_game_name
+    const std::string utf8_kardan = "\xD0\x9A\xD0\xB0\xD1\x80\xD0\xB4\xD0\xB0\xD0\xBD";
+    const std::string cp1251_kardan = "\xCA\xE0\xF0\xE4\xE0\xED";
+    const std::string server_name = norm(utf8_kardan.c_str());
+    CHECK_STR(server_name, cp1251_kardan);
+    // Client packet carrying a second legacy UTF-8 copy (CInventoryOwner::load)
+    CHECK_STR(norm(utf8_kardan.c_str()), cp1251_kardan);
+    // Client packet already normalized / CP1251 stays idempotent
+    CHECK_STR(norm(server_name.c_str()), cp1251_kardan);
 }
 } // namespace
 

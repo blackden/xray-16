@@ -471,6 +471,19 @@ void test_poolss_unaligned_slots()
     }
     pool.clear();
 }
+
+void test_select_posix_login_name()
+{
+    CHECK_STR(xrCore::SelectPosixLoginName("ragnar",
+                                           "\xD0\x94\xD0\xB5\xD0\xBD\xD0\xB8\xD1\x81 "
+                                           "\xD0\xA4\xD0\xB5\xD0\xB4\xD0\xBE\xD1\x80\xD0\xBE\xD0\xB2",
+                                           "other", "other"),
+              "ragnar");
+    CHECK_STR(xrCore::SelectPosixLoginName("", "Full Name", "env_login", "logname"), "env_login");
+    CHECK_STR(xrCore::SelectPosixLoginName(nullptr, "Full Name", "", "logname"), "logname");
+    CHECK_STR(xrCore::SelectPosixLoginName(nullptr, "Full Name", nullptr, nullptr), "Full Name");
+    CHECK(xrCore::SelectPosixLoginName(nullptr, "", nullptr, "") == nullptr);
+}
 } // namespace
 
 int main()
@@ -492,6 +505,7 @@ int main()
 
     test_overaligned_allocations();
     test_poolss_unaligned_slots();
+    test_select_posix_login_name();
 
     return xr_test::finish("core_hardening");
 }

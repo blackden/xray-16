@@ -1378,6 +1378,143 @@ void test_vsync_present_mode_resolution()
     CHECK_EQ(sdl_gpu->GetHW().PresentMode(), SDL_GPU_PRESENTMODE_VSYNC);
     sdl_gpu->Destroy();
 }
+
+void test_rain_and_sun_ortho_zero_to_one_z()
+{
+    using xray::render::render_sdlgpu::ComputeOrthoOffCenterLHForTest;
+    Fmatrix proj{};
+    // Skadovsk r3_R_rain bounds: [bb.vMin.z - 1000, bb.vMin.z + 2000]
+    constexpr float kZn = -800.0f;
+    constexpr float kZf = 2200.0f;
+    ComputeOrthoOffCenterLHForTest(proj, -40.0f, 40.0f, -40.0f, 40.0f, kZn, kZf);
+
+    auto transform_z = [&](float z) -> float
+    {
+        Fvector in{0.0f, 0.0f, z};
+        Fvector out{};
+        proj.transform_tiny(out, in);
+        return out.z;
+    };
+
+    const float z_near = transform_z(kZn);
+    const float z_roof = transform_z(200.0f); // 1/3 depth: GL [-1, 1] gave -0.3333 < 0 (Metal near-clip!)
+    const float z_far = transform_z(kZf);
+
+    CHECK(std::fabs(z_near - 0.0f) < 1e-5f);
+    CHECK(z_roof > 0.0f);
+    CHECK(std::fabs(z_roof - (1.0f / 3.0f)) < 1e-5f);
+    CHECK(std::fabs(z_far - 1.0f) < 1e-5f);
+}
+
+void test_rain_wrap_indoor_cover_and_roof_overshoot()
+{
+    using xray::render::RainState;
+    using xray::render::render_sdlgpu::StepRainDropForTest;
+
+    struct MockRainState final : public RainState
+    {
+        float roof_y{10.0f};
+        u32 born_count{};
+        u32 hit_count{};
+        Fvector last_hit{};
+
+        bool Born(Item& dest, float /*radius*/) override
+        {
+            ++born_count;
+            dest.dwTime_Life = 5000;
+            dest.dwTime_Hit = 6000;
+            return true;
+        }
+        void Hit(Fvector& pos) override
+        {
+            ++hit_count;
+            last_hit = pos;
+        }
+        bool RayPick(const Fvector& s, const Fvector& d, float& range, collide::rq_target /*tgt*/) override
+        {
+            if (d.y < -1e-4f && s.y >= roof_y)
+            {
+                const float dist = (s.y - roof_y) / (-d.y);
+                if (dist >= 0.0f && dist <= range)
+                {
+                    range = dist;
+                    return true;
+                }
+            }
+            return false;
+        }
+        void RenewItem(Item& dest, float height, bool bHit) override
+        {
+            dest.dwTime_Life = 2000;
+            dest.dwTime_Hit = bHit ? 2000 : 3000;
+            dest.Phit.mad(dest.P, dest.D, height);
+        }
+        void p_free(Particle* /*P*/) override {}
+    };
+
+    constexpr float kSourceRadius = 12.5f;
+    constexpr float kSourceOffset = 40.0f;
+    constexpr float kMaxDistance = kSourceOffset * 1.25f;
+    const Fvector vEye{0.0f, 7.0f, 0.0f};
+    Fplane src_plane{};
+    src_plane.build(Fvector{vEye.x, vEye.y + kSourceOffset, vEye.z}, Fvector{0.0f, -1.0f, 0.0f});
+
+    // Subtest A: 2nd-floor backward walk wraps outdoor drop (y=2.5) horizontally under y=10.0 roof.
+    {
+        MockRainState rain;
+        RainState::Item one{};
+        one.P.set(-13.2f, 2.5f, 0.0f);
+        one.D.set(0.0f, -1.0f, 0.0f);
+        one.fSpeed = 50.0f;
+        one.dwTime_Life = 2000;
+        one.dwTime_Hit = 3000;
+
+        CHECK(
+            !StepRainDropForTest(rain, one, vEye, src_plane, 1000, 0.016f, kSourceRadius, kSourceOffset, kMaxDistance));
+        CHECK(one.invalidated());
+        CHECK_EQ(rain.hit_count, 0u);
+
+        // Next tick: respawned cleanly without firing a stale splash.
+        (void)StepRainDropForTest(rain, one, vEye, src_plane, 1016, 0.016f, kSourceRadius, kSourceOffset, kMaxDistance);
+        CHECK_EQ(rain.born_count, 1u);
+        CHECK_EQ(rain.hit_count, 0u);
+    }
+
+    // Subtest B: Final-frame roof overshoot clamping (dt would push P.y from 10.5 -> 7.86 below roof).
+    {
+        MockRainState rain;
+        RainState::Item one{};
+        one.P.set(0.0f, 10.5f, 0.0f);
+        one.Phit.set(0.0f, 10.0f, 0.0f);
+        one.D.set(0.0f, -1.0f, 0.0f);
+        one.fSpeed = 80.0f;
+        one.dwTime_Life = 1000;
+        one.dwTime_Hit = 1000;
+
+        CHECK(
+            !StepRainDropForTest(rain, one, vEye, src_plane, 990, 0.033f, kSourceRadius, kSourceOffset, kMaxDistance));
+        CHECK_EQ(rain.hit_count, 1u);
+        CHECK(std::fabs(rain.last_hit.y - 10.0f) < 1e-4f);
+        CHECK(one.invalidated());
+    }
+
+    // Subtest C: Valid outdoor drop above roof keeps falling normally.
+    {
+        MockRainState rain;
+        RainState::Item one{};
+        one.P.set(2.0f, 15.0f, 0.0f);
+        one.Phit.set(2.0f, 10.0f, 0.0f);
+        one.D.set(0.0f, -1.0f, 0.0f);
+        one.fSpeed = 40.0f;
+        one.dwTime_Life = 2000;
+        one.dwTime_Hit = 2000;
+
+        CHECK(
+            StepRainDropForTest(rain, one, vEye, src_plane, 1000, 0.016f, kSourceRadius, kSourceOffset, kMaxDistance));
+        CHECK(one.P.y > 10.0f);
+        CHECK_EQ(rain.hit_count, 0u);
+    }
+}
 } // namespace
 
 int main()
@@ -1394,5 +1531,7 @@ int main()
     test_reset_ctable_and_multicontext_state();
     test_depth_occlusion_ubo_src_and_negative_pso_cache();
     test_vsync_present_mode_resolution();
+    test_rain_and_sun_ortho_zero_to_one_z();
+    test_rain_wrap_indoor_cover_and_roof_overshoot();
     return xr_test::finish("sdl_gpu_offscreen_test");
 }

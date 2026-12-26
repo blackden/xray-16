@@ -16,6 +16,8 @@
 #include "core/OsPaths.h"
 #include "core/Text/StringConversion.hpp"
 
+#include <cstdlib>
+
 #if __has_include(".GitInfo.hpp")
 #include ".GitInfo.hpp"
 #endif
@@ -24,6 +26,16 @@
 extern compression::ppmd::stream* trained_model;
 
 xrCore Core;
+
+pcstr xrCore::SelectPosixLoginName(pcstr pw_name, pcstr pw_gecos, pcstr env_user, pcstr env_logname) noexcept
+{
+    for (pcstr candidate : {pw_name, env_user, env_logname, pw_gecos})
+    {
+        if (candidate && candidate[0] != '\0')
+            return candidate;
+    }
+    return nullptr;
+}
 
 static u32 init_counter = 0;
 
@@ -225,15 +237,13 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
 #if defined(XR_PLATFORM_POSIX)
         uid_t uid = geteuid();
         struct passwd* pw = getpwuid(uid);
-        if (pw)
+        const pcstr raw_name = SelectPosixLoginName(pw ? pw->pw_name : nullptr, pw ? pw->pw_gecos : nullptr,
+                                                    std::getenv("USER"), std::getenv("LOGNAME"));
+        if (raw_name && raw_name[0] != '\0')
         {
-            const pcstr raw_name = (pw->pw_gecos && pw->pw_gecos[0] != '\0') ? pw->pw_gecos : pw->pw_name;
-            if (raw_name && raw_name[0] != '\0')
-            {
-                const xr_string cp1251_name = StringFromUTF8(raw_name, Cp1251Locale());
-                std::strncpy(UserName, cp1251_name.c_str(), sizeof(UserName) - 1);
-                UserName[sizeof(UserName) - 1] = '\0';
-            }
+            const xr_string cp1251_name = StringFromUTF8(raw_name, Cp1251Locale());
+            std::strncpy(UserName, cp1251_name.c_str(), sizeof(UserName) - 1);
+            UserName[sizeof(UserName) - 1] = '\0';
         }
         else
             Msg("! Failed to get user name");
