@@ -71,9 +71,12 @@ class cl_texgen : public R_constant_setup
     {
         Fmatrix mTexgen;
 
-#if defined(USE_OGL) || defined(USE_SDL_GPU)
+#if defined(USE_OGL)
         Fmatrix mTexelAdjust = {
             { {0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.5f, 0.5f, 0.0f, 1.0f} }};
+#elif defined(USE_SDL_GPU)
+        Fmatrix mTexelAdjust = {
+            { {0.5f, 0.0f, 0.0f, 0.0f, 0.0f, -0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.5f, 0.5f, 0.0f, 1.0f} }};
 #else
 #error No graphics API selected or in use!
 #endif
@@ -90,9 +93,12 @@ class cl_VPtexgen : public R_constant_setup
     {
         Fmatrix mTexgen;
 
-#if defined(USE_OGL) || defined(USE_SDL_GPU)
+#if defined(USE_OGL)
         Fmatrix mTexelAdjust = {
             { {0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.5f, 0.5f, 0.0f, 1.0f} }};
+#elif defined(USE_SDL_GPU)
+        Fmatrix mTexelAdjust = {
+            { {0.5f, 0.0f, 0.0f, 0.0f, 0.0f, -0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.5f, 0.5f, 0.0f, 1.0f} }};
 #else
 #error No graphics API selected or in use!
 #endif
@@ -319,6 +325,16 @@ static class cl_screen_res : public R_constant_setup
 R_constant_setup* GetScreenResConstantSetup() noexcept
 {
     return &binder_screen_res;
+}
+
+R_constant_setup* GetTexgenConstantSetup() noexcept
+{
+    return &binder_texgen;
+}
+
+R_constant_setup* GetVpTexgenConstantSetup() noexcept
+{
+    return &binder_VPtexgen;
 }
 
 // SM_TODO: cmd_list.hemi заменить на более "логичное" место

@@ -159,4 +159,6 @@ public:
 #endif
 
 [[nodiscard]] R_constant_setup* GetScreenResConstantSetup() noexcept;
+[[nodiscard]] R_constant_setup* GetTexgenConstantSetup() noexcept;
+[[nodiscard]] R_constant_setup* GetVpTexgenConstantSetup() noexcept;
 } // namespace xray::render::RENDER_NAMESPACE

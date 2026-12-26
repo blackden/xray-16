@@ -150,5 +150,7 @@ namespace render_sdlgpu
 [[nodiscard]] bool VerifyResourceMemberAlignment();
 // Regression check: verifies shared R_constant_table* refreshes screen_res across RT size switches.
 [[nodiscard]] bool VerifyScreenResRefreshOnRtSwitch();
+// Regression check: verifies USE_SDL_GPU texgen matrices map clip +Y to top v=0 and -Y to bottom v=1.
+[[nodiscard]] bool VerifyTexgenTopDownUvMapping();
 } // namespace render_sdlgpu
 } // namespace xray::render

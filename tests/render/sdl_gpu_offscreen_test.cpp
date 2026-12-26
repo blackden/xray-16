@@ -1022,11 +1022,13 @@ void test_screen_res_refresh_and_luminance_8x8_fill()
         }
         return v;
     };
+    // stub_notransform_filter.vs adds +0.5 before scaling by screen_res.zw * 2.0 - 1.0.
+    // Using [-0.5, 7.5] maps vertices to exact [-1, +1] NDC so llvmpipe does not drop row 0 on y = 0.5 boundary.
     const std::array<FilterVert, 4> quad = {{
-        make_fv(0.0f, 0.0f),
-        make_fv(0.0f, 8.0f),
-        make_fv(8.0f, 0.0f),
-        make_fv(8.0f, 8.0f),
+        make_fv(-0.5f, -0.5f),
+        make_fv(-0.5f, 7.5f),
+        make_fv(7.5f, -0.5f),
+        make_fv(7.5f, 7.5f),
     }};
     const std::array<uint16_t, 6> idx = {{0, 1, 2, 2, 1, 3}};
 
@@ -1121,6 +1123,11 @@ void test_screen_res_refresh_and_luminance_8x8_fill()
     sdl_gpu->ShaderCache().SetVariantTable(nullptr);
     sdl_gpu->Destroy();
 }
+
+void test_texgen_top_down_uv_mapping()
+{
+    CHECK(xray::render::render_sdlgpu::VerifyTexgenTopDownUvMapping());
+}
 } // namespace
 
 int main()
@@ -1133,5 +1140,6 @@ int main()
     test_resource_member_alignment();
     test_viewport_and_scissor_clamping_debug_device();
     test_screen_res_refresh_and_luminance_8x8_fill();
+    test_texgen_top_down_uv_mapping();
     return xr_test::finish("sdl_gpu_offscreen_test");
 }

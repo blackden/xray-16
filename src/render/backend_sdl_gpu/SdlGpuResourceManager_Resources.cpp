@@ -16,6 +16,7 @@
 #include "render/backend_sdl_gpu/SdlGpuBackend.hpp"
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <limits>
@@ -383,5 +384,88 @@ bool VerifyScreenResRefreshOnRtSwitch()
     const bool ok16 = (v16[0] == 16.f && v16[1] == 16.f && v16[2] == 0.0625f && v16[3] == 0.0625f);
 
     return ok64 && dirty_on_shared_ctable && ok8 && dirty_on_refresh && ok1 && dirty_after_invalidate && ok16;
+}
+
+bool VerifyTexgenTopDownUvMapping()
+{
+    std::unique_ptr<str_container> owned_str_container;
+    if (!g_pStringContainer)
+    {
+        owned_str_container = std::make_unique<str_container>();
+        g_pStringContainer = owned_str_container.get();
+    }
+    struct ScopedStrReset
+    {
+        bool active{};
+        ~ScopedStrReset()
+        {
+            if (active)
+                g_pStringContainer = nullptr;
+        }
+    } str_reset{owned_str_container != nullptr};
+
+    std::unique_ptr<CResourceManager> owned_res_mgr;
+    if (!RImplementation.Resources)
+    {
+        owned_res_mgr = std::make_unique<CResourceManager>();
+        RImplementation.Resources = owned_res_mgr.get();
+    }
+    struct ScopedResReset
+    {
+        bool active{};
+        ~ScopedResReset()
+        {
+            if (active)
+                RImplementation.Resources = nullptr;
+        }
+    } res_reset{owned_res_mgr != nullptr};
+
+    ref_constant c_texgen = xr_new<R_constant>();
+    c_texgen->name = "m_texgen";
+    c_texgen->destination = RC_dest_vertex;
+    c_texgen->type = RC_float;
+    c_texgen->vs.cls = RC_4x4;
+    c_texgen->vs.location = 0;
+    c_texgen->handler = GetTexgenConstantSetup();
+
+    ref_constant c_vptexgen = xr_new<R_constant>();
+    c_vptexgen->name = "mVPTexgen";
+    c_vptexgen->destination = RC_dest_vertex;
+    c_vptexgen->type = RC_float;
+    c_vptexgen->vs.cls = RC_4x4;
+    c_vptexgen->vs.location = 64;
+    c_vptexgen->handler = GetVpTexgenConstantSetup();
+
+    ref_ctable ct = xr_new<R_constant_table>();
+    ct->table.push_back(c_texgen);
+    ct->table.push_back(c_vptexgen);
+
+    auto backend = std::make_unique<CBackend>();
+    backend->xforms.set_W(Fidentity);
+    backend->xforms.set_V(Fidentity);
+    backend->xforms.set_P(Fidentity);
+    backend->set_Constants(ct);
+
+    auto verify_matrix_at = [&](size_t byte_offset) -> bool
+    {
+        std::array<float, 16> cols{};
+        std::memcpy(cols.data(), backend->Constants().vs_data() + byte_offset, sizeof(cols));
+
+        auto mul_clip = [&](float x, float y, float z, float w) -> std::array<float, 4>
+        {
+            std::array<float, 4> out{};
+            for (int r = 0; r < 4; ++r)
+                out[r] = cols[0 * 4 + r] * x + cols[1 * 4 + r] * y + cols[2 * 4 + r] * z + cols[3 * 4 + r] * w;
+            return out;
+        };
+
+        // Clip-space top (0, +1, 0, 1) -> UV (0.5, 0.0); clip-space bottom (0, -1, 0, 1) -> UV (0.5, 1.0)
+        const auto top = mul_clip(0.0f, 1.0f, 0.0f, 1.0f);
+        const auto bot = mul_clip(0.0f, -1.0f, 0.0f, 1.0f);
+        return std::abs(top[0] - 0.5f) < 1e-5f && std::abs(top[1] - 0.0f) < 1e-5f && std::abs(top[3] - 1.0f) < 1e-5f &&
+               std::abs(bot[0] - 0.5f) < 1e-5f && std::abs(bot[1] - 1.0f) < 1e-5f && std::abs(bot[3] - 1.0f) < 1e-5f;
+    };
+
+    return verify_matrix_at(0) && verify_matrix_at(64);
 }
 } // namespace xray::render::RENDER_NAMESPACE

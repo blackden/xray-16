@@ -33,8 +33,11 @@ void CRenderTarget::accum_reflected(CBackend& cmd_list, light* L)
         float _h = float(RDevice().dwHeight);
         float o_w = (.5f / _w);
         float o_h = (.5f / _h);
-#if defined(USE_OGL) || defined(USE_SDL_GPU)
+#if defined(USE_OGL)
         Fmatrix m_TexelAdjust = {{{0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.5f + o_w,
+                                   0.5f + o_h, 0.0f, 1.0f}}};
+#elif defined(USE_SDL_GPU)
+        Fmatrix m_TexelAdjust = {{{0.5f, 0.0f, 0.0f, 0.0f, 0.0f, -0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.5f + o_w,
                                    0.5f + o_h, 0.0f, 1.0f}}};
 #else
 #error No graphics API selected or enabled!
