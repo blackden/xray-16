@@ -8,6 +8,7 @@ target_sources(xrSound PRIVATE
     # Public: service interface + transitional legacy headers (`xrSound/Sound.h` for L3/L4)
     include/audio/AudioTypes.hpp
     include/audio/IAudio.hpp
+    include/audio/SoundParams.hpp
     include/xrSound/Sound.h
     include/xrSound/SoundRender.h
 
@@ -18,6 +19,7 @@ target_sources(xrSound PRIVATE
     src/OpenALAudio.cpp
     src/OpenALAudio.hpp
     src/Sound.cpp
+    src/SoundParams.cpp
 
     # OpenAL backend: core, device enumeration, effects
     src/OpenALDeviceList.cpp

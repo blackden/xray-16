@@ -27,6 +27,7 @@ mod runner;
 mod scan;
 mod util;
 mod verify;
+mod xr_formats;
 
 use std::process::ExitCode;
 use std::time::Instant;

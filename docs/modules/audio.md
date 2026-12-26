@@ -52,6 +52,13 @@ accepted but never attaches an emitter, so `ref_sound::_feedback()` stays
   `SelectAudioBackend()`, `CreateAudio()`, `DescribeDegradation()` (the
   `# AUDIO:` banner: null backend, no device, EFX and/or HRTF inactive; empty
   when EFX + HRTF are both active, #169).
+- `audio/SoundParams.hpp`: `SoundParamsRegistry` and `ResolveSoundSourceMetadata()`
+  — 3-tier metadata resolver: (1) `configs/audio/sound_params.ltx` exact match
+  overlaying longest-literal wildcard mask (`*`/`?`, slash-normalized,
+  case-insensitive); (2) bounds-checked legacy binary `vorbis_comment`
+  (`0x0001` 16 B, `0x0002` 20 B, `0x0003` 24 B); (3) safe defaults
+  (`minDist=1`, `maxDist=300`, `maxAIDist=300`, `baseVolume=1`, `gameType=0`).
+  Loaded once on init and reloaded on `refresh_sources()` / `_restart()`.
 - `xrSound/Sound.h` (transitional, for L3/L4): `ref_sound`, `CSound`,
   `ISoundScene`, `ISoundManager`, `psSound*` console variables,
   `DefaultSoundScene`, `xray::audio::GetDefaultSoundManager()`. New code uses
@@ -102,8 +109,12 @@ accepted but never attaches an emitter, so `ref_sound::_feedback()` stays
 - Build: `xr-dev build linux-headless-debug --target xrSound --jobs 2 --errors-only`
 - Graph: `xr-dev graph audio` → `target_layer: L2`, `forbidden_includes_total: 0`,
   `has_root_src_include: false`, `singleton_refs: (none)`.
-- Unit tests: `ctest -L audio` (labels `l2;audio`, aggregate target `l2_tests`),
-  run by `xr-dev test --headless` and `xr-dev test --asan`. `audio_null`
+- Unit tests: `ctest -L audio` (labels `l2;audio`, aggregate target `l2_tests`:
+  `audio_null`, `audio_mixer`, `audio_sound_params`), run by `xr-dev test --headless`
+  and `xr-dev test --asan`. `audio_sound_params`
+  (`tests/audio/audio_sound_params_test.cpp`) covers clean `.ogg` defaults,
+  text-only Vorbis tags under ASan, legacy v1–v3 and truncated binary comments,
+  and `sound_params.ltx` wildcard/exact overlay resolution. `audio_null`
   (`tests/audio/audio_null_test.cpp`): `SelectAudioBackend` flag table,
   `AudioCapabilities` defaults (also on an un-enumerated `OpenAL` backend),
   `DescribeDegradation` cases, `Null` lifecycle (idempotent enumerate/shutdown,

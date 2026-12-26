@@ -150,6 +150,8 @@ impl LuaChecker {
 pub fn run(cwd: &Path, command: &PakCommand) -> Report {
     match command {
         PakCommand::Verify(args) => run_verify(cwd, args),
+        PakCommand::UnpackXr(args) => crate::xr_formats::run_unpack_xr(cwd, args),
+        PakCommand::PackXr(args) => crate::xr_formats::run_pack_xr(cwd, args),
     }
 }
 
