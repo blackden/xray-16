@@ -2,7 +2,7 @@
 #define __X_RAY_H__
 
 #include <mutex>
-#include <array>
+#include <span>
 
 #include "xrEngine/Engine.h"
 #include "xrEngine/EngineContext.hpp"
@@ -68,7 +68,7 @@ public:
 
     // `backend` comes from SelectPlatform().
     CApplication(pcstr commandLine, xray::platform::Backend backend, GameModule* game,
-                 const std::array<RendererModule*, 1>& modules);
+                 std::span<RendererModule* const> modules);
     ~CApplication();
 
     CApplication(const CApplication&) = delete;

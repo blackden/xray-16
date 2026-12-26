@@ -163,7 +163,7 @@ std::optional<xray::platform::Backend> CApplication::SelectPlatform(pcstr comman
 }
 
 CApplication::CApplication(pcstr commandLine, xray::platform::Backend backend, GameModule* game,
-                           const std::array<RendererModule*, 1>& modules)
+                           std::span<RendererModule* const> modules)
     : m_backend(backend)
 {
     TracySetProgramName("OpenXRay");

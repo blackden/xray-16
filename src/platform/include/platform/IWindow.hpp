@@ -24,7 +24,9 @@ struct WindowDesc
     int height = 480; // logical size
     int display = 0;  // index into IPlatform::GetDisplays()
     WindowMode mode = WindowMode::Windowed;
-    bool opengl = true; // window will own a GL context
+    bool opengl = true;  // window will own a GL context
+    bool vulkan = false; // window requires SDL_WINDOW_VULKAN (e.g. SDL_GPU on Linux)
+    bool metal = false;  // window requires SDL_WINDOW_METAL (e.g. SDL_GPU on Apple)
     bool resizable = true;
     bool hidden = true; // created hidden; call Show() when ready
     bool borderless = false;

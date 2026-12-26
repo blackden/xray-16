@@ -41,6 +41,10 @@ SdlWindow::SdlWindow(const WindowDesc& desc) : m_owned(true)
     SDL_WindowFlags flags = 0;
     if (desc.opengl)
         flags |= SDL_WINDOW_OPENGL;
+    if (desc.vulkan)
+        flags |= SDL_WINDOW_VULKAN;
+    if (desc.metal)
+        flags |= SDL_WINDOW_METAL;
     if (desc.resizable)
         flags |= SDL_WINDOW_RESIZABLE;
     if (desc.hidden)

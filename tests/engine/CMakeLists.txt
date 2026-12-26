@@ -6,3 +6,13 @@ xr_add_l0_test(engine_smoke_test
     LABELS engine
     LAYER l3
 )
+
+# L3 `engine` (M5.A-1 #97): multi-renderer std::span selection, `-renderer <token>` CLI
+# precedence over user.ltx / legacy -r* flags, and SDL_WINDOW_METAL / SDL_WINDOW_VULKAN flags.
+xr_add_l0_test(renderer_selection_test
+    SOURCES renderer_selection_test.cpp
+    LIBS xrEngine xrRenderNull xrScriptEngine xrCore xrVfs xrMiscMath
+    LABELS engine
+    LAYER l3
+)
+target_compile_options(renderer_selection_test PRIVATE -Wno-deprecated-enum-compare)

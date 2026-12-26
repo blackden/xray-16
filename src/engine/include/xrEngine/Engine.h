@@ -8,6 +8,7 @@
 #include "audio/IAudio.hpp" // also brings the legacy `xrSound/Sound.h` (ref_sound) to L3/L4
 
 #include <memory>
+#include <span>
 
 // R__NUM_* render context budget moved to render/RenderTypes.hpp (M3.3 #35).
 
@@ -51,7 +52,7 @@ public:
     CSheduler Sheduler;
     CEngineSound Sound;
 
-    void Initialize(GameModule* game, const std::array<RendererModule*, 1>& modules);
+    void Initialize(GameModule* game, std::span<RendererModule* const> modules);
     void Destroy();
 
     [[nodiscard]] xray::engine::EngineContext& GetContext() noexcept { return m_context; }

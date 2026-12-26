@@ -161,7 +161,7 @@ void CEngineAPI::Destroy()
     XRC.r_clear_compact();
 }
 
-void CEngineAPI::CreateRendererList(const std::array<RendererModule*, 1>& modules)
+void CEngineAPI::CreateRendererList(std::span<RendererModule* const> modules)
 {
     if (!VidQualityToken.empty())
         return;

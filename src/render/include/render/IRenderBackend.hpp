@@ -1,8 +1,8 @@
 #pragma once
 
 // L2 `render` (M3.3 #35, ADR-0003): the graphics API seam. One implementation per API:
-// `xrRender_GL` (OpenGL 4.1 Core, `renderer_r3`) and `xrRenderNull` (headless, `renderer_null`).
-// No SDL / OpenGL / ImGui headers here: the window is an opaque native handle.
+// `xrRender_GL` (OpenGL 4.1 Core, `renderer_r3`), `xrRender_SDLGPU` (`renderer_sdl_gpu`), and `xrRenderNull`
+// (`renderer_null`). No SDL / OpenGL / ImGui headers here: the window is an opaque native handle.
 
 #include "render/ColorGrading.hpp" // ColorGrading (viewport post-process, #214)
 #include "render/RenderDebug.hpp"
@@ -18,11 +18,12 @@ enum class RenderBackendKind : uint8_t
 {
     Null,
     OpenGL,
+    SdlGpu,
 };
 
 struct RenderInitDesc
 {
-    void* native_window{}; // SDL_Window* for OpenGL, ignored by the null backend
+    void* native_window{}; // SDL_Window* for OpenGL / SDL_GPU (nullable for offscreen), ignored by null
     uint32_t width{1280};
     uint32_t height{720};
     bool fullscreen{};

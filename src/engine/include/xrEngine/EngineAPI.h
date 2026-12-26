@@ -5,7 +5,7 @@
 //****************************************************************************
 #pragma once
 
-#include <array>
+#include <span>
 
 #include "xrCore/clsid.h"
 #include "xrEngine/Engine.h"
@@ -69,7 +69,7 @@ public:
     void BindContext(xray::engine::EngineContext* context) { m_context = context; }
 
     // Call it in the main thread
-    void CreateRendererList(const std::array<RendererModule*, 1>& modules);
+    void CreateRendererList(std::span<RendererModule* const> modules);
     void Initialize(GameModule* game);
     void Destroy();
 };

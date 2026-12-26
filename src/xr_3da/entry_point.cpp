@@ -10,6 +10,8 @@
 #include <stdio.h>
 #include <getopt.h>
 
+#include <span>
+
 // Always request high performance GPU
 extern "C"
 {
@@ -20,12 +22,12 @@ extern "C"
     u32 AmdPowerXpressRequestHighPerformance = 0x00000001; // PowerXpress or Hybrid Graphics
 }
 
-std::array<RendererModule*, 1> s_render_modules = {
-    xray::render::render_gl::GetRendererModule(),
+RendererModule* const s_render_modules[] = {
+    xray::render::GetOpenGLRendererModule(),
 };
 
 // `-platform null -nogame`: no window, no GL context.
-std::array<RendererModule*, 1> s_headless_render_modules = {
+RendererModule* const s_headless_render_modules[] = {
     xray::render::GetNullRendererModule(),
 };
 
@@ -53,7 +55,10 @@ int entry_point(pcstr commandLine)
     GameModule* game = strstr(commandLine, "-nogame") ? nullptr : xray_get_game_module();
     const bool headless = *backend == xray::platform::Backend::Null;
 
-    CApplication app{commandLine, *backend, game, headless ? s_headless_render_modules : s_render_modules};
+    const std::span<RendererModule* const> renderModules =
+        headless ? std::span<RendererModule* const>{s_headless_render_modules}
+                 : std::span<RendererModule* const>{s_render_modules};
+    CApplication app{commandLine, *backend, game, renderModules};
 
     return app.Run();
 }
