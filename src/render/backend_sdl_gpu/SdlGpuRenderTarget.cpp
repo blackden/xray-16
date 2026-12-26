@@ -345,6 +345,7 @@ void CRenderTarget::u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& 
     auto& state = HW.MutableState(cmd_list.context_id);
     state.has_viewport = false;
     state.has_scissor = false;
+    cmd_list.refresh_screen_res();
 }
 
 void CRenderTarget::u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& _2, const ref_rt& _zb)
@@ -369,5 +370,6 @@ void CRenderTarget::u_setrt(CBackend& cmd_list, u32 W, u32 H, SDL_GPUTexture* _1
     auto& state = HW.MutableState(cmd_list.context_id);
     state.has_viewport = false;
     state.has_scissor = false;
+    cmd_list.refresh_screen_res();
 }
 } // namespace xray::render::RENDER_NAMESPACE

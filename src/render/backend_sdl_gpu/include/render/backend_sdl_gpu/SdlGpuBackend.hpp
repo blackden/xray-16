@@ -148,5 +148,7 @@ namespace render_sdlgpu
 [[nodiscard]] IRenderBackend& GetModuleRenderBackendSdlGpu();
 // Regression check: verifies SDeclaration/ShaderElement/CBlender_Compile member alignment (UBSan).
 [[nodiscard]] bool VerifyResourceMemberAlignment();
+// Regression check: verifies shared R_constant_table* refreshes screen_res across RT size switches.
+[[nodiscard]] bool VerifyScreenResRefreshOnRtSwitch();
 } // namespace render_sdlgpu
 } // namespace xray::render

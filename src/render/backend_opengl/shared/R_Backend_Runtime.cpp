@@ -54,6 +54,8 @@ void CBackend::Invalidate()
     vs = 0;
     DX11_ONLY(gs = NULL);
     ctable = nullptr;
+    last_const_rt_w = 0;
+    last_const_rt_h = 0;
 
     T = nullptr;
     M = nullptr;

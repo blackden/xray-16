@@ -15,7 +15,9 @@
 #include "SdlGpuTextureUtils.hpp"
 #include "render/backend_sdl_gpu/SdlGpuBackend.hpp"
 
+#include <array>
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <memory>
 #include <new>
@@ -291,5 +293,95 @@ bool VerifyResourceMemberAlignment()
     const bool hom_ok = VerifyUnalignedHomPolyRead();
 
     return decl_ok && se_ok && tex_ok && null_resptr_ok && quant_ok && caps_ok && gli_ok && tex_conv_ok && hom_ok;
+}
+
+bool VerifyScreenResRefreshOnRtSwitch()
+{
+    std::unique_ptr<str_container> owned_str_container;
+    if (!g_pStringContainer)
+    {
+        owned_str_container = std::make_unique<str_container>();
+        g_pStringContainer = owned_str_container.get();
+    }
+    struct ScopedStrReset
+    {
+        bool active{};
+        ~ScopedStrReset()
+        {
+            if (active)
+                g_pStringContainer = nullptr;
+        }
+    } str_reset{owned_str_container != nullptr};
+
+    std::unique_ptr<CResourceManager> owned_res_mgr;
+    if (!RImplementation.Resources)
+    {
+        owned_res_mgr = std::make_unique<CResourceManager>();
+        RImplementation.Resources = owned_res_mgr.get();
+    }
+    struct ScopedResReset
+    {
+        bool active{};
+        ~ScopedResReset()
+        {
+            if (active)
+                RImplementation.Resources = nullptr;
+        }
+    } res_reset{owned_res_mgr != nullptr};
+
+    ref_constant sr = xr_new<R_constant>();
+    sr->name = "screen_res";
+    sr->destination = RC_dest_vertex;
+    sr->type = RC_float;
+    sr->vs.cls = RC_1x4;
+    sr->vs.location = 0;
+    sr->handler = GetScreenResConstantSetup();
+
+    ref_ctable ct = xr_new<R_constant_table>();
+    ct->table.push_back(sr);
+
+    auto read_vs_screen_res = [](const CBackend& b) -> std::array<float, 4>
+    {
+        std::array<float, 4> v{};
+        std::memcpy(v.data(), b.constants.vs_data(), sizeof(v));
+        return v;
+    };
+
+    auto backend = std::make_unique<CBackend>();
+    backend->curr_rt_width = 64;
+    backend->curr_rt_height = 64;
+    backend->set_Constants(ct);
+    const auto v64 = read_vs_screen_res(*backend);
+    const bool ok64 = (v64[0] == 64.f && v64[1] == 64.f && v64[2] == 1.f / 64.f && v64[3] == 1.f / 64.f);
+
+    // 1. u_setrt -> set_Element with shared deduplicated R_constant_table* (64x64 -> 8x8).
+    backend->constants.clear_vs_dirty();
+    backend->curr_rt_width = 8;
+    backend->curr_rt_height = 8;
+    backend->set_Constants(ct);
+    const bool dirty_on_shared_ctable = backend->constants.vs_dirty();
+    const auto v8 = read_vs_screen_res(*backend);
+    const bool ok8 = (v8[0] == 8.f && v8[1] == 8.f && v8[2] == 0.125f && v8[3] == 0.125f);
+
+    // 2. set_Element -> RT switch while ctable is already active (8x8 -> 1x1).
+    backend->constants.clear_vs_dirty();
+    backend->curr_rt_width = 1;
+    backend->curr_rt_height = 1;
+    backend->refresh_screen_res();
+    const bool dirty_on_refresh = backend->constants.vs_dirty();
+    const auto v1 = read_vs_screen_res(*backend);
+    const bool ok1 = (v1[0] == 1.f && v1[1] == 1.f && v1[2] == 1.f && v1[3] == 1.f);
+
+    // 3. Invalidate() resets last_const_rt_w/h so next set_Constants refreshes even at new RT size.
+    backend->constants.clear_vs_dirty();
+    backend->Invalidate();
+    backend->curr_rt_width = 16;
+    backend->curr_rt_height = 16;
+    backend->set_Constants(ct);
+    const bool dirty_after_invalidate = backend->constants.vs_dirty();
+    const auto v16 = read_vs_screen_res(*backend);
+    const bool ok16 = (v16[0] == 16.f && v16[1] == 16.f && v16[2] == 0.0625f && v16[3] == 0.0625f);
+
+    return ok64 && dirty_on_shared_ctable && ok8 && dirty_on_refresh && ok1 && dirty_after_invalidate && ok16;
 }
 } // namespace xray::render::RENDER_NAMESPACE

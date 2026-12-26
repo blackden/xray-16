@@ -157,4 +157,6 @@ public:
 #if !defined(USE_SDL_GPU)
 #pragma pack(pop)
 #endif
+
+[[nodiscard]] R_constant_setup* GetScreenResConstantSetup() noexcept;
 } // namespace xray::render::RENDER_NAMESPACE

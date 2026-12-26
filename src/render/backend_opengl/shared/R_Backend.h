@@ -210,8 +210,13 @@ public:
 
     u32 curr_rt_width{};
     u32 curr_rt_height{};
+    u32 last_const_rt_w{};
+    u32 last_const_rt_h{};
 
     IC void set_pass_targets(const ref_rt& mrt0, const ref_rt& mrt1, const ref_rt& mrt2, const ref_rt& zb);
+#if defined(USE_SDL_GPU)
+    IC void refresh_screen_res();
+#endif
 
 #if defined(USE_OGL)
     IC void set_FB(GLuint FB = 0);

@@ -316,6 +316,11 @@ static class cl_screen_res : public R_constant_setup
     }
 } binder_screen_res;
 
+R_constant_setup* GetScreenResConstantSetup() noexcept
+{
+    return &binder_screen_res;
+}
+
 // SM_TODO: cmd_list.hemi заменить на более "логичное" место
 static class cl_hud_params : public R_constant_setup //--#SM+#--
 {

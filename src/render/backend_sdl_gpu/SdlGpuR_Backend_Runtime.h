@@ -436,21 +436,45 @@ ICF void CBackend::set_FillMode(u32 _mode)
 ICF void CBackend::SetTextureFactor(u32 /*factor*/) const {}
 ICF void CBackend::SetAmbient(u32 /*factor*/) const {}
 
+IC void CBackend::refresh_screen_res()
+{
+    if (ref_constant sr = get_c("screen_res"); sr && sr->handler)
+    {
+        sr->handler->setup(*this, sr._get());
+        last_const_rt_w = curr_rt_width;
+        last_const_rt_h = curr_rt_height;
+    }
+}
+
 IC void CBackend::set_Constants(R_constant_table* C)
 {
     if (ctable == C)
+    {
+        if (C && (curr_rt_width != last_const_rt_w || curr_rt_height != last_const_rt_h))
+        {
+            refresh_screen_res();
+            last_const_rt_w = curr_rt_width;
+            last_const_rt_h = curr_rt_height;
+        }
         return;
+    }
     ctable = C;
     xforms.unmap();
     hemi.unmap();
     tree.unmap();
     if (nullptr == C)
+    {
+        last_const_rt_w = 0;
+        last_const_rt_h = 0;
         return;
+    }
 
     PGO(Msg("PGO:c-table"));
     for (auto& Cs : C->table)
         if (Cs->handler)
             Cs->handler->setup(*this, Cs._get());
+    last_const_rt_w = curr_rt_width;
+    last_const_rt_h = curr_rt_height;
 }
 
 IC void CBackend::set_pass_targets(const ref_rt& _1, const ref_rt& _2, const ref_rt& _3, const ref_rt& zb)
@@ -474,5 +498,6 @@ IC void CBackend::set_pass_targets(const ref_rt& _1, const ref_rt& _2, const ref
 
     const D3D_VIEWPORT viewport = {0, 0, curr_rt_width, curr_rt_height, 0.f, 1.f};
     SetViewport(viewport);
+    refresh_screen_res();
 }
 } // namespace xray::render::RENDER_NAMESPACE
