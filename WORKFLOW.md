@@ -52,7 +52,8 @@ Install and authenticate GitHub CLI (`gh`) on `forge` with both `repo` and `proj
   - `<type>(<module>): <imperative summary> (#NN)`
   - Types: `feat`, `fix`, `refactor`, `prune`, `perf`, `test`, `build`, `ci`, `docs`, `chore`
   - Example: `refactor(audio): isolate IAudio and port EFX/HRTF (#38)`
-- Bulk formatting commits (`.clang-format`) are isolated in dedicated `style:` PRs and registered in `.git-blame-ignore-revs`.
+- Bulk formatting commits (`.clang-format`) are isolated in dedicated `style:` PRs and registered in `.git-blame-ignore-revs`. Normal edits MUST scope `xr-dev check --fix-format` with `--paths <prefix>` or `--staged` (`25`-file ceiling; bulk formatting requires `--allow-bulk-format`).
+- **Non-rewritable branch history:** `git commit --amend` on published commits, `git push --force`, and `git push --force-with-lease` are `FORBIDDEN` on shared or published branches. Correct mistakes forward with a new commit or revert merged commits via `git revert <squash-sha>`.
 
 ---
 
@@ -71,8 +72,8 @@ Ready (Task Brief + xr-dev graph baseline + DoD)
 
 | PR Category | Label | Required Gates Before Merge | Who Merges |
 |---|---|---|---|
-| **Low-risk technical** (L0 modules, unit tests, `tools-rs`, docs/passports, CMake/preset hygiene, compiler warnings) | `gate:auto-merge` | `forge` build + `CTest` + `arch-ratchet` + `clang-format` + fresh `reviewer` + green dual CI (`ubuntu` + `macos`) | **Tech Lead (autonomous)** |
-| **Platform / Visual / Audio / Gameplay** (L1 `platform`, L2 `render`/`audio`/`ui_core`, L3 shutdown, L4 `game/cop`) | `gate:air15` | All Level A gates **plus** Level B live check on `air15` (1–2 targeted golden saves) | **Owner sign-off** (then Tech Lead or Owner merges) |
+| **Low-risk technical** (L0 modules, unit tests, `tools-rs`, docs/passports, CMake/preset hygiene, compiler warnings) | `gate:auto-merge` | `forge` `xr-dev check` (incl. `pak_legacy_allowlist.json <= 4` and test link hygiene) + `clang-format` + fresh `reviewer` + green dual CI (`ubuntu` + `macos`); **for any PR touching C++, `Externals/`, or `tests/`:** mandatory `xr-dev hal test --asan --all` (`llvm-symbolizer` fail-closed) | **Tech Lead (autonomous)** |
+| **Platform / Visual / Audio / Gameplay** (L1 `platform`, L2 `render`/`audio`/`ui_core`, L3 shutdown, L4 `game/cop`) | `gate:air15` | All Level A gates (incl. `xr-dev hal test --asan --all` with `llvm-symbolizer` fail-closed) **plus** Level B live check on `air15`/`air13` with default `MTL_DEBUG_LAYER=1` + `METAL_DEVICE_WRAPPER_TYPE=1` (1–2 targeted golden saves) | **Owner sign-off** (then Tech Lead or Owner merges) |
 | **Architectural change** (new/modified layer boundary, new dependency, new `ADR`) | `gate:adr` | Accepted `docs/adr/NNNN-*.md` + Level A/B gates | **Owner sign-off** |
 | **Milestone closeout (`M0`–`M4`)** | `gate:milestone` | Full Level C verification + ratchet tightening + `CHANGELOG.md` + release tag | **Owner sign-off** |
 
@@ -89,9 +90,9 @@ Ready (Task Brief + xr-dev graph baseline + DoD)
 
 | Level | When It Runs | Where | Checks | Target Time |
 |---|---|---|---|---|
-| **Level A — Fast Automated** | Every PR | `forge` + GitHub Actions (`ubuntu-latest`, `macos-latest`) | `linux-headless-debug` build, `CTest`, `arch-ratchet` (4 metrics + doc links + no `notes/`), `.clang-format` on changed files, `macos-arm64` build | 2–6 min |
-| **Level B — Targeted Live** | Any PR touching `L1: platform`, `L2: render`/`audio`/`ui_core`, `L3: engine` shutdown, or `L4: game/cop` | `air15` (single ~3–4 GB incremental build dir) | Launch CoP against `~/Games/STALKER-CoP` and verify **1–2 targeted golden saves** matching the changed subsystem (e.g., Storm save for rain/weather, Menu/PDA + Spaces for SDL3 input) | 3–5 min |
-| **Level C — Full Milestone Acceptance** | End of each Milestone (`M0`–`M4`) | `forge` + `air15` + GitHub Actions | All **5 golden CoP saves**, MacBook lid wake-from-sleep test, `linux-asan-ubsan` full suite, `Tracy` 60 FPS thermal check on M4 Air, 30-cycle `scripts/soak/save_load.sh` (from M3+), clean exit 10/10, fresh CI `.app`/`.dmg` install (M4) | 20–40 min |
+| **Level A — Fast Automated** | Every PR (plus `hal` sanitizer gate for C++/`Externals/`/`tests/` PRs) | `forge` + `hal9000` + GitHub Actions (`ubuntu-latest`, `macos-latest`) | `xr-dev check` (4-metric ratchet, doc links, no `notes/`, `pak_legacy_allowlist.json <= 4`, test external-link hygiene), `.clang-format` on changed files, `xr-dev pak verify res/gamedata --allowlist scripts/qa/pak_legacy_allowlist.json`, `macos-arm64` build, and **mandatory `xr-dev hal test --asan --all` (`llvm-symbolizer` fail-closed; exits `EXIT_PREREQ` if missing)** for C++/`Externals/`/`tests/` PRs | 2–6 min |
+| **Level B — Targeted Live** | Any PR touching `L1: platform`, `L2: render`/`audio`/`ui_core`, `L3: engine` shutdown, or `L4: game/cop` | `air15` / `air13` (single ~3–4 GB incremental build dir) | Launch CoP against `~/Games/STALKER-CoP` via `xr-dev mac verify` with **default `MTL_DEBUG_LAYER=1` + `METAL_DEVICE_WRAPPER_TYPE=1`** (`--no-metal-validation` opt-out only for explicit benchmarks) and verify **1–2 targeted golden saves** matching the changed subsystem | 3–5 min |
+| **Level C — Full Milestone Acceptance** | End of each Milestone (`M0`–`M5+`) | `hal9000` + `air15` / `air13` + GitHub Actions | All **5 golden CoP saves** (`MTL_DEBUG_LAYER=1` + `METAL_DEVICE_WRAPPER_TYPE=1`), MacBook lid wake-from-sleep test, `xr-dev hal test --asan --all` (`llvm-symbolizer` fail-closed), `linux-ubsan-opt` + `linux-tsan` + `xr-dev hal diff`, **golden `.xr` SHA-256 round-trip gate (`xr-dev hal xr-golden`, manifest `scripts/qa/xr_golden_sha256.json`)**, `Tracy` 60 FPS thermal check on M4 Air, 30-cycle `scripts/soak/save_load.sh`, clean exit 10/10, fresh CI `.app`/`.dmg` install | 20–40 min |
 
 ---
 

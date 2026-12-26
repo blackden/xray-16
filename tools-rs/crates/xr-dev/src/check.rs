@@ -25,6 +25,12 @@ pub const DOC_LINE_LIMIT: usize = 150;
 pub const FORBIDDEN_PATHS: [&str; 2] = ["notes", ".claude/agents"];
 /// Default bases for the format check, first existing wins.
 pub const DEFAULT_BASES: [&str; 2] = ["origin/main", "HEAD~1"];
+/// Safety ceiling on un-scoped `xr-dev check --fix-format`.
+pub const MAX_FIX_FORMAT_FILES: usize = 25;
+/// Path to the frozen legacy pak allowlist.
+pub const PAK_ALLOWLIST_FILE: &str = "scripts/qa/pak_legacy_allowlist.json";
+/// Hard ceiling on total entries permitted in `pak_legacy_allowlist.json`.
+pub const PAK_ALLOWLIST_CEILING: usize = 4;
 const MAX_LISTED: usize = 25;
 
 fn line_count(path: &Path) -> Option<usize> {
@@ -131,17 +137,40 @@ fn format_check(root: &Path, args: &CheckArgs, ci: bool, report: &mut Report) ->
     if !style.is_file() {
         return Format::Skipped("no .clang-format".into());
     }
-    let base = match format_base(root, args, ci) {
-        Ok(b) => b,
-        Err(f) => return f,
+    let (base, changed) = if args.staged {
+        match git::staged_files(root) {
+            Ok(c) => ("INDEX".to_string(), c),
+            Err(e) => return Format::Error(e),
+        }
+    } else {
+        let base = match format_base(root, args, ci) {
+            Ok(b) => b,
+            Err(f) => return f,
+        };
+        let changed = match git::changed_files(root, &base, Some("ACMR")) {
+            Ok(c) => c,
+            Err(e) => return Format::Error(e),
+        };
+        (base, changed)
     };
-    let changed = match git::changed_files(root, &base, Some("ACMR")) {
-        Ok(c) => c,
-        Err(e) => return Format::Error(e),
-    };
-    let files = format_candidates(&changed, root);
+    let mut files = format_candidates(&changed, root);
+    if !args.paths.is_empty() {
+        files.retain(|f| args.paths.iter().any(|p| f.starts_with(p.as_str())));
+    }
     if files.is_empty() {
         return Format::Passed { base, files: 0 };
+    }
+    if args.fix_format
+        && files.len() > MAX_FIX_FORMAT_FILES
+        && !args.allow_bulk_format
+        && args.paths.is_empty()
+        && !args.staged
+    {
+        return Format::Error(format!(
+            "refusing to run clang-format -i on {} files (limit {MAX_FIX_FORMAT_FILES}); \
+             pass --paths <PREFIX>, --staged, or --allow-bulk-format",
+            files.len()
+        ));
     }
     let log = match LogSession::create(root, "check-format") {
         Ok(l) => l,
@@ -270,6 +299,24 @@ pub fn run(cwd: &Path, args: &CheckArgs) -> Report {
             Err(msg) => {
                 r.set("atlas_sync", "stale");
                 failures.push(msg);
+            }
+        }
+    }
+
+    let allowlist_path = root.join(PAK_ALLOWLIST_FILE);
+    if allowlist_path.is_file() {
+        match crate::pak::allowlist_entry_count(&allowlist_path) {
+            Ok(count) => {
+                r.set("pak_allowlist_entries", count);
+                if count > PAK_ALLOWLIST_CEILING {
+                    failures.push(format!(
+                        "{PAK_ALLOWLIST_FILE} has {count} entries (ceiling {PAK_ALLOWLIST_CEILING})"
+                    ));
+                }
+            }
+            Err(e) => {
+                r.set("pak_allowlist_entries", Value::Null);
+                failures.push(e);
             }
         }
     }
@@ -488,6 +535,123 @@ mod tests {
                 files: 0
             }
         );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn fix_format_bulk_guard_paths_and_staged() {
+        let root = crate::git::tests::repo("fmtguard");
+        fs::write(root.join(".clang-format"), "BasedOnStyle: LLVM\n").unwrap();
+        fs::create_dir_all(root.join("src/a")).unwrap();
+        fs::create_dir_all(root.join("src/b")).unwrap();
+        for i in 0..=MAX_FIX_FORMAT_FILES {
+            fs::write(root.join(format!("src/a/f{i}.cpp")), format!("int x{i};\n")).unwrap();
+        }
+        fs::write(root.join("src/b/only.cpp"), "int only;\n").unwrap();
+        let mut r = Report::new("check");
+
+        // Un-scoped --fix-format over 27 files is refused with Format::Error (EXIT_USAGE).
+        let bulk = CheckArgs {
+            fix_format: true,
+            base: Some("main".into()),
+            ..args()
+        };
+        assert!(matches!(
+            format_check(&root, &bulk, false, &mut r),
+            Format::Error(msg) if msg.contains("refusing to run clang-format -i on 27 files")
+        ));
+
+        // --paths filters to src/b/ (1 file) and skips unrelated src/a/*.cpp.
+        let scoped = CheckArgs {
+            base: Some("main".into()),
+            paths: vec!["src/b/".into()],
+            ..args()
+        };
+        if std::process::Command::new("clang-format")
+            .arg("--version")
+            .output()
+            .is_ok()
+        {
+            assert_eq!(
+                format_check(&root, &scoped, false, &mut r),
+                Format::Passed {
+                    base: "main".into(),
+                    files: 1
+                }
+            );
+        }
+
+        // --staged checks only index entries with base label "INDEX".
+        crate::git::git(&root, &["add", "src/b/only.cpp"]).unwrap();
+        let staged_none = CheckArgs {
+            staged: true,
+            paths: vec!["src/a/".into()],
+            ..args()
+        };
+        assert_eq!(
+            format_check(&root, &staged_none, false, &mut r),
+            Format::Passed {
+                base: "INDEX".into(),
+                files: 0
+            }
+        );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn pak_allowlist_ceiling_enforced() {
+        let root = fixture("alceil");
+        let r_base = run(
+            &root,
+            &CheckArgs {
+                update_baseline: true,
+                ..args()
+            },
+        );
+        assert_eq!(r_base.exit_code, 0);
+
+        let al_dir = root.join("scripts/qa");
+        fs::create_dir_all(&al_dir).unwrap();
+        let al = al_dir.join("pak_legacy_allowlist.json");
+        fs::write(
+            &al,
+            r#"{
+              "version": 1,
+              "duplicate_string_ids": [
+                { "file": "a.xml", "lang": "ger", "id": "1", "reason": "legacy" },
+                { "file": "a.xml", "lang": "ger", "id": "2", "reason": "legacy" }
+              ],
+              "xml_tag_mismatches": [
+                { "file": "b.xml", "open": "a", "close": "b", "reason": "legacy" },
+                { "file": "c.xml", "open": "a", "close": "b", "reason": "legacy" }
+              ]
+            }"#,
+        )
+        .unwrap();
+        let ok = run(&root, &args());
+        assert_eq!(ok.exit_code, 0, "{:?}", ok.error);
+        assert_eq!(ok.details["pak_allowlist_entries"], 4);
+
+        fs::write(
+            &al,
+            r#"{
+              "version": 2,
+              "duplicate_string_ids": [
+                { "file": "a.xml", "lang": "ger", "id": "1" },
+                { "file": "a.xml", "lang": "ger", "id": "2" },
+                { "file": "a.xml", "lang": "ger", "id": "3" }
+              ],
+              "xml_tag_mismatches": [
+                { "file": "b.xml", "open": "a", "close": "b" },
+                { "file": "c.xml", "open": "a", "close": "b" }
+              ]
+            }"#,
+        )
+        .unwrap();
+        let bad = run(&root, &args());
+        assert_eq!(bad.exit_code, EXIT_FAILURE);
+        assert_eq!(bad.details["pak_allowlist_entries"], 5);
+        assert!(bad.error.as_deref().unwrap().contains("ceiling 4"));
         fs::remove_dir_all(&root).unwrap();
     }
 }

@@ -4,24 +4,28 @@
     {
       "file": "configs/text/ger/openxray.xml",
       "lang": "ger",
-      "id": "cze"
+      "id": "cze",
+      "reason": "Legacy upstream duplicate in German OpenXRay language table"
     },
     {
       "file": "configs/text/ger/openxray.xml",
       "lang": "ger",
-      "id": "ukr"
+      "id": "ukr",
+      "reason": "Legacy upstream duplicate in German OpenXRay language table"
     }
   ],
   "xml_tag_mismatches": [
     {
       "file": "configs/ui/styles_/ui_style_cs/ingame_msglog_mp.xml",
       "open": "_window",
-      "close": "window"
+      "close": "window",
+      "reason": "Legacy upstream CS UI style tag typo"
     },
     {
       "file": "configs/ui/styles_/ui_style_cs/ingame_msglog_sp.xml",
       "open": "_window",
-      "close": "window"
+      "close": "window",
+      "reason": "Legacy upstream CS UI style tag typo"
     }
   ]
 }

@@ -399,9 +399,10 @@ fn scan_src_file(root: &Path, path: &str) -> ScannedFile {
         &["TaskScheduler", "xr_parallel_for", "ParallelFor", "seqFrameMT"],
     );
 
+    let raw_lower = raw.to_ascii_lowercase();
     let mut format_hits = Vec::new();
     for (idx, (_, _, needle)) in BINARY_FORMAT_PATTERNS.iter().enumerate() {
-        if raw.contains(needle) {
+        if raw_lower.contains(&needle.to_ascii_lowercase()) {
             format_hits.push(idx);
         }
     }
@@ -424,9 +425,66 @@ fn scan_src_file(root: &Path, path: &str) -> ScannedFile {
     }
 }
 
-/// Extract registered CTest target names from `tests/*/CMakeLists.txt`.
-fn scan_ctest_targets(root: &Path) -> BTreeMap<String, Vec<String>> {
-    let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+#[derive(Debug, Default)]
+struct CtestIndex {
+    /// CTest names grouped by `tests/<subdir>/`.
+    by_subdir: BTreeMap<String, BTreeSet<String>>,
+    /// CTest names attributed directly to module IDs by linked target or oracle convention.
+    by_module: BTreeMap<String, BTreeSet<String>>,
+}
+
+const LINKED_TARGET_MODULES: &[(&str, &str)] = &[
+    ("xrAICore", "src/xrAICore"),
+    ("xrMaterialSystem", "src/materials"),
+    ("xrCDB", "src/cdb"),
+    ("xrMiscMath", "src/math"),
+];
+
+fn linked_target_module(target: &str) -> Option<&'static str> {
+    LINKED_TARGET_MODULES
+        .iter()
+        .find(|(t, _)| *t == target)
+        .map(|(_, m)| *m)
+}
+
+fn is_cmake_link_keyword(arg: &str) -> bool {
+    matches!(
+        arg,
+        "PUBLIC"
+            | "PRIVATE"
+            | "INTERFACE"
+            | "LINK_PUBLIC"
+            | "LINK_PRIVATE"
+            | "LINK_INTERFACE_LIBRARIES"
+            | "debug"
+            | "optimized"
+            | "general"
+    )
+}
+
+fn is_l0_test_keyword(arg: &str) -> bool {
+    matches!(arg, "SOURCES" | "LIBS" | "LABELS" | "ICONV" | "LAYER")
+}
+
+fn record_test_libs<'a>(
+    index: &mut CtestIndex,
+    test_name: &str,
+    libs: impl IntoIterator<Item = &'a str>,
+) {
+    for lib in libs {
+        if let Some(mod_id) = linked_target_module(lib) {
+            index
+                .by_module
+                .entry(mod_id.to_string())
+                .or_default()
+                .insert(test_name.to_string());
+        }
+    }
+}
+
+/// Extract registered CTest target names and module attributions from `tests/*/CMakeLists.txt`.
+fn scan_ctest_targets(root: &Path) -> CtestIndex {
+    let mut index = CtestIndex::default();
     for rel in scan::walk(root, "tests") {
         if !rel.ends_with("/CMakeLists.txt") {
             continue;
@@ -438,44 +496,132 @@ fn scan_ctest_targets(root: &Path) -> BTreeMap<String, Vec<String>> {
             continue;
         };
         let text = scan::strip_cmake(&scan::read_lossy(&root.join(&rel)));
-        let mut names = BTreeSet::new();
-        for cmd in crate::cmake::parse_commands(&text) {
+        let cmds = crate::cmake::parse_commands(&text);
+        let mut executables: BTreeSet<String> = BTreeSet::new();
+        let mut exe_libs: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        let mut pending_tests: Vec<(String, Option<String>)> = Vec::new();
+
+        for cmd in &cmds {
             match cmd.name.as_str() {
-                "xr_add_l0_test" | "add_test" => {
-                    if let Some(first) = cmd.args.first()
-                        && !first.contains("${")
+                "xr_add_l0_test" => {
+                    let Some(test_name) = cmd.args.first() else {
+                        continue;
+                    };
+                    if test_name.contains("${") {
+                        continue;
+                    }
+                    index
+                        .by_subdir
+                        .entry(subdir.to_string())
+                        .or_default()
+                        .insert(test_name.clone());
+                    let mut in_libs = false;
+                    let mut libs = Vec::new();
+                    for arg in &cmd.args[1..] {
+                        if is_l0_test_keyword(arg) {
+                            in_libs = arg == "LIBS";
+                            continue;
+                        }
+                        if in_libs && !arg.contains("${") && !arg.starts_with("$<") {
+                            libs.push(arg.as_str());
+                        }
+                    }
+                    record_test_libs(&mut index, test_name, libs);
+                }
+                "add_executable" => {
+                    if let Some(exe) = cmd.args.first()
+                        && !exe.contains("${")
                     {
-                        names.insert(first.clone());
+                        executables.insert(exe.clone());
+                    }
+                }
+                "target_link_libraries" => {
+                    let Some(target) = cmd.args.first() else {
+                        continue;
+                    };
+                    if target.contains("${") {
+                        continue;
+                    }
+                    let entry = exe_libs.entry(target.clone()).or_default();
+                    for arg in &cmd.args[1..] {
+                        if is_cmake_link_keyword(arg)
+                            || arg.contains("${")
+                            || arg.starts_with("$<")
+                        {
+                            continue;
+                        }
+                        entry.push(arg.clone());
+                    }
+                }
+                "add_test" => {
+                    let (name, exe) = if cmd.args.first().map(String::as_str) == Some("NAME") {
+                        let name = cmd.args.get(1);
+                        let exe = if cmd.args.get(2).map(String::as_str) == Some("COMMAND") {
+                            cmd.args.get(3)
+                        } else {
+                            None
+                        };
+                        (name, exe)
+                    } else {
+                        (cmd.args.first(), cmd.args.get(1))
+                    };
+                    if let Some(test_name) = name
+                        && !test_name.contains("${")
+                    {
+                        let exe_opt = exe.filter(|e| !e.contains("${")).cloned();
+                        pending_tests.push((test_name.clone(), exe_opt));
                     }
                 }
                 _ => {}
             }
         }
-        if !names.is_empty() {
-            out.entry(subdir.to_string())
+
+        for (test_name, exe_opt) in pending_tests {
+            index
+                .by_subdir
+                .entry(subdir.to_string())
                 .or_default()
-                .extend(names);
+                .insert(test_name.clone());
+            if let Some(exe) = exe_opt.as_deref()
+                && executables.contains(exe)
+                && let Some(libs) = exe_libs.get(exe)
+            {
+                record_test_libs(&mut index, &test_name, libs.iter().map(String::as_str));
+            }
+            if subdir == "oracle" && test_name.starts_with("game_") {
+                index
+                    .by_module
+                    .entry("src/xrGame".to_string())
+                    .or_default()
+                    .insert(test_name);
+            }
         }
     }
-    out
+    index
 }
 
 fn ctests_for_group(
+    module_id: Option<&str>,
     group: &str,
     sub_id: Option<&str>,
-    ctests: &BTreeMap<String, Vec<String>>,
+    ctests: &CtestIndex,
 ) -> Vec<String> {
     let mut set = BTreeSet::new();
     let key = match group {
         "game/cop" => "game",
         other => other,
     };
-    if let Some(v) = ctests.get(key) {
+    if let Some(v) = ctests.by_subdir.get(key) {
+        set.extend(v.iter().cloned());
+    }
+    if let Some(mid) = module_id
+        && let Some(v) = ctests.by_module.get(mid)
+    {
         set.extend(v.iter().cloned());
     }
     if let Some(sid) = sub_id {
         if sid.ends_with("/shader_compiler") {
-            if let Some(v) = ctests.get("render") {
+            if let Some(v) = ctests.by_subdir.get("render") {
                 for t in v {
                     if t.contains("shader_compiler") || t.contains("shader_corpus") {
                         set.insert(t.clone());
@@ -483,7 +629,7 @@ fn ctests_for_group(
                 }
             }
         } else if sid.ends_with("/backend_sdl_gpu")
-            && let Some(v) = ctests.get("render")
+            && let Some(v) = ctests.by_subdir.get("render")
         {
             for t in v {
                 if t.contains("sdl_gpu") || t.contains("shader_ab") {
@@ -673,7 +819,7 @@ pub fn analyze(root: &Path) -> AtlasSnapshot {
                 .get(&id)
                 .map(|s| s.iter().cloned().collect())
                 .unwrap_or_default();
-            let ctest_targets = ctests_for_group(&group, None, &ctests);
+            let ctest_targets = ctests_for_group(Some(&id), &group, None, &ctests);
             ModuleStats {
                 id,
                 layer,
@@ -696,7 +842,7 @@ pub fn analyze(root: &Path) -> AtlasSnapshot {
                 .get(&sub)
                 .map(|s| s.iter().cloned().collect())
                 .unwrap_or_default();
-            let ctest_targets = ctests_for_group("render", Some(&id), &ctests);
+            let ctest_targets = ctests_for_group(None, "render", Some(&id), &ctests);
             ModuleStats {
                 id,
                 layer: 2,
@@ -1268,5 +1414,90 @@ mod tests {
             mermaid_quote("L4 \"game\"\ncop"),
             "\"L4 'game' cop\""
         );
+    }
+
+    #[test]
+    fn linked_ctests_and_case_insensitive_formats() {
+        let root = std::env::temp_dir().join(format!(
+            "xr-dev-atlas-linked-{}-{}",
+            std::process::id(),
+            std::thread::current().name().unwrap_or("t")
+        ));
+        let _ = fs::remove_dir_all(&root);
+        let w = |p: &str, s: &str| {
+            let f = root.join(p);
+            fs::create_dir_all(f.parent().unwrap()).unwrap();
+            fs::write(f, s).unwrap();
+        };
+        w("CMakeLists.txt", "project(OpenXRay)\n");
+        w("src/audio/include/Sound.h", "constexpr const char* ENV = \"sEnvironment.xr\";\n");
+        w("src/materials/CMakeLists.txt", "add_library(xrMaterialSystem STATIC)\n");
+        w("src/materials/mtl.cpp", "int m = 0;\n");
+        w("src/cdb/CMakeLists.txt", "add_library(xrCDB STATIC)\n");
+        w("src/cdb/c.cpp", "int c = 0;\n");
+        w("src/math/CMakeLists.txt", "add_library(xrMiscMath STATIC)\n");
+        w("src/math/m.cpp", "int x = 0;\n");
+        w("src/xrAICore/CMakeLists.txt", "add_library(xrAICore STATIC)\n");
+        w("src/xrAICore/ai.cpp", "int a = 0;\n");
+        w("src/xrGame/CMakeLists.txt", "add_library(xrGame STATIC)\n");
+        w("src/xrGame/g.cpp", "int g = 0;\n");
+        w(
+            "tests/materials/CMakeLists.txt",
+            "xr_add_l0_test(mtl_smoke SOURCES mtl.cpp LIBS xrMaterialSystem xrCore LABELS materials)\n",
+        );
+        w(
+            "tests/oracle/CMakeLists.txt",
+            concat!(
+                "add_executable(differential_oracle_probe probe.cpp)\n",
+                "target_link_libraries(differential_oracle_probe PRIVATE xrCore xrMiscMath xrCDB)\n",
+                "add_test(NAME oracle_probe COMMAND differential_oracle_probe)\n",
+                "add_executable(ai_level_graph level.cpp)\n",
+                "target_link_libraries(ai_level_graph PRIVATE xrAICore xrMiscMath xrCore)\n",
+                "add_test(NAME ai_level_graph COMMAND ai_level_graph)\n",
+                "add_executable(game_secure_messaging sec.cpp)\n",
+                "target_link_libraries(game_secure_messaging PRIVATE xrCore)\n",
+                "add_test(NAME game_secure_messaging COMMAND game_secure_messaging)\n",
+            ),
+        );
+        w(
+            "tests/fuzz/CMakeLists.txt",
+            concat!(
+                "add_executable(fuzz_corpus_replay replay.cpp)\n",
+                "target_link_libraries(fuzz_corpus_replay PRIVATE xrVfs xrCore xrMiscMath)\n",
+                "add_test(NAME fuzz_corpus_replay COMMAND fuzz_corpus_replay \"${CMAKE_CURRENT_SOURCE_DIR}/seed_corpus\")\n",
+            ),
+        );
+
+        let snap = analyze(&root);
+        let mod_tests = |id: &str| -> Vec<String> {
+            snap.modules
+                .iter()
+                .find(|m| m.id == id)
+                .map(|m| m.ctest_targets.clone())
+                .unwrap_or_default()
+        };
+
+        assert_eq!(mod_tests("src/xrAICore"), vec!["ai_level_graph"]);
+        assert_eq!(mod_tests("src/xrGame"), vec!["game_secure_messaging"]);
+        assert_eq!(mod_tests("src/materials"), vec!["mtl_smoke"]);
+        assert_eq!(mod_tests("src/cdb"), vec!["oracle_probe"]);
+        assert_eq!(
+            mod_tests("src/math"),
+            vec!["ai_level_graph", "fuzz_corpus_replay", "oracle_probe"]
+        );
+
+        let env_fmt = snap
+            .binary_formats
+            .iter()
+            .find(|f| f.format == "senvironment.xr")
+            .unwrap();
+        assert_eq!(env_fmt.readers, vec!["src/audio/include/Sound.h"]);
+
+        // Ensure `add_test(NAME ...)` never records the literal keyword `NAME`.
+        for m in &snap.modules {
+            assert!(!m.ctest_targets.iter().any(|t| t == "NAME"));
+        }
+
+        fs::remove_dir_all(&root).unwrap();
     }
 }
