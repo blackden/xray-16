@@ -34,7 +34,8 @@ SVS::SVS() : sh(0) {}
 
 SVS::~SVS()
 {
-    RImplementation.Resources->_DeleteVS(this);
+    if (RImplementation.Resources)
+        RImplementation.Resources->_DeleteVS(this);
 
 #if defined(USE_OGL)
     if (GLAD_GL_ARB_separate_shader_objects)
@@ -65,7 +66,8 @@ SPS::~SPS()
 #error No graphics API selected or enabled!
 #endif
 
-    RImplementation.Resources->_DeletePS(this);
+    if (RImplementation.Resources)
+        RImplementation.Resources->_DeletePS(this);
 }
 
 ///////////////////////////////////////////////////////////////////////
@@ -84,7 +86,8 @@ SGS::~SGS()
 #error No graphics API selected or enabled!
 #endif
 
-    RImplementation.Resources->_DeleteGS(this);
+    if (RImplementation.Resources)
+        RImplementation.Resources->_DeleteGS(this);
 }
 
 SHS::~SHS()
@@ -101,7 +104,8 @@ SHS::~SHS()
 #error No graphics API selected or enabled!
 #endif
 
-    RImplementation.Resources->_DeleteHS(this);
+    if (RImplementation.Resources)
+        RImplementation.Resources->_DeleteHS(this);
 }
 
 SDS::~SDS()
@@ -116,7 +120,8 @@ SDS::~SDS()
         SDL_ReleaseGPUShader(HW.GetGpuDevice(), sh);
 #endif
 
-    RImplementation.Resources->_DeleteDS(this);
+    if (RImplementation.Resources)
+        RImplementation.Resources->_DeleteDS(this);
 }
 
 SCS::~SCS()
@@ -133,7 +138,8 @@ SCS::~SCS()
 #error No graphics API selected or enabled!
 #endif
 
-    RImplementation.Resources->_DeleteCS(this);
+    if (RImplementation.Resources)
+        RImplementation.Resources->_DeleteCS(this);
 }
 
 #if defined(USE_OGL)
@@ -144,7 +150,8 @@ SPP::~SPP()
     else
         CHK_GL(glDeleteProgram(pp));
 
-    RImplementation.Resources->_DeletePP(this);
+    if (RImplementation.Resources)
+        RImplementation.Resources->_DeletePP(this);
 }
 #endif // USE_OGL
 
@@ -153,14 +160,16 @@ SPP::~SPP()
 SState::~SState()
 {
     _RELEASE(state);
-    RImplementation.Resources->_DeleteState(this);
+    if (RImplementation.Resources)
+        RImplementation.Resources->_DeleteState(this);
 }
 
 ///////////////////////////////////////////////////////////////////////
 //	SDeclaration
 SDeclaration::~SDeclaration()
 {
-    RImplementation.Resources->_DeleteDecl(this);
+    if (RImplementation.Resources)
+        RImplementation.Resources->_DeleteDecl(this);
     //	Release vertex layout
 #if defined(USE_OGL)
     glDeleteVertexArrays(1, &dcl);

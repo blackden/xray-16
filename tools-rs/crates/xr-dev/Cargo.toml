@@ -2,7 +2,7 @@
 name = "xr-dev"
 version = "0.1.0"
 description = "OpenXRay developer rails: bounded build and air15 bridge commands"
-license-file = "../../LICENSES/PolyForm-Noncommercial-1.0.0.txt"
+license-file = "../../../LICENSES/PolyForm-Noncommercial-1.0.0.txt"
 edition.workspace = true
 publish.workspace = true
 

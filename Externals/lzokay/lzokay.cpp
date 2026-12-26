@@ -10,30 +10,9 @@
 
 namespace lzokay {
 
-#if _WIN32
-#define HOST_BIG_ENDIAN 0
-#elif __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
-#define HOST_BIG_ENDIAN 1
-#else
-#define HOST_BIG_ENDIAN 0
-#endif
-
-#if HOST_BIG_ENDIAN
 static uint16_t get_le16(const uint8_t* p) {
-  uint16_t val = *reinterpret_cast<const uint16_t*>(p);
-#if __GNUC__
-  return __builtin_bswap16(val);
-#elif _WIN32
-  return _byteswap_ushort(val);
-#else
-  return (val = (val << 8) | ((val >> 8) & 0xFF));
-#endif
+  return static_cast<uint16_t>(uint16_t(p[0]) | (uint16_t(p[1]) << 8));
 }
-#else
-static uint16_t get_le16(const uint8_t* p) {
-  return *reinterpret_cast<const uint16_t*>(p);
-}
-#endif
 
 constexpr std::size_t Max255Count = std::size_t(~0) / 255 - 2;
 

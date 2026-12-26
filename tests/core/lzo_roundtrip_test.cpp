@@ -101,6 +101,47 @@ void test_canonical_liblzo2_vector()
     CHECK_EQ(dsize, expected.size());
     CHECK(std::memcmp(restored.data(), expected.data(), expected.size()) == 0);
 }
+void test_misaligned_buffers_roundtrip()
+{
+    // Build >48 KiB compressible payload so lzokay emits M3/M4 lookback tokens and
+    // exercises get_le16() on intentionally odd-aligned compressed/output buffers.
+    std::string input;
+    input.reserve(64 * 1024);
+    for (int i = 0; i < 1600; ++i)
+        input += "MISALIGN_LZO_TOKEN_" + std::to_string(i % 97) + "_BLOCK_PAYLOAD_";
+    input += input.substr(0, 256); // guarantees long-distance M4 match
+
+    alignas(8) std::vector<uint8_t> comp_storage(rtc_csize(static_cast<u32>(input.size())) + 1, 0);
+    uint8_t* comp_odd = comp_storage.data() + 1;
+    const size_t csize = rtc_compress(comp_odd, comp_storage.size() - 1, input.data(), input.size());
+    CHECK(csize > 0);
+    CHECK(csize < input.size());
+
+    alignas(8) std::vector<uint8_t> dec_storage(input.size() + 1, 0);
+    uint8_t* dec_odd = dec_storage.data() + 1;
+    const size_t dsize = rtc_decompress(dec_odd, input.size(), comp_odd, csize);
+    CHECK_EQ(dsize, input.size());
+    CHECK(std::memcmp(dec_odd, input.data(), input.size()) == 0);
+
+    // Also decode canonical liblzo2 vector from an odd address.
+    static constexpr std::array<uint8_t, 57> kLzo1xBytes = {
+        0x00, 0x0c, 0x53, 0x54, 0x41, 0x4c, 0x4b, 0x45, 0x52, 0x5f, 0x43, 0x4f, 0x50, 0x5f, 0x4c,
+        0x5a, 0x4f, 0x31, 0x58, 0x5f, 0x43, 0x4f, 0x4d, 0x50, 0x41, 0x54, 0x5f, 0x54, 0x45, 0x53,
+        0x54, 0x5f, 0x20, 0xa3, 0x74, 0x00, 0x0e, 0x58, 0x5f, 0x43, 0x4f, 0x4d, 0x50, 0x41, 0x54,
+        0x5f, 0x54, 0x45, 0x53, 0x54, 0x5f, 0x45, 0x4e, 0x44, 0x11, 0x00, 0x00,
+    };
+    alignas(8) std::array<uint8_t, 58> odd_vec{};
+    std::memcpy(odd_vec.data() + 1, kLzo1xBytes.data(), kLzo1xBytes.size());
+    std::string expected;
+    for (int i = 0; i < 8; ++i)
+        expected += "STALKER_COP_LZO1X_COMPAT_TEST_";
+    expected += "END";
+    alignas(8) std::vector<uint8_t> odd_out(expected.size() + 1, 0);
+    const size_t vec_dsize =
+        rtc_decompress(odd_out.data() + 1, expected.size(), odd_vec.data() + 1, kLzo1xBytes.size());
+    CHECK_EQ(vec_dsize, expected.size());
+    CHECK(std::memcmp(odd_out.data() + 1, expected.data(), expected.size()) == 0);
+}
 } // namespace
 
 int main()
@@ -110,5 +151,6 @@ int main()
     test_incompressible_random_roundtrip();
     test_lzo_dict_wrapper_roundtrip();
     test_canonical_liblzo2_vector();
+    test_misaligned_buffers_roundtrip();
     return xr_test::finish("core_lzo_roundtrip");
 }

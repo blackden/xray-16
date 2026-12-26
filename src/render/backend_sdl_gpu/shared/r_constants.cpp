@@ -12,7 +12,8 @@ namespace xray::render::RENDER_NAMESPACE
 
 R_constant_table::~R_constant_table()
 {
-    RImplementation.Resources->_DeleteConstantTable(this);
+    if (RImplementation.Resources)
+        RImplementation.Resources->_DeleteConstantTable(this);
 }
 
 void R_constant_table::fatal(LPCSTR S)
