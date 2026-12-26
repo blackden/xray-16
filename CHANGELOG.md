@@ -7,6 +7,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### M5.0 — Studio QA Shield (`#70–#83`, PRs `#75–#79`, `#84–#88`)
+- **`#70` (PR #77, `372519bd9`):** Hardened strict-aliasing, `OPCODE`/`LevelStructure` UB, and added `linux-ubsan-opt` / `linux-tsan` CMake presets.
+- **`#71` (PR #76, `eab41c42d`):** Added 64-slot lock-free `FlightRecorder` blackbox in L0, Release `SIGSEGV` handler, and macOS `dSYM` archiving.
+- **`#72` (PR #75, `7c6b0f4a7`):** Established Studio Engineering Standard, `ADR-0005`, and QA policies (`WORKFLOW.md`).
+- **`#73` (PR #78, `c10d8dc80`):** Added Debug (`-O0`) vs Release (`-O3`) differential oracle probe and `xr-dev diff` / `hal diff`.
+- **`#74` (PR #79, `fea301f42`):** Added `xr-dev pak verify`, CI `Fast Checks`, and save corpus verifier.
+- **`#82` (PR #84, `fab02337f`):** Added `libFuzzer` parser targets (`inifile`, `xml`, `level_node`, `vfs_header`), seed corpus replay, and bounds hardening.
+- **`#80` (PR #85, `e7a6ebd9e`):** Added headless QA bot (`-platform null -qa_headless`), `NullRender` services, and `xr-dev hal qa`.
+- **`#83` (PR #86, `91aeea1d5`):** Added `TSan` CI coverage, race fixes, 24h flaky-test quarantine flags (`-LE flaky`), and nightly matrix expansion.
+- **`#81` (PR #87, `14d2043c7`):** Added NVIDIA FLIP / SSIM perceptual visual diff and golden capture freeze.
+- **PR #88 (`851467046`):** Isolated sanitizer output directories and aligned `CLevelGraph::CHeader` reads.
+
+### M5 — Zero-UBSan (`#89–#92`, PRs `#93–#96`)
+- **`#89` (PR #93, `9e2975ddf`):** Accepted raw unaligned pointers in `CDB::MODEL` and `CObjectSpace::Load`.
+- **`#90` (PR #94, `fa292b475`):** Eliminated unaligned packed access UB in `CGameLevelCrossTable`, `CGameGraph`, and `CLevelPoint`.
+- **`#91` (PR #95, `754b09e54`):** Switched `secure_messaging::xray_crypt` to byte-wise `std::memcpy`.
+- **`#92` (PR #96, `131cc3a24`):** Removed all UBSan alignment suppressions from `xr-dev hal qa`.
+
+### M5.A — Native `SDL_GPU` & Metal Playtest Hardening (`#97–#123`, PRs `#105–#112`, `#114`, `#116`, `#118`, `#121`, `#124`)
+- **`#97` (PR #107, `b88885587`):** Added `ADR-0006`, `RenderBackendKind::SdlGpu`, and multi-renderer `EngineAPI` selection.
+- **`#98` (PR #105, `4f531d5af`):** Added `xrShaderCompiler` (`glslang` + `SPIRV-Cross`), variant resolver, and `.xsgc` cache.
+- **`#99` (PR #106, `6a46240f9`):** Added `--renderer`, `--compare-renderer` FLIP oracle, and shader-census gate to `hal qa` and `mac verify`.
+- **`#101` (PR #108, `f2bba3535`):** Isolated API-neutral R2/R3 scene manifest for dual-namespace compilation.
+- **`#102` (PR #109, `9f69a7bc1`):** Bootstrapped `backend_sdl_gpu` device, resources, PSO cache, and headless Lavapipe CTest.
+- **`#100` (PR #110, `d7b240454`):** Built unified `res/gamedata/shaders/gpu` corpus and collapsed 162 wrapper stubs.
+- **`#103` (PR #111, `80a9e264d`):** Wired full CoP R2/R3 deferred renderer onto `backend_sdl_gpu` with isolated per-shader render bench.
+- **`#104` (PR #112, `4fb8193eb`):** Certified `SDL_GPU` backend on Lavapipe and Metal.
+- **`#113` (PR #114, `75f3e6c95`):** Resolved Metal playtest reset UAF, shadow depth state, `lplanes` PSO, and legacy UTF-8 save names.
+- **`#115` (PR #116, `1fb7fcb76`):** Fixed Metal ortho `[0,1]` Z, indoor rain wrap, POSIX `UserName`, and `CInventoryOwner` UTF-8 names.
+- **`#117` (PR #118, `8c24792c2`):** Sequenced `RayPick` height before `RenewItem` in `CEffect_Rain::Born`.
+- **`#120` (PR #121, `e87e3f220`):** Eliminated Metal SSR water attachment feedback hazard and texture-slot bleed.
+- **`#123` (PR #124, `d7aa01fc7`):** Retired legacy OpenGL backend and GLSL shader tree; deleted 85 dead shader/script assets.
+
+### Architecture Atlas & Open Data Tooling (`#119`, `#125`)
+- **`#119` (PR #122, `83fbe4279`):** Added deterministic `xr-dev atlas` generator (`docs/ATLAS.md`) and `xr-dev check` drift gate.
+- **`#125` (PR #126, `80d96ad32`):** Added open audio metadata registry (`sound_params.ltx`) and bidirectional `.xr` <-> `.toml` codec in `xr-dev pak`.
+
+### Post-1.0.1 Docs & Mods (`PR #66–#69`)
+- **PR #66 (`3881c5a50`):** Overhauled `README.md` and added Russian `README.ru.md`.
+- **PR #67 (`1c8c6a1fa`):** Auto-transcoded UTF-8 XML strings to CP1251 and added opt-in save hook.
+- **PR #68 (`a5ea8acc5`) & PR #69 (`4dbf9787f`):** Added standalone CoP Director's Cut overlay and fixed `B`/`H` hotkeys.
+
+### In Progress (Open Issues — Not Yet Merged on `origin/main` @ `80d96ad32`)
+- **`#127` (`OPEN`):** Variant 4 dual-contour legal package (`PolyForm-Noncommercial-1.0.0`) and replacement of GPL `liblzo2` with vendored MIT `lzokay`.
+- **`#128` (`OPEN`, M5.QA-2a):** Sanitizer `llvm-symbolizer` fail-closed gate (`R1`) and default `MTL_DEBUG_LAYER=1` (`R2`).
+- **`#129` (`OPEN`, M5.QA-2b):** Scoped `--fix-format` (`R4`), `pak` allowlist ceiling (`R8`), `atlas` accuracy, non-rewritable git history policy (`R3`), and roadmap/changelog sync.
+- **`#130` (`OPEN`, M5.QA-2c):** Golden `.xr` SHA-256 round-trip gate (`R5`), self-contained `core/FS.h`, test external-link hygiene check (`R6`), and CI sync.
+
 ## [1.0.1] - 2026-12-24
 
 ### Fixed

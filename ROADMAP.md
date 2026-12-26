@@ -16,7 +16,7 @@
 | **M2** | Layer 0 (`core`/`vfs`/`math`/`cdb`/`materials`) & Layer 1 (`platform` + SDL3) | L0 + L1 | 6–9 sessions | L0–L1 compile & pass `CTest` standalone on `forge` with root `src/` include removed; SDL3 passes Retina/Spaces/mouse/RU input on `air15` |
 | **M3** | Layer 2 Services (`audio`, `render`, `physics`, `scripting`, `ui_core`, `devtools`) & Layer 3 (`engine` / `EngineContext`) | L2 + L3 | 10–15 sessions | Zero cross-layer violations in L0–L3; `RenderFrontend + IRenderBackend` (`opengl` + `null`); EFX+HRTF; deterministic shutdown + watchdog; headless level smoke test on `forge` |
 | **M4** | Layer 4 (`game/cop`) Boundary Lock, Packaging & v1.0 Release | L4 + Release | 4–6 sessions | L0–L3 ratchet count = `0`; `game/cop` calls engine only via `EngineContext`; soak save/load green; CI `.app`/`.dmg` accepted on 5 golden saves on M4 Air at steady 60 FPS |
-| **M5+** | Post-1.0 Expansion (v2.0 Foundations) | `sdl_gpu`, Windows, CS/SoC, `game/cop` internals | Ongoing | Native Metal/Vulkan/DX12 backend, `platform/windows/`, unified trilogy launcher (`game/cs`, `game/soc`), incremental `game/cop` modernization |
+| **M5+** | Post-1.0 Expansion (v2.0 Foundations) | `M5.A` (`sdl_gpu`, done), `M5.QA-2`, `M5.E` Multicore, `M5.F` Jolt, `M5.D` A-Life/formats, `M5.B/C` Win & Trilogy | Ongoing | Mechanical QA gates green; single-core CPU cap removed; modular Jolt physics; modernized `game/cop` & open formats; Windows + CS/SoC |
 
 **Hard Invariant Across M0–M4:** Every merged slice keeps the `main` branch compiling on both Linux (`forge`) and macOS (`air15`), `CTest` green, `xr-dev check` non-increasing, and CoP playable on golden saves.
 
@@ -192,14 +192,16 @@ Attempting to delete `GEnv` in a single PR would touch ~3,000 call sites and bre
 
 ---
 
-### Milestone M5+ — Post-1.0 Roadmap (v2.0 Foundations Already Unlocked)
+### Milestone M5+ — Post-1.0 Roadmap (Owner-Approved Wave Order)
 
-| Track | Scope | Why It Is Clean Now |
+| Wave / Track | Scope | Rationale & Exit Gate |
 |---|---|---|
-| **M5.A — Native GPU (`backend/sdl_gpu`)** *(Complete, M5.A-1..M5.A-8 + M5.A-cleanup #123)* | `xrRender_SDLGPU` on `SDL3`'s `SDL_GPU` API (Metal on macOS, Vulkan/Lavapipe on Linux) + `xrShaderCompiler` (`SPIR-V`/`MSL`) + `res/gamedata/shaders/gpu/` `#version 450` corpus + FLIP/`shader_census` certification | Legacy `backend/opengl` (`renderer_r3`), `shaders/gl/`, and 85 dead assets retired in #123; `renderer_sdl_gpu` is sole hardware default |
-| **M5.B — Windows Support (`platform/windows/`)** | Implement `IPlatform` (~500–1000 LOC over `SDL3` + `OpenAL Soft`) + Windows CI preset | Zero `#ifdef WINDOWS` leaks into L0–L4 |
-| **M5.C — Unified Trilogy Launcher (`game/cs`, `game/soc`)** | Add Clear Sky and Shadow of Chernobyl game modules selectable from launcher over shared L0–L3 engine + versioned VFS | No `if (ShadowOfChernobylMode)` spaghetti inside engine |
-| **M5.D — `game/cop` Internal Modernization** | Incrementally refactor internal CoP subsystems (UI/PDA → weapons/ballistics → AI/A-Life) | Backed by a clean, tested, sanitizer-verified engine |
+| **M5.A — Native GPU (`backend_sdl_gpu`)** *(Complete, M5.A-1..M5.A-8 + `#123`)* | `xrRender_SDLGPU` on `SDL3`'s `SDL_GPU` API (Metal on macOS, Vulkan/Lavapipe on Linux) + `xrShaderCompiler` (`SPIR-V`/`MSL`) + `res/gamedata/shaders/gpu/` `#version 450` corpus + FLIP/`shader_census` certification | Legacy OpenGL renderer (`renderer_r3`), legacy GLSL shader tree, and 85 dead assets retired in `#123`; `renderer_sdl_gpu` is sole hardware default |
+| **Wave 1: M5.QA-2 — Mechanical QA Shield** (`#128–#130`, *in progress*) | Fail-closed `llvm-symbolizer` on `hal test --asan --all` (R1), default `MTL_DEBUG_LAYER=1` + `METAL_DEVICE_WRAPPER_TYPE=1` in macOS `verify` (R2), non-rewritable git history policy (R3), scoped `--fix-format` (R4), golden `.xr` SHA-256 round-trip gate `xr-dev hal xr-golden` (R5), self-contained `core/FS.h` & test external-link hygiene (R6), CI sync, and `pak_legacy_allowlist.json <= 4` ceiling (R8) | Follows `#127` (open: Variant 4 `PolyForm-Noncommercial-1.0.0` legal package & vendored MIT `lzokay` replacing system GPL LZO2); blocks UB, Metal hazards, `.xr` drift, and link escapes before feature waves |
+| **Wave 2: M5.E — Multicore Job System & 3-Phase Frame** | Fiber/task job scheduler in L0/L3 splitting simulation, visibility/culling, and GPU submission into a deterministic 3-phase frame | Decouples the M1 `40–60 FPS` single-core CPU cap observed identically at `800x600` and `2560x1600`; verified under `linux-tsan`, `linux-asan-ubsan`, and M1/M4 frame-time telemetry |
+| **Wave 3: M5.F — `IPhysicsWorld` + Jolt Physics** | Abstract L2 physics behind `IPhysicsWorld` and add a modular Jolt Physics backend replacing legacy ODE (`Externals/ode`) incrementally behind a `cvar` | Removes legacy single-thread ODE bottleneck and prepares thread-safe broadphase queries for the M5.E job graph |
+| **Wave 4: M5.D — `game/cop` A-Life 2.0 & Remaining `.xr` Open Formats** | Incrementally refactor `game/cop` (UI/PDA, weapons/ballistics, A-Life 2.0 simulation) and complete remaining bidirectional `.xr` <-> `.toml` open formats beyond `#125` | Runs on top of the M5.QA-2 shield, M5.E multicore frame loop, and M5.F physics contract |
+| **Wave 5: M5.B — Windows (`platform/windows/`) & M5.C — Unified Trilogy (`game/cs`, `game/soc`)** | Implement `IPlatform` on Windows (`SDL3` + `OpenAL Soft`) + Windows CI preset; add `game/cs` and `game/soc` modules selectable over shared L0–L3 engine and versioned VFS | Zero `#ifdef WINDOWS` or `if (ShadowOfChernobylMode)` branches leak into L0–L3 |
 
 ---
 
