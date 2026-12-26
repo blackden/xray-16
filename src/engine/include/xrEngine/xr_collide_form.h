@@ -9,6 +9,8 @@
 #include "xrCore/_sphere.h"
 #include "xrCore/_plane.h"
 
+#include <shared_mutex>
+
 // t-defs
 const u32 clGET_TRIS = (1 << 0);
 const u32 clGET_BOXES = (1 << 1);
@@ -106,6 +108,7 @@ public:
     using ElementVec = xr_vector<SElement>;
 
 private:
+    mutable std::shared_mutex m_state_lock;
     u64 vis_mask;
     ElementVec elements;
 

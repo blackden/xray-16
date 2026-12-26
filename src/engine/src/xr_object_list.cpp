@@ -12,6 +12,7 @@
 #include "GameFont.h"
 #include "PerformanceAlert.hpp"
 
+#include <xrCore/Threading/ParallelFor.hpp>
 #include <xrCore/Threading/TaskManager.hpp>
 
 class fClassEQ
@@ -292,11 +293,47 @@ void CObjectList::Update(bool bForce)
             }
 
             //--#SM+#-- PostUpdateCL для всех клиентских объектов [for crowed and non-crowed]
-            for (auto& object : objects_active)
-                object->PostUpdateCL(false);
+            if (xray::engine::GetDevice().IsMtJobSystemEnabled() && TaskScheduler &&
+                TaskScheduler->GetWorkersCount() > 1)
+            {
+                if (objects_active.size() >= 256)
+                {
+                    xr_parallel_for(TaskRange<size_t>(0, objects_active.size(), 256),
+                                    [this](const TaskRange<size_t>& range)
+                                    {
+                                        for (size_t i = range.begin(); i != range.end(); ++i)
+                                            objects_active[i]->PostUpdateCL(false);
+                                    });
+                }
+                else
+                {
+                    for (auto& object : objects_active)
+                        object->PostUpdateCL(false);
+                }
 
-            for (auto& object : objects_sleeping)
-                object->PostUpdateCL(true);
+                if (objects_sleeping.size() >= 256)
+                {
+                    xr_parallel_for(TaskRange<size_t>(0, objects_sleeping.size(), 256),
+                                    [this](const TaskRange<size_t>& range)
+                                    {
+                                        for (size_t i = range.begin(); i != range.end(); ++i)
+                                            objects_sleeping[i]->PostUpdateCL(true);
+                                    });
+                }
+                else
+                {
+                    for (auto& object : objects_sleeping)
+                        object->PostUpdateCL(true);
+                }
+            }
+            else
+            {
+                for (auto& object : objects_active)
+                    object->PostUpdateCL(false);
+
+                for (auto& object : objects_sleeping)
+                    object->PostUpdateCL(true);
+            }
 
             stats.Update.End();
         }

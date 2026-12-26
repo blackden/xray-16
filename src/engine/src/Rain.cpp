@@ -11,6 +11,10 @@
 #include "IGame_Level.h"
 #include "cdb/xr_area.h"
 #include "xr_object.h"
+#include "xrCore/Threading/ParallelFor.hpp"
+#include "xrCore/Threading/TaskManager.hpp"
+
+#include <atomic>
 #endif
 
 // Warning: duplicated in dxRainRender
@@ -64,7 +68,7 @@ constexpr float spawn_cover_lift = 0.1f;
 // CObjectSpace::RayTest VERIFYs |dir| == 1 within EPS (1e-5): sin/cos(15 deg) must be exact
 // (4-digit 0.2588/0.9659 give |dir| = 0.99997 and assert); OnFrame() also renormalizes.
 constexpr float sky_probe_range = 80.f;
-constexpr u32 sky_probe_count = 5;
+constexpr u32 sky_probe_count = static_cast<u32>(CEffect_Rain::SkyProbeCount);
 constexpr float sky_probe_sin = 0.258819045f; // sin(15 deg)
 constexpr float sky_probe_cos = 0.965925826f; // cos(15 deg)
 const Fvector sky_probe_dirs[sky_probe_count] = {
@@ -207,16 +211,29 @@ void CEffect_Rain::OnFrame()
     if (IGameObject* E = xray::engine::GetGameLevel()->CurrentViewEntity())
     {
         const Fvector& cam = xray::engine::GetDevice().vCameraPosition;
-        u32 open = 0;
-        for (const Fvector& probe : sky_probe_dirs)
+        std::atomic<u32> open{0};
+        auto evalProbe = [&](u32 idx)
         {
-            const Fvector dir = Fvector().normalize(probe); // RayTest VERIFYs a unit direction
-            collide::ray_cache cache;
+            const Fvector dir = Fvector().normalize(sky_probe_dirs[idx]); // RayTest VERIFYs a unit direction
             if (!xray::engine::GetGameLevel()->ObjectSpace.RayTest(cam, dir, sky_probe_range, collide::rqtStatic,
-                                                                   &cache, E))
-                ++open;
+                                                                   &m_sky_probe_caches[idx], E))
+                open.fetch_add(1, std::memory_order_relaxed);
+        };
+        if (xray::engine::GetDevice().IsMtJobSystemEnabled() && TaskScheduler && TaskScheduler->GetWorkersCount() > 1)
+        {
+            xr_parallel_for(TaskRange<u32>(0, sky_probe_count, 1),
+                            [&](const TaskRange<u32>& range)
+                            {
+                                for (u32 idx = range.begin(); idx != range.end(); ++idx)
+                                    evalProbe(idx);
+                            });
         }
-        const float target = float(open) / float(sky_probe_count);
+        else
+        {
+            for (u32 idx = 0; idx < sky_probe_count; ++idx)
+                evalProbe(idx);
+        }
+        const float target = float(open.load(std::memory_order_relaxed)) / float(sky_probe_count);
         float t = xray::engine::GetDevice().fTimeDelta;
         clamp(t, 0.001f, 1.0f);
         m_hemi_factor = m_hemi_factor * (1.0f - t) + target * t;

@@ -209,8 +209,20 @@ bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
 {
     ZoneScoped;
 
-    if (dwFrameTL != xray::engine::GetDevice().dwFrame)
-        BuildTopLevel();
+    const u32 curFrame = xray::engine::GetDevice().dwFrame;
+    IKinematics* K = PKinematics(owner->Visual());
+
+    std::shared_lock<std::shared_mutex> readLock{m_state_lock};
+    if (dwFrameTL != curFrame)
+    {
+        readLock.unlock();
+        {
+            std::unique_lock<std::shared_mutex> writeLock{m_state_lock};
+            if (dwFrameTL != curFrame)
+                BuildTopLevel();
+        }
+        readLock.lock();
+    }
 
     Fsphere w_bv_sphere;
     owner->XFORM().transform_tiny(w_bv_sphere.P, bv_sphere.P);
@@ -224,17 +236,22 @@ bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
     if ((Fsphere::rpNone == res1) || ((Fsphere::rpOriginOutside == res1) && (aft[0] > tgt_dist)))
         return false;
 
-    if (dwFrame != xray::engine::GetDevice().dwFrame)
-        BuildState();
-    else
+    if (dwFrame != curFrame || K->LL_GetBonesVisible() != vis_mask)
     {
-        IKinematics* K = PKinematics(owner->Visual());
-        if (K->LL_GetBonesVisible() != vis_mask)
+        readLock.unlock();
         {
-            // Model changed between ray-picks
-            dwFrame = xray::engine::GetDevice().dwFrame - 1;
-            BuildState();
+            std::unique_lock<std::shared_mutex> writeLock{m_state_lock};
+            if (dwFrame != curFrame || K->LL_GetBonesVisible() != vis_mask)
+            {
+                if (dwFrame == curFrame && K->LL_GetBonesVisible() != vis_mask)
+                {
+                    // Model changed between ray-picks
+                    dwFrame = curFrame - 1;
+                }
+                BuildState();
+            }
         }
+        readLock.lock();
     }
 
     bool bHIT = false;

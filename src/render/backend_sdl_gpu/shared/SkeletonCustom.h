@@ -4,6 +4,9 @@
 #include "xrCore/Animation/Bone.hpp"
 #include "Include/xrRender/Kinematics.h"
 
+#include <atomic>
+#include <mutex>
+
 class CInifile;
 class CBoneData;
 struct SEnumVerticesCallback;
@@ -149,7 +152,8 @@ protected:
     accel* bone_map_P; // bones associations (shared) - sorted by name-pointer
 
     BOOL Update_Visibility;
-    u32 UCalc_Time;
+    mutable std::recursive_mutex m_ucalc_mutex;
+    std::atomic<u32> UCalc_Time{0};
     s32 UCalc_Visibox;
 
     Flags64 visimask;

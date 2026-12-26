@@ -11,6 +11,8 @@
 #include "Include/xrRender/FactoryPtr.h"
 #include "Include/xrRender/RainRender.h"
 
+#include <array>
+
 // refs
 class IRender_DetailModel;
 
@@ -59,6 +61,8 @@ private:
     void RenewItem(Item& dest, float height, bool bHit) override;
 
 public:
+    static constexpr size_t SkyProbeCount = 5;
+
     // Dev tools "Weather Gate" (M3.6 #38): what gated the rain at the camera.
     struct DebugStats
     {
@@ -89,6 +93,7 @@ public:
     }
 
 private:
+    std::array<collide::ray_cache, SkyProbeCount> m_sky_probe_caches{};
     DebugStats m_debug;
 };
 

@@ -67,6 +67,18 @@ includes.
 - Headless boot (`-platform null` / `-headless` / `-dedicated`): requires
   `-nogame` (`CApplication::SelectPlatform`), uses `xrRenderNull` + `audio::Null`,
   skips splash/window/GL/game, and supports `-max_frames <N>` for clean exit.
+- 3-phase frame pipeline (`mt_job_system`, default `1`, #136):
+  1. Phase-1A read-only jobs (`AddPhase1ReadJob`) queued during `CSheduler::Update()`
+     are flushed at the end of `CSheduler::Update()` before Phase-2 `CLevel::OnFrame()`.
+  2. Phase-1B read-only jobs queued during `seqFrame.Process()` are flushed before
+     `stats.EngineTotal.End()`, `OnCameraUpdated()`, and `DoRender()`.
+  3. Phase-3 (`ProcessFrame()`): `seqParallel` + `seqFrameMT` overlap `DoRender()`
+     when `mt_job_system=1`; run synchronously before `DoRender()` when `0`.
+  `remove_from_seq_parallel` erases from both `seqParallel` and `seqPhase1Read`;
+  `CRenderDevice::Destroy()` clears both. `CObjectList::Update` parallelizes
+  `PostUpdateCL` (`>= 256` items), `CEffect_Rain::OnFrame` uses per-probe
+  `collide::ray_cache` slots, and `CCF_Skeleton::_RayQuery` uses `std::shared_mutex`.
+  Lua exposes `engine_total_ms()` and `render_total_ms()` on `render_device`.
 
 ## Verification
 - Build: `xr-dev build linux-headless-debug --target xrEngine --jobs 2 --errors-only`

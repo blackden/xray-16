@@ -476,5 +476,6 @@ void CSheduler::Update()
     // Finalize
     isSheduleInProgress = false;
     internal_Registration();
+    xray::engine::GetDevice().FlushPhase1ReadJobs();
     stats.Update.End();
 }
