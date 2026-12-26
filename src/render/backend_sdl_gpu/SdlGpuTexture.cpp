@@ -428,9 +428,9 @@ SDL_GPUTexture* CRender::texture_load(pcstr fRName, u32& ret_msize, SDL_GPUTextu
         {
             Msg("! Fallback to default bump map: %s", fname);
             if (strstr(fname, "_bump#"))
-                R_ASSERT1_CURE(FS.exist(fn, "$game_textures$", "ed\ed_dummy_bump#", ".dds"), return nullptr);
+                R_ASSERT1_CURE(FS.exist(fn, "$game_textures$", "ed\\ed_dummy_bump#", ".dds"), return nullptr);
             else
-                R_ASSERT1_CURE(FS.exist(fn, "$game_textures$", "ed\ed_dummy_bump", ".dds"), return nullptr);
+                R_ASSERT1_CURE(FS.exist(fn, "$game_textures$", "ed\\ed_dummy_bump", ".dds"), return nullptr);
         }
         else
         {
@@ -445,7 +445,7 @@ SDL_GPUTexture* CRender::texture_load(pcstr fRName, u32& ret_msize, SDL_GPUTextu
             if (!exist)
             {
                 Msg("! Can't find texture '%s'", fname);
-                if (!FS.exist(fn, "$game_textures$", "ed\ed_not_existing_texture", ".dds"))
+                if (!FS.exist(fn, "$game_textures$", "ed\\ed_not_existing_texture", ".dds"))
                     return nullptr;
             }
         }

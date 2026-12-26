@@ -100,19 +100,25 @@ float4 compute_ssr(float3 position, float3 normal, float3 skybox)
 
         /*Convert new position to texcoord*/
         float4 proj_position = mul(m_VP, float4(new_position, 1.0));
+        if (proj_position.w <= 0.0001)
+            return float4(skybox.xyz, 1.0);
         float4 p2ss = proj_to_screen(proj_position);
-        refl_tc.xy = p2ss.xy /= p2ss.w;
+        refl_tc.xy = p2ss.xy / p2ss.w;
+        if (refl_tc.x < 0.0 || refl_tc.x > 1.0 || refl_tc.y < 0.0 || refl_tc.y > 1.0)
+            return float4(skybox.xyz, 1.0);
 
-        /*Sample hit depth*/
+        /*Sample hit depth (GL bottom-up UV: v = 1.0 - refl_tc.y)*/
+        float2 sample_uv = float2(refl_tc.x, 1.0 - refl_tc.y);
+        int2 max_coord = max(int2(screen_res.xy) - int2(1, 1), int2(0, 0));
 #ifndef SSR_HALF_DEPTH
 #ifndef USE_MSAA
-        float hit_depth = tex2D(s_position, float2(refl_tc.x, -refl_tc.y)).z;
+        float hit_depth = tex2D(s_position, sample_uv).z;
 #else
-        float2 refl_tc_t = refl_tc.xy * screen_res.xy;
-        float hit_depth = texelFetch(s_position, int2(refl_tc_t.x, screen_res.y - refl_tc_t.y), 0).z;
+        int2 refl_tc_t = clamp(int2(sample_uv * screen_res.xy), int2(0, 0), max_coord);
+        float hit_depth = texelFetch(s_position, refl_tc_t, 0).z;
 #endif
 #else
-        float hit_depth = tex2D(s_half_depth, float2(refl_tc.x, -refl_tc.y)).x;
+        float hit_depth = tex2D(s_half_depth, sample_uv).x;
 #endif
 
         /*Intersect sky from hit depth*/
@@ -132,12 +138,13 @@ float4 compute_ssr(float3 position, float3 normal, float3 skybox)
     /*Edge attenuation*/
     float edge = RayAttenBorder(refl_tc.xy, SSR_EDGE_ATTENUATION);
 
-    /*Sample image with reflected TC*/
-    float2 refl_tc_tmp = refl_tc.xy * screen_res.xy;
-    float3 img = texelFetch(s_image, int2(refl_tc_tmp.x, screen_res.y - refl_tc_tmp.y), 0).xyz;
+    /*Sample image with reflected TC (GL bottom-up UV: v = 1.0 - refl_tc.y)*/
+    int2 max_coord = max(int2(screen_res.xy) - int2(1, 1), int2(0, 0));
+    int2 refl_tc_tmp = clamp(int2(float2(refl_tc.x, 1.0 - refl_tc.y) * screen_res.xy), int2(0, 0), max_coord);
+    float3 img = texelFetch(s_image, refl_tc_tmp, 0).xyz;
 
     /*Image.rgb, Reflcontrol.a*/
-    return float4(img.xyz, edge);
+    return float4(lerp(skybox.xyz, img.xyz, edge), edge);
 }
 #endif // SSR quality
 #endif // Header

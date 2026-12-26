@@ -219,6 +219,13 @@ void CRenderTarget::phase_combine()
         }
     }
 
+    // Snapshot pre-water opaque scene before Forward_rendering so SSR water shaders never read from
+    // the active color attachment (rt_Generic_0_r) within the same render pass (Metal/Vulkan TBDR hazard).
+#if defined(USE_SDL_GPU)
+    if (RImplementation.o.advancedpp && ps_r_water_reflection && rt_Generic_0_r && rt_Generic)
+        rt_Generic_0_r->resolve_into(*rt_Generic);
+#endif
+
     // Forward rendering
     {
         PIX_EVENT(Forward_rendering);

@@ -182,7 +182,65 @@ const SdlGpuWidenedVB* EnsureWidenedVB(SDL_GPUBuffer* orig_vb, const SDeclaratio
     return HW.FindWidenedVB(orig_vb);
 }
 
-void ResolveTextureAndSampler(const SdlGpuDrawInputs& in, const SdlGpuContextState& ctx, bool is_vertex,
+bool IsTextureTypeCompatible(shader_compiler::ReflectedTextureType expected, SDL_GPUTextureType actual) noexcept
+{
+    switch (expected)
+    {
+    case shader_compiler::ReflectedTextureType::TextureCube:
+        return actual == SDL_GPU_TEXTURETYPE_CUBE || actual == SDL_GPU_TEXTURETYPE_CUBE_ARRAY;
+    case shader_compiler::ReflectedTextureType::Texture3D:
+        return actual == SDL_GPU_TEXTURETYPE_3D;
+    case shader_compiler::ReflectedTextureType::Texture2D:
+        return actual == SDL_GPU_TEXTURETYPE_2D || actual == SDL_GPU_TEXTURETYPE_2D_ARRAY;
+    case shader_compiler::ReflectedTextureType::Texture2DArray:
+        return actual == SDL_GPU_TEXTURETYPE_2D_ARRAY;
+    case shader_compiler::ReflectedTextureType::TextureCubeArray:
+        return actual == SDL_GPU_TEXTURETYPE_CUBE_ARRAY;
+    default:
+        return true;
+    }
+}
+
+bool IsActiveAttachment(SDL_GPUTexture* tex, const SdlGpuPassTargetKey& targets) noexcept
+{
+    if (!tex)
+        return false;
+    if (tex == targets.depth)
+        return true;
+    for (SDL_GPUTexture* rt : targets.color)
+    {
+        if (tex == rt)
+            return true;
+    }
+    return false;
+}
+
+SDL_GPUTexture* SanitizeSampledTexture(SDL_GPUTexture* tex, shader_compiler::ReflectedTextureType expected_type,
+                                       const SdlGpuPassTargetKey& targets, const SdlGpuTextureMeta* meta,
+                                       SDL_GPUTexture* generic_rt0, SDL_GPUTexture* generic_rt0_r,
+                                       SDL_GPUTexture* generic_snapshot, SDL_GPUTexture* dummy_tex) noexcept
+{
+    if (!tex)
+        return dummy_tex;
+
+    if (meta && !IsTextureTypeCompatible(expected_type, meta->type))
+        return dummy_tex;
+
+    if (IsActiveAttachment(tex, targets))
+    {
+        if (generic_snapshot && generic_snapshot != targets.color[0] &&
+            !IsActiveAttachment(generic_snapshot, targets) && (tex == generic_rt0 || tex == generic_rt0_r))
+        {
+            return generic_snapshot;
+        }
+        return dummy_tex;
+    }
+
+    return tex;
+}
+
+void ResolveTextureAndSampler(const SdlGpuDrawInputs& in, const SdlGpuContextState& ctx,
+                              const SdlGpuPassTargetKey& targets, bool is_vertex,
                               const shader_compiler::ReflectedSampler& rs, const SdlGpuCompiledStage* other_stage,
                               SDL_GPUTexture*& out_tex, SdlGpuSamplerKey& out_key)
 {
@@ -234,8 +292,18 @@ void ResolveTextureAndSampler(const SdlGpuDrawInputs& in, const SdlGpuContextSta
         out_key.compare_func = D3D_COMPARISON_LESS_EQUAL;
     }
 
-    if (!out_tex)
-        out_tex = HW.GetDummyTexture(rs.texture_type);
+    SDL_GPUTexture* gen0 = (RImplementation.Target && RImplementation.Target->rt_Generic_0)
+                               ? RImplementation.Target->rt_Generic_0->pRT
+                               : nullptr;
+    SDL_GPUTexture* gen0_r = (RImplementation.Target && RImplementation.Target->rt_Generic_0_r)
+                                 ? RImplementation.Target->rt_Generic_0_r->pRT
+                                 : nullptr;
+    SDL_GPUTexture* gen_snap = (RImplementation.Target && RImplementation.Target->rt_Generic)
+                                   ? RImplementation.Target->rt_Generic->pRT
+                                   : nullptr;
+    const SdlGpuTextureMeta* meta = out_tex ? HW.FindTextureMeta(out_tex) : nullptr;
+    out_tex = SanitizeSampledTexture(out_tex, rs.texture_type, targets, meta, gen0, gen0_r, gen_snap,
+                                     HW.GetDummyTexture(rs.texture_type));
 }
 } // namespace
 
@@ -409,7 +477,7 @@ void SdlGpuExecuteDraw(const SdlGpuDrawInputs& in)
             continue;
         SDL_GPUTexture* tex = nullptr;
         SdlGpuSamplerKey skey{};
-        ResolveTextureAndSampler(in, ctx, true, rs, ps_stage, tex, skey);
+        ResolveTextureAndSampler(in, ctx, targets, true, rs, ps_stage, tex, skey);
         vs_bindings[rs.slot] = SDL_GPUTextureSamplerBinding{tex, HW.GetOrCreateSampler(skey)};
     }
 
@@ -428,7 +496,7 @@ void SdlGpuExecuteDraw(const SdlGpuDrawInputs& in)
             continue;
         SDL_GPUTexture* tex = nullptr;
         SdlGpuSamplerKey skey{};
-        ResolveTextureAndSampler(in, ctx, false, rs, vs_stage, tex, skey);
+        ResolveTextureAndSampler(in, ctx, targets, false, rs, vs_stage, tex, skey);
         ps_bindings[rs.slot] = SDL_GPUTextureSamplerBinding{tex, HW.GetOrCreateSampler(skey)};
     }
 
@@ -484,5 +552,75 @@ void SdlGpuExecuteDraw(const SdlGpuDrawInputs& in)
         in.constants->clear_vs_dirty();
         in.constants->clear_ps_dirty();
     }
+}
+
+bool VerifyTextureSlotHygieneAndFeedbackGuard()
+{
+    auto* tex0 = reinterpret_cast<SDL_GPUTexture*>(std::uintptr_t{0x1001});
+    auto* tex_snap = reinterpret_cast<SDL_GPUTexture*>(std::uintptr_t{0x1002});
+    auto* tex_dummy = reinterpret_cast<SDL_GPUTexture*>(std::uintptr_t{0x1003});
+    auto* tex_depth = reinterpret_cast<SDL_GPUTexture*>(std::uintptr_t{0x1004});
+
+    SdlGpuPassTargetKey targets{};
+    targets.color[0] = tex0;
+    targets.depth = tex_depth;
+
+    const SdlGpuTextureMeta meta_2d{SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTURETYPE_2D, 64, 64, false};
+    const SdlGpuTextureMeta meta_cube{SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTURETYPE_CUBE, 64, 64, false};
+
+    // 1. Type mismatch: cubemap bound to a 2D sampler slot must fall back to dummy_2d.
+    if (SanitizeSampledTexture(tex_snap, shader_compiler::ReflectedTextureType::Texture2D, targets, &meta_cube, nullptr,
+                               nullptr, nullptr, tex_dummy) != tex_dummy)
+        return false;
+
+    // 2. Compatible 2D non-attachment texture passes through unchanged.
+    if (SanitizeSampledTexture(tex_snap, shader_compiler::ReflectedTextureType::Texture2D, targets, &meta_2d, nullptr,
+                               nullptr, nullptr, tex_dummy) != tex_snap)
+        return false;
+
+    // 3. Feedback hazard on rt_Generic_0 redirects cleanly to rt_Generic snapshot.
+    if (SanitizeSampledTexture(tex0, shader_compiler::ReflectedTextureType::Texture2D, targets, &meta_2d, tex0, tex0,
+                               tex_snap, tex_dummy) != tex_snap)
+        return false;
+
+    // 4. Feedback hazard without snapshot (or on depth attachment) falls back to dummy.
+    if (SanitizeSampledTexture(tex0, shader_compiler::ReflectedTextureType::Texture2D, targets, &meta_2d, nullptr,
+                               nullptr, nullptr, tex_dummy) != tex_dummy)
+        return false;
+    if (SanitizeSampledTexture(tex_depth, shader_compiler::ReflectedTextureType::Texture2D, targets, &meta_2d, tex0,
+                               tex0, tex_snap, tex_dummy) != tex_dummy)
+        return false;
+
+    // 5. CBackend::set_Textures clears interior unbound slot gaps (slots 0 and 2 bound -> slot 1 becomes nullptr).
+    // Placement-construct into stack storage with elevated refcounts so ~CTexture() never touches null Resources.
+    auto backend = std::make_unique<CBackend>();
+    backend->Invalidate();
+    alignas(CTexture) unsigned char buf0[sizeof(CTexture)]{};
+    alignas(CTexture) unsigned char buf1[sizeof(CTexture)]{};
+    alignas(CTexture) unsigned char buf2[sizeof(CTexture)]{};
+    auto* t0 = new (buf0) CTexture();
+    auto* t1 = new (buf1) CTexture();
+    auto* t2 = new (buf2) CTexture();
+    t0->dwReference.store(10, std::memory_order_relaxed);
+    t1->dwReference.store(10, std::memory_order_relaxed);
+    t2->dwReference.store(10, std::memory_order_relaxed);
+    t0->pSurface = tex0;
+    t1->pSurface = tex_snap;
+    t2->pSurface = tex_depth;
+    backend->textures_ps[0] = t0;
+    backend->textures_ps[1] = t1;
+    backend->textures_ps[2] = t2;
+
+    STextureList sparse_list;
+    sparse_list.emplace_back(0u, ref_texture(t0));
+    sparse_list.emplace_back(2u, ref_texture(t2));
+    backend->set_Textures(&sparse_list);
+    const bool gap_cleared =
+        (backend->textures_ps[0] == t0) && (backend->textures_ps[1] == nullptr) && (backend->textures_ps[2] == t2);
+    sparse_list.clear();
+    backend->textures_ps[0] = nullptr;
+    backend->textures_ps[1] = nullptr;
+    backend->textures_ps[2] = nullptr;
+    return gap_cleared;
 }
 } // namespace xray::render::RENDER_NAMESPACE

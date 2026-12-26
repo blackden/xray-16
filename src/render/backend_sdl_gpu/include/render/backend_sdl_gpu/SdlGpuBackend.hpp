@@ -157,6 +157,9 @@ namespace render_sdlgpu
 [[nodiscard]] bool VerifyPosDecompressParamsAndTexgenParity();
 // Regression check: verifies Reset() ctable invalidation prevents UAF and SdlGpuState::Apply(cmd_list) isolates ctxs.
 [[nodiscard]] bool VerifyResetCtableInvalidationAndMultiContextState();
+// Regression check: verifies interior unbound texture slots are cleared and attachment feedback/type mismatches are
+// blocked.
+[[nodiscard]] bool VerifyTextureSlotHygieneAndFeedbackGuard();
 // Test helpers for orthographic [0, +1] Z clip-space and rain drop wrap/overshoot invariants.
 void ComputeOrthoOffCenterLHForTest(Fmatrix& out, float l, float r, float b, float t, float zn, float zf);
 bool StepRainDropForTest(RainState& owner, RainState::Item& one, const Fvector& vEye, const Fplane& src_plane,
