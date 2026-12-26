@@ -283,6 +283,41 @@ void test_crandom_determinism_and_concurrency()
     }
     CHECK_EQ(total, kThreads * kItersPerThread);
 }
+
+void test_shared_str_concurrent_refcount()
+{
+    constexpr size_t kThreads = 8;
+    constexpr size_t kItersPerThread = 4096;
+    const shared_str base("tsan_shared_str_probe");
+    std::array<size_t, kThreads> ok_counts{};
+    std::vector<std::thread> threads;
+    threads.reserve(kThreads);
+
+    for (size_t tid = 0; tid < kThreads; ++tid)
+    {
+        threads.emplace_back(
+            [&base, &ok_counts, tid]()
+            {
+                size_t ok = 0;
+                for (size_t i = 0; i < kItersPerThread; ++i)
+                {
+                    shared_str local_copy(base);
+                    shared_str docked("tsan_shared_str_probe");
+                    if (local_copy == docked)
+                        ++ok;
+                    local_copy = nullptr;
+                }
+                ok_counts[tid] = ok;
+            });
+    }
+
+    for (std::thread& t : threads)
+        t.join();
+
+    for (size_t tid = 0; tid < kThreads; ++tid)
+        CHECK_EQ(ok_counts[tid], kItersPerThread);
+    CHECK(base.equal(shared_str("tsan_shared_str_probe")));
+}
 } // namespace
 
 int main()
@@ -293,6 +328,7 @@ int main()
     test_parallel_for_nested_and_grain1();
     test_stateless_empty_lambda_task();
     test_crandom_determinism_and_concurrency();
+    test_shared_str_concurrent_refcount();
     Core._destroy();
 
     return xr_test::finish("core_task_manager");

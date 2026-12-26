@@ -1,18 +1,18 @@
 #pragma once
 
+#include <atomic>
 #include <cstdio>
+#include <cstring>
 
 #include "core/xr_types.h"
 #include "core/xrMemory.h"
-
-#include <cstring>
 
 #pragma warning(push)
 #pragma warning(disable : 4200)
 struct str_value
 {
     str_value* next;
-    u32 dwReference;
+    std::atomic<u32> dwReference;
     u32 dwLength;
     u32 dwCRC;
     char value[];
@@ -60,8 +60,7 @@ protected:
     {
         if (nullptr == p_)
             return;
-        p_->dwReference--;
-        if (0 == p_->dwReference)
+        if (p_->dwReference.fetch_sub(1u, std::memory_order_acq_rel) == 1u)
             p_ = nullptr;
     }
 
@@ -76,7 +75,7 @@ public:
         }
         str_value* v = g_pStringContainer ? g_pStringContainer->dock(rhs) : nullptr;
         if (nullptr != v)
-            v->dwReference++;
+            v->dwReference.fetch_add(1u, std::memory_order_relaxed);
         _dec();
         p_ = v;
     }
@@ -84,7 +83,7 @@ public:
     {
         str_value* v = rhs.p_;
         if (nullptr != v)
-            v->dwReference++;
+            v->dwReference.fetch_add(1u, std::memory_order_relaxed);
         _dec();
         p_ = v;
     }

@@ -7,6 +7,8 @@
 
 #include "core/FS_impl.h"
 
+#include <new>
+
 str_container* g_pStringContainer = nullptr;
 
 #if 1
@@ -57,7 +59,7 @@ struct str_container_impl
             while (*current != nullptr)
             {
                 str_value* value = *current;
-                if (!value->dwReference)
+                if (value->dwReference.load(std::memory_order_acquire) == 0u)
                 {
                     *current = value->next;
                     xr_free(value);
@@ -97,8 +99,8 @@ struct str_container_impl
             str_value* value = buffer[i];
             while (value)
             {
-                fprintf(f, "ref[%4u]-len[%3u]-crc[%8X] : %s\n", value->dwReference, value->dwLength, value->dwCRC,
-                        value->value);
+                fprintf(f, "ref[%4u]-len[%3u]-crc[%8X] : %s\n", value->dwReference.load(std::memory_order_acquire),
+                        value->dwLength, value->dwCRC, value->value);
                 value = value->next;
             }
         }
@@ -112,8 +114,9 @@ struct str_container_impl
             string4096 temp;
             while (value)
             {
-                xr_sprintf(temp, sizeof(temp), "ref[%4u]-len[%3u]-crc[%8X] : %s\n", value->dwReference, value->dwLength,
-                           value->dwCRC, value->value);
+                xr_sprintf(temp, sizeof(temp), "ref[%4u]-len[%3u]-crc[%8X] : %s\n",
+                           value->dwReference.load(std::memory_order_acquire), value->dwLength, value->dwCRC,
+                           value->value);
                 f->w_string(temp);
                 value = value->next;
             }
@@ -129,7 +132,7 @@ struct str_container_impl
             while (value)
             {
                 ++count;
-                bytes += (value->dwReference - 1) * (value->dwLength + 1);
+                bytes += (value->dwReference.load(std::memory_order_acquire) - 1) * (value->dwLength + 1);
                 value = value->next;
             }
         }
@@ -161,7 +164,7 @@ str_value* str_container::dock(pcstr value) const
 
     // setup find structure
     str_value sv{};
-    sv.dwReference = 0;
+    sv.dwReference.store(0u, std::memory_order_relaxed);
     sv.dwLength = static_cast<u32>(s_len);
     sv.dwCRC = crc32(value, s_len);
 
@@ -190,7 +193,7 @@ str_value* str_container::dock(pcstr value) const
         }
 #endif // DEBUG
 
-        result->dwReference = 0;
+        ::new (&result->dwReference) std::atomic<u32>(0u);
         result->dwLength = sv.dwLength;
         result->dwCRC = sv.dwCRC;
         CopyMemory(result->value, value, s_len_with_zero);
@@ -338,7 +341,7 @@ str_value* str_container::dock(str_c value)
             Msg("leaked_string: %d 0x%08x", num11, result);
         }
 
-        result->dwReference = 0;
+        ::new (&result->dwReference) std::atomic<u32>(0u);
         result->dwLength = sv.dwLength;
         result->dwCRC = sv.dwCRC;
         result->next = NULL;

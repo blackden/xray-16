@@ -685,15 +685,10 @@ void CLevel::OnFrame()
     stats.BulletManagerCommit.Begin();
     BulletManager().CommitRenderSet();
     stats.BulletManagerCommit.End();
-    // update static sounds
-    if (g_mt_config.test(mtLevelSounds))
-    {
-        R_ASSERT(m_level_sound_manager);
-        xray::engine::GetDevice().seqParallel.push_back(
-            fastdelegate::FastDelegate0<>(m_level_sound_manager, &CLevelSoundManager::Update));
-    }
-    else
-        m_level_sound_manager->Update();
+    // Update static sounds synchronously on the main thread in Phase 2
+    // to avoid racing CRenderDevice::dwPrecacheFrame decrements in RenderEnd().
+    R_ASSERT(m_level_sound_manager);
+    m_level_sound_manager->Update();
 
     // Run LUA-GC-STEP synchronously on the main thread in Phase 2.
     script_gc();
