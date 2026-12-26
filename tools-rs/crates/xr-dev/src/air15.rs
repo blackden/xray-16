@@ -579,6 +579,19 @@ pub fn parse_verify(log: &str) -> (Option<String>, Vec<String>) {
     (autotest, shots)
 }
 
+/// `@@ref_screenshots` list printed by the verify script when `--compare-renderer` is set.
+pub fn parse_verify_ref_screenshots(log: &str) -> Vec<String> {
+    sections(log)
+        .get("ref_screenshots")
+        .map(|v| {
+            v.iter()
+                .map(|l| l.trim().to_string())
+                .filter(|l| !l.is_empty())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// `verify`: validate, one ssh run, scp of the results, local verdict.
 fn run_verify(
     cwd: &Path,
@@ -616,6 +629,13 @@ fn run_verify(
     let mut r = Report::new(label);
     r.set("host", host);
     r.set("mode", plan.mode());
+    r.set("preset", plan.preset.as_str());
+    r.set("renderer", plan.renderer.as_str());
+    r.set("resolution", plan.resolution.as_str());
+    if let Some(cmp_r) = &plan.compare_renderer {
+        r.set("compare_renderer", cmp_r.as_str());
+        r.set("max_flip", plan.max_flip);
+    }
     r.set("golden_dir", plan.golden_dir.as_str());
     r.set("out_dir", out_dir.display().to_string());
     r.set("requested_scenes", plan.scenes.clone());
@@ -636,7 +656,7 @@ fn run_verify(
         }
     };
     r.log_path = Some(log.path.clone());
-    let script = verify::verify_script(&plan, &RemoteTools::default(), PATH_EXPORT);
+    let script = verify::verify_script(&plan, &RemoteTools::for_preset(&plan.preset), PATH_EXPORT);
     let argv = ssh_argv(host, &script);
     let remote = match log.run(root, &argv, &[]) {
         Ok(status) => ssh_exit(host, status.code()),
@@ -654,7 +674,9 @@ fn run_verify(
     if let Some((EXIT_USAGE, msg)) = &remote {
         return fail_with_tail(r, EXIT_USAGE, msg.clone());
     }
-    let (autotest, shots) = parse_verify(&log.read());
+    let log_text = log.read();
+    let (autotest, shots) = parse_verify(&log_text);
+    let ref_shots = parse_verify_ref_screenshots(&log_text);
     let Some(autotest) = autotest else {
         let why = remote.map_or_else(|| "remote exit 0".to_string(), |(_, m)| m);
         return fail_with_tail(
@@ -664,7 +686,11 @@ fn run_verify(
         );
     };
     let sources: Vec<String> = std::iter::once(autotest).chain(shots).collect();
-    if let Some(bad) = sources.iter().find(|p| !verify::is_safe_remote_file(p)) {
+    if let Some(bad) = sources
+        .iter()
+        .chain(ref_shots.iter())
+        .find(|p| !verify::is_safe_remote_file(p))
+    {
         return fail_with_tail(r, EXIT_FAILURE, format!("unsafe remote path '{bad}'"));
     }
     if let Err(e) = std::fs::create_dir_all(&out_dir) {
@@ -686,6 +712,31 @@ fn run_verify(
             );
         }
         Err(e) => return fail_with_tail(r, EXIT_FAILURE, format!("failed to start scp: {e}")),
+    }
+    let ref_out_dir = out_dir.join("ref");
+    if !ref_shots.is_empty() {
+        if let Err(e) = std::fs::create_dir_all(&ref_out_dir) {
+            r.fail(
+                EXIT_FAILURE,
+                format!("cannot create {}: {e}", ref_out_dir.display()),
+            );
+            return r;
+        }
+        let ref_scp = scp_argv(host, &ref_shots, &ref_out_dir);
+        match log.run(root, &ref_scp, &[]) {
+            Ok(st) if st.success() => {}
+            Ok(st) => {
+                let code = st.code().map_or("signal".into(), |c| c.to_string());
+                return fail_with_tail(
+                    r,
+                    EXIT_FAILURE,
+                    format!("scp ref screenshots from {host} failed (exit {code})"),
+                );
+            }
+            Err(e) => {
+                return fail_with_tail(r, EXIT_FAILURE, format!("failed to start scp: {e}"));
+            }
+        }
     }
     let local = |remote: &str| out_dir.join(remote.rsplit('/').next().unwrap_or(remote));
     let json_path = local(&sources[0]);
@@ -713,7 +764,11 @@ fn run_verify(
     };
     r.set("overall_pass", eval.overall_pass);
     r.set("scenes", eval.scenes);
-    let flip_err = compare_dir.as_ref().and_then(|ref_dir| {
+    let effective_compare_dir = compare_dir.clone().or_else(|| {
+        (plan.compare_renderer.is_some() && !plan.generate && !ref_shots.is_empty())
+            .then(|| ref_out_dir.clone())
+    });
+    let flip_err = if let Some(ref_dir) = &effective_compare_dir {
         let scene_filters: Vec<&str> = if args.scene.is_empty() {
             Vec::new()
         } else {
@@ -730,7 +785,11 @@ fn run_verify(
             &mut r,
         )
         .err()
-    });
+    } else if plan.compare_renderer.is_some() && !plan.generate && eval.overall_pass {
+        Some("no reference screenshots reported for --compare-renderer".to_string())
+    } else {
+        None
+    };
     if !eval.overall_pass {
         let mut msg = format!("golden scenes failed: {}", eval.failed.join(", "));
         if let Some(fe) = flip_err {
@@ -789,8 +848,8 @@ fn run_flip_diff(
             json_path.display()
         )
     })?;
-    let doc: Value = serde_json::from_str(&doc_text)
-        .map_err(|e| format!("bad {}: {e}", json_path.display()))?;
+    let doc: Value =
+        serde_json::from_str(&doc_text).map_err(|e| format!("bad {}: {e}", json_path.display()))?;
     let eval = verify::evaluate_flip_diff(&doc, max_flip)?;
     report.set(
         "flip_diff",
@@ -806,7 +865,10 @@ fn run_flip_diff(
         }),
     );
     if !eval.overall_pass {
-        return Err(format!("FLIP visual diff failed: {}", eval.failed.join(", ")));
+        return Err(format!(
+            "FLIP visual diff failed: {}",
+            eval.failed.join(", ")
+        ));
     }
     if !status.success() {
         let code = status.code().map_or("signal".into(), |c| c.to_string());
@@ -1509,5 +1571,22 @@ present\n\
         let ok = Command::new("sh").args(["-n", "-c", &s]).status().unwrap();
         assert!(ok.success());
         assert!(without_homebrew_path(&s).starts_with("\nprereq() {"));
+    }
+
+    #[test]
+    fn verify_ref_screenshots_parse_and_preset_binary() {
+        let log = "@@autotest\n/U/g/autotest.json\n@@screenshots\n/U/g/s.jpg\n@@ref_screenshots\n/U/g/ref/s.jpg\n@@overall_pass\ntrue\n@@end\n";
+        assert_eq!(parse_verify_ref_screenshots(log), ["/U/g/ref/s.jpg"]);
+        assert!(parse_verify_ref_screenshots("no ref").is_empty());
+
+        let mut args = crate::verify::tests::args();
+        args.preset = "macos-arm64-release".into();
+        args.renderer = "renderer_sdl_gpu".into();
+        args.resolution = "1920x1080".into();
+        let plan = crate::verify::validate("air13", &args).unwrap();
+        let s = verify::verify_script(&plan, &RemoteTools::for_preset(&plan.preset), PATH_EXPORT);
+        assert!(s.contains("bin/arm64/Release/xr_3da"));
+        assert!(s.contains("renderer renderer_sdl_gpu"));
+        assert!(s.contains("vid_mode 1920x1080 (60Hz)"));
     }
 }

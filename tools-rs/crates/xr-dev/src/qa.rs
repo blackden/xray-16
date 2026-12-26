@@ -1,19 +1,21 @@
-//! `xr-dev hal qa`: headless Zaton QA bot runner (`-platform null -qa_headless -qa <scenario>`).
+//! `xr-dev hal qa`: Zaton QA bot runner (`-platform null -qa_headless` or `-platform linux -renderer <token>` with `SDL_VIDEODRIVER=offscreen`).
 
 use std::collections::HashSet;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use crate::air15::{sections, EXIT_PREREQ, REMOTE_SRC};
+use crate::air15::{EXIT_PREREQ, REMOTE_SRC, sections};
 use crate::cli::HalQaArgs;
-use crate::report::{Report, EXIT_FAILURE, EXIT_USAGE};
+use crate::report::{EXIT_FAILURE, EXIT_USAGE, Report};
 use crate::util::{is_safe_name, sh_quote};
-use crate::verify::{remote_dir_word, FSGAME_LTX, GAME_LINKS};
+use crate::verify::{FSGAME_LTX, GAME_LINKS, remote_dir_word};
 
 pub const DEFAULT_QA_PRESET: &str = "linux-asan-ubsan";
+pub const DEFAULT_QA_RENDERER: &str = "renderer_null";
 pub const DEFAULT_QA_GAME_DIR: &str = "$HOME/Games/STALKER-CoP";
 pub const DEFAULT_QA_TIMEOUT: u32 = 180;
 pub const QA_PRESETS: [&str; 3] = ["linux-asan-ubsan", "linux-release", "linux-ubsan-opt"];
+pub const QA_RENDERERS: [&str; 3] = ["renderer_null", "renderer_r3", "renderer_sdl_gpu"];
 pub const SCENARIOS: [&str; 4] = [
     "skadovsk_door",
     "npc_talk_trade",
@@ -21,11 +23,32 @@ pub const SCENARIOS: [&str; 4] = [
     "save_load_cycle",
 ];
 
+#[allow(dead_code)]
 pub const USER_QA_LTX: &str = "renderer renderer_null
 rs_always_active on
 keypress_on_start 0
 debug_show_red_text 0
 ";
+
+pub fn user_qa_ltx(renderer: &str) -> String {
+    format!(
+        "renderer {renderer}\n\
+         rs_always_active on\n\
+         keypress_on_start 0\n\
+         debug_show_red_text 0\n"
+    )
+}
+
+pub fn parse_qa_renderer(s: &str) -> Result<String, String> {
+    if is_safe_name(s) && QA_RENDERERS.contains(&s) {
+        Ok(s.to_string())
+    } else {
+        Err(format!(
+            "invalid --renderer '{s}' (expected one of: {})",
+            QA_RENDERERS.join(", ")
+        ))
+    }
+}
 
 pub fn parse_qa_preset(s: &str) -> Result<String, String> {
     if is_safe_name(s) && QA_PRESETS.contains(&s) {
@@ -52,6 +75,7 @@ pub fn parse_qa_scenario(s: &str) -> Result<String, String> {
 #[derive(Debug, Clone)]
 pub struct QaPlan {
     pub preset: String,
+    pub renderer: String,
     pub scenarios: Vec<&'static str>,
     pub game_dir: String,
     pub game_word: String,
@@ -79,6 +103,7 @@ impl QaPlan {
 
 pub fn validate(args: &HalQaArgs) -> Result<QaPlan, String> {
     parse_qa_preset(&args.preset)?;
+    parse_qa_renderer(&args.renderer)?;
     parse_qa_scenario(&args.scenario)?;
     if !(10..=600).contains(&args.timeout) {
         return Err(format!("--timeout {} out of range 10..=600", args.timeout));
@@ -95,6 +120,7 @@ pub fn validate(args: &HalQaArgs) -> Result<QaPlan, String> {
     };
     Ok(QaPlan {
         preset: args.preset.clone(),
+        renderer: args.renderer.clone(),
         scenarios,
         game_dir: args.game_dir.clone(),
         game_word,
@@ -107,9 +133,11 @@ pub fn qa_script(plan: &QaPlan, path_export: &str) -> String {
     let cfg_subdir = plan.config_subdir();
     let require_asan = u8::from(plan.require_asan());
     let require_ubsan = u8::from(plan.require_ubsan());
+    let user_ltx = user_qa_ltx(&plan.renderer);
     let cfg_json = sh_quote(
         &json!({
             "preset": plan.preset,
+            "renderer": plan.renderer,
             "game_dir": plan.game_dir,
             "scenarios": plan.scenarios,
             "timeout": plan.timeout,
@@ -171,7 +199,7 @@ link "$GAMEDATA" "$QA_DIR/gamedata"
 cat > "$QA_DIR/fsgame.ltx" <<'XR_FSGAME_EOF'
 {FSGAME_LTX}XR_FSGAME_EOF
 cat > "$QA_DIR/user_qa.ltx" <<'XR_LTX_EOF'
-{USER_QA_LTX}XR_LTX_EOF
+{user_ltx}XR_LTX_EOF
 if [ {require_ubsan} = 1 ]; then
   SYM_BIN=""
   for s in llvm-symbolizer llvm-symbolizer-21 llvm-symbolizer-20 llvm-symbolizer-19 llvm-symbolizer-18; do
@@ -186,11 +214,12 @@ if [ {require_ubsan} = 1 ]; then
     export ASAN_SYMBOLIZER_PATH="$SYM_BIN"
   fi
 fi
-echo "xr-dev: hal qa ({preset}) scenarios={scenarios}" >&2
+echo "xr-dev: hal qa ({preset}, {renderer}) scenarios={scenarios}" >&2
 "$PY_BIN" - "$QA_DIR" "$XR_BIN" {cfg_json} <<'XR_QA_PY_EOF'
 {QA_PY}XR_QA_PY_EOF
 "#,
         preset = plan.preset,
+        renderer = plan.renderer,
         game = plan.game_word,
         scenarios = plan.scenarios.join(","),
     )
@@ -203,6 +232,7 @@ APP = os.path.join(QA_DIR, "_appdata_")
 LOGS = os.path.join(APP, "logs")
 SAVES = os.path.join(APP, "savedgames")
 TIMEOUT = int(CFG["timeout"])
+RENDERER = CFG.get("renderer", "renderer_null")
 
 RE_QA_START = re.compile(r"\[QA\]\s+START\s+(\S+)")
 RE_QA_OK = re.compile(r"\[QA\]\s+ASSERT_OK\s+(\S+)\s*(.*)")
@@ -213,6 +243,8 @@ RE_ORACLE_ERRORS = [
     ("lua_error", re.compile(r"!\s*\[LUA\]|LUA error|SCRIPT RUNTIME ERROR|SCRIPT ERROR|PANIC!")),
     ("fatal_error", re.compile(r"FATAL ERROR|Assertion failed")),
     ("sanitizer_error", re.compile(r"ERROR:\s+(?:AddressSanitizer|LeakSanitizer|UndefinedBehaviorSanitizer)|runtime error:")),
+    ("shader_fallback", re.compile(r"stub_default|CreateShader.*missing", re.I)),
+    ("sdl_gpu_error", re.compile(r"\[sdl\]\[gpu\].*(?:error|critical)|SDL_GPU.*error", re.I)),
     ("engine_error", re.compile(r"\bERROR\b")),
 ]
 
@@ -251,10 +283,17 @@ def run_one(scenario):
         os.remove(save_file)
     shutil.copyfile(os.path.join(QA_DIR, "user_qa.ltx"), os.path.join(APP, "user_qa.ltx"))
 
+    if RENDERER != "renderer_null":
+        platform_args = ["-platform", "linux", "-renderer", RENDERER]
+        env = os.environ.copy()
+        env["SDL_VIDEODRIVER"] = "offscreen"
+    else:
+        platform_args = ["-platform", "null", "-qa_headless"]
+        env = None
+
     argv = [
         XR_BIN,
-        "-platform", "null",
-        "-qa_headless",
+        *platform_args,
         "-nosplash",
         "-nointro",
         "-nosound",
@@ -276,7 +315,7 @@ def run_one(scenario):
         try:
             proc = subprocess.Popen(
                 argv, cwd=QA_DIR, stdin=subprocess.DEVNULL, stdout=out,
-                stderr=subprocess.STDOUT, start_new_session=True
+                stderr=subprocess.STDOUT, start_new_session=True, env=env
             )
         except OSError as exc:
             return {
@@ -358,6 +397,7 @@ def main():
     overall = all(r["pass"] for r in results)
     doc = {
         "preset": CFG["preset"],
+        "renderer": RENDERER,
         "game_dir": CFG["game_dir"],
         "overall_pass": overall,
         "scenarios": results,
@@ -425,6 +465,7 @@ pub fn evaluate_report(r: &mut Report, plan: &QaPlan, doc: &Value) {
 
     let overall_pass = failed_ids.is_empty() && seen.len() == plan.scenarios.len();
     r.set("preset", plan.preset.as_str());
+    r.set("renderer", plan.renderer.as_str());
     r.set("game_dir", plan.game_dir.as_str());
     r.set("overall_pass", overall_pass);
     r.set("scenarios", Value::Array(evaluated_scenarios));
@@ -446,6 +487,7 @@ mod tests {
     fn default_args() -> HalQaArgs {
         HalQaArgs {
             preset: DEFAULT_QA_PRESET.into(),
+            renderer: DEFAULT_QA_RENDERER.into(),
             scenario: "all".into(),
             game_dir: DEFAULT_QA_GAME_DIR.into(),
             timeout: DEFAULT_QA_TIMEOUT,
@@ -482,6 +524,20 @@ mod tests {
         assert!(!rel.require_asan());
         assert!(!rel.require_ubsan());
 
+        let sdl = validate(&HalQaArgs {
+            renderer: "renderer_sdl_gpu".into(),
+            ..default_args()
+        })
+        .unwrap();
+        assert_eq!(sdl.renderer, "renderer_sdl_gpu");
+
+        let r3 = validate(&HalQaArgs {
+            renderer: "renderer_r3".into(),
+            ..default_args()
+        })
+        .unwrap();
+        assert_eq!(r3.renderer, "renderer_r3");
+
         for bad in [
             HalQaArgs {
                 preset: "linux-headless-debug".into(),
@@ -489,6 +545,14 @@ mod tests {
             },
             HalQaArgs {
                 preset: "macos-arm64-debug".into(),
+                ..default_args()
+            },
+            HalQaArgs {
+                renderer: "renderer_unknown".into(),
+                ..default_args()
+            },
+            HalQaArgs {
+                renderer: "renderer_sdl_gpu;id".into(),
                 ..default_args()
             },
             HalQaArgs {
@@ -510,21 +574,46 @@ mod tests {
 
     #[test]
     fn qa_script_passes_posix_sh_syntax_check() {
+        assert_eq!(user_qa_ltx("renderer_null"), USER_QA_LTX);
         let path_export = r#"export PATH="/usr/local/bin:$PATH""#;
         for preset in QA_PRESETS {
+            for renderer in QA_RENDERERS {
+                let plan = validate(&HalQaArgs {
+                    preset: preset.into(),
+                    renderer: renderer.into(),
+                    ..default_args()
+                })
+                .unwrap();
+                let script = qa_script(&plan, path_export);
+                assert!(script.contains("-qa_headless"));
+                assert!(script.contains(&format!("renderer {renderer}\n")));
+                if renderer != "renderer_null" {
+                    assert!(!script.contains("renderer renderer_null\n"));
+                    assert!(script.contains("SDL_VIDEODRIVER"));
+                    assert!(script.contains("offscreen"));
+                    assert!(script.contains("-platform"));
+                    assert!(script.contains("-renderer"));
+                }
+                assert!(script.contains(&format!("/{}/xr_3da", plan.config_subdir())));
+                assert!(script.contains("halt_on_error=1"));
+                assert!(script.contains("UBSAN_SYMBOLIZER_PATH"));
+                assert!(!script.contains("suppressions="));
+                assert!(!script.contains("ubsan_supp.txt"));
+                let ok = Command::new("sh")
+                    .args(["-n", "-c", &script])
+                    .status()
+                    .unwrap();
+                assert!(
+                    ok.success(),
+                    "sh -n rejected qa_script for {preset}/{renderer}"
+                );
+            }
             let plan = validate(&HalQaArgs {
                 preset: preset.into(),
                 ..default_args()
             })
             .unwrap();
             let script = qa_script(&plan, path_export);
-            assert!(script.contains("-qa_headless"));
-            assert!(script.contains("renderer renderer_null"));
-            assert!(script.contains(&format!("/{}/xr_3da", plan.config_subdir())));
-            assert!(script.contains("halt_on_error=1"));
-            assert!(script.contains("UBSAN_SYMBOLIZER_PATH"));
-            assert!(!script.contains("suppressions="));
-            assert!(!script.contains("ubsan_supp.txt"));
             match preset {
                 "linux-asan-ubsan" => {
                     assert!(script.contains("if [ 1 = 1 ]; then"));
@@ -841,6 +930,119 @@ mod tests {
         evaluate_report(&mut r_rel, &rel_plan, &doc_rel);
         assert!(r_rel.ok);
         assert_eq!(r_rel.details["overall_pass"], true);
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn qa_script_simulates_sdl_gpu_offscreen_and_oracle_errors() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let base: PathBuf =
+            std::env::temp_dir().join(format!("xr-dev-qa-sdlgpu-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let home = base.join("home");
+        let bin_dir = home.join("openxray/bin/fake_arch/AsanUbsan");
+        let game_dir = home.join("Games/STALKER-CoP");
+        let gamedata = home.join("openxray/res/gamedata");
+        let fakebin = base.join("fakebin");
+        std::fs::create_dir_all(&bin_dir).unwrap();
+        std::fs::create_dir_all(&gamedata).unwrap();
+        std::fs::create_dir_all(&fakebin).unwrap();
+        for link in GAME_LINKS {
+            std::fs::create_dir_all(game_dir.join(link)).unwrap();
+        }
+
+        let write_exe = |path: &PathBuf, content: &str| {
+            std::fs::write(path, content).unwrap();
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        };
+        write_exe(&fakebin.join("uname"), "#!/bin/sh\necho fake_arch\n");
+        write_exe(&fakebin.join("ldd"), "#!/bin/sh\necho 'not dynamic'\n");
+        write_exe(&fakebin.join("nm"), "#!/bin/sh\necho 'T __asan_init'\n");
+
+        write_exe(
+            &bin_dir.join("xr_3da"),
+            "#!/bin/sh\n\
+             [ \"$SDL_VIDEODRIVER\" = offscreen ] || exit 11\n\
+             grep -q '^renderer renderer_sdl_gpu$' _appdata_/user_qa.ltx || exit 12\n\
+             printf '%s\n' \"$*\" >> \"$HOME/xr_qa.calls\"\n\
+             sc=\"\"\n\
+             prev=\"\"\n\
+             for a in \"$@\"; do\n\
+               if [ \"$prev\" = \"-qa\" ]; then sc=\"$a\"; fi\n\
+               prev=\"$a\"\n\
+             done\n\
+             echo \"= [sdl][gpu][info]: Lavapipe device ready\"\n\
+             echo \"[QA] START $sc\"\n\
+             echo \"[QA] ASSERT_OK $sc ok\"\n\
+             if [ -n \"$INJECT_ERR\" ]; then\n\
+               echo \"$INJECT_ERR\"\n\
+             fi\n\
+             echo \"[QA] DONE $sc\"\n\
+             exit 0\n",
+        );
+
+        let plan = validate(&HalQaArgs {
+            renderer: "renderer_sdl_gpu".into(),
+            scenario: "skadovsk_door".into(),
+            ..default_args()
+        })
+        .unwrap();
+        let script = qa_script(
+            &plan,
+            &format!("export PATH=\"{}:/usr/bin:/bin\"", fakebin.display()),
+        );
+        assert!(!script.contains("ubsan_supp.txt"));
+
+        // Clean SDL_GPU offscreen run passes and ignores [sdl][gpu][info].
+        let out_ok = Command::new("sh")
+            .args(["-c", &script])
+            .env("HOME", &home)
+            .output()
+            .unwrap();
+        assert!(
+            out_ok.status.success(),
+            "stderr: {}",
+            String::from_utf8_lossy(&out_ok.stderr)
+        );
+        let calls = std::fs::read_to_string(home.join("xr_qa.calls")).unwrap();
+        assert!(calls.contains("-platform linux -renderer renderer_sdl_gpu"));
+        assert!(!calls.contains("-qa_headless"));
+        assert!(!calls.contains("-platform null"));
+
+        let doc = parse_qa_json(&String::from_utf8_lossy(&out_ok.stdout)).unwrap();
+        assert_eq!(doc["renderer"], "renderer_sdl_gpu");
+        let mut r = Report::new("hal qa");
+        evaluate_report(&mut r, &plan, &doc);
+        assert!(r.ok);
+        assert!(
+            !home
+                .join(".cache/xr-dev-qa/linux-asan-ubsan/ubsan_supp.txt")
+                .exists()
+        );
+
+        // Each shader-fallback / SDL_GPU error line MUST fail the oracle.
+        for err_line in [
+            "! shader fallback to stub_default",
+            "! CreateShader deffer_base_flat missing",
+            "! [sdl][gpu][error]: validation layer error",
+            "$ [sdl][gpu][critical]: device lost",
+            "SDL_GPU error: CreateGraphicsPipeline failed",
+        ] {
+            let out_bad = Command::new("sh")
+                .args(["-c", &script])
+                .env("HOME", &home)
+                .env("INJECT_ERR", err_line)
+                .output()
+                .unwrap();
+            assert_eq!(out_bad.status.code(), Some(1), "should fail on: {err_line}");
+            let doc_bad = parse_qa_json(&String::from_utf8_lossy(&out_bad.stdout)).unwrap();
+            let mut r_bad = Report::new("hal qa");
+            evaluate_report(&mut r_bad, &plan, &doc_bad);
+            assert!(!r_bad.ok, "evaluate_report should fail on: {err_line}");
+        }
 
         let _ = std::fs::remove_dir_all(&base);
     }
