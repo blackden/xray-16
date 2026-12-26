@@ -8,6 +8,10 @@
 #include "shared/BufferUtils.h"
 #include "shared/ShaderResourceTraits.h"
 #include "SdlGpuShaderCensus.hpp"
+#include "render/backend_sdl_gpu/SdlGpuBackend.hpp"
+
+#include <cstdint>
+#include <new>
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -177,5 +181,48 @@ SCS* CResourceManager::_CreateCS(LPCSTR Name)
 void CResourceManager::_DeleteCS(const SCS* CS)
 {
     DestroyShader(CS);
+}
+
+bool VerifyResourceMemberAlignment()
+{
+    static_assert(alignof(SDeclaration) >= alignof(xr_vector<VertexElement>));
+    static_assert(alignof(SDeclaration) >= alignof(xr_vector<SDL_GPUVertexAttribute>));
+    static_assert(alignof(SVS) >= alignof(R_constant_table));
+    static_assert(alignof(SPS) >= alignof(R_constant_table));
+    static_assert(alignof(SState) >= alignof(SimulatorStates));
+    static_assert(alignof(ShaderElement) >= alignof(svector<ref_pass, SHADER_PASSES_MAX>));
+    static_assert(alignof(CBlender_Compile) >= alignof(R_constant_table));
+
+    auto* raw_decl = static_cast<SDeclaration*>(Memory.mem_alloc(sizeof(SDeclaration)));
+    SDeclaration* decl = new (raw_decl) SDeclaration();
+    const bool decl_attrs_aligned =
+        (reinterpret_cast<std::uintptr_t>(&decl->gpu_attrs) % alignof(decltype(decl->gpu_attrs))) == 0;
+    const bool decl_code_aligned =
+        (reinterpret_cast<std::uintptr_t>(&decl->dcl_code) % alignof(decltype(decl->dcl_code))) == 0;
+
+    static constexpr D3DVERTEXELEMENT9 kPosDecl[] = {
+        {0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
+        D3DDECL_END(),
+    };
+    const u32 dcl_size = GetDeclLength(kPosDecl) + 1;
+    decl->dcl_code.assign(kPosDecl, kPosDecl + dcl_size);
+    ConvertVertexDeclaration(kPosDecl, decl);
+    const bool decl_ok = decl_attrs_aligned && decl_code_aligned && decl->dcl_code.size() == 2 &&
+                         decl->gpu_attrs.size() == 1 && decl->vertex_stride == 12u;
+    using dcl_vec_t = decltype(decl->dcl_code);
+    using attr_vec_t = decltype(decl->gpu_attrs);
+    decl->dcl_code.~dcl_vec_t();
+    decl->gpu_attrs.~attr_vec_t();
+    Memory.mem_free(raw_decl);
+
+    auto* raw_se = static_cast<ShaderElement*>(Memory.mem_alloc(sizeof(ShaderElement)));
+    ShaderElement* se = new (raw_se) ShaderElement();
+    const bool se_aligned = (reinterpret_cast<std::uintptr_t>(&se->passes) % alignof(decltype(se->passes))) == 0;
+    const bool se_ok = se_aligned && se->passes.empty();
+    using pass_vec_t = decltype(se->passes);
+    se->passes.~pass_vec_t();
+    Memory.mem_free(raw_se);
+
+    return decl_ok && se_ok;
 }
 } // namespace xray::render::RENDER_NAMESPACE

@@ -146,5 +146,7 @@ private:
 namespace render_sdlgpu
 {
 [[nodiscard]] IRenderBackend& GetModuleRenderBackendSdlGpu();
+// Regression check: verifies SDeclaration/ShaderElement/CBlender_Compile member alignment (UBSan).
+[[nodiscard]] bool VerifyResourceMemberAlignment();
 } // namespace render_sdlgpu
 } // namespace xray::render

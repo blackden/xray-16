@@ -505,6 +505,11 @@ void main()
     sdl_gpu->DestroyTexture(tex_handle);
     sdl_gpu->Destroy();
 }
+
+void test_resource_member_alignment()
+{
+    CHECK(xray::render::render_sdlgpu::VerifyResourceMemberAlignment());
+}
 } // namespace
 
 int main()
@@ -513,5 +518,6 @@ int main()
     test_depth_stencil_fallback_and_window_flags();
     test_module_and_video_ownership();
     test_shader_fallback_disallowed_and_textured_draw();
+    test_resource_member_alignment();
     return xr_test::finish("sdl_gpu_offscreen_test");
 }

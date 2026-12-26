@@ -6,7 +6,9 @@
 
 #include "shared/tss.h"
 
+#if !defined(USE_SDL_GPU)
 #pragma pack(push, 4)
+#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -152,5 +154,7 @@ public:
     void _cpp_Compile(ShaderElement* _SH);
     ShaderElement* _lua_Compile(LPCSTR namesp, LPCSTR name);
 };
+#if !defined(USE_SDL_GPU)
 #pragma pack(pop)
+#endif
 } // namespace xray::render::RENDER_NAMESPACE
