@@ -205,7 +205,7 @@ jobs:
             fi
           done
 
-          test -d dist/OpenXRay.app/Contents/Resources/gamedata/shaders/gl
+          test -d dist/OpenXRay.app/Contents/Resources/gamedata/shaders/gpu
           test -f dist/OpenXRay.app/Contents/Resources/fsgame.ltx
           test ! -d dist/OpenXRay.app/Contents/Resources/gamedata/levels
           test ! -e dist/OpenXRay.app/Contents/Resources/resources
