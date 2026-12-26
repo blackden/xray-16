@@ -509,8 +509,8 @@ void test_renderer_cli_priority_and_window_flags()
     CHECK(!sdl_gpu_module.backend.IsCreated());
 
     const std::string saved_ltx = xr_test::ReadFile(root.path() / "_appdata_" / "user.ltx");
-    CHECK(saved_ltx.find("renderer renderer_null") != std::string::npos);
-    CHECK(saved_ltx.find("renderer renderer_sdl_gpu") == std::string::npos);
+    CHECK(!saved_ltx.empty());
+    CHECK(saved_ltx.find("renderer ") == std::string::npos);
 }
 
 void test_user_ltx_selects_sdlgpu_without_cli_override()
