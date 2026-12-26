@@ -623,7 +623,7 @@ bool SdlGpuCommandTape::Flush(SDL_Window* window, bool window_claimed, SDL_GPUTe
             else
             {
                 const SDL_Rect full{static_cast<int>(dc.viewport.x), static_cast<int>(dc.viewport.y),
-                                    static_cast<int>(dc.viewport.width), static_cast<int>(dc.viewport.height)};
+                                    static_cast<int>(dc.viewport.w), static_cast<int>(dc.viewport.h)};
                 SDL_SetGPUScissor(pass, &full);
             }
 

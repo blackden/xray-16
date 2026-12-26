@@ -525,7 +525,7 @@ void CHW::CreateDummyTextures()
     {
         shader_compiler::CompileOptions opts;
         opts.target = CompilerTargetFormat();
-        opts.stage_define = "XRAY_STAGE_PS";
+        opts.global_defines.push_back(shader_compiler::MacroDefine{"XRAY_STAGE_PS", "1", false});
         const auto res = m_compiler.CompileSource("null.ps", "#version 450\nvoid main() {}\n",
                                                   shader_compiler::ShaderStage::Pixel, opts);
         if (res.ok)

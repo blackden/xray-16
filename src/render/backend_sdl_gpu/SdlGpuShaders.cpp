@@ -97,7 +97,8 @@ HRESULT CRender::shader_compile(pcstr name, IReader* /*fs*/, pcstr pFunctionName
 
     shader_compiler::CompileOptions opts;
     opts.target = HW.CompilerTargetFormat();
-    opts.stage_define = (stage == shader_compiler::ShaderStage::Vertex) ? "XRAY_STAGE_VS" : "XRAY_STAGE_PS";
+    opts.global_defines.push_back(shader_compiler::MacroDefine{
+        (stage == shader_compiler::ShaderStage::Vertex) ? "XRAY_STAGE_VS" : "XRAY_STAGE_PS", "1", false});
     opts.vfs_shader_root = "gpu";
 
     const auto add_def = [&](pcstr macro, pcstr value)
