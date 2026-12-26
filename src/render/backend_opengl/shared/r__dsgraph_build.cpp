@@ -843,7 +843,8 @@ void R_dsgraph_structure::build_subspace()
                 spatial->spatial_updatesector(sector_id);
             }
             const auto& data = spatial->GetSpatialData();
-            const auto& [type, sphere, sector_id] = std::tuple(data.type, data.sphere, data.sector_id);
+            const u32 type = data.type;
+            const IRender_Sector::sector_id_t sector_id = data.sector_id;
             if (sector_id == IRender_Sector::INVALID_SECTOR_ID)
                 continue; // disassociated from S/P structure
             auto* sector = Sectors[sector_id];

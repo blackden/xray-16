@@ -14,6 +14,7 @@
 
 #include "core/xrCore.h"
 #include "core/Animation/Bone.hpp"
+#include "cdb/ISpatial.h"
 #include "Include/xrRender/IRender.h"
 #include "render/RenderBackendSdlGpu.hpp"
 #include "render/backend_sdl_gpu/SdlGpuBackend.hpp"
@@ -656,6 +657,21 @@ void test_resource_member_alignment()
     CHECK_NEAR(dst1w.u, 0.25f, 1e-6f);
     CHECK_NEAR(dst1w.v, 0.75f, 1e-6f);
     CHECK_EQ(dst1w.matrix, 7u);
+
+    // Regression (r__dsgraph_build.cpp:846): SpatialData is #pragma pack(push, 4), placing
+    // sector_id at a 4-byte-aligned offset; copying fields by value avoids UBSan misaligned ref binding.
+    static_assert(alignof(SpatialData) == 4u);
+    if constexpr (sizeof(IRender_Sector::sector_id_t) == 8u)
+        static_assert((offsetof(SpatialData, sector_id) % 8u) == 4u);
+
+    alignas(8) SpatialData sd{};
+    sd.type = STYPE_RENDERABLE;
+    sd.sector_id = 42u;
+    const SpatialData& data = sd;
+    const u32 type = data.type;
+    const IRender_Sector::sector_id_t sector_id = data.sector_id;
+    CHECK_EQ(type, static_cast<u32>(STYPE_RENDERABLE));
+    CHECK_EQ(sector_id, IRender_Sector::sector_id_t{42u});
 }
 
 void test_viewport_and_scissor_clamping_debug_device()

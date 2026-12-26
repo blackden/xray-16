@@ -588,6 +588,44 @@ void test_permutation_matrix(const fs::path& gpu_root, const VariantTable& varia
         }
     }
 }
+
+void test_ssao_opt_data_zero_skips_half_depth(const fs::path& gpu_root, const VariantTable& variants)
+{
+    ShaderCompiler compiler;
+    CompileOptions opts;
+    opts.shader_root = gpu_root;
+    opts.enable_disk_cache = false;
+
+    const auto has_sampler = [](const CompileResult& res, std::string_view name)
+    {
+        return std::any_of(res.shader.samplers.begin(), res.shader.samplers.end(),
+                           [name](const ReflectedSampler& s) { return s.name == name; });
+    };
+
+    // Regression: common_defines.h defines `#define SSAO_OPT_DATA 0` when omitted.
+    // ssao.h must treat SSAO_OPT_DATA == 0 as disabled and sample s_position instead of unbound s_half_depth.
+    opts.global_defines = {
+        MacroDefine{"SSAO_QUALITY", "3", false},
+        MacroDefine{"GBUFFER_OPTIMIZATION", "1", false},
+    };
+    for (const TargetFormat target : {TargetFormat::SPIRV, TargetFormat::MSL})
+    {
+        CompileResult res_off;
+        assert_compile_ok(compiler, variants, "combine_1_nomsaa.ps", ShaderStage::Pixel, opts, target,
+                          "ssao_opt_data_default_0", &res_off);
+        CHECK(!has_sampler(res_off, "s_half_depth"));
+        CHECK(has_sampler(res_off, "s_position"));
+    }
+
+    opts.global_defines.push_back(MacroDefine{"SSAO_OPT_DATA", "2", false});
+    for (const TargetFormat target : {TargetFormat::SPIRV, TargetFormat::MSL})
+    {
+        CompileResult res_on;
+        assert_compile_ok(compiler, variants, "combine_1_nomsaa.ps", ShaderStage::Pixel, opts, target,
+                          "ssao_opt_data_2", &res_on);
+        CHECK(has_sampler(res_on, "s_half_depth"));
+    }
+}
 } // namespace
 
 int main()
@@ -607,6 +645,7 @@ int main()
     test_inventory_hygiene_and_variant_resolution(gl_root, gpu_root, variants, entrypoints, canonicals);
     test_compile_all_entrypoints_and_parity(gl_root, gpu_root, variants, entrypoints);
     test_permutation_matrix(gpu_root, variants, canonicals);
+    test_ssao_opt_data_zero_skips_half_depth(gpu_root, variants);
 
     return xr_test::finish("shader_corpus_parity_test");
 }

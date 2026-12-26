@@ -75,7 +75,7 @@ float3 min_diff(float3 P, float3 Pr, float3 Pl)
 float3 fetch_eye_pos(float2 uv)
 {
 ////#define SSAO_OPT_DATA
-#ifndef SSAO_OPT_DATA
+#if !defined(SSAO_OPT_DATA) || (SSAO_OPT_DATA == 0)
 #ifdef USE_MSAA
 #ifdef GBUFFER_OPTIMIZATION
     gbuffer_data gbd = gbuffer_load_data_offset(tc, tap, pos2d, iSample); // this is wrong - need to correct this
