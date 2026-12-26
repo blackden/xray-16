@@ -36,21 +36,32 @@ namespace xray::render::shader_compiler
 {
 namespace
 {
-std::mutex g_glslang_mutex;
-uint32_t g_glslang_refcount = 0;
+struct GlslangLifetime
+{
+    std::mutex mutex;
+    uint32_t refcount{0};
+};
+
+GlslangLifetime& glslang_lifetime()
+{
+    static GlslangLifetime state;
+    return state;
+}
 
 void acquire_glslang()
 {
-    std::lock_guard<std::mutex> lock(g_glslang_mutex);
-    if (g_glslang_refcount == 0)
+    auto& state = glslang_lifetime();
+    std::lock_guard<std::mutex> lock(state.mutex);
+    if (state.refcount == 0)
         glslang::InitializeProcess();
-    ++g_glslang_refcount;
+    ++state.refcount;
 }
 
 void release_glslang()
 {
-    std::lock_guard<std::mutex> lock(g_glslang_mutex);
-    if (g_glslang_refcount > 0 && --g_glslang_refcount == 0)
+    auto& state = glslang_lifetime();
+    std::lock_guard<std::mutex> lock(state.mutex);
+    if (state.refcount > 0 && --state.refcount == 0)
         glslang::FinalizeProcess();
 }
 

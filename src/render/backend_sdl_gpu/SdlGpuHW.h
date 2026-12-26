@@ -92,7 +92,7 @@ public:
 
     [[nodiscard]] SdlGpuCommandTape& Tape() noexcept { return m_tape; }
     [[nodiscard]] SdlGpuPsoCache& PsoCache() noexcept { return m_pso_cache; }
-    [[nodiscard]] shader_compiler::ShaderCompiler& Compiler() noexcept { return m_compiler; }
+    [[nodiscard]] shader_compiler::ShaderCompiler& Compiler();
     [[nodiscard]] const shader_compiler::VariantTable& Variants();
     void InvalidateVariants() noexcept { m_variants_loaded = false; }
 
@@ -138,7 +138,7 @@ private:
 
     SdlGpuCommandTape m_tape;
     SdlGpuPsoCache m_pso_cache;
-    shader_compiler::ShaderCompiler m_compiler;
+    std::unique_ptr<shader_compiler::ShaderCompiler> m_compiler;
     shader_compiler::VariantTable m_variants;
     bool m_variants_loaded{};
 

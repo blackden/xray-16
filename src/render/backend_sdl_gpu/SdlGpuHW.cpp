@@ -306,8 +306,16 @@ void CHW::DestroyDevice()
     m_texture_meta.clear();
     m_variants.Clear();
     m_variants_loaded = false;
+    m_compiler.reset();
     m_window = nullptr;
     SdlGpuHW::DestroyDevice();
+}
+
+shader_compiler::ShaderCompiler& CHW::Compiler()
+{
+    if (!m_compiler)
+        m_compiler = std::make_unique<shader_compiler::ShaderCompiler>();
+    return *m_compiler;
 }
 
 void CHW::Reset()
@@ -549,7 +557,7 @@ void CHW::CreateDummyTextures()
         shader_compiler::CompileOptions opts;
         opts.target = CompilerTargetFormat();
         opts.global_defines.push_back(shader_compiler::MacroDefine{"XRAY_STAGE_PS", "1", false});
-        const auto res = m_compiler.CompileSource("null.ps", "#version 450\nvoid main() {}\n",
+        const auto res = Compiler().CompileSource("null.ps", "#version 450\nvoid main() {}\n",
                                                   shader_compiler::ShaderStage::Pixel, opts);
         if (res.ok)
         {

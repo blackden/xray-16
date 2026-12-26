@@ -11,7 +11,9 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <string>
+#include <thread>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
@@ -20,6 +22,10 @@ using namespace xray::render::shader_compiler;
 
 namespace
 {
+// Regression: static-storage ShaderCompiler must construct glslang_lifetime() before
+// completing its ctor so __cxa_finalize_ranges destroys ShaderCompiler before the mutex.
+ShaderCompiler g_static_compiler_lifetime;
+
 struct SpirvBindingPair
 {
     uint32_t set{};
@@ -544,6 +550,46 @@ void main()
 
     std::filesystem::remove_all(tmp_root, ec);
 }
+
+void test_glslang_lifetime_and_concurrency()
+{
+    static constexpr const char* kMinimalVs = R"(#version 450
+layout(location = 0) in vec3 a_pos;
+void main() { gl_Position = vec4(a_pos, 1.0); }
+)";
+
+    // Verify static-storage instance compiles cleanly while overlapping dynamic lifetimes.
+    CompileOptions opts;
+    opts.target = TargetFormat::SPIRV;
+    opts.enable_disk_cache = false;
+    CHECK(g_static_compiler_lifetime.CompileSource("static_vs.vs", kMinimalVs, ShaderStage::Vertex, opts).ok);
+
+    {
+        auto c1 = std::make_unique<ShaderCompiler>();
+        auto c2 = std::make_unique<ShaderCompiler>();
+        c1.reset();
+        CHECK(c2->CompileSource("c2.vs", kMinimalVs, ShaderStage::Vertex, opts).ok);
+        c2.reset();
+        auto c3 = std::make_unique<ShaderCompiler>();
+        CHECK(c3->CompileSource("c3.vs", kMinimalVs, ShaderStage::Vertex, opts).ok);
+    }
+
+    std::vector<std::thread> threads;
+    bool ok_flags[4]{};
+    for (int i = 0; i < 4; ++i)
+    {
+        threads.emplace_back(
+            [&ok_flags, &opts, i]()
+            {
+                ShaderCompiler local;
+                ok_flags[i] = local.CompileSource("threaded.vs", kMinimalVs, ShaderStage::Vertex, opts).ok;
+            });
+    }
+    for (auto& t : threads)
+        t.join();
+    for (bool ok : ok_flags)
+        CHECK(ok);
+}
 } // namespace
 
 int main()
@@ -553,5 +599,6 @@ int main()
     test_compile_msl_24_and_flip_vert_y();
     test_ubo_exceeds_32768_rejected();
     test_xsgc_disk_cache_hit_and_invalidation();
+    test_glslang_lifetime_and_concurrency();
     return xr_test::finish("shader_compiler_unit_test");
 }
