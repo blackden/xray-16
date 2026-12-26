@@ -11,6 +11,8 @@
 #include "shared/SkeletonCustom.h"
 #include "shared/FSkinnedTypes.h"
 #include "shared/ShaderResourceTraits.h"
+#include "shared/dxRainRender.h"
+#include "deferred/r2_R_sun_support.h"
 #include "SdlGpuShaderCensus.hpp"
 #include "SdlGpuTextureUtils.hpp"
 #include "render/backend_sdl_gpu/SdlGpuBackend.hpp"
@@ -666,5 +668,16 @@ bool VerifyResetCtableInvalidationAndMultiContextState()
     }
 
     return true;
+}
+
+void ComputeOrthoOffCenterLHForTest(Fmatrix& out, float l, float r, float b, float t, float zn, float zf)
+{
+    XRMatrixOrthoOffCenterLH(&out, l, r, b, t, zn, zf);
+}
+
+bool StepRainDropForTest(RainState& owner, RainState::Item& one, const Fvector& vEye, const Fplane& src_plane,
+                         u32 dwTimeGlobal, float dt, float source_radius, float source_offset, float max_distance)
+{
+    return StepRainDrop(owner, one, vEye, src_plane, dwTimeGlobal, dt, source_radius, source_offset, max_distance);
 }
 } // namespace xray::render::RENDER_NAMESPACE

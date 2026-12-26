@@ -9,6 +9,7 @@
 #include "render/backend_sdl_gpu/SdlGpuDevice.hpp"
 #include "render/backend_sdl_gpu/SdlGpuPsoCache.hpp"
 #include "render/backend_sdl_gpu/SdlGpuShaderCache.hpp"
+#include "Include/xrRender/RainRender.h"
 
 #include <cstdint>
 #include <memory>
@@ -155,5 +156,9 @@ namespace render_sdlgpu
 [[nodiscard]] bool VerifyPosDecompressParamsAndTexgenParity();
 // Regression check: verifies Reset() ctable invalidation prevents UAF and SdlGpuState::Apply(cmd_list) isolates ctxs.
 [[nodiscard]] bool VerifyResetCtableInvalidationAndMultiContextState();
+// Test helpers for orthographic [0, +1] Z clip-space and rain drop wrap/overshoot invariants.
+void ComputeOrthoOffCenterLHForTest(Fmatrix& out, float l, float r, float b, float t, float zn, float zf);
+bool StepRainDropForTest(RainState& owner, RainState::Item& one, const Fvector& vEye, const Fplane& src_plane,
+                         u32 dwTimeGlobal, float dt, float source_radius, float source_offset, float max_distance);
 } // namespace render_sdlgpu
 } // namespace xray::render

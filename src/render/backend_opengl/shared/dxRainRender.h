@@ -4,6 +4,9 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
+bool StepRainDrop(RainState& owner, RainState::Item& one, const Fvector& vEye, const Fplane& src_plane,
+                  u32 dwTimeGlobal, float dt, float source_radius, float source_offset, float max_distance);
+
 class dxRainRender : public IRainRender
 {
 public:
