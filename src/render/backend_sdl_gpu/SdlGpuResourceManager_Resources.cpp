@@ -7,6 +7,7 @@
 #include "shared/Blender_Recorder.h"
 #include "shared/BufferUtils.h"
 #include "shared/ETextureParams.h"
+#include "shared/SkeletonCustom.h"
 #include "shared/FSkinnedTypes.h"
 #include "shared/ShaderResourceTraits.h"
 #include "SdlGpuShaderCensus.hpp"
