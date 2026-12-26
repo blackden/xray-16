@@ -473,19 +473,12 @@ void test_renderer_cli_priority_and_window_flags()
 
         // Probe CRenderDevice::Initialize() WindowDesc flag propagation for Metal, Vulkan, OpenGL.
         CapturingPlatform capturing;
+        for (const u32 flag : {static_cast<u32>(SDL_WINDOW_METAL), static_cast<u32>(SDL_WINDOW_VULKAN),
+                               static_cast<u32>(SDL_WINDOW_OPENGL)})
         {
+            sdl_gpu_module.render.required_window_flags = flag;
             CRenderDevice probe_device;
             probe_device.SetPlatform(&capturing);
-
-            sdl_gpu_module.render.required_window_flags = static_cast<u32>(SDL_WINDOW_METAL);
-            probe_device.Initialize();
-            probe_device.Destroy();
-
-            sdl_gpu_module.render.required_window_flags = static_cast<u32>(SDL_WINDOW_VULKAN);
-            probe_device.Initialize();
-            probe_device.Destroy();
-
-            sdl_gpu_module.render.required_window_flags = static_cast<u32>(SDL_WINDOW_OPENGL);
             probe_device.Initialize();
             probe_device.Destroy();
         }
