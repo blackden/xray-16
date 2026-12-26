@@ -91,6 +91,25 @@ pub fn changed_files(
     Ok(files)
 }
 
+/// Files staged in the index (`git diff --cached --name-only --diff-filter=ACMR`).
+/// Sorted, unique.
+pub fn staged_files(root: &Path) -> Result<Vec<String>, String> {
+    let mut files: Vec<String> = lines(&git(
+        root,
+        &[
+            "diff",
+            "--cached",
+            "--name-only",
+            "--no-renames",
+            "--diff-filter=ACMR",
+        ],
+    )?)
+    .collect();
+    files.sort();
+    files.dedup();
+    Ok(files)
+}
+
 /// Current branch name; error when HEAD is detached.
 pub fn current_branch(root: &Path) -> Result<String, String> {
     let b = git(root, &["rev-parse", "--abbrev-ref", "HEAD"])?;
@@ -204,6 +223,17 @@ pub(crate) mod tests {
             Some("origin/main")
         );
         assert_eq!(commit_of(&root, "--all"), None);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn staged_files_returns_only_index_entries() {
+        let root = repo("staged");
+        fs::write(root.join("a.cpp"), "int a;\n").unwrap();
+        fs::write(root.join("b.cpp"), "int b;\n").unwrap();
+        fs::write(root.join("README.md"), "unstaged\n").unwrap();
+        git(&root, &["add", "a.cpp"]).unwrap();
+        assert_eq!(staged_files(&root).unwrap(), ["a.cpp"]);
         fs::remove_dir_all(&root).unwrap();
     }
 }

@@ -249,6 +249,18 @@ pub struct CheckArgs {
     /// Base ref for "changed files" (default: origin/main, else HEAD~1)
     #[arg(long, value_name = "REF")]
     pub base: Option<String>,
+
+    /// Limit format check / --fix-format to files matching these repo-relative prefixes
+    #[arg(long = "paths", value_name = "PREFIX")]
+    pub paths: Vec<String>,
+
+    /// Check or format only staged files (git diff --cached --name-only --diff-filter=ACMR)
+    #[arg(long)]
+    pub staged: bool,
+
+    /// Allow --fix-format on more than MAX_FIX_FORMAT_FILES files without --paths or --staged
+    #[arg(long)]
+    pub allow_bulk_format: bool,
 }
 
 #[derive(Debug, Clone, Default, Args)]
@@ -719,8 +731,27 @@ mod tests {
         else {
             panic!("expected check")
         };
-        assert!(c.fix_format && !c.update_baseline);
+        assert!(c.fix_format && !c.update_baseline && !c.staged && !c.allow_bulk_format);
         assert_eq!(c.base.as_deref(), Some("main"));
+        assert!(c.paths.is_empty());
+
+        let Command::Check(c) = parse(&[
+            "check",
+            "--fix-format",
+            "--paths",
+            "src/core/",
+            "--paths",
+            "src/vfs/",
+            "--staged",
+            "--allow-bulk-format",
+        ])
+        .unwrap()
+        .command
+        else {
+            panic!("expected check")
+        };
+        assert!(c.fix_format && c.staged && c.allow_bulk_format);
+        assert_eq!(c.paths, ["src/core/", "src/vfs/"]);
     }
 
     #[test]

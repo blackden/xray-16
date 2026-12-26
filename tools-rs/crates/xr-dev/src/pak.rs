@@ -24,6 +24,12 @@ struct AllowDupStringId {
     file: String,
     lang: String,
     id: String,
+    #[serde(default)]
+    #[allow(dead_code)]
+    reason: Option<String>,
+    #[serde(default)]
+    #[allow(dead_code)]
+    issue: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -31,6 +37,12 @@ struct AllowXmlTagMismatch {
     file: String,
     open: String,
     close: String,
+    #[serde(default)]
+    #[allow(dead_code)]
+    reason: Option<String>,
+    #[serde(default)]
+    #[allow(dead_code)]
+    issue: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -53,9 +65,9 @@ impl AllowlistState {
             .map_err(|e| format!("cannot read allowlist '{}': {e}", path.display()))?;
         let raw: RawAllowlist = serde_json::from_str(&content)
             .map_err(|e| format!("invalid allowlist JSON '{}': {e}", path.display()))?;
-        if raw.version != 1 {
+        if !matches!(raw.version, 1 | 2) {
             return Err(format!(
-                "unsupported allowlist version {} in '{}' (expected 1)",
+                "unsupported allowlist version {} in '{}' (expected 1 or 2)",
                 raw.version,
                 path.display()
             ));
@@ -95,6 +107,12 @@ impl AllowlistState {
         }
         matched
     }
+}
+
+/// Total number of frozen anomaly entries in a pak legacy allowlist JSON file.
+pub fn allowlist_entry_count(path: &Path) -> Result<usize, String> {
+    let state = AllowlistState::load(path)?;
+    Ok(state.dup_ids.len() + state.tag_mismatches.len())
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1393,6 +1411,30 @@ mod tests {
         let r = verify(&d, false, false, None);
         assert_eq!(r.exit_code, EXIT_FAILURE);
         assert_eq!(r.details["errors"][0]["kind"], "encoding");
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn allowlist_v2_metadata_and_entry_count() {
+        let d = temp_pak_dir("al_v2");
+        let path = d.join("allow.json");
+        fs::write(
+            &path,
+            r##"{
+              "version": 2,
+              "duplicate_string_ids": [
+                { "file": "configs/text/ger/a.xml", "lang": "ger", "id": "cze", "reason": "legacy upstream", "issue": "#129" }
+              ],
+              "xml_tag_mismatches": [
+                { "file": "configs/ui/a.xml", "open": "_window", "close": "window", "reason": "legacy CS style" }
+              ]
+            }"##,
+        )
+        .unwrap();
+        assert_eq!(allowlist_entry_count(&path).unwrap(), 2);
+
+        fs::write(&path, r#"{"version": 3}"#).unwrap();
+        assert!(allowlist_entry_count(&path).unwrap_err().contains("expected 1 or 2"));
         fs::remove_dir_all(&d).unwrap();
     }
 }
