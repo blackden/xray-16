@@ -244,6 +244,21 @@ bool VerifyResourceMemberAlignment()
     auto tex_heap = std::make_unique<STextureParams>();
     const bool tex_ok = check_tex_params(tex_stack) && check_tex_params(*tex_heap);
 
-    return decl_ok && se_ok && tex_ok;
+    ref_matrix_list null_m;
+    ref_ctable null_c;
+    ref_texture_list null_t;
+    ref_pass null_p;
+    ref_selement null_e;
+    ref_shader null_s;
+    ref_state null_st;
+    ref_geom null_g;
+    const bool null_resptr_ok = null_m._get() == nullptr && null_c._get() == nullptr && null_t._get() == nullptr &&
+                                null_p._get() == nullptr && null_e._get() == nullptr && null_s._get() == nullptr &&
+                                null_st._get() == nullptr && null_g._get() == nullptr;
+    auto backend = std::make_unique<CBackend>();
+    backend->set_Matrices(null_m);
+    backend->set_Constants(null_c);
+
+    return decl_ok && se_ok && tex_ok && null_resptr_ok;
 }
 } // namespace xray::render::RENDER_NAMESPACE

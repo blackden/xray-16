@@ -100,7 +100,7 @@ void dxDebugRender::OnFrameEnd()
 }
 void dxDebugRender::SetShader(const debug_shader& shader)
 {
-    RCache.set_Shader(((dxUIShader*)&*shader)->hShader);
+    RCache.set_Shader(static_cast<dxUIShader*>(shader.operator->())->hShader);
 }
 void dxDebugRender::CacheSetXformWorld(const Fmatrix& M)
 {

@@ -80,9 +80,9 @@ void CSkeletonX::_Render(CBackend& cmd_list, ref_geom& hGeom, u32 vCount, u32 iO
         {
             Fmatrix& M = Parent->LL_GetTransform_R(u16(mid));
             u32 id = mid * 3;
-            cmd_list.set_ca(&*array, id + 0, M._11, M._21, M._31, M._41);
-            cmd_list.set_ca(&*array, id + 1, M._12, M._22, M._32, M._42);
-            cmd_list.set_ca(&*array, id + 2, M._13, M._23, M._33, M._43);
+            cmd_list.set_ca(array._get(), id + 0, M._11, M._21, M._31, M._41);
+            cmd_list.set_ca(array._get(), id + 1, M._12, M._22, M._32, M._42);
+            cmd_list.set_ca(array._get(), id + 2, M._13, M._23, M._33, M._43);
         }
 
         // render

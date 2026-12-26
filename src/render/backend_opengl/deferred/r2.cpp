@@ -763,7 +763,7 @@ void CRender::add_StaticWallmark(ref_shader& S, const Fvector& P, float s, CDB::
     if (T->suppress_wm)
         return;
     VERIFY2(_valid(P) && _valid(s) && verts && (s > EPS_L), "Invalid static wallmark params");
-    Wallmarks->AddStaticWallmark(T, verts, P, &*S, s);
+    Wallmarks->AddStaticWallmark(T, verts, P, S._get(), s);
 }
 
 void CRender::add_StaticWallmark(IWallMarkArray* pArray, const Fvector& P, float s, CDB::TRI* T, Fvector* V)
@@ -776,7 +776,7 @@ void CRender::add_StaticWallmark(IWallMarkArray* pArray, const Fvector& P, float
 
 void CRender::add_StaticWallmark(const wm_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* V)
 {
-    dxUIShader* pShader = (dxUIShader*)&*S;
+    auto* pShader = static_cast<dxUIShader*>(S.operator->());
     add_StaticWallmark(pShader->hShader, P, s, T, V);
 }
 

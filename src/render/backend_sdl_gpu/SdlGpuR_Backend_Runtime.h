@@ -252,7 +252,7 @@ ICF void CBackend::set_Indices(SDL_GPUBuffer* _ib)
 
 IC void CBackend::set_Geometry(SGeometry* _geom)
 {
-    set_Format(&*_geom->dcl);
+    set_Format(_geom->dcl._get());
     set_Vertices(_geom->vb, _geom->vb_stride);
     set_Indices(_geom->ib);
 }
@@ -450,7 +450,7 @@ IC void CBackend::set_Constants(R_constant_table* C)
     PGO(Msg("PGO:c-table"));
     for (auto& Cs : C->table)
         if (Cs->handler)
-            Cs->handler->setup(*this, &*Cs);
+            Cs->handler->setup(*this, Cs._get());
 }
 
 IC void CBackend::set_pass_targets(const ref_rt& _1, const ref_rt& _2, const ref_rt& _3, const ref_rt& zb)

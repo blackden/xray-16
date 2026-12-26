@@ -274,25 +274,25 @@ public:
 #endif
 
     IC void set_Constants(R_constant_table* C);
-    void set_Constants(ref_ctable& C) { set_Constants(&*C); }
+    void set_Constants(ref_ctable& C) { set_Constants(C._get()); }
 
     void set_Textures(STextureList* T);
-    void set_Textures(ref_texture_list& T) { set_Textures(&*T); }
+    void set_Textures(ref_texture_list& T) { set_Textures(T._get()); }
 
     IC void set_Matrices(SMatrixList* M);
-    IC void set_Matrices(ref_matrix_list& M) { set_Matrices(&*M); }
+    IC void set_Matrices(ref_matrix_list& M) { set_Matrices(M._get()); }
 
     IC void set_Pass(SPass* P);
-    void set_Pass(ref_pass& P) { set_Pass(&*P); }
+    void set_Pass(ref_pass& P) { set_Pass(P._get()); }
 
     ICF void set_Element(ShaderElement* S, u32 pass = 0);
-    void set_Element(ref_selement& S, u32 pass = 0) { set_Element(&*S, pass); }
+    void set_Element(ref_selement& S, u32 pass = 0) { set_Element(S._get(), pass); }
 
     ICF void set_Shader(Shader* S, u32 pass = 0);
-    void set_Shader(ref_shader& S, u32 pass = 0) { set_Shader(&*S, pass); }
+    void set_Shader(ref_shader& S, u32 pass = 0) { set_Shader(S._get(), pass); }
 
     ICF void set_States(SState* _state);
-    ICF void set_States(ref_state& _state) { set_States(&*_state); }
+    ICF void set_States(ref_state& _state) { set_States(_state._get()); }
 
     ICF void set_Format(SDeclaration* _decl);
 
@@ -343,7 +343,7 @@ public:
 #endif
     ICF void set_Indices(IndexBufferHandle _ib);
     ICF void set_Geometry(SGeometry* _geom);
-    ICF void set_Geometry(ref_geom& _geom) { set_Geometry(&*_geom); }
+    ICF void set_Geometry(ref_geom& _geom) { set_Geometry(_geom._get()); }
     IC void set_Stencil(u32 _enable, u32 _func = D3DCMP_ALWAYS, u32 _ref = 0x00, u32 _mask = 0x00,
                         u32 _writemask = 0x00, u32 _fail = D3DSTENCILOP_KEEP, u32 _pass = D3DSTENCILOP_KEEP,
                         u32 _zfail = D3DSTENCILOP_KEEP);

@@ -160,15 +160,18 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list, const Fvector4& consts, 
                         // Build matrix ( 3x4 matrix, last row - color )
                         float scale = instance->scale_calculated;
                         Fmatrix& M = instance->mRotY;
-                        cmd_list.set_ca(&*constArray, base + 0, M._11 * scale, M._21 * scale, M._31 * scale, M._41);
-                        cmd_list.set_ca(&*constArray, base + 1, M._12 * scale, M._22 * scale, M._32 * scale, M._42);
-                        cmd_list.set_ca(&*constArray, base + 2, M._13 * scale, M._23 * scale, M._33 * scale, M._43);
+                        cmd_list.set_ca(constArray._get(), base + 0, M._11 * scale, M._21 * scale, M._31 * scale,
+                                        M._41);
+                        cmd_list.set_ca(constArray._get(), base + 1, M._12 * scale, M._22 * scale, M._32 * scale,
+                                        M._42);
+                        cmd_list.set_ca(constArray._get(), base + 2, M._13 * scale, M._23 * scale, M._33 * scale,
+                                        M._43);
 
                         // Build color
                         // R2 only needs hemisphere
                         float h = instance->c_hemi;
                         float s = instance->c_sun;
-                        cmd_list.set_ca(&*constArray, base + 3, s, s, s, h);
+                        cmd_list.set_ca(constArray._get(), base + 3, s, s, s, h);
                         dwBatch++;
                         if (dwBatch == hw_BatchSize)
                         {
