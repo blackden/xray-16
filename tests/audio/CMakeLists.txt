@@ -3,4 +3,4 @@
 # No device needed: the null backend makes zero OpenAL calls.
 xr_add_l0_test(audio_null         SOURCES audio_null_test.cpp         LIBS xrSound LABELS audio LAYER l2)
 xr_add_l0_test(audio_mixer        SOURCES audio_mixer_test.cpp        LIBS xrSound LABELS audio LAYER l2)
-xr_add_l0_test(audio_sound_params SOURCES audio_sound_params_test.cpp LIBS xrSound LABELS audio LAYER l2)
+xr_add_l0_test(audio_sound_params SOURCES audio_sound_params_test.cpp LIBS xrSound Vorbis::Vorbis LABELS audio LAYER l2)

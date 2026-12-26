@@ -9,7 +9,7 @@ and saves console config safely (`ConfigSave`). CMake `STATIC` target `xrVfs`
 
 ## Allowed Dependencies
 - Lower layers: L0 `core` (`PUBLIC xrCore`), L0 `math` (`PUBLIC xrMiscMath`).
-- External libraries: `LZO` (`PRIVATE`). No SDL since M2.4 (#26): exe and
+- External libraries: none directly (LZO1X decompression via `xrCore` / MIT `xrLzokay`). No SDL since M2.4 (#26): exe and
   pref dirs come from `core/OsPaths.h`.
 - Forbidden: SDL, `xrAPI`/`GEnv`, L1–L4 headers (incl. `platform`),
   `Externals/imgui`, `${XRAY_SOURCE_DIR}/src` root includes.

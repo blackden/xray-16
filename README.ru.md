@@ -9,7 +9,8 @@
 ![Linux](https://img.shields.io/badge/Linux-x86__64-FCC624?logo=linux&logoColor=black)
 ![SDL3](https://img.shields.io/badge/Platform-SDL3-1A5FB4)
 ![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus)
-[![License](https://img.shields.io/badge/License-GSC%20Non--Commercial-lightgrey)](License.txt)
+[![License](https://img.shields.io/badge/License-GSC%20NC%20%2B%20MIT%20%2B%20PolyForm--NC--1.0.0-lightgrey)](License.txt)
+<!-- Двухконтурная лицензия Вариант 4: см. License.txt и NOTICE -->
 
 ---
 

@@ -8,10 +8,10 @@ cmake_minimum_required(VERSION 3.13)
 
 project(xrLuaJIT C CXX ASM)
 
-# Version
+# Version (vendored LuaJIT 2.1.0-beta3)
 set(MAJVER 2)
-set(MINVER 0)
-set(RELVER 5)
+set(MINVER 1)
+set(RELVER 0)
 set(ABIVER 5.1)
 set(NODOTABIVER 51)
 
@@ -604,7 +604,7 @@ target_link_libraries(xrLuaJIT
 target_compile_options(xrLuaJIT
     PRIVATE
     -Wno-comment
-    # Vendored LuaJIT 2.0.5 trips both sanitizers by design:
+    # Vendored LuaJIT 2.1.0-beta3 trips both sanitizers by design:
     #  - UBSan: null-object macros (tabref(NULL) on a NULL metatable in
     #    lj_meta.c) are flagged by -fsanitize=null on ordinary global writes;
     #  - ASan: str_fastcmp in lj_str.c intentionally reads 4-byte aligned

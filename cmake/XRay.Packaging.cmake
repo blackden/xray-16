@@ -1,7 +1,8 @@
 include_guard()
+include(GNUInstallDirs)
 
-set(CPACK_PACKAGE_VENDOR "OpenXRay Team")
-set(CPACK_PACKAGE_CONTACT "OpenXRay <openxray@yahoo.com>")
+set(CPACK_PACKAGE_VENDOR "Ragnar (blackden)")
+set(CPACK_PACKAGE_CONTACT "https://github.com/blackden/xray-16")
 set(CPACK_PACKAGE_DESCRIPTION ${CMAKE_PROJECT_DESCRIPTION})
 
 set(CPACK_PACKAGE_FILE_NAME "openxray-${CMAKE_PROJECT_VERSION}-${CMAKE_SYSTEM_PROCESSOR}")
@@ -10,6 +11,18 @@ set(CPACK_STRIP_FILES TRUE)
 set(CPACK_SOURCE_IGNORE_FILES "/.gitattributes")
 set(CPACK_RESOURCE_FILE_README ${PROJECT_SOURCE_DIR}/README.md)
 set(CPACK_RESOURCE_FILE_LICENSE ${PROJECT_SOURCE_DIR}/License.txt)
+
+install(
+    FILES
+        "${PROJECT_SOURCE_DIR}/License.txt"
+        "${PROJECT_SOURCE_DIR}/NOTICE"
+        "${PROJECT_SOURCE_DIR}/THIRD_PARTY_NOTICES.md"
+    DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/doc/openxray"
+)
+install(
+    DIRECTORY "${PROJECT_SOURCE_DIR}/LICENSES"
+    DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/doc/openxray"
+)
 
 if (UNIX)
     # Try to find specific OS files to determine type of linux distribution

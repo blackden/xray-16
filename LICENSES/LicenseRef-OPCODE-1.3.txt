@@ -1,0 +1,14 @@
+OPCODE 1.3 — Optimized Collision Detection
+Copyright (C) 2001 Pierre Terdiman
+Homepage: http://www.codercorner.com/Opcode.htm
+
+Notice on vendored repository file:
+The vendored file `Externals/OPCODE/Opcode.h` in this repository records
+the copyright and author homepage above, but does not include an inline
+license grant text or standalone LICENSE file.
+
+Upstream license reference (Pierre Terdiman, CoderCorner OPCODE 1.3):
+"This code is free for use in any application, including commercial ones.
+If you use it, please let me know and mention OPCODE in your credits."
+(See https://www.codercorner.com/Opcode.htm for the authoritative upstream
+distribution statement.)

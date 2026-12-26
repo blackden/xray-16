@@ -207,6 +207,20 @@ if [ -f "${REPO_ROOT}/res/fsgame.ltx" ]; then
     cp "${REPO_ROOT}/res/fsgame.ltx" "${RESOURCES_DIR}/fsgame.ltx"
 fi
 
+echo "==> Copying legal notices and license texts"
+for legal_file in License.txt NOTICE THIRD_PARTY_NOTICES.md; do
+    if [ ! -f "${REPO_ROOT}/${legal_file}" ]; then
+        echo "ERROR: ${REPO_ROOT}/${legal_file} not found." >&2
+        exit 1
+    fi
+    cp "${REPO_ROOT}/${legal_file}" "${RESOURCES_DIR}/${legal_file}"
+done
+if [ ! -d "${REPO_ROOT}/LICENSES" ]; then
+    echo "ERROR: ${REPO_ROOT}/LICENSES not found." >&2
+    exit 1
+fi
+cp -R "${REPO_ROOT}/LICENSES" "${RESOURCES_DIR}/LICENSES"
+
 echo "==> Copying openal-soft HRTF data"
 HRTF_DST_DIR="${RESOURCES_DIR}/openal/hrtf"
 mkdir -p "${HRTF_DST_DIR}"

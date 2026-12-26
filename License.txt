@@ -1,19 +1,159 @@
-OpenXRay is a fan-created modification of the X-Ray Engine (also referred to as XRAY and X-ray) developed by GSC Game World.
-OpenXRay is not an official product of GSC Game World and is a derivative work based on the original X-Ray Engine sources.
+OpenXRay (blackden/xray-16 Fork) — Dual-Contour & Layered License
+================================================================
+
+This repository is structured into two distinct legal contours:
+  - CONTOUR A: Clean-Room Studio Core (100% original standalone work
+    by Ragnar (blackden), zero GSC Game World or upstream OpenXRay code)
+  - CONTOUR B: Layered X-Ray Engine Fork (three preserved copyright and
+    licensing layers: GSC Game World, OpenXRay 2014-2025 MIT, and Fork
+    Layer 3 by Ragnar (blackden))
+
+All original upstream rights and licenses are preserved in full.
+
+Required Notice: Copyright © 2026 Ragnar (blackden) (https://github.com/blackden/xray-16)
+Required Notice: Clean-Room Studio Core (Contour A) and Fork Layer 3 contributions by Ragnar (blackden) are licensed for noncommercial use only under the PolyForm Noncommercial License 1.0.0 (https://polyformproject.org/licenses/noncommercial/1.0.0). Any commercial use requires a separate paid commercial license from Ragnar (blackden).
+
+------------------------------------------------------------------------
+CONTOUR A — Clean-Room Studio Core (100% Copyright Ragnar / blackden)
+------------------------------------------------------------------------
+
+Copyright © 2026 Ragnar (blackden)
+Repository: https://github.com/blackden/xray-16
+
+Contour A covers standalone greenfield software, tooling, shaders'
+metadata tables, automated test suites, scripts, architecture records,
+and specifications authored from scratch in this fork (verified zero
+modified or renamed upstream files relative to commit `2a8e51405` and
+zero GSC Game World intellectual property):
+  - `tools-rs/` (`xr-dev` Rust developer CLI, ratchet, runners, checks)
+  - `src/platform/` (`L1: platform` — SDL3 macOS/Linux/null abstraction)
+  - `src/render/shader_compiler/` (`xrShaderCompiler` — GLSL 450 to
+    SPIR-V IR / MSL compiler and `.xsgc` cache)
+  - Clean-room `SDL_GPU` core files in `src/render/backend_sdl_gpu/`:
+    `include/**`, `RenderBackendSdlGpu.cpp`, `SdlGpuCommandTape.cpp`,
+    `SdlGpuPsoCache.cpp`, `SdlGpuShaderCache.cpp`,
+    `SdlGpuShaderCensus.hpp`, `SdlGpuShaderCensus.cpp`
+  - `res/gamedata/shaders/gpu/variants.ltx`
+  - `tests/` (Studio QA Shield, fuzzers, differential/shader oracles)
+  - `scripts/` (QA, soak, and packaging scripts, excluding
+    `scripts/mac/openxray.icns`, which remains under Layer 2 `MIT`)
+  - `docs/` and root engineering specs (`ROADMAP.md`, `CHANGELOG.md`,
+    `AGENTS.md`, `TOOLING.md`, `WORKFLOW.md`)
+
+Public License: PolyForm Noncommercial License 1.0.0
+SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+Full license text: `LICENSES/PolyForm-Noncommercial-1.0.0.txt`
+URL: https://polyformproject.org/licenses/noncommercial/1.0.0
+
+Commercial Licensing / Dual-License Reservation (Contour A Only):
+  Commercial studios, publishers, contractors, and for-profit entities
+  may NOT use, deploy in business operations, embed, redistribute, or
+  sell any part of Contour A under the PolyForm Noncommercial License
+  1.0.0. Paid standalone commercial licenses for Contour A are granted
+  exclusively by the sole copyright holder, Ragnar (blackden), via
+  https://github.com/blackden/xray-16. Because Contour A contains zero
+  GSC Game World code, Ragnar retains unrestricted rights to use and
+  license Contour A in commercial products independent of GSC Game World.
+
+------------------------------------------------------------------------
+CONTOUR B — Layered X-Ray Engine Fork
+------------------------------------------------------------------------
+
+--- LAYER 1 — Original X-Ray Engine IP (GSC Game World) ---
+
+OpenXRay is a fan-created modification of the X-Ray Engine (also referred
+to as XRAY and X-ray) developed by GSC Game World.
+OpenXRay is not an official product of GSC Game World and is a derivative
+work based on the original X-Ray Engine sources.
 
 This community project is not affiliated with GSC Game World in any way.
-When using OpenXRay for making modifications for S.T.A.L.K.E.R. games developed by GSC Game World, follow the official EULA and Fan Content Creation Guidelines:
+When using OpenXRay for making modifications for S.T.A.L.K.E.R. games
+developed by GSC Game World, follow the official EULA and Fan Content
+Creation Guidelines:
 https://www.gsc-game.com/eula/
 https://www.gsc-game.com/guidelines/
 
-All the modifications to the original code and new code created by the OpenXRay team and contributors are released under the following licence:
+[Editorial summary note: Under the linked GSC guidelines, users must own
+a legally purchased copy of the original game, and commercial exploitation
+of derivative works containing GSC Game World intellectual property is
+prohibited without explicit authorization from GSC Game World.]
+
+--- LAYER 2 — Upstream OpenXRay Community Code (2014-2025) ---
+
+Original upstream OpenXRay statement (preserved verbatim for all code
+inherited through upstream commit 2a8e51405):
+
+All the modifications to the original code and new code created by the
+OpenXRay team and contributors are released under the following licence:
 
 MIT License
 
 Copyright © 2014-2025 OpenXRay and contributors
 
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--- LAYER 3 — Fork Architectural Modifications, Ported Modules &
+              Modernized Shaders (commits after 2a8e51405) ---
+
+Copyright © 2026 Ragnar (blackden)
+Repository: https://github.com/blackden/xray-16
+
+All architectural modifications, refactorings, ported modules (including
+non-clean-room files in `src/devtools/` and `src/render/backend_sdl_gpu/`),
+and modernized `#version 450` shader files (`res/gamedata/shaders/gpu/`
+excluding `variants.ltx`) authored in this fork after upstream commit
+`2a8e51405` are licensed under:
+
+PolyForm Noncommercial License 1.0.0
+SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+Full license text: `LICENSES/PolyForm-Noncommercial-1.0.0.txt`
+URL: https://polyformproject.org/licenses/noncommercial/1.0.0
+
+Boundary on Commercial Licensing:
+  Standalone paid commercial licensing by Ragnar (blackden) applies
+  STRICTLY to Contour A (Clean-Room Studio Core). Commercial exploitation
+  of any combined Contour B file containing X-Ray Engine code is
+  prohibited without separate commercial authorization from BOTH
+  GSC Game World (for Layer 1 X-Ray IP) and Ragnar (blackden) (for
+  Layer 3 contributions).
+
+------------------------------------------------------------------------
+Notice & Tracking Rules
+------------------------------------------------------------------------
+  1. PolyForm `Notices` Requirement: Every redistributor of any part of
+     Contour A or Contour B Layer 3 must deliver a copy of the PolyForm
+     Noncommercial License 1.0.0 (or its official URL) together with all
+     flush-left `Required Notice:` lines above and in `NOTICE`.
+  2. Upstream Change Tracking: Modified upstream-inherited files are
+     tracked via `REUSE.toml` and `git` commit history relative to
+     upstream commit `2a8e51405`.
+  3. LGPL-2.1 Section 6 Interoperability (`OpenAL Soft`): Dynamically
+     linked `LGPL-2.1-or-later` libraries (such as `OpenAL Soft`) remain
+     dynamically replaceable at runtime. Nothing in Contour A or
+     Contour B Layer 3 restricts any lawful recipient's rights under
+     `LGPL-2.1 Section 6` to modify the executable for their own
+     permitted private/noncommercial use and to reverse-engineer for
+     debugging such modifications. Any future separate commercial
+     license covering Contour A components linked with `OpenAL Soft`
+     must likewise preserve `LGPL-2.1 Section 6` dynamic-library
+     replacement and debugging rights.
+
+Third-party library licenses and chosen dual-license options are listed
+in `THIRD_PARTY_NOTICES.md`. Directory-level SPDX mappings are recorded
+in `REUSE.toml`, and full license texts live under `LICENSES/`.

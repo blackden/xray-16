@@ -12,7 +12,7 @@ GUI-session services (clipboard, dialogs, event pump) through
 
 ## Allowed Dependencies
 - Lower layers: L0 `math` (`PUBLIC xrMiscMath`).
-- External libraries: `pthread` (`PUBLIC`), `mimalloc`, `LZO`, `libjpeg`
+- External libraries: `pthread` (`PUBLIC`), `mimalloc`, `xrLzokay` (MIT, `Externals/lzokay`), `libjpeg`
   (`PRIVATE`), Tracy headers.
 - Forbidden: SDL (any version; SDL3 lives in L1 `platform`), `vfs` (inverted
   through `VfsHooks`), `platform` (inverted through `PlatformHooks`),

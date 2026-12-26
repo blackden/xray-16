@@ -1,0 +1,83 @@
+Required Notice: Copyright © 2026 Ragnar (blackden) (https://github.com/blackden/xray-16)
+Required Notice: Clean-Room Studio Core (Contour A) and Fork Layer 3 contributions by Ragnar (blackden) are licensed for noncommercial use only under the PolyForm Noncommercial License 1.0.0 (https://polyformproject.org/licenses/noncommercial/1.0.0). Any commercial use requires a separate paid commercial license from Ragnar (blackden).
+
+OpenXRay — Modular Fork (blackden/xray-16)
+Dual-Contour & Layered Attribution Notice
+=========================================
+
+Pursuant to the Notices clause of the PolyForm Noncommercial License
+1.0.0 (`LICENSES/PolyForm-Noncommercial-1.0.0.txt`), anyone distributing
+any part of Contour A or Contour B Layer 3 must provide a copy of those
+license terms (or the URL above) and retain the flush-left
+`Required Notice:` lines above intact.
+
+========================================================================
+Contour A — Clean-Room Studio Core (PolyForm-Noncommercial-1.0.0)
+========================================================================
+Copyright © 2026 Ragnar (blackden) — https://github.com/blackden/xray-16
+
+Contains zero GSC Game World and zero upstream OpenXRay code (verified
+against upstream commit `2a8e51405`):
+  - `tools-rs/` (`xr-dev` Rust developer CLI, ratchet, remote runners)
+  - `src/platform/` (`L1: platform` — SDL3 macOS/Linux/null abstraction)
+  - `src/render/shader_compiler/` (`xrShaderCompiler` GLSL 450 -> SPIR-V
+    IR -> MSL/SPIR-V compiler and `.xsgc` cache)
+  - Clean-room `SDL_GPU` core files under `src/render/backend_sdl_gpu/`:
+    `include/**`, `RenderBackendSdlGpu.cpp`, `SdlGpuCommandTape.cpp`,
+    `SdlGpuPsoCache.cpp`, `SdlGpuShaderCache.cpp`,
+    `SdlGpuShaderCensus.hpp`, `SdlGpuShaderCensus.cpp`
+  - `res/gamedata/shaders/gpu/variants.ltx`
+  - `tests/` (Studio QA Shield, fuzzers, differential/shader oracles)
+  - `scripts/` (QA/soak/packaging scripts, excluding `scripts/mac/openxray.icns`)
+  - `docs/` and root specs (`ROADMAP.md`, `CHANGELOG.md`, `AGENTS.md`,
+    `TOOLING.md`, `WORKFLOW.md`)
+
+Commercial use of Contour A by studios, publishers, or for-profit
+entities requires a separate paid commercial license from Ragnar
+(blackden).
+
+========================================================================
+Contour B — Layer 3: Fork Engine Modifications & Ported Modules
+            (PolyForm-Noncommercial-1.0.0)
+========================================================================
+Copyright © 2026 Ragnar (blackden) — https://github.com/blackden/xray-16
+
+Includes architectural refactoring (`L4 -> L3 -> L2 -> L1 -> L0`),
+static single-binary build integration, `L3: engine` runtime hardening
+(`EngineContext`, `EngineRuntime`, `FlightRecorder`, 3-layer shutdown,
+POSIX `SIGUSR1` watchdog), ported files in `src/devtools/` and
+`src/render/backend_sdl_gpu/`, and modernized `#version 450` shaders in
+`res/gamedata/shaders/gpu/` (excluding `variants.ltx`).
+
+Commercial exploitation of Contour B requires separate commercial
+authorization from BOTH GSC Game World (Layer 1) and Ragnar (Layer 3).
+
+Upstream-inherited modified files are tracked via `REUSE.toml` and `git`
+history relative to upstream commit `2a8e51405`.
+
+========================================================================
+Contour B — Layer 2: Upstream OpenXRay Community (MIT)
+========================================================================
+Copyright © 2014-2025 OpenXRay and contributors
+https://github.com/OpenXRay/xray-16 (base commit: 2a8e51405)
+Licensed under the MIT License (preserved in `License.txt` and
+`LICENSES/MIT.txt`).
+
+========================================================================
+Contour B — Layer 1: Original X-Ray Engine (GSC Game World)
+========================================================================
+Based on the X-Ray Engine developed by GSC Game World.
+Subject to the official GSC Game World EULA and Fan Content Creation Guidelines:
+  https://www.gsc-game.com/eula/
+  https://www.gsc-game.com/guidelines/
+
+This project is an unofficial fan-created modification and is not
+affiliated with or endorsed by GSC Game World.
+
+========================================================================
+Third-Party Components
+========================================================================
+See `THIRD_PARTY_NOTICES.md` for the complete inventory of statically,
+dynamically, and header-only third-party libraries and their licenses.
+For `LGPL-2.1-or-later` (`OpenAL Soft`), see `LICENSES/LGPL-2.1-or-later.txt`
+and the Section 6 interoperability note in `License.txt`.

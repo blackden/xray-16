@@ -25,8 +25,8 @@ tools are developer-only and are not part of the install / package.
   headers), `vfs` (`xrVfs`), `math` (`xrMiscMath`); `xrImGui` (ImGui core);
   L1 `platform` **headers only** (`IWindow`, `IInput`, `InputCodes`) through the
   `INTERFACE` target `xrPlatformHeaders`.
-- `xrDevToolsArchive` (`PRIVATE`): `xrCore` (crc32, LZ file table), `LZO::LZO`
-  (`cmake/FindLZO.cmake`). Its public header is std-only.
+- `xrDevToolsArchive` (`PRIVATE`): `xrCore` (crc32, LZ file table), `xrLzokay`
+  (MIT `lzokay`, `Externals/lzokay`). Its public header is std-only.
 - Forbidden: L2 peers (`render`, `audio`, `physics`, `scripting`,
   `ui_core`), L3 `xrEngine` (`Device`, `Console`, `pInput`, `GEnv`), L4
   `xrGame` / `xrServerEntities`, SDL (`xrPlatform` backend), `xrImGuiGL`,
