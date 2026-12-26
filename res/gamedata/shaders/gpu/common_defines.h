@@ -40,5 +40,8 @@
 #ifndef ISAMPLE
 #define ISAMPLE uint(0)
 #endif
+#ifndef USE_HWSMAP
+#define USE_HWSMAP 1
+#endif
 
 #endif //	common_defines_h_included

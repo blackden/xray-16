@@ -58,7 +58,11 @@ void main()
 #endif
 
     I.P = v_model_P;
+#ifdef SKIN_NONE
+    I.N = v_model_N.xyz;
+#else
     I.N = v_model_N;
+#endif
     I.T = v_model_T;
     I.B = v_model_B;
     I.tc = v_model_tc;
