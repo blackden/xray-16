@@ -19,6 +19,7 @@
 #include "xrEngine/EngineRuntime.hpp"
 #include "xrEngine/device.h"
 #include "xrEngine/x_ray.h"
+#include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
 
 #include <SDL3/SDL.h>
