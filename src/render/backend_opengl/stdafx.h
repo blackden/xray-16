@@ -1,4 +1,7 @@
 #pragma once
+#if defined(USE_SDL_GPU)
+#include "SdlGpuStdafx.h"
+#else
 
 // L2 `render` / backend_opengl precompiled header. L0 + render contracts only (M3.4 #36): the L3
 // engine reaches the backend through RenderHost.h (IRenderEngineHost), never through its headers.
@@ -104,3 +107,4 @@ IC void jitter(CBlender_Compile& C)
     C.r_Sampler("jitter3", JITTER(3), true, D3DTADDRESS_WRAP, D3DTEXF_POINT, D3DTEXF_NONE, D3DTEXF_POINT);
 }
 } // namespace xray::render::RENDER_NAMESPACE
+#endif

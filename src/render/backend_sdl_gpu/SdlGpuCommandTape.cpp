@@ -243,6 +243,7 @@ void SdlGpuCommandTape::BeginFrame()
 
 void SdlGpuCommandTape::CancelFrame()
 {
+    m_ops.clear();
     m_passes.clear();
     m_buffer_uploads.clear();
     m_texture_uploads.clear();
@@ -704,6 +705,7 @@ bool SdlGpuCommandTape::Flush(SDL_Window* window, bool window_claimed, SDL_GPUTe
         Msg("! [sdl][gpu][error]: SDL_SubmitGPUCommandBufferAndAcquireFence failed: %s", SDL_GetError());
 
     m_ring_index = (m_ring_index + 1) % RING_COUNT;
+    m_ops.clear();
     m_passes.clear();
     m_buffer_uploads.clear();
     m_texture_uploads.clear();
