@@ -206,7 +206,7 @@ void collect_gl_declarations(const fs::path& file_path, const std::unordered_map
         }
         if (!is_decl && starts_with(code, "uniform "))
         {
-            std::string_view rest = trim_copy(std::string_view(code).substr(8));
+            const std::string rest = trim_copy(std::string_view(code).substr(8));
             size_t sp = 0;
             while (sp < rest.size() && std::isspace(static_cast<unsigned char>(rest[sp])) == 0)
                 ++sp;
