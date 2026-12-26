@@ -9,14 +9,6 @@
 
 namespace xray::render
 {
-namespace
-{
-bool ColorTargetEqual(const SDL_GPUColorTargetInfo& a, const SDL_GPUColorTargetInfo& b) noexcept
-{
-    return a.texture == b.texture && a.load_op == b.load_op && a.store_op == b.store_op;
-}
-} // namespace
-
 SdlGpuStreamRing::~SdlGpuStreamRing()
 {
     // Destroy must be called explicitly while SDL_GPUDevice is alive.

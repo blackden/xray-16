@@ -183,26 +183,6 @@ bool ConvertUncompressedToRGBA8(gli::format fmt, const u8* src, u32 texels, xr_v
             dst[i * 4 + 3] = 255;
         }
         return true;
-    case gli::FORMAT_BGRX8_UNORM_PACK8:
-    case gli::FORMAT_BGRX8_SRGB_PACK8:
-        for (u32 i = 0; i < texels; ++i)
-        {
-            dst[i * 4 + 0] = src[i * 4 + 2];
-            dst[i * 4 + 1] = src[i * 4 + 1];
-            dst[i * 4 + 2] = src[i * 4 + 0];
-            dst[i * 4 + 3] = 255;
-        }
-        return true;
-    case gli::FORMAT_RGBX8_UNORM_PACK8:
-    case gli::FORMAT_RGBX8_SRGB_PACK8:
-        for (u32 i = 0; i < texels; ++i)
-        {
-            dst[i * 4 + 0] = src[i * 4 + 0];
-            dst[i * 4 + 1] = src[i * 4 + 1];
-            dst[i * 4 + 2] = src[i * 4 + 2];
-            dst[i * 4 + 3] = 255;
-        }
-        return true;
     default:
         return false;
     }
