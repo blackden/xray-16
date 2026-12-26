@@ -4,6 +4,7 @@
 #include "r2.h"
 #include "shared/ShaderResourceTraits.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstring>
 #include <filesystem>
@@ -222,8 +223,12 @@ HRESULT CRender::shader_compile(pcstr name, IReader* /*fs*/, pcstr pFunctionName
     {
         string_path cache_dir{};
         FS.update_path(cache_dir, "$app_data_root$", "shaders_cache" DELIMITER "sdl_gpu");
+        std::string cache_str(cache_dir);
+#if !defined(_WIN32)
+        std::replace(cache_str.begin(), cache_str.end(), '\\', '/');
+#endif
         opts.enable_disk_cache = true;
-        opts.cache_dir = std::filesystem::path(cache_dir);
+        opts.cache_dir = std::filesystem::path(cache_str);
     }
 
     if (xr_FS && FS.path_exist("$game_shaders$"))

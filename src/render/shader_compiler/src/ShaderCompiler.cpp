@@ -445,6 +445,7 @@ CompileResult ShaderCompiler::CompileFile(std::string_view logical_or_file, Shad
     std::string target_file = normalize_rel_path(logical_or_file);
     CompileOptions effective_options = options;
 
+    bool resolved_from_variants = false;
     if (variants)
     {
         if (const auto resolved = variants->Resolve(logical_or_file, stage))
@@ -452,8 +453,15 @@ CompileResult ShaderCompiler::CompileFile(std::string_view logical_or_file, Shad
             target_file = resolved->canonical_file;
             effective_options.global_defines.insert(effective_options.global_defines.end(), resolved->defines.begin(),
                                                     resolved->defines.end());
+            resolved_from_variants = true;
         }
     }
+
+    const size_t last_slash = target_file.rfind('/');
+    const size_t last_dot = target_file.rfind('.');
+    const bool has_ext = (last_dot != std::string::npos) && (last_slash == std::string::npos || last_dot > last_slash);
+    if (!resolved_from_variants && !target_file.empty() && !has_ext)
+        target_file.append((stage == ShaderStage::Vertex) ? ".vs" : ".ps");
 
     std::string source_text;
     std::string resolved_name;

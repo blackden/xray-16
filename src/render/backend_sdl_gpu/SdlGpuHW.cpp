@@ -395,12 +395,24 @@ const shader_compiler::VariantTable& CHW::Variants()
 {
     if (!m_variants_loaded && xr_FS && FS.path_exist("$game_shaders$"))
     {
-        string_path vpath;
-        strconcat(vpath, RImplementation.getShaderPath(), "variants.ltx");
-        FS.update_path(vpath, "$game_shaders$", vpath);
-        std::string err;
-        if (!m_variants.LoadFromFile(vpath, &err))
-            Msg("! [sdl][gpu][error]: failed to load variants.ltx '%s': %s", vpath, err.c_str());
+        string_path vrel{};
+        strconcat(vrel, RImplementation.getShaderPath(), "variants.ltx");
+        IReader* vr = FS.r_open("$game_shaders$", vrel);
+        if (vr)
+        {
+            std::string err;
+            const std::string_view content =
+                (vr->length() > 0 && vr->pointer())
+                    ? std::string_view(static_cast<const char*>(vr->pointer()), vr->length())
+                    : std::string_view{};
+            if (!m_variants.LoadFromMemory(content, &err))
+                Msg("! [sdl][gpu][error]: failed to parse variants.ltx '%s': %s", vrel, err.c_str());
+            FS.r_close(vr);
+        }
+        else
+        {
+            Msg("! [sdl][gpu][error]: failed to open variants.ltx '$game_shaders$/%s'", vrel);
+        }
         m_variants_loaded = true;
     }
     return m_variants;
