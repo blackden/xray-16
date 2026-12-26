@@ -355,6 +355,43 @@ pub struct HalQaArgs {
 pub enum PakCommand {
     /// Validate .ltx, .xml and .script files inside a gamedata directory
     Verify(PakVerifyArgs),
+    /// Convert a binary .xr registry (gamemtl.xr, particles.xr, senvironment.xr) into editable TOML
+    UnpackXr(PakUnpackXrArgs),
+    /// Compile a TOML registry back into its exact binary .xr format
+    PackXr(PakPackXrArgs),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum XrKindArg {
+    Auto,
+    Gamemtl,
+    Particles,
+    Senvironment,
+    Lanims,
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct PakUnpackXrArgs {
+    /// Binary .xr file to unpack
+    pub input: PathBuf,
+
+    /// Output .toml path [default: <input>.toml]
+    #[arg(long, short = 'o', value_name = "FILE")]
+    pub output: Option<PathBuf>,
+
+    /// Registry format override
+    #[arg(long, value_enum, default_value_t = XrKindArg::Auto)]
+    pub kind: XrKindArg,
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct PakPackXrArgs {
+    /// Input .toml file produced by `xr-dev pak unpack-xr`
+    pub input: PathBuf,
+
+    /// Output .xr path [default: <input>.xr]
+    #[arg(long, short = 'o', value_name = "FILE")]
+    pub output: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -1298,5 +1335,39 @@ mod tests {
             let err = parse(bad).unwrap_err();
             assert_eq!(err.exit_code(), 2, "{bad:?}");
         }
+    }
+
+    #[test]
+    fn pak_xr_subcommands_parse() {
+        let Command::Pak {
+            command: PakCommand::UnpackXr(u),
+        } = parse(&[
+            "pak",
+            "unpack-xr",
+            "gamemtl.xr",
+            "-o",
+            "gamemtl.toml",
+            "--kind",
+            "gamemtl",
+        ])
+        .unwrap()
+        .command
+        else {
+            panic!("expected pak unpack-xr")
+        };
+        assert_eq!(u.input, PathBuf::from("gamemtl.xr"));
+        assert_eq!(u.output, Some(PathBuf::from("gamemtl.toml")));
+        assert_eq!(u.kind, XrKindArg::Gamemtl);
+
+        let Command::Pak {
+            command: PakCommand::PackXr(p),
+        } = parse(&["pak", "pack-xr", "gamemtl.toml", "-o", "out.xr"])
+            .unwrap()
+            .command
+        else {
+            panic!("expected pak pack-xr")
+        };
+        assert_eq!(p.input, PathBuf::from("gamemtl.toml"));
+        assert_eq!(p.output, Some(PathBuf::from("out.xr")));
     }
 }

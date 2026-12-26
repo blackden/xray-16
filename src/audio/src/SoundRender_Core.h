@@ -3,6 +3,7 @@
 #include "xrCommon/xr_unordered_map.h"
 
 #include "xrSound/SoundRender.h"
+#include "audio/SoundParams.hpp"
 #include "SoundRender_Environment.h"
 #include "SoundRender_Effects.h"
 #include "SoundRender_Scene.h"
@@ -85,6 +86,9 @@ protected:
 
     Lock s_sources_lock;
     xr_unordered_map<xr_string, CSoundRender_Source*> s_sources;
+    Lock m_sound_params_lock;
+    xray::audio::SoundParamsRegistry m_sound_params;
+    bool m_sound_params_loaded{};
 
     u32 s_emitters_u; // emitter update marker
     xr_vector<CSoundRender_Target*> s_targets;
@@ -146,6 +150,8 @@ public:
     bool i_locked() override { return isLocked; }
 
     void env_apply();
+    void load_sound_params(bool forceReload = false);
+    [[nodiscard]] const xray::audio::SoundParamsRegistry* sound_params() const noexcept { return &m_sound_params; }
 
     [[nodiscard]] CSoundRender_Effects* effects() const { return m_effects; }
     [[nodiscard]] bool efx_active() const;

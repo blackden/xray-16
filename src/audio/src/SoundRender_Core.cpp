@@ -48,9 +48,28 @@ void CSoundRender_Core::_initialize()
     Timer.Start();
     TimerPersistent.Start();
 
+    load_sound_params(true);
+
     bPresent = true;
 
     bReady = true;
+}
+
+void CSoundRender_Core::load_sound_params(bool forceReload)
+{
+    ScopeLock scope(&m_sound_params_lock);
+    if (m_sound_params_loaded && !forceReload)
+        return;
+
+    m_sound_params.Clear();
+    m_sound_params_loaded = true;
+
+    string_path fn;
+    if (xr_FS && FS.exist(fn, "$game_config$", "audio" DELIMITER "sound_params.ltx"))
+    {
+        CInifile ini(fn, TRUE, TRUE, FALSE);
+        m_sound_params.LoadFromIni(ini);
+    }
 }
 
 void CSoundRender_Core::_clear()
@@ -92,6 +111,7 @@ int CSoundRender_Core::pause_emitters(bool pauseState)
 
 void CSoundRender_Core::_restart()
 {
+    load_sound_params(true);
     env_apply();
 }
 
@@ -226,6 +246,7 @@ bool CSoundRender_Core::efx_active() const
 void CSoundRender_Core::refresh_sources()
 {
     stop_emitters();
+    load_sound_params(true);
 
     for (const auto& kv : s_sources)
     {

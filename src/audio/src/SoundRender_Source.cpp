@@ -2,6 +2,7 @@
 
 #include "SoundRender_Core.h"
 #include "SoundRender_Source.h"
+#include "audio/SoundParams.hpp"
 
 #include <vorbis/vorbisfile.h>
 
@@ -222,50 +223,21 @@ bool CSoundRender_Source::LoadWave(pcstr pName)
     dwBytesTotal = u32(pcm_total * m_data_info.blockAlign);
     fTimeTotal = dwBytesTotal / float(m_data_info.avgBytesPerSec);
 
-    m_info = {};
-
     const vorbis_comment* ovm = ov_comment(&ovf, -1);
-    if (ovm->comments)
-    {
-        IReader F(ovm->user_comments[0], ovm->comment_lengths[0]);
-        const u32 vers = F.r_u32();
-        if (vers == 0x0001)
-        {
-            m_info.minDist = F.r_float();
-            m_info.maxDist = F.r_float();
-            m_info.baseVolume = 1.f;
-            m_info.gameType = F.r_u32();
-            m_info.maxAIDist = m_info.maxDist;
-        }
-        else if (vers == 0x0002)
-        {
-            m_info.minDist = F.r_float();
-            m_info.maxDist = F.r_float();
-            m_info.baseVolume = F.r_float();
-            m_info.gameType = F.r_u32();
-            m_info.maxAIDist = m_info.maxDist;
-        }
-        else if (vers == OGG_COMMENT_VERSION)
-        {
-            m_info.minDist = F.r_float();
-            m_info.maxDist = F.r_float();
-            m_info.baseVolume = F.r_float();
-            m_info.gameType = F.r_u32();
-            m_info.maxAIDist = F.r_float();
-        }
-        else
-        {
+    const std::string_view logicalName = !fname.empty() ? std::string_view(fname.c_str()) : std::string_view(pName);
+    const xray::audio::SoundMetadataResolveResult resolved =
+        xray::audio::ResolveSoundSourceMetadata(logicalName, ovm, SoundRender ? SoundRender->sound_params() : nullptr);
+
+    m_info.baseVolume = resolved.metadata.baseVolume;
+    m_info.minDist = resolved.metadata.minDist;
+    m_info.maxDist = resolved.metadata.maxDist;
+    m_info.maxAIDist = resolved.metadata.maxAIDist;
+    m_info.gameType = resolved.metadata.gameType;
+
 #ifndef MASTER_GOLD
-            Log("! Invalid ogg-comment version, file: ", pName);
+    if (resolved.invalidBinaryComment)
+        Log("! Invalid ogg-comment version, file: ", pName);
 #endif
-        }
-    }
-    else
-    {
-#ifndef MASTER_GOLD
-        Log("! Missing ogg-comment, file: ", pName);
-#endif
-    }
 
     R_ASSERT3_CURE(m_info.maxAIDist >= 0.1f && m_info.maxDist >= 0.1f, "Invalid max distance.", pName, {
         ov_clear(&ovf);

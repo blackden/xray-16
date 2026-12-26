@@ -1,0 +1,35 @@
+; OpenXRay audio metadata override registry (Priority 1).
+;
+; Resolution order when CSoundRender_Source loads a sound:
+;   1. Matching section in this file (configs/audio/sound_params.ltx).
+;      - Logical sound key is relative to $game_sounds$ without `.ogg`.
+;      - `/` and `\` are normalized to `\`, matching is ASCII case-insensitive.
+;      - Wildcard sections (`*` and `?`) are matched by literal-character count
+;        descending, then pattern length descending, then lexicographically.
+;      - Exact sections overlay wildcard sections per field.
+;   2. Legacy binary vorbis_comment header (0x0001 / 0x0002 / 0x0003) embedded
+;      in existing .db .ogg files (strictly bounds-checked).
+;   3. Safe defaults for standard .ogg files without a binary SDK comment:
+;      min_dist = 1.0, max_dist = 300.0, max_ai_dist = 300.0,
+;      base_volume = 1.0, game_type = 0.
+;
+; Supported keys (all optional; unspecified keys fall through):
+;   min_dist    = <float>   ; minimum attenuation distance in meters
+;   max_dist    = <float>   ; maximum audible distance in meters (>= 0.1)
+;   max_ai_dist = <float>   ; maximum AI hearing distance in meters (>= 0.1)
+;   base_volume = <float>   ; linear source gain multiplier
+;   game_type   = <u32>     ; decimal or 0x... hex AI sound type bitmask
+;
+; Examples (commented out so vanilla CoP sounds keep authored .ogg metadata):
+;
+; [weapons\ak74_*]
+; min_dist    = 3.0
+; max_dist    = 180.0
+; max_ai_dist = 180.0
+; base_volume = 1.0
+; game_type   = 0x00000001
+;
+; [weapons\ak74_silenced]
+; max_dist    = 45.0
+; max_ai_dist = 35.0
+; base_volume = 0.85
