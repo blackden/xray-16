@@ -22,6 +22,8 @@ private:
     {
 #if defined(USE_OGL)
         GLuint Q;
+#elif defined(USE_SDL_GPU)
+        u32 Q{};
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -38,7 +40,7 @@ private:
     Lock render_lock{};
 
 public:
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
     typedef u32 occq_result;
 #else
 #error No graphics API selected or enabled!

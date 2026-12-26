@@ -1,6 +1,6 @@
 #pragma once
 
-#if !defined(USE_OGL)
+#if !defined(USE_OGL) && !defined(USE_SDL_GPU)
 #include <DirectXMath.h>
 
 using namespace DirectX;
@@ -93,7 +93,7 @@ inline Fvector3 wform(Fmatrix const& m, Fvector3 const& v)
     return {r.x * invW, r.y * invW, r.z * invW};
 }
 
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
 struct BoundingBox
 {
     glm::vec3 minPt;

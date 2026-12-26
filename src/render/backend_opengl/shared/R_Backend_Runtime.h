@@ -10,6 +10,9 @@
 #if defined(USE_OGL)
 #include "gl/glR_Backend_Runtime.h"
 #include "gl/glState.h"
+#elif defined(USE_SDL_GPU)
+#include "SdlGpuR_Backend_Runtime.h"
+#include "SdlGpuState.h"
 #endif
 
 namespace xray::render::RENDER_NAMESPACE
@@ -76,6 +79,8 @@ IC const Fmatrix& CBackend::get_xform_project()
 }
 #if defined(USE_OGL)
 IC GLuint CBackend::get_RT(u32 ID)
+#elif defined(USE_SDL_GPU)
+IC SDL_GPUTexture* CBackend::get_RT(u32 ID)
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -87,6 +92,8 @@ IC GLuint CBackend::get_RT(u32 ID)
 
 #if defined(USE_OGL)
 IC GLuint CBackend::get_ZB()
+#elif defined(USE_SDL_GPU)
+IC SDL_GPUTexture* CBackend::get_ZB()
 #else
 #error No graphics API selected or enabled!
 #endif

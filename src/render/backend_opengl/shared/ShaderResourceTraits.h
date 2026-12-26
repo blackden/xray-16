@@ -169,11 +169,16 @@ template <> struct ShaderTypeTraits<SVS>
 {
     using MapType = CResourceManager::map_VS;
 
-#ifdef USE_OGL
+#if defined(USE_OGL)
     using LinkageType = const GLenum*;
     using HWShaderType = GLuint;
     using BufferType = pcstr*;
     using ResultType = std::pair<char, GLuint>;
+#elif defined(USE_SDL_GPU)
+    using LinkageType = pcstr;
+    using HWShaderType = SDL_GPUShader*;
+    using BufferType = const void*;
+    using ResultType = SDL_GPUShader*;
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -214,6 +219,12 @@ template <> struct ShaderTypeTraits<SVS>
             res = GLUseBinary(buffer, size, linkage, name);
         else
             res = GLCompileShader<GL_VERTEX_SHADER>(buffer, size, name);
+#elif defined(USE_SDL_GPU)
+        UNUSED(buffer);
+        UNUSED(size);
+        UNUSED(sh);
+        UNUSED(linkage);
+        UNUSED(name);
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -233,6 +244,11 @@ template <> struct ShaderTypeTraits<SPS>
     using HWShaderType = GLuint;
     using BufferType = pcstr*;
     using ResultType = std::pair<char, GLuint>;
+#elif defined(USE_SDL_GPU)
+    using LinkageType = pcstr;
+    using HWShaderType = SDL_GPUShader*;
+    using BufferType = const void*;
+    using ResultType = SDL_GPUShader*;
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -287,6 +303,12 @@ template <> struct ShaderTypeTraits<SPS>
             res = GLUseBinary(buffer, size, linkage, name);
         else
             res = GLCompileShader<GL_FRAGMENT_SHADER>(buffer, size, name);
+#elif defined(USE_SDL_GPU)
+        UNUSED(buffer);
+        UNUSED(size);
+        UNUSED(sh);
+        UNUSED(linkage);
+        UNUSED(name);
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -306,6 +328,11 @@ template <> struct ShaderTypeTraits<SGS>
     using HWShaderType = GLuint;
     using BufferType = pcstr*;
     using ResultType = std::pair<char, GLuint>;
+#elif defined(USE_SDL_GPU)
+    using LinkageType = pcstr;
+    using HWShaderType = SDL_GPUShader*;
+    using BufferType = const void*;
+    using ResultType = SDL_GPUShader*;
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -334,6 +361,12 @@ template <> struct ShaderTypeTraits<SGS>
             res = GLUseBinary(buffer, size, linkage, name);
         else
             res = GLCompileShader<GL_GEOMETRY_SHADER>(buffer, size, name);
+#elif defined(USE_SDL_GPU)
+        UNUSED(buffer);
+        UNUSED(size);
+        UNUSED(sh);
+        UNUSED(linkage);
+        UNUSED(name);
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -353,6 +386,11 @@ template <> struct ShaderTypeTraits<SHS>
     using HWShaderType = GLuint;
     using BufferType = pcstr*;
     using ResultType = std::pair<char, GLuint>;
+#elif defined(USE_SDL_GPU)
+    using LinkageType = pcstr;
+    using HWShaderType = SDL_GPUShader*;
+    using BufferType = const void*;
+    using ResultType = SDL_GPUShader*;
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -377,6 +415,12 @@ template <> struct ShaderTypeTraits<SHS>
             res = GLUseBinary(buffer, size, linkage, name);
         else
             res = GLCompileShader<GL_TESS_CONTROL_SHADER>(buffer, size, name);
+#elif defined(USE_SDL_GPU)
+        UNUSED(buffer);
+        UNUSED(size);
+        UNUSED(sh);
+        UNUSED(linkage);
+        UNUSED(name);
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -396,6 +440,11 @@ template <> struct ShaderTypeTraits<SDS>
     using HWShaderType = GLuint;
     using BufferType = pcstr*;
     using ResultType = std::pair<char, GLuint>;
+#elif defined(USE_SDL_GPU)
+    using LinkageType = pcstr;
+    using HWShaderType = SDL_GPUShader*;
+    using BufferType = const void*;
+    using ResultType = SDL_GPUShader*;
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -420,6 +469,12 @@ template <> struct ShaderTypeTraits<SDS>
             res = GLUseBinary(buffer, size, linkage, name);
         else
             res = GLCompileShader<GL_TESS_EVALUATION_SHADER>(buffer, size, name);
+#elif defined(USE_SDL_GPU)
+        UNUSED(buffer);
+        UNUSED(size);
+        UNUSED(sh);
+        UNUSED(linkage);
+        UNUSED(name);
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -439,6 +494,11 @@ template <> struct ShaderTypeTraits<SCS>
     using HWShaderType = GLuint;
     using BufferType = pcstr*;
     using ResultType = std::pair<char, GLuint>;
+#elif defined(USE_SDL_GPU)
+    using LinkageType = pcstr;
+    using HWShaderType = SDL_GPUShader*;
+    using BufferType = const void*;
+    using ResultType = SDL_GPUShader*;
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -463,6 +523,12 @@ template <> struct ShaderTypeTraits<SCS>
             res = GLUseBinary(buffer, size, linkage, name);
         else
             res = GLCompileShader<GL_COMPUTE_SHADER>(buffer, size, name);
+#elif defined(USE_SDL_GPU)
+        UNUSED(buffer);
+        UNUSED(size);
+        UNUSED(sh);
+        UNUSED(linkage);
+        UNUSED(name);
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -576,7 +642,7 @@ template <typename T> T* CResourceManager::CreateShader(cpcstr name, pcstr filen
 #else
         flags |= D3DXSHADER_PACKMATRIX_ROWMAJOR | (xrDebug::DebuggerIsPresent() ? D3DXSHADER_DEBUG : 0);
 #endif
-#elif !defined(USE_OGL)
+#elif !defined(USE_OGL) && !defined(USE_SDL_GPU)
 #ifdef NDEBUG
         flags |= D3DCOMPILE_PACK_MATRIX_ROW_MAJOR | D3DCOMPILE_OPTIMIZATION_LEVEL3;
 #else

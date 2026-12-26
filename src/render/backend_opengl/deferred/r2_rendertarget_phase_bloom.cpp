@@ -107,7 +107,7 @@ void CRenderTarget::phase_bloom()
 
         // Fill vertex buffer
         v_build* pv = (v_build*)RImplementation.Vertex.Lock(4, g_bloom_build->vb_stride, Offset);
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
         pv->p.set(EPS, EPS, EPS, 1.f);
         pv->uv0.set(a_0.x, a_0.y);
         pv->uv1.set(a_1.x, a_1.y);
@@ -162,7 +162,7 @@ void CRenderTarget::phase_bloom()
         p1.set((_w + .5f) / _w, (_h + .5f) / _h);
 
         v_build* pv = (v_build*)RImplementation.Vertex.Lock(4, g_bloom_build->vb_stride, Offset);
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
         pv->p.set(EPS, EPS, EPS, 1.f);
         pv->uv0.set(p0.x - ddw, p0.y - ddh);
         pv->uv1.set(p0.x + ddw, p0.y + ddh);
@@ -225,7 +225,7 @@ void CRenderTarget::phase_bloom()
             // Fill vertex buffer
             v_filter* pv = (v_filter*)RImplementation.Vertex.Lock(4, g_bloom_filter->vb_stride, Offset);
 
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
             // 1 - LT
             pv->p.set(EPS, EPS, EPS, 1.f);
             pv->uv0.set(a_0.x, a_0.y, 0, 0);
@@ -309,7 +309,7 @@ void CRenderTarget::phase_bloom()
             // Fill vertex buffer
             v_filter* pv = (v_filter*)RImplementation.Vertex.Lock(4, g_bloom_filter->vb_stride, Offset);
 
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
             // 1 - LT
             pv->p.set(EPS, EPS, EPS, 1.f);
             pv->uv0.set(a_0.x, a_0.y, 0, 0);

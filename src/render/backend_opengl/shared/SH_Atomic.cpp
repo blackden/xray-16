@@ -41,6 +41,9 @@ SVS::~SVS()
         CHK_GL(glDeleteProgram(sh));
     else
         CHK_GL(glDeleteShader(sh));
+#elif defined(USE_SDL_GPU)
+    if (sh && HW.GetGpuDevice())
+        SDL_ReleaseGPUShader(HW.GetGpuDevice(), sh);
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -55,6 +58,9 @@ SPS::~SPS()
         CHK_GL(glDeleteProgram(sh));
     else
         CHK_GL(glDeleteShader(sh));
+#elif defined(USE_SDL_GPU)
+    if (sh && HW.GetGpuDevice())
+        SDL_ReleaseGPUShader(HW.GetGpuDevice(), sh);
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -71,6 +77,9 @@ SGS::~SGS()
         CHK_GL(glDeleteProgram(sh));
     else
         CHK_GL(glDeleteShader(sh));
+#elif defined(USE_SDL_GPU)
+    if (sh && HW.GetGpuDevice())
+        SDL_ReleaseGPUShader(HW.GetGpuDevice(), sh);
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -85,6 +94,9 @@ SHS::~SHS()
         CHK_GL(glDeleteProgram(sh));
     else
         CHK_GL(glDeleteShader(sh));
+#elif defined(USE_SDL_GPU)
+    if (sh && HW.GetGpuDevice())
+        SDL_ReleaseGPUShader(HW.GetGpuDevice(), sh);
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -99,6 +111,9 @@ SDS::~SDS()
         CHK_GL(glDeleteProgram(sh));
     else
         CHK_GL(glDeleteShader(sh));
+#elif defined(USE_SDL_GPU)
+    if (sh && HW.GetGpuDevice())
+        SDL_ReleaseGPUShader(HW.GetGpuDevice(), sh);
 #endif
 
     RImplementation.Resources->_DeleteDS(this);
@@ -111,6 +126,9 @@ SCS::~SCS()
         CHK_GL(glDeleteProgram(sh));
     else
         CHK_GL(glDeleteShader(sh));
+#elif defined(USE_SDL_GPU)
+    if (sh && HW.GetGpuDevice())
+        SDL_ReleaseGPUShader(HW.GetGpuDevice(), sh);
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -146,6 +164,8 @@ SDeclaration::~SDeclaration()
     //	Release vertex layout
 #if defined(USE_OGL)
     glDeleteVertexArrays(1, &dcl);
+#elif defined(USE_SDL_GPU)
+    gpu_attrs.clear();
 #else
 #error No graphics API selected or enabled!
 #endif

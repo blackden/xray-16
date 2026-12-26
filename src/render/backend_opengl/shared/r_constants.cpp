@@ -103,10 +103,12 @@ void R_constant_table::merge(R_constant_table* T)
             R_constant_load& dL = C->get_load(src->destination);
             dL.index = sL.index;
             dL.cls = sL.cls;
-#ifdef USE_OGL
+#if defined(USE_OGL)
             dL.location = sL.location;
             dL.program = sL.program;
-#endif // USE_OGL
+#elif defined(USE_SDL_GPU)
+            dL.location = sL.location;
+#endif
         }
     }
 

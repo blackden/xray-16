@@ -4,6 +4,8 @@
 
 #if defined(USE_OGL)
 #include <backends/imgui_impl_opengl3.h>
+#elif defined(USE_SDL_GPU)
+#include <backends/imgui_impl_sdlgpu3.h>
 #endif
 
 namespace xray::render::RENDER_NAMESPACE
@@ -45,6 +47,9 @@ void dxImGuiRender::Frame()
 {
 #if defined(USE_OGL)
     ImGui_ImplOpenGL3_NewFrame();
+#elif defined(USE_SDL_GPU)
+    if (HW.GetGpuDevice())
+        ImGui_ImplSDLGPU3_NewFrame();
 #endif
 }
 
@@ -52,6 +57,8 @@ void dxImGuiRender::Render(ImDrawData* data)
 {
 #if defined(USE_OGL)
     ImGui_ImplOpenGL3_RenderDrawData(data);
+#elif defined(USE_SDL_GPU)
+    HW.QueueImGuiDrawData(data);
 #endif
 }
 
@@ -66,12 +73,17 @@ void dxImGuiRender::OnDeviceCreate(ImGuiContext* context)
 
 #if defined(USE_OGL)
     ImGui_ImplOpenGL3_Init();
+#elif defined(USE_SDL_GPU)
+    HW.InitImGui();
 #endif
 }
 void dxImGuiRender::OnDeviceDestroy()
 {
 #if defined(USE_OGL)
     ImGui_ImplOpenGL3_Shutdown();
+#elif defined(USE_SDL_GPU)
+    if (HW.GetGpuDevice())
+        ImGui_ImplSDLGPU3_Shutdown();
 #endif
 }
 
@@ -79,6 +91,9 @@ void dxImGuiRender::OnDeviceResetBegin()
 {
 #if defined(USE_OGL)
     ImGui_ImplOpenGL3_DestroyDeviceObjects();
+#elif defined(USE_SDL_GPU)
+    if (HW.GetGpuDevice())
+        ImGui_ImplSDLGPU3_DestroyDeviceObjects();
 #endif
 }
 
@@ -86,6 +101,9 @@ void dxImGuiRender::OnDeviceResetEnd()
 {
 #if defined(USE_OGL)
     ImGui_ImplOpenGL3_CreateDeviceObjects();
+#elif defined(USE_SDL_GPU)
+    if (HW.GetGpuDevice())
+        ImGui_ImplSDLGPU3_CreateDeviceObjects();
 #endif
 }
 } // namespace xray::render::RENDER_NAMESPACE

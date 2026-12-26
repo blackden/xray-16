@@ -22,8 +22,8 @@ public:
         mtMaxCombinedShaderTextures = mtMaxPixelShaderTextures + mtMaxVertexShaderTextures + mtMaxGeometryShaderTextures
     };
 
-#if defined(USE_OGL)
-    //	Since OGL doesn't differentiate between stages,
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
+    //	Since OGL/SDL_GPU don't differentiate between stages,
     //	distance between enum values should be the max for that stage.
     enum ResourceShaderType
     {
@@ -53,6 +53,15 @@ public:
 #if defined(USE_OGL)
     void surface_set(GLenum target, GLuint surf);
     [[nodiscard]] GLuint surface_get() const;
+    void size_set(u32 width, u32 height)
+    {
+        m_loaded_width = width;
+        m_loaded_height = height;
+    }
+#elif defined(USE_SDL_GPU)
+    void surface_set(SDL_GPUTexture* surf);
+    void surface_set(u32 /*target*/, SDL_GPUTexture* surf) { surface_set(surf); }
+    [[nodiscard]] SDL_GPUTexture* surface_get() const;
     void size_set(u32 width, u32 height)
     {
         m_loaded_width = width;
@@ -92,6 +101,13 @@ public:
             Load();
         return static_cast<ImTextureID>(pSurface);
     }
+#elif defined(USE_SDL_GPU)
+    ImTextureID GetImTextureID()
+    {
+        if (!flags.bLoaded)
+            Load();
+        return static_cast<ImTextureID>(reinterpret_cast<uintptr_t>(pSurface));
+    }
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -106,8 +122,8 @@ private:
     }
 
     void desc_update();
-#if defined(USE_OGL)
-    u32 m_loaded_width{}, m_loaded_height{}; // recorded at creation, WebGL cannot query texture levels
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
+    u32 m_loaded_width{}, m_loaded_height{}; // recorded at creation, WebGL/SDL_GPU cannot query texture levels
 #endif
 
     //	Class data
@@ -147,6 +163,16 @@ private:
     GLint m_height;
     GLuint desc_cache;
     GLenum desc;
+#elif defined(USE_SDL_GPU)
+    SDL_GPUTexture* pSurface{};
+    SDL_GPUBuffer* pBuffer{};
+    // Sequence data
+    xr_vector<SDL_GPUTexture*> seqDATA;
+    // Description
+    u32 m_width{};
+    u32 m_height{};
+    SDL_GPUTexture* desc_cache{};
+    SDL_GPUTextureType desc{SDL_GPU_TEXTURETYPE_2D};
 #else
 #error No graphics API selected or enabled!
 #endif

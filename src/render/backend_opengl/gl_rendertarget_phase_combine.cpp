@@ -23,8 +23,15 @@ void CRenderTarget::phase_combine()
     //*** exposure-pipeline
     u32 gpu_id = RDevice().dwFrame % HW.Caps.iGPUNum;
     {
+#if defined(USE_OGL)
         t_LUM_src->surface_set(GL_TEXTURE_2D, rt_LUM_pool[gpu_id * 2 + 0]->pRT);
         t_LUM_dest->surface_set(GL_TEXTURE_2D, rt_LUM_pool[gpu_id * 2 + 1]->pRT);
+#elif defined(USE_SDL_GPU)
+        t_LUM_src->surface_set(rt_LUM_pool[gpu_id * 2 + 0]->pRT);
+        t_LUM_dest->surface_set(rt_LUM_pool[gpu_id * 2 + 1]->pRT);
+#else
+#error No graphics API selected or enabled!
+#endif
     }
 
     if (RImplementation.o.ssao_hdao)
@@ -418,8 +425,15 @@ void CRenderTarget::phase_combine()
     //*** exposure-pipeline-clear
     {
         std::swap(rt_LUM_pool[gpu_id * 2 + 0], rt_LUM_pool[gpu_id * 2 + 1]);
+#if defined(USE_OGL)
         t_LUM_src->surface_set(GL_TEXTURE_2D, 0);
         t_LUM_dest->surface_set(GL_TEXTURE_2D, 0);
+#elif defined(USE_SDL_GPU)
+        t_LUM_src->surface_set(nullptr);
+        t_LUM_dest->surface_set(nullptr);
+#else
+#error No graphics API selected or enabled!
+#endif
     }
 
 #ifdef DEBUG

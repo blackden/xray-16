@@ -59,7 +59,7 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         float view_dimY = float(RainSetup.X.D[0].maxX - RainSetup.X.D[0].minX) / smapsize;
         float view_sx = float(RainSetup.X.D[0].minX) / smapsize;
         float view_sy = float(RainSetup.X.D[0].minY) / smapsize;
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
         Fmatrix m_TexelAdjust = {
             {{view_dimX / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, view_dimY / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f * fRange, 0.0f,
               view_dimX / 2.f + view_sx + fTexelOffs, view_dimY / 2.f + view_sy + fTexelOffs, 0.5f + fBias, 1.0f}}};
@@ -85,7 +85,7 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
 (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_bias:ps_r2_sun_depth_far_bias;
         //	TODO: DX11: Remove this when fix inverse culling for far region
         float			fBias				= 0;
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
         Fmatrix			m_TexelAdjust		=
         {
             0.5f,				0.0f,				0.0f,			0.0f,
@@ -144,7 +144,7 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
 
         // Fill vertex buffer
         FVF::TL2uv* pv = (FVF::TL2uv*)RImplementation.Vertex.Lock(3, g_combine_2UV->vb_stride, Offset);
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
         pv->set(-1, -1, d_Z, d_W, C, 0, 0, 0, 2 * scale_X);
         pv++;
         pv->set(-1, 3, d_Z, d_W, C, 0, 2, 0, 0);
@@ -249,7 +249,7 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
             }
             else
             {
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
                 VERIFY(!"Only optimized MSAA is supported in OpenGL");
 #else
 #error No graphics API selected or enabled!
@@ -297,7 +297,7 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
             }
             else
             {
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
                 VERIFY(!"Only optimized MSAA is supported in OpenGL");
 #else
 #error No graphics API selected or enabled!
@@ -335,7 +335,7 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
             }
             else
             {
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
                 VERIFY(!"Only optimized MSAA is supported in OpenGL");
 #else
 #error No graphics API selected or enabled!
