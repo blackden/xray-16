@@ -27,7 +27,7 @@ void CHWCaps::Update()
     geometry.dwRegisters = cnt;
     geometry.dwInstructions = 256;
     geometry.dwClipPlanes = _min(6, 15);
-    geometry.bVTF = !strstr(Core.Params, "-novtf");
+    geometry.bVTF = !(Core.Params && strstr(Core.Params, "-novtf"));
 
     raster_major = 4;
     raster_minor = 0;
@@ -51,6 +51,6 @@ void CHWCaps::Update()
     dwMaxStencilValue = (1 << 8) - 1;
     max_ffp_lights = 0;
     iGPUNum = GetGpuNum();
-    useCombinedSamplers = false;
+    useCombinedSamplers = true;
 }
 } // namespace xray::render::RENDER_NAMESPACE

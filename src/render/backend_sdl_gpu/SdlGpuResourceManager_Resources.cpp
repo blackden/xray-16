@@ -279,6 +279,10 @@ bool VerifyResourceMemberAlignment()
             Fvector2{qnan, 0.f}, 0, 0, qnan);
     const bool quant_ok = qp_nan_ok && qp_hi_ok && qtc_nan_ok && qtc_lo_ok && qn_ok && hw2.Position[0] == 0;
 
-    return decl_ok && se_ok && tex_ok && null_resptr_ok && quant_ok;
+    CHWCaps caps{};
+    caps.Update();
+    const bool caps_ok = caps.useCombinedSamplers && caps.geometry.bVTF;
+
+    return decl_ok && se_ok && tex_ok && null_resptr_ok && quant_ok && caps_ok;
 }
 } // namespace xray::render::RENDER_NAMESPACE
