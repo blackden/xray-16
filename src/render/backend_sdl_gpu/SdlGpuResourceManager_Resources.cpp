@@ -420,15 +420,85 @@ bool VerifyPosDecompressParamsAndTexgenParity()
         }
     } res_reset{owned_res_mgr != nullptr};
 
+    struct LocalDeviceBacking
+    {
+        u32 dwWidth{1280u};
+        u32 dwHeight{720u};
+        u32 dwFrame{};
+        u32 dwTimeGlobal{};
+        u32 dwTimeContinual{};
+        float fTimeDelta{};
+        float fTimeGlobal{};
+        bool b_is_Ready{true};
+        Fvector vCameraPosition{};
+        Fvector vCameraDirection{};
+        Fvector vCameraTop{};
+        Fvector vCameraRight{};
+        Fvector vCameraPositionSaved{};
+        Fvector vCameraDirectionSaved{};
+        Fmatrix mView{};
+        Fmatrix mInvView{};
+        Fmatrix mProject{};
+        Fmatrix mFullTransform{};
+        Fmatrix mInvFullTransform{};
+        float fFOV{67.5f};
+        float fASPECT{16.0f / 9.0f};
+        Flags32 device_flags{};
+        DeviceMode device_mode{};
+        int texture_lod{};
+        float vis_distance{1.0f};
+        Flags32 hud_flags{};
+        bool is_rendering{};
+        RenderDeviceState state{
+            dwWidth,
+            dwHeight,
+            dwFrame,
+            dwTimeGlobal,
+            dwTimeContinual,
+            fTimeDelta,
+            fTimeGlobal,
+            b_is_Ready,
+            vCameraPosition,
+            vCameraDirection,
+            vCameraTop,
+            vCameraRight,
+            vCameraPositionSaved,
+            vCameraDirectionSaved,
+            mView,
+            mInvView,
+            mProject,
+            mFullTransform,
+            mInvFullTransform,
+            fFOV,
+            fASPECT,
+            device_flags,
+            device_mode,
+            texture_lod,
+            vis_distance,
+            hud_flags,
+            is_rendering,
+        };
+    };
+
     struct ScopedDeviceView
     {
+        std::unique_ptr<LocalDeviceBacking> local_backing;
+        RenderDeviceState* prev_state{g_device_state};
         float fov{};
         float aspect{};
         u32 width{};
         u32 height{};
         ScopedDeviceView()
-            : fov(RDevice().fFOV), aspect(RDevice().fASPECT), width(RDevice().dwWidth), height(RDevice().dwHeight)
         {
+            if (!g_device_state)
+            {
+                local_backing = std::make_unique<LocalDeviceBacking>();
+                g_device_state = &local_backing->state;
+            }
+            fov = RDevice().fFOV;
+            aspect = RDevice().fASPECT;
+            width = RDevice().dwWidth;
+            height = RDevice().dwHeight;
             RDevice().fFOV = 67.5f;
             RDevice().fASPECT = 16.0f / 9.0f;
             RDevice().dwWidth = 1280u;
@@ -440,6 +510,7 @@ bool VerifyPosDecompressParamsAndTexgenParity()
             RDevice().fASPECT = aspect;
             RDevice().dwWidth = width;
             RDevice().dwHeight = height;
+            g_device_state = prev_state;
         }
     } dev_guard;
 
