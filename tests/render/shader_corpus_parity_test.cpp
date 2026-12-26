@@ -627,6 +627,47 @@ void test_ssao_opt_data_zero_skips_half_depth(const fs::path& gpu_root, const Va
     }
 }
 
+void test_water_ssr_shaders_and_feedback_safety(const fs::path& gpu_root, const VariantTable& variants)
+{
+    for (const char* script : {"effects_water.s", "effects_waterryaska.s", "effects_waterstuden.s"})
+    {
+        const std::string src = read_text_file(gpu_root / script);
+        CHECK(!src.empty());
+        CHECK(src.find("$user$generic0") == std::string::npos);
+        CHECK(src.find("\"$user$generic\"") != std::string::npos);
+        CHECK(src.find("\"$user$position\"") != std::string::npos);
+        CHECK(src.find("\"$user$half_depth\"") != std::string::npos);
+    }
+
+    const std::string ssr_src = read_text_file(gpu_root / "ssr.h");
+    CHECK(!ssr_src.empty());
+    CHECK(ssr_src.find("-refl_tc.y") == std::string::npos);
+    CHECK(ssr_src.find("1.0 - refl_tc.y") != std::string::npos);
+    CHECK(ssr_src.find("clamp(") != std::string::npos);
+
+    ShaderCompiler compiler;
+    CompileOptions opts;
+    opts.shader_root = gpu_root;
+    opts.enable_disk_cache = false;
+    opts.global_defines = {
+        MacroDefine{"NEED_SOFT_WATER", "1", false}, MacroDefine{"USE_SOFT_WATER", "1", false},
+        MacroDefine{"SSR_QUALITY", "3", false},     MacroDefine{"SSR_HALF_DEPTH", "1", false},
+        MacroDefine{"SSR_JITTER", "1", false},      MacroDefine{"GBUFFER_OPTIMIZATION", "1", false},
+    };
+    for (const TargetFormat target : {TargetFormat::SPIRV, TargetFormat::MSL})
+    {
+        CompileResult res;
+        assert_compile_ok(compiler, variants, "water_soft.ps", ShaderStage::Pixel, opts, target, "water_ssr_soft",
+                          &res);
+        if (target == TargetFormat::MSL && res.ok)
+        {
+            const std::string msl(reinterpret_cast<const char*>(res.shader.bytecode.data()),
+                                  res.shader.bytecode.size());
+            CHECK(msl.find("1.0 - refl_tc.y") != std::string::npos);
+        }
+    }
+}
+
 void test_cross_stage_spirv_interfaces(const fs::path& gpu_root, const VariantTable& variants)
 {
     ShaderCompiler compiler;
@@ -732,6 +773,7 @@ int main()
     test_compile_all_entrypoints_and_parity(gl_root, gpu_root, variants, entrypoints);
     test_permutation_matrix(gpu_root, variants, canonicals);
     test_ssao_opt_data_zero_skips_half_depth(gpu_root, variants);
+    test_water_ssr_shaders_and_feedback_safety(gpu_root, variants);
     test_cross_stage_spirv_interfaces(gpu_root, variants);
 
     return xr_test::finish("shader_corpus_parity_test");

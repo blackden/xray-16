@@ -135,9 +135,8 @@ void CBackend::set_Textures(STextureList* textures_list)
     // be bind
     //    return;
     T = textures_list;
-    // If resources weren't set at all we should clear from resource #0.
-    int _last_ps = -1;
-    int _last_vs = -1;
+    bool ps_touched[CTexture::mtMaxPixelShaderTextures]{};
+    bool vs_touched[CTexture::mtMaxVertexShaderTextures]{};
     auto it = textures_list->begin();
     const auto end = textures_list->end();
 
@@ -151,9 +150,7 @@ void CBackend::set_Textures(STextureList* textures_list)
         {
             // Set up pixel shader resources
             VERIFY(load_id < CTexture::mtMaxPixelShaderTextures);
-            // ordinary pixel surface
-            if ((int)load_id > _last_ps)
-                _last_ps = load_id;
+            ps_touched[load_id] = true;
             if (textures_ps[load_id] != load_surf || (load_surf && (load_surf->last_slice != load_surf->curr_slice)))
             {
                 textures_ps[load_id] = load_surf;
@@ -170,13 +167,12 @@ void CBackend::set_Textures(STextureList* textures_list)
         }
         else
         {
-            // Set up pixel shader resources
+            // Set up vertex shader resources
             VERIFY(load_id < u32(CTexture::rstVertex) + u32(CTexture::mtMaxVertexShaderTextures));
 
             // vertex only //d-map or vertex
             u32 load_id_remapped = load_id - CTexture::rstVertex;
-            if ((int)load_id_remapped > _last_vs)
-                _last_vs = load_id_remapped;
+            vs_touched[load_id_remapped] = true;
             if (textures_vs[load_id_remapped] != load_surf)
             {
                 textures_vs[load_id_remapped] = load_surf;
@@ -192,15 +188,15 @@ void CBackend::set_Textures(STextureList* textures_list)
         }
     }
 
-    // clear remaining stages (PS)
-    for (++_last_ps; _last_ps < CTexture::mtMaxPixelShaderTextures; _last_ps++)
+    // clear all untouched stages (including interior gaps) (PS)
+    for (int ps_it = 0; ps_it < CTexture::mtMaxPixelShaderTextures; ps_it++)
     {
-        if (!textures_ps[_last_ps])
+        if (ps_touched[ps_it] || !textures_ps[ps_it])
             continue;
 
-        textures_ps[_last_ps] = nullptr;
+        textures_ps[ps_it] = nullptr;
 #if defined(USE_OGL)
-        CHK_GL(glActiveTexture(GL_TEXTURE0 + _last_ps));
+        CHK_GL(glActiveTexture(GL_TEXTURE0 + ps_it));
         CHK_GL(glBindTexture(GL_TEXTURE_2D, 0));
         if (RImplementation.o.msaa)
             CHK_GL(glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, 0));
@@ -212,15 +208,15 @@ void CBackend::set_Textures(STextureList* textures_list)
 #error No graphics API selected or enabled!
 #endif
     }
-    // clear remaining stages (VS)
-    for (++_last_vs; _last_vs < CTexture::mtMaxVertexShaderTextures; _last_vs++)
+    // clear all untouched stages (including interior gaps) (VS)
+    for (int vs_it = 0; vs_it < CTexture::mtMaxVertexShaderTextures; vs_it++)
     {
-        if (!textures_vs[_last_vs])
+        if (vs_touched[vs_it] || !textures_vs[vs_it])
             continue;
 
-        textures_vs[_last_vs] = nullptr;
+        textures_vs[vs_it] = nullptr;
 #if defined(USE_OGL)
-        CHK_GL(glActiveTexture(GL_TEXTURE0 + CTexture::rstVertex + _last_vs));
+        CHK_GL(glActiveTexture(GL_TEXTURE0 + CTexture::rstVertex + vs_it));
         CHK_GL(glBindTexture(GL_TEXTURE_2D, 0));
         if (RImplementation.o.msaa)
             CHK_GL(glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, 0));

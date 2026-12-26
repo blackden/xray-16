@@ -1533,5 +1533,6 @@ int main()
     test_vsync_present_mode_resolution();
     test_rain_and_sun_ortho_zero_to_one_z();
     test_rain_wrap_indoor_cover_and_roof_overshoot();
+    CHECK(xray::render::render_sdlgpu::VerifyTextureSlotHygieneAndFeedbackGuard());
     return xr_test::finish("sdl_gpu_offscreen_test");
 }
