@@ -188,6 +188,7 @@ void SdlGpuCommandTape::Shutdown()
         }
     }
     m_upload_transfer_caps.fill(0);
+    m_ops.clear();
     m_passes.clear();
     m_buffer_uploads.clear();
     m_texture_uploads.clear();
@@ -223,6 +224,7 @@ void SdlGpuCommandTape::BeginFrame()
         m_frame_fences[m_ring_index] = nullptr;
     }
 
+    m_ops.clear();
     m_passes.clear();
     m_buffer_uploads.clear();
     m_texture_uploads.clear();
@@ -300,7 +302,8 @@ void SdlGpuCommandTape::RecordClearRT(SDL_GPUTexture* rt, const SDL_FColor& colo
         return;
     }
 
-    if (!m_passes.empty() && m_passes.back().draws.empty())
+    if (!m_ops.empty() && m_ops.back().kind == TapeOp::Kind::RenderPass && !m_passes.empty() &&
+        m_passes.back().draws.empty())
     {
         auto& last = m_passes.back();
         for (size_t i = 0; i < 4; ++i)
@@ -318,6 +321,7 @@ void SdlGpuCommandTape::RecordClearRT(SDL_GPUTexture* rt, const SDL_FColor& colo
     node.key.color[0] = rt;
     node.clears.clear_color[0] = true;
     node.clears.clear_colors[0] = color;
+    m_ops.push_back(TapeOp{TapeOp::Kind::RenderPass, static_cast<uint32_t>(m_passes.size())});
     m_passes.push_back(std::move(node));
 }
 
@@ -332,7 +336,8 @@ void SdlGpuCommandTape::RecordClearZB(SDL_GPUTexture* zb, float depth, bool clea
         return;
     }
 
-    if (!m_passes.empty() && m_passes.back().draws.empty() && m_passes.back().key.depth == zb)
+    if (!m_ops.empty() && m_ops.back().kind == TapeOp::Kind::RenderPass && !m_passes.empty() &&
+        m_passes.back().draws.empty() && m_passes.back().key.depth == zb)
     {
         auto& last = m_passes.back();
         last.clears.clear_depth = true;
@@ -351,6 +356,7 @@ void SdlGpuCommandTape::RecordClearZB(SDL_GPUTexture* zb, float depth, bool clea
     node.clears.depth_value = depth;
     node.clears.clear_stencil = clear_stencil;
     node.clears.stencil_value = stencil;
+    m_ops.push_back(TapeOp{TapeOp::Kind::RenderPass, static_cast<uint32_t>(m_passes.size())});
     m_passes.push_back(std::move(node));
 }
 
@@ -359,6 +365,7 @@ void SdlGpuCommandTape::RecordBlit(SDL_GPUTexture* src, uint32_t src_w, uint32_t
 {
     if (!m_device || !src || !dst || src_w == 0 || src_h == 0 || dst_w == 0 || dst_h == 0)
         return;
+    m_ops.push_back(TapeOp{TapeOp::Kind::Blit, static_cast<uint32_t>(m_blits.size())});
     m_blits.push_back(BlitOp{src, src_w, src_h, dst, dst_w, dst_h});
 }
 
@@ -420,10 +427,12 @@ void SdlGpuCommandTape::RecordDraw(const SdlGpuPassTargetKey& targets, SdlGpuDra
         m_sampler_arena.insert(m_sampler_arena.end(), ps_samplers, ps_samplers + ps_sampler_count);
     }
 
-    if (m_passes.empty() || !(m_passes.back().key == targets))
+    if (m_ops.empty() || m_ops.back().kind != TapeOp::Kind::RenderPass || m_passes.empty() ||
+        !(m_passes.back().key == targets))
     {
         RenderPassNode node{};
         node.key = targets;
+        m_ops.push_back(TapeOp{TapeOp::Kind::RenderPass, static_cast<uint32_t>(m_passes.size())});
         m_passes.push_back(std::move(node));
     }
 
@@ -534,9 +543,27 @@ bool SdlGpuCommandTape::Flush(SDL_Window* window, bool window_claimed, SDL_GPUTe
             SDL_GenerateMipmapsForGPUTexture(cmd, op.dst);
     }
 
-    // Step 3: Coalesced SDL_GPURenderPass sequence keyed strictly by (ColorRT[0..3], DepthStencilRT).
-    for (const auto& node : m_passes)
+    // Step 3: Chronological sequence of coalesced SDL_GPURenderPass nodes and mid-frame blits/resolves.
+    for (const auto& tape_op : m_ops)
     {
+        if (tape_op.kind == TapeOp::Kind::Blit)
+        {
+            const auto& blit = m_blits[tape_op.index];
+            SDL_GPUBlitInfo info{};
+            info.source.texture = blit.src;
+            info.source.w = blit.src_w;
+            info.source.h = blit.src_h;
+            info.destination.texture = blit.dst;
+            info.destination.w = blit.dst_w;
+            info.destination.h = blit.dst_h;
+            info.load_op = SDL_GPU_LOADOP_DONT_CARE;
+            info.flip_mode = SDL_FLIP_NONE;
+            info.filter = SDL_GPU_FILTER_NEAREST;
+            SDL_BlitGPUTexture(cmd, &info);
+            continue;
+        }
+
+        const auto& node = m_passes[tape_op.index];
         bool any_clear = node.clears.clear_depth || node.clears.clear_stencil;
         uint32_t num_colors = 0;
         for (uint32_t i = 0; i < 4; ++i)
@@ -635,21 +662,6 @@ bool SdlGpuCommandTape::Flush(SDL_Window* window, bool window_claimed, SDL_GPUTe
         }
 
         SDL_EndGPURenderPass(pass);
-    }
-
-    for (const auto& blit : m_blits)
-    {
-        SDL_GPUBlitInfo info{};
-        info.source.texture = blit.src;
-        info.source.w = blit.src_w;
-        info.source.h = blit.src_h;
-        info.destination.texture = blit.dst;
-        info.destination.w = blit.dst_w;
-        info.destination.h = blit.dst_h;
-        info.load_op = SDL_GPU_LOADOP_DONT_CARE;
-        info.flip_mode = SDL_FLIP_NONE;
-        info.filter = SDL_GPU_FILTER_NEAREST;
-        SDL_BlitGPUTexture(cmd, &info);
     }
 
     // Step 4: Blit offscreen backbuffer into swapchain texture with SDL_FLIP_VERTICAL.

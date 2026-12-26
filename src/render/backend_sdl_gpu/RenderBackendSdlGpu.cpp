@@ -794,13 +794,13 @@ public:
 
     bool Create(const RenderInitDesc& desc) override
     {
-        if (RImplementation.IsRendererCreated() || !desc.native_window)
-            return false;
         m_window = static_cast<SDL_Window*>(desc.native_window);
+        if (IsCreated() || HW.IsCreated() || RImplementation.Resources != nullptr)
+            return true;
         u32 w = desc.width, h = desc.height;
         float hw = 0.f, hh = 0.f;
         RImplementation.Create(m_window, w, h, hw, hh);
-        return true;
+        return HW.IsCreated();
     }
 
     void Destroy() override
@@ -812,7 +812,7 @@ public:
 
     bool Reset(uint32_t width, uint32_t height) override
     {
-        if (!m_window)
+        if (!IsCreated() && !HW.IsCreated())
             return false;
         u32 w = width, h = height;
         float hw = 0.f, hh = 0.f;

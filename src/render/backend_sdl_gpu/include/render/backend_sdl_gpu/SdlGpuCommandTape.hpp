@@ -175,6 +175,17 @@ private:
         uint32_t dst_h{};
     };
 
+    struct TapeOp
+    {
+        enum class Kind : uint8_t
+        {
+            RenderPass = 0,
+            Blit = 1,
+        };
+        Kind kind{Kind::RenderPass};
+        uint32_t index{};
+    };
+
     void ExecuteImmediateClearRT(SDL_GPUTexture* rt, const SDL_FColor& color);
     void ExecuteImmediateClearZB(SDL_GPUTexture* zb, float depth, bool clear_stencil, uint8_t stencil);
     void ExecuteImmediateBufferUpload(SDL_GPUBuffer* dst, uint32_t dst_offset, const void* data, uint32_t size,
@@ -197,6 +208,7 @@ private:
     std::vector<TextureUploadOp> m_texture_uploads;
     std::vector<BlitOp> m_blits;
     std::vector<RenderPassNode> m_passes;
+    std::vector<TapeOp> m_ops;
 
     std::vector<uint8_t> m_ubo_arena;
     std::vector<SDL_GPUTextureSamplerBinding> m_sampler_arena;

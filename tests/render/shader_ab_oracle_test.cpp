@@ -356,7 +356,7 @@ int main()
     const fs::path gpu_root = locate_gpu_shader_root();
     CHECK(!gpu_root.empty());
     if (gpu_root.empty())
-        return xr_test::finish();
+        return xr_test::finish("shader_ab_oracle_test");
 
     VariantTable variants;
     std::string vt_err;
@@ -368,7 +368,7 @@ int main()
     auto* backend = dynamic_cast<RenderBackendSdlGpu*>(backend_up.get());
     CHECK(backend != nullptr);
     if (!backend)
-        return xr_test::finish();
+        return xr_test::finish("shader_ab_oracle_test");
 
     constexpr uint32_t kWidth = 64;
     constexpr uint32_t kHeight = 64;
@@ -381,7 +381,7 @@ int main()
     {
         std::cerr << "SDL_GPU Create failed (Lavapipe/Metal unavailable): " << SDL_GetError() << "\n";
         CHECK(false);
-        return xr_test::finish();
+        return xr_test::finish("shader_ab_oracle_test");
     }
 
     CHECK(!backend->ShaderCache().IsFallbackAllowed());
@@ -595,5 +595,5 @@ int main()
     for (RenderHandle h : rt_handles)
         backend->DestroyRenderTarget(h);
     backend->Destroy();
-    return xr_test::finish();
+    return xr_test::finish("shader_ab_oracle_test");
 }

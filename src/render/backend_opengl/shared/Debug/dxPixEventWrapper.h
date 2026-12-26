@@ -12,7 +12,7 @@ namespace xray::render::RENDER_NAMESPACE
     {                                                                                                                  \
     } while (false)
 #else
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
 #define PIX_EVENT(Name) dxPixEventWrapper pixEvent##Name(#Name)
 #define PIX_EVENT_CTX(C, Name) dxPixEventWrapper pixEvent##Name(#Name)
 
@@ -24,6 +24,6 @@ public:
 };
 #else
 #error No graphics API selected or enabled!
-#endif // USE_OGL
+#endif // USE_OGL || USE_SDL_GPU
 #endif // MASTER_GOLD
 } // namespace xray::render::RENDER_NAMESPACE

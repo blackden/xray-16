@@ -225,13 +225,12 @@ void ResolveTextureAndSampler(const SdlGpuDrawInputs& in, const SdlGpuContextSta
     out_key = (samp_stage < CTexture::mtMaxCombinedShaderTextures) ? ctx.samplers[samp_stage] : SdlGpuSamplerKey{};
 
     if (tex)
-    {
         out_tex = tex->surface_get();
-        if (tex->flags.bIsShadowMap)
-        {
-            out_key.compare_enable = 1;
-            out_key.compare_func = D3D_COMPARISON_LESS_EQUAL;
-        }
+
+    if (rs.is_shadow_compare && out_key.compare_enable == 0)
+    {
+        out_key.compare_enable = 1;
+        out_key.compare_func = D3D_COMPARISON_LESS_EQUAL;
     }
 
     if (!out_tex)
