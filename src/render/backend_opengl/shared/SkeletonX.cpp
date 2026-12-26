@@ -10,6 +10,9 @@
 #include "xrCore/FMesh.hpp"
 #include "cdb/Intersect.hpp"
 
+#include <cstddef>
+#include <cstring>
+
 namespace xray::render::RENDER_NAMESPACE
 {
 shared_str s_bones_array_const;
@@ -358,19 +361,26 @@ BOOL CSkeletonX::has_visible_bones()
 
 void get_pos_bones(const vertBoned1W& v, Fvector& p, CKinematics* Parent)
 {
-    const Fmatrix& xform = Parent->LL_GetBoneInstance((u16)v.matrix).mRenderTransform;
-    xform.transform_tiny(p, v.P);
+    u32 matrix = 0;
+    Fvector pos;
+    std::memcpy(&matrix, reinterpret_cast<const u8*>(&v) + offsetof(vertBoned1W, matrix), sizeof(matrix));
+    std::memcpy(&pos, reinterpret_cast<const u8*>(&v) + offsetof(vertBoned1W, P), sizeof(pos));
+    const Fmatrix& xform = Parent->LL_GetBoneInstance(static_cast<u16>(matrix)).mRenderTransform;
+    xform.transform_tiny(p, pos);
 }
 
 void get_pos_bones(const vertBoned2W& vert, Fvector& p, CKinematics* Parent)
 {
-    Fvector P0, P1;
+    Fvector P0, P1, pos;
+    float w = 0.f;
+    std::memcpy(&pos, reinterpret_cast<const u8*>(&vert) + offsetof(vertBoned2W, P), sizeof(pos));
+    std::memcpy(&w, reinterpret_cast<const u8*>(&vert) + offsetof(vertBoned2W, w), sizeof(w));
 
     Fmatrix& xform0 = Parent->LL_GetBoneInstance(vert.matrix0).mRenderTransform;
     Fmatrix& xform1 = Parent->LL_GetBoneInstance(vert.matrix1).mRenderTransform;
-    xform0.transform_tiny(P0, vert.P);
-    xform1.transform_tiny(P1, vert.P);
-    p.lerp(P0, P1, vert.w);
+    xform0.transform_tiny(P0, pos);
+    xform1.transform_tiny(P1, pos);
+    p.lerp(P0, P1, w);
 }
 
 void get_pos_bones(const vertBoned3W& vert, Fvector& p, CKinematics* Parent)
@@ -379,13 +389,17 @@ void get_pos_bones(const vertBoned3W& vert, Fvector& p, CKinematics* Parent)
     Fmatrix& M1 = Parent->LL_GetBoneInstance(vert.m[1]).mRenderTransform;
     Fmatrix& M2 = Parent->LL_GetBoneInstance(vert.m[2]).mRenderTransform;
 
-    Fvector P0, P1, P2;
-    M0.transform_tiny(P0, vert.P);
-    P0.mul(vert.w[0]);
-    M1.transform_tiny(P1, vert.P);
-    P1.mul(vert.w[1]);
-    M2.transform_tiny(P2, vert.P);
-    P2.mul(1.0f - vert.w[0] - vert.w[1]);
+    Fvector P0, P1, P2, pos;
+    float w[2]{};
+    std::memcpy(&pos, reinterpret_cast<const u8*>(&vert) + offsetof(vertBoned3W, P), sizeof(pos));
+    std::memcpy(w, reinterpret_cast<const u8*>(&vert) + offsetof(vertBoned3W, w), sizeof(w));
+
+    M0.transform_tiny(P0, pos);
+    P0.mul(w[0]);
+    M1.transform_tiny(P1, pos);
+    P1.mul(w[1]);
+    M2.transform_tiny(P2, pos);
+    P2.mul(1.0f - w[0] - w[1]);
 
     p = P0;
     p.add(P1);
@@ -398,15 +412,19 @@ void get_pos_bones(const vertBoned4W& vert, Fvector& p, CKinematics* Parent)
     Fmatrix& M2 = Parent->LL_GetBoneInstance(vert.m[2]).mRenderTransform;
     Fmatrix& M3 = Parent->LL_GetBoneInstance(vert.m[3]).mRenderTransform;
 
-    Fvector P0, P1, P2, P3;
-    M0.transform_tiny(P0, vert.P);
-    P0.mul(vert.w[0]);
-    M1.transform_tiny(P1, vert.P);
-    P1.mul(vert.w[1]);
-    M2.transform_tiny(P2, vert.P);
-    P2.mul(vert.w[2]);
-    M3.transform_tiny(P3, vert.P);
-    P3.mul(1.0f - vert.w[0] - vert.w[1] - vert.w[2]);
+    Fvector P0, P1, P2, P3, pos;
+    float w[3]{};
+    std::memcpy(&pos, reinterpret_cast<const u8*>(&vert) + offsetof(vertBoned4W, P), sizeof(pos));
+    std::memcpy(w, reinterpret_cast<const u8*>(&vert) + offsetof(vertBoned4W, w), sizeof(w));
+
+    M0.transform_tiny(P0, pos);
+    P0.mul(w[0]);
+    M1.transform_tiny(P1, pos);
+    P1.mul(w[1]);
+    M2.transform_tiny(P2, pos);
+    P2.mul(w[2]);
+    M3.transform_tiny(P3, pos);
+    P3.mul(1.0f - w[0] - w[1] - w[2]);
 
     p = P0;
     p.add(P1);

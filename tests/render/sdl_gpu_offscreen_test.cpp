@@ -12,6 +12,7 @@
 #include "common/temp_dir.hpp"
 #include "common/xr_test.hpp"
 
+#include "core/Animation/Bone.hpp"
 #include "Include/xrRender/IRender.h"
 #include "render/RenderBackendSdlGpu.hpp"
 #include "render/backend_sdl_gpu/SdlGpuBackend.hpp"
@@ -22,7 +23,9 @@
 
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <cstdlib>
 #include <memory>
 #include <string>
@@ -509,6 +512,25 @@ void main()
 void test_resource_member_alignment()
 {
     CHECK(xray::render::render_sdlgpu::VerifyResourceMemberAlignment());
+
+    // Regression: vertBoned3W packs P at +2 mod 4 (offset 6 after u16 m[3]); copy via memcpy
+    // from unaligned packed buffers before forming Fvector references (FSkinned.cpp UBSan).
+    static_assert((offsetof(vertBoned3W, P) % alignof(Fvector)) == 2);
+    alignas(4) std::array<uint8_t, sizeof(vertBoned3W) + 2> raw{};
+    const auto write_field = [&](size_t off, const auto& val) { std::memcpy(raw.data() + 2 + off, &val, sizeof(val)); };
+    const Fvector expected_p{1.25f, -2.5f, 3.75f};
+    const float expected_w0 = 0.625f;
+    write_field(offsetof(vertBoned3W, P), expected_p);
+    write_field(offsetof(vertBoned3W, w), expected_w0);
+
+    Fvector read_p{};
+    float read_w0 = 0.0f;
+    std::memcpy(&read_p, raw.data() + 2 + offsetof(vertBoned3W, P), sizeof(read_p));
+    std::memcpy(&read_w0, raw.data() + 2 + offsetof(vertBoned3W, w), sizeof(read_w0));
+    CHECK_NEAR(read_p.x, expected_p.x, 1e-6f);
+    CHECK_NEAR(read_p.y, expected_p.y, 1e-6f);
+    CHECK_NEAR(read_p.z, expected_p.z, 1e-6f);
+    CHECK_NEAR(read_w0, expected_w0, 1e-6f);
 }
 } // namespace
 

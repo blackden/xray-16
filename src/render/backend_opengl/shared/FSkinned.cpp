@@ -9,6 +9,9 @@
 #include "xrCore/xrDebug_macros.h"
 #include "cdb/Intersect.hpp"
 
+#include <cstddef>
+#include <cstring>
+
 // XXX: test the parallel code in the load_hw()
 // #define PARALLEL_BONE_VERTICES_PROCESSING
 
@@ -84,34 +87,83 @@ void CSkeletonX_ST::Load(const char* N, IReader* data, u32 dwFlags)
     _Load_hw(*this, _verts_);
 }
 
+namespace
+{
+template <typename TVal> ICF TVal ReadUnaligned(const void* ptr) noexcept
+{
+    TVal out;
+    std::memcpy(&out, ptr, sizeof(TVal));
+    return out;
+}
+
+template <typename TField, typename TSrc> ICF TField ReadUnalignedField(const TSrc* src, size_t byte_offset) noexcept
+{
+    return ReadUnaligned<TField>(reinterpret_cast<const u8*>(src) + byte_offset);
+}
+} // namespace
+
 template <typename T> ICF void set_vertice_hw(vertHW_1W<T>* dst, const vertBoned1W* src)
 {
+    const Fvector pos = ReadUnalignedField<Fvector>(src, offsetof(vertBoned1W, P));
+    const Fvector norm = ReadUnalignedField<Fvector>(src, offsetof(vertBoned1W, N));
+    const Fvector tang = ReadUnalignedField<Fvector>(src, offsetof(vertBoned1W, T));
+    const Fvector binorm = ReadUnalignedField<Fvector>(src, offsetof(vertBoned1W, B));
     Fvector2 uv;
-    uv.set(src->u, src->v);
-    dst->set(src->P, src->N, src->T, src->B, uv, src->matrix * 3);
+    uv.set(ReadUnalignedField<float>(src, offsetof(vertBoned1W, u)),
+           ReadUnalignedField<float>(src, offsetof(vertBoned1W, v)));
+    const int matrix = static_cast<int>(ReadUnalignedField<u32>(src, offsetof(vertBoned1W, matrix))) * 3;
+    dst->set(pos, norm, tang, binorm, uv, matrix);
 }
 
 template <typename T> ICF void set_vertice_hw(vertHW_2W<T>* dst, const vertBoned2W* src)
 {
+    const Fvector pos = ReadUnalignedField<Fvector>(src, offsetof(vertBoned2W, P));
+    const Fvector norm = ReadUnalignedField<Fvector>(src, offsetof(vertBoned2W, N));
+    const Fvector tang = ReadUnalignedField<Fvector>(src, offsetof(vertBoned2W, T));
+    const Fvector binorm = ReadUnalignedField<Fvector>(src, offsetof(vertBoned2W, B));
     Fvector2 uv;
-    uv.set(src->u, src->v);
-    dst->set(src->P, src->N, src->T, src->B, uv, int(src->matrix0) * 3, int(src->matrix1) * 3, src->w);
+    uv.set(ReadUnalignedField<float>(src, offsetof(vertBoned2W, u)),
+           ReadUnalignedField<float>(src, offsetof(vertBoned2W, v)));
+    const int m0 = static_cast<int>(ReadUnalignedField<u16>(src, offsetof(vertBoned2W, matrix0))) * 3;
+    const int m1 = static_cast<int>(ReadUnalignedField<u16>(src, offsetof(vertBoned2W, matrix1))) * 3;
+    const float w = ReadUnalignedField<float>(src, offsetof(vertBoned2W, w));
+    dst->set(pos, norm, tang, binorm, uv, m0, m1, w);
 }
 
 template <typename T> ICF void set_vertice_hw(vertHW_3W<T>* dst, const vertBoned3W* src)
 {
+    const Fvector pos = ReadUnalignedField<Fvector>(src, offsetof(vertBoned3W, P));
+    const Fvector norm = ReadUnalignedField<Fvector>(src, offsetof(vertBoned3W, N));
+    const Fvector tang = ReadUnalignedField<Fvector>(src, offsetof(vertBoned3W, T));
+    const Fvector binorm = ReadUnalignedField<Fvector>(src, offsetof(vertBoned3W, B));
     Fvector2 uv;
-    uv.set(src->u, src->v);
-    dst->set(src->P, src->N, src->T, src->B, uv, int(src->m[0]) * 3, int(src->m[1]) * 3, int(src->m[2]) * 3, src->w[0],
-             src->w[1]);
+    uv.set(ReadUnalignedField<float>(src, offsetof(vertBoned3W, u)),
+           ReadUnalignedField<float>(src, offsetof(vertBoned3W, v)));
+    const int m0 = static_cast<int>(ReadUnalignedField<u16>(src, offsetof(vertBoned3W, m))) * 3;
+    const int m1 = static_cast<int>(ReadUnalignedField<u16>(src, offsetof(vertBoned3W, m) + sizeof(u16))) * 3;
+    const int m2 = static_cast<int>(ReadUnalignedField<u16>(src, offsetof(vertBoned3W, m) + 2 * sizeof(u16))) * 3;
+    const float w0 = ReadUnalignedField<float>(src, offsetof(vertBoned3W, w));
+    const float w1 = ReadUnalignedField<float>(src, offsetof(vertBoned3W, w) + sizeof(float));
+    dst->set(pos, norm, tang, binorm, uv, m0, m1, m2, w0, w1);
 }
 
 template <typename T> ICF void set_vertice_hw(vertHW_4W<T>* dst, const vertBoned4W* src)
 {
+    const Fvector pos = ReadUnalignedField<Fvector>(src, offsetof(vertBoned4W, P));
+    const Fvector norm = ReadUnalignedField<Fvector>(src, offsetof(vertBoned4W, N));
+    const Fvector tang = ReadUnalignedField<Fvector>(src, offsetof(vertBoned4W, T));
+    const Fvector binorm = ReadUnalignedField<Fvector>(src, offsetof(vertBoned4W, B));
     Fvector2 uv;
-    uv.set(src->u, src->v);
-    dst->set(src->P, src->N, src->T, src->B, uv, int(src->m[0]) * 3, int(src->m[1]) * 3, int(src->m[2]) * 3,
-             int(src->m[3]) * 3, src->w[0], src->w[1], src->w[2]);
+    uv.set(ReadUnalignedField<float>(src, offsetof(vertBoned4W, u)),
+           ReadUnalignedField<float>(src, offsetof(vertBoned4W, v)));
+    const int m0 = static_cast<int>(ReadUnalignedField<u16>(src, offsetof(vertBoned4W, m))) * 3;
+    const int m1 = static_cast<int>(ReadUnalignedField<u16>(src, offsetof(vertBoned4W, m) + sizeof(u16))) * 3;
+    const int m2 = static_cast<int>(ReadUnalignedField<u16>(src, offsetof(vertBoned4W, m) + 2 * sizeof(u16))) * 3;
+    const int m3 = static_cast<int>(ReadUnalignedField<u16>(src, offsetof(vertBoned4W, m) + 3 * sizeof(u16))) * 3;
+    const float w0 = ReadUnalignedField<float>(src, offsetof(vertBoned4W, w));
+    const float w1 = ReadUnalignedField<float>(src, offsetof(vertBoned4W, w) + sizeof(float));
+    const float w2 = ReadUnalignedField<float>(src, offsetof(vertBoned4W, w) + 2 * sizeof(float));
+    dst->set(pos, norm, tang, binorm, uv, m0, m1, m2, m3, w0, w1, w2);
 }
 
 // If vertex count is bigger than this value,
@@ -229,8 +281,12 @@ static void verify_vertex(const vertex_type& v, const Fvisual* V, const CKinemat
             Msg(" iBase: %d, iCount: %d, V->iBase %d, V->iCount %d, "
                 "V->vBase: %d, V->vCount %d, vertex_idx: %d, idx: %d",
                 iBase, iCount, V->iBase, V->iCount, V->vBase, V->vCount, vertex_idx, idx);
-            Msg(" v.P: %s , v.N: %s, v.T: %s, v.B: %s", get_string(v.P).c_str(), get_string(v.N).c_str(),
-                get_string(v.T).c_str(), get_string(v.B).c_str());
+            const Fvector dbg_p = ReadUnalignedField<Fvector>(&v, offsetof(vertex_type, P));
+            const Fvector dbg_n = ReadUnalignedField<Fvector>(&v, offsetof(vertex_type, N));
+            const Fvector dbg_t = ReadUnalignedField<Fvector>(&v, offsetof(vertex_type, T));
+            const Fvector dbg_b = ReadUnalignedField<Fvector>(&v, offsetof(vertex_type, B));
+            Msg(" v.P: %s , v.N: %s, v.T: %s, v.B: %s", get_string(dbg_p).c_str(), get_string(dbg_n).c_str(),
+                get_string(dbg_t).c_str(), get_string(dbg_b).c_str());
             Msg("Parent->dbg_name: %s ", Parent->dbg_name.c_str());
             FlushLog();
             FATAL("v.get_bone_id(i) >= Parent->LL_BoneCount()");
