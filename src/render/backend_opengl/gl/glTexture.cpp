@@ -6,6 +6,11 @@
 
 #include <gli/gli.hpp>
 
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <vector>
+
 namespace xray::render::RENDER_NAMESPACE
 {
 void fix_texture_name(pstr fn)
@@ -105,7 +110,18 @@ GLuint CRender::texture_load(pcstr fRName, u32& ret_msize, GLenum& ret_desc, u32
 #ifdef DEBUG
     Msg("* Loaded: %s[%d]b", fn, img_size);
 #endif // DEBUG
-    gli::texture texture = gli::load((char*)S->pointer(), img_size);
+    gli::texture texture;
+    if (S->pointer() && img_size > 0 &&
+        (reinterpret_cast<std::uintptr_t>(S->pointer()) % alignof(std::max_align_t)) != 0)
+    {
+        std::vector<std::max_align_t> aligned((img_size + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t));
+        std::memcpy(aligned.data(), S->pointer(), img_size);
+        texture = gli::load(reinterpret_cast<const char*>(aligned.data()), img_size);
+    }
+    else
+    {
+        texture = gli::load((char*)S->pointer(), img_size);
+    }
     R_ASSERT2(!texture.empty(), fn);
 
     // S3TC/DXT is a 2D format in GL (EXT_texture_compression_s3tc): a compressed 3D texture

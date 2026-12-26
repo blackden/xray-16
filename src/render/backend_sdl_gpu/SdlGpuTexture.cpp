@@ -1,10 +1,15 @@
 #include "stdafx.h"
 #pragma hdrstop
 
+#include "SdlGpuTextureUtils.hpp"
+
 #include <gli/gli.hpp>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <cstring>
+#include <vector>
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -187,6 +192,17 @@ bool ConvertUncompressedToRGBA8(gli::format fmt, const u8* src, u32 texels, xr_v
         return false;
     }
 }
+
+gli::texture LoadGliTextureAligned(const void* data, size_t size)
+{
+    if (!data || size == 0)
+        return {};
+    if ((reinterpret_cast<std::uintptr_t>(data) % alignof(std::max_align_t)) == 0)
+        return gli::load(static_cast<const char*>(data), size);
+    std::vector<std::max_align_t> aligned((size + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t));
+    std::memcpy(aligned.data(), data, size);
+    return gli::load(reinterpret_cast<const char*>(aligned.data()), size);
+}
 } // namespace
 
 SDL_GPUTexture* CRender::texture_load(pcstr fRName, u32& ret_msize, SDL_GPUTextureType& ret_desc, u32& ret_width,
@@ -236,7 +252,7 @@ SDL_GPUTexture* CRender::texture_load(pcstr fRName, u32& ret_msize, SDL_GPUTextu
     R_ASSERT2_CURE(S, fn, { return nullptr; });
     const size_t img_size = S->length();
 
-    gli::texture texture = gli::load(static_cast<const char*>(S->pointer()), img_size);
+    gli::texture texture = LoadGliTextureAligned(S->pointer(), img_size);
     R_ASSERT2(!texture.empty(), fn);
 
     const SDL_GPUTextureType target = TranslateTarget(texture.target());
@@ -351,4 +367,28 @@ SDL_GPUTexture* CRender::texture_load(pcstr fRName, u32& ret_msize, SDL_GPUTextu
     ret_msize = calc_texture_size(img_loaded_lod, static_cast<u32>(texture.levels()), img_size);
     return pTexture;
 }
+
+namespace SdlGpuTextureUtils
+{
+bool VerifyAlignedGliDdsLoad()
+{
+    gli::texture2d src_tex(gli::FORMAT_RGBA8_UNORM_PACK8, gli::extent2d{1, 1}, 1);
+    std::memset(src_tex.data(), 0x7F, src_tex.size());
+    std::vector<char> dds;
+    if (!gli::save_dds(src_tex, dds) || dds.empty())
+        return false;
+
+    std::vector<std::max_align_t> raw_storage((dds.size() + 1u + sizeof(std::max_align_t) - 1) /
+                                              sizeof(std::max_align_t));
+    auto* raw_bytes = reinterpret_cast<u8*>(raw_storage.data());
+    std::memcpy(raw_bytes + 1u, dds.data(), dds.size());
+
+    const void* unaligned_ptr = raw_bytes + 1u;
+    if ((reinterpret_cast<std::uintptr_t>(unaligned_ptr) % alignof(std::uint32_t)) == 0)
+        return false;
+
+    const gli::texture loaded = LoadGliTextureAligned(unaligned_ptr, dds.size());
+    return !loaded.empty() && loaded.extent().x == 1 && loaded.extent().y == 1;
+}
+} // namespace SdlGpuTextureUtils
 } // namespace xray::render::RENDER_NAMESPACE

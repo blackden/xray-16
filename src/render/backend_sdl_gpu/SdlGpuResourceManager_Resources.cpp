@@ -11,6 +11,7 @@
 #include "shared/FSkinnedTypes.h"
 #include "shared/ShaderResourceTraits.h"
 #include "SdlGpuShaderCensus.hpp"
+#include "SdlGpuTextureUtils.hpp"
 #include "render/backend_sdl_gpu/SdlGpuBackend.hpp"
 
 #include <cstdint>
@@ -284,6 +285,8 @@ bool VerifyResourceMemberAlignment()
     caps.Update();
     const bool caps_ok = caps.useCombinedSamplers && caps.geometry.bVTF;
 
-    return decl_ok && se_ok && tex_ok && null_resptr_ok && quant_ok && caps_ok;
+    const bool gli_ok = SdlGpuTextureUtils::VerifyAlignedGliDdsLoad();
+
+    return decl_ok && se_ok && tex_ok && null_resptr_ok && quant_ok && caps_ok && gli_ok;
 }
 } // namespace xray::render::RENDER_NAMESPACE
