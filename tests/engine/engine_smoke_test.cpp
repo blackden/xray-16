@@ -17,9 +17,11 @@
 #include "xrEngine/Engine.h"
 #include "xrEngine/EngineRuntime.hpp"
 #include "xrEngine/EventAPI.h"
+#include "xrEngine/Rain.h"
 #include "xrEngine/x_ray.h"
 
 #include <array>
+#include <cmath>
 #include <span>
 #include <cstdint>
 #include <filesystem>
@@ -262,6 +264,65 @@ void test_os_quit_disconnects_active_level()
 
     CHECK(xray::engine::TryRuntime() == nullptr);
 }
+
+void test_rain_pick_and_renew_sequences_height_before_renew()
+{
+    struct MockDeckRainState final : public xray::render::RainState
+    {
+        float roof_y{-2.25f};
+        float recorded_height{-1.0f};
+        bool recorded_hit{false};
+
+        bool Born(Item& /*dest*/, float /*radius*/) override { return false; }
+        void Hit(Fvector& /*pos*/) override {}
+        bool RayPick(const Fvector& s, const Fvector& d, float& range, collide::rq_target /*tgt*/) override
+        {
+            if (d.y < -1e-4f && s.y >= roof_y)
+            {
+                const float dist = (s.y - roof_y) / (-d.y);
+                if (dist >= 0.0f && dist <= range)
+                {
+                    range = dist;
+                    return true;
+                }
+            }
+            return false;
+        }
+        void RenewItem(Item& dest, float height, bool bHit) override
+        {
+            recorded_height = height;
+            recorded_hit = bHit;
+            dest.Phit.mad(dest.P, dest.D, bHit ? height : 0.0f);
+        }
+        void p_free(Particle* /*P*/) override {}
+    };
+
+    // Case 1: Skadovsk 1st-floor bow-deck roof hit at y = -2.25m from y = +37.72m (max_dist = 50.0m).
+    // Before explicit sequencing, Clang passed height = 50.0m before RayPick mutated it to 39.97m.
+    {
+        MockDeckRainState mock;
+        xray::render::RainState::Item item{};
+        item.P.set(120.84f, 37.72f, 184.62f);
+        item.D.set(0.0f, -1.0f, 0.0f);
+
+        CEffect_Rain::PickAndRenew(mock, item, 50.0f);
+        CHECK(mock.recorded_hit);
+        CHECK(std::fabs(mock.recorded_height - 39.97f) < 1e-3f);
+        CHECK(std::fabs(item.Phit.y - (-2.25f)) < 1e-3f);
+    }
+
+    // Case 2: Open-air miss when max_dist = 20.0m does not reach roof_y = -2.25m.
+    {
+        MockDeckRainState mock;
+        xray::render::RainState::Item item{};
+        item.P.set(120.84f, 37.72f, 184.62f);
+        item.D.set(0.0f, -1.0f, 0.0f);
+
+        CEffect_Rain::PickAndRenew(mock, item, 20.0f);
+        CHECK(!mock.recorded_hit);
+        CHECK(std::fabs(mock.recorded_height - 20.0f) < 1e-3f);
+    }
+}
 } // namespace
 
 int main()
@@ -271,5 +332,6 @@ int main()
     test_select_platform_null_with_qa_headless();
     test_application_headless_boot_and_shutdown();
     test_os_quit_disconnects_active_level();
+    test_rain_pick_and_renew_sequences_height_before_renew();
     return xr_test::finish("engine_smoke_test");
 }

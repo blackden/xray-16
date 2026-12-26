@@ -74,6 +74,9 @@ public:
     void Render();
     void OnFrame();
 
+    // Explicit sequencing helper: RayPick mutates height before RenewItem reads it by value.
+    static void PickAndRenew(xray::render::RainState& state, Item& dest, float max_dist);
+
     [[nodiscard]] float GetSkyVisibility() const { return m_hemi_factor; }
     [[nodiscard]] u32 GetBornAttempts() const { return m_dbg_born_attempts; }
     [[nodiscard]] u32 GetBornRejected() const { return m_dbg_born_rejected; }
