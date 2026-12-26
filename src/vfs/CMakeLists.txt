@@ -69,9 +69,6 @@ target_link_libraries(xrVfs
     PUBLIC
     xrCore
     xrMiscMath
-
-    PRIVATE
-    LZO::LZO
 )
 
 target_compile_definitions(xrVfs

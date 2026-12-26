@@ -81,7 +81,7 @@ target_include_directories(xrDevToolsArchive
 target_link_libraries(xrDevToolsArchive
     PRIVATE
     xrCore   # crc32, _compressLZ / _decompressLZ (file table), xr_free
-    LZO::LZO # payloads (FindLZO.cmake, found by XRay.Compiler.GNULike.cmake)
+    xrLzokay # payloads (MIT lzokay, Externals/lzokay)
 )
 
 target_compile_features(xrDevToolsArchive PUBLIC cxx_std_20)

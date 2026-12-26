@@ -108,7 +108,23 @@ if [ -e "${GAME_OUT}/_appdata_" ]; then
     rm -rf "${GAME_OUT}/_appdata_"
 fi
 
-# --- 4. README.txt for the receiver -----------------------------------------
+# --- 4. Legal notices & README.txt for the receiver -------------------------
+
+echo "==> Copying legal notices and license texts into staging dir"
+echo "    NOTE: Bundled STALKER-CoP/ assets are strictly for private local use"
+echo "          by a legal owner and must NOT be publicly redistributed."
+for legal_file in License.txt NOTICE THIRD_PARTY_NOTICES.md; do
+    if [ ! -f "${REPO_ROOT}/${legal_file}" ]; then
+        echo "ERROR: ${REPO_ROOT}/${legal_file} not found." >&2
+        exit 1
+    fi
+    cp "${REPO_ROOT}/${legal_file}" "${STAGE_DIR}/${legal_file}"
+done
+if [ ! -d "${REPO_ROOT}/LICENSES" ]; then
+    echo "ERROR: ${REPO_ROOT}/LICENSES not found." >&2
+    exit 1
+fi
+cp -R "${REPO_ROOT}/LICENSES" "${STAGE_DIR}/LICENSES"
 
 echo "==> Writing README.txt"
 cat > "${STAGE_DIR}/README.txt" <<'EOF'
@@ -143,6 +159,13 @@ Storage locations:
 Requirements:
   - macOS 14.0 (Sonoma) or newer
   - Apple Silicon (arm64)
+
+Legal Notice (PRIVATE LOCAL USE ONLY):
+  - STALKER-CoP/ contains copyrighted game assets from S.T.A.L.K.E.R.: Call of
+    Pripyat. This all-in-one DMG is strictly for private local use by a legal
+    owner of the game and MUST NOT be uploaded or publicly redistributed.
+  - See License.txt, NOTICE, THIRD_PARTY_NOTICES.md, and LICENSES/ for engine
+    and third-party license terms.
 EOF
 
 # --- 5. Build the DMG -------------------------------------------------------

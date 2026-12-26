@@ -10,7 +10,6 @@ brew "clang-format"
 # Engine libraries. SDL3 >= 3.2 (M2.4 #26); without it CMake builds the pinned
 # SDL3 release from source (cmake/XRay.SDL3.cmake).
 brew "sdl3"
-brew "lzo"
 brew "libogg"
 brew "libvorbis"
 brew "theora"

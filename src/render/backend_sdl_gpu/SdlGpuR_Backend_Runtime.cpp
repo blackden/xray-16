@@ -556,6 +556,22 @@ void SdlGpuExecuteDraw(const SdlGpuDrawInputs& in)
 
 bool VerifyTextureSlotHygieneAndFeedbackGuard()
 {
+    std::unique_ptr<str_container> owned_str_container;
+    if (!g_pStringContainer)
+    {
+        owned_str_container = std::make_unique<str_container>();
+        g_pStringContainer = owned_str_container.get();
+    }
+    struct ScopedStrReset
+    {
+        bool active{};
+        ~ScopedStrReset()
+        {
+            if (active)
+                g_pStringContainer = nullptr;
+        }
+    } str_reset{owned_str_container != nullptr};
+
     auto* tex0 = reinterpret_cast<SDL_GPUTexture*>(std::uintptr_t{0x1001});
     auto* tex_snap = reinterpret_cast<SDL_GPUTexture*>(std::uintptr_t{0x1002});
     auto* tex_dummy = reinterpret_cast<SDL_GPUTexture*>(std::uintptr_t{0x1003});

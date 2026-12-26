@@ -187,7 +187,6 @@ find_package(JPEG)
 find_package(Ogg REQUIRED)
 find_package(Vorbis REQUIRED)
 find_package(Theora REQUIRED)
-find_package(LZO REQUIRED)
 find_package(mimalloc NAMES mimalloc2 mimalloc2.0 mimalloc)
 
 # Memory allocator option (ASan/LSan/UBSan-opt/TSan/Fuzzer conflicts with mimalloc's custom heap hooks)

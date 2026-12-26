@@ -1,0 +1,17 @@
+GSC Game World — X-Ray Engine EULA & Fan Content Creation Guidelines
+====================================================================
+
+OpenXRay is a fan-created modification of the X-Ray Engine developed by
+GSC Game World. It is not an official product of GSC Game World and is a
+derivative work based on the original X-Ray Engine sources.
+
+Use, modification, and redistribution of derivative works containing
+GSC Game World X-Ray Engine code or S.T.A.L.K.E.R. intellectual property
+are subject to the official GSC Game World legal terms:
+
+  - Official EULA: https://www.gsc-game.com/eula/
+  - Fan Content Creation Guidelines: https://www.gsc-game.com/guidelines/
+
+This identifier (`LicenseRef-GSC-FanContent`) is a reference marker used
+in `REUSE.toml`; it does not grant independent license rights beyond the
+official GSC Game World documents linked above.

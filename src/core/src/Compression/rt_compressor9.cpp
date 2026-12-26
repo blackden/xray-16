@@ -2,13 +2,11 @@
 #include "VfsAccess.h"
 #pragma hdrstop
 
-#include "lzo/lzo1x.h"
+#include <lzokay.hpp>
 
 //==============================================================================
 
-#define HEAP_ALLOC(var, size) lzo_align_t __LZO_MMODEL var[((size) + (sizeof(lzo_align_t) - 1)) / sizeof(lzo_align_t)]
-
-thread_local HEAP_ALLOC(rtc9_wrkmem, LZO1X_999_MEM_COMPRESS);
+thread_local lzokay::Dict<> rtc9_dict;
 
 static u8* _LZO_Dictionary = nullptr;
 static u32 _LZO_DictionarySize = 0;
@@ -21,8 +19,6 @@ void rtc9_initialize()
 
     if (initialized)
         return;
-
-    VERIFY(lzo_init() == LZO_E_OK);
 
     string_path file_name;
 
@@ -68,54 +64,37 @@ void rtc9_uninitialize()
 u32 rtc9_csize(u32 in)
 {
     VERIFY(in);
-    return in + in / 64 + 16 + 3;
+    return static_cast<u32>(lzokay::compress_worst_size(in));
 }
 
 //------------------------------------------------------------------------------
 
 u32 rtc9_compress(void* dst, u32 dst_len, const void* src, u32 src_len)
 {
-    u32 out_size = dst_len;
-    [[maybe_unused]] int r;
+    size_t out_size = 0;
 
     rtc9_initialize();
 
-    if (_LZO_Dictionary)
-    {
-        r = lzo1x_999_compress_dict((const lzo_byte*)src, (lzo_uint)src_len, (lzo_byte*)dst, (lzo_uintp)&out_size,
-                                    rtc9_wrkmem, _LZO_Dictionary, _LZO_DictionarySize);
-    }
-    else
-    {
-        r = lzo1x_999_compress((const lzo_byte*)src, (lzo_uint)src_len, (lzo_byte*)dst, (lzo_uintp)&out_size,
-                               rtc9_wrkmem);
-    }
+    [[maybe_unused]] const lzokay::EResult r = lzokay::compress(
+        static_cast<const uint8_t*>(src), src_len, static_cast<uint8_t*>(dst), dst_len, out_size, rtc9_dict);
 
-    VERIFY(r == LZO_E_OK);
+    VERIFY(r == lzokay::EResult::Success);
 
-    return out_size;
+    return static_cast<u32>(out_size);
 }
 
 //------------------------------------------------------------------------------
 
 u32 rtc9_decompress(void* dst, u32 dst_len, const void* src, u32 src_len)
 {
-    u32 out_size = dst_len;
-    [[maybe_unused]] int r;
+    size_t out_size = 0;
 
     rtc9_initialize();
 
-    if (_LZO_Dictionary)
-    {
-        r = lzo1x_decompress_dict_safe((const lzo_byte*)src, (lzo_uint)src_len, (lzo_byte*)dst, (lzo_uintp)&out_size,
-                                       nullptr, _LZO_Dictionary, _LZO_DictionarySize);
-    }
-    else
-    {
-        r = lzo1x_decompress((const lzo_byte*)src, (lzo_uint)src_len, (lzo_byte*)dst, (lzo_uintp)&out_size, nullptr);
-    }
+    [[maybe_unused]] const lzokay::EResult r =
+        lzokay::decompress(static_cast<const uint8_t*>(src), src_len, static_cast<uint8_t*>(dst), dst_len, out_size);
 
-    VERIFY(r == LZO_E_OK);
+    VERIFY(r == lzokay::EResult::Success);
 
-    return out_size;
+    return static_cast<u32>(out_size);
 }

@@ -7,7 +7,7 @@
 #include "core/xrCore.h"
 #include "core/lzhuf.h"
 
-#include <lzo/lzo1x.h>
+#include <lzokay.hpp>
 
 #include <algorithm>
 #include <cstring>
@@ -277,9 +277,8 @@ struct Writer::Impl
     std::map<std::tuple<std::uint32_t, std::uint32_t, std::uint64_t>, std::size_t> aliases; // size, crc, fnv
     std::uint64_t data_size_pos = 0; // offset of chunk 0's size field
     std::uint64_t data_start = 0;
-    std::vector<std::uint8_t> work;    // LZO work memory
-    std::vector<std::uint8_t> packed;  // compressed payload scratch
-    std::vector<std::uint8_t> scratch; // lzo1x_optimize output
+    std::unique_ptr<lzokay::Dict<>> dict; // LZO1X dictionary / work memory (non-movable; heap-allocated)
+    std::vector<std::uint8_t> packed;     // compressed payload scratch
     bool open = false;
 
     std::uint64_t Tell() { return static_cast<std::uint64_t>(file.tellp()); }
@@ -319,12 +318,8 @@ bool Writer::Open(const fs::path& path, std::string_view header_ini, Compression
         error = "archive writer already open";
         return false;
     }
-    if (lzo_init() != LZO_E_OK)
-    {
-        error = "lzo_init failed";
-        return false;
-    }
     d = Impl{};
+    d.dict = std::make_unique<lzokay::Dict<>>();
     d.mode = mode;
     d.file.open(path, std::ios::binary | std::ios::trunc | std::ios::out);
     if (!d.file)
@@ -411,30 +406,13 @@ bool Writer::AddFile(std::string_view archive_name, const void* data, std::size_
     std::uint32_t stored_size = size32;
     if (size != 0 && size <= max_unpacked_size && ShouldCompress(name, d.mode))
     {
-        d.packed.resize(size + size / 16 + 64 + 3); // LZO1X worst case
-        lzo_uint packed_size = 0;
-        int result = LZO_E_OK;
-        if (d.mode == Compression::Best)
+        d.packed.resize(lzokay::compress_worst_size(size)); // LZO1X worst case
+        std::size_t packed_size = 0;
+        const lzokay::EResult result =
+            lzokay::compress(payload, size, d.packed.data(), d.packed.size(), packed_size, *d.dict);
+        if (result != lzokay::EResult::Success)
         {
-            d.work.resize(LZO1X_999_MEM_COMPRESS);
-            result = lzo1x_999_compress(payload, size, d.packed.data(), &packed_size, d.work.data());
-            if (result == LZO_E_OK)
-            {
-                d.scratch.resize(size);
-                lzo_uint check = size;
-                result = lzo1x_optimize(d.packed.data(), packed_size, d.scratch.data(), &check, nullptr);
-                if (result == LZO_E_OK && check != size)
-                    result = LZO_E_ERROR;
-            }
-        }
-        else
-        {
-            d.work.resize(LZO1X_1_MEM_COMPRESS);
-            result = lzo1x_1_compress(payload, size, d.packed.data(), &packed_size, d.work.data());
-        }
-        if (result != LZO_E_OK)
-        {
-            error = name + ": LZO compression failed";
+            error = name + ": LZO1X compression failed";
             return false;
         }
         // Legacy rule: keep the compressed form only when it saves more than 16 bytes, so
@@ -759,12 +737,12 @@ bool Reader::Extract(const Entry& entry, std::vector<std::uint8_t>& out, std::st
         return true;
     }
     out.resize(entry.size_real);
-    lzo_uint out_size = entry.size_real;
-    const int result = lzo1x_decompress_safe(raw.data(), raw.size(), out.data(), &out_size, nullptr);
-    if (result != LZO_E_OK || out_size != entry.size_real)
+    std::size_t out_size = 0;
+    const lzokay::EResult result = lzokay::decompress(raw.data(), raw.size(), out.data(), out.size(), out_size);
+    if (result != lzokay::EResult::Success || out_size != entry.size_real)
     {
         out.clear();
-        error = entry.name + ": corrupt LZO payload";
+        error = entry.name + ": corrupt LZO1X payload";
         return false;
     }
     return true;

@@ -9,7 +9,8 @@ namespace xray::render::RENDER_NAMESPACE
 CRT::~CRT()
 {
     destroy();
-    RImplementation.Resources->_DeleteRT(this);
+    if (RImplementation.Resources)
+        RImplementation.Resources->_DeleteRT(this);
 }
 
 void CRT::set_slice_read(int /*slice*/) {}

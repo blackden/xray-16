@@ -304,7 +304,7 @@ target_link_libraries(xrCore
     PRIVATE
     $<$<STREQUAL:${MEMORY_ALLOCATOR},mimalloc>:mimalloc>
     $<$<BOOL:${JPEG_FOUND}>:JPEG::JPEG>
-    LZO::LZO
+    xrLzokay
 )
 
 # Tracy client (XRAY_ENABLE_TRACY: TRACY_ENABLE / TRACY_NO_FRAME_IMAGE come from XRay.Build.cmake).
@@ -337,7 +337,6 @@ target_compile_definitions(xrCore
     GITHUB_REPOSITORY=\"$ENV{GITHUB_REPOSITORY}\"
     GIT_INFO_CURRENT_COMMIT=\"${XRAY_GIT_SHA}\"
     GIT_INFO_CURRENT_BRANCH=\"${XRAY_GIT_BRANCH}\"
-    OPENSSL_NO_DEPRECATED
 )
 
 if (MEMORY_ALLOCATOR STREQUAL "mimalloc")
