@@ -17,13 +17,13 @@ static uint16_t get_le16(const uint8_t* p) {
 constexpr std::size_t Max255Count = std::size_t(~0) / 255 - 2;
 
 #define NEEDS_IN(count) \
-  if (inp + (count) > inp_end) { \
+  if (static_cast<std::size_t>(inp_end - inp) < static_cast<std::size_t>(count)) { \
     dst_size = outp - dst; \
     return EResult::InputOverrun; \
   }
 
 #define NEEDS_OUT(count) \
-  if (outp + (count) > outp_end) { \
+  if (static_cast<std::size_t>(outp_end - outp) < static_cast<std::size_t>(count)) { \
     dst_size = outp - dst; \
     return EResult::OutputOverrun; \
   }
@@ -142,7 +142,12 @@ EResult decompress(const uint8_t* src, std::size_t src_size,
        *   distance = (H << 3) + D + 1
        */
       NEEDS_IN(1)
-      lbcur = outp - ((*inp++ << 3) + ((inst >> 2) & 0x7) + 1);
+      const std::size_t dist = static_cast<std::size_t>((*inp++ << 3) + ((inst >> 2) & 0x7) + 1);
+      if (dist > static_cast<std::size_t>(outp - dst)) {
+        dst_size = outp - dst;
+        return EResult::LookbehindOverrun;
+      }
+      lbcur = outp - dist;
       lblen = std::size_t(inst >> 5) + 1;
       nstate = inst & uint8_t(0x3);
     } else if (inst & M3Marker) {
@@ -163,7 +168,12 @@ EResult decompress(const uint8_t* src, std::size_t src_size,
       NEEDS_IN(2)
       nstate = get_le16(inp);
       inp += 2;
-      lbcur = outp - ((nstate >> 2) + 1);
+      const std::size_t dist = static_cast<std::size_t>((nstate >> 2) + 1);
+      if (dist > static_cast<std::size_t>(outp - dst)) {
+        dst_size = outp - dst;
+        return EResult::LookbehindOverrun;
+      }
+      lbcur = outp - dist;
       nstate &= 0x3;
     } else if (inst & M4Marker) {
       /* [M4]
@@ -184,11 +194,16 @@ EResult decompress(const uint8_t* src, std::size_t src_size,
       NEEDS_IN(2)
       nstate = get_le16(inp);
       inp += 2;
-      lbcur = outp - (((inst & 0x8) << 11) + (nstate >> 2));
+      const std::size_t m4_off = static_cast<std::size_t>(((inst & 0x8) << 11) + (nstate >> 2));
       nstate &= 0x3;
-      if (lbcur == outp)
+      if (m4_off == 0)
         break; /* Stream finished */
-      lbcur -= 16384;
+      const std::size_t dist = m4_off + 16384;
+      if (dist > static_cast<std::size_t>(outp - dst)) {
+        dst_size = outp - dst;
+        return EResult::LookbehindOverrun;
+      }
+      lbcur = outp - dist;
     } else {
       /* [M1] Depends on the number of literals copied by the last instruction. */
       if (state == 0) {
@@ -229,7 +244,12 @@ EResult decompress(const uint8_t* src, std::size_t src_size,
          */
         NEEDS_IN(1)
         nstate = inst & uint8_t(0x3);
-        lbcur = outp - ((inst >> 2) + (*inp++ << 2) + 1);
+        const std::size_t dist = static_cast<std::size_t>((inst >> 2) + (*inp++ << 2) + 1);
+        if (dist > static_cast<std::size_t>(outp - dst)) {
+          dst_size = outp - dst;
+          return EResult::LookbehindOverrun;
+        }
+        lbcur = outp - dist;
         lblen = 2;
       } else {
         /* If last instruction used to copy 4 or more literals (as detected by
@@ -244,7 +264,12 @@ EResult decompress(const uint8_t* src, std::size_t src_size,
          */
         NEEDS_IN(1)
         nstate = inst & uint8_t(0x3);
-        lbcur = outp - ((inst >> 2) + (*inp++ << 2) + 2049);
+        const std::size_t dist = static_cast<std::size_t>((inst >> 2) + (*inp++ << 2) + 2049);
+        if (dist > static_cast<std::size_t>(outp - dst)) {
+          dst_size = outp - dst;
+          return EResult::LookbehindOverrun;
+        }
+        lbcur = outp - dist;
         lblen = 3;
       }
     }

@@ -68,7 +68,13 @@ protected:
 public:
     void _set(pcstr rhs)
     {
-        str_value* v = g_pStringContainer->dock(rhs);
+        if (nullptr == rhs)
+        {
+            _dec();
+            p_ = nullptr;
+            return;
+        }
+        str_value* v = g_pStringContainer ? g_pStringContainer->dock(rhs) : nullptr;
         if (nullptr != v)
             v->dwReference++;
         _dec();

@@ -103,13 +103,13 @@ void test_canonical_liblzo2_vector()
 }
 void test_misaligned_buffers_roundtrip()
 {
-    // Build >48 KiB compressible payload so lzokay emits M3/M4 lookback tokens and
+    // Build >48 KiB compressible payload so lzokay emits lookback tokens and
     // exercises get_le16() on intentionally odd-aligned compressed/output buffers.
     std::string input;
     input.reserve(64 * 1024);
     for (int i = 0; i < 1600; ++i)
         input += "MISALIGN_LZO_TOKEN_" + std::to_string(i % 97) + "_BLOCK_PAYLOAD_";
-    input += input.substr(0, 256); // guarantees long-distance M4 match
+    input += input.substr(0, 256); // repeat prefix so the payload ends with compressible tail
 
     alignas(8) std::vector<uint8_t> comp_storage(rtc_csize(static_cast<u32>(input.size())) + 1, 0);
     uint8_t* comp_odd = comp_storage.data() + 1;
