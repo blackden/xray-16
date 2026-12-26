@@ -10,6 +10,7 @@
 #include "render/backend_sdl_gpu/SdlGpuPsoCache.hpp"
 #include "render/backend_sdl_gpu/SdlGpuShaderCache.hpp"
 #include "Include/xrRender/RainRender.h"
+#include "math/_plane.h"
 
 #include <cstdint>
 #include <memory>
