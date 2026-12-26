@@ -1,10 +1,11 @@
 // L2 `audio`: 3-tier sound source metadata resolution tests (`configs/audio/sound_params.ltx`
 // exact/wildcard overrides, bounds-checked legacy binary `vorbis_comment`, safe defaults).
 
+#include "core/FS.h"
+
 #include "common/xr_test.hpp"
 
 #include "core/xrCore.h"
-#include "core/FS.h"
 #include "vfs/xr_ini.h"
 
 #include "audio/SoundParams.hpp"

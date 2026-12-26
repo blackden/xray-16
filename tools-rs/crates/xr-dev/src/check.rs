@@ -31,6 +31,12 @@ pub const MAX_FIX_FORMAT_FILES: usize = 25;
 pub const PAK_ALLOWLIST_FILE: &str = "scripts/qa/pak_legacy_allowlist.json";
 /// Hard ceiling on total entries permitted in `pak_legacy_allowlist.json`.
 pub const PAK_ALLOWLIST_CEILING: usize = 4;
+const EXTERNAL_HEADER_LIBS: [(&str, &str); 4] = [
+    ("vorbis/", "Vorbis::Vorbis"),
+    ("ogg/", "Ogg::Ogg"),
+    ("theora/", "Theora::Theora"),
+    ("AL/", "OpenAL::OpenAL"),
+];
 const MAX_LISTED: usize = 25;
 
 fn line_count(path: &Path) -> Option<usize> {
@@ -72,6 +78,241 @@ pub fn docs_budget(root: &Path) -> Vec<String> {
         }
     }
     v
+}
+
+fn strip_cmake_comments(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for line in text.lines() {
+        let mut in_quote = false;
+        let mut escaped = false;
+        for ch in line.chars() {
+            if escaped {
+                out.push(ch);
+                escaped = false;
+            } else if ch == '\\' && in_quote {
+                out.push(ch);
+                escaped = true;
+            } else if ch == '"' {
+                in_quote = !in_quote;
+                out.push(ch);
+            } else if ch == '#' && !in_quote {
+                break;
+            } else {
+                out.push(ch);
+            }
+        }
+        out.push('\n');
+    }
+    out
+}
+
+fn tokenize_cmake_args(inner: &str) -> Vec<String> {
+    let mut tokens = Vec::new();
+    let mut chars = inner.chars().peekable();
+    while let Some(&ch) = chars.peek() {
+        if ch.is_whitespace() {
+            chars.next();
+            continue;
+        }
+        let mut tok = String::new();
+        if ch == '"' {
+            chars.next();
+            let mut escaped = false;
+            for c in chars.by_ref() {
+                if escaped {
+                    tok.push(c);
+                    escaped = false;
+                } else if c == '\\' {
+                    escaped = true;
+                } else if c == '"' {
+                    break;
+                } else {
+                    tok.push(c);
+                }
+            }
+        } else {
+            while let Some(&c) = chars.peek() {
+                if c.is_whitespace() {
+                    break;
+                }
+                tok.push(c);
+                chars.next();
+            }
+        }
+        if !tok.is_empty() {
+            tokens.push(tok);
+        }
+    }
+    tokens
+}
+
+fn extract_cmake_calls(text: &str, func_name: &str) -> Vec<Vec<String>> {
+    let bytes = text.as_bytes();
+    let fname = func_name.as_bytes();
+    let mut calls = Vec::new();
+    let mut i = 0;
+    while i + fname.len() < bytes.len() {
+        let prev_ok = i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
+        if prev_ok && text[i..i + fname.len()].eq_ignore_ascii_case(func_name) {
+            let mut j = i + fname.len();
+            while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                j += 1;
+            }
+            if j < bytes.len() && bytes[j] == b'(' {
+                let start = j + 1;
+                let mut depth = 1usize;
+                let mut in_quote = false;
+                let mut escaped = false;
+                j = start;
+                while j < bytes.len() && depth > 0 {
+                    let b = bytes[j];
+                    if escaped {
+                        escaped = false;
+                    } else if b == b'\\' && in_quote {
+                        escaped = true;
+                    } else if b == b'"' {
+                        in_quote = !in_quote;
+                    } else if !in_quote {
+                        if b == b'(' {
+                            depth += 1;
+                        } else if b == b')' {
+                            depth -= 1;
+                        }
+                    }
+                    j += 1;
+                }
+                if depth == 0 {
+                    calls.push(tokenize_cmake_args(&text[start..j - 1]));
+                    i = j;
+                    continue;
+                }
+            }
+        }
+        i += 1;
+    }
+    calls
+}
+
+fn is_cmake_source_token(tok: &str) -> bool {
+    !tok.contains("${")
+        && (tok.ends_with(".cpp")
+            || tok.ends_with(".cc")
+            || tok.ends_with(".cxx")
+            || tok.ends_with(".c"))
+}
+
+fn extract_angle_include(line: &str) -> Option<&str> {
+    let rest = line.trim_start().strip_prefix('#')?.trim_start();
+    let rest = rest.strip_prefix("include")?.trim_start();
+    let rest = rest.strip_prefix('<')?;
+    let end = rest.find('>')?;
+    Some(rest[..end].trim())
+}
+
+/// Check `tests/*/CMakeLists.txt` and `tests/**/*.cpp` so any test executable
+/// directly including `<vorbis/...>`, `<ogg/...>`, `<theora/...>`, or `<AL/...>`
+/// explicitly links the matching imported CMake target.
+pub fn test_link_hygiene(root: &Path) -> Vec<String> {
+    use std::collections::{BTreeMap, BTreeSet};
+
+    let tests_dir = root.join("tests");
+    let Ok(entries) = std::fs::read_dir(&tests_dir) else {
+        return Vec::new();
+    };
+    let mut subdirs: Vec<_> = entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_dir())
+        .collect();
+    subdirs.sort();
+
+    let mut violations = BTreeSet::new();
+    for subdir in subdirs {
+        let cmake_path = subdir.join("CMakeLists.txt");
+        let Ok(raw) = std::fs::read_to_string(&cmake_path) else {
+            continue;
+        };
+        let clean = strip_cmake_comments(&raw);
+        let mut targets: BTreeMap<String, (Vec<String>, BTreeSet<String>)> = BTreeMap::new();
+
+        for args in extract_cmake_calls(&clean, "xr_add_l0_test") {
+            let Some(name) = args.first() else {
+                continue;
+            };
+            let entry = targets.entry(name.clone()).or_default();
+            let mut mode = "";
+            for tok in &args[1..] {
+                match tok.as_str() {
+                    "SOURCES" | "LIBS" | "LABELS" | "LAYER" | "ICONV" | "COMPILE_OPTIONS"
+                    | "COMPILE_DEFINITIONS" | "INCLUDE_DIRS" => {
+                        mode = tok.as_str();
+                    }
+                    _ if mode == "SOURCES" && is_cmake_source_token(tok) => {
+                        entry.0.push(tok.clone());
+                    }
+                    _ if mode == "LIBS" => {
+                        entry.1.insert(tok.clone());
+                    }
+                    _ => {}
+                }
+            }
+        }
+
+        for args in extract_cmake_calls(&clean, "add_executable") {
+            let Some(name) = args.first() else {
+                continue;
+            };
+            let entry = targets.entry(name.clone()).or_default();
+            for tok in &args[1..] {
+                if is_cmake_source_token(tok) {
+                    entry.0.push(tok.clone());
+                }
+            }
+        }
+
+        for args in extract_cmake_calls(&clean, "target_link_libraries") {
+            let Some(name) = args.first() else {
+                continue;
+            };
+            let Some(entry) = targets.get_mut(name) else {
+                continue;
+            };
+            for tok in &args[1..] {
+                if matches!(tok.as_str(), "PUBLIC" | "PRIVATE" | "INTERFACE") {
+                    continue;
+                }
+                entry.1.insert(tok.clone());
+            }
+        }
+
+        for (exe, (sources, libs)) in targets {
+            for src in sources {
+                let src_path = subdir.join(&src);
+                let Ok(bytes) = std::fs::read(&src_path) else {
+                    continue;
+                };
+                let text = String::from_utf8_lossy(&bytes);
+                let rel = src_path
+                    .strip_prefix(root)
+                    .unwrap_or(&src_path)
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                for line in text.lines() {
+                    let Some(inc) = extract_angle_include(line) else {
+                        continue;
+                    };
+                    for &(prefix, req_lib) in &EXTERNAL_HEADER_LIBS {
+                        if inc.starts_with(prefix) && !libs.contains(req_lib) {
+                            violations.insert(format!(
+                                "{rel} ({exe}): includes <{inc}> without linking {req_lib}"
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    violations.into_iter().collect()
 }
 
 /// Outcome of the `.clang-format` step.
@@ -320,6 +561,22 @@ pub fn run(cwd: &Path, args: &CheckArgs) -> Report {
             }
         }
     }
+
+    let link_violations = test_link_hygiene(&root);
+    if !link_violations.is_empty() {
+        failures.push(format!(
+            "test external-link hygiene: {}",
+            link_violations.join("; ")
+        ));
+    }
+    r.set(
+        "test_link_hygiene",
+        if link_violations.is_empty() {
+            "ok".into()
+        } else {
+            list(&link_violations)
+        },
+    );
 
     let ci = std::env::var_os("CI").is_some();
     match format_check(&root, args, ci, &mut r) {
@@ -652,6 +909,58 @@ mod tests {
         assert_eq!(bad.exit_code, EXIT_FAILURE);
         assert_eq!(bad.details["pak_allowlist_entries"], 5);
         assert!(bad.error.as_deref().unwrap().contains("ceiling 4"));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn test_link_hygiene_detects_missing_external_libs() {
+        let root = fixture("linkhyg");
+        let audio = root.join("tests/audio");
+        let media = root.join("tests/media");
+        fs::create_dir_all(&audio).unwrap();
+        fs::create_dir_all(&media).unwrap();
+
+        fs::write(
+            audio.join("CMakeLists.txt"),
+            "xr_add_l0_test(audio_bad SOURCES bad.cpp LIBS xrSound LABELS audio LAYER l2)\n\
+             xr_add_l0_test(audio_ok SOURCES ok.cpp LIBS xrSound Vorbis::Vorbis Ogg::Ogg LABELS audio LAYER l2)\n",
+        )
+        .unwrap();
+        fs::write(
+            audio.join("bad.cpp"),
+            "#include <vorbis/codec.h>\n#include <AL/al.h>\n",
+        )
+        .unwrap();
+        fs::write(
+            audio.join("ok.cpp"),
+            "#include <vorbis/codec.h>\n#include <ogg/ogg.h>\n",
+        )
+        .unwrap();
+
+        fs::write(
+            media.join("CMakeLists.txt"),
+            "add_executable(media_bad video.cpp)\n\
+             target_link_libraries(media_bad PRIVATE xrCore)\n\
+             add_executable(media_ok video_ok.cpp)\n\
+             target_link_libraries(media_ok PRIVATE xrCore Theora::Theora)\n",
+        )
+        .unwrap();
+        fs::write(media.join("video.cpp"), "#include <theora/theoradec.h>\n").unwrap();
+        fs::write(
+            media.join("video_ok.cpp"),
+            "#include <theora/theoradec.h>\n",
+        )
+        .unwrap();
+
+        let v = test_link_hygiene(&root);
+        assert_eq!(
+            v,
+            vec![
+                "tests/audio/bad.cpp (audio_bad): includes <AL/al.h> without linking OpenAL::OpenAL",
+                "tests/audio/bad.cpp (audio_bad): includes <vorbis/codec.h> without linking Vorbis::Vorbis",
+                "tests/media/video.cpp (media_bad): includes <theora/theoradec.h> without linking Theora::Theora",
+            ]
+        );
         fs::remove_dir_all(&root).unwrap();
     }
 }

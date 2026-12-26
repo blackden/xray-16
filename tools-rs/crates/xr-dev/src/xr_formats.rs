@@ -2714,4 +2714,224 @@ mod tests {
         let _ = fs::remove_file(&p);
         let _ = fs::remove_dir(&dir);
     }
+
+    fn build_single_material_gamemtl(subchunks: &[(u32, Vec<u8>)]) -> Vec<u8> {
+        let mut mat = Writer::new();
+        for (id, payload) in subchunks {
+            mat.w_chunk(*id, payload).unwrap();
+        }
+        let mut mtls = Writer::new();
+        mtls.w_chunk(0, &mat.finish()).unwrap();
+
+        let mut ver = Writer::new();
+        ver.w_u16(1);
+        let mut autoinc = Writer::new();
+        autoinc.w_u32(1);
+        autoinc.w_u32(0);
+
+        let mut top = Writer::new();
+        top.w_chunk(GAMEMTLS_CHUNK_VERSION, &ver.finish()).unwrap();
+        top.w_chunk(GAMEMTLS_CHUNK_AUTOINC, &autoinc.finish())
+            .unwrap();
+        top.w_chunk(GAMEMTLS_CHUNK_MTLS, &mtls.finish()).unwrap();
+        top.w_chunk(GAMEMTLS_CHUNK_MTLS_PAIR, &[]).unwrap();
+        top.finish()
+    }
+
+    fn basic_material_main(id: i32, name: &str) -> Vec<u8> {
+        let mut w = Writer::new();
+        w.w_i32(id);
+        w.w_stringz(name).unwrap();
+        w.finish()
+    }
+
+    fn basic_material_physics() -> Vec<u8> {
+        let mut w = Writer::new();
+        for f in [1.0f32, 1.0, 1.0, 0.0, 0.1] {
+            w.w_f32(XrF32(f.to_bits()));
+        }
+        w.finish()
+    }
+
+    fn basic_material_factors(shoot: u32) -> Vec<u8> {
+        let mut w = Writer::new();
+        w.w_f32(XrF32(shoot));
+        for f in [1.0f32, 0.0, 0.5] {
+            w.w_f32(XrF32(f.to_bits()));
+        }
+        w.finish()
+    }
+
+    #[test]
+    fn gamemtl_cop_quirk_cp1251_desc_0x1005() {
+        // Real CoP wire bytes for "Бетонная стена — тест Ёжик №1\0" in Windows-1251.
+        let desc_cp1251: &[u8] = &[
+            0xC1, 0xE5, 0xF2, 0xEE, 0xED, 0xED, 0xE0, 0xFF, 0x20, 0xF1, 0xF2, 0xE5, 0xED, 0xE0,
+            0x20, 0x97, 0x20, 0xF2, 0xE5, 0xF1, 0xF2, 0x20, 0xA8, 0xE6, 0xE8, 0xEA, 0x20, 0xB9,
+            0x31, 0x00,
+        ];
+        let flags = 0x0000_0004u32.to_le_bytes().to_vec();
+        let raw = build_single_material_gamemtl(&[
+            (GAMEMTL_CHUNK_MAIN, basic_material_main(0, "materials\\concrete")),
+            (GAMEMTL_CHUNK_DESC, desc_cp1251.to_vec()),
+            (GAMEMTL_CHUNK_FLAGS, flags),
+            (GAMEMTL_CHUNK_PHYSICS, basic_material_physics()),
+            (GAMEMTL_CHUNK_FACTORS, basic_material_factors(0.1f32.to_bits())),
+        ]);
+
+        let unpacked = unpack_gamemtl(&raw).unwrap();
+        assert_eq!(
+            unpacked.materials[0].desc.as_deref(),
+            Some("Бетонная стена — тест Ёжик №1")
+        );
+
+        let toml_text = toml::to_string_pretty(&unpacked).unwrap();
+        let reparsed: GameMtlDoc = toml::from_str(&toml_text).unwrap();
+        let repacked = pack_gamemtl(&reparsed).unwrap();
+        assert_eq!(repacked, raw);
+
+        // Verify raw chunk 0x1005 bytes survived verbatim.
+        let top = parse_chunks(&repacked).unwrap();
+        let mtls = parse_chunks(top.iter().find(|(id, _)| *id == GAMEMTLS_CHUNK_MTLS).unwrap().1)
+            .unwrap();
+        let mat_sub = parse_chunks(mtls[0].1).unwrap();
+        let desc_payload = mat_sub
+            .iter()
+            .find(|(id, _)| *id == GAMEMTL_CHUNK_DESC)
+            .unwrap()
+            .1;
+        assert_eq!(desc_payload, desc_cp1251);
+    }
+
+    #[test]
+    fn gamemtl_cop_quirk_factors_mp_before_flotation() {
+        let flags = 0x2000_0004u32.to_le_bytes().to_vec();
+        let factors_mp = 0.25f32.to_bits().to_le_bytes().to_vec();
+        let flotation = 0.75f32.to_bits().to_le_bytes().to_vec();
+        let raw = build_single_material_gamemtl(&[
+            (GAMEMTL_CHUNK_MAIN, basic_material_main(1, "default")),
+            (GAMEMTL_CHUNK_FLAGS, flags),
+            (GAMEMTL_CHUNK_PHYSICS, basic_material_physics()),
+            (GAMEMTL_CHUNK_FACTORS, basic_material_factors(0.25f32.to_bits())),
+            (GAMEMTL_CHUNK_FACTORS_MP, factors_mp),
+            (GAMEMTL_CHUNK_FLOTATION, flotation),
+        ]);
+
+        let unpacked = unpack_gamemtl(&raw).unwrap();
+        assert!(
+            unpacked.materials[0].chunk_order.is_empty(),
+            "CoP order 0x1008 before 0x1004 should match DEFAULT_MTL_ORDER"
+        );
+        assert_eq!(
+            unpacked.materials[0].shoot_factor_mp,
+            Some(XrF32(0.25f32.to_bits()))
+        );
+        assert_eq!(
+            unpacked.materials[0].flotation_factor,
+            Some(XrF32(0.75f32.to_bits()))
+        );
+
+        let toml_text = toml::to_string_pretty(&unpacked).unwrap();
+        let reparsed: GameMtlDoc = toml::from_str(&toml_text).unwrap();
+        let repacked = pack_gamemtl(&reparsed).unwrap();
+        assert_eq!(repacked, raw);
+
+        let top = parse_chunks(&repacked).unwrap();
+        let mtls = parse_chunks(top.iter().find(|(id, _)| *id == GAMEMTLS_CHUNK_MTLS).unwrap().1)
+            .unwrap();
+        let order: Vec<u32> = parse_chunks(mtls[0].1)
+            .unwrap()
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+        let mp_pos = order.iter().position(|&id| id == 0x1008).unwrap();
+        let fl_pos = order.iter().position(|&id| id == 0x1004).unwrap();
+        assert!(mp_pos < fl_pos, "0x1008 must be emitted before 0x1004");
+    }
+
+    #[test]
+    fn particles_cop_quirk_edata_0x0024_roundtrip() {
+        let edata_raw: &[u8] = &[0xde, 0xad, 0xbe, 0xef, 0x00, 0xff, 0x13, 0x37, 0x42];
+        let mut ver = Writer::new();
+        ver.w_u16(1);
+        let mut name = Writer::new();
+        name.w_stringz("test\\edata_quirk").unwrap();
+        let mut eff_data = Writer::new();
+        eff_data.w_u32(16);
+        let mut actions = Writer::new();
+        actions.w_u32(0); // zero actions
+        let mut flags = Writer::new();
+        flags.w_u32(0x0001_0000);
+
+        let mut ped = Writer::new();
+        ped.w_chunk(PED_CHUNK_VERSION, &ver.finish()).unwrap();
+        ped.w_chunk(PED_CHUNK_NAME, &name.finish()).unwrap();
+        ped.w_chunk(PED_CHUNK_EFFECTDATA, &eff_data.finish())
+            .unwrap();
+        ped.w_chunk(PED_CHUNK_ACTIONLIST, &actions.finish())
+            .unwrap();
+        ped.w_chunk(PED_CHUNK_FLAGS, &flags.finish()).unwrap();
+        ped.w_chunk(PED_CHUNK_EDATA, edata_raw).unwrap();
+
+        let mut gen2 = Writer::new();
+        gen2.w_chunk(0, &ped.finish()).unwrap();
+
+        let mut ps_ver = Writer::new();
+        ps_ver.w_u16(1);
+        let mut top = Writer::new();
+        top.w_chunk(PS_CHUNK_VERSION, &ps_ver.finish()).unwrap();
+        top.w_chunk(PS_CHUNK_SECONDGEN, &gen2.finish()).unwrap();
+        top.w_chunk(PS_CHUNK_THIRDGEN, &[]).unwrap();
+        let raw = top.finish();
+
+        let unpacked = unpack_particles(&raw).unwrap();
+        assert_eq!(
+            unpacked.effects[0].editor_data_hex.as_deref(),
+            Some("deadbeef00ff133742")
+        );
+
+        let toml_text = toml::to_string_pretty(&unpacked).unwrap();
+        assert!(toml_text.contains("editor_data_hex = \"deadbeef00ff133742\""));
+
+        let reparsed: ParticlesDoc = toml::from_str(&toml_text).unwrap();
+        let repacked = pack_particles(&reparsed).unwrap();
+        assert_eq!(repacked, raw);
+    }
+
+    #[test]
+    fn xr_cop_quirk_negative_zero_bits_roundtrip() {
+        let neg_zero_bits = 0x8000_0000u32;
+        let flags = 0x0000_0004u32.to_le_bytes().to_vec();
+        let raw = build_single_material_gamemtl(&[
+            (GAMEMTL_CHUNK_MAIN, basic_material_main(0, "neg_zero_mtl")),
+            (GAMEMTL_CHUNK_FLAGS, flags),
+            (GAMEMTL_CHUNK_PHYSICS, basic_material_physics()),
+            (GAMEMTL_CHUNK_FACTORS, basic_material_factors(neg_zero_bits)),
+        ]);
+
+        let unpacked = unpack_gamemtl(&raw).unwrap();
+        assert_eq!(unpacked.materials[0].shoot_factor, XrF32(neg_zero_bits));
+
+        let toml_text = toml::to_string_pretty(&unpacked).unwrap();
+        assert!(
+            toml_text.contains("shoot_factor = \"bits:0x80000000\""),
+            "expected -0.0f serialized via bits:0x80000000, got:\n{toml_text}"
+        );
+
+        let reparsed: GameMtlDoc = toml::from_str(&toml_text).unwrap();
+        let repacked = pack_gamemtl(&reparsed).unwrap();
+        assert_eq!(repacked, raw);
+
+        // Explicitly confirm little-endian IEEE-754 -0.0f bytes in chunk 0x1003.
+        let top = parse_chunks(&repacked).unwrap();
+        let mtls = parse_chunks(top.iter().find(|(id, _)| *id == GAMEMTLS_CHUNK_MTLS).unwrap().1)
+            .unwrap();
+        let mat_sub = parse_chunks(mtls[0].1).unwrap();
+        let factors_payload = mat_sub
+            .iter()
+            .find(|(id, _)| *id == GAMEMTL_CHUNK_FACTORS)
+            .unwrap()
+            .1;
+        assert_eq!(&factors_payload[0..4], &[0x00, 0x00, 0x00, 0x80]);
+    }
 }

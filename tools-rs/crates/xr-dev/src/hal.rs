@@ -16,7 +16,10 @@ use crate::air15::{
     self, EXIT_PREREQ, PRESET_MARKER, REMOTE_SRC, REPO_URL, execute, parse_df, process_list,
     sections,
 };
-use crate::cli::{BuildOpts, HalBuildArgs, HalCommand, HalDiffArgs, HalQaArgs};
+use crate::cli::{
+    BuildOpts, HalBuildArgs, HalCommand, HalDiffArgs, HalQaArgs, HalXrGoldenArgs, PakPackXrArgs,
+    PakUnpackXrArgs, XrKindArg,
+};
 use crate::ctest::{self, CtestSummary};
 use crate::diag;
 use crate::diff::{self, PROBE_REL_PATH};
@@ -344,7 +347,482 @@ fn subcommand_name(cmd: &HalCommand) -> &'static str {
         HalCommand::Diff(_) => "diff",
         HalCommand::Qa(_) => "qa",
         HalCommand::Fuzz(_) => "fuzz",
+        HalCommand::XrGolden(_) => "xr-golden",
     }
+}
+
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+pub struct XrGoldenEntry {
+    pub id: String,
+    pub archive: String,
+    pub rel_path: String,
+    pub size: u64,
+    pub sha256: String,
+}
+
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+pub struct XrGoldenManifest {
+    pub version: u32,
+    pub entries: Vec<XrGoldenEntry>,
+}
+
+fn is_safe_rel_path(p: &str) -> bool {
+    !p.is_empty()
+        && !p.starts_with('/')
+        && !p.starts_with('\\')
+        && !p.contains('\0')
+        && !p.split(['/', '\\']).any(|seg| seg.is_empty() || seg == "..")
+}
+
+pub fn load_xr_golden_manifest(path: &Path) -> Result<XrGoldenManifest, String> {
+    let raw = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read manifest '{}': {e}", path.display()))?;
+    let m: XrGoldenManifest = serde_json::from_str(&raw)
+        .map_err(|e| format!("invalid manifest JSON '{}': {e}", path.display()))?;
+    if m.version != 1 {
+        return Err(format!(
+            "unsupported manifest version {} in '{}' (expected 1)",
+            m.version,
+            path.display()
+        ));
+    }
+    if m.entries.is_empty() {
+        return Err(format!("manifest '{}' has no entries", path.display()));
+    }
+    for e in &m.entries {
+        if !is_safe_name(&e.id) {
+            return Err(format!("invalid manifest entry id '{}'", e.id));
+        }
+        if !is_safe_rel_path(&e.archive) || !is_safe_rel_path(&e.rel_path) {
+            return Err(format!(
+                "invalid relative path in manifest entry '{}' (archive='{}', rel_path='{}')",
+                e.id, e.archive, e.rel_path
+            ));
+        }
+        if e.sha256.len() != 64 || !e.sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(format!(
+                "invalid sha256 digest in manifest entry '{}' (expected 64 hex chars)",
+                e.id
+            ));
+        }
+    }
+    Ok(m)
+}
+
+/// Pure-Rust FIPS 180-4 SHA-256 returning lowercase 64-char hex.
+pub fn sha256_hex(data: &[u8]) -> String {
+    const K: [u32; 64] = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
+        0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
+        0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f,
+        0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
+        0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc,
+        0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+        0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116,
+        0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+        0xc67178f2,
+    ];
+    let mut h: [u32; 8] = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+        0x5be0cd19,
+    ];
+    let bit_len = (data.len() as u64) * 8;
+    let mut padded = Vec::with_capacity(data.len() + 72);
+    padded.extend_from_slice(data);
+    padded.push(0x80);
+    while (padded.len() % 64) != 56 {
+        padded.push(0);
+    }
+    padded.extend_from_slice(&bit_len.to_be_bytes());
+    for chunk in padded.chunks_exact(64) {
+        let mut w = [0u32; 64];
+        for i in 0..16 {
+            w[i] = u32::from_be_bytes([
+                chunk[4 * i],
+                chunk[4 * i + 1],
+                chunk[4 * i + 2],
+                chunk[4 * i + 3],
+            ]);
+        }
+        for i in 16..64 {
+            let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+            let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16]
+                .wrapping_add(s0)
+                .wrapping_add(w[i - 7])
+                .wrapping_add(s1);
+        }
+        let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh] = h;
+        for i in 0..64 {
+            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+            let ch = (e & f) ^ ((!e) & g);
+            let t1 = hh
+                .wrapping_add(s1)
+                .wrapping_add(ch)
+                .wrapping_add(K[i])
+                .wrapping_add(w[i]);
+            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+            let maj = (a & b) ^ (a & c) ^ (b & c);
+            let t2 = s0.wrapping_add(maj);
+            hh = g;
+            g = f;
+            f = e;
+            e = d.wrapping_add(t1);
+            d = c;
+            c = b;
+            b = a;
+            a = t1.wrapping_add(t2);
+        }
+        h[0] = h[0].wrapping_add(a);
+        h[1] = h[1].wrapping_add(b);
+        h[2] = h[2].wrapping_add(c);
+        h[3] = h[3].wrapping_add(d);
+        h[4] = h[4].wrapping_add(e);
+        h[5] = h[5].wrapping_add(f);
+        h[6] = h[6].wrapping_add(g);
+        h[7] = h[7].wrapping_add(hh);
+    }
+    let mut out = String::with_capacity(64);
+    for word in h {
+        use std::fmt::Write;
+        let _ = write!(out, "{word:08x}");
+    }
+    out
+}
+
+pub fn base64_decode(s: &str) -> Result<Vec<u8>, String> {
+    let val = |b: u8| -> Result<u8, String> {
+        match b {
+            b'A'..=b'Z' => Ok(b - b'A'),
+            b'a'..=b'z' => Ok(b - b'a' + 26),
+            b'0'..=b'9' => Ok(b - b'0' + 52),
+            b'+' => Ok(62),
+            b'/' => Ok(63),
+            _ => Err(format!("invalid base64 byte 0x{b:02x}")),
+        }
+    };
+    let clean: Vec<u8> = s.bytes().filter(|b| !b.is_ascii_whitespace()).collect();
+    if !clean.len().is_multiple_of(4) {
+        return Err(format!("invalid base64 length {}", clean.len()));
+    }
+    let mut out = Vec::with_capacity(clean.len() / 4 * 3);
+    for chunk in clean.chunks_exact(4) {
+        let a = val(chunk[0])?;
+        let b = val(chunk[1])?;
+        out.push((a << 2) | (b >> 4));
+        if chunk[2] != b'=' {
+            let c = val(chunk[2])?;
+            out.push((b << 4) | (c >> 2));
+            if chunk[3] != b'=' {
+                let d = val(chunk[3])?;
+                out.push((c << 6) | d);
+            }
+        } else if chunk[3] != b'=' {
+            return Err("invalid base64 padding".into());
+        }
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+pub fn base64_encode(data: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for chunk in data.chunks(3) {
+        let b0 = chunk[0] as usize;
+        let b1 = chunk.get(1).copied().unwrap_or(0) as usize;
+        let b2 = chunk.get(2).copied().unwrap_or(0) as usize;
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[(n >> 18) & 63] as char);
+        out.push(TABLE[(n >> 12) & 63] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[(n >> 6) & 63] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[n & 63] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+pub fn xr_golden_script(game_dir_word: &str, manifest: &XrGoldenManifest) -> String {
+    let manifest_json = sh_quote(&serde_json::to_string(&manifest.entries).unwrap_or_default());
+    format!(
+        r#"{PATH_EXPORT}
+prereq() {{ echo "xr-dev: $*" >&2; exit {EXIT_PREREQ}; }}
+GAME_DIR={game_dir_word}
+[ -d "$GAME_DIR" ] || prereq "game dir $GAME_DIR missing"
+PY_BIN=$(command -v python3 || true)
+[ -n "$PY_BIN" ] || prereq "python3 not found on the runner"
+"$PY_BIN" - "$GAME_DIR" {manifest_json} <<'XR_GOLDEN_PY_EOF'
+import base64, hashlib, json, os, subprocess, sys, tempfile
+
+game_dir = sys.argv[1]
+entries = json.loads(sys.argv[2])
+home = os.environ.get("HOME", "")
+arch = os.uname().machine
+cands = []
+for a in ("x86_64", arch):
+    for cfg in ("Release", "Debug", "AsanUbsan"):
+        p = os.path.join(home, "openxray", "bin", a, cfg, "xrUnpack")
+        if p not in cands:
+            cands.append(p)
+xr_unpack = next((p for p in cands if os.path.isfile(p) and os.access(p, os.X_OK)), None)
+if xr_unpack is None:
+    sys.stderr.write("xr-dev: xrUnpack not found (searched: %s)\n" % ", ".join(cands))
+    sys.exit({EXIT_PREREQ})
+
+by_archive = {{}}
+for e in entries:
+    by_archive.setdefault(e["archive"], []).append(e)
+
+def cleanup_tree(root):
+    for dirpath, dirnames, filenames in os.walk(root, topdown=False):
+        for fn in filenames:
+            try:
+                os.unlink(os.path.join(dirpath, fn))
+            except OSError:
+                pass
+        for dn in dirnames:
+            try:
+                os.rmdir(os.path.join(dirpath, dn))
+            except OSError:
+                pass
+    try:
+        os.rmdir(root)
+    except OSError:
+        pass
+
+def find_rel(base, rel):
+    exact = os.path.join(base, rel)
+    if os.path.isfile(exact):
+        return exact
+    target = rel.replace("\\", "/").lower()
+    for dp, _, fns in os.walk(base):
+        for fn in fns:
+            full = os.path.join(dp, fn)
+            if os.path.relpath(full, base).replace("\\", "/").lower() == target:
+                return full
+    return None
+
+tmp = tempfile.mkdtemp(prefix="xr-golden-")
+rc = 0
+try:
+    for idx, (archive, group) in enumerate(by_archive.items()):
+        arc_path = os.path.join(game_dir, archive)
+        if not os.path.isfile(arc_path):
+            sys.stderr.write("xr-dev: archive missing: %s\n" % arc_path)
+            rc = {EXIT_PREREQ}
+            break
+        out_dir = os.path.join(tmp, "a%d" % idx)
+        os.makedirs(out_dir)
+        subprocess.run([xr_unpack, arc_path, out_dir], check=True, stdout=subprocess.DEVNULL)
+        for e in group:
+            f = find_rel(out_dir, e["rel_path"])
+            if f is None:
+                sys.stderr.write("xr-dev: missing extracted file %s from %s\n" % (e["rel_path"], archive))
+                rc = 1
+                continue
+            with open(f, "rb") as fh:
+                data = fh.read()
+            digest = hashlib.sha256(data).hexdigest()
+            if len(data) != int(e["size"]) or digest != e["sha256"].lower():
+                sys.stderr.write(
+                    "xr-dev: digest mismatch for %s: got size=%d sha256=%s, expected size=%d sha256=%s\n"
+                    % (e["id"], len(data), digest, int(e["size"]), e["sha256"].lower())
+                )
+                rc = 1
+                continue
+            sys.stdout.write("@@blob %s %s\n" % (e["id"], base64.b64encode(data).decode("ascii")))
+    sys.stdout.write("@@end\n")
+    sys.stdout.flush()
+finally:
+    cleanup_tree(tmp)
+sys.exit(rc)
+XR_GOLDEN_PY_EOF
+"#
+    )
+}
+
+pub fn parse_xr_golden_blobs(text: &str) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let mut blobs = Vec::new();
+    for line in child_lines(text) {
+        if let Some(rest) = line.strip_prefix("@@blob ") {
+            let (id, b64) = rest
+                .split_once(' ')
+                .ok_or_else(|| format!("malformed @@blob line for '{rest}'"))?;
+            let bytes = base64_decode(b64).map_err(|e| format!("bad base64 for '{id}': {e}"))?;
+            blobs.push((id.to_string(), bytes));
+        }
+    }
+    Ok(blobs)
+}
+
+fn cleanup_local_dir(dir: &Path) {
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for e in entries.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                cleanup_local_dir(&p);
+            } else {
+                let _ = std::fs::remove_file(&p);
+            }
+        }
+    }
+    let _ = std::fs::remove_dir(dir);
+}
+
+pub fn verify_xr_golden_blobs(
+    manifest: &XrGoldenManifest,
+    blobs: &[(String, Vec<u8>)],
+) -> Result<Vec<Value>, String> {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    let tmp = std::env::temp_dir().join(format!("xr-dev-golden-{}-{nanos}", std::process::id()));
+    std::fs::create_dir_all(&tmp).map_err(|e| format!("cannot create local temp dir: {e}"))?;
+
+    let res = (|| -> Result<Vec<Value>, String> {
+        let mut verified = Vec::with_capacity(manifest.entries.len());
+        for (idx, entry) in manifest.entries.iter().enumerate() {
+            let Some((_, raw)) = blobs.iter().find(|(id, _)| id == &entry.id) else {
+                return Err(format!("missing @@blob for manifest entry '{}'", entry.id));
+            };
+            let raw_digest = sha256_hex(raw);
+            let want = entry.sha256.to_ascii_lowercase();
+            if raw.len() as u64 != entry.size || raw_digest != want {
+                return Err(format!(
+                    "extracted blob mismatch for '{}': got size={} sha256={raw_digest}, expected size={} sha256={want}",
+                    entry.id,
+                    raw.len(),
+                    entry.size
+                ));
+            }
+            let entry_dir = tmp.join(format!("e{idx}"));
+            std::fs::create_dir_all(&entry_dir)
+                .map_err(|e| format!("cannot create '{}': {e}", entry_dir.display()))?;
+            let file_name = Path::new(&entry.rel_path)
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or("input.xr");
+            let in_path = entry_dir.join(file_name);
+            let toml_path = entry_dir.join("unpacked.toml");
+            let out_path = entry_dir.join("repacked.xr");
+            std::fs::write(&in_path, raw)
+                .map_err(|e| format!("cannot write '{}': {e}", in_path.display()))?;
+
+            let unpack_r = crate::xr_formats::run_unpack_xr(
+                &entry_dir,
+                &PakUnpackXrArgs {
+                    input: in_path.clone(),
+                    output: Some(toml_path.clone()),
+                    kind: XrKindArg::Auto,
+                },
+            );
+            if !unpack_r.ok {
+                return Err(format!(
+                    "unpack-xr failed for '{}': {}",
+                    entry.id,
+                    unpack_r.error.unwrap_or_default()
+                ));
+            }
+
+            let pack_r = crate::xr_formats::run_pack_xr(
+                &entry_dir,
+                &PakPackXrArgs {
+                    input: toml_path.clone(),
+                    output: Some(out_path.clone()),
+                },
+            );
+            if !pack_r.ok {
+                return Err(format!(
+                    "pack-xr failed for '{}': {}",
+                    entry.id,
+                    pack_r.error.unwrap_or_default()
+                ));
+            }
+
+            let repacked = std::fs::read(&out_path)
+                .map_err(|e| format!("cannot read '{}': {e}", out_path.display()))?;
+            let repacked_digest = sha256_hex(&repacked);
+            if repacked.len() as u64 != entry.size || repacked_digest != want {
+                return Err(format!(
+                    "round-trip SHA-256 mismatch for '{}': got size={} sha256={repacked_digest}, expected size={} sha256={want}",
+                    entry.id,
+                    repacked.len(),
+                    entry.size
+                ));
+            }
+            verified.push(json!({
+                "id": entry.id,
+                "size": repacked.len(),
+                "sha256": repacked_digest,
+                "roundtrip_ok": true,
+            }));
+        }
+        Ok(verified)
+    })();
+
+    cleanup_local_dir(&tmp);
+    res
+}
+
+fn run_hal_xr_golden(cwd: &Path, root: &Path, host: &str, label: &str, args: &HalXrGoldenArgs) -> Report {
+    let game_word = match crate::verify::remote_dir_word(&args.game_dir) {
+        Ok(w) => w,
+        Err(msg) => {
+            let mut r = Report::usage(label, msg);
+            r.set("host", host);
+            return r;
+        }
+    };
+    let manifest_path = if args.manifest.is_absolute() {
+        args.manifest.clone()
+    } else {
+        let from_cwd = cwd.join(&args.manifest);
+        if from_cwd.is_file() {
+            from_cwd
+        } else {
+            root.join(&args.manifest)
+        }
+    };
+    let manifest = match load_xr_golden_manifest(&manifest_path) {
+        Ok(m) => m,
+        Err(msg) => {
+            let mut r = Report::usage(label, msg);
+            r.set("host", host);
+            return r;
+        }
+    };
+    let script = xr_golden_script(&game_word, &manifest);
+    let (mut r, text) = execute(root, host, label, &script);
+    r.set("game_dir", args.game_dir.as_str());
+    r.set("manifest", args.manifest.display().to_string());
+    if !r.ok {
+        return r;
+    }
+    let blobs = match parse_xr_golden_blobs(&text) {
+        Ok(b) => b,
+        Err(msg) => {
+            r.fail(EXIT_FAILURE, msg);
+            return r;
+        }
+    };
+    match verify_xr_golden_blobs(&manifest, &blobs) {
+        Ok(entries) => {
+            r.set("files_verified", entries.len());
+            r.set("entries", entries);
+        }
+        Err(msg) => {
+            r.fail(EXIT_FAILURE, msg);
+        }
+    }
+    r
 }
 
 /// Run `differential_oracle_probe` for two presets on `hal`.
@@ -656,6 +1134,7 @@ pub fn run(
         HalCommand::Diff(args) => run_hal_diff(cwd, &root, host, &label, args, env),
         HalCommand::Qa(args) => run_hal_qa(&root, host, &label, args),
         HalCommand::Fuzz(args) => fuzz::run_hal_fuzz(cwd, &root, host, &label, args, env),
+        HalCommand::XrGolden(args) => run_hal_xr_golden(cwd, &root, host, &label, args),
     }
 }
 
@@ -1523,5 +2002,103 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
         assert!(r.error.as_deref().unwrap().contains("unknown fuzz target"));
         assert!(!cwd.join(LOG_DIR).exists());
         std::fs::remove_dir_all(&cwd).unwrap();
+    }
+
+    #[test]
+    fn sha256_and_base64_vectors() {
+        assert_eq!(
+            sha256_hex(b""),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            sha256_hex(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        for sample in [b"".as_slice(), b"f", b"fo", b"foo", b"foob", b"fooba", b"foobar"] {
+            let enc = base64_encode(sample);
+            assert_eq!(base64_decode(&enc).unwrap(), sample);
+        }
+        assert!(base64_decode("abc").is_err());
+        assert!(base64_decode("a=b=").is_err());
+    }
+
+    #[test]
+    fn xr_golden_manifest_script_and_roundtrip() {
+        let base = tmp("xr-golden");
+        // Build a minimal valid senvironment.xr binary using xr_formats::pack_senvironment.
+        let senv = crate::xr_formats::pack_senvironment(&crate::xr_formats::SoundEnvDoc {
+            format: crate::xr_formats::XrRegistryKind::Senvironment,
+            schema_version: 1,
+            environments: vec![crate::xr_formats::SoundEnvEntry {
+                version: 4,
+                name: "test_env".into(),
+                room: crate::xr_formats::XrF32(0.0f32.to_bits()),
+                room_hf: crate::xr_formats::XrF32(0.0f32.to_bits()),
+                room_rolloff_factor: crate::xr_formats::XrF32(0.0f32.to_bits()),
+                decay_time: crate::xr_formats::XrF32(1.0f32.to_bits()),
+                decay_hf_ratio: crate::xr_formats::XrF32(0.5f32.to_bits()),
+                reflections: crate::xr_formats::XrF32(0.0f32.to_bits()),
+                reflections_delay: crate::xr_formats::XrF32(0.0f32.to_bits()),
+                reverb: crate::xr_formats::XrF32(0.0f32.to_bits()),
+                reverb_delay: crate::xr_formats::XrF32(0.0f32.to_bits()),
+                environment_size: crate::xr_formats::XrF32(1.0f32.to_bits()),
+                environment_diffusion: crate::xr_formats::XrF32(1.0f32.to_bits()),
+                air_absorption_hf: crate::xr_formats::XrF32((-5.0f32).to_bits()),
+                environment: Some(0),
+            }],
+        })
+        .unwrap();
+        let digest = sha256_hex(&senv);
+        let manifest = XrGoldenManifest {
+            version: 1,
+            entries: vec![XrGoldenEntry {
+                id: "senvironment.xr".into(),
+                archive: "resources/resources.db0".into(),
+                rel_path: "senvironment.xr".into(),
+                size: senv.len() as u64,
+                sha256: digest.clone(),
+            }],
+        };
+
+        let mp = base.join("manifest.json");
+        std::fs::write(&mp, serde_json::to_string(&manifest).unwrap()).unwrap();
+        assert_eq!(load_xr_golden_manifest(&mp).unwrap().entries.len(), 1);
+
+        let bad_mp = base.join("bad.json");
+        std::fs::write(
+            &bad_mp,
+            r#"{"version":1,"entries":[{"id":"x","archive":"../a.db0","rel_path":"a.xr","size":1,"sha256":"0000000000000000000000000000000000000000000000000000000000000000"}]}"#,
+        )
+        .unwrap();
+        assert!(load_xr_golden_manifest(&bad_mp).is_err());
+
+        let script = xr_golden_script("\"$HOME\"/Games/STALKER-CoP", &manifest);
+        assert!(!script.contains("rm -rf"));
+        assert!(!script.contains("shutil.rmtree"));
+        assert!(!script.contains("--filter"));
+        assert!(script.contains("os.unlink"));
+        assert!(script.contains("os.rmdir"));
+        let ok = Command::new("sh")
+            .args(["-n", "-c", &script])
+            .status()
+            .unwrap();
+        assert!(ok.success(), "sh -n rejected xr_golden_script:\n{script}");
+
+        let blobs = parse_xr_golden_blobs(&format!(
+            "@@blob senvironment.xr {}\n@@end\n",
+            base64_encode(&senv)
+        ))
+        .unwrap();
+        let verified = verify_xr_golden_blobs(&manifest, &blobs).unwrap();
+        assert_eq!(verified.len(), 1);
+        assert_eq!(verified[0]["roundtrip_ok"], true);
+        assert_eq!(verified[0]["sha256"], digest);
+
+        // Tampered blob must fail.
+        let mut bad = senv.clone();
+        bad[0] ^= 0xFF;
+        assert!(verify_xr_golden_blobs(&manifest, &[("senvironment.xr".into(), bad)]).is_err());
+
+        cleanup_local_dir(&base);
     }
 }

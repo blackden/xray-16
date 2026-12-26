@@ -342,6 +342,23 @@ pub enum HalCommand {
     Qa(HalQaArgs),
     /// Build `linux-fuzzer` and run libFuzzer parser targets on the runner
     Fuzz(HalFuzzArgs),
+    /// Verify real CoP .xr archives via remote xrUnpack and local unpack-xr/pack-xr SHA-256 round-trip
+    XrGolden(HalXrGoldenArgs),
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct HalXrGoldenArgs {
+    /// Read-only CoP install on the runner
+    #[arg(long, value_name = "PATH", default_value = DEFAULT_QA_GAME_DIR, value_parser = parse_remote_dir)]
+    pub game_dir: String,
+
+    /// Local JSON manifest of golden .xr SHA-256 digests
+    #[arg(
+        long,
+        value_name = "FILE",
+        default_value = "scripts/qa/xr_golden_sha256.json"
+    )]
+    pub manifest: PathBuf,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -1414,5 +1431,36 @@ mod tests {
         };
         assert_eq!(p.input, PathBuf::from("gamemtl.toml"));
         assert_eq!(p.output, Some(PathBuf::from("out.xr")));
+    }
+
+    #[test]
+    fn hal_xr_golden_defaults_and_validation() {
+        let (_, cmd) = hal(&["hal", "xr-golden"]).unwrap();
+        let HalCommand::XrGolden(g) = cmd else {
+            panic!("expected hal xr-golden")
+        };
+        assert_eq!(g.game_dir, "$HOME/Games/STALKER-CoP");
+        assert_eq!(g.manifest, PathBuf::from("scripts/qa/xr_golden_sha256.json"));
+
+        let (_, cmd) = hal(&[
+            "hal",
+            "xr-golden",
+            "--game-dir",
+            "/srv/cop",
+            "--manifest",
+            "/tmp/m.json",
+        ])
+        .unwrap();
+        let HalCommand::XrGolden(g) = cmd else {
+            panic!("expected hal xr-golden")
+        };
+        assert_eq!(g.game_dir, "/srv/cop");
+        assert_eq!(g.manifest, PathBuf::from("/tmp/m.json"));
+        assert_eq!(
+            parse(&["hal", "xr-golden", "--game-dir", "relative"])
+                .unwrap_err()
+                .exit_code(),
+            2
+        );
     }
 }
