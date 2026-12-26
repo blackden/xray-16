@@ -51,8 +51,12 @@ rendering, fonts or `GEnv`.
 ## Invariants & Ownership
 - `CObjectSpace` does not own the debug render sink; with no sink the debug
   calls are no-ops (dedicated/headless).
-- `CObjectSpaceData::xrc`, `r_temp`, `r_spatial` are `thread_local`; queries
-  are safe from worker threads as long as `ISpatial_DB` is locked (`cs`).
+- `CObjectSpaceData::xrc`, `r_temp`, `r_spatial` are `thread_local`.
+- `ISpatial_DB` (#135) uses `mutable std::shared_mutex cs`: `initialize`,
+  `insert`, `remove`, and `update` take `std::unique_lock`; `q_ray`, `q_box`
+  (`q_sphere`), and `q_frustum` take `std::shared_lock` and pass the caller's
+  output vector directly into stack walkers instead of mutating `q_result`.
+  `Stats.Query` is updated only on worker 0 (or when `TaskScheduler` is null).
 - `ISpatial_DB::insert` fatals in DEBUG on invalid spheres, logging the
   `STYPE_*` mask, whether the spatial is a game object, centre and radius.
 - `CDB::MODEL` cache: `cdb_cache/<level>/objspace.bin` or embedded in
@@ -63,6 +67,7 @@ rendering, fonts or `GEnv`.
 - Build: `xr-dev build linux-headless-debug --target xrCDB --jobs 2 --errors-only`
 - Graph: `xr-dev graph cdb` → `cmake_links: xrMiscMath, xrCore, xrOPCODE`,
   `forbidden_includes_total: 0`, `has_root_src_include: false`, no singletons.
-- Unit tests: none yet (`ctest -R cdb` planned: ray/box query on a tiny model).
+- Unit tests: `ctest -R cdb` (`cdb_raycast`, including 8-thread concurrent
+  `ISpatial_DB` `q_ray`/`q_box`/`q_frustum` stress check).
 - Live oracle: CoP level load — bullets hit walls/NPCs, actor collides, AI
   `GetNearest` works (manual check on a desktop build).

@@ -7,12 +7,17 @@
 #include "common/xr_test.hpp"
 
 #include "core/xrCore.h"
+#include "math/_fbox.h"
+#include "cdb/Frustum.h"
+#include "cdb/ISpatial.h"
 #include "cdb/xrCDB.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <memory>
+#include <thread>
 #include <vector>
 
 namespace
@@ -680,6 +685,115 @@ void test_unaligned_cform_build_and_load_geom()
         }
     }
 }
+struct TestSpatial final : public SpatialBase
+{
+    using SpatialBase::SpatialBase;
+};
+
+void test_spatial_db_concurrent_readers()
+{
+    ISpatial_DB db{"test_spatial_db"};
+    Fbox bounds;
+    bounds.set(V(-128.f, -128.f, -128.f), V(128.f, 128.f, 128.f));
+    db.initialize(bounds);
+
+    constexpr u32 kMask = STYPE_COLLIDEABLE | STYPE_RENDERABLE;
+    std::vector<std::unique_ptr<TestSpatial>> objects;
+    objects.reserve(6 * 6 * 6);
+    for (int iz = 0; iz < 6; ++iz)
+    {
+        for (int iy = 0; iy < 6; ++iy)
+        {
+            for (int ix = 0; ix < 6; ++ix)
+            {
+                auto obj = std::make_unique<TestSpatial>(db);
+                obj->spatial.type = kMask;
+                obj->spatial.sphere.set(V(-50.f + 20.f * ix, -50.f + 20.f * iy, -50.f + 20.f * iz), 2.5f);
+                obj->spatial_register();
+                objects.push_back(std::move(obj));
+            }
+        }
+    }
+
+    // Build a 6-plane box frustum spanning [-35, 35]^3 (outward normals).
+    Fplane planes[6];
+    planes[0].build(V(-35.f, 0.f, 0.f), V(-1.f, 0.f, 0.f));
+    planes[1].build(V(35.f, 0.f, 0.f), V(1.f, 0.f, 0.f));
+    planes[2].build(V(0.f, -35.f, 0.f), V(0.f, -1.f, 0.f));
+    planes[3].build(V(0.f, 35.f, 0.f), V(0.f, 1.f, 0.f));
+    planes[4].build(V(0.f, 0.f, -35.f), V(0.f, 0.f, -1.f));
+    planes[5].build(V(0.f, 0.f, 35.f), V(0.f, 0.f, 1.f));
+    CFrustum frustum;
+    frustum.CreateFromPlanes(planes, 6);
+
+    const Fvector ray_start = V(-80.f, -10.f, -10.f);
+    const Fvector ray_dir = V(1.f, 0.f, 0.f);
+    constexpr float ray_range = 160.f;
+
+    const Fvector box_center = V(0.f, 0.f, 0.f);
+    const Fvector box_half_extents = V(35.f, 35.f, 35.f);
+
+    xr_vector<ISpatial*> baseline_ray;
+    xr_vector<ISpatial*> baseline_ray_nearest;
+    xr_vector<ISpatial*> baseline_box;
+    xr_vector<ISpatial*> baseline_frustum;
+
+    db.q_ray(baseline_ray, 0, kMask, ray_start, ray_dir, ray_range);
+    db.q_ray(baseline_ray_nearest, ISpatial_DB::O_ONLYNEAREST, kMask, ray_start, ray_dir, ray_range);
+    db.q_box(baseline_box, 0, kMask, box_center, box_half_extents);
+    db.q_frustum(baseline_frustum, 0, kMask, frustum);
+
+    const size_t expected_ray = baseline_ray.size();
+    const size_t expected_ray_nearest = baseline_ray_nearest.size();
+    const size_t expected_box = baseline_box.size();
+    const size_t expected_frustum = baseline_frustum.size();
+
+    CHECK(expected_ray == 6u);
+    CHECK(expected_ray_nearest == 1u);
+    CHECK(expected_box > 0u);
+    CHECK(expected_frustum > 0u);
+
+    constexpr size_t kThreads = 8;
+    constexpr size_t kIters = 64;
+    std::array<size_t, kThreads> mismatches{};
+    std::vector<std::thread> threads;
+    threads.reserve(kThreads);
+
+    for (size_t tid = 0; tid < kThreads; ++tid)
+    {
+        threads.emplace_back(
+            [&, tid]()
+            {
+                xr_vector<ISpatial*> res;
+                size_t bad = 0;
+                for (size_t i = 0; i < kIters; ++i)
+                {
+                    db.q_ray(res, 0, kMask, ray_start, ray_dir, ray_range);
+                    if (res.size() != expected_ray)
+                        ++bad;
+
+                    db.q_ray(res, ISpatial_DB::O_ONLYNEAREST, kMask, ray_start, ray_dir, ray_range);
+                    if (res.size() != expected_ray_nearest)
+                        ++bad;
+
+                    db.q_box(res, 0, kMask, box_center, box_half_extents);
+                    if (res.size() != expected_box)
+                        ++bad;
+
+                    db.q_frustum(res, 0, kMask, frustum);
+                    if (res.size() != expected_frustum)
+                        ++bad;
+                }
+                mismatches[tid] = bad;
+            });
+    }
+
+    for (std::thread& t : threads)
+        t.join();
+
+    for (size_t tid = 0; tid < kThreads; ++tid)
+        CHECK_EQ(mismatches[tid], size_t{0});
+}
 } // namespace
 
 int main()
@@ -699,6 +813,7 @@ int main()
         test_grazing_and_axis_aligned_boundary_rays();
         test_multidepth_aabb_traversal_and_options();
         test_unaligned_cform_build_and_load_geom();
+        test_spatial_db_concurrent_readers();
     }
     Core._destroy();
     return xr_test::finish("cdb_raycast");

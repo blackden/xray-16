@@ -40,7 +40,8 @@ public:
     constexpr TaskRange() = default;
     constexpr TaskRange(T begin, T end)
         : m_begin(begin), m_end(end),
-          m_grain(size() / (TaskScheduler ? TaskScheduler->GetWorkersCount() : std::thread::hardware_concurrency()))
+          m_grain(size() / std::max<size_t>(1, TaskScheduler ? TaskScheduler->GetWorkersCount()
+                                                             : std::thread::hardware_concurrency()))
     {
         if (m_grain <= 0)
             m_grain = 1;
@@ -117,6 +118,7 @@ public:
     static decltype(auto) Run(const Range& range, bool wait, const Function& function)
     {
         auto& task = TaskManager::AddTask(Functor{range, function});
+        TaskManager::WakeAllWorkers();
         if (wait)
         {
             VERIFY2(TaskScheduler, "Task scheduler is not yet created. "
@@ -130,6 +132,7 @@ public:
     static decltype(auto) Run(Task& parent, const Range& range, bool wait, const Function& function)
     {
         auto& task = TaskManager::AddTask(parent, Functor{range, function});
+        TaskManager::WakeAllWorkers();
         if (wait)
         {
             VERIFY2(TaskScheduler, "Task scheduler is not yet created. "
@@ -148,16 +151,12 @@ private:
 
         void operator()(Task& task)
         {
-            if (range.is_splittable())
+            while (range.is_splittable())
             {
                 Functor left{TaskRange(range, SplitTaskRange()), function};
                 TaskManager::AddTask(task, left);
-                TaskManager::AddTask(task, *this);
             }
-            else
-            {
-                function(range);
-            }
+            function(range);
         }
     };
 };

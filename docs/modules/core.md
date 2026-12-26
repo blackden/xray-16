@@ -49,6 +49,13 @@ GUI-session services (clipboard, dialogs, event pump) through
 - `FS.h`: `IReader`, `IWriter`, `CMemoryWriter`, `CTempReader`, chunk helpers.
 - `xrDebug.h`, `xrMemory.h`, `xrstring.h`, `Threading/*`, `Compression/*`,
   `Crypto/*`, `Animation/*`, `PostProcess/*`, `Media/Image.hpp`.
+- `Threading/TaskManager.hpp`, `Task.hpp`, `ParallelFor.hpp` (#135): lock-free
+  Chase-Lev work-stealing deque (`4096` slots, atomic-edge sync for TSan/ARM64),
+  lock-free published worker snapshot table for stealing, startup barrier in
+  `SpawnThreads()`, epoch + `condition_variable` batch wakeup with
+  `TaskManager::WakeAllWorkers()` (also called by `Pause(false)`),
+  right-spine Cilk-style `ParallelFor` splitting (`N - 1` allocations), and
+  unconditional placement-new in `Task` for stateless lambdas.
 - `xrDebug.h`: `IWindowHandler::GetApplicationWindow()` returns `void*`
   (opaque backend window, parent of error dialogs); `xrDebug::Fail()` aborts
   via `OnFatalError()` + `FlushLog()` + `StopWatchdog()` + `_exit(1)` when
