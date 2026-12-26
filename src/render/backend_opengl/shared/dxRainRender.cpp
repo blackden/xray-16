@@ -51,7 +51,8 @@ bool StepRainDrop(RainState& owner, RainState::Item& one, const Fvector& vEye, c
         inv_dir.invert(one.D);
         wdir.div(wlen);
         one.P.mad(one.P, wdir, -(wlen + source_radius));
-        if (src_plane.intersectRayPoint(one.P, inv_dir, src_p))
+        Fplane plane = src_plane; // Fplane::intersectRayPoint is non-const
+        if (plane.intersectRayPoint(one.P, inv_dir, src_p))
         {
             const float dist_sqr = one.P.distance_to_sqr(src_p);
             float height = max_distance;
