@@ -5,7 +5,6 @@
 #include "shared/dxDebugRender.h"
 #include "shared/D3DUtils.h"
 
-#include "Include/xrRender/xrRender.h"
 #include "render/RenderBackendSdlGpu.hpp"
 #include "render/backend_sdl_gpu/SdlGpuBackend.hpp"
 

@@ -41,7 +41,7 @@ pub const VERIFY_PRESETS: [&str; 3] = [
     "macos-arm64-release",
     "macos-arm64-tracy",
 ];
-pub const DEFAULT_RENDERER: &str = "renderer_r3";
+pub const DEFAULT_RENDERER: &str = "renderer_sdl_gpu";
 pub const VERIFY_RENDERERS: [&str; 2] = ["renderer_r3", "renderer_sdl_gpu"];
 pub const DEFAULT_RESOLUTION: &str = "1280x720";
 pub const DEFAULT_MIN_SSIM: f64 = 0.85;
@@ -58,7 +58,7 @@ pub const GAME_LINKS: [&str; 5] = ["resources", "localization", "levels", "patch
 /// Pinned console settings. No `rs_fullscreen off`: `CCC_Fullscreen("off")`
 /// rewrites `vid_window_mode st_opt_windowed` to borderless.
 #[cfg_attr(not(test), allow(dead_code))]
-pub const USER_GOLDEN_LTX: &str = "renderer renderer_r3
+pub const USER_GOLDEN_LTX: &str = "renderer renderer_sdl_gpu
 vid_window_mode st_opt_windowed
 vid_mode 1280x720 (60Hz)
 rs_v_sync off
@@ -691,7 +691,7 @@ pub const VERIFY_PY: &str = r#"import glob, json, os, re, shutil, signal, struct
 
 GOLDEN, XR_BIN, GIT_SHA, CFG = sys.argv[1], sys.argv[2], sys.argv[3], json.loads(sys.argv[4])
 MODE, TH = CFG["mode"], CFG["thresholds"]
-RENDERER = CFG.get("renderer", "renderer_r3")
+RENDERER = CFG.get("renderer", "renderer_sdl_gpu")
 COMPARE_RENDERER = CFG.get("compare_renderer")
 RESOLUTION = CFG.get("resolution", "1280x720")
 APP = os.path.join(GOLDEN, "_appdata_")
@@ -2439,7 +2439,7 @@ exit 0
         assert!(calls[1].ends_with("-golden gen:golden_02_storm_rain -start server(golden_01_zaton_day/single/alife/load) client(localhost)"));
         assert!(
             calls[0].starts_with(
-                "-renderer renderer_r3 -nosplash -nointro -silent_error_mode -force_flushlog -i -fsltx "
+                "-renderer renderer_sdl_gpu -nosplash -nointro -silent_error_mode -force_flushlog -i -fsltx "
             ),
             "{}",
             calls[0]
@@ -2658,7 +2658,7 @@ exit 0
 
     #[test]
     fn user_golden_ltx_and_preset_binary_paths() {
-        assert_eq!(user_golden_ltx("renderer_r3", "1280x720"), USER_GOLDEN_LTX);
+        assert_eq!(user_golden_ltx("renderer_sdl_gpu", "1280x720"), USER_GOLDEN_LTX);
         let ltx = user_golden_ltx("renderer_sdl_gpu", "1920x1080");
         assert!(ltx.contains("renderer renderer_sdl_gpu\n"));
         assert!(ltx.contains("vid_mode 1920x1080 (60Hz)\n"));

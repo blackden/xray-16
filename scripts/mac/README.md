@@ -59,7 +59,7 @@ make run FSGAME_LTX="$HOME/Games/STALKER-CS/fsgame.ltx"
 
 - `make package` (or `scripts/mac/package_app.sh`): builds `macos-arm64-release`
   and packages `dist/OpenXRay.app` with bundled Homebrew dylibs, GL shaders
-  (`Contents/Resources/gamedata/shaders/gl`), OpenAL Soft HRTF data, and
+  (`Contents/Resources/gamedata/shaders/gpu`), OpenAL Soft HRTF data, and
   ad-hoc codesigning (`codesign --verify --deep --strict`).
 - `make all-in-one` (or `scripts/mac/package_all_in_one.sh`): creates
   `dist/OpenXRay-AllInOne.dmg` containing `OpenXRay.app` and `STALKER-CoP/`

@@ -14,7 +14,7 @@
 # Engine modules are statically linked into xr_3da (BUILD_SHARED_LIBS=OFF).
 # Third-party Homebrew dylib references (/opt/homebrew/, /usr/local/{opt,Cellar,lib}/,
 # @loader_path/, @rpath/) are walked recursively, bundled into Contents/MacOS/,
-# and rewritten to @rpath/<basename>. OpenGL shaders from res/gamedata/shaders/gl,
+# and rewritten to @rpath/<basename>. Shaders from res/gamedata/shaders/gpu,
 # res/fsgame.ltx, and OpenAL Soft HRTF data are bundled into Contents/Resources/,
 # and the bundle is ad-hoc codesigned and verified with codesign --verify --deep --strict.
 
@@ -194,14 +194,14 @@ for binary in "${MACOS_DIR}"/*; do
     esac
 done
 
-echo "==> Copying OpenGL shaders and reference fsgame.ltx"
-SHADERS_SRC="${REPO_ROOT}/res/gamedata/shaders/gl"
+echo "==> Copying SDL_GPU shaders and reference fsgame.ltx"
+SHADERS_SRC="${REPO_ROOT}/res/gamedata/shaders/gpu"
 if [ ! -d "${SHADERS_SRC}" ]; then
     echo "ERROR: ${SHADERS_SRC} not found." >&2
     exit 1
 fi
 mkdir -p "${RESOURCES_DIR}/gamedata/shaders"
-cp -R "${SHADERS_SRC}" "${RESOURCES_DIR}/gamedata/shaders/gl"
+cp -R "${SHADERS_SRC}" "${RESOURCES_DIR}/gamedata/shaders/gpu"
 
 if [ -f "${REPO_ROOT}/res/fsgame.ltx" ]; then
     cp "${REPO_ROOT}/res/fsgame.ltx" "${RESOURCES_DIR}/fsgame.ltx"

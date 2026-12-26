@@ -1,8 +1,7 @@
 #include "stdafx.h"
 
 #include "xrEngine/x_ray.h"
-#include "xrEngine/GameModule.hpp" // xray_get_game_module() (defined by the game, L4)
-#include "Include/xrRender/xrRender.h"
+#include "xrEngine/GameModule.hpp"        // xray_get_game_module() (defined by the game, L4)
 #include "render/RenderBackendNull.hpp"   // `renderer_null` for the headless boot (M3.7 #39)
 #include "render/RenderBackendSdlGpu.hpp" // `renderer_sdl_gpu` (M5.A-7 #103)
 
@@ -24,7 +23,6 @@ extern "C"
 }
 
 RendererModule* const s_render_modules[] = {
-    xray::render::GetOpenGLRendererModule(),
     xray::render::GetSdlGpuRendererModule(),
 };
 

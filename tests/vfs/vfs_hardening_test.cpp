@@ -268,26 +268,26 @@ void test_shader_overlay_priority()
     const std::string bin_overlay = "/opt/xr/bin/gamedata";
     const std::string cwd_overlay = "/work/res/gamedata";
     const std::string install_overlay = "/usr/share/openxray/gamedata";
-    const auto gl = [](const std::string& dir) { return dir + "/shaders/gl"; };
+    const auto gpu = [](const std::string& dir) { return dir + "/shaders/gpu"; };
 
     {
         // exe dir > CWD source tree > install prefix.
         FakeFs ffs;
-        ffs.present = {kCwdLtx, gl(bin_overlay), gl(cwd_overlay), gl(install_overlay)};
+        ffs.present = {kCwdLtx, gpu(bin_overlay), gpu(cwd_overlay), gpu(install_overlay)};
         CHECK_STR(S(ResolveGameData(BaseQuery(ffs)).shader_overlay_dir), bin_overlay);
     }
     {
         FakeFs ffs;
-        ffs.present = {gl(cwd_overlay), gl(install_overlay)};
+        ffs.present = {gpu(cwd_overlay), gpu(install_overlay)};
         CHECK_STR(S(ResolveGameData(BaseQuery(ffs)).shader_overlay_dir), cwd_overlay);
     }
     {
         FakeFs ffs;
-        ffs.present = {gl(install_overlay)};
+        ffs.present = {gpu(install_overlay)};
         CHECK_STR(S(ResolveGameData(BaseQuery(ffs)).shader_overlay_dir), install_overlay);
     }
     {
-        // A `gamedata` dir without shaders/gl is not an overlay.
+        // A `gamedata` dir without shaders/gpu is not an overlay.
         FakeFs ffs;
         ffs.present = {bin_overlay, cwd_overlay + "/shaders"};
         CHECK_STR(S(ResolveGameData(BaseQuery(ffs)).shader_overlay_dir), "");
@@ -295,7 +295,7 @@ void test_shader_overlay_priority()
     {
         // Trailing '/' on exe_dir does not leak into the overlay path.
         FakeFs ffs;
-        ffs.present = {gl(bin_overlay)};
+        ffs.present = {gpu(bin_overlay)};
         GameDataQuery q = BaseQuery(ffs);
         q.exe_dir = "/opt/xr/bin/";
         CHECK_STR(S(ResolveGameData(q).shader_overlay_dir), bin_overlay);
@@ -306,7 +306,7 @@ void test_shader_overlay_bundle_dedup()
 {
     const std::string resources = "/Volumes/G/OpenXRay.app/Contents/Resources/gamedata";
     const std::string macos = "/Volumes/G/OpenXRay.app/Contents/MacOS/gamedata";
-    const auto gl = [](const std::string& dir) { return dir + "/shaders/gl"; };
+    const auto gpu = [](const std::string& dir) { return dir + "/shaders/gpu"; };
 
     {
         // exe_dir == Contents/Resources: the bundle overlay and the exe-dir overlay are the same
@@ -316,20 +316,20 @@ void test_shader_overlay_bundle_dedup()
         q.exe_dir = "/Volumes/G/OpenXRay.app/Contents/Resources/";
         const GameDataPaths r = ResolveGameData(q);
         CHECK_STR(S(r.shader_overlay_dir), "");
-        CHECK(ffs.probe_count(gl(resources)) == 1);
-        CHECK(ffs.probe_count(gl("/work/res/gamedata")) == 1);
-        CHECK(ffs.probe_count(gl("/usr/share/openxray/gamedata")) == 1);
+        CHECK(ffs.probe_count(gpu(resources)) == 1);
+        CHECK(ffs.probe_count(gpu("/work/res/gamedata")) == 1);
+        CHECK(ffs.probe_count(gpu("/usr/share/openxray/gamedata")) == 1);
     }
     {
         // exe_dir == Contents/MacOS: Contents/Resources/gamedata (bundle) beats MacOS/gamedata.
         FakeFs ffs;
-        ffs.present = {gl(resources), gl(macos), gl("/work/res/gamedata")};
+        ffs.present = {gpu(resources), gpu(macos), gpu("/work/res/gamedata")};
         GameDataQuery q = BaseQuery(ffs);
         q.exe_dir = "/Volumes/G/OpenXRay.app/Contents/MacOS";
         CHECK_STR(S(ResolveGameData(q).shader_overlay_dir), resources);
 
         FakeFs only_macos;
-        only_macos.present = {gl(macos), gl("/work/res/gamedata")};
+        only_macos.present = {gpu(macos), gpu("/work/res/gamedata")};
         GameDataQuery q2 = BaseQuery(only_macos);
         q2.exe_dir = "/Volumes/G/OpenXRay.app/Contents/MacOS/";
         CHECK_STR(S(ResolveGameData(q2).shader_overlay_dir), macos);
@@ -337,7 +337,7 @@ void test_shader_overlay_bundle_dedup()
     {
         // Overlay search is independent from where fsgame.ltx came from (-fsltx here).
         FakeFs ffs;
-        ffs.present = {gl(resources)};
+        ffs.present = {gpu(resources)};
         GameDataQuery q = BaseQuery(ffs);
         q.cli_fsltx = "/games/cop/fsgame.ltx";
         q.exe_dir = "/Volumes/G/OpenXRay.app/Contents/Resources";

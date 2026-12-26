@@ -164,39 +164,11 @@ void CheckAndSetupRenderer()
         xray::engine::GetConsole()->Execute(cmd);
         renderer_allow_override = false;
     }
-    else if (strstr(Core.Params, "-rgl"))
+    else if (strstr(Core.Params, "-rgl") || strstr(Core.Params, "-r4") || strstr(Core.Params, "-r3") ||
+             strstr(Core.Params, "-r2.5") || strstr(Core.Params, "-r2a") || strstr(Core.Params, "-r2") ||
+             strstr(Core.Params, "-r1"))
     {
-        xray::engine::GetConsole()->Execute("renderer renderer_rgl");
-        renderer_allow_override = false;
-    }
-    else if (strstr(Core.Params, "-r4"))
-    {
-        xray::engine::GetConsole()->Execute("renderer renderer_r4");
-        renderer_allow_override = false;
-    }
-    else if (strstr(Core.Params, "-r3"))
-    {
-        xray::engine::GetConsole()->Execute("renderer renderer_r3");
-        renderer_allow_override = false;
-    }
-    else if (strstr(Core.Params, "-r2.5"))
-    {
-        xray::engine::GetConsole()->Execute("renderer renderer_r2.5");
-        renderer_allow_override = false;
-    }
-    else if (strstr(Core.Params, "-r2a"))
-    {
-        xray::engine::GetConsole()->Execute("renderer renderer_r2a");
-        renderer_allow_override = false;
-    }
-    else if (strstr(Core.Params, "-r2"))
-    {
-        xray::engine::GetConsole()->Execute("renderer renderer_r2");
-        renderer_allow_override = false;
-    }
-    else if (strstr(Core.Params, "-r1"))
-    {
-        xray::engine::GetConsole()->Execute("renderer renderer_r1");
+        xray::engine::GetConsole()->Execute("renderer renderer_sdl_gpu");
         renderer_allow_override = false;
     }
     else

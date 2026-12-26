@@ -92,9 +92,9 @@ done
 # Seed/merge OpenXRay overlay assets (configs, scripts, GL shaders) so
 # openxray.ltx and updated UI/script definitions work out of the box even
 # when GAMEDATA_SRC came from a fresh SteamCMD install without gamedata/.
-echo "==> Seeding missing OpenXRay gamedata/{configs,scripts,shaders/gl}"
+echo "==> Seeding missing OpenXRay gamedata/{configs,scripts,shaders/gpu}"
 mkdir -p "${GAME_OUT}/gamedata"
-for sub in configs scripts shaders/gl; do
+for sub in configs scripts shaders/gpu; do
     src_sub="${REPO_ROOT}/res/gamedata/${sub}"
     dst_sub="${GAME_OUT}/gamedata/${sub}"
     if [ -d "${src_sub}" ]; then

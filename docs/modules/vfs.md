@@ -35,10 +35,10 @@ and saves console config safely (`ConfigSave`). CMake `STATIC` target `xrVfs`
      (probed on every platform; on Linux these normally do not exist);
   7. `<user pref dir>/fsgame.ltx` (`core::GetUserPrefDir`, same path as
      `SDL_GetPrefPath`) — legacy fallback: `chdir`, symlinks to
-     `<datarootdir>/openxray/{fsgame.ltx,gamedata/shaders/gl}`.
+     `<datarootdir>/openxray/{fsgame.ltx,gamedata/shaders/gpu}`.
   Shader overlay: first of `X.app/Contents/Resources/gamedata`,
   `<exe_dir>/gamedata`, `<cwd>/res/gamedata`, `<datarootdir>/openxray/gamedata`
-  that contains `shaders/gl` (each dir probed once; with `exe_dir` =
+  that contains `shaders/gpu` (each dir probed once; with `exe_dir` =
   `Contents/Resources` the first two coincide).
 - `ConfigSave.hpp` (#47): `ResolveConfigSavePath(args, default, out)` — trims,
   falls back to the default, forces `.ltx` on the last path component, returns

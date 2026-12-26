@@ -10,6 +10,7 @@ add_library(xrRender_SDLGPU STATIC)
 
 target_sources(xrRender_SDLGPU PRIVATE
     ${XR_RENDER_SHARED_SOURCES}
+    shared/occRasterizer_debug.cpp
 
     include/render/backend_sdl_gpu/SdlGpuBackend.hpp
     include/render/backend_sdl_gpu/SdlGpuCommandTape.hpp
@@ -58,9 +59,8 @@ target_include_directories(xrRender_SDLGPU
 
     PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/../backend_opengl"
-    "${CMAKE_CURRENT_SOURCE_DIR}/../backend_opengl/shared"
-    "${CMAKE_CURRENT_SOURCE_DIR}/../backend_opengl/deferred"
+    "${CMAKE_CURRENT_SOURCE_DIR}/shared"
+    "${CMAKE_CURRENT_SOURCE_DIR}/deferred"
     "${CMAKE_CURRENT_SOURCE_DIR}/../include/Include/xrRender"
     "${XRAY_SOURCE_DIR}/sdk/include/DirectXMesh"
     "${XRAY_SOURCE_DIR}/Externals"

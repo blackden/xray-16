@@ -1,7 +1,7 @@
 #pragma once
 
 // L2 `render` (M3.3 #35): renderer registration contract (was in xrEngine/EngineAPI.h).
-// Modules: GetOpenGLRendererModule() (`renderer_r3`), GetSdlGpuRendererModule() (`renderer_sdl_gpu`),
+// Modules: GetSdlGpuRendererModule() (`renderer_sdl_gpu`), GetNullRendererModule() (`renderer_null`).
 // GetNullRendererModule() (`renderer_null`). Global name kept for L3/L4 until M4.1.
 
 #include "xrCore/xrCore.h"

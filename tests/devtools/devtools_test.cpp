@@ -658,7 +658,7 @@ struct MockRenderer final : dt::IRendererDebugHost
 {
     dt::GLErrorRing ring;
     dt::RendererDebugToggles toggles;
-    std::vector<dt::ShaderChangeEntry> changes{{"shaders/gl/deffer_base.ps", 1700000000}};
+    std::vector<dt::ShaderChangeEntry> changes{{"shaders/gpu/deffer_base.ps", 1700000000}};
     int reloads = 0;
 
     const char* GetRendererName() const override { return "mock-gl"; }

@@ -45,7 +45,7 @@ target_link_libraries(xrDevTools
     PUBLIC
     xrCore          # also carries the Tracy public headers (DBG_ZONE)
     xrMiscMath
-    xrImGui         # ImGui core only; imgui_impl_opengl3 lives in xrImGuiGL (render backend)
+    xrImGui         # ImGui core only; imgui_impl_sdlgpu3 lives in xrImGuiSDLGPU (render backend)
     # L1 `platform` interfaces (IWindow / IInput / InputCodes) only: no link to the SDL backend.
     xrPlatformHeaders
 )

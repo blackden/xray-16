@@ -221,7 +221,7 @@ private:
     void setup_fs_path(pcstr fs_name);
     IReader* setup_fs_ltx(pcstr fs_name);
     // Points `$game_shaders$` at m_game_data.shader_overlay_dir unless fsgame.ltx overrides it
-    // or the game data already has `shaders/gl`.
+    // or the game data already has `shaders/gpu`.
     void mount_shader_overlay();
     // `-overlaypath <dir>`: moves `$app_data_root$`/`$logs$` and rebases their child aliases.
     void apply_overlay_path();
