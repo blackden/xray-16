@@ -90,7 +90,7 @@ public:
     void push_bottom(Task* task) noexcept
     {
         const int64_t b = m_bottom.load(std::memory_order_relaxed);
-        const int64_t t = m_top.load(std::memory_order_acquire);
+        [[maybe_unused]] const int64_t t = m_top.load(std::memory_order_acquire);
         VERIFY2(b - t < static_cast<int64_t>(TASK_STORAGE_SIZE), "Task queue overflow");
         m_buffer[static_cast<size_t>(b) & TASK_STORAGE_MASK].store(task, std::memory_order_release);
         m_bottom.store(b + 1, std::memory_order_seq_cst);
