@@ -214,6 +214,10 @@ pub struct TestArgs {
     /// Include tests labeled `flaky` (quarantined via -LE flaky by default)
     #[arg(long)]
     pub include_flaky: bool,
+
+    /// Bypass fail-closed llvm-symbolizer check for sanitizer presets (hal test)
+    #[arg(long)]
+    pub no_symbolizer: bool,
 }
 
 #[derive(Debug, Clone, Default, Args)]
@@ -546,6 +550,10 @@ pub struct Air15VerifyArgs {
         value_parser = parse_max_flip
     )]
     pub max_flip: Option<f64>,
+
+    /// Disable Metal validation layer (MTL_DEBUG_LAYER=1, METAL_DEVICE_WRAPPER_TYPE=1)
+    #[arg(long)]
+    pub no_metal_validation: bool,
 }
 
 #[cfg(test)]
@@ -668,11 +676,14 @@ mod tests {
             panic!("expected test")
         };
         assert_eq!(t.module.as_deref(), Some("xrCore"));
-        assert!(!t.include_flaky && t.preset.is_none());
-        let Command::Test(t) = parse(&["test", "--asan", "--all"]).unwrap().command else {
+        assert!(!t.include_flaky && !t.no_symbolizer && t.preset.is_none());
+        let Command::Test(t) = parse(&["test", "--asan", "--no-symbolizer", "--all"])
+            .unwrap()
+            .command
+        else {
             panic!("expected test")
         };
-        assert!(t.asan && t.all && t.module.is_none());
+        assert!(t.asan && t.no_symbolizer && t.all && t.module.is_none());
         let Command::Test(t) = parse(&[
             "test",
             "--preset",
@@ -872,6 +883,7 @@ mod tests {
         assert_eq!(v.min_ssim, None);
         assert_eq!(v.compare_dir, None);
         assert_eq!(v.max_flip, None);
+        assert!(!v.no_metal_validation);
         let (host, _) = verify_args(&["air15", "verify", "--json"]).unwrap();
         assert_eq!(host.as_deref(), Some("air15"));
     }
@@ -911,10 +923,12 @@ mod tests {
             "/tmp/ref",
             "--max-flip",
             "0.1",
+            "--no-metal-validation",
         ])
         .unwrap();
         assert_eq!(host.as_deref(), Some("air15"));
         assert!(v.generate);
+        assert!(v.no_metal_validation);
         assert_eq!(v.renderer, "renderer_sdl_gpu");
         assert_eq!(v.compare_renderer.as_deref(), Some("renderer_r3"));
         assert_eq!(v.preset, "macos-arm64-release");

@@ -188,10 +188,23 @@ fi
     )
 }
 
+/// True for sanitizer/fuzzer presets that require `llvm-symbolizer`.
+pub fn is_sanitizer_preset(preset: &str) -> bool {
+    matches!(
+        preset,
+        "linux-asan-ubsan" | "linux-ubsan-opt" | "linux-tsan" | "linux-fuzzer"
+    )
+}
+
 /// CTest in `~/build/openxray-<preset>`. Missing `ctest` or an unconfigured
 /// dir exits [`EXIT_PREREQ`]; no `CTestTestfile.cmake` prints `@@no_tests` and
 /// exits 0; a failing ctest exits 1 (never a code ssh_exit reads otherwise).
-pub fn test_script(preset: &str, filter: Option<&str>, include_flaky: bool) -> String {
+pub fn test_script(
+    preset: &str,
+    filter: Option<&str>,
+    include_flaky: bool,
+    no_symbolizer: bool,
+) -> String {
     let dir = remote_build_dir(preset);
     let mut ctest = r#"ctest --test-dir "$B" --output-on-failure --no-tests=ignore"#.to_string();
     if !include_flaky {
@@ -200,6 +213,11 @@ pub fn test_script(preset: &str, filter: Option<&str>, include_flaky: bool) -> S
     if let Some(f) = filter {
         ctest += &format!(" -R {}", sh_quote(f));
     }
+    let sym_export = if is_sanitizer_preset(preset) {
+        qa::symbolizer_export_sh(!no_symbolizer)
+    } else {
+        String::new()
+    };
     let tsan_export = if preset == "linux-tsan" {
         format!(
             "if [ -f \"{REMOTE_SRC}/{}\" ]; then\n  \
@@ -222,7 +240,7 @@ command -v ctest >/dev/null 2>&1 || {{ echo 'xr-dev: ctest not found on the Linu
 B="{dir}"
 [ -f "$B/CMakeCache.txt" ] || {{ echo 'xr-dev: {preset} is not configured on the runner (run: xr-dev hal build --preset {preset})' >&2; exit {EXIT_PREREQ}; }}
 if [ ! -f "$B/CTestTestfile.cmake" ]; then echo @@no_tests; exit 0; fi
-{tsan_export}{flaky_query}echo @@ctest
+{sym_export}{tsan_export}{flaky_query}echo @@ctest
 {ctest} || {{ rc=$?; echo "xr-dev: ctest exit $rc" >&2; exit 1; }}"#
     )
 }
@@ -625,7 +643,7 @@ pub fn run(
                 &root,
                 host,
                 &label,
-                &test_script(preset, filter, args.include_flaky),
+                &test_script(preset, filter, args.include_flaky, args.no_symbolizer),
             );
             r.set("preset", preset);
             r.set("binary_dir", display_build_dir(preset));
@@ -1159,7 +1177,7 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
 
     #[test]
     fn test_script_shape_and_filter() {
-        let s = test_script("linux-headless-debug", Some("core_utf8"), false);
+        let s = test_script("linux-headless-debug", Some("core_utf8"), false, false);
         assert!(s.starts_with(PATH_EXPORT));
         assert!(s.contains("\nB=\"$HOME/build/openxray-linux-headless-debug\"\n"));
         assert!(s.contains("command -v ctest >/dev/null 2>&1 ||"));
@@ -1169,17 +1187,33 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
             r#"ctest --test-dir "$B" --output-on-failure --no-tests=ignore -LE flaky -R core_utf8 ||"#
         ));
         assert!(!s.contains("TSAN_OPTIONS"));
+        assert!(!s.contains("UBSAN_SYMBOLIZER_PATH"));
 
-        let inc = test_script("linux-asan-ubsan", None, true);
+        assert!(is_sanitizer_preset("linux-asan-ubsan"));
+        assert!(is_sanitizer_preset("linux-ubsan-opt"));
+        assert!(is_sanitizer_preset("linux-tsan"));
+        assert!(is_sanitizer_preset("linux-fuzzer"));
+        assert!(!is_sanitizer_preset("linux-headless-debug"));
+        assert!(!is_sanitizer_preset("linux-release"));
+
+        let inc = test_script("linux-asan-ubsan", None, true, false);
         assert!(inc.contains("openxray-linux-asan-ubsan"));
+        assert!(inc.contains("UBSAN_SYMBOLIZER_PATH"));
+        assert!(inc.contains("ASAN_SYMBOLIZER_PATH"));
+        assert!(inc.contains("llvm-symbolizer not found"));
         assert!(!inc.contains(" -R "));
         assert!(!inc.contains("-LE flaky"));
         assert!(!inc.contains("@@flaky"));
 
-        let tsan = test_script("linux-tsan", None, false);
+        let nosym = test_script("linux-asan-ubsan", None, true, true);
+        assert!(nosym.contains("UBSAN_SYMBOLIZER_PATH"));
+        assert!(!nosym.contains("llvm-symbolizer not found"));
+
+        let tsan = test_script("linux-tsan", None, false, false);
         assert!(tsan.contains("tools/tsan_suppressions.txt"));
         assert!(tsan.contains("export TSAN_OPTIONS="));
         assert!(tsan.contains("halt_on_error=1"));
+        assert!(tsan.contains("llvm-symbolizer not found"));
 
         // Preset selection is ctest's, pinned to Linux.
         fn preset(a: &TestArgs) -> &str {
@@ -1250,7 +1284,7 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
         .unwrap();
         std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
         let run = || {
-            let script = test_script("linux-headless-debug", Some("vfs"), false);
+            let script = test_script("linux-headless-debug", Some("vfs"), false, false);
             Command::new("sh")
                 .args(["-c", without_local_path(&script)])
                 .env("HOME", &home)
@@ -1382,9 +1416,10 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
                 },
                 &[("CCACHE_DIR".into(), "\"${HOME}/.cache/ccache\"".into())],
             ),
-            test_script("linux-asan-ubsan", Some("core"), false),
-            test_script("linux-headless-debug", None, true),
-            test_script("linux-tsan", None, false),
+            test_script("linux-asan-ubsan", Some("core"), false, false),
+            test_script("linux-asan-ubsan", Some("core"), false, true),
+            test_script("linux-headless-debug", None, true, false),
+            test_script("linux-tsan", None, false, false),
             diff_script("linux-headless-debug", "linux-release", 0x5852_4159),
         ];
         for s in &scripts {
@@ -1404,6 +1439,71 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
             .status()
             .unwrap();
         assert!(ok.success(), "sh -n rejected mac_diff_script:\n{mac_s}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn sanitizer_test_script_requires_symbolizer_unless_bypassed() {
+        use std::os::unix::fs::PermissionsExt;
+        let home = tmp("sym-sim");
+        let bin = home.join("fakebin");
+        let b = home.join("build/openxray-linux-asan-ubsan");
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::create_dir_all(&b).unwrap();
+        std::fs::write(b.join("CMakeCache.txt"), "").unwrap();
+        std::fs::write(b.join("CTestTestfile.cmake"), "").unwrap();
+        let fake_ctest = bin.join("ctest");
+        std::fs::write(
+            &fake_ctest,
+            "#!/bin/sh\necho \"UBSAN=${UBSAN_SYMBOLIZER_PATH:-unset} ASAN=${ASAN_SYMBOLIZER_PATH:-unset}\"\nexit 0\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&fake_ctest, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let run = |no_sym: bool| {
+            let script = test_script("linux-asan-ubsan", None, true, no_sym);
+            Command::new("/bin/sh")
+                .args(["-c", without_local_path(&script)])
+                .env("HOME", &home)
+                .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+                .output()
+                .unwrap()
+        };
+
+        // Bypassed: succeeds even when llvm-symbolizer is absent.
+        let out_bypass = run(true);
+        assert!(out_bypass.status.success(), "{:?}", out_bypass);
+
+        // Fail-closed: if no system /usr/lib/llvm-*/bin/llvm-symbolizer exists, exits EXIT_PREREQ.
+        let has_sys_sym = std::fs::read_dir("/usr/lib")
+            .ok()
+            .into_iter()
+            .flatten()
+            .flatten()
+            .any(|e| {
+                e.file_name()
+                    .to_string_lossy()
+                    .starts_with("llvm-")
+                    && e.path().join("bin/llvm-symbolizer").is_file()
+            });
+        if !has_sys_sym {
+            let out_miss = run(false);
+            assert_eq!(out_miss.status.code(), Some(EXIT_PREREQ));
+            assert!(
+                String::from_utf8_lossy(&out_miss.stderr).contains("llvm-symbolizer not found")
+            );
+        }
+
+        // With llvm-symbolizer present: exports both env vars and succeeds.
+        let fake_sym = bin.join("llvm-symbolizer");
+        std::fs::write(&fake_sym, "#!/bin/sh\nexit 0\n").unwrap();
+        std::fs::set_permissions(&fake_sym, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let out_ok = run(false);
+        assert!(out_ok.status.success(), "{:?}", out_ok);
+        let stdout = String::from_utf8_lossy(&out_ok.stdout);
+        let expected = format!("UBSAN={} ASAN={}", fake_sym.display(), fake_sym.display());
+        assert!(stdout.contains(&expected), "stdout: {stdout}");
+        std::fs::remove_dir_all(&home).unwrap();
     }
 
     #[test]

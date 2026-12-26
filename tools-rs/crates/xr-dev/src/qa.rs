@@ -128,11 +128,43 @@ pub fn validate(args: &HalQaArgs) -> Result<QaPlan, String> {
     })
 }
 
+/// POSIX sh snippet probing `llvm-symbolizer` (unversioned, 21..18, or
+/// `/usr/lib/llvm-*/bin/llvm-symbolizer`) and exporting
+/// `UBSAN_SYMBOLIZER_PATH` and `ASAN_SYMBOLIZER_PATH`.
+/// When `require_fail_closed` is true, exits [`EXIT_PREREQ`] if missing.
+pub fn symbolizer_export_sh(require_fail_closed: bool) -> String {
+    let missing = if require_fail_closed {
+        format!(
+            "else\n  \
+             echo 'xr-dev: llvm-symbolizer not found (install llvm, or pass --no-symbolizer)' >&2\n  \
+             exit {EXIT_PREREQ}\n"
+        )
+    } else {
+        String::new()
+    };
+    format!(
+        r#"SYM_BIN=""
+for s in llvm-symbolizer llvm-symbolizer-21 llvm-symbolizer-20 llvm-symbolizer-19 llvm-symbolizer-18; do
+  p=$(command -v "$s" 2>/dev/null || true)
+  if [ -n "$p" ] && [ -x "$p" ]; then SYM_BIN="$p"; break; fi
+done
+if [ -z "$SYM_BIN" ]; then
+  SYM_BIN=$(ls -1 /usr/lib/llvm-*/bin/llvm-symbolizer 2>/dev/null | sort -V | tail -n1 || true)
+fi
+if [ -n "$SYM_BIN" ] && [ -x "$SYM_BIN" ]; then
+  export UBSAN_SYMBOLIZER_PATH="$SYM_BIN"
+  export ASAN_SYMBOLIZER_PATH="$SYM_BIN"
+{missing}fi
+"#
+    )
+}
+
 pub fn qa_script(plan: &QaPlan, path_export: &str) -> String {
     let links = GAME_LINKS.join(" ");
     let cfg_subdir = plan.config_subdir();
     let require_asan = u8::from(plan.require_asan());
     let require_ubsan = u8::from(plan.require_ubsan());
+    let sym_export = symbolizer_export_sh(true);
     let user_ltx = user_qa_ltx(&plan.renderer);
     let cfg_json = sh_quote(
         &json!({
@@ -201,19 +233,7 @@ cat > "$QA_DIR/fsgame.ltx" <<'XR_FSGAME_EOF'
 cat > "$QA_DIR/user_qa.ltx" <<'XR_LTX_EOF'
 {user_ltx}XR_LTX_EOF
 if [ {require_ubsan} = 1 ]; then
-  SYM_BIN=""
-  for s in llvm-symbolizer llvm-symbolizer-21 llvm-symbolizer-20 llvm-symbolizer-19 llvm-symbolizer-18; do
-    p=$(command -v "$s" 2>/dev/null || true)
-    if [ -n "$p" ] && [ -x "$p" ]; then SYM_BIN="$p"; break; fi
-  done
-  if [ -z "$SYM_BIN" ]; then
-    SYM_BIN=$(ls -1 /usr/lib/llvm-*/bin/llvm-symbolizer 2>/dev/null | sort -V | tail -n1 || true)
-  fi
-  if [ -n "$SYM_BIN" ] && [ -x "$SYM_BIN" ]; then
-    export UBSAN_SYMBOLIZER_PATH="$SYM_BIN"
-    export ASAN_SYMBOLIZER_PATH="$SYM_BIN"
-  fi
-fi
+{sym_export}fi
 echo "xr-dev: hal qa ({preset}, {renderer}) scenarios={scenarios}" >&2
 "$PY_BIN" - "$QA_DIR" "$XR_BIN" {cfg_json} <<'XR_QA_PY_EOF'
 {QA_PY}XR_QA_PY_EOF
@@ -728,6 +748,10 @@ mod tests {
         write_exe(&fakebin.join("uname"), "#!/bin/sh\necho fake_arch\n");
         write_exe(&fakebin.join("ldd"), "#!/bin/sh\necho 'not dynamic'\n");
         write_exe(
+            &fakebin.join("llvm-symbolizer"),
+            "#!/bin/sh\nexit 0\n",
+        );
+        write_exe(
             &fakebin.join("nm"),
             "#!/bin/sh\nif [ \"$ASAN_PRESENT\" = 1 ]; then echo 'T __asan_init'; fi\n",
         );
@@ -828,6 +852,10 @@ mod tests {
         };
         write_exe(&fakebin.join("uname"), "#!/bin/sh\necho fake_arch\n");
         write_exe(&fakebin.join("ldd"), "#!/bin/sh\necho 'not dynamic'\n");
+        write_exe(
+            &fakebin.join("llvm-symbolizer"),
+            "#!/bin/sh\nexit 0\n",
+        );
         write_exe(
             &fakebin.join("nm"),
             "#!/bin/sh\n\
@@ -960,6 +988,10 @@ mod tests {
         };
         write_exe(&fakebin.join("uname"), "#!/bin/sh\necho fake_arch\n");
         write_exe(&fakebin.join("ldd"), "#!/bin/sh\necho 'not dynamic'\n");
+        write_exe(
+            &fakebin.join("llvm-symbolizer"),
+            "#!/bin/sh\nexit 0\n",
+        );
         write_exe(&fakebin.join("nm"), "#!/bin/sh\necho 'T __asan_init'\n");
 
         write_exe(

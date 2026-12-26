@@ -241,6 +241,7 @@ pub struct VerifyPlan {
     pub timeout: u32,
     pub thresholds: Thresholds,
     pub max_flip: f64,
+    pub metal_validation: bool,
 }
 
 impl VerifyPlan {
@@ -405,6 +406,7 @@ pub fn validate(host: &str, args: &Air15VerifyArgs) -> Result<VerifyPlan, String
             require_shader_census,
         },
         max_flip,
+        metal_validation: !args.no_metal_validation,
     })
 }
 
@@ -619,6 +621,7 @@ pub fn python_config(plan: &VerifyPlan, tools: &RemoteTools) -> Value {
         "scenes": plan.scenes,
         "timeout": plan.timeout,
         "thresholds": plan.thresholds.to_json(),
+        "metal_validation": plan.metal_validation,
         "sips": tools.sips,
         "caffeinate": tools.caffeinate,
     })
@@ -707,7 +710,7 @@ RE_PANIC = re.compile(r"PANIC!")
 RE_GL = re.compile(
     r"GL_INVALID_|glGetError|OpenGL.*error|OnDebugCallback"
     r"|\[sdl\]\[gpu\]\[(?:error|critical)\]|\[sdl\]\[gpu\](?!\[(?:trace|verbose|debug|info|warn)\]).*(?:error|critical|fail|validation)|\bSDL_GPU[ _:\[]+(?:error|critical|fail|validation)"
-    r"|VK_ERROR_|MTL.*validation|fallback.*stub_default|Replacing.*stub_default|stub_default.*fallback|CreateShader.*missing",
+    r"|VK_ERROR_|MTL.*validation|AGXMetal.*Code=|MTLDebugDevice|fallback.*stub_default|Replacing.*stub_default|stub_default.*fallback|CreateShader.*missing",
     re.I,
 )
 RE_GOLDEN = re.compile(r"\[GOLDEN\] (FRAME_STATS|SCREENSHOT|SCENE_DONE|ERROR) (\S+)\s*(.*)")
@@ -1049,9 +1052,13 @@ def launch_scene(scene, renderer, mode, start):
     time.sleep(1)
     t_launch = time.time()
     out = open(os.path.join(LOGS, "xr_3da.stdout"), "wb")
+    env = os.environ.copy()
+    if CFG.get("metal_validation", True):
+        env["MTL_DEBUG_LAYER"] = "1"
+        env["METAL_DEVICE_WRAPPER_TYPE"] = "1"
     try:
         proc = subprocess.Popen(argv, cwd=GOLDEN, stdin=DEVNULL, stdout=out, stderr=subprocess.STDOUT,
-                                start_new_session=True)
+                                start_new_session=True, env=env)
     except OSError as e:
         out.close()
         return {"launch_error": str(e), "exit_code": -1, "timed_out": False, "quit_hung": False,
@@ -1255,6 +1262,7 @@ def main():
     report = {"version": 1, "mode": MODE, "host": CFG["host"], "git_sha": GIT_SHA,
               "preset": CFG["preset"], "renderer": RENDERER, "compare_renderer": COMPARE_RENDERER,
               "resolution": RESOLUTION,
+              "metal_validation_enabled": bool(CFG.get("metal_validation", True)),
               "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
               "overall_pass": overall, "thresholds": TH, "scenes": scenes}
     path = os.path.join(GOLDEN, "autotest.json")
@@ -1475,6 +1483,8 @@ pub struct Evaluation {
     pub scenes: Vec<Value>,
     /// Scene ids that failed (in run order).
     pub failed: Vec<String>,
+    /// Whether `MTL_DEBUG_LAYER=1` / `METAL_DEVICE_WRAPPER_TYPE=1` ran.
+    pub metal_validation_enabled: Option<bool>,
 }
 
 /// Re-check `autotest.json` against the CLI thresholds: version and mode must
@@ -1555,6 +1565,9 @@ pub fn evaluate(
         overall_pass: failed.is_empty() && !requested.is_empty(),
         scenes,
         failed,
+        metal_validation_enabled: autotest
+            .get("metal_validation_enabled")
+            .and_then(Value::as_bool),
     })
 }
 
@@ -1579,6 +1592,7 @@ pub(crate) mod tests {
             min_ssim: None,
             compare_dir: None,
             max_flip: None,
+            no_metal_validation: false,
         }
     }
 
@@ -1973,7 +1987,12 @@ pub(crate) mod tests {
         assert_eq!(c["thresholds"]["min_ssim"], 0.9);
         assert_eq!(c["thresholds"]["max_quit_ms"], 15_000);
         assert_eq!(c["thresholds"]["max_new_gl_errors"], 0);
+        assert_eq!(c["metal_validation"], true);
         assert_eq!(c["scenes"].as_array().unwrap().len(), 5);
+
+        a.no_metal_validation = true;
+        let c_off = python_config(&validate("air13", &a).unwrap(), &RemoteTools::default());
+        assert_eq!(c_off["metal_validation"], false);
     }
 
     #[test]
@@ -2113,6 +2132,23 @@ pub(crate) mod tests {
                 .unwrap()
                 .overall_pass,
             "nothing ran"
+        );
+        assert_eq!(e.metal_validation_enabled, None);
+        let doc_mv = json!({"version": 1, "mode": "verify", "overall_pass": true,
+            "metal_validation_enabled": true, "scenes": [passing_scene(ids[0])]});
+        assert_eq!(
+            evaluate(&doc_mv, "verify", &ids[..1], &th())
+                .unwrap()
+                .metal_validation_enabled,
+            Some(true)
+        );
+        let doc_no_mv = json!({"version": 1, "mode": "verify", "overall_pass": true,
+            "metal_validation_enabled": false, "scenes": [passing_scene(ids[0])]});
+        assert_eq!(
+            evaluate(&doc_no_mv, "verify", &ids[..1], &th())
+                .unwrap()
+                .metal_validation_enabled,
+            Some(false)
         );
 
         // Scenes skipped remotely (prereq_*) keep only that reason.
@@ -2320,6 +2356,7 @@ print("ok")
             &bin.join("xr_3da"),
             r#"#!/bin/sh
 printf '%s\n' "$*" >> "$HOME/xr.calls"
+printf '%s|%s\n' "${MTL_DEBUG_LAYER:-unset}" "${METAL_DEVICE_WRAPPER_TYPE:-unset}" >> "$HOME/xr.metal_env"
 G=; S=; M=
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -2407,6 +2444,9 @@ exit 0
         assert_eq!(at["host"], "air13");
         assert_eq!(at["preset"], VERIFY_PRESET);
         assert_eq!(at["overall_pass"], true, "{at:#}");
+        assert_eq!(at["metal_validation_enabled"], true);
+        let metal_env = std::fs::read_to_string(home.join("xr.metal_env")).unwrap();
+        assert!(metal_env.lines().all(|l| l == "1|1"), "metal_env:\n{metal_env}");
         assert_eq!(at["scenes"].as_array().unwrap().len(), 5);
         let s0 = &at["scenes"][0];
         assert_eq!(s0["frames_measured"], 60);
@@ -2653,6 +2693,16 @@ exit 0
             err.contains("64x48 vs reference 128x96 compared at 2x scale on a 64x48 grid"),
             "{err}"
         );
+        // --no-metal-validation disables env injection and emits false in autotest.json.
+        std::fs::remove_file(home.join("xr.metal_env")).unwrap();
+        let mut no_mv = args();
+        no_mv.scene = vec![SCENES[0].into()];
+        no_mv.no_metal_validation = true;
+        let (code, out, err) = run(&no_mv, 10, &[]);
+        assert_eq!(code, Some(0), "{out}\n{err}");
+        assert_eq!(autotest()["metal_validation_enabled"], false);
+        let metal_env = std::fs::read_to_string(home.join("xr.metal_env")).unwrap();
+        assert_eq!(metal_env.trim(), "unset|unset");
         std::fs::remove_dir_all(&base).unwrap();
     }
 
@@ -2799,6 +2849,7 @@ bad = [
     "SDL_GPU: failed to create pipeline",
     "SDL_GPU validation layer error",
     "VK_ERROR_DEVICE_LOST",
+    "AGXMetalG13G Code=502 Internal Error",
     "MTLDebugDevice validation error: texture usage",
     "fallback to stub_default",
     "CreateShader: x.ps is missing. Replacing it with stub_default.ps",
