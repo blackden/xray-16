@@ -3,3 +3,5 @@
 xr_add_l0_test(render_null SOURCES render_null_test.cpp LIBS xrRenderNull xrParticles xrCDB xrVfs LABELS render LAYER l2)
 # M3.4 #36: viewport colour grading uniforms (#214) and the context-after-wake policy (#168).
 xr_add_l0_test(render_color_grading SOURCES render_color_grading_test.cpp LIBS xrRenderNull LABELS render LAYER l2)
+# M5.A-2 #98: xrShaderCompiler (glslang + SPIRV-Cross), variants.ltx, reflection, MSL 2.4, .xsgc cache.
+xr_add_l0_test(shader_compiler_unit_test SOURCES shader_compiler_unit_test.cpp LIBS xrShaderCompiler xrVfs xrCore LABELS render LAYER l2)
