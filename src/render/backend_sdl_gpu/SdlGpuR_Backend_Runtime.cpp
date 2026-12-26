@@ -601,26 +601,33 @@ bool VerifyTextureSlotHygieneAndFeedbackGuard()
     auto* t0 = new (buf0) CTexture();
     auto* t1 = new (buf1) CTexture();
     auto* t2 = new (buf2) CTexture();
-    t0->dwReference.store(10, std::memory_order_relaxed);
-    t1->dwReference.store(10, std::memory_order_relaxed);
-    t2->dwReference.store(10, std::memory_order_relaxed);
-    t0->pSurface = tex0;
-    t1->pSurface = tex_snap;
-    t2->pSurface = tex_depth;
-    backend->textures_ps[0] = t0;
-    backend->textures_ps[1] = t1;
-    backend->textures_ps[2] = t2;
+    t0->ref_count.store(10, std::memory_order_relaxed);
+    t1->ref_count.store(10, std::memory_order_relaxed);
+    t2->ref_count.store(10, std::memory_order_relaxed);
+    t0->surface_set(tex0);
+    t1->surface_set(tex_snap);
+    t2->surface_set(tex_depth);
+    t0->PostLoad();
+    t1->PostLoad();
+    t2->PostLoad();
+
+    STextureList full_list;
+    full_list.emplace_back(0u, ref_texture(t0));
+    full_list.emplace_back(1u, ref_texture(t1));
+    full_list.emplace_back(2u, ref_texture(t2));
+    backend->set_Textures(&full_list);
+    const bool full_bound = (backend->get_ActiveTexture(0) == t0) && (backend->get_ActiveTexture(1) == t1) &&
+                            (backend->get_ActiveTexture(2) == t2);
 
     STextureList sparse_list;
     sparse_list.emplace_back(0u, ref_texture(t0));
     sparse_list.emplace_back(2u, ref_texture(t2));
     backend->set_Textures(&sparse_list);
-    const bool gap_cleared =
-        (backend->textures_ps[0] == t0) && (backend->textures_ps[1] == nullptr) && (backend->textures_ps[2] == t2);
+    const bool gap_cleared = (backend->get_ActiveTexture(0) == t0) && (backend->get_ActiveTexture(1) == nullptr) &&
+                             (backend->get_ActiveTexture(2) == t2);
     sparse_list.clear();
-    backend->textures_ps[0] = nullptr;
-    backend->textures_ps[1] = nullptr;
-    backend->textures_ps[2] = nullptr;
-    return gap_cleared;
+    full_list.clear();
+    backend->Invalidate();
+    return full_bound && gap_cleared;
 }
 } // namespace xray::render::RENDER_NAMESPACE
