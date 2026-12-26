@@ -9,7 +9,9 @@
 
 #include "core/Text/StringConversion.hpp"
 #include "core/log.h"
+#include "core/xrCore.h"
 #include "core/xrMemory.h"
+#include "core/xrPool.h"
 #include "core/xr_trims.h"
 
 #include <algorithm>
@@ -417,6 +419,58 @@ void test_overaligned_allocations()
         }
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// poolSS 4-byte-aligned slot regression (UBSan misaligned pointer load/store on odd slots)
+
+struct PoolSlot4ByteAligned
+{
+    u32 a{0x11223344u};
+    u32 b{0x55667788u};
+    u32 c{0x99AABBCCu};
+
+    ~PoolSlot4ByteAligned() { a = 0; }
+};
+static_assert(sizeof(PoolSlot4ByteAligned) == 12);
+static_assert(alignof(PoolSlot4ByteAligned) == 4);
+
+void test_poolss_unaligned_slots()
+{
+    poolSS<PoolSlot4ByteAligned, 8> pool;
+    PoolSlot4ByteAligned* items[12]{};
+
+    for (size_t i = 0; i < std::size(items); ++i)
+    {
+        items[i] = pool.create();
+        CHECK(items[i] != nullptr);
+        CHECK(items[i]->a == 0x11223344u);
+        CHECK(items[i]->b == 0x55667788u);
+        CHECK(items[i]->c == 0x99AABBCCu);
+        items[i]->a = static_cast<u32>(i + 1);
+    }
+
+    CHECK(reinterpret_cast<std::uintptr_t>(items[1]) - reinterpret_cast<std::uintptr_t>(items[0]) == 12u);
+
+    for (size_t i = 0; i < std::size(items); ++i)
+    {
+        CHECK(items[i]->a == static_cast<u32>(i + 1));
+        pool.destroy(items[i]);
+        CHECK(items[i] == nullptr);
+    }
+
+    for (size_t i = 0; i < std::size(items); ++i)
+    {
+        items[i] = pool.create();
+        CHECK(items[i] != nullptr);
+        CHECK(items[i]->a == 0x11223344u);
+    }
+    for (size_t i = 0; i < std::size(items); ++i)
+    {
+        pool.destroy(items[i]);
+        CHECK(items[i] == nullptr);
+    }
+    pool.clear();
+}
 } // namespace
 
 int main()
@@ -437,6 +491,7 @@ int main()
     test_utf8_to_utf8_encodes_classic_bytes();
 
     test_overaligned_allocations();
+    test_poolss_unaligned_slots();
 
     return xr_test::finish("core_hardening");
 }
