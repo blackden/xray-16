@@ -6,6 +6,7 @@
 #include "shared/Blender.h"
 #include "shared/Blender_Recorder.h"
 #include "shared/BufferUtils.h"
+#include "shared/HOM.h"
 #include "shared/ETextureParams.h"
 #include "shared/SkeletonCustom.h"
 #include "shared/FSkinnedTypes.h"
@@ -286,7 +287,9 @@ bool VerifyResourceMemberAlignment()
     const bool caps_ok = caps.useCombinedSamplers && caps.geometry.bVTF;
 
     const bool gli_ok = SdlGpuTextureUtils::VerifyAlignedGliDdsLoad();
+    const bool tex_conv_ok = SdlGpuTextureUtils::VerifySdlGpuTextureConversions();
+    const bool hom_ok = VerifyUnalignedHomPolyRead();
 
-    return decl_ok && se_ok && tex_ok && null_resptr_ok && quant_ok && caps_ok && gli_ok;
+    return decl_ok && se_ok && tex_ok && null_resptr_ok && quant_ok && caps_ok && gli_ok && tex_conv_ok && hom_ok;
 }
 } // namespace xray::render::RENDER_NAMESPACE

@@ -810,7 +810,11 @@ void SdlGpuCommandTape::ExecuteImmediateTextureUpload(SDL_GPUTexture* dst, uint3
         }
         if (generate_mipmaps)
             SDL_GenerateMipmapsForGPUTexture(cmd, dst);
-        SDL_SubmitGPUCommandBuffer(cmd);
+        if (SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd))
+        {
+            SDL_WaitForGPUFences(m_device, true, &fence, 1);
+            SDL_ReleaseGPUFence(m_device, fence);
+        }
     }
     SDL_ReleaseGPUTransferBuffer(m_device, tb);
 }

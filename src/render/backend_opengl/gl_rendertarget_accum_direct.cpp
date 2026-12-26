@@ -150,8 +150,13 @@ void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
         // (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_bias:ps_r2_sun_depth_far_bias;
         //	TODO: DX11: Remove this when fix inverse culling for far region
         float fBias = (SE_SUN_NEAR == sub_phase) ? (-ps_r2_sun_depth_near_bias) : ps_r2_sun_depth_far_bias;
+#if defined(USE_SDL_GPU)
+        Fmatrix m_TexelAdjust = {
+            {{0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, fRange, 0.0f, 0.5f, 0.5f, fBias, 1.0f}}};
+#else
         Fmatrix m_TexelAdjust = {{{0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f * fRange, 0.0f,
                                    0.5f, 0.5f, 0.5f + fBias, 1.0f}}};
+#endif
 
         // compute xforms
 
@@ -442,8 +447,13 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
         //	TODO: DX11: Remove this when fix inverse culling for far region
         //		float			fBias				=
         //(SE_SUN_NEAR==sub_phase)?(-ps_r2_sun_depth_near_bias):ps_r2_sun_depth_far_bias;
+#if defined(USE_SDL_GPU)
+        Fmatrix m_TexelAdjust = {
+            {{0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, fRange, 0.0f, 0.5f, 0.5f, fBias, 1.0f}}};
+#else
         Fmatrix m_TexelAdjust = {{{0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f * fRange, 0.0f,
                                    0.5f, 0.5f, 0.5f + fBias, 1.0f}}};
+#endif
 
         // compute xforms
 
@@ -850,8 +860,13 @@ void CRenderTarget::accum_direct_f(CBackend& cmd_list, u32 sub_phase)
         // (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_bias:ps_r2_sun_depth_far_bias;
         //	TODO: DX11: Remove this when fix inverse culling for far region
         float fBias = (SE_SUN_NEAR == sub_phase) ? ps_r2_sun_depth_near_bias : -ps_r2_sun_depth_far_bias;
+#if defined(USE_SDL_GPU)
+        Fmatrix m_TexelAdjust = {{{0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, fRange, 0.0f,
+                                   0.5f + fTexelOffs, 0.5f + fTexelOffs, fBias, 1.0f}}};
+#else
         Fmatrix m_TexelAdjust = {{{0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f * fRange, 0.0f,
                                    0.5f + fTexelOffs, 0.5f + fTexelOffs, 0.5f + fBias, 1.0f}}};
+#endif
 
         // compute xforms
         Fmatrix m_shadow;

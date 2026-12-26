@@ -84,4 +84,6 @@ private:
     bool m_render_phase_registered{};
 #endif
 };
+
+[[nodiscard]] bool VerifyUnalignedHomPolyRead();
 } // namespace xray::render::RENDER_NAMESPACE

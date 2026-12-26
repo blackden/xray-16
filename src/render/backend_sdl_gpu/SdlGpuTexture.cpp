@@ -6,6 +6,7 @@
 #include <gli/gli.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -128,13 +129,78 @@ SDL_GPUTextureFormat TranslateGliFormat(gli::format fmt) noexcept
 
 bool HasSwizzleRemap(const gli::texture& tex) noexcept
 {
+    const auto fmt = tex.format();
     const auto s = tex.swizzles();
-    return s.r != gli::SWIZZLE_RED || s.g != gli::SWIZZLE_GREEN || s.b != gli::SWIZZLE_BLUE ||
-           s.a != gli::SWIZZLE_ALPHA;
+    if (s.r == gli::SWIZZLE_RED && s.g == gli::SWIZZLE_GREEN && s.b == gli::SWIZZLE_BLUE && s.a == gli::SWIZZLE_ALPHA)
+        return false;
+    // BGRA8 maps natively to SDL_GPU_TEXTUREFORMAT_B8G8R8A8_{UNORM,SRGB}, which handles BGR->RGB in hardware.
+    if ((fmt == gli::FORMAT_BGRA8_UNORM_PACK8 || fmt == gli::FORMAT_BGRA8_SRGB_PACK8) && s.r == gli::SWIZZLE_BLUE &&
+        s.g == gli::SWIZZLE_GREEN && s.b == gli::SWIZZLE_RED && s.a == gli::SWIZZLE_ALPHA)
+        return false;
+    // R8 and RG8 map natively to SDL_GPU_TEXTUREFORMAT_{R8,R8G8}_UNORM with matching default channel fills.
+    if (fmt == gli::FORMAT_R8_UNORM_PACK8 && s.r == gli::SWIZZLE_RED && s.g == gli::SWIZZLE_ZERO &&
+        s.b == gli::SWIZZLE_ZERO && s.a == gli::SWIZZLE_ONE)
+        return false;
+    if (fmt == gli::FORMAT_RG8_UNORM_PACK8 && s.r == gli::SWIZZLE_RED && s.g == gli::SWIZZLE_GREEN &&
+        s.b == gli::SWIZZLE_ZERO && s.a == gli::SWIZZLE_ONE)
+        return false;
+    return true;
+}
+
+bool CanConvertUncompressedToRGBA8(gli::format fmt) noexcept
+{
+    switch (fmt)
+    {
+    case gli::FORMAT_L8_UNORM_PACK8:
+    case gli::FORMAT_A8_UNORM_PACK8:
+    case gli::FORMAT_LA8_UNORM_PACK8:
+    case gli::FORMAT_R8_UNORM_PACK8:
+    case gli::FORMAT_R8_SRGB_PACK8:
+    case gli::FORMAT_RG8_UNORM_PACK8:
+    case gli::FORMAT_RG8_SRGB_PACK8:
+    case gli::FORMAT_RGB8_UNORM_PACK8:
+    case gli::FORMAT_RGB8_SRGB_PACK8:
+    case gli::FORMAT_BGR8_UNORM_PACK8:
+    case gli::FORMAT_BGR8_SRGB_PACK8:
+    case gli::FORMAT_RGBA8_UNORM_PACK8:
+    case gli::FORMAT_RGBA8_SRGB_PACK8:
+    case gli::FORMAT_BGRA8_UNORM_PACK8:
+    case gli::FORMAT_BGRA8_SRGB_PACK8:
+    case gli::FORMAT_RGBA8_UNORM_PACK32:
+    case gli::FORMAT_RGBA8_SRGB_PACK32:
+    case gli::FORMAT_BGR8_UNORM_PACK32:
+    case gli::FORMAT_BGR8_SRGB_PACK32:
+    case gli::FORMAT_B5G6R5_UNORM_PACK16:
+    case gli::FORMAT_R5G6B5_UNORM_PACK16:
+    case gli::FORMAT_BGRA4_UNORM_PACK16:
+    case gli::FORMAT_RGBA4_UNORM_PACK16:
+    case gli::FORMAT_BGR5A1_UNORM_PACK16:
+    case gli::FORMAT_RGB5A1_UNORM_PACK16:
+    case gli::FORMAT_RGB10A2_UNORM_PACK32:
+    case gli::FORMAT_BGR10A2_UNORM_PACK32:
+        return true;
+    default:
+        return false;
+    }
+}
+
+u8 Expand5To8(u32 v) noexcept
+{
+    return static_cast<u8>((v << 3) | (v >> 2));
+}
+u8 Expand6To8(u32 v) noexcept
+{
+    return static_cast<u8>((v << 2) | (v >> 4));
+}
+u8 Expand4To8(u32 v) noexcept
+{
+    return static_cast<u8>((v << 4) | v);
 }
 
 bool ConvertUncompressedToRGBA8(gli::format fmt, const u8* src, u32 texels, xr_vector<u8>& dst)
 {
+    if (!CanConvertUncompressedToRGBA8(fmt))
+        return false;
     dst.resize(size_t(texels) * 4u);
     switch (fmt)
     {
@@ -149,12 +215,14 @@ bool ConvertUncompressedToRGBA8(gli::format fmt, const u8* src, u32 texels, xr_v
         }
         return true;
     case gli::FORMAT_A8_UNORM_PACK8:
+        // Replicate alpha across RGB as well as A so both .rrrr (hud_font) and .rgba (font2) read glyph alpha.
         for (u32 i = 0; i < texels; ++i)
         {
-            dst[i * 4 + 0] = 255;
-            dst[i * 4 + 1] = 255;
-            dst[i * 4 + 2] = 255;
-            dst[i * 4 + 3] = src[i];
+            const u8 a = src[i];
+            dst[i * 4 + 0] = a;
+            dst[i * 4 + 1] = a;
+            dst[i * 4 + 2] = a;
+            dst[i * 4 + 3] = a;
         }
         return true;
     case gli::FORMAT_LA8_UNORM_PACK8:
@@ -166,6 +234,26 @@ bool ConvertUncompressedToRGBA8(gli::format fmt, const u8* src, u32 texels, xr_v
             dst[i * 4 + 1] = l;
             dst[i * 4 + 2] = l;
             dst[i * 4 + 3] = a;
+        }
+        return true;
+    case gli::FORMAT_R8_UNORM_PACK8:
+    case gli::FORMAT_R8_SRGB_PACK8:
+        for (u32 i = 0; i < texels; ++i)
+        {
+            dst[i * 4 + 0] = src[i];
+            dst[i * 4 + 1] = 0;
+            dst[i * 4 + 2] = 0;
+            dst[i * 4 + 3] = 255;
+        }
+        return true;
+    case gli::FORMAT_RG8_UNORM_PACK8:
+    case gli::FORMAT_RG8_SRGB_PACK8:
+        for (u32 i = 0; i < texels; ++i)
+        {
+            dst[i * 4 + 0] = src[i * 2 + 0];
+            dst[i * 4 + 1] = src[i * 2 + 1];
+            dst[i * 4 + 2] = 0;
+            dst[i * 4 + 3] = 255;
         }
         return true;
     case gli::FORMAT_RGB8_UNORM_PACK8:
@@ -186,6 +274,121 @@ bool ConvertUncompressedToRGBA8(gli::format fmt, const u8* src, u32 texels, xr_v
             dst[i * 4 + 1] = src[i * 3 + 1];
             dst[i * 4 + 2] = src[i * 3 + 0];
             dst[i * 4 + 3] = 255;
+        }
+        return true;
+    case gli::FORMAT_RGBA8_UNORM_PACK8:
+    case gli::FORMAT_RGBA8_SRGB_PACK8:
+        if (texels > 0)
+            std::memcpy(dst.data(), src, size_t(texels) * 4u);
+        return true;
+    case gli::FORMAT_BGRA8_UNORM_PACK8:
+    case gli::FORMAT_BGRA8_SRGB_PACK8:
+    case gli::FORMAT_RGBA8_UNORM_PACK32:
+    case gli::FORMAT_RGBA8_SRGB_PACK32:
+        for (u32 i = 0; i < texels; ++i)
+        {
+            dst[i * 4 + 0] = src[i * 4 + 2];
+            dst[i * 4 + 1] = src[i * 4 + 1];
+            dst[i * 4 + 2] = src[i * 4 + 0];
+            dst[i * 4 + 3] = src[i * 4 + 3];
+        }
+        return true;
+    case gli::FORMAT_BGR8_UNORM_PACK32:
+    case gli::FORMAT_BGR8_SRGB_PACK32:
+        for (u32 i = 0; i < texels; ++i)
+        {
+            dst[i * 4 + 0] = src[i * 4 + 2];
+            dst[i * 4 + 1] = src[i * 4 + 1];
+            dst[i * 4 + 2] = src[i * 4 + 0];
+            dst[i * 4 + 3] = 255;
+        }
+        return true;
+    case gli::FORMAT_B5G6R5_UNORM_PACK16:
+        for (u32 i = 0; i < texels; ++i)
+        {
+            u16 p = 0;
+            std::memcpy(&p, src + i * 2, sizeof(p));
+            dst[i * 4 + 0] = Expand5To8((p >> 11) & 0x1Fu);
+            dst[i * 4 + 1] = Expand6To8((p >> 5) & 0x3Fu);
+            dst[i * 4 + 2] = Expand5To8(p & 0x1Fu);
+            dst[i * 4 + 3] = 255;
+        }
+        return true;
+    case gli::FORMAT_R5G6B5_UNORM_PACK16:
+        for (u32 i = 0; i < texels; ++i)
+        {
+            u16 p = 0;
+            std::memcpy(&p, src + i * 2, sizeof(p));
+            dst[i * 4 + 0] = Expand5To8(p & 0x1Fu);
+            dst[i * 4 + 1] = Expand6To8((p >> 5) & 0x3Fu);
+            dst[i * 4 + 2] = Expand5To8((p >> 11) & 0x1Fu);
+            dst[i * 4 + 3] = 255;
+        }
+        return true;
+    case gli::FORMAT_BGRA4_UNORM_PACK16:
+        for (u32 i = 0; i < texels; ++i)
+        {
+            u16 p = 0;
+            std::memcpy(&p, src + i * 2, sizeof(p));
+            dst[i * 4 + 0] = Expand4To8((p >> 8) & 0xFu);
+            dst[i * 4 + 1] = Expand4To8((p >> 4) & 0xFu);
+            dst[i * 4 + 2] = Expand4To8(p & 0xFu);
+            dst[i * 4 + 3] = Expand4To8((p >> 12) & 0xFu);
+        }
+        return true;
+    case gli::FORMAT_RGBA4_UNORM_PACK16:
+        for (u32 i = 0; i < texels; ++i)
+        {
+            u16 p = 0;
+            std::memcpy(&p, src + i * 2, sizeof(p));
+            dst[i * 4 + 0] = Expand4To8(p & 0xFu);
+            dst[i * 4 + 1] = Expand4To8((p >> 4) & 0xFu);
+            dst[i * 4 + 2] = Expand4To8((p >> 8) & 0xFu);
+            dst[i * 4 + 3] = Expand4To8((p >> 12) & 0xFu);
+        }
+        return true;
+    case gli::FORMAT_BGR5A1_UNORM_PACK16:
+        for (u32 i = 0; i < texels; ++i)
+        {
+            u16 p = 0;
+            std::memcpy(&p, src + i * 2, sizeof(p));
+            dst[i * 4 + 0] = Expand5To8((p >> 10) & 0x1Fu);
+            dst[i * 4 + 1] = Expand5To8((p >> 5) & 0x1Fu);
+            dst[i * 4 + 2] = Expand5To8(p & 0x1Fu);
+            dst[i * 4 + 3] = (p & 0x8000u) ? 255 : 0;
+        }
+        return true;
+    case gli::FORMAT_RGB5A1_UNORM_PACK16:
+        for (u32 i = 0; i < texels; ++i)
+        {
+            u16 p = 0;
+            std::memcpy(&p, src + i * 2, sizeof(p));
+            dst[i * 4 + 0] = Expand5To8(p & 0x1Fu);
+            dst[i * 4 + 1] = Expand5To8((p >> 5) & 0x1Fu);
+            dst[i * 4 + 2] = Expand5To8((p >> 10) & 0x1Fu);
+            dst[i * 4 + 3] = (p & 0x8000u) ? 255 : 0;
+        }
+        return true;
+    case gli::FORMAT_RGB10A2_UNORM_PACK32:
+        for (u32 i = 0; i < texels; ++i)
+        {
+            u32 p = 0;
+            std::memcpy(&p, src + i * 4, sizeof(p));
+            dst[i * 4 + 0] = static_cast<u8>(((p & 0x3FFu) * 255u) / 1023u);
+            dst[i * 4 + 1] = static_cast<u8>((((p >> 10) & 0x3FFu) * 255u) / 1023u);
+            dst[i * 4 + 2] = static_cast<u8>((((p >> 20) & 0x3FFu) * 255u) / 1023u);
+            dst[i * 4 + 3] = static_cast<u8>((((p >> 30) & 0x3u) * 255u) / 3u);
+        }
+        return true;
+    case gli::FORMAT_BGR10A2_UNORM_PACK32:
+        for (u32 i = 0; i < texels; ++i)
+        {
+            u32 p = 0;
+            std::memcpy(&p, src + i * 4, sizeof(p));
+            dst[i * 4 + 0] = static_cast<u8>((((p >> 20) & 0x3FFu) * 255u) / 1023u);
+            dst[i * 4 + 1] = static_cast<u8>((((p >> 10) & 0x3FFu) * 255u) / 1023u);
+            dst[i * 4 + 2] = static_cast<u8>(((p & 0x3FFu) * 255u) / 1023u);
+            dst[i * 4 + 3] = static_cast<u8>((((p >> 30) & 0x3u) * 255u) / 3u);
         }
         return true;
     default:
@@ -277,11 +480,15 @@ SDL_GPUTexture* CRender::texture_load(pcstr fRName, u32& ret_msize, SDL_GPUTextu
                 texture = gli::convert(gli::texture_cube(texture), dst_fmt);
             gpu_fmt = TranslateGliFormat(texture.format());
         }
-        else if (!gli::is_compressed(texture.format()))
+        else if (!gli::is_compressed(texture.format()) && CanConvertUncompressedToRGBA8(texture.format()))
         {
             manual_rgba8_convert = true;
             gpu_fmt = gli::is_srgb(texture.format()) ? SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB
                                                      : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+        }
+        else
+        {
+            gpu_fmt = SDL_GPU_TEXTUREFORMAT_INVALID;
         }
     }
 
@@ -341,12 +548,11 @@ SDL_GPUTexture* CRender::texture_load(pcstr fRName, u32& ret_msize, SDL_GPUTextu
                 if (manual_rgba8_convert)
                 {
                     const u32 texels = static_cast<u32>(lext.x) * static_cast<u32>(lext.y) * depth;
-                    if (ConvertUncompressedToRGBA8(texture.format(), static_cast<const u8*>(src_ptr), texels,
-                                                   converted))
-                    {
-                        src_ptr = converted.data();
-                        src_bytes = static_cast<u32>(converted.size());
-                    }
+                    const bool converted_ok = ConvertUncompressedToRGBA8(
+                        texture.format(), static_cast<const u8*>(src_ptr), texels, converted);
+                    R_ASSERT2(converted_ok, fn);
+                    src_ptr = converted.data();
+                    src_bytes = static_cast<u32>(converted.size());
                 }
 
                 HW.Tape().QueueTextureUpload(pTexture, static_cast<u32>(lext.x), static_cast<u32>(lext.y), depth,
@@ -389,6 +595,71 @@ bool VerifyAlignedGliDdsLoad()
 
     const gli::texture loaded = LoadGliTextureAligned(unaligned_ptr, dds.size());
     return !loaded.empty() && loaded.extent().x == 1 && loaded.extent().y == 1;
+}
+
+bool VerifySdlGpuTextureConversions()
+{
+    // 1. A8 font glyph texels replicate alpha into RGB and A so .rrrr and .rgba shaders both read glyphs.
+    {
+        constexpr std::array<u8, 2> a8_src{0x00u, 0xA5u};
+        xr_vector<u8> dst;
+        if (!ConvertUncompressedToRGBA8(gli::FORMAT_A8_UNORM_PACK8, a8_src.data(), 2u, dst))
+            return false;
+        const std::array<u8, 8> expected{0x00u, 0x00u, 0x00u, 0x00u, 0xA5u, 0xA5u, 0xA5u, 0xA5u};
+        if (dst.size() != expected.size() || !std::equal(dst.begin(), dst.end(), expected.begin()))
+            return false;
+    }
+
+    // 2. BGRA8, R8, and RG8 keep native GPU formats without bogus swizzle remap.
+    {
+        const gli::texture2d bgra_tex(gli::FORMAT_BGRA8_UNORM_PACK8, gli::extent2d{2, 2}, 1);
+        if (TranslateGliFormat(bgra_tex.format()) != SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM || HasSwizzleRemap(bgra_tex))
+            return false;
+        const gli::texture2d bgra_srgb(gli::FORMAT_BGRA8_SRGB_PACK8, gli::extent2d{2, 2}, 1);
+        if (TranslateGliFormat(bgra_srgb.format()) != SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM_SRGB ||
+            HasSwizzleRemap(bgra_srgb))
+            return false;
+        const gli::texture2d r8_tex(gli::FORMAT_R8_UNORM_PACK8, gli::extent2d{2, 2}, 1);
+        if (TranslateGliFormat(r8_tex.format()) != SDL_GPU_TEXTUREFORMAT_R8_UNORM || HasSwizzleRemap(r8_tex))
+            return false;
+        const gli::texture2d rg8_tex(gli::FORMAT_RG8_UNORM_PACK8, gli::extent2d{2, 2}, 1);
+        if (TranslateGliFormat(rg8_tex.format()) != SDL_GPU_TEXTUREFORMAT_R8G8_UNORM || HasSwizzleRemap(rg8_tex))
+            return false;
+    }
+
+    // 3. BGR8_PACK32 (D3DFMT_X8R8G8B8), BGRA8, R8, and RG8 convert cleanly to 4-BPP RGBA8.
+    {
+        constexpr std::array<u8, 4> bgrx_src{0x11u, 0x22u, 0x33u, 0x00u};
+        xr_vector<u8> dst;
+        if (!ConvertUncompressedToRGBA8(gli::FORMAT_BGR8_UNORM_PACK32, bgrx_src.data(), 1u, dst))
+            return false;
+        const std::array<u8, 4> expected_bgrx{0x33u, 0x22u, 0x11u, 0xFFu};
+        if (dst.size() != 4u || !std::equal(dst.begin(), dst.end(), expected_bgrx.begin()))
+            return false;
+
+        constexpr std::array<u8, 4> bgra_src{0x10u, 0x20u, 0x30u, 0x40u};
+        if (!ConvertUncompressedToRGBA8(gli::FORMAT_BGRA8_UNORM_PACK8, bgra_src.data(), 1u, dst))
+            return false;
+        const std::array<u8, 4> expected_bgra{0x30u, 0x20u, 0x10u, 0x40u};
+        if (dst.size() != 4u || !std::equal(dst.begin(), dst.end(), expected_bgra.begin()))
+            return false;
+
+        constexpr std::array<u8, 1> r8_src{0x7Bu};
+        if (!ConvertUncompressedToRGBA8(gli::FORMAT_R8_UNORM_PACK8, r8_src.data(), 1u, dst))
+            return false;
+        const std::array<u8, 4> expected_r8{0x7Bu, 0x00u, 0x00u, 0xFFu};
+        if (dst.size() != 4u || !std::equal(dst.begin(), dst.end(), expected_r8.begin()))
+            return false;
+
+        constexpr std::array<u8, 2> rg8_src{0x44u, 0x88u};
+        if (!ConvertUncompressedToRGBA8(gli::FORMAT_RG8_UNORM_PACK8, rg8_src.data(), 1u, dst))
+            return false;
+        const std::array<u8, 4> expected_rg8{0x44u, 0x88u, 0x00u, 0xFFu};
+        if (dst.size() != 4u || !std::equal(dst.begin(), dst.end(), expected_rg8.begin()))
+            return false;
+    }
+
+    return true;
 }
 } // namespace SdlGpuTextureUtils
 } // namespace xray::render::RENDER_NAMESPACE
