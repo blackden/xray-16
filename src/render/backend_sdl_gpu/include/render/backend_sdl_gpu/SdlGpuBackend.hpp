@@ -1,10 +1,11 @@
 #pragma once
 
-// L2 `render` / backend_sdl_gpu (M5.A-6 #102, ADR-0006):
+// L2 `render` / backend_sdl_gpu (M5.A-7 #103, ADR-0006):
 // Native SDL_GPU implementation of `IRenderBackend` (`renderer_sdl_gpu`).
 
 #include "render/IRenderBackend.hpp"
 #include "render/RenderBackendSdlGpu.hpp"
+#include "render/backend_sdl_gpu/SdlGpuCommandTape.hpp"
 #include "render/backend_sdl_gpu/SdlGpuDevice.hpp"
 #include "render/backend_sdl_gpu/SdlGpuPsoCache.hpp"
 #include "render/backend_sdl_gpu/SdlGpuShaderCache.hpp"
@@ -64,6 +65,8 @@ public:
     [[nodiscard]] SDL_GPUDevice* GetDevice() const noexcept { return m_hw.GpuDevice(); }
     [[nodiscard]] SDL_GPUCommandBuffer* CurrentCommandBuffer() const noexcept { return m_frame_cmd; }
 
+    [[nodiscard]] SdlGpuCommandTape& CommandTape() noexcept { return m_tape; }
+    [[nodiscard]] const SdlGpuCommandTape& CommandTape() const noexcept { return m_tape; }
     [[nodiscard]] SdlGpuShaderCache& ShaderCache() noexcept { return m_shader_cache; }
     [[nodiscard]] const SdlGpuShaderCache& ShaderCache() const noexcept { return m_shader_cache; }
     [[nodiscard]] SdlGpuPsoCache& PsoCache() noexcept { return m_pso_cache; }
@@ -115,6 +118,7 @@ private:
     void ReleaseAllResources();
 
     SdlGpuHW m_hw;
+    SdlGpuCommandTape m_tape;
     SdlGpuShaderCache m_shader_cache;
     SdlGpuPsoCache m_pso_cache;
 
@@ -138,4 +142,9 @@ private:
 };
 
 [[nodiscard]] std::unique_ptr<IRenderBackend> CreateSdlGpuRenderBackend();
+
+namespace render_sdlgpu
+{
+[[nodiscard]] IRenderBackend& GetModuleRenderBackendSdlGpu();
+} // namespace render_sdlgpu
 } // namespace xray::render

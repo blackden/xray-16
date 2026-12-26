@@ -9,6 +9,14 @@
 #include "shared/SkeletonCustom.h"
 #include "shared/dxWallMarkArray.h"
 #include "shared/dxUIShader.h"
+#if defined(USE_OGL)
+#include "gl/glShaderCensus.h"
+#elif defined(USE_SDL_GPU)
+namespace xray::render::RENDER_NAMESPACE
+{
+void ShaderCensusFlush();
+}
+#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -471,6 +479,9 @@ void CRender::create()
 
 void CRender::destroy()
 {
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
+    ShaderCensusFlush();
+#endif
     m_created = false; // first: no frame ticks once Models starts going away
     HOM.OnDeviceDestroy();
     r_rain.OnDeviceDestroy(); // host still bound: ~light() may reach the renderer and the host

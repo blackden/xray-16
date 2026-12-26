@@ -9,3 +9,4 @@ xr_add_l0_test(shader_compiler_unit_test SOURCES shader_compiler_unit_test.cpp L
 xr_add_l0_test(shader_corpus_parity_test SOURCES shader_corpus_parity_test.cpp LIBS xrShaderCompiler xrVfs xrCore LABELS render LAYER l2)
 # M5.A-6 #102: backend_sdl_gpu device, shader/PSO cache, D24S8 fallback, and headless Lavapipe draw + readback.
 xr_add_l0_test(sdl_gpu_offscreen_test SOURCES sdl_gpu_offscreen_test.cpp LIBS xrRender_SDLGPU xrShaderCompiler xrRenderFrontend xrCDB xrCore xrVfs xrMiscMath SDL3::SDL3 LABELS render LAYER l2)
+xr_add_l0_test(shader_ab_oracle_test SOURCES shader_ab_oracle_test.cpp LIBS xrRender_SDLGPU xrShaderCompiler xrRenderFrontend xrCDB xrCore xrVfs xrMiscMath SDL3::SDL3 LABELS render LAYER l2)

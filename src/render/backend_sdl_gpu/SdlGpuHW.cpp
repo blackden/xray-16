@@ -1,9 +1,14 @@
 #include "stdafx.h"
 
 #include "render/backend_sdl_gpu/SdlGpuDevice.hpp"
+#include "SdlGpuHW.h"
 
 #include "platform/DisplayMath.hpp"
 #include "platform/Platform.hpp"
+
+#include <backends/imgui_impl_sdlgpu3.h>
+
+#include <cstring>
 
 namespace xray::render
 {
@@ -212,5 +217,488 @@ bool SdlGpuHW::ValidateContextAfterWake() const noexcept
 namespace render_sdlgpu
 {
 CHW HW;
+
+size_t CHW::SamplerKeyHash::operator()(const SdlGpuSamplerKey& k) const noexcept
+{
+    size_t h = 0;
+    auto mix = [&](size_t v) { h ^= v + 0x9e3779b97f4a7c15ULL + (h << 6U) + (h >> 2U); };
+    mix(k.address_u);
+    mix(k.address_v);
+    mix(k.address_w);
+    mix(k.mag_filter);
+    mix(k.min_filter);
+    mix(k.mip_filter);
+    mix(k.max_anisotropy);
+    uint32_t bias_bits = 0;
+    std::memcpy(&bias_bits, &k.lod_bias, sizeof(bias_bits));
+    mix(bias_bits);
+    mix(k.compare_enable);
+    mix(k.compare_func);
+    return h;
+}
+
+CHW::~CHW()
+{
+    DestroyDevice();
+}
+
+bool CHW::CreateDevice(SDL_Window* sdl_window, bool debug_mode)
+{
+    if (!SdlGpuHW::CreateDevice(sdl_window, debug_mode))
+        return false;
+
+    m_window = sdl_window;
+    Caps.fTarget = D3DFMT_A8R8G8B8;
+    Caps.fDepth = D3DFMT_D24S8;
+    BackBufferCount = 1;
+    CurrentBackBuffer = 0;
+
+    m_tape.Initialize(GpuDevice());
+    m_pso_cache.Initialize(GpuDevice());
+    CreateDummyTextures();
+    return true;
+}
+
+void CHW::DestroyDevice()
+{
+    m_queued_imgui_draw_data = nullptr;
+    m_imgui_initialized = false;
+    m_static_vb_data.clear();
+    for (auto& [buf, ring] : m_stream_rings)
+    {
+        (void)buf;
+        if (ring)
+        {
+            m_tape.UnregisterStreamRing(ring.get());
+            ring->Destroy(GpuDevice());
+        }
+    }
+    m_stream_rings.clear();
+    DestroyWidenedVBs();
+    DestroySamplers();
+    DestroyDummyTextures();
+    m_pso_cache.Shutdown();
+    m_tape.Shutdown();
+    m_shader_meta.clear();
+    m_texture_meta.clear();
+    m_variants.Clear();
+    m_variants_loaded = false;
+    m_window = nullptr;
+    SdlGpuHW::DestroyDevice();
+}
+
+void CHW::Reset()
+{
+    if (GpuDevice())
+        SDL_WaitForGPUIdle(GpuDevice());
+    m_tape.CancelFrame();
+}
+
+std::pair<u32, u32> CHW::GetSurfaceSize()
+{
+    int w = 0, h = 0;
+    if (HW.m_window && SDL_GetWindowSizeInPixels(HW.m_window, &w, &h) && w > 0 && h > 0)
+        return {static_cast<u32>(w), static_cast<u32>(h)};
+    if (g_device_state)
+        return {RDevice().device_mode.Width, RDevice().device_mode.Height};
+    return {1280u, 720u};
+}
+
+void CHW::BeginScene()
+{
+    m_tape.BeginFrame();
+}
+
+void CHW::EndScene() {}
+
+void CHW::Present()
+{
+    SDL_GPUTexture* present_src = nullptr;
+    u32 src_w = 0;
+    u32 src_h = 0;
+    if (RImplementation.Target && !RImplementation.Target->rt_Base.empty() &&
+        RImplementation.Target->rt_Base[CurrentBackBuffer])
+    {
+        present_src = RImplementation.Target->get_base_rt();
+        src_w = RImplementation.Target->rt_Base[CurrentBackBuffer]->dwWidth;
+        src_h = RImplementation.Target->rt_Base[CurrentBackBuffer]->dwHeight;
+    }
+
+    m_tape.Flush(Window(), HasClaimedWindow(), present_src, src_w, src_h, m_queued_imgui_draw_data);
+    m_queued_imgui_draw_data = nullptr;
+    if (BackBufferCount > 0)
+        CurrentBackBuffer = (CurrentBackBuffer + 1) % BackBufferCount;
+}
+
+void CHW::BeginPixEvent(pcstr /*name*/) const {}
+void CHW::EndPixEvent() const {}
+
+void CHW::InitImGui()
+{
+    if (m_imgui_initialized || !GpuDevice())
+        return;
+
+    ImGui_ImplSDLGPU3_InitInfo info{GpuDevice(), SwapchainFormat(), SDL_GPU_SAMPLECOUNT_1,
+                                    SDL_GPU_SWAPCHAINCOMPOSITION_SDR, SDL_GPU_PRESENTMODE_VSYNC};
+    if (ImGui_ImplSDLGPU3_Init(&info))
+        m_imgui_initialized = true;
+}
+
+void CHW::ShutdownImGui()
+{
+    m_queued_imgui_draw_data = nullptr;
+    if (m_imgui_initialized)
+    {
+        if (GpuDevice())
+            ImGui_ImplSDLGPU3_Shutdown();
+        m_imgui_initialized = false;
+    }
+}
+
+void CHW::QueueImGuiDrawData(ImDrawData* data)
+{
+    m_queued_imgui_draw_data = data;
+}
+
+const shader_compiler::VariantTable& CHW::Variants()
+{
+    if (!m_variants_loaded && xr_FS && FS.path_exist("$game_shaders$"))
+    {
+        string_path vpath;
+        strconcat(vpath, RImplementation.getShaderPath(), "variants.ltx");
+        FS.update_path(vpath, "$game_shaders$", vpath);
+        std::string err;
+        if (!m_variants.LoadFromFile(vpath, &err))
+            Msg("! [sdl][gpu][error]: failed to load variants.ltx '%s': %s", vpath, err.c_str());
+        m_variants_loaded = true;
+    }
+    return m_variants;
+}
+
+void CHW::RegisterShaderMeta(SDL_GPUShader* sh, std::unique_ptr<SdlGpuCompiledStage> meta)
+{
+    if (sh && meta)
+        m_shader_meta[sh] = std::move(meta);
+}
+
+void CHW::UnregisterShaderMeta(SDL_GPUShader* sh)
+{
+    if (!sh)
+        return;
+    m_shader_meta.erase(sh);
+}
+
+const SdlGpuCompiledStage* CHW::FindShaderMeta(SDL_GPUShader* sh) const noexcept
+{
+    const auto it = m_shader_meta.find(sh);
+    return (it != m_shader_meta.end()) ? it->second.get() : nullptr;
+}
+
+void CHW::RegisterTextureMeta(SDL_GPUTexture* tex, SdlGpuTextureMeta meta)
+{
+    if (tex)
+        m_texture_meta[tex] = meta;
+}
+
+void CHW::UnregisterTextureMeta(SDL_GPUTexture* tex)
+{
+    if (tex)
+        m_texture_meta.erase(tex);
+}
+
+const SdlGpuTextureMeta* CHW::FindTextureMeta(SDL_GPUTexture* tex) const noexcept
+{
+    const auto it = m_texture_meta.find(tex);
+    return (it != m_texture_meta.end()) ? &it->second : nullptr;
+}
+
+SDL_GPUSampler* CHW::GetOrCreateSampler(const SdlGpuSamplerKey& key)
+{
+    if (!GpuDevice())
+        return nullptr;
+    if (const auto it = m_samplers.find(key); it != m_samplers.end())
+        return it->second;
+
+    SDL_GPUSamplerCreateInfo info{};
+    info.min_filter = SdlGpuStateUtils::ConvertTextureFilter(key.min_filter);
+    info.mag_filter = SdlGpuStateUtils::ConvertTextureFilter(key.mag_filter);
+    info.mipmap_mode = SdlGpuStateUtils::ConvertMipmapMode(key.mip_filter);
+    info.address_mode_u = SdlGpuStateUtils::ConvertTextureAddressMode(key.address_u);
+    info.address_mode_v = SdlGpuStateUtils::ConvertTextureAddressMode(key.address_v);
+    info.address_mode_w = SdlGpuStateUtils::ConvertTextureAddressMode(key.address_w);
+    info.mip_lod_bias = key.lod_bias;
+    info.max_anisotropy = static_cast<float>(key.max_anisotropy > 0 ? key.max_anisotropy : 1u);
+    info.enable_anisotropy =
+        key.max_anisotropy > 1 && (key.min_filter == D3DTEXF_ANISOTROPIC || key.mag_filter == D3DTEXF_ANISOTROPIC);
+    info.compare_op = SdlGpuStateUtils::ConvertCmpFunction(key.compare_func);
+    info.enable_compare = (key.compare_enable != 0);
+    info.min_lod = 0.f;
+    info.max_lod = 1000.f;
+
+    SDL_GPUSampler* sampler = SDL_CreateGPUSampler(GpuDevice(), &info);
+    if (!sampler)
+    {
+        Msg("! [sdl][gpu][error]: SDL_CreateGPUSampler failed: %s", SDL_GetError());
+        return nullptr;
+    }
+    m_samplers.emplace(key, sampler);
+    return sampler;
+}
+
+void CHW::CreateDummyTextures()
+{
+    SDL_GPUDevice* dev = GpuDevice();
+    if (!dev)
+        return;
+
+    const u32 zero_pixel = 0x00000000u;
+
+    {
+        SDL_GPUTextureCreateInfo ci{};
+        ci.type = SDL_GPU_TEXTURETYPE_2D;
+        ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+        ci.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        ci.width = 1;
+        ci.height = 1;
+        ci.layer_count_or_depth = 1;
+        ci.num_levels = 1;
+        ci.sample_count = SDL_GPU_SAMPLECOUNT_1;
+        m_dummy_2d = SDL_CreateGPUTexture(dev, &ci);
+        if (m_dummy_2d)
+            m_tape.QueueTextureUpload(m_dummy_2d, 1, 1, 1, 0, 0, &zero_pixel, 4);
+    }
+
+    {
+        SDL_GPUTextureCreateInfo ci{};
+        ci.type = SDL_GPU_TEXTURETYPE_CUBE;
+        ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+        ci.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        ci.width = 1;
+        ci.height = 1;
+        ci.layer_count_or_depth = 6;
+        ci.num_levels = 1;
+        ci.sample_count = SDL_GPU_SAMPLECOUNT_1;
+        m_dummy_cube = SDL_CreateGPUTexture(dev, &ci);
+        if (m_dummy_cube)
+        {
+            for (u32 face = 0; face < 6; ++face)
+                m_tape.QueueTextureUpload(m_dummy_cube, 1, 1, 1, 0, face, &zero_pixel, 4);
+        }
+    }
+
+    {
+        SDL_GPUTextureCreateInfo ci{};
+        ci.type = SDL_GPU_TEXTURETYPE_3D;
+        ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+        ci.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        ci.width = 1;
+        ci.height = 1;
+        ci.layer_count_or_depth = 1;
+        ci.num_levels = 1;
+        ci.sample_count = SDL_GPU_SAMPLECOUNT_1;
+        m_dummy_3d = SDL_CreateGPUTexture(dev, &ci);
+        if (m_dummy_3d)
+            m_tape.QueueTextureUpload(m_dummy_3d, 1, 1, 1, 0, 0, &zero_pixel, 4);
+    }
+
+    {
+        const SDL_GPUTextureFormat dfmt = DepthStencilFormat();
+        SDL_GPUTextureCreateInfo ci{};
+        ci.type = SDL_GPU_TEXTURETYPE_2D;
+        ci.format = dfmt;
+        ci.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+        ci.width = 1;
+        ci.height = 1;
+        ci.layer_count_or_depth = 1;
+        ci.num_levels = 1;
+        ci.sample_count = SDL_GPU_SAMPLECOUNT_1;
+        if (SDL_GPUTextureSupportsFormat(dev, dfmt, SDL_GPU_TEXTURETYPE_2D,
+                                         SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER))
+        {
+            ci.usage |= SDL_GPU_TEXTUREUSAGE_SAMPLER;
+            m_dummy_depth = SDL_CreateGPUTexture(dev, &ci);
+            if (m_dummy_depth)
+                m_tape.RecordClearZB(m_dummy_depth, 1.0f, true, 0);
+        }
+    }
+
+    {
+        shader_compiler::CompileOptions opts;
+        opts.target = CompilerTargetFormat();
+        opts.stage_define = "XRAY_STAGE_PS";
+        const auto res = m_compiler.CompileSource("null.ps", "#version 450\nvoid main() {}\n",
+                                                  shader_compiler::ShaderStage::Pixel, opts);
+        if (res.ok)
+        {
+            SDL_GPUShaderCreateInfo sci{};
+            sci.code = res.shader.bytecode.data();
+            sci.code_size = res.shader.bytecode.size();
+            sci.entrypoint = res.shader.entry_point.c_str();
+            sci.format = (res.shader.format == shader_compiler::TargetFormat::MSL) ? SDL_GPU_SHADERFORMAT_MSL
+                                                                                   : SDL_GPU_SHADERFORMAT_SPIRV;
+            sci.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
+            SDL_GPUShader* gpu_sh = SDL_CreateGPUShader(dev, &sci);
+            if (gpu_sh)
+            {
+                auto stage = std::make_unique<SdlGpuCompiledStage>();
+                stage->gpu_shader = gpu_sh;
+                stage->metadata = res.shader;
+                stage->logical_name = "null";
+                stage->canonical_file = "null.ps";
+                stage->debug_label = "null[null.ps]";
+                m_null_ps = std::move(stage);
+            }
+        }
+        else
+        {
+            Msg("! [sdl][gpu]: failed to compile null depth-only fragment shader: %s", res.error.c_str());
+        }
+    }
+}
+
+void CHW::DestroyDummyTextures()
+{
+    SDL_GPUDevice* dev = GpuDevice();
+    if (dev)
+    {
+        if (m_null_ps && m_null_ps->gpu_shader)
+            SDL_ReleaseGPUShader(dev, m_null_ps->gpu_shader);
+        if (m_dummy_2d)
+            SDL_ReleaseGPUTexture(dev, m_dummy_2d);
+        if (m_dummy_cube)
+            SDL_ReleaseGPUTexture(dev, m_dummy_cube);
+        if (m_dummy_3d)
+            SDL_ReleaseGPUTexture(dev, m_dummy_3d);
+        if (m_dummy_depth)
+            SDL_ReleaseGPUTexture(dev, m_dummy_depth);
+    }
+    m_dummy_2d = nullptr;
+    m_dummy_cube = nullptr;
+    m_dummy_3d = nullptr;
+    m_dummy_depth = nullptr;
+    m_null_ps.reset();
+}
+
+void CHW::DestroySamplers()
+{
+    SDL_GPUDevice* dev = GpuDevice();
+    if (dev)
+    {
+        for (auto& [k, smp] : m_samplers)
+        {
+            (void)k;
+            if (smp)
+                SDL_ReleaseGPUSampler(dev, smp);
+        }
+    }
+    m_samplers.clear();
+}
+
+void CHW::DestroyWidenedVBs()
+{
+    SDL_GPUDevice* dev = GpuDevice();
+    if (dev)
+    {
+        for (auto& [orig, w] : m_widened_vbs)
+        {
+            (void)orig;
+            if (w.buffer)
+                SDL_ReleaseGPUBuffer(dev, w.buffer);
+        }
+    }
+    m_widened_vbs.clear();
+}
+
+SDL_GPUTexture* CHW::GetDummyTexture(shader_compiler::ReflectedTextureType type)
+{
+    switch (type)
+    {
+    case shader_compiler::ReflectedTextureType::TextureCube:
+        return m_dummy_cube ? m_dummy_cube : m_dummy_2d;
+    case shader_compiler::ReflectedTextureType::Texture3D:
+        return m_dummy_3d ? m_dummy_3d : m_dummy_2d;
+    default:
+        return m_dummy_2d;
+    }
+}
+
+void CHW::RegisterWidenedVB(SDL_GPUBuffer* orig_vb, SdlGpuWidenedVB widened)
+{
+    if (!orig_vb)
+        return;
+    UnregisterWidenedVB(orig_vb);
+    m_widened_vbs.emplace(orig_vb, std::move(widened));
+}
+
+void CHW::UnregisterWidenedVB(SDL_GPUBuffer* orig_vb)
+{
+    if (!orig_vb)
+        return;
+    const auto it = m_widened_vbs.find(orig_vb);
+    if (it != m_widened_vbs.end())
+    {
+        if (it->second.buffer && GpuDevice())
+            SDL_ReleaseGPUBuffer(GpuDevice(), it->second.buffer);
+        m_widened_vbs.erase(it);
+    }
+}
+
+const SdlGpuWidenedVB* CHW::FindWidenedVB(SDL_GPUBuffer* orig_vb) const noexcept
+{
+    const auto it = m_widened_vbs.find(orig_vb);
+    return (it != m_widened_vbs.end()) ? &it->second : nullptr;
+}
+
+void CHW::RegisterStreamRing(SDL_GPUBuffer* buf, std::unique_ptr<SdlGpuStreamRing> ring)
+{
+    if (!buf || !ring)
+        return;
+    UnregisterStreamRing(buf);
+    m_stream_rings.emplace(buf, std::move(ring));
+}
+
+void CHW::UnregisterStreamRing(SDL_GPUBuffer* buf)
+{
+    if (!buf)
+        return;
+    const auto it = m_stream_rings.find(buf);
+    if (it != m_stream_rings.end())
+    {
+        if (it->second)
+        {
+            m_tape.UnregisterStreamRing(it->second.get());
+            it->second->Destroy(GpuDevice());
+        }
+        m_stream_rings.erase(it);
+    }
+}
+
+SdlGpuStreamRing* CHW::FindStreamRing(SDL_GPUBuffer* buf) const noexcept
+{
+    const auto it = m_stream_rings.find(buf);
+    return (it != m_stream_rings.end()) ? it->second.get() : nullptr;
+}
+
+void CHW::RegisterStaticVBData(SDL_GPUBuffer* buf, const void* data, size_t size_bytes)
+{
+    if (!buf || !data || size_bytes == 0)
+        return;
+    auto& dst = m_static_vb_data[buf];
+    dst.resize(size_bytes);
+    std::memcpy(dst.data(), data, size_bytes);
+}
+
+void CHW::UnregisterStaticVBData(SDL_GPUBuffer* buf)
+{
+    if (!buf)
+        return;
+    m_static_vb_data.erase(buf);
+}
+
+const xr_vector<u8>* CHW::FindStaticVBData(SDL_GPUBuffer* buf) const noexcept
+{
+    const auto it = m_static_vb_data.find(buf);
+    return (it != m_static_vb_data.end()) ? &it->second : nullptr;
+}
 } // namespace render_sdlgpu
 } // namespace xray::render

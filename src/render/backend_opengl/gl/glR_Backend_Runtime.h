@@ -1,6 +1,7 @@
 #pragma once
 
 #include "glStateUtils.h"
+#include "glShaderCensus.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -334,6 +335,7 @@ ICF void CBackend::Render(D3DPRIMITIVETYPE T, u32 baseV, u32 startV, u32 countV,
     stat.render.verts += countV;
     stat.render.polys += PC;
     constants.flush();
+    ShaderCensusRecordDraw(pp, vs, ps, PC);
     CHK_GL(
         glDrawElementsBaseVertex(Topology, iIndexCount, GL_UNSIGNED_SHORT, (void*)(startI * sizeof(GLushort)), baseV));
     PGO(Msg("PGO:DIP:%dv/%df", countV, PC));
@@ -348,6 +350,7 @@ ICF void CBackend::Render(D3DPRIMITIVETYPE T, u32 startV, u32 PC)
     stat.render.verts += iIndexCount;
     stat.render.polys += PC;
     constants.flush();
+    ShaderCensusRecordDraw(pp, vs, ps, PC);
     CHK_GL(glDrawArrays(Topology, startV, iIndexCount));
     PGO(Msg("PGO:DIP:%dv/%df", iIndexCount, PC));
 }

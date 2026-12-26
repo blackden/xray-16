@@ -66,4 +66,5 @@ using ConstantBufferHandle = uint32_t;
 using HostBufferHandle = void*;
 
 using VertexElement = D3DVERTEXELEMENT9;
+using InputElementDesc = SDL_GPUVertexAttribute;
 } // namespace xray::render::RENDER_NAMESPACE

@@ -7,6 +7,7 @@
 #include "../shared/Blender_Recorder.h"
 #include "shared/BufferUtils.h"
 #include "shared/ShaderResourceTraits.h"
+#include "glShaderCensus.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -129,6 +130,7 @@ SPP* CResourceManager::_CreatePP(pcstr vs, pcstr ps, pcstr gs, pcstr hs, pcstr d
 
     pp->dwFlags |= xr_resource_flagged::RF_REGISTERED;
     m_pp.emplace(pp->set_name(name), pp);
+    ShaderCensusRegisterPPProto(pp, vs, ps);
 
     return pp;
 }
@@ -151,6 +153,9 @@ bool CResourceManager::_LinkPP(SPass& pass)
         pass.gs = nullptr;
     }
 
+    if (pp.pp)
+        ShaderCensusLinkPP(&pp, pp.pp);
+
     return pp.pp != 0;
 }
 
@@ -164,6 +169,7 @@ void CResourceManager::_DeletePP(const SPP* pp)
 
     if (iterator != m_pp.end())
     {
+        ShaderCensusUnregisterPP(pp, pp->pp);
         m_pp.erase(iterator);
         return;
     }
@@ -198,11 +204,16 @@ SVS* CResourceManager::_CreateVS(cpcstr shader, u32 flags /*= 0*/)
         break;
     }
 
-    return CreateShader<SVS>(name, shader, flags);
+    SVS* res = CreateShader<SVS>(name, shader, flags);
+    if (res && res->sh)
+        ShaderCensusRegisterVS(res->sh, shader);
+    return res;
 }
 
 void CResourceManager::_DeleteVS(const SVS* vs)
 {
+    if (vs && vs->sh)
+        ShaderCensusUnregisterVS(vs->sh);
     DestroyShader(vs);
 }
 
@@ -239,11 +250,16 @@ SPS* CResourceManager::_CreatePS(LPCSTR _name)
         break;
     }
 
-    return CreateShader<SPS>(name, _name);
+    SPS* res = CreateShader<SPS>(name, _name);
+    if (res && res->sh)
+        ShaderCensusRegisterPS(res->sh, _name);
+    return res;
 }
 
 void CResourceManager::_DeletePS(const SPS* ps)
 {
+    if (ps && ps->sh)
+        ShaderCensusUnregisterPS(ps->sh);
     DestroyShader(ps);
 }
 
