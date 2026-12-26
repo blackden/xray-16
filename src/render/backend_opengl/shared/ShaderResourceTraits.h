@@ -601,6 +601,15 @@ template <typename T> T* CResourceManager::CreateShader(cpcstr name, pcstr filen
             shName[size] = 0;
         }
 
+#if defined(USE_SDL_GPU)
+        // Unified shaders/gpu corpus resolves logical variants declaratively via variants.ltx;
+        // fallback to stub_default is unconditionally forbidden (m_shader_fallback_allowed == false).
+        UNUSED(flags);
+        HRESULT const _hr = RImplementation.shader_compile(name, nullptr, shName, ShaderTypeTraits<T>::GetShaderExt(),
+                                                           flags, (void*&)sh);
+        R_ASSERT2(SUCCEEDED(_hr), shName);
+        return sh;
+#else
         // Open file
         string_path cname;
         strconcat(cname, RImplementation.getShaderPath(), shName, ShaderTypeTraits<T>::GetShaderExt());
@@ -663,6 +672,7 @@ template <typename T> T* CResourceManager::CreateShader(cpcstr name, pcstr filen
         CHECK_OR_EXIT(!FAILED(_hr), "Your video card doesn't meet game requirements.\n\nTry to lower game settings.");
 
         return sh;
+#endif
     }
 }
 

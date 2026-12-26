@@ -1,6 +1,8 @@
 #include "stdafx.h"
 
 #include "render/backend_sdl_gpu/SdlGpuBackend.hpp"
+#include "shared/dxImGuiRender.h"
+#include "render/RenderDebug.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -98,6 +100,7 @@ bool RenderBackendSdlGpu::Create(const RenderInitDesc& desc)
     m_in_frame = false;
     m_frame_cmd = nullptr;
 
+    m_tape.Initialize(m_hw.GpuDevice());
     m_shader_cache.Initialize(m_hw.GpuDevice(), m_hw.CompilerTargetFormat());
     m_pso_cache.Initialize(m_hw.GpuDevice());
 
@@ -126,6 +129,7 @@ void RenderBackendSdlGpu::Destroy()
     ReleaseAllResources();
     m_pso_cache.Shutdown();
     m_shader_cache.Shutdown();
+    m_tape.Shutdown();
     m_hw.DestroyDevice();
 
     m_width = 0;
@@ -375,7 +379,9 @@ void RenderBackendSdlGpu::DestroyRenderTarget(RenderHandle target)
 
 std::unique_ptr<IImGuiRender> RenderBackendSdlGpu::CreateImGuiRender()
 {
-    return nullptr; // Wired to xrImGuiSDLGPU in M5.A-7
+    if (!m_hw.HasClaimedWindow())
+        return nullptr;
+    return std::make_unique<render_sdlgpu::dxImGuiRender>();
 }
 
 bool RenderBackendSdlGpu::RequestShaderReload()
@@ -775,4 +781,281 @@ std::unique_ptr<IRenderBackend> CreateSdlGpuRenderBackend()
 {
     return std::make_unique<RenderBackendSdlGpu>();
 }
+
+namespace render_sdlgpu
+{
+namespace
+{
+class ModuleRenderBackendSdlGpu final : public IRenderBackend
+{
+public:
+    RenderBackendKind GetKind() const noexcept override { return RenderBackendKind::SdlGpu; }
+    const char* GetName() const noexcept override { return RENDERER_SDL_GPU_MODE; }
+
+    bool Create(const RenderInitDesc& desc) override
+    {
+        m_window = static_cast<SDL_Window*>(desc.native_window);
+        if (IsCreated() || HW.IsCreated() || RImplementation.Resources != nullptr)
+            return true;
+        u32 w = desc.width, h = desc.height;
+        float hw = 0.f, hh = 0.f;
+        RImplementation.Create(m_window, w, h, hw, hh);
+        return HW.IsCreated();
+    }
+
+    void Destroy() override
+    {
+        ReleaseResources();
+        RImplementation.Destroy();
+        m_window = nullptr;
+    }
+
+    bool Reset(uint32_t width, uint32_t height) override
+    {
+        if (!IsCreated() && !HW.IsCreated())
+            return false;
+        u32 w = width, h = height;
+        float hw = 0.f, hh = 0.f;
+        RImplementation.Reset(m_window, w, h, hw, hh);
+        return true;
+    }
+
+    bool IsCreated() const noexcept override { return RImplementation.IsRendererCreated(); }
+    DeviceState GetDeviceState() const override { return RImplementation.GetDeviceState(); }
+    bool ValidateContextAfterWake() override { return IsCreated() && HW.ValidateContextAfterWake(); }
+    void OnAppActivate() override { HW.OnAppActivate(); }
+    void OnAppDeactivate() override { HW.OnAppDeactivate(); }
+
+    bool BeginFrame() override
+    {
+        RImplementation.Begin();
+        return true;
+    }
+
+    void EndFrame() override { RImplementation.End(); }
+    void Present(uint32_t, uint32_t) override {}
+    void Clear(const RenderClearDesc&) override { RImplementation.Clear(); }
+
+    void OnFrame() override { RImplementation.TickFrame(); }
+
+    void SetColorGrading(float gamma, float brightness, float contrast, const Fcolor& balance) override
+    {
+        CGammaControl& control = RImplementation.GetGammaControl();
+        control.Gamma(gamma);
+        control.Brightness(brightness);
+        control.Contrast(contrast);
+        control.Balance(balance);
+        control.Update();
+    }
+
+    ColorGrading GetColorGrading() const override { return RImplementation.GetGammaControl().Settings(); }
+
+    RenderHandle CreateBuffer(RenderBufferKind kind, uint32_t size_bytes, const void* initial_data) override
+    {
+        SDL_GPUDevice* dev = HW.GetGpuDevice();
+        if (!dev || size_bytes == 0)
+            return INVALID_RENDER_HANDLE;
+
+        if (kind == RenderBufferKind::Constant)
+        {
+            const RenderHandle h = NextHandle();
+            auto& rec = m_buffers[h];
+            rec.kind = kind;
+            rec.size = size_bytes;
+            rec.constant_data.assign(size_bytes, 0);
+            if (initial_data)
+                std::memcpy(rec.constant_data.data(), initial_data, size_bytes);
+            return h;
+        }
+
+        SDL_GPUBufferCreateInfo ci{};
+        ci.usage = (kind == RenderBufferKind::Index) ? SDL_GPU_BUFFERUSAGE_INDEX : SDL_GPU_BUFFERUSAGE_VERTEX;
+        ci.size = size_bytes;
+        SDL_GPUBuffer* buf = SDL_CreateGPUBuffer(dev, &ci);
+        if (!buf)
+            return INVALID_RENDER_HANDLE;
+
+        if (initial_data)
+            HW.Tape().QueueBufferUpload(buf, 0, initial_data, size_bytes, false);
+
+        const RenderHandle h = NextHandle();
+        m_buffers[h] = BufferRecord{kind, size_bytes, buf, {}};
+        return h;
+    }
+
+    bool UpdateBuffer(RenderHandle buffer, uint32_t offset, uint32_t size_bytes, const void* data) override
+    {
+        const auto it = m_buffers.find(buffer);
+        if (it == m_buffers.end() || !data || offset > it->second.size || size_bytes > it->second.size - offset)
+            return false;
+        if (it->second.kind == RenderBufferKind::Constant)
+        {
+            std::memcpy(it->second.constant_data.data() + offset, data, size_bytes);
+            return true;
+        }
+        if (!it->second.gpu_buffer)
+            return false;
+        HW.Tape().QueueBufferUpload(it->second.gpu_buffer, offset, data, size_bytes,
+                                    offset == 0 && size_bytes == it->second.size);
+        return true;
+    }
+
+    void DestroyBuffer(RenderHandle buffer) override
+    {
+        const auto it = m_buffers.find(buffer);
+        if (it == m_buffers.end())
+            return;
+        if (it->second.gpu_buffer && HW.GetGpuDevice())
+            SDL_ReleaseGPUBuffer(HW.GetGpuDevice(), it->second.gpu_buffer);
+        m_buffers.erase(it);
+    }
+
+    RenderHandle CreateTexture(const RenderTextureDesc& desc) override { return CreateImage(desc, false); }
+    void DestroyTexture(RenderHandle texture) override { DestroyImage(texture); }
+    RenderHandle CreateRenderTarget(const RenderTextureDesc& desc) override { return CreateImage(desc, true); }
+    void DestroyRenderTarget(RenderHandle target) override { DestroyImage(target); }
+
+    std::unique_ptr<IImGuiRender> CreateImGuiRender() override
+    {
+        if (!HW.HasClaimedWindow())
+            return nullptr;
+        return std::make_unique<dxImGuiRender>();
+    }
+
+    [[nodiscard]] bool SupportsShaderHotReload() const noexcept override { return true; }
+
+    bool RequestShaderReload() override
+    {
+        if (!IsCreated())
+            return false;
+        if (HW.GetGpuDevice())
+            SDL_WaitForGPUIdle(HW.GetGpuDevice());
+        HW.PsoCache().Clear();
+        HW.InvalidateVariants();
+        RImplementation.OnAssetsChanged();
+        return true;
+    }
+
+    RenderDebugSnapshot GetDebugSnapshot() const override
+    {
+        RenderDebugSnapshot snapshot;
+        if (!IsCreated())
+            return snapshot;
+        const auto& stat = RCache.stat.render;
+        snapshot.draw_calls = stat.calls;
+        snapshot.vertices = stat.verts;
+        snapshot.polygons = stat.polys;
+        return snapshot;
+    }
+
+    RenderDebugToggles* GetDebugToggles() noexcept override { return &::xray::render::GetRenderDebugToggles(); }
+
+    void EnumerateDebugRenderTargets(std::vector<RenderTargetDebugInfo>& out) const override
+    {
+        out.clear();
+        if (!IsCreated() || !RImplementation.Resources)
+            return;
+        for (const auto& [name, rt] : RImplementation.Resources->GetRenderTargets())
+        {
+            if (!rt || !rt->pRT)
+                continue;
+            RenderTargetDebugInfo info;
+            info.name = name;
+            info.width = rt->dwWidth;
+            info.height = rt->dwHeight;
+            info.color_texture = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(rt->pRT));
+            info.depth_texture = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(rt->pZRT));
+            info.has_color = rt->pRT != nullptr;
+            info.has_depth = rt->pZRT != nullptr;
+            out.push_back(std::move(info));
+        }
+    }
+
+private:
+    struct BufferRecord
+    {
+        RenderBufferKind kind{RenderBufferKind::Vertex};
+        uint32_t size{};
+        SDL_GPUBuffer* gpu_buffer{};
+        std::vector<uint8_t> constant_data;
+    };
+
+    struct ImageRecord
+    {
+        SDL_GPUTexture* gpu_texture{};
+    };
+
+    RenderHandle NextHandle() noexcept
+    {
+        if (++m_next_handle == INVALID_RENDER_HANDLE)
+            ++m_next_handle;
+        return m_next_handle;
+    }
+
+    RenderHandle CreateImage(const RenderTextureDesc& desc, bool render_target)
+    {
+        SDL_GPUDevice* dev = HW.GetGpuDevice();
+        if (!dev || desc.width == 0 || desc.height == 0 || desc.mip_levels == 0)
+            return INVALID_RENDER_HANDLE;
+
+        const SDL_GPUTextureFormat fmt = ResolveRenderTextureFormat(dev, desc.format);
+        if (fmt == SDL_GPU_TEXTUREFORMAT_INVALID)
+            return INVALID_RENDER_HANDLE;
+
+        SDL_GPUTextureUsageFlags usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        if (desc.format == RenderFormat::Depth24Stencil8)
+            usage |= SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+        else if (render_target)
+            usage |= SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+
+        SDL_GPUTextureCreateInfo ci{};
+        ci.type = SDL_GPU_TEXTURETYPE_2D;
+        ci.format = fmt;
+        ci.usage = usage;
+        ci.width = desc.width;
+        ci.height = desc.height;
+        ci.layer_count_or_depth = 1;
+        ci.num_levels = desc.mip_levels;
+        ci.sample_count = SDL_GPU_SAMPLECOUNT_1;
+
+        SDL_GPUTexture* tex = SDL_CreateGPUTexture(dev, &ci);
+        if (!tex)
+            return INVALID_RENDER_HANDLE;
+
+        const RenderHandle h = NextHandle();
+        m_images.emplace(h, ImageRecord{tex});
+        return h;
+    }
+
+    void DestroyImage(RenderHandle handle)
+    {
+        const auto it = m_images.find(handle);
+        if (it == m_images.end())
+            return;
+        if (it->second.gpu_texture && HW.GetGpuDevice())
+            SDL_ReleaseGPUTexture(HW.GetGpuDevice(), it->second.gpu_texture);
+        m_images.erase(it);
+    }
+
+    void ReleaseResources()
+    {
+        while (!m_buffers.empty())
+            DestroyBuffer(m_buffers.begin()->first);
+        while (!m_images.empty())
+            DestroyImage(m_images.begin()->first);
+    }
+
+    SDL_Window* m_window{};
+    RenderHandle m_next_handle{INVALID_RENDER_HANDLE};
+    std::unordered_map<RenderHandle, BufferRecord> m_buffers;
+    std::unordered_map<RenderHandle, ImageRecord> m_images;
+};
+} // namespace
+
+IRenderBackend& GetModuleRenderBackendSdlGpu()
+{
+    static ModuleRenderBackendSdlGpu s_backend;
+    return s_backend;
+}
+} // namespace render_sdlgpu
 } // namespace xray::render

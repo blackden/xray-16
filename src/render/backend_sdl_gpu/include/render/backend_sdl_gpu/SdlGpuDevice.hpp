@@ -76,9 +76,4 @@ private:
     std::string m_device_name;
 };
 
-namespace render_sdlgpu
-{
-using CHW = ::xray::render::SdlGpuHW;
-extern CHW HW;
-} // namespace render_sdlgpu
 } // namespace xray::render

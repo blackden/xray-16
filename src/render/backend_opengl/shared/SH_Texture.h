@@ -10,6 +10,8 @@ class IRenderVideoSource; // render/RenderTypes.hpp, decoder owned by L3
 
 namespace xray::render::RENDER_NAMESPACE
 {
+class CBackend;
+
 class CTexture : public xr_resource_named
 {
 public:

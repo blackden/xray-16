@@ -82,8 +82,7 @@ void dxImGuiRender::OnDeviceDestroy()
 #if defined(USE_OGL)
     ImGui_ImplOpenGL3_Shutdown();
 #elif defined(USE_SDL_GPU)
-    if (HW.GetGpuDevice())
-        ImGui_ImplSDLGPU3_Shutdown();
+    HW.ShutdownImGui();
 #endif
 }
 
@@ -92,7 +91,7 @@ void dxImGuiRender::OnDeviceResetBegin()
 #if defined(USE_OGL)
     ImGui_ImplOpenGL3_DestroyDeviceObjects();
 #elif defined(USE_SDL_GPU)
-    if (HW.GetGpuDevice())
+    if (HW.IsImGuiInitialized() && HW.GetGpuDevice())
         ImGui_ImplSDLGPU3_DestroyDeviceObjects();
 #endif
 }
@@ -102,7 +101,7 @@ void dxImGuiRender::OnDeviceResetEnd()
 #if defined(USE_OGL)
     ImGui_ImplOpenGL3_CreateDeviceObjects();
 #elif defined(USE_SDL_GPU)
-    if (HW.GetGpuDevice())
+    if (HW.IsImGuiInitialized() && HW.GetGpuDevice())
         ImGui_ImplSDLGPU3_CreateDeviceObjects();
 #endif
 }

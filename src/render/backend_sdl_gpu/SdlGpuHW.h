@@ -1,3 +1,164 @@
 #pragma once
 
+#include "render/backend_sdl_gpu/SdlGpuCommandTape.hpp"
 #include "render/backend_sdl_gpu/SdlGpuDevice.hpp"
+#include "render/backend_sdl_gpu/SdlGpuPsoCache.hpp"
+#include "render/backend_sdl_gpu/SdlGpuShaderCache.hpp"
+#include "shared/HWCaps.h"
+#include "SdlGpuState.h"
+
+#include <memory>
+#include <unordered_map>
+
+struct ImDrawData;
+
+namespace xray::render::RENDER_NAMESPACE
+{
+struct SdlGpuTextureMeta
+{
+    SDL_GPUTextureFormat format{SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM};
+    SDL_GPUTextureType type{SDL_GPU_TEXTURETYPE_2D};
+    u32 width{};
+    u32 height{};
+    bool is_depth{};
+};
+
+struct SdlGpuWidenedVB
+{
+    SDL_GPUBuffer* buffer{};
+    xr_vector<SDL_GPUVertexAttribute> attrs;
+    u32 stride{};
+};
+
+struct SdlGpuContextState
+{
+    BOOL z_write{TRUE};
+    SdlGpuBlendDesc blend{};
+    SdlGpuSamplerKey samplers[CTexture::mtMaxCombinedShaderTextures]{};
+    SDL_GPUViewport viewport{};
+    bool has_viewport{false};
+    SDL_Rect scissor{};
+    bool has_scissor{false};
+
+    void Reset() noexcept
+    {
+        z_write = TRUE;
+        blend = SdlGpuBlendDesc{};
+        for (auto& s : samplers)
+            s = SdlGpuSamplerKey{};
+        viewport = SDL_GPUViewport{};
+        has_viewport = false;
+        scissor = SDL_Rect{};
+        has_scissor = false;
+    }
+};
+
+class CHW final : public ::xray::render::SdlGpuHW
+{
+public:
+    static constexpr u32 IMM_CTX_ID = 0;
+
+    CHW() = default;
+    ~CHW();
+
+    bool CreateDevice(SDL_Window* sdl_window, bool debug_mode = DEFAULT_DEBUG_MODE);
+    void DestroyDevice();
+    void Reset();
+
+    static std::pair<u32, u32> GetSurfaceSize();
+
+    void BeginScene();
+    void EndScene();
+    void Present();
+
+    void BeginPixEvent(pcstr name) const;
+    void EndPixEvent() const;
+
+    [[nodiscard]] SDL_GPUDevice* GetGpuDevice() const noexcept { return GpuDevice(); }
+
+    void InitImGui();
+    void ShutdownImGui();
+    [[nodiscard]] bool IsImGuiInitialized() const noexcept { return m_imgui_initialized; }
+    void QueueImGuiDrawData(ImDrawData* data);
+
+    SdlGpuContextState& MutableState(u32 ctx_id) noexcept
+    {
+        return m_ctx_states[ctx_id < R__NUM_CONTEXTS ? ctx_id : 0u];
+    }
+    const SdlGpuContextState& ActiveState(u32 ctx_id) const noexcept
+    {
+        return m_ctx_states[ctx_id < R__NUM_CONTEXTS ? ctx_id : 0u];
+    }
+
+    [[nodiscard]] SdlGpuCommandTape& Tape() noexcept { return m_tape; }
+    [[nodiscard]] SdlGpuPsoCache& PsoCache() noexcept { return m_pso_cache; }
+    [[nodiscard]] shader_compiler::ShaderCompiler& Compiler() noexcept { return m_compiler; }
+    [[nodiscard]] const shader_compiler::VariantTable& Variants();
+    void InvalidateVariants() noexcept { m_variants_loaded = false; }
+
+    void RegisterShaderMeta(SDL_GPUShader* sh, std::unique_ptr<SdlGpuCompiledStage> meta);
+    void UnregisterShaderMeta(SDL_GPUShader* sh);
+    [[nodiscard]] const SdlGpuCompiledStage* FindShaderMeta(SDL_GPUShader* sh) const noexcept;
+
+    void RegisterTextureMeta(SDL_GPUTexture* tex, SdlGpuTextureMeta meta);
+    void UnregisterTextureMeta(SDL_GPUTexture* tex);
+    [[nodiscard]] const SdlGpuTextureMeta* FindTextureMeta(SDL_GPUTexture* tex) const noexcept;
+
+    [[nodiscard]] SDL_GPUSampler* GetOrCreateSampler(const SdlGpuSamplerKey& key);
+    [[nodiscard]] SDL_GPUTexture* GetDummyTexture(shader_compiler::ReflectedTextureType type);
+
+    void RegisterWidenedVB(SDL_GPUBuffer* orig_vb, SdlGpuWidenedVB widened);
+    void UnregisterWidenedVB(SDL_GPUBuffer* orig_vb);
+    [[nodiscard]] const SdlGpuWidenedVB* FindWidenedVB(SDL_GPUBuffer* orig_vb) const noexcept;
+
+    void RegisterStreamRing(SDL_GPUBuffer* buf, std::unique_ptr<SdlGpuStreamRing> ring);
+    void UnregisterStreamRing(SDL_GPUBuffer* buf);
+    [[nodiscard]] SdlGpuStreamRing* FindStreamRing(SDL_GPUBuffer* buf) const noexcept;
+
+    void RegisterStaticVBData(SDL_GPUBuffer* buf, const void* data, size_t size_bytes);
+    void UnregisterStaticVBData(SDL_GPUBuffer* buf);
+    [[nodiscard]] const xr_vector<u8>* FindStaticVBData(SDL_GPUBuffer* buf) const noexcept;
+    [[nodiscard]] const SdlGpuCompiledStage* NullFragmentStage() const noexcept { return m_null_ps.get(); }
+
+    CHWCaps Caps;
+    u32 BackBufferCount{1};
+    u32 CurrentBackBuffer{0};
+    SDL_Window* m_window{};
+
+private:
+    struct SamplerKeyHash
+    {
+        size_t operator()(const SdlGpuSamplerKey& k) const noexcept;
+    };
+
+    void CreateDummyTextures();
+    void DestroyDummyTextures();
+    void DestroySamplers();
+    void DestroyWidenedVBs();
+
+    SdlGpuCommandTape m_tape;
+    SdlGpuPsoCache m_pso_cache;
+    shader_compiler::ShaderCompiler m_compiler;
+    shader_compiler::VariantTable m_variants;
+    bool m_variants_loaded{};
+
+    std::unordered_map<SDL_GPUShader*, std::unique_ptr<SdlGpuCompiledStage>> m_shader_meta;
+    std::unordered_map<SDL_GPUTexture*, SdlGpuTextureMeta> m_texture_meta;
+    std::unordered_map<SdlGpuSamplerKey, SDL_GPUSampler*, SamplerKeyHash> m_samplers;
+    std::unordered_map<SDL_GPUBuffer*, SdlGpuWidenedVB> m_widened_vbs;
+    std::unordered_map<SDL_GPUBuffer*, std::unique_ptr<SdlGpuStreamRing>> m_stream_rings;
+    std::unordered_map<SDL_GPUBuffer*, xr_vector<u8>> m_static_vb_data;
+
+    SDL_GPUTexture* m_dummy_2d{};
+    SDL_GPUTexture* m_dummy_cube{};
+    SDL_GPUTexture* m_dummy_3d{};
+    SDL_GPUTexture* m_dummy_depth{};
+    std::unique_ptr<SdlGpuCompiledStage> m_null_ps;
+
+    SdlGpuContextState m_ctx_states[R__NUM_CONTEXTS]{};
+    ImDrawData* m_queued_imgui_draw_data{};
+    bool m_imgui_initialized{};
+};
+
+extern CHW HW;
+} // namespace xray::render::RENDER_NAMESPACE

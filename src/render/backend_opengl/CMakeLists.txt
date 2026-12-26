@@ -33,6 +33,8 @@ target_sources(xrRender_GL PRIVATE
     gl/glResourceManager_Scripting.cpp
     gl/glSH_RT.cpp
     gl/glSH_Texture.cpp
+    gl/glShaderCensus.cpp
+    gl/glShaderCensus.h
     gl/glState.cpp
     gl/glState.h
     gl/glStateUtils.cpp
