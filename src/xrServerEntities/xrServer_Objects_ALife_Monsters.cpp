@@ -10,6 +10,7 @@
 #include "xrServer_Objects_ALife_Items.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "Common/object_broker.h"
+#include "core/Text/StringConversion.hpp"
 #include "alife_human_brain.h"
 
 #ifndef AI_COMPILER
@@ -261,6 +262,7 @@ void CSE_ALifeTraderAbstract::STATE_Read(NET_Packet& tNetPacket, u16 size)
         if (m_wVersion > 104)
         {
             load_data(m_character_name, tNetPacket);
+            m_character_name = NormalizeLegacyUtf8ToCp1251(m_character_name.c_str());
         }
     }
 

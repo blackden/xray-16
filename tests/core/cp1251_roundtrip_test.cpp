@@ -120,6 +120,34 @@ void test_malformed_utf8_does_not_eat_neighbours()
               "?\xCF");
     CHECK_STR(FromUtf8("\xEF\xF0\xE8"), "???"); // CP1251 bytes fed as UTF-8
 }
+
+void test_normalize_legacy_utf8_to_cp1251()
+{
+    auto norm = [](const char* s) -> std::string
+    {
+        const xr_string r = NormalizeLegacyUtf8ToCp1251(s);
+        return std::string(r.data(), r.size());
+    };
+
+    // UTF-8 "Кардан" -> CP1251 "Кардан"
+    CHECK_STR(norm("\xD0\x9A\xD0\xB0\xD1\x80\xD0\xB4\xD0\xB0\xD0\xBD"), "\xCA\xE0\xF0\xE4\xE0\xED");
+    // Already-CP1251 "Кардан" -> unchanged
+    CHECK_STR(norm("\xCA\xE0\xF0\xE4\xE0\xED"), "\xCA\xE0\xF0\xE4\xE0\xED");
+    // UTF-8 "Васька «Кабан»" -> exact CP1251
+    CHECK_STR(norm("\xD0\x92\xD0\xB0\xD1\x81\xD1\x8C\xD0\xBA\xD0\xB0 "
+                   "\xC2\xAB\xD0\x9A\xD0\xB0\xD0\xB1\xD0\xB0\xD0\xBD\xC2\xBB"),
+              "\xC2\xE0\xF1\xFC\xEA\xE0 \xAB\xCA\xE0\xE1\xE0\xED\xBB");
+    // UTF-8 "Денис Федоров" -> exact CP1251
+    CHECK_STR(norm("\xD0\x94\xD0\xB5\xD0\xBD\xD0\xB8\xD1\x81 \xD0\xA4\xD0\xB5\xD0\xB4\xD0\xBE\xD1\x80\xD0\xBE\xD0\xB2"),
+              kUserName);
+    // Pathological 2-byte CP1251 combinations must stay untouched
+    CHECK_STR(norm("\xDF\x97"), "\xDF\x97"); // "Я—"
+    CHECK_STR(norm("\xC2\xAB"), "\xC2\xAB"); // "В«" (valid UTF-8 U+00AB, no Cyrillic)
+    // Pure ASCII, empty, and null
+    CHECK_STR(norm("Major Degtyarev"), "Major Degtyarev");
+    CHECK_STR(norm(""), "");
+    CHECK_STR(norm(nullptr), "");
+}
 } // namespace
 
 int main()
@@ -128,6 +156,7 @@ int main()
     test_unassigned_0x98_becomes_replacement();
     test_utf8_outside_cp1251_narrows_to_default();
     test_malformed_utf8_does_not_eat_neighbours();
+    test_normalize_legacy_utf8_to_cp1251();
 
     if (xr_test::IconvAvailable("UTF-8", "CP1251") && xr_test::IconvAvailable("CP1251", "UTF-8"))
     {

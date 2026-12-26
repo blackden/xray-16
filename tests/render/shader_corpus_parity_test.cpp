@@ -626,6 +626,92 @@ void test_ssao_opt_data_zero_skips_half_depth(const fs::path& gpu_root, const Va
         CHECK(has_sampler(res_on, "s_half_depth"));
     }
 }
+
+void test_cross_stage_spirv_interfaces(const fs::path& gpu_root, const VariantTable& variants)
+{
+    ShaderCompiler compiler;
+    struct StagePair
+    {
+        const char* vs;
+        const char* ps;
+        std::vector<MacroDefine> defs;
+        const char* label;
+    };
+
+    const std::vector<StagePair> pairs = {
+        {"model_def_lplanes.vs", "base_lplanes.ps", {{"SKIN_NONE", "1", false}}, "lplanes_skin_none"},
+        {"model_def_lplanes.vs", "base_lplanes.ps", {{"SKIN_0", "1", false}}, "lplanes_skin_0"},
+        {"model_def_lplanes.vs", "base_lplanes.ps", {{"SKIN_1", "1", false}}, "lplanes_skin_1"},
+        {"model_def_lplanes.vs", "base_lplanes.ps", {{"SKIN_2", "1", false}}, "lplanes_skin_2"},
+        {"base_lplanes.vs", "base_lplanes.ps", {{"SKIN_NONE", "1", false}}, "base_lplanes"},
+        {"model_distort.vs",
+         "particle_alphaonly.ps",
+         {{"SKIN_NONE", "1", false}, {"USE_SOFT_PARTICLES", "1", false}},
+         "distort_alphaonly_soft"},
+        {"model_distort.vs",
+         "particle_distort.ps",
+         {{"SKIN_NONE", "1", false}, {"USE_SOFT_PARTICLES", "1", false}},
+         "distort_soft"},
+        {"model_distort4glass.vs",
+         "particle_distort.ps",
+         {{"SKIN_NONE", "1", false}, {"USE_SOFT_PARTICLES", "1", false}},
+         "distort4glass_soft"},
+        {"model_distort4ghost.vs",
+         "particle_distort.ps",
+         {{"SKIN_NONE", "1", false}, {"USE_SOFT_PARTICLES", "1", false}},
+         "distort4ghost_soft"},
+        {"combine_1.vs", "depth_downs.ps", {{"USE_VTF", "1", false}}, "combine_depth_downs_vtf"},
+        {"combine_1.vs", "depth_downs.ps", {}, "combine_depth_downs_novtf"},
+        {"combine_1.vs", "combine_1_nomsaa.ps", {{"USE_VTF", "1", false}}, "combine_1_vtf"},
+        {"combine_1.vs", "combine_1_nomsaa.ps", {}, "combine_1_novtf"},
+        {"combine_1.vs", "ssao_calc_nomsaa.ps", {{"USE_VTF", "1", false}}, "ssao_calc_vtf"},
+        {"combine_1.vs", "ssao_calc_nomsaa.ps", {}, "ssao_calc_novtf"},
+        {"accum_volume.vs", "accum_spot_fullsize_nomsaa.ps", {{"SMAP_size", "1024", false}}, "accum_spot_fullsize"},
+        {"accum_volume.vs", "accum_spot_normal_nomsaa.ps", {{"SMAP_size", "1024", false}}, "accum_spot_normal"},
+        {"accum_volume.vs", "accum_omni_normal_nomsaa.ps", {{"SMAP_size", "1024", false}}, "accum_omni_normal"},
+        {"accum_volume.vs", "accum_omni_unshadowed_nomsaa.ps", {}, "accum_omni_unshadowed"},
+        {"deffer_base_bump.vs",
+         "deffer_base_bump.ps",
+         {{"SKIN_NONE", "1", false}, {"GBUFFER_OPTIMIZATION", "1", false}},
+         "deffer_base_bump"},
+        {"deffer_model_flat.vs",
+         "deffer_base_flat.ps",
+         {{"SKIN_1", "1", false}, {"GBUFFER_OPTIMIZATION", "1", false}},
+         "deffer_model_flat_skin1"},
+        {"deffer_model_bump.vs",
+         "deffer_base_bump.ps",
+         {{"SKIN_1", "1", false}, {"GBUFFER_OPTIMIZATION", "1", false}},
+         "deffer_model_bump_skin1"},
+        {"stub_notransform_t.vs", "hud_font.ps", {}, "hud_font"},
+        {"stub_notransform_t.vs", "font2.ps", {}, "font2"},
+        {"hud_crosshair.vs", "simple_color.ps", {}, "hud_crosshair"},
+    };
+
+    for (const auto& pair : pairs)
+    {
+        CompileOptions opts;
+        opts.shader_root = gpu_root;
+        opts.enable_disk_cache = false;
+        opts.target = TargetFormat::SPIRV;
+        opts.global_defines = pair.defs;
+
+        CompileResult vs_res, ps_res;
+        assert_compile_ok(compiler, variants, pair.vs, ShaderStage::Vertex, opts, TargetFormat::SPIRV, pair.label,
+                          &vs_res);
+        assert_compile_ok(compiler, variants, pair.ps, ShaderStage::Pixel, opts, TargetFormat::SPIRV, pair.label,
+                          &ps_res);
+        if (vs_res.ok && ps_res.ok)
+        {
+            std::string iface_err;
+            const bool ok =
+                ShaderCompiler::ValidateSpirvStageInterface(vs_res.shader.bytecode, ps_res.shader.bytecode, &iface_err);
+            if (!ok)
+                std::cerr << "INTERFACE FAIL [" << pair.label << "] " << pair.vs << " -> " << pair.ps << ": "
+                          << iface_err << "\n";
+            CHECK(ok);
+        }
+    }
+}
 } // namespace
 
 int main()
@@ -646,6 +732,7 @@ int main()
     test_compile_all_entrypoints_and_parity(gl_root, gpu_root, variants, entrypoints);
     test_permutation_matrix(gpu_root, variants, canonicals);
     test_ssao_opt_data_zero_skips_half_depth(gpu_root, variants);
+    test_cross_stage_spirv_interfaces(gpu_root, variants);
 
     return xr_test::finish("shader_corpus_parity_test");
 }

@@ -89,6 +89,7 @@ void D3DXRenderBase::Reset(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float&
     fWidth_2 = float(dwWidth / 2);
     fHeight_2 = float(dwHeight / 2);
 
+    cleanup_contexts();
     Resources->reset_end();
 
     // create everything, renderer may use

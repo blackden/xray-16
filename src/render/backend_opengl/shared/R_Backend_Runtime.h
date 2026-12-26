@@ -105,7 +105,7 @@ ICF void CBackend::set_States(SState* _state)
     PGO(Msg("PGO:state_block"));
     stat.states++;
     state = _state->state;
-    state->Apply();
+    state->Apply(*this);
 }
 
 IC void CBackend::set_Matrices(SMatrixList* matrix_list)

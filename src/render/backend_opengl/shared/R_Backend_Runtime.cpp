@@ -86,6 +86,10 @@ void CBackend::Invalidate()
         textures_vs[vs_it++] = nullptr;
     for (auto& matrix : matrices)
         matrix = nullptr;
+#if defined(USE_SDL_GPU)
+    constants.mark_dirty();
+    HW.MutableState(context_id).Reset();
+#endif
 }
 
 void CBackend::set_ClipPlanes(u32 _enable, Fplane* _planes /*=NULL */, u32 count /* =0*/)

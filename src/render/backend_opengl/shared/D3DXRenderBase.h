@@ -101,9 +101,14 @@ public:
                 break;
         }
         contexts_used.set(id, true);
+#if defined(USE_SDL_GPU)
+        contexts_pool[id].cmd_list.context_id = id;
+        UNUSED(alloc_cmd_list);
+#else
+        contexts_pool[id].cmd_list.context_id = alloc_cmd_list ? id : CHW::IMM_CTX_ID;
+#endif
         contexts_pool[id].reset();
         contexts_pool[id].context_id = id;
-        contexts_pool[id].cmd_list.context_id = alloc_cmd_list ? id : CHW::IMM_CTX_ID;
         return id;
     }
 
@@ -132,6 +137,7 @@ public:
     {
         auto& ctx = contexts_pool[R_dsgraph_structure::IMM_CTX_ID];
         ctx.context_id = R_dsgraph_structure::IMM_CTX_ID;
+        ctx.cmd_list.context_id = R_dsgraph_structure::IMM_CTX_ID;
         contexts_used.set(ctx.context_id, true);
         return ctx;
     }
@@ -140,6 +146,9 @@ public:
     {
         for (int id = 0; id < R__NUM_CONTEXTS; ++id)
         {
+#if defined(USE_SDL_GPU)
+            contexts_pool[id].cmd_list.context_id = id;
+#endif
             contexts_pool[id].reset();
         }
         contexts_used.reset();

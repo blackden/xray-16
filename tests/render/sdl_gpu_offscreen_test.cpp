@@ -1129,6 +1129,215 @@ void test_pos_decompress_and_texgen_parity()
     CHECK(xray::render::render_sdlgpu::VerifyPosDecompressParamsAndTexgenParity());
 }
 
+void test_reset_ctable_and_multicontext_state()
+{
+    CHECK(xray::render::render_sdlgpu::VerifyResetCtableInvalidationAndMultiContextState());
+}
+
+void test_depth_occlusion_ubo_src_and_negative_pso_cache()
+{
+    auto backend = CreateSdlGpuRenderBackend();
+    auto* sdl_gpu = dynamic_cast<RenderBackendSdlGpu*>(backend.get());
+    CHECK(sdl_gpu != nullptr);
+    if (!sdl_gpu)
+        return;
+
+    constexpr uint32_t kW = 32;
+    constexpr uint32_t kH = 32;
+    RenderInitDesc desc{};
+    desc.native_window = nullptr;
+    desc.width = kW;
+    desc.height = kH;
+    if (!sdl_gpu->Create(desc))
+    {
+        CHECK(false);
+        return;
+    }
+
+    const char* vs_src = R"(#version 450
+layout(location = 0) in vec4 a_pos;
+layout(std140, set = 1, binding = 0) uniform XRayGlobalsVS {
+    vec4 u_color;
+    vec4 u_offset_z;
+};
+layout(location = 0) out vec4 v_color;
+void main() {
+    gl_Position = vec4(a_pos.xy + u_offset_z.xy, u_offset_z.z, 1.0);
+    v_color = u_color;
+}
+)";
+    const char* ps_src = R"(#version 450
+layout(location = 0) in vec4 v_color;
+layout(location = 0) out vec4 SV_Target0;
+void main() { SV_Target0 = v_color; }
+)";
+
+    CompileOptions opts;
+    opts.enable_disk_cache = false;
+    sdl_gpu->ShaderCache().SetBaseCompileOptions(opts);
+    std::string err;
+    const SdlGpuCompiledStage* vs =
+        sdl_gpu->ShaderCache().GetOrCompileSource("hotfix_test_vs", vs_src, ShaderStage::Vertex, nullptr, &err);
+    const SdlGpuCompiledStage* ps =
+        sdl_gpu->ShaderCache().GetOrCompileSource("hotfix_test_ps", ps_src, ShaderStage::Pixel, nullptr, &err);
+    CHECK(vs != nullptr);
+    CHECK(ps != nullptr);
+    if (!vs || !ps)
+    {
+        sdl_gpu->Destroy();
+        return;
+    }
+
+    const RenderHandle color_rt = sdl_gpu->CreateRenderTarget(RenderTextureDesc{kW, kH, RenderFormat::RGBA8, 1});
+    const RenderHandle depth_rt =
+        sdl_gpu->CreateRenderTarget(RenderTextureDesc{kW, kH, RenderFormat::Depth24Stencil8, 1});
+    SDL_GPUTextureFormat color_fmt = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    SDL_GPUTextureFormat depth_fmt = SDL_GPU_TEXTUREFORMAT_INVALID;
+    SDL_GPUTexture* gpu_color = sdl_gpu->GetGPUTexture(color_rt, &color_fmt);
+    SDL_GPUTexture* gpu_depth = sdl_gpu->GetGPUTexture(depth_rt, &depth_fmt);
+    CHECK(gpu_color != nullptr);
+    CHECK(gpu_depth != nullptr);
+
+    struct Vert
+    {
+        float pos[4];
+    };
+    const Vert quad[4] = {{{-0.5f, -0.5f, 0.0f, 1.0f}},
+                          {{0.5f, -0.5f, 0.0f, 1.0f}},
+                          {{0.5f, 0.5f, 0.0f, 1.0f}},
+                          {{-0.5f, 0.5f, 0.0f, 1.0f}}};
+    const uint16_t indices[6] = {0, 1, 2, 0, 2, 3};
+    const RenderHandle vb = sdl_gpu->CreateBuffer(RenderBufferKind::Vertex, sizeof(quad), quad);
+    const RenderHandle ib = sdl_gpu->CreateBuffer(RenderBufferKind::Index, sizeof(indices), indices);
+
+    SdlGpuPsoDesc pso_desc{};
+    pso_desc.vertex_shader = vs;
+    pso_desc.fragment_shader = ps;
+    pso_desc.vertex_buffers.push_back(
+        SDL_GPUVertexBufferDescription{0, sizeof(Vert), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0});
+    pso_desc.vertex_attributes.push_back(SDL_GPUVertexAttribute{0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 0});
+    pso_desc.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    pso_desc.rasterizer_state = MakeDefaultRasterizerState();
+    pso_desc.multisample_state = MakeDefaultMultisampleState();
+    pso_desc.depth_stencil_state = MakeDefaultDepthStencilState(true, true);
+    pso_desc.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
+    pso_desc.color_targets.push_back(MakeDefaultColorTargetDesc(color_fmt));
+    pso_desc.depth_stencil_format = depth_fmt;
+    pso_desc.has_depth_stencil_target = true;
+    SDL_GPUGraphicsPipeline* pso = sdl_gpu->PsoCache().GetOrCreate(pso_desc, &err);
+    CHECK(pso != nullptr);
+    const size_t valid_count_before_bad = sdl_gpu->PsoCache().CachedPipelineCount();
+
+    // Negative PSO caching (cross-platform deterministic hook check).
+    {
+        struct FailHookState
+        {
+            int calls{};
+        } hook_state;
+        auto fail_hook = [](SDL_GPUDevice*, const SDL_GPUGraphicsPipelineCreateInfo*,
+                            void* userdata) -> SDL_GPUGraphicsPipeline*
+        {
+            static_cast<FailHookState*>(userdata)->calls++;
+            SDL_SetError("simulated PSO link failure");
+            return nullptr;
+        };
+
+        SdlGpuPsoDesc bad = pso_desc;
+        bad.primitive_type = SDL_GPU_PRIMITIVETYPE_LINELIST;
+        std::string err1, err2;
+        sdl_gpu->PsoCache().SetPipelineCreateHookForTesting(fail_hook, &hook_state);
+        CHECK(sdl_gpu->PsoCache().GetOrCreate(bad, &err1) == nullptr);
+        CHECK(sdl_gpu->PsoCache().GetOrCreate(bad, &err2) == nullptr);
+        sdl_gpu->PsoCache().SetPipelineCreateHookForTesting(nullptr, nullptr);
+        CHECK_EQ(hook_state.calls, 1);
+        CHECK_EQ(sdl_gpu->PsoCache().CachedPipelineCount(), valid_count_before_bad);
+        CHECK(!err1.empty());
+        CHECK_STR(err1, err2);
+    }
+
+#if defined(XR_PLATFORM_APPLE)
+    // Real Apple Metal AGXMetal13_3 Code=3 regression: VS vec3 vs PS vec4 at location 0 (lplanes bug class).
+    {
+        const char* mismatch_vs_src = R"(#version 450
+layout(location = 0) in vec4 a_pos;
+layout(location = 0) out vec3 v_color;
+void main() {
+    gl_Position = a_pos;
+    v_color = vec3(1.0, 0.0, 1.0);
+}
+)";
+        std::string vs_err;
+        const SdlGpuCompiledStage* mismatch_vs = sdl_gpu->ShaderCache().GetOrCompileSource(
+            "hotfix_mismatch_vs", mismatch_vs_src, ShaderStage::Vertex, nullptr, &vs_err);
+        CHECK(mismatch_vs != nullptr);
+        if (mismatch_vs)
+        {
+            SdlGpuPsoDesc metal_mismatch = pso_desc;
+            metal_mismatch.vertex_shader = mismatch_vs;
+            std::string m_err1, m_err2;
+            CHECK(sdl_gpu->PsoCache().GetOrCreate(metal_mismatch, &m_err1) == nullptr);
+            CHECK(sdl_gpu->PsoCache().GetOrCreate(metal_mismatch, &m_err2) == nullptr);
+            CHECK_EQ(sdl_gpu->PsoCache().CachedPipelineCount(), valid_count_before_bad);
+            CHECK(!m_err1.empty());
+            CHECK_STR(m_err1, m_err2);
+        }
+    }
+#endif
+
+    if (pso && gpu_color && gpu_depth)
+    {
+        struct Ubo
+        {
+            float color[4];
+            float offset_z[4];
+        };
+        const Ubo near_red{{1.0f, 0.0f, 0.0f, 1.0f}, {-0.45f, 0.0f, 0.25f, 0.0f}};
+        const Ubo far_blue{{0.0f, 0.0f, 1.0f, 1.0f}, {-0.45f, 0.0f, 0.75f, 0.0f}};
+        // Distinct pointer with vs_ubo_dirty = false MUST still upload right-side green (not reuse left UBO).
+        const Ubo right_green{{0.0f, 1.0f, 0.0f, 1.0f}, {0.45f, 0.0f, 0.50f, 0.0f}};
+
+        auto& tape = sdl_gpu->CommandTape();
+        tape.BeginFrame();
+
+        SdlGpuPassTargetKey key{};
+        key.color[0] = gpu_color;
+        key.depth = gpu_depth;
+        key.target_w = kW;
+        key.target_h = kH;
+        tape.RecordClearRT(gpu_color, SDL_FColor{0.0f, 0.0f, 0.0f, 1.0f});
+        tape.RecordClearZB(gpu_depth, 1.0f, true, 0);
+
+        SdlGpuDrawRecord dc{};
+        dc.pipeline = pso;
+        dc.viewport = SDL_GPUViewport{0.0f, 0.0f, static_cast<float>(kW), static_cast<float>(kH), 0.0f, 1.0f};
+        dc.vb = sdl_gpu->GetGPUBuffer(vb);
+        dc.ib = sdl_gpu->GetGPUBuffer(ib);
+        dc.indexed = true;
+        dc.index_count = 6;
+
+        tape.RecordDraw(key, dc, &near_red, sizeof(near_red), true, nullptr, 0, false, nullptr, 0, nullptr, 0);
+        tape.RecordDraw(key, dc, &far_blue, sizeof(far_blue), true, nullptr, 0, false, nullptr, 0, nullptr, 0);
+        tape.RecordDraw(key, dc, &right_green, sizeof(right_green), false, nullptr, 0, false, nullptr, 0, nullptr, 0);
+        CHECK(tape.Flush(nullptr, false, nullptr, 0, 0, nullptr));
+
+        std::vector<uint8_t> rgba;
+        CHECK(sdl_gpu->ReadbackFrame(color_rt, kW, kH, rgba));
+        CHECK_EQ(rgba.size(), size_t{kW * kH * 4});
+        const size_t left_idx = (size_t{kH / 2} * kW + size_t{kW / 4}) * 4;
+        const size_t right_idx = (size_t{kH / 2} * kW + size_t{(kW * 3) / 4}) * 4;
+        // Left pixel: near red occluder must defeat far blue drawn afterwards.
+        CHECK(rgba[left_idx + 0] >= 250 && rgba[left_idx + 1] <= 5 && rgba[left_idx + 2] <= 5);
+        // Right pixel: distinct UBO pointer with dirty=false must still render green.
+        CHECK(rgba[right_idx + 0] <= 5 && rgba[right_idx + 1] >= 250 && rgba[right_idx + 2] <= 5);
+    }
+
+    sdl_gpu->DestroyBuffer(ib);
+    sdl_gpu->DestroyBuffer(vb);
+    sdl_gpu->DestroyRenderTarget(depth_rt);
+    sdl_gpu->DestroyRenderTarget(color_rt);
+    sdl_gpu->Destroy();
+}
+
 void test_vsync_present_mode_resolution()
 {
     // VSync ON always selects SDL_GPU_PRESENTMODE_VSYNC regardless of driver capabilities.
@@ -1182,6 +1391,8 @@ int main()
     test_viewport_and_scissor_clamping_debug_device();
     test_screen_res_refresh_and_luminance_8x8_fill();
     test_pos_decompress_and_texgen_parity();
+    test_reset_ctable_and_multicontext_state();
+    test_depth_occlusion_ubo_src_and_negative_pso_cache();
     test_vsync_present_mode_resolution();
     return xr_test::finish("sdl_gpu_offscreen_test");
 }

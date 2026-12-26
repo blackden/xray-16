@@ -508,6 +508,7 @@ void CRender::reset_begin()
     r_rain.sync();
 #endif
 
+    cleanup_contexts();
     Resources->reset_begin();
 
     // Update incremental shadowmap-visibility solver
@@ -541,6 +542,7 @@ void CRender::reset_begin()
     //-AVO
 
     xr_delete(Target);
+    cleanup_contexts();
     HWOCC.occq_destroy();
     q_sync_point.Destroy();
 }

@@ -813,4 +813,81 @@ CompileResult ShaderCompiler::CompileSource(std::string_view source_name, std::s
     result.ok = true;
     return result;
 }
+
+bool ShaderCompiler::ValidateSpirvStageInterface(const std::vector<uint8_t>& vs_spirv,
+                                                 const std::vector<uint8_t>& ps_spirv, std::string* error)
+{
+    if (vs_spirv.empty() || (vs_spirv.size() % sizeof(uint32_t)) != 0 || ps_spirv.empty() ||
+        (ps_spirv.size() % sizeof(uint32_t)) != 0)
+    {
+        if (error)
+            *error = "Invalid or empty SPIR-V bytecode for stage interface validation";
+        return false;
+    }
+
+    try
+    {
+        std::vector<uint32_t> vs_words(vs_spirv.size() / sizeof(uint32_t));
+        std::memcpy(vs_words.data(), vs_spirv.data(), vs_spirv.size());
+        std::vector<uint32_t> ps_words(ps_spirv.size() / sizeof(uint32_t));
+        std::memcpy(ps_words.data(), ps_spirv.data(), ps_spirv.size());
+
+        spirv_cross::Compiler vs_refl(vs_words);
+        spirv_cross::Compiler ps_refl(ps_words);
+
+        struct IoDesc
+        {
+            std::string name;
+            spirv_cross::SPIRType::BaseType basetype{};
+            uint32_t vecsize{};
+            uint32_t columns{};
+        };
+
+        std::unordered_map<uint32_t, IoDesc> vs_outputs;
+        const auto vs_res = vs_refl.get_shader_resources();
+        for (const auto& out_var : vs_res.stage_outputs)
+        {
+            if (vs_refl.has_decoration(out_var.id, spv::DecorationBuiltIn))
+                continue;
+            const uint32_t loc = vs_refl.get_decoration(out_var.id, spv::DecorationLocation);
+            const auto& t = vs_refl.get_type(out_var.type_id);
+            vs_outputs[loc] = IoDesc{resolve_resource_name(vs_refl, out_var), t.basetype, t.vecsize, t.columns};
+        }
+
+        const auto ps_res = ps_refl.get_shader_resources();
+        for (const auto& in_var : ps_res.stage_inputs)
+        {
+            if (ps_refl.has_decoration(in_var.id, spv::DecorationBuiltIn))
+                continue;
+            const uint32_t loc = ps_refl.get_decoration(in_var.id, spv::DecorationLocation);
+            const auto& t = ps_refl.get_type(in_var.type_id);
+            const std::string in_name = resolve_resource_name(ps_refl, in_var);
+            const auto it = vs_outputs.find(loc);
+            if (it == vs_outputs.end())
+            {
+                if (error)
+                    *error = "PS input '" + in_name + "' at location " + std::to_string(loc) + " is not written by VS";
+                return false;
+            }
+            if (it->second.basetype != t.basetype || it->second.vecsize != t.vecsize || it->second.columns != t.columns)
+            {
+                if (error)
+                {
+                    *error = "Stage interface mismatch at location " + std::to_string(loc) + ": VS '" +
+                             it->second.name + "' (vec" + std::to_string(it->second.vecsize) + "x" +
+                             std::to_string(it->second.columns) + ") != PS '" + in_name + "' (vec" +
+                             std::to_string(t.vecsize) + "x" + std::to_string(t.columns) + ")";
+                }
+                return false;
+            }
+        }
+        return true;
+    }
+    catch (const std::exception& ex)
+    {
+        if (error)
+            *error = std::string("SPIRV-Cross interface validation error: ") + ex.what();
+        return false;
+    }
+}
 } // namespace xray::render::shader_compiler

@@ -24,6 +24,11 @@ public:
     [[nodiscard]] bool ps_dirty() const noexcept { return m_ps_dirty; }
     void clear_vs_dirty() noexcept { m_vs_dirty = false; }
     void clear_ps_dirty() noexcept { m_ps_dirty = false; }
+    void mark_dirty() noexcept
+    {
+        m_vs_dirty = true;
+        m_ps_dirty = true;
+    }
 
 private:
     alignas(16) std::array<u8, MAX_UBO_BYTES> m_vs_buf{};

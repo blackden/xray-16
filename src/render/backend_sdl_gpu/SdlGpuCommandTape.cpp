@@ -224,7 +224,9 @@ void SdlGpuCommandTape::BeginFrame()
     m_upload_staging.clear();
     m_ubo_arena.clear();
     m_sampler_arena.clear();
+    m_last_vs_ubo_src = nullptr;
     m_has_last_vs_ubo = false;
+    m_last_ps_ubo_src = nullptr;
     m_has_last_ps_ubo = false;
 
     for (SdlGpuStreamRing* ring : m_stream_rings)
@@ -243,6 +245,10 @@ void SdlGpuCommandTape::CancelFrame()
     m_upload_staging.clear();
     m_ubo_arena.clear();
     m_sampler_arena.clear();
+    m_last_vs_ubo_src = nullptr;
+    m_has_last_vs_ubo = false;
+    m_last_ps_ubo_src = nullptr;
+    m_has_last_ps_ubo = false;
     m_recording = false;
 }
 
@@ -420,11 +426,12 @@ void SdlGpuCommandTape::RecordDraw(const SdlGpuPassTargetKey& targets, SdlGpuDra
 
     if (vs_ubo_data && vs_ubo_size > 0)
     {
-        if (vs_ubo_dirty || !m_has_last_vs_ubo || m_last_vs_ubo_size != vs_ubo_size)
+        if (vs_ubo_dirty || !m_has_last_vs_ubo || m_last_vs_ubo_src != vs_ubo_data || m_last_vs_ubo_size != vs_ubo_size)
         {
             const uint32_t off = static_cast<uint32_t>(m_ubo_arena.size());
             m_ubo_arena.resize(off + vs_ubo_size);
             std::memcpy(m_ubo_arena.data() + off, vs_ubo_data, vs_ubo_size);
+            m_last_vs_ubo_src = vs_ubo_data;
             m_last_vs_ubo_offset = off;
             m_last_vs_ubo_size = vs_ubo_size;
             m_has_last_vs_ubo = true;
@@ -435,11 +442,12 @@ void SdlGpuCommandTape::RecordDraw(const SdlGpuPassTargetKey& targets, SdlGpuDra
 
     if (ps_ubo_data && ps_ubo_size > 0)
     {
-        if (ps_ubo_dirty || !m_has_last_ps_ubo || m_last_ps_ubo_size != ps_ubo_size)
+        if (ps_ubo_dirty || !m_has_last_ps_ubo || m_last_ps_ubo_src != ps_ubo_data || m_last_ps_ubo_size != ps_ubo_size)
         {
             const uint32_t off = static_cast<uint32_t>(m_ubo_arena.size());
             m_ubo_arena.resize(off + ps_ubo_size);
             std::memcpy(m_ubo_arena.data() + off, ps_ubo_data, ps_ubo_size);
+            m_last_ps_ubo_src = ps_ubo_data;
             m_last_ps_ubo_offset = off;
             m_last_ps_ubo_size = ps_ubo_size;
             m_has_last_ps_ubo = true;
@@ -747,6 +755,10 @@ bool SdlGpuCommandTape::Flush(SDL_Window* window, bool window_claimed, SDL_GPUTe
     m_upload_staging.clear();
     m_ubo_arena.clear();
     m_sampler_arena.clear();
+    m_last_vs_ubo_src = nullptr;
+    m_has_last_vs_ubo = false;
+    m_last_ps_ubo_src = nullptr;
+    m_has_last_ps_ubo = false;
     m_recording = false;
     return true;
 }

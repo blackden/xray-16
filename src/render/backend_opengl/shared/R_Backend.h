@@ -361,6 +361,7 @@ public:
                                              D3DCOLORWRITEENABLE_BLUE | D3DCOLORWRITEENABLE_ALPHA);
     IC void set_CullMode(u32 _mode);
     u32 get_CullMode() { return cull_mode; }
+    u32 get_ZFunc() const noexcept { return z_func; }
     IC void set_FillMode(u32 _mode);
     void set_ClipPlanes(u32 _enable, Fplane* _planes = nullptr, u32 count = 0);
     void set_ClipPlanes(u32 _enable, Fmatrix* _xform = nullptr, u32 fmask = 0xff);

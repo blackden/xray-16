@@ -8,6 +8,8 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
+class CBackend;
+
 struct SdlGpuDepthStencilDesc
 {
     BOOL DepthEnable{TRUE};
@@ -72,6 +74,7 @@ public:
     static SdlGpuState* Create();
 
     void Apply();
+    void Apply(CBackend& cmd_list);
     void Release();
 
     void UpdateRenderState(u32 name, u32 value);

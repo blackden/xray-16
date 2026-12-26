@@ -373,3 +373,134 @@ const std::locale& Cp1251Locale()
     static const std::locale locale(std::locale::classic(), new Cp1251Ctype()); // owns the facet (refs == 0)
     return locale;
 }
+
+namespace
+{
+bool DecodeStrictUTF8Step(const u8*& it, const u8* end, char32_t& out_cp) noexcept
+{
+    const u8 lead = *it++;
+    if (lead < 0x80)
+    {
+        out_cp = lead;
+        return true;
+    }
+
+    std::size_t tail = 0;
+    char32_t cp = 0;
+    u8 lo = 0x80;
+    u8 hi = 0xBF;
+    if (lead >= 0xC2 && lead <= 0xDF)
+    {
+        tail = 1;
+        cp = lead & 0x1F;
+    }
+    else if (lead >= 0xE0 && lead <= 0xEF)
+    {
+        tail = 2;
+        cp = lead & 0x0F;
+        if (lead == 0xE0)
+            lo = 0xA0;
+        else if (lead == 0xED)
+            hi = 0x9F;
+    }
+    else if (lead >= 0xF0 && lead <= 0xF4)
+    {
+        tail = 3;
+        cp = lead & 0x07;
+        if (lead == 0xF0)
+            lo = 0x90;
+        else if (lead == 0xF4)
+            hi = 0x8F;
+    }
+    else
+    {
+        return false;
+    }
+
+    for (std::size_t i = 0; i < tail; ++i)
+    {
+        if (it == end)
+            return false;
+        const u8 byte = *it++;
+        if (i == 0 ? (byte < lo || byte > hi) : !IsContinuation(byte))
+            return false;
+        cp = (cp << 6) | (byte & 0x3F);
+    }
+
+    out_cp = cp;
+    return true;
+}
+
+bool UnicodeToCp1251Byte(char32_t cp, u8& out_byte) noexcept
+{
+    if (cp < 0x80)
+    {
+        out_byte = static_cast<u8>(cp);
+        return true;
+    }
+    if (cp >= 0x0410 && cp <= 0x044F)
+    {
+        out_byte = static_cast<u8>(0xC0 + (cp - 0x0410));
+        return true;
+    }
+    if (cp == kReplacementChar)
+        return false;
+    for (u8 i = 0; i < 64; ++i)
+    {
+        if (static_cast<char32_t>(kCp1251High[i]) == cp)
+        {
+            out_byte = static_cast<u8>(0x80 + i);
+            return true;
+        }
+    }
+    return false;
+}
+} // namespace
+
+xr_string NormalizeLegacyUtf8ToCp1251(const char* in)
+{
+    if (!in || !*in)
+        return {};
+
+    const auto* begin = reinterpret_cast<const u8*>(in);
+    const std::size_t len = std::strlen(in);
+    const auto* end = begin + len;
+
+    bool has_high = false;
+    for (const u8* p = begin; p != end; ++p)
+    {
+        if (*p >= 0x80)
+        {
+            has_high = true;
+            break;
+        }
+    }
+    if (!has_high)
+        return xr_string(in, len);
+
+    xr_string out;
+    out.reserve(len);
+    bool has_cyrillic = false;
+
+    const u8* it = begin;
+    while (it != end)
+    {
+        char32_t cp = 0;
+        if (!DecodeStrictUTF8Step(it, end, cp))
+            return xr_string(in, len);
+
+        if (cp >= 0x0400 && cp <= 0x04FF)
+            has_cyrillic = true;
+
+        u8 byte = 0;
+        if (!UnicodeToCp1251Byte(cp, byte))
+            return xr_string(in, len);
+
+        out.push_back(static_cast<char>(byte));
+    }
+
+    if (!has_cyrillic)
+        return xr_string(in, len);
+
+    return out;
+}
