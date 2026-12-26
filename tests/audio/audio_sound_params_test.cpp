@@ -3,8 +3,8 @@
 
 #include "common/xr_test.hpp"
 
-#include "core/FS.h"
 #include "core/xrCore.h"
+#include "core/FS.h"
 #include "vfs/xr_ini.h"
 
 #include "audio/SoundParams.hpp"
