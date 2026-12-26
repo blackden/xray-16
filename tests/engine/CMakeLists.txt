@@ -2,10 +2,11 @@
 # (`-platform null -nogame -nosound -max_frames 5 -fsltx <scratch>`), with `xrRenderNull`.
 xr_add_l0_test(engine_smoke_test
     SOURCES engine_smoke_test.cpp
-    LIBS xrEngine xrRenderNull xrCDB xrCore xrVfs xrMiscMath
+    LIBS xrEngine xrRenderNull xrScriptEngine xrCDB xrCore xrVfs xrMiscMath
     LABELS engine
     LAYER l3
 )
+target_compile_options(engine_smoke_test PRIVATE -Wno-deprecated-enum-compare)
 
 # L3 `engine` (M5.A-1 #97): multi-renderer std::span selection, `-renderer <token>` CLI
 # precedence over user.ltx / legacy -r* flags, and SDL_WINDOW_METAL / SDL_WINDOW_VULKAN flags.
