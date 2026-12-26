@@ -7,11 +7,13 @@
 #include "shared/Blender_Recorder.h"
 #include "shared/BufferUtils.h"
 #include "shared/ETextureParams.h"
+#include "shared/FSkinnedTypes.h"
 #include "shared/ShaderResourceTraits.h"
 #include "SdlGpuShaderCensus.hpp"
 #include "render/backend_sdl_gpu/SdlGpuBackend.hpp"
 
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <new>
 
@@ -259,6 +261,24 @@ bool VerifyResourceMemberAlignment()
     backend->set_Matrices(null_m);
     backend->set_Constants(null_c);
 
-    return decl_ok && se_ok && tex_ok && null_resptr_ok;
+    const float qnan = std::numeric_limits<float>::quiet_NaN();
+    const float inf = std::numeric_limits<float>::infinity();
+    s16 qp = 42;
+    q_P(qp, -qnan);
+    const bool qp_nan_ok = (qp == 0);
+    q_P(qp, 1e20f);
+    const bool qp_hi_ok = (qp == 32767);
+    s16 qtc = 42;
+    q_tc(qtc, qnan);
+    const bool qtc_nan_ok = (qtc == 0);
+    q_tc(qtc, -1e20f);
+    const bool qtc_lo_ok = (qtc == -32768);
+    const bool qn_ok = q_N(-qnan) == 0 && q_N(inf) == 0 && q_N(-inf) == 0 && q_N(1e20f) == 255 && q_N(-1e20f) == 0;
+    vertHW_2W<s16> hw2{};
+    hw2.set(Fvector{qnan, 0.f, 0.f}, Fvector{-qnan, inf, -inf}, Fvector{1.f, 0.f, 0.f}, Fvector{0.f, 1.f, 0.f},
+            Fvector2{qnan, 0.f}, 0, 0, qnan);
+    const bool quant_ok = qp_nan_ok && qp_hi_ok && qtc_nan_ok && qtc_lo_ok && qn_ok && hw2.Position[0] == 0;
+
+    return decl_ok && se_ok && tex_ok && null_resptr_ok && quant_ok;
 }
 } // namespace xray::render::RENDER_NAMESPACE

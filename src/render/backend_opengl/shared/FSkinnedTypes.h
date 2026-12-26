@@ -1,5 +1,8 @@
 #pragma once
 
+#include <algorithm>
+#include <cmath>
+
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
@@ -22,15 +25,22 @@ inline void q_P(float& dst, float val)
     dst = val;
 }
 
+inline int SafeQuantizeFloor(float scaled, int lo, int hi) noexcept
+{
+    if (!std::isfinite(scaled))
+        return clampr(0, lo, hi);
+    const float clamped = std::clamp(scaled, static_cast<float>(lo), static_cast<float>(hi));
+    return clampr(iFloor(clamped), lo, hi);
+}
+
 inline void q_P(s16& dst, float val)
 {
-    dst = u16(clampr<int>(iFloor(val * (32767.f / 12.f)), -32768, 32767));
+    dst = static_cast<s16>(SafeQuantizeFloor(val * (32767.f / 12.f), -32768, 32767));
 }
 
 inline u8 q_N(float v)
 {
-    int _v = clampr(iFloor((v + 1.f) * 127.5f), 0, 255);
-    return u8(_v);
+    return static_cast<u8>(SafeQuantizeFloor((v + 1.f) * 127.5f, 0, 255));
 }
 
 inline void q_tc(float& dst, float val)
@@ -40,7 +50,7 @@ inline void q_tc(float& dst, float val)
 
 inline void q_tc(s16& dst, float val)
 {
-    dst = s16(clampr<int>(iFloor(val * (32767.f / 16.f)), -32768, 32767));
+    dst = static_cast<s16>(SafeQuantizeFloor(val * (32767.f / 16.f), -32768, 32767));
 }
 
 #ifdef _DEBUG
@@ -222,8 +232,8 @@ template <typename TVal> struct vertHW_2W
         q_P(Position[1], position.y);
         q_P(Position[2], position.z);
         Position[3] = TVal(1);
-        Normal_and_w =
-            color_rgba(q_N(normal.x), q_N(normal.y), q_N(normal.z), u8(clampr(iFloor(w * 255.f + .5f), 0, 255)));
+        Normal_and_w = color_rgba(q_N(normal.x), q_N(normal.y), q_N(normal.z),
+                                  static_cast<u8>(SafeQuantizeFloor(w * 255.f + .5f, 0, 255)));
         Tangent = color_rgba(q_N(tangent.x), q_N(tangent.y), q_N(tangent.z), 0);
         Binormal = color_rgba(q_N(binormal.x), q_N(binormal.y), q_N(binormal.z), 0);
         q_tc(TexCoord_and_index[0], texcoord.x);
@@ -276,10 +286,10 @@ template <typename TVal> struct vertHW_3W
         q_P(Position[1], position.y);
         q_P(Position[2], position.z);
         Position[3] = TVal(1);
-        Normal_and_w =
-            color_rgba(q_N(normal.x), q_N(normal.y), q_N(normal.z), u8(clampr(iFloor(w0 * 255.f + .5f), 0, 255)));
-        Tangent_and_w =
-            color_rgba(q_N(tangent.x), q_N(tangent.y), q_N(tangent.z), u8(clampr(iFloor(w1 * 255.f + .5f), 0, 255)));
+        Normal_and_w = color_rgba(q_N(normal.x), q_N(normal.y), q_N(normal.z),
+                                  static_cast<u8>(SafeQuantizeFloor(w0 * 255.f + .5f, 0, 255)));
+        Tangent_and_w = color_rgba(q_N(tangent.x), q_N(tangent.y), q_N(tangent.z),
+                                   static_cast<u8>(SafeQuantizeFloor(w1 * 255.f + .5f, 0, 255)));
         Binormal_and_index = color_rgba(q_N(binormal.x), q_N(binormal.y), q_N(binormal.z), u8(index2));
         q_tc(TexCoord_and_index[0], texcoord.x);
         ;
@@ -358,12 +368,12 @@ template <typename TVal> struct vertHW_4W
         q_P(Position[1], position.y);
         q_P(Position[2], position.z);
         Position[3] = TVal(1);
-        Normal_and_w =
-            color_rgba(q_N(normal.x), q_N(normal.y), q_N(normal.z), u8(clampr(iFloor(w0 * 255.f + .5f), 0, 255)));
-        Tangent_and_w =
-            color_rgba(q_N(tangent.x), q_N(tangent.y), q_N(tangent.z), u8(clampr(iFloor(w1 * 255.f + .5f), 0, 255)));
-        Binormal_and_w =
-            color_rgba(q_N(binormal.x), q_N(binormal.y), q_N(binormal.z), u8(clampr(iFloor(w2 * 255.f + .5f), 0, 255)));
+        Normal_and_w = color_rgba(q_N(normal.x), q_N(normal.y), q_N(normal.z),
+                                  static_cast<u8>(SafeQuantizeFloor(w0 * 255.f + .5f, 0, 255)));
+        Tangent_and_w = color_rgba(q_N(tangent.x), q_N(tangent.y), q_N(tangent.z),
+                                   static_cast<u8>(SafeQuantizeFloor(w1 * 255.f + .5f, 0, 255)));
+        Binormal_and_w = color_rgba(q_N(binormal.x), q_N(binormal.y), q_N(binormal.z),
+                                    static_cast<u8>(SafeQuantizeFloor(w2 * 255.f + .5f, 0, 255)));
         q_tc(TexCoord[0], texcoord.x);
         q_tc(TexCoord[1], texcoord.y);
         Index = color_rgba(u8(index0), u8(index1), u8(index2), u8(index3));
