@@ -216,6 +216,8 @@ public:
     IC void set_pass_targets(const ref_rt& mrt0, const ref_rt& mrt1, const ref_rt& mrt2, const ref_rt& zb);
 #if defined(USE_SDL_GPU)
     IC void refresh_screen_res();
+    [[nodiscard]] const R_constants& Constants() const noexcept { return constants; }
+    [[nodiscard]] R_constants& MutableConstants() noexcept { return constants; }
 #endif
 
 #if defined(USE_OGL)

@@ -343,7 +343,7 @@ bool VerifyScreenResRefreshOnRtSwitch()
     auto read_vs_screen_res = [](const CBackend& b) -> std::array<float, 4>
     {
         std::array<float, 4> v{};
-        std::memcpy(v.data(), b.constants.vs_data(), sizeof(v));
+        std::memcpy(v.data(), b.Constants().vs_data(), sizeof(v));
         return v;
     };
 
@@ -355,30 +355,30 @@ bool VerifyScreenResRefreshOnRtSwitch()
     const bool ok64 = (v64[0] == 64.f && v64[1] == 64.f && v64[2] == 1.f / 64.f && v64[3] == 1.f / 64.f);
 
     // 1. u_setrt -> set_Element with shared deduplicated R_constant_table* (64x64 -> 8x8).
-    backend->constants.clear_vs_dirty();
+    backend->MutableConstants().clear_vs_dirty();
     backend->curr_rt_width = 8;
     backend->curr_rt_height = 8;
     backend->set_Constants(ct);
-    const bool dirty_on_shared_ctable = backend->constants.vs_dirty();
+    const bool dirty_on_shared_ctable = backend->Constants().vs_dirty();
     const auto v8 = read_vs_screen_res(*backend);
     const bool ok8 = (v8[0] == 8.f && v8[1] == 8.f && v8[2] == 0.125f && v8[3] == 0.125f);
 
     // 2. set_Element -> RT switch while ctable is already active (8x8 -> 1x1).
-    backend->constants.clear_vs_dirty();
+    backend->MutableConstants().clear_vs_dirty();
     backend->curr_rt_width = 1;
     backend->curr_rt_height = 1;
     backend->refresh_screen_res();
-    const bool dirty_on_refresh = backend->constants.vs_dirty();
+    const bool dirty_on_refresh = backend->Constants().vs_dirty();
     const auto v1 = read_vs_screen_res(*backend);
     const bool ok1 = (v1[0] == 1.f && v1[1] == 1.f && v1[2] == 1.f && v1[3] == 1.f);
 
     // 3. Invalidate() resets last_const_rt_w/h so next set_Constants refreshes even at new RT size.
-    backend->constants.clear_vs_dirty();
+    backend->MutableConstants().clear_vs_dirty();
     backend->Invalidate();
     backend->curr_rt_width = 16;
     backend->curr_rt_height = 16;
     backend->set_Constants(ct);
-    const bool dirty_after_invalidate = backend->constants.vs_dirty();
+    const bool dirty_after_invalidate = backend->Constants().vs_dirty();
     const auto v16 = read_vs_screen_res(*backend);
     const bool ok16 = (v16[0] == 16.f && v16[1] == 16.f && v16[2] == 0.0625f && v16[3] == 0.0625f);
 
