@@ -12,6 +12,7 @@
 #include "common/temp_dir.hpp"
 #include "common/xr_test.hpp"
 
+#include "core/xrCore.h"
 #include "core/Animation/Bone.hpp"
 #include "Include/xrRender/IRender.h"
 #include "render/RenderBackendSdlGpu.hpp"
