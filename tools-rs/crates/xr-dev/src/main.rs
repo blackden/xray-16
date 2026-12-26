@@ -5,6 +5,7 @@
 //! 2 usage/preset/policy error.
 
 mod air15;
+mod atlas;
 mod build;
 mod check;
 mod cli;
@@ -65,6 +66,7 @@ fn main() -> ExitCode {
             Command::Graph(args) => graph::run(&cwd, args),
             Command::Diff(args) => diff::run(&cwd, args, &process_env),
             Command::Pak { command } => pak::run(&cwd, command),
+            Command::Atlas(args) => atlas::run(&cwd, args),
             Command::Air15 { host, command } => air15::run(&cwd, host, command, &process_env),
             Command::Mac { host, command } => {
                 let host = air15::mac_host(host.as_deref(), &process_env);

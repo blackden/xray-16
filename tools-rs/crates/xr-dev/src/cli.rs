@@ -124,6 +124,8 @@ pub enum Command {
         #[command(subcommand)]
         command: PakCommand,
     },
+    /// Generate or verify the deterministic architecture atlas (docs/ATLAS.md)
+    Atlas(AtlasArgs),
     /// macOS test machine bridge over ssh, host air15 (Owner & Tech Lead only)
     Air15 {
         /// ssh host alias of the Mac
@@ -212,6 +214,22 @@ pub struct TestArgs {
     /// Include tests labeled `flaky` (quarantined via -LE flaky by default)
     #[arg(long)]
     pub include_flaky: bool,
+}
+
+#[derive(Debug, Clone, Default, Args)]
+#[command(group(ArgGroup::new("atlas_mode").args(["write", "check"])))]
+pub struct AtlasArgs {
+    /// Atomically overwrite docs/ATLAS.md with the current telemetry snapshot
+    #[arg(long)]
+    pub write: bool,
+
+    /// Exit non-zero if docs/ATLAS.md is missing or diverges from current sources
+    #[arg(long)]
+    pub check: bool,
+
+    /// Include full per-module telemetry under `atlas` when combined with --json
+    #[arg(long)]
+    pub full_json: bool,
 }
 
 #[derive(Debug, Clone, Default, Args)]
