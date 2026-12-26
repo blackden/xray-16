@@ -12,6 +12,9 @@
 #include "PhysicsHost.h"
 #include "UIHost.h"
 
+#include <cctype>
+#include <cstring>
+
 struct SoundProcessor final : public pureFrame
 {
     void OnFrame() override
@@ -111,31 +114,100 @@ const xr_vector<xr_token>& CEngineSound::GetDevicesList() const
 CEngine::CEngine(xray::engine::EngineContext& context) : m_context(context) {}
 CEngine::~CEngine() {}
 
+namespace
+{
+bool ParseRendererCliToken(pcstr params, string64& outToken)
+{
+    outToken[0] = '\0';
+    if (!params)
+        return false;
+
+    constexpr pcstr flag = "-renderer";
+    constexpr size_t flagLen = 9;
+    for (pcstr p = strstr(params, flag); p; p = strstr(p + 1, flag))
+    {
+        const bool leftOk = (p == params) || std::isspace(static_cast<unsigned char>(p[-1]));
+        if (!leftOk)
+            continue;
+        if (!std::isspace(static_cast<unsigned char>(p[flagLen])))
+            continue;
+
+        pcstr tokenStart = p + flagLen;
+        while (*tokenStart && std::isspace(static_cast<unsigned char>(*tokenStart)))
+            ++tokenStart;
+        if (*tokenStart == '\0' || *tokenStart == '-')
+            continue;
+
+        pcstr tokenEnd = tokenStart;
+        while (*tokenEnd && !std::isspace(static_cast<unsigned char>(*tokenEnd)))
+            ++tokenEnd;
+
+        const size_t len = static_cast<size_t>(tokenEnd - tokenStart);
+        if (len > 0 && len < sizeof(outToken))
+        {
+            std::memcpy(outToken, tokenStart, len);
+            outToken[len] = '\0';
+            return true;
+        }
+    }
+    return false;
+}
+} // namespace
+
 void CheckAndSetupRenderer()
 {
-    if (strstr(Core.Params, "-rgl"))
+    string64 rendererToken{};
+    if (ParseRendererCliToken(Core.Params, rendererToken))
+    {
+        string128 cmd;
+        xr_sprintf(cmd, "renderer %s", rendererToken);
+        xray::engine::GetConsole()->Execute(cmd);
+        renderer_allow_override = false;
+    }
+    else if (strstr(Core.Params, "-rgl"))
+    {
         xray::engine::GetConsole()->Execute("renderer renderer_rgl");
+        renderer_allow_override = false;
+    }
     else if (strstr(Core.Params, "-r4"))
+    {
         xray::engine::GetConsole()->Execute("renderer renderer_r4");
+        renderer_allow_override = false;
+    }
     else if (strstr(Core.Params, "-r3"))
+    {
         xray::engine::GetConsole()->Execute("renderer renderer_r3");
+        renderer_allow_override = false;
+    }
     else if (strstr(Core.Params, "-r2.5"))
+    {
         xray::engine::GetConsole()->Execute("renderer renderer_r2.5");
+        renderer_allow_override = false;
+    }
     else if (strstr(Core.Params, "-r2a"))
+    {
         xray::engine::GetConsole()->Execute("renderer renderer_r2a");
+        renderer_allow_override = false;
+    }
     else if (strstr(Core.Params, "-r2"))
+    {
         xray::engine::GetConsole()->Execute("renderer renderer_r2");
+        renderer_allow_override = false;
+    }
     else if (strstr(Core.Params, "-r1"))
+    {
         xray::engine::GetConsole()->Execute("renderer renderer_r1");
+        renderer_allow_override = false;
+    }
     else
     {
+        renderer_allow_override = true;
         CCC_LoadCFG_custom cmd("renderer ");
         cmd.Execute(xray::engine::GetConsole()->ConfigFile);
-        renderer_allow_override = true;
     }
 }
 
-void CEngine::Initialize(GameModule* game, const std::array<RendererModule*, 1>& modules)
+void CEngine::Initialize(GameModule* game, std::span<RendererModule* const> modules)
 {
     ZoneScoped;
 

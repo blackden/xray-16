@@ -38,8 +38,7 @@ void CRenderDevice::Create()
     UpdateWindowProps();
     xray::render::IRenderFrontend* frontend = xray::engine::Runtime().render_frontend;
     xray::render::IRenderBackend* backend = frontend ? frontend->GetBackend() : nullptr;
-    const bool null_backend = (m_platform && m_platform->GetBackend() == xray::platform::Backend::Null) ||
-                              (backend && backend->GetKind() == xray::render::RenderBackendKind::Null);
+    const bool null_backend = backend && backend->GetKind() == xray::render::RenderBackendKind::Null;
 
     IRender* render = xray::engine::Runtime().render;
     if (render)
@@ -47,6 +46,7 @@ void CRenderDevice::Create()
     if (backend && !backend->IsCreated())
     {
         xray::render::RenderInitDesc desc;
+        desc.native_window = m_sdlWnd;
         desc.width = dwWidth ? dwWidth : 1280u;
         desc.height = dwHeight ? dwHeight : 720u;
         backend->Create(desc);

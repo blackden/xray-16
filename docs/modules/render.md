@@ -13,7 +13,9 @@ Everything except `backend_opengl` builds and runs headless.
 | `xrParticles`      | `src/render/particles/`   | STATIC | L0: `xrCore`, `xrVfs`, `xrMiscMath` |
 | `xrRenderFrontend` | `src/render/frontend/`    | STATIC | L0 + `xrParticles` |
 | `xrRenderNull`     | `src/render/backend_null/`| STATIC | `xrRenderFrontend` + L0 (`xrVfs`, `xrCDB`, `xrMaterialSystem`) |
-| `xrRender_GL`      | `src/render/backend_opengl/` | default (`BUILD_SHARED_LIBS`) | frontend + L0 (`xrCore`, `xrCDB`, `xrVfs`, `xrMaterialSystem`) + L1 `xrPlatform` + `xrLuabind`, `xrImGui`, SDL3 |
+| `xrRender_GL`      | `src/render/backend_opengl/` | STATIC | frontend + L0 (`xrCore`, `xrCDB`, `xrVfs`, `xrMaterialSystem`) + L1 `xrPlatform` + `xrLuabind`, `xrImGui`, SDL3 |
+| `xrShaderCompiler` *(M5.A)* | `src/render/shader_compiler/` | STATIC | L0 (`xrCore`, `xrVfs`), `glslang`, `SPIRV-Cross` |
+| `xrRender_SDLGPU` *(M5.A)* | `src/render/backend_sdl_gpu/` | STATIC | frontend + L0 + L1 `xrPlatform` + `xrShaderCompiler`, `xrImGuiSDLGPU`, SDL3 |
 
 All four targets compile as C++20 with `-Wall -Wextra -Werror` and have no
 `${XRAY_SOURCE_DIR}/src` root include (since M3.4 #36 for `xrRender_GL`).
@@ -45,7 +47,7 @@ All four targets compile as C++20 with `-Wall -Wextra -Werror` and have no
   `Present`, `OnFrame`), colour grading, resources by `RenderHandle`
   (`CreateBuffer`/`UpdateBuffer`/`DestroyBuffer`, `CreateTexture`,
   `CreateRenderTarget`), `CreateImGuiRender()`. `RenderBackendKind`:
-  `Null`, `OpenGL`.
+  `Null`, `OpenGL`, `SdlGpu` (ADR-0006).
   - `SetColorGrading(gamma, brightness, contrast, balance)` /
     `GetColorGrading()` (`render/ColorGrading.hpp`, #214): viewport grading as
     a post-process in `combine_2*` (`shaders/gl/color_grading.h`), not the OS
@@ -76,6 +78,9 @@ All four targets compile as C++20 with `-Wall -Wextra -Werror` and have no
   publishes to `GEnv`; the module never writes globals). All pure virtual.
 - `render/RenderBackendNull.hpp`: `CreateNullRenderBackend()`,
   `GetNullRendererModule()` (`renderer_null`), `GetNullBackendStats()`.
+- `render/RenderBackendSdlGpu.hpp`: `RENDERER_SDL_GPU_MODE` (`renderer_sdl_gpu`),
+  `GetSdlGpuRendererModule()` / `render_sdlgpu::GetRendererModule()` (contract;
+  impl in M5.A-6/7).
 - `render/vis_common.h`, `render/vis_object_data.h`: visibility data.
 - `Include/xrRender/*.h`: legacy factory interfaces (`IRenderVisual`,
   `IKinematics`, `IUIShader`, `IImGuiRender`, ...) for L3/L4 until M4.1.
@@ -84,10 +89,11 @@ Frontend-internal (`frontend/include/render/frontend/`): `occRasterizer.h`
 (HOM), `R_light.h`, `SMAP_Allocator.h`.
 
 ## Backends
-| name     | module mode     | target         | notes |
-|----------|-----------------|----------------|-------|
-| `opengl` | `renderer_r3`   | `xrRender_GL`  | deferred R2 path (`backend_opengl/deferred/`), legacy `IRender` via `SetupEnv` |
-| `null`   | `renderer_null` | `xrRenderNull` | headless: no GL/SDL/shaders; no-op `IRender`/factory + `.ogf`/`.omf` kinematics for QA |
+| name     | module mode        | target            | notes |
+|----------|--------------------|-------------------|-------|
+| `opengl` | `renderer_r3`      | `xrRender_GL`     | deferred R2 path (`backend_opengl/deferred/`), reference oracle |
+| `sdl_gpu`| `renderer_sdl_gpu` | `xrRender_SDLGPU` | ADR-0006 (M5.A): Metal/Vulkan via `SDL_GPU` + `xrShaderCompiler` |
+| `null`   | `renderer_null`    | `xrRenderNull`    | headless: no GPU/SDL/shaders; no-op `IRender`/factory for QA |
 
 ## Engine Wiring (L3, `src/xrEngine/`)
 1. `CEngine::Initialize()` creates and owns the frontend, published as
@@ -116,29 +122,14 @@ Frontend-internal (`frontend/include/render/frontend/`): `occRasterizer.h`
   lock.
 
 ## Status
-- M3.3 #35 done: split into `src/render/`, `xrRender_R2` and old `R_light.h`
-  removed, `xrParticles` L0-only, null backend; L3 owns and ticks
-  `IRenderFrontend`.
-- M3.4 #36 (code done, live checks pending): `xrRender_GL` isolated — no
-  L3/L4 or peer-L2 includes, no root `src/`, no `Device`/`GEnv` globals,
-  C++20 `-Wall -Wextra -Werror`; `IRenderEngineHost` bound by
-  `CEngineAPI::CreateRendererList` (`xrEngine/RenderEngineHost.{h,cpp}`).
-  Apple GL 4.1 fixes: persistent `m_defaultVAO` (no `0x502`, upstream #46),
-  compressed 3D textures (`water_sbumpvolume.dds`, #194) decoded on the CPU
-  to RGBA8 on every platform (no compressed 3D upload left),
-  `*_QUALITY` macros always defined (`SSR`, `SUN_SHAFTS`, `SSAO`, `SUN`; `0`
-  = off, shaders test `== 0`, not `#ifdef`), post-process grading (#214),
-  wake validation (#168). `Rain.cpp` (#36): a drop is rejected when a static
-  ray from camera height + 0.1 m back up its path to the spawn point (40 m)
-  hits cover; open sky past a door/awning still rains; ray-probe rain audio.
-  Near sun map (#37): identity-based texel snap applied in clip space.
-  Startup: host calls survive a missing `g_pGamePersistent`/`Console`
-  (`r2_dof` from `user.ltx`).
-- Pending for #36 DoD: air13 golden 5/5 with zero GL errors; Owner live check
-  on a Mac (sliders, interior rain, lid sleep/wake).
-- Not yet: device create/frame/present still go through legacy `IRender`
-  (`GEnv.Render`), not `IRenderBackend` (#39); `xrEngine` exports
-  `src/render/include` as `PUBLIC` (drop in #39).
+- M3.3 #35, M3.4 #36 done: split into `src/render/`, `xrRender_GL` isolated
+  from L3/L4 and globals (`C++20 -Wall -Wextra -Werror`), Apple GL 4.1 fixes
+  (`m_defaultVAO`, CPU 3D DDS decode, grading #214, wake validation #168,
+  roof-cover rain #36, near-sun texel snap #37).
+- M5.A-1 (ADR-0006) in progress: `RenderBackendKind::SdlGpu`, `-renderer`
+  multi-module `std::span` selection, `SDL_WINDOW_METAL`/`VULKAN` flags.
+- Not yet: `xrShaderCompiler` (M5.A-2), `xrRender_SDLGPU` (M5.A-6/7),
+  direct `IRenderBackend` frame loop (#39), drop `PUBLIC` `src/render/include` (#39).
 
 ## Verification
 - Unit tests: `ctest -L render` (`render_null`, `render_color_grading`;

@@ -20,6 +20,7 @@
 #include "xrEngine/x_ray.h"
 
 #include <array>
+#include <span>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -138,7 +139,7 @@ void test_application_headless_boot_and_shutdown()
 
     const std::array<RendererModule*, 1> modules = {null_module};
     {
-        CApplication app(cmd.c_str(), *backend, nullptr, modules);
+        CApplication app(cmd.c_str(), *backend, nullptr, std::span<RendererModule* const>{modules});
 
         const xray::engine::EngineContext* const runtime = xray::engine::TryRuntime();
         CHECK(runtime != nullptr);
@@ -225,7 +226,7 @@ void test_os_quit_disconnects_active_level()
 
     const std::array<RendererModule*, 1> modules = {null_module};
     {
-        CApplication app(cmd.c_str(), *backend, nullptr, modules);
+        CApplication app(cmd.c_str(), *backend, nullptr, std::span<RendererModule* const>{modules});
 
         const xray::engine::EngineContext* const runtime = xray::engine::TryRuntime();
         CHECK(runtime != nullptr);

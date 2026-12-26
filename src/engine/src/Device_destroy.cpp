@@ -24,8 +24,7 @@ void CRenderDevice::Destroy()
     b_is_Ready = false;
     xray::render::IRenderFrontend* frontend = xray::engine::Runtime().render_frontend;
     xray::render::IRenderBackend* backend = frontend ? frontend->GetBackend() : nullptr;
-    const bool null_backend = (m_platform && m_platform->GetBackend() == xray::platform::Backend::Null) ||
-                              (backend && backend->GetKind() == xray::render::RenderBackendKind::Null);
+    const bool null_backend = backend && backend->GetKind() == xray::render::RenderBackendKind::Null;
     if (!null_backend && Statistic)
         Statistic->OnDeviceDestroy();
     if (IRender* render = xray::engine::Runtime().render)

@@ -52,6 +52,8 @@ void CRenderDevice::Initialize()
         desc.height = 480;
         desc.display = static_cast<int>(psDeviceMode.Monitor);
         desc.opengl = (renderFlags & SDL_WINDOW_OPENGL) != 0;
+        desc.vulkan = (renderFlags & SDL_WINDOW_VULKAN) != 0;
+        desc.metal = (renderFlags & SDL_WINDOW_METAL) != 0;
         desc.resizable = true;
         desc.hidden = true;
         // macOS (`WindowPolicyFor(MacOS)`): never SDL_WINDOW_BORDERLESS — Cocoa pins such a
