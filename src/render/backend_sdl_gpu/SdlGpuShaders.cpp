@@ -197,6 +197,27 @@ HRESULT CRender::shader_compile(pcstr name, IReader* /*fs*/, pcstr pFunctionName
     if (!m_ShaderOptions.empty())
         ParseDefineLines(m_ShaderOptions, opts.global_defines);
 
+    {
+        std::vector<shader_compiler::MacroDefine> deduped;
+        deduped.reserve(opts.global_defines.size());
+        for (auto& def : opts.global_defines)
+        {
+            bool replaced = false;
+            for (auto& existing : deduped)
+            {
+                if (existing.name == def.name)
+                {
+                    existing = def;
+                    replaced = true;
+                    break;
+                }
+            }
+            if (!replaced)
+                deduped.push_back(std::move(def));
+        }
+        opts.global_defines = std::move(deduped);
+    }
+
     if (xr_FS && FS.path_exist("$app_data_root$"))
     {
         string_path cache_dir{};

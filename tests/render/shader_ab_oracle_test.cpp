@@ -177,10 +177,17 @@ void PopulateReflectedUniforms(const ReflectedUniformBuffer& ubo, uint32_t width
         }
         else if (c.name == "L_ambient" || c.name == "L_hemi_color" || c.name == "L_sun_color" ||
                  c.name == "Ldynamic_color" || c.name == "env_color" || c.name == "c_brightness" ||
-                 c.name == "MiddleGray" || c.name == "color_grading" || c.name == "color_balance" ||
-                 c.name == "consts" || c.name == "L_material")
+                 c.name == "MiddleGray" || c.name == "consts" || c.name == "L_material")
         {
             WriteVec4(out_bytes, c.offset, 0.8f, 0.8f, 0.8f, 1.0f);
+        }
+        else if (c.name == "color_grading")
+        {
+            WriteVec4(out_bytes, c.offset, 1.f, 1.f, 0.f, 0.f);
+        }
+        else if (c.name == "color_balance")
+        {
+            WriteVec4(out_bytes, c.offset, 1.f, 1.f, 1.f, 1.f);
         }
         else if (c.name == "L_sun_dir_w" || c.name == "Ldynamic_dir" || c.name == "eye_direction")
         {
@@ -193,6 +200,10 @@ void PopulateReflectedUniforms(const ReflectedUniformBuffer& ubo, uint32_t width
         else if (c.name == "fog_params")
         {
             WriteVec4(out_bytes, c.offset, 1.f, 1000.f, 0.001f, 0.f);
+        }
+        else if (c.name == "fog_plane")
+        {
+            WriteVec4(out_bytes, c.offset, 0.f, 0.f, 0.f, 1.f);
         }
         else if (c.name == "array" && c.array_elements >= 4)
         {
@@ -461,7 +472,7 @@ int main()
         {"sky2", "sky2", "sky2", 2, false, true, {}},
         {"particle", "particle", "particle", 1, false, true, {}},
         {"combine_1", "combine_1", "combine_1", 2, false, true, {{"SSAO_QUALITY", "0", false}}},
-        {"combine_2", "stub_notransform_aa_AA", "combine_2_naa", 1, false, true, {}},
+        {"combine_2", "stub_notransform_aa_AA", "combine_2_naa", 1, true, true, {}},
         {"bloom", "stub_notransform_build", "bloom_build", 1, true, true, {}},
         {"ssao", "combine_1", "ssao_calc", 1, false, true, {}},
         {"ui/hud", "stub_notransform_t", "hud_font", 1, true, true, {}},
@@ -473,8 +484,21 @@ int main()
     for (const auto& tc : cases)
     {
         CompileOptions case_opts = base_opts;
-        case_opts.global_defines.insert(case_opts.global_defines.end(), tc.extra_defines.begin(),
-                                        tc.extra_defines.end());
+        for (const auto& def : tc.extra_defines)
+        {
+            bool replaced = false;
+            for (auto& existing : case_opts.global_defines)
+            {
+                if (existing.name == def.name)
+                {
+                    existing = def;
+                    replaced = true;
+                    break;
+                }
+            }
+            if (!replaced)
+                case_opts.global_defines.push_back(def);
+        }
 
         std::string err;
         const SdlGpuCompiledStage* vs =

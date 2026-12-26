@@ -43,7 +43,21 @@ shader_compiler::CompileOptions MergeOptions(const shader_compiler::CompileOptio
     if (override_opts && !base.global_defines.empty())
     {
         std::vector<shader_compiler::MacroDefine> combined = base.global_defines;
-        combined.insert(combined.end(), override_opts->global_defines.begin(), override_opts->global_defines.end());
+        for (const auto& def : override_opts->global_defines)
+        {
+            bool replaced = false;
+            for (auto& existing : combined)
+            {
+                if (existing.name == def.name)
+                {
+                    existing = def;
+                    replaced = true;
+                    break;
+                }
+            }
+            if (!replaced)
+                combined.push_back(def);
+        }
         merged.global_defines = std::move(combined);
     }
     merged.target = target;
