@@ -10,6 +10,8 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
 
+#include <mutex>
+
 #ifdef DEBUG
 IC float DET(const Fmatrix& a)
 {
