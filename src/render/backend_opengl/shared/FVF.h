@@ -1,6 +1,6 @@
 #pragma once
 
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
 #define FVF_COLOR(c) (c)
 #else
 #error No graphics API selected or enabled!

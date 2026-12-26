@@ -10,7 +10,7 @@ void CRenderTarget::mark_msaa_edges()
 
     // Fill vertex buffer
     FVF::TL2uv* pv = (FVF::TL2uv*)RImplementation.Vertex.Lock(4, g_combine_2UV->vb_stride, Offset);
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
     pv->set(-1, -1, 0, d_W, C, 0, 0, 0, 0);
     pv++;
     pv->set(-1, 1, d_Z, d_W, C, 0, 1, 0, 0);
@@ -23,7 +23,7 @@ void CRenderTarget::mark_msaa_edges()
 #error No graphics API selected or enabled!
 #endif
     RImplementation.Vertex.Unlock(4, g_combine_2UV->vb_stride);
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
     u_setrt(RCache, RDevice().dwWidth, RDevice().dwHeight, 0, 0, 0, rt_MSAADepth->pZRT);
 #endif
     RCache.set_Element(s_mark_msaa_edges->E[0]);

@@ -2,6 +2,8 @@
 
 #if defined(USE_OGL)
 #include "../gl/glState.h"
+#elif defined(USE_SDL_GPU)
+#include "SdlGpuState.h"
 #endif
 
 namespace xray::render::RENDER_NAMESPACE

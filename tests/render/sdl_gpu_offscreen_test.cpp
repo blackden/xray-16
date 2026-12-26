@@ -1,0 +1,517 @@
+// CTest `sdl_gpu_offscreen_test` (M5.A-6 #102):
+// Verifies `xrRender_SDLGPU` on headless Mesa Lavapipe / Metal:
+// - `SdlGpuHW` offscreen `SDL_VIDEODRIVER=offscreen` + `SDL_CreateGPUDevice` without a window,
+//   cleanly tearing down SDL_INIT_VIDEO only when it initialized it;
+// - `SetPrimaryAttributes` never setting `SDL_WINDOW_OPENGL`;
+// - `ResolveDepthStencilFormatWithProbe` `D24S8 -> D32_FLOAT_S8_UINT -> D16_UNORM` fallback policy;
+// - `SdlGpuShaderCache` `m_shader_fallback_allowed == false` (zero `stub_default` fallback);
+// - `#version 450` VS + PS compiled via `xrShaderCompiler`, `std140` `XRayGlobalsVS`/`PS` UBOs,
+//   2x2 RGBA8 texture, offscreen color + depth-stencil RTs, depth-tested textured draw,
+//   PSO debug label `"<vs>+<ps>[<canonical>]"`, and exact pixel verification via `ReadbackFrame`.
+
+#include "common/temp_dir.hpp"
+#include "common/xr_test.hpp"
+
+#include "Include/xrRender/IRender.h"
+#include "render/RenderBackendSdlGpu.hpp"
+#include "render/backend_sdl_gpu/SdlGpuBackend.hpp"
+#include "render/shader_compiler/ShaderCompiler.hpp"
+
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_gpu.h>
+
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <memory>
+#include <string>
+#include <vector>
+
+using namespace xray::render;
+using namespace xray::render::shader_compiler;
+
+namespace
+{
+void ensure_offscreen_video_hint()
+{
+#if !defined(XR_PLATFORM_APPLE)
+    const char* display = std::getenv("DISPLAY");
+    const char* wayland = std::getenv("WAYLAND_DISPLAY");
+    const char* driver = std::getenv("SDL_VIDEODRIVER");
+    if ((!display || !display[0]) && (!wayland || !wayland[0]) && (!driver || !driver[0]))
+        setenv("SDL_VIDEODRIVER", "offscreen", 0);
+#endif
+}
+
+struct MockProbeFlags
+{
+    bool d24_s8{};
+    bool d32f_s8{};
+};
+
+bool mock_depth_probe(SDL_GPUTextureFormat fmt, void* ud)
+{
+    const auto* flags = static_cast<const MockProbeFlags*>(ud);
+    if (fmt == SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT)
+        return flags->d24_s8;
+    if (fmt == SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT)
+        return flags->d32f_s8;
+    return false;
+}
+
+void test_depth_stencil_fallback_and_window_flags()
+{
+    MockProbeFlags both{true, true};
+    CHECK_EQ(ResolveDepthStencilFormatWithProbe(RenderFormat::Depth24Stencil8, &mock_depth_probe, &both),
+             SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT);
+
+    MockProbeFlags metal_like{false, true};
+    CHECK_EQ(ResolveDepthStencilFormatWithProbe(RenderFormat::Depth24Stencil8, &mock_depth_probe, &metal_like),
+             SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT);
+
+    MockProbeFlags minimal{false, false};
+    CHECK_EQ(ResolveDepthStencilFormatWithProbe(RenderFormat::Depth24Stencil8, &mock_depth_probe, &minimal),
+             SDL_GPU_TEXTUREFORMAT_D16_UNORM);
+
+    CHECK_EQ(ResolveDepthStencilFormatWithProbe(RenderFormat::RGBA8, &mock_depth_probe, &minimal),
+             SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
+    CHECK_EQ(ResolveDepthStencilFormatWithProbe(RenderFormat::RGBA16F, &mock_depth_probe, &minimal),
+             SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT);
+    CHECK_EQ(ResolveDepthStencilFormatWithProbe(RenderFormat::R32F, &mock_depth_probe, &minimal),
+             SDL_GPU_TEXTUREFORMAT_R32_FLOAT);
+
+    SdlGpuHW hw;
+    uint32_t flags = static_cast<uint32_t>(SDL_WINDOW_OPENGL);
+    hw.SetPrimaryAttributes(flags);
+    CHECK_EQ(flags & static_cast<uint32_t>(SDL_WINDOW_OPENGL), 0u);
+#if defined(XR_PLATFORM_APPLE)
+    CHECK((flags & static_cast<uint32_t>(SDL_WINDOW_METAL)) != 0u);
+    CHECK_EQ(flags & static_cast<uint32_t>(SDL_WINDOW_VULKAN), 0u);
+#else
+    CHECK((flags & static_cast<uint32_t>(SDL_WINDOW_VULKAN)) != 0u);
+    CHECK_EQ(flags & static_cast<uint32_t>(SDL_WINDOW_METAL), 0u);
+#endif
+}
+
+void test_module_and_video_ownership()
+{
+    RendererModule* mod = GetSdlGpuRendererModule();
+    CHECK(mod != nullptr);
+    CHECK(mod == render_sdlgpu::GetRendererModule());
+    if (!mod)
+        return;
+
+    const auto& modes = mod->ObtainSupportedModes();
+    CHECK_EQ(modes.size(), 1u);
+    if (!modes.empty())
+        CHECK_STR(modes[0].first, "renderer_sdl_gpu");
+    CHECK(mod->CheckGameRequirements());
+    mod->SetupEnv(RENDERER_SDL_GPU_MODE);
+
+    const RendererModuleServices services = mod->GetServices();
+    CHECK(services.render != nullptr);
+    if (services.render)
+    {
+        CHECK_STR(services.render->getShaderPath(), "gpu\\");
+        u32 flags = static_cast<u32>(SDL_WINDOW_OPENGL);
+        services.render->ObtainRequiredWindowFlags(flags);
+        CHECK_EQ(flags & static_cast<u32>(SDL_WINDOW_OPENGL), 0u);
+    }
+
+    IRenderBackend* mod_backend = mod->GetRenderBackend();
+    CHECK(mod_backend != nullptr);
+    if (mod_backend)
+    {
+        CHECK(mod_backend->GetKind() == RenderBackendKind::SdlGpu);
+        CHECK_STR(mod_backend->GetName(), "renderer_sdl_gpu");
+    }
+    mod->ClearEnv();
+
+    // Offscreen ownership: when SDL_INIT_VIDEO wasn't active, Create() initializes it and Destroy() shuts it down.
+    const bool video_was_init = (SDL_WasInit(SDL_INIT_VIDEO) != 0);
+    auto backend = CreateSdlGpuRenderBackend();
+    auto* sdl_gpu = dynamic_cast<RenderBackendSdlGpu*>(backend.get());
+    CHECK(sdl_gpu != nullptr);
+    if (!sdl_gpu)
+        return;
+
+    RenderInitDesc desc{};
+    desc.native_window = nullptr;
+    desc.width = 32;
+    desc.height = 32;
+    if (!sdl_gpu->Create(desc))
+    {
+        std::cerr << "SDL_GPU Create failed (no Vulkan/Lavapipe ICD?): " << SDL_GetError() << "\n";
+        CHECK(false);
+        return;
+    }
+
+    CHECK(sdl_gpu->IsCreated());
+    CHECK(sdl_gpu->GetDevice() != nullptr);
+    CHECK(!sdl_gpu->GetHW().HasClaimedWindow());
+    CHECK_EQ(sdl_gpu->GetHW().OwnsVideoSubsystem(), !video_was_init);
+    CHECK(SDL_WasInit(SDL_INIT_VIDEO) != 0);
+    CHECK(sdl_gpu->GetDeviceState() == DeviceState::Normal);
+    CHECK(sdl_gpu->ValidateContextAfterWake());
+    CHECK(sdl_gpu->SupportsShaderHotReload());
+    CHECK(sdl_gpu->CreateImGuiRender() == nullptr);
+
+    const SDL_GPUTextureFormat live_ds = ResolveDepthStencilFormat(sdl_gpu->GetDevice(), RenderFormat::Depth24Stencil8);
+    CHECK(live_ds == SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT || live_ds == SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT ||
+          live_ds == SDL_GPU_TEXTUREFORMAT_D16_UNORM);
+
+    sdl_gpu->Destroy();
+    CHECK(!sdl_gpu->IsCreated());
+    CHECK(sdl_gpu->GetDeviceState() == DeviceState::Lost);
+    CHECK(!sdl_gpu->ValidateContextAfterWake());
+    if (!video_was_init)
+        CHECK_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+}
+
+void test_shader_fallback_disallowed_and_textured_draw()
+{
+    auto backend = CreateSdlGpuRenderBackend();
+    auto* sdl_gpu = dynamic_cast<RenderBackendSdlGpu*>(backend.get());
+    CHECK(sdl_gpu != nullptr);
+    if (!sdl_gpu)
+        return;
+
+    constexpr uint32_t kWidth = 64;
+    constexpr uint32_t kHeight = 64;
+
+    RenderInitDesc desc{};
+    desc.native_window = nullptr;
+    desc.width = kWidth;
+    desc.height = kHeight;
+    if (!sdl_gpu->Create(desc))
+    {
+        CHECK(false);
+        return;
+    }
+
+    // 1. Verify m_shader_fallback_allowed == false: even if stub_default.ps exists, missing shaders fail.
+    CHECK(!sdl_gpu->ShaderCache().IsFallbackAllowed());
+    {
+        xr_test::TempDir tmp("sdl_gpu_no_fallback");
+        CHECK(tmp.ok());
+        xr_test::WriteFile(tmp.path() / "stub_default.ps", R"(#version 450
+layout(location = 0) out vec4 SV_Target0;
+void main() { SV_Target0 = vec4(1.0, 0.0, 1.0, 1.0); }
+)");
+        VariantTable vt;
+        std::string vt_err;
+        CHECK(vt.LoadFromMemory("[variants]\nstub_default.ps = stub_default.ps\n", &vt_err));
+
+        CompileOptions opts;
+        opts.shader_root = tmp.path();
+        opts.enable_disk_cache = false;
+        sdl_gpu->ShaderCache().SetVariantTable(&vt);
+        sdl_gpu->ShaderCache().SetBaseCompileOptions(opts);
+
+        std::string err;
+        const SdlGpuCompiledStage* missing =
+            sdl_gpu->ShaderCache().GetOrCompileFile("missing_shader_xyz", ShaderStage::Pixel, nullptr, &err);
+        CHECK(missing == nullptr);
+        CHECK(!err.empty());
+
+        const SdlGpuCompiledStage* present =
+            sdl_gpu->ShaderCache().GetOrCompileFile("stub_default", ShaderStage::Pixel, nullptr, &err);
+        CHECK(present != nullptr);
+
+        sdl_gpu->ShaderCache().SetVariantTable(nullptr);
+        sdl_gpu->ShaderCache().SetBaseCompileOptions(CompileOptions{});
+    }
+
+    // 2. Compile #version 450 VS + PS using std140 XRayGlobalsVS/PS UBOs + sampler2D
+    const char* vs_src = R"(#version 450
+layout(std140, set = 1, binding = 0) uniform XRayGlobalsVS
+{
+    vec4 pos_scale;
+};
+layout(location = 0) in vec3 a_pos;
+layout(location = 1) in vec2 a_uv;
+layout(location = 0) out vec2 v_uv;
+
+void main()
+{
+    gl_Position = vec4(a_pos.xy * pos_scale.xy + pos_scale.zw, a_pos.z, 1.0);
+    v_uv = a_uv;
+}
+)";
+
+    const char* ps_src = R"(#version 450
+layout(std140, set = 3, binding = 0) uniform XRayGlobalsPS
+{
+    vec4 color_tint;
+};
+layout(location = 0) in vec2 v_uv;
+layout(location = 0) out vec4 SV_Target0;
+layout(set = 2, binding = 0) uniform sampler2D s_tex;
+
+void main()
+{
+    SV_Target0 = texture(s_tex, v_uv) * color_tint;
+}
+)";
+
+    std::string shader_err;
+    const SdlGpuCompiledStage* vs = sdl_gpu->ShaderCache().GetOrCompileSource(
+        "offscreen_test.vs", vs_src, ShaderStage::Vertex, nullptr, &shader_err);
+    CHECK(vs != nullptr);
+    if (!vs)
+        std::cerr << "VS compile error: " << shader_err << "\n";
+
+    const SdlGpuCompiledStage* ps = sdl_gpu->ShaderCache().GetOrCompileSource("offscreen_test.ps", ps_src,
+                                                                              ShaderStage::Pixel, nullptr, &shader_err);
+    CHECK(ps != nullptr);
+    if (!ps)
+        std::cerr << "PS compile error: " << shader_err << "\n";
+
+    if (!vs || !ps)
+    {
+        sdl_gpu->Destroy();
+        return;
+    }
+
+    CHECK(vs->metadata.has_uniform_buffer);
+    CHECK(ps->metadata.has_uniform_buffer);
+    CHECK_EQ(ps->metadata.samplers.size(), size_t{1});
+
+    // 3. Create 2x2 RGBA8 texture, offscreen color RT, depth-stencil RT, sampler, VB, and std140 UBOs
+    RenderTextureDesc tex_desc{};
+    tex_desc.width = 2;
+    tex_desc.height = 2;
+    tex_desc.format = RenderFormat::RGBA8;
+    const RenderHandle tex_handle = sdl_gpu->CreateTexture(tex_desc);
+    CHECK(tex_handle != INVALID_RENDER_HANDLE);
+
+    // Texels (row-major, top-left origin):
+    // (0,0) = Red, (1,0) = Green, (0,1) = Blue, (1,1) = White
+    const std::array<uint8_t, 16> tex_pixels = {
+        255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
+    };
+    CHECK(sdl_gpu->UploadTexture2D(tex_handle, 2, 2, tex_pixels.data(), static_cast<uint32_t>(tex_pixels.size())));
+
+    RenderTextureDesc rt_color_desc{};
+    rt_color_desc.width = kWidth;
+    rt_color_desc.height = kHeight;
+    rt_color_desc.format = RenderFormat::RGBA8;
+    const RenderHandle color_rt = sdl_gpu->CreateRenderTarget(rt_color_desc);
+    CHECK(color_rt != INVALID_RENDER_HANDLE);
+
+    RenderTextureDesc rt_depth_desc{};
+    rt_depth_desc.width = kWidth;
+    rt_depth_desc.height = kHeight;
+    rt_depth_desc.format = RenderFormat::Depth24Stencil8;
+    const RenderHandle depth_rt = sdl_gpu->CreateRenderTarget(rt_depth_desc);
+    CHECK(depth_rt != INVALID_RENDER_HANDLE);
+
+    SDL_GPUSamplerCreateInfo smp_info{};
+    smp_info.min_filter = SDL_GPU_FILTER_NEAREST;
+    smp_info.mag_filter = SDL_GPU_FILTER_NEAREST;
+    smp_info.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
+    smp_info.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    smp_info.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    smp_info.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    SDL_GPUSampler* sampler = sdl_gpu->CreateSampler(smp_info, "offscreen_nearest");
+    CHECK(sampler != nullptr);
+
+    struct Vertex
+    {
+        float x, y, z;
+        float u, v;
+    };
+    const std::array<Vertex, 9> vertices = {{
+        // Tri 0: fullscreen background at z = 0.5 -> samples (0,0) Red
+        {-1.0f, -1.0f, 0.5f, 0.25f, 0.25f},
+        {3.0f, -1.0f, 0.5f, 0.25f, 0.25f},
+        {-1.0f, 3.0f, 0.5f, 0.25f, 0.25f},
+        // Tri 1: center triangle at z = 0.8 (behind Tri 0 -> depth test must reject!) -> Green
+        {-0.8f, -0.8f, 0.8f, 0.75f, 0.25f},
+        {0.8f, -0.8f, 0.8f, 0.75f, 0.25f},
+        {0.0f, 0.8f, 0.8f, 0.75f, 0.25f},
+        // Tri 2: center triangle at z = 0.2 (in front of Tri 0 -> depth test passes!), scaled 0.5 -> White * tint
+        {-1.0f, -1.0f, 0.2f, 0.75f, 0.75f},
+        {1.0f, -1.0f, 0.2f, 0.75f, 0.75f},
+        {0.0f, 1.0f, 0.2f, 0.75f, 0.75f},
+    }};
+    const RenderHandle vb = sdl_gpu->CreateBuffer(
+        RenderBufferKind::Vertex, static_cast<uint32_t>(sizeof(Vertex) * vertices.size()), vertices.data());
+    CHECK(vb != INVALID_RENDER_HANDLE);
+
+    const std::array<float, 4> init_scale = {1.0f, 1.0f, 0.0f, 0.0f};
+    const std::array<float, 4> init_tint = {1.0f, 1.0f, 1.0f, 1.0f};
+    const RenderHandle vs_ubo = sdl_gpu->CreateBuffer(RenderBufferKind::Constant, 16, init_scale.data());
+    const RenderHandle ps_ubo = sdl_gpu->CreateBuffer(RenderBufferKind::Constant, 16, init_tint.data());
+    CHECK(vs_ubo != INVALID_RENDER_HANDLE);
+    CHECK(ps_ubo != INVALID_RENDER_HANDLE);
+
+    SDL_GPUTextureFormat color_fmt = SDL_GPU_TEXTUREFORMAT_INVALID;
+    SDL_GPUTextureFormat depth_fmt = SDL_GPU_TEXTUREFORMAT_INVALID;
+    SDL_GPUTexture* gpu_tex = sdl_gpu->GetGPUTexture(tex_handle);
+    SDL_GPUTexture* gpu_color = sdl_gpu->GetGPUTexture(color_rt, &color_fmt);
+    SDL_GPUTexture* gpu_depth = sdl_gpu->GetGPUTexture(depth_rt, &depth_fmt);
+    SDL_GPUBuffer* gpu_vb = sdl_gpu->GetGPUBuffer(vb);
+    CHECK(gpu_tex != nullptr && gpu_color != nullptr && gpu_depth != nullptr && gpu_vb != nullptr);
+
+    SdlGpuPsoDesc pso_desc{};
+    pso_desc.vertex_shader = vs;
+    pso_desc.fragment_shader = ps;
+    pso_desc.vertex_buffers.push_back(
+        SDL_GPUVertexBufferDescription{0, static_cast<Uint32>(sizeof(Vertex)), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0});
+    pso_desc.vertex_attributes.push_back(SDL_GPUVertexAttribute{0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0});
+    pso_desc.vertex_attributes.push_back(SDL_GPUVertexAttribute{1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 12});
+    pso_desc.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    pso_desc.rasterizer_state = MakeDefaultRasterizerState();
+    pso_desc.multisample_state = MakeDefaultMultisampleState();
+    pso_desc.depth_stencil_state = MakeDefaultDepthStencilState(true, true);
+    pso_desc.color_targets.push_back(MakeDefaultColorTargetDesc(color_fmt));
+    pso_desc.depth_stencil_format = depth_fmt;
+    pso_desc.has_depth_stencil_target = true;
+
+    std::string pso_err;
+    SDL_GPUGraphicsPipeline* pipeline = sdl_gpu->PsoCache().GetOrCreate(pso_desc, &pso_err);
+    CHECK(pipeline != nullptr);
+    if (!pipeline)
+    {
+        std::cerr << "PSO create error: " << pso_err << "\n";
+        sdl_gpu->Destroy();
+        return;
+    }
+    CHECK_STR(sdl_gpu->PsoCache().GetDebugLabel(pipeline),
+              "offscreen_test.vs+offscreen_test.ps[offscreen_test.vs|offscreen_test.ps]");
+    // Verify PSO cache hit on identical descriptor
+    CHECK(sdl_gpu->PsoCache().GetOrCreate(pso_desc, &pso_err) == pipeline);
+    CHECK_EQ(sdl_gpu->PsoCache().CachedPipelineCount(), size_t{1});
+
+    // 4. Execute depth-tested textured draw pass
+    CHECK(sdl_gpu->BeginFrame());
+    SDL_GPUCommandBuffer* cmd = sdl_gpu->CurrentCommandBuffer();
+    CHECK(cmd != nullptr);
+
+    SDL_GPUColorTargetInfo color_target{};
+    color_target.texture = gpu_color;
+    color_target.clear_color = SDL_FColor{0.0f, 0.0f, 0.0f, 1.0f};
+    color_target.load_op = SDL_GPU_LOADOP_CLEAR;
+    color_target.store_op = SDL_GPU_STOREOP_STORE;
+
+    SDL_GPUDepthStencilTargetInfo depth_target{};
+    depth_target.texture = gpu_depth;
+    depth_target.clear_depth = 1.0f;
+    depth_target.clear_stencil = 0;
+    depth_target.load_op = SDL_GPU_LOADOP_CLEAR;
+    depth_target.store_op = SDL_GPU_STOREOP_STORE;
+    depth_target.stencil_load_op = SDL_GPU_LOADOP_CLEAR;
+    depth_target.stencil_store_op = SDL_GPU_STOREOP_STORE;
+
+    SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &color_target, 1, &depth_target);
+    CHECK(pass != nullptr);
+    if (pass)
+    {
+        const SDL_GPUViewport viewport{0.0f, 0.0f, static_cast<float>(kWidth), static_cast<float>(kHeight), 0.0f, 1.0f};
+        const SDL_Rect scissor{0, 0, static_cast<int>(kWidth), static_cast<int>(kHeight)};
+        SDL_SetGPUViewport(pass, &viewport);
+        SDL_SetGPUScissor(pass, &scissor);
+        SDL_BindGPUGraphicsPipeline(pass, pipeline);
+
+        const SDL_GPUBufferBinding vb_bind{gpu_vb, 0};
+        SDL_BindGPUVertexBuffers(pass, 0, &vb_bind, 1);
+
+        const SDL_GPUTextureSamplerBinding smp_bind{gpu_tex, sampler};
+        SDL_BindGPUFragmentSamplers(pass, 0, &smp_bind, 1);
+
+        // Draw 0: full-RT Red at z=0.5
+        SDL_PushGPUVertexUniformData(cmd, 0, sdl_gpu->GetConstantBufferData(vs_ubo), 16);
+        SDL_PushGPUFragmentUniformData(cmd, 0, sdl_gpu->GetConstantBufferData(ps_ubo), 16);
+        SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+
+        // Draw 1: Green at z=0.8 (must be rejected by LESS depth test)
+        SDL_DrawGPUPrimitives(pass, 3, 1, 3, 0);
+
+        // Draw 2: White * (1.0, 0.5, 1.0, 1.0) scaled to [-0.5, 0.5] at z=0.2 (must overwrite center!)
+        const std::array<float, 4> half_scale = {0.5f, 0.5f, 0.0f, 0.0f};
+        const std::array<float, 4> half_green_tint = {1.0f, 0.5f, 1.0f, 1.0f};
+        CHECK(sdl_gpu->UpdateBuffer(vs_ubo, 0, 16, half_scale.data()));
+        CHECK(sdl_gpu->UpdateBuffer(ps_ubo, 0, 16, half_green_tint.data()));
+        SDL_PushGPUVertexUniformData(cmd, 0, sdl_gpu->GetConstantBufferData(vs_ubo), 16);
+        SDL_PushGPUFragmentUniformData(cmd, 0, sdl_gpu->GetConstantBufferData(ps_ubo), 16);
+        SDL_DrawGPUPrimitives(pass, 3, 1, 6, 0);
+
+        SDL_EndGPURenderPass(pass);
+    }
+    sdl_gpu->EndFrame();
+
+    // 5. ReadbackFrame and verify exact pixel colors
+    std::vector<uint8_t> rgba;
+    CHECK(sdl_gpu->ReadbackFrame(color_rt, kWidth, kHeight, rgba));
+    CHECK_EQ(rgba.size(), static_cast<size_t>(kWidth) * kHeight * 4u);
+    if (rgba.size() == static_cast<size_t>(kWidth) * kHeight * 4u)
+    {
+        const auto pixel_at = [&](uint32_t x, uint32_t y) -> std::array<uint8_t, 4>
+        {
+            const size_t idx = (static_cast<size_t>(y) * kWidth + x) * 4u;
+            return {rgba[idx + 0], rgba[idx + 1], rgba[idx + 2], rgba[idx + 3]};
+        };
+
+        // Corner (2, 2): outside scaled [-0.5, 0.5] Tri 2, covered by Tri 0 -> Red (255, 0, 0, 255)
+        const auto corner = pixel_at(2, 2);
+        CHECK_EQ(corner[0], uint8_t{255});
+        CHECK_EQ(corner[1], uint8_t{0});
+        CHECK_EQ(corner[2], uint8_t{0});
+        CHECK_EQ(corner[3], uint8_t{255});
+
+        // Center (32, 32): Tri 1 (Green at z=0.8) rejected, Tri 2 (White * tint at z=0.2) accepted -> (255, 128+-1,
+        // 255, 255)
+        const auto center = pixel_at(kWidth / 2, kHeight / 2);
+        CHECK_EQ(center[0], uint8_t{255});
+        CHECK(std::abs(static_cast<int>(center[1]) - 128) <= 1);
+        CHECK_EQ(center[2], uint8_t{255});
+        CHECK_EQ(center[3], uint8_t{255});
+    }
+
+    // 6. Verify Clear() + backbuffer ReadbackFrame + Reset() + RequestShaderReload()
+    CHECK(sdl_gpu->BeginFrame());
+    RenderClearDesc clear_desc{};
+    clear_desc.color = Fcolor{0.0f, 0.0f, 1.0f, 1.0f};
+    sdl_gpu->Clear(clear_desc);
+    sdl_gpu->EndFrame();
+
+    uint32_t rb_w = 0;
+    uint32_t rb_h = 0;
+    std::vector<uint8_t> bb_rgba;
+    CHECK(sdl_gpu->ReadbackFrame(rb_w, rb_h, bb_rgba));
+    CHECK_EQ(rb_w, kWidth);
+    CHECK_EQ(rb_h, kHeight);
+    if (bb_rgba.size() >= 4u)
+    {
+        CHECK_EQ(bb_rgba[0], uint8_t{0});
+        CHECK_EQ(bb_rgba[1], uint8_t{0});
+        CHECK_EQ(bb_rgba[2], uint8_t{255});
+        CHECK_EQ(bb_rgba[3], uint8_t{255});
+    }
+
+    CHECK(sdl_gpu->Reset(32, 32));
+    CHECK(sdl_gpu->RequestShaderReload());
+    CHECK_EQ(sdl_gpu->ShaderCache().CachedShaderCount(), size_t{0});
+    CHECK_EQ(sdl_gpu->PsoCache().CachedPipelineCount(), size_t{0});
+
+    sdl_gpu->DestroySampler(sampler);
+    sdl_gpu->DestroyBuffer(ps_ubo);
+    sdl_gpu->DestroyBuffer(vs_ubo);
+    sdl_gpu->DestroyBuffer(vb);
+    sdl_gpu->DestroyRenderTarget(depth_rt);
+    sdl_gpu->DestroyRenderTarget(color_rt);
+    sdl_gpu->DestroyTexture(tex_handle);
+    sdl_gpu->Destroy();
+}
+} // namespace
+
+int main()
+{
+    ensure_offscreen_video_hint();
+    test_depth_stencil_fallback_and_window_flags();
+    test_module_and_video_ownership();
+    test_shader_fallback_disallowed_and_textured_draw();
+    return xr_test::finish("sdl_gpu_offscreen_test");
+}

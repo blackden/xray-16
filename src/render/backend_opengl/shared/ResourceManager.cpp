@@ -350,7 +350,7 @@ void CResourceManager::DeferredUpload()
 
     ZoneScoped;
 
-#if defined(USE_OGL) // XXX: OGL: Set additional contexts for all worker threads?
+#if defined(USE_OGL) || defined(USE_SDL_GPU) // XXX: OGL: Set additional contexts for all worker threads?
     for (auto& texture : m_textures)
         texture.second->Load();
 #else
@@ -365,7 +365,7 @@ void CResourceManager::DeferredUnload()
 
     ZoneScoped;
 
-#if defined(USE_OGL) // XXX: OGL: Set additional contexts for all worker threads?
+#if defined(USE_OGL) || defined(USE_SDL_GPU) // XXX: OGL: Set additional contexts for all worker threads?
     for (auto& texture : m_textures)
         texture.second->Unload();
 #else

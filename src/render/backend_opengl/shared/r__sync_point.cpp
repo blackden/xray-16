@@ -46,6 +46,14 @@ void R_sync_point::End()
     q_sync_count = (q_sync_count + 1) % HW.Caps.iGPUNum;
     CHK_GL(glDeleteSync((GLsync)q_sync_point[q_sync_count]));
 }
+#elif defined(USE_SDL_GPU)
+void R_sync_point::Create() {}
+void R_sync_point::Destroy() {}
+bool R_sync_point::Wait(u32 /*wait_sleep*/, u64 /*timeout*/)
+{
+    return true;
+}
+void R_sync_point::End() {}
 #else
 #error No graphics API selected or enabled!
 #endif

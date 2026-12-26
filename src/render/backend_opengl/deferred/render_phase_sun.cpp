@@ -82,7 +82,7 @@ void render_sun::calculate()
     Fmatrix m_viewport = {{{view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, -view_dim / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f,
                             view_dim / 2.f, view_dim / 2.f, 0.0f, 1.0f}}};
     Fmatrix m_viewport_inv;
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
     XRMatrixInverse(&m_viewport_inv, nullptr, m_viewport);
 #else
     XMStoreFloat4x4((XMFLOAT4X4*)&m_viewport_inv, XMMatrixInverse(nullptr, XMLoadFloat4x4((XMFLOAT4X4*)&m_viewport)));
@@ -138,7 +138,7 @@ void render_sun::calculate()
         }
 
         float map_size = m_sun_cascades[cascade_ind].size;
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
         XRMatrixOrthoOffCenterLH(&mdir_Project, -map_size * 0.5f, map_size * 0.5f, -map_size * 0.5f, map_size * 0.5f,
                                  0.1f, dist + /*sqrt(2)*/ 1.41421f * map_size);
 #else

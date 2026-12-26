@@ -402,6 +402,10 @@ public:
     BackendAPI GetBackendAPI() const override { return IRender::BackendAPI::OpenGL; }
     u32 get_dx_level() override { return /*HW.pDevice1?0x000A0001:*/ 0x000A0000; }
     pcstr getShaderPath() override { return "gl\\"; }
+#elif defined(USE_SDL_GPU)
+    BackendAPI GetBackendAPI() const override { return IRender::BackendAPI::OpenGL; }
+    u32 get_dx_level() override { return 0x000A0000; }
+    pcstr getShaderPath() override { return "gpu\\"; }
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -423,6 +427,9 @@ public:
 
 #if defined(USE_OGL)
     GLuint texture_load(pcstr fname, u32& msize, GLenum& ret_desc, u32& ret_width, u32& ret_height);
+#elif defined(USE_SDL_GPU)
+    SDL_GPUTexture* texture_load(pcstr fname, u32& msize, SDL_GPUTextureType& ret_desc, u32& ret_width,
+                                 u32& ret_height);
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -493,7 +500,7 @@ public:
 
     void SetPostProcessParams(const SPPInfo& ppi) override;
 
-#ifdef USE_OGL
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
     RenderContext GetCurrentContext() const override;
     void MakeContextCurrent(RenderContext context) override;
 #endif
@@ -511,7 +518,7 @@ public:
     void clearAllShaderOptions() { m_ShaderOptions.clear(); }
 
 private:
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
     xr_string m_ShaderOptions;
 #else
 #error No graphics API selected or enabled!

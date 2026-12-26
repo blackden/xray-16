@@ -5,6 +5,8 @@
 
 #if defined(USE_OGL)
 #include "../gl/glState.h"
+#elif defined(USE_SDL_GPU)
+#include "SdlGpuState.h"
 #endif
 
 namespace xray::render::RENDER_NAMESPACE
@@ -36,7 +38,7 @@ void SimulatorStates::record(ID3DState*& state)
         }
     }
     CHK_DX(HW.pDevice->EndStateBlock(&state));
-#elif defined(USE_OGL)
+#elif defined(USE_OGL) || defined(USE_SDL_GPU)
     state = ID3DState::Create();
     for (SimulatorStates::State& S : States)
     {

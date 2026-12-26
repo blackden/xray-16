@@ -5,6 +5,8 @@
 
 #if defined(USE_OGL)
 #include "gl/glState.h"
+#elif defined(USE_SDL_GPU)
+#include "SdlGpuState.h"
 #endif
 
 namespace xray::render::RENDER_NAMESPACE
@@ -18,6 +20,8 @@ struct SVS : public xr_resource_named
 {
 #if defined(USE_OGL)
     GLuint sh;
+#elif defined(USE_SDL_GPU)
+    SDL_GPUShader* sh{};
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -32,6 +36,8 @@ struct SPS : public xr_resource_named
 {
 #if defined(USE_OGL)
     GLuint sh;
+#elif defined(USE_SDL_GPU)
+    SDL_GPUShader* sh{};
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -45,6 +51,8 @@ struct SGS : public xr_resource_named
 {
 #if defined(USE_OGL)
     GLuint sh;
+#elif defined(USE_SDL_GPU)
+    SDL_GPUShader* sh{};
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -57,6 +65,8 @@ struct SHS : public xr_resource_named
 {
 #if defined(USE_OGL)
     GLuint sh;
+#elif defined(USE_SDL_GPU)
+    SDL_GPUShader* sh{};
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -69,6 +79,8 @@ struct SDS : public xr_resource_named
 {
 #if defined(USE_OGL)
     GLuint sh;
+#elif defined(USE_SDL_GPU)
+    SDL_GPUShader* sh{};
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -81,6 +93,8 @@ struct SCS : public xr_resource_named
 {
 #if defined(USE_OGL)
     GLuint sh;
+#elif defined(USE_SDL_GPU)
+    SDL_GPUShader* sh{};
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -119,6 +133,9 @@ struct SDeclaration : public xr_resource_flagged
 {
 #if defined(USE_OGL)
     GLuint dcl;
+#elif defined(USE_SDL_GPU)
+    xr_vector<SDL_GPUVertexAttribute> gpu_attrs;
+    u32 vertex_stride{};
 #else
 #error No graphics API selected or enabled!
 #endif

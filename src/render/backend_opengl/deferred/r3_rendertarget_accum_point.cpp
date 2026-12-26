@@ -144,7 +144,7 @@ void CRenderTarget::accum_point(CBackend& cmd_list, light* L)
             }
             else // checked Holger
             {
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
                 VERIFY(!"Only optimized MSAA is supported in OpenGL");
 #else
 #error No graphics API selected or enabled!
@@ -188,7 +188,7 @@ void CRenderTarget::accum_point(CBackend& cmd_list, light* L)
             }
             else // checked Holger
             {
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
                 VERIFY(!"Only optimized MSAA is supported in OpenGL");
 #else
 #error No graphics API selected or enabled!
