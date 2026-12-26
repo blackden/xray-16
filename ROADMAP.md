@@ -196,7 +196,7 @@ Attempting to delete `GEnv` in a single PR would touch ~3,000 call sites and bre
 
 | Track | Scope | Why It Is Clean Now |
 |---|---|---|
-| **M5.A — Native GPU (`backend/sdl_gpu`)** *(Implemented / Certified, M5.A-1..M5.A-8)* | `xrRender_SDLGPU` on `SDL3`'s `SDL_GPU` API (Metal on macOS, Vulkan/Lavapipe on Linux) + `xrShaderCompiler` (`SPIR-V`/`MSL`) + `res/gamedata/shaders/gpu/` `#version 450` corpus + FLIP/`shader_census` certification | `backend/opengl` (`renderer_r3`) preserved as reference oracle for side-by-side `--compare-renderer` diffing prior to `M5.A-cleanup` |
+| **M5.A — Native GPU (`backend/sdl_gpu`)** *(Complete, M5.A-1..M5.A-8 + M5.A-cleanup #123)* | `xrRender_SDLGPU` on `SDL3`'s `SDL_GPU` API (Metal on macOS, Vulkan/Lavapipe on Linux) + `xrShaderCompiler` (`SPIR-V`/`MSL`) + `res/gamedata/shaders/gpu/` `#version 450` corpus + FLIP/`shader_census` certification | Legacy `backend/opengl` (`renderer_r3`), `shaders/gl/`, and 85 dead assets retired in #123; `renderer_sdl_gpu` is sole hardware default |
 | **M5.B — Windows Support (`platform/windows/`)** | Implement `IPlatform` (~500–1000 LOC over `SDL3` + `OpenAL Soft`) + Windows CI preset | Zero `#ifdef WINDOWS` leaks into L0–L4 |
 | **M5.C — Unified Trilogy Launcher (`game/cs`, `game/soc`)** | Add Clear Sky and Shadow of Chernobyl game modules selectable from launcher over shared L0–L3 engine + versioned VFS | No `if (ShadowOfChernobylMode)` spaghetti inside engine |
 | **M5.D — `game/cop` Internal Modernization** | Incrementally refactor internal CoP subsystems (UI/PDA → weapons/ballistics → AI/A-Life) | Backed by a clean, tested, sanitizer-verified engine |

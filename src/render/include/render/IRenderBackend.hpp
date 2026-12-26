@@ -1,7 +1,7 @@
 #pragma once
 
 // L2 `render` (M3.3 #35, ADR-0003): the graphics API seam. One implementation per API:
-// `xrRender_GL` (OpenGL 4.1 Core, `renderer_r3`), `xrRender_SDLGPU` (`renderer_sdl_gpu`), and `xrRenderNull`
+// `xrRender_SDLGPU` (`renderer_sdl_gpu`), and `xrRenderNull` (`renderer_null`).
 // (`renderer_null`). No SDL / OpenGL / ImGui headers here: the window is an opaque native handle.
 
 #include "render/ColorGrading.hpp" // ColorGrading (viewport post-process, #214)

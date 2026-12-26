@@ -921,7 +921,7 @@ void CLocatorAPI::setup_fs_path(pcstr fs_name)
                 xr_sprintf(tmp_link, "%s/openxray/fsgame.ltx", install_dir);
                 link_or_log(tmp_link, tmp);
             }
-            xr_sprintf(tmp, "%sgamedata/shaders/gl", pref_path);
+            xr_sprintf(tmp, "%sgamedata/shaders/gpu", pref_path);
             ZeroMemory(&statbuf, sizeof(statbuf));
             res = stat(tmp, &statbuf);
             if (res != 0)
@@ -935,7 +935,7 @@ void CLocatorAPI::setup_fs_path(pcstr fs_name)
                     mkdir("gamedata", S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
                     mkdir("gamedata/shaders", S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
                 }
-                xr_sprintf(tmp_link, "%s/openxray/gamedata/shaders/gl", install_dir);
+                xr_sprintf(tmp_link, "%s/openxray/gamedata/shaders/gpu", install_dir);
                 link_or_log(tmp_link, tmp);
             }
 

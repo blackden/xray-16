@@ -21,7 +21,7 @@
 flowchart TD
     L4["L4: game/cop (xrGame, xrServerEntities, xrAICore)"]
     L3["L3: engine (EngineContext, главный цикл, 3-слойный выход)"]
-    L2["L2: Независимые сервисы (render/backend_opengl, audio, physics, scripting, ui_core, devtools)"]
+    L2["L2: Независимые сервисы (render/backend_sdl_gpu, audio, physics, scripting, ui_core, devtools)"]
     L1["L1: platform (SDL3, macos / linux / null)"]
     L0["L0: Базовый слой (core, vfs, math, cdb, materials)"]
 
@@ -53,7 +53,7 @@ flowchart TD
 
 - **Сфокусированная область:** только одиночная кампания **S.T.A.L.K.E.R.: Зов Припяти (`1.6.02`)** под **macOS Apple Silicon** и **Linux**. Изоляция `L0`–`L3` позволяет в будущем подключать другие игры или платформы отдельными модулями `L4`/`L1` без возврата `#ifdef`-хаоса в `game/cop`.
 - **Платформа `SDL3` и чистое завершение:** нативное окно, ввод, масштабирование интерфейса под Retina HiDPI (`ui_scale`) и 3-слойный выход с watchdog-контролем (`KERNEL:QUIT`, без зависших процессов).
-- **Изолированный рендер Apple OpenGL 4.1 (`backend_opengl`):** фиксы шейдеров и Core Profile для Apple Silicon вынесены за интерфейс `IRenderBackend`.
+- **Нативный рендер SDL_GPU (`backend_sdl_gpu`):** Metal на Apple Silicon и Vulkan на Linux с единым корпусом шейдеров `#version 450` (`res/gamedata/shaders/gpu/`), компилируемым через `xrShaderCompiler` в `MSL`/`SPIR-V` за интерфейсом `IRenderBackend`.
 - **Звук на OpenAL Soft:** авто-выбор HRTF для наушников (`ALC_DONT_CARE_SOFT` + `snd_hrtf`), пул из 64 каналов (`snd_targets`) и исправленный приоритет 2D-источников.
 - **Кириллица на POSIX/APFS и совместимость с оригиналом CoP:** перекодировка имён сохранений и скриншотов `CP1251` <-> `UTF-8`, а также пустые Lua-заглушки главного меню/опций для запуска немодифицированных архивов игры без GameSpy.
 - **Исправления под ARM64 `-O3`:** инициализация SIMD-каналов и `SSE2NEON_PRECISE_MINMAX` в `xrCDB` / `ISpatial`, плюс замена strict-aliasing кастов на `std::memcpy` в `Fbox3::Pick2` / `Fbox2::Pick2` для корректного наведения луча на двери, ящики и кнопки в Release-сборке.

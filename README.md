@@ -21,7 +21,7 @@ Forked from [OpenXRay/xray-16](https://github.com/OpenXRay/xray-16) and stripped
 flowchart TD
     L4["L4: game/cop (xrGame, xrServerEntities, xrAICore)"]
     L3["L3: engine (EngineContext, main loop, 3-layer shutdown)"]
-    L2["L2: Independent Services (render/backend_opengl, audio, physics, scripting, ui_core, devtools)"]
+    L2["L2: Independent Services (render/backend_sdl_gpu, audio, physics, scripting, ui_core, devtools)"]
     L1["L1: platform (SDL3, macos / linux / null)"]
     L0["L0: Foundation (core, vfs, math, cdb, materials)"]
 
@@ -53,7 +53,7 @@ Design records and module contracts:
 
 - **Focused Scope:** Single-player **S.T.A.L.K.E.R.: Call of Pripyat (`1.6.02`)** only on **macOS Apple Silicon** and **Linux**. Separating `L0`–`L3` allows future game modules or platform/render backends to be added cleanly without re-introducing `#ifdef` branches into `game/cop`.
 - **`SDL3` Platform Layer & Clean Exit:** Native windowing, text input, Retina HiDPI UI scaling (`ui_scale`), and a 3-layer shutdown sequence with a watchdog (`KERNEL:QUIT`, zero hung processes).
-- **Isolated Apple OpenGL 4.1 Renderer (`backend_opengl`):** Core-profile shader and renderer fixes decoupled behind `IRenderBackend`.
+- **Native SDL_GPU Renderer (`backend_sdl_gpu`):** Metal on Apple Silicon and Vulkan on Linux with a unified `#version 450` shader corpus (`res/gamedata/shaders/gpu/`) compiled via `xrShaderCompiler` to `MSL`/`SPIR-V` behind `IRenderBackend`.
 - **OpenAL Soft Audio Polish:** Automatic HRTF selection for headphones (`ALC_DONT_CARE_SOFT` + `snd_hrtf`), 64 sound channels (`snd_targets`), and fixed 2D emitter priorities.
 - **POSIX / APFS Cyrillic & Vanilla CoP Support:** `CP1251` <-> `UTF-8` filename normalization for saves/screenshots, and no-op Lua shims so unmodified vanilla CoP main menu/options scripts boot cleanly without GameSpy.
 - **ARM64 `-O3` Correctness:** Explicit SIMD lane padding and `SSE2NEON_PRECISE_MINMAX` in `xrCDB` / `ISpatial`, plus `std::memcpy` strict-aliasing fixes in `Fbox3::Pick2` / `Fbox2::Pick2` for OBB interaction raycasts (doors, crates, buttons).

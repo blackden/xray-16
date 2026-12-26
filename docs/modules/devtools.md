@@ -37,8 +37,8 @@ tools are developer-only and are not part of the install / package.
 - `xrImGui` — ImGui core (context, widgets, tables, draw lists, docking,
   viewports). No GL, no platform backend. Linked by `devtools` and every
   other ImGui user.
-- `xrImGuiGL` — `imgui_impl_opengl3` on top of `xrImGui` (+ `dl` for the GL
-  loader). Only `src/render/backend_opengl` (`xrRender_GL`) links it.
+- `xrImGuiSDLGPU` — `imgui_impl_sdlgpu3` on top of `xrImGui` (+ `SDL3`). Only
+  `src/render/backend_sdl_gpu` (`xrRender_SDLGPU`) links it.
 - The platform side of ImGui is `IDevTools` itself (over `IDevToolsHost`), so
   there is no `imgui_impl_sdl3` anywhere.
 

@@ -38,7 +38,7 @@ struct GameDataPaths
 {
     xr_string fsgame_ltx;         // path to open; for PrefDir empty when pref_dir was not given
     xr_string game_root;          // directory of fsgame_ltx ("" = relative to the CWD)
-    xr_string shader_overlay_dir; // a `gamedata` dir that has `shaders/gl`, "" = none found
+    xr_string shader_overlay_dir; // a `gamedata` dir that has `shaders/gpu`, "" = none found
     xr_string appdata_root;       // pref_dir as given (writable per-user root), may be ""
     GameDataSource source = GameDataSource::PrefDir;
 };

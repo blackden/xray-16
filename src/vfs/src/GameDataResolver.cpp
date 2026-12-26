@@ -144,7 +144,7 @@ GameDataPaths ResolveGameData(const GameDataQuery& query)
         add_overlay(JoinPath(query.install_dataroot_dir, "openxray/gamedata"));
     for (const xr_string& overlay : overlays)
     {
-        if (exists(JoinPath(overlay.c_str(), "shaders/gl")))
+        if (exists(JoinPath(overlay.c_str(), "shaders/gpu")))
         {
             out.shader_overlay_dir = overlay;
             break;
