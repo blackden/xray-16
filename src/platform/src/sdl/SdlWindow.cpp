@@ -4,6 +4,7 @@
 
 #include "platform/DisplayMath.hpp"
 
+#include <cstring>
 #include <vector>
 
 namespace xray::platform::sdl
@@ -34,6 +35,12 @@ SDL_DisplayID DisplayIdAt(int index)
         result = displays[index];
     SDL_free(displays);
     return result;
+}
+
+bool IsHeadlessVideoDriver()
+{
+    const char* driver = SDL_GetCurrentVideoDriver();
+    return driver && (std::strcmp(driver, "offscreen") == 0 || std::strcmp(driver, "dummy") == 0);
 }
 
 SdlWindow::SdlWindow(const WindowDesc& desc) : m_owned(true)
@@ -186,6 +193,9 @@ bool SdlWindow::SetMode(WindowMode mode, const DisplayMode* fullscreen_mode)
             if (!(target.pixel_density > 0.0f) && desktop->pixel_density > 0.0f)
                 target.pixel_density = desktop->pixel_density;
         }
+
+        if (IsHeadlessVideoDriver())
+            return SDL_SetWindowFullscreenMode(m_window, nullptr) && SDL_SetWindowFullscreen(m_window, true);
 
         int count = 0;
         SDL_DisplayMode** modes = SDL_GetFullscreenDisplayModes(display, &count);

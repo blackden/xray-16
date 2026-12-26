@@ -73,8 +73,14 @@ struct alignas(16) OracleVertex
     float fog[4];      // location 7  (FOG)
     float tc0[4];      // location 8  (TEXCOORD0)
     float tc1[4];      // location 9  (TEXCOORD1)
+    float tc2[4];      // location 10 (TEXCOORD2)
+    float tc3[4];      // location 11 (TEXCOORD3)
+    float tc4[4];      // location 12 (TEXCOORD4)
+    float tc5[4];      // location 13 (TEXCOORD5)
+    float tc6[4];      // location 14 (TEXCOORD6)
+    float tc7[4];      // location 15 (TEXCOORD7)
 };
-static_assert(sizeof(OracleVertex) == 128);
+static_assert(sizeof(OracleVertex) == 224);
 
 std::vector<SDL_GPUVertexAttribute> MakeOracleAttributes()
 {
@@ -87,6 +93,12 @@ std::vector<SDL_GPUVertexAttribute> MakeOracleAttributes()
         SDL_GPUVertexAttribute{7, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 80},
         SDL_GPUVertexAttribute{8, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 96},
         SDL_GPUVertexAttribute{9, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 112},
+        SDL_GPUVertexAttribute{10, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 128},
+        SDL_GPUVertexAttribute{11, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 144},
+        SDL_GPUVertexAttribute{12, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 160},
+        SDL_GPUVertexAttribute{13, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 176},
+        SDL_GPUVertexAttribute{14, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 192},
+        SDL_GPUVertexAttribute{15, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 208},
     };
 }
 
@@ -106,12 +118,11 @@ OracleVertex MakeVert(float x, float y, float z, float w, float u, float v)
     vert.normal[3] = 1.0f;
     vert.binormal[1] = 1.0f;
     vert.fog[0] = 1.0f;
-    vert.tc0[0] = u;
-    vert.tc0[1] = v;
-    vert.tc0[2] = 0.0f;
-    vert.tc0[3] = 0.0f;
-    vert.tc1[0] = u;
-    vert.tc1[1] = v;
+    for (float* tc : {vert.tc0, vert.tc1, vert.tc2, vert.tc3, vert.tc4, vert.tc5, vert.tc6, vert.tc7})
+    {
+        tc[0] = u;
+        tc[1] = v;
+    }
     return vert;
 }
 
@@ -465,7 +476,7 @@ int main()
         {"deffer_model", "deffer_model_flat", "deffer_base_flat", 3, false, true, {}},
         {"deffer_tree", "deffer_tree_flat", "deffer_base_flat", 3, false, true, {}},
         {"deffer_detail", "deffer_detail_s_flat", "deffer_base_flat", 3, false, true, {}},
-        {"accum_sun", "accum_sun", "accum_sun", 1, false, false, {}},
+        {"accum_sun", "accum_sun", "accum_sun_far", 1, false, false, {}},
         {"accum_omni", "accum_volume", "accum_omni_unshadowed", 1, false, false, {}},
         {"accum_spot", "accum_volume", "accum_spot_normal", 1, false, false, {}},
         {"water", "water", "water", 1, false, true, {}},

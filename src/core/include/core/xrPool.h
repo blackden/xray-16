@@ -1,12 +1,26 @@
 #pragma once
 #include "core/xrDebug_macros.h"
 
+#include <cstring>
+
 template <class T, size_t granularity> class poolSS
 {
     T* list;
     xr_vector<T*> blocks;
 
-    T** access(T* P) { return (T**)LPVOID(P); }
+    static T* read_next(const T* p)
+    {
+        static_assert(sizeof(T) >= sizeof(T*), "poolSS element must be at least pointer-sized");
+        T* next = nullptr;
+        std::memcpy(&next, static_cast<const void*>(p), sizeof(next));
+        return next;
+    }
+
+    static void write_next(T* p, T* next)
+    {
+        static_assert(sizeof(T) >= sizeof(T*), "poolSS element must be at least pointer-sized");
+        std::memcpy(static_cast<void*>(p), &next, sizeof(next));
+    }
 
     void block_create()
     {
@@ -21,9 +35,9 @@ template <class T, size_t granularity> class poolSS
         for (size_t it = 0; it < count; it++)
         {
             T* E = list + it;
-            *access(E) = E + 1;
+            write_next(E, E + 1);
         }
-        *access(list + count) = nullptr;
+        write_next(list + count, nullptr);
     }
 
 public:
@@ -39,13 +53,13 @@ public:
             block_create();
 
         T* E = list;
-        list = *access(list);
+        list = read_next(list);
         return new (E) T();
     }
     void destroy(T*& P)
     {
         P->~T();
-        *access(P) = list;
+        write_next(P, list);
         list = P;
         P = nullptr;
     }

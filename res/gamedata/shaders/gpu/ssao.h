@@ -141,7 +141,7 @@ float calc_ssao(float3 P, float3 N, float2 tc, float2 tcJ, uint iSample)
             float2 tap = float2(r * c, r * s);
             tap *= scale;
             tap += tc;
-#ifndef SSAO_OPT_DATA
+#if !defined(SSAO_OPT_DATA) || (SSAO_OPT_DATA == 0)
 #ifdef USE_MSAA
 #ifdef GBUFFER_OPTIMIZATION
             gbuffer_data gbd =

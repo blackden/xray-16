@@ -11,7 +11,9 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
+#if !defined(USE_SDL_GPU)
 #pragma pack(push, 4)
+#endif
 //////////////////////////////////////////////////////////////////////////
 // Atomic resources
 //////////////////////////////////////////////////////////////////////////
@@ -135,17 +137,21 @@ struct SDeclaration : public xr_resource_flagged
     GLuint dcl;
 #elif defined(USE_SDL_GPU)
     xr_vector<SDL_GPUVertexAttribute> gpu_attrs;
-    u32 vertex_stride{};
 #else
 #error No graphics API selected or enabled!
 #endif
 
     //	Use this for DirectX10 to cache DX9 declaration for comparison purpose only
     xr_vector<VertexElement> dcl_code;
+#if defined(USE_SDL_GPU)
+    u32 vertex_stride{};
+#endif
     SDeclaration() = default;
     ~SDeclaration();
 };
 typedef resptr_core<SDeclaration, resptr_base<SDeclaration>> ref_declaration;
 
+#if !defined(USE_SDL_GPU)
 #pragma pack(pop)
+#endif
 } // namespace xray::render::RENDER_NAMESPACE

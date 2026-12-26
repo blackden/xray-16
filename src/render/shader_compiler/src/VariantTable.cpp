@@ -231,11 +231,18 @@ bool VariantTable::LoadFromMemory(std::string_view text, std::string* error)
 
 bool VariantTable::LoadFromFile(const std::filesystem::path& path, std::string* error)
 {
-    std::ifstream file(path, std::ios::binary);
+#if !defined(_WIN32)
+    std::string normalized = path.string();
+    std::replace(normalized.begin(), normalized.end(), '\\', '/');
+    const std::filesystem::path fs_path(normalized);
+#else
+    const std::filesystem::path& fs_path = path;
+#endif
+    std::ifstream file(fs_path, std::ios::binary);
     if (!file)
     {
         if (error)
-            *error = "Cannot open variant table file: " + path.string();
+            *error = "Cannot open variant table file: " + fs_path.string();
         return false;
     }
     std::ostringstream oss;

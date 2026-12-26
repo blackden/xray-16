@@ -10,6 +10,9 @@
 #include "xrCore/FMesh.hpp"
 #include "cdb/Intersect.hpp"
 
+#include <cstddef>
+#include <cstring>
+
 namespace xray::render::RENDER_NAMESPACE
 {
 shared_str s_bones_array_const;
@@ -77,9 +80,9 @@ void CSkeletonX::_Render(CBackend& cmd_list, ref_geom& hGeom, u32 vCount, u32 iO
         {
             Fmatrix& M = Parent->LL_GetTransform_R(u16(mid));
             u32 id = mid * 3;
-            cmd_list.set_ca(&*array, id + 0, M._11, M._21, M._31, M._41);
-            cmd_list.set_ca(&*array, id + 1, M._12, M._22, M._32, M._42);
-            cmd_list.set_ca(&*array, id + 2, M._13, M._23, M._33, M._43);
+            cmd_list.set_ca(array._get(), id + 0, M._11, M._21, M._31, M._41);
+            cmd_list.set_ca(array._get(), id + 1, M._12, M._22, M._32, M._42);
+            cmd_list.set_ca(array._get(), id + 2, M._13, M._23, M._33, M._43);
         }
 
         // render
@@ -185,11 +188,12 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
     case 1:
     {
         size = dwVertCount * sizeof(vertBoned1W);
-        vertBoned1W* pVO = (vertBoned1W*)data->pointer();
+        const auto* pVO = static_cast<const u8*>(data->pointer());
 
         for (it = 0; it < dwVertCount; ++it)
         {
-            const vertBoned1W& VB = pVO[it];
+            alignas(4) vertBoned1W VB{};
+            std::memcpy(&VB, pVO + static_cast<size_t>(it) * sizeof(VB), sizeof(VB));
             u16 mid = (u16)VB.matrix;
 
             if (bids.end() == std::find(bids.begin(), bids.end(), mid))
@@ -230,11 +234,12 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
     case 2:
     {
         size = dwVertCount * sizeof(vertBoned2W);
-        vertBoned2W* pVO = (vertBoned2W*)data->pointer();
+        const auto* pVO = static_cast<const u8*>(data->pointer());
 
         for (it = 0; it < dwVertCount; ++it)
         {
-            const vertBoned2W& VB = pVO[it];
+            alignas(4) vertBoned2W VB{};
+            std::memcpy(&VB, pVO + static_cast<size_t>(it) * sizeof(VB), sizeof(VB));
             sw_bones_cnt = _max(sw_bones_cnt, VB.matrix0);
             sw_bones_cnt = _max(sw_bones_cnt, VB.matrix1);
 
@@ -265,11 +270,12 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
     case 3:
     {
         size = dwVertCount * sizeof(vertBoned3W);
-        vertBoned3W* pVO = (vertBoned3W*)data->pointer();
+        const auto* pVO = static_cast<const u8*>(data->pointer());
 
         for (it = 0; it < dwVertCount; ++it)
         {
-            const vertBoned3W& VB = pVO[it];
+            alignas(4) vertBoned3W VB{};
+            std::memcpy(&VB, pVO + static_cast<size_t>(it) * sizeof(VB), sizeof(VB));
             for (int i = 0; i < 3; ++i)
             {
                 sw_bones_cnt = _max(sw_bones_cnt, VB.m[i]);
@@ -297,11 +303,12 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
     case 4:
     {
         size = dwVertCount * sizeof(vertBoned4W);
-        vertBoned4W* pVO = (vertBoned4W*)data->pointer();
+        const auto* pVO = static_cast<const u8*>(data->pointer());
 
         for (it = 0; it < dwVertCount; ++it)
         {
-            const vertBoned4W& VB = pVO[it];
+            alignas(4) vertBoned4W VB{};
+            std::memcpy(&VB, pVO + static_cast<size_t>(it) * sizeof(VB), sizeof(VB));
 
             for (int i = 0; i < 4; ++i)
             {
@@ -358,19 +365,26 @@ BOOL CSkeletonX::has_visible_bones()
 
 void get_pos_bones(const vertBoned1W& v, Fvector& p, CKinematics* Parent)
 {
-    const Fmatrix& xform = Parent->LL_GetBoneInstance((u16)v.matrix).mRenderTransform;
-    xform.transform_tiny(p, v.P);
+    u32 matrix = 0;
+    Fvector pos;
+    std::memcpy(&matrix, reinterpret_cast<const u8*>(&v) + offsetof(vertBoned1W, matrix), sizeof(matrix));
+    std::memcpy(&pos, reinterpret_cast<const u8*>(&v) + offsetof(vertBoned1W, P), sizeof(pos));
+    const Fmatrix& xform = Parent->LL_GetBoneInstance(static_cast<u16>(matrix)).mRenderTransform;
+    xform.transform_tiny(p, pos);
 }
 
 void get_pos_bones(const vertBoned2W& vert, Fvector& p, CKinematics* Parent)
 {
-    Fvector P0, P1;
+    Fvector P0, P1, pos;
+    float w = 0.f;
+    std::memcpy(&pos, reinterpret_cast<const u8*>(&vert) + offsetof(vertBoned2W, P), sizeof(pos));
+    std::memcpy(&w, reinterpret_cast<const u8*>(&vert) + offsetof(vertBoned2W, w), sizeof(w));
 
     Fmatrix& xform0 = Parent->LL_GetBoneInstance(vert.matrix0).mRenderTransform;
     Fmatrix& xform1 = Parent->LL_GetBoneInstance(vert.matrix1).mRenderTransform;
-    xform0.transform_tiny(P0, vert.P);
-    xform1.transform_tiny(P1, vert.P);
-    p.lerp(P0, P1, vert.w);
+    xform0.transform_tiny(P0, pos);
+    xform1.transform_tiny(P1, pos);
+    p.lerp(P0, P1, w);
 }
 
 void get_pos_bones(const vertBoned3W& vert, Fvector& p, CKinematics* Parent)
@@ -379,13 +393,17 @@ void get_pos_bones(const vertBoned3W& vert, Fvector& p, CKinematics* Parent)
     Fmatrix& M1 = Parent->LL_GetBoneInstance(vert.m[1]).mRenderTransform;
     Fmatrix& M2 = Parent->LL_GetBoneInstance(vert.m[2]).mRenderTransform;
 
-    Fvector P0, P1, P2;
-    M0.transform_tiny(P0, vert.P);
-    P0.mul(vert.w[0]);
-    M1.transform_tiny(P1, vert.P);
-    P1.mul(vert.w[1]);
-    M2.transform_tiny(P2, vert.P);
-    P2.mul(1.0f - vert.w[0] - vert.w[1]);
+    Fvector P0, P1, P2, pos;
+    float w[2]{};
+    std::memcpy(&pos, reinterpret_cast<const u8*>(&vert) + offsetof(vertBoned3W, P), sizeof(pos));
+    std::memcpy(w, reinterpret_cast<const u8*>(&vert) + offsetof(vertBoned3W, w), sizeof(w));
+
+    M0.transform_tiny(P0, pos);
+    P0.mul(w[0]);
+    M1.transform_tiny(P1, pos);
+    P1.mul(w[1]);
+    M2.transform_tiny(P2, pos);
+    P2.mul(1.0f - w[0] - w[1]);
 
     p = P0;
     p.add(P1);
@@ -398,15 +416,19 @@ void get_pos_bones(const vertBoned4W& vert, Fvector& p, CKinematics* Parent)
     Fmatrix& M2 = Parent->LL_GetBoneInstance(vert.m[2]).mRenderTransform;
     Fmatrix& M3 = Parent->LL_GetBoneInstance(vert.m[3]).mRenderTransform;
 
-    Fvector P0, P1, P2, P3;
-    M0.transform_tiny(P0, vert.P);
-    P0.mul(vert.w[0]);
-    M1.transform_tiny(P1, vert.P);
-    P1.mul(vert.w[1]);
-    M2.transform_tiny(P2, vert.P);
-    P2.mul(vert.w[2]);
-    M3.transform_tiny(P3, vert.P);
-    P3.mul(1.0f - vert.w[0] - vert.w[1] - vert.w[2]);
+    Fvector P0, P1, P2, P3, pos;
+    float w[3]{};
+    std::memcpy(&pos, reinterpret_cast<const u8*>(&vert) + offsetof(vertBoned4W, P), sizeof(pos));
+    std::memcpy(w, reinterpret_cast<const u8*>(&vert) + offsetof(vertBoned4W, w), sizeof(w));
+
+    M0.transform_tiny(P0, pos);
+    P0.mul(w[0]);
+    M1.transform_tiny(P1, pos);
+    P1.mul(w[1]);
+    M2.transform_tiny(P2, pos);
+    P2.mul(w[2]);
+    M3.transform_tiny(P3, pos);
+    P3.mul(1.0f - w[0] - w[1] - w[2]);
 
     p = P0;
     p.add(P1);
@@ -498,7 +520,10 @@ void CSkeletonX::_FillVerticesSoft1W(const Fmatrix& view, CSkeletonWallmark& wm,
         CSkeletonWallmark::WMFace F;
         for (u32 k = 0; k < 3; k++)
         {
-            vertBoned1W& vert = Vertices1W[indices[idx + k]];
+            alignas(4) vertBoned1W vert{};
+            std::memcpy(&vert,
+                        reinterpret_cast<const u8*>(*Vertices1W) + static_cast<size_t>(indices[idx + k]) * sizeof(vert),
+                        sizeof(vert));
             F.bone_id[k][0] = (u16)vert.matrix;
             F.bone_id[k][1] = F.bone_id[k][0];
             F.bone_id[k][2] = F.bone_id[k][0];
@@ -544,7 +569,10 @@ void CSkeletonX::_FillVerticesSoft2W(const Fmatrix& view, CSkeletonWallmark& wm,
         {
             Fvector P0, P1;
 
-            vertBoned2W& vert = Vertices2W[indices[idx + k]];
+            alignas(4) vertBoned2W vert{};
+            std::memcpy(&vert,
+                        reinterpret_cast<const u8*>(*Vertices2W) + static_cast<size_t>(indices[idx + k]) * sizeof(vert),
+                        sizeof(vert));
             F.bone_id[k][0] = vert.matrix0;
             F.bone_id[k][1] = vert.matrix1;
             F.bone_id[k][2] = F.bone_id[k][1];
@@ -592,15 +620,18 @@ void CSkeletonX::_FillVerticesSoft3W(const Fmatrix& view, CSkeletonWallmark& wm,
 
         for (u32 k = 0; k < 3; k++)
         {
-            const vertBoned3W& vert = Vertices3W[indices[idx + k]];
+            alignas(4) vertBoned3W vert{};
+            std::memcpy(&vert,
+                        reinterpret_cast<const u8*>(*Vertices3W) + static_cast<size_t>(indices[idx + k]) * sizeof(vert),
+                        sizeof(vert));
             F.bone_id[k][0] = vert.m[0];
             F.bone_id[k][1] = vert.m[1];
             F.bone_id[k][2] = vert.m[2];
             F.bone_id[k][3] = F.bone_id[k][2];
-            F.weight[k][0] = vert.w[0];
-            F.weight[k][1] = vert.w[1];
+            std::memcpy(&F.weight[k][0], reinterpret_cast<const u8*>(&vert) + offsetof(vertBoned3W, w),
+                        sizeof(float) * 2);
             F.weight[k][2] = 0.f;
-            vert.get_pos(F.vert[k]);
+            std::memcpy(&F.vert[k], reinterpret_cast<const u8*>(&vert) + offsetof(vertBoned3W, P), sizeof(Fvector));
             get_pos_bones(vert, p[k], Parent);
         }
         Fvector test_normal;
@@ -636,15 +667,17 @@ void CSkeletonX::_FillVerticesSoft4W(const Fmatrix& view, CSkeletonWallmark& wm,
 
         for (u32 k = 0; k < 3; k++)
         {
-            const vertBoned4W& vert = Vertices4W[indices[idx + k]];
+            alignas(4) vertBoned4W vert{};
+            std::memcpy(&vert,
+                        reinterpret_cast<const u8*>(*Vertices4W) + static_cast<size_t>(indices[idx + k]) * sizeof(vert),
+                        sizeof(vert));
             F.bone_id[k][0] = vert.m[0];
             F.bone_id[k][1] = vert.m[1];
             F.bone_id[k][2] = vert.m[2];
             F.bone_id[k][3] = vert.m[3];
-            F.weight[k][0] = vert.w[0];
-            F.weight[k][1] = vert.w[1];
-            F.weight[k][2] = vert.w[2];
-            vert.get_pos(F.vert[k]);
+            std::memcpy(&F.weight[k][0], reinterpret_cast<const u8*>(&vert) + offsetof(vertBoned4W, w),
+                        sizeof(float) * 3);
+            std::memcpy(&F.vert[k], reinterpret_cast<const u8*>(&vert) + offsetof(vertBoned4W, P), sizeof(Fvector));
             get_pos_bones(vert, p[k], Parent);
         }
         Fvector test_normal;

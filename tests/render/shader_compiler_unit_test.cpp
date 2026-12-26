@@ -8,10 +8,13 @@
 
 #include "render/shader_compiler/ShaderCompiler.hpp"
 
+#include <algorithm>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <string>
+#include <thread>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
@@ -544,6 +547,108 @@ void main()
 
     std::filesystem::remove_all(tmp_root, ec);
 }
+
+void test_glslang_lifetime_and_concurrency()
+{
+    static constexpr const char* kMinimalVs = R"(#version 450
+layout(location = 0) in vec3 a_pos;
+void main() { gl_Position = vec4(a_pos, 1.0); }
+)";
+
+    CompileOptions opts;
+    opts.target = TargetFormat::SPIRV;
+    opts.enable_disk_cache = false;
+
+    {
+        auto c1 = std::make_unique<ShaderCompiler>();
+        auto c2 = std::make_unique<ShaderCompiler>();
+        c1.reset();
+        CHECK(c2->CompileSource("c2.vs", kMinimalVs, ShaderStage::Vertex, opts).ok);
+        c2.reset();
+        auto c3 = std::make_unique<ShaderCompiler>();
+        CHECK(c3->CompileSource("c3.vs", kMinimalVs, ShaderStage::Vertex, opts).ok);
+    }
+
+    std::vector<std::thread> threads;
+    bool ok_flags[4]{};
+    for (int i = 0; i < 4; ++i)
+    {
+        threads.emplace_back(
+            [&ok_flags, &opts, i]()
+            {
+                ShaderCompiler local;
+                ok_flags[i] = local.CompileSource("threaded.vs", kMinimalVs, ShaderStage::Vertex, opts).ok;
+            });
+    }
+    for (auto& t : threads)
+        t.join();
+    for (bool ok : ok_flags)
+        CHECK(ok);
+}
+
+void test_default_extension_and_posix_variant_path()
+{
+    const VariantTable empty_variants;
+    CompileOptions opts;
+    opts.target = TargetFormat::SPIRV;
+    opts.enable_disk_cache = false;
+
+    std::vector<std::string> requested;
+    opts.custom_resolver = [&requested](std::string_view rel_path, std::string& out_text,
+                                        std::string& out_resolved) -> bool
+    {
+        requested.emplace_back(rel_path);
+        if (rel_path == "stub_default.ps")
+        {
+            out_resolved = "stub_default.ps";
+            out_text = R"(#version 450
+layout(location = 0) out vec4 SV_Target0;
+void main() { SV_Target0 = vec4(1.0); }
+)";
+            return true;
+        }
+        if (rel_path == "sub/custom_stub.vs")
+        {
+            out_resolved = "sub/custom_stub.vs";
+            out_text = R"(#version 450
+layout(location = 0) in vec3 a_pos;
+void main() { gl_Position = vec4(a_pos, 1.0); }
+)";
+            return true;
+        }
+        return false;
+    };
+
+    const ShaderCompiler compiler;
+    const CompileResult ps_res = compiler.CompileFile("stub_default", ShaderStage::Pixel, &empty_variants, opts);
+    CHECK(ps_res.ok);
+    CHECK(!requested.empty() && requested.back() == "stub_default.ps");
+
+    const CompileResult vs_res = compiler.CompileFile("sub/custom_stub", ShaderStage::Vertex, &empty_variants, opts);
+    CHECK(vs_res.ok);
+    CHECK(requested.size() >= 2 && requested.back() == "sub/custom_stub.vs");
+
+    VariantTable mem_vt;
+    std::string err;
+    CHECK(mem_vt.LoadFromMemory("[variants]\nstub_default.ps = stub_default.ps\n", &err));
+    CHECK(mem_vt.Resolve("stub_default", ShaderStage::Pixel).has_value());
+
+#if !defined(_WIN32)
+    std::error_code ec;
+    const std::filesystem::path tmp_dir = std::filesystem::temp_directory_path(ec) / "xr_variant_posix_backslash_test";
+    std::filesystem::remove_all(tmp_dir, ec);
+    const std::filesystem::path vt_path = tmp_dir / "variants.ltx";
+    write_text_file(vt_path, "[variants]\nstub_default.vs = stub_default.vs\n");
+
+    std::string backslash_path = vt_path.string();
+    std::replace(backslash_path.begin(), backslash_path.end(), '/', '\\');
+
+    VariantTable file_vt;
+    CHECK(file_vt.LoadFromFile(std::filesystem::path(backslash_path), &err));
+    CHECK(file_vt.Resolve("stub_default", ShaderStage::Vertex).has_value());
+    std::filesystem::remove_all(tmp_dir, ec);
+#endif
+}
 } // namespace
 
 int main()
@@ -553,5 +658,7 @@ int main()
     test_compile_msl_24_and_flip_vert_y();
     test_ubo_exceeds_32768_rejected();
     test_xsgc_disk_cache_hit_and_invalidation();
+    test_glslang_lifetime_and_concurrency();
+    test_default_extension_and_posix_variant_path();
     return xr_test::finish("shader_compiler_unit_test");
 }

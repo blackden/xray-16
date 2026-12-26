@@ -72,4 +72,6 @@ private:
 int DisplayIndexOf(SDL_DisplayID display);
 // SDL display id for an index into SDL_GetDisplays() (primary display when out of range).
 SDL_DisplayID DisplayIdAt(int index);
+// True when SDL video runs on `offscreen` or `dummy` (0 fullscreen modes in SDL 3.4.22).
+bool IsHeadlessVideoDriver();
 } // namespace xray::platform::sdl

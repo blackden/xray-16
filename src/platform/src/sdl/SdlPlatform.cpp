@@ -331,12 +331,19 @@ std::vector<DisplayInfo> SdlPlatform::GetDisplays() const
         if (const SDL_DisplayMode* desktop = SDL_GetDesktopDisplayMode(displays[i]))
             info.desktop = {desktop->w, desktop->h, desktop->refresh_rate, desktop->pixel_density};
 
-        int mode_count = 0;
-        SDL_DisplayMode** modes = SDL_GetFullscreenDisplayModes(displays[i], &mode_count);
-        for (int m = 0; modes && m < mode_count; ++m)
-            info.fullscreen_modes.push_back(
-                {modes[m]->w, modes[m]->h, modes[m]->refresh_rate, modes[m]->pixel_density});
-        SDL_free(modes);
+        if (!IsHeadlessVideoDriver())
+        {
+            int mode_count = 0;
+            SDL_DisplayMode** modes = SDL_GetFullscreenDisplayModes(displays[i], &mode_count);
+            for (int m = 0; modes && m < mode_count; ++m)
+                info.fullscreen_modes.push_back(
+                    {modes[m]->w, modes[m]->h, modes[m]->refresh_rate, modes[m]->pixel_density});
+            SDL_free(modes);
+        }
+        else if (info.desktop.width > 0 && info.desktop.height > 0)
+        {
+            info.fullscreen_modes.push_back(info.desktop);
+        }
 
         result.push_back(std::move(info));
     }

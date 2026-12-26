@@ -5,6 +5,8 @@
 
 #include "platform/DisplayMath.hpp"
 
+#include <cstring>
+
 xr_vector<xr_token> vid_monitor_token;
 xr_map<u32, xr_vector<xr_token>> vid_mode_token;
 
@@ -54,13 +56,33 @@ xray::platform::DisplayMode ToPlatformMode(const SDL_DisplayMode& mode)
     return {mode.w, mode.h, mode.refresh_rate, mode.pixel_density};
 }
 
+bool IsHeadlessVideoDriver()
+{
+    const char* driver = SDL_GetCurrentVideoDriver();
+    return driver && (std::strcmp(driver, "offscreen") == 0 || std::strcmp(driver, "dummy") == 0);
+}
+
 void FillResolutionsForMonitor(const u32 monitorIndex, const SDL_DisplayID display)
 {
+    auto& tokens = vid_mode_token[monitorIndex];
+    if (IsHeadlessVideoDriver())
+    {
+        const SDL_DisplayMode* fallback = SDL_GetDesktopDisplayMode(display);
+        if (!fallback)
+            fallback = SDL_GetCurrentDisplayMode(display);
+        R_ASSERT3(fallback != nullptr, "Failed to find display modes", SDL_GetError());
+
+        string256 buf;
+        xr_sprintf(buf, sizeof(buf), "%ux%u (%dHz)", fallback->w, fallback->h, xray::sdl3::RefreshRateOf(*fallback));
+        tokens.emplace_back(xr_strdup(buf), 0);
+        tokens.emplace_back(nullptr, -1);
+        return;
+    }
+
     int modeCount = 0;
     SDL_DisplayMode** modes = SDL_GetFullscreenDisplayModes(display, &modeCount);
     R_ASSERT3(modes && modeCount > 0, "Failed to find display modes", SDL_GetError());
 
-    auto& tokens = vid_mode_token[monitorIndex];
     // SDL3 lists modes best first; tokens go smallest first, as with SDL2.
     for (int i = modeCount - 1; i >= 0; --i)
     {
@@ -300,27 +322,32 @@ void CRenderDevice::SelectResolution(const bool windowed, const bool updateRende
             target.refresh_rate = static_cast<float>(psDeviceMode.RefreshRate);
             target.pixel_density = 0.0f; // native unless the desktop says otherwise
             const SDL_DisplayMode* current = SDL_GetCurrentDisplayMode(display);
+            const SDL_DisplayMode* desktop = SDL_GetDesktopDisplayMode(display);
             if (target.refresh_rate < 1.0f && current) // 0 Hz = keep the desktop rate
                 target.refresh_rate = current->refresh_rate;
-            if (const SDL_DisplayMode* desktop = SDL_GetDesktopDisplayMode(display);
-                desktop && desktop->pixel_density > 0.0f)
+            if (desktop && desktop->pixel_density > 0.0f)
                 target.pixel_density = desktop->pixel_density;
 
-            int count = 0;
-            SDL_DisplayMode** sdlModes = SDL_GetFullscreenDisplayModes(display, &count);
             xr_vector<xray::platform::DisplayMode> candidates;
-            for (int i = 0; sdlModes && i < count; ++i)
+            if (!IsHeadlessVideoDriver())
             {
-                if (xray::platform::fullscreen_includes_high_density || sdlModes[i]->pixel_density <= 1.0f)
-                    candidates.push_back(ToPlatformMode(*sdlModes[i]));
+                int count = 0;
+                SDL_DisplayMode** sdlModes = SDL_GetFullscreenDisplayModes(display, &count);
+                for (int i = 0; sdlModes && i < count; ++i)
+                {
+                    if (xray::platform::fullscreen_includes_high_density || sdlModes[i]->pixel_density <= 1.0f)
+                        candidates.push_back(ToPlatformMode(*sdlModes[i]));
+                }
+                SDL_free(sdlModes);
             }
-            SDL_free(sdlModes);
 
             xray::platform::DisplayMode closest;
             if (const int best = xray::platform::SelectClosestDisplayMode(candidates, target); best >= 0)
                 closest = candidates[static_cast<size_t>(best)];
             else if (current)
                 closest = ToPlatformMode(*current);
+            else if (desktop)
+                closest = ToPlatformMode(*desktop);
 
             if (closest.width > 0 && closest.height > 0)
             {

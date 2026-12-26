@@ -35,6 +35,7 @@ public:
     bool ValidateContextAfterWake() override { return m_hw.ValidateContextAfterWake(); }
     void OnAppActivate() override { m_hw.OnAppActivate(); }
     void OnAppDeactivate() override { m_hw.OnAppDeactivate(); }
+    void UpdateSwapchainPresentMode();
 
     bool BeginFrame() override;
     void EndFrame() override;
@@ -146,5 +147,11 @@ private:
 namespace render_sdlgpu
 {
 [[nodiscard]] IRenderBackend& GetModuleRenderBackendSdlGpu();
+// Regression check: verifies SDeclaration/ShaderElement/CBlender_Compile member alignment (UBSan).
+[[nodiscard]] bool VerifyResourceMemberAlignment();
+// Regression check: verifies shared R_constant_table* refreshes screen_res across RT size switches.
+[[nodiscard]] bool VerifyScreenResRefreshOnRtSwitch();
+// Regression check: verifies pos_decompression_params and m_texgen/mVPTexgen preserve bottom-up GL parity.
+[[nodiscard]] bool VerifyPosDecompressParamsAndTexgenParity();
 } // namespace render_sdlgpu
 } // namespace xray::render

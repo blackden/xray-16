@@ -17,7 +17,7 @@ Everything except `backend_opengl` builds and runs headless.
 | `xrShaderCompiler` *(M5.A)* | `src/render/shader_compiler/` | STATIC | L0 (`xrCore`, `xrVfs`), `glslang`, `SPIRV-Cross` |
 | `xrRender_SDLGPU` *(M5.A)* | `src/render/backend_sdl_gpu/` | STATIC | frontend + L0 + L1 `xrPlatform` + `xrShaderCompiler`, `xrImGuiSDLGPU`, SDL3 |
 
-All four targets compile as C++20 with `-Wall -Wextra -Werror` and have no
+All targets compile as C++20 with `-Wall -Wextra -Werror` and have no
 `${XRAY_SOURCE_DIR}/src` root include (since M3.4 #36 for `xrRender_GL`).
 
 ## Allowed Dependencies
@@ -79,8 +79,7 @@ All four targets compile as C++20 with `-Wall -Wextra -Werror` and have no
 - `render/RenderBackendNull.hpp`: `CreateNullRenderBackend()`,
   `GetNullRendererModule()` (`renderer_null`), `GetNullBackendStats()`.
 - `render/RenderBackendSdlGpu.hpp`: `RENDERER_SDL_GPU_MODE` (`renderer_sdl_gpu`),
-  `GetSdlGpuRendererModule()` / `render_sdlgpu::GetRendererModule()` (contract;
-  impl in M5.A-6/7).
+  `GetSdlGpuRendererModule()` / `render_sdlgpu::GetRendererModule()`.
 - `render/vis_common.h`, `render/vis_object_data.h`: visibility data.
 - `Include/xrRender/*.h`: legacy factory interfaces (`IRenderVisual`,
   `IKinematics`, `IUIShader`, `IImGuiRender`, ...) for L3/L4 until M4.1.
@@ -126,16 +125,20 @@ Frontend-internal (`frontend/include/render/frontend/`): `occRasterizer.h`
   from L3/L4 and globals (`C++20 -Wall -Wextra -Werror`), Apple GL 4.1 fixes
   (`m_defaultVAO`, CPU 3D DDS decode, grading #214, wake validation #168,
   roof-cover rain #36, near-sun texel snap #37).
-- M5.A-1 (ADR-0006) in progress: `RenderBackendKind::SdlGpu`, `-renderer`
-  multi-module `std::span` selection, `SDL_WINDOW_METAL`/`VULKAN` flags.
-- Not yet: `xrShaderCompiler` (M5.A-2), `xrRender_SDLGPU` (M5.A-6/7),
-  direct `IRenderBackend` frame loop (#39), drop `PUBLIC` `src/render/include` (#39).
+- M5.A-1..M5.A-8 landed (ADR-0006): `RenderBackendKind::SdlGpu`, `-renderer`
+  multi-module selection, `xrShaderCompiler` (`glslang` + `SPIRV-Cross` +
+  `.xsgc`), `#version 450` `res/gamedata/shaders/gpu/` corpus, `xrRender_SDLGPU`
+  (command tape, PSO cache, swapchain present-mode), `xr-dev verify
+  --compare-renderer` + FLIP/`shader_census`.
+- Remaining post-1.0: direct `IRenderBackend` frame loop (#39), drop `PUBLIC`
+  `src/render/include` (#39), `M5.A-cleanup` (retire `backend_opengl` after soak).
 
 ## Verification
-- Unit tests: `ctest -L render` (`render_null`, `render_color_grading`;
-  target `l2_tests`) — frontend tick, null backend lifecycle, ImGui no-op,
-  `xrParticles` link, grading uniforms/identity, wake-probe decision.
-- Build: `xr-dev build linux-headless-debug --target xrRender_GL --jobs 2`.
+- Unit tests: `ctest -L render` (`render_null`, `render_color_grading`,
+  `shader_compiler_unit_test`, `shader_corpus_parity_test`,
+  `sdl_gpu_offscreen_test`, `shader_ab_oracle_test`) and `xr-dev check`.
+- Build: `xr-dev build <preset> --target xrRender_SDLGPU --jobs 2` (`xrRender_GL` oracle).
 - Layering: `xr-dev graph render` (`forbidden_includes_total: 0`, no root
   `src/`, no singleton refs).
-- Live oracle: golden scenes on air13 via `xr-dev verify` (GL backend only).
+- Live oracle: `xr-dev hal qa --renderer renderer_sdl_gpu` (Lavapipe) and
+  `xr-dev verify --renderer renderer_sdl_gpu --compare-renderer renderer_r3`.

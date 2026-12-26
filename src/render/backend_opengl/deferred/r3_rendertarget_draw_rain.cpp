@@ -59,7 +59,11 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         float view_dimY = float(RainSetup.X.D[0].maxX - RainSetup.X.D[0].minX) / smapsize;
         float view_sx = float(RainSetup.X.D[0].minX) / smapsize;
         float view_sy = float(RainSetup.X.D[0].minY) / smapsize;
-#if defined(USE_OGL) || defined(USE_SDL_GPU)
+#if defined(USE_SDL_GPU)
+        Fmatrix m_TexelAdjust = {
+            {{view_dimX / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, view_dimY / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, fRange, 0.0f,
+              view_dimX / 2.f + view_sx + fTexelOffs, view_dimY / 2.f + view_sy + fTexelOffs, fBias, 1.0f}}};
+#elif defined(USE_OGL)
         Fmatrix m_TexelAdjust = {
             {{view_dimX / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, view_dimY / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f * fRange, 0.0f,
               view_dimX / 2.f + view_sx + fTexelOffs, view_dimY / 2.f + view_sy + fTexelOffs, 0.5f + fBias, 1.0f}}};

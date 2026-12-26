@@ -10,10 +10,31 @@
 
 #include <cstring>
 
+#if defined(__linux__)
+#if defined(__has_feature)
+#define XR_SDLGPU_HAS_ASAN __has_feature(address_sanitizer)
+#else
+#define XR_SDLGPU_HAS_ASAN 0
+#endif
+#if defined(__SANITIZE_ADDRESS__) || XR_SDLGPU_HAS_ASAN
+#define XR_SDLGPU_LINUX_ASAN 1
+#include <dlfcn.h>
+#endif
+#undef XR_SDLGPU_HAS_ASAN
+#endif
+
 namespace xray::render
 {
 namespace
 {
+void PinLavapipeForLsan() noexcept
+{
+#if defined(XR_SDLGPU_LINUX_ASAN)
+    // Pin libvulkan_lvp.so before vkDestroyInstance dlcloses it so LSan can scan
+    // Lavapipe's .bss root pointers at atexit (no-op unless Lavapipe is loaded).
+    (void)dlopen("libvulkan_lvp.so", RTLD_LAZY | RTLD_NOLOAD | RTLD_NODELETE);
+#endif
+}
 bool QueryGpuDepthSupport(SDL_GPUTextureFormat format, void* user_data)
 {
     auto* device = static_cast<SDL_GPUDevice*>(user_data);
@@ -57,6 +78,17 @@ SDL_GPUTextureFormat ResolveRenderTextureFormat(SDL_GPUDevice* device, RenderFor
     return ResolveDepthStencilFormatWithProbe(format, nullptr, nullptr);
 }
 
+SDL_GPUPresentMode ResolveDesiredPresentMode(bool vsync, bool supports_immediate, bool supports_mailbox) noexcept
+{
+    if (vsync)
+        return SDL_GPU_PRESENTMODE_VSYNC;
+    if (supports_immediate)
+        return SDL_GPU_PRESENTMODE_IMMEDIATE;
+    if (supports_mailbox)
+        return SDL_GPU_PRESENTMODE_MAILBOX;
+    return SDL_GPU_PRESENTMODE_VSYNC;
+}
+
 SdlGpuHW::~SdlGpuHW()
 {
     DestroyDevice();
@@ -69,9 +101,11 @@ bool SdlGpuHW::CreateDevice(SDL_Window* sdl_window, bool debug_mode)
 
     if (sdl_window == nullptr && SDL_WasInit(SDL_INIT_VIDEO) == 0)
     {
+#if !defined(XR_PLATFORM_APPLE)
         const char* existing_driver = SDL_GetHint(SDL_HINT_VIDEO_DRIVER);
         if (!existing_driver || existing_driver[0] == '\0')
             SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");
+#endif
 
         if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
         {
@@ -81,7 +115,11 @@ bool SdlGpuHW::CreateDevice(SDL_Window* sdl_window, bool debug_mode)
         m_owns_video_subsystem = true;
     }
 
-    m_device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_MSL, debug_mode, nullptr);
+#if defined(XR_PLATFORM_APPLE)
+    m_device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_MSL, debug_mode, "metal");
+#else
+    m_device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, debug_mode, nullptr);
+#endif
     if (!m_device)
     {
         Msg("! [sdl][gpu][error]: SDL_CreateGPUDevice failed: %s", SDL_GetError());
@@ -99,6 +137,7 @@ bool SdlGpuHW::CreateDevice(SDL_Window* sdl_window, bool debug_mode)
         if (!SDL_ClaimWindowForGPUDevice(m_device, m_window))
         {
             Msg("! [sdl][gpu][error]: SDL_ClaimWindowForGPUDevice failed: %s", SDL_GetError());
+            PinLavapipeForLsan();
             SDL_DestroyGPUDevice(m_device);
             m_device = nullptr;
             m_window = nullptr;
@@ -139,12 +178,15 @@ void SdlGpuHW::DestroyDevice()
         SDL_WaitForGPUIdle(m_device);
         if (m_window_claimed && m_window)
             SDL_ReleaseWindowFromGPUDevice(m_device, m_window);
+        PinLavapipeForLsan();
         SDL_DestroyGPUDevice(m_device);
         m_device = nullptr;
     }
 
     m_window_claimed = false;
     m_window = nullptr;
+    m_applied_vsync = -1;
+    m_present_mode = SDL_GPU_PRESENTMODE_VSYNC;
     m_driver_name.clear();
     m_device_name.clear();
 
@@ -163,6 +205,34 @@ void SdlGpuHW::SetPrimaryAttributes(uint32_t& window_flags) const noexcept
 #else
     window_flags |= static_cast<uint32_t>(SDL_WINDOW_VULKAN);
 #endif
+}
+
+void SdlGpuHW::UpdateSwapchainPresentMode(bool vsync)
+{
+    if (!m_window_claimed || !m_device || !m_window)
+        return;
+
+    const int want_vsync = vsync ? 1 : 0;
+    if (want_vsync == m_applied_vsync)
+        return;
+
+    const bool supports_immediate = SDL_WindowSupportsGPUPresentMode(m_device, m_window, SDL_GPU_PRESENTMODE_IMMEDIATE);
+    const bool supports_mailbox = SDL_WindowSupportsGPUPresentMode(m_device, m_window, SDL_GPU_PRESENTMODE_MAILBOX);
+    const SDL_GPUPresentMode mode = ResolveDesiredPresentMode(vsync, supports_immediate, supports_mailbox);
+
+    if (SDL_SetGPUSwapchainParameters(m_device, m_window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, mode))
+    {
+        m_present_mode = mode;
+        m_applied_vsync = want_vsync;
+        Msg("= [sdl][gpu][info]: swapchain present_mode=%d (vsync=%d immediate=%d mailbox=%d)", static_cast<int>(mode),
+            want_vsync, supports_immediate ? 1 : 0, supports_mailbox ? 1 : 0);
+    }
+    else
+    {
+        Msg("! [sdl][gpu][warn]: SDL_SetGPUSwapchainParameters(mode=%d) failed: %s", static_cast<int>(mode),
+            SDL_GetError());
+        m_applied_vsync = want_vsync;
+    }
 }
 
 void SdlGpuHW::OnAppActivate()
@@ -256,6 +326,7 @@ bool CHW::CreateDevice(SDL_Window* sdl_window, bool debug_mode)
     m_tape.Initialize(GpuDevice());
     m_pso_cache.Initialize(GpuDevice());
     CreateDummyTextures();
+    UpdateSwapchainPresentMode();
     return true;
 }
 
@@ -283,8 +354,16 @@ void CHW::DestroyDevice()
     m_texture_meta.clear();
     m_variants.Clear();
     m_variants_loaded = false;
+    m_compiler.reset();
     m_window = nullptr;
     SdlGpuHW::DestroyDevice();
+}
+
+shader_compiler::ShaderCompiler& CHW::Compiler()
+{
+    if (!m_compiler)
+        m_compiler = std::make_unique<shader_compiler::ShaderCompiler>();
+    return *m_compiler;
 }
 
 void CHW::Reset()
@@ -304,8 +383,17 @@ std::pair<u32, u32> CHW::GetSurfaceSize()
     return {1280u, 720u};
 }
 
+void CHW::UpdateSwapchainPresentMode()
+{
+    if (!HasClaimedWindow() || !GpuDevice() || !Window() || !g_device_state)
+        return;
+
+    SdlGpuHW::UpdateSwapchainPresentMode(RDevice().device_flags.test(rsVSync));
+}
+
 void CHW::BeginScene()
 {
+    UpdateSwapchainPresentMode();
     m_tape.BeginFrame();
 }
 
@@ -339,7 +427,7 @@ void CHW::InitImGui()
         return;
 
     ImGui_ImplSDLGPU3_InitInfo info{GpuDevice(), SwapchainFormat(), SDL_GPU_SAMPLECOUNT_1,
-                                    SDL_GPU_SWAPCHAINCOMPOSITION_SDR, SDL_GPU_PRESENTMODE_VSYNC};
+                                    SDL_GPU_SWAPCHAINCOMPOSITION_SDR, PresentMode()};
     if (ImGui_ImplSDLGPU3_Init(&info))
         m_imgui_initialized = true;
 }
@@ -364,12 +452,24 @@ const shader_compiler::VariantTable& CHW::Variants()
 {
     if (!m_variants_loaded && xr_FS && FS.path_exist("$game_shaders$"))
     {
-        string_path vpath;
-        strconcat(vpath, RImplementation.getShaderPath(), "variants.ltx");
-        FS.update_path(vpath, "$game_shaders$", vpath);
-        std::string err;
-        if (!m_variants.LoadFromFile(vpath, &err))
-            Msg("! [sdl][gpu][error]: failed to load variants.ltx '%s': %s", vpath, err.c_str());
+        string_path vrel{};
+        strconcat(vrel, RImplementation.getShaderPath(), "variants.ltx");
+        IReader* vr = FS.r_open("$game_shaders$", vrel);
+        if (vr)
+        {
+            std::string err;
+            const std::string_view content =
+                (vr->length() > 0 && vr->pointer())
+                    ? std::string_view(static_cast<const char*>(vr->pointer()), vr->length())
+                    : std::string_view{};
+            if (!m_variants.LoadFromMemory(content, &err))
+                Msg("! [sdl][gpu][error]: failed to parse variants.ltx '%s': %s", vrel, err.c_str());
+            FS.r_close(vr);
+        }
+        else
+        {
+            Msg("! [sdl][gpu][error]: failed to open variants.ltx '$game_shaders$/%s'", vrel);
+        }
         m_variants_loaded = true;
     }
     return m_variants;
@@ -526,7 +626,7 @@ void CHW::CreateDummyTextures()
         shader_compiler::CompileOptions opts;
         opts.target = CompilerTargetFormat();
         opts.global_defines.push_back(shader_compiler::MacroDefine{"XRAY_STAGE_PS", "1", false});
-        const auto res = m_compiler.CompileSource("null.ps", "#version 450\nvoid main() {}\n",
+        const auto res = Compiler().CompileSource("null.ps", "#version 450\nvoid main() {}\n",
                                                   shader_compiler::ShaderStage::Pixel, opts);
         if (res.ok)
         {

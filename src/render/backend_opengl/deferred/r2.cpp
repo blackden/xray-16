@@ -79,13 +79,18 @@ static class cl_pos_decompress_params : public R_constant_setup
 #if defined(USE_OGL) || defined(USE_SDL_GPU)
         const float VertTan = tanf(deg2rad(RDevice().fFOV / 2.0f));
         const float HorzTan = VertTan / RDevice().fASPECT;
+        cmd_list.set_c(C, HorzTan, VertTan, (2.0f * HorzTan) / (float)RDevice().dwWidth,
+                       (2.0f * VertTan) / (float)RDevice().dwHeight);
 #else
 #error No graphics API selected or enabled!
 #endif
-        cmd_list.set_c(C, HorzTan, VertTan, (2.0f * HorzTan) / (float)RDevice().dwWidth,
-                       (2.0f * VertTan) / (float)RDevice().dwHeight);
     }
 } binder_pos_decompress_params;
+
+R_constant_setup* GetPosDecompressParamsConstantSetup() noexcept
+{
+    return &binder_pos_decompress_params;
+}
 
 static class cl_pos_decompress_params2 : public R_constant_setup
 {
@@ -763,7 +768,7 @@ void CRender::add_StaticWallmark(ref_shader& S, const Fvector& P, float s, CDB::
     if (T->suppress_wm)
         return;
     VERIFY2(_valid(P) && _valid(s) && verts && (s > EPS_L), "Invalid static wallmark params");
-    Wallmarks->AddStaticWallmark(T, verts, P, &*S, s);
+    Wallmarks->AddStaticWallmark(T, verts, P, S._get(), s);
 }
 
 void CRender::add_StaticWallmark(IWallMarkArray* pArray, const Fvector& P, float s, CDB::TRI* T, Fvector* V)
@@ -776,7 +781,7 @@ void CRender::add_StaticWallmark(IWallMarkArray* pArray, const Fvector& P, float
 
 void CRender::add_StaticWallmark(const wm_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* V)
 {
-    dxUIShader* pShader = (dxUIShader*)&*S;
+    auto* pShader = static_cast<dxUIShader*>(S.operator->());
     add_StaticWallmark(pShader->hShader, P, s, T, V);
 }
 

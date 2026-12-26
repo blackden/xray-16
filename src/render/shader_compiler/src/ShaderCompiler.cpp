@@ -7,13 +7,18 @@
 
 #include <glslang/Public/ResourceLimits.h>
 #include <glslang/Public/ShaderLang.h>
-#if __has_include(<glslang/SPIRV/GlslangToSpv.h>)
+#if defined(XRAY_GLSLANG_FETCHED)
+#include <SPIRV/GlslangToSpv.h>
+#elif __has_include(<glslang/SPIRV/GlslangToSpv.h>)
 #include <glslang/SPIRV/GlslangToSpv.h>
 #else
 #include <SPIRV/GlslangToSpv.h>
 #endif
 
-#if __has_include(<spirv_cross/spirv_cross.hpp>)
+#if defined(XRAY_SPIRV_CROSS_FETCHED)
+#include <spirv_cross.hpp>
+#include <spirv_msl.hpp>
+#elif __has_include(<spirv_cross/spirv_cross.hpp>)
 #include <spirv_cross/spirv_cross.hpp>
 #include <spirv_cross/spirv_msl.hpp>
 #else
@@ -22,6 +27,7 @@
 #endif
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cstring>
 #include <exception>
@@ -36,21 +42,45 @@ namespace xray::render::shader_compiler
 {
 namespace
 {
-std::mutex g_glslang_mutex;
-uint32_t g_glslang_refcount = 0;
+std::atomic<bool> g_glslang_torn_down{false};
+
+struct GlslangLifetime
+{
+    std::mutex mutex;
+    uint32_t refcount{0};
+
+    ~GlslangLifetime()
+    {
+        // Only mark torn down; do not call glslang::FinalizeProcess() during static
+        // teardown where libglslang internal statics may already be destroyed.
+        g_glslang_torn_down.store(true, std::memory_order_release);
+    }
+};
+
+GlslangLifetime& glslang_lifetime()
+{
+    static GlslangLifetime state;
+    return state;
+}
 
 void acquire_glslang()
 {
-    std::lock_guard<std::mutex> lock(g_glslang_mutex);
-    if (g_glslang_refcount == 0)
+    if (g_glslang_torn_down.load(std::memory_order_acquire))
+        return;
+    auto& state = glslang_lifetime();
+    std::lock_guard<std::mutex> lock(state.mutex);
+    if (state.refcount == 0)
         glslang::InitializeProcess();
-    ++g_glslang_refcount;
+    ++state.refcount;
 }
 
 void release_glslang()
 {
-    std::lock_guard<std::mutex> lock(g_glslang_mutex);
-    if (g_glslang_refcount > 0 && --g_glslang_refcount == 0)
+    if (g_glslang_torn_down.load(std::memory_order_acquire))
+        return;
+    auto& state = glslang_lifetime();
+    std::lock_guard<std::mutex> lock(state.mutex);
+    if (state.refcount > 0 && --state.refcount == 0)
         glslang::FinalizeProcess();
 }
 
@@ -434,6 +464,7 @@ CompileResult ShaderCompiler::CompileFile(std::string_view logical_or_file, Shad
     std::string target_file = normalize_rel_path(logical_or_file);
     CompileOptions effective_options = options;
 
+    bool resolved_from_variants = false;
     if (variants)
     {
         if (const auto resolved = variants->Resolve(logical_or_file, stage))
@@ -441,8 +472,15 @@ CompileResult ShaderCompiler::CompileFile(std::string_view logical_or_file, Shad
             target_file = resolved->canonical_file;
             effective_options.global_defines.insert(effective_options.global_defines.end(), resolved->defines.begin(),
                                                     resolved->defines.end());
+            resolved_from_variants = true;
         }
     }
+
+    const size_t last_slash = target_file.rfind('/');
+    const size_t last_dot = target_file.rfind('.');
+    const bool has_ext = (last_dot != std::string::npos) && (last_slash == std::string::npos || last_dot > last_slash);
+    if (!resolved_from_variants && !target_file.empty() && !has_ext)
+        target_file.append((stage == ShaderStage::Vertex) ? ".vs" : ".ps");
 
     std::string source_text;
     std::string resolved_name;

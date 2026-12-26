@@ -20,7 +20,9 @@ class CBlender_Compile;
 class IBlender;
 #define SHADER_PASSES_MAX 2
 
+#if !defined(USE_SDL_GPU)
 #pragma pack(push, 4)
+#endif
 
 //////////////////////////////////////////////////////////////////////////
 struct STextureList : public xr_resource_flagged, public xr_vector<std::pair<u32, ref_texture>>
@@ -168,5 +170,7 @@ enum SE_R1
 //   E[4] - distortion or self illumination(self emission).
 //   E[4] Can use for lightmap capturing.
 
+#if !defined(USE_SDL_GPU)
 #pragma pack(pop)
+#endif
 } // namespace xray::render::RENDER_NAMESPACE

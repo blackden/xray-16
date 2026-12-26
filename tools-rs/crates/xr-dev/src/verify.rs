@@ -706,8 +706,8 @@ RE_LUA = re.compile(r"LUA error|SCRIPT RUNTIME ERROR|SCRIPT ERROR")
 RE_PANIC = re.compile(r"PANIC!")
 RE_GL = re.compile(
     r"GL_INVALID_|glGetError|OpenGL.*error|OnDebugCallback"
-    r"|\[sdl\]\[gpu\]\[(?:error|critical)\]|\[sdl\]\[gpu\](?!\[(?:trace|verbose|debug|info|warn)\]).*(?:error|critical|fail|validation)|SDL_GPU.*error"
-    r"|VK_ERROR_|MTL.*validation|stub_default|CreateShader.*missing",
+    r"|\[sdl\]\[gpu\]\[(?:error|critical)\]|\[sdl\]\[gpu\](?!\[(?:trace|verbose|debug|info|warn)\]).*(?:error|critical|fail|validation)|\bSDL_GPU[ _:\[]+(?:error|critical|fail|validation)"
+    r"|VK_ERROR_|MTL.*validation|fallback.*stub_default|Replacing.*stub_default|stub_default.*fallback|CreateShader.*missing",
     re.I,
 )
 RE_GOLDEN = re.compile(r"\[GOLDEN\] (FRAME_STATS|SCREENSHOT|SCENE_DONE|ERROR) (\S+)\s*(.*)")
@@ -2796,14 +2796,20 @@ bad = [
     "! [sdl][gpu][error]: CreateGraphicsPipeline failed",
     "$ [sdl][gpu][critical]: device lost",
     "SDL_GPU error: buffer overflow",
+    "SDL_GPU: failed to create pipeline",
+    "SDL_GPU validation layer error",
     "VK_ERROR_DEVICE_LOST",
     "MTLDebugDevice validation error: texture usage",
     "fallback to stub_default",
+    "CreateShader: x.ps is missing. Replacing it with stub_default.ps",
     "CreateShader accum_sun missing",
 ]
 good = [
     "= [sdl][gpu][info]: Apple M1 Metal device initialized",
+    "command line -renderer renderer_sdl_gpu -golden verify:golden_01_zaton_day -silent_error_mode",
     "! texture 0x502 fallback",
+    "[GOLDEN] SHADER_CENSUS golden_05_ui_pda vs=stub_default ps=stub_default draw_calls=62",
+    "* RM_Dump:        :   2: stub_default",
 ]
 for b in bad:
     assert RE_GL.search(b), "missed: " + b

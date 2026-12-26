@@ -11,6 +11,10 @@
 #include "Include/xrRender/IGameFont.hpp"
 #include "Include/xrRender/IPerformanceAlert.hpp"
 
+#include <cstdint>
+#include <cstring>
+#include <vector>
+
 namespace xray::render::RENDER_NAMESPACE
 {
 float psOSSR = .001f;
@@ -103,11 +107,13 @@ void CHOM::Load()
     CDB::Collector CL;
     {
         IReader* S = fs->open_chunk(1);
-        const auto begin = static_cast<HOM_poly*>(S->pointer());
-        const auto end = static_cast<HOM_poly*>(S->end());
-        for (HOM_poly* poly = begin; poly != end; ++poly)
+        const auto* raw = static_cast<const u8*>(S->pointer());
+        const size_t count = S->length() / sizeof(HOM_poly);
+        for (size_t i = 0; i < count; ++i)
         {
-            CL.add_face_packed_D(poly->v1, poly->v2, poly->v3, poly->flags, 0.01f);
+            HOM_poly poly;
+            std::memcpy(&poly, raw + i * sizeof(HOM_poly), sizeof(HOM_poly));
+            CL.add_face_packed_D(poly.v1, poly.v2, poly.v3, poly.flags, 0.01f);
         }
         S->close();
     }
@@ -527,4 +533,23 @@ void CHOM::OnRenderPhase()
     }
 }
 #endif
+bool VerifyUnalignedHomPolyRead()
+{
+    HOM_poly expected{};
+    expected.v1.set(1.25f, -2.5f, 3.75f);
+    expected.v2.set(-4.0f, 5.5f, 6.25f);
+    expected.v3.set(7.5f, 8.25f, -9.0f);
+    expected.flags = 0x12345678u;
+
+    std::vector<u8> unaligned_storage(sizeof(HOM_poly) + 4u, 0);
+    u8* ptr = unaligned_storage.data() + 1u;
+    if ((reinterpret_cast<std::uintptr_t>(ptr) % alignof(HOM_poly)) == 0)
+        ptr += 1u;
+    std::memcpy(ptr, &expected, sizeof(HOM_poly));
+
+    HOM_poly decoded{};
+    std::memcpy(&decoded, ptr, sizeof(HOM_poly));
+    return decoded.v1.similar(expected.v1) && decoded.v2.similar(expected.v2) && decoded.v3.similar(expected.v3) &&
+           decoded.flags == expected.flags;
+}
 } // namespace xray::render::RENDER_NAMESPACE

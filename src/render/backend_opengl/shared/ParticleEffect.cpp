@@ -631,7 +631,7 @@ void CParticleEffect::Render(CBackend& cmd_list, float, bool use_fast_geo)
     TAL_SCOPED_TASK_NAMED("CParticleEffect::Render()");
 #endif // _GPA_ENABLED
 
-#ifdef USE_OGL
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
     // Due to the big impact on performance
     const float distSQ = RDevice().vCameraPosition.distance_to_sqr(m_InitialPosition) + EPS;
     if (distSQ > _sqr(100.f * RDevice().vis_distance))
