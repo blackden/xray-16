@@ -45,7 +45,7 @@ bool SdlGpuStreamRing::Create(SDL_GPUDevice* device, SDL_GPUBufferUsageFlags usa
 
     SDL_GPUTransferBufferCreateInfo tb_info{};
     tb_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-    tb_info.size = size_bytes;
+    tb_info.size = std::max<uint32_t>(size_bytes, 4u);
 
     for (uint32_t i = 0; i < RING_COUNT; ++i)
     {
@@ -513,8 +513,9 @@ bool SdlGpuCommandTape::Flush(SDL_Window* window, bool window_claimed, SDL_GPUTe
                 SDL_GPUTextureTransferInfo src{};
                 src.transfer_buffer = staging_tb;
                 src.offset = op.src_offset;
-                src.pixels_per_row = op.width;
-                src.rows_per_layer = op.height;
+                // 0, 0 = tightly packed (avoids Vulkan bufferRowLength block-alignment UB on 1x1/2x2 BCn mips).
+                src.pixels_per_row = 0;
+                src.rows_per_layer = 0;
 
                 SDL_GPUTextureRegion dst{};
                 dst.texture = op.dst;
@@ -747,7 +748,7 @@ void SdlGpuCommandTape::ExecuteImmediateBufferUpload(SDL_GPUBuffer* dst, uint32_
 {
     SDL_GPUTransferBufferCreateInfo tb_info{};
     tb_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-    tb_info.size = size;
+    tb_info.size = std::max<uint32_t>(size, 4u);
     SDL_GPUTransferBuffer* tb = SDL_CreateGPUTransferBuffer(m_device, &tb_info);
     if (!tb)
         return;
@@ -777,7 +778,7 @@ void SdlGpuCommandTape::ExecuteImmediateTextureUpload(SDL_GPUTexture* dst, uint3
 {
     SDL_GPUTransferBufferCreateInfo tb_info{};
     tb_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-    tb_info.size = size;
+    tb_info.size = std::max<uint32_t>(size, 4u);
     SDL_GPUTransferBuffer* tb = SDL_CreateGPUTransferBuffer(m_device, &tb_info);
     if (!tb)
         return;
@@ -794,8 +795,8 @@ void SdlGpuCommandTape::ExecuteImmediateTextureUpload(SDL_GPUTexture* dst, uint3
             SDL_GPUTextureTransferInfo src{};
             src.transfer_buffer = tb;
             src.offset = 0;
-            src.pixels_per_row = width;
-            src.rows_per_layer = height;
+            src.pixels_per_row = 0;
+            src.rows_per_layer = 0;
 
             SDL_GPUTextureRegion region{};
             region.texture = dst;

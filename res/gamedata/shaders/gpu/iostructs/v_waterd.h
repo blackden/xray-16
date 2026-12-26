@@ -6,7 +6,7 @@ struct v_vert
     float4 T;     // TANGENT;
     float4 B;     // BINORMAL;
     float4 color; // COLOR0;		// (r,g,b,dir-occlusion)
-    int2 uv;      // TEXCOORD0;		// (u0,v0)
+    float2 uv;    // TEXCOORD0;		// (u0,v0)
 };
 struct v2p
 {
@@ -24,7 +24,7 @@ layout(location = NORMAL) in float4 v_vert_N;     // NORMAL;		// (nx,ny,nz,hemi 
 layout(location = TANGENT) in float4 v_vert_T;    // TANGENT;		// tangent
 layout(location = BINORMAL) in float4 v_vert_B;   // BINORMAL;		// binormal
 layout(location = COLOR0) in float4 v_vert_color; // COLOR0;		// (r,g,b,dir-occlusion)
-layout(location = TEXCOORD0) in int2 v_vert_uv;   // TEXCOORD0;		// (u0,v0)
+layout(location = TEXCOORD0) in float2 v_vert_uv; // TEXCOORD0;		// (u0,v0)
 
 layout(location = TEXCOORD0) out float2 v2p_vert_tbase;  // TEXCOORD0;
 layout(location = TEXCOORD1) out float2 v2p_vert_tdist0; // TEXCOORD1;

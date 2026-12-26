@@ -518,6 +518,103 @@ void main()
     sdl_gpu->Destroy();
 }
 
+void test_small_and_bcn_mip_texture_uploads()
+{
+    auto backend = CreateSdlGpuRenderBackend();
+    auto* sdl_gpu = dynamic_cast<RenderBackendSdlGpu*>(backend.get());
+    CHECK(sdl_gpu != nullptr);
+    if (!sdl_gpu)
+        return;
+
+    RenderInitDesc desc{};
+    desc.native_window = nullptr;
+    desc.width = 16;
+    desc.height = 16;
+    if (!sdl_gpu->Create(desc))
+    {
+        CHECK(false);
+        return;
+    }
+
+    SDL_GPUDevice* dev = sdl_gpu->GetDevice();
+    auto& tape = sdl_gpu->CommandTape();
+
+    auto make_1x1_tex = [&](SDL_GPUTextureFormat fmt) -> SDL_GPUTexture*
+    {
+        if (!SDL_GPUTextureSupportsFormat(dev, fmt, SDL_GPU_TEXTURETYPE_2D, SDL_GPU_TEXTUREUSAGE_SAMPLER))
+            return nullptr;
+        SDL_GPUTextureCreateInfo ci{};
+        ci.type = SDL_GPU_TEXTURETYPE_2D;
+        ci.format = fmt;
+        ci.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        ci.width = 1;
+        ci.height = 1;
+        ci.layer_count_or_depth = 1;
+        ci.num_levels = 1;
+        ci.sample_count = SDL_GPU_SAMPLECOUNT_1;
+        return SDL_CreateGPUTexture(dev, &ci);
+    };
+
+    // 1x1 R8 (1 byte) and 1x1 R8G8 (2 bytes): must pad transfer buffer >= 4 bytes.
+    SDL_GPUTexture* tex_r8 = make_1x1_tex(SDL_GPU_TEXTUREFORMAT_R8_UNORM);
+    SDL_GPUTexture* tex_r8g8 = make_1x1_tex(SDL_GPU_TEXTUREFORMAT_R8G8_UNORM);
+    const uint8_t px1 = 0xAAu;
+    const std::array<uint8_t, 2> px2 = {0x55u, 0xCCu};
+    if (tex_r8)
+        tape.QueueTextureUpload(tex_r8, 1, 1, 1, 0, 0, &px1, 1, false);
+    if (tex_r8g8)
+        tape.QueueTextureUpload(tex_r8g8, 1, 1, 1, 0, 0, px2.data(), 2, false);
+
+    // 4x4 mipmapped BC1 texture down to 1x1 mip (8 bytes per mip block) via immediate + frame flush.
+    SDL_GPUTexture* tex_bc1 = nullptr;
+    if (SDL_GPUTextureSupportsFormat(dev, SDL_GPU_TEXTUREFORMAT_BC1_RGBA_UNORM, SDL_GPU_TEXTURETYPE_2D,
+                                     SDL_GPU_TEXTUREUSAGE_SAMPLER))
+    {
+        SDL_GPUTextureCreateInfo ci{};
+        ci.type = SDL_GPU_TEXTURETYPE_2D;
+        ci.format = SDL_GPU_TEXTUREFORMAT_BC1_RGBA_UNORM;
+        ci.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        ci.width = 4;
+        ci.height = 4;
+        ci.layer_count_or_depth = 1;
+        ci.num_levels = 3; // 4x4, 2x2, 1x1
+        ci.sample_count = SDL_GPU_SAMPLECOUNT_1;
+        tex_bc1 = SDL_CreateGPUTexture(dev, &ci);
+        CHECK(tex_bc1 != nullptr);
+        if (tex_bc1)
+        {
+            const std::array<uint8_t, 8> bc1_block{0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+            tape.QueueTextureUpload(tex_bc1, 4, 4, 1, 0, 0, bc1_block.data(), 8, false);
+            tape.QueueTextureUpload(tex_bc1, 2, 2, 1, 1, 0, bc1_block.data(), 8, false);
+            tape.QueueTextureUpload(tex_bc1, 1, 1, 1, 2, 0, bc1_block.data(), 8, false);
+        }
+    }
+
+    CHECK(sdl_gpu->BeginFrame());
+    if (tex_r8)
+        tape.QueueTextureUpload(tex_r8, 1, 1, 1, 0, 0, &px1, 1, false);
+    if (tex_r8g8)
+        tape.QueueTextureUpload(tex_r8g8, 1, 1, 1, 0, 0, px2.data(), 2, false);
+    if (tex_bc1)
+    {
+        const std::array<uint8_t, 8> bc1_block{0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+        tape.QueueTextureUpload(tex_bc1, 4, 4, 1, 0, 0, bc1_block.data(), 8, false);
+        tape.QueueTextureUpload(tex_bc1, 2, 2, 1, 1, 0, bc1_block.data(), 8, false);
+        tape.QueueTextureUpload(tex_bc1, 1, 1, 1, 2, 0, bc1_block.data(), 8, false);
+    }
+    sdl_gpu->EndFrame();
+
+    SDL_WaitForGPUIdle(dev);
+    if (tex_bc1)
+        SDL_ReleaseGPUTexture(dev, tex_bc1);
+    if (tex_r8g8)
+        SDL_ReleaseGPUTexture(dev, tex_r8g8);
+    if (tex_r8)
+        SDL_ReleaseGPUTexture(dev, tex_r8);
+
+    sdl_gpu->Destroy();
+}
+
 void test_resource_member_alignment()
 {
     CHECK(xray::render::render_sdlgpu::VerifyResourceMemberAlignment());
@@ -568,6 +665,7 @@ int main()
     test_depth_stencil_fallback_and_window_flags();
     test_module_and_video_ownership();
     test_shader_fallback_disallowed_and_textured_draw();
+    test_small_and_bcn_mip_texture_uploads();
     test_resource_member_alignment();
     return xr_test::finish("sdl_gpu_offscreen_test");
 }

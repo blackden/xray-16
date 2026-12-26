@@ -32,7 +32,7 @@ bool UploadToGpuBuffer(SDL_GPUDevice* device, SDL_GPUBuffer* dst_buffer, uint32_
 
     SDL_GPUTransferBufferCreateInfo tb_info{};
     tb_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-    tb_info.size = size_bytes;
+    tb_info.size = std::max<uint32_t>(size_bytes, 4u);
 
     SDL_GPUTransferBuffer* transfer = SDL_CreateGPUTransferBuffer(device, &tb_info);
     if (!transfer)
@@ -436,7 +436,7 @@ bool RenderBackendSdlGpu::UploadTexture2D(RenderHandle texture, uint32_t width, 
 
     SDL_GPUTransferBufferCreateInfo tb_info{};
     tb_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-    tb_info.size = byte_size;
+    tb_info.size = std::max<uint32_t>(byte_size, 4u);
 
     SDL_GPUTransferBuffer* transfer = SDL_CreateGPUTransferBuffer(m_hw.GpuDevice(), &tb_info);
     if (!transfer)
@@ -472,8 +472,8 @@ bool RenderBackendSdlGpu::UploadTexture2D(RenderHandle texture, uint32_t width, 
     SDL_GPUTextureTransferInfo src{};
     src.transfer_buffer = transfer;
     src.offset = 0;
-    src.pixels_per_row = width;
-    src.rows_per_layer = height;
+    src.pixels_per_row = 0;
+    src.rows_per_layer = 0;
 
     SDL_GPUTextureRegion dst{};
     dst.texture = it->second.gpu_texture;
