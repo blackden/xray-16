@@ -76,19 +76,21 @@ static class cl_pos_decompress_params : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
         const float VertTan = tanf(deg2rad(RDevice().fFOV / 2.0f));
         const float HorzTan = VertTan / RDevice().fASPECT;
-#if defined(USE_OGL)
         cmd_list.set_c(C, HorzTan, VertTan, (2.0f * HorzTan) / (float)RDevice().dwWidth,
                        (2.0f * VertTan) / (float)RDevice().dwHeight);
-#elif defined(USE_SDL_GPU)
-        cmd_list.set_c(C, HorzTan, -VertTan, (2.0f * HorzTan) / (float)RDevice().dwWidth,
-                       -(2.0f * VertTan) / (float)RDevice().dwHeight);
 #else
 #error No graphics API selected or enabled!
 #endif
     }
 } binder_pos_decompress_params;
+
+R_constant_setup* GetPosDecompressParamsConstantSetup() noexcept
+{
+    return &binder_pos_decompress_params;
+}
 
 static class cl_pos_decompress_params2 : public R_constant_setup
 {

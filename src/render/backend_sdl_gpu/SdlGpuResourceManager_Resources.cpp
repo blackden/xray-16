@@ -386,7 +386,7 @@ bool VerifyScreenResRefreshOnRtSwitch()
     return ok64 && dirty_on_shared_ctable && ok8 && dirty_on_refresh && ok1 && dirty_after_invalidate && ok16;
 }
 
-bool VerifyTexgenTopDownUvMapping()
+bool VerifyPosDecompressParamsAndTexgenParity()
 {
     std::unique_ptr<str_container> owned_str_container;
     if (!g_pStringContainer)
@@ -420,6 +420,29 @@ bool VerifyTexgenTopDownUvMapping()
         }
     } res_reset{owned_res_mgr != nullptr};
 
+    struct ScopedDeviceView
+    {
+        float fov{};
+        float aspect{};
+        u32 width{};
+        u32 height{};
+        ScopedDeviceView()
+            : fov(RDevice().fFOV), aspect(RDevice().fASPECT), width(RDevice().dwWidth), height(RDevice().dwHeight)
+        {
+            RDevice().fFOV = 67.5f;
+            RDevice().fASPECT = 16.0f / 9.0f;
+            RDevice().dwWidth = 1280u;
+            RDevice().dwHeight = 720u;
+        }
+        ~ScopedDeviceView()
+        {
+            RDevice().fFOV = fov;
+            RDevice().fASPECT = aspect;
+            RDevice().dwWidth = width;
+            RDevice().dwHeight = height;
+        }
+    } dev_guard;
+
     ref_constant c_texgen = xr_new<R_constant>();
     c_texgen->name = "m_texgen";
     c_texgen->destination = RC_dest_vertex;
@@ -436,14 +459,27 @@ bool VerifyTexgenTopDownUvMapping()
     c_vptexgen->vs.location = 64;
     c_vptexgen->handler = GetVpTexgenConstantSetup();
 
+    ref_constant c_pos_decomp = xr_new<R_constant>();
+    c_pos_decomp->name = "pos_decompression_params";
+    c_pos_decomp->destination = RC_dest_pixel;
+    c_pos_decomp->type = RC_float;
+    c_pos_decomp->ps.cls = RC_1x4;
+    c_pos_decomp->ps.location = 0;
+    c_pos_decomp->handler = GetPosDecompressParamsConstantSetup();
+
     ref_ctable ct = xr_new<R_constant_table>();
     ct->table.push_back(c_texgen);
     ct->table.push_back(c_vptexgen);
+    ct->table.push_back(c_pos_decomp);
+
+    // Local identity matrix: global Fidentity is zero-initialized until Core._initialize() runs.
+    Fmatrix id;
+    id.identity();
 
     auto backend = std::make_unique<CBackend>();
-    backend->xforms.set_W(Fidentity);
-    backend->xforms.set_V(Fidentity);
-    backend->xforms.set_P(Fidentity);
+    backend->xforms.set_W(id);
+    backend->xforms.set_V(id);
+    backend->xforms.set_P(id);
     backend->set_Constants(ct);
 
     auto verify_matrix_at = [&](size_t byte_offset) -> bool
@@ -459,13 +495,18 @@ bool VerifyTexgenTopDownUvMapping()
             return out;
         };
 
-        // Clip-space top (0, +1, 0, 1) -> UV (0.5, 0.0); clip-space bottom (0, -1, 0, 1) -> UV (0.5, 1.0)
-        const auto top = mul_clip(0.0f, 1.0f, 0.0f, 1.0f);
-        const auto bot = mul_clip(0.0f, -1.0f, 0.0f, 1.0f);
-        return std::abs(top[0] - 0.5f) < 1e-5f && std::abs(top[1] - 0.0f) < 1e-5f && std::abs(top[3] - 1.0f) < 1e-5f &&
-               std::abs(bot[0] - 0.5f) < 1e-5f && std::abs(bot[1] - 1.0f) < 1e-5f && std::abs(bot[3] - 1.0f) < 1e-5f;
+        // Offscreen RTs use GL bottom-up layout (flip_vert_y_msl = true): clip +Y -> v=1.0, clip -Y -> v=0.0.
+        const auto pos_y = mul_clip(0.0f, 1.0f, 0.0f, 1.0f);
+        const auto neg_y = mul_clip(0.0f, -1.0f, 0.0f, 1.0f);
+        return std::abs(pos_y[0] - 0.5f) < 1e-5f && std::abs(pos_y[1] - 1.0f) < 1e-5f &&
+               std::abs(pos_y[3] - 1.0f) < 1e-5f && std::abs(neg_y[0] - 0.5f) < 1e-5f &&
+               std::abs(neg_y[1] - 0.0f) < 1e-5f && std::abs(neg_y[3] - 1.0f) < 1e-5f;
     };
 
-    return verify_matrix_at(0) && verify_matrix_at(64);
+    std::array<float, 4> pdp{};
+    std::memcpy(pdp.data(), backend->Constants().ps_data(), sizeof(pdp));
+    const bool pdp_ok = (pdp[0] > 0.0f && pdp[1] > 0.0f && pdp[2] > 0.0f && pdp[3] > 0.0f);
+
+    return verify_matrix_at(0) && verify_matrix_at(64) && pdp_ok;
 }
 } // namespace xray::render::RENDER_NAMESPACE

@@ -1124,9 +1124,9 @@ void test_screen_res_refresh_and_luminance_8x8_fill()
     sdl_gpu->Destroy();
 }
 
-void test_texgen_top_down_uv_mapping()
+void test_pos_decompress_and_texgen_parity()
 {
-    CHECK(xray::render::render_sdlgpu::VerifyTexgenTopDownUvMapping());
+    CHECK(xray::render::render_sdlgpu::VerifyPosDecompressParamsAndTexgenParity());
 }
 } // namespace
 
@@ -1140,6 +1140,6 @@ int main()
     test_resource_member_alignment();
     test_viewport_and_scissor_clamping_debug_device();
     test_screen_res_refresh_and_luminance_8x8_fill();
-    test_texgen_top_down_uv_mapping();
+    test_pos_decompress_and_texgen_parity();
     return xr_test::finish("sdl_gpu_offscreen_test");
 }

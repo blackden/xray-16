@@ -35,12 +35,9 @@ void CRenderTarget::u_stencil_optimize(CBackend& cmd_list, eStencilOptimizeMode 
 // 2D texgen (texture adjustment matrix)
 void CRenderTarget::u_compute_texgen_screen(CBackend& cmd_list, Fmatrix& m_Texgen)
 {
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
     Fmatrix m_TexelAdjust = {
         {{0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.5f, 0.5f, 0.0f, 1.0f}}};
-#elif defined(USE_SDL_GPU)
-    Fmatrix m_TexelAdjust = {
-        {{0.5f, 0.0f, 0.0f, 0.0f, 0.0f, -0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.5f, 0.5f, 0.0f, 1.0f}}};
 #else
 #error No graphics API selected or enabled!
 #endif
@@ -53,10 +50,8 @@ void CRenderTarget::u_compute_texgen_jitter(CBackend& cmd_list, Fmatrix& m_Texge
 {
     // place into 0..1 space
     Fmatrix m_TexelAdjust = {{{0.5f, 0.0f, 0.0f, 0.0f,
-#if defined(USE_OGL)
+#if defined(USE_OGL) || defined(USE_SDL_GPU)
                                0.0f, 0.5f, 0.0f, 0.0f,
-#elif defined(USE_SDL_GPU)
-                               0.0f, -0.5f, 0.0f, 0.0f,
 #else
 #error No graphics API selected or enabled!
 #endif
