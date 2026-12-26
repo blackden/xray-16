@@ -58,6 +58,10 @@ class Dict : public DictBase {
 public:
   Dict() { _storage = _allocator.allocate(1); }
   ~Dict() { _allocator.deallocate(_storage, 1); }
+  Dict(const Dict&) = delete;
+  Dict& operator=(const Dict&) = delete;
+  Dict(Dict&&) = delete;
+  Dict& operator=(Dict&&) = delete;
 };
 
 EResult decompress(const uint8_t* src, std::size_t src_size,

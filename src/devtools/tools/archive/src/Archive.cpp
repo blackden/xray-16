@@ -277,8 +277,8 @@ struct Writer::Impl
     std::map<std::tuple<std::uint32_t, std::uint32_t, std::uint64_t>, std::size_t> aliases; // size, crc, fnv
     std::uint64_t data_size_pos = 0; // offset of chunk 0's size field
     std::uint64_t data_start = 0;
-    lzokay::Dict<> dict;              // LZO1X dictionary / work memory
-    std::vector<std::uint8_t> packed; // compressed payload scratch
+    std::unique_ptr<lzokay::Dict<>> dict; // LZO1X dictionary / work memory (non-movable; heap-allocated)
+    std::vector<std::uint8_t> packed;     // compressed payload scratch
     bool open = false;
 
     std::uint64_t Tell() { return static_cast<std::uint64_t>(file.tellp()); }
@@ -319,6 +319,7 @@ bool Writer::Open(const fs::path& path, std::string_view header_ini, Compression
         return false;
     }
     d = Impl{};
+    d.dict = std::make_unique<lzokay::Dict<>>();
     d.mode = mode;
     d.file.open(path, std::ios::binary | std::ios::trunc | std::ios::out);
     if (!d.file)
@@ -408,7 +409,7 @@ bool Writer::AddFile(std::string_view archive_name, const void* data, std::size_
         d.packed.resize(lzokay::compress_worst_size(size)); // LZO1X worst case
         std::size_t packed_size = 0;
         const lzokay::EResult result =
-            lzokay::compress(payload, size, d.packed.data(), d.packed.size(), packed_size, d.dict);
+            lzokay::compress(payload, size, d.packed.data(), d.packed.size(), packed_size, *d.dict);
         if (result != lzokay::EResult::Success)
         {
             error = name + ": LZO1X compression failed";
