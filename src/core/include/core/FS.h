@@ -5,6 +5,12 @@
 
 #ifndef fsH
 #define fsH
+#include "Common/Platform.hpp"
+#include "core/xrDebug.h"
+#include "core/xrMemory.h"
+#include "core/_std_extensions.h"
+#include "core/xrstring.h"
+#include "xrCommon/xr_string.h"
 #include "core/xr_types.h"
 #include "math/_bitwise.h"
 #include "core/_compressed_normal.h"

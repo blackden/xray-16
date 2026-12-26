@@ -60,10 +60,81 @@ jobs:
       - name: Verify save corpus script & manifest
         run: bash -n scripts/qa/verify_save_corpus.sh && ./scripts/qa/verify_save_corpus.sh
 
+      - name: Smoke test xr-dev pak unpack-xr / pack-xr round-trip
+        run: |
+          python3 - <<'PY'
+          import os
+          import struct
+          import subprocess
+          import tempfile
+
+          tmp = tempfile.mkdtemp(prefix="xr-dev-pak-smoke-")
+          try:
+              # Minimal valid senvironment.xr (SoundEnvironment_LIB v4, 1 entry).
+              name = b"ci_smoke_env\x00"
+              payload = struct.pack("<I", 4) + name + struct.pack("<12fI",
+                  -1000.0, -100.0, 0.0, 1.49, 0.83, -2602.0,
+                  0.007, 200.0, 0.011, 7.5, 1.0, -5.0, 1)
+              chunk = struct.pack("<II", 0, len(payload)) + payload
+
+              src_xr = os.path.join(tmp, "senvironment.xr")
+              out_toml = os.path.join(tmp, "senvironment.toml")
+              dst_xr = os.path.join(tmp, "senvironment.repacked.xr")
+
+              with open(src_xr, "wb") as f:
+                  f.write(chunk)
+
+              xr_dev = "./tools-rs/target/release/xr-dev"
+              subprocess.run([xr_dev, "pak", "unpack-xr", src_xr, "-o", out_toml], check=True)
+              subprocess.run([xr_dev, "pak", "pack-xr", out_toml, "-o", dst_xr], check=True)
+              subprocess.run(["cmp", "-s", src_xr, dst_xr], check=True)
+              print("senvironment.xr unpack-xr/pack-xr round-trip OK")
+          finally:
+              for root, dirs, files in os.walk(tmp, topdown=False):
+                  for fn in files:
+                      os.unlink(os.path.join(root, fn))
+                  for d in dirs:
+                      os.rmdir(os.path.join(root, d))
+              os.rmdir(tmp)
+          PY
+
+  changes:
+    name: Detect C++/CMake PR changes
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    outputs:
+      cpp: ${{ steps.filter.outputs.cpp }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check changed paths
+        id: filter
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          CHANGED="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")"
+          if printf '%s\n' "$CHANGED" | grep -Eq '^(src/|cmake/|Externals/|tests/|CMakeLists\.txt$|CMakePresets\.json$)'; then
+            echo "cpp=true" >> "$GITHUB_OUTPUT"
+            echo "C++/CMake/Externals/tests changes detected"
+          else
+            echo "cpp=false" >> "$GITHUB_OUTPUT"
+            echo "No C++/CMake/Externals/tests changes detected"
+          fi
+
   linux-cpp:
     name: Linux C++ Build & Tests (Debug + Sanitizers + Oracle Diff)
     runs-on: ubuntu-latest
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: [changes]
+    if: |
+      !cancelled() && (
+        github.event_name == 'schedule' ||
+        github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'pull_request' && needs.changes.result == 'success' && needs.changes.outputs.cpp == 'true')
+      )
     env:
       CCACHE_MAXSIZE: 4G
       CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
