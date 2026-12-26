@@ -11,6 +11,7 @@ use std::path::Path;
 
 use serde_json::{Map, Value};
 
+use crate::atlas;
 use crate::cli::CheckArgs;
 use crate::git;
 use crate::ratchet::{self, BASELINE_FILE};
@@ -262,6 +263,16 @@ pub fn run(cwd: &Path, args: &CheckArgs) -> Report {
             list(&docs)
         },
     );
+
+    if root.join(atlas::ATLAS_FILE).is_file() || root.join("ROADMAP.md").is_file() {
+        match atlas::check_fresh(&root) {
+            Ok(()) => r.set("atlas_sync", "ok"),
+            Err(msg) => {
+                r.set("atlas_sync", "stale");
+                failures.push(msg);
+            }
+        }
+    }
 
     let ci = std::env::var_os("CI").is_some();
     match format_check(&root, args, ci, &mut r) {
