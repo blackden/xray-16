@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "gamemtl.xr",
+      "archive": "resources/resources.db0",
+      "rel_path": "gamemtl.xr",
+      "size": 340984,
+      "sha256": "72d2d37c29116c672b5f9865e5c523664f7961ea17bd0c45aba848fc17d366c2"
+    },
+    {
+      "id": "particles.xr",
+      "archive": "resources/resources.db0",
+      "rel_path": "particles.xr",
+      "size": 1184775,
+      "sha256": "b0ab2a64902ececabbb4813b740da4f86066dbebc851f5ada6390229d1b39d47"
+    },
+    {
+      "id": "senvironment.xr",
+      "archive": "resources/resources.db0",
+      "rel_path": "senvironment.xr",
+      "size": 794,
+      "sha256": "f8a857d6a6f17fae89ed5639c1995aaa6817acc54137993c263e889f1086dd4e"
+    },
+    {
+      "id": "particles_patch.xr",
+      "archive": "patches/xpatch_02.db",
+      "rel_path": "particles.xr",
+      "size": 1184775,
+      "sha256": "0786f7746df643a37b6420b652744270d1fdc15787740bad1c1c33b222a81037"
+    }
+  ]
+}
