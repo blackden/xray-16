@@ -4,7 +4,9 @@ struct xr_token;
 
 namespace xray::render::RENDER_NAMESPACE
 {
+#if !defined(USE_SDL_GPU)
 #pragma pack(push, 1)
+#endif
 struct STextureParams
 {
     enum ETType
@@ -122,6 +124,27 @@ struct STextureParams
 
     void Clear()
     {
+#if defined(USE_SDL_GPU)
+        fmt = tfDXT1;
+        flags.zero();
+        flags.set(flGenerateMipMaps | flDitherColor, TRUE);
+        border_color = 0;
+        fade_color = 0;
+        fade_amount = 0;
+        fade_delay = 0;
+        mip_filter = kMIPFilterBox;
+        width = 0;
+        height = 0;
+        detail_name = nullptr;
+        detail_scale = 1.0f;
+        type = ttImage;
+        material = tmBlin_Phong;
+        material_weight = 0.0f;
+        bump_virtual_height = 0.05f;
+        bump_mode = tbmNone;
+        bump_name = nullptr;
+        ext_normal_map_name = nullptr;
+#else
         destroy_shared_str(detail_name);
         destroy_shared_str(bump_name);
         destroy_shared_str(ext_normal_map_name);
@@ -140,6 +163,7 @@ struct STextureParams
         bump_mode = tbmNone;
         material = tmBlin_Phong;
         bump_virtual_height = 0.05f;
+#endif
     }
 
     BOOL HasAlpha()
@@ -166,7 +190,9 @@ struct STextureParams
     void Load(IReader& F);
     void Save(IWriter& F);
 };
+#if !defined(USE_SDL_GPU)
 #pragma pack(pop)
+#endif
 
 extern const xr_token tparam_token[];
 extern const xr_token tfmt_token[];

@@ -6,11 +6,13 @@
 #include "shared/Blender.h"
 #include "shared/Blender_Recorder.h"
 #include "shared/BufferUtils.h"
+#include "shared/ETextureParams.h"
 #include "shared/ShaderResourceTraits.h"
 #include "SdlGpuShaderCensus.hpp"
 #include "render/backend_sdl_gpu/SdlGpuBackend.hpp"
 
 #include <cstdint>
+#include <memory>
 #include <new>
 
 namespace xray::render::RENDER_NAMESPACE
@@ -192,6 +194,7 @@ bool VerifyResourceMemberAlignment()
     static_assert(alignof(SState) >= alignof(SimulatorStates));
     static_assert(alignof(ShaderElement) >= alignof(svector<ref_pass, SHADER_PASSES_MAX>));
     static_assert(alignof(CBlender_Compile) >= alignof(R_constant_table));
+    static_assert(alignof(STextureParams) >= alignof(shared_str));
 
     auto* raw_decl = static_cast<SDeclaration*>(Memory.mem_alloc(sizeof(SDeclaration)));
     SDeclaration* decl = new (raw_decl) SDeclaration();
@@ -223,6 +226,24 @@ bool VerifyResourceMemberAlignment()
     se->passes.~pass_vec_t();
     Memory.mem_free(raw_se);
 
-    return decl_ok && se_ok;
+    auto check_tex_params = [](STextureParams& tp) -> bool
+    {
+        const bool aligned = (reinterpret_cast<std::uintptr_t>(&tp.detail_name) % alignof(shared_str)) == 0 &&
+                             (reinterpret_cast<std::uintptr_t>(&tp.bump_name) % alignof(shared_str)) == 0 &&
+                             (reinterpret_cast<std::uintptr_t>(&tp.ext_normal_map_name) % alignof(shared_str)) == 0;
+        tp.detail_name = tp.bump_name;
+        if (g_pStringContainer)
+            tp.detail_name = "detail_test";
+        tp.Clear();
+        return aligned && !tp.detail_name && !tp.bump_name && !tp.ext_normal_map_name &&
+               tp.flags.is(STextureParams::flGenerateMipMaps | STextureParams::flDitherColor) &&
+               tp.mip_filter == STextureParams::kMIPFilterBox && tp.detail_scale == 1.0f &&
+               tp.bump_mode == STextureParams::tbmNone && tp.material == STextureParams::tmBlin_Phong;
+    };
+    STextureParams tex_stack;
+    auto tex_heap = std::make_unique<STextureParams>();
+    const bool tex_ok = check_tex_params(tex_stack) && check_tex_params(*tex_heap);
+
+    return decl_ok && se_ok && tex_ok;
 }
 } // namespace xray::render::RENDER_NAMESPACE
