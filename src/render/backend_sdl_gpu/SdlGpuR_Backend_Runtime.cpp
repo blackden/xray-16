@@ -283,6 +283,8 @@ void SdlGpuExecuteDraw(const SdlGpuDrawInputs& in)
         rt_w = sz.first;
         rt_h = sz.second;
     }
+    targets.target_w = rt_w;
+    targets.target_h = rt_h;
 
     const SdlGpuContextState& ctx = HW.ActiveState(in.context_id);
 
@@ -418,6 +420,8 @@ void SdlGpuExecuteDraw(const SdlGpuDrawInputs& in)
     }
     draw.has_scissor = ctx.has_scissor;
     draw.scissor = ctx.scissor;
+    if (!ClampDrawRectsToTarget(draw, rt_w, rt_h))
+        return;
     draw.has_stencil_ref = (in.stencil_enable != 0);
     draw.stencil_ref = static_cast<u8>(in.stencil_ref & 0xFFu);
     draw.vb = active_vb;

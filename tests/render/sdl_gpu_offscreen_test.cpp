@@ -659,6 +659,233 @@ void test_resource_member_alignment()
 }
 } // namespace
 
+void test_viewport_and_scissor_clamping_debug_device()
+{
+    // 1. Unit checks for ClampDrawRectsToTarget on oversized / shifted / out-of-bounds viewports & scissors.
+    {
+        SdlGpuDrawRecord dc{};
+        dc.viewport = SDL_GPUViewport{0.0f, 0.0f, 1280.0f, 720.0f, 0.0f, 1.0f};
+        dc.has_scissor = true;
+        dc.scissor = SDL_Rect{0, 0, 1280, 720};
+        CHECK(ClampDrawRectsToTarget(dc, 64u, 64u));
+        CHECK_NEAR(dc.viewport.x, 0.0f, 1e-6f);
+        CHECK_NEAR(dc.viewport.y, 0.0f, 1e-6f);
+        CHECK_NEAR(dc.viewport.w, 64.0f, 1e-6f);
+        CHECK_NEAR(dc.viewport.h, 64.0f, 1e-6f);
+        CHECK_EQ(dc.scissor.x, 0);
+        CHECK_EQ(dc.scissor.y, 0);
+        CHECK_EQ(dc.scissor.w, 64);
+        CHECK_EQ(dc.scissor.h, 64);
+
+        dc.viewport = SDL_GPUViewport{0.0f, 0.0f, 1280.0f, 720.0f, 0.0f, 1.0f};
+        dc.scissor = SDL_Rect{-8, -8, 500, 500};
+        CHECK(ClampDrawRectsToTarget(dc, 1u, 1u));
+        CHECK_NEAR(dc.viewport.w, 1.0f, 1e-6f);
+        CHECK_NEAR(dc.viewport.h, 1.0f, 1e-6f);
+        CHECK_EQ(dc.scissor.x, 0);
+        CHECK_EQ(dc.scissor.y, 0);
+        CHECK_EQ(dc.scissor.w, 1);
+        CHECK_EQ(dc.scissor.h, 1);
+
+        dc.viewport = SDL_GPUViewport{-10.0f, -20.0f, 40.0f, 50.0f, 0.0f, 1.0f};
+        dc.has_scissor = false;
+        CHECK(ClampDrawRectsToTarget(dc, 64u, 64u));
+        CHECK_NEAR(dc.viewport.x, 0.0f, 1e-6f);
+        CHECK_NEAR(dc.viewport.y, 0.0f, 1e-6f);
+        CHECK_NEAR(dc.viewport.w, 30.0f, 1e-6f);
+        CHECK_NEAR(dc.viewport.h, 30.0f, 1e-6f);
+
+        dc.viewport = SDL_GPUViewport{100.0f, 0.0f, 50.0f, 50.0f, 0.0f, 1.0f};
+        CHECK(!ClampDrawRectsToTarget(dc, 64u, 64u));
+
+        dc.viewport = SDL_GPUViewport{0.0f, 0.0f, 64.0f, 64.0f, 0.0f, 1.0f};
+        dc.has_scissor = true;
+        dc.scissor = SDL_Rect{64, 0, 10, 10};
+        CHECK(!ClampDrawRectsToTarget(dc, 64u, 64u));
+    }
+
+    // 2. Live SDL_GPUDevice with debug_mode = true (matches hal qa SDL_SetGPUViewport_REAL validation):
+    //    record oversized 1280x720 viewports/scissors onto 64x64 and 1x1 targets via SdlGpuCommandTape.
+    SdlGpuHW hw;
+    if (!hw.CreateDevice(nullptr, true))
+    {
+        CHECK(false);
+        return;
+    }
+    SDL_GPUDevice* dev = hw.GpuDevice();
+    CHECK(dev != nullptr);
+    if (!dev)
+        return;
+
+    SdlGpuCommandTape tape;
+    tape.Initialize(dev);
+
+    SdlGpuShaderCache shader_cache;
+    shader_cache.Initialize(dev, hw.CompilerTargetFormat());
+
+    SdlGpuPsoCache pso_cache;
+    pso_cache.Initialize(dev);
+
+    const char* vs_src = R"(#version 450
+layout(location = 0) in vec2 a_pos;
+void main()
+{
+    gl_Position = vec4(a_pos, 0.0, 1.0);
+}
+)";
+    const char* ps_src = R"(#version 450
+layout(location = 0) out vec4 SV_Target0;
+void main()
+{
+    SV_Target0 = vec4(0.0, 1.0, 0.0, 1.0);
+}
+)";
+    std::string err;
+    const SdlGpuCompiledStage* vs =
+        shader_cache.GetOrCompileSource("vp_clamp_test.vs", vs_src, ShaderStage::Vertex, nullptr, &err);
+    const SdlGpuCompiledStage* ps =
+        shader_cache.GetOrCompileSource("vp_clamp_test.ps", ps_src, ShaderStage::Pixel, nullptr, &err);
+    CHECK(vs != nullptr && ps != nullptr);
+
+    auto make_rt = [&](uint32_t w, uint32_t h) -> SDL_GPUTexture*
+    {
+        SDL_GPUTextureCreateInfo ci{};
+        ci.type = SDL_GPU_TEXTURETYPE_2D;
+        ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+        ci.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        ci.width = w;
+        ci.height = h;
+        ci.layer_count_or_depth = 1;
+        ci.num_levels = 1;
+        ci.sample_count = SDL_GPU_SAMPLECOUNT_1;
+        return SDL_CreateGPUTexture(dev, &ci);
+    };
+
+    SDL_GPUTexture* rt64 = make_rt(64, 64);
+    SDL_GPUTexture* rt1 = make_rt(1, 1);
+    CHECK(rt64 != nullptr && rt1 != nullptr);
+
+    struct Pos2
+    {
+        float x, y;
+    };
+    const std::array<Pos2, 3> tri = {{{-1.0f, -1.0f}, {3.0f, -1.0f}, {-1.0f, 3.0f}}};
+    SDL_GPUBufferCreateInfo vb_ci{};
+    vb_ci.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
+    vb_ci.size = static_cast<uint32_t>(sizeof(tri));
+    SDL_GPUBuffer* vb = SDL_CreateGPUBuffer(dev, &vb_ci);
+    CHECK(vb != nullptr);
+
+    SDL_GPUGraphicsPipeline* pso = nullptr;
+    if (vs && ps)
+    {
+        SdlGpuPsoDesc pso_desc{};
+        pso_desc.vertex_shader = vs;
+        pso_desc.fragment_shader = ps;
+        pso_desc.vertex_buffers.push_back(
+            SDL_GPUVertexBufferDescription{0, static_cast<Uint32>(sizeof(Pos2)), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0});
+        pso_desc.vertex_attributes.push_back(SDL_GPUVertexAttribute{0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 0});
+        pso_desc.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+        pso_desc.rasterizer_state = MakeDefaultRasterizerState();
+        pso_desc.multisample_state = MakeDefaultMultisampleState();
+        pso_desc.depth_stencil_state = MakeDefaultDepthStencilState(false, false);
+        pso_desc.color_targets.push_back(MakeDefaultColorTargetDesc(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM));
+        pso = pso_cache.GetOrCreate(pso_desc, &err);
+        CHECK(pso != nullptr);
+    }
+
+    if (rt64 && rt1 && vb && pso)
+    {
+        tape.BeginFrame();
+        tape.QueueBufferUpload(vb, 0, tri.data(), static_cast<uint32_t>(sizeof(tri)), false);
+
+        SdlGpuPassTargetKey key64{};
+        key64.color[0] = rt64;
+        key64.target_w = 64;
+        key64.target_h = 64;
+        tape.RecordClearRT(rt64, SDL_FColor{0.0f, 0.0f, 0.0f, 1.0f});
+
+        SdlGpuDrawRecord dc64{};
+        dc64.pipeline = pso;
+        dc64.viewport = SDL_GPUViewport{0.0f, 0.0f, 1280.0f, 720.0f, 0.0f, 1.0f};
+        dc64.vb = vb;
+        dc64.vertex_count = 3;
+        tape.RecordDraw(key64, dc64, nullptr, 0, false, nullptr, 0, false, nullptr, 0, nullptr, 0);
+
+        SdlGpuPassTargetKey key1{};
+        key1.color[0] = rt1;
+        key1.target_w = 1;
+        key1.target_h = 1;
+        tape.RecordClearRT(rt1, SDL_FColor{0.0f, 0.0f, 0.0f, 1.0f});
+
+        SdlGpuDrawRecord dc1{};
+        dc1.pipeline = pso;
+        dc1.viewport = SDL_GPUViewport{0.0f, 0.0f, 1280.0f, 720.0f, 0.0f, 1.0f};
+        dc1.has_scissor = true;
+        dc1.scissor = SDL_Rect{0, 0, 1280, 720};
+        dc1.vb = vb;
+        dc1.vertex_count = 3;
+        tape.RecordDraw(key1, dc1, nullptr, 0, false, nullptr, 0, false, nullptr, 0, nullptr, 0);
+
+        CHECK(tape.Flush(nullptr, false, nullptr, 0, 0, nullptr));
+
+        // Read back the 1x1 RT to verify the clamped draw rendered green (0, 255, 0, 255).
+        SDL_GPUTransferBufferCreateInfo tb_ci{};
+        tb_ci.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
+        tb_ci.size = 4;
+        SDL_GPUTransferBuffer* dl_tb = SDL_CreateGPUTransferBuffer(dev, &tb_ci);
+        CHECK(dl_tb != nullptr);
+        if (dl_tb)
+        {
+            SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(dev);
+            CHECK(cmd != nullptr);
+            if (cmd)
+            {
+                SDL_GPUCopyPass* cp = SDL_BeginGPUCopyPass(cmd);
+                if (cp)
+                {
+                    SDL_GPUTextureRegion src{};
+                    src.texture = rt1;
+                    src.w = 1;
+                    src.h = 1;
+                    src.d = 1;
+                    SDL_GPUTextureTransferInfo dst{};
+                    dst.transfer_buffer = dl_tb;
+                    SDL_DownloadFromGPUTexture(cp, &src, &dst);
+                    SDL_EndGPUCopyPass(cp);
+                }
+                SDL_SubmitGPUCommandBuffer(cmd);
+            }
+            SDL_WaitForGPUIdle(dev);
+            const auto* px = static_cast<const uint8_t*>(SDL_MapGPUTransferBuffer(dev, dl_tb, false));
+            CHECK(px != nullptr);
+            if (px)
+            {
+                CHECK_EQ(px[0], uint8_t{0});
+                CHECK_EQ(px[1], uint8_t{255});
+                CHECK_EQ(px[2], uint8_t{0});
+                CHECK_EQ(px[3], uint8_t{255});
+                SDL_UnmapGPUTransferBuffer(dev, dl_tb);
+            }
+            SDL_ReleaseGPUTransferBuffer(dev, dl_tb);
+        }
+    }
+
+    SDL_WaitForGPUIdle(dev);
+    if (vb)
+        SDL_ReleaseGPUBuffer(dev, vb);
+    if (rt1)
+        SDL_ReleaseGPUTexture(dev, rt1);
+    if (rt64)
+        SDL_ReleaseGPUTexture(dev, rt64);
+
+    pso_cache.Shutdown();
+    shader_cache.Shutdown();
+    tape.Shutdown();
+    hw.DestroyDevice();
+}
+} // namespace
+
 int main()
 {
     ensure_offscreen_video_hint();
@@ -667,5 +894,6 @@ int main()
     test_shader_fallback_disallowed_and_textured_draw();
     test_small_and_bcn_mip_texture_uploads();
     test_resource_member_alignment();
+    test_viewport_and_scissor_clamping_debug_device();
     return xr_test::finish("sdl_gpu_offscreen_test");
 }

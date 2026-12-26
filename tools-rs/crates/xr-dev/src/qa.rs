@@ -244,7 +244,7 @@ RE_ORACLE_ERRORS = [
     ("fatal_error", re.compile(r"FATAL ERROR|Assertion failed")),
     ("sanitizer_error", re.compile(r"ERROR:\s+(?:AddressSanitizer|LeakSanitizer|UndefinedBehaviorSanitizer)|runtime error:")),
     ("shader_fallback", re.compile(r"fallback.*stub_default|Replacing.*stub_default|stub_default.*fallback|CreateShader.*missing", re.I)),
-    ("sdl_gpu_error", re.compile(r"\[sdl\]\[gpu\].*(?:error|critical)|SDL_GPU.*error", re.I)),
+    ("sdl_gpu_error", re.compile(r"\[sdl\]\[gpu\]\[(?:error|critical)\]|\[sdl\]\[gpu\](?!\[(?:trace|verbose|debug|info|warn)\]).*(?:error|critical|fail|validation)|\bSDL_GPU[ _:\[]+(?:error|critical|fail|validation)", re.I)),
     ("engine_error", re.compile(r"\bERROR\b")),
 ]
 
@@ -1027,6 +1027,8 @@ mod tests {
         for ok_line in [
             "[GOLDEN] SHADER_CENSUS golden_05_ui_pda vs=stub_default ps=stub_default draw_calls=62",
             "* RM_Dump:        :   2: stub_default",
+            "command line -platform linux -renderer renderer_sdl_gpu -nosplash -nointro -nosound -silent_error_mode",
+            "= [sdl][gpu][info]: initialized driver='vulkan' (0 errors)",
         ] {
             let out_pass = Command::new("sh")
                 .args(["-c", &script])
@@ -1053,6 +1055,8 @@ mod tests {
             "! [sdl][gpu][error]: validation layer error",
             "$ [sdl][gpu][critical]: device lost",
             "SDL_GPU error: CreateGraphicsPipeline failed",
+            "SDL_GPU: failed to create pipeline",
+            "SDL_GPU validation layer error",
         ] {
             let out_bad = Command::new("sh")
                 .args(["-c", &script])

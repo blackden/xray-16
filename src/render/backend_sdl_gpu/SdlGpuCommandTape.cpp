@@ -362,6 +362,43 @@ void SdlGpuCommandTape::RecordBlit(SDL_GPUTexture* src, uint32_t src_w, uint32_t
     m_blits.push_back(BlitOp{src, src_w, src_h, dst, dst_w, dst_h});
 }
 
+bool ClampDrawRectsToTarget(SdlGpuDrawRecord& draw, uint32_t rt_w, uint32_t rt_h) noexcept
+{
+    if (rt_w == 0 || rt_h == 0)
+        return false;
+
+    const float max_w = static_cast<float>(rt_w);
+    const float max_h = static_cast<float>(rt_h);
+    const float vx0 = std::clamp(draw.viewport.x, 0.0f, max_w);
+    const float vy0 = std::clamp(draw.viewport.y, 0.0f, max_h);
+    const float vx1 = std::clamp(draw.viewport.x + draw.viewport.w, vx0, max_w);
+    const float vy1 = std::clamp(draw.viewport.y + draw.viewport.h, vy0, max_h);
+    draw.viewport.x = vx0;
+    draw.viewport.y = vy0;
+    draw.viewport.w = vx1 - vx0;
+    draw.viewport.h = vy1 - vy0;
+    if (draw.viewport.w <= 0.0f || draw.viewport.h <= 0.0f)
+        return false;
+
+    if (draw.has_scissor)
+    {
+        const int max_iw = static_cast<int>(rt_w);
+        const int max_ih = static_cast<int>(rt_h);
+        const int sx0 = std::clamp(draw.scissor.x, 0, max_iw);
+        const int sy0 = std::clamp(draw.scissor.y, 0, max_ih);
+        const int sx1 = std::clamp(draw.scissor.x + draw.scissor.w, sx0, max_iw);
+        const int sy1 = std::clamp(draw.scissor.y + draw.scissor.h, sy0, max_ih);
+        draw.scissor.x = sx0;
+        draw.scissor.y = sy0;
+        draw.scissor.w = sx1 - sx0;
+        draw.scissor.h = sy1 - sy0;
+        if (draw.scissor.w <= 0 || draw.scissor.h <= 0)
+            return false;
+    }
+
+    return true;
+}
+
 void SdlGpuCommandTape::RecordDraw(const SdlGpuPassTargetKey& targets, SdlGpuDrawRecord draw, const void* vs_ubo_data,
                                    uint32_t vs_ubo_size, bool vs_ubo_dirty, const void* ps_ubo_data,
                                    uint32_t ps_ubo_size, bool ps_ubo_dirty,
@@ -376,6 +413,10 @@ void SdlGpuCommandTape::RecordDraw(const SdlGpuPassTargetKey& targets, SdlGpuDra
     {
         return;
     }
+
+    if (targets.target_w > 0 && targets.target_h > 0 &&
+        !ClampDrawRectsToTarget(draw, targets.target_w, targets.target_h))
+        return;
 
     if (vs_ubo_data && vs_ubo_size > 0)
     {

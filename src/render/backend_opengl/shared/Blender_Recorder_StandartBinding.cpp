@@ -303,8 +303,16 @@ static class cl_screen_res : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
+#if defined(USE_OGL)
         cmd_list.set_c(C, (float)RDevice().dwWidth, (float)RDevice().dwHeight, 1.0f / (float)RDevice().dwWidth,
                        1.0f / (float)RDevice().dwHeight);
+#elif defined(USE_SDL_GPU)
+        const float w = static_cast<float>(cmd_list.curr_rt_width ? cmd_list.curr_rt_width : RDevice().dwWidth);
+        const float h = static_cast<float>(cmd_list.curr_rt_height ? cmd_list.curr_rt_height : RDevice().dwHeight);
+        cmd_list.set_c(C, w, h, 1.0f / w, 1.0f / h);
+#else
+#error No graphics API selected or enabled!
+#endif
     }
 } binder_screen_res;
 

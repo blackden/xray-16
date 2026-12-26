@@ -342,6 +342,9 @@ void CRenderTarget::u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& 
 
     cmd_list.curr_rt_width = dwWidth[cmd_list.context_id];
     cmd_list.curr_rt_height = dwHeight[cmd_list.context_id];
+    auto& state = HW.MutableState(cmd_list.context_id);
+    state.has_viewport = false;
+    state.has_scissor = false;
 }
 
 void CRenderTarget::u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& _2, const ref_rt& _zb)
@@ -353,15 +356,18 @@ void CRenderTarget::u_setrt(CBackend& cmd_list, u32 W, u32 H, SDL_GPUTexture* _1
                             SDL_GPUTexture* _3, SDL_GPUTexture* zb)
 {
     VERIFY(W != 0 && H != 0);
-    dwWidth[cmd_list.context_id] = W;
-    dwHeight[cmd_list.context_id] = H;
-    cmd_list.curr_rt_width = W;
-    cmd_list.curr_rt_height = H;
-
     cmd_list.set_RT(_1, 0);
     cmd_list.set_RT(_2, 1);
     cmd_list.set_RT(_3, 2);
     cmd_list.set_RT(nullptr, 3);
     cmd_list.set_ZB(zb);
+
+    dwWidth[cmd_list.context_id] = W;
+    dwHeight[cmd_list.context_id] = H;
+    cmd_list.curr_rt_width = W;
+    cmd_list.curr_rt_height = H;
+    auto& state = HW.MutableState(cmd_list.context_id);
+    state.has_viewport = false;
+    state.has_scissor = false;
 }
 } // namespace xray::render::RENDER_NAMESPACE

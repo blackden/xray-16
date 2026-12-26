@@ -50,6 +50,8 @@ struct SdlGpuPassTargetKey
 {
     std::array<SDL_GPUTexture*, 4> color{};
     SDL_GPUTexture* depth{};
+    uint32_t target_w{};
+    uint32_t target_h{};
 
     bool operator==(const SdlGpuPassTargetKey& o) const noexcept { return color == o.color && depth == o.depth; }
 };
@@ -84,6 +86,8 @@ struct SdlGpuDrawRecord
     uint32_t vertex_count{};
     uint32_t first_vertex{};
 };
+
+[[nodiscard]] bool ClampDrawRectsToTarget(SdlGpuDrawRecord& draw, uint32_t rt_w, uint32_t rt_h) noexcept;
 
 class SdlGpuCommandTape
 {
