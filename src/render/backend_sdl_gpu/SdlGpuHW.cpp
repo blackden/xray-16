@@ -90,9 +90,11 @@ bool SdlGpuHW::CreateDevice(SDL_Window* sdl_window, bool debug_mode)
 
     if (sdl_window == nullptr && SDL_WasInit(SDL_INIT_VIDEO) == 0)
     {
+#if !defined(XR_PLATFORM_APPLE)
         const char* existing_driver = SDL_GetHint(SDL_HINT_VIDEO_DRIVER);
         if (!existing_driver || existing_driver[0] == '\0')
             SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");
+#endif
 
         if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
         {

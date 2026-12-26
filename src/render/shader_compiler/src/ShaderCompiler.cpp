@@ -27,6 +27,7 @@
 #endif
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cstring>
 #include <exception>
@@ -41,10 +42,22 @@ namespace xray::render::shader_compiler
 {
 namespace
 {
+std::atomic<bool> g_glslang_torn_down{false};
+
 struct GlslangLifetime
 {
     std::mutex mutex;
     uint32_t refcount{0};
+
+    ~GlslangLifetime()
+    {
+        g_glslang_torn_down.store(true, std::memory_order_release);
+        if (refcount > 0)
+        {
+            refcount = 0;
+            glslang::FinalizeProcess();
+        }
+    }
 };
 
 GlslangLifetime& glslang_lifetime()
@@ -55,6 +68,8 @@ GlslangLifetime& glslang_lifetime()
 
 void acquire_glslang()
 {
+    if (g_glslang_torn_down.load(std::memory_order_acquire))
+        return;
     auto& state = glslang_lifetime();
     std::lock_guard<std::mutex> lock(state.mutex);
     if (state.refcount == 0)
@@ -64,6 +79,8 @@ void acquire_glslang()
 
 void release_glslang()
 {
+    if (g_glslang_torn_down.load(std::memory_order_acquire))
+        return;
     auto& state = glslang_lifetime();
     std::lock_guard<std::mutex> lock(state.mutex);
     if (state.refcount > 0 && --state.refcount == 0)
