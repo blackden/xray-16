@@ -373,10 +373,10 @@ std::string compute_cache_key(const std::string& prepared_source,
     return hasher.FinalizeHex();
 }
 
-void setup_glslang_shader(glslang::TShader& shader, EShLanguage lang, const char* source_ptr, int source_len,
-                          const char* source_name)
+void setup_glslang_shader(glslang::TShader& shader, EShLanguage lang, const char* const* source_ptr,
+                          const int* source_len, const char* const* source_name)
 {
-    shader.setStringsWithLengthsAndNames(&source_ptr, &source_len, &source_name, 1);
+    shader.setStringsWithLengthsAndNames(source_ptr, source_len, source_name, 1);
     shader.setEntryPoint("main");
     shader.setSourceEntryPoint("main");
     shader.setEnvInput(glslang::EShSourceGlsl, lang, glslang::EShClientVulkan, 100);
@@ -478,7 +478,7 @@ CompileResult ShaderCompiler::CompileSource(std::string_view source_name, std::s
     {
         ShaderIncluder pre_includer(options);
         glslang::TShader pre_shader(lang);
-        setup_glslang_shader(pre_shader, lang, src_ptr, src_len, name_ptr);
+        setup_glslang_shader(pre_shader, lang, &src_ptr, &src_len, &name_ptr);
         std::string preprocessed_discard;
         if (pre_shader.preprocess(resources, 450, ENoProfile, false, false, messages, &preprocessed_discard,
                                   pre_includer))
@@ -506,7 +506,7 @@ CompileResult ShaderCompiler::CompileSource(std::string_view source_name, std::s
 
     ShaderIncluder includer(options);
     glslang::TShader shader(lang);
-    setup_glslang_shader(shader, lang, src_ptr, src_len, name_ptr);
+    setup_glslang_shader(shader, lang, &src_ptr, &src_len, &name_ptr);
 
     if (!shader.parse(resources, 450, false, messages, includer))
     {
