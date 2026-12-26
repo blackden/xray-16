@@ -9,10 +9,14 @@ use crate::diff::{DEFAULT_CAND_PRESET, DEFAULT_EPS, DEFAULT_REF_PRESET, DEFAULT_
 use crate::fuzz::resolve_targets;
 use crate::hal::{DEFAULT_HAL_HOST, DEFAULT_HAL_JOBS, HAL_HOST_ENV};
 use crate::qa::{
-    DEFAULT_QA_GAME_DIR, DEFAULT_QA_PRESET, DEFAULT_QA_TIMEOUT, parse_qa_preset, parse_qa_scenario,
+    DEFAULT_QA_GAME_DIR, DEFAULT_QA_PRESET, DEFAULT_QA_RENDERER, DEFAULT_QA_TIMEOUT,
+    parse_qa_preset, parse_qa_renderer, parse_qa_scenario,
 };
 use crate::util::{is_safe_host, is_safe_name};
-use crate::verify::{DEFAULT_GAME_DIR, DEFAULT_GOLDEN_DIR, parse_remote_dir, parse_scene};
+use crate::verify::{
+    DEFAULT_GAME_DIR, DEFAULT_GOLDEN_DIR, DEFAULT_RENDERER, DEFAULT_RESOLUTION, VERIFY_PRESET,
+    parse_remote_dir, parse_resolution, parse_scene, parse_verify_preset, parse_verify_renderer,
+};
 
 /// Preset used by `xr-dev air15 build` / `xr-dev mac build` when `--preset` is omitted.
 pub const DEFAULT_AIR15_PRESET: &str = "macos-arm64-debug";
@@ -312,6 +316,10 @@ pub struct HalQaArgs {
     #[arg(long, value_name = "PRESET", default_value = DEFAULT_QA_PRESET, value_parser = parse_qa_preset)]
     pub preset: String,
 
+    /// Renderer token (`renderer_null`, `renderer_r3`, `renderer_sdl_gpu`)
+    #[arg(long, value_name = "TOKEN", default_value = DEFAULT_QA_RENDERER, value_parser = parse_qa_renderer)]
+    pub renderer: String,
+
     /// QA scenario to execute (or 'all' to run each in an isolated xr_3da process)
     #[arg(long, value_name = "ID", default_value = "all", value_parser = parse_qa_scenario)]
     pub scenario: String,
@@ -417,10 +425,31 @@ pub struct HalFuzzArgs {
 
 /// `verify` options (shared by `xr-dev mac verify` and `xr-dev air15 verify`).
 #[derive(Debug, Clone, Args)]
+#[command(group(
+    ArgGroup::new("compare_source")
+        .args(["compare_dir", "compare_renderer"])
+        .multiple(true)
+))]
 pub struct Air15VerifyArgs {
     /// Generate mode: new saves, reference screenshots and autotest.json in --golden-dir
     #[arg(long)]
     pub generate: bool,
+
+    /// Renderer token to pass to xr_3da (`renderer_r3`, `renderer_sdl_gpu`)
+    #[arg(long, value_name = "TOKEN", default_value = DEFAULT_RENDERER, value_parser = parse_verify_renderer)]
+    pub renderer: String,
+
+    /// Reference renderer token for FLIP/SSIM and shader_census parity comparison
+    #[arg(long, value_name = "TOKEN", value_parser = parse_verify_renderer)]
+    pub compare_renderer: Option<String>,
+
+    /// macOS configure preset whose xr_3da binary to run
+    #[arg(long, value_name = "PRESET", default_value = VERIFY_PRESET, value_parser = parse_verify_preset)]
+    pub preset: String,
+
+    /// Video mode resolution `<W>x<H>` written into `user_golden.ltx`
+    #[arg(long, value_name = "WxH", default_value = DEFAULT_RESOLUTION, value_parser = parse_resolution)]
+    pub resolution: String,
 
     /// Only this golden scene (repeatable; default: all 5)
     #[arg(long, value_name = "ID", value_parser = parse_scene)]
@@ -446,19 +475,19 @@ pub struct Air15VerifyArgs {
     #[arg(long, value_name = "F64", default_value_t = 15.0, value_parser = parse_min_fps)]
     pub min_fps: f64,
 
-    /// Minimum luminance SSIM against the reference (verify mode)
-    #[arg(long, value_name = "F64", default_value_t = 0.85, value_parser = parse_min_ssim)]
-    pub min_ssim: f64,
+    /// Minimum luminance SSIM against the reference [default: 0.85, or 0.98 with --compare-renderer]
+    #[arg(long, value_name = "F64", value_parser = parse_min_ssim)]
+    pub min_ssim: Option<f64>,
 
     /// Local reference screenshot directory for NVIDIA FLIP visual diffing
     #[arg(long, value_name = "PATH")]
     pub compare_dir: Option<PathBuf>,
 
-    /// Maximum allowed mean FLIP error (0..=1; default 0.15 when --compare-dir is set)
+    /// Maximum allowed mean FLIP error (0..=1; default 0.15 when --compare-dir or --compare-renderer is set)
     #[arg(
         long,
         value_name = "F64",
-        requires = "compare_dir",
+        requires = "compare_source",
         value_parser = parse_max_flip
     )]
     pub max_flip: Option<f64>,
@@ -775,13 +804,17 @@ mod tests {
         let (host, v) = verify_args(&["mac", "verify"]).unwrap();
         assert_eq!(host, None);
         assert!(!v.generate);
+        assert_eq!(v.renderer, DEFAULT_RENDERER);
+        assert_eq!(v.compare_renderer, None);
+        assert_eq!(v.preset, VERIFY_PRESET);
+        assert_eq!(v.resolution, DEFAULT_RESOLUTION);
         assert!(v.scene.is_empty());
         assert_eq!(v.golden_dir, "$HOME/Games/STALKER-CoP-golden");
         assert_eq!(v.game_dir, "$HOME/Games/STALKER-CoP");
         assert_eq!(v.out_dir, None);
         assert_eq!(v.timeout, 300);
         assert_eq!(v.min_fps, 15.0);
-        assert_eq!(v.min_ssim, 0.85);
+        assert_eq!(v.min_ssim, None);
         assert_eq!(v.compare_dir, None);
         assert_eq!(v.max_flip, None);
         let (host, _) = verify_args(&["air15", "verify", "--json"]).unwrap();
@@ -796,6 +829,14 @@ mod tests {
             "air15",
             "verify",
             "--generate",
+            "--renderer",
+            "renderer_sdl_gpu",
+            "--compare-renderer",
+            "renderer_r3",
+            "--preset",
+            "macos-arm64-release",
+            "--resolution",
+            "1920x1080",
             "--scene",
             "golden_01_zaton_day",
             "--scene=golden_05_ui_pda",
@@ -819,13 +860,17 @@ mod tests {
         .unwrap();
         assert_eq!(host.as_deref(), Some("air15"));
         assert!(v.generate);
+        assert_eq!(v.renderer, "renderer_sdl_gpu");
+        assert_eq!(v.compare_renderer.as_deref(), Some("renderer_r3"));
+        assert_eq!(v.preset, "macos-arm64-release");
+        assert_eq!(v.resolution, "1920x1080");
         assert_eq!(v.scene, ["golden_01_zaton_day", "golden_05_ui_pda"]);
         assert_eq!(v.golden_dir, "~/g");
         assert_eq!(v.game_dir, "/Volumes/CoP");
         assert_eq!(v.out_dir, Some(PathBuf::from("/tmp/out")));
         assert_eq!(v.timeout, 600);
         assert_eq!(v.min_fps, 20.5);
-        assert_eq!(v.min_ssim, 1.0);
+        assert_eq!(v.min_ssim, Some(1.0));
         assert_eq!(v.compare_dir, Some(PathBuf::from("/tmp/ref")));
         assert_eq!(v.max_flip, Some(0.1));
     }
@@ -843,10 +888,42 @@ mod tests {
             &["mac", "verify", "--min-fps", "inf"],
             &["mac", "verify", "--min-ssim", "1.01"],
             &["mac", "verify", "--min-ssim", "x"],
+            &["mac", "verify", "--renderer", "renderer_null"],
+            &["mac", "verify", "--renderer", "evil;id"],
+            &["mac", "verify", "--compare-renderer", "renderer_null"],
+            &["mac", "verify", "--compare-renderer", "bad"],
+            &["mac", "verify", "--preset", "linux-release"],
+            &["mac", "verify", "--preset", "macos-unknown"],
+            &["mac", "verify", "--resolution", "1280"],
+            &["mac", "verify", "--resolution", "0x0"],
+            &["mac", "verify", "--resolution", "100x100"],
+            &["mac", "verify", "--resolution", "9999x9999"],
+            &["mac", "verify", "--resolution", "1280x720;id"],
             &["mac", "verify", "--max-flip", "0.1"],
-            &["mac", "verify", "--compare-dir", "/tmp", "--max-flip", "-0.1"],
-            &["mac", "verify", "--compare-dir", "/tmp", "--max-flip", "1.01"],
-            &["mac", "verify", "--compare-dir", "/tmp", "--max-flip", "NaN"],
+            &[
+                "mac",
+                "verify",
+                "--compare-dir",
+                "/tmp",
+                "--max-flip",
+                "-0.1",
+            ],
+            &[
+                "mac",
+                "verify",
+                "--compare-dir",
+                "/tmp",
+                "--max-flip",
+                "1.01",
+            ],
+            &[
+                "mac",
+                "verify",
+                "--compare-dir",
+                "/tmp",
+                "--max-flip",
+                "NaN",
+            ],
             &["mac", "verify", "--golden-dir", "$HOME/../etc"],
             &["mac", "verify", "--golden-dir", "relative"],
             &["air15", "verify", "--game-dir", "/a b"],
@@ -1102,6 +1179,7 @@ mod tests {
             panic!("expected hal qa")
         };
         assert_eq!(q.preset, "linux-asan-ubsan");
+        assert_eq!(q.renderer, "renderer_null");
         assert_eq!(q.scenario, "all");
         assert_eq!(q.game_dir, "$HOME/Games/STALKER-CoP");
         assert_eq!(q.timeout, 180);
@@ -1127,8 +1205,47 @@ mod tests {
         assert_eq!(q.game_dir, "/srv/cop");
         assert_eq!(q.timeout, 120);
 
+        let (_, cmd) = hal(&[
+            "hal",
+            "qa",
+            "--renderer",
+            "renderer_sdl_gpu",
+            "--scenario",
+            "skadovsk_door",
+        ])
+        .unwrap();
+        let HalCommand::Qa(q) = cmd else {
+            panic!("expected hal qa")
+        };
+        assert_eq!(q.renderer, "renderer_sdl_gpu");
+        assert_eq!(q.scenario, "skadovsk_door");
+
+        // --compare-renderer satisfies --max-flip requirement without --compare-dir.
+        let (_, v) = verify_args(&[
+            "mac",
+            "verify",
+            "--renderer",
+            "renderer_sdl_gpu",
+            "--compare-renderer",
+            "renderer_r3",
+            "--preset",
+            "macos-arm64-tracy",
+            "--resolution",
+            "1920x1080",
+            "--max-flip",
+            "0.12",
+        ])
+        .unwrap();
+        assert_eq!(v.renderer, "renderer_sdl_gpu");
+        assert_eq!(v.compare_renderer.as_deref(), Some("renderer_r3"));
+        assert_eq!(v.preset, "macos-arm64-tracy");
+        assert_eq!(v.resolution, "1920x1080");
+        assert_eq!(v.max_flip, Some(0.12));
+
         for bad in [
             &["hal", "qa", "--preset", "linux-headless-debug"][..],
+            &["hal", "qa", "--renderer", "renderer_unknown"][..],
+            &["hal", "qa", "--renderer", "evil;id"][..],
             &["hal", "qa", "--scenario", "unknown"][..],
             &["hal", "qa", "--timeout", "9"][..],
             &["hal", "qa", "--game-dir", "relative"][..],
@@ -1147,15 +1264,8 @@ mod tests {
         assert_eq!(f.target, "all");
         assert_eq!(f.seconds, 60);
 
-        let (_, cmd) = hal(&[
-            "hal",
-            "fuzz",
-            "--target",
-            "fuzz_inifile",
-            "--seconds",
-            "45",
-        ])
-        .unwrap();
+        let (_, cmd) =
+            hal(&["hal", "fuzz", "--target", "fuzz_inifile", "--seconds", "45"]).unwrap();
         let HalCommand::Fuzz(f) = cmd else {
             panic!("expected hal fuzz")
         };

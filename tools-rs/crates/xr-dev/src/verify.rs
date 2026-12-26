@@ -36,6 +36,16 @@ pub const XR_3DA: &str = "$HOME/openxray/bin/arm64/Debug/xr_3da";
 pub const REPO_GAMEDATA: &str = "$HOME/openxray/res/gamedata";
 /// Preset that produces [`XR_3DA`]; recorded in `autotest.json`.
 pub const VERIFY_PRESET: &str = "macos-arm64-debug";
+pub const VERIFY_PRESETS: [&str; 3] = [
+    "macos-arm64-debug",
+    "macos-arm64-release",
+    "macos-arm64-tracy",
+];
+pub const DEFAULT_RENDERER: &str = "renderer_r3";
+pub const VERIFY_RENDERERS: [&str; 2] = ["renderer_r3", "renderer_sdl_gpu"];
+pub const DEFAULT_RESOLUTION: &str = "1280x720";
+pub const DEFAULT_MIN_SSIM: f64 = 0.85;
+pub const DEFAULT_COMPARE_MIN_SSIM: f64 = 0.98;
 pub const AUTOTEST_VERSION: u64 = 1;
 /// SCENE_DONE → process exit must stay below this.
 pub const MAX_QUIT_MS: u64 = 15_000;
@@ -47,6 +57,7 @@ pub const GAME_LINKS: [&str; 5] = ["resources", "localization", "levels", "patch
 
 /// Pinned console settings. No `rs_fullscreen off`: `CCC_Fullscreen("off")`
 /// rewrites `vid_window_mode st_opt_windowed` to borderless.
+#[cfg_attr(not(test), allow(dead_code))]
 pub const USER_GOLDEN_LTX: &str = "renderer renderer_r3
 vid_window_mode st_opt_windowed
 vid_mode 1280x720 (60Hz)
@@ -55,6 +66,82 @@ rs_always_active on
 keypress_on_start 0
 debug_show_red_text 0
 ";
+
+/// Generate `user_golden.ltx` contents for the active renderer and resolution.
+pub fn user_golden_ltx(renderer: &str, resolution: &str) -> String {
+    format!(
+        "renderer {renderer}\n\
+         vid_window_mode st_opt_windowed\n\
+         vid_mode {resolution} (60Hz)\n\
+         rs_v_sync off\n\
+         rs_always_active on\n\
+         keypress_on_start 0\n\
+         debug_show_red_text 0\n"
+    )
+}
+
+/// `--renderer` / `--compare-renderer` value parser for `mac verify`.
+pub fn parse_verify_renderer(s: &str) -> Result<String, String> {
+    if is_safe_name(s) && VERIFY_RENDERERS.contains(&s) {
+        Ok(s.to_string())
+    } else {
+        Err(format!(
+            "invalid renderer '{s}' (expected one of: {})",
+            VERIFY_RENDERERS.join(", ")
+        ))
+    }
+}
+
+/// `--preset` value parser for `mac verify`.
+pub fn parse_verify_preset(s: &str) -> Result<String, String> {
+    if is_safe_name(s) && VERIFY_PRESETS.contains(&s) {
+        Ok(s.to_string())
+    } else {
+        Err(format!(
+            "invalid --preset '{s}' (expected one of: {})",
+            VERIFY_PRESETS.join(", ")
+        ))
+    }
+}
+
+/// `--resolution` value parser (`<W>x<H>`, e.g. `1280x720` or `1920x1080`).
+pub fn parse_resolution(s: &str) -> Result<String, String> {
+    let Some((w_str, h_str)) = s.split_once('x') else {
+        return Err(format!(
+            "invalid --resolution '{s}' (expected <W>x<H>, e.g. 1280x720)"
+        ));
+    };
+    if w_str.is_empty()
+        || h_str.is_empty()
+        || !w_str.chars().all(|c| c.is_ascii_digit())
+        || !h_str.chars().all(|c| c.is_ascii_digit())
+    {
+        return Err(format!(
+            "invalid --resolution '{s}' (expected <W>x<H>, e.g. 1280x720)"
+        ));
+    }
+    let w: u32 = w_str
+        .parse()
+        .map_err(|_| format!("invalid --resolution width '{w_str}'"))?;
+    let h: u32 = h_str
+        .parse()
+        .map_err(|_| format!("invalid --resolution height '{h_str}'"))?;
+    if !(320..=7680).contains(&w) || !(240..=4320).contains(&h) {
+        return Err(format!(
+            "invalid --resolution '{s}' (width 320..=7680, height 240..=4320)"
+        ));
+    }
+    Ok(format!("{w}x{h}"))
+}
+
+/// Dynamic `xr_3da` binary path on the Mac for `preset`.
+pub fn preset_xr_3da(preset: &str) -> &'static str {
+    match preset {
+        "macos-arm64-release" => "$HOME/openxray/bin/arm64/Release/xr_3da",
+        // `macos-arm64-debug` and `macos-arm64-tracy` both build under Debug.
+        _ => XR_3DA,
+    }
+}
 
 /// `res/fsgame.ltx` layout with `$fs_root$` = the golden dir (`-fsltx`), so
 /// logs, screenshots and saves land in `<golden>/_appdata_/`.
@@ -96,14 +183,20 @@ pub struct RemoteTools {
     pub caffeinate: String,
 }
 
-impl Default for RemoteTools {
-    fn default() -> Self {
+impl RemoteTools {
+    pub fn for_preset(preset: &str) -> Self {
         Self {
-            xr_3da: XR_3DA.into(),
+            xr_3da: preset_xr_3da(preset).into(),
             sips: "/usr/bin/sips".into(),
             python3: "/usr/bin/python3".into(),
             caffeinate: "/usr/bin/caffeinate".into(),
         }
+    }
+}
+
+impl Default for RemoteTools {
+    fn default() -> Self {
+        Self::for_preset(VERIFY_PRESET)
     }
 }
 
@@ -114,6 +207,7 @@ pub struct Thresholds {
     pub min_ssim: f64,
     pub max_quit_ms: u64,
     pub max_new_gl_errors: u64,
+    pub require_shader_census: bool,
 }
 
 impl Thresholds {
@@ -123,6 +217,7 @@ impl Thresholds {
             "min_ssim": self.min_ssim,
             "max_quit_ms": self.max_quit_ms,
             "max_new_gl_errors": self.max_new_gl_errors,
+            "require_shader_census": self.require_shader_census,
         })
     }
 }
@@ -132,6 +227,10 @@ impl Thresholds {
 pub struct VerifyPlan {
     pub host: String,
     pub generate: bool,
+    pub renderer: String,
+    pub compare_renderer: Option<String>,
+    pub preset: String,
+    pub resolution: String,
     /// Requested scenes in canonical order, deduplicated.
     pub scenes: Vec<&'static str>,
     /// `--golden-dir` as typed (for the report).
@@ -236,6 +335,15 @@ pub fn remote_dir_word(s: &str) -> Result<String, String> {
 /// Policy checks before anything touches the Mac (clap checks the same, but
 /// [`VerifyPlan`] is also built from code).
 pub fn validate(host: &str, args: &Air15VerifyArgs) -> Result<VerifyPlan, String> {
+    let renderer = parse_verify_renderer(&args.renderer)?;
+    let compare_renderer = args
+        .compare_renderer
+        .as_deref()
+        .map(parse_verify_renderer)
+        .transpose()?;
+    let preset = parse_verify_preset(&args.preset)?;
+    let resolution = parse_resolution(&args.resolution)?;
+
     let mut requested = Vec::new();
     for s in &args.scene {
         requested.push(canonical_scene(s).ok_or_else(|| parse_scene(s).unwrap_err())?);
@@ -254,19 +362,36 @@ pub fn validate(host: &str, args: &Air15VerifyArgs) -> Result<VerifyPlan, String
             args.min_fps
         ));
     }
-    if !(0.0..=1.0).contains(&args.min_ssim) {
-        return Err(format!("--min-ssim {} must be within 0..=1", args.min_ssim));
-    }
-    if args.max_flip.is_some() && args.compare_dir.is_none() {
-        return Err("--max-flip requires --compare-dir".to_string());
+    let min_ssim = match args.min_ssim {
+        Some(v) => {
+            if !v.is_finite() || !(0.0..=1.0).contains(&v) {
+                return Err(format!("--min-ssim {v} must be within 0..=1"));
+            }
+            v
+        }
+        None => {
+            if compare_renderer.is_some() {
+                DEFAULT_COMPARE_MIN_SSIM
+            } else {
+                DEFAULT_MIN_SSIM
+            }
+        }
+    };
+    if args.max_flip.is_some() && args.compare_dir.is_none() && compare_renderer.is_none() {
+        return Err("--max-flip requires --compare-dir or --compare-renderer".to_string());
     }
     let max_flip = args.max_flip.unwrap_or(DEFAULT_MAX_FLIP);
     if !max_flip.is_finite() || !(0.0..=1.0).contains(&max_flip) {
         return Err(format!("--max-flip {max_flip} must be within 0..=1"));
     }
+    let require_shader_census = compare_renderer.is_some();
     Ok(VerifyPlan {
         host: host.to_string(),
         generate: args.generate,
+        renderer,
+        compare_renderer,
+        preset,
+        resolution,
         scenes,
         golden_dir: args.golden_dir.clone(),
         golden_word: remote_dir_word(&args.golden_dir)?,
@@ -274,9 +399,10 @@ pub fn validate(host: &str, args: &Air15VerifyArgs) -> Result<VerifyPlan, String
         timeout: args.timeout,
         thresholds: Thresholds {
             min_fps: args.min_fps,
-            min_ssim: args.min_ssim,
+            min_ssim,
             max_quit_ms: MAX_QUIT_MS,
             max_new_gl_errors: MAX_NEW_GL_ERRORS,
+            require_shader_census,
         },
         max_flip,
     })
@@ -448,7 +574,9 @@ fn prereq_checks(plan: &VerifyPlan) -> String {
         }
     } else {
         for s in &plan.scenes {
-            need(format!("reference/{s}.jpg"), "reference");
+            if plan.compare_renderer.is_none() {
+                need(format!("reference/{s}.jpg"), "reference");
+            }
             need(format!("_appdata_/savedgames/{s}.scop"), "save");
         }
     }
@@ -472,13 +600,22 @@ pub fn python_config(plan: &VerifyPlan, tools: &RemoteTools) -> Value {
             )
         })
         .collect();
+    let ref_ltx = plan
+        .compare_renderer
+        .as_deref()
+        .map(|r| user_golden_ltx(r, &plan.resolution));
     json!({
         "base": BASE_SCENE,
         "load": load,
         "start": start,
         "mode": plan.mode(),
         "host": plan.host,
-        "preset": VERIFY_PRESET,
+        "preset": plan.preset,
+        "renderer": plan.renderer,
+        "compare_renderer": plan.compare_renderer,
+        "resolution": plan.resolution,
+        "user_golden_ltx": user_golden_ltx(&plan.renderer, &plan.resolution),
+        "ref_user_golden_ltx": ref_ltx,
         "scenes": plan.scenes,
         "timeout": plan.timeout,
         "thresholds": plan.thresholds.to_json(),
@@ -496,6 +633,7 @@ pub fn verify_script(plan: &VerifyPlan, tools: &RemoteTools, path_export: &str) 
     let checks = prereq_checks(plan);
     let cfg = sh_quote(&python_config(plan, tools).to_string());
     let xr = remote_tool_word(&tools.xr_3da);
+    let ltx = user_golden_ltx(&plan.renderer, &plan.resolution);
     let (sips, py, caf) = (
         sh_quote(&tools.sips),
         sh_quote(&tools.python3),
@@ -508,7 +646,7 @@ GOLDEN_DIR={golden}
 GAME_DIR={game}
 XR_BIN={xr}
 GAMEDATA="{REPO_GAMEDATA}"
-[ -f "$XR_BIN" ] && [ -x "$XR_BIN" ] || prereq "$XR_BIN missing or not executable (run the xr-dev build subcommand with preset {VERIFY_PRESET})"
+[ -f "$XR_BIN" ] && [ -x "$XR_BIN" ] || prereq "$XR_BIN missing or not executable (run the xr-dev build subcommand with preset {preset})"
 [ -d "$GAME_DIR" ] || prereq "game dir $GAME_DIR missing"
 [ -d "$GAMEDATA" ] || prereq "$GAMEDATA missing (run the xr-dev sync subcommand)"
 for t in {sips} {py} {caf}; do [ -x "$t" ] || prereq "$t not found"; done
@@ -524,10 +662,8 @@ if [ {regen} = 1 ] || [ ! -f "$GOLDEN_DIR/fsgame.ltx" ]; then
 cat > "$GOLDEN_DIR/fsgame.ltx" <<'XR_FSGAME_EOF'
 {FSGAME_LTX}XR_FSGAME_EOF
 fi
-if [ {regen} = 1 ] || [ ! -f "$GOLDEN_DIR/user_golden.ltx" ]; then
 cat > "$GOLDEN_DIR/user_golden.ltx" <<'XR_LTX_EOF'
-{USER_GOLDEN_LTX}XR_LTX_EOF
-fi
+{ltx}XR_LTX_EOF
 GIT_SHA=$(git -C "$HOME/openxray" rev-parse --short=9 HEAD 2>/dev/null || echo unknown)
 echo "xr-dev: {mode} {scenes} in $GOLDEN_DIR (git $GIT_SHA)" >&2
 {py} - "$GOLDEN_DIR" "$XR_BIN" "$GIT_SHA" {cfg} <<'XR_PY_EOF'
@@ -535,6 +671,7 @@ echo "xr-dev: {mode} {scenes} in $GOLDEN_DIR (git $GIT_SHA)" >&2
 "#,
         golden = plan.golden_word,
         game = plan.game_word,
+        preset = plan.preset,
         never_index = crate::air15::NEVER_INDEX,
         scenes = plan.scenes.join(","),
     )
@@ -554,6 +691,9 @@ pub const VERIFY_PY: &str = r#"import glob, json, os, re, shutil, signal, struct
 
 GOLDEN, XR_BIN, GIT_SHA, CFG = sys.argv[1], sys.argv[2], sys.argv[3], json.loads(sys.argv[4])
 MODE, TH = CFG["mode"], CFG["thresholds"]
+RENDERER = CFG.get("renderer", "renderer_r3")
+COMPARE_RENDERER = CFG.get("compare_renderer")
+RESOLUTION = CFG.get("resolution", "1280x720")
 APP = os.path.join(GOLDEN, "_appdata_")
 LOGS, SHOTS = os.path.join(APP, "logs"), os.path.join(APP, "screenshots")
 SAVES, REF = os.path.join(APP, "savedgames"), os.path.join(GOLDEN, "reference")
@@ -564,8 +704,14 @@ LOG_POLL_TICKS = 5  # scan the log every 5 polls (0.5 s), not every 0.1 s
 RE_FATAL = re.compile(r"FATAL ERROR|Assertion failed")
 RE_LUA = re.compile(r"LUA error|SCRIPT RUNTIME ERROR|SCRIPT ERROR")
 RE_PANIC = re.compile(r"PANIC!")
-RE_GL = re.compile(r"GL_INVALID_|glGetError|OpenGL.*error|OnDebugCallback", re.I)
+RE_GL = re.compile(
+    r"GL_INVALID_|glGetError|OpenGL.*error|OnDebugCallback"
+    r"|\[sdl\]\[gpu\]\[(?:error|critical)\]|\[sdl\]\[gpu\](?!\[(?:trace|verbose|debug|info|warn)\]).*(?:error|critical|fail|validation)|SDL_GPU.*error"
+    r"|VK_ERROR_|MTL.*validation|stub_default|CreateShader.*missing",
+    re.I,
+)
 RE_GOLDEN = re.compile(r"\[GOLDEN\] (FRAME_STATS|SCREENSHOT|SCENE_DONE|ERROR) (\S+)\s*(.*)")
+RE_CENSUS = re.compile(r"\[GOLDEN\]\s+SHADER_CENSUS\s+(.*)")
 
 
 def log(msg):
@@ -635,10 +781,50 @@ def kill_group(proc):
             pass
 
 
+def parse_shader_census(scene, lines):
+    pairs = set()
+    for l in lines:
+        m = RE_CENSUS.search(l)
+        if not m:
+            continue
+        rest = m.group(1).strip()
+        if not rest:
+            continue
+        payload = rest
+        if not rest.startswith("{") and not rest.startswith("["):
+            first, _, tail = rest.partition(" ")
+            if "=" not in first:
+                if first.startswith("golden_") and first != scene:
+                    continue
+                payload = tail.strip()
+        if not payload:
+            continue
+        if payload.startswith("{") or payload.startswith("["):
+            try:
+                obj = json.loads(payload)
+            except ValueError:
+                continue
+            items = obj if isinstance(obj, list) else [obj]
+            for it in items:
+                if not isinstance(it, dict):
+                    continue
+                vs = it.get("logical_vs") or it.get("vs")
+                ps = it.get("logical_ps") or it.get("ps")
+                if vs and ps:
+                    pairs.add("%s+%s" % (vs, ps))
+        else:
+            kv = dict(p.split("=", 1) for p in payload.split() if "=" in p)
+            vs = kv.get("logical_vs") or kv.get("vs")
+            ps = kv.get("logical_ps") or kv.get("ps")
+            if vs and ps:
+                pairs.add("%s+%s" % (vs, ps))
+    return sorted(pairs)
+
+
 def parse_log(scene, lines):
     r = {"fatal_errors": 0, "lua_errors": 0, "lua_panics": 0, "gl_errors_count": 0,
          "gl_error_lines": [], "scene_done": False, "golden_errors": [], "stats": None,
-         "screenshot_marker": None}
+         "screenshot_marker": None, "census_pairs": parse_shader_census(scene, lines)}
     for l in lines:
         if RE_FATAL.search(l):
             r["fatal_errors"] += 1
@@ -813,6 +999,10 @@ def failed_checks(r):
         f.append("black_frame")
     if MODE == "verify" and (r["ssim"] is None or r["ssim"] < TH["min_ssim"]):
         f.append("ssim")
+    if MODE == "verify" and TH.get("require_shader_census"):
+        sc = r.get("shader_census") or {}
+        if not sc.get("parity"):
+            f.append("shader_census")
     if MODE == "gen" and r.get("save_missing"):
         f.append("save_missing")
     if MODE == "gen" and r.get("reference_mismatch"):
@@ -836,12 +1026,14 @@ def skipped(scene, why):
     return r
 
 
-def run_scene(scene, tmp):
-    r = new_result(scene)
-    save = lambda s: os.path.join(SAVES, s + ".scop")
-    load, start = CFG["load"][scene], CFG["start"][scene]
-    if load is not None and not os.path.isfile(save(load)):
-        return skipped(scene, "prereq_save_missing")
+def write_user_golden_ltx(text):
+    path = os.path.join(GOLDEN, "user_golden.ltx")
+    with open(path + ".tmp", "w") as fh:
+        fh.write(text)
+    os.replace(path + ".tmp", path)
+
+
+def launch_scene(scene, renderer, mode, start):
     shutil.copyfile(os.path.join(GOLDEN, "user_golden.ltx"), os.path.join(APP, "user_golden.ltx"))
     for f in glob.glob(os.path.join(LOGS, "*")):
         if os.path.isfile(f) or os.path.islink(f):
@@ -849,10 +1041,10 @@ def run_scene(scene, tmp):
     shot = os.path.join(SHOTS, scene + ".jpg")
     if os.path.exists(shot):
         os.remove(shot)
-    argv = [XR_BIN, "-r3", "-nosplash", "-nointro", "-silent_error_mode", "-force_flushlog", "-i",
+    argv = [XR_BIN, "-renderer", renderer, "-nosplash", "-nointro", "-silent_error_mode", "-force_flushlog", "-i",
             "-fsltx", os.path.join(GOLDEN, "fsgame.ltx"), "-ltx", "user_golden.ltx",
-            "-golden", "%s:%s" % (MODE, scene), "-start", start, "client(localhost)"]
-    log("%s: %s" % (scene, " ".join(argv)))
+            "-golden", "%s:%s" % (mode, scene), "-start", start, "client(localhost)"]
+    log("%s (%s): %s" % (scene, renderer, " ".join(argv)))
     wake = subprocess.Popen([CFG["caffeinate"], "-u", "-t", "5"], stdin=DEVNULL, stdout=DEVNULL, stderr=DEVNULL)
     time.sleep(1)
     t_launch = time.time()
@@ -862,10 +1054,8 @@ def run_scene(scene, tmp):
                                 start_new_session=True)
     except OSError as e:
         out.close()
-        r["golden_errors"].append("launch failed: %s" % e)
-        r["exit_code"] = -1
-        r["failed_checks"] = failed_checks(r)
-        return r
+        return {"launch_error": str(e), "exit_code": -1, "timed_out": False, "quit_hung": False,
+                "quit_duration_ms": None, "t_launch": t_launch, "shot": shot, "parsed": None}
     # Keep the display and system awake exactly as long as xr_3da lives; the
     # exit status/signal comes from xr_3da itself, not from a wrapper.
     hold = subprocess.Popen([CFG["caffeinate"], "-di", "-w", str(proc.pid)], stdin=DEVNULL, stdout=DEVNULL, stderr=DEVNULL)
@@ -873,6 +1063,8 @@ def run_scene(scene, tmp):
     done_at = None
     tail = LogTail("[GOLDEN] SCENE_DONE " + scene)
     tick = 0
+    timed_out = False
+    quit_hung = False
     while True:
         rc = proc.poll()
         now = time.monotonic()
@@ -882,11 +1074,11 @@ def run_scene(scene, tmp):
         if rc is not None:
             break
         if now - t0 >= CFG["timeout"]:
-            r["timed_out"] = True
+            timed_out = True
             kill_group(proc)
             break
         if done_at is not None and now - done_at > TH["max_quit_ms"] / 1000.0 + QUIT_GRACE_S:
-            r["quit_hung"] = True
+            quit_hung = True
             kill_group(proc)
             break
         time.sleep(POLL_S)
@@ -897,12 +1089,91 @@ def run_scene(scene, tmp):
             p.wait(timeout=6)
         except subprocess.TimeoutExpired:
             p.kill()
-    r["exit_code"] = proc.returncode
     if done_at is None and tail.seen():
         done_at = end
-    if done_at is not None and not r["timed_out"] and not r.get("quit_hung"):
-        r["quit_duration_ms"] = int(round((end - done_at) * 1000))
-    p = parse_log(scene, read_logs())
+    quit_ms = None
+    if done_at is not None and not timed_out and not quit_hung:
+        quit_ms = int(round((end - done_at) * 1000))
+    return {"launch_error": None, "exit_code": proc.returncode, "timed_out": timed_out,
+            "quit_hung": quit_hung, "quit_duration_ms": quit_ms, "t_launch": t_launch,
+            "shot": shot, "parsed": parse_log(scene, read_logs())}
+
+
+def ensure_reference_captures(ref_cache_dir, tmp):
+    os.makedirs(ref_cache_dir, exist_ok=True)
+    ref_failed = {}
+    ref_ltx = CFG.get("ref_user_golden_ltx")
+    wrote_ref_ltx = False
+    for scene in CFG["scenes"]:
+        ref_shot = os.path.join(ref_cache_dir, scene + ".jpg")
+        ref_census_path = os.path.join(ref_cache_dir, scene + ".census.json")
+        if os.path.isfile(ref_shot) and os.path.isfile(ref_census_path):
+            try:
+                with open(ref_census_path, "r") as fh:
+                    cached = json.load(fh)
+                if isinstance(cached.get("pairs"), list) and len(cached["pairs"]) > 0:
+                    continue
+            except (OSError, ValueError):
+                pass
+        save_path = os.path.join(SAVES, CFG["load"][scene] + ".scop") if CFG["load"][scene] else None
+        if save_path is not None and not os.path.isfile(save_path):
+            ref_failed[scene] = "prereq_save_missing"
+            continue
+        if not wrote_ref_ltx and ref_ltx:
+            write_user_golden_ltx(ref_ltx)
+            wrote_ref_ltx = True
+        run = launch_scene(scene, COMPARE_RENDERER, "verify", CFG["start"][scene])
+        if run["launch_error"] is not None:
+            ref_failed[scene] = "ref_launch_failed: %s" % run["launch_error"]
+            continue
+        p = run["parsed"]
+        if run["timed_out"] or run["exit_code"] != 0 or not p["scene_done"]:
+            ref_failed[scene] = "ref_run_failed (exit=%s, done=%s)" % (run["exit_code"], p["scene_done"])
+            continue
+        if p["fatal_errors"] or p["lua_errors"] or p["lua_panics"] or p["gl_errors_count"] > TH["max_new_gl_errors"] or p["golden_errors"]:
+            ref_failed[scene] = "ref_errors_detected"
+            continue
+        if not os.path.isfile(run["shot"]):
+            ref_failed[scene] = "ref_screenshot_missing"
+            continue
+        probe = new_result(scene)
+        image_metrics(probe, run["shot"], "", tmp)
+        if probe["black_frame"] is not False:
+            ref_failed[scene] = "ref_black_frame"
+            continue
+        if not p["census_pairs"]:
+            ref_failed[scene] = "ref_shader_census_missing"
+            continue
+        shutil.copyfile(run["shot"], ref_shot + ".tmp")
+        os.replace(ref_shot + ".tmp", ref_shot)
+        census_doc = {"renderer": COMPARE_RENDERER, "resolution": RESOLUTION,
+                      "scene": scene, "pairs": p["census_pairs"]}
+        with open(ref_census_path + ".tmp", "w") as fh:
+            json.dump(census_doc, fh, indent=2)
+            fh.write("\n")
+        os.replace(ref_census_path + ".tmp", ref_census_path)
+    if wrote_ref_ltx and CFG.get("user_golden_ltx"):
+        write_user_golden_ltx(CFG["user_golden_ltx"])
+    return ref_failed
+
+
+def run_scene(scene, tmp, ref_cache_dir=None):
+    r = new_result(scene)
+    save = lambda s: os.path.join(SAVES, s + ".scop")
+    load, start = CFG["load"][scene], CFG["start"][scene]
+    if load is not None and not os.path.isfile(save(load)):
+        return skipped(scene, "prereq_save_missing")
+    run = launch_scene(scene, RENDERER, MODE, start)
+    if run["launch_error"] is not None:
+        r["golden_errors"].append("launch failed: %s" % run["launch_error"])
+        r["exit_code"] = -1
+        r["failed_checks"] = failed_checks(r)
+        return r
+    r["timed_out"] = run["timed_out"]
+    r["quit_hung"] = run["quit_hung"]
+    r["exit_code"] = run["exit_code"]
+    r["quit_duration_ms"] = run["quit_duration_ms"]
+    p = run["parsed"]
     for k in ("fatal_errors", "lua_errors", "lua_panics", "gl_errors_count", "gl_error_lines", "scene_done", "golden_errors"):
         r[k] = p[k]
     st = p["stats"]
@@ -910,13 +1181,35 @@ def run_scene(scene, tmp):
         r["frames_measured"] = int(st["frames"])
         r["avg_fps"], r["min_fps"], r["max_fps"] = st["avg_fps"], st["min_fps"], st["max_fps"]
         r["avg_frametime_ms"], r["p95_frametime_ms"] = st["avg_ms"], st["p95_ms"]
-    ref = os.path.join(REF, scene + ".jpg")
+    shot = run["shot"]
+    if ref_cache_dir is not None:
+        ref = os.path.join(ref_cache_dir, scene + ".jpg")
+        ref_census_path = os.path.join(ref_cache_dir, scene + ".census.json")
+        ref_pairs = []
+        if os.path.isfile(ref_census_path):
+            try:
+                with open(ref_census_path, "r") as fh:
+                    ref_pairs = sorted(set(json.load(fh).get("pairs", [])))
+            except (OSError, ValueError):
+                ref_pairs = []
+        cand_pairs = sorted(set(p["census_pairs"]))
+        missing = sorted(set(ref_pairs) - set(cand_pairs))
+        extra = sorted(set(cand_pairs) - set(ref_pairs))
+        r["shader_census"] = {
+            "ref_pairs": ref_pairs,
+            "cand_pairs": cand_pairs,
+            "missing_in_cand": missing,
+            "extra_in_cand": extra,
+            "parity": bool(ref_pairs) and bool(cand_pairs) and not missing and not extra,
+        }
+    else:
+        ref = os.path.join(REF, scene + ".jpg")
     if os.path.isfile(shot):
         r["screenshot"] = scene + ".jpg"
         if MODE == "gen":
             image_metrics(r, shot, "", tmp)
             sv = save(scene)
-            r["save_missing"] = not (os.path.isfile(sv) and os.path.getmtime(sv) >= t_launch - 1)
+            r["save_missing"] = not (os.path.isfile(sv) and os.path.getmtime(sv) >= run["t_launch"] - 1)
             pre = failed_checks(r)
             if not pre:
                 # Freeze the reference only from a clean run, then prove the copy.
@@ -937,13 +1230,22 @@ def main():
     scenes = []
     tmp = tempfile.mkdtemp(prefix="xr-dev-verify-")
     base_failed = False
+    ref_cache_dir = None
+    ref_failed = {}
+    if MODE == "verify" and COMPARE_RENDERER:
+        ref_cache_dir = os.path.join(GOLDEN, "reference_by_renderer", COMPARE_RENDERER, RESOLUTION)
     try:
+        if ref_cache_dir is not None:
+            ref_failed = ensure_reference_captures(ref_cache_dir, tmp)
         for s in CFG["scenes"]:
             if base_failed:
                 # Never generate on top of a failed (or stale, older) base save.
                 r = skipped(s, "prereq_base_failed")
+            elif s in ref_failed:
+                r = skipped(s, "prereq_ref_failed")
+                r["golden_errors"] = [ref_failed[s]]
             else:
-                r = run_scene(s, tmp)
+                r = run_scene(s, tmp, ref_cache_dir=ref_cache_dir)
                 base_failed = MODE == "gen" and s == CFG["base"] and not r["pass"]
             log("%s: %s %s" % (s, "PASS" if r["pass"] else "FAIL", ",".join(r["failed_checks"])))
             scenes.append(r)
@@ -951,7 +1253,9 @@ def main():
         shutil.rmtree(tmp, ignore_errors=True)
     overall = bool(scenes) and all(r["pass"] for r in scenes)
     report = {"version": 1, "mode": MODE, "host": CFG["host"], "git_sha": GIT_SHA,
-              "preset": CFG["preset"], "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+              "preset": CFG["preset"], "renderer": RENDERER, "compare_renderer": COMPARE_RENDERER,
+              "resolution": RESOLUTION,
+              "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
               "overall_pass": overall, "thresholds": TH, "scenes": scenes}
     path = os.path.join(GOLDEN, "autotest.json")
     with open(path + ".tmp", "w") as fh:
@@ -966,6 +1270,12 @@ def main():
     for r in scenes:
         if r["screenshot"]:
             print(os.path.realpath(os.path.join(SHOTS, r["screenshot"])))
+    print("@@ref_screenshots")
+    if ref_cache_dir is not None:
+        for r in scenes:
+            rp = os.path.join(ref_cache_dir, r["id"] + ".jpg")
+            if os.path.isfile(rp):
+                print(os.path.realpath(rp))
     print("@@overall_pass")
     print("true" if overall else "false")
     print("@@end")
@@ -976,8 +1286,6 @@ def main():
 sys.exit(main())
 "#;
 
-/// Absolute remote file path safe to hand to `scp host:<path>`: no shell
-/// metacharacters even for legacy (shell-expanding) scp.
 pub fn is_safe_remote_file(p: &str) -> bool {
     p.starts_with('/')
         && !p.contains("..")
@@ -1029,7 +1337,134 @@ pub fn scene_failures(scene: &Value, mode: &str, t: &Thresholds) -> Vec<String> 
     if mode == "verify" && num(scene, "ssim").is_none_or(|s| s < t.min_ssim) {
         f.push("ssim");
     }
+    if mode == "verify" && t.require_shader_census {
+        let census_ok = scene.get("shader_census").is_some_and(|sc| {
+            let arr = |k: &str| -> Option<Vec<String>> {
+                sc.get(k)?
+                    .as_array()?
+                    .iter()
+                    .map(|v| v.as_str().map(str::to_string))
+                    .collect()
+            };
+            if let (Some(ref_pairs), Some(cand_pairs)) = (arr("ref_pairs"), arr("cand_pairs")) {
+                let (parity, _, _) = check_shader_census_parity(&ref_pairs, &cand_pairs);
+                parity && sc.get("parity").and_then(Value::as_bool) == Some(true)
+            } else {
+                false
+            }
+        });
+        if !census_ok {
+            f.push("shader_census");
+        }
+    }
     f.into_iter().map(String::from).collect()
+}
+
+/// Parse `[GOLDEN] SHADER_CENSUS` log lines for `scene` into deduplicated `"<vs>+<ps>"` pairs.
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn parse_shader_census_lines(scene: &str, lines: &[&str]) -> Vec<String> {
+    use std::collections::BTreeSet;
+    let mut pairs = BTreeSet::new();
+    for line in lines {
+        let Some(pos) = line.find("[GOLDEN]") else {
+            continue;
+        };
+        let after = line[pos + "[GOLDEN]".len()..].trim_start();
+        let Some(rest) = after.strip_prefix("SHADER_CENSUS") else {
+            continue;
+        };
+        if !rest.starts_with(char::is_whitespace) {
+            continue;
+        }
+        let rest = rest.trim();
+        if rest.is_empty() {
+            continue;
+        }
+        let payload = if !rest.starts_with('{') && !rest.starts_with('[') {
+            let mut parts = rest.splitn(2, char::is_whitespace);
+            let first = parts.next().unwrap_or("");
+            let tail = parts.next().unwrap_or("").trim();
+            if !first.contains('=') {
+                if first.starts_with("golden_") && first != scene {
+                    continue;
+                }
+                tail
+            } else {
+                rest
+            }
+        } else {
+            rest
+        };
+        if payload.is_empty() {
+            continue;
+        }
+        if payload.starts_with('{') || payload.starts_with('[') {
+            if let Ok(val) = serde_json::from_str::<Value>(payload) {
+                let items = match val {
+                    Value::Array(arr) => arr,
+                    other => vec![other],
+                };
+                for it in items {
+                    let vs = it
+                        .get("logical_vs")
+                        .or_else(|| it.get("vs"))
+                        .and_then(Value::as_str);
+                    let ps = it
+                        .get("logical_ps")
+                        .or_else(|| it.get("ps"))
+                        .and_then(Value::as_str);
+                    if let (Some(vs), Some(ps)) = (vs, ps)
+                        && !vs.is_empty()
+                        && !ps.is_empty()
+                    {
+                        pairs.insert(format!("{vs}+{ps}"));
+                    }
+                }
+            }
+        } else {
+            let mut vs = None;
+            let mut ps = None;
+            for tok in payload.split_whitespace() {
+                if let Some((k, val)) = tok.split_once('=') {
+                    match k {
+                        "logical_vs" | "vs" => vs = Some(val),
+                        "logical_ps" | "ps" => ps = Some(val),
+                        _ => {}
+                    }
+                }
+            }
+            if let (Some(vs), Some(ps)) = (vs, ps)
+                && !vs.is_empty()
+                && !ps.is_empty()
+            {
+                pairs.insert(format!("{vs}+{ps}"));
+            }
+        }
+    }
+    pairs.into_iter().collect()
+}
+
+/// Compare candidate vs reference `(logical_vs, logical_ps)` sets for 100% parity (non-empty).
+pub fn check_shader_census_parity(
+    ref_pairs: &[String],
+    cand_pairs: &[String],
+) -> (bool, Vec<String>, Vec<String>) {
+    use std::collections::BTreeSet;
+    let ref_set: BTreeSet<&str> = ref_pairs.iter().map(String::as_str).collect();
+    let cand_set: BTreeSet<&str> = cand_pairs.iter().map(String::as_str).collect();
+    let missing_in_cand: Vec<String> = ref_set
+        .difference(&cand_set)
+        .map(|s| (*s).to_string())
+        .collect();
+    let extra_in_cand: Vec<String> = cand_set
+        .difference(&ref_set)
+        .map(|s| (*s).to_string())
+        .collect();
+    let parity = !ref_set.is_empty()
+        && !cand_set.is_empty()
+        && missing_in_cand.is_empty()
+        && extra_in_cand.is_empty();
+    (parity, missing_in_cand, extra_in_cand)
 }
 
 /// Local verdict over a copied `autotest.json`.
@@ -1113,6 +1548,7 @@ pub fn evaluate(
             "ssim": pick("ssim"),
             "gl_errors_count": pick("gl_errors_count"),
             "screenshot": pick("screenshot"),
+            "shader_census": pick("shader_census"),
         }));
     }
     Ok(Evaluation {
@@ -1130,13 +1566,17 @@ pub(crate) mod tests {
     pub(crate) fn args() -> Air15VerifyArgs {
         Air15VerifyArgs {
             generate: false,
+            renderer: DEFAULT_RENDERER.into(),
+            compare_renderer: None,
+            preset: VERIFY_PRESET.into(),
+            resolution: DEFAULT_RESOLUTION.into(),
             scene: vec![],
             golden_dir: DEFAULT_GOLDEN_DIR.into(),
             game_dir: DEFAULT_GAME_DIR.into(),
             out_dir: None,
             timeout: 300,
             min_fps: 15.0,
-            min_ssim: 0.85,
+            min_ssim: None,
             compare_dir: None,
             max_flip: None,
         }
@@ -1265,8 +1705,11 @@ pub(crate) mod tests {
         assert!(bad(&|a| a.timeout = 601).contains("--timeout"));
         assert!(bad(&|a| a.min_fps = f64::NAN).contains("--min-fps"));
         assert!(bad(&|a| a.min_fps = -1.0).contains("--min-fps"));
-        assert!(bad(&|a| a.min_ssim = 1.5).contains("--min-ssim"));
-        assert!(bad(&|a| a.max_flip = Some(0.1)).contains("--max-flip requires --compare-dir"));
+        assert!(bad(&|a| a.min_ssim = Some(1.5)).contains("--min-ssim"));
+        assert!(
+            bad(&|a| a.max_flip = Some(0.1))
+                .contains("--max-flip requires --compare-dir or --compare-renderer")
+        );
         assert!(
             bad(&|a| {
                 a.compare_dir = Some(PathBuf::from("/tmp"));
@@ -1334,10 +1777,7 @@ pub(crate) mod tests {
         let ev = evaluate_flip_diff(&ok_doc, 0.15).unwrap();
         assert!(ev.overall_pass);
         assert_eq!(ev.method, "nvidia_flip");
-        assert_eq!(
-            ev.heatmaps,
-            ["/tmp/cand/flip/golden_01_zaton_day_diff.png"]
-        );
+        assert_eq!(ev.heatmaps, ["/tmp/cand/flip/golden_01_zaton_day_diff.png"]);
 
         // Local threshold stricter than remote JSON still fails.
         let strict = evaluate_flip_diff(&ok_doc, 0.02).unwrap();
@@ -1348,8 +1788,7 @@ pub(crate) mod tests {
 
     #[test]
     fn flip_python_executable_resolution() {
-        let base =
-            std::env::temp_dir().join(format!("xr-dev-flip-py-test-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("xr-dev-flip-py-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let venv_py = base.join(QA_VENV_PYTHON_REL);
         std::fs::create_dir_all(venv_py.parent().unwrap()).unwrap();
@@ -1417,7 +1856,7 @@ pub(crate) mod tests {
         );
         assert!(VERIFY_PY.contains(r#"load, start = CFG["load"][scene], CFG["start"][scene]"#));
         assert!(VERIFY_PY.contains(
-            r#""-golden", "%s:%s" % (MODE, scene), "-start", start, "client(localhost)"]"#
+            r#""-golden", "%s:%s" % (mode, scene), "-start", start, "client(localhost)"]"#
         ));
     }
 
@@ -1456,8 +1895,12 @@ pub(crate) mod tests {
                 !s.contains("-nogameintro"),
                 "matches -nogame and disables xrGame"
             );
+            assert!(
+                !s.contains("\"-r3\""),
+                "hardcoded -r3 must be replaced with -renderer"
+            );
             for flag in [
-                "\"-r3\"",
+                "\"-renderer\"",
                 "\"-nosplash\"",
                 "\"-nointro\"",
                 "\"-silent_error_mode\"",
@@ -1473,7 +1916,11 @@ pub(crate) mod tests {
             assert_eq!(
                 s.contains("[ 1 = 1 ]"),
                 generate,
-                "generate rewrites fsgame/user ltx"
+                "generate rewrites fsgame"
+            );
+            assert!(
+                !s.contains("[ ! -f \"$GOLDEN_DIR/user_golden.ltx\" ]"),
+                "user_golden.ltx must be overwritten unconditionally"
             );
             // Survives sh_quote for `ssh … /bin/sh -c '<script>'`.
             let out = Command::new("sh")
@@ -1515,7 +1962,7 @@ pub(crate) mod tests {
     fn python_config_is_json_with_cli_thresholds() {
         let mut a = args();
         a.min_fps = 20.5;
-        a.min_ssim = 0.9;
+        a.min_ssim = Some(0.9);
         a.timeout = 30;
         let c = python_config(&validate("air13", &a).unwrap(), &RemoteTools::default());
         assert_eq!(c["mode"], "verify");
@@ -1558,6 +2005,7 @@ pub(crate) mod tests {
             min_ssim: 0.85,
             max_quit_ms: MAX_QUIT_MS,
             max_new_gl_errors: 0,
+            require_shader_census: false,
         }
     }
 
@@ -1991,8 +2439,10 @@ exit 0
         assert!(calls[1].ends_with("-golden gen:golden_02_storm_rain -start server(golden_01_zaton_day/single/alife/load) client(localhost)"));
         assert!(
             calls[0].starts_with(
-                "-r3 -nosplash -nointro -silent_error_mode -force_flushlog -i -fsltx "
-            )
+                "-renderer renderer_r3 -nosplash -nointro -silent_error_mode -force_flushlog -i -fsltx "
+            ),
+            "{}",
+            calls[0]
         );
         let caf = std::fs::read_to_string(home.join("caffeinate.calls")).unwrap();
         assert_eq!(caf.lines().filter(|l| *l == "-u -t 5").count(), 5);
@@ -2204,6 +2654,337 @@ exit 0
             "{err}"
         );
         std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn user_golden_ltx_and_preset_binary_paths() {
+        assert_eq!(user_golden_ltx("renderer_r3", "1280x720"), USER_GOLDEN_LTX);
+        let ltx = user_golden_ltx("renderer_sdl_gpu", "1920x1080");
+        assert!(ltx.contains("renderer renderer_sdl_gpu\n"));
+        assert!(ltx.contains("vid_mode 1920x1080 (60Hz)\n"));
+
+        assert_eq!(
+            preset_xr_3da("macos-arm64-debug"),
+            "$HOME/openxray/bin/arm64/Debug/xr_3da"
+        );
+        assert_eq!(
+            preset_xr_3da("macos-arm64-tracy"),
+            "$HOME/openxray/bin/arm64/Debug/xr_3da"
+        );
+        assert_eq!(
+            preset_xr_3da("macos-arm64-release"),
+            "$HOME/openxray/bin/arm64/Release/xr_3da"
+        );
+
+        let mut a = args();
+        a.renderer = "renderer_sdl_gpu".into();
+        a.preset = "macos-arm64-release".into();
+        a.resolution = "1920x1080".into();
+        let plan = validate("air13", &a).unwrap();
+        let s = verify_script(
+            &plan,
+            &RemoteTools::for_preset(&plan.preset),
+            "export PATH=\"/opt/homebrew/bin:$PATH\"",
+        );
+        sh_n(&s);
+        assert!(s.contains(r#"XR_BIN="$HOME"/openxray/bin/arm64/Release/xr_3da"#));
+        assert!(s.contains("renderer renderer_sdl_gpu\n"));
+        assert!(s.contains("vid_mode 1920x1080 (60Hz)\n"));
+        assert!(s.contains("preset macos-arm64-release"));
+    }
+
+    #[test]
+    fn compare_renderer_defaults_ssim_and_prereqs() {
+        let p_default = validate("air13", &args()).unwrap();
+        assert_eq!(p_default.thresholds.min_ssim, 0.85);
+        assert!(!p_default.thresholds.require_shader_census);
+
+        let mut a = args();
+        a.renderer = "renderer_sdl_gpu".into();
+        a.compare_renderer = Some("renderer_r3".into());
+        let p_cmp = validate("air13", &a).unwrap();
+        assert_eq!(p_cmp.thresholds.min_ssim, 0.98);
+        assert_eq!(p_cmp.max_flip, 0.15);
+        assert!(p_cmp.thresholds.require_shader_census);
+
+        // Explicit --min-ssim overrides the 0.98 default.
+        a.min_ssim = Some(0.92);
+        assert_eq!(validate("air13", &a).unwrap().thresholds.min_ssim, 0.92);
+
+        // With --compare-renderer, prereq_checks requires saves but not static reference/*.jpg.
+        a.scene = vec!["golden_02_storm_rain".into()];
+        let checks = prereq_checks(&validate("air13", &a).unwrap());
+        assert!(checks.contains("_appdata_/savedgames/golden_02_storm_rain.scop"));
+        assert!(!checks.contains("reference/golden_02_storm_rain.jpg"));
+    }
+
+    #[test]
+    fn shader_census_parser_and_parity_gate() {
+        let lines = [
+            "[GOLDEN] SHADER_CENSUS golden_01_zaton_day vs=deffer_base_flat ps=deffer_base_flat draw_calls=12 primitives=400",
+            "[GOLDEN] SHADER_CENSUS golden_01_zaton_day logical_vs=sky2 logical_ps=sky2 draw_calls=1 primitives=24",
+            "[GOLDEN] SHADER_CENSUS golden_01_zaton_day {\"logical_vs\": \"combine_1\", \"logical_ps\": \"combine_1\", \"draw_calls\": 1, \"primitives\": 2}",
+            "[GOLDEN] SHADER_CENSUS golden_02_storm_rain vs=ignored ps=ignored",
+            "[GOLDEN] SHADER_CENSUS vs=deffer_base_flat ps=deffer_base_flat",
+        ];
+        let parsed = parse_shader_census_lines("golden_01_zaton_day", &lines);
+        assert_eq!(
+            parsed,
+            vec![
+                "combine_1+combine_1",
+                "deffer_base_flat+deffer_base_flat",
+                "sky2+sky2",
+            ]
+        );
+
+        let (ok, miss, extra) = check_shader_census_parity(&parsed, &parsed);
+        assert!(ok && miss.is_empty() && extra.is_empty());
+
+        let subset = vec![
+            "combine_1+combine_1".to_string(),
+            "deffer_base_flat+deffer_base_flat".to_string(),
+        ];
+        let (ok, miss, extra) = check_shader_census_parity(&parsed, &subset);
+        assert!(!ok);
+        assert_eq!(miss, vec!["sky2+sky2"]);
+        assert!(extra.is_empty());
+
+        let (ok_empty, _, _) = check_shader_census_parity(&[], &[]);
+        assert!(!ok_empty, "empty shader census must fail");
+
+        let mut cmp_th = th();
+        cmp_th.min_ssim = 0.98;
+        cmp_th.require_shader_census = true;
+
+        let mut s = passing_scene("golden_01_zaton_day");
+        s["ssim"] = json!(0.99);
+        assert_eq!(scene_failures(&s, "verify", &cmp_th), ["shader_census"]);
+
+        // Tampered parity=true with mismatched pairs MUST fail locally.
+        s["shader_census"] = json!({
+            "ref_pairs": ["sky2+sky2", "combine_1+combine_1"],
+            "cand_pairs": ["sky2+sky2"],
+            "parity": true
+        });
+        assert_eq!(scene_failures(&s, "verify", &cmp_th), ["shader_census"]);
+
+        s["shader_census"] = json!({
+            "ref_pairs": ["sky2+sky2", "combine_1+combine_1"],
+            "cand_pairs": ["combine_1+combine_1", "sky2+sky2"],
+            "parity": true
+        });
+        assert!(scene_failures(&s, "verify", &cmp_th).is_empty());
+    }
+
+    #[test]
+    fn re_gl_catches_sdl_gpu_vulkan_metal_and_stub_default() {
+        use std::path::Path;
+        if !Path::new("/usr/bin/python3").is_file() {
+            return;
+        }
+        let line = VERIFY_PY
+            .lines()
+            .skip_while(|l| !l.starts_with("RE_GL = "))
+            .take_while(|l| !l.starts_with("RE_GOLDEN = "))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let harness = format!(
+            r#"import re
+{line}
+bad = [
+    "GL_INVALID_OPERATION error generated",
+    "! [sdl][gpu][error]: CreateGraphicsPipeline failed",
+    "$ [sdl][gpu][critical]: device lost",
+    "SDL_GPU error: buffer overflow",
+    "VK_ERROR_DEVICE_LOST",
+    "MTLDebugDevice validation error: texture usage",
+    "fallback to stub_default",
+    "CreateShader accum_sun missing",
+]
+good = [
+    "= [sdl][gpu][info]: Apple M1 Metal device initialized",
+    "! texture 0x502 fallback",
+]
+for b in bad:
+    assert RE_GL.search(b), "missed: " + b
+for g in good:
+    assert not RE_GL.search(g), "false positive: " + g
+print("ok")
+"#
+        );
+        let out = Command::new("/usr/bin/python3")
+            .args(["-I", "-c", &harness])
+            .output()
+            .unwrap();
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).trim(),
+            "ok",
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn script_end_to_end_compare_renderer_and_unconditional_ltx() {
+        use std::os::unix::fs::PermissionsExt;
+        use std::path::Path;
+        if !Path::new("/usr/bin/python3").is_file() {
+            return;
+        }
+        let base = std::env::temp_dir().join(format!("xr-dev-verify-cmp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let home = base.join("home");
+        let bin = base.join("bin");
+        let fix = base.join("fixtures");
+        let golden = home.join("Games/STALKER-CoP-golden");
+        for d in [
+            &bin,
+            &fix,
+            &home.join("openxray/res/gamedata"),
+            &home.join("Games/STALKER-CoP/resources"),
+            &golden.join("_appdata_/savedgames"),
+        ] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        // Seed stale user_golden.ltx and save file.
+        std::fs::write(
+            golden.join("user_golden.ltx"),
+            "renderer renderer_r3\nvid_mode 800x600 (60Hz)\n",
+        )
+        .unwrap();
+        std::fs::write(
+            golden.join("_appdata_/savedgames/golden_01_zaton_day.scop"),
+            b"save",
+        )
+        .unwrap();
+
+        let frame = bmp(64, 48, |x, y| {
+            [(x * 4) as u8, (y * 5) as u8, ((x + y) * 2) as u8]
+        });
+        std::fs::write(fix.join("frame.bmp"), frame).unwrap();
+
+        let exe = |p: &Path, body: &str| {
+            std::fs::write(p, body).unwrap();
+            std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        };
+        exe(
+            &bin.join("sips"),
+            "#!/bin/sh\n[ \"$1 $2 $3\" = \"-s format bmp\" ] && [ \"$5\" = --out ] || exit 9\ncp \"$4\" \"$6\"\n",
+        );
+        exe(&bin.join("caffeinate"), "#!/bin/sh\nexit 0\n");
+        exe(
+            &bin.join("xr_3da"),
+            r#"#!/bin/sh
+printf '%s
+' "$*" >> "$HOME/xr.calls"
+G=; S=; R=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -fsltx) G=$(dirname "$2"); shift ;;
+    -golden) S=${2#*:}; shift ;;
+    -renderer) R="$2"; shift ;;
+  esac
+  shift
+done
+grep -q "renderer $R" "$G/_appdata_/user_golden.ltx" || exit 7
+grep -q "vid_mode 1920x1080 (60Hz)" "$G/_appdata_/user_golden.ltx" || exit 8
+L="$G/_appdata_/logs/openxray_test.log"
+echo "[GOLDEN] SCENE_START $S mode=verify" > "$L"
+echo "[GOLDEN] FRAME_STATS $S frames=60 avg_fps=72.0 min_fps=64.0 max_fps=80.0 avg_ms=13.8 p95_ms=15.5" >> "$L"
+echo "[GOLDEN] SHADER_CENSUS $S vs=deffer_base ps=deffer_base draw_calls=10 primitives=100" >> "$L"
+if [ "$XR_CENSUS_DROP" != 1 ] || [ "$R" = renderer_r3 ]; then
+  echo "[GOLDEN] SHADER_CENSUS $S vs=sky2 ps=sky2 draw_calls=1 primitives=24" >> "$L"
+fi
+cp "$XR_FIX/frame.bmp" "$G/_appdata_/screenshots/$S.jpg"
+echo "[GOLDEN] SCREENSHOT $S $S.jpg" >> "$L"
+echo "[GOLDEN] SCENE_DONE $S" >> "$L"
+exit 0
+"#,
+        );
+
+        let tools = RemoteTools {
+            xr_3da: bin.join("xr_3da").display().to_string(),
+            sips: bin.join("sips").display().to_string(),
+            python3: "/usr/bin/python3".into(),
+            caffeinate: bin.join("caffeinate").display().to_string(),
+        };
+
+        let mut a = args();
+        a.renderer = "renderer_sdl_gpu".into();
+        a.compare_renderer = Some("renderer_r3".into());
+        a.resolution = "1920x1080".into();
+        a.scene = vec!["golden_01_zaton_day".into()];
+        let mut plan = validate("air13", &a).unwrap();
+        plan.timeout = 30;
+        let script = verify_script(&plan, &tools, ":");
+
+        // 1. First run captures reference (renderer_r3) + candidate (renderer_sdl_gpu).
+        let out1 = Command::new("sh")
+            .args(["-c", &script])
+            .env("HOME", &home)
+            .env("PATH", "/usr/bin:/bin")
+            .env("XR_FIX", &fix)
+            .output()
+            .unwrap();
+        assert!(
+            out1.status.success(),
+            "stderr: {}",
+            String::from_utf8_lossy(&out1.stderr)
+        );
+        let calls1 = std::fs::read_to_string(home.join("xr.calls")).unwrap();
+        let calls1_lines: Vec<&str> = calls1.lines().collect();
+        assert_eq!(calls1_lines.len(), 2);
+        assert!(calls1_lines[0].starts_with("-renderer renderer_r3 "));
+        assert!(calls1_lines[1].starts_with("-renderer renderer_sdl_gpu "));
+
+        let ltx_after = std::fs::read_to_string(golden.join("user_golden.ltx")).unwrap();
+        assert!(ltx_after.contains("renderer renderer_sdl_gpu\n"));
+        assert!(ltx_after.contains("vid_mode 1920x1080 (60Hz)\n"));
+
+        let stdout1 = String::from_utf8_lossy(&out1.stdout);
+        assert!(stdout1.contains("@@ref_screenshots"));
+        assert!(
+            stdout1.contains("reference_by_renderer/renderer_r3/1920x1080/golden_01_zaton_day.jpg")
+        );
+
+        let at1: Value =
+            serde_json::from_str(&std::fs::read_to_string(golden.join("autotest.json")).unwrap())
+                .unwrap();
+        assert_eq!(at1["overall_pass"], true);
+        assert_eq!(at1["renderer"], "renderer_sdl_gpu");
+        assert_eq!(at1["compare_renderer"], "renderer_r3");
+        assert_eq!(at1["resolution"], "1920x1080");
+        assert_eq!(at1["scenes"][0]["shader_census"]["parity"], true);
+        assert_eq!(at1["scenes"][0]["ssim"], 1.0);
+
+        let ev = evaluate(&at1, "verify", &["golden_01_zaton_day"], &plan.thresholds).unwrap();
+        assert!(ev.overall_pass);
+
+        // 2. Second run reuses cached reference and detects missing shader_census pair.
+        std::fs::remove_file(home.join("xr.calls")).unwrap();
+        let out2 = Command::new("sh")
+            .args(["-c", &script])
+            .env("HOME", &home)
+            .env("PATH", "/usr/bin:/bin")
+            .env("XR_FIX", &fix)
+            .env("XR_CENSUS_DROP", "1")
+            .output()
+            .unwrap();
+        assert_eq!(out2.status.code(), Some(1));
+        let calls2 = std::fs::read_to_string(home.join("xr.calls")).unwrap();
+        assert_eq!(calls2.lines().count(), 1, "ref must be reused");
+        let at2: Value =
+            serde_json::from_str(&std::fs::read_to_string(golden.join("autotest.json")).unwrap())
+                .unwrap();
+        assert_eq!(at2["overall_pass"], false);
+        assert_eq!(at2["scenes"][0]["failed_checks"], json!(["shader_census"]));
+        assert_eq!(
+            at2["scenes"][0]["shader_census"]["missing_in_cand"],
+            json!(["sky2+sky2"])
+        );
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     fn calls_contain(home: &std::path::Path, needle: &str) -> bool {

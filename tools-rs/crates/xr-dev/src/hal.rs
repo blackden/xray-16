@@ -534,6 +534,7 @@ fn run_hal_qa(root: &Path, host: &str, label: &str, args: &HalQaArgs) -> Report 
     let script = qa::qa_script(&plan, PATH_EXPORT);
     let (mut r, text) = execute(root, host, label, &script);
     r.set("preset", plan.preset.as_str());
+    r.set("renderer", plan.renderer.as_str());
     r.set("game_dir", plan.game_dir.as_str());
     if let Ok(doc) = qa::parse_qa_json(&text) {
         qa::evaluate_report(&mut r, &plan, &doc);
@@ -753,6 +754,13 @@ mod tests {
                 with_mac: Some("-oProxyCommand=x".into()),
                 eps: 1e-5,
                 seed: 1,
+            }),
+            HalCommand::Qa(HalQaArgs {
+                preset: crate::qa::DEFAULT_QA_PRESET.into(),
+                renderer: "renderer_unknown".into(),
+                scenario: "all".into(),
+                game_dir: crate::qa::DEFAULT_QA_GAME_DIR.into(),
+                timeout: crate::qa::DEFAULT_QA_TIMEOUT,
             }),
         ] {
             let r = run(&cwd, "hal", &cmd, &env);
