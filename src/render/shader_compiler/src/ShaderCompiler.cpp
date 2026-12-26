@@ -474,7 +474,7 @@ CompileResult ShaderCompiler::CompileSource(std::string_view source_name, std::s
 
     std::filesystem::path cache_file_path;
     const bool use_disk_cache = options.enable_disk_cache && !options.cache_dir.empty();
-    if (use_disk_cache && options.enable_hot_reload)
+    if (use_disk_cache)
     {
         ShaderIncluder pre_includer(options);
         glslang::TShader pre_shader(lang);

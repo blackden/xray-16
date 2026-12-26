@@ -533,6 +533,15 @@ void main()
     CHECK(!r5.shader.from_cache);
     CHECK(r5.shader.cache_key != r4.shader.cache_key);
 
+    // 6. Disk cache read still hits when enable_hot_reload == false
+    CompileOptions no_reload_opts = opts;
+    no_reload_opts.enable_hot_reload = false;
+    const CompileResult r6 = compiler.CompileFile("tinted", ShaderStage::Pixel, &vt, no_reload_opts);
+    CHECK(r6.ok);
+    CHECK(r6.shader.from_cache);
+    CHECK_STR(r6.shader.cache_key, r5.shader.cache_key);
+    CHECK(r6.shader.bytecode == r5.shader.bytecode);
+
     std::filesystem::remove_all(tmp_root, ec);
 }
 } // namespace
