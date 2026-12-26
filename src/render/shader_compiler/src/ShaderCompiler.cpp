@@ -51,12 +51,9 @@ struct GlslangLifetime
 
     ~GlslangLifetime()
     {
+        // Only mark torn down; do not call glslang::FinalizeProcess() during static
+        // teardown where libglslang internal statics may already be destroyed.
         g_glslang_torn_down.store(true, std::memory_order_release);
-        if (refcount > 0)
-        {
-            refcount = 0;
-            glslang::FinalizeProcess();
-        }
     }
 };
 

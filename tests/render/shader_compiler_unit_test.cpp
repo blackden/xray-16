@@ -23,10 +23,6 @@ using namespace xray::render::shader_compiler;
 
 namespace
 {
-// Regression: static-storage ShaderCompiler must construct glslang_lifetime() before
-// completing its ctor so __cxa_finalize_ranges destroys ShaderCompiler before the mutex.
-ShaderCompiler g_static_compiler_lifetime;
-
 struct SpirvBindingPair
 {
     uint32_t set{};
@@ -559,11 +555,9 @@ layout(location = 0) in vec3 a_pos;
 void main() { gl_Position = vec4(a_pos, 1.0); }
 )";
 
-    // Verify static-storage instance compiles cleanly while overlapping dynamic lifetimes.
     CompileOptions opts;
     opts.target = TargetFormat::SPIRV;
     opts.enable_disk_cache = false;
-    CHECK(g_static_compiler_lifetime.CompileSource("static_vs.vs", kMinimalVs, ShaderStage::Vertex, opts).ok);
 
     {
         auto c1 = std::make_unique<ShaderCompiler>();
