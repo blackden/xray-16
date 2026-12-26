@@ -218,6 +218,7 @@ public:
         m_phase_callbacks.erase(it);
     }
     bool IsDebugMode() const override { return bDebug; }
+    bool IsMtJobSystemEnabled() const override { return xray::engine::GetDevice().IsMtJobSystemEnabled(); }
 
     // Level
     bool IsLevelLoaded() const override { return xray::engine::GetGameLevel() != nullptr; }

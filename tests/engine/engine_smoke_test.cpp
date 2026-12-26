@@ -18,9 +18,11 @@
 #include "xrEngine/EngineRuntime.hpp"
 #include "xrEngine/EventAPI.h"
 #include "xrEngine/Rain.h"
+#include "xrEngine/device.h"
 #include "xrEngine/x_ray.h"
 
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <span>
 #include <cstdint>
@@ -28,6 +30,8 @@
 #include <string>
 
 namespace fs = std::filesystem;
+
+extern int ps_mt_job_system;
 
 namespace
 {
@@ -323,6 +327,83 @@ void test_rain_pick_and_renew_sequences_height_before_renew()
         CHECK(std::fabs(mock.recorded_height - 20.0f) < 1e-3f);
     }
 }
+
+void test_phase1_read_job_queue_and_removal()
+{
+    const int saved_mt = ps_mt_job_system;
+
+    struct Counter
+    {
+        std::atomic<int> calls{0};
+        void IncA() { calls.fetch_add(1, std::memory_order_relaxed); }
+        void IncB() { calls.fetch_add(10, std::memory_order_relaxed); }
+        void IncC() { calls.fetch_add(100, std::memory_order_relaxed); }
+    };
+
+    xr_test::TempDir root("engine_phase1_jobs");
+    CHECK(root.ok());
+    if (!root.ok())
+        return;
+
+    const std::string fsltx = (root.path() / "fsgame.ltx").string();
+    build_scratch_game_tree(root.path());
+
+    const std::string cmd = "-platform null -nogame -nosound -max_frames 1 -fsltx " + fsltx;
+    const auto backend = CApplication::SelectPlatform(cmd.c_str());
+    CHECK(backend.has_value());
+    if (!backend)
+        return;
+
+    RendererModule* const null_module = xray::render::GetNullRendererModule();
+    CHECK(null_module != nullptr);
+    if (!null_module)
+        return;
+
+    const std::array<RendererModule*, 1> modules = {null_module};
+    {
+        CApplication app(cmd.c_str(), *backend, nullptr, std::span<RendererModule* const>{modules});
+        CRenderDevice& dev = xray::engine::GetDevice();
+        Counter c;
+
+        const fastdelegate::FastDelegate0<> delA(&c, &Counter::IncA);
+        const fastdelegate::FastDelegate0<> delB(&c, &Counter::IncB);
+        const fastdelegate::FastDelegate0<> delC(&c, &Counter::IncC);
+
+        // remove_from_seq_parallel clears matching delegates from both seqParallel and seqPhase1Read.
+        dev.seqParallel.push_back(delA);
+        dev.AddPhase1ReadJob(delA);
+        dev.AddPhase1ReadJob(delB);
+        dev.seqParallel.push_back(delC);
+        dev.remove_from_seq_parallel(delA);
+        CHECK_EQ(dev.seqParallel.size(), size_t{1});
+        CHECK_EQ(dev.seqPhase1Read.size(), size_t{1});
+
+        // Serial flush under mt_job_system = 0.
+        ps_mt_job_system = 0;
+        CHECK(!dev.IsMtJobSystemEnabled());
+        dev.AddPhase1ReadJob(delC);
+        dev.FlushPhase1ReadJobs();
+        CHECK(dev.seqPhase1Read.empty());
+        CHECK_EQ(c.calls.load(std::memory_order_relaxed), 110);
+
+        // Parallel flush under mt_job_system = 1.
+        ps_mt_job_system = 1;
+        CHECK(dev.IsMtJobSystemEnabled());
+        c.calls.store(0, std::memory_order_relaxed);
+        dev.AddPhase1ReadJob(delA);
+        dev.AddPhase1ReadJob(delB);
+        dev.AddPhase1ReadJob(delC);
+        dev.FlushPhase1ReadJobs();
+        CHECK(dev.seqPhase1Read.empty());
+        CHECK_EQ(c.calls.load(std::memory_order_relaxed), 111);
+
+        // Clean up remaining seqParallel entry before teardown.
+        dev.remove_from_seq_parallel(delC);
+        CHECK(dev.seqParallel.empty());
+    }
+
+    ps_mt_job_system = saved_mt;
+}
 } // namespace
 
 int main()
@@ -333,5 +414,6 @@ int main()
     test_application_headless_boot_and_shutdown();
     test_os_quit_disconnects_active_level();
     test_rain_pick_and_renew_sequences_height_before_renew();
+    test_phase1_read_job_queue_and_removal();
     return xr_test::finish("engine_smoke_test");
 }

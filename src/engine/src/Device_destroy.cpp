@@ -43,6 +43,7 @@ void CRenderDevice::Destroy()
     seqFrameMT.Clear();
     seqDeviceReset.Clear();
     seqParallel.clear();
+    seqPhase1Read.clear();
     xr_delete(Statistic);
 
     m_sdlWnd = nullptr;

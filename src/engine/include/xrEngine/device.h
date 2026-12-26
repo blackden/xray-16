@@ -130,6 +130,7 @@ public:
     MessageRegistry<pureDeviceReset> seqDeviceReset;
     MessageRegistry<pureUIReset> seqUIReset;
     xr_vector<fastdelegate::FastDelegate0<>> seqParallel;
+    xr_vector<fastdelegate::FastDelegate0<>> seqPhase1Read;
 
 private:
     struct RenderDeviceStatistics
@@ -296,12 +297,16 @@ public:
     void AddSeqFrame(pureFrame* f, bool mt);
     void RemoveSeqFrame(pureFrame* f);
 
+    [[nodiscard]] bool IsMtJobSystemEnabled() const noexcept;
+
+    void AddPhase1ReadJob(const fastdelegate::FastDelegate0<>& delegate) { seqPhase1Read.push_back(delegate); }
+
+    void FlushPhase1ReadJobs();
+
     ICF void remove_from_seq_parallel(const fastdelegate::FastDelegate0<>& delegate)
     {
-        xr_vector<fastdelegate::FastDelegate0<>>::iterator I =
-            std::find(seqParallel.begin(), seqParallel.end(), delegate);
-        if (I != seqParallel.end())
-            seqParallel.erase(I);
+        seqParallel.erase(std::remove(seqParallel.begin(), seqParallel.end(), delegate), seqParallel.end());
+        seqPhase1Read.erase(std::remove(seqPhase1Read.begin(), seqPhase1Read.end(), delegate), seqPhase1Read.end());
     }
 
 private:

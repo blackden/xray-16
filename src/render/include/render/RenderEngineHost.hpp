@@ -97,7 +97,8 @@ public:
     // Lower priority runs later; same scale as the L3 registrators (REG_PRIORITY_*).
     virtual void AddRenderPhaseCallback(IRenderPhaseCallback* callback, int priority) = 0;
     virtual void RemoveRenderPhaseCallback(IRenderPhaseCallback* callback) = 0;
-    [[nodiscard]] virtual bool IsDebugMode() const = 0; // `bDebug` (always false outside DEBUG)
+    [[nodiscard]] virtual bool IsDebugMode() const = 0;          // `bDebug` (always false outside DEBUG)
+    [[nodiscard]] virtual bool IsMtJobSystemEnabled() const = 0; // `mt_job_system` cvar
 
     // Level (all null / empty while no level is loaded)
     [[nodiscard]] virtual bool IsLevelLoaded() const = 0;

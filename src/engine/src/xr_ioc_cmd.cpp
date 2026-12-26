@@ -758,6 +758,8 @@ void CCC_Register()
     CMD1(CCC_SaveCFG, "cfg_save");
     CMD1(CCC_LoadCFG, "cfg_load");
     CMD4(CCC_Integer, "dev_watchdog_seconds", &g_dev_watchdog_seconds, 0, 600);
+    extern int ps_mt_job_system;
+    CMD4(CCC_Integer, "mt_job_system", &ps_mt_job_system, 0, 1);
 
     // HiDPI UI scale (#101, xrEngine/UIHost.cpp)
     xray::engine::RegisterUIConsoleCommands();

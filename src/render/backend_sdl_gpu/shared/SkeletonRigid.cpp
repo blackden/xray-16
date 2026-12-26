@@ -3,6 +3,7 @@
 #pragma hdrstop
 
 #include "SkeletonCustom.h"
+#include "xrCore/Threading/TaskManager.hpp"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -19,11 +20,13 @@ void CKinematics::CalculateBones(BOOL bForceExact)
     // early out.
     // check if the info is still relevant
     // skip all the computations - assume nothing changes in a small period of time :)
-    if (RDevice().dwTimeGlobal == UCalc_Time)
+    const u32 now = RDevice().dwTimeGlobal;
+    if (now == UCalc_Time.load(std::memory_order_acquire))
         return; // early out for "fast" update
-    UCalc_mtlock lock;
+    std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
     OnCalculateBones();
-    if (!bForceExact && (RDevice().dwTimeGlobal < (UCalc_Time + UCalc_Interval)))
+    const u32 prev = UCalc_Time.load(std::memory_order_relaxed);
+    if (!bForceExact && (now < (prev + UCalc_Interval)))
         return; // early out for "slow" update
     if (Update_Visibility)
         Visibility_Update();
@@ -32,18 +35,21 @@ void CKinematics::CalculateBones(BOOL bForceExact)
     // here we have either:
     //	1:	timeout elapsed
     //	2:	exact computation required
-    UCalc_Time = RDevice().dwTimeGlobal;
+    UCalc_Time.store(now, std::memory_order_release);
 
 // exact computation
 // Calculate bones
 #ifdef DEBUG
-    RImplementation.BasicStats.Animation.Begin();
+    const bool trackStats = (!TaskScheduler || TaskManager::GetCurrentWorkerID() == 0);
+    if (trackStats)
+        RImplementation.BasicStats.Animation.Begin();
 #endif
 
     Bone_Calculate(bones->at(iRoot), &Fidentity);
 #ifdef DEBUG
     check_kinematics(this, dbg_name.c_str());
-    RImplementation.BasicStats.Animation.End();
+    if (trackStats)
+        RImplementation.BasicStats.Animation.End();
 #endif
     VERIFY(LL_GetBonesVisible() != 0);
     // Calculate BOXes/Spheres if needed

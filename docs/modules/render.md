@@ -95,6 +95,12 @@ Frontend-internal (`frontend/include/render/frontend/`): `occRasterizer.h`
 - Ownership: the frontend owns neither backend, console sink nor script registrar.
 - Threading: frontend/null backend are single-threaded (main thread);
   `PAPI::ParticleManager()` guards its tables with a lock.
+  `CParticleEffect::ParticleRenderStream` writes disjoint vertex slices with
+  thread-local trig state and a camera basis snapshot
+  (`IRenderEngineHost::IsMtJobSystemEnabled()` gated, `count >= 128`, grain `64`,
+  no global sprite lock).
+  `CKinematics::CalculateBones` uses a per-instance `std::recursive_mutex` and
+  atomic `UCalc_Time` (guards `DEBUG` `BasicStats.Animation` to worker `0`).
 
 ## Status
 - M3.3 #35, M3.4 #36, M5.A-1..M5.A-8, #120, and M5.A-cleanup #123 done:
