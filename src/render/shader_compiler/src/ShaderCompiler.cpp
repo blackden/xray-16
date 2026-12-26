@@ -7,13 +7,18 @@
 
 #include <glslang/Public/ResourceLimits.h>
 #include <glslang/Public/ShaderLang.h>
-#if __has_include(<glslang/SPIRV/GlslangToSpv.h>)
+#if defined(XRAY_GLSLANG_FETCHED)
+#include <SPIRV/GlslangToSpv.h>
+#elif __has_include(<glslang/SPIRV/GlslangToSpv.h>)
 #include <glslang/SPIRV/GlslangToSpv.h>
 #else
 #include <SPIRV/GlslangToSpv.h>
 #endif
 
-#if __has_include(<spirv_cross/spirv_cross.hpp>)
+#if defined(XRAY_SPIRV_CROSS_FETCHED)
+#include <spirv_cross.hpp>
+#include <spirv_msl.hpp>
+#elif __has_include(<spirv_cross/spirv_cross.hpp>)
 #include <spirv_cross/spirv_cross.hpp>
 #include <spirv_cross/spirv_msl.hpp>
 #else

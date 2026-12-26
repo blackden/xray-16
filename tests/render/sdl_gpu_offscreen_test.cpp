@@ -153,6 +153,14 @@ void test_module_and_video_ownership()
 
     CHECK(sdl_gpu->IsCreated());
     CHECK(sdl_gpu->GetDevice() != nullptr);
+#if defined(XR_PLATFORM_APPLE)
+    CHECK(sdl_gpu->GetHW().PreferredShaderFormat() == SDL_GPU_SHADERFORMAT_MSL);
+    CHECK(sdl_gpu->GetHW().CompilerTargetFormat() == TargetFormat::MSL);
+    CHECK_STR(sdl_gpu->GetHW().DriverName(), "metal");
+#else
+    CHECK(sdl_gpu->GetHW().PreferredShaderFormat() == SDL_GPU_SHADERFORMAT_SPIRV);
+    CHECK(sdl_gpu->GetHW().CompilerTargetFormat() == TargetFormat::SPIRV);
+#endif
     CHECK(!sdl_gpu->GetHW().HasClaimedWindow());
     CHECK_EQ(sdl_gpu->GetHW().OwnsVideoSubsystem(), !video_was_init);
     CHECK(SDL_WasInit(SDL_INIT_VIDEO) != 0);

@@ -37,6 +37,13 @@ target_link_libraries(xrShaderCompiler
 
 target_compile_features(xrShaderCompiler PUBLIC cxx_std_20)
 
+if (XRAY_SHADER_COMPILER_FETCHED_GLSLANG)
+    target_compile_definitions(xrShaderCompiler PRIVATE XRAY_GLSLANG_FETCHED=1)
+endif()
+if (XRAY_SHADER_COMPILER_FETCHED_SPIRV_CROSS)
+    target_compile_definitions(xrShaderCompiler PRIVATE XRAY_SPIRV_CROSS_FETCHED=1)
+endif()
+
 target_compile_options(xrShaderCompiler PRIVATE -Wall -Wextra -Werror)
 
 set_target_properties(xrShaderCompiler PROPERTIES

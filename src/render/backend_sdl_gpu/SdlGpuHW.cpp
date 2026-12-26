@@ -102,7 +102,11 @@ bool SdlGpuHW::CreateDevice(SDL_Window* sdl_window, bool debug_mode)
         m_owns_video_subsystem = true;
     }
 
-    m_device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_MSL, debug_mode, nullptr);
+#if defined(XR_PLATFORM_APPLE)
+    m_device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_MSL, debug_mode, "metal");
+#else
+    m_device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, debug_mode, nullptr);
+#endif
     if (!m_device)
     {
         Msg("! [sdl][gpu][error]: SDL_CreateGPUDevice failed: %s", SDL_GetError());
