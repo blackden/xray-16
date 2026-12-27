@@ -208,22 +208,38 @@ void CRenderDevice::UpdateWindowProps(const bool updateRenderSize /*= true*/)
     const bool desktopSized = psDeviceMode.WindowStyle == rsFullscreenBorderless || (!windowed && fullscreenSpace);
     if (!desktopSized)
         m_window->SetSize(psDeviceMode.Width, psDeviceMode.Height);
-    else if (m_window->GetMode() == WindowMode::Windowed)
+    else if (m_window->GetMode() == WindowMode::Windowed &&
+             m_fullscreenSpaceState != xray::platform::FullscreenSpaceState::Entering)
     {
         if (const SDL_DisplayMode* current = SDL_GetCurrentDisplayMode(display))
             m_window->SetSize(current->w, current->h);
     }
 
+    bool setModeExecuted = false;
+    bool setModeSucceeded = true;
+    bool commandSpace = false;
+
     if (windowed)
     {
         const bool drawBorders = psDeviceMode.WindowStyle == rsWindowed;
         const bool useDesktopFullscreen = b_is_Ready && psDeviceMode.WindowStyle == rsFullscreenBorderless;
+        const bool alreadyMatchingTransition =
+            fullscreenSpace &&
+            ((useDesktopFullscreen && m_fullscreenSpaceState == xray::platform::FullscreenSpaceState::Entering) ||
+             (!useDesktopFullscreen && m_fullscreenSpaceState == xray::platform::FullscreenSpaceState::Leaving));
 
         m_window->SetBordered(drawBorders);
         // macOS stays resizable: a non-resizable window drops Cocoa's FullScreenPrimary
         // collection behaviour (FullScreenNone), and the Space can no longer be entered.
         m_window->SetResizable(fullscreenSpace || !useDesktopFullscreen);
-        m_window->SetMode(useDesktopFullscreen ? WindowMode::Borderless : WindowMode::Windowed);
+        if (!alreadyMatchingTransition)
+        {
+            setModeExecuted = b_is_Ready;
+            commandSpace = useDesktopFullscreen;
+            const bool modeOk = m_window->SetMode(useDesktopFullscreen ? WindowMode::Borderless : WindowMode::Windowed);
+            if (b_is_Ready)
+                setModeSucceeded = modeOk;
+        }
     }
     else if (b_is_Ready && fullscreenSpace)
     {
@@ -233,8 +249,14 @@ void CRenderDevice::UpdateWindowProps(const bool updateRenderSize /*= true*/)
         // hides it in the Space) and the window stays resizable (FullScreenPrimary).
         m_window->SetBordered(true);
         m_window->SetResizable(true);
-        if (!m_window->SetMode(WindowMode::Borderless))
-            Msg("! Failed to enter the fullscreen Space: %s", SDL_GetError());
+        if (m_fullscreenSpaceState != xray::platform::FullscreenSpaceState::Entering)
+        {
+            setModeExecuted = true;
+            commandSpace = true;
+            setModeSucceeded = m_window->SetMode(WindowMode::Borderless);
+            if (!setModeSucceeded)
+                Msg("! Failed to enter the fullscreen Space: %s", SDL_GetError());
+        }
     }
     else if (b_is_Ready)
     {
@@ -252,6 +274,12 @@ void CRenderDevice::UpdateWindowProps(const bool updateRenderSize /*= true*/)
     SDL_SyncWindow(m_sdlWnd); // SDL3 applies window state asynchronously
     SDL_PumpEvents();
     UpdateWindowRects();
+    if (fullscreenSpace && setModeExecuted)
+    {
+        m_fullscreenSpaceState = xray::platform::AdvanceSpaceStateOnCommand(m_fullscreenSpaceState, commandSpace,
+                                                                            m_window->GetMode() != WindowMode::Windowed,
+                                                                            setModeExecuted, setModeSucceeded);
+    }
 
     // Fullscreen modes honor `vid_mode` (present hardware-blits to the Space/swapchain drawable);
     // windowed modes track the drawable directly (Retina 2x).
@@ -419,7 +447,14 @@ void CRenderDevice::OnErrorDialog(bool beforeDialog)
     if (restore)
         UpdateWindowProps(false); // window state only: the render targets keep their size
     else if (m_window)
-        m_window->SetMode(xray::platform::WindowMode::Windowed);
+    {
+        const bool ok = m_window->SetMode(xray::platform::WindowMode::Windowed);
+        if (FullscreenIsSpace())
+        {
+            m_fullscreenSpaceState = xray::platform::AdvanceSpaceStateOnCommand(
+                m_fullscreenSpaceState, false, m_window->GetMode() != xray::platform::WindowMode::Windowed, true, ok);
+        }
+    }
 
     if (needUpdateInput)
         xray::engine::GetInput()->GrabInput(restore);
@@ -431,7 +466,12 @@ void CRenderDevice::OnFatalError()
         return;
 
     // make it sure window will hide in any way
-    m_window->SetMode(xray::platform::WindowMode::Windowed);
+    const bool ok = m_window->SetMode(xray::platform::WindowMode::Windowed);
+    if (FullscreenIsSpace())
+    {
+        m_fullscreenSpaceState = xray::platform::AdvanceSpaceStateOnCommand(
+            m_fullscreenSpaceState, false, m_window->GetMode() != xray::platform::WindowMode::Windowed, true, ok);
+    }
     m_window->SetAlwaysOnTop(false);
     m_window->Show();
     SDL_MinimizeWindow(m_sdlWnd);

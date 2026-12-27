@@ -481,19 +481,24 @@ void CRenderDevice::OnMainWindowEvent(const SDL_Event& event)
     // window straight back. psDeviceMode.Width/Height keep the windowed size the Space exits to.
     case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
         if (b_is_Ready && FullscreenIsSpace() &&
-            (psDeviceMode.WindowStyle == rsWindowed || psDeviceMode.WindowStyle == rsWindowedBorderless))
+            m_fullscreenSpaceState != xray::platform::FullscreenSpaceState::Leaving)
         {
-            psDeviceMode.WindowStyle = rsFullscreen;
+            m_fullscreenSpaceState = xray::platform::FullscreenSpaceState::Active;
+            if (psDeviceMode.WindowStyle == rsWindowed || psDeviceMode.WindowStyle == rsWindowedBorderless)
+                psDeviceMode.WindowStyle = rsFullscreen;
             UpdateWindowRects();
             ReconcileWindowSize();
         }
         break;
 
     case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
-        if (b_is_Ready && FullscreenIsSpace() &&
-            (psDeviceMode.WindowStyle == rsFullscreen || psDeviceMode.WindowStyle == rsFullscreenBorderless))
+        if (b_is_Ready && FullscreenIsSpace())
         {
-            psDeviceMode.WindowStyle = rsWindowed;
+            const bool wasLeaving = m_fullscreenSpaceState == xray::platform::FullscreenSpaceState::Leaving;
+            m_fullscreenSpaceState = xray::platform::FullscreenSpaceState::Windowed;
+            if (!wasLeaving &&
+                (psDeviceMode.WindowStyle == rsFullscreen || psDeviceMode.WindowStyle == rsFullscreenBorderless))
+                psDeviceMode.WindowStyle = rsWindowed;
             UpdateWindowRects();
             ReconcileWindowSize();
         }
@@ -521,6 +526,13 @@ void CRenderDevice::ReconcileWindowSize()
         return;
     const bool fullscreenStyle =
         psDeviceMode.WindowStyle == rsFullscreen || psDeviceMode.WindowStyle == rsFullscreenBorderless;
+    xray::platform::SpaceReconcileDecision space{};
+    if (FullscreenIsSpace())
+    {
+        space = xray::platform::ReconcileFullscreenSpace(m_fullscreenSpaceState, fullscreenStyle,
+                                                         m_window->GetMode() != xray::platform::WindowMode::Windowed);
+        m_fullscreenSpaceState = space.next_state;
+    }
     const auto targetRender = xray::platform::ResolveRenderTargetSize(
         fullscreenStyle, {psDeviceMode.Width, psDeviceMode.Height}, {static_cast<u32>(pxW), static_cast<u32>(pxH)});
     const bool renderMatches = dwWidth == targetRender.width && dwHeight == targetRender.height;
@@ -531,11 +543,14 @@ void CRenderDevice::ReconcileWindowSize()
     case rsWindowedBorderless:
         // The window already sits in the fullscreen Space (its RESIZED came before
         // ENTER_FULLSCREEN in this pump): adopt the Space and keep the windowed size.
-        if (FullscreenIsSpace() && m_window->GetMode() != xray::platform::WindowMode::Windowed)
+        if (FullscreenIsSpace() && space.adopt_fullscreen_from_os)
         {
             psDeviceMode.WindowStyle = rsFullscreen;
             break;
         }
+        // Still animating out of a fullscreen Space: keep the saved windowed size intact.
+        if (FullscreenIsSpace() && m_fullscreenSpaceState == xray::platform::FullscreenSpaceState::Leaving)
+            return;
         // A user / OS resize (points) is the new windowed resolution; a Retina <-> 1x move
         // changes only the drawable.
         if (psDeviceMode.Width == static_cast<u32>(w) && psDeviceMode.Height == static_cast<u32>(h) && renderMatches)
@@ -548,13 +563,15 @@ void CRenderDevice::ReconcileWindowSize()
     case rsFullscreenBorderless:
         // The window already left the fullscreen Space (its RESIZED came before
         // LEAVE_FULLSCREEN in this pump): go windowed, Reset() restores the saved size.
-        if (FullscreenIsSpace() && m_window->GetMode() == xray::platform::WindowMode::Windowed)
+        if (FullscreenIsSpace() && space.adopt_windowed_from_os)
         {
             psDeviceMode.WindowStyle = rsWindowed;
             break;
         }
         // Exclusive fullscreen and macOS fullscreen Spaces honor `vid_mode` as the render target
         // size while Present blits to the full Space/swapchain drawable.
+        if (FullscreenIsSpace() && m_fullscreenSpaceState == xray::platform::FullscreenSpaceState::Entering)
+            return;
         if (renderMatches)
             return;
         break;
@@ -592,11 +609,31 @@ void CRenderDevice::Run()
         return;
     }
 
-    m_window->Hide(); // workaround for SDL bug
-    // Window state only: the render targets from Create() keep their size.
-    UpdateWindowProps(false);
-    m_window->Show();
+    const bool startFullscreenSpace = FullscreenIsSpace() && (psDeviceMode.WindowStyle == rsFullscreen ||
+                                                              psDeviceMode.WindowStyle == rsFullscreenBorderless);
+    if (startFullscreenSpace)
+    {
+        // AppKit -[NSWindow toggleFullScreen:] requires a visible window.
+        m_window->Show();
+        // Window state only: the render targets from Create() keep their size.
+        UpdateWindowProps(false);
+    }
+    else
+    {
+        m_window->Hide(); // workaround for SDL bug
+        // Window state only: the render targets from Create() keep their size.
+        UpdateWindowProps(false);
+        m_window->Show();
+    }
     m_window->Raise();
+    SDL_SyncWindow(m_sdlWnd);
+    SDL_PumpEvents();
+    UpdateWindowRects();
+    int pxW = 0, pxH = 0;
+    GetDrawableSize(pxW, pxH);
+    Msg("* Window/GL sync: mode=%ux%u style=%u client_pt=%dx%d drawable_px=%dx%d dw=%ux%u", psDeviceMode.Width,
+        psDeviceMode.Height, psDeviceMode.WindowStyle, m_rcWindowClient.w, m_rcWindowClient.h, pxW, pxH, dwWidth,
+        dwHeight);
 }
 
 void CRenderDevice::Shutdown()

@@ -67,7 +67,9 @@ lists on `null` instead of calling `SDL_GetDisplays()`.
   (Cocoa pins FullScreenNone), high pixel density, fullscreen = desktop Space;
   `linux`/`null`: SDL2 parity; `ResolveWindowMode` (macOS `Fullscreen` →
   `Borderless`; `SdlWindow::SetMode` applies it, no exclusive CGDisplayMode);
-  `ResolveRenderTargetSize` (fullscreen honors `vid_mode`; windowed tracks drawable).
+  `ResolveRenderTargetSize` (fullscreen honors `vid_mode`; windowed tracks
+  drawable); `FullscreenSpaceState`, `AdvanceSpaceStateOnCommand`, and
+  `ReconcileFullscreenSpace` (guard async macOS Space transitions).
 - `TextInput.hpp` (#27): `ScrollAccumulator`, `SanitizeTextInput`, `Utf8ToCp1251`,
   `IsStaleTextEvent`.
 - `AlertFormat.hpp` (#51; pure, headless): `TruncateAlertMessage(msg, maxLines=16, maxBytes=1024)`
