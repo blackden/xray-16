@@ -489,11 +489,11 @@ void CRender::destroy()
 #endif
     m_created = false; // first: no frame ticks once Models starts going away
 
-    r_main.sync();
-    r_sun.sync();
-    r_sun_old.sync();
+    r_main.wait_teardown();
+    r_sun.wait_teardown();
+    r_sun_old.wait_teardown();
 #if RENDER != R_R2
-    r_rain.sync();
+    r_rain.wait_teardown();
 #endif
 
     if (Details)
@@ -503,6 +503,7 @@ void CRender::destroy()
         TaskScheduler->Wait(*ProcessHOMTask);
         ProcessHOMTask = nullptr;
     }
+    cleanup_contexts();
 
     HOM.OnDeviceDestroy();
     r_rain.OnDeviceDestroy(); // host still bound: ~light() may reach the renderer and the host
@@ -516,12 +517,12 @@ void CRender::destroy()
 void CRender::reset_begin()
 {
     ZoneScoped;
-    // Wait for tasks to be done
-    r_main.sync();
-    r_sun.sync();
-    r_sun_old.sync();
+    // Wait for tasks to be done without submitting draw passes during reset
+    r_main.wait_teardown();
+    r_sun.wait_teardown();
+    r_sun_old.wait_teardown();
 #if RENDER != R_R2
-    r_rain.sync();
+    r_rain.wait_teardown();
 #endif
 
     cleanup_contexts();

@@ -553,10 +553,9 @@ void CLevel::OnFrame()
 #endif
     Fvector temp_vector;
     m_feel_deny.feel_touch_update(temp_vector, 0.f);
-    if (GameID() != eGameIDSingle)
-        psDeviceFlags.set(rsDisableObjectsAsCrows, true);
-    else
-        psDeviceFlags.set(rsDisableObjectsAsCrows, false);
+    const bool disable_crows = (GameID() != eGameIDSingle);
+    if (!!psDeviceFlags.test(rsDisableObjectsAsCrows) != disable_crows)
+        psDeviceFlags.set(rsDisableObjectsAsCrows, disable_crows);
     // commit events from bullet manager from prev-frame
     stats.BulletManagerCommit.Begin();
     BulletManager().CommitEvents();

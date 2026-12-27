@@ -6,6 +6,7 @@
 #include "ILoadingScreen.h"
 #include "PerformanceAlert.hpp"
 #include "StringTable/StringTable.h"
+#include "core/Threading/TaskManager.hpp"
 #include "xrScriptEngine/script_engine.hpp"
 
 #ifndef _EDITOR
@@ -288,6 +289,8 @@ void IGame_Persistent::OnEvent(EVENT E, u64 P1, u64 P2)
         {
             const bool show = xray::engine::GetConsole()->bVisible;
             xray::engine::GetConsole()->Hide();
+            if (TaskScheduler)
+                TaskScheduler->Drain();
             xray::engine::GetGameLevel()->net_Stop();
             IGame_Level* level = xray::engine::GetGameLevel();
             DestroyLevel(level);

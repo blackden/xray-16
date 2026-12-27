@@ -99,11 +99,11 @@ void CRender::level_Unload()
     ZoneScoped;
 
     // Join in-flight render contexts and async tasks before checking b_loaded or destroying resources.
-    r_main.sync();
-    r_sun.sync();
-    r_sun_old.sync();
+    r_main.wait_teardown();
+    r_sun.wait_teardown();
+    r_sun_old.wait_teardown();
 #if RENDER != R_R2
-    r_rain.sync();
+    r_rain.wait_teardown();
 #endif
 
     if (Details)

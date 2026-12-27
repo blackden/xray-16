@@ -440,22 +440,24 @@ void CDetailManager::DispatchMTCalc()
 {
     R_ASSERT1_CURE(!m_calc_task || m_calc_task->IsFinished(), { return; });
 
+#ifndef _EDITOR
+    if (nullptr == dtFS || !RDevice().device_flags.is(rsDrawDetails))
+        return;
+#endif
+    const Fvector eye = RDevice().vCameraPosition;
+
     Task* const hom_task = RImplementation.ProcessHOMTask;
     m_calc_task = &TaskScheduler->AddTask(
-        [this, hom_task]
+        [this, hom_task, eye]
         {
 #ifndef _EDITOR
             if (nullptr == RImplementation.Details)
                 return; // possibly deleted
-            if (nullptr == dtFS)
-                return;
-            if (!RDevice().device_flags.is(rsDrawDetails))
-                return;
 #endif
 
             ZoneScoped;
 
-            EYE = RDevice().vCameraPosition;
+            EYE = eye;
 
             const int s_x = iFloor(EYE.x / dm_slot_size + .5f);
             const int s_z = iFloor(EYE.z / dm_slot_size + .5f);
