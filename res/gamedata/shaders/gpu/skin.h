@@ -89,6 +89,7 @@ v_model skinning_0(v_model_skinned_0 v)
     o.tc = v.tc; // -16..+16 //--#SM+#--
     return o;
 }
+#if defined(SKIN_1) || defined(SKIN_2) || defined(SKIN_3) || defined(SKIN_4)
 v_model skinning_1(v_model_skinned_1 v)
 {
     //	Swizzle for D3DCOLOUR format
@@ -242,5 +243,6 @@ v_model skinning_4(v_model_skinned_4 v)
 
     return o;
 }
+#endif
 
 #endif

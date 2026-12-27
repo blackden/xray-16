@@ -81,6 +81,22 @@ const Fvector sky_probe_dirs[sky_probe_count] = {
 
 // Ambient rain stays audible under cover, only dimmed: the ray probe is close to binary.
 constexpr float covered_volume_floor = 0.3f;
+
+#ifndef _EDITOR
+// Per-thread cache for the static cover test in Born(), invalidated when the owner, epoch,
+// level pointer, or static collision buffers change (prevents stale hits across level reloads).
+struct BornCoverCacheEntry
+{
+    collide::ray_cache cache{};
+    const CEffect_Rain* owner{};
+    u64 epoch{};
+    const void* level{};
+    const CDB::MODEL* model{};
+    const Fvector* verts{};
+    const CDB::TRI* tris{};
+};
+thread_local BornCoverCacheEntry s_born_cover_cache{};
+#endif
 } // namespace
 
 // Born: pick a spawn point for one rain streak. Spawn points under static cover are rejected
@@ -90,8 +106,8 @@ bool CEffect_Rain::Born(Item& dest, float radius)
 {
     ZoneScoped;
 
-    ++m_dbg_born_attempts;   // per frame (reset in OnFrame)
-    ++m_debug.born_attempts; // since ResetDebugCounters() (Weather Gate panel)
+    m_dbg_born_attempts.fetch_add(1, std::memory_order_relaxed);   // per frame (reset in OnFrame)
+    m_total_born_attempts.fetch_add(1, std::memory_order_relaxed); // since ResetDebugCounters() (Weather Gate panel)
 
     Fvector axis;
     axis.set(0, -1, 0);
@@ -113,7 +129,7 @@ bool CEffect_Rain::Born(Item& dest, float radius)
     dest.fSpeed = ::Random.randF(drop_speed_min, drop_speed_max);
 
 #ifndef _EDITOR
-    if (xray::engine::GetGameLevel())
+    if (IGame_Level* level = xray::engine::GetGameLevel())
     {
         // dest.D points down (pitch near -90 deg, wind tilt <= 13 deg): the path reaches
         // view.y + spawn_cover_lift after `path` metres. Without wind this is the vertical
@@ -124,12 +140,29 @@ bool CEffect_Rain::Born(Item& dest, float radius)
         start.mad(dest.P, dest.D, path);
         back.invert(dest.D);
         back.normalize_safe(); // RayTest VERIFYs a unit direction
-        collide::ray_cache cache;
-        IGameObject* E = xray::engine::GetGameLevel()->CurrentViewEntity();
-        if (xray::engine::GetGameLevel()->ObjectSpace.RayTest(start, back, path, collide::rqtStatic, &cache, E))
+
+        const u64 epoch = m_cover_cache_epoch.load(std::memory_order_relaxed);
+        const CDB::MODEL* model = level->ObjectSpace.GetStaticModel();
+        const Fvector* verts = level->ObjectSpace.GetStaticVerts();
+        const CDB::TRI* tris = level->ObjectSpace.GetStaticTris();
+        if (s_born_cover_cache.owner != this || s_born_cover_cache.epoch != epoch ||
+            s_born_cover_cache.level != level || s_born_cover_cache.model != model ||
+            s_born_cover_cache.verts != verts || s_born_cover_cache.tris != tris)
         {
-            ++m_dbg_born_rejected;   // per frame (reset in OnFrame)
-            ++m_debug.born_rejected; // since ResetDebugCounters() (Weather Gate panel)
+            s_born_cover_cache.cache = collide::ray_cache{};
+            s_born_cover_cache.owner = this;
+            s_born_cover_cache.epoch = epoch;
+            s_born_cover_cache.level = level;
+            s_born_cover_cache.model = model;
+            s_born_cover_cache.verts = verts;
+            s_born_cover_cache.tris = tris;
+        }
+
+        IGameObject* E = level->CurrentViewEntity();
+        if (level->ObjectSpace.RayTest(start, back, path, collide::rqtStatic, &s_born_cover_cache.cache, E))
+        {
+            m_dbg_born_rejected.fetch_add(1, std::memory_order_relaxed);   // per frame (reset in OnFrame)
+            m_total_born_rejected.fetch_add(1, std::memory_order_relaxed); // since ResetDebugCounters()
             // Park the item for 150-300 ms instead of retrying next frame: indoors nearly every
             // spawn point is covered, and up to 2500 items would be raycast again every frame.
             // A parked item is neither drawn nor splashed (dxRainRender skips parked()).
@@ -194,11 +227,24 @@ void CEffect_Rain::OnFrame()
 {
     ZoneScoped;
 
-    m_dbg_born_attempts = 0;
-    m_dbg_born_rejected = 0;
+    m_dbg_born_attempts.store(0, std::memory_order_relaxed);
+    m_dbg_born_rejected.store(0, std::memory_order_relaxed);
 
 #ifndef _EDITOR
-    if (!xray::engine::GetGameLevel())
+    IGame_Level* level = xray::engine::GetGameLevel();
+    const CDB::MODEL* model = level ? level->ObjectSpace.GetStaticModel() : nullptr;
+    const Fvector* verts = level ? level->ObjectSpace.GetStaticVerts() : nullptr;
+    const CDB::TRI* tris = level ? level->ObjectSpace.GetStaticTris() : nullptr;
+    if (level != m_last_cover_level || model != m_last_cover_model || verts != m_last_cover_verts ||
+        tris != m_last_cover_tris)
+    {
+        m_last_cover_level = level;
+        m_last_cover_model = model;
+        m_last_cover_verts = verts;
+        m_last_cover_tris = tris;
+        m_cover_cache_epoch.fetch_add(1, std::memory_order_relaxed);
+    }
+    if (!level)
         return;
 #endif
 

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstring>
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -54,23 +55,54 @@ u32 DeclTypeByteSize(u8 t) noexcept
     }
 }
 
-bool DeclHasShortFloats(const SDeclaration* decl) noexcept
+uint64_t HashGpuAttrs(const xr_vector<SDL_GPUVertexAttribute>& attrs) noexcept
 {
-    if (!decl)
-        return false;
+    uint64_t h = 14695981039346656037ULL;
+    auto mix = [&](uint64_t v) noexcept
+    {
+        h ^= v;
+        h *= 1099511628211ULL;
+    };
+    mix(attrs.size());
+    for (const auto& attr : attrs)
+    {
+        mix(attr.location);
+        mix(attr.buffer_slot);
+        mix(static_cast<uint64_t>(attr.format));
+        mix(attr.offset);
+    }
+    return h;
+}
+
+void InspectDeclAttrs(const SDeclaration* decl, uint64_t& out_hash, bool& out_has_short_floats) noexcept
+{
+    out_hash = 0;
+    out_has_short_floats = false;
+    if (!decl || decl->gpu_attrs.empty())
+        return;
+
+    uint64_t h = 14695981039346656037ULL;
+    auto mix = [&](uint64_t v) noexcept
+    {
+        h ^= v;
+        h *= 1099511628211ULL;
+    };
+    mix(decl->gpu_attrs.size());
     for (const auto& attr : decl->gpu_attrs)
     {
         if (attr.format == SDL_GPU_VERTEXELEMENTFORMAT_SHORT2 || attr.format == SDL_GPU_VERTEXELEMENTFORMAT_SHORT4)
-        {
-            return true;
-        }
+            out_has_short_floats = true;
+        mix(attr.location);
+        mix(attr.buffer_slot);
+        mix(static_cast<uint64_t>(attr.format));
+        mix(attr.offset);
     }
-    return false;
+    out_hash = h;
 }
 
 const SdlGpuWidenedVB* EnsureWidenedVB(SDL_GPUBuffer* orig_vb, const SDeclaration* decl, u32 orig_stride)
 {
-    if (!orig_vb || !DeclHasShortFloats(decl))
+    if (!orig_vb || !decl)
         return nullptr;
 
     if (const auto* existing = HW.FindWidenedVB(orig_vb))
@@ -239,10 +271,11 @@ SDL_GPUTexture* SanitizeSampledTexture(SDL_GPUTexture* tex, shader_compiler::Ref
     return tex;
 }
 
-void ResolveTextureAndSampler(const SdlGpuDrawInputs& in, const SdlGpuContextState& ctx,
-                              const SdlGpuPassTargetKey& targets, bool is_vertex,
-                              const shader_compiler::ReflectedSampler& rs, const SdlGpuCompiledStage* other_stage,
-                              SDL_GPUTexture*& out_tex, SdlGpuSamplerKey& out_key)
+void ResolveTextureAndSampler(const SdlGpuDrawInputs& in, SdlGpuContextState& ctx, const SdlGpuPassTargetKey& targets,
+                              bool is_vertex, const shader_compiler::ReflectedSampler& rs,
+                              const SdlGpuCompiledStage* other_stage, SDL_GPUTexture* gen0, SDL_GPUTexture* gen0_r,
+                              SDL_GPUTexture* gen_snap, u64 cur_sampler_gen, float cur_mip_bias,
+                              SDL_GPUTexture*& out_tex, SDL_GPUSampler*& out_sampler)
 {
     CTexture* tex = nullptr;
     u32 samp_stage = is_vertex ? (CTexture::rstVertex + rs.slot) : rs.slot;
@@ -281,26 +314,47 @@ void ResolveTextureAndSampler(const SdlGpuDrawInputs& in, const SdlGpuContextSta
         }
     }
 
-    out_key = (samp_stage < CTexture::mtMaxCombinedShaderTextures) ? ctx.samplers[samp_stage] : SdlGpuSamplerKey{};
-
     if (tex)
         out_tex = tex->surface_get();
 
-    if (rs.is_shadow_compare && out_key.compare_enable == 0)
+    if (samp_stage < CTexture::mtMaxCombinedShaderTextures)
     {
-        out_key.compare_enable = 1;
-        out_key.compare_func = D3D_COMPARISON_LESS_EQUAL;
+        SdlGpuSamplerKey& slot_key = ctx.samplers[samp_stage];
+        const bool needs_shadow_override = (rs.is_shadow_compare && slot_key.compare_enable == 0);
+        if (needs_shadow_override)
+        {
+            SdlGpuSamplerKey skey = slot_key;
+            skey.lod_bias = cur_mip_bias;
+            skey.compare_enable = 1;
+            skey.compare_func = D3D_COMPARISON_LESS_EQUAL;
+            out_sampler = HW.GetOrCreateSampler(skey);
+        }
+        else if (ctx.resolved_sampler_valid[samp_stage] && ctx.resolved_sampler_gen[samp_stage] == cur_sampler_gen &&
+                 ctx.resolved_lod_bias[samp_stage] == cur_mip_bias && slot_key.lod_bias == cur_mip_bias)
+        {
+            out_sampler = ctx.resolved_samplers[samp_stage];
+        }
+        else
+        {
+            slot_key.lod_bias = cur_mip_bias;
+            out_sampler = HW.GetOrCreateSampler(slot_key);
+            ctx.resolved_samplers[samp_stage] = out_sampler;
+            ctx.resolved_sampler_gen[samp_stage] = cur_sampler_gen;
+            ctx.resolved_lod_bias[samp_stage] = cur_mip_bias;
+            ctx.resolved_sampler_valid[samp_stage] = (out_sampler != nullptr);
+        }
+    }
+    else
+    {
+        SdlGpuSamplerKey skey{};
+        if (rs.is_shadow_compare)
+        {
+            skey.compare_enable = 1;
+            skey.compare_func = D3D_COMPARISON_LESS_EQUAL;
+        }
+        out_sampler = HW.GetOrCreateSampler(skey);
     }
 
-    SDL_GPUTexture* gen0 = (RImplementation.Target && RImplementation.Target->rt_Generic_0)
-                               ? RImplementation.Target->rt_Generic_0->pRT
-                               : nullptr;
-    SDL_GPUTexture* gen0_r = (RImplementation.Target && RImplementation.Target->rt_Generic_0_r)
-                                 ? RImplementation.Target->rt_Generic_0_r->pRT
-                                 : nullptr;
-    SDL_GPUTexture* gen_snap = (RImplementation.Target && RImplementation.Target->rt_Generic)
-                                   ? RImplementation.Target->rt_Generic->pRT
-                                   : nullptr;
     const SdlGpuTextureMeta* meta = out_tex ? HW.FindTextureMeta(out_tex) : nullptr;
     out_tex = SanitizeSampledTexture(out_tex, rs.texture_type, targets, meta, gen0, gen0_r, gen_snap,
                                      HW.GetDummyTexture(rs.texture_type));
@@ -321,26 +375,34 @@ void SdlGpuExecuteDraw(const SdlGpuDrawInputs& in)
     u32 rt_w = 0;
     u32 rt_h = 0;
     u32 num_color_targets = 0;
+    uint32_t color_formats[4]{};
     for (u32 i = 0; i < 4; ++i)
     {
         targets.color[i] = in.rt[i];
         if (in.rt[i])
         {
             num_color_targets = i + 1;
-            if (rt_w == 0)
+            const auto* meta = HW.FindTextureMeta(in.rt[i]);
+            color_formats[i] = static_cast<uint32_t>(meta ? meta->format : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
+            if (rt_w == 0 && meta)
             {
-                if (const auto* meta = HW.FindTextureMeta(in.rt[i]))
-                {
-                    rt_w = meta->width;
-                    rt_h = meta->height;
-                }
+                rt_w = meta->width;
+                rt_h = meta->height;
             }
+        }
+        else
+        {
+            color_formats[i] = static_cast<uint32_t>(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
         }
     }
     targets.depth = in.zb;
-    if (rt_w == 0 && in.zb)
+    const bool has_depth = (in.zb != nullptr);
+    uint32_t depth_format = static_cast<uint32_t>(SDL_GPU_TEXTUREFORMAT_INVALID);
+    if (has_depth)
     {
-        if (const auto* meta = HW.FindTextureMeta(in.zb))
+        const auto* meta = HW.FindTextureMeta(in.zb);
+        depth_format = static_cast<uint32_t>(meta ? meta->format : HW.DepthStencilFormat());
+        if (rt_w == 0 && meta)
         {
             rt_w = meta->width;
             rt_h = meta->height;
@@ -355,111 +417,178 @@ void SdlGpuExecuteDraw(const SdlGpuDrawInputs& in)
     targets.target_w = rt_w;
     targets.target_h = rt_h;
 
-    const SdlGpuContextState& ctx = HW.ActiveState(in.context_id);
-
-    thread_local SdlGpuPsoDesc pso_desc{};
-    pso_desc.vertex_buffers.clear();
-    pso_desc.vertex_attributes.clear();
-    pso_desc.color_targets.clear();
-    pso_desc.debug_label.clear();
-    pso_desc.vertex_shader = vs_stage;
-    pso_desc.fragment_shader = ps_stage;
-    pso_desc.primitive_type = TranslateTopology(in.prim_type);
-    pso_desc.rasterizer_state = MakeDefaultRasterizerState();
-    pso_desc.multisample_state = MakeDefaultMultisampleState();
-    pso_desc.depth_stencil_state = MakeDefaultDepthStencilState();
-    pso_desc.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_INVALID;
-    pso_desc.has_depth_stencil_target = false;
+    SdlGpuContextState& ctx = HW.MutableState(in.context_id);
 
     SDL_GPUBuffer* active_vb = in.vb;
     u32 active_stride = in.vb_stride;
+    const SdlGpuWidenedVB* widened = nullptr;
+    uint64_t decl_attrs_hash = 0;
+    bool has_vertex_attrs = false;
     if (in.decl)
     {
-        const auto* widened = active_vb ? EnsureWidenedVB(active_vb, in.decl, in.vb_stride) : nullptr;
+        bool has_short_floats = false;
+        InspectDeclAttrs(in.decl, decl_attrs_hash, has_short_floats);
+        if (has_short_floats && active_vb)
+            widened = EnsureWidenedVB(active_vb, in.decl, in.vb_stride);
+
         if (widened && widened->buffer)
         {
             active_vb = widened->buffer;
             active_stride = widened->stride;
-            pso_desc.vertex_attributes.assign(widened->attrs.begin(), widened->attrs.end());
+            has_vertex_attrs = !widened->attrs.empty();
+            decl_attrs_hash = has_vertex_attrs ? HashGpuAttrs(widened->attrs) : 0;
         }
         else if (!in.decl->gpu_attrs.empty())
         {
             if (active_stride == 0)
                 active_stride = in.decl->vertex_stride;
-            pso_desc.vertex_attributes.assign(in.decl->gpu_attrs.begin(), in.decl->gpu_attrs.end());
+            has_vertex_attrs = true;
         }
     }
 
-    if (!pso_desc.vertex_attributes.empty() && active_stride > 0)
-    {
-        SDL_GPUVertexBufferDescription vbd{};
-        vbd.slot = 0;
-        vbd.pitch = active_stride;
-        vbd.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
-        vbd.instance_step_rate = 0;
-        pso_desc.vertex_buffers.push_back(vbd);
-    }
-
-    pso_desc.rasterizer_state.fill_mode = SdlGpuStateUtils::ConvertFillMode(in.fill_mode);
-    pso_desc.rasterizer_state.cull_mode = SdlGpuStateUtils::ConvertCullMode(in.cull_mode);
-    pso_desc.rasterizer_state.front_face = SDL_GPU_FRONTFACE_CLOCKWISE;
-    pso_desc.rasterizer_state.enable_depth_clip = true;
-
-    pso_desc.multisample_state = MakeDefaultMultisampleState();
-
-    pso_desc.depth_stencil_state.enable_depth_test = (in.z_enable != 0);
-    pso_desc.depth_stencil_state.enable_depth_write = (ctx.z_write != 0);
-    pso_desc.depth_stencil_state.compare_op = SdlGpuStateUtils::ConvertCmpFunction(in.z_func);
-    pso_desc.depth_stencil_state.enable_stencil_test = (in.stencil_enable != 0 && in.stencil_enable != u32(-1));
-    pso_desc.depth_stencil_state.compare_mask = static_cast<u8>(in.stencil_mask & 0xFFu);
-    pso_desc.depth_stencil_state.write_mask = static_cast<u8>(in.stencil_writemask & 0xFFu);
-
-    SDL_GPUStencilOpState st_op{};
-    st_op.fail_op = SdlGpuStateUtils::ConvertStencilOp(in.stencil_fail);
-    st_op.pass_op = SdlGpuStateUtils::ConvertStencilOp(in.stencil_pass);
-    st_op.depth_fail_op = SdlGpuStateUtils::ConvertStencilOp(in.stencil_zfail);
-    st_op.compare_op = SdlGpuStateUtils::ConvertCmpFunction(in.stencil_func);
-    pso_desc.depth_stencil_state.front_stencil_state = st_op;
-    pso_desc.depth_stencil_state.back_stencil_state = st_op;
-
+    const auto prim_type = TranslateTopology(in.prim_type);
+    const auto fill_mode = SdlGpuStateUtils::ConvertFillMode(in.fill_mode);
+    const auto cull_mode = SdlGpuStateUtils::ConvertCullMode(in.cull_mode);
+    const bool z_enable = (in.z_enable != 0);
+    const bool z_write = (ctx.z_write != 0);
+    const auto z_func = SdlGpuStateUtils::ConvertCmpFunction(in.z_func);
+    const bool stencil_enable = (in.stencil_enable != 0 && in.stencil_enable != u32(-1));
+    const u8 stencil_mask = static_cast<u8>(in.stencil_mask & 0xFFu);
+    const u8 stencil_writemask = static_cast<u8>(in.stencil_writemask & 0xFFu);
+    const auto stencil_fail = SdlGpuStateUtils::ConvertStencilOp(in.stencil_fail);
+    const auto stencil_pass = SdlGpuStateUtils::ConvertStencilOp(in.stencil_pass);
+    const auto stencil_zfail = SdlGpuStateUtils::ConvertStencilOp(in.stencil_zfail);
+    const auto stencil_func = SdlGpuStateUtils::ConvertCmpFunction(in.stencil_func);
     const u8 write_mask =
         (in.colorwrite_mask == u32(-1)) ? static_cast<u8>(0xFu) : ConvertColorMask(in.colorwrite_mask);
-    pso_desc.color_targets.reserve(num_color_targets);
+    const bool blend_enable = (ctx.blend.BlendEnable != 0);
+    const auto src_color = SdlGpuStateUtils::ConvertBlendArg(ctx.blend.SrcBlend);
+    const auto dst_color = SdlGpuStateUtils::ConvertBlendArg(ctx.blend.DestBlend);
+    const auto color_op = SdlGpuStateUtils::ConvertBlendOp(ctx.blend.BlendOp);
+    const auto src_alpha = SdlGpuStateUtils::ConvertBlendArg(ctx.blend.SrcBlendAlpha);
+    const auto dst_alpha = SdlGpuStateUtils::ConvertBlendArg(ctx.blend.DestBlendAlpha);
+    const auto alpha_op = SdlGpuStateUtils::ConvertBlendOp(ctx.blend.BlendOpAlpha);
+
+    const bool using_widened = (widened && widened->buffer);
+    SdlGpuFastPsoKey fast_key;
+    std::memset(&fast_key, 0, sizeof(fast_key));
+    fast_key.vs_stage = vs_stage->gpu_shader;
+    fast_key.ps_stage = ps_stage->gpu_shader;
+    fast_key.decl_ptr = (!using_widened && has_vertex_attrs) ? static_cast<const void*>(in.decl) : nullptr;
+    fast_key.widened_vb_ptr = using_widened ? static_cast<const void*>(widened->buffer) : nullptr;
+    fast_key.decl_attrs_hash = decl_attrs_hash;
+    fast_key.active_stride = (has_vertex_attrs && active_stride > 0) ? active_stride : 0u;
     for (u32 i = 0; i < num_color_targets; ++i)
+        fast_key.color_formats[i] = color_formats[i];
+    fast_key.depth_format = has_depth ? depth_format : static_cast<uint32_t>(SDL_GPU_TEXTUREFORMAT_INVALID);
+    fast_key.num_color_targets = static_cast<uint8_t>(num_color_targets);
+    fast_key.has_depth = has_depth ? 1u : 0u;
+    fast_key.primitive_type = static_cast<uint8_t>(prim_type);
+    fast_key.fill_mode = static_cast<uint8_t>(fill_mode);
+    fast_key.cull_mode = static_cast<uint8_t>(cull_mode);
+    fast_key.z_flags = static_cast<uint8_t>((z_enable ? 1u : 0u) | (z_write ? 2u : 0u) | (stencil_enable ? 4u : 0u));
+    fast_key.z_func = static_cast<uint8_t>(z_func);
+    fast_key.stencil_mask = stencil_mask;
+    fast_key.stencil_writemask = stencil_writemask;
+    fast_key.stencil_fail = static_cast<uint8_t>(stencil_fail);
+    fast_key.stencil_pass = static_cast<uint8_t>(stencil_pass);
+    fast_key.stencil_zfail = static_cast<uint8_t>(stencil_zfail);
+    fast_key.stencil_func = static_cast<uint8_t>(stencil_func);
+    if (num_color_targets > 0)
     {
-        SDL_GPUTextureFormat fmt = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-        if (in.rt[i])
+        fast_key.color_write_mask = write_mask;
+        fast_key.blend_enable = blend_enable ? 1u : 0u;
+        fast_key.blend_color_op = static_cast<uint8_t>(color_op);
+        fast_key.blend_src_color = static_cast<uint8_t>(src_color);
+        fast_key.blend_dst_color = static_cast<uint8_t>(dst_color);
+        fast_key.blend_alpha_op = static_cast<uint8_t>(alpha_op);
+        fast_key.blend_src_alpha = static_cast<uint8_t>(src_alpha);
+        fast_key.blend_dst_alpha = static_cast<uint8_t>(dst_alpha);
+    }
+
+    SDL_GPUGraphicsPipeline* pso = nullptr;
+    if (!HW.PsoCache().FindFast(fast_key, pso))
+    {
+        SdlGpuPsoDesc pso_desc{};
+        pso_desc.vertex_shader = vs_stage;
+        pso_desc.fragment_shader = ps_stage;
+        pso_desc.primitive_type = prim_type;
+        pso_desc.rasterizer_state = MakeDefaultRasterizerState();
+        pso_desc.multisample_state = MakeDefaultMultisampleState();
+        pso_desc.depth_stencil_state = MakeDefaultDepthStencilState();
+        pso_desc.depth_stencil_format = static_cast<SDL_GPUTextureFormat>(depth_format);
+        pso_desc.has_depth_stencil_target = has_depth;
+
+        if (widened && widened->buffer)
+            pso_desc.vertex_attributes.assign(widened->attrs.begin(), widened->attrs.end());
+        else if (in.decl && !in.decl->gpu_attrs.empty())
+            pso_desc.vertex_attributes.assign(in.decl->gpu_attrs.begin(), in.decl->gpu_attrs.end());
+
+        if (!pso_desc.vertex_attributes.empty() && active_stride > 0)
         {
-            if (const auto* meta = HW.FindTextureMeta(in.rt[i]))
-                fmt = meta->format;
+            SDL_GPUVertexBufferDescription vbd{};
+            vbd.slot = 0;
+            vbd.pitch = active_stride;
+            vbd.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
+            vbd.instance_step_rate = 0;
+            pso_desc.vertex_buffers.push_back(vbd);
         }
-        SDL_GPUColorTargetDescription ctd{};
-        ctd.format = fmt;
-        ctd.blend_state.enable_blend = (ctx.blend.BlendEnable != 0);
-        ctd.blend_state.src_color_blendfactor = SdlGpuStateUtils::ConvertBlendArg(ctx.blend.SrcBlend);
-        ctd.blend_state.dst_color_blendfactor = SdlGpuStateUtils::ConvertBlendArg(ctx.blend.DestBlend);
-        ctd.blend_state.color_blend_op = SdlGpuStateUtils::ConvertBlendOp(ctx.blend.BlendOp);
-        ctd.blend_state.src_alpha_blendfactor = SdlGpuStateUtils::ConvertBlendArg(ctx.blend.SrcBlendAlpha);
-        ctd.blend_state.dst_alpha_blendfactor = SdlGpuStateUtils::ConvertBlendArg(ctx.blend.DestBlendAlpha);
-        ctd.blend_state.alpha_blend_op = SdlGpuStateUtils::ConvertBlendOp(ctx.blend.BlendOpAlpha);
-        ctd.blend_state.enable_color_write_mask = true;
-        ctd.blend_state.color_write_mask = write_mask;
-        pso_desc.color_targets.push_back(ctd);
-    }
 
-    if (in.zb)
-    {
-        pso_desc.has_depth_stencil_target = true;
-        if (const auto* meta = HW.FindTextureMeta(in.zb))
-            pso_desc.depth_stencil_format = meta->format;
-        else
-            pso_desc.depth_stencil_format = HW.DepthStencilFormat();
-    }
+        pso_desc.rasterizer_state.fill_mode = fill_mode;
+        pso_desc.rasterizer_state.cull_mode = cull_mode;
+        pso_desc.rasterizer_state.front_face = SDL_GPU_FRONTFACE_CLOCKWISE;
+        pso_desc.rasterizer_state.enable_depth_clip = true;
 
-    std::string pso_err;
-    SDL_GPUGraphicsPipeline* pso = HW.PsoCache().GetOrCreate(pso_desc, &pso_err);
+        pso_desc.depth_stencil_state.enable_depth_test = z_enable;
+        pso_desc.depth_stencil_state.enable_depth_write = z_write;
+        pso_desc.depth_stencil_state.compare_op = z_func;
+        pso_desc.depth_stencil_state.enable_stencil_test = stencil_enable;
+        pso_desc.depth_stencil_state.compare_mask = stencil_mask;
+        pso_desc.depth_stencil_state.write_mask = stencil_writemask;
+
+        SDL_GPUStencilOpState st_op{};
+        st_op.fail_op = stencil_fail;
+        st_op.pass_op = stencil_pass;
+        st_op.depth_fail_op = stencil_zfail;
+        st_op.compare_op = stencil_func;
+        pso_desc.depth_stencil_state.front_stencil_state = st_op;
+        pso_desc.depth_stencil_state.back_stencil_state = st_op;
+
+        pso_desc.color_targets.reserve(num_color_targets);
+        for (u32 i = 0; i < num_color_targets; ++i)
+        {
+            SDL_GPUColorTargetDescription ctd{};
+            ctd.format = static_cast<SDL_GPUTextureFormat>(color_formats[i]);
+            ctd.blend_state.enable_blend = blend_enable;
+            ctd.blend_state.src_color_blendfactor = src_color;
+            ctd.blend_state.dst_color_blendfactor = dst_color;
+            ctd.blend_state.color_blend_op = color_op;
+            ctd.blend_state.src_alpha_blendfactor = src_alpha;
+            ctd.blend_state.dst_alpha_blendfactor = dst_alpha;
+            ctd.blend_state.alpha_blend_op = alpha_op;
+            ctd.blend_state.enable_color_write_mask = true;
+            ctd.blend_state.color_write_mask = write_mask;
+            pso_desc.color_targets.push_back(ctd);
+        }
+
+        std::string pso_err;
+        pso = HW.PsoCache().GetOrCreate(pso_desc, &pso_err);
+        HW.PsoCache().RememberFast(fast_key, pso);
+    }
     if (!pso)
         return;
+
+    SDL_GPUTexture* gen0 = (RImplementation.Target && RImplementation.Target->rt_Generic_0)
+                               ? RImplementation.Target->rt_Generic_0->pRT
+                               : nullptr;
+    SDL_GPUTexture* gen0_r = (RImplementation.Target && RImplementation.Target->rt_Generic_0_r)
+                                 ? RImplementation.Target->rt_Generic_0_r->pRT
+                                 : nullptr;
+    SDL_GPUTexture* gen_snap = (RImplementation.Target && RImplementation.Target->rt_Generic)
+                                   ? RImplementation.Target->rt_Generic->pRT
+                                   : nullptr;
+    const u64 cur_sampler_gen = HW.SamplerGeneration();
+    const float cur_mip_bias = ps_r__tf_Mipbias;
 
     constexpr u32 kMaxSamplers = static_cast<u32>(CTexture::mtMaxCombinedShaderTextures);
     std::array<SDL_GPUTextureSamplerBinding, CTexture::mtMaxCombinedShaderTextures> vs_bindings;
@@ -476,9 +605,10 @@ void SdlGpuExecuteDraw(const SdlGpuDrawInputs& in)
         if (rs.slot >= kMaxSamplers)
             continue;
         SDL_GPUTexture* tex = nullptr;
-        SdlGpuSamplerKey skey{};
-        ResolveTextureAndSampler(in, ctx, targets, true, rs, ps_stage, tex, skey);
-        vs_bindings[rs.slot] = SDL_GPUTextureSamplerBinding{tex, HW.GetOrCreateSampler(skey)};
+        SDL_GPUSampler* smp = nullptr;
+        ResolveTextureAndSampler(in, ctx, targets, true, rs, ps_stage, gen0, gen0_r, gen_snap, cur_sampler_gen,
+                                 cur_mip_bias, tex, smp);
+        vs_bindings[rs.slot] = SDL_GPUTextureSamplerBinding{tex, smp};
     }
 
     std::array<SDL_GPUTextureSamplerBinding, CTexture::mtMaxCombinedShaderTextures> ps_bindings;
@@ -495,9 +625,10 @@ void SdlGpuExecuteDraw(const SdlGpuDrawInputs& in)
         if (rs.slot >= kMaxSamplers)
             continue;
         SDL_GPUTexture* tex = nullptr;
-        SdlGpuSamplerKey skey{};
-        ResolveTextureAndSampler(in, ctx, targets, false, rs, vs_stage, tex, skey);
-        ps_bindings[rs.slot] = SDL_GPUTextureSamplerBinding{tex, HW.GetOrCreateSampler(skey)};
+        SDL_GPUSampler* smp = nullptr;
+        ResolveTextureAndSampler(in, ctx, targets, false, rs, vs_stage, gen0, gen0_r, gen_snap, cur_sampler_gen,
+                                 cur_mip_bias, tex, smp);
+        ps_bindings[rs.slot] = SDL_GPUTextureSamplerBinding{tex, smp};
     }
 
     SdlGpuDrawRecord draw{};

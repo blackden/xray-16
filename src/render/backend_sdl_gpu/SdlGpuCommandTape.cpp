@@ -6,9 +6,207 @@
 
 #include <algorithm>
 #include <cstring>
+#include <limits>
 
 namespace xray::render
 {
+namespace
+{
+bool SamplerBindingsEqual(const SDL_GPUTextureSamplerBinding* a, const SDL_GPUTextureSamplerBinding* b,
+                          uint32_t count) noexcept
+{
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        if (a[i].texture != b[i].texture || a[i].sampler != b[i].sampler)
+            return false;
+    }
+    return true;
+}
+} // namespace
+
+void SdlGpuCommandTape::RawByteSlab::release() noexcept
+{
+    ptr.reset();
+    size = 0;
+    capacity = 0;
+}
+
+uint32_t SdlGpuCommandTape::RawByteSlab::append(const void* src, uint32_t bytes, size_t alignment)
+{
+    const size_t mask = alignment - 1;
+    const size_t aligned = (size + mask) & ~mask;
+    const size_t needed = aligned + bytes;
+    if (needed > capacity)
+    {
+        size_t new_cap = capacity > 0 ? capacity : 262144u;
+        while (new_cap < needed)
+        {
+            if (new_cap > std::numeric_limits<size_t>::max() / 2)
+            {
+                new_cap = needed;
+                break;
+            }
+            new_cap *= 2;
+        }
+        std::unique_ptr<uint8_t[]> next(new uint8_t[new_cap]);
+        if (size > 0)
+            std::memcpy(next.get(), ptr.get(), size);
+        ptr = std::move(next);
+        capacity = new_cap;
+    }
+    std::memcpy(ptr.get() + aligned, src, bytes);
+    size = needed;
+    return static_cast<uint32_t>(aligned);
+}
+
+void SdlGpuCommandTape::ResetDedupState() noexcept
+{
+    m_last_vs_ubo_src = nullptr;
+    m_last_vs_ubo_offset = 0;
+    m_last_vs_ubo_size = 0;
+    m_has_last_vs_ubo = false;
+    m_last_ps_ubo_src = nullptr;
+    m_last_ps_ubo_offset = 0;
+    m_last_ps_ubo_size = 0;
+    m_has_last_ps_ubo = false;
+    m_last_vs_sampler_start = 0;
+    m_last_vs_sampler_count = 0;
+    m_has_last_vs_samplers = false;
+    m_last_ps_sampler_start = 0;
+    m_last_ps_sampler_count = 0;
+    m_has_last_ps_samplers = false;
+}
+
+void SdlGpuCommandTape::FlushPendingClearForTexture(SDL_GPUTexture* tex)
+{
+    if (!tex)
+        return;
+
+    for (auto it = m_pending_color_clears.begin(); it != m_pending_color_clears.end(); ++it)
+    {
+        if (it->rt == tex)
+        {
+            RenderPassNode node{};
+            node.key.color[0] = it->rt;
+            node.clears.clear_color[0] = true;
+            node.clears.clear_colors[0] = it->color;
+            m_ops.push_back(TapeOp{TapeOp::Kind::RenderPass, static_cast<uint32_t>(m_passes.size())});
+            m_passes.push_back(std::move(node));
+            m_pending_color_clears.erase(it);
+            break;
+        }
+    }
+
+    for (auto it = m_pending_depth_clears.begin(); it != m_pending_depth_clears.end(); ++it)
+    {
+        if (it->zb == tex)
+        {
+            RenderPassNode node{};
+            node.key.depth = it->zb;
+            node.clears.clear_depth = it->clear_depth;
+            node.clears.depth_value = it->depth;
+            node.clears.clear_stencil = it->clear_stencil;
+            node.clears.stencil_value = it->stencil;
+            m_ops.push_back(TapeOp{TapeOp::Kind::RenderPass, static_cast<uint32_t>(m_passes.size())});
+            m_passes.push_back(std::move(node));
+            m_pending_depth_clears.erase(it);
+            break;
+        }
+    }
+}
+
+void SdlGpuCommandTape::FlushAllPendingClears()
+{
+    for (const auto& entry : m_pending_color_clears)
+    {
+        RenderPassNode node{};
+        node.key.color[0] = entry.rt;
+        node.clears.clear_color[0] = true;
+        node.clears.clear_colors[0] = entry.color;
+        m_ops.push_back(TapeOp{TapeOp::Kind::RenderPass, static_cast<uint32_t>(m_passes.size())});
+        m_passes.push_back(std::move(node));
+    }
+    m_pending_color_clears.clear();
+
+    for (const auto& entry : m_pending_depth_clears)
+    {
+        RenderPassNode node{};
+        node.key.depth = entry.zb;
+        node.clears.clear_depth = entry.clear_depth;
+        node.clears.depth_value = entry.depth;
+        node.clears.clear_stencil = entry.clear_stencil;
+        node.clears.stencil_value = entry.stencil;
+        m_ops.push_back(TapeOp{TapeOp::Kind::RenderPass, static_cast<uint32_t>(m_passes.size())});
+        m_passes.push_back(std::move(node));
+    }
+    m_pending_depth_clears.clear();
+}
+
+bool SdlGpuCommandTape::HasPendingClearForTargets(const SdlGpuPassTargetKey& targets) const noexcept
+{
+    for (SDL_GPUTexture* rt : targets.color)
+    {
+        if (!rt)
+            continue;
+        for (const auto& entry : m_pending_color_clears)
+        {
+            if (entry.rt == rt)
+                return true;
+        }
+    }
+    if (targets.depth)
+    {
+        for (const auto& entry : m_pending_depth_clears)
+        {
+            if (entry.zb == targets.depth)
+                return true;
+        }
+    }
+    return false;
+}
+
+void SdlGpuCommandTape::FoldPendingClearsIntoPass(RenderPassNode& pass)
+{
+    for (size_t i = 0; i < 4; ++i)
+    {
+        SDL_GPUTexture* rt = pass.key.color[i];
+        if (!rt)
+            continue;
+        for (auto it = m_pending_color_clears.begin(); it != m_pending_color_clears.end(); ++it)
+        {
+            if (it->rt == rt)
+            {
+                pass.clears.clear_color[i] = true;
+                pass.clears.clear_colors[i] = it->color;
+                m_pending_color_clears.erase(it);
+                break;
+            }
+        }
+    }
+
+    if (pass.key.depth)
+    {
+        for (auto it = m_pending_depth_clears.begin(); it != m_pending_depth_clears.end(); ++it)
+        {
+            if (it->zb == pass.key.depth)
+            {
+                if (it->clear_depth)
+                {
+                    pass.clears.clear_depth = true;
+                    pass.clears.depth_value = it->depth;
+                }
+                if (it->clear_stencil)
+                {
+                    pass.clears.clear_stencil = true;
+                    pass.clears.stencil_value = it->stencil;
+                }
+                m_pending_depth_clears.erase(it);
+                break;
+            }
+        }
+    }
+}
+
 SdlGpuStreamRing::~SdlGpuStreamRing()
 {
     // Destroy must be called explicitly while SDL_GPUDevice is alive.
@@ -182,13 +380,16 @@ void SdlGpuCommandTape::Shutdown()
     m_upload_transfer_caps.fill(0);
     m_ops.clear();
     m_passes.clear();
+    m_pending_color_clears.clear();
+    m_pending_depth_clears.clear();
     m_buffer_uploads.clear();
     m_texture_uploads.clear();
     m_blits.clear();
-    m_upload_staging.clear();
-    m_ubo_arena.clear();
+    m_upload_staging.release();
+    m_ubo_arena.release();
     m_sampler_arena.clear();
     m_stream_rings.clear();
+    ResetDedupState();
     m_recording = false;
     m_device = nullptr;
 }
@@ -218,16 +419,15 @@ void SdlGpuCommandTape::BeginFrame()
 
     m_ops.clear();
     m_passes.clear();
+    m_pending_color_clears.clear();
+    m_pending_depth_clears.clear();
     m_buffer_uploads.clear();
     m_texture_uploads.clear();
     m_blits.clear();
     m_upload_staging.clear();
     m_ubo_arena.clear();
     m_sampler_arena.clear();
-    m_last_vs_ubo_src = nullptr;
-    m_has_last_vs_ubo = false;
-    m_last_ps_ubo_src = nullptr;
-    m_has_last_ps_ubo = false;
+    ResetDedupState();
 
     for (SdlGpuStreamRing* ring : m_stream_rings)
         ring->BeginFrame(m_ring_index);
@@ -239,16 +439,15 @@ void SdlGpuCommandTape::CancelFrame()
 {
     m_ops.clear();
     m_passes.clear();
+    m_pending_color_clears.clear();
+    m_pending_depth_clears.clear();
     m_buffer_uploads.clear();
     m_texture_uploads.clear();
     m_blits.clear();
     m_upload_staging.clear();
     m_ubo_arena.clear();
     m_sampler_arena.clear();
-    m_last_vs_ubo_src = nullptr;
-    m_has_last_vs_ubo = false;
-    m_last_ps_ubo_src = nullptr;
-    m_has_last_ps_ubo = false;
+    ResetDedupState();
     m_recording = false;
 }
 
@@ -264,9 +463,7 @@ void SdlGpuCommandTape::QueueBufferUpload(SDL_GPUBuffer* dst, uint32_t dst_offse
         return;
     }
 
-    const uint32_t aligned = static_cast<uint32_t>((m_upload_staging.size() + 15u) & ~15u);
-    m_upload_staging.resize(aligned + size_bytes);
-    std::memcpy(m_upload_staging.data() + aligned, data, size_bytes);
+    const uint32_t aligned = m_upload_staging.append(data, size_bytes, 16u);
     m_buffer_uploads.push_back(BufferUploadOp{dst, dst_offset, aligned, size_bytes, cycle});
 }
 
@@ -283,9 +480,7 @@ void SdlGpuCommandTape::QueueTextureUpload(SDL_GPUTexture* dst, uint32_t width, 
         return;
     }
 
-    const uint32_t aligned = static_cast<uint32_t>((m_upload_staging.size() + 15u) & ~15u);
-    m_upload_staging.resize(aligned + size_bytes);
-    std::memcpy(m_upload_staging.data() + aligned, data, size_bytes);
+    const uint32_t aligned = m_upload_staging.append(data, size_bytes, 16u);
     m_texture_uploads.push_back(
         TextureUploadOp{dst, width, height, depth, mip_level, layer, aligned, size_bytes, generate_mipmaps});
 }
@@ -301,27 +496,15 @@ void SdlGpuCommandTape::RecordClearRT(SDL_GPUTexture* rt, const SDL_FColor& colo
         return;
     }
 
-    if (!m_ops.empty() && m_ops.back().kind == TapeOp::Kind::RenderPass && !m_passes.empty() &&
-        m_passes.back().draws.empty())
+    for (auto& entry : m_pending_color_clears)
     {
-        auto& last = m_passes.back();
-        for (size_t i = 0; i < 4; ++i)
+        if (entry.rt == rt)
         {
-            if (last.key.color[i] == rt)
-            {
-                last.clears.clear_color[i] = true;
-                last.clears.clear_colors[i] = color;
-                return;
-            }
+            entry.color = color;
+            return;
         }
     }
-
-    RenderPassNode node{};
-    node.key.color[0] = rt;
-    node.clears.clear_color[0] = true;
-    node.clears.clear_colors[0] = color;
-    m_ops.push_back(TapeOp{TapeOp::Kind::RenderPass, static_cast<uint32_t>(m_passes.size())});
-    m_passes.push_back(std::move(node));
+    m_pending_color_clears.push_back(PendingColorClear{rt, color});
 }
 
 void SdlGpuCommandTape::RecordClearZB(SDL_GPUTexture* zb, float depth, bool clear_stencil, uint8_t stencil)
@@ -335,28 +518,21 @@ void SdlGpuCommandTape::RecordClearZB(SDL_GPUTexture* zb, float depth, bool clea
         return;
     }
 
-    if (!m_ops.empty() && m_ops.back().kind == TapeOp::Kind::RenderPass && !m_passes.empty() &&
-        m_passes.back().draws.empty() && m_passes.back().key.depth == zb)
+    for (auto& entry : m_pending_depth_clears)
     {
-        auto& last = m_passes.back();
-        last.clears.clear_depth = true;
-        last.clears.depth_value = depth;
-        if (clear_stencil)
+        if (entry.zb == zb)
         {
-            last.clears.clear_stencil = true;
-            last.clears.stencil_value = stencil;
+            entry.clear_depth = true;
+            entry.depth = depth;
+            if (clear_stencil)
+            {
+                entry.clear_stencil = true;
+                entry.stencil = stencil;
+            }
+            return;
         }
-        return;
     }
-
-    RenderPassNode node{};
-    node.key.depth = zb;
-    node.clears.clear_depth = true;
-    node.clears.depth_value = depth;
-    node.clears.clear_stencil = clear_stencil;
-    node.clears.stencil_value = stencil;
-    m_ops.push_back(TapeOp{TapeOp::Kind::RenderPass, static_cast<uint32_t>(m_passes.size())});
-    m_passes.push_back(std::move(node));
+    m_pending_depth_clears.push_back(PendingDepthClear{zb, depth, true, clear_stencil, stencil});
 }
 
 void SdlGpuCommandTape::RecordBlit(SDL_GPUTexture* src, uint32_t src_w, uint32_t src_h, SDL_GPUTexture* dst,
@@ -364,6 +540,9 @@ void SdlGpuCommandTape::RecordBlit(SDL_GPUTexture* src, uint32_t src_w, uint32_t
 {
     if (!m_device || !src || !dst || src_w == 0 || src_h == 0 || dst_w == 0 || dst_h == 0)
         return;
+    FlushPendingClearForTexture(src);
+    if (dst != src)
+        FlushPendingClearForTexture(dst);
     m_ops.push_back(TapeOp{TapeOp::Kind::Blit, static_cast<uint32_t>(m_blits.size())});
     m_blits.push_back(BlitOp{src, src_w, src_h, dst, dst_w, dst_h});
 }
@@ -424,59 +603,113 @@ void SdlGpuCommandTape::RecordDraw(const SdlGpuPassTargetKey& targets, SdlGpuDra
         !ClampDrawRectsToTarget(draw, targets.target_w, targets.target_h))
         return;
 
+    if (!m_pending_color_clears.empty() || !m_pending_depth_clears.empty())
+    {
+        auto is_active_attachment = [&targets](SDL_GPUTexture* tex) noexcept
+        {
+            return tex != nullptr && (tex == targets.depth || tex == targets.color[0] || tex == targets.color[1] ||
+                                      tex == targets.color[2] || tex == targets.color[3]);
+        };
+        if (vs_samplers)
+        {
+            for (uint32_t i = 0; i < vs_sampler_count; ++i)
+            {
+                SDL_GPUTexture* tex = vs_samplers[i].texture;
+                if (tex && !is_active_attachment(tex))
+                    FlushPendingClearForTexture(tex);
+            }
+        }
+        if (ps_samplers)
+        {
+            for (uint32_t i = 0; i < ps_sampler_count; ++i)
+            {
+                SDL_GPUTexture* tex = ps_samplers[i].texture;
+                if (tex && !is_active_attachment(tex))
+                    FlushPendingClearForTexture(tex);
+            }
+        }
+    }
+
     if (vs_ubo_data && vs_ubo_size > 0)
     {
-        if (vs_ubo_dirty || !m_has_last_vs_ubo || m_last_vs_ubo_src != vs_ubo_data || m_last_vs_ubo_size != vs_ubo_size)
+        const bool same_as_last =
+            m_has_last_vs_ubo && m_last_vs_ubo_size == vs_ubo_size &&
+            ((!vs_ubo_dirty && m_last_vs_ubo_src == vs_ubo_data) ||
+             std::memcmp(m_ubo_arena.data() + m_last_vs_ubo_offset, vs_ubo_data, vs_ubo_size) == 0);
+        if (!same_as_last)
         {
-            const uint32_t off = static_cast<uint32_t>(m_ubo_arena.size());
-            m_ubo_arena.resize(off + vs_ubo_size);
-            std::memcpy(m_ubo_arena.data() + off, vs_ubo_data, vs_ubo_size);
-            m_last_vs_ubo_src = vs_ubo_data;
-            m_last_vs_ubo_offset = off;
+            m_last_vs_ubo_offset = m_ubo_arena.append(vs_ubo_data, vs_ubo_size, 16u);
             m_last_vs_ubo_size = vs_ubo_size;
             m_has_last_vs_ubo = true;
         }
+        m_last_vs_ubo_src = vs_ubo_data;
         draw.vs_ubo_offset = m_last_vs_ubo_offset;
         draw.vs_ubo_size = vs_ubo_size;
     }
 
     if (ps_ubo_data && ps_ubo_size > 0)
     {
-        if (ps_ubo_dirty || !m_has_last_ps_ubo || m_last_ps_ubo_src != ps_ubo_data || m_last_ps_ubo_size != ps_ubo_size)
+        const bool same_as_last =
+            m_has_last_ps_ubo && m_last_ps_ubo_size == ps_ubo_size &&
+            ((!ps_ubo_dirty && m_last_ps_ubo_src == ps_ubo_data) ||
+             std::memcmp(m_ubo_arena.data() + m_last_ps_ubo_offset, ps_ubo_data, ps_ubo_size) == 0);
+        if (!same_as_last)
         {
-            const uint32_t off = static_cast<uint32_t>(m_ubo_arena.size());
-            m_ubo_arena.resize(off + ps_ubo_size);
-            std::memcpy(m_ubo_arena.data() + off, ps_ubo_data, ps_ubo_size);
-            m_last_ps_ubo_src = ps_ubo_data;
-            m_last_ps_ubo_offset = off;
+            m_last_ps_ubo_offset = m_ubo_arena.append(ps_ubo_data, ps_ubo_size, 16u);
             m_last_ps_ubo_size = ps_ubo_size;
             m_has_last_ps_ubo = true;
         }
+        m_last_ps_ubo_src = ps_ubo_data;
         draw.ps_ubo_offset = m_last_ps_ubo_offset;
         draw.ps_ubo_size = ps_ubo_size;
     }
 
     if (vs_samplers && vs_sampler_count > 0)
     {
-        draw.vs_sampler_start = static_cast<uint32_t>(m_sampler_arena.size());
-        draw.vs_sampler_count = vs_sampler_count;
-        m_sampler_arena.insert(m_sampler_arena.end(), vs_samplers, vs_samplers + vs_sampler_count);
+        const bool same_as_last =
+            m_has_last_vs_samplers && m_last_vs_sampler_count == vs_sampler_count &&
+            SamplerBindingsEqual(m_sampler_arena.data() + m_last_vs_sampler_start, vs_samplers, vs_sampler_count);
+        if (!same_as_last)
+        {
+            m_last_vs_sampler_start = static_cast<uint32_t>(m_sampler_arena.size());
+            m_last_vs_sampler_count = vs_sampler_count;
+            m_sampler_arena.insert(m_sampler_arena.end(), vs_samplers, vs_samplers + vs_sampler_count);
+            m_has_last_vs_samplers = true;
+        }
+        draw.vs_sampler_start = m_last_vs_sampler_start;
+        draw.vs_sampler_count = m_last_vs_sampler_count;
     }
     if (ps_samplers && ps_sampler_count > 0)
     {
-        draw.ps_sampler_start = static_cast<uint32_t>(m_sampler_arena.size());
-        draw.ps_sampler_count = ps_sampler_count;
-        m_sampler_arena.insert(m_sampler_arena.end(), ps_samplers, ps_samplers + ps_sampler_count);
+        const bool same_as_last =
+            m_has_last_ps_samplers && m_last_ps_sampler_count == ps_sampler_count &&
+            SamplerBindingsEqual(m_sampler_arena.data() + m_last_ps_sampler_start, ps_samplers, ps_sampler_count);
+        if (!same_as_last)
+        {
+            m_last_ps_sampler_start = static_cast<uint32_t>(m_sampler_arena.size());
+            m_last_ps_sampler_count = ps_sampler_count;
+            m_sampler_arena.insert(m_sampler_arena.end(), ps_samplers, ps_samplers + ps_sampler_count);
+            m_has_last_ps_samplers = true;
+        }
+        draw.ps_sampler_start = m_last_ps_sampler_start;
+        draw.ps_sampler_count = m_last_ps_sampler_count;
     }
 
-    if (m_ops.empty() || m_ops.back().kind != TapeOp::Kind::RenderPass || m_passes.empty() ||
-        !(m_passes.back().key == targets))
+    const bool has_pending_target_clear =
+        (!m_pending_color_clears.empty() || !m_pending_depth_clears.empty()) && HasPendingClearForTargets(targets);
+    const bool need_new_pass = m_ops.empty() || m_ops.back().kind != TapeOp::Kind::RenderPass || m_passes.empty() ||
+                               !(m_passes.back().key == targets) ||
+                               (has_pending_target_clear && !m_passes.back().draws.empty());
+    if (need_new_pass)
     {
         RenderPassNode node{};
         node.key = targets;
         m_ops.push_back(TapeOp{TapeOp::Kind::RenderPass, static_cast<uint32_t>(m_passes.size())});
         m_passes.push_back(std::move(node));
     }
+
+    if (has_pending_target_clear)
+        FoldPendingClearsIntoPass(m_passes.back());
 
     m_passes.back().draws.push_back(draw);
 }
@@ -518,7 +751,7 @@ bool SdlGpuCommandTape::Flush(SDL_Window* window, bool window_claimed, SDL_GPUTe
     const bool has_staging_uploads = !m_upload_staging.empty();
     if (has_staging_uploads)
     {
-        const uint32_t needed = static_cast<uint32_t>(m_upload_staging.size());
+        const uint32_t needed = static_cast<uint32_t>(m_upload_staging.size);
         if (m_upload_transfer_caps[m_ring_index] < needed)
         {
             if (m_upload_transfers[m_ring_index])
@@ -587,6 +820,7 @@ bool SdlGpuCommandTape::Flush(SDL_Window* window, bool window_claimed, SDL_GPUTe
     }
 
     // Step 3: Chronological sequence of coalesced SDL_GPURenderPass nodes and mid-frame blits/resolves.
+    FlushAllPendingClears();
     for (const auto& tape_op : m_ops)
     {
         if (tape_op.kind == TapeOp::Kind::Blit)
@@ -649,6 +883,30 @@ bool SdlGpuCommandTape::Flush(SDL_Window* window, bool window_claimed, SDL_GPUTe
             continue;
 
         SDL_GPUGraphicsPipeline* cur_pipe = nullptr;
+        bool has_cur_viewport = false;
+        SDL_GPUViewport cur_viewport{};
+        bool has_cur_scissor = false;
+        SDL_Rect cur_scissor{};
+        bool has_cur_stencil_ref = false;
+        uint8_t cur_stencil_ref = 0;
+        bool has_cur_vb = false;
+        SDL_GPUBuffer* cur_vb = nullptr;
+        uint32_t cur_vb_offset = 0;
+        bool has_cur_ib = false;
+        SDL_GPUBuffer* cur_ib = nullptr;
+        bool has_cur_vs_ubo = false;
+        uint32_t cur_vs_ubo_offset = 0;
+        uint32_t cur_vs_ubo_size = 0;
+        bool has_cur_ps_ubo = false;
+        uint32_t cur_ps_ubo_offset = 0;
+        uint32_t cur_ps_ubo_size = 0;
+        bool has_cur_vs_samplers = false;
+        uint32_t cur_vs_sampler_start = 0;
+        uint32_t cur_vs_sampler_count = 0;
+        bool has_cur_ps_samplers = false;
+        uint32_t cur_ps_sampler_start = 0;
+        uint32_t cur_ps_sampler_count = 0;
+
         for (const auto& dc : node.draws)
         {
             if (dc.pipeline != cur_pipe)
@@ -657,45 +915,86 @@ bool SdlGpuCommandTape::Flush(SDL_Window* window, bool window_claimed, SDL_GPUTe
                 cur_pipe = dc.pipeline;
             }
 
-            SDL_SetGPUViewport(pass, &dc.viewport);
-            if (dc.has_scissor)
+            if (!has_cur_viewport || dc.viewport.x != cur_viewport.x || dc.viewport.y != cur_viewport.y ||
+                dc.viewport.w != cur_viewport.w || dc.viewport.h != cur_viewport.h ||
+                dc.viewport.min_depth != cur_viewport.min_depth || dc.viewport.max_depth != cur_viewport.max_depth)
             {
-                SDL_SetGPUScissor(pass, &dc.scissor);
-            }
-            else
-            {
-                const SDL_Rect full{static_cast<int>(dc.viewport.x), static_cast<int>(dc.viewport.y),
-                                    static_cast<int>(dc.viewport.w), static_cast<int>(dc.viewport.h)};
-                SDL_SetGPUScissor(pass, &full);
+                SDL_SetGPUViewport(pass, &dc.viewport);
+                cur_viewport = dc.viewport;
+                has_cur_viewport = true;
             }
 
-            if (dc.has_stencil_ref)
+            const SDL_Rect scissor = dc.has_scissor
+                                         ? dc.scissor
+                                         : SDL_Rect{static_cast<int>(dc.viewport.x), static_cast<int>(dc.viewport.y),
+                                                    static_cast<int>(dc.viewport.w), static_cast<int>(dc.viewport.h)};
+            if (!has_cur_scissor || scissor.x != cur_scissor.x || scissor.y != cur_scissor.y ||
+                scissor.w != cur_scissor.w || scissor.h != cur_scissor.h)
+            {
+                SDL_SetGPUScissor(pass, &scissor);
+                cur_scissor = scissor;
+                has_cur_scissor = true;
+            }
+
+            if (dc.has_stencil_ref && (!has_cur_stencil_ref || dc.stencil_ref != cur_stencil_ref))
+            {
                 SDL_SetGPUStencilReference(pass, dc.stencil_ref);
+                cur_stencil_ref = dc.stencil_ref;
+                has_cur_stencil_ref = true;
+            }
 
-            if (dc.vb)
+            if (dc.vb && (!has_cur_vb || dc.vb != cur_vb || dc.vb_offset != cur_vb_offset))
             {
                 const SDL_GPUBufferBinding vb_bind{dc.vb, dc.vb_offset};
                 SDL_BindGPUVertexBuffers(pass, 0, &vb_bind, 1);
+                cur_vb = dc.vb;
+                cur_vb_offset = dc.vb_offset;
+                has_cur_vb = true;
             }
 
-            if (dc.vs_ubo_size > 0)
+            if (dc.vs_ubo_size > 0 &&
+                (!has_cur_vs_ubo || dc.vs_ubo_offset != cur_vs_ubo_offset || dc.vs_ubo_size != cur_vs_ubo_size))
+            {
                 SDL_PushGPUVertexUniformData(cmd, 0, m_ubo_arena.data() + dc.vs_ubo_offset, dc.vs_ubo_size);
-            if (dc.ps_ubo_size > 0)
+                cur_vs_ubo_offset = dc.vs_ubo_offset;
+                cur_vs_ubo_size = dc.vs_ubo_size;
+                has_cur_vs_ubo = true;
+            }
+            if (dc.ps_ubo_size > 0 &&
+                (!has_cur_ps_ubo || dc.ps_ubo_offset != cur_ps_ubo_offset || dc.ps_ubo_size != cur_ps_ubo_size))
+            {
                 SDL_PushGPUFragmentUniformData(cmd, 0, m_ubo_arena.data() + dc.ps_ubo_offset, dc.ps_ubo_size);
+                cur_ps_ubo_offset = dc.ps_ubo_offset;
+                cur_ps_ubo_size = dc.ps_ubo_size;
+                has_cur_ps_ubo = true;
+            }
 
-            if (dc.vs_sampler_count > 0)
+            if (dc.vs_sampler_count > 0 && (!has_cur_vs_samplers || dc.vs_sampler_start != cur_vs_sampler_start ||
+                                            dc.vs_sampler_count != cur_vs_sampler_count))
             {
                 SDL_BindGPUVertexSamplers(pass, 0, m_sampler_arena.data() + dc.vs_sampler_start, dc.vs_sampler_count);
+                cur_vs_sampler_start = dc.vs_sampler_start;
+                cur_vs_sampler_count = dc.vs_sampler_count;
+                has_cur_vs_samplers = true;
             }
-            if (dc.ps_sampler_count > 0)
+            if (dc.ps_sampler_count > 0 && (!has_cur_ps_samplers || dc.ps_sampler_start != cur_ps_sampler_start ||
+                                            dc.ps_sampler_count != cur_ps_sampler_count))
             {
                 SDL_BindGPUFragmentSamplers(pass, 0, m_sampler_arena.data() + dc.ps_sampler_start, dc.ps_sampler_count);
+                cur_ps_sampler_start = dc.ps_sampler_start;
+                cur_ps_sampler_count = dc.ps_sampler_count;
+                has_cur_ps_samplers = true;
             }
 
             if (dc.indexed && dc.ib)
             {
-                const SDL_GPUBufferBinding ib_bind{dc.ib, 0};
-                SDL_BindGPUIndexBuffer(pass, &ib_bind, SDL_GPU_INDEXELEMENTSIZE_16BIT);
+                if (!has_cur_ib || dc.ib != cur_ib)
+                {
+                    const SDL_GPUBufferBinding ib_bind{dc.ib, 0};
+                    SDL_BindGPUIndexBuffer(pass, &ib_bind, SDL_GPU_INDEXELEMENTSIZE_16BIT);
+                    cur_ib = dc.ib;
+                    has_cur_ib = true;
+                }
                 SDL_DrawGPUIndexedPrimitives(pass, dc.index_count, 1, dc.first_index, dc.vertex_offset, 0);
             }
             else
@@ -749,16 +1048,15 @@ bool SdlGpuCommandTape::Flush(SDL_Window* window, bool window_claimed, SDL_GPUTe
     m_ring_index = (m_ring_index + 1) % RING_COUNT;
     m_ops.clear();
     m_passes.clear();
+    m_pending_color_clears.clear();
+    m_pending_depth_clears.clear();
     m_buffer_uploads.clear();
     m_texture_uploads.clear();
     m_blits.clear();
     m_upload_staging.clear();
     m_ubo_arena.clear();
     m_sampler_arena.clear();
-    m_last_vs_ubo_src = nullptr;
-    m_has_last_vs_ubo = false;
-    m_last_ps_ubo_src = nullptr;
-    m_has_last_ps_ubo = false;
+    ResetDedupState();
     m_recording = false;
     return true;
 }
