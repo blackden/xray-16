@@ -1,6 +1,11 @@
 #include "stdafx.h"
 #include "dxRainRender.h"
 
+#include "xrCore/Threading/ParallelFor.hpp"
+#include "xrCore/Threading/TaskManager.hpp"
+
+#include <vector>
+
 namespace xray::render::RENDER_NAMESPACE
 {
 //	Warning: duplicated in rain.cpp
@@ -15,11 +20,25 @@ static const float drop_width = 0.30f;
 const int particles_cache = 400;
 const float particles_time = .3f;
 
-bool StepRainDrop(RainState& owner, RainState::Item& one, const Fvector& vEye, const Fplane& src_plane,
-                  u32 dwTimeGlobal, float dt, float source_radius, float source_offset, float max_distance)
+namespace
 {
+struct RainStepResult
+{
+    bool visible{};
+    bool emit_hit{};
+    Fvector hit_pos{};
+};
+
+bool StepRainDropDeferred(RainState& owner, RainState::Item& one, const Fvector& vEye, const Fplane& src_plane,
+                          u32 dwTimeGlobal, float dt, float source_radius, float source_offset, float max_distance,
+                          bool& out_emit_hit, Fvector& out_hit_pos)
+{
+    out_emit_hit = false;
     if (one.dwTime_Hit < dwTimeGlobal)
-        owner.Hit(one.Phit);
+    {
+        out_emit_hit = true;
+        out_hit_pos = one.Phit;
+    }
     if (one.dwTime_Life < dwTimeGlobal)
         owner.Born(one, source_radius);
     if (one.parked())
@@ -83,13 +102,30 @@ bool StepRainDrop(RainState& owner, RainState::Item& one, const Fvector& vEye, c
         if (past_hit.dotproduct(one.D) >= 0.f)
         {
             // Final-frame dt pushed tip past roof/ground Phit: splash on top of Phit and skip indoor pierce.
-            owner.Hit(one.Phit);
+            if (!out_emit_hit)
+            {
+                out_emit_hit = true;
+                out_hit_pos = one.Phit;
+            }
             one.invalidate();
             return false;
         }
     }
 
     return true;
+}
+} // namespace
+
+bool StepRainDrop(RainState& owner, RainState::Item& one, const Fvector& vEye, const Fplane& src_plane,
+                  u32 dwTimeGlobal, float dt, float source_radius, float source_offset, float max_distance)
+{
+    bool emit_hit = false;
+    Fvector hit_pos{};
+    const bool visible = StepRainDropDeferred(owner, one, vEye, src_plane, dwTimeGlobal, dt, source_radius,
+                                              source_offset, max_distance, emit_hit, hit_pos);
+    if (emit_hit)
+        owner.Hit(hit_pos);
+    return visible;
 }
 
 dxRainRender::dxRainRender()
@@ -149,21 +185,54 @@ void dxRainRender::Render(RainState& owner)
     upper.set(RDevice().vCameraPosition.x, RDevice().vCameraPosition.y + source_offset, RDevice().vCameraPosition.z);
     src_plane.build(upper, norm);
 
-    // perform update
+    // Step rain drops (parallelized when MT jobs are enabled; owner.Hit is deferred to main thread).
+    const u32 dwTimeGlobal = RDevice().dwTimeGlobal;
+    const float dt = RDevice().fTimeDelta;
+    const Fvector vEye = RDevice().vCameraPosition;
+
+    thread_local std::vector<RainStepResult> step_results;
+    if (step_results.size() < desired_items)
+        step_results.resize(desired_items);
+
+    auto step_range = [&](const TaskRange<u32>& range)
+    {
+        for (u32 I = range.begin(); I != range.end(); ++I)
+        {
+            RainStepResult& res = step_results[I];
+            res.visible = StepRainDropDeferred(owner, owner.items[I], vEye, src_plane, dwTimeGlobal, dt, source_radius,
+                                               source_offset, max_distance, res.emit_hit, res.hit_pos);
+        }
+    };
+
+    bool run_parallel = false;
+#ifndef DEBUG
+    run_parallel = g_engine_host && g_engine_host->IsMtJobSystemEnabled() && !g_engine_host->IsDebugMode() &&
+                   desired_items >= 256 && TaskScheduler && TaskScheduler->GetWorkersCount() > 1;
+#endif
+    if (run_parallel)
+        xr_parallel_for(TaskRange<u32>(0, desired_items, 128), step_range);
+    else
+        step_range(TaskRange<u32>(0, desired_items));
+
+    // Replay splash hits deterministically on the main thread (mutates particle_active/particle_idle).
+    for (u32 I = 0; I < desired_items; ++I)
+    {
+        if (step_results[I].emit_hit)
+            owner.Hit(step_results[I].hit_pos);
+    }
+
+    // perform vertex build
     u32 vOffset;
     FVF::LIT* verts = (FVF::LIT*)RImplementation.Vertex.Lock(desired_items * 4, hGeom_Rain->vb_stride, vOffset);
     FVF::LIT* start = verts;
-    const Fvector& vEye = RDevice().vCameraPosition;
     for (u32 I = 0; I < desired_items; I++)
     {
-        // physics and time control
-        RainState::Item& one = owner.items[I];
-
-        if (!StepRainDrop(owner, one, vEye, src_plane, RDevice().dwTimeGlobal, RDevice().fTimeDelta, source_radius,
-                          source_offset, max_distance))
+        if (!step_results[I].visible)
             continue;
+
+        const RainState::Item& one = owner.items[I];
         // Build line
-        Fvector& pos_head = one.P;
+        const Fvector& pos_head = one.P;
         Fvector pos_trail;
         pos_trail.mad(pos_head, one.D, -drop_length * factor_visual);
 

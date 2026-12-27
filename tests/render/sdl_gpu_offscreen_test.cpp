@@ -1514,6 +1514,392 @@ void test_rain_wrap_indoor_cover_and_roof_overshoot()
         CHECK(one.P.y > 10.0f);
         CHECK_EQ(rain.hit_count, 0u);
     }
+
+    // Subtest D: Multi-drop batch covering parked, wrap-under-roof, overshoot-splash, open-air,
+    // and expired-hit-then-parked drops in deterministic index order.
+    {
+        struct BatchRainState final : public RainState
+        {
+            float roof_y{10.0f};
+            bool park_on_born{};
+            u32 born_count{};
+            std::vector<Fvector> hits;
+
+            bool Born(Item& dest, float /*radius*/) override
+            {
+                ++born_count;
+                if (park_on_born)
+                {
+                    dest.Phit.set(999.0f, 999.0f, 999.0f);
+                    dest.park(5000);
+                    return false;
+                }
+                dest.dwTime_Life = 5000;
+                dest.dwTime_Hit = 6000;
+                return true;
+            }
+            void Hit(Fvector& pos) override { hits.push_back(pos); }
+            bool RayPick(const Fvector& s, const Fvector& d, float& range, collide::rq_target /*tgt*/) override
+            {
+                if (d.y < -1e-4f && s.y >= roof_y)
+                {
+                    const float dist = (s.y - roof_y) / (-d.y);
+                    if (dist >= 0.0f && dist <= range)
+                    {
+                        range = dist;
+                        return true;
+                    }
+                }
+                return false;
+            }
+            void RenewItem(Item& dest, float height, bool bHit) override
+            {
+                dest.dwTime_Life = 2000;
+                dest.dwTime_Hit = bHit ? 2000 : 3000;
+                dest.Phit.mad(dest.P, dest.D, height);
+            }
+            void p_free(Particle* /*P*/) override {}
+        };
+
+        BatchRainState rain;
+        rain.park_on_born = true;
+
+        std::array<RainState::Item, 5> batch{};
+        // [0] Parked: never drawn, never splashed, never respawned.
+        batch[0].P.set(0.0f, 15.0f, 0.0f);
+        batch[0].D.set(0.0f, -1.0f, 0.0f);
+        batch[0].fSpeed = 40.0f;
+        batch[0].park(5000);
+
+        // [1] Wrap-under-roof: invalidated without splash.
+        batch[1].P.set(-13.2f, 2.5f, 0.0f);
+        batch[1].D.set(0.0f, -1.0f, 0.0f);
+        batch[1].fSpeed = 50.0f;
+        batch[1].dwTime_Life = 2000;
+        batch[1].dwTime_Hit = 3000;
+
+        // [2] Overshoot-splash: clamped to roof Phit (y=10.0) and invalidated.
+        batch[2].P.set(1.0f, 10.5f, 0.0f);
+        batch[2].Phit.set(1.0f, 10.0f, 0.0f);
+        batch[2].D.set(0.0f, -1.0f, 0.0f);
+        batch[2].fSpeed = 80.0f;
+        batch[2].dwTime_Life = 1000;
+        batch[2].dwTime_Hit = 1000;
+
+        // [3] Open-air fall: visible and moves downward by fSpeed * dt.
+        batch[3].P.set(2.0f, 15.0f, 0.0f);
+        batch[3].Phit.set(2.0f, 10.0f, 0.0f);
+        batch[3].D.set(0.0f, -1.0f, 0.0f);
+        batch[3].fSpeed = 40.0f;
+        batch[3].dwTime_Life = 2000;
+        batch[3].dwTime_Hit = 2000;
+
+        // [4] Expired hit then Born() parks it: splash MUST preserve original Phit (3, 8, 0),
+        //     not the overwritten (999, 999, 999) written by Born().
+        batch[4].P.set(3.0f, 8.2f, 0.0f);
+        batch[4].Phit.set(3.0f, 8.0f, 0.0f);
+        batch[4].D.set(0.0f, -1.0f, 0.0f);
+        batch[4].fSpeed = 40.0f;
+        batch[4].dwTime_Life = 900;
+        batch[4].dwTime_Hit = 900;
+
+        std::array<bool, 5> visible{};
+        for (size_t i = 0; i < batch.size(); ++i)
+        {
+            visible[i] = StepRainDropForTest(rain, batch[i], vEye, src_plane, 1000, 0.033f, kSourceRadius,
+                                             kSourceOffset, kMaxDistance);
+        }
+
+        CHECK(!visible[0] && batch[0].parked());
+        CHECK(!visible[1] && batch[1].invalidated());
+        CHECK(!visible[2] && batch[2].invalidated());
+        CHECK(visible[3] && std::fabs(batch[3].P.y - (15.0f - 40.0f * 0.033f)) < 1e-4f);
+        CHECK(!visible[4] && batch[4].parked());
+        CHECK_EQ(rain.born_count, 1u);
+        CHECK_EQ(rain.hits.size(), size_t{2});
+        if (rain.hits.size() == 2)
+        {
+            CHECK_NEAR(rain.hits[0].x, 1.0f, 1e-4f);
+            CHECK_NEAR(rain.hits[0].y, 10.0f, 1e-4f);
+            CHECK_NEAR(rain.hits[1].x, 3.0f, 1e-4f);
+            CHECK_NEAR(rain.hits[1].y, 8.0f, 1e-4f);
+        }
+    }
+}
+
+void test_command_tape_pending_clear_coalescing_and_ordering()
+{
+    auto backend = CreateSdlGpuRenderBackend();
+    auto* sdl_gpu = dynamic_cast<RenderBackendSdlGpu*>(backend.get());
+    CHECK(sdl_gpu != nullptr);
+    if (!sdl_gpu)
+        return;
+
+    constexpr uint32_t kW = 16;
+    constexpr uint32_t kH = 16;
+    RenderInitDesc desc{};
+    desc.native_window = nullptr;
+    desc.width = kW;
+    desc.height = kH;
+    if (!sdl_gpu->Create(desc))
+    {
+        CHECK(false);
+        return;
+    }
+
+    const char* vs_src = R"(#version 450
+layout(location = 0) in vec2 a_pos;
+layout(location = 1) in vec2 a_uv;
+layout(std140, set = 1, binding = 0) uniform XRayGlobalsVS {
+    vec4 u_color;
+    vec4 u_scale_z;
+};
+layout(location = 0) out vec4 v_color;
+layout(location = 1) out vec2 v_uv;
+void main() {
+    gl_Position = vec4(a_pos * u_scale_z.xy, u_scale_z.z, 1.0);
+    v_color = u_color;
+    v_uv = a_uv;
+}
+)";
+    const char* solid_ps_src = R"(#version 450
+layout(location = 0) in vec4 v_color;
+layout(location = 1) in vec2 v_uv;
+layout(location = 0) out vec4 SV_Target0;
+void main() { SV_Target0 = v_color; }
+)";
+    const char* tex_ps_src = R"(#version 450
+layout(location = 0) in vec4 v_color;
+layout(location = 1) in vec2 v_uv;
+layout(location = 0) out vec4 SV_Target0;
+layout(set = 2, binding = 0) uniform sampler2D s_tex;
+void main() { SV_Target0 = texture(s_tex, v_uv); }
+)";
+
+    CompileOptions opts;
+    opts.enable_disk_cache = false;
+    sdl_gpu->ShaderCache().SetBaseCompileOptions(opts);
+    std::string err;
+    const SdlGpuCompiledStage* vs =
+        sdl_gpu->ShaderCache().GetOrCompileSource("tape_clear_vs", vs_src, ShaderStage::Vertex, nullptr, &err);
+    const SdlGpuCompiledStage* solid_ps = sdl_gpu->ShaderCache().GetOrCompileSource("tape_clear_solid_ps", solid_ps_src,
+                                                                                    ShaderStage::Pixel, nullptr, &err);
+    const SdlGpuCompiledStage* tex_ps =
+        sdl_gpu->ShaderCache().GetOrCompileSource("tape_clear_tex_ps", tex_ps_src, ShaderStage::Pixel, nullptr, &err);
+    CHECK(vs != nullptr && solid_ps != nullptr && tex_ps != nullptr);
+    if (!vs || !solid_ps || !tex_ps)
+    {
+        sdl_gpu->Destroy();
+        return;
+    }
+
+    const RenderHandle rt_a = sdl_gpu->CreateRenderTarget(RenderTextureDesc{kW, kH, RenderFormat::RGBA8, 1});
+    const RenderHandle rt_b = sdl_gpu->CreateRenderTarget(RenderTextureDesc{kW, kH, RenderFormat::RGBA8, 1});
+    const RenderHandle depth_rt =
+        sdl_gpu->CreateRenderTarget(RenderTextureDesc{kW, kH, RenderFormat::Depth24Stencil8, 1});
+    SDL_GPUTextureFormat color_fmt = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    SDL_GPUTextureFormat depth_fmt = SDL_GPU_TEXTUREFORMAT_INVALID;
+    SDL_GPUTexture* gpu_a = sdl_gpu->GetGPUTexture(rt_a, &color_fmt);
+    SDL_GPUTexture* gpu_b = sdl_gpu->GetGPUTexture(rt_b);
+    SDL_GPUTexture* gpu_depth = sdl_gpu->GetGPUTexture(depth_rt, &depth_fmt);
+    CHECK(gpu_a != nullptr && gpu_b != nullptr && gpu_depth != nullptr);
+
+    SDL_GPUSamplerCreateInfo smp_ci{};
+    smp_ci.min_filter = SDL_GPU_FILTER_NEAREST;
+    smp_ci.mag_filter = SDL_GPU_FILTER_NEAREST;
+    smp_ci.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
+    smp_ci.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    smp_ci.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    smp_ci.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    SDL_GPUSampler* smp = sdl_gpu->CreateSampler(smp_ci, "tape_clear_nearest");
+    CHECK(smp != nullptr);
+
+    struct Vert
+    {
+        float x, y, u, v;
+    };
+    const std::array<Vert, 3> tri = {
+        {{-1.0f, -1.0f, 0.25f, 0.25f}, {3.0f, -1.0f, 0.25f, 0.25f}, {-1.0f, 3.0f, 0.25f, 0.25f}}};
+    const std::array<Vert, 6> center_quad = {{
+        {-0.5f, -0.5f, 0.5f, 0.5f},
+        {0.5f, -0.5f, 0.5f, 0.5f},
+        {0.5f, 0.5f, 0.5f, 0.5f},
+        {-0.5f, -0.5f, 0.5f, 0.5f},
+        {0.5f, 0.5f, 0.5f, 0.5f},
+        {-0.5f, 0.5f, 0.5f, 0.5f},
+    }};
+    const RenderHandle vb_full =
+        sdl_gpu->CreateBuffer(RenderBufferKind::Vertex, static_cast<uint32_t>(sizeof(tri)), tri.data());
+    const RenderHandle vb_center =
+        sdl_gpu->CreateBuffer(RenderBufferKind::Vertex, static_cast<uint32_t>(sizeof(center_quad)), center_quad.data());
+    CHECK(vb_full != INVALID_RENDER_HANDLE && vb_center != INVALID_RENDER_HANDLE);
+
+    auto make_pso = [&](const SdlGpuCompiledStage* ps, bool use_depth) -> SDL_GPUGraphicsPipeline*
+    {
+        SdlGpuPsoDesc pd{};
+        pd.vertex_shader = vs;
+        pd.fragment_shader = ps;
+        pd.vertex_buffers.push_back(
+            SDL_GPUVertexBufferDescription{0, static_cast<Uint32>(sizeof(Vert)), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0});
+        pd.vertex_attributes.push_back(SDL_GPUVertexAttribute{0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 0});
+        pd.vertex_attributes.push_back(SDL_GPUVertexAttribute{1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 8});
+        pd.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+        pd.rasterizer_state = MakeDefaultRasterizerState();
+        pd.multisample_state = MakeDefaultMultisampleState();
+        pd.depth_stencil_state = MakeDefaultDepthStencilState(use_depth, use_depth);
+        pd.color_targets.push_back(MakeDefaultColorTargetDesc(color_fmt));
+        pd.has_depth_stencil_target = use_depth;
+        pd.depth_stencil_format = use_depth ? depth_fmt : SDL_GPU_TEXTUREFORMAT_INVALID;
+        return sdl_gpu->PsoCache().GetOrCreate(pd, &err);
+    };
+
+    SDL_GPUGraphicsPipeline* pso_solid = make_pso(solid_ps, false);
+    SDL_GPUGraphicsPipeline* pso_solid_depth = make_pso(solid_ps, true);
+    SDL_GPUGraphicsPipeline* pso_tex = make_pso(tex_ps, false);
+    CHECK(pso_solid != nullptr && pso_solid_depth != nullptr && pso_tex != nullptr);
+
+    struct Ubo
+    {
+        float color[4];
+        float scale_z[4];
+    };
+
+    auto check_pixel = [&](RenderHandle rt, uint32_t x, uint32_t y, uint8_t r, uint8_t g, uint8_t b, uint8_t a)
+    {
+        std::vector<uint8_t> rgba;
+        CHECK(sdl_gpu->ReadbackFrame(rt, kW, kH, rgba));
+        CHECK_EQ(rgba.size(), size_t{kW * kH * 4});
+        if (rgba.size() == size_t{kW * kH * 4})
+        {
+            const size_t idx = (size_t{y} * kW + x) * 4u;
+            CHECK_EQ(rgba[idx + 0], r);
+            CHECK_EQ(rgba[idx + 1], g);
+            CHECK_EQ(rgba[idx + 2], b);
+            CHECK_EQ(rgba[idx + 3], a);
+        }
+    };
+
+    if (pso_solid && pso_solid_depth && pso_tex && gpu_a && gpu_b && gpu_depth && smp)
+    {
+        auto& tape = sdl_gpu->CommandTape();
+        const SDL_GPUViewport vp{0.0f, 0.0f, static_cast<float>(kW), static_cast<float>(kH), 0.0f, 1.0f};
+        SdlGpuPassTargetKey key_a{};
+        key_a.color[0] = gpu_a;
+        key_a.target_w = kW;
+        key_a.target_h = kH;
+        SdlGpuPassTargetKey key_ad = key_a;
+        key_ad.depth = gpu_depth;
+        SdlGpuPassTargetKey key_b{};
+        key_b.color[0] = gpu_b;
+        key_b.target_w = kW;
+        key_b.target_h = kH;
+
+        // 1. Separate RecordClearRT + RecordClearZB coalescing before color+depth draw:
+        //    depth cleared to 0.25 must reject green draw at z=0.5 (stays red).
+        {
+            const Ubo green_z05{{0.0f, 1.0f, 0.0f, 1.0f}, {1.0f, 1.0f, 0.5f, 0.0f}};
+            SdlGpuDrawRecord dc{};
+            dc.pipeline = pso_solid_depth;
+            dc.viewport = vp;
+            dc.vb = sdl_gpu->GetGPUBuffer(vb_full);
+            dc.vertex_count = 3;
+
+            tape.BeginFrame();
+            tape.RecordClearRT(gpu_a, SDL_FColor{1.0f, 0.0f, 0.0f, 1.0f});
+            tape.RecordClearZB(gpu_depth, 0.25f, true, 0);
+            tape.RecordDraw(key_ad, dc, &green_z05, sizeof(green_z05), true, nullptr, 0, false, nullptr, 0, nullptr, 0);
+            CHECK(tape.Flush(nullptr, false, nullptr, 0, 0, nullptr));
+            check_pixel(rt_a, kW / 2, kH / 2, 255, 0, 0, 255);
+
+            // Second frame: depth cleared to 0.75 must accept green draw at z=0.5 (becomes green).
+            tape.BeginFrame();
+            tape.RecordClearRT(gpu_a, SDL_FColor{0.0f, 0.0f, 1.0f, 1.0f});
+            tape.RecordClearZB(gpu_depth, 0.75f, true, 0);
+            tape.RecordDraw(key_ad, dc, &green_z05, sizeof(green_z05), true, nullptr, 0, false, nullptr, 0, nullptr, 0);
+            CHECK(tape.Flush(nullptr, false, nullptr, 0, 0, nullptr));
+            check_pixel(rt_a, kW / 2, kH / 2, 0, 255, 0, 255);
+        }
+
+        // 2. Chronological draw -> clear -> draw in a single frame:
+        //    corner must be Blue (mid-frame clear wiped Red), center must be Green (post-clear draw).
+        {
+            const Ubo red{{1.0f, 0.0f, 0.0f, 1.0f}, {1.0f, 1.0f, 0.0f, 0.0f}};
+            const Ubo green{{0.0f, 1.0f, 0.0f, 1.0f}, {1.0f, 1.0f, 0.0f, 0.0f}};
+            SdlGpuDrawRecord dc_full{};
+            dc_full.pipeline = pso_solid;
+            dc_full.viewport = vp;
+            dc_full.vb = sdl_gpu->GetGPUBuffer(vb_full);
+            dc_full.vertex_count = 3;
+            SdlGpuDrawRecord dc_center = dc_full;
+            dc_center.vb = sdl_gpu->GetGPUBuffer(vb_center);
+            dc_center.vertex_count = 6;
+
+            tape.BeginFrame();
+            tape.RecordClearRT(gpu_a, SDL_FColor{0.0f, 0.0f, 0.0f, 1.0f});
+            tape.RecordDraw(key_a, dc_full, &red, sizeof(red), true, nullptr, 0, false, nullptr, 0, nullptr, 0);
+            tape.RecordClearRT(gpu_a, SDL_FColor{0.0f, 0.0f, 1.0f, 1.0f});
+            tape.RecordDraw(key_a, dc_center, &green, sizeof(green), true, nullptr, 0, false, nullptr, 0, nullptr, 0);
+            CHECK(tape.Flush(nullptr, false, nullptr, 0, 0, nullptr));
+            check_pixel(rt_a, 1, 1, 0, 0, 255, 255);
+            check_pixel(rt_a, kW / 2, kH / 2, 0, 255, 0, 255);
+        }
+
+        // 3. Blit-after-clear: seed rt_a Red, then clear rt_a Yellow and blit directly to rt_b.
+        {
+            tape.BeginFrame();
+            tape.RecordClearRT(gpu_a, SDL_FColor{1.0f, 0.0f, 0.0f, 1.0f});
+            CHECK(tape.Flush(nullptr, false, nullptr, 0, 0, nullptr));
+
+            tape.BeginFrame();
+            tape.RecordClearRT(gpu_a, SDL_FColor{1.0f, 1.0f, 0.0f, 1.0f});
+            tape.RecordBlit(gpu_a, kW, kH, gpu_b, kW, kH);
+            CHECK(tape.Flush(nullptr, false, nullptr, 0, 0, nullptr));
+            check_pixel(rt_b, kW / 2, kH / 2, 255, 255, 0, 255);
+        }
+
+        // 4. Sample-after-clear: seed rt_a Red, then clear rt_a Cyan and sample it into rt_b.
+        {
+            tape.BeginFrame();
+            tape.RecordClearRT(gpu_a, SDL_FColor{1.0f, 0.0f, 0.0f, 1.0f});
+            CHECK(tape.Flush(nullptr, false, nullptr, 0, 0, nullptr));
+
+            const Ubo unit{{1.0f, 1.0f, 1.0f, 1.0f}, {1.0f, 1.0f, 0.0f, 0.0f}};
+            SdlGpuDrawRecord dc_sample{};
+            dc_sample.pipeline = pso_tex;
+            dc_sample.viewport = vp;
+            dc_sample.vb = sdl_gpu->GetGPUBuffer(vb_full);
+            dc_sample.vertex_count = 3;
+            const SDL_GPUTextureSamplerBinding ps_smp{gpu_a, smp};
+
+            tape.BeginFrame();
+            tape.RecordClearRT(gpu_a, SDL_FColor{0.0f, 1.0f, 1.0f, 1.0f});
+            tape.RecordDraw(key_b, dc_sample, &unit, sizeof(unit), true, nullptr, 0, false, nullptr, 0, &ps_smp, 1);
+            CHECK(tape.Flush(nullptr, false, nullptr, 0, 0, nullptr));
+            check_pixel(rt_b, kW / 2, kH / 2, 0, 255, 255, 255);
+        }
+
+        // 5. Double clear overwrite and trailing standalone clear flush.
+        {
+            tape.BeginFrame();
+            tape.RecordClearRT(gpu_b, SDL_FColor{1.0f, 0.0f, 0.0f, 1.0f});
+            tape.RecordClearRT(gpu_b, SDL_FColor{1.0f, 0.0f, 1.0f, 1.0f});
+            CHECK(tape.Flush(nullptr, false, nullptr, 0, 0, nullptr));
+            check_pixel(rt_b, kW / 2, kH / 2, 255, 0, 255, 255);
+
+            tape.BeginFrame();
+            tape.RecordClearRT(gpu_b, SDL_FColor{0.0f, 1.0f, 0.0f, 1.0f});
+            CHECK(tape.Flush(nullptr, false, nullptr, 0, 0, nullptr));
+            check_pixel(rt_b, kW / 2, kH / 2, 0, 255, 0, 255);
+        }
+    }
+
+    sdl_gpu->DestroySampler(smp);
+    sdl_gpu->DestroyBuffer(vb_center);
+    sdl_gpu->DestroyBuffer(vb_full);
+    sdl_gpu->DestroyRenderTarget(depth_rt);
+    sdl_gpu->DestroyRenderTarget(rt_b);
+    sdl_gpu->DestroyRenderTarget(rt_a);
+    sdl_gpu->Destroy();
 }
 } // namespace
 
@@ -1533,6 +1919,7 @@ int main()
     test_vsync_present_mode_resolution();
     test_rain_and_sun_ortho_zero_to_one_z();
     test_rain_wrap_indoor_cover_and_roof_overshoot();
+    test_command_tape_pending_clear_coalescing_and_ordering();
     CHECK(xray::render::render_sdlgpu::VerifyTextureSlotHygieneAndFeedbackGuard());
     return xr_test::finish("sdl_gpu_offscreen_test");
 }
