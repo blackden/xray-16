@@ -33,6 +33,7 @@ ParticleActions* CParticleManager::GetActionListPtr(int a_list_num)
 // create
 int CParticleManager::CreateEffect(u32 max_particles)
 {
+    ParticleEffect* eff = xr_new<ParticleEffect>(max_particles);
     ScopeLock lock{&pm_lock};
     int eff_id = -1;
     for (int i = 0; i < (int)effect_vec.size(); i++)
@@ -51,20 +52,26 @@ int CParticleManager::CreateEffect(u32 max_particles)
         effect_vec.push_back(nullptr);
     }
 
-    effect_vec[eff_id] = xr_new<ParticleEffect>(max_particles);
+    effect_vec[eff_id] = eff;
 
     return eff_id;
 }
 
 void CParticleManager::DestroyEffect(int effect_id)
 {
-    ScopeLock lock{&pm_lock};
-    R_ASSERT(effect_id >= 0 && effect_id < (int)effect_vec.size());
-    xr_delete(effect_vec[effect_id]);
+    ParticleEffect* doomed = nullptr;
+    {
+        ScopeLock lock{&pm_lock};
+        R_ASSERT(effect_id >= 0 && effect_id < (int)effect_vec.size());
+        doomed = effect_vec[effect_id];
+        effect_vec[effect_id] = nullptr;
+    }
+    xr_delete(doomed);
 }
 
 int CParticleManager::CreateActionList()
 {
+    ParticleActions* pa = xr_new<ParticleActions>();
     ScopeLock lock{&pm_lock};
     int list_id = -1;
     for (u32 i = 0; i < m_alist_vec.size(); ++i)
@@ -81,16 +88,22 @@ int CParticleManager::CreateActionList()
         m_alist_vec.push_back(nullptr);
     }
 
-    m_alist_vec[list_id] = xr_new<ParticleActions>();
+    m_alist_vec[list_id] = pa;
 
     return list_id;
 }
 
 void CParticleManager::DestroyActionList(int alist_id)
 {
-    ScopeLock lock{&pm_lock};
-    R_ASSERT(alist_id >= 0 && alist_id < (int)m_alist_vec.size());
-    xr_delete(m_alist_vec[alist_id]);
+    ParticleActions* doomed = nullptr;
+    {
+        ScopeLock lock{&pm_lock};
+        R_ASSERT(alist_id >= 0 && alist_id < (int)m_alist_vec.size());
+        doomed = m_alist_vec[alist_id];
+        m_alist_vec[alist_id] = nullptr;
+    }
+    // Delete outside pm_lock so pm_lock stays a leaf lock (avoids pa_lock <-> pm_lock inversion).
+    xr_delete(doomed);
 }
 
 // control
@@ -126,8 +139,10 @@ void CParticleManager::PlayEffect(int effect_id, int alist_id)
 
 void CParticleManager::StopEffect(int effect_id, int alist_id, bool deffered)
 {
-    // Execute the specified action list.
+    // Execute the specified action list. Resolve pe before acquiring pa->lock()
+    // so pm_lock is never nested inside pa_lock.
     ParticleActions* pa = GetActionListPtr(alist_id);
+    ParticleEffect* pe = !deffered ? GetEffectPtr(effect_id) : nullptr;
     VERIFY(pa);
     if (pa == nullptr)
         return; // ERROR
@@ -145,9 +160,9 @@ void CParticleManager::StopEffect(int effect_id, int alist_id, bool deffered)
     }
     if (!deffered)
     {
-        // effect
-        ParticleEffect* pe = GetEffectPtr(effect_id);
-        pe->p_count = 0;
+        VERIFY(pe);
+        if (pe)
+            pe->p_count = 0;
     }
     pa->unlock();
 }
