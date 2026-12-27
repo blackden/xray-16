@@ -158,6 +158,14 @@ struct CGameFont::VectorFontState
         if (glyph.valid)
             return glyph;
 
+        if (cp == 0x0009u)
+        {
+            glyph.advance_x = EnsureGlyph(0x0020u).advance_x * 4.0f;
+            glyph.has_bitmap = false;
+            glyph.valid = true;
+            return glyph;
+        }
+
         const int glyph_idx = stbtt_FindGlyphIndex(&ttf_info, static_cast<int>(cp));
         if (glyph_idx == 0 && cp != 0x0020u && cp != 0x00A0u && cp != 0x3000u && cp != 0xFFFDu && cp != '?')
         {
@@ -394,7 +402,7 @@ void CGameFont::InitializeInternal(pcstr cShader, pcstr cTextureName, pcstr expl
     m_is_vector = false;
     m_vec.reset();
 
-    uFlags &= ~fsValid;
+    uFlags &= ~(fsValid | fsMultibyte);
     vTS.set(1.f, 1.f); // обязательно !!!
 
     eCurrentAlignment = alLeft;
