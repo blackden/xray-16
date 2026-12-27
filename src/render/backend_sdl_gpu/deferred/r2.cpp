@@ -488,6 +488,22 @@ void CRender::destroy()
     ShaderCensusFlush();
 #endif
     m_created = false; // first: no frame ticks once Models starts going away
+
+    r_main.sync();
+    r_sun.sync();
+    r_sun_old.sync();
+#if RENDER != R_R2
+    r_rain.sync();
+#endif
+
+    if (Details)
+        Details->WaitMTCalc();
+    if (ProcessHOMTask && TaskScheduler)
+    {
+        TaskScheduler->Wait(*ProcessHOMTask);
+        ProcessHOMTask = nullptr;
+    }
+
     HOM.OnDeviceDestroy();
     r_rain.OnDeviceDestroy(); // host still bound: ~light() may reach the renderer and the host
     q_sync_point.Destroy();
@@ -532,13 +548,13 @@ void CRender::reset_begin()
         Lights_LastFrame.clear();
     }
 
+    if (Details)
+        Details->WaitMTCalc();
     if (ProcessHOMTask && TaskScheduler)
     {
         TaskScheduler->Wait(*ProcessHOMTask);
         ProcessHOMTask = nullptr;
     }
-    if (Details)
-        Details->WaitMTCalc();
 
     // AVO: let's reload details while changed details options on vid_restart
     if (b_loaded && (dm_current_size != dm_size || !fsimilar(ps_r__Detail_density, ps_current_detail_density) ||
@@ -586,13 +602,13 @@ void CRender::OnCameraUpdated()
     // Frustum
     ViewBase.CreateFromMatrix(RDevice().mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
 
+    if (Details)
+        Details->WaitMTCalc();
     if (ProcessHOMTask && TaskScheduler)
     {
         TaskScheduler->Wait(*ProcessHOMTask);
         ProcessHOMTask = nullptr;
     }
-    if (Details)
-        Details->WaitMTCalc();
 
     if (m_bFirstFrameAfterReset || RHost().MainMenuActiveOrLevelNotExist())
         return;

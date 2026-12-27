@@ -98,6 +98,22 @@ void CRender::level_Unload()
 {
     ZoneScoped;
 
+    // Join in-flight render contexts and async tasks before checking b_loaded or destroying resources.
+    r_main.sync();
+    r_sun.sync();
+    r_sun_old.sync();
+#if RENDER != R_R2
+    r_rain.sync();
+#endif
+
+    if (Details)
+        Details->WaitMTCalc();
+    if (ProcessHOMTask && TaskScheduler)
+    {
+        TaskScheduler->Wait(*ProcessHOMTask);
+        ProcessHOMTask = nullptr;
+    }
+
     if (!RHost().IsLevelLoaded())
         return;
     if (!b_loaded)
