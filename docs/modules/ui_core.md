@@ -69,8 +69,11 @@ engine service the UI needs is injected through `xray::ui::UIContext`. CMake
   to the render target and picks widescreen (`*_16.xml`, aspect > 4:3 + 0.01)
   with horizontal squeeze `kx`.
 - `display_scale` = drawable pixels per logical point. It never changes the
-  logical canvas or aspect math (a Retina 2x drawable lays out like a 1x
-  display of the same logical size); it scales only pixel fonts.
+  logical canvas or aspect math; it scales only pixel fonts.
+- Canonical UTF-8 (#144): `CUILines::SetText()` normalizes via
+  `NormalizeToUtf8()`; ellipsis (`+4` buffer), multi-color wrapping (dynamic
+  markers), password masking, and `CUICustomEdit` scrolling snap to UTF-8
+  boundaries. `CGameFont` (L3) bakes `$game_fonts$` TTF faces when `ui_vector_fonts=1`.
 - Fonts (`CFontManager::InitializeFont`): `IUIFont::SetScale(FontScale(...))`.
   Device-independent fonts (`size` = fraction of the render height,
   `SetHeightI`) keep scale 1. Pixel fonts get `display_scale`, times

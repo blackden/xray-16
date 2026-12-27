@@ -213,11 +213,6 @@ void CStringTable::Load(LPCSTR xml_file_full)
 
     uiXml.Load(CONFIG_PATH, _s, xml_file_full);
 
-    const bool use_cp1251_font =
-        pData->m_fontPrefix.empty() || (pData->m_sLanguage && (0 == xr_strcmp(pData->m_sLanguage, "rus") ||
-                                                               0 == xr_strcmp(pData->m_sLanguage, "ukr")));
-    const bool convert_utf8_to_cp1251 = uiXml.IsUtf8() && use_cp1251_font;
-
     // общий список всех записей таблицы в файле
     const size_t string_num = uiXml.GetNodesNum(uiXml.GetRoot(), "string");
 
@@ -234,15 +229,10 @@ void CStringTable::Load(LPCSTR xml_file_full)
             continue;
         }
 
-        xr_string converted;
-        if (convert_utf8_to_cp1251)
-        {
-            converted = StringFromUTF8(string_text, Cp1251Locale());
-            string_text = converted.c_str();
-        }
+        const xr_string normalized = NormalizeToUtf8(string_text);
 
         [[maybe_unused]] bool duplicate{};
-        const STRING_VALUE str_val = ParseLine(string_text); // NOLINT
+        const STRING_VALUE str_val = ParseLine(normalized.c_str()); // NOLINT
         {
             std::lock_guard guard{pDataMutex};
 #ifndef MASTER_GOLD

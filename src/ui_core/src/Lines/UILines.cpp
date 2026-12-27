@@ -11,6 +11,8 @@
 #include "XML/UIXmlInitBase.h"
 #include "xrCore/Text/StringConversion.hpp"
 
+#include <algorithm>
+
 constexpr auto COLOR_TAG_BEGIN = "%c[";
 constexpr auto COLOR_TAG_END = ']';
 
@@ -61,9 +63,10 @@ void CUILines::SetText(const char* text)
 
     if (text && text[0] != 0)
     {
-        if (m_text == text)
+        const xr_string norm = NormalizeToUtf8(text);
+        if (m_text == norm.c_str())
             return;
-        m_text = text;
+        m_text = norm.c_str();
         uFlags.set(flNeedReparse, true);
     }
     else
@@ -107,8 +110,6 @@ void CUILines::ParseText(bool force)
     else
         line.AddSubLine({m_text.c_str(), GetTextColor()});
 
-    bool bNewLines = false;
-
     if (uFlags.test(flRecognizeNewLine))
     {
         if (m_pFont->IsMultibyte())
@@ -118,21 +119,18 @@ void CUILines::ParseText(bool force)
             VERIFY(vsz);
             for (size_t i = 0; i < vsz; i++)
             {
-                char* pszTemp;
                 const u32 tcolor = line.m_subLines[i].m_color;
-                char szTempLine[MAX_MB_CHARS], *pszSearch = nullptr;
-                [[maybe_unused]] const auto llen = line.m_subLines[i].m_text.size();
-                VERIFY(llen < MAX_MB_CHARS);
-                xr_strcpy(szTempLine, line.m_subLines[i].m_text.c_str());
-                pszSearch = szTempLine;
-                while ((pszTemp = strstr(pszSearch, "\\n")) != nullptr)
+                const xr_string& src = line.m_subLines[i].m_text;
+                size_t search_pos = 0;
+                while (true)
                 {
-                    bNewLines = true;
-                    *pszTemp = '\0';
-                    tmp_line.AddSubLine({pszSearch, tcolor, true});
-                    pszSearch = pszTemp + 2;
+                    const size_t nl_pos = src.find("\\n", search_pos);
+                    if (nl_pos == xr_string::npos)
+                        break;
+                    tmp_line.AddSubLine({src.substr(search_pos, nl_pos - search_pos), tcolor, true});
+                    search_pos = nl_pos + 2;
                 }
-                tmp_line.AddSubLine(pszSearch, tcolor);
+                tmp_line.AddSubLine(src.substr(search_pos), tcolor);
             }
             line = std::move(tmp_line);
         }
@@ -143,108 +141,226 @@ void CUILines::ParseText(bool force)
     }
     if (m_pFont->IsMultibyte())
     {
-#define UBUFFER_SIZE 100
-        u16 aMarkers[UBUFFER_SIZE];
+        xr_vector<u16> aMarkers(512);
         char szTempLine[MAX_MB_CHARS];
         float fTargetWidth = 1.0f;
         UI().ClientToScreenScaledWidth(fTargetWidth);
         VERIFY((m_wndSize.x > 0) && (fTargetWidth > 0));
         fTargetWidth = m_wndSize.x / fTargetWidth;
-        size_t vsz = line.m_subLines.size();
+        const size_t vsz = line.m_subLines.size();
         VERIFY(vsz);
-        if ((vsz > 1) && (!bNewLines))
-        { // only colored line
-            for (auto& subLine : line.m_subLines)
-            {
-                VERIFY(subLine.m_text.data());
-                subLine.m_last_in_line = false;
-            }
-            m_lines.emplace_back(std::move(line));
-        }
-        else
+
+        CUILine tmp_line;
+        float curr_line_width = 0.0f;
+
+        auto push_chunk = [&](const char* start, size_t len, u32 color)
         {
-            CUILine tmp_line;
-            for (size_t i = 0; i < vsz; i++)
+            while (len > 0)
             {
-                CUISubLine subLine = line.m_subLines[i];
-                const char* pszText = subLine.m_text.c_str();
-                const u32 tcolor = subLine.m_color;
-                u16 uFrom = 0;
-                VERIFY(pszText);
-                u16 nMarkers = m_pFont->SplitByWidth(aMarkers, UBUFFER_SIZE, fTargetWidth, pszText);
+                size_t chunk_len = std::min<size_t>(len, MAX_MB_CHARS - 1);
+                if (chunk_len < len)
+                    chunk_len = Utf8SnapBoundary(start, chunk_len, len);
+                if (chunk_len == 0)
+                    chunk_len = std::min<size_t>(Utf8LeadSize(static_cast<u8>(start[0])), len);
+                memcpy(szTempLine, start, chunk_len);
+                szTempLine[chunk_len] = '\0';
+                tmp_line.AddSubLine(szTempLine, color);
+                start += chunk_len;
+                len -= chunk_len;
+            }
+        };
+
+        auto flush_line = [&]()
+        {
+            m_lines.emplace_back(std::move(tmp_line));
+            tmp_line.Clear();
+            curr_line_width = 0.0f;
+        };
+
+        for (size_t i = 0; i < vsz; i++)
+        {
+            const CUISubLine& subLine = line.m_subLines[i];
+            const xr_string& src = subLine.m_text;
+            const u32 tcolor = subLine.m_color;
+            size_t offset = 0;
+            bool flushed_subline = false;
+
+            if (src.empty())
+            {
+                if (subLine.m_last_in_line || i == (vsz - 1))
+                    flush_line();
+                continue;
+            }
+
+            if (curr_line_width > 0.0f)
+            {
+                const float sub_w = m_pFont->SizeOf_(src.c_str());
+                if (curr_line_width + sub_w <= fTargetWidth)
+                {
+                    push_chunk(src.c_str(), src.size(), tcolor);
+                    curr_line_width += sub_w;
+                    if (subLine.m_last_in_line || i == (vsz - 1))
+                        flush_line();
+                    continue;
+                }
+
+                const float rem_w = fTargetWidth - curr_line_width;
+                size_t first_cut = (rem_w > 0.0f) ? m_pFont->GetCutLengthPos(rem_w, src.c_str()) : 0;
+                first_cut = std::min<size_t>(first_cut, src.size());
+                first_cut = Utf8SnapBoundary(src.c_str(), first_cut, src.size());
+
+                if (first_cut > 0 && first_cut < src.size() && src[first_cut] != ' ' && src[first_cut] != '\t')
+                {
+                    size_t sp = first_cut;
+                    while (sp > 0 && src[sp - 1] != ' ' && src[sp - 1] != '\t')
+                        --sp;
+                    first_cut = sp;
+                }
+
+                if (first_cut == 0)
+                {
+                    flush_line();
+                }
+                else
+                {
+                    push_chunk(src.c_str(), first_cut, tcolor);
+                    flush_line();
+                    offset = first_cut;
+                    while (offset < src.size() && (src[offset] == ' ' || src[offset] == '\t'))
+                        ++offset;
+                    if (offset == src.size())
+                        flushed_subline = true;
+                }
+            }
+
+            if (offset < src.size())
+            {
+                const char* pszText = src.c_str() + offset;
+                const size_t rem_len = src.size() - offset;
+                u16 nMarkers = 0;
+                while (true)
+                {
+                    nMarkers = m_pFont->SplitByWidth(aMarkers.data(), static_cast<u16>(aMarkers.size()), fTargetWidth,
+                                                     pszText);
+                    if (nMarkers < aMarkers.size() || aMarkers.size() >= 32768)
+                        break;
+                    aMarkers.resize(aMarkers.size() * 2);
+                }
+
+                size_t uFrom = 0;
                 for (u16 j = 0; j < nMarkers; j++)
                 {
-                    const u16 uPartLen = aMarkers[j] - uFrom;
-                    VERIFY((uPartLen > 0) && (uPartLen < MAX_MB_CHARS));
-                    strncpy_s(szTempLine, pszText + uFrom, uPartLen);
-                    szTempLine[uPartLen] = '\0';
-                    tmp_line.AddSubLine(szTempLine, tcolor);
-                    m_lines.emplace_back(tmp_line);
-                    tmp_line.Clear();
-                    uFrom += uPartLen;
+                    const size_t marker = std::min<size_t>(aMarkers[j], rem_len);
+                    if (marker <= uFrom)
+                        continue;
+                    const size_t snapped = Utf8SnapBoundary(pszText, marker, rem_len);
+                    if (snapped <= uFrom)
+                        continue;
+                    push_chunk(pszText + uFrom, snapped - uFrom, tcolor);
+                    flush_line();
+                    uFrom = snapped;
                 }
-                strncpy_s(szTempLine, pszText + uFrom, MAX_MB_CHARS);
-                tmp_line.AddSubLine(szTempLine, tcolor);
-                if (subLine.m_last_in_line || i == (vsz - 1))
+
+                if (uFrom < rem_len)
                 {
-                    m_lines.emplace_back(tmp_line);
-                    tmp_line.Clear();
+                    push_chunk(pszText + uFrom, rem_len - uFrom, tcolor);
+                    curr_line_width = m_pFont->SizeOf_(pszText + uFrom);
                 }
+            }
+
+            if (subLine.m_last_in_line || i == (vsz - 1))
+            {
+                if (!tmp_line.IsEmpty() || (subLine.m_last_in_line && !flushed_subline))
+                    flush_line();
             }
         }
     }
     else
     {
-        float max_width = m_wndSize.x;
-        size_t sbl_cnt = line.m_subLines.size();
+        const float max_width = m_wndSize.x;
+        const size_t sbl_cnt = line.m_subLines.size();
         CUILine tmp_line;
         string4096 buff;
         float curr_width = 0.0f;
 
-        float eps = get_str_width(m_pFont, 'o'); // hack -(
+        const float eps = get_str_width(m_pFont, 'o'); // hack -(
         for (size_t sbl_idx = 0; sbl_idx < sbl_cnt; ++sbl_idx)
         {
-            bool b_last_subl = (sbl_idx == sbl_cnt - 1);
-            CUISubLine& sbl = line.m_subLines[sbl_idx];
-            size_t sub_len = sbl.m_text.length();
+            const bool b_last_subl = (sbl_idx == sbl_cnt - 1);
+            const CUISubLine& sbl = line.m_subLines[sbl_idx];
+            const char* text = sbl.m_text.c_str();
+            const size_t sub_len = sbl.m_text.length();
             size_t curr_w_pos = 0;
+            size_t last_space_end = 0;
 
-            size_t last_space_idx = 0;
-            for (size_t idx = 0; idx < sub_len; ++idx)
+            size_t idx = 0;
+            while (idx < sub_len)
             {
-                bool b_last_ch = (idx == sub_len - 1);
+                size_t next_idx = Utf8NextBoundary(text, idx, sub_len);
+                if (next_idx <= idx)
+                    next_idx = idx + 1;
+                const size_t cp_len = next_idx - idx;
+                const bool b_last_ch = (next_idx >= sub_len);
 
-                if (isspace((unsigned char)sbl.m_text[idx]))
-                    last_space_idx = idx;
+                if (cp_len == 1 && isspace(static_cast<unsigned char>(text[idx])))
+                    last_space_end = next_idx;
 
-                float w1 = get_str_width(m_pFont, sbl.m_text[idx]);
-                bool bOver = (curr_width + w1 + eps > max_width);
+                char cp_buf[8];
+                const size_t copy_cp_len = std::min<size_t>(cp_len, sizeof(cp_buf) - 1);
+                memcpy(cp_buf, text + idx, copy_cp_len);
+                cp_buf[copy_cp_len] = '\0';
+                float w1 = m_pFont->SizeOf_(cp_buf);
+                UI().ClientToScreenScaledWidth(w1);
+                const bool bOver = (curr_width + w1 + eps > max_width);
 
                 if (bOver || b_last_ch)
                 {
-                    if (last_space_idx && !b_last_ch)
+                    size_t end_pos = next_idx;
+                    if (bOver && !b_last_ch)
                     {
-                        idx = last_space_idx;
-                        last_space_idx = 0;
+                        if (last_space_end > curr_w_pos)
+                        {
+                            end_pos = Utf8SnapBoundary(text, last_space_end, sub_len);
+                            last_space_end = 0;
+                        }
+                        else if (idx > curr_w_pos)
+                        {
+                            end_pos = idx;
+                        }
                     }
 
-                    strncpy_s(buff, sizeof(buff), sbl.m_text.c_str() + curr_w_pos, idx - curr_w_pos + 1);
+                    size_t slice_len = end_pos - curr_w_pos;
+                    if (slice_len >= sizeof(buff))
+                    {
+                        slice_len = Utf8SnapBoundary(text + curr_w_pos, sizeof(buff) - 1, slice_len);
+                        end_pos = curr_w_pos + slice_len;
+                    }
+                    if (slice_len > 0)
+                        memcpy(buff, text + curr_w_pos, slice_len);
+                    buff[slice_len] = '\0';
                     tmp_line.AddSubLine(buff, sbl.m_color);
-                    curr_w_pos = idx + 1;
+                    curr_w_pos = end_pos;
+                    next_idx = end_pos;
+                    if (bOver && !b_last_ch)
+                        last_space_end = 0;
                 }
                 else
+                {
                     curr_width += w1;
+                }
 
                 if (bOver || (b_last_ch && sbl.m_last_in_line))
                 {
-                    m_lines.emplace_back(tmp_line);
+                    m_lines.emplace_back(std::move(tmp_line));
                     tmp_line.Clear();
                     curr_width = 0.0f;
                 }
+
+                idx = next_idx;
             }
             if (b_last_subl && !tmp_line.IsEmpty())
             {
-                m_lines.emplace_back(tmp_line);
+                m_lines.emplace_back(std::move(tmp_line));
                 tmp_line.Clear();
                 curr_width = 0.0f;
             }
@@ -290,38 +406,50 @@ void CUILines::SetFont(IUIFont* pFont)
 
 LPCSTR GetElipsisText(IUIFont* pFont, float width, LPCSTR source_text, pstr buff, int buff_len)
 {
-    float text_len = pFont->SizeOf_(source_text);
-    UI().ClientToScreenScaledWidth(text_len);
-
-    if (text_len < width)
+    if (!buff || buff_len <= 0)
+        return source_text ? source_text : "";
+    if (!source_text)
     {
-        return source_text;
-    }
-    else
-    {
-        buff[0] = 0;
-        float el_len = pFont->SizeOf_("..");
-        UI().ClientToScreenScaledWidth(el_len);
-        float total = 0.0f;
-        u16 pos = 0;
-
-        while (total + el_len < width)
-        {
-            const char c = *(source_text + pos);
-            float ch_len = pFont->SizeOf_(c);
-            UI().ClientToScreenScaledWidth(ch_len);
-
-            if (total + ch_len + el_len < width)
-                buff[pos] = c;
-
-            total += ch_len;
-            ++pos;
-            buff[pos] = 0;
-        }
-
-        xr_strcat(buff, buff_len, "..");
+        buff[0] = '\0';
         return buff;
     }
+    if (buff_len <= 3)
+    {
+        if (buff_len == 3)
+        {
+            buff[0] = '.';
+            buff[1] = '.';
+            buff[2] = '\0';
+        }
+        else
+        {
+            buff[0] = '\0';
+        }
+        return buff;
+    }
+
+    float text_len = pFont->SizeOf_(source_text);
+    UI().ClientToScreenScaledWidth(text_len);
+    if (text_len <= width)
+        return source_text;
+
+    float el_len = pFont->SizeOf_("..");
+    UI().ClientToScreenScaledWidth(el_len);
+
+    float one_px = 1.0f;
+    UI().ClientToScreenScaledWidth(one_px);
+    const float target_px = (one_px > 0.0f) ? (width - el_len) / one_px : (width - el_len);
+
+    const size_t src_len = xr_strlen(source_text);
+    const u16 cut = pFont->GetCutLengthPos(std::max(0.0f, target_px), source_text);
+    size_t cut_pos = std::min<size_t>({static_cast<size_t>(cut), src_len, static_cast<size_t>(buff_len - 3)});
+    cut_pos = Utf8SnapBoundary(source_text, cut_pos, src_len);
+
+    if (cut_pos > 0)
+        memcpy(buff, source_text, cut_pos);
+    buff[cut_pos] = '\0';
+    xr_strcat(buff, buff_len, "..");
+    return buff;
 }
 
 void CUILines::Draw(float x, float y)
@@ -348,7 +476,7 @@ void CUILines::Draw(float x, float y)
 
         if (uFlags.test(flPasswordMode))
         {
-            const size_t sz = m_text.size();
+            const size_t sz = std::min<size_t>(m_pFont->smart_strlen(m_text.c_str()), sizeof(passText) - 1);
             for (size_t i = 0; i < sz; i++)
                 passText[i] = '*';
             passText[sz] = 0;
@@ -360,10 +488,10 @@ void CUILines::Draw(float x, float y)
             m_pFont->SetAligment((IUIFont::EAligment)m_eTextAlign);
             if (uFlags.test(flEllipsis))
             {
-                u32 buff_len = sizeof(char) * xr_strlen(m_text.c_str()) + 1;
+                const size_t buff_len = xr_strlen(m_text.c_str()) + 4;
 
                 char* p = static_cast<char*>(xr_alloca(buff_len));
-                LPCSTR str = GetElipsisText(m_pFont, m_wndSize.x, m_text.c_str(), p, buff_len);
+                LPCSTR str = GetElipsisText(m_pFont, m_wndSize.x, m_text.c_str(), p, static_cast<int>(buff_len));
 
                 m_pFont->Out(text_pos.x, text_pos.y, "%s", str);
             }

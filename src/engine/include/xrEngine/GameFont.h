@@ -10,6 +10,10 @@
 #include "Include/xrRender/FontRender.h" // IFontRender, FontVertex
 #include "ui_core/IUIFont.hpp"
 
+#include <memory>
+
+extern int ps_ui_vector_fonts;
+
 // Engine font: the L2 `render` font (`IGameFont`, stats / debug text) and the L2 `ui_core` font
 // contract (`IUIFont`, widgets and the UI font manager) are one object. The two interfaces
 // declare the same members; one override below implements both.
@@ -30,12 +34,14 @@ public:
 private:
     struct String
     {
-        string1024 string;
+        string2048 string;
         float x, y;
         float height;
         u32 c;
         EAligment align;
     };
+
+    struct VectorFontState;
 
 protected:
     Fvector2 vHalfPixel;
@@ -56,11 +62,18 @@ protected:
     Fvector* TCMap{};
     IFontRender* pFontRender;
     xr_vector<FontVertex> m_quads; // one draw batch, reused between frames
+    bool m_is_vector{false};
+    std::unique_ptr<VectorFontState> m_vec;
 
 protected:
     const Fvector& GetCharTC(u16 c) const { return TCMap[c]; }
     void ImprintChar(const Fvector& l, float& X, float Y, float Y2, u32 clr, u32 clr2, const xr_wide_char* wsStr,
                      int j);
+    void InitializeInternal(pcstr shader, pcstr texture, pcstr explicit_ttf, float explicit_size_768p);
+    bool TryInitVectorFont(pcstr cShader, pcstr cTextureName, pcstr explicit_ttf, float explicit_size_768p);
+    float GlyphAdvance(xr_wide_char wc);
+    void ImprintVectorChar(xr_wide_char wc, float& X, float Y, float S, float ratio_x, float ratio_y, u32 clr,
+                           u32 clr2);
 
 public:
     CGameFont(pcstr section, u8 flags = 0);

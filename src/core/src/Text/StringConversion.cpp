@@ -504,3 +504,292 @@ xr_string NormalizeLegacyUtf8ToCp1251(const char* in)
 
     return out;
 }
+
+bool IsWordCharacter(xr_wide_char wc) noexcept
+{
+    if (IsAlphaCharacter(wc))
+        return true;
+    if (wc >= 0x00C0 && wc <= 0x02AF && wc != 0x00D7 && wc != 0x00F7)
+        return true;
+    if (wc >= 0x0400 && wc <= 0x04FF)
+        return true;
+    return false;
+}
+
+u8 UnicodeToCp1251Fallback(u16 cp) noexcept
+{
+    u8 byte = '?';
+    if (UnicodeToCp1251Byte(cp, byte))
+        return byte;
+    return '?';
+}
+
+namespace
+{
+inline char32_t Cp1251ByteToUnicodeOrQuestion(u8 byte) noexcept
+{
+    const char32_t cp = Cp1251ToUnicode(byte);
+    return cp == kReplacementChar ? '?' : cp;
+}
+
+bool IsAllowedPrintableUtf8Codepoint(char32_t cp, std::size_t byte_len) noexcept
+{
+    if (cp == kReplacementChar)
+        return false;
+    if (byte_len == 2)
+    {
+        // Reject C1 controls (U+0080..U+009F) and 2-byte CP1251 [А-Я][ё»«—] collisions
+        // (e.g. "Пё" 0xCF 0xB8 = U+03F8, "Сё" 0xD1 0xB8 = U+0478, "Я»" 0xDF 0xBB = U+07FB,
+        // "Я—" 0xDF 0x97 = U+07D7).
+        return (cp >= 0x00A0 && cp <= 0x02AF) || (cp >= 0x0370 && cp <= 0x03CF) || (cp >= 0x0400 && cp <= 0x045F) ||
+               cp == 0x0490 || cp == 0x0491;
+    }
+    return true;
+}
+
+bool DecodePrintableUtf8Run(const u8* begin, const u8* end, std::size_t& out_cp_count, bool& out_has_ge_0100) noexcept
+{
+    out_cp_count = 0;
+    out_has_ge_0100 = false;
+    const u8* it = begin;
+    while (it != end)
+    {
+        const u8* step_start = it;
+        char32_t cp = 0;
+        if (!DecodeStrictUTF8Step(it, end, cp))
+            return false;
+        const std::size_t byte_len = static_cast<std::size_t>(it - step_start);
+        if (!IsAllowedPrintableUtf8Codepoint(cp, byte_len))
+            return false;
+        ++out_cp_count;
+        if (cp >= 0x0100)
+            out_has_ge_0100 = true;
+    }
+    return true;
+}
+
+enum class TextEncodingMode
+{
+    PureAscii,
+    WholeUtf8,
+    MixedUtf8AndCp1251,
+    PureCp1251,
+};
+
+TextEncodingMode AnalyzeTextEncoding(const u8* begin, const u8* end) noexcept
+{
+    bool has_high = false;
+    for (const u8* p = begin; p != end; ++p)
+    {
+        if (*p >= 0x80)
+        {
+            has_high = true;
+            break;
+        }
+    }
+    if (!has_high)
+        return TextEncodingMode::PureAscii;
+
+    std::size_t total_cp = 0;
+    bool total_ge_0100 = false;
+    if (DecodePrintableUtf8Run(begin, end, total_cp, total_ge_0100))
+        return TextEncodingMode::WholeUtf8;
+
+    const u8* p = begin;
+    while (p != end)
+    {
+        if (*p < 0x80)
+        {
+            ++p;
+            continue;
+        }
+        const u8* run_start = p;
+        while (p != end && *p >= 0x80)
+            ++p;
+
+        std::size_t run_cp = 0;
+        bool run_ge_0100 = false;
+        if (DecodePrintableUtf8Run(run_start, p, run_cp, run_ge_0100) && run_cp >= 2 && run_ge_0100)
+            return TextEncodingMode::MixedUtf8AndCp1251;
+    }
+
+    return TextEncodingMode::PureCp1251;
+}
+} // namespace
+
+xr_string NormalizeToUtf8(std::string_view in)
+{
+    if (in.empty())
+        return {};
+
+    const auto* begin = reinterpret_cast<const u8*>(in.data());
+    const auto* end = begin + in.size();
+    const TextEncodingMode mode = AnalyzeTextEncoding(begin, end);
+
+    if (mode == TextEncodingMode::PureAscii || mode == TextEncodingMode::WholeUtf8)
+        return xr_string(in.data(), in.size());
+
+    xr_string out;
+    out.reserve(in.size() * 2);
+
+    if (mode == TextEncodingMode::PureCp1251)
+    {
+        for (const u8* p = begin; p != end; ++p)
+        {
+            if (*p < 0x80)
+                out.push_back(static_cast<char>(*p));
+            else
+                EncodeUTF8(Cp1251ByteToUnicodeOrQuestion(*p), out);
+        }
+        return out;
+    }
+
+    const u8* p = begin;
+    while (p != end)
+    {
+        if (*p < 0x80)
+        {
+            out.push_back(static_cast<char>(*p++));
+            continue;
+        }
+        const u8* run_start = p;
+        while (p != end && *p >= 0x80)
+            ++p;
+
+        std::size_t run_cp = 0;
+        bool run_ge_0100 = false;
+        if (DecodePrintableUtf8Run(run_start, p, run_cp, run_ge_0100))
+        {
+            out.append(reinterpret_cast<const char*>(run_start), static_cast<std::size_t>(p - run_start));
+        }
+        else
+        {
+            for (const u8* q = run_start; q != p; ++q)
+                EncodeUTF8(Cp1251ByteToUnicodeOrQuestion(*q), out);
+        }
+    }
+
+    return out;
+}
+
+u16 DecodeUtf8OrCp1251ToWide(xr_wide_char* WideStr, xr_wide_char* WidePos, u16 WideStrSize, const char* MultiStr)
+{
+    if (!MultiStr || !MultiStr[0])
+        return 0;
+
+    const bool write_any = (WideStr != nullptr) || (WidePos != nullptr);
+    if (write_any && WideStrSize < 2)
+        return 0;
+
+    const std::size_t len = std::strlen(MultiStr);
+    const auto* begin = reinterpret_cast<const u8*>(MultiStr);
+    const auto* end = begin + len;
+    const TextEncodingMode mode = AnalyzeTextEncoding(begin, end);
+
+    const std::size_t max_chars = write_any ? static_cast<std::size_t>(WideStrSize - 2) : 0xFFFF;
+    std::size_t dpos = 0;
+    std::size_t consumed_bytes = 0;
+
+    auto emit = [&](char32_t cp, std::size_t byte_offset, std::size_t next_offset) -> bool
+    {
+        if (dpos >= max_chars)
+            return false;
+        if (WidePos)
+            WidePos[dpos] = static_cast<xr_wide_char>(byte_offset);
+        ++dpos;
+        if (WideStr)
+            WideStr[dpos] = cp > 0xFFFF ? static_cast<xr_wide_char>(kReplacementChar) : static_cast<xr_wide_char>(cp);
+        consumed_bytes = next_offset;
+        return true;
+    };
+
+    if (mode == TextEncodingMode::PureAscii)
+    {
+        for (std::size_t i = 0; i < len; ++i)
+        {
+            if (!emit(begin[i], i, i + 1))
+                break;
+        }
+    }
+    else if (mode == TextEncodingMode::WholeUtf8)
+    {
+        const u8* it = begin;
+        while (it != end)
+        {
+            const std::size_t offset = static_cast<std::size_t>(it - begin);
+            char32_t cp = 0;
+            DecodeStrictUTF8Step(it, end, cp);
+            const std::size_t next_offset = static_cast<std::size_t>(it - begin);
+            if (!emit(cp, offset, next_offset))
+                break;
+        }
+    }
+    else if (mode == TextEncodingMode::PureCp1251)
+    {
+        for (std::size_t i = 0; i < len; ++i)
+        {
+            if (!emit(Cp1251ByteToUnicodeOrQuestion(begin[i]), i, i + 1))
+                break;
+        }
+    }
+    else
+    {
+        const u8* p = begin;
+        bool stop = false;
+        while (p != end && !stop)
+        {
+            if (*p < 0x80)
+            {
+                const std::size_t offset = static_cast<std::size_t>(p - begin);
+                if (!emit(*p, offset, offset + 1))
+                    break;
+                ++p;
+                continue;
+            }
+            const u8* run_start = p;
+            while (p != end && *p >= 0x80)
+                ++p;
+
+            std::size_t run_cp = 0;
+            bool run_ge_0100 = false;
+            if (DecodePrintableUtf8Run(run_start, p, run_cp, run_ge_0100))
+            {
+                const u8* it = run_start;
+                while (it != p)
+                {
+                    const std::size_t offset = static_cast<std::size_t>(it - begin);
+                    char32_t cp = 0;
+                    DecodeStrictUTF8Step(it, p, cp);
+                    const std::size_t next_offset = static_cast<std::size_t>(it - begin);
+                    if (!emit(cp, offset, next_offset))
+                    {
+                        stop = true;
+                        break;
+                    }
+                }
+            }
+            else
+            {
+                for (const u8* q = run_start; q != p; ++q)
+                {
+                    const std::size_t offset = static_cast<std::size_t>(q - begin);
+                    if (!emit(Cp1251ByteToUnicodeOrQuestion(*q), offset, offset + 1))
+                    {
+                        stop = true;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    if (WidePos)
+        WidePos[dpos] = static_cast<xr_wide_char>(consumed_bytes);
+    if (WideStr)
+    {
+        WideStr[dpos + 1] = 0x0000;
+        WideStr[0] = static_cast<xr_wide_char>(dpos);
+    }
+
+    return static_cast<u16>(dpos);
+}

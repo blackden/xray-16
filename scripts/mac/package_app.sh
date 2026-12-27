@@ -203,6 +203,15 @@ fi
 mkdir -p "${RESOURCES_DIR}/gamedata/shaders"
 cp -R "${SHADERS_SRC}" "${RESOURCES_DIR}/gamedata/shaders/gpu"
 
+echo "==> Copying bundled TrueType fonts"
+FONTS_SRC="${REPO_ROOT}/res/gamedata/fonts"
+if [ ! -d "${FONTS_SRC}" ]; then
+    echo "ERROR: ${FONTS_SRC} not found." >&2
+    exit 1
+fi
+mkdir -p "${RESOURCES_DIR}/gamedata"
+cp -R "${FONTS_SRC}" "${RESOURCES_DIR}/gamedata/fonts"
+
 if [ -f "${REPO_ROOT}/res/fsgame.ltx" ]; then
     cp "${REPO_ROOT}/res/fsgame.ltx" "${RESOURCES_DIR}/fsgame.ltx"
 fi

@@ -19,6 +19,7 @@
 #include "relation_registry.h"
 #include "InventoryOwner.h"
 #include "Common/object_broker.h"
+#include "core/Text/StringConversion.hpp"
 #include "level_changer.h"
 #include "actor_memory.h"
 #include "visual_memory_manager.h"
@@ -650,7 +651,7 @@ void CMapLocation::load(IReader& stream)
 {
     xr_string str;
     stream.r_stringZ(str);
-    SetHint(str.c_str());
+    SetHint(str.empty() ? str.c_str() : NormalizeToUtf8(str).c_str());
     m_flags.flags = stream.r_u32();
 
     stream.r_stringZ(str);
@@ -665,7 +666,7 @@ void CMapLocation::SetHint(const shared_str& hint)
         m_hint = "";
         return;
     }
-    m_hint = hint;
+    m_hint = hint.size() ? NormalizeToUtf8(hint.c_str()).c_str() : hint;
 };
 
 pcstr CMapLocation::GetHint() const

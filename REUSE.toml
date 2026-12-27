@@ -205,3 +205,29 @@ path = "Externals/lzokay/**"
 precedence = "override"
 SPDX-FileCopyrightText = "2018 Jack Andersen"
 SPDX-License-Identifier = "MIT"
+
+# 7. Bundled redistributable TrueType UI fonts (#144)
+[[annotations]]
+path = [
+    "res/gamedata/fonts/openxray_sans.ttf",
+    "res/gamedata/fonts/openxray_sans_medium.ttf"
+]
+precedence = "override"
+SPDX-FileCopyrightText = [
+    "Google Inc.",
+    "Steve Matteson (Droid Sans)",
+    "Christian Robertson (Roboto)"
+]
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = [
+    "res/gamedata/fonts/openxray_display_bold.ttf",
+    "res/gamedata/fonts/openxray_mono.ttf"
+]
+precedence = "override"
+SPDX-FileCopyrightText = [
+    "2003 Bitstream, Inc.",
+    "DejaVu Fonts contributors"
+]
+SPDX-License-Identifier = "Bitstream-Vera"

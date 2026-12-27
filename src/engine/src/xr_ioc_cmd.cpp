@@ -1,6 +1,9 @@
 #include "stdafx.h"
 #include "IGame_Level.h"
+#include "IGame_Persistent.h"
+#include "GameFont.h"
 #include "UIHost.h"
+#include "ui_core/IUICore.hpp"
 
 #include "XR_IOConsole.h"
 #include "xr_ioc_cmd.h"
@@ -748,6 +751,20 @@ shared_str current_player_hud_sect{};
 extern int ps_fps_limit;
 extern int ps_fps_limit_in_menu;
 
+class CCC_UIVectorFonts final : public CCC_Integer
+{
+public:
+    CCC_UIVectorFonts(pcstr name, int* value, int min, int max) : CCC_Integer(name, value, min, max) {}
+
+    void Execute(pcstr args) override
+    {
+        const int prev = GetValue();
+        CCC_Integer::Execute(args);
+        if (GetValue() != prev && g_pGamePersistent && xray::ui::CurrentCore())
+            xray::ui::BroadcastUIReset();
+    }
+};
+
 void CCC_Register()
 {
     // General
@@ -761,8 +778,9 @@ void CCC_Register()
     extern int ps_mt_job_system;
     CMD4(CCC_Integer, "mt_job_system", &ps_mt_job_system, 0, 1);
 
-    // HiDPI UI scale (#101, xrEngine/UIHost.cpp)
+    // HiDPI UI scale (#101, xrEngine/UIHost.cpp) and vector fonts (#144)
     xray::engine::RegisterUIConsoleCommands();
+    CMD4(CCC_UIVectorFonts, "ui_vector_fonts", &ps_ui_vector_fonts, 0, 1);
 
 #ifdef DEBUG
     CMD3(CCC_Mask, "mt_particles", &psDeviceFlags, mtParticles);

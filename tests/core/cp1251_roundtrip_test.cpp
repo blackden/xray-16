@@ -158,6 +158,141 @@ void test_normalize_legacy_utf8_to_cp1251()
     // Client packet already normalized / CP1251 stays idempotent
     CHECK_STR(norm(server_name.c_str()), cp1251_kardan);
 }
+
+void test_normalize_to_utf8()
+{
+    auto norm = [](const char* s) -> std::string
+    {
+        const xr_string r = NormalizeToUtf8(s);
+        return std::string(r.data(), r.size());
+    };
+
+    // Empty, null, pure ASCII (preserving control bytes like GAME_ACTION_MARK)
+    CHECK_STR(norm(nullptr), "");
+    CHECK_STR(norm(""), "");
+    CHECK_STR(norm("Major Degtyarev"), "Major Degtyarev");
+    CHECK_STR(norm("\x01"
+                   "use\x07"),
+              "\x01"
+              "use\x07");
+
+    // Valid printable UTF-8: Russian, French, Ukrainian (Ґ/ґ), em-dash, emoji
+    const std::string utf8_ru = "\xD0\x9F\xD1\x80\xD0\xB8\xD0\xBF\xD1\x8F\xD1\x82\xD1\x8C"; // Припять
+    const std::string utf8_fr = "caf\xC3\xA9";                                              // café
+    const std::string utf8_uk = "\xD2\x90\xD0\xB0\xD0\xBD\xD0\xBE\xD0\xBA";                 // Ґанок
+    const std::string utf8_emoji = "\xF0\x9F\x98\x80";                                      // U+1F600
+    CHECK_STR(norm(utf8_ru.c_str()), utf8_ru);
+    CHECK_STR(norm(utf8_fr.c_str()), utf8_fr);
+    CHECK_STR(norm(utf8_uk.c_str()), utf8_uk);
+    CHECK_STR(norm(utf8_emoji.c_str()), utf8_emoji);
+
+    // Pathological CP1251 2-byte collision words must decode as CP1251 -> UTF-8
+    CHECK_STR(norm("\xCF\xB8\xF2\xF0"), "\xD0\x9F\xD1\x91\xD1\x82\xD1\x80");             // "Пётр"
+    CHECK_STR(norm("\xD1\xB8\xEC\xE3\xE0"), "\xD0\xA1\xD1\x91\xD0\xBC\xD0\xB3\xD0\xB0"); // "Сёмга"
+    CHECK_STR(norm("\xDF\x97"), "\xD0\xAF\xE2\x80\x94");                                 // "Я—"
+    CHECK_STR(norm("\xDF\xBB"), "\xD0\xAF\xC2\xBB");                                     // "Я»"
+    // Full CP1251 sentence containing "В»" (0xC2 0xBB) must stay CP1251 throughout
+    CHECK_STR(norm("\xAB\xC1\xF3\xED\xEA\xE5\xF0 \xF3\xF7\xB8\xED\xFB\xF5 \x97 "
+                   "\xE3\xF0\xF3\xEF\xEF\xE0 \xC2\xBB"),
+              "\xC2\xAB\xD0\x91\xD1\x83\xD0\xBD\xD0\xBA\xD0\xB5\xD1\x80 "
+              "\xD1\x83\xD1\x87\xD1\x91\xD0\xBD\xD1\x8B\xD1\x85 \xE2\x80\x94 "
+              "\xD0\xB3\xD1\x80\xD1\x83\xD0\xBF\xD0\xBF\xD0\xB0 \xD0\x92\xC2\xBB");
+
+    // Unassigned CP1251 byte 0x98 -> '?'
+    CHECK_STR(norm("a\x98\xCF"), "a?\xD0\x9F");
+
+    // Mixed CP1251 + UTF-8 concatenation: CP1251("Тайник: ") + UTF8("Путь в Припять")
+    const std::string mixed = "\xD2\xE0\xE9\xED\xE8\xEA: "
+                              "\xD0\x9F\xD1\x83\xD1\x82\xD1\x8C \xD0\xB2 "
+                              "\xD0\x9F\xD1\x80\xD0\xB8\xD0\xBF\xD1\x8F\xD1\x82\xD1\x8C";
+    const std::string expected_mixed = "\xD0\xA2\xD0\xB0\xD0\xB9\xD0\xBD\xD0\xB8\xD0\xBA: "
+                                       "\xD0\x9F\xD1\x83\xD1\x82\xD1\x8C \xD0\xB2 "
+                                       "\xD0\x9F\xD1\x80\xD0\xB8\xD0\xBF\xD1\x8F\xD1\x82\xD1\x8C";
+    CHECK_STR(norm(mixed.c_str()), expected_mixed);
+    // Idempotent once normalized
+    CHECK_STR(norm(expected_mixed.c_str()), expected_mixed);
+
+    // U+FFFD and C1 controls are rejected as printable UTF-8 and treated as CP1251 bytes
+    CHECK_STR(norm("\xC2\x85"), "\xD0\x92\xE2\x80\xA6"); // CP1251 'В' + '…'
+}
+
+void test_decode_utf8_or_cp1251_to_wide()
+{
+    xr_wide_char wstr[64]{};
+    xr_wide_char wpos[64]{};
+
+    // Null / empty / tiny WideStrSize safety
+    CHECK(DecodeUtf8OrCp1251ToWide(wstr, wpos, 64, nullptr) == 0);
+    CHECK(DecodeUtf8OrCp1251ToWide(wstr, wpos, 64, "") == 0);
+    wstr[0] = 0x1234;
+    wpos[0] = 0x5678;
+    CHECK(DecodeUtf8OrCp1251ToWide(wstr, wpos, 0, "abc") == 0);
+    CHECK(DecodeUtf8OrCp1251ToWide(wstr, wpos, 1, "abc") == 0);
+    CHECK(wstr[0] == 0x1234 && wpos[0] == 0x5678); // no OOB write
+
+    // Count-only mode
+    CHECK(DecodeUtf8OrCp1251ToWide(nullptr, nullptr, 0, "abc") == 3);
+    CHECK(DecodeUtf8OrCp1251ToWide(nullptr, nullptr, 0, "\xD0\x9F\xD1\x80") == 2); // Пр UTF-8
+
+    // ASCII
+    const u16 n_ascii = DecodeUtf8OrCp1251ToWide(wstr, wpos, 64, "Hi!");
+    CHECK(n_ascii == 3 && wstr[0] == 3 && wstr[4] == 0);
+    CHECK(wstr[1] == 'H' && wstr[2] == 'i' && wstr[3] == '!');
+    CHECK(wpos[0] == 0 && wpos[1] == 1 && wpos[2] == 2 && wpos[3] == 3);
+
+    // UTF-8 with non-BMP emoji (becomes U+FFFD, exact byte offset preserved)
+    const char* utf8_em = "\xF0\x9F\x98\x80"
+                          "x";
+    const u16 n_em = DecodeUtf8OrCp1251ToWide(wstr, wpos, 64, utf8_em);
+    CHECK(n_em == 2 && wstr[0] == 2 && wstr[3] == 0);
+    CHECK(wstr[1] == 0xFFFD && wstr[2] == 'x');
+    CHECK(wpos[0] == 0 && wpos[1] == 4 && wpos[2] == 5);
+
+    // CP1251 "Пётр" -> U+041F U+0451 U+0442 U+0440
+    const u16 n_cp = DecodeUtf8OrCp1251ToWide(wstr, wpos, 64, "\xCF\xB8\xF2\xF0");
+    CHECK(n_cp == 4 && wstr[0] == 4 && wstr[5] == 0);
+    CHECK(wstr[1] == 0x041F && wstr[2] == 0x0451 && wstr[3] == 0x0442 && wstr[4] == 0x0440);
+    CHECK(wpos[0] == 0 && wpos[1] == 1 && wpos[2] == 2 && wpos[3] == 3 && wpos[4] == 4);
+
+    // Mixed CP1251("Тайник: ") + UTF8("Путь в Припять") with exact 0-based byte offsets
+    const char* mixed = "\xD2\xE0\xE9\xED\xE8\xEA: "
+                        "\xD0\x9F\xD1\x83\xD1\x82\xD1\x8C \xD0\xB2 "
+                        "\xD0\x9F\xD1\x80\xD0\xB8\xD0\xBF\xD1\x8F\xD1\x82\xD1\x8C";
+    const u16 n_mix = DecodeUtf8OrCp1251ToWide(wstr, wpos, 64, mixed);
+    CHECK(n_mix == 22 && wstr[0] == 22 && wstr[23] == 0);
+    CHECK(wstr[1] == 0x0422 && wstr[6] == 0x043A && wstr[7] == ':' && wstr[8] == ' ');
+    CHECK(wstr[9] == 0x041F && wstr[12] == 0x044C && wstr[14] == 0x0432 && wstr[16] == 0x041F && wstr[22] == 0x044C);
+    CHECK(wpos[0] == 0 && wpos[5] == 5 && wpos[6] == 6 && wpos[7] == 7);
+    CHECK(wpos[8] == 8 && wpos[9] == 10 && wpos[10] == 12 && wpos[11] == 14);
+    CHECK(wpos[12] == 16 && wpos[13] == 17 && wpos[14] == 19 && wpos[15] == 20 && wpos[22] == 34);
+
+    // Clamp at WideStrSize - 2 (WideStrSize == 5 -> max 3 chars)
+    const u16 n_clamp = DecodeUtf8OrCp1251ToWide(wstr, wpos, 5, "\xD0\x9F\xD1\x80\xD0\xB8\xD0\xB2");
+    CHECK(n_clamp == 3 && wstr[0] == 3 && wstr[4] == 0);
+    CHECK(wpos[0] == 0 && wpos[1] == 2 && wpos[2] == 4 && wpos[3] == 6);
+}
+
+void test_unicode_to_cp1251_fallback_and_word_char()
+{
+    CHECK(UnicodeToCp1251Fallback('A') == 'A');
+    CHECK(UnicodeToCp1251Fallback(0x041F) == 0xCF); // П
+    CHECK(UnicodeToCp1251Fallback(0x0451) == 0xB8); // ё
+    CHECK(UnicodeToCp1251Fallback(0x2116) == 0xB9); // №
+    CHECK(UnicodeToCp1251Fallback(0x00E9) == '?');  // é (unmapped in CP1251)
+    CHECK(UnicodeToCp1251Fallback(0xFFFD) == '?');
+
+    CHECK(IsWordCharacter('0'));
+    CHECK(IsWordCharacter('Z'));
+    CHECK(IsWordCharacter('z'));
+    CHECK(IsWordCharacter(0x00E9));  // é (Latin-1)
+    CHECK(!IsWordCharacter(0x00D7)); // × excluded
+    CHECK(!IsWordCharacter(0x00F7)); // ÷ excluded
+    CHECK(IsWordCharacter(0x041F));  // П (Cyrillic)
+    CHECK(IsWordCharacter(0x0490));  // Ґ (Cyrillic)
+    CHECK(IsWordCharacter(0xFF21));  // fullwidth A
+    CHECK(!IsWordCharacter(' '));
+    CHECK(!IsWordCharacter('.'));
+}
 } // namespace
 
 int main()
@@ -167,6 +302,9 @@ int main()
     test_utf8_outside_cp1251_narrows_to_default();
     test_malformed_utf8_does_not_eat_neighbours();
     test_normalize_legacy_utf8_to_cp1251();
+    test_normalize_to_utf8();
+    test_decode_utf8_or_cp1251_to_wide();
+    test_unicode_to_cp1251_fallback_and_word_char();
 
     if (xr_test::IconvAvailable("UTF-8", "CP1251") && xr_test::IconvAvailable("CP1251", "UTF-8"))
     {

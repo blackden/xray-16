@@ -19,6 +19,7 @@
 #include "GametaskManager.h"
 #include "game_object_space.h"
 #include "Common/object_broker.h"
+#include "core/Text/StringConversion.hpp"
 #include "xrUICore/XML/UITextureMaster.h"
 
 ALife::_STORY_ID story_id(cpcstr story_id)
@@ -81,6 +82,8 @@ void CGameTask::Load(const TASK_ID& id)
     THROW3(task_node, "game task id = ", id.c_str());
     gameTaskXml.SetLocalRoot(task_node);
     m_Title = gameTaskXml.Read(gameTaskXml.GetLocalRoot(), "title", 0, nullptr);
+    if (m_Title.size())
+        m_Title = NormalizeToUtf8(m_Title.c_str()).c_str();
     m_priority = gameTaskXml.ReadAttribInt(gameTaskXml.GetLocalRoot(), "prio", -1);
 
 #ifdef DEBUG
@@ -102,6 +105,8 @@ void CGameTask::Load(const TASK_ID& id)
         //.
         pcstr tag_text = gameTaskXml.Read(l_root, "text", 0, nullptr);
         objective.m_Description = tag_text;
+        if (objective.m_Description.size())
+            objective.m_Description = NormalizeToUtf8(objective.m_Description.c_str()).c_str();
 
         //.
         tag_text = gameTaskXml.Read(l_root, "article", 0, nullptr);
@@ -151,6 +156,8 @@ void CGameTask::Load(const TASK_ID& id)
 
         //.
         objective.m_map_hint = gameTaskXml.ReadAttrib(l_root, "map_location_type", 0, "hint", nullptr);
+        if (objective.m_map_hint.size())
+            objective.m_map_hint = NormalizeToUtf8(objective.m_map_hint.c_str()).c_str();
 
         if (object_story_id)
         {
@@ -585,6 +592,10 @@ void SGameTaskObjective::load(IReader& stream)
     load_data(m_idx, stream);
     load_data(m_Title, stream);
     load_data(m_Description, stream);
+    if (m_Title.size())
+        m_Title = NormalizeToUtf8(m_Title.c_str()).c_str();
+    if (m_Description.size())
+        m_Description = NormalizeToUtf8(m_Description.c_str()).c_str();
 
     load_data(m_article_id, stream);
     load_data(m_article_key, stream);
@@ -596,6 +607,8 @@ void SGameTaskObjective::load(IReader& stream)
     load_data(m_def_location_enabled, stream);
 
     load_data(m_map_hint, stream);
+    if (m_map_hint.size())
+        m_map_hint = NormalizeToUtf8(m_map_hint.c_str()).c_str();
     load_data(m_map_location, stream);
     load_data(m_map_object_id, stream);
 }

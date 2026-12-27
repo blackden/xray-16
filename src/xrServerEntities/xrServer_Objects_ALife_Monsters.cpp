@@ -262,7 +262,7 @@ void CSE_ALifeTraderAbstract::STATE_Read(NET_Packet& tNetPacket, u16 size)
         if (m_wVersion > 104)
         {
             load_data(m_character_name, tNetPacket);
-            m_character_name = NormalizeLegacyUtf8ToCp1251(m_character_name.c_str());
+            m_character_name = NormalizeToUtf8(m_character_name.c_str());
         }
     }
 

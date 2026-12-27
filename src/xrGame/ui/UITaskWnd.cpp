@@ -463,6 +463,8 @@ void CUITaskItem::Init(CUIXml& uiXml, LPCSTR path)
     init("t_icon", false);
     init("t_icon_over", false);
     init("t_caption");
+    if (m_info["t_caption"])
+        m_info["t_caption"]->TextItemControl()->SetEllipsis(true);
 
     // If icon exist but icon_over doesn't
     // then just use icon for both cases

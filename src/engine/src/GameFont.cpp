@@ -3,17 +3,254 @@
 
 #include "GameFont.h"
 #include "xr_level_controller.h"
-#include "xrCore/Text/StringConversion.hpp"
+#include "core/Text/StringConversion.hpp"
 #include "Render.h"
 #include "StringTable/StringTable.h"
 
+#include "Include/xrRender/RenderFactory.h"
+#include "Include/xrRender/FontRender.h"
+
+#include <algorithm>
+#include <array>
+#include <cctype>
 #include <cmath>
+
+#define STBTT_STATIC
+#define STB_TRUETYPE_IMPLEMENTATION
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunused-function"
+#pragma clang diagnostic ignored "-Wsign-compare"
+#pragma clang diagnostic ignored "-Wimplicit-int-float-conversion"
+#pragma clang diagnostic ignored "-Wimplicit-float-conversion"
+#pragma clang diagnostic ignored "-Wimplicit-int-conversion"
+#pragma clang diagnostic ignored "-Wshorten-64-to-32"
+#pragma clang diagnostic ignored "-Wmissing-field-initializers"
+#pragma clang diagnostic ignored "-Wunused-parameter"
+#pragma clang diagnostic ignored "-Wdouble-promotion"
+#elif defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#pragma GCC diagnostic ignored "-Wsign-compare"
+#pragma GCC diagnostic ignored "-Wconversion"
+#pragma GCC diagnostic ignored "-Wmissing-field-initializers"
+#pragma GCC diagnostic ignored "-Wunused-parameter"
+#pragma GCC diagnostic ignored "-Wdouble-promotion"
+#endif
+#include "imstb_truetype.h"
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#elif defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
 
 extern bool g_bRendering;
 Fvector2 g_current_font_scale = {1.0f, 1.0f};
+int ps_ui_vector_fonts = 1;
 
-#include "Include/xrRender/RenderFactory.h"
-#include "Include/xrRender/FontRender.h"
+namespace
+{
+struct VectorGlyph
+{
+    float u0{}, v0{}, u1{}, v1{};
+    float x0{}, y0{}, x1{}, y1{};
+    float advance_x{};
+    bool has_bitmap{false};
+    bool valid{false};
+};
+
+struct VectorGlyphPage
+{
+    std::array<VectorGlyph, 256> glyphs{};
+};
+
+struct VectorFontMapping
+{
+    pcstr pattern;
+    pcstr ttf_file;
+    float base_px_768p;
+};
+
+// Longer prefixes MUST precede shorter ones (e.g. console_01/02 before console).
+constexpr VectorFontMapping kVectorFontMappings[] = {
+    {"ui_font_hud_01", "openxray_mono.ttf", 13.0f},           {"ui_font_console_01", "openxray_mono.ttf", 16.0f},
+    {"ui_font_console_02", "openxray_mono.ttf", 18.0f},       {"ui_font_console", "openxray_mono.ttf", 20.0f},
+    {"ui_font_graff_19", "openxray_display_bold.ttf", 19.0f}, {"ui_font_graff_22", "openxray_display_bold.ttf", 22.0f},
+    {"ui_font_graff_32", "openxray_display_bold.ttf", 32.0f}, {"ui_font_graff_40", "openxray_display_bold.ttf", 40.0f},
+    {"ui_font_graff_50", "openxray_display_bold.ttf", 50.0f}, {"ui_font_letter_25", "openxray_sans_medium.ttf", 25.0f},
+    {"ui_font_hud_02", "openxray_sans_medium.ttf", 16.0f},    {"ui_font_arial_14", "openxray_sans.ttf", 14.0f},
+    {"ui_font_arial_21", "openxray_sans.ttf", 21.0f},         {"ui_font_letter_16", "openxray_sans.ttf", 16.0f},
+    {"ui_font_letter_18", "openxray_sans.ttf", 18.0f},        {"ui_font_menu", "openxray_sans.ttf", 24.0f},
+};
+
+bool ContainsInsensitive(pcstr haystack, pcstr needle)
+{
+    if (!haystack || !needle || !needle[0])
+        return false;
+    for (pcstr h = haystack; *h; ++h)
+    {
+        pcstr p = h;
+        pcstr n = needle;
+        while (*p && *n && std::tolower(static_cast<unsigned char>(*p)) == std::tolower(static_cast<unsigned char>(*n)))
+        {
+            ++p;
+            ++n;
+        }
+        if (!*n)
+            return true;
+    }
+    return false;
+}
+
+const VectorFontMapping* ResolveVectorMapping(pcstr texture_name)
+{
+    if (!texture_name || !texture_name[0])
+        return nullptr;
+    for (const auto& entry : kVectorFontMappings)
+    {
+        if (ContainsInsensitive(texture_name, entry.pattern))
+            return &entry;
+    }
+    return nullptr;
+}
+
+u32 LerpColor(u32 c0, u32 c1, float t)
+{
+    t = std::clamp(t, 0.0f, 1.0f);
+    const auto lerp_ch = [t](u32 a, u32 b) -> u32 { return static_cast<u32>(float(a) + (float(b) - float(a)) * t); };
+    return color_rgba(lerp_ch(color_get_R(c0), color_get_R(c1)), lerp_ch(color_get_G(c0), color_get_G(c1)),
+                      lerp_ch(color_get_B(c0), color_get_B(c1)), lerp_ch(color_get_A(c0), color_get_A(c1)));
+}
+
+bool IsWordBreakSpace(xr_wide_char wc) noexcept
+{
+    return wc == 0x0020 || wc == 0x0009;
+}
+} // namespace
+
+struct CGameFont::VectorFontState
+{
+    xr_vector<u8> ttf_data;
+    stbtt_fontinfo ttf_info{};
+    xr_vector<u8> atlas;
+    u32 atlas_w{};
+    u32 atlas_h{};
+    u32 pen_x{1};
+    u32 pen_y{1};
+    u32 row_h{};
+    float baked_px{};
+    float stbtt_scale{};
+    float ascent_px{};
+    bool atlas_dirty{false};
+    bool atlas_full{false};
+    std::array<std::unique_ptr<VectorGlyphPage>, 256> pages{};
+    VectorGlyph fallback_glyph{};
+    bool has_fallback{false};
+
+    const VectorGlyph& EnsureGlyph(u16 cp)
+    {
+        const u32 page_idx = cp >> 8;
+        const u32 slot_idx = cp & 0xFFu;
+        if (!pages[page_idx])
+            pages[page_idx] = std::make_unique<VectorGlyphPage>();
+
+        VectorGlyph& glyph = pages[page_idx]->glyphs[slot_idx];
+        if (glyph.valid)
+            return glyph;
+
+        if (cp == 0x0009u)
+        {
+            glyph.advance_x = EnsureGlyph(0x0020u).advance_x * 4.0f;
+            glyph.has_bitmap = false;
+            glyph.valid = true;
+            return glyph;
+        }
+
+        const int glyph_idx = stbtt_FindGlyphIndex(&ttf_info, static_cast<int>(cp));
+        if (glyph_idx == 0 && cp != 0x0020u && cp != 0x00A0u && cp != 0x3000u && cp != 0xFFFDu && cp != '?')
+        {
+            if (has_fallback)
+            {
+                glyph = fallback_glyph;
+                glyph.valid = true;
+                return glyph;
+            }
+        }
+
+        int adv = 0;
+        int lsb = 0;
+        stbtt_GetCodepointHMetrics(&ttf_info, static_cast<int>(cp), &adv, &lsb);
+        glyph.advance_x = float(adv) * stbtt_scale;
+
+        int ix0 = 0;
+        int iy0 = 0;
+        int ix1 = 0;
+        int iy1 = 0;
+        stbtt_GetCodepointBitmapBox(&ttf_info, static_cast<int>(cp), stbtt_scale, stbtt_scale, &ix0, &iy0, &ix1, &iy1);
+        const int gw = ix1 - ix0;
+        const int gh = iy1 - iy0;
+
+        if (gw <= 0 || gh <= 0)
+        {
+            glyph.has_bitmap = false;
+            glyph.valid = true;
+            return glyph;
+        }
+
+        if (atlas_full)
+        {
+            if (has_fallback)
+                glyph = fallback_glyph;
+            glyph.valid = true;
+            return glyph;
+        }
+
+        // Shelf-pack with 1 px empty border on all sides of every bitmap.
+        if (pen_x + static_cast<u32>(gw) + 1u > atlas_w)
+        {
+            pen_x = 1u;
+            pen_y += row_h + 1u;
+            row_h = 0u;
+        }
+
+        if (pen_x + static_cast<u32>(gw) + 1u > atlas_w || pen_y + static_cast<u32>(gh) + 1u > atlas_h)
+        {
+            atlas_full = true;
+            if (has_fallback)
+                glyph = fallback_glyph;
+            glyph.valid = true;
+            return glyph;
+        }
+
+        u8* dst = atlas.data() + static_cast<size_t>(pen_y) * atlas_w + pen_x;
+        stbtt_MakeCodepointBitmap(&ttf_info, dst, gw, gh, static_cast<int>(atlas_w), stbtt_scale, stbtt_scale,
+                                  static_cast<int>(cp));
+
+        const float inv_w = 1.0f / float(atlas_w);
+        const float inv_h = 1.0f / float(atlas_h);
+        glyph.u0 = float(pen_x) * inv_w;
+        glyph.v0 = float(pen_y) * inv_h;
+        glyph.u1 = float(pen_x + static_cast<u32>(gw)) * inv_w;
+        glyph.v1 = float(pen_y + static_cast<u32>(gh)) * inv_h;
+        glyph.x0 = float(ix0);
+        glyph.y0 = float(iy0);
+        glyph.x1 = float(ix1);
+        glyph.y1 = float(iy1);
+        glyph.has_bitmap = true;
+        glyph.valid = true;
+
+        pen_x += static_cast<u32>(gw) + 1u;
+        row_h = std::max(row_h, static_cast<u32>(gh));
+        atlas_dirty = true;
+        return glyph;
+    }
+
+    void PrebakeRange(u16 first, u16 last)
+    {
+        for (u32 cp = first; cp <= last; ++cp)
+            EnsureGlyph(static_cast<u16>(cp));
+    }
+};
 
 CGameFont::CGameFont(pcstr section, u8 flags)
 {
@@ -22,14 +259,29 @@ CGameFont::CGameFont(pcstr section, u8 flags)
     fXStep = 0.0f;
     fYStep = 0.0f;
     uFlags = flags;
-    Initialize(pSettings->r_string(section, "shader"), pSettings->r_string(section, "texture"));
+
+    pcstr explicit_ttf = pSettings->line_exist(section, "ttf") ? pSettings->r_string(section, "ttf") : nullptr;
+    const float explicit_sz =
+        (explicit_ttf && !(uFlags & fsDeviceIndependent) && pSettings->line_exist(section, "size"))
+            ? pSettings->r_float(section, "size")
+            : 0.0f;
+
+    InitializeInternal(pSettings->r_string(section, "shader"), pSettings->r_string(section, "texture"), explicit_ttf,
+                       explicit_sz);
     if (pSettings->line_exist(section, "size"))
     {
         float sz = pSettings->r_float(section, "size");
         if (uFlags & fsDeviceIndependent)
             SetHeightI(sz);
         else if (fCurrentHeight > 0.0f)
+        {
+            if (m_is_vector)
+            {
+                const u32 rt_h = std::max<u32>(xray::engine::GetDevice().dwHeight, 480u);
+                sz *= float(rt_h) / 768.0f;
+            }
             SetScale(sz / fCurrentHeight); // pixel font: `size` pixels instead of the texture height
+        }
     }
     if (pSettings->line_exist(section, "interval"))
         SetInterval(pSettings->r_fvector2(section, "interval"));
@@ -42,11 +294,125 @@ CGameFont::CGameFont(pcstr shader, pcstr texture, u8 flags)
     fXStep = 0.0f;
     fYStep = 0.0f;
     uFlags = flags;
-    Initialize(shader, texture);
+    InitializeInternal(shader, texture, nullptr, 0.0f);
 }
 
 void CGameFont::Initialize(pcstr cShader, pcstr cTextureName)
 {
+    InitializeInternal(cShader, cTextureName, nullptr, 0.0f);
+}
+
+bool CGameFont::TryInitVectorFont(pcstr cShader, pcstr cTextureName, pcstr explicit_ttf, float explicit_size_768p)
+{
+    if (ps_ui_vector_fonts == 0 || !pFontRender)
+        return false;
+
+    const VectorFontMapping* mapping = ResolveVectorMapping(cTextureName);
+    pcstr ttf_file = (explicit_ttf && explicit_ttf[0]) ? explicit_ttf : (mapping ? mapping->ttf_file : nullptr);
+    if (!ttf_file || !ttf_file[0])
+        return false;
+
+    const float base_768p_px =
+        (explicit_size_768p > 0.0f) ? explicit_size_768p : (mapping ? mapping->base_px_768p : 16.0f);
+
+    string_path ttf_fn;
+    if (!FS.exist(ttf_fn, "$game_fonts$", ttf_file))
+        return false;
+
+    IReader* reader = FS.r_open(ttf_fn);
+    if (!reader || reader->length() <= 0)
+    {
+        if (reader)
+            FS.r_close(reader);
+        return false;
+    }
+
+    auto state = std::make_unique<VectorFontState>();
+    state->ttf_data.resize(static_cast<size_t>(reader->length()));
+    reader->r(state->ttf_data.data(), static_cast<size_t>(reader->length()));
+    FS.r_close(reader);
+
+    const int font_offset = stbtt_GetFontOffsetForIndex(state->ttf_data.data(), 0);
+    if (font_offset < 0 || !stbtt_InitFont(&state->ttf_info, state->ttf_data.data(), font_offset))
+        return false;
+
+    const u32 rt_h = std::max<u32>(xray::engine::GetDevice().dwHeight, 480u);
+    const float baked_px = std::clamp(std::round(base_768p_px * (float(rt_h) / 768.0f)), 10.0f, 128.0f);
+    const u32 atlas_dim = (baked_px <= 40.0f) ? 1024u : 2048u;
+
+    if (!pFontRender->InitializeDynamicAtlas(cShader, ttf_file, atlas_dim, atlas_dim))
+        return false;
+
+    state->atlas_w = atlas_dim;
+    state->atlas_h = atlas_dim;
+    state->atlas.assign(static_cast<size_t>(atlas_dim) * atlas_dim, 0u);
+    state->pen_x = 1u;
+    state->pen_y = 1u;
+    state->row_h = 0u;
+    state->baked_px = baked_px;
+    state->stbtt_scale = stbtt_ScaleForPixelHeight(&state->ttf_info, baked_px);
+
+    int ascent = 0;
+    int descent = 0;
+    int line_gap = 0;
+    stbtt_GetFontVMetrics(&state->ttf_info, &ascent, &descent, &line_gap);
+    state->ascent_px = std::round(float(ascent) * state->stbtt_scale);
+
+    // Pre-bake ASCII, Latin-1/Extended-A, Cyrillic, common punctuation, and replacement glyph.
+    state->PrebakeRange(0x0020u, 0x007Eu);
+    state->PrebakeRange(0x00A0u, 0x017Fu);
+    state->PrebakeRange(0x0400u, 0x045Fu);
+    state->PrebakeRange(0x0490u, 0x0491u);
+    state->PrebakeRange(0x2010u, 0x203Au);
+    state->EnsureGlyph(0x20ACu);
+    state->EnsureGlyph(0x2116u);
+    state->EnsureGlyph(0x2122u);
+    state->EnsureGlyph(0xFFFDu);
+
+    if (stbtt_FindGlyphIndex(&state->ttf_info, 0xFFFD) != 0)
+    {
+        state->fallback_glyph = state->EnsureGlyph(0xFFFDu);
+        state->has_fallback = true;
+    }
+    else if (stbtt_FindGlyphIndex(&state->ttf_info, '?') != 0)
+    {
+        state->fallback_glyph = state->EnsureGlyph('?');
+        state->has_fallback = true;
+    }
+
+    pFontRender->UploadDynamicAtlas(state->atlas_w, state->atlas_h, state->atlas.data());
+    state->atlas_dirty = false;
+
+    m_vec = std::move(state);
+    m_is_vector = true;
+
+    fHeight = baked_px;
+    fCurrentHeight = baked_px;
+    fScale = 1.0f;
+    fXStep = std::ceil(baked_px * 0.5f);
+    fYStep = 0.0f;
+    vTS.set(static_cast<int>(atlas_dim), static_cast<int>(atlas_dim));
+    fTCHeight = baked_px / float(atlas_dim);
+    uFlags |= (fsMultibyte | fsValid);
+    return true;
+}
+
+void CGameFont::InitializeInternal(pcstr cShader, pcstr cTextureName, pcstr explicit_ttf, float explicit_size_768p)
+{
+    m_is_vector = false;
+    m_vec.reset();
+
+    uFlags &= ~(fsValid | fsMultibyte);
+    vTS.set(1.f, 1.f); // обязательно !!!
+
+    eCurrentAlignment = alLeft;
+    vInterval.set(1.f, 1.f);
+
+    strings.reserve(128);
+
+    if (TryInitVectorFont(cShader, cTextureName, explicit_ttf, explicit_size_768p))
+        return;
+
     string_path cTexture;
 
     pcstr _lang = StringTable().GetCurrentFontPrefix().c_str();
@@ -56,14 +422,6 @@ void CGameFont::Initialize(pcstr cShader, pcstr cTextureName)
         strconcat(cTexture, cTextureName, _lang);
     else
         xr_strcpy(cTexture, sizeof(cTexture), cTextureName);
-
-    uFlags &= ~fsValid;
-    vTS.set(1.f, 1.f); // обязательно !!!
-
-    eCurrentAlignment = alLeft;
-    vInterval.set(1.f, 1.f);
-
-    strings.reserve(128);
 
     // check ini exist
     string_path fn, buf;
@@ -174,6 +532,7 @@ void CGameFont::Initialize(pcstr cShader, pcstr cTextureName)
 
 CGameFont::~CGameFont()
 {
+    m_vec.reset();
     if (TCMap)
         xr_free(TCMap);
 
@@ -200,9 +559,10 @@ void CGameFont::OutSetI(float x, float y)
 {
     OutSet(DI2PX(x), DI2PY(y));
 }
+
 u32 CGameFont::smart_strlen(pcstr S)
 {
-    return (IsMultibyte() ? mbhMulti2Wide(NULL, NULL, 0, S) : xr_strlen(S));
+    return DecodeUtf8OrCp1251ToWide(nullptr, nullptr, 0, S);
 }
 
 std::pair<u32, u32> CGameFont::get_actions_text_length(pcstr s)
@@ -210,16 +570,18 @@ std::pair<u32, u32> CGameFont::get_actions_text_length(pcstr s)
     u32 count = 0;
     u32 length = 0;
 
-    while (s[0])
+    while (s && s[0])
     {
         if (s[0] == GAME_ACTION_MARK)
         {
             static_assert(kLASTACTION < type_max<u8>, "Modify the code to have more than 255 actions.");
+            if (!s[1])
+                break;
             ++s;
             const EGameActions actionId = static_cast<EGameActions>(s[0]);
 
             cpcstr binding = GetActionBinding(actionId);
-            length += xr_strlen(binding);
+            length += DecodeUtf8OrCp1251ToWide(nullptr, nullptr, 0, binding);
             ++count;
         }
         ++s;
@@ -250,13 +612,15 @@ void CGameFont::OnRender()
 
         u32 length = smart_strlen(strings[i].string);
         auto [actionsCount, actionsLength] = get_actions_text_length(strings[i].string);
-        length += actionsLength - actionsCount * 2;
+        if (actionsLength >= actionsCount * 2)
+            length += actionsLength - actionsCount * 2;
 
         while ((i + count) < strings.size())
         {
             u32 L = smart_strlen(strings[i + count].string);
-            auto [aC, aL] = get_actions_text_length(strings[i].string);
-            L += aL - aC * 2;
+            auto [aC, aL] = get_actions_text_length(strings[i + count].string);
+            if (aL >= aC * 2)
+                L += aL - aC * 2;
 
             if ((L + length) < MAX_MB_CHARS)
             {
@@ -277,8 +641,7 @@ void CGameFont::OnRender()
             String& PS = strings[i];
             xr_wide_char wsStr[MAX_MB_CHARS];
 
-            const u16 len =
-                IsMultibyte() ? mbhMulti2Wide(wsStr, nullptr, MAX_MB_CHARS, PS.string) : xr_strlen(PS.string);
+            const u16 len = DecodeUtf8OrCp1251ToWide(wsStr, nullptr, MAX_MB_CHARS, PS.string);
             if (!len)
                 continue;
 
@@ -286,10 +649,10 @@ void CGameFont::OnRender()
             float Y = float(iFloor(PS.y));
             const float S = PS.height * g_current_font_scale.y;
             float Y2 = Y + S;
-            float fSize = 0;
+            float fSize = 0.0f;
 
             if (PS.align)
-                fSize = IsMultibyte() ? SizeOf_(wsStr) : SizeOf_(PS.string);
+                fSize = SizeOf_(wsStr);
 
             switch (PS.align)
             {
@@ -320,45 +683,86 @@ void CGameFont::OnRender()
             Y -= 0.5f;
             Y2 -= 0.5f;
 
+            const bool vector_mode = m_is_vector && m_vec != nullptr;
+            const float ratio_y = (vector_mode && m_vec->baked_px > 0.0f) ? (S / m_vec->baked_px) : fScale;
+            const float ratio_x = (vector_mode && m_vec->baked_px > 0.0f)
+                                      ? ((PS.height / m_vec->baked_px) * g_current_font_scale.x)
+                                      : (fScale * g_current_font_scale.x);
+
             for (u16 j = 0; j < len; j++)
             {
-                if (IsMultibyte())
+                const xr_wide_char wc = wsStr[1 + j];
+                if (wc == GAME_ACTION_MARK)
                 {
-                    if (wsStr[1 + j] == GAME_ACTION_MARK)
-                    {
-                        static_assert(kLASTACTION < type_max<u8>, "Modify the code to have more than 255 actions.");
-                        ++j;
-                        const EGameActions actionId = static_cast<EGameActions>(wsStr[1 + j]);
-                        cpcstr binding = GetActionBinding(actionId);
+                    static_assert(kLASTACTION < type_max<u8>, "Modify the code to have more than 255 actions.");
+                    if (j + 1 >= len)
+                        break;
+                    ++j;
+                    const EGameActions actionId = static_cast<EGameActions>(wsStr[1 + j]);
+                    cpcstr binding = GetActionBinding(actionId);
 
-                        xr_wide_char wideBinding[MAX_MB_CHARS];
-                        const auto bindingLen = mbhMulti2Wide(wideBinding, nullptr, MAX_MB_CHARS, binding);
-                        for (size_t k = 0; k < bindingLen; ++k)
-                            ImprintChar(GetCharTC(wideBinding[1 + k]), X, Y, Y2, clr, clr2, wsStr, j);
+                    xr_wide_char wideBinding[MAX_MB_CHARS];
+                    const u16 bindingLen = DecodeUtf8OrCp1251ToWide(wideBinding, nullptr, MAX_MB_CHARS, binding);
+                    for (u16 k = 0; k < bindingLen; ++k)
+                    {
+                        const xr_wide_char bwc = wideBinding[1 + k];
+                        if (vector_mode)
+                            ImprintVectorChar(bwc, X, Y, S, ratio_x, ratio_y, clr, clr2);
+                        else if (IsMultibyte())
+                            ImprintChar(GetCharTC(bwc), X, Y, Y2, clr, clr2, wideBinding, k);
+                        else
+                            ImprintChar(GetCharTC(UnicodeToCp1251Fallback(bwc)), X, Y, Y2, clr, clr2, wideBinding, k);
                     }
-                    else
-                        ImprintChar(GetCharTC(wsStr[1 + j]), X, Y, Y2, clr, clr2, wsStr, j);
                 }
                 else
                 {
-                    if (PS.string[j] == GAME_ACTION_MARK)
-                    {
-                        static_assert(kLASTACTION < type_max<u8>, "Modify the code to have more than 255 actions.");
-                        ++j;
-                        const EGameActions actionId = static_cast<EGameActions>(PS.string[j]);
-                        for (pcstr binding = GetActionBinding(actionId); binding[0]; ++binding)
-                            ImprintChar(GetCharTC((u16)(u8)binding[0]), X, Y, Y2, clr, clr2, wsStr, j);
-                    }
+                    if (vector_mode)
+                        ImprintVectorChar(wc, X, Y, S, ratio_x, ratio_y, clr, clr2);
+                    else if (IsMultibyte())
+                        ImprintChar(GetCharTC(wc), X, Y, Y2, clr, clr2, wsStr, j);
                     else
-                        ImprintChar(GetCharTC((u16)(u8)PS.string[j]), X, Y, Y2, clr, clr2, wsStr, j);
+                        ImprintChar(GetCharTC(UnicodeToCp1251Fallback(wc)), X, Y, Y2, clr, clr2, wsStr, j);
                 }
             }
+        }
+
+        if (m_is_vector && m_vec && m_vec->atlas_dirty)
+        {
+            pFontRender->UploadDynamicAtlas(m_vec->atlas_w, m_vec->atlas_h, m_vec->atlas.data());
+            m_vec->atlas_dirty = false;
         }
 
         pFontRender->DrawQuads(m_quads.data(), static_cast<u32>(m_quads.size()));
     }
 
     strings.clear();
+}
+
+void CGameFont::ImprintVectorChar(xr_wide_char wc, float& X, float Y, float S, float ratio_x, float ratio_y, u32 clr,
+                                  u32 clr2)
+{
+    const VectorGlyph& g = m_vec->EnsureGlyph(wc);
+    if (g.has_bitmap)
+    {
+        const float gx0 = X + g.x0 * ratio_x;
+        const float gy0 = Y + (m_vec->ascent_px + g.y0) * ratio_y;
+        const float gx1 = X + g.x1 * ratio_x;
+        const float gy1 = Y + (m_vec->ascent_px + g.y1) * ratio_y;
+
+        u32 top_clr = clr;
+        u32 bot_clr = clr2;
+        if ((uFlags & fsGradient) && S > 0.0f)
+        {
+            top_clr = LerpColor(clr, clr2, (gy0 - Y) / S);
+            bot_clr = LerpColor(clr, clr2, (gy1 - Y) / S);
+        }
+
+        m_quads.push_back({gx0, gy1, bot_clr, g.u0, g.v1});
+        m_quads.push_back({gx0, gy0, top_clr, g.u0, g.v0});
+        m_quads.push_back({gx1, gy1, bot_clr, g.u1, g.v1});
+        m_quads.push_back({gx1, gy0, top_clr, g.u1, g.v0});
+    }
+    X += g.advance_x * ratio_x * vInterval.x;
 }
 
 void CGameFont::ImprintChar(const Fvector& l, float& X, float Y, float Y2, u32 clr, u32 clr2, const xr_wide_char* wsStr,
@@ -387,28 +791,41 @@ void CGameFont::ImprintChar(const Fvector& l, float& X, float Y, float Y2, u32 c
     }
 }
 
+float CGameFont::GlyphAdvance(xr_wide_char wc)
+{
+    if (m_is_vector && m_vec)
+    {
+        const float ratio = (m_vec->baked_px > 0.0f) ? ((fCurrentHeight * fScale) / m_vec->baked_px) : fScale;
+        return m_vec->EnsureGlyph(wc).advance_x * ratio;
+    }
+    if (IsMultibyte())
+    {
+        float fDelta = GetCharTC(wc).z - 2.0f;
+        if (IsNeedSpaceCharacter(wc))
+            fDelta += fXStep;
+        return fDelta * fScale;
+    }
+    return GetCharTC(UnicodeToCp1251Fallback(wc)).z * fScale;
+}
+
 u16 CGameFont::GetCutLengthPos(float fTargetWidth, pcstr pszText)
 {
     VERIFY(pszText);
+    if (!pszText || !pszText[0])
+        return 0;
 
     xr_wide_char wsStr[MAX_MB_CHARS], wsPos[MAX_MB_CHARS];
-    float fCurWidth = 0.0f, fDelta = 0.0f;
+    float fCurWidth = 0.0f;
 
-    u16 len = mbhMulti2Wide(wsStr, wsPos, MAX_MB_CHARS, pszText);
+    const u16 len = DecodeUtf8OrCp1251ToWide(wsStr, wsPos, MAX_MB_CHARS, pszText);
 
     u16 i = 1;
     for (; i <= len; i++)
     {
-        fDelta = GetCharTC(wsStr[i]).z - 2;
-
-        if (IsNeedSpaceCharacter(wsStr[i]))
-            fDelta += fXStep;
-        fDelta *= fScale;
-
+        const float fDelta = m_is_vector ? (GlyphAdvance(wsStr[i]) * vInterval.x) : GlyphAdvance(wsStr[i]);
         if ((fCurWidth + fDelta) > fTargetWidth)
             break;
-        else
-            fCurWidth += fDelta;
+        fCurWidth += fDelta;
     }
 
     return wsPos[i - 1];
@@ -417,36 +834,64 @@ u16 CGameFont::GetCutLengthPos(float fTargetWidth, pcstr pszText)
 u16 CGameFont::SplitByWidth(u16* puBuffer, u16 uBufferSize, float fTargetWidth, pcstr pszText)
 {
     VERIFY(puBuffer && uBufferSize && pszText);
+    if (!puBuffer || !uBufferSize || !pszText || !pszText[0])
+        return 0;
 
     xr_wide_char wsStr[MAX_MB_CHARS], wsPos[MAX_MB_CHARS];
-    float fCurWidth = 0.0f, fDelta = 0.0f;
+    float fCurWidth = 0.0f;
     u16 nLines = 0;
 
-    u16 len = mbhMulti2Wide(wsStr, wsPos, MAX_MB_CHARS, pszText);
+    const u16 len = DecodeUtf8OrCp1251ToWide(wsStr, wsPos, MAX_MB_CHARS, pszText);
+
+    u16 lastBreakIdx = 0; // 1-based char index right after the most recent space/tab
+    float widthAfterBreak = 0.0f;
 
     for (u16 i = 1; i <= len; i++)
     {
-        fDelta = GetCharTC(wsStr[i]).z - 2;
+        const xr_wide_char wc = wsStr[i];
+        const float fDelta = m_is_vector ? (GlyphAdvance(wc) * vInterval.x) : GlyphAdvance(wc);
 
-        if (IsNeedSpaceCharacter(wsStr[i]))
-            fDelta += fXStep;
-        fDelta *= fScale;
-
-        if (((fCurWidth + fDelta) > fTargetWidth) &&        // overlength
-            (!IsBadStartCharacter(wsStr[i])) &&             // can start with this character
-            (i < len) &&                                    // is not the last character
-            ((i > 1) && (!IsBadEndCharacter(wsStr[i - 1]))) // && // do not stop the string on a "bad" character
-            // ( ( i > 1 ) && ( ! ( ( IsAlphaCharacter( wsStr[ i - 1 ] ) ) && ( IsAlphaCharacter( wsStr[ i ] ) ) ) ) )
-            // // do
-            // not split numbers or words
-        )
+        if (IsWordBreakSpace(wc))
         {
-            fCurWidth = fDelta;
-            VERIFY(nLines < uBufferSize);
-            puBuffer[nLines++] = wsPos[i - 1];
+            fCurWidth += fDelta;
+            lastBreakIdx = (i < len) ? static_cast<u16>(i + 1) : 0;
+            widthAfterBreak = 0.0f;
+            continue;
+        }
+
+        if ((fCurWidth + fDelta) > fTargetWidth && i > 1)
+        {
+            if (lastBreakIdx > 1 && lastBreakIdx <= i)
+            {
+                if (nLines >= uBufferSize)
+                    break;
+                puBuffer[nLines++] = wsPos[lastBreakIdx - 1];
+                fCurWidth = widthAfterBreak + fDelta;
+                lastBreakIdx = 0;
+                widthAfterBreak = 0.0f;
+            }
+            else if (!IsBadStartCharacter(wc) && i < len && !IsBadEndCharacter(wsStr[i - 1]))
+            {
+                if (nLines >= uBufferSize)
+                    break;
+                puBuffer[nLines++] = wsPos[i - 1];
+                fCurWidth = fDelta;
+                lastBreakIdx = 0;
+                widthAfterBreak = 0.0f;
+            }
+            else
+            {
+                fCurWidth += fDelta;
+                if (lastBreakIdx)
+                    widthAfterBreak += fDelta;
+            }
         }
         else
+        {
             fCurWidth += fDelta;
+            if (lastBreakIdx)
+                widthAfterBreak += fDelta;
+        }
     }
 
     return nLines;
@@ -466,7 +911,6 @@ void CGameFont::MasterOut(bool bCheckDevice, bool bUseCoords, bool bScaleCoords,
     rs.height = fCurrentHeight * fScale;
     rs.align = eCurrentAlignment;
     int vs_sz = vsnprintf(rs.string, sizeof(rs.string), fmt, p);
-    // VERIFY( ( vs_sz != -1 ) && ( rs.string[ vs_sz ] == '\0' ) );
 
     rs.string[sizeof(rs.string) - 1] = 0;
     if (vs_sz == -1)
@@ -504,6 +948,7 @@ void __cdecl CGameFont::OutNext(pcstr fmt, ...)
 {
     MASTER_OUT(true, false, false, true, 0.0f, 0.0f, 1.0f, fmt);
 };
+
 void CGameFont::OutNextVA(pcstr format, va_list args)
 {
     MasterOut(true, false, false, true, 0.0f, 0.0f, 1.0f, format, args);
@@ -513,8 +958,14 @@ void CGameFont::OutSkip(float val)
 {
     fCurrentY += val * CurrentHeight_();
 }
+
 float CGameFont::SizeOf_(const char cChar)
 {
+    if (m_is_vector && m_vec)
+    {
+        const u16 cp = (cChar == ' ') ? 0x0020u : static_cast<u16>(static_cast<u8>(cChar));
+        return GlyphAdvance(cp) * vInterval.x;
+    }
     return (GetCharTC((u16)(u8)(((IsMultibyte() && cChar == ' ')) ? 0 : cChar)).z * vInterval.x * fScale);
 }
 
@@ -523,41 +974,9 @@ float CGameFont::SizeOf_(pcstr s)
     if (!(s && s[0]))
         return 0;
 
-    if (IsMultibyte())
-    {
-        xr_wide_char wsStr[MAX_MB_CHARS];
-
-        mbhMulti2Wide(wsStr, NULL, MAX_MB_CHARS, s);
-
-        return SizeOf_(wsStr);
-    }
-
-    const size_t len = xr_strlen(s);
-    float X = 0;
-    if (len)
-    {
-        for (size_t j = 0; j < len; j++)
-        {
-            if (s[j] == GAME_ACTION_MARK)
-            {
-                static_assert(kLASTACTION < type_max<u8>, "Modify the code to have more than 255 actions.");
-                ++j;
-                const EGameActions actionId = static_cast<EGameActions>(s[j]);
-
-                pcstr binding = GetActionBinding(actionId);
-                while (binding[0])
-                {
-                    X += GetCharTC((u16)(u8)binding[0]).z;
-                    ++binding;
-                }
-            }
-            else
-            {
-                X += GetCharTC((u16)(u8)s[j]).z;
-            }
-        }
-    }
-    return (X * vInterval.x * fScale);
+    xr_wide_char wsStr[MAX_MB_CHARS];
+    DecodeUtf8OrCp1251ToWide(wsStr, nullptr, MAX_MB_CHARS, s);
+    return SizeOf_(wsStr);
 }
 
 float CGameFont::SizeOf_(const xr_wide_char* wsStr)
@@ -568,45 +987,37 @@ float CGameFont::SizeOf_(const xr_wide_char* wsStr)
     const u16 len = wsStr[0];
     float X = 0.0f;
 
-    if (len)
+    for (u16 j = 1; j <= len; j++)
     {
-        for (u16 j = 1; j <= len; j++)
+        if (wsStr[j] == GAME_ACTION_MARK)
         {
-            if (wsStr[j] == GAME_ACTION_MARK)
-            {
-                static_assert(kLASTACTION < type_max<u8>, "Modify the code to have more than 255 actions.");
-                ++j;
-                const EGameActions actionId = static_cast<EGameActions>(wsStr[j]);
+            static_assert(kLASTACTION < type_max<u8>, "Modify the code to have more than 255 actions.");
+            if (j + 1 > len)
+                break;
+            ++j;
+            const EGameActions actionId = static_cast<EGameActions>(wsStr[j]);
 
-                cpcstr binding = GetActionBinding(actionId);
+            cpcstr binding = GetActionBinding(actionId);
 
-                xr_wide_char wideBinding[MAX_MB_CHARS];
-                const u16 bindingLen = mbhMulti2Wide(wideBinding, nullptr, MAX_MB_CHARS, binding);
+            xr_wide_char wideBinding[MAX_MB_CHARS];
+            const u16 bindingLen = DecodeUtf8OrCp1251ToWide(wideBinding, nullptr, MAX_MB_CHARS, binding);
 
-                for (u16 i = 1; i <= bindingLen; ++i)
-                {
-                    float fDelta = GetCharTC(wideBinding[i]).z - 2;
-                    if (IsNeedSpaceCharacter(wsStr[j]))
-                        fDelta += fXStep;
-                    X += fDelta;
-                }
-            }
-            else
-            {
-                float fDelta = GetCharTC(wsStr[j]).z - 2;
-                if (IsNeedSpaceCharacter(wsStr[j]))
-                    fDelta += fXStep;
-                X += fDelta;
-            }
+            for (u16 i = 1; i <= bindingLen; ++i)
+                X += GlyphAdvance(wideBinding[i]);
+        }
+        else
+        {
+            X += GlyphAdvance(wsStr[j]);
         }
     }
-    return (X * vInterval.x * fScale);
+    return X * vInterval.x;
 }
 
 float CGameFont::CurrentHeight_()
 {
     return fCurrentHeight * fScale * vInterval.y;
 }
+
 void CGameFont::SetHeightI(float S)
 {
     VERIFY(uFlags & fsDeviceIndependent);
