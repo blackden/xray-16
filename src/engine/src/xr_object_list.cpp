@@ -296,7 +296,7 @@ void CObjectList::Update(bool bForce)
             if (xray::engine::GetDevice().IsMtJobSystemEnabled() && TaskScheduler &&
                 TaskScheduler->GetWorkersCount() > 1)
             {
-                if (objects_active.size() >= 256)
+                if (objects_active.size() >= 4096)
                 {
                     xr_parallel_for(TaskRange<size_t>(0, objects_active.size(), 256),
                                     [this](const TaskRange<size_t>& range)
@@ -311,7 +311,7 @@ void CObjectList::Update(bool bForce)
                         object->PostUpdateCL(false);
                 }
 
-                if (objects_sleeping.size() >= 256)
+                if (objects_sleeping.size() >= 4096)
                 {
                     xr_parallel_for(TaskRange<size_t>(0, objects_sleeping.size(), 256),
                                     [this](const TaskRange<size_t>& range)

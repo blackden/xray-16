@@ -1,5 +1,7 @@
 #include "stdafx.h"
 
+#include <chrono>
+
 #include "Render.h"
 #include "DevToolsHost.h"
 
@@ -286,6 +288,7 @@ void CRenderDevice::DoRender()
 {
     ZoneScoped;
 
+    const auto renderStart = std::chrono::steady_clock::now();
     CStatTimer renderTotalReal;
     renderTotalReal.FrameStart();
     renderTotalReal.Begin();
@@ -311,6 +314,8 @@ void CRenderDevice::DoRender()
     renderTotalReal.End();
     renderTotalReal.FrameEnd();
     stats.RenderTotal.accum = renderTotalReal.accum;
+    m_last_render_total_ms =
+        std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - renderStart).count();
 }
 
 void CRenderDevice::ProcessFrame()
@@ -654,6 +659,7 @@ void CRenderDevice::FrameMove()
     }
 
     // Frame move
+    const auto frameMoveStart = std::chrono::steady_clock::now();
     stats.EngineTotal.FrameStart();
     stats.EngineTotal.Begin();
     // TODO: HACK to test loading screen.
@@ -668,6 +674,8 @@ void CRenderDevice::FrameMove()
     // seqFrame.Process(rp_Frame);
     stats.EngineTotal.End();
     stats.EngineTotal.FrameEnd();
+    m_last_frame_move_ms =
+        std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - frameMoveStart).count();
 
     m_devtools->EndFrame(); // ImGui::Render + secondary viewport update; drawn in DoRender
 }
@@ -816,7 +824,7 @@ void CRenderDevice::FlushPhase1ReadJobs()
     xr_vector<fastdelegate::FastDelegate0<>> batch;
     batch.swap(seqPhase1Read);
 
-    if (IsMtJobSystemEnabled() && batch.size() > 1 && TaskScheduler && TaskScheduler->GetWorkersCount() > 1)
+    if (IsMtJobSystemEnabled() && batch.size() >= 8 && TaskScheduler && TaskScheduler->GetWorkersCount() > 1)
     {
         xr_parallel_for(TaskRange<u32>(0, static_cast<u32>(batch.size()), 1),
                         [&batch](const TaskRange<u32>& range)
@@ -835,42 +843,42 @@ void CRenderDevice::FlushPhase1ReadJobs()
 void CRenderDevice::script_register(lua_State* luaState)
 {
     using namespace luabind;
-    module(luaState)[(
-        class_<CRenderDevice>("render_device")
-            .def_readonly("width", &CRenderDevice::dwWidth)
-            .def_readonly("height", &CRenderDevice::dwHeight)
-            .def_readonly("time_delta", &CRenderDevice::dwTimeDelta)
-            .def_readonly("f_time_delta", &CRenderDevice::fTimeDelta)
-            .def_readonly("cam_pos", &CRenderDevice::vCameraPosition)
-            .def_readonly("cam_dir", &CRenderDevice::vCameraDirection)
-            .def_readonly("cam_top", &CRenderDevice::vCameraTop)
-            .def_readonly("cam_right", &CRenderDevice::vCameraRight)
-            //			.def_readonly("view",					&CRenderDevice::mView)
-            //			.def_readonly("projection",				&CRenderDevice::mProject)
-            //			.def_readonly("full_transform",			&CRenderDevice::mFullTransform)
-            .def_readonly("fov", &CRenderDevice::fFOV)
-            .def_readonly("aspect_ratio", &CRenderDevice::fASPECT)
-            .def_readonly("precache_frame", &CRenderDevice::dwPrecacheFrame)
-            .def_readonly("frame", &CRenderDevice::dwFrame)
-            .def(
-                "time_global", +[](const CRenderDevice* self) { return (self->dwTimeGlobal); })
-            .def(
-                "engine_total_ms", +[](const CRenderDevice* self) { return self->GetStats().EngineTotal.result; })
-            .def(
-                "render_total_ms", +[](const CRenderDevice* self) { return self->GetStats().RenderTotal.result; })
-            .def(
-                "is_paused", +[](CRenderDevice* device) { return device->Paused(); })
-            .def(
-                "pause",
-                +[](CRenderDevice* device, bool b) { device->Pause(b, TRUE, FALSE, "set_device_paused_script"); }),
+    module(
+        luaState)[(class_<CRenderDevice>("render_device")
+                       .def_readonly("width", &CRenderDevice::dwWidth)
+                       .def_readonly("height", &CRenderDevice::dwHeight)
+                       .def_readonly("time_delta", &CRenderDevice::dwTimeDelta)
+                       .def_readonly("f_time_delta", &CRenderDevice::fTimeDelta)
+                       .def_readonly("cam_pos", &CRenderDevice::vCameraPosition)
+                       .def_readonly("cam_dir", &CRenderDevice::vCameraDirection)
+                       .def_readonly("cam_top", &CRenderDevice::vCameraTop)
+                       .def_readonly("cam_right", &CRenderDevice::vCameraRight)
+                       //			.def_readonly("view",					&CRenderDevice::mView)
+                       //			.def_readonly("projection",				&CRenderDevice::mProject)
+                       //			.def_readonly("full_transform",			&CRenderDevice::mFullTransform)
+                       .def_readonly("fov", &CRenderDevice::fFOV)
+                       .def_readonly("aspect_ratio", &CRenderDevice::fASPECT)
+                       .def_readonly("precache_frame", &CRenderDevice::dwPrecacheFrame)
+                       .def_readonly("frame", &CRenderDevice::dwFrame)
+                       .def(
+                           "time_global", +[](const CRenderDevice* self) { return (self->dwTimeGlobal); })
+                       .def(
+                           "engine_total_ms", +[](const CRenderDevice* self) { return self->m_last_frame_move_ms; })
+                       .def(
+                           "render_total_ms", +[](const CRenderDevice* self) { return self->m_last_render_total_ms; })
+                       .def(
+                           "is_paused", +[](CRenderDevice* device) { return device->Paused(); })
+                       .def(
+                           "pause", +[](CRenderDevice* device, bool b)
+                                    { device->Pause(b, TRUE, FALSE, "set_device_paused_script"); }),
 
-        def(
-            "app_ready", +[]() { return g_pGamePersistent->IsLoaded(); }),
-        def(
-            "device", +[]() { return &xray::engine::GetDevice(); }),
-        def(
-            "time_global", +[]() { return xray::engine::GetDevice().dwTimeGlobal; }),
-        def("time_global_async", +[]() { return xray::engine::GetDevice().TimerAsync_MMT(); }))];
+                   def(
+                       "app_ready", +[]() { return g_pGamePersistent->IsLoaded(); }),
+                   def(
+                       "device", +[]() { return &xray::engine::GetDevice(); }),
+                   def(
+                       "time_global", +[]() { return xray::engine::GetDevice().dwTimeGlobal; }),
+                   def("time_global_async", +[]() { return xray::engine::GetDevice().TimerAsync_MMT(); }))];
 };
 
 void CLoadScreenRenderer::Start(bool b_user_input)

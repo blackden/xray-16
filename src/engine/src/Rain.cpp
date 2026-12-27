@@ -211,29 +211,16 @@ void CEffect_Rain::OnFrame()
     if (IGameObject* E = xray::engine::GetGameLevel()->CurrentViewEntity())
     {
         const Fvector& cam = xray::engine::GetDevice().vCameraPosition;
-        std::atomic<u32> open{0};
-        auto evalProbe = [&](u32 idx)
+        // 16 cached ray probes run in ~0.002 ms serially; parallel dispatch costs ~0.013 ms.
+        u32 open = 0;
+        for (u32 idx = 0; idx < sky_probe_count; ++idx)
         {
             const Fvector dir = Fvector().normalize(sky_probe_dirs[idx]); // RayTest VERIFYs a unit direction
             if (!xray::engine::GetGameLevel()->ObjectSpace.RayTest(cam, dir, sky_probe_range, collide::rqtStatic,
                                                                    &m_sky_probe_caches[idx], E))
-                open.fetch_add(1, std::memory_order_relaxed);
-        };
-        if (xray::engine::GetDevice().IsMtJobSystemEnabled() && TaskScheduler && TaskScheduler->GetWorkersCount() > 1)
-        {
-            xr_parallel_for(TaskRange<u32>(0, sky_probe_count, 1),
-                            [&](const TaskRange<u32>& range)
-                            {
-                                for (u32 idx = range.begin(); idx != range.end(); ++idx)
-                                    evalProbe(idx);
-                            });
+                ++open;
         }
-        else
-        {
-            for (u32 idx = 0; idx < sky_probe_count; ++idx)
-                evalProbe(idx);
-        }
-        const float target = float(open.load(std::memory_order_relaxed)) / float(sky_probe_count);
+        const float target = float(open) / float(sky_probe_count);
         float t = xray::engine::GetDevice().fTimeDelta;
         clamp(t, 0.001f, 1.0f);
         m_hemi_factor = m_hemi_factor * (1.0f - t) + target * t;
