@@ -78,6 +78,7 @@ void CShootingObject::Light_Create()
 
 void CShootingObject::Light_Destroy()
 {
+    StopLight();
     light_render.destroy();
 }
 void CShootingObject::LoadFireParams(LPCSTR section)
@@ -180,13 +181,16 @@ void CShootingObject::Light_Start()
                               Random.randFs(light_var_color, light_base_color.g),
                               Random.randFs(light_var_color, light_base_color.b), 1);
         light_build_range = Random.randFs(light_var_range, light_base_range);
+
+        if (light_render && light_time > 0.f)
+            Light_Render(get_CurrentFirePoint());
     }
 }
 
 void CShootingObject::Light_Render(const Fvector& P)
 {
     ScopeLock lock{&render_lock};
-    float light_scale = light_time / light_lifetime;
+    const float light_scale = (light_lifetime > EPS) ? (light_time / light_lifetime) : 1.0f;
     R_ASSERT(light_render);
 
     light_render->set_position(P);
@@ -381,16 +385,21 @@ void CShootingObject::UpdateFlameParticles()
 // подсветка от выстрела
 void CShootingObject::UpdateLight()
 {
-    if (light_render && light_time > 0)
+    if (light_render && light_time > 0.f)
     {
-        light_time -= xray::engine::GetDevice().fTimeDelta;
-        if (light_time <= 0)
+        if (xray::engine::GetDevice().dwFrame != light_frame)
+            light_time -= xray::engine::GetDevice().fTimeDelta;
+
+        if (light_time <= 0.f)
             StopLight();
+        else
+            Light_Render(get_CurrentFirePoint());
     }
 }
 
 void CShootingObject::StopLight()
 {
+    light_time = -1.f;
     if (light_render)
     {
         light_render->set_active(false);
@@ -399,10 +408,9 @@ void CShootingObject::StopLight()
 
 void CShootingObject::RenderLight()
 {
-    if (light_render && light_time > 0)
-    {
-        Light_Render(get_CurrentFirePoint());
-    }
+    // Intentional no-op: muzzle-flash IRender_Light registration and spatial updates
+    // execute on the main thread in Light_Start() / UpdateLight() during FrameMove()
+    // so parallel DoRender() workers never mutate ISpatial_DB.
 }
 
 bool CShootingObject::SendHitAllowed(IGameObject* pUser)
