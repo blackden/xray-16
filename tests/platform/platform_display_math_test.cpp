@@ -304,6 +304,28 @@ void test_can_grab_mouse_now()
     CHECK(CanGrabMouseNow(WindowMode::Fullscreen, true, false, false, true));
     CHECK(CanGrabMouseNow(WindowMode::Borderless, true, false, true, false));
 }
+
+void test_resolve_render_target_size()
+{
+    // Fullscreen honors the requested `vid_mode` instead of forcing a 3360x2100 Retina Space drawable.
+    const RenderTargetSize drawable_3360{3360, 2100};
+    auto r = ResolveRenderTargetSize(true, {1152, 720}, drawable_3360);
+    CHECK(r.width == 1152 && r.height == 720);
+    r = ResolveRenderTargetSize(true, {1680, 1050}, drawable_3360);
+    CHECK(r.width == 1680 && r.height == 1050);
+    r = ResolveRenderTargetSize(true, {2560, 1600}, drawable_3360);
+    CHECK(r.width == 2560 && r.height == 1600);
+    // Degenerate mode falls back to drawable.
+    r = ResolveRenderTargetSize(true, {0, 0}, drawable_3360);
+    CHECK(r.width == 3360 && r.height == 2100);
+
+    // Windowed tracks the drawable directly (Retina 2x sharp rendering).
+    r = ResolveRenderTargetSize(false, {1280, 720}, {2560, 1440});
+    CHECK(r.width == 2560 && r.height == 1440);
+    // Headless / hidden window (0x0 drawable) falls back to requested logical size.
+    r = ResolveRenderTargetSize(false, {1280, 720}, {0, 0});
+    CHECK(r.width == 1280 && r.height == 720);
+}
 } // namespace
 
 int main()
@@ -322,5 +344,6 @@ int main()
     test_clamp_window_size_to_bounds();
     test_window_policy();
     test_resolve_window_mode();
+    test_resolve_render_target_size();
     return xr_test::finish("platform_display_math");
 }

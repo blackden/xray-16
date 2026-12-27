@@ -661,5 +661,53 @@ bool VerifySdlGpuTextureConversions()
 
     return true;
 }
+
+bool VerifyGameSaveDdsThumbnail()
+{
+    constexpr u32 src_w = 256u;
+    constexpr u32 src_h = 128u;
+    std::vector<u8> src(static_cast<size_t>(src_w) * src_h * 4u, 0u);
+    for (u32 y = 0; y < src_h; ++y)
+    {
+        // Distinct top (y < 64) and bottom (y >= 64) colors with alpha=0 to verify flip_y and forced alpha=255.
+        const u8 r = (y < src_h / 2u) ? 0xE0u : 0x10u;
+        const u8 g = (y < src_h / 2u) ? 0x20u : 0xC0u;
+        const u8 b = (y < src_h / 2u) ? 0x30u : 0xF0u;
+        for (u32 x = 0; x < src_w; ++x)
+        {
+            const size_t idx = (static_cast<size_t>(y) * src_w + x) * 4u;
+            src[idx + 0] = r;
+            src[idx + 1] = g;
+            src[idx + 2] = b;
+            src[idx + 3] = 0x00u;
+        }
+    }
+
+    std::vector<u8> dds;
+    if (!BuildGameSaveDdsThumbnail(src.data(), src_w, src_h, true, dds, 128u))
+        return false;
+    if (dds.size() != 128u + 128u * 128u * 4u)
+        return false;
+    if (std::memcmp(dds.data(), "DDS ", 4) != 0)
+        return false;
+
+    const gli::texture loaded = LoadGliTextureAligned(dds.data(), dds.size());
+    if (loaded.empty() || loaded.target() != gli::TARGET_2D || loaded.extent().x != 128 || loaded.extent().y != 128)
+        return false;
+    if (loaded.format() != gli::FORMAT_RGBA8_UNORM_PACK8)
+        return false;
+
+    const u8* px = static_cast<const u8*>(loaded.data(0, 0, 0));
+    const u8* top_px = px + (0u * 128u + 64u) * 4u;
+    const u8* bot_px = px + (127u * 128u + 64u) * 4u;
+    // With flip_y=true, output row 0 holds source bottom (blue-green), output row 127 holds source top (red).
+    return top_px[0] == 0x10u && top_px[1] == 0xC0u && top_px[2] == 0xF0u && top_px[3] == 0xFFu && bot_px[0] == 0xE0u &&
+           bot_px[1] == 0x20u && bot_px[2] == 0x30u && bot_px[3] == 0xFFu;
+}
 } // namespace SdlGpuTextureUtils
+
+bool VerifyGameSaveDdsThumbnailTest()
+{
+    return SdlGpuTextureUtils::VerifyGameSaveDdsThumbnail();
+}
 } // namespace xray::render::RENDER_NAMESPACE

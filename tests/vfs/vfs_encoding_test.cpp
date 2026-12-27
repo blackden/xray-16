@@ -408,6 +408,31 @@ void test_locator_utf8_roundtrips()
         CHECK(!FS.exist("$game_saves$", cpTyo));
         CHECK(!HasDiskFile(savesDir, utf8Tyo));
 
+        // 4b. Issue #148: FS_Path inserts missing separator between _Root and _Add
+        // (regression: "\...\gamedata" + "fonts\" previously became "\...\gamedatafonts\").
+        {
+            FS_Path overlayPath("\\applications\\openxray.app\\contents\\resources\\gamedata", "fonts\\", "", "",
+                                FS_Path::flRecurse);
+            CHECK_STR(overlayPath.m_Path, "\\applications\\openxray.app\\contents\\resources\\gamedata\\fonts\\");
+            CHECK_STR(overlayPath.m_Root, "\\applications\\openxray.app\\contents\\resources\\gamedata\\");
+
+            FS_Path withSlash("\\applications\\openxray.app\\contents\\resources\\gamedata\\", "fonts\\", "", "",
+                              FS_Path::flRecurse);
+            CHECK_STR(withSlash.m_Path, "\\applications\\openxray.app\\contents\\resources\\gamedata\\fonts\\");
+        }
+
+        // 4c. Issue #148: UTF-8 Cyrillic lookup resolves a CP1251-registered file via FS.exist / FS.r_open.
+        {
+            const char* cpSaveName = "\xEF\xF0\xEE\xE1\xE0.dds";                       // "проба.dds" in CP1251
+            const char* utf8SaveName = "\xD0\xBF\xD1\x80\xD0\xBE\xD0\xB1\xD0\xB0.dds"; // "проба.dds" in UTF-8
+            CHECK(WriteVfs("$game_saves$", cpSaveName, "dds_thumb_payload"));
+            CHECK(FS.exist("$game_saves$", cpSaveName));
+            CHECK(FS.exist("$game_saves$", utf8SaveName));
+            CHECK_STR(ReadVfs("$game_saves$", utf8SaveName), "dds_thumb_payload");
+            FS.file_delete("$game_saves$", cpSaveName);
+            CHECK(!FS.exist("$game_saves$", cpSaveName));
+        }
+
         // 5. CreateLog + RotateLogs under non-CP1251 `$logs$` (-overlaypath) and OS UTF-8 SetLogDirectory().
         const std::string userUtf8 = S(Cp1251ToUtf8(Core.UserName));
         const std::string logBase = "vfs_encoding_" + userUtf8;

@@ -6,6 +6,7 @@
 
 mod air15;
 mod atlas;
+mod audit;
 mod build;
 mod check;
 mod cli;
@@ -68,6 +69,7 @@ fn main() -> ExitCode {
             Command::Diff(args) => diff::run(&cwd, args, &process_env),
             Command::Pak { command } => pak::run(&cwd, command),
             Command::Atlas(args) => atlas::run(&cwd, args),
+            Command::Audit(args) => audit::run(&cwd, args),
             Command::Air15 { host, command } => air15::run(&cwd, host, command, &process_env),
             Command::Mac { host, command } => {
                 let host = air15::mac_host(host.as_deref(), &process_env);

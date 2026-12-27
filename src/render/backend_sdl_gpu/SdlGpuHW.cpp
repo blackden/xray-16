@@ -380,6 +380,8 @@ void CHW::Reset()
 
 std::pair<u32, u32> CHW::GetSurfaceSize()
 {
+    if (g_device_state && RDevice().dwWidth > 0 && RDevice().dwHeight > 0)
+        return {RDevice().dwWidth, RDevice().dwHeight};
     int w = 0, h = 0;
     if (HW.m_window && SDL_GetWindowSizeInPixels(HW.m_window, &w, &h) && w > 0 && h > 0)
         return {static_cast<u32>(w), static_cast<u32>(h)};

@@ -519,7 +519,11 @@ void CRenderDevice::ReconcileWindowSize()
     int pxW = 0, pxH = 0;
     if (!GetDrawableSize(pxW, pxH))
         return;
-    const bool drawableMatches = dwWidth == static_cast<u32>(pxW) && dwHeight == static_cast<u32>(pxH);
+    const bool fullscreenStyle =
+        psDeviceMode.WindowStyle == rsFullscreen || psDeviceMode.WindowStyle == rsFullscreenBorderless;
+    const auto targetRender = xray::platform::ResolveRenderTargetSize(
+        fullscreenStyle, {psDeviceMode.Width, psDeviceMode.Height}, {static_cast<u32>(pxW), static_cast<u32>(pxH)});
+    const bool renderMatches = dwWidth == targetRender.width && dwHeight == targetRender.height;
 
     switch (psDeviceMode.WindowStyle)
     {
@@ -534,7 +538,7 @@ void CRenderDevice::ReconcileWindowSize()
         }
         // A user / OS resize (points) is the new windowed resolution; a Retina <-> 1x move
         // changes only the drawable.
-        if (psDeviceMode.Width == static_cast<u32>(w) && psDeviceMode.Height == static_cast<u32>(h) && drawableMatches)
+        if (psDeviceMode.Width == static_cast<u32>(w) && psDeviceMode.Height == static_cast<u32>(h) && renderMatches)
             return;
         psDeviceMode.Width = w;
         psDeviceMode.Height = h;
@@ -549,13 +553,9 @@ void CRenderDevice::ReconcileWindowSize()
             psDeviceMode.WindowStyle = rsWindowed;
             break;
         }
-        // Exclusive fullscreen renders at the chosen mode (Present scales to the drawable);
-        // where fullscreen is a Space (macOS) it follows the Space's drawable like borderless.
-        if (psDeviceMode.WindowStyle == rsFullscreen && !FullscreenIsSpace())
-            return;
-        // Borderless / Space: render at the drawable (it can differ from the display mode,
-        // e.g. below a notch); `vid_mode` keeps the windowed choice.
-        if (drawableMatches)
+        // Exclusive fullscreen and macOS fullscreen Spaces honor `vid_mode` as the render target
+        // size while Present blits to the full Space/swapchain drawable.
+        if (renderMatches)
             return;
         break;
 
@@ -649,12 +649,15 @@ void CRenderDevice::FrameMove()
         dwTimeGlobal = TimerGlobal.GetElapsed_ms();
         dwTimeDelta = dwTimeGlobal - _old_global;
     }
-    // Dev tools frame: ImGui works in logical window points and draws into the dwWidth x dwHeight
-    // render target, so the framebuffer scale is render pixels per point (#212).
+    // Dev tools frame: ImGui works in logical window points and renders onto the swapchain
+    // drawable (which may differ from dwWidth x dwHeight when fullscreen honors `vid_mode`).
     {
         const int logicalW = m_rcWindowClient.w > 0 ? m_rcWindowClient.w : static_cast<int>(dwWidth);
         const int logicalH = m_rcWindowClient.h > 0 ? m_rcWindowClient.h : static_cast<int>(dwHeight);
-        const float framebufferScale = platform::ComputeFramebufferScale(static_cast<int>(dwWidth), logicalW);
+        int swapW = 0, swapH = 0;
+        const float framebufferScale = (m_rcWindowClient.w > 0 && GetDrawableSize(swapW, swapH))
+                                           ? platform::ComputeFramebufferScale(swapW, m_rcWindowClient.w)
+                                           : 1.0f;
         m_devtools->BeginFrame(fTimeDeltaReal, logicalW, logicalH, framebufferScale);
     }
 

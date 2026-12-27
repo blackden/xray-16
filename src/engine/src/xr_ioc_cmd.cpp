@@ -765,6 +765,20 @@ public:
     }
 };
 
+class CCC_UIFontScale final : public CCC_Float
+{
+public:
+    CCC_UIFontScale(pcstr name, float* value, float min, float max) : CCC_Float(name, value, min, max) {}
+
+    void Execute(pcstr args) override
+    {
+        const float prev = GetValue();
+        CCC_Float::Execute(args);
+        if (std::abs(GetValue() - prev) > EPS_S && g_pGamePersistent && xray::ui::CurrentCore())
+            xray::ui::BroadcastUIReset();
+    }
+};
+
 void CCC_Register()
 {
     // General
@@ -778,9 +792,10 @@ void CCC_Register()
     extern int ps_mt_job_system;
     CMD4(CCC_Integer, "mt_job_system", &ps_mt_job_system, 0, 1);
 
-    // HiDPI UI scale (#101, xrEngine/UIHost.cpp) and vector fonts (#144)
+    // HiDPI UI scale (#101, xrEngine/UIHost.cpp) and vector fonts (#144, #148)
     xray::engine::RegisterUIConsoleCommands();
     CMD4(CCC_UIVectorFonts, "ui_vector_fonts", &ps_ui_vector_fonts, 0, 1);
+    CMD4(CCC_UIFontScale, "ui_font_scale", &ps_ui_font_scale, 0.75f, 2.0f);
 
 #ifdef DEBUG
     CMD3(CCC_Mask, "mt_particles", &psDeviceFlags, mtParticles);

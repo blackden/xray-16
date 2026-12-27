@@ -13,6 +13,7 @@
 #include <memory>
 
 extern int ps_ui_vector_fonts;
+extern float ps_ui_font_scale;
 
 // Engine font: the L2 `render` font (`IGameFont`, stats / debug text) and the L2 `ui_core` font
 // contract (`IUIFont`, widgets and the UI font manager) are one object. The two interfaces

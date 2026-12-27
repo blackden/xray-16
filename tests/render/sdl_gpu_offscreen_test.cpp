@@ -2042,5 +2042,6 @@ int main()
     test_rain_wrap_indoor_cover_and_roof_overshoot();
     test_command_tape_pending_clear_coalescing_and_ordering();
     CHECK(xray::render::render_sdlgpu::VerifyTextureSlotHygieneAndFeedbackGuard());
+    CHECK(xray::render::render_sdlgpu::VerifyGameSaveDdsThumbnailTest());
     return xr_test::finish("sdl_gpu_offscreen_test");
 }
