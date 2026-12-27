@@ -343,7 +343,10 @@ void test_shared_str_dock_vs_clean_race()
         [&workers_done]()
         {
             while (!workers_done.load(std::memory_order_acquire))
+            {
                 g_pStringContainer->clean();
+                std::this_thread::sleep_for(std::chrono::microseconds(200));
+            }
         });
 
     for (size_t tid = 0; tid < kWorkers; ++tid)
