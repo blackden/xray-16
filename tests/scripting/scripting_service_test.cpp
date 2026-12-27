@@ -12,6 +12,8 @@
 #include "scripting/IScriptEngine.hpp"
 #include "xrScriptEngine/script_engine.hpp"
 
+#include <cstdint>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -131,6 +133,99 @@ void test_set_error_sink_after_initialize()
     service->SetErrorSink(nullptr);
     CHECK(!service->DoString("=syntax", "local = 1")); // no sink: still reported as failure
 }
+
+void test_gc_concat_stress_and_gc64_pointer_range()
+{
+    constexpr int kCycles = 20;
+    constexpr const char* kStressLua = R"lua(
+        collectgarbage('setpause', 0)
+        collectgarbage('setstepmul', 1000)
+
+        local acc = ''
+        for i = 1, 200 do
+            local a = 'seg_' .. tostring(i)
+            local b = '_mid_' .. tostring(i * 3)
+            local c = '_tail_' .. tostring(i * 7)
+            acc = a .. b .. c .. '_' .. tostring(#acc)
+            if (i % 4) == 0 then
+                collectgarbage('step', 1)
+            end
+        end
+
+        local mt = {}
+        mt.__concat = function(lhs, rhs)
+            collectgarbage('step', 1)
+            local ls = type(lhs) == 'table' and lhs.v or tostring(lhs)
+            local rs = type(rhs) == 'table' and rhs.v or tostring(rhs)
+            return setmetatable({ v = ls .. ':' .. rs }, mt)
+        end
+
+        local obj = setmetatable({ v = 'root' }, mt)
+        for i = 1, 100 do
+            local res = obj .. ('_k' .. tostring(i)) .. ('_m' .. tostring(i + 1))
+            obj = setmetatable({ v = string.sub(res.v, 1, 32) }, mt)
+            collectgarbage('step', 1)
+        end
+
+        gc_concat_ok = (#acc > 0 and #obj.v > 0) and 1 or 0
+    )lua";
+
+    ErrorSink sink;
+    const auto service = CreateScriptEngine();
+
+    for (int cycle = 0; cycle < kCycles; ++cycle)
+    {
+        CHECK(service->Initialize(TestDesc(&sink)));
+        lua_State* L = service->LuaState();
+        CHECK(L != nullptr);
+        if (!L)
+        {
+            service->Shutdown();
+            break;
+        }
+
+        const int top = lua_gettop(L);
+        CHECK(service->DoString("=gc_concat_stress", kStressLua));
+        CHECK_EQ(GlobalNumber(L, "gc_concat_ok"), lua_Number(1));
+
+#if defined(XRAY_USE_LUAJIT) && XRAY_USE_LUAJIT && !defined(LUAJIT_DISABLE_GC64)
+        if constexpr (sizeof(void*) == 8)
+        {
+            auto check_gc64_top = [L]()
+            {
+                const void* ptr = lua_topointer(L, -1);
+                CHECK(ptr != nullptr);
+                const auto addr = reinterpret_cast<std::uintptr_t>(ptr);
+                CHECK_EQ(addr >> 47, std::uintptr_t{0});
+                lua_pop(L, 1);
+            };
+
+            char str_buf[64];
+            const int len = std::snprintf(str_buf, sizeof(str_buf), "gc64_probe_string_cycle_%d", cycle);
+            CHECK(len > 0);
+            lua_pushlstring(L, str_buf, static_cast<size_t>(len));
+            check_gc64_top();
+
+            lua_newtable(L);
+            check_gc64_top();
+
+            lua_pushinteger(L, cycle);
+            lua_pushcclosure(L, [](lua_State*) -> int { return 0; }, 1);
+            check_gc64_top();
+
+            void* udata = lua_newuserdata(L, 64);
+            CHECK(udata != nullptr);
+            check_gc64_top();
+        }
+#endif
+
+        CHECK_EQ(lua_gettop(L), top);
+        CHECK(sink.errors.empty());
+
+        service->Shutdown();
+        CHECK(!service->IsInitialized());
+    }
+}
 } // namespace
 
 int main()
@@ -142,6 +237,7 @@ int main()
     test_do_string();
     test_nested_services_restore_active_engine();
     test_set_error_sink_after_initialize();
+    test_gc_concat_stress_and_gc64_pointer_range();
 
     Core._destroy();
     return xr_test::finish("scripting_service");

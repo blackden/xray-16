@@ -58,25 +58,30 @@ CMainMenu::CMainMenu()
 {
     ZoneScoped;
 
+    m_Flags.zero();
+    m_startDialog = nullptr;
+
     class CResetEventCb : public CEventNotifierCallbackWithCid
     {
         CMainMenu* m_mainmenu;
 
     public:
         CResetEventCb(CID cid, CMainMenu* mm) : CEventNotifierCallbackWithCid(cid), m_mainmenu(mm) {}
-        void ProcessEvent() override
-        {
-            if (m_mainmenu->IsActive())
-                m_mainmenu->ReloadUI();
-            else
-                m_mainmenu->DestroyInternal(true);
-        }
+        void ProcessEvent() override { m_mainmenu->OnScriptEngineReset(); }
+    };
+
+    class CStartedEventCb : public CEventNotifierCallbackWithCid
+    {
+        CMainMenu* m_mainmenu;
+
+    public:
+        CStartedEventCb(CID cid, CMainMenu* mm) : CEventNotifierCallbackWithCid(cid), m_mainmenu(mm) {}
+        void ProcessEvent() override { m_mainmenu->OnScriptEngineStarted(); }
     };
 
     m_script_reset_event_cid = ai().template Subscribe<CResetEventCb>(CAI_Space::EVENT_SCRIPT_ENGINE_RESET, this);
+    m_script_started_event_cid = ai().template Subscribe<CStartedEventCb>(CAI_Space::EVENT_SCRIPT_ENGINE_STARTED, this);
 
-    m_Flags.zero();
-    m_startDialog = NULL;
     m_screenshotFrame = u32(-1);
     if (xray::engine::GetDevice().b_is_Ready)
         OnDeviceCreate();
@@ -118,6 +123,7 @@ CMainMenu::~CMainMenu()
     delete_data(m_pMB_ErrDlgs);
 
     ai().Unsubscribe(m_script_reset_event_cid, CAI_Space::EVENT_SCRIPT_ENGINE_RESET);
+    ai().Unsubscribe(m_script_started_event_cid, CAI_Space::EVENT_SCRIPT_ENGINE_STARTED);
 }
 
 void CMainMenu::Activate(bool bActivate)
@@ -188,7 +194,7 @@ void CMainMenu::Activate(bool bActivate)
         if (show)
             xray::engine::GetConsole()->Show();
 
-        if (m_startDialog->IsShown())
+        if (m_startDialog && m_startDialog->IsShown())
             m_startDialog->HideDialog();
 
         CleanInternals();
@@ -529,8 +535,8 @@ void CMainMenu::OnFrame()
         if (m_Flags.test(flNeedUIRestart))
         {
             m_Flags.set(flNeedUIRestart, false);
-            ReloadUI();
-            m_startDialog->SendMessage(m_startDialog, MAIN_MENU_RELOADED, NULL);
+            if (ReloadUI() && m_startDialog)
+                m_startDialog->SendMessage(m_startDialog, MAIN_MENU_RELOADED, NULL);
         }
     }
 }
@@ -615,6 +621,20 @@ void CMainMenu::DestroyInternal(bool bForce)
         m_startDialog->HideDialog();
         xr_delete(m_startDialog);
     }
+}
+
+void CMainMenu::OnScriptEngineReset()
+{
+    // Tear down any existing main-menu Lua dialog before SetupScriptEngine() closes the old lua_State*.
+    DestroyInternal(true);
+    if (IsActive())
+        CleanInternals();
+}
+
+void CMainMenu::OnScriptEngineStarted()
+{
+    if (IsActive())
+        ReloadUI();
 }
 
 void CMainMenu::OnSessionTerminate(LPCSTR reason)

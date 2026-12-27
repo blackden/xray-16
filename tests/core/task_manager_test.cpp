@@ -9,6 +9,8 @@
 #include <atomic>
 #include <chrono>
 #include <cstddef>
+#include <cstdio>
+#include <string_view>
 #include <thread>
 #include <type_traits>
 #include <vector>
@@ -319,6 +321,87 @@ void test_shared_str_concurrent_refcount()
     CHECK(base.equal(shared_str("tsan_shared_str_probe")));
 }
 
+void test_shared_str_dock_vs_clean_race()
+{
+    CHECK(g_pStringContainer != nullptr);
+    if (!g_pStringContainer)
+        return;
+
+    constexpr size_t kWorkers = 4;
+    constexpr size_t kItersPerThread = 4096;
+    static constexpr std::array<const char*, 8> kHotKeys = {
+        "dock_clean_hot_0", "dock_clean_hot_1", "dock_clean_hot_2", "dock_clean_hot_3",
+        "dock_clean_hot_4", "dock_clean_hot_5", "dock_clean_hot_6", "dock_clean_hot_7",
+    };
+
+    std::atomic<bool> workers_done{false};
+    std::array<size_t, kWorkers> ok_counts{};
+    std::vector<std::thread> workers;
+    workers.reserve(kWorkers);
+
+    std::thread cleaner(
+        [&workers_done]()
+        {
+            while (!workers_done.load(std::memory_order_acquire))
+            {
+                g_pStringContainer->clean();
+                std::this_thread::sleep_for(std::chrono::microseconds(200));
+            }
+        });
+
+    for (size_t tid = 0; tid < kWorkers; ++tid)
+    {
+        workers.emplace_back(
+            [&ok_counts, tid]()
+            {
+                size_t ok = 0;
+                char unique_buf[64];
+                for (size_t i = 0; i < kItersPerThread; ++i)
+                {
+                    const int len = std::snprintf(unique_buf, sizeof(unique_buf), "dock_clean_u_%zu_%zu", tid, i);
+                    const std::string_view expected_unique =
+                        len > 0 ? std::string_view(unique_buf, static_cast<size_t>(len)) : std::string_view{};
+                    const char* hot_cstr = kHotKeys[(tid + i) % kHotKeys.size()];
+                    const std::string_view expected_hot(hot_cstr);
+
+                    bool iter_ok = true;
+                    {
+                        shared_str s_unique(unique_buf);
+                        shared_str s_hot(hot_cstr);
+
+                        if (!s_unique.c_str() || std::string_view(s_unique.c_str()) != expected_unique)
+                            iter_ok = false;
+                        if (!s_hot.c_str() || std::string_view(s_hot.c_str()) != expected_hot)
+                            iter_ok = false;
+
+                        s_hot = s_hot.c_str();
+                        if (!s_hot.c_str() || std::string_view(s_hot.c_str()) != expected_hot)
+                            iter_ok = false;
+                    }
+                    if (iter_ok)
+                        ++ok;
+                }
+                ok_counts[tid] = ok;
+            });
+    }
+
+    for (std::thread& w : workers)
+        w.join();
+    workers_done.store(true, std::memory_order_release);
+    cleaner.join();
+
+    for (size_t tid = 0; tid < kWorkers; ++tid)
+        CHECK_EQ(ok_counts[tid], kItersPerThread);
+
+    shared_str probe("dock_clean_probe");
+    probe = probe.c_str();
+    CHECK(probe.c_str() != nullptr);
+    if (probe.c_str())
+        CHECK_EQ(std::string_view(probe.c_str()), std::string_view("dock_clean_probe"));
+    probe = nullptr;
+    g_pStringContainer->clean();
+}
+
 void test_repeated_shutdown_stress()
 {
     TaskScheduler = nullptr;
@@ -360,6 +443,7 @@ int main()
     test_stateless_empty_lambda_task();
     test_crandom_determinism_and_concurrency();
     test_shared_str_concurrent_refcount();
+    test_shared_str_dock_vs_clean_race();
     test_repeated_shutdown_stress();
     Core._destroy();
 
