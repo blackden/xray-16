@@ -305,6 +305,58 @@ void SdlGpuPsoCache::SetPipelineCreateHookForTesting(PipelineCreateFn fn, void* 
     m_create_userdata = userdata;
 }
 
+size_t SdlGpuPsoCache::FastHash::operator()(const SdlGpuFastPsoKey& k) const noexcept
+{
+    static_assert(sizeof(SdlGpuFastPsoKey) % sizeof(uint64_t) == 0);
+    constexpr size_t kWords = sizeof(SdlGpuFastPsoKey) / sizeof(uint64_t);
+    uint64_t words[kWords]{};
+    std::memcpy(words, &k, sizeof(k));
+    size_t seed = 0;
+    for (uint64_t w : words)
+        HashCombine(seed, static_cast<size_t>(w ^ (w >> 32U)));
+    return seed;
+}
+
+bool SdlGpuPsoCache::FastEqual::operator()(const SdlGpuFastPsoKey& a, const SdlGpuFastPsoKey& b) const noexcept
+{
+    return std::memcmp(&a, &b, sizeof(SdlGpuFastPsoKey)) == 0;
+}
+
+void SdlGpuPsoCache::ClearFast() noexcept
+{
+    m_fast_pipelines.clear();
+    m_has_fast_mru = false;
+    m_fast_mru_pipeline = nullptr;
+    std::memset(&m_fast_mru_key, 0, sizeof(m_fast_mru_key));
+}
+
+bool SdlGpuPsoCache::FindFast(const SdlGpuFastPsoKey& key, SDL_GPUGraphicsPipeline*& out_pipeline) noexcept
+{
+    if (m_has_fast_mru && std::memcmp(&m_fast_mru_key, &key, sizeof(SdlGpuFastPsoKey)) == 0)
+    {
+        out_pipeline = m_fast_mru_pipeline;
+        return true;
+    }
+
+    const auto it = m_fast_pipelines.find(key);
+    if (it == m_fast_pipelines.end())
+        return false;
+
+    out_pipeline = it->second.pipeline;
+    m_has_fast_mru = true;
+    m_fast_mru_key = key;
+    m_fast_mru_pipeline = out_pipeline;
+    return true;
+}
+
+void SdlGpuPsoCache::RememberFast(const SdlGpuFastPsoKey& key, SDL_GPUGraphicsPipeline* pipeline)
+{
+    m_fast_pipelines[key] = FastEntry{pipeline};
+    m_has_fast_mru = true;
+    m_fast_mru_key = key;
+    m_fast_mru_pipeline = pipeline;
+}
+
 void SdlGpuPsoCache::Clear()
 {
     if (m_device)
@@ -317,6 +369,7 @@ void SdlGpuPsoCache::Clear()
         }
     }
     m_pipelines.clear();
+    ClearFast();
     m_valid_pipeline_count = 0;
 }
 

@@ -12,11 +12,52 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <unordered_map>
 #include <vector>
 
 namespace xray::render
 {
+// Fixed-size, zero-padding POD key for steady-state PSO lookups without building SdlGpuPsoDesc vectors.
+// Fast entries are invalidated via ClearFast() on Clear(), shader meta unregister, and widened VB
+// unregister/destroy; decl_attrs_hash guards against SDeclaration address reuse across allocations.
+struct alignas(8) SdlGpuFastPsoKey
+{
+    const void* vs_stage{};
+    const void* ps_stage{};
+    const void* decl_ptr{};
+    const void* widened_vb_ptr{};
+    uint64_t decl_attrs_hash{};
+    uint32_t active_stride{};
+    uint32_t color_formats[4]{};
+    uint32_t depth_format{};
+    uint8_t num_color_targets{};
+    uint8_t has_depth{};
+    uint8_t primitive_type{};
+    uint8_t fill_mode{};
+    uint8_t cull_mode{};
+    uint8_t z_flags{}; // bit 0: z_enable, bit 1: z_write, bit 2: stencil_enable
+    uint8_t z_func{};
+    uint8_t color_write_mask{};
+    uint8_t stencil_mask{};
+    uint8_t stencil_writemask{};
+    uint8_t stencil_fail{};
+    uint8_t stencil_pass{};
+    uint8_t stencil_zfail{};
+    uint8_t stencil_func{};
+    uint8_t blend_enable{};
+    uint8_t blend_color_op{};
+    uint8_t blend_src_color{};
+    uint8_t blend_dst_color{};
+    uint8_t blend_alpha_op{};
+    uint8_t blend_src_alpha{};
+    uint8_t blend_dst_alpha{};
+    uint8_t reserved[3]{};
+};
+static_assert(sizeof(SdlGpuFastPsoKey) == 88);
+static_assert(alignof(SdlGpuFastPsoKey) == 8);
+static_assert(std::is_trivially_copyable_v<SdlGpuFastPsoKey>);
+static_assert(std::has_unique_object_representations_v<SdlGpuFastPsoKey>);
 [[nodiscard]] std::string FormatPsoDebugLabel(std::string_view vs_name, std::string_view ps_name,
                                               std::string_view vs_canonical, std::string_view ps_canonical);
 
@@ -59,7 +100,11 @@ public:
     void Initialize(SDL_GPUDevice* device);
     void Shutdown();
     void Clear();
+    void ClearFast() noexcept;
     void SetPipelineCreateHookForTesting(PipelineCreateFn fn, void* userdata = nullptr) noexcept;
+
+    [[nodiscard]] bool FindFast(const SdlGpuFastPsoKey& key, SDL_GPUGraphicsPipeline*& out_pipeline) noexcept;
+    void RememberFast(const SdlGpuFastPsoKey& key, SDL_GPUGraphicsPipeline* pipeline);
 
     [[nodiscard]] SDL_GPUGraphicsPipeline* GetOrCreate(const SdlGpuPsoDesc& desc, std::string* out_error = nullptr);
     [[nodiscard]] std::string GetDebugLabel(SDL_GPUGraphicsPipeline* pipeline) const;
@@ -71,6 +116,21 @@ private:
         SDL_GPUGraphicsPipeline* pipeline{};
         std::string debug_label;
         std::string error;
+    };
+
+    struct FastEntry
+    {
+        SDL_GPUGraphicsPipeline* pipeline{};
+    };
+
+    struct FastHash
+    {
+        size_t operator()(const SdlGpuFastPsoKey& k) const noexcept;
+    };
+
+    struct FastEqual
+    {
+        bool operator()(const SdlGpuFastPsoKey& a, const SdlGpuFastPsoKey& b) const noexcept;
     };
 
     struct KeyHash
@@ -87,6 +147,10 @@ private:
     PipelineCreateFn m_create_fn{};
     void* m_create_userdata{};
     std::unordered_map<SdlGpuPsoDesc, Entry, KeyHash, KeyEqual> m_pipelines;
+    std::unordered_map<SdlGpuFastPsoKey, FastEntry, FastHash, FastEqual> m_fast_pipelines;
+    SdlGpuFastPsoKey m_fast_mru_key{};
+    SDL_GPUGraphicsPipeline* m_fast_mru_pipeline{};
+    bool m_has_fast_mru{};
     size_t m_valid_pipeline_count{};
 };
 } // namespace xray::render

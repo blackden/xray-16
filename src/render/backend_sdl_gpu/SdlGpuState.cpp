@@ -207,11 +207,16 @@ void SdlGpuState::Apply(CBackend& cmd_list)
     auto& ctx_state = HW.MutableState(cmd_list.context_id);
     ctx_state.z_write = m_pDepthStencilState.DepthWriteMask;
     ctx_state.blend = m_pBlendState;
+    const float mip_bias = ps_r__tf_Mipbias;
     for (u32 stage = 0; stage < CTexture::mtMaxCombinedShaderTextures; ++stage)
     {
         SdlGpuSamplerKey key = m_samplerStates[stage];
-        key.lod_bias = ps_r__tf_Mipbias;
-        ctx_state.samplers[stage] = key;
+        key.lod_bias = mip_bias;
+        if (!(ctx_state.samplers[stage] == key))
+        {
+            ctx_state.samplers[stage] = key;
+            ctx_state.resolved_sampler_valid[stage] = false;
+        }
     }
 }
 

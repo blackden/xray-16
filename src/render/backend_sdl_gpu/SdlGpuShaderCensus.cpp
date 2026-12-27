@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "SdlGpuShaderCensus.hpp"
 
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -21,9 +22,9 @@ struct CensusCounts
 
 struct CensusState
 {
+    std::once_flag init_flag;
+    std::atomic<bool> active{false};
     std::mutex mutex;
-    bool initialized{};
-    bool active{};
     std::string scene_id;
     std::unordered_map<SDL_GPUShader*, std::string> vs_names;
     std::unordered_map<SDL_GPUShader*, std::string> ps_names;
@@ -31,19 +32,20 @@ struct CensusState
 
     void EnsureInit()
     {
-        if (initialized)
-            return;
-        initialized = true;
-        pcstr arg = strstr(Core.Params, "-golden ");
-        if (!arg)
-            return;
-        char mode[16]{};
-        char scene[128]{};
-        if (std::sscanf(arg + xr_strlen("-golden "), "%15[a-z]:%127[A-Za-z0-9_]", mode, scene) == 2)
-        {
-            active = true;
-            scene_id = scene;
-        }
+        std::call_once(init_flag,
+                       [this]()
+                       {
+                           pcstr arg = strstr(Core.Params, "-golden ");
+                           if (!arg)
+                               return;
+                           char mode[16]{};
+                           char scene[128]{};
+                           if (std::sscanf(arg + xr_strlen("-golden "), "%15[a-z]:%127[A-Za-z0-9_]", mode, scene) == 2)
+                           {
+                               scene_id = scene;
+                               active.store(true, std::memory_order_relaxed);
+                           }
+                       });
     }
 };
 
@@ -57,9 +59,8 @@ CensusState& GetCensus()
 bool IsGoldenCensusActive() noexcept
 {
     auto& c = GetCensus();
-    std::lock_guard<std::mutex> lock(c.mutex);
     c.EnsureInit();
-    return c.active;
+    return c.active.load(std::memory_order_relaxed);
 }
 
 void ShaderCensusRegisterVS(SDL_GPUShader* sh, pcstr logical_name)
@@ -101,10 +102,11 @@ void ShaderCensusUnregisterPS(SDL_GPUShader* sh)
 void ShaderCensusRecordDraw(SDL_GPUShader* vs, SDL_GPUShader* ps, u32 primitives)
 {
     auto& c = GetCensus();
-    std::lock_guard<std::mutex> lock(c.mutex);
     c.EnsureInit();
-    if (!c.active)
+    if (!c.active.load(std::memory_order_relaxed))
         return;
+
+    std::lock_guard<std::mutex> lock(c.mutex);
 
     std::string vs_name = "null";
     if (vs)
@@ -132,10 +134,11 @@ void ShaderCensusRecordDraw(SDL_GPUShader* vs, SDL_GPUShader* ps, u32 primitives
 void ShaderCensusRecordDraw(const std::string& logical_vs, const std::string& logical_ps, u32 primitives)
 {
     auto& c = GetCensus();
-    std::lock_guard<std::mutex> lock(c.mutex);
     c.EnsureInit();
-    if (!c.active)
+    if (!c.active.load(std::memory_order_relaxed))
         return;
+
+    std::lock_guard<std::mutex> lock(c.mutex);
 
     const std::string vs = logical_vs.empty() ? "null" : logical_vs;
     const std::string ps = logical_ps.empty() ? "null" : logical_ps;
@@ -147,10 +150,11 @@ void ShaderCensusRecordDraw(const std::string& logical_vs, const std::string& lo
 void ShaderCensusFlush()
 {
     auto& c = GetCensus();
-    std::lock_guard<std::mutex> lock(c.mutex);
     c.EnsureInit();
-    if (!c.active)
+    if (!c.active.load(std::memory_order_relaxed))
         return;
+
+    std::lock_guard<std::mutex> lock(c.mutex);
 
     for (const auto& [pair, stats] : c.counts)
     {

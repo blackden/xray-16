@@ -351,7 +351,12 @@ void CHW::DestroyDevice()
     m_pso_cache.Shutdown();
     m_tape.Shutdown();
     m_shader_meta.clear();
+    for (auto& slot : m_shader_meta_mru)
+        slot.Invalidate();
     m_texture_meta.clear();
+    for (auto& slot : m_texture_meta_mru)
+        slot.Invalidate();
+    m_widened_vb_mru.Invalidate();
     m_variants.Clear();
     m_variants_loaded = false;
     m_compiler.reset();
@@ -477,21 +482,44 @@ const shader_compiler::VariantTable& CHW::Variants()
 
 void CHW::RegisterShaderMeta(SDL_GPUShader* sh, std::unique_ptr<SdlGpuCompiledStage> meta)
 {
-    if (sh && meta)
-        m_shader_meta[sh] = std::move(meta);
+    if (!sh || !meta)
+        return;
+    const SdlGpuCompiledStage* raw = meta.get();
+    std::unique_ptr<SdlGpuCompiledStage> prev;
+    auto& slot = m_shader_meta[sh];
+    prev = std::move(slot);
+    slot = std::move(meta);
+    if (prev)
+    {
+        m_shader_meta_mru[PtrMruSlot(sh, kShaderMruSlots - 1)].Invalidate();
+        m_pso_cache.ClearFast();
+    }
+    m_shader_meta_mru[PtrMruSlot(sh, kShaderMruSlots - 1)].Store(sh, raw);
 }
 
 void CHW::UnregisterShaderMeta(SDL_GPUShader* sh)
 {
     if (!sh)
         return;
+    m_shader_meta_mru[PtrMruSlot(sh, kShaderMruSlots - 1)].Invalidate();
+    m_pso_cache.ClearFast();
     m_shader_meta.erase(sh);
 }
 
 const SdlGpuCompiledStage* CHW::FindShaderMeta(SDL_GPUShader* sh) const noexcept
 {
+    if (!sh)
+        return nullptr;
+    const size_t idx = PtrMruSlot(sh, kShaderMruSlots - 1);
+    if (const auto* cached = m_shader_meta_mru[idx].Lookup(sh))
+        return cached;
     const auto it = m_shader_meta.find(sh);
-    return (it != m_shader_meta.end()) ? it->second.get() : nullptr;
+    if (it == m_shader_meta.end())
+        return nullptr;
+    const SdlGpuCompiledStage* res = it->second.get();
+    if (res)
+        m_shader_meta_mru[idx].Store(sh, res);
+    return res;
 }
 
 void CHW::RegisterTextureMeta(SDL_GPUTexture* tex, SdlGpuTextureMeta meta)
@@ -502,14 +530,25 @@ void CHW::RegisterTextureMeta(SDL_GPUTexture* tex, SdlGpuTextureMeta meta)
 
 void CHW::UnregisterTextureMeta(SDL_GPUTexture* tex)
 {
-    if (tex)
-        m_texture_meta.erase(tex);
+    if (!tex)
+        return;
+    m_texture_meta_mru[PtrMruSlot(tex, kTextureMruSlots - 1)].Invalidate();
+    m_texture_meta.erase(tex);
 }
 
 const SdlGpuTextureMeta* CHW::FindTextureMeta(SDL_GPUTexture* tex) const noexcept
 {
+    if (!tex)
+        return nullptr;
+    const size_t idx = PtrMruSlot(tex, kTextureMruSlots - 1);
+    if (const auto* cached = m_texture_meta_mru[idx].Lookup(tex))
+        return cached;
     const auto it = m_texture_meta.find(tex);
-    return (it != m_texture_meta.end()) ? &it->second : nullptr;
+    if (it == m_texture_meta.end())
+        return nullptr;
+    const SdlGpuTextureMeta* res = &it->second;
+    m_texture_meta_mru[idx].Store(tex, res);
+    return res;
 }
 
 SDL_GPUSampler* CHW::GetOrCreateSampler(const SdlGpuSamplerKey& key)
@@ -692,6 +731,15 @@ void CHW::DestroySamplers()
         }
     }
     m_samplers.clear();
+    ++m_sampler_gen;
+    for (auto& cs : m_ctx_states)
+    {
+        for (u32 i = 0; i < CTexture::mtMaxCombinedShaderTextures; ++i)
+        {
+            cs.resolved_samplers[i] = nullptr;
+            cs.resolved_sampler_valid[i] = false;
+        }
+    }
 }
 
 void CHW::DestroyWidenedVBs()
@@ -706,6 +754,9 @@ void CHW::DestroyWidenedVBs()
                 SDL_ReleaseGPUBuffer(dev, w.buffer);
         }
     }
+    m_widened_vb_mru.Invalidate();
+    if (!m_widened_vbs.empty())
+        m_pso_cache.ClearFast();
     m_widened_vbs.clear();
 }
 
@@ -737,6 +788,8 @@ void CHW::UnregisterWidenedVB(SDL_GPUBuffer* orig_vb)
     const auto it = m_widened_vbs.find(orig_vb);
     if (it != m_widened_vbs.end())
     {
+        m_widened_vb_mru.Invalidate();
+        m_pso_cache.ClearFast();
         if (it->second.buffer && GpuDevice())
             SDL_ReleaseGPUBuffer(GpuDevice(), it->second.buffer);
         m_widened_vbs.erase(it);
@@ -745,8 +798,16 @@ void CHW::UnregisterWidenedVB(SDL_GPUBuffer* orig_vb)
 
 const SdlGpuWidenedVB* CHW::FindWidenedVB(SDL_GPUBuffer* orig_vb) const noexcept
 {
+    if (!orig_vb)
+        return nullptr;
+    if (const auto* cached = m_widened_vb_mru.Lookup(orig_vb))
+        return cached;
     const auto it = m_widened_vbs.find(orig_vb);
-    return (it != m_widened_vbs.end()) ? &it->second : nullptr;
+    if (it == m_widened_vbs.end())
+        return nullptr;
+    const SdlGpuWidenedVB* res = &it->second;
+    m_widened_vb_mru.Store(orig_vb, res);
+    return res;
 }
 
 void CHW::RegisterStreamRing(SDL_GPUBuffer* buf, std::unique_ptr<SdlGpuStreamRing> ring)
