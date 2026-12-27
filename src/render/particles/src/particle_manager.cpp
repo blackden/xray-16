@@ -142,10 +142,10 @@ void CParticleManager::StopEffect(int effect_id, int alist_id, bool deffered)
     // Execute the specified action list. Resolve pe before acquiring pa->lock()
     // so pm_lock is never nested inside pa_lock.
     ParticleActions* pa = GetActionListPtr(alist_id);
-    ParticleEffect* pe = !deffered ? GetEffectPtr(effect_id) : nullptr;
     VERIFY(pa);
     if (pa == nullptr)
         return; // ERROR
+    ParticleEffect* pe = !deffered ? GetEffectPtr(effect_id) : nullptr;
     pa->lock();
 
     // Step through all the actions in the action list.

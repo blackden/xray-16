@@ -902,14 +902,15 @@ void R_dsgraph_structure::build_subspace()
                         IRenderable* renderable = spatial->dcast_Renderable();
                         VERIFY(renderable);
 
-                        // Occlusion
-                        //	casting is faster then using getVis method
+                        // Occlusion: copy only HOM-relevant fields so marker[0..3] written by
+                        // concurrent PHASE_SMAP workers are never clobbered (#145).
                         vis_data& v_orig = ((dxRender_Visual*)renderable->GetRenderData().visual)->vis;
-                        vis_data v_copy = v_orig;
-                        v_copy.box.xform(renderable->GetRenderData().xform);
+                        vis_data v_copy{};
+                        v_copy.sphere = v_orig.sphere;
+                        v_copy.box.xform(v_orig.box, renderable->GetRenderData().xform);
+                        v_copy.hom_frame = v_orig.hom_frame;
+                        v_copy.hom_tested = v_orig.hom_tested;
                         BOOL bVisible = RImplementation.HOM.visible(v_copy);
-                        memcpy(v_orig.marker, v_copy.marker, sizeof(v_copy.marker));
-                        v_orig.accept_frame = v_copy.accept_frame;
                         v_orig.hom_frame = v_copy.hom_frame;
                         v_orig.hom_tested = v_copy.hom_tested;
                         if (!bVisible)

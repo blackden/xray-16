@@ -94,7 +94,7 @@ void CRender::Calculate()
     o.mt_calculate = ps_r2_mt_calculate > 0;
     o.mt_render = 0; // OpenGL does not support parallel draw calls
 
-    if (m_bFirstFrameAfterReset)
+    if (!RHost().IsLevelLoaded() || RHost().MainMenuCanSkipScene() || m_bFirstFrameAfterReset)
         return;
 
     auto& dsgraph_main = get_imm_context();
