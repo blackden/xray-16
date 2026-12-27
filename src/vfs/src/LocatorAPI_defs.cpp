@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "vfs/PathEncoding.hpp"
 #pragma hdrstop
 
 #include "vfs/LocatorAPI_defs.h"
@@ -39,19 +40,33 @@ void FS_File::set(const xr_string& nm, long sz, time_t modif, unsigned attr)
 //////////////////////////////////////////////////////////////////////
 FS_Path::FS_Path(pcstr _Root, pcstr _Add, pcstr _DefExt, pcstr _FilterCaption, u32 flags)
 {
-    // VERIFY (_Root&&_Root[0]);
-    string_path temp;
-    xr_strcpy(temp, sizeof(temp), _Root);
-    if (_Add)
-        xr_strcat(temp, _Add);
+    string_path root_buf{};
+    if (_Root && _Root[0])
+    {
+        xr_strcpy(root_buf, sizeof(root_buf), _Root);
+        const size_t rlen = xr_strlen(root_buf);
+        if (root_buf[rlen - 1] != _DELIMITER && root_buf[rlen - 1] != '/')
+            xr_strcat(root_buf, sizeof(root_buf), DELIMITER);
+        restore_path_separators(root_buf);
+    }
+
+    string_path temp{};
+    xr_strcpy(temp, sizeof(temp), root_buf);
+    if (_Add && _Add[0])
+    {
+        pcstr add_part = _Add;
+        if (temp[0] && (add_part[0] == _DELIMITER || add_part[0] == '/'))
+            ++add_part;
+        xr_strcat(temp, sizeof(temp), add_part);
+    }
     if (temp[0] && temp[xr_strlen(temp) - 1] != _DELIMITER && temp[xr_strlen(temp) - 1] != '/')
-        xr_strcat(temp, DELIMITER);
+        xr_strcat(temp, sizeof(temp), DELIMITER);
     restore_path_separators(temp);
     m_Path = xr_fs_strlwr(xr_strdup(temp));
     m_DefExt = _DefExt ? xr_fs_strlwr(xr_strdup(_DefExt)) : 0;
     m_FilterCaption = _FilterCaption ? xr_fs_strlwr(xr_strdup(_FilterCaption)) : 0;
     m_Add = _Add ? xr_fs_strlwr(xr_strdup(_Add)) : 0;
-    m_Root = _Root ? xr_fs_strlwr(xr_strdup(_Root)) : 0;
+    m_Root = _Root ? xr_fs_strlwr(xr_strdup(root_buf)) : 0;
     m_Flags.assign(flags);
 #ifdef _EDITOR
     // Editor(s)/User(s) wants pathes already created in "real" file system :)
@@ -114,6 +129,30 @@ pcstr FS_Path::_update(string_path& dest, pcstr src) const
     {
         xr_strcpy(dest, fullPath);
         return dest;
+    }
+
+    bool has_high = false;
+    for (pcstr p = src; *p; ++p)
+    {
+        if (static_cast<unsigned char>(*p) >= 0x80u)
+        {
+            has_high = true;
+            break;
+        }
+    }
+    if (has_high)
+    {
+        const xr_string cp_src = xray::vfs::FromPosixPath(src);
+        if (!cp_src.empty() && cp_src != src && m_Path && xr_strlen(m_Path) + cp_src.size() < sizeof(fullPath))
+        {
+            strconcat(fullPath, m_Path, cp_src.c_str());
+            if (FS.exist(fullPath, FSType::External) || FS.exist(fullPath, FSType::Virtual))
+            {
+                xr_strcpy(dest, fullPath);
+                return dest;
+            }
+            xr_strcpy(temp, sizeof(temp), cp_src.c_str());
+        }
     }
 
     xr_strlwr(temp);

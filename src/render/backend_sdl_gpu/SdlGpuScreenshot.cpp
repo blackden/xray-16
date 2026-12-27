@@ -1,9 +1,11 @@
 #include "stdafx.h"
 #pragma hdrstop
 
+#include "SdlGpuTextureUtils.hpp"
 #include "xrCore/Media/Image.hpp"
 
 #include <cstring>
+#include <vector>
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -160,7 +162,70 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
     }
 
     case SM_FOR_GAMESAVE:
+    {
+        if (!name || !name[0])
+            break;
+
+        SDL_GPUDevice* dev = HW.GetGpuDevice();
+        SDL_GPUTexture* rt = Target ? Target->get_base_rt() : nullptr;
+        if (!dev || !rt)
+            break;
+
+        const auto* meta = HW.FindTextureMeta(rt);
+        const u32 w = meta ? meta->width : RDevice().dwWidth;
+        const u32 h = meta ? meta->height : RDevice().dwHeight;
+
+        string_path target_path{};
+        constexpr pcstr kExt = ".dds";
+        const size_t name_len = xr_strlen(name);
+        const size_t ext_len = xr_strlen(kExt);
+        const bool has_ext = name_len >= ext_len && 0 == xr_stricmp(name + name_len - ext_len, kExt);
+
+        if (strchr(name, '/') || strchr(name, '\\'))
+        {
+            if (name_len + (has_ext ? 0u : ext_len) >= sizeof(target_path))
+                break;
+            xr_strcpy(target_path, sizeof(target_path), name);
+            if (!has_ext)
+                xr_strcat(target_path, sizeof(target_path), kExt);
+        }
+        else
+        {
+            string_path file_name{};
+            if (name_len + (has_ext ? 0u : ext_len) >= sizeof(file_name))
+                break;
+            xr_strcpy(file_name, sizeof(file_name), name);
+            if (!has_ext)
+                xr_strcat(file_name, sizeof(file_name), kExt);
+            FS.update_path(target_path, "$game_saves$", file_name);
+        }
+
+        SDL_WaitForGPUIdle(dev);
+
+        xr_vector<u8> rgba;
+        if (!DownloadTextureRGBA8(dev, rt, w, h, rgba))
+        {
+            Log("! Failed to download SDL_GPU backbuffer for save-game thumbnail.");
+            break;
+        }
+
+        std::vector<u8> dds_bytes;
+        if (!SdlGpuTextureUtils::BuildGameSaveDdsThumbnail(rgba.data(), w, h, true, dds_bytes, 128u))
+        {
+            Log("! Failed to build DDS thumbnail for save-game.");
+            break;
+        }
+
+        IWriter* fs = FS.w_open(target_path);
+        if (!fs)
+        {
+            Msg("! Failed to open save-game thumbnail for writing: %s", target_path);
+            break;
+        }
+        fs->w(dds_bytes.data(), static_cast<u32>(dds_bytes.size()));
+        FS.w_close(fs);
         break;
+    }
 
     default:
         VERIFY(!"CRender::Screenshot. This screenshot type is not supported for SDL_GPU.");

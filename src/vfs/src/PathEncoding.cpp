@@ -492,7 +492,7 @@ xr_string Utf8ToCp1251Path(std::string_view osUtf8)
     size_t start = 0;
     while (start <= osUtf8.size())
     {
-        const size_t slash = osUtf8.find('/', start);
+        const size_t slash = osUtf8.find_first_of("/\\", start);
         const size_t end = (slash == std::string_view::npos) ? osUtf8.size() : slash;
         ConvertComponentToCp1251(osUtf8.substr(start, end - start), out);
         if (slash == std::string_view::npos)

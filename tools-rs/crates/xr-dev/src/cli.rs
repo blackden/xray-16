@@ -126,6 +126,8 @@ pub enum Command {
     },
     /// Generate or verify the deterministic architecture atlas (docs/ATLAS.md)
     Atlas(AtlasArgs),
+    /// Recursive #include blast-radius expansion and dormant anomaly scanner
+    Audit(AuditArgs),
     /// macOS test machine bridge over ssh, host air15 (Owner & Tech Lead only)
     Air15 {
         /// ssh host alias of the Mac
@@ -261,6 +263,29 @@ pub struct CheckArgs {
     /// Allow --fix-format on more than MAX_FIX_FORMAT_FILES files without --paths or --staged
     #[arg(long)]
     pub allow_bulk_format: bool,
+}
+
+#[derive(Debug, Clone, Default, Args)]
+pub struct AuditArgs {
+    /// Seed file or module path/group (repeatable)
+    #[arg(long = "from", value_name = "PATH_OR_MODULE")]
+    pub from: Vec<String>,
+
+    /// Seed from files changed since git BASE (e.g. origin/main)
+    #[arg(long, value_name = "BASE", num_args = 0..=1, default_missing_value = "origin/main")]
+    pub changed: Option<String>,
+
+    /// Scan all active C/C++ sources under src/ and tests/
+    #[arg(long)]
+    pub all: bool,
+
+    /// BFS neighbor hop depth across #include graph (0..=6)
+    #[arg(long, default_value_t = 2, value_parser = value_parser!(u32).range(0..=6))]
+    pub hops: u32,
+
+    /// Exit with code 1 if any high-severity finding is reported
+    #[arg(long)]
+    pub strict: bool,
 }
 
 #[derive(Debug, Clone, Default, Args)]
@@ -1440,7 +1465,10 @@ mod tests {
             panic!("expected hal xr-golden")
         };
         assert_eq!(g.game_dir, "$HOME/Games/STALKER-CoP");
-        assert_eq!(g.manifest, PathBuf::from("scripts/qa/xr_golden_sha256.json"));
+        assert_eq!(
+            g.manifest,
+            PathBuf::from("scripts/qa/xr_golden_sha256.json")
+        );
 
         let (_, cmd) = hal(&[
             "hal",

@@ -253,16 +253,24 @@ void CRenderDevice::UpdateWindowProps(const bool updateRenderSize /*= true*/)
     SDL_PumpEvents();
     UpdateWindowRects();
 
-    // Render size = physical drawable pixels (Retina 2x); points stay in psDeviceMode and
-    // m_rcWindowClient. Runs before GEnv.Render->Create/Reset in both Create() and Reset(),
-    // which take the same size from CHW::GetSurfaceSize(). No drawable (hidden / headless):
-    // the logical size SelectResolution() set. Outside Create()/Reset() (updateRenderSize false)
-    // dwWidth x dwHeight stay the render-target size: ReconcileWindowSize() compares them with
-    // the drawable to decide on a Reset().
-    if (int pxW = 0, pxH = 0; updateRenderSize && GetDrawableSize(pxW, pxH))
+    // Fullscreen modes honor `vid_mode` (present hardware-blits to the Space/swapchain drawable);
+    // windowed modes track the drawable directly (Retina 2x).
+    if (updateRenderSize)
     {
-        dwWidth = static_cast<u32>(pxW);
-        dwHeight = static_cast<u32>(pxH);
+        int pxW = 0, pxH = 0;
+        const bool hasDrawable = GetDrawableSize(pxW, pxH);
+        const bool fullscreenStyle =
+            psDeviceMode.WindowStyle == rsFullscreen || psDeviceMode.WindowStyle == rsFullscreenBorderless;
+        const xray::platform::RenderTargetSize drawable =
+            hasDrawable ? xray::platform::RenderTargetSize{static_cast<u32>(pxW), static_cast<u32>(pxH)}
+                        : xray::platform::RenderTargetSize{};
+        const auto rtSize = xray::platform::ResolveRenderTargetSize(
+            fullscreenStyle, {psDeviceMode.Width, psDeviceMode.Height}, drawable);
+        if (rtSize.width > 0 && rtSize.height > 0)
+        {
+            dwWidth = rtSize.width;
+            dwHeight = rtSize.height;
+        }
     }
     // ImGui display size / framebuffer scale: computed per frame in FrameMove (DevToolsHost).
 }

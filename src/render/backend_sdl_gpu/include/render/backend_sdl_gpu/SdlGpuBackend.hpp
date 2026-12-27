@@ -160,6 +160,8 @@ namespace render_sdlgpu
 // Regression check: verifies interior unbound texture slots are cleared and attachment feedback/type mismatches are
 // blocked.
 [[nodiscard]] bool VerifyTextureSlotHygieneAndFeedbackGuard();
+// Regression check: verifies SM_FOR_GAMESAVE 128x128 RGBA8 DDS thumbnail encoding, flip_y, alpha=255, and gli load.
+[[nodiscard]] bool VerifyGameSaveDdsThumbnailTest();
 // Test helpers for orthographic [0, +1] Z clip-space and rain drop wrap/overshoot invariants.
 void ComputeOrthoOffCenterLHForTest(Fmatrix& out, float l, float r, float b, float t, float zn, float zf);
 bool StepRainDropForTest(RainState& owner, RainState::Item& one, const Fvector& vEye, const Fplane& src_plane,

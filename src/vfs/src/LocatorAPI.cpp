@@ -1022,7 +1022,9 @@ void CLocatorAPI::mount_fonts_overlay()
     FS_Path* fonts = nullptr;
     if (use_overlay)
     {
-        const xr_string vfs_overlay = xray::vfs::FromPosixPath(overlay.c_str());
+        xr_string vfs_overlay = xray::vfs::FromPosixPath(overlay.c_str());
+        if (!vfs_overlay.empty() && vfs_overlay.back() != _DELIMITER && vfs_overlay.back() != '/')
+            vfs_overlay.push_back(_DELIMITER);
         xray::vfs::MaybeRegisterOsRootPrefix(vfs_overlay, overlay);
         fonts = xr_new<FS_Path>(vfs_overlay.c_str(), "fonts\\", "", "", FS_Path::flRecurse);
     }
@@ -1892,7 +1894,31 @@ CLocatorAPI::files_it CLocatorAPI::file_find_it(pcstr fname)
     xr_strcpy(file_name, sizeof file_name, fname);
     desc_f.name = file_name;
 
-    return m_files.find(desc_f);
+    files_it it = m_files.find(desc_f);
+    if (it != m_files.end())
+        return it;
+
+    bool has_high = false;
+    for (pcstr p = fname; *p; ++p)
+    {
+        if (static_cast<unsigned char>(*p) >= 0x80u)
+        {
+            has_high = true;
+            break;
+        }
+    }
+    if (has_high)
+    {
+        const xr_string cp_name = xray::vfs::FromPosixPath(fname);
+        if (!cp_name.empty() && cp_name != fname && cp_name.size() < sizeof(file_name))
+        {
+            xr_strcpy(file_name, sizeof(file_name), cp_name.c_str());
+            xr_fs_strlwr(file_name);
+            desc_f.name = file_name;
+            return m_files.find(desc_f);
+        }
+    }
+    return it;
 }
 
 bool CLocatorAPI::dir_delete(pcstr initial, pcstr nm, bool remove_files)

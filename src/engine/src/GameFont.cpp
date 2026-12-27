@@ -47,9 +47,18 @@
 extern bool g_bRendering;
 Fvector2 g_current_font_scale = {1.0f, 1.0f};
 int ps_ui_vector_fonts = 1;
+float ps_ui_font_scale = 1.15f;
 
 namespace
 {
+float EffectiveVectorFontScale(float base_768p_px) noexcept
+{
+    const float s = std::clamp(ps_ui_font_scale, 0.75f, 2.0f);
+    // Keep large display titles (32..50 px) gently scaled so they fit fixed XML caption boxes.
+    if (base_768p_px > 25.0f)
+        return 1.0f + (s - 1.0f) * 0.35f;
+    return s;
+}
 struct VectorGlyph
 {
     float u0{}, v0{}, u1{}, v1{};
@@ -278,7 +287,7 @@ CGameFont::CGameFont(pcstr section, u8 flags)
             if (m_is_vector)
             {
                 const u32 rt_h = std::max<u32>(xray::engine::GetDevice().dwHeight, 480u);
-                sz *= float(rt_h) / 768.0f;
+                sz *= EffectiveVectorFontScale(sz) * (float(rt_h) / 768.0f);
             }
             SetScale(sz / fCurrentHeight); // pixel font: `size` pixels instead of the texture height
         }
@@ -337,7 +346,8 @@ bool CGameFont::TryInitVectorFont(pcstr cShader, pcstr cTextureName, pcstr expli
         return false;
 
     const u32 rt_h = std::max<u32>(xray::engine::GetDevice().dwHeight, 480u);
-    const float baked_px = std::clamp(std::round(base_768p_px * (float(rt_h) / 768.0f)), 10.0f, 128.0f);
+    const float scale_mul = EffectiveVectorFontScale(base_768p_px);
+    const float baked_px = std::clamp(std::round(base_768p_px * scale_mul * (float(rt_h) / 768.0f)), 10.0f, 128.0f);
     const u32 atlas_dim = (baked_px <= 40.0f) ? 1024u : 2048u;
 
     if (!pFontRender->InitializeDynamicAtlas(cShader, ttf_file, atlas_dim, atlas_dim))
@@ -1021,7 +1031,8 @@ float CGameFont::CurrentHeight_()
 void CGameFont::SetHeightI(float S)
 {
     VERIFY(uFlags & fsDeviceIndependent);
-    fCurrentHeight = S * xray::engine::GetDevice().dwHeight;
+    const float scale_mul = m_is_vector ? std::clamp(ps_ui_font_scale, 0.75f, 2.0f) : 1.0f;
+    fCurrentHeight = S * scale_mul * xray::engine::GetDevice().dwHeight;
 };
 
 void CGameFont::SetHeight(float S)

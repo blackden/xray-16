@@ -65,7 +65,10 @@ and saves console config safely (`ConfigSave`). CMake `STATIC` target `xrVfs`
   `$app_data_root$` path (`$game_saves$`, `$screenshots$`, `$downloads$`, …).
 - `FS_Path` keeps CP1251 paths in backslash form internally; every POSIX write/create
   encodes unconditionally via `ToPosixPath` (never heuristic UTF-8/CP1251 guessing
-  on filenames), and `RegisterOsRootPrefix()` preserves non-CP1251 OS roots.
+  on filenames), `FS_Path` always inserts a separator between `_Root` and `_Add`
+  (#148), `RegisterOsRootPrefix()` preserves non-CP1251 OS roots, and
+  `FS_Path::_update` / `CLocatorAPI::file_find_it` fall back to `FromPosixPath`
+  for UTF-8 Cyrillic lookups on CP1251-indexed files (#148).
 - OS-originated UTF-8 entry points (`setup_fs_ltx`, `setup_fs_path`,
   `mount_shader_overlay`, `apply_overlay_path`, `Core.ApplicationPath`) are
   opened directly via `OpenOsFileHandle` or converted once via `FromPosixPath`,

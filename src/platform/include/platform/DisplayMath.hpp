@@ -46,6 +46,24 @@ struct WindowSize
     int height = 0;
 };
 
+// Render-target pixel dimensions.
+struct RenderTargetSize
+{
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+};
+
+// Chooses the engine render-target size: fullscreen modes honor the requested `vid_mode`
+// (and present blits to the full Space/swapchain drawable) so Retina Spaces do not force
+// 3360x2100 shading; windowed modes track the drawable directly. Falls back if a size is 0.
+constexpr RenderTargetSize ResolveRenderTargetSize(bool fullscreen_style, RenderTargetSize requested_mode,
+                                                   RenderTargetSize drawable) noexcept
+{
+    if (fullscreen_style)
+        return (requested_mode.width > 0 && requested_mode.height > 0) ? requested_mode : drawable;
+    return (drawable.width > 0 && drawable.height > 0) ? drawable : requested_mode;
+}
+
 // Clamps a windowed size to the display's usable area (logical points, menu bar
 // and Dock excluded), each axis on its own: macOS silently shrinks a window
 // larger than that (2560x1600 on a 1440x900-point panel), and the render size
