@@ -1,5 +1,7 @@
 #pragma once
 
+#include <mutex>
+
 #include "Entity.h"
 
 // Igor DEFINE_VECTOR(ref_shader, SHADER_VECTOR, SHADER_VECTOR_IT);
@@ -79,6 +81,7 @@ public:
     virtual float ffGetRange() const = 0;
 
     virtual bool human_being() const { return false; }
+
 public:
     // IC	CPHMovementControl*					PMovement					()						{return
     // m_PhysicMovementControl;}
@@ -118,33 +121,34 @@ public:
     static void UnloadBloodyWallmarks();
 
     void ClearBloodWounds() { m_BloodWounds.clear(); };
+
 protected:
     virtual void PlaceBloodWallmark(const Fvector& dir, const Fvector& start_pos, float trace_dist, float wallmark_size,
-        IWallMarkArray* pwallmarks_vector);
+                                    IWallMarkArray* pwallmarks_vector);
 
-    //информация о кровавых отметках на стенах, общая для всех CEntityAlive
+    // информация о кровавых отметках на стенах, общая для всех CEntityAlive
     static FactoryPtr<IWallMarkArray>* m_pBloodMarksVector;
     static float m_fBloodMarkSizeMax;
     static float m_fBloodMarkSizeMin;
     static float m_fBloodMarkDistance;
     static float m_fNominalHit;
 
-    //текстурки капель крови
+    // текстурки капель крови
     static FactoryPtr<IWallMarkArray>* m_pBloodDropsVector;
-    //список ран с которых капает кровь
+    // список ран с которых капает кровь
 
     WOUND_VECTOR m_BloodWounds;
-    //размер раны, чтоб начала капать кровь
+    // размер раны, чтоб начала капать кровь
     static float m_fStartBloodWoundSize;
-    //размер раны, чтоб остановить кровь
+    // размер раны, чтоб остановить кровь
     static float m_fStopBloodWoundSize;
     static float m_fBloodDropSize;
 
-    //обновление ран, и рисование отметок от капающей крови
+    // обновление ран, и рисование отметок от капающей крови
     virtual void StartBloodDrops(CWound* pWound);
     virtual void UpdateBloodDrops();
 
-    //отношения между существами и персонажами в зоне
+    // отношения между существами и персонажами в зоне
 public:
     virtual ALife::ERelationType tfGetRelationType(const CEntityAlive* tpEntityAlive) const;
     virtual bool is_relation_enemy(const CEntityAlive* tpEntityAlive) const;
@@ -177,10 +181,10 @@ public:
     virtual u32 ef_weapon_type() const;
     virtual u32 ef_detector_type() const;
 
-    virtual void OnHitHealthLoss(float NewHealth){}; //вызывается если entity теряет здоровье
-    virtual void OnCriticalHitHealthLoss(){}; //вызывается если entity умрет от хита
-    virtual void OnCriticalWoundHealthLoss(){}; //вызывается если entity умрет от потери крови
-    virtual void OnCriticalRadiationHealthLoss(){}; //вызывается если entity умрет от радиации
+    virtual void OnHitHealthLoss(float NewHealth) {}; // вызывается если entity теряет здоровье
+    virtual void OnCriticalHitHealthLoss() {};        // вызывается если entity умрет от хита
+    virtual void OnCriticalWoundHealthLoss() {};      // вызывается если entity умрет от потери крови
+    virtual void OnCriticalRadiationHealthLoss() {};  // вызывается если entity умрет от радиации
 
     virtual CVisualMemoryManager* visual_memory() const { return (0); }
     virtual void net_Relcase(IGameObject* O);
@@ -201,6 +205,7 @@ private:
 
     typedef xr_vector<std::pair<u16, float>> hit_bone_surface_areas_type;
 
+    mutable std::mutex m_hit_bones_mutex;
     mutable hit_bone_surface_areas_type m_hit_bone_surface_areas;
     mutable CRandom m_hit_bones_random;
     mutable bool m_hit_bone_surface_areas_actual;

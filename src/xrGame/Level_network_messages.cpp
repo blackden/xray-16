@@ -70,9 +70,22 @@ void CLevel::ClientReceive()
     if (SimmulateNetworkLag())
         return;
 #endif
-    StartProcessQueue();
-    for (NET_Packet* P = net_msg_Retreive(); P; P = net_msg_Retreive())
+    // Copy each packet out and release INetQueue::pcs before dispatching so
+    // handlers (e.g. OnSecureKeySync -> xrServer loopback) never nest locks.
+    for (;;)
     {
+        NET_Packet packet;
+        StartProcessQueue();
+        NET_Packet* raw = net_msg_Retreive();
+        if (raw)
+        {
+            packet = *raw;
+            net_msg_Release();
+        }
+        EndProcessQueue();
+        if (!raw)
+            break;
+        NET_Packet* P = &packet;
         if (IsDemoSaveStarted())
         {
             SavePacket(*P);
@@ -501,10 +514,7 @@ void CLevel::ClientReceive()
         }
         break;
         }
-
-        net_msg_Release();
     }
-    EndProcessQueue();
 
     if (g_bDebugEvents)
         ProcessGameSpawns();

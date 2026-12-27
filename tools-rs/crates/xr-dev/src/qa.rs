@@ -14,7 +14,12 @@ pub const DEFAULT_QA_PRESET: &str = "linux-asan-ubsan";
 pub const DEFAULT_QA_RENDERER: &str = "renderer_null";
 pub const DEFAULT_QA_GAME_DIR: &str = "$HOME/Games/STALKER-CoP";
 pub const DEFAULT_QA_TIMEOUT: u32 = 180;
-pub const QA_PRESETS: [&str; 3] = ["linux-asan-ubsan", "linux-release", "linux-ubsan-opt"];
+pub const QA_PRESETS: [&str; 4] = [
+    "linux-asan-ubsan",
+    "linux-release",
+    "linux-tsan",
+    "linux-ubsan-opt",
+];
 pub const QA_RENDERERS: [&str; 3] = ["renderer_null", "renderer_r3", "renderer_sdl_gpu"];
 pub const SCENARIOS: [&str; 4] = [
     "skadovsk_door",
@@ -87,6 +92,7 @@ impl QaPlan {
         match self.preset.as_str() {
             "linux-release" => "Release",
             "linux-asan-ubsan" => "AsanUbsan",
+            "linux-tsan" => "Tsan",
             "linux-ubsan-opt" => "UbsanOpt",
             _ => "Debug",
         }
@@ -94,6 +100,10 @@ impl QaPlan {
 
     pub fn require_asan(&self) -> bool {
         self.preset == "linux-asan-ubsan"
+    }
+
+    pub fn require_tsan(&self) -> bool {
+        self.preset == "linux-tsan"
     }
 
     pub fn require_ubsan(&self) -> bool {
@@ -154,6 +164,7 @@ fi
 if [ -n "$SYM_BIN" ] && [ -x "$SYM_BIN" ]; then
   export UBSAN_SYMBOLIZER_PATH="$SYM_BIN"
   export ASAN_SYMBOLIZER_PATH="$SYM_BIN"
+  export TSAN_SYMBOLIZER_PATH="$SYM_BIN"
 {missing}fi
 "#
     )
@@ -165,6 +176,19 @@ pub fn qa_script(plan: &QaPlan, path_export: &str) -> String {
     let require_asan = u8::from(plan.require_asan());
     let require_ubsan = u8::from(plan.require_ubsan());
     let sym_export = symbolizer_export_sh(true);
+    let tsan_guard = if plan.require_tsan() {
+        format!(
+            r#"elif [ 1 = 1 ]; then
+  if ! ( (command -v ldd >/dev/null 2>&1 && ldd "$XR_BIN" 2>/dev/null | grep -qE 'libclang_rt\.tsan|libtsan') || \
+         (command -v nm >/dev/null 2>&1 && (nm -D "$XR_BIN" 2>/dev/null | grep -q '__tsan_init' || nm "$XR_BIN" 2>/dev/null | grep -q '__tsan_init')) ); then
+    prereq "$XR_BIN is not TSan-instrumented (run: xr-dev hal build --preset linux-tsan --target xr_3da)"
+  fi
+{sym_export}  export TSAN_OPTIONS="halt_on_error=1:second_deadlock_stack=1:external_symbolizer_path=$SYM_BIN:suppressions={REMOTE_SRC}/tools/tsan_suppressions.txt"
+"#
+        )
+    } else {
+        String::new()
+    };
     let user_ltx = user_qa_ltx(&plan.renderer);
     let cfg_json = sh_quote(
         &json!({
@@ -206,14 +230,14 @@ if [ {require_asan} = 1 ]; then
          (command -v nm >/dev/null 2>&1 && (nm -D "$XR_BIN" 2>/dev/null | grep -q '__asan_init' || nm "$XR_BIN" 2>/dev/null | grep -q '__asan_init')) ); then
     prereq "$XR_BIN is not ASan-instrumented (run: xr-dev hal build --preset linux-asan-ubsan --target xr_3da)"
   fi
-elif [ {require_ubsan} = 1 ]; then
+{tsan_guard}elif [ {require_ubsan} = 1 ]; then
   export UBSAN_OPTIONS="print_stacktrace=1:halt_on_error=1"
   if ! (command -v nm >/dev/null 2>&1 && (nm -D "$XR_BIN" 2>/dev/null | grep -q '__ubsan_handle_' || nm "$XR_BIN" 2>/dev/null | grep -q '__ubsan_handle_')); then
     prereq "$XR_BIN is not UBSan-instrumented (run: xr-dev hal build --preset linux-ubsan-opt --target xr_3da)"
   fi
 else
-  if (command -v ldd >/dev/null 2>&1 && ldd "$XR_BIN" 2>/dev/null | grep -qE 'libclang_rt\.(asan|ubsan)|libasan|libubsan') || \
-     (command -v nm >/dev/null 2>&1 && (nm -D "$XR_BIN" 2>/dev/null | grep -qE '__asan_init|__ubsan_handle_' || nm "$XR_BIN" 2>/dev/null | grep -qE '__asan_init|__ubsan_handle_')); then
+  if (command -v ldd >/dev/null 2>&1 && ldd "$XR_BIN" 2>/dev/null | grep -qE 'libclang_rt\.(asan|ubsan|tsan)|libasan|libubsan|libtsan') || \
+     (command -v nm >/dev/null 2>&1 && (nm -D "$XR_BIN" 2>/dev/null | grep -qE '__asan_init|__ubsan_handle_|__tsan_init' || nm "$XR_BIN" 2>/dev/null | grep -qE '__asan_init|__ubsan_handle_|__tsan_init')); then
     prereq "$XR_BIN is sanitizer-instrumented for clean release QA (run: xr-dev hal build --preset linux-release --target xr_3da)"
   fi
 fi
@@ -617,7 +641,12 @@ mod tests {
                 assert!(script.contains(&format!("/{}/xr_3da", plan.config_subdir())));
                 assert!(script.contains("halt_on_error=1"));
                 assert!(script.contains("UBSAN_SYMBOLIZER_PATH"));
-                assert!(!script.contains("suppressions="));
+                if preset == "linux-tsan" {
+                    assert!(script.contains("tools/tsan_suppressions.txt"));
+                    assert!(script.contains("TSAN_OPTIONS="));
+                } else {
+                    assert!(!script.contains("suppressions="));
+                }
                 assert!(!script.contains("ubsan_supp.txt"));
                 let ok = Command::new("sh")
                     .args(["-n", "-c", &script])
@@ -645,6 +674,12 @@ mod tests {
                     assert!(script.contains("elif [ 1 = 1 ]; then"));
                     assert!(script.contains("__ubsan_handle_"));
                     assert!(script.contains("print_stacktrace=1:halt_on_error=1"));
+                }
+                "linux-tsan" => {
+                    assert!(script.contains("if [ 0 = 1 ]; then"));
+                    assert!(script.contains("elif [ 1 = 1 ]; then"));
+                    assert!(script.contains("__tsan_init"));
+                    assert!(script.contains("tools/tsan_suppressions.txt"));
                 }
                 "linux-release" => {
                     assert!(script.contains("if [ 0 = 1 ]; then"));
@@ -958,6 +993,27 @@ mod tests {
         evaluate_report(&mut r_rel, &rel_plan, &doc_rel);
         assert!(r_rel.ok);
         assert_eq!(r_rel.details["overall_pass"], true);
+
+        // 5. linux-tsan: rejects clean binary lacking __tsan_init, accepts TSan binary.
+        let tsan_plan = validate(&HalQaArgs {
+            preset: "linux-tsan".into(),
+            ..default_args()
+        })
+        .unwrap();
+        assert_eq!(tsan_plan.config_subdir(), "Tsan");
+        assert!(tsan_plan.require_tsan());
+        let tsan_script = qa_script(&tsan_plan, &path_export);
+        assert!(tsan_script.contains("tools/tsan_suppressions.txt"));
+        assert!(tsan_script.contains("TSAN_OPTIONS="));
+        let tsan_dir = home.join("openxray/bin/fake_arch/Tsan");
+        std::fs::create_dir_all(&tsan_dir).unwrap();
+        write_exe(&tsan_dir.join("xr_3da"), fake_xr_body);
+        let out_no_tsan = Command::new("sh")
+            .args(["-c", &tsan_script])
+            .env("HOME", &home)
+            .output()
+            .unwrap();
+        assert_eq!(out_no_tsan.status.code(), Some(EXIT_PREREQ));
 
         let _ = std::fs::remove_dir_all(&base);
     }

@@ -35,6 +35,7 @@
 #include "sound_user_data_visitor.h"
 #include "mt_config.h"
 #include "PHMovementControl.h"
+#include "xrCore/Threading/TaskManager.hpp"
 #include "xrEngine/profiler.h"
 #include "date_time.h"
 #include "CharacterPhysicsSupport.h"
@@ -328,14 +329,14 @@ void CCustomMonster::shedule_Update(u32 DT)
     // *** general stuff
     if (g_Alive())
     {
-        if (false && g_mt_config.test(mtAiVision))
+        if (g_mt_config.test(mtAiVision) && xray::engine::GetDevice().IsMtJobSystemEnabled())
 #ifndef DEBUG
-            xray::engine::GetDevice().seqParallel.push_back(
+            xray::engine::GetDevice().AddPhase1ReadJob(
                 fastdelegate::FastDelegate0<>(this, &CCustomMonster::Exec_Visibility));
 #else  // DEBUG
         {
             if (!psAI_Flags.test(aiStalker) || !!smart_cast<CActor*>(Level().CurrentEntity()))
-                xray::engine::GetDevice().seqParallel.push_back(
+                xray::engine::GetDevice().AddPhase1ReadJob(
                     fastdelegate::FastDelegate0<>(this, &CCustomMonster::Exec_Visibility));
             else
                 Exec_Visibility();
@@ -459,8 +460,8 @@ void CCustomMonster::UpdateCL()
     }
     */
 
-    if (g_mt_config.test(mtSoundPlayer))
-        xray::engine::GetDevice().seqParallel.push_back(
+    if (g_mt_config.test(mtSoundPlayer) && xray::engine::GetDevice().IsMtJobSystemEnabled())
+        xray::engine::GetDevice().AddPhase1ReadJob(
             fastdelegate::FastDelegate0<>(this, &CCustomMonster::update_sound_player));
     else
     {
@@ -647,25 +648,31 @@ void CCustomMonster::eye_pp_s1()
 #endif
     }
     // Standart visibility
-    Level().AIStats.VisQuery.Begin();
+    const bool track_stats = !TaskScheduler || TaskManager::GetCurrentWorkerID() == 0;
+    if (track_stats)
+        Level().AIStats.VisQuery.Begin();
     Fmatrix mProject, mFull, mView;
     mView.build_camera_dir(eye_matrix.c, eye_matrix.k, eye_matrix.j);
     VERIFY(_valid(eye_matrix));
     mProject.build_projection(deg2rad(new_fov), 1, 0.1f, new_range);
     mFull.mul(mProject, mView);
     feel_vision_query(mFull, eye_matrix.c);
-    Level().AIStats.VisQuery.End();
+    if (track_stats)
+        Level().AIStats.VisQuery.End();
 }
 
 void CCustomMonster::eye_pp_s2()
 {
     // Tracing
-    Level().AIStats.VisRayTests.Begin();
+    const bool track_stats = !TaskScheduler || TaskManager::GetCurrentWorkerID() == 0;
+    if (track_stats)
+        Level().AIStats.VisRayTests.Begin();
     u32 dwTime = Level().timeServer();
     u32 dwDT = dwTime - eye_pp_timestamp;
     eye_pp_timestamp = dwTime;
     feel_vision_update(this, eye_matrix.c, float(dwDT) / 1000.f, memory().visual().transparency_threshold());
-    Level().AIStats.VisRayTests.End();
+    if (track_stats)
+        Level().AIStats.VisRayTests.End();
 }
 
 void CCustomMonster::Exec_Visibility()
@@ -674,7 +681,9 @@ void CCustomMonster::Exec_Visibility()
     if (!g_Alive())
         return;
 
-    Level().AIStats.Vis.Begin();
+    const bool track_stats = !TaskScheduler || TaskManager::GetCurrentWorkerID() == 0;
+    if (track_stats)
+        Level().AIStats.Vis.Begin();
     switch (eye_pp_stage % 2)
     {
     case 0:
@@ -686,7 +695,8 @@ void CCustomMonster::Exec_Visibility()
         break;
     }
     ++eye_pp_stage;
-    Level().AIStats.Vis.End();
+    if (track_stats)
+        Level().AIStats.Vis.End();
 }
 
 void CCustomMonster::UpdateCamera()

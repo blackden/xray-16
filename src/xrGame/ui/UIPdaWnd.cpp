@@ -252,9 +252,9 @@ void CUIPdaWnd::Update()
         }
         m_clock->SetText(time.c_str());
     }
+    // Run PDA log updates synchronously on the main thread in Phase 2 to avoid racing RenderUI().
     if (pUILogsWnd)
-        xray::engine::GetDevice().seqParallel.push_back(
-            fastdelegate::FastDelegate0<>(pUILogsWnd, &CUILogsWnd::PerformWork));
+        pUILogsWnd->PerformWork();
 }
 
 void CUIPdaWnd::SetActiveSubdialog(const shared_str& section)
