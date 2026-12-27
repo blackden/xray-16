@@ -86,6 +86,8 @@ public:
     u32 m_last_camera_frame{u32(-1)};
     u32 dwPrecacheFrame{};
     u32 dwPrecacheTotal{};
+    float m_last_frame_move_ms{};
+    float m_last_render_total_ms{};
 
     // Rendering resolution
     u32 dwWidth{};
