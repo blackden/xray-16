@@ -137,7 +137,11 @@ void CRender::Calculate()
         Lights.add_light(L);
     }
 
-    TaskScheduler->Wait(*ProcessHOMTask);
+    if (ProcessHOMTask)
+    {
+        TaskScheduler->Wait(*ProcessHOMTask);
+        ProcessHOMTask = nullptr;
+    }
 
     r_main.init();
     if (o.oldshadowcascades)

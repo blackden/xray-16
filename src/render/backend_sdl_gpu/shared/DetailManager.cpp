@@ -227,11 +227,7 @@ void CDetailManager::Unload()
 {
     ZoneScoped;
 
-    if (m_calc_task)
-    {
-        TaskScheduler->Wait(*m_calc_task);
-        m_calc_task = nullptr;
-    }
+    WaitMTCalc();
 
     if (UseVS())
         hw_Unload();
@@ -407,8 +403,7 @@ void CDetailManager::Render(CBackend& cmd_list, const Fsphere* bounds)
 
     ZoneScoped;
 
-    if (m_calc_task)
-        TaskScheduler->Wait(*m_calc_task);
+    WaitMTCalc();
 
     RImplementation.BasicStats.DetailRender.Begin();
     RHost().ShaderConstants().m_blender_mode.w = 1.0f; //--#SM+#-- Флаг начала рендера травы [begin of grass render]
@@ -432,12 +427,22 @@ void CDetailManager::Render(CBackend& cmd_list, const Fsphere* bounds)
     RImplementation.BasicStats.DetailRender.End();
 }
 
+void CDetailManager::WaitMTCalc()
+{
+    if (m_calc_task && TaskScheduler)
+    {
+        TaskScheduler->Wait(*m_calc_task);
+        m_calc_task = nullptr;
+    }
+}
+
 void CDetailManager::DispatchMTCalc()
 {
     R_ASSERT1_CURE(!m_calc_task || m_calc_task->IsFinished(), { return; });
 
+    Task* const hom_task = RImplementation.ProcessHOMTask;
     m_calc_task = &TaskScheduler->AddTask(
-        [this]
+        [this, hom_task]
         {
 #ifndef _EDITOR
             if (nullptr == RImplementation.Details)
@@ -458,6 +463,10 @@ void CDetailManager::DispatchMTCalc()
             RImplementation.BasicStats.DetailCache.Begin();
             cache_Update(s_x, s_z, EYE);
             RImplementation.BasicStats.DetailCache.End();
+
+            // Wait for HOM rasterization to finish before reading CHOM::visible() inside UpdateVisibleM().
+            if (hom_task && TaskScheduler)
+                TaskScheduler->Wait(*hom_task);
 
             UpdateVisibleM();
         });

@@ -532,6 +532,14 @@ void CRender::reset_begin()
         Lights_LastFrame.clear();
     }
 
+    if (ProcessHOMTask && TaskScheduler)
+    {
+        TaskScheduler->Wait(*ProcessHOMTask);
+        ProcessHOMTask = nullptr;
+    }
+    if (Details)
+        Details->WaitMTCalc();
+
     // AVO: let's reload details while changed details options on vid_restart
     if (b_loaded && (dm_current_size != dm_size || !fsimilar(ps_r__Detail_density, ps_current_detail_density) ||
                      !fsimilar(ps_r__Detail_height, ps_current_detail_height)))
@@ -578,7 +586,15 @@ void CRender::OnCameraUpdated()
     // Frustum
     ViewBase.CreateFromMatrix(RDevice().mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
 
-    if (RHost().MainMenuActiveOrLevelNotExist())
+    if (ProcessHOMTask && TaskScheduler)
+    {
+        TaskScheduler->Wait(*ProcessHOMTask);
+        ProcessHOMTask = nullptr;
+    }
+    if (Details)
+        Details->WaitMTCalc();
+
+    if (m_bFirstFrameAfterReset || RHost().MainMenuActiveOrLevelNotExist())
         return;
 
     ProcessHOMTask = &HOM.DispatchMTRender();

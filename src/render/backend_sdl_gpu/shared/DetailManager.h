@@ -233,6 +233,7 @@ public:
     /// MT stuff
     Task* m_calc_task{};
 
+    void WaitMTCalc();
     void DispatchMTCalc();
 
     CDetailManager();
