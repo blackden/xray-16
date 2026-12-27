@@ -47,7 +47,7 @@
 extern bool g_bRendering;
 Fvector2 g_current_font_scale = {1.0f, 1.0f};
 int ps_ui_vector_fonts = 1;
-float ps_ui_font_scale = 1.15f;
+float ps_ui_font_scale = 1.0f;
 
 namespace
 {
