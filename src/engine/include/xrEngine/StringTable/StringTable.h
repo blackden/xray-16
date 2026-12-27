@@ -9,6 +9,7 @@
 #include "xrCore/xr_token.h"
 
 #include <mutex>
+#include <utility>
 
 using STRING_ID = shared_str;
 using STRING_VALUE = shared_str;
@@ -30,6 +31,9 @@ public:
     static void Destroy();
 
     [[nodiscard]]
+    static STRING_ID ResolvePlatformStringId(const STRING_ID& str_id, bool is_apple);
+
+    [[nodiscard]]
     STRING_VALUE translate(const STRING_ID& str_id) const;
 
     [[nodiscard]]
@@ -40,6 +44,17 @@ public:
 
     [[nodiscard]]
     bool has_translation(const STRING_ID& str_id) const;
+
+    [[nodiscard]]
+    STRING_VALUE translate_for_platform(const STRING_ID& str_id, bool is_apple) const;
+
+    [[nodiscard]]
+    STRING_VALUE translate_for_platform(const STRING_ID& str_id, const STRING_ID& str_id2, bool is_apple) const;
+
+    bool translate_for_platform(const STRING_ID& str_id, STRING_VALUE& out, bool is_apple) const;
+
+    [[nodiscard]]
+    bool has_translation_for_platform(const STRING_ID& str_id, bool is_apple) const;
 
     void rescan();
 
@@ -54,7 +69,8 @@ public:
     static string32 LanguageIDInLTX;
 
 private:
-    void Load(LPCSTR xml_file);
+    void LoadFileEntries(pcstr xml_file, xr_vector<std::pair<STRING_ID, STRING_VALUE>>& out_entries) const;
+    STRING_TABLE_MAP::const_iterator FindTranslation(const STRING_ID& str_id, bool is_apple) const;
     void FillLanguageToken();
     void SetLanguage();
     static STRING_VALUE ParseLine(pcstr str);

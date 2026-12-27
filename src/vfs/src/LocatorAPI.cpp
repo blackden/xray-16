@@ -6,6 +6,7 @@
 #pragma hdrstop // huh?
 
 #if defined(XR_PLATFORM_POSIX)
+#include <dirent.h>
 #include <glob.h>
 #endif
 
@@ -977,12 +978,12 @@ void CLocatorAPI::mount_shader_overlay()
         return;
     }
 
-    // Game data already carries OpenXRay GL shaders (pref-dir symlink, `-fsltx` golden setup with a
-    // symlinked gamedata/, packaged install): keep them.
-    string_path gl_dir;
-    strconcat(gl_dir, shaders->m_Path, "gl");
-    const xr_string os_gl_dir = xray::vfs::ToPosixPath(gl_dir);
-    if (access(os_gl_dir.c_str(), F_OK) == 0)
+    // Game data already carries OpenXRay SDL_GPU shaders (pref-dir symlink, `-fsltx` golden setup
+    // with a symlinked gamedata/, packaged install): keep them.
+    string_path gpu_dir;
+    strconcat(gpu_dir, shaders->m_Path, "gpu");
+    const xr_string os_gpu_dir = xray::vfs::ToPosixPath(gpu_dir);
+    if (access(os_gpu_dir.c_str(), F_OK) == 0)
         return;
 
     const xr_string vfs_overlay = xray::vfs::FromPosixPath(overlay.c_str());
@@ -1042,6 +1043,118 @@ void CLocatorAPI::mount_fonts_overlay()
 
     if (use_overlay)
         Msg("* FS: $game_fonts$ overlay = %s", fonts->m_Path);
+}
+
+void CLocatorAPI::mount_subdir_overlay(pcstr alias, pcstr subdir, bool log_mount)
+{
+    const xr_string& overlay = m_game_data.shader_overlay_dir;
+    if (overlay.empty() || !alias || !subdir || !subdir[0])
+        return;
+
+    FS_Path* target = nullptr;
+    if (!get_path(alias, &target) || !target->m_Path || !target->m_Path[0])
+        return;
+
+#if defined(XR_PLATFORM_POSIX)
+    const xr_string os_overlay_dir = xray::vfs::JoinPath(overlay.c_str(), subdir);
+    struct stat root_st{};
+    if (::stat(os_overlay_dir.c_str(), &root_st) != 0 || !S_ISDIR(root_st.st_mode))
+        return;
+
+    const size_t target_prefix_len = xr_strlen(target->m_Path);
+    size_t overlaid_count = 0;
+
+    const auto walk_dir = [&](auto& self, const xr_string& os_dir, const xr_string& rel_prefix) -> void
+    {
+        const xr_string ignore_marker = xray::vfs::JoinPath(os_dir.c_str(), ".xrignore");
+        struct stat ignore_st{};
+        if (::stat(ignore_marker.c_str(), &ignore_st) == 0)
+            return;
+
+        DIR* dir = ::opendir(os_dir.c_str());
+        if (!dir)
+            return;
+
+        xr_vector<xr_string> names;
+        while (const dirent* ent = ::readdir(dir))
+        {
+            const pcstr name = ent->d_name;
+            if (!name || name[0] == '.')
+                continue;
+            names.emplace_back(name);
+        }
+        ::closedir(dir);
+
+        std::sort(names.begin(), names.end(), [](const xr_string& a, const xr_string& b) { return a < b; });
+
+        for (const xr_string& name : names)
+        {
+            const xr_string child_os = xray::vfs::JoinPath(os_dir.c_str(), name.c_str());
+            struct stat st{};
+            if (::stat(child_os.c_str(), &st) != 0)
+                continue;
+
+            const xr_string child_rel =
+                rel_prefix.empty() ? name : xray::vfs::JoinPath(rel_prefix.c_str(), name.c_str());
+
+            if (S_ISDIR(st.st_mode))
+            {
+                self(self, child_os, child_rel);
+                continue;
+            }
+            if (!S_ISREG(st.st_mode))
+                continue;
+
+            xr_string vfs_rel = xray::vfs::FromPosixPath(child_rel.c_str());
+            xr_fs_strlwr(vfs_rel);
+            if (ignore_name(vfs_rel.c_str()))
+                continue;
+
+            if (target_prefix_len + vfs_rel.size() >= sizeof(string_path))
+            {
+                Msg("! FS: skipping %s overlay path exceeding %zu bytes: %s", subdir, sizeof(string_path) - 1,
+                    child_os.c_str());
+                continue;
+            }
+
+            string_path vfs_path;
+            strconcat(sizeof(vfs_path), vfs_path, target->m_Path, vfs_rel.c_str());
+            xr_fs_strlwr(vfs_path);
+            restore_path_separators(vfs_path);
+
+            const file* existing = GetFileDesc(vfs_path);
+            if (existing && existing->vfs == VFS_STANDARD_FILE)
+                continue;
+
+#ifdef XR_PLATFORM_APPLE
+            const u32 modif = static_cast<u32>(st.st_mtimespec.tv_sec);
+#else
+            const u32 modif = static_cast<u32>(st.st_mtim.tv_sec);
+#endif
+            Register(vfs_path, VFS_STANDARD_FILE, 0, 0, static_cast<u32>(st.st_size), static_cast<u32>(st.st_size),
+                     modif);
+            SetDiskPathOverride(vfs_path, child_os.c_str());
+            ++overlaid_count;
+        }
+    };
+
+    walk_dir(walk_dir, os_overlay_dir, "");
+
+    if (log_mount && overlaid_count > 0)
+        Msg("* FS: %s overlay = %s (%zu files)", alias, os_overlay_dir.c_str(), overlaid_count);
+#else
+#error Select or add implementation for your platform
+#endif
+}
+
+void CLocatorAPI::mount_config_overlay()
+{
+    mount_subdir_overlay("$game_config$", "configs", true);
+}
+
+void CLocatorAPI::mount_scripts_overlay()
+{
+    mount_subdir_overlay("$game_scripts$", "scripts", true);
 }
 
 void CLocatorAPI::apply_overlay_path()
@@ -1231,6 +1344,8 @@ void CLocatorAPI::_initialize(u32 flags, pcstr target_folder, pcstr fs_name)
         R_ASSERT(path_exist("$app_data_root$"));
         mount_shader_overlay();
         mount_fonts_overlay();
+        mount_config_overlay();
+        mount_scripts_overlay();
     };
 
     const size_t M2 = Memory.mem_usage();
@@ -2197,6 +2312,8 @@ void CLocatorAPI::rescan_pathes()
             P->m_Flags.set(FS_Path::flNeedRescan, false);
         }
     }
+    mount_subdir_overlay("$game_config$", "configs", false);
+    mount_subdir_overlay("$game_scripts$", "scripts", false);
 }
 
 void CLocatorAPI::lock_rescan()

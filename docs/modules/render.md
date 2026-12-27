@@ -64,7 +64,7 @@ All targets compile as C++20 with `-Wall -Wextra -Werror` and have no
 - `render/RenderBackendSdlGpu.hpp`: `RENDERER_SDL_GPU_MODE` (`renderer_sdl_gpu`),
   `GetSdlGpuRendererModule()` / `render_sdlgpu::GetRendererModule()`.
 - `render/shader_compiler/ShaderCompiler.hpp`: `#version 450` GLSL -> SPIR-V 1.3
-  / MSL 2.4 + `variants.ltx` + `.xsgc` disk cache.
+  / MSL 2.4 + `variants.ltx` + `.xsgc` disk cache (`CACHE_SCHEMA_VERSION = 2`).
 - `render/vis_common.h`, `render/vis_object_data.h`: visibility data.
 - `Include/xrRender/*.h`: legacy factory interfaces for L3/L4 until M4.1.
 
@@ -92,6 +92,12 @@ Frontend-internal (`frontend/include/render/frontend/`): `occRasterizer.h`
 - `CBackend::set_Textures` clears all untouched slots including interior gaps;
   `SanitizeSampledTexture` guards against type mismatches and active attachment
   self-feedback (#120).
+- Rain shadow occlusion (`r3_R_rain.cpp`, `rain_patch_normal*.ps`):
+  `ComputeRainBoundingSphereRadius()` divides by `fASPECT` (`height/width`),
+  `render_rain::m_has_valid_smap` guards stationary/cvar/dry transitions and
+  gates `CRenderTarget::draw_rain()`, `set_CullModeOverride(CULL_NONE)` renders
+  two-sided ceilings without clobbering `cull_mode`, and shaders clip
+  `[0.002, 0.998]` shadow bounds with upward-weighted `normalOffset`.
 - Ownership: the frontend owns neither backend, console sink nor script registrar.
 - Threading: frontend/null backend are single-threaded (main thread);
   `PAPI::ParticleManager()` guards its tables with a lock.

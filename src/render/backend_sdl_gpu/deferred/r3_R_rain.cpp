@@ -3,7 +3,10 @@
 #include "r2_R_sun_support.h"
 
 #include "Include/xrRender/IRenderable.h"
+#include "render/backend_sdl_gpu/SdlGpuBackend.hpp"
 #include "shared/FBasicVisual.h"
+
+#include <algorithm>
 
 #if defined(USE_OGL) || defined(USE_SDL_GPU)
 namespace xray::render::RENDER_NAMESPACE
@@ -49,6 +52,26 @@ void render_rain::OnDeviceCreate()
 void render_rain::OnDeviceDestroy()
 {
     xr_delete(RainLight);
+    m_has_valid_smap = false;
+    m_saved_wet_far = 0.0f;
+    m_saved_rain_smapsize = 0;
+}
+
+bool render_rain::evaluate_activation(bool wet_surf_enabled, float density, bool camera_moved, float wet_far,
+                                      int rain_smapsize) noexcept
+{
+    const bool is_raining = wet_surf_enabled && (density >= EPS_L);
+    const bool params_changed = !fsimilar(m_saved_wet_far, wet_far) || (m_saved_rain_smapsize != rain_smapsize);
+    if (!is_raining || params_changed)
+        m_has_valid_smap = false;
+
+    const bool active = is_raining && (!m_has_valid_smap || camera_moved);
+    if (active)
+    {
+        m_saved_wet_far = wet_far;
+        m_saved_rain_smapsize = rain_smapsize;
+    }
+    return active;
 }
 
 void render_rain::init()
@@ -59,10 +82,10 @@ void render_rain::init()
 
     rain_factor = REnv().CurrentDesc().rain_density;
 
-    o.active = ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF);
-    o.active &= rain_factor >= EPS_L;
-    o.active &= !RDevice().vCameraPositionSaved.similar(RDevice().vCameraPosition, EPS_L) ||
-                !RDevice().vCameraDirectionSaved.similar(RDevice().vCameraDirection, EPS_L);
+    const bool camera_moved = !RDevice().vCameraPositionSaved.similar(RDevice().vCameraPosition, EPS_L) ||
+                              !RDevice().vCameraDirectionSaved.similar(RDevice().vCameraDirection, EPS_L);
+    o.active = evaluate_activation(ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF), rain_factor, camera_moved,
+                                   ps_r3_dyn_wet_surf_far, ps_r3_dyn_wet_surf_sm_res);
 
     if (!o.active)
         return;
@@ -103,15 +126,7 @@ void render_rain::calculate()
 #endif
 
         //	Calculate view frustum were we can see dynamic rain radius
-        {
-            //	b^2 = 2RH, B - side enge of the pyramid, h = height
-            //	R = b^2/(2*H)
-            const float H = fRainFar;
-            const float a = tanf(deg2rad(RDevice().fFOV) / 2);
-            const float c = tanf(deg2rad(RDevice().fFOV * RDevice().fASPECT) / 2);
-            const float b_2 = H * H * (1.0f + a * a + c * c);
-            fBoundingSphereRadius = b_2 / (2.0f * H);
-        }
+        fBoundingSphereRadius = ComputeRainBoundingSphereRadius(RDevice().fFOV, RDevice().fASPECT, fRainFar);
     }
 
     // Compute volume(s) - something like a frustum for infinite directional light
@@ -267,26 +282,42 @@ void render_rain::calculate()
     RainLight->X.D[0].combine = cull_xform;
 }
 
+namespace
+{
+struct ScopedCullModeOverride
+{
+    CBackend& cmd_list;
+    explicit ScopedCullModeOverride(CBackend& list, u32 mode) noexcept : cmd_list(list)
+    {
+        cmd_list.set_CullModeOverride(true, mode);
+    }
+    ~ScopedCullModeOverride() { cmd_list.set_CullModeOverride(false, CULL_NONE); }
+    ScopedCullModeOverride(const ScopedCullModeOverride&) = delete;
+    ScopedCullModeOverride& operator=(const ScopedCullModeOverride&) = delete;
+};
+} // namespace
+
 void render_rain::render()
 {
     if (o.active)
     {
         auto& dsgraph = RImplementation.get_context(context_id);
+        PIX_EVENT_CTX(dsgraph.cmd_list, RAIN);
 
-        // Render shadow-map
+        // Always clear rt_smap_rain even when !bNormal so uninitialized depth is never sampled.
+        RImplementation.Target->phase_smap_direct(dsgraph.cmd_list, RainLight, SE_SUN_RAIN_SMAP);
+
+        const bool bNormal = !dsgraph.mapNormalPasses[0][0].empty() || !dsgraph.mapMatrixPasses[0][0].empty();
+        if (bNormal)
         {
-            bool bNormal = !dsgraph.mapNormalPasses[0][0].empty() || !dsgraph.mapMatrixPasses[0][0].empty();
-            if (bNormal)
-            {
-                PIX_EVENT_CTX(dsgraph.cmd_list, RAIN);
-
-                RImplementation.Target->phase_smap_direct(dsgraph.cmd_list, RainLight, SE_SUN_RAIN_SMAP);
-                dsgraph.cmd_list.set_xform_world(Fidentity);
-                dsgraph.cmd_list.set_xform_view(Fidentity);
-                dsgraph.cmd_list.set_xform_project(RainLight->X.D[0].combine);
-                dsgraph.render_graph(0);
-            }
+            dsgraph.cmd_list.set_xform_world(Fidentity);
+            dsgraph.cmd_list.set_xform_view(Fidentity);
+            dsgraph.cmd_list.set_xform_project(RainLight->X.D[0].combine);
+            // Render downward-facing single-sided ceilings/overhangs into rt_smap_rain.
+            ScopedCullModeOverride cull_guard(dsgraph.cmd_list, CULL_NONE);
+            dsgraph.render_graph(0);
         }
+        m_has_valid_smap = true;
     }
 }
 
@@ -303,7 +334,7 @@ void render_rain::flush()
     if (!ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF))
         return;
 
-    if (rain_factor < EPS_L || !RainLight)
+    if (rain_factor < EPS_L || !RainLight || !m_has_valid_smap)
         return;
 
     auto& cmd_list_imm = RImplementation.get_imm_context().cmd_list;
@@ -322,5 +353,95 @@ void render_rain::flush()
                                   nullptr, nullptr, RImplementation.Target->rt_MSAADepth);
     RImplementation.Target->draw_rain(cmd_list_imm, *RainLight);
     RainLight->frame_render = RDevice().dwFrame;
+}
+
+float ComputeRainBoundingSphereRadius(float fov_deg, float aspect_h_over_w, float rain_far) noexcept
+{
+    // b^2 = 2RH, B - side edge of the pyramid, h = height
+    // R = b^2 / (2 * H)
+    const float H = rain_far;
+    const float a = tanf(deg2rad(fov_deg) / 2.0f);
+    const float c = a / std::max(aspect_h_over_w, 0.1f);
+    const float b_2 = H * H * (1.0f + a * a + c * c);
+    return b_2 / (2.0f * H);
+}
+
+bool VerifyRainCullOverrideAndStationaryInit()
+{
+    // 1. Verify CBackend cull-mode override preserves underlying state across SdlGpuState::Apply() and Invalidate().
+    {
+        CBackend cmd_list;
+        cmd_list.Invalidate();
+        cmd_list.set_CullMode(CULL_CCW);
+        if (cmd_list.get_CullMode() != CULL_CCW)
+            return false;
+
+        {
+            ScopedCullModeOverride guard(cmd_list, CULL_NONE);
+            if (cmd_list.get_CullMode() != CULL_NONE)
+                return false;
+
+            SdlGpuState* st = SdlGpuState::Create();
+            st->UpdateRenderState(D3DRS_CULLMODE, D3DCULL_CW);
+            st->Apply(cmd_list);
+            st->Release();
+
+            // Active override takes precedence over SdlGpuState::Apply(), while cull_mode tracks D3DCULL_CW.
+            if (cmd_list.get_CullMode() != CULL_NONE)
+                return false;
+        }
+
+        // Exiting the guard reveals the latest applied cull_mode (CULL_CW), not stale pre-guard CULL_CCW.
+        if (cmd_list.get_CullMode() != CULL_CW)
+            return false;
+
+        cmd_list.set_CullModeOverride(true, CULL_NONE);
+        cmd_list.Invalidate();
+        cmd_list.set_CullMode(CULL_CCW);
+        if (cmd_list.get_CullMode() != CULL_CCW)
+            return false;
+    }
+
+    // 2. Verify render_rain m_has_valid_smap stationary startup, dry->rain, cvar change, and teardown transitions.
+    {
+        render_rain rr;
+        if (rr.m_has_valid_smap)
+            return false;
+
+        // Frame 1 stationary while raining: !m_has_valid_smap forces activation.
+        if (!rr.evaluate_activation(true, 1.0f, false, 20.0f, 256))
+            return false;
+        rr.m_has_valid_smap = true;
+
+        // Frame 2 stationary with same params: skip redundant SMAP pass.
+        if (rr.evaluate_activation(true, 1.0f, false, 20.0f, 256))
+            return false;
+
+        // Stationary change to ps_r3_dyn_wet_surf_far: invalidates and reactivates.
+        if (!rr.evaluate_activation(true, 1.0f, false, 35.0f, 256))
+            return false;
+        if (rr.m_has_valid_smap)
+            return false;
+        rr.m_has_valid_smap = true;
+
+        // Stationary change to ps_r3_dyn_wet_surf_sm_res: invalidates and reactivates.
+        if (!rr.evaluate_activation(true, 1.0f, false, 35.0f, 512))
+            return false;
+        rr.m_has_valid_smap = true;
+
+        // Dry transition while stationary resets m_has_valid_smap; resuming rain while stationary reactivates.
+        if (rr.evaluate_activation(true, 0.0f, false, 35.0f, 512) || rr.m_has_valid_smap)
+            return false;
+        if (!rr.evaluate_activation(true, 0.8f, false, 35.0f, 512))
+            return false;
+        rr.m_has_valid_smap = true;
+
+        // Teardown / reset / destroy clears m_has_valid_smap.
+        rr.on_teardown();
+        if (rr.m_has_valid_smap)
+            return false;
+    }
+
+    return true;
 }
 } // namespace xray::render::RENDER_NAMESPACE

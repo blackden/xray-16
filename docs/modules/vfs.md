@@ -58,8 +58,16 @@ and saves console config safely (`ConfigSave`). CMake `STATIC` target `xrVfs`
 - `$fs_root$` = directory of the resolved `fsgame.ltx` (realpath), or the CWD
   for a bare file name; the resolution source is logged (`* FS: fsgame.ltx source #N`).
 - Shader overlay (`mount_shader_overlay`) re-roots `$game_shaders$` only when
-  fsgame.ltx keeps it under `$game_data$` and `$game_shaders$/gl` does not exist
-  yet — `-fsltx` golden runs with a symlinked `gamedata/` keep their shaders.
+  fsgame.ltx keeps it under `$game_data$` and `$game_shaders$/gpu` does not
+  exist yet — `-fsltx` golden runs with a symlinked `gamedata/` keep their
+  shaders, while legacy `gamedata/shaders/gl/` does not suppress the overlay.
+- Config and script overlays (`mount_config_overlay`, `mount_scripts_overlay`,
+  via `mount_subdir_overlay`) walk `<shader_overlay_dir>/{configs,scripts}` and
+  register missing or archive-backed (`.db`) entries under `$game_config$` /
+  `$game_scripts$` with `SetDiskPathOverride` (auto-registering parent folders
+  for `file_list` / `file_list_open`). Loose user/mod files (`VFS_STANDARD_FILE`)
+  keep precedence, and `rescan_pathes()` re-applies both overlays so runtime
+  rescans never drop bundled overrides.
 - `-overlaypath <dir>` (`apply_overlay_path`): moves `$logs$` and
   `$app_data_root$`, then rebases every alias whose `m_Root` starts with the old
   `$app_data_root$` path (`$game_saves$`, `$screenshots$`, `$downloads$`, …).

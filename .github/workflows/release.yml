@@ -206,6 +206,9 @@ jobs:
           done
 
           test -d dist/OpenXRay.app/Contents/Resources/gamedata/shaders/gpu
+          test -d dist/OpenXRay.app/Contents/Resources/gamedata/fonts
+          test -d dist/OpenXRay.app/Contents/Resources/gamedata/configs
+          test -d dist/OpenXRay.app/Contents/Resources/gamedata/scripts
           test -f dist/OpenXRay.app/Contents/Resources/fsgame.ltx
           test -f dist/OpenXRay.app/Contents/Resources/License.txt
           test -f dist/OpenXRay.app/Contents/Resources/NOTICE

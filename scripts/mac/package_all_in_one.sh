@@ -89,19 +89,29 @@ for d in gamedata levels localization mp patches resources; do
     copy_dir "$d"
 done
 
-# Seed/merge OpenXRay overlay assets (configs, scripts, GL shaders) so
-# openxray.ltx and updated UI/script definitions work out of the box even
-# when GAMEDATA_SRC came from a fresh SteamCMD install without gamedata/.
-echo "==> Seeding missing OpenXRay gamedata/{configs,scripts,shaders/gpu,fonts}"
-mkdir -p "${GAME_OUT}/gamedata"
-for sub in configs scripts shaders/gpu fonts; do
-    src_sub="${REPO_ROOT}/res/gamedata/${sub}"
-    dst_sub="${GAME_OUT}/gamedata/${sub}"
-    if [ -d "${src_sub}" ]; then
-        mkdir -p "${dst_sub}"
-        rsync -a --ignore-existing "${src_sub}/" "${dst_sub}/"
+# Remove previously seeded OpenXRay-owned bundle assets (retired GL shaders,
+# SDL_GPU shaders, fonts, localization openxray.xml, bundled scripts) so stale copies
+# inside STALKER-CoP/gamedata/ never shadow updated
+# OpenXRay.app/Contents/Resources/gamedata/ overlays on upgrade.
+echo "==> Cleaning stale OpenXRay bundle copies from ${GAME_OUT}/gamedata"
+rm -rf "${GAME_OUT}/gamedata/shaders/gl" \
+       "${GAME_OUT}/gamedata/shaders/gpu" \
+       "${GAME_OUT}/gamedata/fonts"
+rmdir "${GAME_OUT}/gamedata/shaders" 2>/dev/null || true
+for stale_xml in "${GAME_OUT}/gamedata/configs/text/"*/openxray.xml; do
+    if [ -e "${stale_xml}" ]; then
+        rm -f "${stale_xml}"
     fi
 done
+if [ -d "${REPO_ROOT}/res/gamedata/scripts" ] && [ -d "${GAME_OUT}/gamedata/scripts" ]; then
+    for s in "${REPO_ROOT}/res/gamedata/scripts/"*.script; do
+        [ -f "${s}" ] || continue
+        base="$(basename "${s}")"
+        rm -f "${GAME_OUT}/gamedata/scripts/${base}"
+    done
+    rmdir "${GAME_OUT}/gamedata/scripts" 2>/dev/null || true
+fi
+rmdir "${GAME_OUT}/gamedata" 2>/dev/null || true
 
 if [ -e "${GAME_OUT}/_appdata_" ]; then
     echo "==> Removing stray ${GAME_OUT}/_appdata_ (saves go to ~/Library/Application Support/OpenXRay/)"

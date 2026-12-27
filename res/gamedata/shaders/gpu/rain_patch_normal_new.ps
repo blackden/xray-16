@@ -87,15 +87,22 @@ float4 _main ( float2 tc, float2 tcJ )
 
 	_N.xyz = normalize(_N.xyz);
 
-	float4 _P_rain = float4( gbd.P + _N.xyz * 0.25, 1.0 );
-	float4 PS = mul( m_shadow,  _P_rain );
-
 	float3 WorldP	= mul( m_sunmask, _P );
 	float3 WorldN	= mul( m_sunmask, _N.xyz );
 
+	float normalOffset = 0.04 + 0.14 * max(0.0, WorldN.y);
+	float4 _P_rain = float4( gbd.P + _N.xyz * normalOffset, 1.0 );
+	float4 PS = mul( m_shadow,  _P_rain );
+
+	float3 ps_ndc = PS.xyz / max(PS.w, 1e-5);
+	float in_bounds = (PS.w > 0.0 &&
+	                   ps_ndc.x > 0.002 && ps_ndc.x < 0.998 &&
+	                   ps_ndc.y > 0.002 && ps_ndc.y < 0.998 &&
+	                   ps_ndc.z >= 0.0 && ps_ndc.z <= 1.0) ? 1.0 : 0.0;
+
 	// Read rain projection with some jetter. Also adding pixel normal 
 	// factor to jitter to make rain strips more realistic.
-	float s	= shadow_rain( PS, WorldP.xz*1.1 - WorldN.xz*0.035 );	
+	float s	= shadow_rain( PS, WorldP.xz*1.1 - WorldN.xz*0.035 ) * in_bounds;
 
 
 	//	Apply distance falloff

@@ -4,6 +4,9 @@ namespace xray::render::RENDER_NAMESPACE
 {
 void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
 {
+    if (!RImplementation.r_rain.m_has_valid_smap)
+        return;
+
     float fRainFactor = REnv().CurrentDesc().rain_density;
 
     // Common calc for quad-rendering

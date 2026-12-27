@@ -174,4 +174,10 @@
 	<string id="jpn">
 		<text>японська (Japanese)</text>
 	</string>
+	<string id="ui_mm_quit2macos">
+		<text>¬ийти в macOS</text>
+	</string>
+	<string id="ui_mm_quit_macos_message">
+		<text>¬и д≥йсно бажаЇте вийти в macOS?</text>
+	</string>
 </string_table>

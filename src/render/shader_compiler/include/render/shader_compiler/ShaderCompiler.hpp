@@ -145,7 +145,7 @@ class ShaderCompiler
 {
 public:
     static constexpr uint32_t MAX_UBO_BYTES = 32768;
-    static constexpr uint32_t CACHE_SCHEMA_VERSION = 1;
+    static constexpr uint32_t CACHE_SCHEMA_VERSION = 2;
 
     ShaderCompiler();
     ~ShaderCompiler();

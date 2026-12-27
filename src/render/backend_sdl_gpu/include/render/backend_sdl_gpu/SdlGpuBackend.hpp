@@ -165,6 +165,11 @@ namespace render_sdlgpu
 // Regression check: verifies deferred sector_id propagation to shadowed point-light omniparts and build_subspace
 // bounds.
 [[nodiscard]] bool VerifyDeferredLightSectorAndSubspaceBounds();
+// Computes the rain shadowmap bounding-sphere radius matching render_rain::calculate()
+// (`aspect_h_over_w` = height / width, e.g. 9.0f / 16.0f = 0.5625f).
+[[nodiscard]] float ComputeRainBoundingSphereRadius(float fov_deg, float aspect_h_over_w, float rain_far) noexcept;
+// Regression check: verifies CBackend cull-mode override preservation and render_rain stationary/cvar invalidation.
+[[nodiscard]] bool VerifyRainCullOverrideAndStationaryInit();
 // Test helpers for orthographic [0, +1] Z clip-space and rain drop wrap/overshoot invariants.
 void ComputeOrthoOffCenterLHForTest(Fmatrix& out, float l, float r, float b, float t, float zn, float zf);
 bool StepRainDropForTest(RainState& owner, RainState::Item& one, const Fvector& vEye, const Fplane& src_plane,

@@ -212,6 +212,34 @@ fi
 mkdir -p "${RESOURCES_DIR}/gamedata"
 cp -R "${FONTS_SRC}" "${RESOURCES_DIR}/gamedata/fonts"
 
+echo "==> Copying bundled OpenXRay configs"
+CONFIGS_SRC="${REPO_ROOT}/res/gamedata/configs"
+if [ ! -d "${CONFIGS_SRC}" ]; then
+    echo "ERROR: ${CONFIGS_SRC} not found." >&2
+    exit 1
+fi
+if [ ! -f "${CONFIGS_SRC}/text/rus/openxray.xml" ]; then
+    echo "ERROR: ${CONFIGS_SRC}/text/rus/openxray.xml not found." >&2
+    exit 1
+fi
+mkdir -p "${RESOURCES_DIR}/gamedata"
+cp -R "${CONFIGS_SRC}" "${RESOURCES_DIR}/gamedata/configs"
+rm -f "${RESOURCES_DIR}/gamedata/configs/.gitattributes"
+
+echo "==> Copying bundled OpenXRay scripts"
+SCRIPTS_SRC="${REPO_ROOT}/res/gamedata/scripts"
+if [ ! -d "${SCRIPTS_SRC}" ]; then
+    echo "ERROR: ${SCRIPTS_SRC} not found." >&2
+    exit 1
+fi
+if [ ! -f "${SCRIPTS_SRC}/ui_main_menu.script" ]; then
+    echo "ERROR: ${SCRIPTS_SRC}/ui_main_menu.script not found." >&2
+    exit 1
+fi
+mkdir -p "${RESOURCES_DIR}/gamedata"
+cp -R "${SCRIPTS_SRC}" "${RESOURCES_DIR}/gamedata/scripts"
+rm -f "${RESOURCES_DIR}/gamedata/scripts/.gitattributes"
+
 if [ -f "${REPO_ROOT}/res/fsgame.ltx" ]; then
     cp "${REPO_ROOT}/res/fsgame.ltx" "${RESOURCES_DIR}/fsgame.ltx"
 fi

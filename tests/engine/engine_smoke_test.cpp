@@ -18,6 +18,7 @@
 #include "xrEngine/EngineRuntime.hpp"
 #include "xrEngine/EventAPI.h"
 #include "xrEngine/Rain.h"
+#include "xrEngine/StringTable/StringTable.h"
 #include "xrEngine/device.h"
 #include "xrEngine/x_ray.h"
 
@@ -27,6 +28,7 @@
 #include <span>
 #include <cstdint>
 #include <filesystem>
+#include <limits>
 #include <string>
 
 namespace fs = std::filesystem;
@@ -404,6 +406,254 @@ void test_phase1_read_job_queue_and_removal()
 
     ps_mt_job_system = saved_mt;
 }
+
+void build_string_table_scratch_tree(const fs::path& root, bool include_macos_quit_strings)
+{
+    build_scratch_game_tree(root);
+    xr_test::WriteFile(root / "gamedata" / "configs" / "system.ltx", "[sound]\r\n"
+                                                                     "occlusion_scale = 0.5\r\n"
+                                                                     "[string_table]\r\n"
+                                                                     "language = eng\r\n"
+                                                                     "font_prefix = _west\r\n");
+
+    const fs::path text_dir = root / "gamedata" / "configs" / "text" / "eng";
+    fs::create_directories(text_dir);
+
+    xr_test::WriteFile(text_dir / "aaa_early.xml", "<?xml version=\"1.0\" encoding=\"windows-1251\" ?>\n"
+                                                   "<string_table>\n"
+                                                   "\t<string id=\"st_overlay_shared\">\n"
+                                                   "\t\t<text>from_aaa_early</text>\n"
+                                                   "\t</string>\n"
+                                                   "</string_table>\n");
+
+    xr_test::WriteFile(text_dir / "ui_st_mm.xml", "<?xml version=\"1.0\" encoding=\"windows-1251\" ?>\n"
+                                                  "<string_table>\n"
+                                                  "\t<string id=\"st_overlay_shared\">\n"
+                                                  "\t\t<text>from_ui_st_mm</text>\n"
+                                                  "\t</string>\n"
+                                                  "\t<string id=\"st_base_only\">\n"
+                                                  "\t\t<text>base_only_value</text>\n"
+                                                  "\t</string>\n"
+                                                  "\t<string id=\"ui_mm_quit2windows\">\n"
+                                                  "\t\t<text>Quit to Windows</text>\n"
+                                                  "\t</string>\n"
+                                                  "\t<string id=\"ui_mm_quit_windows_message\">\n"
+                                                  "\t\t<text>Do you really want to exit to Windows?</text>\n"
+                                                  "\t</string>\n"
+                                                  "</string_table>\n");
+
+    xr_test::WriteFile(text_dir / "zzz_late.xml", "<?xml version=\"1.0\" encoding=\"windows-1251\" ?>\n"
+                                                  "<string_table>\n"
+                                                  "\t<string id=\"st_overlay_shared\">\n"
+                                                  "\t\t<text>from_zzz_late</text>\n"
+                                                  "\t</string>\n"
+                                                  "\t<string id=\"st_late_only\">\n"
+                                                  "\t\t<text>late_only_value</text>\n"
+                                                  "\t</string>\n"
+                                                  "</string_table>\n");
+
+    if (include_macos_quit_strings)
+    {
+        xr_test::WriteFile(text_dir / "openxray.xml", "<?xml version=\"1.0\" encoding=\"windows-1251\" ?>\n"
+                                                      "<string_table>\n"
+                                                      "\t<string id=\"st_overlay_shared\">\n"
+                                                      "\t\t<text>from_openxray_overlay</text>\n"
+                                                      "\t</string>\n"
+                                                      "\t<string id=\"ui_mm_quit2macos\">\n"
+                                                      "\t\t<text>Quit to macOS</text>\n"
+                                                      "\t</string>\n"
+                                                      "\t<string id=\"ui_mm_quit_macos_message\">\n"
+                                                      "\t\t<text>Do you really want to exit to macOS?</text>\n"
+                                                      "\t</string>\n"
+                                                      "</string_table>\n");
+    }
+    else
+    {
+        xr_test::WriteFile(text_dir / "openxray.xml", "<?xml version=\"1.0\" encoding=\"windows-1251\" ?>\n"
+                                                      "<string_table>\n"
+                                                      "\t<string id=\"st_overlay_shared\">\n"
+                                                      "\t\t<text>from_openxray_overlay</text>\n"
+                                                      "\t</string>\n"
+                                                      "</string_table>\n");
+    }
+}
+
+struct StringTableScopeGuard
+{
+    StringTableScopeGuard() { CStringTable::LanguageID = std::numeric_limits<u32>::max(); }
+    ~StringTableScopeGuard()
+    {
+        CStringTable::Destroy();
+        CStringTable::LanguageID = std::numeric_limits<u32>::max();
+    }
+};
+
+void test_string_table_deterministic_overlay_order()
+{
+    xr_test::TempDir root("engine_string_table_order");
+    CHECK(root.ok());
+    if (!root.ok())
+        return;
+
+    const std::string fsltx = (root.path() / "fsgame.ltx").string();
+    build_string_table_scratch_tree(root.path(), true);
+
+    const std::string cmd = "-platform null -nogame -nosound -max_frames 1 -fsltx " + fsltx;
+    const auto backend = CApplication::SelectPlatform(cmd.c_str());
+    CHECK(backend.has_value());
+    if (!backend)
+        return;
+
+    RendererModule* const null_module = xray::render::GetNullRendererModule();
+    CHECK(null_module != nullptr);
+    if (!null_module)
+        return;
+
+    const std::array<RendererModule*, 1> modules = {null_module};
+    {
+        CApplication app(cmd.c_str(), *backend, nullptr, std::span<RendererModule* const>{modules});
+        StringTableScopeGuard st_guard;
+
+        for (int iter = 0; iter < 5; ++iter)
+        {
+            CStringTable::Destroy();
+            CStringTable::LanguageID = std::numeric_limits<u32>::max();
+            StringTable().Init();
+
+            // `openxray.xml` ('o') must deterministically win over `ui_st_mm.xml` ('u') and `zzz_late.xml` ('z').
+            CHECK_EQ(std::string(StringTable().translate("st_overlay_shared").c_str()),
+                     std::string("from_openxray_overlay"));
+            CHECK_EQ(std::string(StringTable().translate("st_base_only").c_str()), std::string("base_only_value"));
+            CHECK_EQ(std::string(StringTable().translate("st_late_only").c_str()), std::string("late_only_value"));
+            CHECK_EQ(std::string(StringTable().translate("ui_mm_quit2macos").c_str()), std::string("Quit to macOS"));
+        }
+    }
+}
+
+void test_quit_label_platform_resolution()
+{
+    // Case A: macOS quit IDs present alongside Windows quit IDs.
+    {
+        xr_test::TempDir root("engine_quit_label_macos");
+        CHECK(root.ok());
+        if (!root.ok())
+            return;
+
+        const std::string fsltx = (root.path() / "fsgame.ltx").string();
+        build_string_table_scratch_tree(root.path(), true);
+
+        const std::string cmd = "-platform null -nogame -nosound -max_frames 1 -fsltx " + fsltx;
+        const auto backend = CApplication::SelectPlatform(cmd.c_str());
+        CHECK(backend.has_value());
+        if (!backend)
+            return;
+
+        RendererModule* const null_module = xray::render::GetNullRendererModule();
+        CHECK(null_module != nullptr);
+        if (!null_module)
+            return;
+
+        const std::array<RendererModule*, 1> modules = {null_module};
+        CApplication app(cmd.c_str(), *backend, nullptr, std::span<RendererModule* const>{modules});
+        StringTableScopeGuard st_guard;
+        StringTable().Init();
+
+        CHECK_EQ(std::string(CStringTable::ResolvePlatformStringId("ui_mm_quit2windows", true).c_str()),
+                 std::string("ui_mm_quit2macos"));
+        CHECK_EQ(std::string(CStringTable::ResolvePlatformStringId("ui_mm_quit_windows_message", true).c_str()),
+                 std::string("ui_mm_quit_macos_message"));
+        CHECK_EQ(std::string(CStringTable::ResolvePlatformStringId("ui_mm_quit2windows", false).c_str()),
+                 std::string("ui_mm_quit2windows"));
+        CHECK_EQ(std::string(CStringTable::ResolvePlatformStringId("ui_mm_quit_windows_message", false).c_str()),
+                 std::string("ui_mm_quit_windows_message"));
+        CHECK_EQ(std::string(CStringTable::ResolvePlatformStringId("st_base_only", true).c_str()),
+                 std::string("st_base_only"));
+
+        // Apple resolution across all 4 lookup methods:
+        CHECK_EQ(std::string(StringTable().translate_for_platform("ui_mm_quit2windows", true).c_str()),
+                 std::string("Quit to macOS"));
+        CHECK_EQ(std::string(StringTable().translate_for_platform("ui_mm_quit_windows_message", true).c_str()),
+                 std::string("Do you really want to exit to macOS?"));
+        CHECK_EQ(std::string(StringTable().translate_for_platform("ui_mm_quit2windows", "st_base_only", true).c_str()),
+                 std::string("Quit to macOS"));
+        CHECK_EQ(std::string(StringTable().translate_for_platform("st_missing_id", "ui_mm_quit2windows", true).c_str()),
+                 std::string("Quit to macOS"));
+        STRING_VALUE out;
+        CHECK(StringTable().translate_for_platform("ui_mm_quit2windows", out, true));
+        CHECK_EQ(std::string(out.c_str()), std::string("Quit to macOS"));
+        CHECK(StringTable().translate_for_platform("ui_mm_quit_windows_message", out, true));
+        CHECK_EQ(std::string(out.c_str()), std::string("Do you really want to exit to macOS?"));
+        CHECK(StringTable().has_translation_for_platform("ui_mm_quit2windows", true));
+        CHECK(StringTable().has_translation_for_platform("ui_mm_quit_windows_message", true));
+
+        // Non-Apple platforms preserve Windows strings unchanged across all 4 lookup methods:
+        CHECK_EQ(std::string(StringTable().translate_for_platform("ui_mm_quit2windows", false).c_str()),
+                 std::string("Quit to Windows"));
+        CHECK_EQ(std::string(StringTable().translate_for_platform("ui_mm_quit_windows_message", false).c_str()),
+                 std::string("Do you really want to exit to Windows?"));
+        CHECK_EQ(std::string(StringTable().translate_for_platform("ui_mm_quit2windows", "st_base_only", false).c_str()),
+                 std::string("Quit to Windows"));
+        CHECK_EQ(
+            std::string(StringTable().translate_for_platform("st_missing_id", "ui_mm_quit2windows", false).c_str()),
+            std::string("Quit to Windows"));
+        CHECK(StringTable().translate_for_platform("ui_mm_quit2windows", out, false));
+        CHECK_EQ(std::string(out.c_str()), std::string("Quit to Windows"));
+        CHECK(StringTable().translate_for_platform("ui_mm_quit_windows_message", out, false));
+        CHECK_EQ(std::string(out.c_str()), std::string("Do you really want to exit to Windows?"));
+        CHECK(StringTable().has_translation_for_platform("ui_mm_quit2windows", false));
+        CHECK(StringTable().has_translation_for_platform("ui_mm_quit_windows_message", false));
+
+        // Standard API matches host platform compile target:
+#ifdef XR_PLATFORM_APPLE
+        CHECK_EQ(std::string(StringTable().translate("ui_mm_quit2windows").c_str()), std::string("Quit to macOS"));
+        CHECK_EQ(std::string(StringTable().translate("ui_mm_quit_windows_message").c_str()),
+                 std::string("Do you really want to exit to macOS?"));
+#else
+        CHECK_EQ(std::string(StringTable().translate("ui_mm_quit2windows").c_str()), std::string("Quit to Windows"));
+        CHECK_EQ(std::string(StringTable().translate("ui_mm_quit_windows_message").c_str()),
+                 std::string("Do you really want to exit to Windows?"));
+#endif
+    }
+
+    // Case B: macOS quit IDs absent -> clean fallback to original Windows IDs.
+    {
+        xr_test::TempDir root("engine_quit_label_fallback");
+        CHECK(root.ok());
+        if (!root.ok())
+            return;
+
+        const std::string fsltx = (root.path() / "fsgame.ltx").string();
+        build_string_table_scratch_tree(root.path(), false);
+
+        const std::string cmd = "-platform null -nogame -nosound -max_frames 1 -fsltx " + fsltx;
+        const auto backend = CApplication::SelectPlatform(cmd.c_str());
+        CHECK(backend.has_value());
+        if (!backend)
+            return;
+
+        RendererModule* const null_module = xray::render::GetNullRendererModule();
+        CHECK(null_module != nullptr);
+        if (!null_module)
+            return;
+
+        const std::array<RendererModule*, 1> modules = {null_module};
+        CApplication app(cmd.c_str(), *backend, nullptr, std::span<RendererModule* const>{modules});
+        StringTableScopeGuard st_guard;
+        StringTable().Init();
+
+        CHECK_EQ(std::string(StringTable().translate_for_platform("ui_mm_quit2windows", true).c_str()),
+                 std::string("Quit to Windows"));
+        CHECK_EQ(std::string(StringTable().translate_for_platform("ui_mm_quit_windows_message", true).c_str()),
+                 std::string("Do you really want to exit to Windows?"));
+        CHECK_EQ(std::string(StringTable().translate_for_platform("ui_mm_quit2windows", "st_base_only", true).c_str()),
+                 std::string("Quit to Windows"));
+        STRING_VALUE out;
+        CHECK(StringTable().translate_for_platform("ui_mm_quit2windows", out, true));
+        CHECK_EQ(std::string(out.c_str()), std::string("Quit to Windows"));
+        CHECK(StringTable().has_translation_for_platform("ui_mm_quit2windows", true));
+        CHECK(!StringTable().has_translation_for_platform("ui_mm_quit2macos", true));
+    }
+}
 } // namespace
 
 int main()
@@ -415,5 +665,7 @@ int main()
     test_os_quit_disconnects_active_level();
     test_rain_pick_and_renew_sequences_height_before_renew();
     test_phase1_read_job_queue_and_removal();
+    test_string_table_deterministic_overlay_order();
+    test_quit_label_platform_resolution();
     return xr_test::finish("engine_smoke_test");
 }
