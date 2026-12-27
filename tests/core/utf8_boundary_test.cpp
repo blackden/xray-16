@@ -1,9 +1,8 @@
 // CTest `core_utf8_boundary` (M2.3 #25, ported from ragnar/xray-16-legacy-gl tests/).
-// Spec test for the UTF-8 cursor boundary primitives of the legacy GL line_edit_control (lead size,
-// continuation predicate, move_left / move_right / snap_to_boundary). The cursor itself lives behind
-// SDL/Device singletons (L2/L3), and the helpers are not in this tree's `core` yet, so the spec copy
-// stays here; the walk is cross-checked against xrCore's decoder: stepping move_right over valid
-// UTF-8 visits exactly as many code points as StringFromUTF8 decodes.
+// Tests the UTF-8 cursor boundary primitives in `core/Text/StringConversion.hpp` (lead size,
+// continuation predicate, Utf8PrevBoundary / Utf8NextBoundary / Utf8SnapBoundary) and cross-checks
+// the walk against xrCore's decoder: stepping Utf8NextBoundary over valid UTF-8 visits exactly as
+// many code points as StringFromUTF8 decodes.
 
 #include <cstddef>
 #include <cstdint>
@@ -12,60 +11,33 @@
 
 #include "common/utf8_probe.hpp"
 #include "common/xr_test.hpp"
+#include "core/Text/StringConversion.hpp"
 
-// --- spec copy (legacy GL xrCore/Text/StringConversion.hpp) ---------------
+// --- real xrCore UTF-8 boundary helpers (core/Text/StringConversion.hpp) ---
 
 static inline bool xr_utf8_is_continuation(unsigned char b)
 {
-    return (b & 0xC0) == 0x80;
+    return Utf8IsContinuation(static_cast<u8>(b));
 }
 
 static inline size_t xr_utf8_lead_size(unsigned char b)
 {
-    if (b < 0x80)
-        return 1;
-    if ((b & 0xE0) == 0xC0)
-        return 2;
-    if ((b & 0xF0) == 0xE0)
-        return 3;
-    if ((b & 0xF8) == 0xF0)
-        return 4;
-    return 1;
+    return Utf8LeadSize(static_cast<u8>(b));
 }
 
-// --- The four cursor ops the line-edit needs ------------------------------
-
-// move_left: step back at least one byte, then skip any continuation bytes.
 static size_t move_left(const char* str, size_t pos)
 {
-    if (pos == 0)
-        return 0;
-    --pos;
-    while (pos > 0 && xr_utf8_is_continuation(static_cast<unsigned char>(str[pos])))
-        --pos;
-    return pos;
+    return Utf8PrevBoundary(str, pos);
 }
 
-// move_right: advance by the codepoint width at the current position.
 static size_t move_right(const char* str, size_t pos, size_t len)
 {
-    if (pos >= len)
-        return len;
-    const size_t step = xr_utf8_lead_size(static_cast<unsigned char>(str[pos]));
-    if (pos + step > len)
-        return len;
-    return pos + step;
+    return Utf8NextBoundary(str, pos, len);
 }
 
-// snap_to_boundary: if pos lands on a continuation byte, back up to the
-// start of that codepoint. Mirrors clamp_cur_pos's safety net.
 static size_t snap_to_boundary(const char* str, size_t pos, size_t len)
 {
-    if (pos > len)
-        pos = len;
-    while (pos > 0 && pos < len && xr_utf8_is_continuation(static_cast<unsigned char>(str[pos])))
-        --pos;
-    return pos;
+    return Utf8SnapBoundary(str, pos, len);
 }
 
 // --- lead-size & continuation predicates ----------------------------------

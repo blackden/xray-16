@@ -15,10 +15,11 @@
 
 #include "core/PlatformHooks.h"
 
+#include <cstring>
+
 // Clipboard goes through `core::PlatformHooks` (filled by L1 `platform`, M2.4 #26).
 // Headless (no hooks): copy only logs the text, paste/update see an empty clipboard.
-// The clipboard is UTF-8, game text is CP1251: convert with Cp1251Locale(), not the user's
-// locale (UTF-8 on macOS / Linux, where Cyrillic became '?' or blanks, #27).
+// Clipboard text is normalized to UTF-8 at the boundary via NormalizeToUtf8().
 
 void os_clipboard::copy_to_clipboard(pcstr buf, bool alreadyUTF8 /*= false*/)
 {
@@ -26,15 +27,8 @@ void os_clipboard::copy_to_clipboard(pcstr buf, bool alreadyUTF8 /*= false*/)
     bool result = false;
     if (set_text)
     {
-        if (alreadyUTF8)
-        {
-            result = set_text(buf);
-        }
-        else
-        {
-            xr_string string = StringToUTF8(buf, Cp1251Locale());
-            result = set_text(string.c_str());
-        }
+        const xr_string string = alreadyUTF8 ? (buf ? xr_string(buf) : xr_string{}) : NormalizeToUtf8(buf);
+        result = set_text(string.c_str());
     }
     if (!result)
     {
@@ -53,14 +47,14 @@ void os_clipboard::paste_from_clipboard(pstr buffer, size_t buffer_size)
     if (!get_text || !get_text(clipData))
         return;
 
-    const xr_string string = StringFromUTF8(clipData.c_str(), Cp1251Locale());
+    const xr_string utf8 = NormalizeToUtf8(clipData);
+    const size_t copy_len =
+        utf8.size() <= buffer_size - 1 ? utf8.size() : Utf8SnapBoundary(utf8.c_str(), buffer_size - 1, utf8.size());
+    std::memcpy(buffer, utf8.data(), copy_len);
+    buffer[copy_len] = '\0';
 
-    strncpy_s(buffer, buffer_size, string.c_str(), buffer_size - 1);
-
-    // Control characters (tabs, line breaks) become spaces. CP1251 bytes >= 0x80 are text:
-    // the old `std::isprint(c, locale(""))` blanked all Cyrillic under a UTF-8 locale.
-    const size_t length = xr_strlen(buffer);
-    for (size_t i = 0; i < length; ++i)
+    // Control characters (tabs, line breaks) become spaces. UTF-8 multi-byte bytes (>= 0x80) are preserved.
+    for (size_t i = 0; i < copy_len; ++i)
     {
         const auto c = static_cast<u8>(buffer[i]);
         if (c < 0x20 || c == 0x7F)
@@ -84,7 +78,7 @@ void os_clipboard::update_clipboard(pcstr string)
         return;
     }
 
-    const xr_string stringInUTF8 = StringToUTF8(string, Cp1251Locale());
+    const xr_string stringInUTF8 = NormalizeToUtf8(string);
 
     // clipboard (already UTF-8) + the new string
     clipData += stringInUTF8;

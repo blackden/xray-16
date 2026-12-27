@@ -241,8 +241,8 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
                                                     std::getenv("USER"), std::getenv("LOGNAME"));
         if (raw_name && raw_name[0] != '\0')
         {
-            const xr_string cp1251_name = StringFromUTF8(raw_name, Cp1251Locale());
-            std::strncpy(UserName, cp1251_name.c_str(), sizeof(UserName) - 1);
+            const xr_string utf8_name = NormalizeToUtf8(raw_name);
+            std::strncpy(UserName, utf8_name.c_str(), sizeof(UserName) - 1);
             UserName[sizeof(UserName) - 1] = '\0';
         }
         else

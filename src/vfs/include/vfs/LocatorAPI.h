@@ -223,6 +223,8 @@ private:
     // Points `$game_shaders$` at m_game_data.shader_overlay_dir unless fsgame.ltx overrides it
     // or the game data already has `shaders/gpu`.
     void mount_shader_overlay();
+    // Registers `$game_fonts$` under `$game_data$/fonts` or m_game_data.shader_overlay_dir/fonts.
+    void mount_fonts_overlay();
     // `-overlaypath <dir>`: moves `$app_data_root$`/`$logs$` and rebases their child aliases.
     void apply_overlay_path();
 

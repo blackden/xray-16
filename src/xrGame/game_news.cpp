@@ -6,6 +6,7 @@
 #include "StdAfx.h"
 #include "game_news.h"
 #include "Common/object_broker.h"
+#include "core/Text/StringConversion.hpp"
 
 // #include "date_time.h"
 
@@ -28,6 +29,10 @@ void GAME_NEWS_DATA::load(IReader& stream)
     load_data(m_type, stream);
     load_data(news_caption, stream);
     load_data(news_text, stream);
+    if (news_caption.size())
+        news_caption = NormalizeToUtf8(news_caption.c_str()).c_str();
+    if (news_text.size())
+        news_text = NormalizeToUtf8(news_text.c_str()).c_str();
     load_data(receive_time, stream);
     load_data(texture_name, stream);
 

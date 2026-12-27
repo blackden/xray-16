@@ -175,7 +175,7 @@ void CInventoryOwner::load(IReader& input_packet)
 
     CharacterInfo().load(input_packet);
     load_data(m_game_name, input_packet);
-    m_game_name = NormalizeLegacyUtf8ToCp1251(m_game_name.c_str());
+    m_game_name = NormalizeToUtf8(m_game_name.c_str());
     load_data(m_money, input_packet);
 }
 

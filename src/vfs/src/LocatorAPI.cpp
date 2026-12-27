@@ -993,6 +993,55 @@ void CLocatorAPI::mount_shader_overlay()
     Msg("* FS: $game_shaders$ overlay = %s", shaders->m_Path);
 }
 
+void CLocatorAPI::mount_fonts_overlay()
+{
+    if (path_exist("$game_fonts$"))
+        return;
+
+    FS_Path* game_data = nullptr;
+    if (!get_path("$game_data$", &game_data))
+        return;
+
+    string_path gamedata_fonts{};
+    strconcat(gamedata_fonts, game_data->m_Path, "fonts");
+    const xr_string os_gamedata_fonts = xray::vfs::ToPosixPath(gamedata_fonts);
+    const bool has_gamedata_fonts = (access(os_gamedata_fonts.c_str(), F_OK) == 0);
+
+    bool use_overlay = false;
+    const xr_string& overlay = m_game_data.shader_overlay_dir;
+    if (!has_gamedata_fonts && !overlay.empty())
+    {
+        xr_string os_overlay_fonts = overlay;
+        if (os_overlay_fonts.back() != '/' && os_overlay_fonts.back() != '\\')
+            os_overlay_fonts += '/';
+        os_overlay_fonts += "fonts";
+        if (access(os_overlay_fonts.c_str(), F_OK) == 0)
+            use_overlay = true;
+    }
+
+    FS_Path* fonts = nullptr;
+    if (use_overlay)
+    {
+        const xr_string vfs_overlay = xray::vfs::FromPosixPath(overlay.c_str());
+        xray::vfs::MaybeRegisterOsRootPrefix(vfs_overlay, overlay);
+        fonts = xr_new<FS_Path>(vfs_overlay.c_str(), "fonts\\", "", "", FS_Path::flRecurse);
+    }
+    else
+    {
+        fonts = xr_new<FS_Path>(game_data->m_Path, "fonts\\", "", "", FS_Path::flRecurse);
+    }
+
+    if (has_gamedata_fonts || use_overlay)
+    {
+        bNoRecurse = !fonts->m_Flags.is(FS_Path::flRecurse);
+        Recurse(fonts->m_Path);
+    }
+    m_paths.emplace(xr_strdup("$game_fonts$"), fonts);
+
+    if (use_overlay)
+        Msg("* FS: $game_fonts$ overlay = %s", fonts->m_Path);
+}
+
 void CLocatorAPI::apply_overlay_path()
 {
     pcstr arg = strstr(Core.Params, "-overlaypath ");
@@ -1179,6 +1228,7 @@ void CLocatorAPI::_initialize(u32 flags, pcstr target_folder, pcstr fs_name)
         r_close(pFSltx);
         R_ASSERT(path_exist("$app_data_root$"));
         mount_shader_overlay();
+        mount_fonts_overlay();
     };
 
     const size_t M2 = Memory.mem_usage();
