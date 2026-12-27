@@ -58,6 +58,13 @@ M3.5 #37).
   their declared dependencies (`DECLARE_SCRIPT_REGISTER_FUNCTION(Base)`).
   Physics bindings are exported from L4 (`src/xrGame/PhysicsScriptExport.cpp`),
   not from `src/physics/`.
+- LuaJIT allocator (`lua_alloc` in `src/script_engine.cpp`): wraps
+  `xr_realloc` / `xr_free`; in 64-bit `GC64` mode (`XRAY_USE_LUAJIT &&
+  !LUAJIT_DISABLE_GC64`), enforces the 47-bit pointer invariant
+  (`(uintptr_t(ptr) >> 47) == 0`) on every non-null allocation and fails closed
+  via `FATAL_F` + `std::abort()`. `xrLuaJIT` builds at `-O2` with
+  `${XRAY_LEGACY_ALIASING_FLAGS}` (`-fno-strict-aliasing`) and exports
+  `LUAJIT_DISABLE_GC64` publicly when enabled.
 
 ## Engine wiring
 - `xrEngine`, `xrUICore`, `xrAICore`, `xrGame` link `xrScriptEngine`; the game

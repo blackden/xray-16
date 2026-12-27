@@ -35,6 +35,9 @@ public:
     str_container();
     ~str_container();
 
+    // Returns an interned entry with an already-acquired reference (dwReference >= 1)
+    // held before releasing the container lock, or nullptr if value == nullptr.
+    // Callers adopt the returned reference without incrementing dwReference again.
     str_value* dock(pcstr value) const;
     void clean() const;
     void dump() const;
@@ -74,8 +77,6 @@ public:
             return;
         }
         str_value* v = g_pStringContainer ? g_pStringContainer->dock(rhs) : nullptr;
-        if (nullptr != v)
-            v->dwReference.fetch_add(1u, std::memory_order_relaxed);
         _dec();
         p_ = v;
     }

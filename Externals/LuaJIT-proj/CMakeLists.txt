@@ -94,7 +94,7 @@ execute_process(
 add_library(xrLuaJIT)
 
 # Compiler options
-set(CCOPT_OPT_LEVEL "-O3")
+set(CCOPT_OPT_LEVEL "-O2")
 
 set(CCOPT "${CMAKE_C_FLAGS} ${CCOPT_OPT_LEVEL}")
 
@@ -601,9 +601,15 @@ target_link_libraries(xrLuaJIT
     $<$<BOOL:${LUA_USE_DLOPEN}>:dl>
 )
 
+target_compile_definitions(xrLuaJIT
+    PUBLIC
+    $<$<BOOL:${LUAJIT_DISABLE_GC64}>:LUAJIT_DISABLE_GC64>
+)
+
 target_compile_options(xrLuaJIT
     PRIVATE
     -Wno-comment
+    ${XRAY_LEGACY_ALIASING_FLAGS}
     # Vendored LuaJIT 2.1.0-beta3 trips sanitizers by design:
     #  - UBSan: null-object macros (tabref(NULL) on a NULL metatable in
     #    lj_meta.c) are flagged by -fsanitize=null on ordinary global writes;

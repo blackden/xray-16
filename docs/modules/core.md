@@ -94,6 +94,10 @@ GUI-session services (clipboard, dialogs, event pump) through
 - `PlatformHooks` are installed after `IPlatform::Initialize` and cleared by
   `IPlatform::Shutdown`; code running before/after (early asserts, tools) gets
   the headless fallbacks, never a dangling SDL call.
+- `str_container::dock(pcstr)` returns an entry with an already-acquired
+  reference (`dwReference >= 1`) under `impl->cs` (or `nullptr` for `nullptr`),
+  preventing `str_container::clean()` UAF races; `shared_str::_set(pcstr)`
+  adopts that reference directly before `_dec()`.
 - Build hygiene: `cxx_std_20` (`PUBLIC`), `-Wall -Wextra -Werror` (`PRIVATE`);
   whole tree gets `-fstack-protector-strong` (#64,
   `cmake/XRay.Compiler.GNULike.cmake`).

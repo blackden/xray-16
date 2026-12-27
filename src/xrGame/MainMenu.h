@@ -141,9 +141,13 @@ public:
 
     demo_info const* GetDemoInfo(LPCSTR file_name);
 
-    CEventNotifierCallback::CID m_script_reset_event_cid;
+    CEventNotifierCallback::CID m_script_reset_event_cid{};
+    CEventNotifierCallback::CID m_script_started_event_cid{};
 
 private:
+    void OnScriptEngineReset();
+    void OnScriptEngineStarted();
+
     DECLARE_SCRIPT_REGISTER_FUNCTION(CDialogHolder, CUIDialogWnd, xray::ui_script::CUIWindowScriptExport);
 };
 

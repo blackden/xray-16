@@ -193,12 +193,16 @@ str_value* str_container::dock(pcstr value) const
         }
 #endif // DEBUG
 
-        ::new (&result->dwReference) std::atomic<u32>(0u);
+        ::new (&result->dwReference) std::atomic<u32>(1u);
         result->dwLength = sv.dwLength;
         result->dwCRC = sv.dwCRC;
         CopyMemory(result->value, value, s_len_with_zero);
 
         impl->insert(result);
+    }
+    else
+    {
+        result->dwReference.fetch_add(1u, std::memory_order_acq_rel);
     }
     impl->cs.Leave();
 

@@ -28,6 +28,8 @@
 
 #include <luabind/class_info.hpp>
 
+#include <cstdint>
+#include <cstdlib>
 #include <stdarg.h>
 
 Flags32 g_LuaDebug;
@@ -62,7 +64,18 @@ static void* lua_alloc(void* ud, void* ptr, size_t osize, size_t nsize)
         xr_free(ptr);
         return nullptr;
     }
-    return xr_realloc(ptr, nsize);
+    void* const result = xr_realloc(ptr, nsize);
+#if XRAY_USE_LUAJIT && !defined(LUAJIT_DISABLE_GC64)
+    if constexpr (sizeof(void*) == 8)
+    {
+        if (result != nullptr && (reinterpret_cast<std::uintptr_t>(result) >> 47) != 0)
+        {
+            FATAL_F("LuaJIT GC64 pointer out of 47-bit range: %p", result);
+            std::abort();
+        }
+    }
+#endif
+    return result;
 }
 
 static void* __cdecl luabind_allocator(void* context, const void* pointer, size_t const size)
