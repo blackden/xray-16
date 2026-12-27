@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -190,6 +191,41 @@ private:
         uint32_t index{};
     };
 
+    struct PendingColorClear
+    {
+        SDL_GPUTexture* rt{};
+        SDL_FColor color{};
+    };
+
+    struct PendingDepthClear
+    {
+        SDL_GPUTexture* zb{};
+        float depth{1.0f};
+        bool clear_depth{};
+        bool clear_stencil{};
+        uint8_t stencil{0};
+    };
+
+    struct RawByteSlab
+    {
+        std::unique_ptr<uint8_t[]> ptr;
+        size_t size{};
+        size_t capacity{};
+
+        [[nodiscard]] uint8_t* data() noexcept { return ptr.get(); }
+        [[nodiscard]] const uint8_t* data() const noexcept { return ptr.get(); }
+        [[nodiscard]] bool empty() const noexcept { return size == 0; }
+        void clear() noexcept { size = 0; }
+        void release() noexcept;
+        uint32_t append(const void* src, uint32_t bytes, size_t alignment = 1);
+    };
+
+    void ResetDedupState() noexcept;
+    void FlushPendingClearForTexture(SDL_GPUTexture* tex);
+    void FlushAllPendingClears();
+    [[nodiscard]] bool HasPendingClearForTargets(const SdlGpuPassTargetKey& targets) const noexcept;
+    void FoldPendingClearsIntoPass(RenderPassNode& pass);
+
     void ExecuteImmediateClearRT(SDL_GPUTexture* rt, const SDL_FColor& color);
     void ExecuteImmediateClearZB(SDL_GPUTexture* zb, float depth, bool clear_stencil, uint8_t stencil);
     void ExecuteImmediateBufferUpload(SDL_GPUBuffer* dst, uint32_t dst_offset, const void* data, uint32_t size,
@@ -207,14 +243,16 @@ private:
 
     std::vector<SdlGpuStreamRing*> m_stream_rings;
 
-    std::vector<uint8_t> m_upload_staging;
+    RawByteSlab m_upload_staging;
     std::vector<BufferUploadOp> m_buffer_uploads;
     std::vector<TextureUploadOp> m_texture_uploads;
     std::vector<BlitOp> m_blits;
     std::vector<RenderPassNode> m_passes;
     std::vector<TapeOp> m_ops;
+    std::vector<PendingColorClear> m_pending_color_clears;
+    std::vector<PendingDepthClear> m_pending_depth_clears;
 
-    std::vector<uint8_t> m_ubo_arena;
+    RawByteSlab m_ubo_arena;
     std::vector<SDL_GPUTextureSamplerBinding> m_sampler_arena;
     const void* m_last_vs_ubo_src{};
     uint32_t m_last_vs_ubo_offset{};
@@ -224,5 +262,11 @@ private:
     uint32_t m_last_ps_ubo_offset{};
     uint32_t m_last_ps_ubo_size{};
     bool m_has_last_ps_ubo{};
+    uint32_t m_last_vs_sampler_start{};
+    uint32_t m_last_vs_sampler_count{};
+    bool m_has_last_vs_samplers{};
+    uint32_t m_last_ps_sampler_start{};
+    uint32_t m_last_ps_sampler_count{};
+    bool m_has_last_ps_samplers{};
 };
 } // namespace xray::render

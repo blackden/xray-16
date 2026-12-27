@@ -1,5 +1,6 @@
 #version 450
 #define XRAY_STAGE_VS 1
+#define XRAY_USE_DETAIL_ARRAY 1
 
 #include "common.h"
 #include "iostructs/v_detail.h"

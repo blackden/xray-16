@@ -51,8 +51,12 @@ layout(std140, set = 1, binding = 0) uniform XRayGlobalsVS
     float2 c_sun;
 
     float4 FrustumClipPlane[6];
+#ifdef XRAY_USE_DETAIL_ARRAY
     float4 array[61 * 4];
+#endif
+#if defined(SKIN_1) || defined(SKIN_2) || defined(SKIN_3) || defined(SKIN_4)
     float4 sbones_array[256 - 22];
+#endif
 };
 #else
 layout(std140, set = 3, binding = 0) uniform XRayGlobalsPS
