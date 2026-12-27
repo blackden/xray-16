@@ -68,6 +68,7 @@ private:
 
     void WakeOne() noexcept;
     void WakeAll() noexcept;
+    void DrainPendingTasks();
 
 public:
     TaskManager();

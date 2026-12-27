@@ -67,6 +67,16 @@ void CRender::Calculate()
 {
     ZoneScopedN("r2_calculate");
 
+    // Join async Detail visibility/cache and HOM rasterization workers launched in
+    // OnCameraUpdated() before mutating shared render globals or per-frame options (#145).
+    if (Details)
+        Details->WaitMTCalc();
+    if (ProcessHOMTask && TaskScheduler)
+    {
+        TaskScheduler->Wait(*ProcessHOMTask);
+        ProcessHOMTask = nullptr;
+    }
+
     // Transfer to global space to avoid deep pointer access
     float fov_factor = _sqr(90.f / RDevice().fFOV);
     g_fSCREEN = float(Target->get_width(RCache) * Target->get_height(RCache)) * fov_factor * (EPS_S + ps_r__LOD);
@@ -137,7 +147,7 @@ void CRender::Calculate()
         Lights.add_light(L);
     }
 
-    if (ProcessHOMTask)
+    if (ProcessHOMTask && TaskScheduler)
     {
         TaskScheduler->Wait(*ProcessHOMTask);
         ProcessHOMTask = nullptr;

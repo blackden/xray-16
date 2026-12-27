@@ -208,12 +208,8 @@ void TaskManager::WakeAll() noexcept
     }
 }
 
-void TaskManager::Drain()
+void TaskManager::DrainPendingTasks()
 {
-    ZoneScoped;
-    if (m_shutdown_done.load(std::memory_order_acquire) || shouldStop.load(std::memory_order_acquire))
-        return;
-
     for (;;)
     {
         while (ExecuteOneTask())
@@ -247,6 +243,15 @@ void TaskManager::Drain()
     }
 }
 
+void TaskManager::Drain()
+{
+    ZoneScoped;
+    if (m_shutdown_done.load(std::memory_order_acquire) || shouldStop.load(std::memory_order_acquire))
+        return;
+
+    DrainPendingTasks();
+}
+
 void TaskManager::Shutdown()
 {
     ZoneScoped;
@@ -256,37 +261,7 @@ void TaskManager::Shutdown()
     shouldPause.store(false, std::memory_order_release);
 
     // Drain outstanding tasks while worker threads and their TLS allocators are still alive.
-    for (;;)
-    {
-        while (ExecuteOneTask())
-        {
-        }
-
-        bool any_non_empty = false;
-        {
-            std::shared_lock guard{workersLock};
-            for (const TaskWorker* worker : workers)
-            {
-                if (worker && !worker->empty())
-                {
-                    any_non_empty = true;
-                    break;
-                }
-            }
-        }
-
-        if (any_non_empty)
-        {
-            WakeAll();
-            std::this_thread::yield();
-            continue;
-        }
-
-        if (activeWorkersCount.load(std::memory_order_acquire) == 0)
-            break;
-
-        std::this_thread::yield();
-    }
+    DrainPendingTasks();
 
     {
         std::unique_lock guard{workersLock};
