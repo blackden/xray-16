@@ -18,6 +18,9 @@ class IFontRender
 public:
     virtual ~IFontRender() {}
     virtual void Initialize(cpcstr cShader, cpcstr cTexture) = 0;
+    // Optional dynamic R8 coverage atlas for TrueType vector fonts.
+    virtual bool InitializeDynamicAtlas(cpcstr cShader, cpcstr debugName, u32 width, u32 height) { return false; }
+    virtual void UploadDynamicAtlas(u32 width, u32 height, const u8* r8_coverage) {}
     // Bind the font shader for the following DrawQuads() calls.
     virtual void SetShader() = 0;
     // Size of the bound font texture in pixels (call after SetShader()).

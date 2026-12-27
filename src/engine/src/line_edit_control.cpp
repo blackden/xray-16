@@ -15,6 +15,7 @@
 
 #include "edit_actions.h"
 
+#include "core/Text/StringConversion.hpp"
 #include "platform/TextInput.hpp"
 
 #include <SDL3/SDL.h>
@@ -283,8 +284,11 @@ bool line_edit_control::empty_inserted() const
 }
 void line_edit_control::set_edit(pcstr str)
 {
-    size_t str_size = xr_strlen(str);
+    const size_t raw_len = xr_strlen(str);
+    size_t str_size = raw_len;
     clamp<size_t>(str_size, 0, m_buffer_size - 1);
+    if (str_size < raw_len)
+        str_size = Utf8SnapBoundary(str, str_size, raw_len);
     strncpy_s(m_edit_str, m_buffer_size, str, str_size);
     m_edit_str[str_size] = 0;
 
@@ -395,15 +399,28 @@ void line_edit_control::on_text_input(const char* text)
     clear_inserted();
     compute_positions();
 
-    // Game text and fonts are CP1251 whatever the OS locale; narrowing through std::locale("")
-    // turned Cyrillic into '?' on UTF-8 locales (macOS, most Linux) (#124). Control bytes
-    // (\b, \r, \x1b, \x7f) are keys handled by on_key_press, never inserted (#196).
-    const std::string str = xray::platform::Utf8ToCp1251(xray::platform::SanitizeTextInput(text ? text : ""));
+    // Keep sanitized UTF-8 directly (#144). Control bytes (\b, \r, \x1b, \x7f) are keys
+    // handled by on_key_press, never inserted (#196).
+    const std::string str = xray::platform::SanitizeTextInput(text ? text : "");
 
-    for (char c : str)
+    size_t pos = 0;
+    const size_t len = str.size();
+    while (pos < len)
     {
-        if (char_is_allowed(c))
-            insert_character(c);
+        const size_t lead = Utf8LeadSize(static_cast<u8>(str[pos]));
+        const size_t step = (lead > 0 && pos + lead <= len) ? lead : 1;
+        bool allowed = true;
+        if (step == 1)
+            allowed = char_is_allowed(str[pos]);
+        else if (m_current_mode == im_number_only)
+            allowed = false;
+
+        if (allowed && (m_inserted_pos + step < m_buffer_size))
+        {
+            for (size_t k = 0; k < step; ++k)
+                insert_character(str[pos + k]);
+        }
+        pos += step;
     }
     add_inserted_text();
 
@@ -506,7 +523,9 @@ void line_edit_control::update_bufs()
     m_buf3[0] = 0;
 
     const size_t edit_size = xr_strlen(m_edit_str);
-    const u8 ds = (m_cursor_view && m_insert_mode && m_p2 < edit_size) ? 1 : 0;
+    const size_t ds = (m_cursor_view && m_insert_mode && m_p2 < edit_size)
+                          ? (Utf8NextBoundary(m_edit_str, m_p2, edit_size) - m_p2)
+                          : 0;
     strncpy_s(m_buf0, m_buffer_size, m_edit_str, m_cur_pos);
     strncpy_s(m_buf1, m_buffer_size, m_edit_str, m_p1);
     strncpy_s(m_buf2, m_buffer_size, m_edit_str + m_p1, m_p2 - m_p1 + ds);
@@ -542,12 +561,15 @@ void line_edit_control::add_inserted_text()
     size_t new_size = xr_strlen(m_inserted);
     if (m_buffer_size - 1 < m_p1 + new_size)
     {
-        m_inserted[m_buffer_size - 1 - m_p1] = 0;
-        new_size = xr_strlen(m_inserted);
+        const size_t max_bytes = (m_p1 < m_buffer_size - 1) ? (m_buffer_size - 1 - m_p1) : 0;
+        const size_t snapped = Utf8SnapBoundary(m_inserted, max_bytes, new_size);
+        m_inserted[snapped] = 0;
+        new_size = snapped;
     }
     strncpy_s(buf + m_p1, m_buffer_size - m_p1, m_inserted, _min(new_size, m_buffer_size - m_p1)); // part 2
 
-    const u8 ds = (m_insert_mode && m_p2 < old_edit_size) ? 1 : 0;
+    const size_t ds =
+        (m_insert_mode && m_p2 < old_edit_size) ? (Utf8NextBoundary(m_edit_str, m_p2, old_edit_size) - m_p2) : 0;
     strncpy_s(buf + m_p1 + new_size, m_buffer_size - (m_p1 + new_size), m_edit_str + m_p2 + ds,
               _min(old_edit_size - m_p2 - ds, m_buffer_size - m_p1 - new_size)); // part 3
     buf[m_buffer_size] = 0;
@@ -624,14 +646,15 @@ void line_edit_control::delete_selected(bool back)
     {
         if (back)
         {
-            u8 dp = ((m_p1 == m_p2) && m_p1 > 0) ? 1 : 0;
+            const size_t dp = ((m_p1 == m_p2) && m_p1 > 0) ? (m_p1 - Utf8PrevBoundary(m_edit_str, m_p1)) : 0;
             strncpy_s(m_undo_buf, m_buffer_size, m_edit_str + m_p1 - dp, m_p2 - m_p1 + dp);
             strncpy_s(m_edit_str + m_p1 - dp, m_buffer_size - (m_p1 - dp), m_edit_str + m_p2, edit_len - m_p2);
             m_cur_pos = m_p1 - dp;
         }
         else
         {
-            u8 dn = ((m_p1 == m_p2) && m_p2 < edit_len) ? 1 : 0;
+            const size_t dn =
+                ((m_p1 == m_p2) && m_p2 < edit_len) ? (Utf8NextBoundary(m_edit_str, m_p2, edit_len) - m_p2) : 0;
             strncpy_s(m_undo_buf, m_buffer_size, m_edit_str + m_p1, m_p2 - m_p1 + dn);
             strncpy_s(m_edit_str + m_p1, m_buffer_size - m_p1, m_edit_str + m_p2 + dn, edit_len - m_p2 - dn);
             m_cur_pos = m_p1;
@@ -675,11 +698,12 @@ void line_edit_control::move_pos_end()
 void line_edit_control::move_pos_left()
 {
     if (m_cur_pos > 0)
-        --m_cur_pos;
+        m_cur_pos = Utf8PrevBoundary(m_edit_str, m_cur_pos);
 }
 void line_edit_control::move_pos_right()
 {
-    ++m_cur_pos;
+    const size_t edit_len = xr_strlen(m_edit_str);
+    m_cur_pos = Utf8NextBoundary(m_edit_str, m_cur_pos, edit_len);
 }
 void line_edit_control::move_pos_left_word()
 {
@@ -734,7 +758,9 @@ void line_edit_control::compute_positions()
 
 void line_edit_control::clamp_cur_pos()
 {
-    clamp<size_t>(m_cur_pos, 0, xr_strlen(m_edit_str));
+    const size_t edit_len = xr_strlen(m_edit_str);
+    clamp<size_t>(m_cur_pos, 0, edit_len);
+    m_cur_pos = Utf8SnapBoundary(m_edit_str, m_cur_pos, edit_len);
 }
 void line_edit_control::SwitchKL()
 {

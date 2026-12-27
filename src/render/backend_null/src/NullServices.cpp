@@ -272,10 +272,21 @@ public:
 class NullFontRender final : public IFontRender
 {
 public:
-    void Initialize(cpcstr, cpcstr) override {}
+    void Initialize(cpcstr, cpcstr) override { m_size = {256, 256}; }
+    bool InitializeDynamicAtlas(cpcstr, cpcstr, u32 width, u32 height) override
+    {
+        if (width == 0 || height == 0)
+            return false;
+        m_size = {static_cast<int>(width), static_cast<int>(height)};
+        return true;
+    }
+    void UploadDynamicAtlas(u32, u32, const u8*) override {}
     void SetShader() override {}
-    Ivector2 GetTextureSize() override { return {256, 256}; }
+    Ivector2 GetTextureSize() override { return m_size; }
     void DrawQuads(const FontVertex*, u32) override {}
+
+private:
+    Ivector2 m_size{256, 256};
 };
 } // namespace
 
