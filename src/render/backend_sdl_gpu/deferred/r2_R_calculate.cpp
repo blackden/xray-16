@@ -144,7 +144,7 @@ void CRender::Calculate()
         // lightsource
         light* L = (light*)spatial->dcast_Light();
         VERIFY(L);
-        Lights.add_light(L);
+        Lights.add_light(L, sector_id);
     }
 
     if (ProcessHOMTask && TaskScheduler)

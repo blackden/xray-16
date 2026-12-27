@@ -735,9 +735,10 @@ void R_dsgraph_structure::build_subspace()
         }
     }
 
-    if (o.is_main_pass && (o.sector_id == IRender_Sector::INVALID_SECTOR_ID))
+    if (!o.traverse_all_sectors && (o.sector_id == IRender_Sector::INVALID_SECTOR_ID || o.sector_id >= Sectors.size() ||
+                                    Sectors[o.sector_id] == nullptr))
     {
-        if (RHost().IsLevelLoaded())
+        if (o.is_main_pass && g_engine_host && RHost().IsLevelLoaded())
             RHost().HUD()->Render_Last(context_id);
         return;
     }
@@ -892,7 +893,7 @@ void R_dsgraph_structure::build_subspace()
                     // TODO: check for HOM flag
                     vis_data& vis = L->get_homdata();
                     if (RImplementation.HOM.visible(vis))
-                        RImplementation.Lights.add_light(L);
+                        RImplementation.Lights.add_light(L, sector_id);
                 }
                 continue;
             }
@@ -998,5 +999,146 @@ void R_dsgraph_structure::build_subspace()
             TaskScheduler->Wait(*task);
     }
 #endif
+}
+
+void R_dsgraph_structure::flush_sector_updates()
+{
+    for (const auto& [spatial, sector_id] : lstSectorUpdates)
+    {
+        spatial->spatial_updatesector(sector_id);
+        if (IRender_Light* rl = spatial->dcast_Light())
+        {
+            const auto updated_sector = spatial->GetSpatialData().sector_id;
+            auto* l = static_cast<light*>(rl);
+            for (light* omni : l->omnipart)
+            {
+                if (omni)
+                    omni->spatial.sector_id = updated_sector;
+            }
+        }
+    }
+    lstSectorUpdates.clear();
+}
+
+bool VerifyDeferredLightSectorAndSubspaceBounds()
+{
+    struct LocalDeviceBacking
+    {
+        u32 dwWidth{1280u};
+        u32 dwHeight{720u};
+        u32 dwFrame{1u};
+        u32 dwTimeGlobal{};
+        u32 dwTimeContinual{};
+        float fTimeDelta{};
+        float fTimeGlobal{};
+        bool b_is_Ready{true};
+        Fvector vCameraPosition{};
+        Fvector vCameraDirection{};
+        Fvector vCameraTop{};
+        Fvector vCameraRight{};
+        Fvector vCameraPositionSaved{};
+        Fvector vCameraDirectionSaved{};
+        Fmatrix mView{};
+        Fmatrix mInvView{};
+        Fmatrix mProject{};
+        Fmatrix mFullTransform{};
+        Fmatrix mInvFullTransform{};
+        float fFOV{67.5f};
+        float fASPECT{16.0f / 9.0f};
+        Flags32 device_flags{};
+        DeviceMode device_mode{};
+        int texture_lod{};
+        float vis_distance{1.0f};
+        Flags32 hud_flags{};
+        bool is_rendering{};
+        RenderDeviceState state{
+            dwWidth,
+            dwHeight,
+            dwFrame,
+            dwTimeGlobal,
+            dwTimeContinual,
+            fTimeDelta,
+            fTimeGlobal,
+            b_is_Ready,
+            vCameraPosition,
+            vCameraDirection,
+            vCameraTop,
+            vCameraRight,
+            vCameraPositionSaved,
+            vCameraDirectionSaved,
+            mView,
+            mInvView,
+            mProject,
+            mFullTransform,
+            mInvFullTransform,
+            fFOV,
+            fASPECT,
+            device_flags,
+            device_mode,
+            texture_lod,
+            vis_distance,
+            hud_flags,
+            is_rendering,
+        };
+    };
+
+    struct ScopedDeviceState
+    {
+        std::unique_ptr<LocalDeviceBacking> local_backing;
+        RenderDeviceState* prev_state{g_device_state};
+        ScopedDeviceState()
+        {
+            if (!g_device_state)
+            {
+                local_backing = std::make_unique<LocalDeviceBacking>();
+                g_device_state = &local_backing->state;
+            }
+        }
+        ~ScopedDeviceState() { g_device_state = prev_state; }
+    } dev_guard;
+
+    ISpatial_DB space("test_light_sector");
+    light pt_light(space);
+    pt_light.set_type(IRender_Light::POINT);
+    pt_light.set_shadow(true);
+    pt_light.spatial.sector_id = IRender_Sector::INVALID_SECTOR_ID;
+    pt_light.spatial.type |= STYPEFLAG_INVALIDSECTOR;
+
+    light_Package pkg{};
+    pt_light.Export(pkg, 3);
+    if (pkg.v_shadowed.size() != 6)
+        return false;
+    for (light* omni : pkg.v_shadowed)
+    {
+        if (!omni || omni->spatial.sector_id != 3)
+            return false;
+    }
+
+    R_dsgraph_structure dsgraph;
+    dsgraph.lstSectorUpdates.emplace_back(&pt_light, 4);
+    dsgraph.flush_sector_updates();
+    if (!dsgraph.lstSectorUpdates.empty() || pt_light.spatial.sector_id != 4)
+        return false;
+    for (light* omni : pt_light.omnipart)
+    {
+        if (!omni || omni->spatial.sector_id != 4)
+            return false;
+    }
+
+    dsgraph.o.is_main_pass = false;
+    dsgraph.o.traverse_all_sectors = false;
+    dsgraph.o.precise_portals = false;
+    dsgraph.o.sector_id = IRender_Sector::INVALID_SECTOR_ID;
+    const u32 m0 = dsgraph.marker;
+    dsgraph.build_subspace();
+    if (dsgraph.marker != m0 + 1)
+        return false;
+
+    dsgraph.o.sector_id = 42;
+    dsgraph.build_subspace();
+    if (dsgraph.marker != m0 + 2)
+        return false;
+
+    return true;
 }
 } // namespace xray::render::RENDER_NAMESPACE

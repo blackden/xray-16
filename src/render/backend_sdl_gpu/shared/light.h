@@ -159,7 +159,7 @@ public:
     void xform_calc();
     void vis_prepare(CBackend& cmd_list);
     void vis_update();
-    void Export(light_Package& dest);
+    void Export(light_Package& dest, IRender_Sector::sector_id_t sector_id = IRender_Sector::INVALID_SECTOR_ID);
     void set_attenuation_params(float a0, float a1, float a2, float fo);
 #endif // (RENDER==R_R2) || (RENDER==R_R3) || (RENDER==R_R4) || (RENDER==R_GL)
 
@@ -167,6 +167,7 @@ public:
     float get_LOD() const;
 
     light();
+    explicit light(ISpatial_DB& space);
     ~light() override;
 };
 } // namespace xray::render::RENDER_NAMESPACE

@@ -143,7 +143,7 @@ light* CLight_DB::Create()
     return L;
 }
 
-void CLight_DB::add_light(light* L)
+void CLight_DB::add_light(light* L, IRender_Sector::sector_id_t sector_id)
 {
     if (RDevice().dwFrame == L->frame_render)
         return;
@@ -161,7 +161,8 @@ void CLight_DB::add_light(light* L)
         L->flags.bShadow = FALSE;
     if (L->flags.bStatic && !ps_r2_ls_flags.test(R2FLAG_R1LIGHTS))
         return;
-    L->Export(package);
+    const auto resolved_sector = (sector_id != IRender_Sector::INVALID_SECTOR_ID) ? sector_id : L->spatial.sector_id;
+    L->Export(package, resolved_sector);
 #endif
 }
 
