@@ -76,6 +76,7 @@ protected:
     u32 m_startedMotionState;
     u8 m_started_rnd_anim_idx;
     bool m_bStopAtEndAnimIsRunning;
+    Lock m_huditem_render_lock{};
 
 public:
     virtual void Load(LPCSTR section);

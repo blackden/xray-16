@@ -38,7 +38,7 @@ void CKinematics::CalculateBones(BOOL bForceExact)
         explicit UCalcRecursionGuard(bool& f) noexcept : flag(f) { flag = true; }
         ~UCalcRecursionGuard() { flag = false; }
     } ucalc_guard{m_in_ucalc};
-    m_ucalc_invalidated = false;
+    m_ucalc_invalidated.store(false, std::memory_order_release);
     if (Update_Visibility)
         Visibility_Update();
 
@@ -141,7 +141,7 @@ void CKinematics::CalculateBones(BOOL bForceExact)
     if (Update_Callback)
         Update_Callback(this);
 
-    if (!m_ucalc_invalidated)
+    if (!m_ucalc_invalidated.load(std::memory_order_acquire))
         UCalc_Time.store(now, std::memory_order_release);
 }
 

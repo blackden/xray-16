@@ -51,6 +51,7 @@ static const float base_spu_epsR = 0.05f;
 CGameObject::CGameObject() : SpatialBase(g_pGamePersistent->SpatialSpace), scriptBinder(this)
 {
     dwFrame_AsCrow = u32(-1);
+    m_is_crow.store(false, std::memory_order_relaxed);
     Props.storage = 0;
     Parent = nullptr;
     NameObject = nullptr;
@@ -95,7 +96,7 @@ CGameObject::~CGameObject()
 
 void CGameObject::MakeMeCrow()
 {
-    if (Props.crow)
+    if (m_is_crow.load(std::memory_order_acquire))
         return;
     if (!processing_enabled())
         return;
@@ -108,8 +109,8 @@ void CGameObject::MakeMeCrow()
     if (dwFrame_AsCrow.compare_exchange_strong(object_frame_id, device_frame_id, std::memory_order_acq_rel))
     {
         VERIFY(dwFrame_AsCrow.load(std::memory_order_acquire) == device_frame_id);
+        m_is_crow.store(true, std::memory_order_release);
         xray::engine::GetGameLevel()->Objects.o_crow(this);
-        Props.crow = 1;
     }
 }
 
@@ -1079,11 +1080,10 @@ Fvector CGameObject::get_last_local_point_on_mesh(Fvector const& local_point, u1
 
 void CGameObject::renderable_Render(u32 context_id, IRenderable* root)
 {
-    //
     MakeMeCrow();
-    // ~
     xray::engine::Runtime().render->add_Visual(context_id, root, Visual(), XFORM());
-    Visual()->getVisData().hom_frame = xray::engine::GetDevice().dwFrame;
+    if (root != nullptr)
+        Visual()->getVisData().hom_frame = xray::engine::GetDevice().dwFrame;
 }
 
 /*

@@ -238,13 +238,17 @@ void CParticlesObject::renderable_Render(u32 context_id, IRenderable* root)
         return;
 
     VERIFY(renderable.visual);
-    const auto dt = xray::engine::GetDevice().dwTimeGlobal - dwLastTime;
-    if (dt)
     {
-        IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
-        VERIFY(V);
-        V->OnFrame(dt);
-        dwLastTime = xray::engine::GetDevice().dwTimeGlobal;
+        ScopeLock lock{&render_lock};
+        const auto now = xray::engine::GetDevice().dwTimeGlobal;
+        const auto dt = now - dwLastTime;
+        if (dt)
+        {
+            IParticleCustom* V = smart_cast<IParticleCustom*>(renderable.visual);
+            VERIFY(V);
+            V->OnFrame(dt);
+            dwLastTime = now;
+        }
     }
 
     xray::engine::Runtime().render->add_Visual(context_id, root, renderable.visual, renderable.xform);

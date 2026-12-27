@@ -155,7 +155,7 @@ protected:
     mutable std::recursive_mutex m_ucalc_mutex;
     std::atomic<u32> UCalc_Time{0};
     bool m_in_ucalc{false};
-    bool m_ucalc_invalidated{false};
+    std::atomic<bool> m_ucalc_invalidated{false};
     s32 UCalc_Visibox;
 
     Flags64 visimask;
