@@ -499,6 +499,24 @@ pub fn check_vfs_overlay_parity(root: &Path) -> Vec<AuditFinding> {
                 message: "LocatorAPI mounts $game_fonts$ overlay but package_app.sh does not copy gamedata/fonts".to_string(),
             });
         }
+        if loc_src.contains("mount_config_overlay") && !pkg_src.contains("gamedata/configs") {
+            findings.push(AuditFinding {
+                severity: "high",
+                rule: "vfs-overlay-parity",
+                file: "scripts/mac/package_app.sh".to_string(),
+                line: 1,
+                message: "LocatorAPI mounts $game_config$ overlay but package_app.sh does not copy gamedata/configs".to_string(),
+            });
+        }
+        if loc_src.contains("mount_scripts_overlay") && !pkg_src.contains("gamedata/scripts") {
+            findings.push(AuditFinding {
+                severity: "high",
+                rule: "vfs-overlay-parity",
+                file: "scripts/mac/package_app.sh".to_string(),
+                line: 1,
+                message: "LocatorAPI mounts $game_scripts$ overlay but package_app.sh does not copy gamedata/scripts".to_string(),
+            });
+        }
     }
 
     if let Ok(defs_src) = fs::read_to_string(&defs_path) {
@@ -811,6 +829,62 @@ void RenderRain() {
 
         let hits = check_vfs_overlay_parity(&tmp);
         assert_eq!(hits.len(), 2);
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn vfs_overlay_parity_detects_missing_config_copy() {
+        let tmp = std::env::temp_dir().join(format!("xr-dev-audit-cfg-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(tmp.join("src/vfs/src")).unwrap();
+        fs::create_dir_all(tmp.join("scripts/mac")).unwrap();
+        fs::write(
+            tmp.join("src/vfs/src/LocatorAPI.cpp"),
+            "void mount_shader_overlay() {}\nvoid mount_fonts_overlay() {}\nvoid mount_config_overlay() {}\n",
+        )
+        .unwrap();
+        fs::write(
+            tmp.join("scripts/mac/package_app.sh"),
+            "cp shaders/gpu dst\ncp gamedata/fonts dst\n",
+        )
+        .unwrap();
+        fs::write(
+            tmp.join("src/vfs/src/LocatorAPI_defs.cpp"),
+            "FS_Path::FS_Path(pcstr _Root, pcstr _Add) { if (x != _DELIMITER) xr_strcat(root_buf, DELIMITER); xr_strcat(temp, _Add); }\n",
+        )
+        .unwrap();
+
+        let hits = check_vfs_overlay_parity(&tmp);
+        assert_eq!(hits.len(), 1);
+        assert!(hits[0].message.contains("gamedata/configs"));
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn vfs_overlay_parity_detects_missing_scripts_copy() {
+        let tmp = std::env::temp_dir().join(format!("xr-dev-audit-scr-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(tmp.join("src/vfs/src")).unwrap();
+        fs::create_dir_all(tmp.join("scripts/mac")).unwrap();
+        fs::write(
+            tmp.join("src/vfs/src/LocatorAPI.cpp"),
+            "void mount_shader_overlay() {}\nvoid mount_fonts_overlay() {}\nvoid mount_config_overlay() {}\nvoid mount_scripts_overlay() {}\n",
+        )
+        .unwrap();
+        fs::write(
+            tmp.join("scripts/mac/package_app.sh"),
+            "cp shaders/gpu dst\ncp gamedata/fonts dst\ncp gamedata/configs dst\n",
+        )
+        .unwrap();
+        fs::write(
+            tmp.join("src/vfs/src/LocatorAPI_defs.cpp"),
+            "FS_Path::FS_Path(pcstr _Root, pcstr _Add) { if (x != _DELIMITER) xr_strcat(root_buf, DELIMITER); xr_strcat(temp, _Add); }\n",
+        )
+        .unwrap();
+
+        let hits = check_vfs_overlay_parity(&tmp);
+        assert_eq!(hits.len(), 1);
+        assert!(hits[0].message.contains("gamedata/scripts"));
         let _ = fs::remove_dir_all(&tmp);
     }
 }

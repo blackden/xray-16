@@ -123,6 +123,8 @@ private:
     u32 colorwrite_mask;
     u32 fill_mode;
     u32 cull_mode;
+    u32 cull_mode_override{CULL_NONE};
+    bool cull_mode_override_enabled{false};
     u32 z_enable;
     u32 z_func;
     u32 alpha_ref;
@@ -360,7 +362,8 @@ public:
     IC void set_ColorWriteEnable(u32 _mask = D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN |
                                              D3DCOLORWRITEENABLE_BLUE | D3DCOLORWRITEENABLE_ALPHA);
     IC void set_CullMode(u32 _mode);
-    u32 get_CullMode() { return cull_mode; }
+    IC void set_CullModeOverride(bool enable, u32 mode = CULL_NONE);
+    u32 get_CullMode() const noexcept { return cull_mode_override_enabled ? cull_mode_override : cull_mode; }
     u32 get_ZFunc() const noexcept { return z_func; }
     IC void set_FillMode(u32 _mode);
     void set_ClipPlanes(u32 _enable, Fplane* _planes = nullptr, u32 count = 0);

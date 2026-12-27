@@ -136,6 +136,7 @@ struct render_rain : public i_render_phase
     {
         context_id = R_dsgraph_structure::INVALID_CONTEXT_ID;
         rain_factor = 0.0f;
+        m_has_valid_smap = false;
     }
 
     // render_rain lives in the global RImplementation, but a light reaches the game session in its
@@ -144,10 +145,15 @@ struct render_rain : public i_render_phase
     // CRender::destroy(): never before main(), before g_pGamePersistent, or after the host unbinds.
     void OnDeviceCreate();
     void OnDeviceDestroy();
+    [[nodiscard]] bool evaluate_activation(bool wet_surf_enabled, float density, bool camera_moved, float wet_far,
+                                           int rain_smapsize) noexcept;
 
     light* RainLight{nullptr};
     u32 context_id{R_dsgraph_structure::INVALID_CONTEXT_ID};
     float rain_factor{0.0f};
+    bool m_has_valid_smap{false};
+    float m_saved_wet_far{0.0f};
+    int m_saved_rain_smapsize{0};
 };
 
 struct render_sun : public i_render_phase

@@ -11,6 +11,7 @@
 #include "common/xr_test.hpp"
 
 #include "vfs/vfs.h"
+#include "core/VfsHooks.h"
 
 #include <algorithm>
 #include <cstring>
@@ -878,6 +879,210 @@ void test_locator_lifecycle()
     CHECK(HasLogFile(overlay.path() / "logs"));
     CHECK(!fs::exists(root.path() / "appdata" / "logs"));
 }
+
+template <typename Fn>
+void WithOverlayAppPath(const fs::path& fake_exe_dir, const fs::path& fsgame_path, const fs::path& overlay_appdata,
+                        Fn&& fn)
+{
+    const std::string fsgame = fsgame_path.string();
+    const std::string params = "-overlaypath " + overlay_appdata.string();
+
+    RegisterCoreHooks();
+    Core.Initialize("vfs_hardening", params.c_str(), /*init_fs=*/false, nullptr);
+    xr_strcpy(Core.ApplicationPath, sizeof(Core.ApplicationPath), fake_exe_dir.string().c_str());
+    ::core::GetVfsHooks().init_fs(fsgame.c_str(), /*mount=*/true);
+    CHECK(xr_FS != nullptr);
+    CHECK(xr_EFS != nullptr);
+    if (xr_FS)
+        fn();
+    Core._destroy();
+    CHECK(xr_FS == nullptr);
+    CHECK(xr_EFS == nullptr);
+    CHECK(Core.Params == nullptr);
+}
+
+void ConfigOverlayResolvesBundledXml()
+{
+    constexpr pcstr kOverlayFsgame = "$arch_dir$ = false| false| $fs_root$\r\n"
+                                     "$game_data$ = false| true| $fs_root$| gamedata\\\r\n"
+                                     "$game_shaders$ = true| true| $game_data$| shaders\\\r\n"
+                                     "$game_config$ = true| false| $game_data$| configs\\\r\n"
+                                     "$game_scripts$ = true| false| $game_data$| scripts\\\r\n"
+                                     "$app_data_root$ = false| false| $fs_root$| appdata\\\r\n"
+                                     "$logs$ = true| false| $app_data_root$| logs\\\r\n";
+
+    // Case 1: .db archive + loose user override + macOS .app Resources overlay (missing text/ on disk).
+    {
+        TempDir tmp("vfs_cfg_overlay");
+        CHECK(tmp.ok());
+        if (!tmp.ok())
+            return;
+
+        const fs::path game_root = tmp.path() / "game_root";
+        const fs::path fake_exe = tmp.path() / "OpenXRay.app" / "Contents" / "MacOS";
+        const fs::path bundle_gamedata = tmp.path() / "OpenXRay.app" / "Contents" / "Resources" / "gamedata";
+        const fs::path appdata_ov = tmp.path() / "appdata_ov";
+
+        fs::create_directories(game_root / "gamedata" / "configs");
+        fs::create_directories(game_root / "gamedata" / "scripts");
+        fs::create_directories(game_root / "appdata");
+        fs::create_directories(fake_exe);
+        fs::create_directories(bundle_gamedata / "shaders" / "gpu");
+        fs::create_directories(bundle_gamedata / "configs" / "text" / "rus");
+        fs::create_directories(bundle_gamedata / "scripts");
+        fs::create_directories(appdata_ov);
+
+        WriteFile(game_root / "fsgame.ltx", kOverlayFsgame);
+        WriteFile(game_root / "a_configs.db",
+                  BuildArchive({{"configs\\text\\rus\\openxray.xml", "stale db xml"},
+                                {"configs\\text\\rus\\ui_st_mm.xml", "vanilla db xml"},
+                                {"scripts\\ui_main_menu.script", "stale db script"},
+                                {"scripts\\vanilla_only.script", "vanilla db script"}},
+                               "[header]\r\nauto_load = true\r\nentry_point = gamedata\r\n"));
+        WriteFile(game_root / "gamedata" / "configs" / "openxray.ltx", "user loose ltx");
+        WriteFile(game_root / "gamedata" / "scripts" / "user_mod.script", "user loose script");
+
+        WriteFile(bundle_gamedata / "shaders" / "gpu" / "dummy.ps", "// gpu");
+        WriteFile(bundle_gamedata / "configs" / "text" / "rus" / "openxray.xml",
+                  "<string id=\"ui_mm_quit2macos\">macOS</string>");
+        WriteFile(bundle_gamedata / "configs" / "openxray.ltx", "bundle ltx");
+        WriteFile(bundle_gamedata / "configs" / ".gitattributes", "ignored");
+        WriteFile(bundle_gamedata / "scripts" / "ui_main_menu.script", "bundle script");
+        WriteFile(bundle_gamedata / "scripts" / "user_mod.script", "bundle user_mod");
+        WriteFile(bundle_gamedata / "scripts" / ".gitattributes", "ignored");
+
+        WithOverlayAppPath(fake_exe, game_root / "fsgame.ltx", appdata_ov,
+                           [&]()
+                           {
+                               CHECK(FS.exist("$game_config$", "text\\rus\\openxray.xml"));
+                               CHECK_STR(ReadVfs("$game_config$", "text\\rus\\openxray.xml"),
+                                         "<string id=\"ui_mm_quit2macos\">macOS</string>");
+                               CHECK(FS.exist("$game_config$", "text\\rus\\ui_st_mm.xml"));
+                               CHECK_STR(ReadVfs("$game_config$", "text\\rus\\ui_st_mm.xml"), "vanilla db xml");
+                               // Loose user/mod VFS_STANDARD_FILE retains precedence over bundle overlay.
+                               CHECK_STR(ReadVfs("$game_config$", "openxray.ltx"), "user loose ltx");
+                               CHECK(!FS.exist("$game_config$", ".gitattributes"));
+
+                               CHECK(FS.exist("$game_scripts$", "ui_main_menu.script"));
+                               CHECK_STR(ReadVfs("$game_scripts$", "ui_main_menu.script"), "bundle script");
+                               CHECK(FS.exist("$game_scripts$", "vanilla_only.script"));
+                               CHECK_STR(ReadVfs("$game_scripts$", "vanilla_only.script"), "vanilla db script");
+                               CHECK_STR(ReadVfs("$game_scripts$", "user_mod.script"), "user loose script");
+                               CHECK(!FS.exist("$game_scripts$", ".gitattributes"));
+
+                               // Runtime rescan_pathes() must re-apply bundled config & script overlays.
+                               FS_Path* cfg_path = nullptr;
+                               CHECK(FS.get_path("$game_config$", &cfg_path) && cfg_path != nullptr);
+                               FS_Path* scr_path = nullptr;
+                               CHECK(FS.get_path("$game_scripts$", &scr_path) && scr_path != nullptr);
+                               if (cfg_path && scr_path)
+                               {
+                                   cfg_path->m_Flags.set(FS_Path::flNeedRescan, true);
+                                   scr_path->m_Flags.set(FS_Path::flNeedRescan, true);
+                                   FS.rescan_pathes();
+                                   CHECK_STR(ReadVfs("$game_config$", "text\\rus\\openxray.xml"),
+                                             "<string id=\"ui_mm_quit2macos\">macOS</string>");
+                                   CHECK_STR(ReadVfs("$game_config$", "openxray.ltx"), "user loose ltx");
+                                   CHECK_STR(ReadVfs("$game_scripts$", "ui_main_menu.script"), "bundle script");
+                                   CHECK_STR(ReadVfs("$game_scripts$", "user_mod.script"), "user loose script");
+                               }
+
+                               FS_FileSet fset;
+                               const size_t count =
+                                   FS.file_list(fset, "$game_config$", FS_ListFiles, "text\\rus\\*.xml");
+                               CHECK(count == 2u);
+
+                               xr_vector<pstr>* lst = FS.file_list_open("$game_config$", "text\\rus\\", FS_ListFiles);
+                               CHECK(lst != nullptr);
+                               if (lst)
+                               {
+                                   CHECK(lst->size() == 2u);
+                                   FS.file_list_close(lst);
+                               }
+                           });
+    }
+
+    // Case 2: game_root lacks gamedata/configs/ and .db archives completely.
+    {
+        TempDir tmp("vfs_cfg_empty");
+        CHECK(tmp.ok());
+        if (!tmp.ok())
+            return;
+
+        const fs::path game_root = tmp.path() / "game_root";
+        const fs::path fake_exe = tmp.path() / "bin";
+        const fs::path overlay_gamedata = fake_exe / "gamedata";
+        const fs::path appdata_ov = tmp.path() / "appdata_ov";
+
+        fs::create_directories(game_root / "appdata");
+        fs::create_directories(overlay_gamedata / "shaders" / "gpu");
+        fs::create_directories(overlay_gamedata / "configs" / "text" / "rus");
+        fs::create_directories(appdata_ov);
+
+        WriteFile(game_root / "fsgame.ltx", kOverlayFsgame);
+        WriteFile(overlay_gamedata / "shaders" / "gpu" / "dummy.ps", "// gpu");
+        WriteFile(overlay_gamedata / "configs" / "text" / "rus" / "openxray.xml", "bundled only");
+
+        WithOverlayAppPath(fake_exe, game_root / "fsgame.ltx", appdata_ov,
+                           [&]()
+                           {
+                               CHECK(FS.exist("$game_config$", "text\\rus\\openxray.xml"));
+                               CHECK_STR(ReadVfs("$game_config$", "text\\rus\\openxray.xml"), "bundled only");
+                               FS_FileSet fset;
+                               CHECK(FS.file_list(fset, "$game_config$", FS_ListFiles, "text\\rus\\*.xml") == 1u);
+                           });
+    }
+}
+
+void ShaderOverlayIgnoresStaleGlDirectory()
+{
+    constexpr pcstr kShaderFsgame = "$arch_dir$ = false| false| $fs_root$\r\n"
+                                    "$game_data$ = false| true| $fs_root$| gamedata\\\r\n"
+                                    "$game_shaders$ = true| true| $game_data$| shaders\\\r\n"
+                                    "$game_config$ = true| false| $game_data$| configs\\\r\n"
+                                    "$app_data_root$ = false| false| $fs_root$| appdata\\\r\n"
+                                    "$logs$ = true| false| $app_data_root$| logs\\\r\n";
+
+    TempDir tmp("vfs_shader_gl");
+    CHECK(tmp.ok());
+    if (!tmp.ok())
+        return;
+
+    const fs::path game_root = tmp.path() / "game_root";
+    const fs::path fake_exe = tmp.path() / "bin";
+    const fs::path overlay_gamedata = fake_exe / "gamedata";
+    const fs::path appdata_ov = tmp.path() / "appdata_ov";
+
+    fs::create_directories(game_root / "gamedata" / "shaders" / "gl");
+    fs::create_directories(game_root / "appdata");
+    fs::create_directories(overlay_gamedata / "shaders" / "gpu");
+    fs::create_directories(appdata_ov);
+
+    WriteFile(game_root / "fsgame.ltx", kShaderFsgame);
+    WriteFile(game_root / "gamedata" / "shaders" / "gl" / "stale.ps", "stale gl");
+    WriteFile(overlay_gamedata / "shaders" / "gpu" / "rain_patch_normal.ps", "bundle gpu");
+
+    // Stale gamedata/shaders/gl/ must NOT suppress mounting shader_overlay_dir/shaders/gpu.
+    WithOverlayAppPath(fake_exe, game_root / "fsgame.ltx", appdata_ov,
+                       [&]()
+                       {
+                           CHECK(FS.exist("$game_shaders$", "gpu\\rain_patch_normal.ps"));
+                           CHECK_STR(ReadVfs("$game_shaders$", "gpu\\rain_patch_normal.ps"), "bundle gpu");
+                           CHECK_STR(Norm(fs::canonical(AliasPath("$game_shaders$")).string() + "/"),
+                                     Norm(fs::canonical(overlay_gamedata / "shaders").string() + "/"));
+                       });
+
+    // Real loose gamedata/shaders/gpu/ in game_root keeps precedence over the overlay.
+    fs::create_directories(game_root / "gamedata" / "shaders" / "gpu");
+    WriteFile(game_root / "gamedata" / "shaders" / "gpu" / "rain_patch_normal.ps", "local gpu");
+    WithOverlayAppPath(fake_exe, game_root / "fsgame.ltx", appdata_ov,
+                       [&]()
+                       {
+                           CHECK_STR(ReadVfs("$game_shaders$", "gpu\\rain_patch_normal.ps"), "local gpu");
+                           CHECK_STR(Norm(fs::canonical(AliasPath("$game_shaders$")).string() + "/"),
+                                     Norm(fs::canonical(game_root / "gamedata" / "shaders").string() + "/"));
+                       });
+}
 } // namespace
 
 int main()
@@ -899,6 +1104,8 @@ int main()
     test_atomic_write_failures_keep_target();
 
     test_locator_lifecycle(); // also runs the CInifile tests inside the Core/FS lifetime
+    ConfigOverlayResolvesBundledXml();
+    ShaderOverlayIgnoresStaleGlDirectory();
 
     return xr_test::finish("vfs_hardening");
 }

@@ -81,7 +81,14 @@ includes.
   Lua exposes `engine_total_ms()` and `render_total_ms()` on `render_device`.
 - Native UTF-8 text gateway & TrueType vector font atlas (#144): `StringTable`
   and `line_edit_control` keep UTF-8 forward (using `NormalizeToUtf8()` and
-  UTF-8 boundary helpers). `CGameFont` bakes bundled TrueType fonts from
+  UTF-8 boundary helpers). `CStringTable::Init()` parses language XMLs in
+  parallel into per-file buffers and merges deterministically in lexicographical
+  order with `openxray.xml` always last so bundled overlays win over base tables;
+  on `XR_PLATFORM_APPLE`, all 4 `CStringTable` lookup methods (`translate`,
+  `translate(..., fallback)`, `translate(..., out)`, `has_translation`) resolve
+  `ui_mm_quit2windows` / `ui_mm_quit_windows_message` to `ui_mm_quit2macos` /
+  `ui_mm_quit_macos_message` via `ResolvePlatformStringId()` with fallback to
+  the original ID when absent. `CGameFont` bakes bundled TrueType fonts from
   `$game_fonts$` (`openxray_{sans,sans_medium,display_bold,mono}.ttf`, registered
   by `LocatorAPI::mount_fonts_overlay()`) via `imstb_truetype` into dynamic
   `R8_UNORM` atlases (`IFontRender::InitializeDynamicAtlas` /

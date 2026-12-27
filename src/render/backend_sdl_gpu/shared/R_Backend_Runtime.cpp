@@ -71,6 +71,8 @@ void CBackend::Invalidate()
     stencil_pass = u32(-1);
     stencil_zfail = u32(-1);
     cull_mode = u32(-1);
+    cull_mode_override = CULL_NONE;
+    cull_mode_override_enabled = false;
     fill_mode = u32(-1);
     z_enable = u32(-1);
     z_func = u32(-1);

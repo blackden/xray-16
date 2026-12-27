@@ -30,6 +30,8 @@
 #include <cstring>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <thread>
@@ -2022,6 +2024,605 @@ void main() { SV_Target0 = texture(s_tex, v_uv); }
     sdl_gpu->DestroyRenderTarget(rt_a);
     sdl_gpu->Destroy();
 }
+
+void test_shader_cache_schema_version_bumped()
+{
+    static_assert(ShaderCompiler::CACHE_SCHEMA_VERSION >= 2u, "M3: CACHE_SCHEMA_VERSION must be bumped >= 2");
+    CHECK(ShaderCompiler::CACHE_SCHEMA_VERSION >= 2u);
+
+    xr_test::TempDir tmp("xsgc_schema_v2");
+    CHECK(tmp.ok());
+    const std::filesystem::path shader_dir = tmp.path() / "shaders";
+    const std::filesystem::path cache_dir = tmp.path() / "cache";
+    std::error_code ec;
+    CHECK(std::filesystem::create_directories(shader_dir, ec));
+    CHECK(std::filesystem::create_directories(cache_dir, ec));
+    xr_test::WriteFile(shader_dir / "rain_probe.ps", R"(#version 450
+layout(location = 0) out vec4 SV_Target0;
+void main() { SV_Target0 = vec4(0.25, 0.5, 0.75, 1.0); }
+)");
+
+    ShaderCompiler compiler;
+    CompileOptions opts;
+    opts.target = TargetFormat::SPIRV;
+    opts.shader_root = shader_dir;
+    opts.cache_dir = cache_dir;
+    opts.enable_disk_cache = true;
+
+    const VariantTable empty_vt;
+    const CompileResult cold = compiler.CompileFile("rain_probe", ShaderStage::Pixel, &empty_vt, opts);
+    CHECK(cold.ok);
+    CHECK(!cold.shader.from_cache);
+    const std::filesystem::path xsgc_path = cache_dir / (cold.shader.cache_key + ".xsgc");
+    CHECK(std::filesystem::is_regular_file(xsgc_path, ec));
+
+    // Warm compile hits schema v2 cache.
+    const CompileResult warm = compiler.CompileFile("rain_probe", ShaderStage::Pixel, &empty_vt, opts);
+    CHECK(warm.ok);
+    CHECK(warm.shader.from_cache);
+
+    // Simulate a legacy v1 .xsgc file by patching the 4-byte schema header field (offset 4..7) to 1.
+    {
+        std::vector<uint8_t> bytes;
+        {
+            std::ifstream in(xsgc_path, std::ios::binary);
+            CHECK(in.good());
+            bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+        }
+        CHECK(bytes.size() >= 8u);
+        if (bytes.size() >= 8u)
+        {
+            const uint32_t v1 = 1u;
+            std::memcpy(bytes.data() + 4, &v1, sizeof(v1));
+            std::ofstream out(xsgc_path, std::ios::binary | std::ios::trunc);
+            out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        }
+    }
+
+    CompiledShader stale_out;
+    std::string cache_err;
+    CHECK(!ShaderCompiler::ReadCacheFile(xsgc_path, stale_out, &cache_err));
+
+    // Recompile must reject the stale v1 .xsgc on disk and recompile from source.
+    const CompileResult rebuilt = compiler.CompileFile("rain_probe", ShaderStage::Pixel, &empty_vt, opts);
+    CHECK(rebuilt.ok);
+    CHECK(!rebuilt.shader.from_cache);
+    CHECK(ShaderCompiler::ReadCacheFile(xsgc_path, stale_out, &cache_err));
+}
+
+void test_rain_bounding_sphere_covers_wide_aspect_frustum()
+{
+    using xray::render::render_sdlgpu::ComputeRainBoundingSphereRadius;
+
+    // OpenXRay stores fASPECT as height / width (4:3 = 0.75, 16:10 = 0.625, 16:9 = 0.5625, 21:9 = 9/21).
+    constexpr float kFovDeg = 67.5f;
+    constexpr float kAspects[] = {0.75f, 0.625f, 0.5625f, 9.0f / 21.0f};
+    constexpr float kFarDistances[] = {20.0f, 50.0f};
+
+    for (const float rain_far : kFarDistances)
+    {
+        float prev_radius = 0.0f;
+        for (const float aspect : kAspects)
+        {
+            const float radius = ComputeRainBoundingSphereRadius(kFovDeg, aspect, rain_far);
+            CHECK(radius > prev_radius);
+            prev_radius = radius;
+
+            Fmatrix proj{};
+            proj.build_projection(deg2rad(kFovDeg), aspect, 0.2f, rain_far);
+            Fmatrix inv_proj{};
+            inv_proj.invert(proj);
+
+            const float sx[4] = {-1.0f, +1.0f, +1.0f, -1.0f};
+            const float sy[4] = {-1.0f, -1.0f, +1.0f, +1.0f};
+            for (int i = 0; i < 4; ++i)
+            {
+                Fvector ndc{sx[i], sy[i], 1.0f};
+                Fvector corner{};
+                inv_proj.transform(corner, ndc);
+
+                // Sphere centered at (0, 0, radius) in camera space must enclose every far-plane corner.
+                const float dx = corner.x;
+                const float dy = corner.y;
+                const float dz = corner.z - radius;
+                const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+                CHECK(dist <= radius + 1e-3f);
+
+                // Rain ortho box [-radius, +radius] x [0, 2*radius] in XZ must also enclose all 4 corners.
+                CHECK(std::fabs(corner.x) <= radius + 1e-3f);
+                CHECK(corner.z >= -1e-3f && corner.z <= 2.0f * radius + 1e-3f);
+            }
+        }
+    }
+}
+
+uint16_t float_to_f16(float value) noexcept
+{
+    uint32_t bits = 0;
+    std::memcpy(&bits, &value, sizeof(bits));
+    const uint32_t sign = (bits >> 16) & 0x8000u;
+    const int32_t exp = static_cast<int32_t>((bits >> 23) & 0xFFu) - 127 + 15;
+    uint32_t mant = bits & 0x7FFFFFu;
+    if (exp <= 0)
+        return static_cast<uint16_t>(sign);
+    if (exp >= 31)
+        return static_cast<uint16_t>(sign | 0x7C00u);
+    return static_cast<uint16_t>(sign | (static_cast<uint32_t>(exp) << 10) | (mant >> 13));
+}
+
+void write_std140_mat4(std::vector<uint8_t>& ubo, const ReflectedConstant& c, const Fmatrix& m)
+{
+    if (c.offset + 64u > ubo.size())
+        return;
+    const float cols[4][4] = {
+        {m._11, m._12, m._13, m._14},
+        {m._21, m._22, m._23, m._24},
+        {m._31, m._32, m._33, m._34},
+        {m._41, m._42, m._43, m._44},
+    };
+    std::memcpy(ubo.data() + c.offset, cols, sizeof(cols));
+}
+
+void write_std140_mat4x3(std::vector<uint8_t>& ubo, const ReflectedConstant& c, const Fmatrix& m)
+{
+    if (c.offset + 48u > ubo.size())
+        return;
+    const float cols[4][4] = {
+        {m._11, m._12, m._13, 0.0f},
+        {m._21, m._22, m._23, 0.0f},
+        {m._31, m._32, m._33, 0.0f},
+        {m._41, m._42, m._43, 0.0f},
+    };
+    const uint32_t copy_bytes = c.size < sizeof(cols) ? c.size : static_cast<uint32_t>(sizeof(cols));
+    std::memcpy(ubo.data() + c.offset, cols, copy_bytes);
+}
+
+void write_std140_vec4(std::vector<uint8_t>& ubo, const ReflectedConstant& c, float x, float y, float z, float w)
+{
+    if (c.offset + 16u > ubo.size())
+        return;
+    const float v[4] = {x, y, z, w};
+    std::memcpy(ubo.data() + c.offset, v, sizeof(v));
+}
+
+void test_rain_shadow_two_sided_ceiling_occludes_vertical_wall()
+{
+    CHECK(xray::render::render_sdlgpu::VerifyRainCullOverrideAndStationaryInit());
+
+    const std::filesystem::path shader_root = locate_gpu_shader_root();
+    CHECK(!shader_root.empty());
+    if (shader_root.empty())
+        return;
+
+    auto backend = CreateSdlGpuRenderBackend();
+    auto* sdl_gpu = dynamic_cast<RenderBackendSdlGpu*>(backend.get());
+    CHECK(sdl_gpu != nullptr);
+    if (!sdl_gpu)
+        return;
+
+    constexpr uint32_t kSmapSize = 256u;
+    constexpr uint32_t kOutSize = 64u;
+    RenderInitDesc desc{};
+    desc.native_window = nullptr;
+    desc.width = kOutSize;
+    desc.height = kOutSize;
+    if (!sdl_gpu->Create(desc))
+    {
+        CHECK(false);
+        return;
+    }
+
+    VariantTable vt;
+    std::string vt_err;
+    CHECK(vt.LoadFromFile(shader_root / "variants.ltx", &vt_err));
+
+    CompileOptions copts;
+    copts.shader_root = shader_root;
+    copts.enable_disk_cache = false;
+    copts.global_defines = {
+        MacroDefine{"SMAP_size", "256.0", false},      MacroDefine{"SSAO_QUALITY", "0", false},
+        MacroDefine{"SUN_SHAFTS_QUALITY", "0", false}, MacroDefine{"SSR_QUALITY", "0", false},
+        MacroDefine{"SUN_QUALITY", "0", false},        MacroDefine{"MSAA_SAMPLES", "0", false},
+        MacroDefine{"SSAO_OPT_DATA", "0", false},
+    };
+    sdl_gpu->ShaderCache().SetVariantTable(&vt);
+    sdl_gpu->ShaderCache().SetBaseCompileOptions(copts);
+
+    const char* depth_vs_src = R"(#version 450
+layout(std140, set = 1, binding = 0) uniform XRayGlobalsVS {
+    mat4 m_WVP;
+};
+layout(location = 0) in vec3 a_pos;
+void main() {
+    gl_Position = m_WVP * vec4(a_pos, 1.0);
+}
+)";
+    const char* depth_ps_src = R"(#version 450
+layout(location = 0) out vec4 SV_Target0;
+void main() {
+    SV_Target0 = vec4(1.0);
+}
+)";
+
+    std::string err;
+    const SdlGpuCompiledStage* depth_vs =
+        sdl_gpu->ShaderCache().GetOrCompileSource("rain_smap_vs", depth_vs_src, ShaderStage::Vertex, nullptr, &err);
+    const SdlGpuCompiledStage* depth_ps =
+        sdl_gpu->ShaderCache().GetOrCompileSource("rain_smap_ps", depth_ps_src, ShaderStage::Pixel, nullptr, &err);
+    const SdlGpuCompiledStage* fs_vs =
+        sdl_gpu->ShaderCache().GetOrCompileFile("stub_notransform_2uv", ShaderStage::Vertex, nullptr, &err);
+    const SdlGpuCompiledStage* rain_ps =
+        sdl_gpu->ShaderCache().GetOrCompileFile("rain_patch_normal_nomsaa", ShaderStage::Pixel, nullptr, &err);
+    const SdlGpuCompiledStage* rain_new_ps =
+        sdl_gpu->ShaderCache().GetOrCompileFile("rain_patch_normal_new_nomsaa", ShaderStage::Pixel, nullptr, &err);
+    CHECK(depth_vs != nullptr && depth_ps != nullptr && fs_vs != nullptr && rain_ps != nullptr &&
+          rain_new_ps != nullptr);
+    if (!depth_vs || !depth_ps || !fs_vs || !rain_ps || !rain_new_ps)
+    {
+        sdl_gpu->ShaderCache().SetVariantTable(nullptr);
+        sdl_gpu->Destroy();
+        return;
+    }
+
+    SDL_GPUDevice* dev = sdl_gpu->GetDevice();
+
+    // 1. Create 256x256 rt_smap_rain depth texture + color target for Pass 1.
+    const RenderHandle smap_depth_h =
+        sdl_gpu->CreateRenderTarget(RenderTextureDesc{kSmapSize, kSmapSize, RenderFormat::Depth24Stencil8, 1});
+    const RenderHandle smap_color_h =
+        sdl_gpu->CreateRenderTarget(RenderTextureDesc{kSmapSize, kSmapSize, RenderFormat::RGBA8, 1});
+    const RenderHandle out_rt_h =
+        sdl_gpu->CreateRenderTarget(RenderTextureDesc{kOutSize, kOutSize, RenderFormat::RGBA8, 1});
+    const RenderHandle out_new_rt_h =
+        sdl_gpu->CreateRenderTarget(RenderTextureDesc{kOutSize, kOutSize, RenderFormat::RGBA8, 1});
+
+    SDL_GPUTextureFormat smap_depth_fmt = SDL_GPU_TEXTUREFORMAT_INVALID;
+    SDL_GPUTextureFormat rgba8_fmt = SDL_GPU_TEXTUREFORMAT_INVALID;
+    SDL_GPUTexture* gpu_smap_depth = sdl_gpu->GetGPUTexture(smap_depth_h, &smap_depth_fmt);
+    SDL_GPUTexture* gpu_smap_color = sdl_gpu->GetGPUTexture(smap_color_h, &rgba8_fmt);
+    SDL_GPUTexture* gpu_out_rt = sdl_gpu->GetGPUTexture(out_rt_h);
+    SDL_GPUTexture* gpu_out_new_rt = sdl_gpu->GetGPUTexture(out_new_rt_h);
+    CHECK(gpu_smap_depth && gpu_smap_color && gpu_out_rt && gpu_out_new_rt);
+
+    auto make_f16_tex = [&]() -> SDL_GPUTexture*
+    {
+        SDL_GPUTextureCreateInfo ci{};
+        ci.type = SDL_GPU_TEXTURETYPE_2D;
+        ci.format = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT;
+        ci.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        ci.width = kOutSize;
+        ci.height = kOutSize;
+        ci.layer_count_or_depth = 1;
+        ci.num_levels = 1;
+        ci.sample_count = SDL_GPU_SAMPLECOUNT_1;
+        return SDL_CreateGPUTexture(dev, &ci);
+    };
+    SDL_GPUTexture* tex_pos = make_f16_tex();
+    SDL_GPUTexture* tex_norm = make_f16_tex();
+    CHECK(tex_pos != nullptr && tex_norm != nullptr);
+
+    const RenderHandle diffuse_h = sdl_gpu->CreateTexture(RenderTextureDesc{2, 2, RenderFormat::RGBA8, 1});
+    const RenderHandle waterfall_h = sdl_gpu->CreateTexture(RenderTextureDesc{2, 2, RenderFormat::RGBA8, 1});
+    const RenderHandle jitter_h = sdl_gpu->CreateTexture(RenderTextureDesc{2, 2, RenderFormat::RGBA8, 1});
+    const std::array<uint8_t, 16> white_px = {255, 255, 255, 255, 255, 255, 255, 255,
+                                              255, 255, 255, 255, 255, 255, 255, 255};
+    const std::array<uint8_t, 16> neutral_px = {128, 128, 128, 128, 128, 128, 128, 128,
+                                                128, 128, 128, 128, 128, 128, 128, 128};
+    CHECK(sdl_gpu->UploadTexture2D(diffuse_h, 2, 2, white_px.data(), 16));
+    CHECK(sdl_gpu->UploadTexture2D(waterfall_h, 2, 2, neutral_px.data(), 16));
+    CHECK(sdl_gpu->UploadTexture2D(jitter_h, 2, 2, neutral_px.data(), 16));
+
+    SDL_GPUTexture* tex_water3d = nullptr;
+    {
+        SDL_GPUTextureCreateInfo ci{};
+        ci.type = SDL_GPU_TEXTURETYPE_3D;
+        ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+        ci.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        ci.width = 2;
+        ci.height = 2;
+        ci.layer_count_or_depth = 2;
+        ci.num_levels = 1;
+        ci.sample_count = SDL_GPU_SAMPLECOUNT_1;
+        tex_water3d = SDL_CreateGPUTexture(dev, &ci);
+        CHECK(tex_water3d != nullptr);
+    }
+
+    // Populate 64x64 G-buffer as 4 vertical X-columns (uniform in Y, invariant to Metal vs Vulkan Y-flip):
+    //   [0..15]  (x < 16):      sheltered interior wall center (0.0, 2.0, 4.0), N=(1,0,0) -> occluded!
+    //   [16..31] (16 <= x < 32): sheltered interior wall near ceiling edge (3.85, 2.0, 4.0), N=(1,0,0) ->
+    //     old 0.25m push leaks to 4.10m > 4.0m, whereas upward-weighted normalOffset (0.04m) stays <= 3.96m < 4.0m!
+    //   [32..47] (32 <= x < 48): exposed outdoor surface (8.0, 2.0, 4.0), N=(0,1,0) -> wet!
+    //   [48..63] (x >= 48):     out-of-bounds surface (50.0, 2.0, 4.0), N=(1,0,0) -> in_bounds == 0 -> dry!
+    std::vector<uint16_t> pos_data(size_t{kOutSize} * kOutSize * 4u);
+    std::vector<uint16_t> norm_data(size_t{kOutSize} * kOutSize * 4u);
+    for (uint32_t y = 0; y < kOutSize; ++y)
+    {
+        for (uint32_t x = 0; x < kOutSize; ++x)
+        {
+            const size_t idx = (size_t{y} * kOutSize + x) * 4u;
+            float px = 0.0f, py = 2.0f, pz = 4.0f;
+            float nx = 1.0f, ny = 0.0f, nz = 0.0f;
+            if (x >= 16u && x < 32u)
+            {
+                px = 3.85f;
+            }
+            else if (x >= 32u && x < 48u)
+            {
+                px = 8.0f;
+                nx = 0.0f;
+                ny = 1.0f;
+            }
+            else if (x >= 48u)
+            {
+                px = 50.0f;
+            }
+            pos_data[idx + 0] = float_to_f16(px);
+            pos_data[idx + 1] = float_to_f16(py);
+            pos_data[idx + 2] = float_to_f16(pz);
+            pos_data[idx + 3] = float_to_f16(1.0f);
+            norm_data[idx + 0] = float_to_f16(nx);
+            norm_data[idx + 1] = float_to_f16(ny);
+            norm_data[idx + 2] = float_to_f16(nz);
+            norm_data[idx + 3] = float_to_f16(1.0f);
+        }
+    }
+
+    SDL_GPUSamplerCreateInfo smp_point_ci{};
+    smp_point_ci.min_filter = SDL_GPU_FILTER_NEAREST;
+    smp_point_ci.mag_filter = SDL_GPU_FILTER_NEAREST;
+    smp_point_ci.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
+    smp_point_ci.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    smp_point_ci.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    smp_point_ci.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    SDL_GPUSampler* smp_point = sdl_gpu->CreateSampler(smp_point_ci, "rain_test_point");
+
+    SDL_GPUSamplerCreateInfo smp_cmp_ci = smp_point_ci;
+    smp_cmp_ci.min_filter = SDL_GPU_FILTER_LINEAR;
+    smp_cmp_ci.mag_filter = SDL_GPU_FILTER_LINEAR;
+    smp_cmp_ci.enable_compare = true;
+    smp_cmp_ci.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
+    SDL_GPUSampler* smp_cmp = sdl_gpu->CreateSampler(smp_cmp_ci, "rain_test_smap_cmp");
+    CHECK(smp_point != nullptr && smp_cmp != nullptr);
+
+    // 2. Geometry: downward-facing ceiling quad at y=5, x in [-4, 4], z in [0, 8] + fullscreen triangle for Pass 2.
+    struct Pos3
+    {
+        float x, y, z;
+    };
+    const std::array<Pos3, 6> ceiling_quad = {{
+        {-4.0f, 5.0f, 0.0f},
+        {4.0f, 5.0f, 8.0f},
+        {4.0f, 5.0f, 0.0f},
+        {-4.0f, 5.0f, 0.0f},
+        {-4.0f, 5.0f, 8.0f},
+        {4.0f, 5.0f, 8.0f},
+    }};
+    struct TL2uvVert
+    {
+        float p[4];
+        float tc0[2];
+        float tc1[2];
+        float col[4];
+    };
+    const std::array<TL2uvVert, 3> fs_tri = {{
+        {{-1.0f, -1.0f, 0.0f, 1.0f}, {0.0f, 1.0f}, {0.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}},
+        {{3.0f, -1.0f, 0.0f, 1.0f}, {2.0f, 1.0f}, {2.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}},
+        {{-1.0f, 3.0f, 0.0f, 1.0f}, {0.0f, -1.0f}, {0.0f, -1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}},
+    }};
+    const RenderHandle vb_ceil = sdl_gpu->CreateBuffer(
+        RenderBufferKind::Vertex, static_cast<uint32_t>(sizeof(ceiling_quad)), ceiling_quad.data());
+    const RenderHandle vb_fs =
+        sdl_gpu->CreateBuffer(RenderBufferKind::Vertex, static_cast<uint32_t>(sizeof(fs_tri)), fs_tri.data());
+
+    // 3. Pipelines: Pass 1 with two-sided SDL_GPU_CULLMODE_NONE (matching ScopedCullModeOverride(CULL_NONE)).
+    SdlGpuPsoDesc pso_depth_desc{};
+    pso_depth_desc.vertex_shader = depth_vs;
+    pso_depth_desc.fragment_shader = depth_ps;
+    pso_depth_desc.vertex_buffers.push_back(
+        SDL_GPUVertexBufferDescription{0, static_cast<Uint32>(sizeof(Pos3)), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0});
+    pso_depth_desc.vertex_attributes.push_back(SDL_GPUVertexAttribute{0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0});
+    pso_depth_desc.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    pso_depth_desc.rasterizer_state = MakeDefaultRasterizerState();
+    pso_depth_desc.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+    pso_depth_desc.multisample_state = MakeDefaultMultisampleState();
+    pso_depth_desc.depth_stencil_state = MakeDefaultDepthStencilState(true, true);
+    pso_depth_desc.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
+    pso_depth_desc.color_targets.push_back(MakeDefaultColorTargetDesc(rgba8_fmt));
+    pso_depth_desc.has_depth_stencil_target = true;
+    pso_depth_desc.depth_stencil_format = smap_depth_fmt;
+    SDL_GPUGraphicsPipeline* pso_depth = sdl_gpu->PsoCache().GetOrCreate(pso_depth_desc, &err);
+
+    auto make_rain_pso = [&](const SdlGpuCompiledStage* ps_stage) -> SDL_GPUGraphicsPipeline*
+    {
+        SdlGpuPsoDesc pd{};
+        pd.vertex_shader = fs_vs;
+        pd.fragment_shader = ps_stage;
+        pd.vertex_buffers.push_back(SDL_GPUVertexBufferDescription{0, static_cast<Uint32>(sizeof(TL2uvVert)),
+                                                                   SDL_GPU_VERTEXINPUTRATE_VERTEX, 0});
+        pd.vertex_attributes.push_back(SDL_GPUVertexAttribute{3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 0});
+        pd.vertex_attributes.push_back(SDL_GPUVertexAttribute{8, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 16});
+        pd.vertex_attributes.push_back(SDL_GPUVertexAttribute{9, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 24});
+        pd.vertex_attributes.push_back(SDL_GPUVertexAttribute{0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 32});
+        pd.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+        pd.rasterizer_state = MakeDefaultRasterizerState();
+        pd.multisample_state = MakeDefaultMultisampleState();
+        pd.depth_stencil_state = MakeDefaultDepthStencilState(false, false);
+        pd.color_targets.push_back(MakeDefaultColorTargetDesc(rgba8_fmt));
+        return sdl_gpu->PsoCache().GetOrCreate(pd, &err);
+    };
+    SDL_GPUGraphicsPipeline* pso_rain = make_rain_pso(rain_ps);
+    SDL_GPUGraphicsPipeline* pso_rain_new = make_rain_pso(rain_new_ps);
+    CHECK(pso_depth != nullptr && pso_rain != nullptr && pso_rain_new != nullptr);
+
+    // 4. Rain shadow matrices matching r3_R_rain.cpp + r3_rendertarget_draw_rain.cpp.
+    Fmatrix mdir_view{}, mdir_proj{}, cull_xform{}, m_texel_adjust{}, m_shadow{};
+    mdir_view.build_camera_dir(Fvector{0.0f, 20.0f, 4.0f}, Fvector{0.0f, -1.0f, 0.0f}, Fvector{0.0f, 0.0f, 1.0f});
+    xray::render::render_sdlgpu::ComputeOrthoOffCenterLHForTest(mdir_proj, -12.0f, 12.0f, -12.0f, 12.0f, 0.0f, 40.0f);
+    cull_xform.mul(mdir_proj, mdir_view);
+
+    const float fTexelOffs = 0.5f / static_cast<float>(kSmapSize);
+    const float fBias = -0.00002f;
+    m_texel_adjust = {{{0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.5f + fTexelOffs,
+                        0.5f + fTexelOffs, fBias, 1.0f}}};
+    m_shadow.mul(m_texel_adjust, cull_xform);
+
+    std::vector<uint8_t> depth_vs_ubo(depth_vs->metadata.uniform_buffer.byte_size, 0);
+    for (const auto& c : depth_vs->metadata.uniform_buffer.constants)
+    {
+        if (c.name == "m_WVP")
+            write_std140_mat4(depth_vs_ubo, c, cull_xform);
+    }
+
+    auto build_rain_ps_ubo = [&](const SdlGpuCompiledStage* ps_stage) -> std::vector<uint8_t>
+    {
+        std::vector<uint8_t> ubo(ps_stage->metadata.uniform_buffer.byte_size, 0);
+        for (const auto& c : ps_stage->metadata.uniform_buffer.constants)
+        {
+            if (c.name == "m_shadow")
+                write_std140_mat4(ubo, c, m_shadow);
+            else if (c.name == "m_sunmask" || c.name == "m_V")
+                write_std140_mat4x3(ubo, c, Fidentity);
+            else if (c.name == "Ldynamic_dir")
+                write_std140_vec4(ubo, c, 0.0f, -1.0f, 0.0f, 0.0f);
+            else if (c.name == "RainDensity")
+                write_std140_vec4(ubo, c, 1.0f, 0.0f, 0.0f, 0.0f);
+            else if (c.name == "RainFallof")
+                write_std140_vec4(ubo, c, 12.0f, 25.0f, 0.0f, 0.0f);
+            else if (c.name == "timers")
+                write_std140_vec4(ubo, c, 0.5f, 0.5f, 0.5f, 0.5f);
+        }
+        return ubo;
+    };
+
+    const std::vector<uint8_t> rain_ps_ubo = build_rain_ps_ubo(rain_ps);
+    const std::vector<uint8_t> rain_new_ps_ubo = build_rain_ps_ubo(rain_new_ps);
+
+    if (pso_depth && pso_rain && pso_rain_new && tex_pos && tex_norm && tex_water3d && smp_point && smp_cmp)
+    {
+        auto& tape = sdl_gpu->CommandTape();
+        tape.BeginFrame();
+
+        tape.QueueTextureUpload(tex_pos, kOutSize, kOutSize, 1, 0, 0, pos_data.data(),
+                                static_cast<uint32_t>(pos_data.size() * sizeof(uint16_t)), false);
+        tape.QueueTextureUpload(tex_norm, kOutSize, kOutSize, 1, 0, 0, norm_data.data(),
+                                static_cast<uint32_t>(norm_data.size() * sizeof(uint16_t)), false);
+        const std::array<uint8_t, 32> water3d_px = {
+            128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+            128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        };
+        tape.QueueTextureUpload(tex_water3d, 2, 2, 2, 0, 0, water3d_px.data(), static_cast<uint32_t>(water3d_px.size()),
+                                false);
+
+        // Pass 1: render downward-facing single-sided ceiling quad into 256x256 rt_smap_rain.
+        SdlGpuPassTargetKey smap_key{};
+        smap_key.color[0] = gpu_smap_color;
+        smap_key.depth = gpu_smap_depth;
+        smap_key.target_w = kSmapSize;
+        smap_key.target_h = kSmapSize;
+        tape.RecordClearRT(gpu_smap_color, SDL_FColor{0.0f, 0.0f, 0.0f, 1.0f});
+        tape.RecordClearZB(gpu_smap_depth, 1.0f, true, 0);
+
+        SdlGpuDrawRecord smap_dc{};
+        smap_dc.pipeline = pso_depth;
+        smap_dc.viewport =
+            SDL_GPUViewport{0.0f, 0.0f, static_cast<float>(kSmapSize), static_cast<float>(kSmapSize), 0.0f, 1.0f};
+        smap_dc.vb = sdl_gpu->GetGPUBuffer(vb_ceil);
+        smap_dc.vertex_count = 6;
+        tape.RecordDraw(smap_key, smap_dc, depth_vs_ubo.data(), static_cast<uint32_t>(depth_vs_ubo.size()), true,
+                        nullptr, 0, false, nullptr, 0, nullptr, 0);
+
+        // Pass 2: sample rt_smap_rain with rain_patch_normal_nomsaa & rain_patch_normal_new_nomsaa.
+        auto record_rain_pass = [&](SDL_GPUTexture* out_tex, SDL_GPUGraphicsPipeline* pso,
+                                    const SdlGpuCompiledStage* ps_stage, const std::vector<uint8_t>& ubo)
+        {
+            SdlGpuPassTargetKey key{};
+            key.color[0] = out_tex;
+            key.target_w = kOutSize;
+            key.target_h = kOutSize;
+            tape.RecordClearRT(out_tex, SDL_FColor{0.0f, 0.0f, 0.0f, 0.0f});
+
+            SdlGpuDrawRecord dc{};
+            dc.pipeline = pso;
+            dc.viewport =
+                SDL_GPUViewport{0.0f, 0.0f, static_cast<float>(kOutSize), static_cast<float>(kOutSize), 0.0f, 1.0f};
+            dc.vb = sdl_gpu->GetGPUBuffer(vb_fs);
+            dc.vertex_count = 3;
+
+            std::vector<SDL_GPUTextureSamplerBinding> ps_samplers(ps_stage->metadata.samplers.size());
+            for (const auto& sdesc : ps_stage->metadata.samplers)
+            {
+                if (sdesc.name == "s_position")
+                    ps_samplers[sdesc.slot] = SDL_GPUTextureSamplerBinding{tex_pos, smp_point};
+                else if (sdesc.name == "s_normal")
+                    ps_samplers[sdesc.slot] = SDL_GPUTextureSamplerBinding{tex_norm, smp_point};
+                else if (sdesc.name == "s_diffuse")
+                    ps_samplers[sdesc.slot] =
+                        SDL_GPUTextureSamplerBinding{sdl_gpu->GetGPUTexture(diffuse_h), smp_point};
+                else if (sdesc.name == "s_smap")
+                    ps_samplers[sdesc.slot] = SDL_GPUTextureSamplerBinding{gpu_smap_depth, smp_cmp};
+                else if (sdesc.name == "s_water")
+                    ps_samplers[sdesc.slot] = SDL_GPUTextureSamplerBinding{tex_water3d, smp_point};
+                else if (sdesc.name == "s_waterFall")
+                    ps_samplers[sdesc.slot] =
+                        SDL_GPUTextureSamplerBinding{sdl_gpu->GetGPUTexture(waterfall_h), smp_point};
+                else
+                    ps_samplers[sdesc.slot] = SDL_GPUTextureSamplerBinding{sdl_gpu->GetGPUTexture(jitter_h), smp_point};
+            }
+
+            tape.RecordDraw(key, dc, nullptr, 0, false, ubo.data(), static_cast<uint32_t>(ubo.size()), true, nullptr, 0,
+                            ps_samplers.data(), static_cast<uint32_t>(ps_samplers.size()));
+        };
+
+        record_rain_pass(gpu_out_rt, pso_rain, rain_ps, rain_ps_ubo);
+        record_rain_pass(gpu_out_new_rt, pso_rain_new, rain_new_ps, rain_new_ps_ubo);
+        CHECK(tape.Flush(nullptr, false, nullptr, 0, 0, nullptr));
+
+        auto verify_columns = [&](RenderHandle rt_h)
+        {
+            std::vector<uint8_t> rgba;
+            CHECK(sdl_gpu->ReadbackFrame(rt_h, kOutSize, kOutSize, rgba));
+            CHECK_EQ(rgba.size(), size_t{kOutSize} * kOutSize * 4u);
+            if (rgba.size() != size_t{kOutSize} * kOutSize * 4u)
+                return;
+
+            const auto alpha_at = [&](uint32_t x, uint32_t y) -> uint8_t
+            { return rgba[(size_t{y} * kOutSize + x) * 4u + 3u]; };
+
+            constexpr uint32_t kMidY = kOutSize / 2u;
+            // Sheltered wall center (x=8) and ceiling-edge wall (x=24): suppressed to 0.
+            CHECK(alpha_at(8u, kMidY) <= uint8_t{5});
+            CHECK(alpha_at(24u, kMidY) <= uint8_t{5});
+            // Exposed outdoor surface (x=40): wet (> 0.8 -> > 200).
+            CHECK(alpha_at(40u, kMidY) >= uint8_t{200});
+            // Out-of-bounds surface (x=56): clipped to 0 by in_bounds.
+            CHECK(alpha_at(56u, kMidY) <= uint8_t{5});
+        };
+
+        verify_columns(out_rt_h);
+        verify_columns(out_new_rt_h);
+    }
+
+    SDL_WaitForGPUIdle(dev);
+    if (tex_water3d)
+        SDL_ReleaseGPUTexture(dev, tex_water3d);
+    if (tex_norm)
+        SDL_ReleaseGPUTexture(dev, tex_norm);
+    if (tex_pos)
+        SDL_ReleaseGPUTexture(dev, tex_pos);
+    sdl_gpu->DestroySampler(smp_cmp);
+    sdl_gpu->DestroySampler(smp_point);
+    sdl_gpu->DestroyBuffer(vb_fs);
+    sdl_gpu->DestroyBuffer(vb_ceil);
+    sdl_gpu->DestroyTexture(jitter_h);
+    sdl_gpu->DestroyTexture(waterfall_h);
+    sdl_gpu->DestroyTexture(diffuse_h);
+    sdl_gpu->DestroyRenderTarget(out_new_rt_h);
+    sdl_gpu->DestroyRenderTarget(out_rt_h);
+    sdl_gpu->DestroyRenderTarget(smap_color_h);
+    sdl_gpu->DestroyRenderTarget(smap_depth_h);
+    sdl_gpu->ShaderCache().SetVariantTable(nullptr);
+    sdl_gpu->Destroy();
+}
 } // namespace
 
 int main()
@@ -2041,6 +2642,9 @@ int main()
     test_rain_and_sun_ortho_zero_to_one_z();
     test_rain_wrap_indoor_cover_and_roof_overshoot();
     test_command_tape_pending_clear_coalescing_and_ordering();
+    test_shader_cache_schema_version_bumped();
+    test_rain_bounding_sphere_covers_wide_aspect_frustum();
+    test_rain_shadow_two_sided_ceiling_occludes_vertical_wall();
     CHECK(xray::render::render_sdlgpu::VerifyTextureSlotHygieneAndFeedbackGuard());
     CHECK(xray::render::render_sdlgpu::VerifyGameSaveDdsThumbnailTest());
     CHECK(xray::render::render_sdlgpu::VerifyDeferredLightSectorAndSubspaceBounds());

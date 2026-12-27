@@ -225,6 +225,12 @@ private:
     void mount_shader_overlay();
     // Registers `$game_fonts$` under `$game_data$/fonts` or m_game_data.shader_overlay_dir/fonts.
     void mount_fonts_overlay();
+    // Overlays missing or archive-backed entries from m_game_data.shader_overlay_dir/<subdir> into `alias`.
+    void mount_subdir_overlay(pcstr alias, pcstr subdir, bool log_mount);
+    // Overlays missing or archive-backed entries from m_game_data.shader_overlay_dir/configs into `$game_config$`.
+    void mount_config_overlay();
+    // Overlays missing or archive-backed entries from m_game_data.shader_overlay_dir/scripts into `$game_scripts$`.
+    void mount_scripts_overlay();
     // `-overlaypath <dir>`: moves `$app_data_root$`/`$logs$` and rebases their child aliases.
     void apply_overlay_path();
 

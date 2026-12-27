@@ -123,4 +123,10 @@
 	<string id="ukr">
     	<text>Ukraiñski (Ukrainian)</text>
 	</string>
+	<string id="ui_mm_quit2macos">
+		<text>WyjdŸ do macOS</text>
+	</string>
+	<string id="ui_mm_quit_macos_message">
+		<text>Czy na pewno chcesz wyjœæ do macOS?</text>
+	</string>
 </string_table>

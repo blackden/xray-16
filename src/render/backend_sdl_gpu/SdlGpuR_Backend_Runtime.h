@@ -278,7 +278,7 @@ ICF void CBackend::Render(D3DPRIMITIVETYPE T, u32 baseV, u32 startV, u32 countV,
     in.textures_vs = textures_vs;
     in.textures_ps = textures_ps;
     in.constants = &constants;
-    in.cull_mode = cull_mode;
+    in.cull_mode = get_CullMode();
     in.fill_mode = fill_mode;
     in.z_enable = z_enable;
     in.z_func = z_func;
@@ -325,7 +325,7 @@ ICF void CBackend::Render(D3DPRIMITIVETYPE T, u32 startV, u32 PC)
     in.textures_vs = textures_vs;
     in.textures_ps = textures_ps;
     in.constants = &constants;
-    in.cull_mode = cull_mode;
+    in.cull_mode = get_CullMode();
     in.fill_mode = fill_mode;
     in.z_enable = z_enable;
     in.z_func = z_func;
@@ -426,6 +426,12 @@ IC void CBackend::set_ColorWriteEnable(u32 _mask)
 ICF void CBackend::set_CullMode(u32 _mode)
 {
     cull_mode = _mode;
+}
+
+ICF void CBackend::set_CullModeOverride(bool enable, u32 mode)
+{
+    cull_mode_override_enabled = enable;
+    cull_mode_override = mode;
 }
 
 ICF void CBackend::set_FillMode(u32 _mode)
