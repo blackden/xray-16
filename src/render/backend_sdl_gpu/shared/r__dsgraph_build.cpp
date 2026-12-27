@@ -946,6 +946,8 @@ void R_dsgraph_structure::build_subspace()
                     IRenderable* renderable = spatial->dcast_Renderable();
                     if (nullptr == renderable)
                         continue; // unknown, but renderable object (r1_glow???)
+                    if (o.phase == CRender::PHASE_SMAP && !renderable->renderable_ShadowGenerate())
+                        continue;
 
                     renderable->renderable_Render(context_id, nullptr);
                 }

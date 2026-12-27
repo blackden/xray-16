@@ -238,6 +238,7 @@ void CParticlesObject::renderable_Render(u32 context_id, IRenderable* root)
         return;
 
     VERIFY(renderable.visual);
+    if (root != nullptr)
     {
         ScopeLock lock{&render_lock};
         const auto now = xray::engine::GetDevice().dwTimeGlobal;
