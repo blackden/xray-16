@@ -194,12 +194,17 @@ void dxRainRender::Render(RainState& owner)
     if (step_results.size() < desired_items)
         step_results.resize(desired_items);
 
-    auto step_range = [&](const TaskRange<u32>& range)
+    // Capture raw pointers before xr_parallel_for: `[&]` does NOT capture a thread_local variable,
+    // so referencing `step_results` directly inside the lambda hits each worker's empty vector.
+    RainStepResult* const results_ptr = step_results.data();
+    RainState::Item* const items_ptr = owner.items.data();
+
+    auto step_range = [&, results_ptr, items_ptr](const TaskRange<u32>& range)
     {
         for (u32 I = range.begin(); I != range.end(); ++I)
         {
-            RainStepResult& res = step_results[I];
-            res.visible = StepRainDropDeferred(owner, owner.items[I], vEye, src_plane, dwTimeGlobal, dt, source_radius,
+            RainStepResult& res = results_ptr[I];
+            res.visible = StepRainDropDeferred(owner, items_ptr[I], vEye, src_plane, dwTimeGlobal, dt, source_radius,
                                                source_offset, max_distance, res.emit_hit, res.hit_pos);
         }
     };
@@ -217,8 +222,8 @@ void dxRainRender::Render(RainState& owner)
     // Replay splash hits deterministically on the main thread (mutates particle_active/particle_idle).
     for (u32 I = 0; I < desired_items; ++I)
     {
-        if (step_results[I].emit_hit)
-            owner.Hit(step_results[I].hit_pos);
+        if (results_ptr[I].emit_hit)
+            owner.Hit(results_ptr[I].hit_pos);
     }
 
     // perform vertex build
@@ -227,10 +232,10 @@ void dxRainRender::Render(RainState& owner)
     FVF::LIT* start = verts;
     for (u32 I = 0; I < desired_items; I++)
     {
-        if (!step_results[I].visible)
+        if (!results_ptr[I].visible)
             continue;
 
-        const RainState::Item& one = owner.items[I];
+        const RainState::Item& one = items_ptr[I];
         // Build line
         const Fvector& pos_head = one.P;
         Fvector pos_trail;

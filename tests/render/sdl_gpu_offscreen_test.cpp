@@ -32,6 +32,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace xray::render;
@@ -1624,6 +1625,126 @@ void test_rain_wrap_indoor_cover_and_roof_overshoot()
             CHECK_NEAR(rain.hits[1].x, 3.0f, 1e-4f);
             CHECK_NEAR(rain.hits[1].y, 8.0f, 1e-4f);
         }
+    }
+
+    // Subtest E: Multi-thread parallel stepping regression (Issue #142):
+    // bind raw `.data()` pointer from a main-thread `thread_local` vector before launching workers
+    // so worker threads never resolve `[&]` to their own empty `thread_local` instance.
+    {
+        struct ParallelMockRainState final : public RainState
+        {
+            float roof_y{10.0f};
+            bool Born(Item& dest, float /*radius*/) override
+            {
+                dest.dwTime_Life = 5000;
+                dest.dwTime_Hit = 6000;
+                return true;
+            }
+            void Hit(Fvector& /*pos*/) override {}
+            bool RayPick(const Fvector& s, const Fvector& d, float& range, collide::rq_target /*tgt*/) override
+            {
+                if (d.y < -1e-4f && s.y >= roof_y)
+                {
+                    const float dist = (s.y - roof_y) / (-d.y);
+                    if (dist >= 0.0f && dist <= range)
+                    {
+                        range = dist;
+                        return true;
+                    }
+                }
+                return false;
+            }
+            void RenewItem(Item& dest, float height, bool bHit) override
+            {
+                dest.dwTime_Life = 2000;
+                dest.dwTime_Hit = bHit ? 2000 : 3000;
+                dest.Phit.mad(dest.P, dest.D, height);
+            }
+            void p_free(Particle* /*P*/) override {}
+        };
+
+        constexpr u32 kCount = 2500;
+        constexpr u32 kWorkers = 4;
+        ParallelMockRainState rain;
+        rain.items.resize(kCount);
+        for (u32 i = 0; i < kCount; ++i)
+        {
+            RainState::Item& item = rain.items[i];
+            item.D.set(0.0f, -1.0f, 0.0f);
+            item.fSpeed = 40.0f;
+            if ((i % 4u) == 0u)
+            {
+                item.P.set(0.0f, 15.0f, 0.0f);
+                item.park(5000);
+            }
+            else if ((i % 4u) == 1u)
+            {
+                item.P.set(-13.2f, 2.5f, 0.0f);
+                item.dwTime_Life = 2000;
+                item.dwTime_Hit = 3000;
+            }
+            else if ((i % 4u) == 2u)
+            {
+                item.P.set(1.0f, 10.5f, 0.0f);
+                item.Phit.set(1.0f, 10.0f, 0.0f);
+                item.dwTime_Life = 1000;
+                item.dwTime_Hit = 1000;
+            }
+            else
+            {
+                item.P.set(2.0f, 15.0f, 0.0f);
+                item.Phit.set(2.0f, 10.0f, 0.0f);
+                item.dwTime_Life = 2000;
+                item.dwTime_Hit = 2000;
+            }
+        }
+
+        thread_local std::vector<uint8_t> worker_visible;
+        worker_visible.assign(kCount, uint8_t{0});
+        uint8_t* const visible_ptr = worker_visible.data();
+        RainState::Item* const items_ptr = rain.items.data();
+
+        std::array<std::thread, kWorkers> threads;
+        const u32 chunk = (kCount + kWorkers - 1u) / kWorkers;
+        for (u32 t = 0; t < kWorkers; ++t)
+        {
+            const u32 begin = t * chunk;
+            const u32 end = (begin + chunk < kCount) ? (begin + chunk) : kCount;
+            threads[t] = std::thread(
+                [&, visible_ptr, items_ptr, begin, end]()
+                {
+                    for (u32 i = begin; i < end; ++i)
+                    {
+                        visible_ptr[i] = StepRainDropForTest(rain, items_ptr[i], vEye, src_plane, 1000, 0.033f,
+                                                             kSourceRadius, kSourceOffset, kMaxDistance)
+                                             ? uint8_t{1}
+                                             : uint8_t{0};
+                    }
+                });
+        }
+        for (auto& th : threads)
+            th.join();
+
+        u32 visible_count = 0;
+        for (u32 i = 0; i < kCount; ++i)
+        {
+            const bool expect_visible = ((i % 4u) == 3u);
+            CHECK_EQ(visible_ptr[i] != 0, expect_visible);
+            if (expect_visible)
+            {
+                ++visible_count;
+                CHECK(std::fabs(items_ptr[i].P.y - (15.0f - 40.0f * 0.033f)) < 1e-4f);
+            }
+            else if ((i % 4u) == 0u)
+            {
+                CHECK(items_ptr[i].parked());
+            }
+            else
+            {
+                CHECK(items_ptr[i].invalidated());
+            }
+        }
+        CHECK_EQ(visible_count, kCount / 4u);
     }
 }
 
