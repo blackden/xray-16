@@ -16,6 +16,7 @@ void CRenderDevice::Destroy()
         // Window must go before the platform shuts down (SDL_Quit in ~CApplication).
         m_sdlWnd = nullptr;
         m_window.reset();
+        m_fullscreenSpaceState = xray::platform::FullscreenSpaceState::Windowed;
         return;
     }
 
@@ -48,6 +49,7 @@ void CRenderDevice::Destroy()
 
     m_sdlWnd = nullptr;
     m_window.reset(); // destroys the backend window
+    m_fullscreenSpaceState = xray::platform::FullscreenSpaceState::Windowed;
 }
 
 void CRenderDevice::Reset(bool precache /*= true*/)

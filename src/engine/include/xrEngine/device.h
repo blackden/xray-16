@@ -25,6 +25,7 @@
 
 #include "xrScriptEngine/ScriptExporter.hpp"
 
+#include "platform/DisplayMath.hpp"
 #include "platform/IPlatform.hpp"
 
 #include <SDL3/SDL.h>
@@ -76,6 +77,8 @@ private:
     // Display the main window is on. SDL ids stay valid across hot-plug, while
     // `psDeviceMode.Monitor` (an index) shifts when another display is removed.
     SDL_DisplayID m_displayId{};
+    // Tracks async macOS Cocoa fullscreen Space transitions across RESIZED events.
+    xray::platform::FullscreenSpaceState m_fullscreenSpaceState = xray::platform::FullscreenSpaceState::Windowed;
 
 public:
     // Main window backend handle (`m_window->GetNativeHandle()`), for legacy SDL3 callers until M3.

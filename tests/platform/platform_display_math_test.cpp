@@ -326,6 +326,60 @@ void test_resolve_render_target_size()
     r = ResolveRenderTargetSize(false, {1280, 720}, {0, 0});
     CHECK(r.width == 1280 && r.height == 720);
 }
+
+void test_fullscreen_space_state_machine()
+{
+    using S = FullscreenSpaceState;
+
+    // 1. Startup: Windowed -> Entering; Frame-1 intermediate event does NOT abort fullscreen.
+    static_assert(AdvanceSpaceStateOnCommand(S::Windowed, true, false, true, true) == S::Entering);
+    CHECK(AdvanceSpaceStateOnCommand(S::Windowed, true, false, true, true) == S::Entering);
+    auto d = ReconcileFullscreenSpace(S::Entering, true, false);
+    CHECK(d.next_state == S::Entering && !d.adopt_fullscreen_from_os && !d.adopt_windowed_from_os);
+    d = ReconcileFullscreenSpace(S::Entering, true, true);
+    CHECK(d.next_state == S::Active && !d.adopt_fullscreen_from_os && !d.adopt_windowed_from_os);
+
+    // 2. OS green-button exit from Active adopts Windowed.
+    d = ReconcileFullscreenSpace(S::Active, true, false);
+    CHECK(d.next_state == S::Windowed && !d.adopt_fullscreen_from_os && d.adopt_windowed_from_os);
+
+    // 3. Options Fullscreen -> Windowed: Active -> Leaving; intermediate event does NOT snap back.
+    static_assert(AdvanceSpaceStateOnCommand(S::Active, false, true, true, true) == S::Leaving);
+    CHECK(AdvanceSpaceStateOnCommand(S::Active, false, true, true, true) == S::Leaving);
+    d = ReconcileFullscreenSpace(S::Leaving, false, true);
+    CHECK(d.next_state == S::Leaving && !d.adopt_fullscreen_from_os && !d.adopt_windowed_from_os);
+    d = ReconcileFullscreenSpace(S::Leaving, false, false);
+    CHECK(d.next_state == S::Windowed && !d.adopt_fullscreen_from_os && !d.adopt_windowed_from_os);
+
+    // 4. OS green-button enter from Windowed adopts Fullscreen.
+    d = ReconcileFullscreenSpace(S::Windowed, false, true);
+    CHECK(d.next_state == S::Active && d.adopt_fullscreen_from_os && !d.adopt_windowed_from_os);
+
+    // 5. Failed SetMode (enter and exit) keeps the actual window state.
+    static_assert(AdvanceSpaceStateOnCommand(S::Windowed, true, false, true, false) == S::Windowed);
+    CHECK(AdvanceSpaceStateOnCommand(S::Windowed, true, false, true, false) == S::Windowed);
+    static_assert(AdvanceSpaceStateOnCommand(S::Active, false, true, true, false) == S::Active);
+    CHECK(AdvanceSpaceStateOnCommand(S::Active, false, true, true, false) == S::Active);
+    static_assert(AdvanceSpaceStateOnCommand(S::Entering, true, false, true, false) == S::Windowed);
+    CHECK(AdvanceSpaceStateOnCommand(S::Entering, true, false, true, false) == S::Windowed);
+
+    // 6. Windowed / Leaving do NOT fabricate Entering before SetMode runs.
+    d = ReconcileFullscreenSpace(S::Windowed, true, false);
+    CHECK(d.next_state == S::Windowed && !d.adopt_fullscreen_from_os && !d.adopt_windowed_from_os);
+    d = ReconcileFullscreenSpace(S::Leaving, true, false);
+    CHECK(d.next_state == S::Leaving && !d.adopt_fullscreen_from_os && !d.adopt_windowed_from_os);
+
+    // 7. set_mode_executed == false preserves current across all 4 states.
+    for (const S s : {S::Windowed, S::Entering, S::Active, S::Leaving})
+    {
+        CHECK(AdvanceSpaceStateOnCommand(s, true, false, false, true) == s);
+        CHECK(AdvanceSpaceStateOnCommand(s, false, true, false, false) == s);
+    }
+
+    // 8. Style switched to windowed while Entering and OS already entered Space: adopt Active.
+    d = ReconcileFullscreenSpace(S::Entering, false, true);
+    CHECK(d.next_state == S::Active && d.adopt_fullscreen_from_os && !d.adopt_windowed_from_os);
+}
 } // namespace
 
 int main()
@@ -345,5 +399,6 @@ int main()
     test_window_policy();
     test_resolve_window_mode();
     test_resolve_render_target_size();
+    test_fullscreen_space_state_machine();
     return xr_test::finish("platform_display_math");
 }

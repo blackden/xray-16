@@ -110,6 +110,58 @@ constexpr WindowMode ResolveWindowMode(Backend backend, WindowMode requested) no
     return requested;
 }
 
+// Tracks asynchronous macOS Cocoa fullscreen Space transitions so intermediate
+// RESIZED / PIXEL_SIZE_CHANGED events before ENTER_FULLSCREEN / LEAVE_FULLSCREEN
+// do not falsely flip `psDeviceMode.WindowStyle`.
+enum class FullscreenSpaceState : std::uint8_t
+{
+    Windowed,
+    Entering,
+    Active,
+    Leaving,
+};
+
+struct SpaceReconcileDecision
+{
+    FullscreenSpaceState next_state = FullscreenSpaceState::Windowed;
+    bool adopt_fullscreen_from_os = false;
+    bool adopt_windowed_from_os = false;
+};
+
+constexpr FullscreenSpaceState AdvanceSpaceStateOnCommand(FullscreenSpaceState current, bool command_fullscreen_space,
+                                                          bool actual_window_is_fullscreen, bool set_mode_executed,
+                                                          bool set_mode_succeeded) noexcept
+{
+    if (!set_mode_executed)
+        return current;
+    if (!set_mode_succeeded)
+        return actual_window_is_fullscreen ? FullscreenSpaceState::Active : FullscreenSpaceState::Windowed;
+    if (command_fullscreen_space)
+        return actual_window_is_fullscreen ? FullscreenSpaceState::Active : FullscreenSpaceState::Entering;
+    return actual_window_is_fullscreen ? FullscreenSpaceState::Leaving : FullscreenSpaceState::Windowed;
+}
+
+constexpr SpaceReconcileDecision ReconcileFullscreenSpace(FullscreenSpaceState current, bool style_is_fullscreen,
+                                                          bool actual_window_is_fullscreen) noexcept
+{
+    if (style_is_fullscreen)
+    {
+        if (actual_window_is_fullscreen)
+            return {FullscreenSpaceState::Active, false, false};
+        if (current == FullscreenSpaceState::Active)
+            return {FullscreenSpaceState::Windowed, false, true};
+        if (current == FullscreenSpaceState::Entering)
+            return {FullscreenSpaceState::Entering, false, false};
+        // Windowed or Leaving before a SetMode(Borderless) command runs: keep current state.
+        return {current, false, false};
+    }
+    if (!actual_window_is_fullscreen)
+        return {FullscreenSpaceState::Windowed, false, false};
+    if (current == FullscreenSpaceState::Leaving)
+        return {FullscreenSpaceState::Leaving, false, false};
+    return {FullscreenSpaceState::Active, true, false};
+}
+
 // Whether a fullscreen window should be minimized when the app loses focus.
 // macOS fullscreen lives in its own Space: minimizing it fights Cmd-Tab and
 // Space switching, so never there. Elsewhere only fullscreen modes minimize.

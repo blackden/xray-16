@@ -86,7 +86,7 @@ includes.
   by `LocatorAPI::mount_fonts_overlay()`) via `imstb_truetype` into dynamic
   `R8_UNORM` atlases (`IFontRender::InitializeDynamicAtlas` /
   `UploadDynamicAtlas`, console `ui_vector_fonts`, default `1`, and
-  `ui_font_scale`, default `1.15`, range `0.75..2.0`, gently dampening `>25px`
+  `ui_font_scale`, default `1.0`, range `0.75..2.0`, gently dampening `>25px`
   titles), decoding via `DecodeUtf8OrCp1251ToWide` with legacy `.dds` fallback.
 
 ## Verification
