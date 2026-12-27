@@ -98,7 +98,7 @@ set(CCOPT_OPT_LEVEL "-O3")
 
 set(CCOPT "${CMAKE_C_FLAGS} ${CCOPT_OPT_LEVEL}")
 
-if (XRAY_USE_ASAN)
+if (XRAY_USE_ASAN OR XRAY_USE_TSAN)
     set(CCOPT "${CCOPT} -fno-stack-protector")
 else()
     set(CCOPT "${CCOPT} -fomit-frame-pointer -fno-stack-protector")
@@ -604,15 +604,19 @@ target_link_libraries(xrLuaJIT
 target_compile_options(xrLuaJIT
     PRIVATE
     -Wno-comment
-    # Vendored LuaJIT 2.1.0-beta3 trips both sanitizers by design:
+    # Vendored LuaJIT 2.1.0-beta3 trips sanitizers by design:
     #  - UBSan: null-object macros (tabref(NULL) on a NULL metatable in
     #    lj_meta.c) are flagged by -fsanitize=null on ordinary global writes;
     #  - ASan: str_fastcmp in lj_str.c intentionally reads 4-byte aligned
-    #    words up to end+3 past the string, reported as heap-buffer-overflow.
-    # Disable ASan+UBSan instrumentation on third-party xrLuaJIT only; both stay
-    # active on all first-party code and xrLuabind.
+    #    words up to end+3 past the string, reported as heap-buffer-overflow;
+    #  - TSan: str_fastcmp reads + uninstrumented lj_vm.S DynASM unwinding
+    #    corrupt TSan's shadow stack (LuaJIT runs exclusively on the main
+    #    thread in Phase 2).
+    # Disable sanitizer instrumentation on third-party xrLuaJIT only; all
+    # first-party code and xrLuabind stay fully instrumented.
     $<$<AND:$<BOOL:${XRAY_USE_ASAN}>,$<COMPILE_LANG_AND_ID:C,Clang,AppleClang,GNU>>:-fno-sanitize=address,undefined>
     $<$<AND:$<BOOL:${XRAY_USE_UBSAN_OPT}>,$<COMPILE_LANG_AND_ID:C,Clang,AppleClang,GNU>>:-fno-sanitize=undefined>
+    $<$<AND:$<BOOL:${XRAY_USE_TSAN}>,$<COMPILE_LANG_AND_ID:C,Clang,AppleClang,GNU>>:-fno-sanitize=thread>
 )
 
 set_target_properties(xrLuaJIT PROPERTIES
