@@ -525,6 +525,14 @@ void CRender::reset_begin()
     r_rain.wait_teardown();
 #endif
 
+    if (Details)
+        Details->WaitMTCalc();
+    if (ProcessHOMTask && TaskScheduler)
+    {
+        TaskScheduler->Wait(*ProcessHOMTask);
+        ProcessHOMTask = nullptr;
+    }
+
     cleanup_contexts();
     Resources->reset_begin();
 
@@ -547,14 +555,6 @@ void CRender::reset_begin()
             }
         }
         Lights_LastFrame.clear();
-    }
-
-    if (Details)
-        Details->WaitMTCalc();
-    if (ProcessHOMTask && TaskScheduler)
-    {
-        TaskScheduler->Wait(*ProcessHOMTask);
-        ProcessHOMTask = nullptr;
     }
 
     // AVO: let's reload details while changed details options on vid_restart

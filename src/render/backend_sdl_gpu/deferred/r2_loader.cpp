@@ -113,6 +113,7 @@ void CRender::level_Unload()
         TaskScheduler->Wait(*ProcessHOMTask);
         ProcessHOMTask = nullptr;
     }
+    cleanup_contexts();
 
     if (!RHost().IsLevelLoaded())
         return;
