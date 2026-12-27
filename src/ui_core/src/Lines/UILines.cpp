@@ -183,6 +183,7 @@ void CUILines::ParseText(bool force)
             const xr_string& src = subLine.m_text;
             const u32 tcolor = subLine.m_color;
             size_t offset = 0;
+            bool flushed_subline = false;
 
             if (src.empty())
             {
@@ -227,6 +228,8 @@ void CUILines::ParseText(bool force)
                     offset = first_cut;
                     while (offset < src.size() && (src[offset] == ' ' || src[offset] == '\t'))
                         ++offset;
+                    if (offset == src.size())
+                        flushed_subline = true;
                 }
             }
 
@@ -267,7 +270,7 @@ void CUILines::ParseText(bool force)
 
             if (subLine.m_last_in_line || i == (vsz - 1))
             {
-                if (!tmp_line.IsEmpty() || subLine.m_last_in_line)
+                if (!tmp_line.IsEmpty() || (subLine.m_last_in_line && !flushed_subline))
                     flush_line();
             }
         }
