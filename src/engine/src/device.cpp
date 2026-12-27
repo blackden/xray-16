@@ -655,8 +655,9 @@ void CRenderDevice::FrameMove()
         const int logicalW = m_rcWindowClient.w > 0 ? m_rcWindowClient.w : static_cast<int>(dwWidth);
         const int logicalH = m_rcWindowClient.h > 0 ? m_rcWindowClient.h : static_cast<int>(dwHeight);
         int swapW = 0, swapH = 0;
-        const int fbPixelsW = GetDrawableSize(swapW, swapH) ? swapW : static_cast<int>(dwWidth);
-        const float framebufferScale = platform::ComputeFramebufferScale(fbPixelsW, logicalW);
+        const float framebufferScale = (m_rcWindowClient.w > 0 && GetDrawableSize(swapW, swapH))
+                                           ? platform::ComputeFramebufferScale(swapW, m_rcWindowClient.w)
+                                           : 1.0f;
         m_devtools->BeginFrame(fTimeDeltaReal, logicalW, logicalH, framebufferScale);
     }
 

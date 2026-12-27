@@ -249,7 +249,7 @@ pub fn check_empty_switch_cases(rel: &str, raw: &str, stripped: &str) -> Vec<Aud
 
         let body = &stripped[open_brace + 1..close_brace];
         let mut depth = 0usize;
-        let mut arm_positions: Vec<(usize, &str)> = Vec::new(); // (byte offset in body, label)
+        let mut arm_positions: Vec<(usize, usize, &str)> = Vec::new(); // (kw_start, stmt_start, label)
         let bb = body.as_bytes();
         let mut i = 0;
         while i < bb.len() {
@@ -266,10 +266,29 @@ pub fn check_empty_switch_cases(rel: &str, raw: &str, stripped: &str) -> Vec<Aud
                     let prev_ok = i == 0 || !is_ident_byte(bb[i - 1]);
                     let next_ok = i + 4 < bb.len() && !is_ident_byte(bb[i + 4]);
                     if prev_ok && next_ok {
-                        if let Some(colon) = body[i + 4..].find(':') {
-                            let label = body[i + 4..i + 4 + colon].trim();
-                            arm_positions.push((i + 4 + colon + 1, label));
-                            i = i + 4 + colon + 1;
+                        let mut p_depth = 0usize;
+                        let mut ternary_depth = 0usize;
+                        let mut colon_pos = None;
+                        for (j, &ch) in bb.iter().enumerate().skip(i + 4) {
+                            match ch {
+                                b'(' => p_depth += 1,
+                                b')' => p_depth = p_depth.saturating_sub(1),
+                                b'?' if p_depth == 0 => ternary_depth += 1,
+                                b':' if p_depth == 0 => {
+                                    if ternary_depth > 0 {
+                                        ternary_depth -= 1;
+                                    } else {
+                                        colon_pos = Some(j);
+                                        break;
+                                    }
+                                }
+                                _ => {}
+                            }
+                        }
+                        if let Some(colon) = colon_pos {
+                            let label = body[i + 4..colon].trim();
+                            arm_positions.push((i, colon + 1, label));
+                            i = colon + 1;
                             continue;
                         }
                     }
@@ -278,12 +297,14 @@ pub fn check_empty_switch_cases(rel: &str, raw: &str, stripped: &str) -> Vec<Aud
                 b'd' if depth == 0 && body[i..].starts_with("default") => {
                     let prev_ok = i == 0 || !is_ident_byte(bb[i - 1]);
                     let next_ok = i + 7 < bb.len() && !is_ident_byte(bb[i + 7]);
-                    if prev_ok && next_ok {
-                        if let Some(colon) = body[i + 7..].find(':') {
-                            arm_positions.push((i + 7 + colon + 1, "default"));
-                            i = i + 7 + colon + 1;
-                            continue;
-                        }
+                    if prev_ok
+                        && next_ok
+                        && let Some(colon) = body[i + 7..].find(':')
+                    {
+                        let abs_colon = i + 7 + colon;
+                        arm_positions.push((i, abs_colon + 1, "default"));
+                        i = abs_colon + 1;
+                        continue;
                     }
                     i += 1;
                 }
@@ -298,29 +319,19 @@ pub fn check_empty_switch_cases(rel: &str, raw: &str, stripped: &str) -> Vec<Aud
         let mut non_empty_arms = 0usize;
         let mut empty_arms: Vec<(usize, String)> = Vec::new();
         for w in 0..arm_positions.len() {
-            let (stmt_start, label) = arm_positions[w];
+            let (_kw_start, stmt_start, label) = arm_positions[w];
+            let stmt_end = if w + 1 < arm_positions.len() {
+                arm_positions[w + 1].0
+            } else {
+                body.len()
+            };
             if label == "default" {
-                let end = arm_positions.get(w + 1).map_or(body.len(), |n| n.0);
-                let stmt = body[stmt_start..end].trim();
+                let stmt = body[stmt_start..stmt_end].trim();
                 if stmt != "break;" && !stmt.is_empty() {
                     non_empty_arms += 1;
                 }
                 continue;
             }
-            let stmt_end = if w + 1 < arm_positions.len() {
-                let next_colon_start = arm_positions[w + 1].0;
-                // Walk back past `case <next_label>:` or `default:`
-                let slice = &body[stmt_start..next_colon_start];
-                let next_kw = arm_positions[w + 1].1;
-                let kw = if next_kw == "default" {
-                    "default"
-                } else {
-                    "case"
-                };
-                slice.rfind(kw).map_or(stmt_start, |k| stmt_start + k)
-            } else {
-                body.len()
-            };
             let stmt = body[stmt_start..stmt_end].trim();
             if stmt == "break;" {
                 let line = line_number_of(stripped, open_brace + 1 + stmt_start);

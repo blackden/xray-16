@@ -178,6 +178,8 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
         string_path target_path{};
         constexpr pcstr kExt = ".dds";
         const size_t name_len = xr_strlen(name);
+        if (name[name_len - 1] == '/' || name[name_len - 1] == '\\')
+            break;
         const size_t ext_len = xr_strlen(kExt);
         const bool has_ext = name_len >= ext_len && 0 == xr_stricmp(name + name_len - ext_len, kExt);
 

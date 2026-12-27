@@ -123,12 +123,15 @@ pcstr FS_Path::_update(string_path& dest, pcstr src) const
     string_path temp;
     xr_strcpy(temp, sizeof(temp), src);
 
-    string_path fullPath;
-    strconcat(fullPath, m_Path, temp);
-    if (FS.exist(fullPath, FSType::External) || FS.exist(fullPath, FSType::Virtual))
+    string_path fullPath{};
+    if (m_Path && xr_strlen(m_Path) + xr_strlen(temp) < sizeof(fullPath))
     {
-        xr_strcpy(dest, fullPath);
-        return dest;
+        strconcat(fullPath, m_Path, temp);
+        if (FS.exist(fullPath, FSType::External) || FS.exist(fullPath, FSType::Virtual))
+        {
+            xr_strcpy(dest, fullPath);
+            return dest;
+        }
     }
 
     bool has_high = false;
@@ -151,7 +154,6 @@ pcstr FS_Path::_update(string_path& dest, pcstr src) const
                 xr_strcpy(dest, fullPath);
                 return dest;
             }
-            xr_strcpy(temp, sizeof(temp), cp_src.c_str());
         }
     }
 

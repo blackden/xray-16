@@ -22,7 +22,7 @@ void WriteLe32(std::uint8_t* dst, std::uint32_t value) noexcept
 bool BuildGameSaveDdsThumbnail(const std::uint8_t* src_rgba, std::uint32_t src_w, std::uint32_t src_h, bool flip_y,
                                std::vector<std::uint8_t>& out_dds, std::uint32_t thumb_dim)
 {
-    if (!src_rgba || src_w == 0u || src_h == 0u || thumb_dim == 0u)
+    if (!src_rgba || src_w == 0u || src_h == 0u || thumb_dim == 0u || thumb_dim > 4096u)
         return false;
 
     constexpr std::size_t kHeaderSize = 128u;

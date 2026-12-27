@@ -1031,7 +1031,7 @@ float CGameFont::CurrentHeight_()
 void CGameFont::SetHeightI(float S)
 {
     VERIFY(uFlags & fsDeviceIndependent);
-    const float scale_mul = m_is_vector ? std::clamp(ps_ui_font_scale, 0.75f, 2.0f) : 1.0f;
+    const float scale_mul = m_is_vector ? EffectiveVectorFontScale(S * 768.0f) : 1.0f;
     fCurrentHeight = S * scale_mul * xray::engine::GetDevice().dwHeight;
 };
 
