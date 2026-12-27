@@ -166,6 +166,8 @@ void CRender::Render()
         dsgraph.render_lods(true, true);
         if (Details && GetRenderDebugToggles().details)
             Details->Render(dsgraph.cmd_list);
+        else if (Details)
+            Details->WaitMTCalc();
         Target->phase_scene_end();
     }
     else
@@ -264,6 +266,8 @@ void CRender::Render()
         dsgraph.render_lods(true, true);
         if (Details && GetRenderDebugToggles().details)
             Details->Render(dsgraph.cmd_list);
+        else if (Details)
+            Details->WaitMTCalc();
         Target->phase_scene_end();
     }
 

@@ -232,7 +232,6 @@ public:
         u32 nullrt : 1;
         u32 ffp : 1; // don't use shaders, only fixed-function pipeline or software processing
 
-        u32 distortion : 1;
         u32 distortion_enabled : 1;
         u32 mblur : 1;
 
@@ -262,10 +261,12 @@ public:
         u32 forcegloss : 1;
         u32 forceskinw : 1;
 
-        u32 mt_calculate : 1;
-        u32 mt_render : 1;
-
         u32 support_rt_arrays : 1;
+
+        // Per-frame mutable flags kept outside read-only capability bitfields to avoid TSan tearing.
+        bool distortion{};
+        bool mt_calculate{};
+        bool mt_render{};
 
         float forcegloss_v;
     } o;
