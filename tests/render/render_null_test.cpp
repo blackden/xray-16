@@ -362,6 +362,11 @@ void test_particles_link()
     CHECK(particles != nullptr);
     CHECK_EQ(count, 0u);
 
+    // Regression (#145): exercise StopEffect(..., false) followed by DestroyActionList(...)
+    // so TSan verifies pm_lock remains a leaf lock relative to ParticleActions::pa_lock.
+    pm->PlayEffect(effect, alist);
+    pm->StopEffect(effect, alist, false);
+
     pm->DestroyActionList(alist);
     pm->DestroyEffect(effect);
     CHECK_EQ(pm->CreateEffect(8), effect); // freed slot is reused

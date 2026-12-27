@@ -422,7 +422,8 @@ void CKinematics::Copy(dxRender_Visual* P)
 
 void CKinematics::CalculateBones_Invalidate()
 {
-    UCalc_Time = 0x0;
+    m_ucalc_invalidated.store(true, std::memory_order_release);
+    UCalc_Time.store(0x0, std::memory_order_release);
     UCalc_Visibox = psSkeletonUpdate;
 }
 

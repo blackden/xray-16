@@ -87,7 +87,8 @@ float4 _main ( float2 tc, float2 tcJ )
 
 	_N.xyz = normalize(_N.xyz);
 
-	float4 PS = mul( m_shadow,  _P );
+	float4 _P_rain = float4( gbd.P + _N.xyz * 0.25, 1.0 );
+	float4 PS = mul( m_shadow,  _P_rain );
 
 	float3 WorldP	= mul( m_sunmask, _P );
 	float3 WorldN	= mul( m_sunmask, _N.xyz );

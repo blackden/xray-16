@@ -612,7 +612,7 @@ void CWeapon::net_Destroy()
 BOOL CWeapon::IsUpdating()
 {
     bool bIsActiveItem = m_pInventory && m_pInventory->ActiveItem() == this;
-    return bIsActiveItem || bWorking; // || IsPending() || getVisible();
+    return bIsActiveItem || bWorking || (light_render && light_time > 0.f); // || IsPending() || getVisible();
 }
 
 void CWeapon::net_Export(NET_Packet& P)
@@ -815,6 +815,8 @@ void CWeapon::OnActiveItem()
 void CWeapon::OnHiddenItem()
 {
     m_BriefInfo_CalcFrame = 0;
+
+    StopLight();
 
     if (IsGameTypeSingle())
         SwitchState(eHiding);

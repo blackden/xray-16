@@ -44,6 +44,7 @@ struct R_dsgraph_structure
         bool precise_portals{false};
         bool is_main_pass{false};
         bool mt_calculate{false};
+        bool traverse_all_sectors{false};
     } o;
 
     // Dynamic scene graph
@@ -76,6 +77,14 @@ struct R_dsgraph_structure
     xr_vector<ISpatial*> lstRenderables;
     xr_vector<ISpatial*> lstSpatial;
     xr_vector<dxRender_Visual*> lstVisuals;
+    xr_vector<std::pair<ISpatial*, IRender_Sector::sector_id_t>> lstSectorUpdates;
+
+    void flush_sector_updates()
+    {
+        for (const auto& [spatial, sector_id] : lstSectorUpdates)
+            spatial->spatial_updatesector(sector_id);
+        lstSectorUpdates.clear();
+    }
 
     CBackend cmd_list{};
 
@@ -111,6 +120,7 @@ struct R_dsgraph_structure
         o.use_hom = false;
         o.precise_portals = false;
         o.is_main_pass = false;
+        o.traverse_all_sectors = false;
         o.spatial_traverse_flags = 0;
         o.portal_traverse_flags = 0;
         o.spatial_types = STYPE_RENDERABLE;
@@ -126,6 +136,7 @@ struct R_dsgraph_structure
         lstRenderables.clear();
         lstSpatial.clear();
         lstVisuals.clear();
+        lstSectorUpdates.clear();
 
         for (int i = 0; i < SHADER_PASSES_MAX; ++i)
         {

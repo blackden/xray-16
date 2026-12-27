@@ -154,6 +154,8 @@ protected:
     BOOL Update_Visibility;
     mutable std::recursive_mutex m_ucalc_mutex;
     std::atomic<u32> UCalc_Time{0};
+    bool m_in_ucalc{false};
+    std::atomic<bool> m_ucalc_invalidated{false};
     s32 UCalc_Visibox;
 
     Flags64 visimask;

@@ -7,12 +7,25 @@
 #include "r__sector.h"
 #include "xr_effgamma.h"
 
+#include <atomic>
+
 namespace xray::render::RENDER_NAMESPACE
 {
 // Common part of interface implementation for all D3D renderers
 class D3DXRenderBase : public IRender
 {
 public:
+    D3DXRenderBase()
+    {
+#if RENDER != R_R1
+        for (int id = 0; id < R__NUM_CONTEXTS; ++id)
+            contexts_pool[id].cmd_list.context_id = id;
+        contexts_pool[R_dsgraph_structure::IMM_CTX_ID].context_id = R_dsgraph_structure::IMM_CTX_ID;
+#else
+        context_imm.context_id = R_dsgraph_structure::IMM_CTX_ID;
+#endif
+    }
+
     // Per-frame CPU hook (M3.3 #35). Was a `pureFrame` the renderer registered in
     // Device.seqFrame at REG_PRIORITY_HIGH + 0x12345678. Now L3 drives it: CEngine::OnFrame()
     // (seqFrame, REG_PRIORITY_HIGH + 1000, nothing in between) -> IRenderFrontend::TickFrame()
@@ -91,16 +104,25 @@ public:
 #if RENDER != R_R1
     ICF u32 alloc_context(bool alloc_cmd_list = true)
     {
-        if (contexts_used.all())
-            return R_dsgraph_structure::INVALID_CONTEXT_ID;
-        const auto raw = ~contexts_used.to_ulong();
-        int id = 0;
-        for (; id < R__NUM_PARALLEL_CONTEXTS; ++id) // TODO: ffs intrinsic
+        u32 mask = contexts_used_mask.load(std::memory_order_acquire);
+        int id = -1;
+        for (;;)
         {
-            if (raw & (1u << id))
+            id = -1;
+            for (int i = 0; i < R__NUM_PARALLEL_CONTEXTS; ++i) // TODO: ffs intrinsic
+            {
+                if ((mask & (1u << i)) == 0)
+                {
+                    id = i;
+                    break;
+                }
+            }
+            if (id < 0)
+                return R_dsgraph_structure::INVALID_CONTEXT_ID;
+            if (contexts_used_mask.compare_exchange_weak(mask, mask | (1u << id), std::memory_order_acq_rel,
+                                                         std::memory_order_acquire))
                 break;
         }
-        contexts_used.set(id, true);
 #if defined(USE_SDL_GPU)
         contexts_pool[id].cmd_list.context_id = id;
         UNUSED(alloc_cmd_list);
@@ -119,7 +141,7 @@ public:
         {
             return get_imm_context();
         }
-        VERIFY(contexts_used.test(id));
+        VERIFY((contexts_used_mask.load(std::memory_order_acquire) & (1u << id)) != 0);
         VERIFY(contexts_pool[id].context_id == id);
         return contexts_pool[id];
     }
@@ -128,17 +150,16 @@ public:
     {
         VERIFY(id != R_dsgraph_structure::IMM_CTX_ID); // never release immediate context
         VERIFY(id < R__NUM_PARALLEL_CONTEXTS);
-        VERIFY(contexts_used.test(id));
+        VERIFY((contexts_used_mask.load(std::memory_order_acquire) & (1u << id)) != 0);
         VERIFY(contexts_pool[id].context_id != R_dsgraph_structure::INVALID_CONTEXT_ID);
-        contexts_used.set(id, false);
+        contexts_used_mask.fetch_and(~(1u << id), std::memory_order_acq_rel);
     }
 
     ICF R_dsgraph_structure& get_imm_context()
     {
         auto& ctx = contexts_pool[R_dsgraph_structure::IMM_CTX_ID];
-        ctx.context_id = R_dsgraph_structure::IMM_CTX_ID;
-        ctx.cmd_list.context_id = R_dsgraph_structure::IMM_CTX_ID;
-        contexts_used.set(ctx.context_id, true);
+        VERIFY(ctx.context_id == R_dsgraph_structure::IMM_CTX_ID);
+        VERIFY(ctx.cmd_list.context_id == R_dsgraph_structure::IMM_CTX_ID);
         return ctx;
     }
 
@@ -151,12 +172,13 @@ public:
 #endif
             contexts_pool[id].reset();
         }
-        contexts_used.reset();
+        contexts_pool[R_dsgraph_structure::IMM_CTX_ID].context_id = R_dsgraph_structure::IMM_CTX_ID;
+        contexts_used_mask.store(1u << R_dsgraph_structure::IMM_CTX_ID, std::memory_order_release);
     }
 #else
     ICF R_dsgraph_structure& get_imm_context()
     {
-        context_imm.context_id = R_dsgraph_structure::IMM_CTX_ID;
+        VERIFY(context_imm.context_id == R_dsgraph_structure::IMM_CTX_ID);
         return context_imm;
     }
 
@@ -166,7 +188,11 @@ public:
         return get_imm_context();
     }
 
-    ICF void cleanup_contexts() { context_imm.reset(); }
+    ICF void cleanup_contexts()
+    {
+        context_imm.reset();
+        context_imm.context_id = R_dsgraph_structure::IMM_CTX_ID;
+    }
 #endif
 
     void CreateQuadIB();
@@ -189,8 +215,9 @@ protected:
 #if RENDER == R_R1
     R_dsgraph_structure context_imm;
 #else
+    static_assert(R__NUM_CONTEXTS <= 32, "contexts_used_mask requires <= 32 contexts");
     R_dsgraph_structure contexts_pool[R__NUM_CONTEXTS];
-    std::bitset<R__NUM_CONTEXTS> contexts_used{};
+    std::atomic<u32> contexts_used_mask{1u << R_dsgraph_structure::IMM_CTX_ID};
 #endif
 private:
     CGammaControl m_Gamma;

@@ -11,3 +11,7 @@ called_from_lib:libEGL_mesa.so
 called_from_lib:libLLVM
 mutex:libvulkan_lvp.so
 race:libvulkan_lvp.so
+
+# Upstream SDL3 Vulkan backend (Externals/SDL/src/gpu/vulkan/SDL_gpu_vulkan.c):
+# disposeLock <-> framebufferHashTableMutex inversion between SDL_WaitForGPUIdle and SDL_ReleaseWindowFromGPUDevice.
+deadlock:VULKAN_INTERNAL_RemoveFramebuffersContainingView

@@ -166,6 +166,8 @@ void CRender::Render()
         dsgraph.render_lods(true, true);
         if (Details && GetRenderDebugToggles().details)
             Details->Render(dsgraph.cmd_list);
+        else if (Details)
+            Details->WaitMTCalc();
         Target->phase_scene_end();
     }
     else
@@ -264,6 +266,8 @@ void CRender::Render()
         dsgraph.render_lods(true, true);
         if (Details && GetRenderDebugToggles().details)
             Details->Render(dsgraph.cmd_list);
+        else if (Details)
+            Details->WaitMTCalc();
         Target->phase_scene_end();
     }
 
@@ -322,6 +326,9 @@ void CRender::Render()
             r_sun_old.sync();
         Target->accum_direct_blend(dsgraph.cmd_list);
     }
+
+    // All parallel phase workers (r_main, r_rain, r_sun) have joined; apply deferred sector updates (#145).
+    dsgraph.flush_sector_updates();
 
     {
         PIX_EVENT(DEFER_SELF_ILLUM);

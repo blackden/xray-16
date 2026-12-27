@@ -134,12 +134,17 @@ void CRenderTarget::build_textures()
         static const int sampleSize = 4;
         u32 tempData[TEX_jitter_count][TEX_jitter * TEX_jitter];
 
+        const SDL_GPUTextureFormat jitter_fmt =
+            SDL_GPUTextureSupportsFormat(dev, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_SNORM, SDL_GPU_TEXTURETYPE_2D,
+                                         SDL_GPU_TEXTUREUSAGE_SAMPLER)
+                ? SDL_GPU_TEXTUREFORMAT_R8G8B8A8_SNORM
+                : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
         for (u32 it1 = 0; it1 < TEX_jitter_count - 1; it1++)
         {
             string_path name;
             xr_sprintf(name, "%s%d", r2_jitter, it1);
-            t_noise_surf[it1] = CreateTargetTex(dev, SDL_GPU_TEXTURETYPE_2D, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
-                                                SDL_GPU_TEXTUREUSAGE_SAMPLER, TEX_jitter, TEX_jitter, 1, 1, name);
+            t_noise_surf[it1] = CreateTargetTex(dev, SDL_GPU_TEXTURETYPE_2D, jitter_fmt, SDL_GPU_TEXTUREUSAGE_SAMPLER,
+                                                TEX_jitter, TEX_jitter, 1, 1, name);
             t_noise[it1] = RImplementation.Resources->_CreateTexture(name);
             t_noise[it1]->surface_set(t_noise_surf[it1]);
         }

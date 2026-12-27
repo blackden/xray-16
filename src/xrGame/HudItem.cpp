@@ -64,6 +64,7 @@ void CHudItem::PlaySound(pcstr alias, const Fvector& position, u8 index)
 
 void CHudItem::renderable_Render(u32 context_id, IRenderable* root)
 {
+    ScopeLock lock{&m_huditem_render_lock};
     UpdateXForm();
     const bool _hud_render = root && root->renderable_HUD() && GetHUDmode();
 

@@ -296,7 +296,6 @@ void CPoltergeist::Show()
 
 void CPoltergeist::renderable_Render(u32 context_id, IRenderable* root)
 {
-    Visual()->getVisData().hom_frame = xray::engine::GetDevice().dwFrame;
     inherited::renderable_Render(context_id, root);
 }
 

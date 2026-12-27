@@ -54,8 +54,10 @@ GUI-session services (clipboard, dialogs, event pump) through
   lock-free published worker snapshot table for stealing, startup barrier in
   `SpawnThreads()`, epoch + `condition_variable` batch wakeup with
   `TaskManager::WakeAllWorkers()` (also called by `Pause(false)`),
-  right-spine Cilk-style `ParallelFor` splitting (`N - 1` allocations), and
-  unconditional placement-new in `Task` for stateless lambdas.
+  idempotent `Drain()` / `Shutdown()` teardown (called by `~CApplication()`
+  before engine/platform teardown), right-spine Cilk-style `ParallelFor`
+  splitting (`N - 1` allocations), and unconditional placement-new in `Task`
+  for stateless lambdas.
 - `xrDebug.h`: `IWindowHandler::GetApplicationWindow()` returns `void*`
   (opaque backend window, parent of error dialogs); `xrDebug::Fail()` aborts
   via `OnFatalError()` + `FlushLog()` + `StopWatchdog()` + `_exit(1)` when

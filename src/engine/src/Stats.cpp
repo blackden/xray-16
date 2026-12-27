@@ -179,15 +179,22 @@ void CStats::Show()
 
     if (psDeviceFlags.test(rsShowFPS))
     {
-        const auto fps = u32(xray::engine::GetDevice().GetStats().fFPS);
-        fpsFont->Out(static_cast<float>(xray::engine::GetDevice().dwWidth - 40), 5, "%3d", fps);
+        const auto& dev = xray::engine::GetDevice();
+        const auto fps = u32(dev.GetStats().fFPS);
+        const float fps_x = dev.dwWidth > 16 ? static_cast<float>(dev.dwWidth - 16) : 0.0f;
+        fpsFont->SetHeightI(0.025f);
+        fpsFont->SetAligment(CGameFont::alRight);
+        fpsFont->Out(fps_x, 8.0f, "%u", fps);
         fpsFont->OnRender();
     }
     if (psDeviceFlags.test(rsShowFPSGraph))
     {
-        const auto fps = xray::engine::GetDevice().GetStats().fFPS;
+        const auto& dev = xray::engine::GetDevice();
+        const auto fps = dev.GetStats().fFPS;
         const auto fpsMidThr = 30;
         const auto fpsMaxThr = 60;
+        fpsGraph->SetRect(static_cast<int>(dev.dwWidth) - 390, 10 - static_cast<int>(dev.dwHeight), 300, 68,
+                          color_xrgb(255, 255, 255), color_xrgb(50, 50, 50));
         fpsGraph->AppendItem(fps, color_xrgb(fps < fpsMaxThr ? 255 : 0, fps >= fpsMidThr ? 255 : 0, 0));
         fpsGraph->OnRender();
     }
@@ -204,11 +211,13 @@ void CStats::OnDeviceCreate()
     statsFont = xr_new<CGameFont>("stat_font", CGameFont::fsDeviceIndependent);
     fpsFont = xr_new<CGameFont>("hud_font_di", CGameFont::fsDeviceIndependent);
     fpsFont->SetHeightI(0.025f);
+    fpsFont->SetAligment(CGameFont::alRight);
     fpsFont->SetColor(color_rgba(250, 250, 15, 180));
 
     fpsGraph = xr_make_unique<CStatGraph>(false);
     fpsGraph->SetStyle(CStatGraph::EStyle::stBarLine);
-    fpsGraph->SetRect(xray::engine::GetDevice().dwWidth - 390, 10 - xray::engine::GetDevice().dwHeight, 300, 68,
+    const auto& dev = xray::engine::GetDevice();
+    fpsGraph->SetRect(static_cast<int>(dev.dwWidth) - 390, 10 - static_cast<int>(dev.dwHeight), 300, 68,
                       color_xrgb(255, 255, 255), color_xrgb(50, 50, 50));
     fpsGraph->AddMarker(CStatGraph::EStyle::stHor, 60, color_xrgb(128, 128, 128)); // Max
     fpsGraph->AddMarker(CStatGraph::EStyle::stHor, 30, color_xrgb(70, 70, 70));    // Mid

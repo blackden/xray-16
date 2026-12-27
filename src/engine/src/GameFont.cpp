@@ -82,14 +82,14 @@ struct VectorFontMapping
 
 // Longer prefixes MUST precede shorter ones (e.g. console_01/02 before console).
 constexpr VectorFontMapping kVectorFontMappings[] = {
-    {"ui_font_hud_01", "openxray_mono.ttf", 13.0f},           {"ui_font_console_01", "openxray_mono.ttf", 16.0f},
-    {"ui_font_console_02", "openxray_mono.ttf", 18.0f},       {"ui_font_console", "openxray_mono.ttf", 20.0f},
-    {"ui_font_graff_19", "openxray_display_bold.ttf", 19.0f}, {"ui_font_graff_22", "openxray_display_bold.ttf", 22.0f},
-    {"ui_font_graff_32", "openxray_display_bold.ttf", 32.0f}, {"ui_font_graff_40", "openxray_display_bold.ttf", 40.0f},
-    {"ui_font_graff_50", "openxray_display_bold.ttf", 50.0f}, {"ui_font_letter_25", "openxray_sans_medium.ttf", 25.0f},
-    {"ui_font_hud_02", "openxray_sans_medium.ttf", 16.0f},    {"ui_font_arial_14", "openxray_sans.ttf", 14.0f},
-    {"ui_font_arial_21", "openxray_sans.ttf", 21.0f},         {"ui_font_letter_16", "openxray_sans.ttf", 16.0f},
-    {"ui_font_letter_18", "openxray_sans.ttf", 18.0f},        {"ui_font_menu", "openxray_sans.ttf", 24.0f},
+    {"ui_font_hud_01", "openxray_mono.ttf", 14.5f},           {"ui_font_console_01", "openxray_mono.ttf", 18.0f},
+    {"ui_font_console_02", "openxray_mono.ttf", 20.5f},       {"ui_font_console", "openxray_mono.ttf", 22.5f},
+    {"ui_font_graff_19", "openxray_display_bold.ttf", 21.5f}, {"ui_font_graff_22", "openxray_display_bold.ttf", 25.0f},
+    {"ui_font_graff_32", "openxray_display_bold.ttf", 36.0f}, {"ui_font_graff_40", "openxray_display_bold.ttf", 45.5f},
+    {"ui_font_graff_50", "openxray_display_bold.ttf", 56.5f}, {"ui_font_letter_25", "openxray_sans_medium.ttf", 28.0f},
+    {"ui_font_hud_02", "openxray_sans_medium.ttf", 18.0f},    {"ui_font_arial_14", "openxray_sans.ttf", 16.0f},
+    {"ui_font_arial_21", "openxray_sans.ttf", 24.0f},         {"ui_font_letter_16", "openxray_sans.ttf", 18.0f},
+    {"ui_font_letter_18", "openxray_sans.ttf", 20.5f},        {"ui_font_menu", "openxray_display_bold.ttf", 27.0f},
 };
 
 bool ContainsInsensitive(pcstr haystack, pcstr needle)

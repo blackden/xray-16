@@ -98,6 +98,23 @@ void CRender::level_Unload()
 {
     ZoneScoped;
 
+    // Join in-flight render contexts and async tasks before checking b_loaded or destroying resources.
+    r_main.wait_teardown();
+    r_sun.wait_teardown();
+    r_sun_old.wait_teardown();
+#if RENDER != R_R2
+    r_rain.wait_teardown();
+#endif
+
+    if (Details)
+        Details->WaitMTCalc();
+    if (ProcessHOMTask && TaskScheduler)
+    {
+        TaskScheduler->Wait(*ProcessHOMTask);
+        ProcessHOMTask = nullptr;
+    }
+    cleanup_contexts();
+
     if (!RHost().IsLevelLoaded())
         return;
     if (!b_loaded)
@@ -422,11 +439,12 @@ void CRender::LoadSectors(IReader* fs)
         auto& dsgraph = contexts_pool[id];
         dsgraph.reset();
         dsgraph.load(sectors_data, portals_data);
-        contexts_used.set(id, false);
+        contexts_used_mask.fetch_and(~(1u << id), std::memory_order_acq_rel);
     }
 
     auto& dsgraph = get_imm_context();
     dsgraph.reset();
+    dsgraph.context_id = R_dsgraph_structure::IMM_CTX_ID;
     dsgraph.load(sectors_data, portals_data);
 
     last_sector_id = IRender_Sector::INVALID_SECTOR_ID;

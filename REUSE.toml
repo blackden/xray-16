@@ -206,28 +206,27 @@ precedence = "override"
 SPDX-FileCopyrightText = "2018 Jack Andersen"
 SPDX-License-Identifier = "MIT"
 
-# 7. Bundled redistributable TrueType UI fonts (#144)
+# 7. Bundled redistributable TrueType UI fonts (Path A OFL-1.1 Zone typography)
 [[annotations]]
 path = [
     "res/gamedata/fonts/openxray_sans.ttf",
     "res/gamedata/fonts/openxray_sans_medium.ttf"
 ]
 precedence = "override"
-SPDX-FileCopyrightText = [
-    "Google Inc.",
-    "Steve Matteson (Droid Sans)",
-    "Christian Robertson (Roboto)"
-]
-SPDX-License-Identifier = "Apache-2.0"
+SPDX-FileCopyrightText = "2010 ParaType Ltd. (PT Sans Narrow, unmodified)"
+SPDX-License-Identifier = "OFL-1.1"
 
 [[annotations]]
-path = [
-    "res/gamedata/fonts/openxray_display_bold.ttf",
-    "res/gamedata/fonts/openxray_mono.ttf"
-]
+path = "res/gamedata/fonts/openxray_display_bold.ttf"
 precedence = "override"
 SPDX-FileCopyrightText = [
-    "2003 Bitstream, Inc.",
-    "DejaVu Fonts contributors"
+    "2016 The Oswald Project Authors",
+    "2026 Ragnar (blackden) (OpenXRay Zone Display derivative)"
 ]
-SPDX-License-Identifier = "Bitstream-Vera"
+SPDX-License-Identifier = "OFL-1.1"
+
+[[annotations]]
+path = "res/gamedata/fonts/openxray_mono.ttf"
+precedence = "override"
+SPDX-FileCopyrightText = "2020 The JetBrains Mono Project Authors"
+SPDX-License-Identifier = "OFL-1.1"

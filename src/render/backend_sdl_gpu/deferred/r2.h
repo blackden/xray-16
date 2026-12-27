@@ -68,7 +68,7 @@ struct i_render_phase
 
     ICF void sync()
     {
-        if (main_task)
+        if (main_task && TaskScheduler)
             TaskScheduler->Wait(*main_task);
         main_task = nullptr;
 
@@ -88,10 +88,21 @@ struct i_render_phase
         o.active = false;
     }
 
+    ICF void wait_teardown()
+    {
+        if (main_task && TaskScheduler)
+            TaskScheduler->Wait(*main_task);
+        main_task = nullptr;
+        draw_task = nullptr;
+        on_teardown();
+        o.active = false;
+    }
+
     virtual void init() = 0;
     virtual void calculate() = 0;
     virtual void render() = 0;
     virtual void flush() {}
+    virtual void on_teardown() {}
 
     struct options_t
     {
@@ -121,6 +132,11 @@ struct render_rain : public i_render_phase
     void calculate() override;
     void render() override;
     void flush() override;
+    void on_teardown() override
+    {
+        context_id = R_dsgraph_structure::INVALID_CONTEXT_ID;
+        rain_factor = 0.0f;
+    }
 
     // render_rain lives in the global RImplementation, but a light reaches the game session in its
     // constructor (RHost().SpatialSpace()) and the renderer in its destructor. RainLight is
@@ -142,6 +158,11 @@ struct render_sun : public i_render_phase
     void calculate() override;
     void render() override;
     void flush() override;
+    void on_teardown() override
+    {
+        for (u32& id : contexts_ids)
+            id = R_dsgraph_structure::INVALID_CONTEXT_ID;
+    }
 
     void accumulate_cascade(u32 cascade_ind);
 
@@ -161,6 +182,7 @@ struct render_sun_old : public i_render_phase
     void calculate() override {}
     void render() override;
     void flush() override;
+    void on_teardown() override { context_id = R_dsgraph_structure::INVALID_CONTEXT_ID; }
 
     void render_sun();
     void render_sun_near();
@@ -232,7 +254,6 @@ public:
         u32 nullrt : 1;
         u32 ffp : 1; // don't use shaders, only fixed-function pipeline or software processing
 
-        u32 distortion : 1;
         u32 distortion_enabled : 1;
         u32 mblur : 1;
 
@@ -262,10 +283,12 @@ public:
         u32 forcegloss : 1;
         u32 forceskinw : 1;
 
-        u32 mt_calculate : 1;
-        u32 mt_render : 1;
-
         u32 support_rt_arrays : 1;
+
+        // Per-frame mutable flags kept outside read-only capability bitfields to avoid TSan tearing.
+        bool distortion{};
+        bool mt_calculate{};
+        bool mt_render{};
 
         float forcegloss_v;
     } o;
@@ -307,7 +330,7 @@ public:
     xrXRC Sectors_xrc;
     CDB::MODEL* rmPortals;
     CHOM HOM;
-    Task* ProcessHOMTask;
+    Task* ProcessHOMTask{nullptr};
     R_occlusion HWOCC;
 
     // Global vertex-buffer container

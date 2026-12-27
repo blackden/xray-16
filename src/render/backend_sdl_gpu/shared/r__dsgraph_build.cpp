@@ -743,7 +743,28 @@ void R_dsgraph_structure::build_subspace()
     }
 
     // Traverse sector/portal structure
-    PortalTraverser.traverse(Sectors[o.sector_id], o.view_frustum, o.view_pos, o.xform, o.portal_traverse_flags);
+    if (o.traverse_all_sectors)
+    {
+        PortalTraverser.i_marker++;
+        PortalTraverser.r_sectors.clear();
+        _scissor unit_scissor{};
+        unit_scissor.min.set(0.f, 0.f);
+        unit_scissor.max.set(1.f, 1.f);
+        unit_scissor.depth = 0.f;
+        for (CSector* sector : Sectors)
+        {
+            if (!sector || !sector->root())
+                continue;
+            sector->r_marker = PortalTraverser.i_marker;
+            sector->r_frustums.assign(1, o.view_frustum);
+            sector->r_scissors.assign(1, unit_scissor);
+            PortalTraverser.r_sectors.push_back(sector);
+        }
+    }
+    else
+    {
+        PortalTraverser.traverse(Sectors[o.sector_id], o.view_frustum, o.view_pos, o.xform, o.portal_traverse_flags);
+    }
 
     // Determine visibility for static geometry hierarchy
 #if 0
@@ -834,17 +855,28 @@ void R_dsgraph_structure::build_subspace()
         for (u32 o_it = 0; o_it < lstRenderables.size(); o_it++)
         {
             ISpatial* spatial = lstRenderables[o_it];
-            // Re-detect the sector only when it was invalidated by a move (spatial_move). Static objects keep
-            // their cached sector and skip the 2 ray_query casts entirely - this is the bulk of per-frame rays.
-            if (o.is_main_pass && (spatial->GetSpatialData().type & STYPEFLAG_INVALIDSECTOR))
-            {
-                const auto& entity_pos = spatial->spatial_sector_point();
-                const auto sector_id = detect_sector(entity_pos);
-                spatial->spatial_updatesector(sector_id);
-            }
             const auto& data = spatial->GetSpatialData();
             const u32 type = data.type;
-            const IRender_Sector::sector_id_t sector_id = data.sector_id;
+            IRender_Sector::sector_id_t sector_id = data.sector_id;
+            // Re-detect the sector only when it was invalidated by a move (spatial_move). Static objects keep
+            // their cached sector and skip the 2 ray_query casts entirely - this is the bulk of per-frame rays.
+            if (o.is_main_pass && (type & STYPEFLAG_INVALIDSECTOR))
+            {
+                const auto& entity_pos = spatial->spatial_sector_point();
+                const auto detected_sector = detect_sector(entity_pos);
+                if (o.mt_calculate)
+                {
+                    // Defer SpatialData write-back until all parallel PHASE_SMAP workers finish (#145).
+                    lstSectorUpdates.emplace_back(spatial, detected_sector);
+                    if (detected_sector != IRender_Sector::INVALID_SECTOR_ID)
+                        sector_id = detected_sector;
+                }
+                else
+                {
+                    spatial->spatial_updatesector(detected_sector);
+                    sector_id = spatial->GetSpatialData().sector_id;
+                }
+            }
             if (sector_id == IRender_Sector::INVALID_SECTOR_ID)
                 continue; // disassociated from S/P structure
             auto* sector = Sectors[sector_id];
@@ -881,14 +913,15 @@ void R_dsgraph_structure::build_subspace()
                         IRenderable* renderable = spatial->dcast_Renderable();
                         VERIFY(renderable);
 
-                        // Occlusion
-                        //	casting is faster then using getVis method
+                        // Occlusion: copy only HOM-relevant fields so marker[0..3] written by
+                        // concurrent PHASE_SMAP workers are never clobbered (#145).
                         vis_data& v_orig = ((dxRender_Visual*)renderable->GetRenderData().visual)->vis;
-                        vis_data v_copy = v_orig;
-                        v_copy.box.xform(renderable->GetRenderData().xform);
+                        vis_data v_copy{};
+                        v_copy.sphere = v_orig.sphere;
+                        v_copy.box.xform(v_orig.box, renderable->GetRenderData().xform);
+                        v_copy.hom_frame = v_orig.hom_frame;
+                        v_copy.hom_tested = v_orig.hom_tested;
                         BOOL bVisible = RImplementation.HOM.visible(v_copy);
-                        memcpy(v_orig.marker, v_copy.marker, sizeof(v_copy.marker));
-                        v_orig.accept_frame = v_copy.accept_frame;
                         v_orig.hom_frame = v_copy.hom_frame;
                         v_orig.hom_tested = v_copy.hom_tested;
                         if (!bVisible)
@@ -913,6 +946,8 @@ void R_dsgraph_structure::build_subspace()
                     IRenderable* renderable = spatial->dcast_Renderable();
                     if (nullptr == renderable)
                         continue; // unknown, but renderable object (r1_glow???)
+                    if (o.phase == CRender::PHASE_SMAP && !renderable->renderable_ShadowGenerate())
+                        continue;
 
                     renderable->renderable_Render(context_id, nullptr);
                 }
@@ -930,8 +965,7 @@ void R_dsgraph_structure::build_subspace()
                     ISpatial* viewEntity = RHost().ViewEntitySpatial();
                     if (viewEntity == nullptr)
                         break;
-                    const auto& entity_pos = viewEntity->spatial_sector_point();
-                    viewEntity->spatial_updatesector(detect_sector(entity_pos));
+                    // Sector is updated once on the main thread in CRender::Calculate() (#145).
                     const auto sector_id = viewEntity->GetSpatialData().sector_id;
                     if (sector_id == IRender_Sector::INVALID_SECTOR_ID)
                         break; // disassociated from S/P structure

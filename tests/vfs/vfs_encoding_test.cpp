@@ -433,6 +433,32 @@ void test_locator_utf8_roundtrips()
             CHECK(!FS.exist("$game_saves$", cpSaveName));
         }
 
+        // 4d. Creating a new save with a UTF-8 Cyrillic filename normalizes to CP1251 internally
+        // and writes clean single-encoded NFC UTF-8 on disk (no double-UTF-8 mojibake).
+        {
+            const char* utf8NewScop =
+                "ragnar - \xD0\xBF\xD1\x80\xD0\xB8\xD0\xB1\xD1\x8B\xD1\x82\xD0\xB8\xD0\xB5 "
+                "\xD0\xBD\xD0\xB0 "
+                "\xC2\xAB\xD0\xA1\xD0\xBA\xD0\xB0\xD0\xB4\xD0\xBE\xD0\xB2\xD1\x81\xD0\xBA\xC2\xBB.scop";
+            const char* utf8NewDds =
+                "ragnar - \xD0\xBF\xD1\x80\xD0\xB8\xD0\xB1\xD1\x8B\xD1\x82\xD0\xB8\xD0\xB5 "
+                "\xD0\xBD\xD0\xB0 \xC2\xAB\xD0\xA1\xD0\xBA\xD0\xB0\xD0\xB4\xD0\xBE\xD0\xB2\xD1\x81\xD0\xBA\xC2\xBB.dds";
+            const char* cpNewScop =
+                "ragnar - \xEF\xF0\xE8\xE1\xFB\xF2\xE8\xE5 \xED\xE0 \xAB\xD1\xEA\xE0\xE4\xEE\xE2\xF1\xEA\xBB.scop";
+            CHECK(WriteVfs("$game_saves$", utf8NewScop, "scop_data"));
+            CHECK(WriteVfs("$game_saves$", utf8NewDds, "dds_data"));
+            CHECK(HasDiskFile(savesDir, utf8NewScop));
+            CHECK(HasDiskFile(savesDir, utf8NewDds));
+            CHECK(FS.exist("$game_saves$", utf8NewScop));
+            CHECK(FS.exist("$game_saves$", cpNewScop));
+            CHECK_STR(ReadVfs("$game_saves$", utf8NewScop), "scop_data");
+            CHECK_STR(ReadVfs("$game_saves$", cpNewScop), "scop_data");
+            FS.file_delete("$game_saves$", utf8NewScop);
+            FS.file_delete("$game_saves$", utf8NewDds);
+            CHECK(!HasDiskFile(savesDir, utf8NewScop));
+            CHECK(!HasDiskFile(savesDir, utf8NewDds));
+        }
+
         // 5. CreateLog + RotateLogs under non-CP1251 `$logs$` (-overlaypath) and OS UTF-8 SetLogDirectory().
         const std::string userUtf8 = S(Cp1251ToUtf8(Core.UserName));
         const std::string logBase = "vfs_encoding_" + userUtf8;

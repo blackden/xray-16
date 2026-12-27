@@ -9,6 +9,7 @@
 #include "CameraManager.h"
 #include "xr_object.h"
 #include "Feel_Sound.h"
+#include "core/Threading/TaskManager.hpp"
 
 extern bool g_bLoaded;
 
@@ -61,6 +62,9 @@ IGame_Level::~IGame_Level()
 void IGame_Level::net_Stop()
 {
     ZoneScoped;
+
+    if (TaskScheduler)
+        TaskScheduler->Drain();
 
     // XXX: why update 6 times?
     for (int i = 0; i < 6; i++)

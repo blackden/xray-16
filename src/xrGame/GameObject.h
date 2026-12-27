@@ -74,6 +74,7 @@ protected:
 #endif
     u32 dwFrame_UpdateCL;
     std::atomic_uint32_t dwFrame_AsCrow;
+    std::atomic_bool m_is_crow{false};
 
 private:
     shared_str m_sTipText;
@@ -116,12 +117,16 @@ public:
     virtual u32 GetCrowUpdateFrame() const override { return dwFrame_AsCrow; }
     virtual void SetCrowUpdateFrame(u32 value) override { dwFrame_AsCrow = value; }
 #ifdef DEBUG
-    virtual void DBGGetProps(GameObjectProperties& p) const override { p = Props; }
+    virtual void DBGGetProps(GameObjectProperties& p) const override
+    {
+        p = Props;
+        p.crow = m_is_crow.load(std::memory_order_relaxed) ? 1 : 0;
+    }
 #endif
     virtual void MakeMeCrow() override;
-    virtual void IAmNotACrowAnyMore() override { Props.crow = false; }
+    virtual void IAmNotACrowAnyMore() override { m_is_crow.store(false, std::memory_order_release); }
     virtual bool AlwaysTheCrow() override { return FALSE; }
-    virtual bool AmICrow() const override { return !!Props.crow; }
+    virtual bool AmICrow() const override { return m_is_crow.load(std::memory_order_acquire); }
     // Network
     virtual bool Local() const override { return Props.net_Local; }
     virtual bool Remote() const override { return !Props.net_Local; }

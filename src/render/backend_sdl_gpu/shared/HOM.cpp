@@ -240,11 +240,12 @@ void CHOM::Render_DB(CFrustum& base)
     stats.VisibleTriangleCount = 0;
 
     // Perfrom selection, sorting, culling
+    static thread_local CRandom s_hom_random;
     for (auto& it : *xrc.r_get())
     {
         // Control skipping
         occTri& T = m_pTris[it.id];
-        u32 next = _frame + ::Random.randI(3, 10);
+        u32 next = _frame + s_hom_random.randI(3, 10);
 
         // Test for good occluder - should be improved :)
         if (!(T.flags || (T.plane.classify(COP) > 0)))

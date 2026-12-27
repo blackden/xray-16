@@ -67,6 +67,16 @@ void CRender::Calculate()
 {
     ZoneScopedN("r2_calculate");
 
+    // Join async Detail visibility/cache and HOM rasterization workers launched in
+    // OnCameraUpdated() before mutating shared render globals or per-frame options (#145).
+    if (Details)
+        Details->WaitMTCalc();
+    if (ProcessHOMTask && TaskScheduler)
+    {
+        TaskScheduler->Wait(*ProcessHOMTask);
+        ProcessHOMTask = nullptr;
+    }
+
     // Transfer to global space to avoid deep pointer access
     float fov_factor = _sqr(90.f / RDevice().fFOV);
     g_fSCREEN = float(Target->get_width(RCache) * Target->get_height(RCache)) * fov_factor * (EPS_S + ps_r__LOD);
@@ -84,7 +94,7 @@ void CRender::Calculate()
     o.mt_calculate = ps_r2_mt_calculate > 0;
     o.mt_render = 0; // OpenGL does not support parallel draw calls
 
-    if (m_bFirstFrameAfterReset)
+    if (!RHost().IsLevelLoaded() || RHost().MainMenuCanSkipScene() || m_bFirstFrameAfterReset)
         return;
 
     auto& dsgraph_main = get_imm_context();
@@ -99,6 +109,16 @@ void CRender::Calculate()
                 RHost().OnSectorChanged(sector_id);
 
             last_sector_id = sector_id;
+        }
+    }
+
+    // Update actor shadow sector once on the main thread before parallel PHASE_SMAP workers run (#145).
+    if (RHost().IsLevelLoaded() && ps_r__common_flags.test(RFLAG_ACTOR_SHADOW))
+    {
+        if (ISpatial* viewEntity = RHost().ViewEntitySpatial())
+        {
+            const auto& entity_pos = viewEntity->spatial_sector_point();
+            viewEntity->spatial_updatesector(dsgraph_main.detect_sector(entity_pos));
         }
     }
 
@@ -127,7 +147,11 @@ void CRender::Calculate()
         Lights.add_light(L);
     }
 
-    TaskScheduler->Wait(*ProcessHOMTask);
+    if (ProcessHOMTask && TaskScheduler)
+    {
+        TaskScheduler->Wait(*ProcessHOMTask);
+        ProcessHOMTask = nullptr;
+    }
 
     r_main.init();
     if (o.oldshadowcascades)
