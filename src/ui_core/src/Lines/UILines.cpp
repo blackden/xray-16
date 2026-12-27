@@ -64,9 +64,9 @@ void CUILines::SetText(const char* text)
     if (text && text[0] != 0)
     {
         const xr_string norm = NormalizeToUtf8(text);
-        if (m_text == norm)
+        if (m_text == norm.c_str())
             return;
-        m_text = norm;
+        m_text = norm.c_str();
         uFlags.set(flNeedReparse, true);
     }
     else
