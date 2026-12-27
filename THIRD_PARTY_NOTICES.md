@@ -29,10 +29,10 @@ This document records the third-party components, embedded sub-components, and b
 | **PPMd** | `src/core/src/Compression/Model.cpp`, `PPMd.h` | Static (`xrCore`) | Public Domain | Dmitry Shkarin (1997, 1999–2001). |
 | **FastDelegate** | `src/core/include/core/fastdelegate.h` | Header-only (`xrCore`) | Public Domain / Author permissive | Don Clugston (2004); no explicit SPDX tag in source header. |
 | **Filtered Image Rescaling** | `src/render/backend_sdl_gpu/shared/xrImage_Resampler.cpp` | Static (`xrRender_SDLGPU`) | Upstream sample | Dale Schumacher (`xrImage_Resampler.cpp:4`). |
-| **Droid Sans** (`openxray_sans.ttf`) | `res/gamedata/fonts/openxray_sans.ttf` | Bundled asset | `Apache-2.0` | Copyright © Google Inc., Steve Matteson; sourced from `Externals/imgui/misc/fonts/DroidSans.ttf` (`LICENSES/Apache-2.0.txt`). |
-| **Roboto Medium** (`openxray_sans_medium.ttf`) | `res/gamedata/fonts/openxray_sans_medium.ttf` | Bundled asset | `Apache-2.0` | Copyright © Google Inc., Christian Robertson; sourced from `Externals/imgui/misc/fonts/Roboto-Medium.ttf` (`LICENSES/Apache-2.0.txt`). |
-| **DejaVu Serif Bold** (`openxray_display_bold.ttf`) | `res/gamedata/fonts/openxray_display_bold.ttf` | Bundled asset | `Bitstream-Vera` | Copyright © 2003 Bitstream, Inc.; DejaVu changes in public domain (`LICENSES/Bitstream-Vera.txt`). |
-| **DejaVu Sans Mono** (`openxray_mono.ttf`) | `res/gamedata/fonts/openxray_mono.ttf` | Bundled asset | `Bitstream-Vera` | Copyright © 2003 Bitstream, Inc.; DejaVu changes in public domain (`LICENSES/Bitstream-Vera.txt`). |
+| **PT Sans Narrow Regular** (`openxray_sans.ttf`) | `res/gamedata/fonts/openxray_sans.ttf` | Bundled asset | `OFL-1.1` | Copyright © 2010 ParaType Ltd. (unmodified; Reserved Font Names "PT Sans" and "ParaType"; `LICENSES/OFL-1.1.txt`). |
+| **PT Sans Narrow Bold** (`openxray_sans_medium.ttf`) | `res/gamedata/fonts/openxray_sans_medium.ttf` | Bundled asset | `OFL-1.1` | Copyright © 2010 ParaType Ltd. (unmodified; Reserved Font Names "PT Sans" and "ParaType"; `LICENSES/OFL-1.1.txt`). |
+| **OpenXRay Zone Display Bold** (`openxray_display_bold.ttf`) | `res/gamedata/fonts/openxray_display_bold.ttf` | Bundled asset | `OFL-1.1` | Derived from Oswald Bold (Copyright © 2016 The Oswald Project Authors); deterministic weathered edge contour derivative by Ragnar (blackden), renamed per `OFL-1.1` (`LICENSES/OFL-1.1.txt`). |
+| **JetBrains Mono Regular** (`openxray_mono.ttf`) | `res/gamedata/fonts/openxray_mono.ttf` | Bundled asset | `OFL-1.1` | Copyright © 2020 The JetBrains Mono Project Authors; static `wght=400` instance (`LICENSES/OFL-1.1.txt`). |
 
 ## 2. System, `FetchContent` & Build-Script Dependencies
 
@@ -55,6 +55,6 @@ This document records the third-party components, embedded sub-components, and b
 ## 4. Completed Remediations (`#127`)
 
 1. Replaced `liblzo2` (`GPL-2.0-or-later`) with vendored MIT `lzokay` (`Externals/lzokay`, target `xrLzokay`) across `xrCore` and `xrDevToolsArchive` (`xr_3da`, `xrUnpack`, `xrCompress`), and removed `cmake/FindLZO.cmake`, `sdk/include/lzo/`, `brew "lzo"`, and `liblzo2-dev`.
-2. Updated `scripts/mac/package_app.sh`, `scripts/mac/package_all_in_one.sh`, `cmake/XRay.Packaging.cmake`, and `.github/workflows/release.yml` to ship `License.txt`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, and `LICENSES/` (all 10 texts, including `PolyForm-Noncommercial-1.0.0.txt`, `LGPL-2.1-or-later.txt`, and `Bitstream-Vera.txt`).
+2. Updated `scripts/mac/package_app.sh`, `scripts/mac/package_all_in_one.sh`, `cmake/XRay.Packaging.cmake`, and `.github/workflows/release.yml` to ship `License.txt`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, and `LICENSES/` (all 10 texts, including `PolyForm-Noncommercial-1.0.0.txt`, `LGPL-2.1-or-later.txt`, and `OFL-1.1.txt`, replacing `Bitstream-Vera.txt`).
 3. Added explicit private-local-use warning in `scripts/mac/package_all_in_one.sh` for optional local bundling of `STALKER-CoP/` assets.
 4. Removed unused `OPENSSL_NO_DEPRECATED` from `src/core/CMakeLists.txt` and updated stale `2.0.5` version metadata/comments in `Externals/LuaJIT-proj/CMakeLists.txt`.

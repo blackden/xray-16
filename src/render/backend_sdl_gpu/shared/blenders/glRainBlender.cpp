@@ -7,6 +7,7 @@ void CBlender_rain::Compile(CBlender_Compile& C)
 {
     IBlender::Compile(C);
 
+    const u32 prev_smap_size = RImplementation.m_SMAPSize;
     RImplementation.m_SMAPSize = RImplementation.o.rain_smapsize;
 
     switch (C.iElement)
@@ -130,7 +131,7 @@ void CBlender_rain::Compile(CBlender_Compile& C)
         break;
     }
 
-    RImplementation.m_SMAPSize = RImplementation.o.smapsize;
+    RImplementation.m_SMAPSize = prev_smap_size;
 }
 
 void CBlender_rain_msaa::Compile(CBlender_Compile& C)
@@ -142,6 +143,7 @@ void CBlender_rain_msaa::Compile(CBlender_Compile& C)
     else
         RImplementation.m_MSAASample = -1;
 
+    const u32 prev_smap_size = RImplementation.m_SMAPSize;
     RImplementation.m_SMAPSize = RImplementation.o.rain_smapsize;
 
     switch (C.iElement)
@@ -239,6 +241,6 @@ void CBlender_rain_msaa::Compile(CBlender_Compile& C)
         break;
     }
     RImplementation.m_MSAASample = -1;
-    RImplementation.m_SMAPSize = RImplementation.o.smapsize;
+    RImplementation.m_SMAPSize = prev_smap_size;
 }
 } // namespace xray::render::RENDER_NAMESPACE

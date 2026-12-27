@@ -146,14 +146,18 @@ pcstr FS_Path::_update(string_path& dest, pcstr src) const
     if (has_high)
     {
         const xr_string cp_src = xray::vfs::FromPosixPath(src);
-        if (!cp_src.empty() && cp_src != src && m_Path && xr_strlen(m_Path) + cp_src.size() < sizeof(fullPath))
+        if (!cp_src.empty() && cp_src != src && cp_src.size() < sizeof(temp))
         {
-            strconcat(fullPath, m_Path, cp_src.c_str());
-            if (FS.exist(fullPath, FSType::External) || FS.exist(fullPath, FSType::Virtual))
+            if (m_Path && xr_strlen(m_Path) + cp_src.size() < sizeof(fullPath))
             {
-                xr_strcpy(dest, fullPath);
-                return dest;
+                strconcat(fullPath, m_Path, cp_src.c_str());
+                if (FS.exist(fullPath, FSType::External) || FS.exist(fullPath, FSType::Virtual))
+                {
+                    xr_strcpy(dest, fullPath);
+                    return dest;
+                }
             }
+            xr_strcpy(temp, sizeof(temp), cp_src.c_str());
         }
     }
 

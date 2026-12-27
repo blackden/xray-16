@@ -102,6 +102,16 @@ void CRender::Calculate()
         }
     }
 
+    // Update actor shadow sector once on the main thread before parallel PHASE_SMAP workers run (#145).
+    if (RHost().IsLevelLoaded() && ps_r__common_flags.test(RFLAG_ACTOR_SHADOW))
+    {
+        if (ISpatial* viewEntity = RHost().ViewEntitySpatial())
+        {
+            const auto& entity_pos = viewEntity->spatial_sector_point();
+            viewEntity->spatial_updatesector(dsgraph_main.detect_sector(entity_pos));
+        }
+    }
+
     //
     Lights.Update();
 

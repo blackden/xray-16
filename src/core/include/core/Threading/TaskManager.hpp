@@ -53,6 +53,7 @@ private:
 
     std::atomic_bool shouldPause{};
     std::atomic_bool shouldStop{};
+    std::atomic_bool m_shutdown_done{false};
 
 private:
     ICN void TaskWorkerStart();
@@ -73,6 +74,8 @@ public:
     ~TaskManager();
 
     void SpawnThreads();
+    void Drain();
+    void Shutdown();
 
     void RegisterThisThreadAsWorker();
     void UnregisterThisThreadAsWorker();

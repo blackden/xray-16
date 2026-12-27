@@ -44,6 +44,7 @@ struct R_dsgraph_structure
         bool precise_portals{false};
         bool is_main_pass{false};
         bool mt_calculate{false};
+        bool traverse_all_sectors{false};
     } o;
 
     // Dynamic scene graph
@@ -111,6 +112,7 @@ struct R_dsgraph_structure
         o.use_hom = false;
         o.precise_portals = false;
         o.is_main_pass = false;
+        o.traverse_all_sectors = false;
         o.spatial_traverse_flags = 0;
         o.portal_traverse_flags = 0;
         o.spatial_types = STYPE_RENDERABLE;

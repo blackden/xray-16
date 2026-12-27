@@ -208,13 +208,96 @@ void TaskManager::WakeAll() noexcept
     }
 }
 
-TaskManager::~TaskManager()
+void TaskManager::Drain()
 {
     ZoneScoped;
+    if (m_shutdown_done.load(std::memory_order_acquire) || shouldStop.load(std::memory_order_acquire))
+        return;
+
+    for (;;)
+    {
+        while (ExecuteOneTask())
+        {
+        }
+
+        bool any_non_empty = false;
+        {
+            std::shared_lock guard{workersLock};
+            for (const TaskWorker* worker : workers)
+            {
+                if (worker && !worker->empty())
+                {
+                    any_non_empty = true;
+                    break;
+                }
+            }
+        }
+
+        if (any_non_empty)
+        {
+            WakeAll();
+            std::this_thread::yield();
+            continue;
+        }
+
+        if (activeWorkersCount.load(std::memory_order_acquire) == 0)
+            break;
+
+        std::this_thread::yield();
+    }
+}
+
+void TaskManager::Shutdown()
+{
+    ZoneScoped;
+    if (m_shutdown_done.exchange(true, std::memory_order_acq_rel))
+        return;
+
+    shouldPause.store(false, std::memory_order_release);
+
+    // Drain outstanding tasks while worker threads and their TLS allocators are still alive.
+    for (;;)
+    {
+        while (ExecuteOneTask())
+        {
+        }
+
+        bool any_non_empty = false;
+        {
+            std::shared_lock guard{workersLock};
+            for (const TaskWorker* worker : workers)
+            {
+                if (worker && !worker->empty())
+                {
+                    any_non_empty = true;
+                    break;
+                }
+            }
+        }
+
+        if (any_non_empty)
+        {
+            WakeAll();
+            std::this_thread::yield();
+            continue;
+        }
+
+        if (activeWorkersCount.load(std::memory_order_acquire) == 0)
+            break;
+
+        std::this_thread::yield();
+    }
+
+    {
+        std::unique_lock guard{workersLock};
+        for (size_t i = 0; i < MAX_WORKERS; ++i)
+            m_published_workers[i].store(nullptr, std::memory_order_release);
+        m_published_count.store(0, std::memory_order_release);
+    }
+
     shouldStop.store(true, std::memory_order_release);
     WakeAll();
 
-    // Finish pending tasks on the main thread while workers exit.
     while (Task* t = s_tl_worker.pop_bottom())
     {
         ExecuteTask(*t);
@@ -225,24 +308,22 @@ TaskManager::~TaskManager()
         if (thread.joinable())
             thread.join();
     }
+    workerThreads.clear();
 
-    // Drain any tasks pushed locally during teardown.
     while (Task* t = s_tl_worker.pop_bottom())
     {
         ExecuteTask(*t);
-    }
-
-    {
-        std::unique_lock guard{workersLock};
-        for (size_t i = 0; i < MAX_WORKERS; ++i)
-            m_published_workers[i].store(nullptr, std::memory_order_release);
-        m_published_count.store(0, std::memory_order_release);
     }
 
     TaskManager* expected = this;
     s_active_manager.compare_exchange_strong(expected, nullptr, std::memory_order_acq_rel);
 
     UnregisterThisThreadAsWorker();
+}
+
+TaskManager::~TaskManager()
+{
+    Shutdown();
 }
 
 void TaskManager::RegisterThisThreadAsWorker()
@@ -281,9 +362,12 @@ void TaskManager::UnregisterThisThreadAsWorker()
         if (it != workers.end())
             workers.erase(it);
 
-        for (size_t i = 0; i < MAX_WORKERS; ++i)
-            m_published_workers[i].store(i < workers.size() ? workers[i] : nullptr, std::memory_order_release);
-        m_published_count.store(workers.size(), std::memory_order_release);
+        if (!stopping)
+        {
+            for (size_t i = 0; i < MAX_WORKERS; ++i)
+                m_published_workers[i].store(i < workers.size() ? workers[i] : nullptr, std::memory_order_release);
+            m_published_count.store(workers.size(), std::memory_order_release);
+        }
         s_tl_worker.id = size_t(-1);
     }
 
@@ -346,13 +430,13 @@ void TaskManager::TaskWorkerStart()
         SetThreadStatus(true);
     }
 
-    SetThreadStatus(false);
-
-    // Finish all pending tasks on this worker.
+    // Finish all pending tasks on this worker while still counted active.
     while (Task* t = s_tl_worker.pop_bottom())
     {
         ExecuteTask(*t);
     }
+
+    SetThreadStatus(false);
 
     // Prepare to exit.
     UnregisterThisThreadAsWorker();

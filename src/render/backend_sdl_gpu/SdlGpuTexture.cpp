@@ -659,6 +659,18 @@ bool VerifySdlGpuTextureConversions()
             return false;
     }
 
+    // Signed bump/jitter formats must map to SNORM (symmetric [-1, 1] offsets), not UNORM.
+    if (ConvertTextureFormat(D3DFMT_Q8W8V8U8) != SDL_GPU_TEXTUREFORMAT_R8G8B8A8_SNORM)
+        return false;
+    if (ConvertTextureFormat(D3DFMT_V8U8) != SDL_GPU_TEXTUREFORMAT_R8G8_SNORM)
+        return false;
+    if (ConvertTextureFormat(D3DFMT_V16U16) != SDL_GPU_TEXTUREFORMAT_R16G16_SNORM)
+        return false;
+    if (ConvertTextureFormat(D3DFMT_A8R8G8B8) != SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM)
+        return false;
+    if (ConvertTextureFormat(D3DFMT_G16R16) != SDL_GPU_TEXTUREFORMAT_R16G16_UNORM)
+        return false;
+
     return true;
 }
 

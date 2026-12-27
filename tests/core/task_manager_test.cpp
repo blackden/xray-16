@@ -318,6 +318,37 @@ void test_shared_str_concurrent_refcount()
         CHECK_EQ(ok_counts[tid], kItersPerThread);
     CHECK(base.equal(shared_str("tsan_shared_str_probe")));
 }
+
+void test_repeated_shutdown_stress()
+{
+    TaskScheduler = nullptr;
+    for (int cycle = 0; cycle < 50; ++cycle)
+    {
+        TaskScheduler = xr_make_unique<TaskManager>();
+        TaskScheduler->SpawnThreads();
+
+        constexpr size_t kParents = 8;
+        constexpr size_t kChildrenPerParent = 4;
+        std::atomic<u32> executed{0};
+        for (size_t p = 0; p < kParents; ++p)
+        {
+            Task& parent = TaskManager::CreateTask([&executed]() { executed.fetch_add(1, std::memory_order_relaxed); });
+            for (size_t c = 0; c < kChildrenPerParent; ++c)
+                TaskManager::AddTask(parent, [&executed]() { executed.fetch_add(1, std::memory_order_relaxed); });
+            TaskManager::PushTask(parent);
+        }
+
+        TaskScheduler->Drain();
+        CHECK_EQ(executed.load(std::memory_order_acquire), u32(kParents * (1 + kChildrenPerParent)));
+        TaskScheduler->Shutdown();
+        TaskScheduler->Shutdown(); // idempotent
+        TaskScheduler = nullptr;
+    }
+
+    // Restore default scheduler for clean Core._destroy().
+    TaskScheduler = xr_make_unique<TaskManager>();
+    TaskScheduler->SpawnThreads();
+}
 } // namespace
 
 int main()
@@ -329,6 +360,7 @@ int main()
     test_stateless_empty_lambda_task();
     test_crandom_determinism_and_concurrency();
     test_shared_str_concurrent_refcount();
+    test_repeated_shutdown_stress();
     Core._destroy();
 
     return xr_test::finish("core_task_manager");

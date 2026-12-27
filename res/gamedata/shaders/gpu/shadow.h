@@ -828,7 +828,7 @@ float shadow_rain(float4 tc, float2 tcJ) // jittered sampling
 {
     float4 r;
 
-    const float scale = (4.0 / float(SMAP_size));
+    const float scale = (1.5 / float(SMAP_size));
     //	float4	J0 	= jitter0.Sample( smp_jitter, tcJ )*scale;
     //	float4	J1 	= jitter1.Sample( smp_jitter, tcJ )*scale;
     float4 J0 = tex2D(jitter0, tcJ) * scale;

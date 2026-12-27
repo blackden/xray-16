@@ -311,6 +311,11 @@ CApplication::~CApplication()
 
     // L4: game. UI core and script engine die in OnAppEnd / destroy_persistent.
     xrDebug::Heartbeat();
+    if (TaskScheduler)
+    {
+        TaskScheduler->Pause(false);
+        TaskScheduler->Drain();
+    }
     if (xray::engine::GetGameLevel())
     {
         if (!engine.Event.Peek("KERNEL:disconnect"))
@@ -348,6 +353,8 @@ CApplication::~CApplication()
     context.main_window = nullptr;
     device.Destroy();
     engine.Destroy(); // finalizes the game module, drops render, L2 and L3 pointers
+    if (TaskScheduler)
+        TaskScheduler->Shutdown();
     context.engine = nullptr;
     context.device = nullptr;
     m_engine.reset();

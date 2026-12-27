@@ -743,7 +743,28 @@ void R_dsgraph_structure::build_subspace()
     }
 
     // Traverse sector/portal structure
-    PortalTraverser.traverse(Sectors[o.sector_id], o.view_frustum, o.view_pos, o.xform, o.portal_traverse_flags);
+    if (o.traverse_all_sectors)
+    {
+        PortalTraverser.i_marker++;
+        PortalTraverser.r_sectors.clear();
+        _scissor unit_scissor{};
+        unit_scissor.min.set(0.f, 0.f);
+        unit_scissor.max.set(1.f, 1.f);
+        unit_scissor.depth = 0.f;
+        for (CSector* sector : Sectors)
+        {
+            if (!sector || !sector->root())
+                continue;
+            sector->r_marker = PortalTraverser.i_marker;
+            sector->r_frustums.assign(1, o.view_frustum);
+            sector->r_scissors.assign(1, unit_scissor);
+            PortalTraverser.r_sectors.push_back(sector);
+        }
+    }
+    else
+    {
+        PortalTraverser.traverse(Sectors[o.sector_id], o.view_frustum, o.view_pos, o.xform, o.portal_traverse_flags);
+    }
 
     // Determine visibility for static geometry hierarchy
 #if 0
@@ -930,8 +951,7 @@ void R_dsgraph_structure::build_subspace()
                     ISpatial* viewEntity = RHost().ViewEntitySpatial();
                     if (viewEntity == nullptr)
                         break;
-                    const auto& entity_pos = viewEntity->spatial_sector_point();
-                    viewEntity->spatial_updatesector(detect_sector(entity_pos));
+                    // Sector is updated once on the main thread in CRender::Calculate() (#145).
                     const auto sector_id = viewEntity->GetSpatialData().sector_id;
                     if (sector_id == IRender_Sector::INVALID_SECTOR_ID)
                         break; // disassociated from S/P structure
