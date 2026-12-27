@@ -327,6 +327,9 @@ void CRender::Render()
         Target->accum_direct_blend(dsgraph.cmd_list);
     }
 
+    // All parallel phase workers (r_main, r_rain, r_sun) have joined; apply deferred sector updates (#145).
+    dsgraph.flush_sector_updates();
+
     {
         PIX_EVENT(DEFER_SELF_ILLUM);
         Target->phase_accumulator(dsgraph.cmd_list);

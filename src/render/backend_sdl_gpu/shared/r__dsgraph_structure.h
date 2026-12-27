@@ -77,6 +77,14 @@ struct R_dsgraph_structure
     xr_vector<ISpatial*> lstRenderables;
     xr_vector<ISpatial*> lstSpatial;
     xr_vector<dxRender_Visual*> lstVisuals;
+    xr_vector<std::pair<ISpatial*, IRender_Sector::sector_id_t>> lstSectorUpdates;
+
+    void flush_sector_updates()
+    {
+        for (const auto& [spatial, sector_id] : lstSectorUpdates)
+            spatial->spatial_updatesector(sector_id);
+        lstSectorUpdates.clear();
+    }
 
     CBackend cmd_list{};
 
@@ -128,6 +136,7 @@ struct R_dsgraph_structure
         lstRenderables.clear();
         lstSpatial.clear();
         lstVisuals.clear();
+        lstSectorUpdates.clear();
 
         for (int i = 0; i < SHADER_PASSES_MAX; ++i)
         {

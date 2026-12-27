@@ -855,17 +855,28 @@ void R_dsgraph_structure::build_subspace()
         for (u32 o_it = 0; o_it < lstRenderables.size(); o_it++)
         {
             ISpatial* spatial = lstRenderables[o_it];
-            // Re-detect the sector only when it was invalidated by a move (spatial_move). Static objects keep
-            // their cached sector and skip the 2 ray_query casts entirely - this is the bulk of per-frame rays.
-            if (o.is_main_pass && (spatial->GetSpatialData().type & STYPEFLAG_INVALIDSECTOR))
-            {
-                const auto& entity_pos = spatial->spatial_sector_point();
-                const auto sector_id = detect_sector(entity_pos);
-                spatial->spatial_updatesector(sector_id);
-            }
             const auto& data = spatial->GetSpatialData();
             const u32 type = data.type;
-            const IRender_Sector::sector_id_t sector_id = data.sector_id;
+            IRender_Sector::sector_id_t sector_id = data.sector_id;
+            // Re-detect the sector only when it was invalidated by a move (spatial_move). Static objects keep
+            // their cached sector and skip the 2 ray_query casts entirely - this is the bulk of per-frame rays.
+            if (o.is_main_pass && (type & STYPEFLAG_INVALIDSECTOR))
+            {
+                const auto& entity_pos = spatial->spatial_sector_point();
+                const auto detected_sector = detect_sector(entity_pos);
+                if (o.mt_calculate)
+                {
+                    // Defer SpatialData write-back until all parallel PHASE_SMAP workers finish (#145).
+                    lstSectorUpdates.emplace_back(spatial, detected_sector);
+                    if (detected_sector != IRender_Sector::INVALID_SECTOR_ID)
+                        sector_id = detected_sector;
+                }
+                else
+                {
+                    spatial->spatial_updatesector(detected_sector);
+                    sector_id = spatial->GetSpatialData().sector_id;
+                }
+            }
             if (sector_id == IRender_Sector::INVALID_SECTOR_ID)
                 continue; // disassociated from S/P structure
             auto* sector = Sectors[sector_id];

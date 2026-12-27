@@ -24,10 +24,21 @@ void CKinematics::CalculateBones(BOOL bForceExact)
     if (now == UCalc_Time.load(std::memory_order_acquire))
         return; // early out for "fast" update
     std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
-    OnCalculateBones();
+    if (m_in_ucalc)
+        return;
     const u32 prev = UCalc_Time.load(std::memory_order_relaxed);
+    if (now == prev)
+        return;
+    OnCalculateBones();
     if (!bForceExact && (now < (prev + UCalc_Interval)))
         return; // early out for "slow" update
+    struct UCalcRecursionGuard
+    {
+        bool& flag;
+        explicit UCalcRecursionGuard(bool& f) noexcept : flag(f) { flag = true; }
+        ~UCalcRecursionGuard() { flag = false; }
+    } ucalc_guard{m_in_ucalc};
+    m_ucalc_invalidated = false;
     if (Update_Visibility)
         Visibility_Update();
 
@@ -35,7 +46,6 @@ void CKinematics::CalculateBones(BOOL bForceExact)
     // here we have either:
     //	1:	timeout elapsed
     //	2:	exact computation required
-    UCalc_Time.store(now, std::memory_order_release);
 
 // exact computation
 // Calculate bones
@@ -130,6 +140,9 @@ void CKinematics::CalculateBones(BOOL bForceExact)
     //
     if (Update_Callback)
         Update_Callback(this);
+
+    if (!m_ucalc_invalidated)
+        UCalc_Time.store(now, std::memory_order_release);
 }
 
 #ifdef DEBUG
