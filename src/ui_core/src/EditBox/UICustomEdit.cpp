@@ -1,6 +1,9 @@
 #include "pch.hpp"
 #include "EditBox/UICustomEdit.h"
 #include "Lines/UILines.h"
+#include "xrCore/Text/StringConversion.hpp"
+
+#include <algorithm>
 
 // XXX: replace u32 and int with size_t
 
@@ -183,47 +186,61 @@ void CUICustomEdit::Draw()
         float ui_width = GetWidth();
 
         LPCSTR cursor_str = ec().str_before_cursor();
-        u32 cursor_str_size = xr_strlen(cursor_str);
+        const size_t cursor_str_size = xr_strlen(cursor_str);
 
         LPCSTR istr = cursor_str;
         float str_length = font->SizeOf_(istr);
         UI().ClientToScreenScaledWidth(str_length);
 
-        u32 ix = 0;
+        size_t ix = 0;
         while ((str_length > ui_width) && (ix < cursor_str_size))
         {
+            size_t next_ix = Utf8NextBoundary(cursor_str, ix, cursor_str_size);
+            if (next_ix <= ix)
+                next_ix = ix + 1;
+            ix = next_ix;
             istr = cursor_str + ix;
             str_length = font->SizeOf_(istr);
             UI().ClientToScreenScaledWidth(str_length);
-            ++ix;
         }
-        istr = cursor_str + ix;
-        LPCSTR astr = ec().str_edit() + ix;
-        u32 str_size = xr_strlen(ec().str_edit());
 
-        u32 jx = 1;
-        strncpy_s(m_out_str, sizeof(m_out_str), astr, jx);
+        LPCSTR edit_str = ec().str_edit();
+        const size_t str_size = xr_strlen(edit_str);
+        if (ix > str_size)
+            ix = Utf8SnapBoundary(edit_str, str_size, str_size);
+        LPCSTR astr = edit_str + ix;
+        const size_t rem = str_size - ix;
+        const size_t max_out = std::min<size_t>(rem, sizeof(m_out_str) - 1);
 
-        str_length = font->SizeOf_(m_out_str);
-        UI().ClientToScreenScaledWidth(str_length);
-
-        while ((str_length < ui_width) && (jx < str_size - ix))
+        size_t jx = 0;
+        m_out_str[0] = '\0';
+        while (jx < max_out)
         {
-            strncpy_s(m_out_str, sizeof(m_out_str), astr, jx);
+            const size_t step = Utf8LeadSize(static_cast<u8>(astr[jx]));
+            if (step == 0 || jx + step > max_out)
+                break;
+            const size_t next_jx = jx + step;
+            memcpy(m_out_str, astr, next_jx);
+            m_out_str[next_jx] = '\0';
             str_length = font->SizeOf_(m_out_str);
             UI().ClientToScreenScaledWidth(str_length);
-            ++jx;
+            if (str_length > ui_width && jx > 0)
+            {
+                m_out_str[jx] = '\0';
+                break;
+            }
+            jx = next_jx;
+            if (str_length >= ui_width)
+                break;
         }
-        strncpy_s(m_out_str, sizeof(m_out_str), astr, jx);
 
         TextItemControl()->SetText(m_out_str);
 
         if (TextItemControl()->IsPasswordMode())
         {
             string256 passText;
-            shared_str str(istr);
-            int sz = (int)str.size();
-            for (int i = 0; i < sz; i++)
+            const size_t sz = std::min<size_t>(font->smart_strlen(istr), sizeof(passText) - 1);
+            for (size_t i = 0; i < sz; i++)
                 passText[i] = '*';
             passText[sz] = 0;
             m_dx_cur = font->SizeOf_(passText); // cursor_str

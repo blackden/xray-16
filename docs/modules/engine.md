@@ -79,6 +79,14 @@ includes.
   `PostUpdateCL` (`>= 256` items), `CEffect_Rain::OnFrame` uses per-probe
   `collide::ray_cache` slots, and `CCF_Skeleton::_RayQuery` uses `std::shared_mutex`.
   Lua exposes `engine_total_ms()` and `render_total_ms()` on `render_device`.
+- Native UTF-8 text gateway & TrueType vector font atlas (#144): `StringTable`
+  and `line_edit_control` keep UTF-8 forward (using `NormalizeToUtf8()` and
+  UTF-8 boundary helpers). `CGameFont` bakes bundled TrueType fonts from
+  `$game_fonts$` (`openxray_{sans,sans_medium,display_bold,mono}.ttf`, registered
+  by `LocatorAPI::mount_fonts_overlay()`) via `imstb_truetype` into dynamic
+  `R8_UNORM` atlases (`IFontRender::InitializeDynamicAtlas` /
+  `UploadDynamicAtlas`, console `ui_vector_fonts`, default `1`), decoding via
+  `DecodeUtf8OrCp1251ToWide` with legacy `.dds` fallback.
 
 ## Verification
 - Build: `xr-dev build linux-headless-debug --target xrEngine --jobs 2 --errors-only`
