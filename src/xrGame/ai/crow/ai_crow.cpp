@@ -19,6 +19,7 @@
 #include "game_object_space.h"
 #include "script_game_object.h"
 #include "Hit.h"
+#include <algorithm>
 #ifdef DEBUG
 
 #endif
@@ -124,7 +125,7 @@ void CAI_Crow::init()
     fIdleSoundTime = fIdleSoundDelta;
     bPlayDeathIdle = false;
     o_workload_frame = 0;
-    o_workload_rframe = 0;
+    o_workload_rframe.store(0, std::memory_order_relaxed);
 }
 
 void CAI_Crow::Load(LPCSTR section)
@@ -168,16 +169,15 @@ bool CAI_Crow::net_Spawn(CSE_Abstract* DC)
     m_Anims.m_fly.Load(M, "fly_fwd", "norm_fly_fwd");
     m_Anims.m_idle.Load(M, "fly_idle", "norm_idle");
 
-    o_workload_frame = 0;
-    o_workload_rframe = 0;
+    o_workload_frame = xray::engine::GetDevice().dwFrame;
+    o_workload_rframe.store(0, std::memory_order_relaxed);
 
     if (GetfHealth() > 0)
     {
         st_current = ECrowStates::eFlyIdle;
         st_target = ECrowStates::eFlyIdle;
-
-        // disable UpdateCL, enable only on HIT
-        processing_deactivate();
+        // Keep processing enabled so MakeMeCrow() drives UpdateCL() when visible
+        // instead of mutating XFORM/Position inside parallel renderable_Render (#145).
     }
     else
     {
@@ -185,7 +185,8 @@ bool CAI_Crow::net_Spawn(CSE_Abstract* DC)
         st_target = ECrowStates::eDeathDead;
 
         // Crow is already dead, need to enable physics
-        processing_activate();
+        if (!processing_enabled())
+            processing_activate();
         CreateSkeleton();
     }
 
@@ -308,7 +309,8 @@ void CAI_Crow::state_DeathFall()
 void CAI_Crow::Die(IGameObject* who)
 {
     inherited::Die(who);
-    processing_activate(); // enable UpdateCL for dead crows - especially for physics support
+    if (!processing_enabled())
+        processing_activate(); // enable UpdateCL for dead crows - especially for physics support
     // and do it especially before Creating physics shell or it definitely throws processing enable/disable calls:
     // underflow
     CreateSkeleton();
@@ -335,6 +337,14 @@ void CAI_Crow::UpdateWorkload(float fdt)
 void CAI_Crow::UpdateCL()
 {
     inherited::UpdateCL();
+    if (!m_pPhysicsShell)
+    {
+        const u32 cur_frame = xray::engine::GetDevice().dwFrame;
+        const u32 elapsed_frames = (o_workload_frame > 0 && cur_frame > o_workload_frame)
+                                       ? std::min<u32>(cur_frame - o_workload_frame, 10u)
+                                       : 1u;
+        UpdateWorkload(xray::engine::GetDevice().fTimeDelta * static_cast<float>(elapsed_frames));
+    }
     VERIFY2(valid_pos(Position()), dbg_valide_pos_string(Position(), this, " CAI_Crow::UpdateCL		()"));
     if (m_pPhysicsShell)
     {
@@ -344,9 +354,9 @@ void CAI_Crow::UpdateCL()
 }
 void CAI_Crow::renderable_Render(u32 context_id, IRenderable* root)
 {
-    UpdateWorkload(xray::engine::GetDevice().fTimeDelta * (xray::engine::GetDevice().dwFrame - o_workload_frame));
     inherited::renderable_Render(context_id, root);
-    o_workload_rframe = xray::engine::GetDevice().dwFrame;
+    if (root != nullptr)
+        o_workload_rframe.store(xray::engine::GetDevice().dwFrame, std::memory_order_relaxed);
 }
 void CAI_Crow::shedule_Update(u32 DT)
 {
@@ -415,7 +425,8 @@ void CAI_Crow::shedule_Update(u32 DT)
     m_Sounds.m_idle.SetPosition(Position());
 
     // work
-    if (o_workload_rframe < (xray::engine::GetDevice().dwFrame - 2))
+    const u32 cur_frame = xray::engine::GetDevice().dwFrame;
+    if (o_workload_rframe.load(std::memory_order_relaxed) + 2 < cur_frame)
         UpdateWorkload(fDT);
 
     VERIFY2(valid_pos(Position()), dbg_valide_pos_string(Position(), this, " CAI_Crow::shedule_Update		(u32 DT)"));
