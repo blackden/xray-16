@@ -5,7 +5,9 @@ namespace xray::render::RENDER_NAMESPACE
 {
 static constexpr float RSQRTDIV2 = 0.70710678118654752440084436210485f;
 
-light::light() : SpatialBase(RHost().SpatialSpace())
+light::light() : light(RHost().SpatialSpace()) {}
+
+light::light(ISpatial_DB& space) : SpatialBase(space)
 {
     spatial.type = STYPE_LIGHTSOURCE;
     flags.type = POINT;
@@ -331,8 +333,9 @@ Fvector cmNorm[6] = {{0.f, 1.f, 0.f}, {0.f, 1.f, 0.f}, {0.f, 0.f, -1.f},
 Fvector cmDir[6] = {{1.f, 0.f, 0.f},  {-1.f, 0.f, 0.f}, {0.f, 1.f, 0.f},
                     {0.f, -1.f, 0.f}, {0.f, 0.f, 1.f},  {0.f, 0.f, -1.f}};
 
-void light::Export(light_Package& package)
+void light::Export(light_Package& package, IRender_Sector::sector_id_t sector_id)
 {
+    const auto resolved_sector = (sector_id != IRender_Sector::INVALID_SECTOR_ID) ? sector_id : spatial.sector_id;
     if (flags.bShadow)
     {
         switch (flags.type)
@@ -342,7 +345,7 @@ void light::Export(light_Package& package)
             // tough: create/update 6 shadowed lights
             if (nullptr == omnipart[0])
                 for (auto& p_light : omnipart)
-                    p_light = xr_new<light>();
+                    p_light = xr_new<light>(*spatial.space);
             for (int f = 0; f < 6; f++)
             {
                 light* L = omnipart[f];
@@ -356,7 +359,7 @@ void light::Export(light_Package& package)
                 L->set_range(range);
                 L->set_virtual_size(virtual_size);
                 L->set_color(color);
-                L->spatial.sector_id = spatial.sector_id; //. dangerous?
+                L->spatial.sector_id = resolved_sector; //. dangerous?
                 L->s_spot = s_spot;
                 L->s_point = s_point;
 

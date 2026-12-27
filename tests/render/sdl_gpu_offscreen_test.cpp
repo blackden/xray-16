@@ -2043,5 +2043,6 @@ int main()
     test_command_tape_pending_clear_coalescing_and_ordering();
     CHECK(xray::render::render_sdlgpu::VerifyTextureSlotHygieneAndFeedbackGuard());
     CHECK(xray::render::render_sdlgpu::VerifyGameSaveDdsThumbnailTest());
+    CHECK(xray::render::render_sdlgpu::VerifyDeferredLightSectorAndSubspaceBounds());
     return xr_test::finish("sdl_gpu_offscreen_test");
 }

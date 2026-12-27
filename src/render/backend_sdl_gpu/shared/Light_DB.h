@@ -16,7 +16,7 @@ public:
     light_Package package;
 
 public:
-    void add_light(light* L);
+    void add_light(light* L, IRender_Sector::sector_id_t sector_id = IRender_Sector::INVALID_SECTOR_ID);
 
     void Load(IReader* fs);
 #if RENDER != R_R1

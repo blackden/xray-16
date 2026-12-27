@@ -192,9 +192,18 @@ void CRender::render_lights(light_Package& LP)
 
                     L->svis[data.batch_id].begin();
 
+                    auto sector_id = L->spatial.sector_id;
+                    if (sector_id == IRender_Sector::INVALID_SECTOR_ID)
+                        sector_id = dsgraph.detect_sector(L->position);
+                    if (sector_id == IRender_Sector::INVALID_SECTOR_ID || sector_id >= dsgraph.Sectors.size() ||
+                        dsgraph.Sectors[sector_id] == nullptr)
+                    {
+                        return;
+                    }
+
                     dsgraph.o.phase = PHASE_SMAP;
                     dsgraph.r_pmask(true, RImplementation.o.Tshadows);
-                    dsgraph.o.sector_id = L->spatial.sector_id;
+                    dsgraph.o.sector_id = sector_id;
                     dsgraph.o.view_pos = L->position;
                     dsgraph.o.xform = L->X.S.combine;
                     dsgraph.o.view_frustum.CreateFromMatrix(L->X.S.combine, FRUSTUM_P_ALL & (~FRUSTUM_P_NEAR));

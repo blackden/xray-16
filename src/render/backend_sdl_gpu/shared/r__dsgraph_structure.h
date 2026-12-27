@@ -79,12 +79,7 @@ struct R_dsgraph_structure
     xr_vector<dxRender_Visual*> lstVisuals;
     xr_vector<std::pair<ISpatial*, IRender_Sector::sector_id_t>> lstSectorUpdates;
 
-    void flush_sector_updates()
-    {
-        for (const auto& [spatial, sector_id] : lstSectorUpdates)
-            spatial->spatial_updatesector(sector_id);
-        lstSectorUpdates.clear();
-    }
+    void flush_sector_updates();
 
     CBackend cmd_list{};
 

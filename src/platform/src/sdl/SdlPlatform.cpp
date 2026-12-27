@@ -25,15 +25,16 @@ AssertionResult show_message(pcstr title, pcstr message, bool simple, SDL_Window
 {
     const std::string formatted = message ? TruncateAlertMessage(message) : std::string{};
     pcstr displayMessage = formatted.c_str();
+    SDL_Window* const dialog_parent = SDL_IsMainThread() ? parent : nullptr;
 
     if (simple)
     {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, displayMessage, parent);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, displayMessage, dialog_parent);
         return AssertionResult::ok;
     }
 
     const SDL_MessageBoxData data = {
-        SDL_MESSAGEBOX_ERROR, parent, title, displayMessage, static_cast<int>(SDL_arraysize(assert_buttons)),
+        SDL_MESSAGEBOX_ERROR, dialog_parent, title, displayMessage, static_cast<int>(SDL_arraysize(assert_buttons)),
         assert_buttons,       nullptr};
 
     int button = -1;
