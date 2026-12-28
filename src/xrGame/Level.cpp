@@ -51,6 +51,9 @@
 #include "xrEngine/GameFont.h"
 #include "saved_game_wrapper.h"
 
+#include <cstring>
+#include <utility>
+
 #if defined(XR_PLATFORM_APPLE)
 #include <libproc.h>
 #include <unistd.h>
@@ -404,7 +407,7 @@ void CLevel::QaAutotestParse()
                 return;
             }
         }
-        xr_memcpy(scenario_id, raw_arg, id_len);
+        std::memcpy(scenario_id, raw_arg, id_len);
         scenario_id[id_len] = '\0';
 
         pcstr num_str = colon + 1;

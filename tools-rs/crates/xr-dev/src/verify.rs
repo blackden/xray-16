@@ -1398,8 +1398,11 @@ def run_single_process(tmp):
 
     lines = read_logs()
     slices = slice_batch_logs(scenes_list, lines)
+    parsed = [parse_log(s, slices[k]) for k, s in enumerate(scenes_list)]
     non_empty = [i for i, sl in enumerate(slices) if sl]
     last_reached = non_empty[-1] if non_empty else 0
+    if non_empty and last_reached < n - 1 and parsed[last_reached]["scene_done"]:
+        last_reached += 1
 
     results = []
     for k, s in enumerate(scenes_list):
@@ -1407,7 +1410,7 @@ def run_single_process(tmp):
             results.append(skipped(s, "prereq_batch_aborted"))
             continue
         r = new_result(s)
-        p = parse_log(s, slices[k])
+        p = parsed[k]
         for fld in ("fatal_errors", "lua_errors", "lua_panics", "gl_errors_count", "gl_error_lines", "scene_done", "golden_errors"):
             r[fld] = p[fld]
         if p["rss_before_kb"] is not None:
@@ -3443,6 +3446,9 @@ for S in $SCENES; do
     echo "[GOLDEN] ERROR $S missing_or_invalid_save" >> "$L"
     exit 1
   fi
+  if [ "$XR_SP_CASE" = "silent_crash_after_02" ] && [ "$idx" = 3 ]; then
+    kill -ILL $$
+  fi
   if [ "$XR_SP_CASE" = "transition_gl_error_02" ] && [ "$idx" = 2 ]; then
     echo "GL_INVALID_OPERATION during transition load" >> "$L"
   fi
@@ -3580,6 +3586,38 @@ exit 0
                 json!(["prereq_batch_aborted"])
             );
         }
+
+        // 6. Silent crash after SCENE_DONE[1] with empty slice for scene[2]:
+        // scenes[0..=1] pass cleanly; scene[2] receives crash; scenes[3..=4] prereq_batch_aborted.
+        let (code, at_sc, _, plan_sc) = run_sp(vec![], "silent_crash_after_02");
+        assert_eq!(code, Some(1));
+        for i in 0..2 {
+            assert_eq!(at_sc["scenes"][i]["pass"], true, "scene {i}: {at_sc:#}");
+            assert_eq!(at_sc["scenes"][i]["exit_code"], 0);
+        }
+        assert_eq!(at_sc["scenes"][2]["pass"], false);
+        assert_eq!(at_sc["scenes"][2]["exit_code"], -4);
+        assert!(
+            at_sc["scenes"][2]["failed_checks"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("crash"))
+        );
+        for i in 3..5 {
+            assert_eq!(
+                at_sc["scenes"][i]["failed_checks"],
+                json!(["prereq_batch_aborted"])
+            );
+        }
+        let ev_sc = evaluate(&at_sc, "verify", &plan_sc.scenes, &plan_sc.thresholds).unwrap();
+        assert_eq!(
+            ev_sc.failed,
+            [
+                "golden_03_night_light",
+                "golden_04_combat_efx",
+                "golden_05_ui_pda"
+            ]
+        );
 
         let _ = std::fs::remove_dir_all(&base);
     }
