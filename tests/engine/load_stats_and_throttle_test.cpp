@@ -216,6 +216,18 @@ void test_load_draw_throttle_policy()
     CHECK(throttle.ShouldDraw(base + 40ms, 100));
     CHECK(throttle.HasDrawnInitial());
     CHECK(throttle.HasDrawnFinal());
+
+    // Boundary inputs: epoch time_point{}, negative progress_pct (-10), force at < 100%, and > 100 (150)
+    throttle.Reset();
+    CHECK(throttle.ShouldDraw(std::chrono::steady_clock::time_point{}, -10));
+    CHECK(throttle.HasDrawnInitial());
+    CHECK(!throttle.HasDrawnFinal());
+
+    CHECK(throttle.ShouldDraw(std::chrono::steady_clock::time_point{} + 5ms, 50, true));
+    CHECK(!throttle.HasDrawnFinal());
+
+    CHECK(throttle.ShouldDraw(std::chrono::steady_clock::time_point{} + 10ms, 150));
+    CHECK(throttle.HasDrawnFinal());
 }
 
 void test_persistent_load_session_and_guards()
@@ -367,6 +379,7 @@ void test_persistent_load_session_and_guards()
         CHECK_EQ(mock_screen.last_total, 14);
         CHECK_EQ(mock_screen.last_completed, 14);
         CHECK_EQ(persistent.CurrentProgressPct(), 100);
+        CHECK_EQ(persistent.CurrentDisplayedProgressPct(), 100);
 
         CRenderDevice& dev = xray::engine::GetDevice();
         dev.PreCache(2, false);
@@ -392,6 +405,87 @@ void test_persistent_load_session_and_guards()
         CHECK(persistent.IsLoaded());
         CHECK_EQ(mock_screen.draw_calls, draws_after_precache_render);
         CHECK_EQ(capture.LoadStatsLines().size(), size_t{1});
+    }
+
+    // 4. Off-by-one regression: PreCache(1) when load_stage == max_load_stage - 1 (13/14).
+    //    OnFrame() displays 92% and increments load_stage to 14; OnRender() must NOT mark final drawn.
+    {
+        capture.lines.clear();
+        mock_screen = MockLoadingScreen{};
+
+        persistent.LoadBegin();
+        persistent.BeginGameLoadSession();
+        for (int i = 0; i < 13; ++i)
+            persistent.LoadStage(false);
+        CHECK_EQ(mock_screen.last_completed, 12);
+        CHECK_EQ(mock_screen.last_total, 14);
+
+        CRenderDevice& dev = xray::engine::GetDevice();
+        dev.PreCache(1, false);
+        CHECK(load_screen_renderer.IsActive());
+
+        // Frame 1: OnFrame updates screen to 13/14 (92%) and increments load_stage to 14.
+        load_screen_renderer.OnFrame();
+        CHECK_EQ(mock_screen.last_completed, 13);
+        CHECK_EQ(mock_screen.last_total, 14);
+        CHECK_EQ(persistent.CurrentProgressPct(), 100);
+        CHECK_EQ(persistent.CurrentDisplayedProgressPct(), 92);
+
+        // OnRender draws 92% frame; must NOT mark final 100% frame drawn yet.
+        load_screen_renderer.OnRender();
+        persistent.MarkFinalLoadingFrameDrawn(); // direct guard check while < 100%
+
+        // Exhaust dwPrecacheFrame (1 -> 0) and stop renderer.
+        CHECK(dev.RenderBegin());
+        dev.RenderEnd();
+        CHECK_EQ(capture.LoadStatsLines().size(), size_t{1});
+
+        load_screen_renderer.Stop();
+        // Verify HasDrawnFinal() was NOT falsely set by 13/14 OnRender(): if screen stays shown,
+        // outer LoadEnd() still updates to (14, 14) and draws the actual 100% frame once.
+        mock_screen.shown = true;
+        const int draws_before_final_end = mock_screen.draw_calls;
+        persistent.LoadEnd();
+        CHECK(persistent.IsLoaded());
+        CHECK_EQ(mock_screen.last_completed, 14);
+        CHECK_EQ(mock_screen.last_total, 14);
+        CHECK_EQ(persistent.CurrentDisplayedProgressPct(), 100);
+        CHECK_EQ(mock_screen.draw_calls, draws_before_final_end + 1);
+        CHECK_EQ(capture.LoadStatsLines().size(), size_t{1});
+    }
+
+    // 5. Realistic CRenderDevice::Reset(true) simulation: PreCache(2, false) without BeginGameLoadSession()
+    //    must emit zero [LOAD_STATS], followed by a clean second BeginGameLoadSession() cycle.
+    {
+        capture.lines.clear();
+        mock_screen = MockLoadingScreen{};
+
+        CRenderDevice& dev = xray::engine::GetDevice();
+        dev.PreCache(2, false);
+        CHECK(load_screen_renderer.IsActive());
+        CHECK(!persistent.IsLevelLoadSessionActive());
+
+        for (int f = 0; f < 2; ++f)
+        {
+            load_screen_renderer.OnFrame();
+            load_screen_renderer.OnRender();
+            CHECK(dev.RenderBegin());
+            dev.RenderEnd();
+        }
+        load_screen_renderer.Stop();
+        CHECK(persistent.IsLoaded());
+        CHECK(capture.LoadStatsLines().empty());
+
+        // Subsequent real level load session must emit cleanly once.
+        mock_screen = MockLoadingScreen{};
+        persistent.LoadBegin();
+        persistent.BeginGameLoadSession();
+        persistent.RecordLoadPhase(xray::engine::LoadPhaseKind::Cdb, 4.2);
+        persistent.LoadStage(true);
+        persistent.LoadEnd();
+        CHECK_EQ(capture.LoadStatsLines().size(), size_t{1});
+        if (!capture.LoadStatsLines().empty())
+            CHECK(capture.LoadStatsLines()[0].find("cdb=4.2ms") != std::string::npos);
     }
 }
 } // namespace

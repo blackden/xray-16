@@ -226,7 +226,10 @@ void CGameMtlLibrary::Load()
     R_ASSERT(materials.empty());
 
     IReader* F = FS.r_open(name);
+    R_ASSERT(F);
     IReader& fs = *F;
+
+    const u32 file_crc32 = (fs.length() > 0 && fs.pointer() != nullptr) ? crc32(fs.pointer(), fs.length()) : 0;
 
     R_ASSERT(fs.find_chunk(GAMEMTLS_CHUNK_VERSION));
     const auto file_version = static_cast<EGameMtlVersion>(fs.r_u16());
@@ -237,7 +240,7 @@ void CGameMtlLibrary::Load()
         return;
     }
 
-    m_library_crc32 = crc32(fs.pointer(), fs.length());
+    m_library_crc32 = file_crc32;
 
     R_ASSERT(fs.find_chunk(GAMEMTLS_CHUNK_AUTOINC));
     material_index = fs.r_u32();

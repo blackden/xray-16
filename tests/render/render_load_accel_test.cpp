@@ -512,7 +512,10 @@ void test_parallel_dds_and_batched_upload_and_model_prefetch()
                                      "pref_skel.ogf = 1\r\n";
     write_bytes(root / "gamedata" / "system.ltx", settings_ltx);
 
-    // Loose DDS textures (RGBA8, A8, BGRA8, BGR8, mixed-case LOD-reduced)
+    // Loose DDS textures (RGBA8, A8, BGRA8, BGR8, mixed-case LOD-reduced, dummy bump fallback)
+    fs::create_directories(root / "gamedata" / "textures" / "ed");
+    write_bytes(root / "gamedata" / "textures" / "ed" / "ed_dummy_bump.dds",
+                make_synthetic_dds(DdsKind::RGBA8, 2, 2, 1, {128, 128, 255, 255}));
     write_bytes(root / "gamedata" / "textures" / "tex_rgba8_check.dds",
                 make_synthetic_dds(DdsKind::RGBA8, 4, 4, 3, {220, 40, 120, 255}));
     write_bytes(root / "gamedata" / "textures" / "tex_a8_conv.dds",
@@ -585,6 +588,7 @@ void test_parallel_dds_and_batched_upload_and_model_prefetch()
             tex_ptrs.push_back("tex_bgra8_conv");
             tex_ptrs.push_back("tex_bgr8_conv");
             tex_ptrs.push_back("TestMixed\\Tex_Lod");
+            tex_ptrs.push_back("missing_probe_bump");
             wave_names.reserve(kWaveExtras);
             for (int i = 0; i < kWaveExtras; ++i)
             {
@@ -655,6 +659,7 @@ void test_multi_chunk_upload_batch()
     // Allocate staging buffers across >64 MiB chunk cap and >3 ring slots, including a single >64 MiB upload.
     constexpr uint32_t k25MiB = 25u * 1024u * 1024u;
     constexpr uint32_t k45MiB = 45u * 1024u * 1024u;
+    constexpr uint32_t k64MiB = SdlGpuCommandTape::kMaxBatchStagingBytes;
     constexpr uint32_t k65MiB = 65u * 1024u * 1024u;
 
     SDL_GPUBufferCreateInfo bci{};
@@ -667,13 +672,36 @@ void test_multi_chunk_upload_batch()
 
     const RenderHandle tex_h = sdl_gpu->CreateTexture(RenderTextureDesc{2, 2, RenderFormat::RGBA8, 1});
     const RenderHandle rt_h = sdl_gpu->CreateRenderTarget(RenderTextureDesc{16, 16, RenderFormat::RGBA8, 1});
-    CHECK(tex_h != INVALID_RENDER_HANDLE && rt_h != INVALID_RENDER_HANDLE);
+    const RenderHandle rt_mip_h = sdl_gpu->CreateRenderTarget(RenderTextureDesc{16, 16, RenderFormat::RGBA8, 1});
+    CHECK(tex_h != INVALID_RENDER_HANDLE && rt_h != INVALID_RENDER_HANDLE && rt_mip_h != INVALID_RENDER_HANDLE);
+
+    // Mipped COLOR_TARGET | SAMPLER texture for batched generate_mipmaps = true verification.
+    SDL_GPUTextureCreateInfo mip_ci{};
+    mip_ci.type = SDL_GPU_TEXTURETYPE_2D;
+    mip_ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    mip_ci.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+    mip_ci.width = 4;
+    mip_ci.height = 4;
+    mip_ci.layer_count_or_depth = 1;
+    mip_ci.num_levels = 3;
+    mip_ci.sample_count = SDL_GPU_SAMPLECOUNT_1;
+    SDL_GPUTexture* tex_mip = SDL_CreateGPUTexture(dev, &mip_ci);
+    CHECK(tex_mip != nullptr);
 
     std::vector<uint8_t> chunk_data(k65MiB, 0x5Au);
     const std::array<uint8_t, 16> tex_pixels = {
         42, 199, 77, 255, 42, 199, 77, 255, 42, 199, 77, 255, 42, 199, 77, 255,
     };
+    std::array<uint8_t, 64> mip0_pixels{};
+    for (size_t i = 0; i < mip0_pixels.size(); i += 4)
+    {
+        mip0_pixels[i + 0] = 16;
+        mip0_pixels[i + 1] = 208;
+        mip0_pixels[i + 2] = 64;
+        mip0_pixels[i + 3] = 255;
+    }
 
+    // Batch 1: multi-chunk (>64 MiB), >3 ring slots, single >64 MiB upload, and mipmap generation.
     tape.BeginUploadBatch();
     CHECK(tape.IsUploadBatchActive());
 
@@ -686,10 +714,31 @@ void test_multi_chunk_upload_batch()
     tape.QueueBufferUpload(buf_med, 0, chunk_data.data(), k45MiB, false);
     // Triggers chunk 2 flush (45 + 65 > 64 MiB), chunk 3 gets dedicated 65 MiB (> kMaxBatchStagingBytes, ring wrap!)
     tape.QueueBufferUpload(buf_large, 0, chunk_data.data(), k65MiB, false);
-    // Triggers chunk 3 flush, chunk 4 gets 2x2 RGBA8 texture
+    // Triggers chunk 3 flush, chunk 4 gets 2x2 RGBA8 texture + 4x4 mip0 upload with generate_mipmaps = true
     tape.QueueTextureUpload(sdl_gpu->GetGPUTexture(tex_h), 2, 2, 1, 0, 0, tex_pixels.data(),
                             static_cast<uint32_t>(tex_pixels.size()), false);
+    if (tex_mip)
+    {
+        tape.QueueTextureUpload(tex_mip, 4, 4, 1, 0, 0, mip0_pixels.data(), static_cast<uint32_t>(mip0_pixels.size()),
+                                true);
+    }
 
+    tape.EndUploadBatch();
+    CHECK(!tape.IsUploadBatchActive());
+
+    // Batch 2: start an empty batch directly with a single >64 MiB upload, then exact 64 MiB boundary probe.
+    tape.BeginUploadBatch();
+    CHECK(tape.IsUploadBatchActive());
+    tape.QueueBufferUpload(buf_large, 0, chunk_data.data(), k65MiB, false);
+    tape.QueueBufferUpload(buf_med, 0, chunk_data.data(), 16u, false);
+    tape.EndUploadBatch();
+    CHECK(!tape.IsUploadBatchActive());
+
+    tape.BeginUploadBatch();
+    CHECK(tape.IsUploadBatchActive());
+    tape.QueueBufferUpload(buf_large, 0, chunk_data.data(), k64MiB - 16u, false);
+    tape.QueueBufferUpload(buf_large, k64MiB - 16u, chunk_data.data(), 16u, false); // exact kMaxBatchStagingBytes
+    tape.QueueBufferUpload(buf_med, 0, chunk_data.data(), 16u, false);              // +16B crosses cap -> flushes chunk
     tape.EndUploadBatch();
     CHECK(!tape.IsUploadBatchActive());
 
@@ -736,8 +785,15 @@ void main() {
     smp_ci.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
     SDL_GPUSampler* smp = sdl_gpu->CreateSampler(smp_ci, "batch_nearest");
 
+    SDL_GPUSamplerCreateInfo smp_mip2_ci = smp_ci;
+    smp_mip2_ci.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
+    smp_mip2_ci.min_lod = 2.0f;
+    smp_mip2_ci.max_lod = 2.0f;
+    SDL_GPUSampler* smp_mip2 = sdl_gpu->CreateSampler(smp_mip2_ci, "batch_mip2");
+
     SDL_GPUTextureFormat rt_fmt = SDL_GPU_TEXTUREFORMAT_INVALID;
     SDL_GPUTexture* gpu_rt = sdl_gpu->GetGPUTexture(rt_h, &rt_fmt);
+    SDL_GPUTexture* gpu_rt_mip = sdl_gpu->GetGPUTexture(rt_mip_h);
 
     SdlGpuPsoDesc pso_desc{};
     pso_desc.vertex_shader = vs;
@@ -754,7 +810,7 @@ void main() {
     SDL_GPUGraphicsPipeline* pso = sdl_gpu->PsoCache().GetOrCreate(pso_desc, &err);
     CHECK(pso != nullptr);
 
-    if (pso && gpu_rt && smp)
+    if (pso && gpu_rt && gpu_rt_mip && smp && smp_mip2 && tex_mip)
     {
         tape.BeginFrame();
         SdlGpuPassTargetKey key{};
@@ -770,6 +826,15 @@ void main() {
         dc.vertex_count = 3;
         const SDL_GPUTextureSamplerBinding bind{sdl_gpu->GetGPUTexture(tex_h), smp};
         tape.RecordDraw(key, dc, nullptr, 0, false, nullptr, 0, false, nullptr, 0, &bind, 1);
+
+        SdlGpuPassTargetKey mip_key{};
+        mip_key.color[0] = gpu_rt_mip;
+        mip_key.target_w = 16;
+        mip_key.target_h = 16;
+        tape.RecordClearRT(gpu_rt_mip, SDL_FColor{0.f, 0.f, 0.f, 0.f});
+        const SDL_GPUTextureSamplerBinding mip_bind{tex_mip, smp_mip2};
+        tape.RecordDraw(mip_key, dc, nullptr, 0, false, nullptr, 0, false, nullptr, 0, &mip_bind, 1);
+
         CHECK(tape.Flush(nullptr, false, nullptr, 0, 0, nullptr));
 
         std::vector<uint8_t> rgba;
@@ -782,11 +847,26 @@ void main() {
             CHECK_EQ(rgba[2], uint8_t{77});
             CHECK_EQ(rgba[3], uint8_t{255});
         }
+
+        std::vector<uint8_t> mip_rgba;
+        CHECK(sdl_gpu->ReadbackFrame(rt_mip_h, 16, 16, mip_rgba));
+        CHECK_EQ(mip_rgba.size(), size_t{16 * 16 * 4});
+        if (mip_rgba.size() >= 4u)
+        {
+            CHECK_EQ(mip_rgba[0], uint8_t{16});
+            CHECK_EQ(mip_rgba[1], uint8_t{208});
+            CHECK_EQ(mip_rgba[2], uint8_t{64});
+            CHECK_EQ(mip_rgba[3], uint8_t{255});
+        }
     }
 
     SDL_WaitForGPUIdle(dev);
+    if (tex_mip)
+        SDL_ReleaseGPUTexture(dev, tex_mip);
+    sdl_gpu->DestroySampler(smp_mip2);
     sdl_gpu->DestroySampler(smp);
     sdl_gpu->DestroyBuffer(vb);
+    sdl_gpu->DestroyRenderTarget(rt_mip_h);
     sdl_gpu->DestroyRenderTarget(rt_h);
     sdl_gpu->DestroyTexture(tex_h);
     if (buf_med)

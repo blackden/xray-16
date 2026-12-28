@@ -481,6 +481,7 @@ void IGame_Persistent::LoadBegin()
         m_load_stats = xray::engine::LoadStatsSnapshot{};
         m_load_stats_pending = true;
         m_has_level_load_work = false;
+        m_last_updated_progress_pct = 0;
         m_load_wall_start = std::chrono::steady_clock::now();
         m_load_draw_throttle.Reset();
         if (IRender* r = xray::engine::Runtime().render)
@@ -549,7 +550,8 @@ int IGame_Persistent::CurrentProgressPct() const noexcept
 
 void IGame_Persistent::MarkFinalLoadingFrameDrawn() noexcept
 {
-    m_load_draw_throttle.MarkFinalDrawn();
+    if (m_last_updated_progress_pct >= 100)
+        m_load_draw_throttle.MarkFinalDrawn();
 }
 
 void IGame_Persistent::EmitLoadStatsIfPending()
@@ -658,13 +660,13 @@ void IGame_Persistent::LoadStage(bool draw /*= true*/)
         max_load_stage = 14;
 
     const int clamped_stage = (max_load_stage > 0) ? std::min(load_stage, max_load_stage) : load_stage;
+    const int progress_pct = (max_load_stage > 0) ? std::clamp((clamped_stage * 100) / max_load_stage, 0, 100) : 100;
     if (m_pLoadingScreen)
     {
         m_pLoadingScreen->Show(true);
         m_pLoadingScreen->Update(clamped_stage, max_load_stage);
     }
-
-    const int progress_pct = (max_load_stage > 0) ? std::clamp((clamped_stage * 100) / max_load_stage, 0, 100) : 100;
+    m_last_updated_progress_pct = progress_pct;
 
     if (draw)
         LoadDrawImpl(false, progress_pct);
@@ -673,7 +675,7 @@ void IGame_Persistent::LoadStage(bool draw /*= true*/)
 
 void IGame_Persistent::LoadDraw() const
 {
-    LoadDrawImpl(false, CurrentProgressPct());
+    LoadDrawImpl(false, m_last_updated_progress_pct);
 }
 
 void IGame_Persistent::LoadDrawImpl(bool force, int progress_pct) const
@@ -708,6 +710,7 @@ void IGame_Persistent::EnsureFinalLoadingFrameDrawn() const
         m_pLoadingScreen->IsShown())
     {
         m_pLoadingScreen->Update(max_load_stage, max_load_stage);
+        m_last_updated_progress_pct = 100;
         LoadDrawImpl(true, 100);
     }
 }

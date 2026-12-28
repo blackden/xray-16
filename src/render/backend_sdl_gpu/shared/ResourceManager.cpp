@@ -648,6 +648,31 @@ bool VerifyDeferredUploadAndReadback(const xr_vector<pcstr>& tex_names, pcstr re
     CTexture* target_tex = RImplementation.Resources->_CreateTexture(readback_tex_name);
     if (!target_tex || !target_tex->surface_get())
         return false;
+    if (target_tex->get_Width() == 0 || target_tex->get_Height() == 0)
+        return false;
+
+    // Reload probe: DeferredUnload() -> second DeferredUpload() restores surfaces and upload stats.
+    RImplementation.Resources->DeferredUnload();
+    for (const auto& t : refs)
+    {
+        if (t->flags.bLoaded || t->surface_get() != nullptr)
+            return false;
+    }
+
+    RImplementation.ResetLoadStats();
+    RImplementation.ResourcesDeferredUpload();
+    const RenderLoadStats reload_stats = RImplementation.GetLoadStats();
+    if (reload_stats.textures_uploaded != out_stats.textures_uploaded)
+        return false;
+    for (const auto& t : refs)
+    {
+        if (!t->flags.bLoaded)
+            return false;
+    }
+    if (!user_tex->isUser() || missing_tex->flags.MemoryUsage != 0)
+        return false;
+    if (!target_tex->surface_get() || target_tex->get_Width() == 0 || target_tex->get_Height() == 0)
+        return false;
 
     SDL_GPUDevice* dev = HW.GetGpuDevice();
     SDL_GPUTexture* gpu_tex = target_tex->surface_get();

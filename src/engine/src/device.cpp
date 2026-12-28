@@ -986,7 +986,7 @@ void CLoadScreenRenderer::OnRender()
         return;
     g_pGamePersistent->load_draw_internal();
     if (g_pGamePersistent->m_pLoadingScreen && g_pGamePersistent->m_pLoadingScreen->IsShown() &&
-        g_pGamePersistent->CurrentProgressPct() >= 100)
+        g_pGamePersistent->CurrentDisplayedProgressPct() >= 100)
     {
         g_pGamePersistent->MarkFinalLoadingFrameDrawn();
     }

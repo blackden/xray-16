@@ -110,6 +110,7 @@ private:
     std::chrono::steady_clock::time_point m_load_wall_start{};
     bool m_load_stats_pending{false};
     bool m_has_level_load_work{false};
+    mutable int m_last_updated_progress_pct{0};
 
     void LoadDrawImpl(bool force, int progress_pct) const;
     void EnsureFinalLoadingFrameDrawn() const;
@@ -200,6 +201,7 @@ public:
     [[nodiscard]] double GetLoadDrawMs() const noexcept { return m_load_stats.load_draw_ms; }
     [[nodiscard]] double GetLoadLuaMs() const noexcept { return m_load_stats.lua_ms; }
     [[nodiscard]] int CurrentProgressPct() const noexcept;
+    [[nodiscard]] int CurrentDisplayedProgressPct() const noexcept { return m_last_updated_progress_pct; }
     void MarkFinalLoadingFrameDrawn() noexcept;
     void EmitLoadStatsIfPending();
     [[nodiscard]] const xray::engine::LoadStatsSnapshot& GetLoadStatsSnapshot() const noexcept { return m_load_stats; }

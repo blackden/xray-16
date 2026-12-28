@@ -715,6 +715,9 @@ bool VerifyModelPoolParallelPrefetch(const xr_vector<pcstr>& expected_names, pcs
 
     RImplementation.models_Prefetch();
 
+    xr_vector<dxRender_Visual*> base_ptrs;
+    base_ptrs.reserve(expected_names.size());
+
     bool ok = true;
     for (pcstr raw_name : expected_names)
     {
@@ -730,6 +733,7 @@ bool VerifyModelPoolParallelPrefetch(const xr_vector<pcstr>& expected_names, pcs
             ok = false;
             break;
         }
+        base_ptrs.push_back(base);
         dxRender_Visual* inst = RImplementation.Models->Create(raw_name);
         if (!inst)
         {
@@ -759,6 +763,39 @@ bool VerifyModelPoolParallelPrefetch(const xr_vector<pcstr>& expected_names, pcs
             const SGameMtl* mtl = GMLib.GetMaterialByIdx(mtl_idx);
             if (!mtl || !mtl->Flags.is(SGameMtl::flDynamic))
                 ok = false;
+        }
+    }
+
+    // Second Prefetch() must skip all already-pooled entries without duplicating Models or Pool refs.
+    if (ok)
+    {
+        RImplementation.models_Prefetch();
+        for (size_t i = 0; i < expected_names.size(); ++i)
+        {
+            string_path low_name;
+            xr_strcpy(low_name, expected_names[i]);
+            xr_strlwr(low_name);
+            if (strext(low_name))
+                *strext(low_name) = 0;
+
+            if (RImplementation.Models->Instance_Find(low_name) != base_ptrs[i])
+            {
+                ok = false;
+                break;
+            }
+            dxRender_Visual* inst = RImplementation.Models->Create(expected_names[i]);
+            if (!inst)
+            {
+                ok = false;
+                break;
+            }
+            // Discard(TRUE) drops refs from 1 -> 0 and erases base ONLY if no duplicate ref was added.
+            RImplementation.Models->Delete(inst, TRUE);
+            if (RImplementation.Models->Instance_Find(low_name) != nullptr)
+            {
+                ok = false;
+                break;
+            }
         }
     }
 
