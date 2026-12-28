@@ -562,12 +562,14 @@ void test_openal_null_driver_dedup_prefill_and_refresh()
         return;
 
     namespace fs = std::filesystem;
+    fs::create_directories(root.path() / "gamedata" / "levels");
     fs::create_directories(root.path() / "gamedata" / "sounds");
     fs::create_directories(root.path() / "gamedata" / "configs" / "audio");
     fs::create_directories(root.path() / "appdata" / "logs");
 
     xr_test::WriteFile(root.path() / "fsgame.ltx", "$arch_dir$ = false| false| $fs_root$\r\n"
                                                    "$game_data$ = false| true| $fs_root$| gamedata\\\r\n"
+                                                   "$level$ = false| false| $game_data$| levels\\\r\n"
                                                    "$game_sounds$ = true| true| $game_data$| sounds\\\r\n"
                                                    "$game_config$ = true| false| $game_data$| configs\\\r\n"
                                                    "$app_data_root$ = false| false| $fs_root$| appdata\\\r\n"

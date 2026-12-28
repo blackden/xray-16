@@ -23,7 +23,11 @@ smem_container::~smem_container()
 
 smem_value* smem_container::dock(u32 dwCRC, u32 dwLength, void* ptr)
 {
-    VERIFY(dwCRC && dwLength && ptr);
+    if (!dwCRC || !dwLength || !ptr)
+    {
+        VERIFY(dwCRC && dwLength && ptr);
+        return nullptr;
+    }
 
     ScopeLock scope(&lock);
     smem_value* result = nullptr;

@@ -254,9 +254,26 @@ void CSoundRender_Emitter::dispatch_prefill()
     if (filled_blocks.load(std::memory_order_acquire) >= static_cast<int>(sdef_target_count_prefill))
         return;
 
-    Task& task = TaskScheduler->CreateTask(
+    {
+        std::lock_guard<std::mutex> lock(prefill_mutex);
+        prefill_in_flight = true;
+    }
+
+    TaskScheduler->AddTask(
         [this]
         {
+            struct PrefillGuard
+            {
+                CSoundRender_Emitter* self;
+
+                ~PrefillGuard()
+                {
+                    std::lock_guard<std::mutex> lock(self->prefill_mutex);
+                    self->prefill_in_flight = false;
+                    self->prefill_cv.notify_all();
+                }
+            } guard{this};
+
             size_t next_block_to_fill =
                 (current_block + filled_blocks.load(std::memory_order_acquire)) % sdef_target_count_prefill;
 
@@ -270,9 +287,6 @@ void CSoundRender_Emitter::dispatch_prefill()
                 filled_blocks.fetch_add(1, std::memory_order_release);
             }
         });
-
-    prefill_task.store(&task, std::memory_order_release);
-    TaskScheduler->PushTask(task);
 }
 
 void CSoundRender_Emitter::discard_prefilled_blocks()
@@ -284,8 +298,8 @@ void CSoundRender_Emitter::discard_prefilled_blocks()
 
 void CSoundRender_Emitter::wait_prefill() const
 {
-    if (Task* task = prefill_task.exchange(nullptr, std::memory_order_acq_rel))
-        TaskScheduler->Wait(*task);
+    std::unique_lock<std::mutex> lock(prefill_mutex);
+    prefill_cv.wait(lock, [this] { return !prefill_in_flight; });
 }
 
 u32 CSoundRender_Emitter::get_bytes_total() const

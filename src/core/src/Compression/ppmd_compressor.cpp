@@ -55,21 +55,26 @@ u32 ppmd_compress(void* dest_buffer, const u32& dest_buffer_size, const void* so
     return (dest.tell() + 1);
 }
 
+struct trained_model_guard
+{
+    stream* old_stream;
+    explicit trained_model_guard(stream* next) noexcept : old_stream(trained_model) { trained_model = next; }
+    ~trained_model_guard() { trained_model = old_stream; }
+    trained_model_guard(const trained_model_guard&) = delete;
+    trained_model_guard& operator=(const trained_model_guard&) = delete;
+};
+
 u32 ppmd_trained_compress(void* dest_buffer, const u32& dest_buffer_size, const void* source_buffer,
                           const u32& source_buffer_size, compression::ppmd::stream* tmodel)
 {
     std::lock_guard<std::mutex> guard(ppmd_mutex());
-
-    stream* old_stream = trained_model;
-    trained_model = tmodel;
+    trained_model_guard model_guard(tmodel);
 
     ppmd_initialize_locked();
 
     stream source(source_buffer, source_buffer_size);
     stream dest(dest_buffer, dest_buffer_size);
     EncodeFile(&dest, &source, order_model, restoration_method_cut_off);
-
-    trained_model = old_stream;
 
     return (dest.tell() + 1);
 }
@@ -91,17 +96,13 @@ u32 ppmd_trained_decompress(void* dest_buffer, const u32& dest_buffer_size, cons
                             const u32& source_buffer_size, compression::ppmd::stream* tmodel)
 {
     std::lock_guard<std::mutex> guard(ppmd_mutex());
-
-    stream* old_stream = trained_model;
-    trained_model = tmodel;
+    trained_model_guard model_guard(tmodel);
 
     ppmd_initialize_locked();
 
     stream source(source_buffer, source_buffer_size);
     stream dest(dest_buffer, dest_buffer_size);
     DecodeFile(&dest, &source, order_model, restoration_method_cut_off);
-
-    trained_model = old_stream;
 
     return (dest.tell());
 }

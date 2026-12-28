@@ -1381,6 +1381,10 @@ void CLocatorAPI::_destroy()
     // folders) into m_files, so it must run before m_files is freed, or those entries leak.
     _dump_open_files(1);
     CloseLog();
+    {
+        std::lock_guard<std::mutex> guard(g_open_files_lock);
+        xr_vector<_open_file>{}.swap(g_open_files);
+    }
 
     for (auto& it : m_files)
     {

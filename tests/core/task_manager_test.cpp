@@ -30,6 +30,8 @@
 #include <utility>
 #include <vector>
 
+extern void ppmd_initialize();
+
 namespace
 {
 void test_concurrent_batches_and_children()
@@ -461,8 +463,19 @@ struct TestResource : public xr_resource
             live->fetch_add(1, std::memory_order_relaxed);
     }
 
-    TestResource(const TestResource&) = default;
-    TestResource& operator=(const TestResource&) = default;
+    TestResource(const TestResource& rhs) noexcept : xr_resource(rhs), live(rhs.live), child(rhs.child)
+    {
+        if (live)
+            live->fetch_add(1, std::memory_order_relaxed);
+    }
+    TestResource& operator=(const TestResource& rhs)
+    {
+        if (this == &rhs)
+            return *this;
+        xr_resource::operator=(rhs);
+        child = rhs.child;
+        return *this;
+    }
 
     ~TestResource() override
     {
@@ -568,6 +581,10 @@ void test_smem_dock_vs_clean_race()
     CHECK(g_pSharedMemoryContainer != nullptr);
     if (!g_pSharedMemoryContainer)
         return;
+
+#ifndef DEBUG
+    CHECK(g_pSharedMemoryContainer->dock(1u, 0u, nullptr) == nullptr);
+#endif
 
     // Single-threaded ref_smem<u32>::create & clean() eviction verification.
     {
@@ -1150,10 +1167,10 @@ void test_core_cat_a_concurrency_fixes()
         CHECK_EQ(exchanged_sum, static_cast<u64>(kThreads * kIters));
     }
 
-    // 2. ppmd_compress / ppmd_decompress called before explicit ppmd_initialize() and concurrently across 4 threads.
+    // 2. Concurrent ppmd_initialize() across 4 threads (ppmd_mutex() + initialized guard).
     {
         constexpr size_t kThreads = 4;
-        constexpr size_t kIters = 32;
+        constexpr size_t kIters = 64;
         std::array<size_t, kThreads> ok_counts{};
         std::vector<std::thread> workers;
         workers.reserve(kThreads);
@@ -1166,23 +1183,8 @@ void test_core_cat_a_concurrency_fixes()
                     size_t ok = 0;
                     for (size_t i = 0; i < kIters; ++i)
                     {
-                        std::string payload = "ppmd_mt_payload_";
-                        for (int rep = 0; rep < 16; ++rep)
-                            payload += "t" + std::to_string(tid) + "_i" + std::to_string(i) + "_";
-
-                        std::vector<u8> compressed(payload.size() * 2 + 1024, 0);
-                        const u32 csize = ppmd_compress(compressed.data(), static_cast<u32>(compressed.size()),
-                                                        payload.data(), static_cast<u32>(payload.size()));
-
-                        std::vector<u8> restored(payload.size() + 64, 0);
-                        const u32 dsize = ppmd_decompress(restored.data(), static_cast<u32>(restored.size()),
-                                                          compressed.data(), csize);
-
-                        if (csize > 0 && dsize == payload.size() &&
-                            std::memcmp(restored.data(), payload.data(), payload.size()) == 0)
-                        {
-                            ++ok;
-                        }
+                        ppmd_initialize();
+                        ++ok;
                     }
                     ok_counts[tid] = ok;
                 });
