@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-28
+
+### Fixed (`#165`)
+- **Audio prefill focus-pause deadlock (`fix(audio,engine)`):** Switched `CSoundRender_Emitter::prefill_in_flight` to `std::atomic<bool>` (updated under `prefill_mutex` with release/acquire), replaced the blocking CV wait in `wait_prefill()` with a cooperative `TaskScheduler->ExecuteOneTask()` + 1 ms timed `prefill_cv.wait_for(...)` fallback, and guarded `TaskScheduler->Pause(true)` on focus loss in `CRenderDevice` (`src/engine/src/device.cpp`) with `if (!b_is_Active)` while keeping `Pause(false)` unconditional on focus gain. Added 1-to-1 regression tests in `tests/core/task_manager_test.cpp` (`test_cooperative_wait_under_pause`), `tests/audio/audio_null_test.cpp` (OpenAL null-driver paused-`TaskScheduler` LIFO prefill repro), and `tests/engine/engine_smoke_test.cpp` (`test_window_deactivate_respects_always_active_task_pause`).
+- **ImGui `SDL_GPU` device reset `SIGSEGV` (`fix(render,engine)`):** Bound `ImGui::SetCurrentContext(ctx)` in `DevToolsHost::OnDeviceResetBegin/End` (`src/engine/src/DevToolsHost.cpp`) and drained the GPU (`SDL_WaitForGPUIdle`) plus tore down and reinitialized the ImGui `SDL_GPU` backend (`HW.ShutdownImGui()` / `HW.InitImGui()`) across device resets in `dxImGuiRender` (`src/render/backend_sdl_gpu/shared/dxImGuiRender.{h,cpp}`), eliminating upstream Dear ImGui's stale `TexTransferBufferSize` / null `TexTransferBuffer` `memcpy(0x0)` crash on post-reset font atlas upload without modifying the `Externals/imgui` submodule (`3fb22b836`). Added offscreen GPU regression test `VerifyImGuiDeviceReset()` wired into `tests/render/sdl_gpu_offscreen_test.cpp`.
+- **PDA `OnUIReset()` `"no hint"` wipe and child stacking (`fix(game)`):** Added `bReload` mode to `CMapLocation::LoadSpot()` and virtual `OnUIReset(pcstr default_type)` (`CRelationMapLocation` reloads `m_curr_spot_name`) so `CMapManager::OnUIReset()` preserves dynamic hints, `m_flags`, and `m_ttl` while refreshing scaled visuals and clearing all 6 cached `m_*_spot_border*` pointers (`src/xrGame/map_location.{h,cpp}`, `src/xrGame/map_manager.cpp`). Detached existing child statics before recreation in `CMapSpot::Load()` and `CComplexMapSpot::Load()` (`src/xrGame/map_spot.cpp`). Exposed `level.qa_map_spot_hint(id, spot_type)` (`src/xrGame/level_script.cpp`) and extended `res/gamedata/scripts/xr_qa_bot.script` `save_load_cycle` to assert live serialized and vanilla `primary_object` spot hints across `ui_scale` UI resets and save/load.
+
 ## [1.1.0] - 2026-12-28
 
 ### M5.0 — Studio QA Shield (`#70–#83`, PRs `#75–#79`, `#84–#88`)
