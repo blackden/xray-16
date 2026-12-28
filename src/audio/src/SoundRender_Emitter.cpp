@@ -307,10 +307,15 @@ void CSoundRender_Emitter::wait_prefill() const
 
         std::unique_lock<std::mutex> lock(prefill_mutex);
         if (!prefill_in_flight.load(std::memory_order_relaxed))
-            break;
-        prefill_cv.wait_for(lock, std::chrono::milliseconds(1),
-                            [this] { return !prefill_in_flight.load(std::memory_order_relaxed); });
+            return;
+        if (prefill_cv.wait_for(lock, std::chrono::milliseconds(1),
+                                [this] { return !prefill_in_flight.load(std::memory_order_relaxed); }))
+            return;
     }
+
+    // Synchronize with PrefillGuard::~PrefillGuard() releasing prefill_mutex after notify_all(),
+    // so callers (especially ~CSoundRender_Emitter) cannot destroy prefill_cv while a worker still notifies.
+    std::lock_guard<std::mutex> lock(prefill_mutex);
 }
 
 u32 CSoundRender_Emitter::get_bytes_total() const

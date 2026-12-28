@@ -697,6 +697,23 @@ void test_openal_null_driver_dedup_prefill_and_refresh()
                     CHECK(elapsed_ms < 5000);
                 }
 
+                // Regression: rapid unpaused play/update/stop/destroy cycles must synchronize
+                // ~CSoundRender_Emitter() wait_prefill() after PrefillGuard's notify_all().
+                {
+                    const Fvector P{0.f, 0.f, 0.f}, D{0.f, 0.f, 1.f}, N{0.f, 1.f, 0.f}, R{1.f, 0.f, 0.f};
+                    for (int iter = 0; iter < 24; ++iter)
+                    {
+                        ref_sound burst;
+                        CHECK(burst.create("test_tone", st_Effect, kGameType));
+                        burst.play(nullptr, sm_2D);
+                        manager->update(P, D, N, R);
+                        manager->render();
+                        burst.stop();
+                        manager->update(P, D, N, R);
+                        burst.destroy();
+                    }
+                }
+
                 manager->refresh_sources();
 
                 ref_sound after_refresh;
