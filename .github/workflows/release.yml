@@ -189,7 +189,7 @@ jobs:
           DEBUG_LINE_LOG="$(mktemp)"
           trap 'rm -f "${DEBUG_LINE_LOG}"' EXIT
           dwarfdump --debug-line "${DSYM_BUNDLE}" > "${DEBUG_LINE_LOG}"
-          grep -q "Line Table" "${DEBUG_LINE_LOG}"
+          grep -qi "line table" "${DEBUG_LINE_LOG}"
           grep -q "device.cpp" "${DEBUG_LINE_LOG}"
           grep -q "map_location.cpp" "${DEBUG_LINE_LOG}"
           rm -f "${DEBUG_LINE_LOG}"
