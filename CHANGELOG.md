@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-28
+
 ### M5.0 — Studio QA Shield (`#70–#83`, PRs `#75–#79`, `#84–#88`)
 - **`#70` (PR #77, `372519bd9`):** Hardened strict-aliasing, `OPCODE`/`LevelStructure` UB, and added `linux-ubsan-opt` / `linux-tsan` CMake presets.
 - **`#71` (PR #76, `eab41c42d`):** Added 64-slot lock-free `FlightRecorder` blackbox in L0, Release `SIGSEGV` handler, and macOS `dSYM` archiving.
@@ -49,16 +51,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **PR #67 (`1c8c6a1fa`):** Auto-transcoded UTF-8 XML strings to CP1251 and added opt-in save hook.
 - **PR #68 (`a5ea8acc5`) & PR #69 (`4dbf9787f`):** Added standalone CoP Director's Cut overlay and fixed `B`/`H` hotkeys.
 
-### M5.E — Multicore Job System & 3-Phase Frame (`#135–#138`, PRs `#139–#140`, `#137` pending)
+### M5.E — Multicore Job System, 3-Phase Frame & Render CPU Optimization (`#135–#138`, `#142`, `#145`, PRs `#139–#141`, `#143`, `#146`, `#152`)
 - **`#135` (PR #139, `b1278bd9d`):** Fixed placement-new lifetime UB in `Task.hpp`, replaced `TaskQueue` with a lock-free Chase-Lev circular work-stealing deque (direct atomic synchronization, epoch-guarded batch wake, startup barrier), switched `ParallelFor` to right-spine binary splits, made `CRandom` use an atomic `u32` CAS LCG, and converted `ISpatial_DB` to `std::shared_mutex` with stack-local query results.
 - **`#136` (PR #140, `a7b730474`):** Added `mt_job_system` cvar and 3-phase `CRenderDevice` frame pipeline (`seqPhase1Read`, `FlushPhase1ReadJobs()`, synchronous fallback when `mt_job_system == 0`, Lua `engine_total_ms`/`render_total_ms`), `IRenderEngineHost::IsMtJobSystemEnabled()`, parallel `PostUpdateCL` and rain sky-probe sweeps, thread-safe `CCF_Skeleton::_RayQuery`, lock-free parallel `ParticleRenderStream`, and per-skeleton `CKinematics` mutex with atomic `UCalc_Time`.
-- **`#137` (`in progress`):** Routes Phase-1A/1B AI vision, sound player, bullets, and particle updates through `seqPhase1Read`, guards `CEntityAlive` hit-bone lazy init with `m_hit_bones_mutex`, keeps LuaJIT GC / ALife / object handler / UI map+logs strictly on Phase-2 main thread, and adds `[GOLDEN] CPU_STATS` telemetry to `xr_golden.script`.
+- **`#137` (PR #141, `727da81e0`):** Routed Phase-1A/1B AI vision, sound player, bullets, and particle updates through `seqPhase1Read`, guarded `CEntityAlive` hit-bone lazy init with `m_hit_bones_mutex`, kept LuaJIT GC / ALife / object handler / UI map+logs strictly on Phase-2 main thread, made `shared_str` refcounts atomic, released `INetQueue` lock before dispatch, added `hal qa --preset linux-tsan`, and added `[GOLDEN] CPU_STATS` telemetry to `xr_golden.script`.
+- **`#138` (PR #143, `11dc1cb5c`):** Exposed unsmoothed `FrameMove` / `DoRender` milliseconds in `CRenderDevice` and raised parallel job dispatch thresholds.
+- **`#142` (PR #146, `2e6b20e2c`):** Eliminated the `DoRender()` CPU bottleneck (`-75.7%` CPU ms, `217 FPS` @ 720p M1) via `SdlGpuCommandTape`, `SdlGpuPsoCache`, and `dxRainRender` optimizations.
+
+### M5.F — Unicode Fonts, Playtest Polish & Runtime Hardening (`#144`, `#148`, `#151`, `#153`, `#155`, `#157`, PRs `#147`, `#149–#150`, `#152`, `#154`, `#156`, `#158`)
+- **`#144` (PR #147, `9558d34b3`):** Added native UTF-8 Unicode gateway and HiDPI TrueType (`.ttf`) vector font engine.
+- **`#148` (PR #149, `29886ae00`; PR #150, `3c618910b`):** Fixed `.app` bundled font path slash, fullscreen `vid_mode` and async macOS fullscreen Space startup race, save DDS thumbnails, restored `ui_font_scale=1.0`, and added `xr-dev audit`.
+- **`#151` & `#145` (PR #152, `165e6fee6`):** Shipped Path A OFL-1.1 Zone `.ttf` fonts, indoor rain occlusion, `rs_fps`, VFS UTF-8 path fixes, and TSan data-race fixes.
+- **`#153` (PR #154, `fca917025`):** Propagated deferred `sector_id` to shadowed point-light omniparts and guarded `build_subspace`.
+- **`#155` (PR #156, `b171af395`):** Added macOS quit-to-OS localized strings, bundled configs/scripts overlays, and indoor rain occlusion refinements.
+- **`#157` (PR #158, `a8e46cdf3`):** Fixed `str_container::dock` UAF race, MainMenu Lua reset lifecycle, and LuaJIT aliasing/GC64 guard.
 
 ### M5.QA-2 & Legal Package (`#127–#130`, PRs `#131–#134`)
-- **`#127` (PR #131):** Dual-contour legal package (`PolyForm-Noncommercial-1.0.0`) and replacement of GPL `liblzo2` with vendored MIT `lzokay`.
-- **`#128` (PR #132):** Sanitizer `llvm-symbolizer` fail-closed gate (`R1`) and default `MTL_DEBUG_LAYER=1` (`R2`).
-- **`#129` (PR #133):** Scoped `--fix-format` (`R4`), `pak` allowlist ceiling (`R8`), `atlas` fix, and non-rewritable git history policy (`R3`).
-- **`#130` (PR #134):** Golden `.xr` SHA-256 round-trip gate (`R5`), self-contained `core/FS.h`, test external-link hygiene check (`R6`), and CI sync.
+- **`#127` (PR #131, `df14ca6a0`):** Dual-contour legal package (`PolyForm-Noncommercial-1.0.0`), replacement of GPL `liblzo2` with vendored MIT `lzokay`, and UBSan hardening.
+- **`#128` (PR #132, `52c37221b`):** Sanitizer `llvm-symbolizer` fail-closed gate (`R1`) and default `MTL_DEBUG_LAYER=1` (`R2`).
+- **`#129` (PR #133, `582a820b1`):** Scoped `--fix-format` (`R4`), `pak` allowlist ceiling (`R8`), `atlas` fix, and non-rewritable git history policy (`R3`).
+- **`#130` (PR #134, `82f073fb4`):** Golden `.xr` SHA-256 round-trip gate (`R5`), self-contained `core/FS.h`, test external-link hygiene check (`R6`), and CI sync.
+
+### macOS Hermetic Packaging & L0–L3 Category `(A)` Concurrency Hardening (`#159`, `#161`, PR `#160`)
+- **`#159` (PR #160, `bca511f35`):** Added hermetic macOS `14.0` dependency prefix (`scripts/mac/bootstrap_macos14_deps.sh`) and enforced `minos <= 14.0` + non-Homebrew `otool -L` closure in `scripts/mac/package_app.sh`.
+- **`#161` (`b3352c367..e6ac6bc45`):** Fixed 17 Category `(A)` L0–L3 silent memory-safety, atomic refcount, pool lifetime, and data-race defects with 1-to-1 regression tests (`xr_resource`/`resptr_base`, `smem_container`/`ref_smem`, `motions_container`/`shared_motions`, `shared_container`/`shared_item`, `intrusive_ptr`, `xrstring` economy underflow, atomic `CPU::qpc_counter`, `ppmd_compressor` mutex & RAII guard, `_ListToSequence` local buffer, `Lock` self-move guard, `g_open_files` mutex & teardown ordering, `check_cached_files` caller-owned path buffer, `CDB::MODEL` atomic `status` & scoped build lock, `CSoundRender_Emitter` prefill CV/mutex, `CSoundRender_Core` source dedup/snapshot, `CStats::errors` mutex, and `CScriptCallbackEx` self-assignment guard).
+- **Deferred to `v2.0.0-dev` (pre-M5.F Jolt Physics):** Category `(B)` structural and fault-domain items (`FATAL_F` thread-affinity traps, phase/ownership refactors, legacy 64-bit PPMd/LzHuf rewrites, and `xr-dev audit` ratchets) are intentionally deferred out of `v1.1.0` to preserve vanilla runtime stability.
 
 ## [1.0.1] - 2026-12-24
 
