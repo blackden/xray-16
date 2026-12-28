@@ -25,6 +25,7 @@
 #include "xrEngine/Rain.h"
 #include "xrEngine/Stats.h"
 #include "xrEngine/StringTable/StringTable.h"
+#include "xrEngine/defines.h"
 #include "xrEngine/device.h"
 #include "xrEngine/x_ray.h"
 
