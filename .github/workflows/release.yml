@@ -179,7 +179,9 @@ jobs:
           mkdir -p dist
           DSYM_BUNDLE="dist/OpenXRay-${RELEASE_VERSION}-macOS-arm64.dSYM"
           rm -rf "${DSYM_BUNDLE}"
-          empty_oso="$(nm -pa bin/arm64/Release/xr_3da | awk '$2 == "66" && NF == 3 {c++} END {print c+0}')"
+          oso_counts="$(nm -pa bin/arm64/Release/xr_3da | awk '$2 == "-" && $5 == "OSO" {total++; if (NF < 6) empty++} END {printf "%d %d\n", total+0, empty+0}')"
+          read -r total_oso empty_oso <<< "${oso_counts}"
+          test "${total_oso}" -gt 0
           test "${empty_oso}" -eq 0
           dsymutil bin/arm64/Release/xr_3da -o "${DSYM_BUNDLE}"
           test -d "${DSYM_BUNDLE}/Contents/Resources/DWARF"
