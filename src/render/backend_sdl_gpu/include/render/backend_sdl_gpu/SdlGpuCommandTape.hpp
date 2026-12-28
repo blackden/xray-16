@@ -94,6 +94,7 @@ class SdlGpuCommandTape
 {
 public:
     static constexpr uint32_t RING_COUNT = SdlGpuStreamRing::RING_COUNT;
+    static constexpr uint32_t kMaxBatchStagingBytes = 64u * 1024u * 1024u;
 
     SdlGpuCommandTape() = default;
     ~SdlGpuCommandTape();
@@ -106,6 +107,10 @@ public:
 
     void RegisterStreamRing(SdlGpuStreamRing* ring);
     void UnregisterStreamRing(SdlGpuStreamRing* ring);
+
+    void BeginUploadBatch();
+    void EndUploadBatch();
+    [[nodiscard]] bool IsUploadBatchActive() const noexcept { return m_upload_batch_active; }
 
     void BeginFrame();
     [[nodiscard]] bool IsRecording() const noexcept { return m_recording; }
@@ -223,6 +228,7 @@ private:
     void ResetDedupState() noexcept;
     void FlushPendingClearForTexture(SDL_GPUTexture* tex);
     void FlushAllPendingClears();
+    void FlushUploadChunk();
     [[nodiscard]] bool HasPendingClearForTargets(const SdlGpuPassTargetKey& targets) const noexcept;
     void FoldPendingClearsIntoPass(RenderPassNode& pass);
 
@@ -240,6 +246,7 @@ private:
     std::array<uint32_t, RING_COUNT> m_upload_transfer_caps{};
     uint32_t m_ring_index{};
     bool m_recording{};
+    bool m_upload_batch_active{};
 
     std::vector<SdlGpuStreamRing*> m_stream_rings;
 

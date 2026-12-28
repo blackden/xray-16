@@ -120,7 +120,10 @@ void CTexture::Load()
     flags.bLoaded = true;
     desc_cache = nullptr;
     if (pSurface)
+    {
+        PostLoad();
         return;
+    }
 
     flags.bUser = false;
     flags.MemoryUsage = 0;

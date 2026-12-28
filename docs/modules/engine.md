@@ -41,6 +41,10 @@ includes.
 - `xrEngine/GameModule.hpp`: `GameModule` interface (`initialize(context, ...)`,
   `finalize()`, `create_persistent()`, `destroy_persistent()`) +
   `xray_get_game_module()` (defined by L4 `src/xrGame/xrGame.cpp`).
+- `xrEngine/LoadStats.hpp`: `LoadPhaseKind`, `LoadStatsSnapshot`,
+  `FormatLoadStatsLine()`, `LoadDrawThrottle` (`33 ms` / ~30 Hz with guaranteed
+  initial + final `100%` frame), and `ScopedLoadPhaseTimer` (for `Spawn`,
+  subtracts nested `load_draw_ms` and `lua_ms` deltas).
 - `xrEngine/*.h`, `xrNetServer/*.h`: transitional L3/L4 headers under
   `src/engine/include/` until M4.1.
 
@@ -106,6 +110,15 @@ includes.
   `UploadDynamicAtlas`, console `ui_vector_fonts`, default `1`, and
   `ui_font_scale`, default `1.0`, range `0.75..2.0`, gently dampening `>25px`
   titles), decoding via `DecodeUtf8OrCp1251ToWide` with legacy `.dds` fallback.
+- Level-load telemetry & throttling (#173): `IGame_Persistent` tracks per-session
+  `[LOAD_STATS]` phase timings (`BeginGameLoadSession()`, `IsLevelLoadSessionActive()`,
+  `RecordLoadPhase()`, `MarkFinalLoadingFrameDrawn()`, `EmitLoadStatsIfPending()`)
+  guarded by `m_has_level_load_work` so `CRenderDevice::Reset(true)` resize
+  precaches never emit `[LOAD_STATS]`. `LoadStage()` clamps progress to
+  `max_load_stage`, `LoadDraw()` throttles synchronous loading draws to ~30 Hz
+  via `LoadDrawThrottle`, and `[LOAD_STATS]` emits once per session (after
+  `PreCache` `dwPrecacheFrame == 0` in `RenderEnd()`, or in `LoadEnd()` after
+  ensuring the final `100%` frame when `PreCache` is inactive).
 
 ## Verification
 - Build: `xr-dev build linux-headless-debug --target xrEngine --jobs 2 --errors-only`

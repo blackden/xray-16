@@ -99,6 +99,9 @@ public:
     RenderContext GetCurrentContext() const override { return IRender::PrimaryContext; }
     void MakeContextCurrent(RenderContext /*context*/) override {}
 
+    [[nodiscard]] xray::render::RenderLoadStats GetLoadStats() const override;
+    void ResetLoadStats() override;
+
     CBackend& get_imm_command_list() { return get_imm_context().cmd_list; }
 
 #if RENDER != R_R1

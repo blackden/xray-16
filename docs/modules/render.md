@@ -38,8 +38,8 @@ All targets compile as C++20 with `-Wall -Wextra -Werror` and have no
 - `render/RenderTypes.hpp`: legacy contracts kept global until M4.1 —
   `IRender_Light` (+ `ref_light`), `IRender_Glow` (+ `ref_glow`),
   `IRender_ObjectSpecific`, `DeviceState`, `R__NUM_*` context budget. In
-  `xray::render`: per-frame data `RenderSceneView`, `RenderEnvFrame`,
-  `RenderableData`, and narrow L3-implemented interfaces.
+  `xray::render`: `RenderSceneView`, `RenderEnvFrame`, `RenderableData`,
+  `RenderLoadStats`, and narrow L3-implemented interfaces.
 - `render/IRenderBackend.hpp`: `IRenderBackend` — device lifecycle
   (`Create(RenderInitDesc)`, `Destroy`, `Reset`, `GetDeviceState`,
   `ValidateContextAfterWake`), frame (`BeginFrame`, `Clear`, `EndFrame`,
@@ -64,9 +64,11 @@ All targets compile as C++20 with `-Wall -Wextra -Werror` and have no
 - `render/RenderBackendSdlGpu.hpp`: `RENDERER_SDL_GPU_MODE` (`renderer_sdl_gpu`),
   `GetSdlGpuRendererModule()` / `render_sdlgpu::GetRendererModule()`.
 - `render/shader_compiler/ShaderCompiler.hpp`: `#version 450` GLSL -> SPIR-V 1.3
-  / MSL 2.4 + `variants.ltx` + `.xsgc` disk cache (`CACHE_SCHEMA_VERSION = 2`).
+  / MSL 2.4 + `variants.ltx` + `.xsgc` disk cache (`CACHE_SCHEMA_VERSION = 2`),
+  plus `CompileResult::{cache_read_ns, compile_ns}` load-timing breakdown.
 - `render/vis_common.h`, `render/vis_object_data.h`: visibility data.
-- `Include/xrRender/*.h`: legacy factory interfaces for L3/L4 until M4.1.
+- `Include/xrRender/*.h`: legacy factory interfaces for L3/L4 until M4.1
+  (`IRender::GetLoadStats()`, `ResetLoadStats()`).
 
 Frontend-internal (`frontend/include/render/frontend/`): `occRasterizer.h`
 (HOM), `R_light.h`, `SMAP_Allocator.h`.
@@ -107,6 +109,13 @@ Frontend-internal (`frontend/include/render/frontend/`): `occRasterizer.h`
   no global sprite lock).
   `CKinematics::CalculateBones` uses a per-instance `std::recursive_mutex` and
   atomic `UCalc_Time` (guards `DEBUG` `BasicStats.Animation` to worker `0`).
+- Load acceleration (#173): `SdlGpuCommandTape::{BeginUploadBatch, EndUploadBatch}`
+  batches texture/VB/IB uploads into 64 MiB CopyPass chunks across a 3-slot
+  fence ring and frees oversized (>16 MiB) transfer buffers on `EndUploadBatch()`;
+  `CResourceManager::DeferredUpload()` runs bounded 64-texture parallel CPU decode
+  waves (`TextureDecodeConfig` snapshot, zero SDL/pSettings in workers) followed
+  by batched GPU upload; `CModelPool::Prefetch()` parallelizes `.ogf` VFS reads
+  before main-thread batched instantiation; `LoadBuffers`/`LoadVisuals` are batched.
 
 ## Status
 - M3.3 #35, M3.4 #36, M5.A-1..M5.A-8, #120, and M5.A-cleanup #123 done:
@@ -119,7 +128,8 @@ Frontend-internal (`frontend/include/render/frontend/`): `occRasterizer.h`
 ## Verification
 - Unit tests: `ctest -L render` (`render_null`, `render_color_grading`,
   `shader_compiler_unit_test`, `shader_corpus_parity_test`,
-  `sdl_gpu_offscreen_test`, `shader_ab_oracle_test`) and `xr-dev check`.
+  `sdl_gpu_offscreen_test`, `shader_ab_oracle_test`, `render_load_accel`) and
+  `xr-dev check`.
 - Build: `xr-dev build <preset> --target xrRender_SDLGPU --jobs 2`.
 - Layering: `xr-dev graph render` (`forbidden_includes_total: 0`).
 - Live QA: `xr-dev hal qa --renderer renderer_sdl_gpu` (Lavapipe).

@@ -325,6 +325,7 @@ bool CHW::CreateDevice(SDL_Window* sdl_window, bool debug_mode)
 
     m_tape.Initialize(GpuDevice());
     m_pso_cache.Initialize(GpuDevice());
+    ResetLoadStats();
     CreateDummyTextures();
     UpdateSwapchainPresentMode();
     return true;
@@ -864,6 +865,41 @@ const xr_vector<u8>* CHW::FindStaticVBData(SDL_GPUBuffer* buf) const noexcept
 {
     const auto it = m_static_vb_data.find(buf);
     return (it != m_static_vb_data.end()) ? &it->second : nullptr;
+}
+
+void CHW::RecordShaderTiming(bool from_cache, uint64_t cache_read_ns, uint64_t compile_ns) noexcept
+{
+    std::scoped_lock lock(m_load_stats_mutex);
+    if (from_cache)
+    {
+        ++m_load_stats.shader_cache_hits;
+        m_load_stats.shader_cache_read_ms += static_cast<double>(cache_read_ns) * 1e-6;
+    }
+    else
+    {
+        ++m_load_stats.shader_cache_misses;
+        m_load_stats.shader_compile_ms += static_cast<double>(compile_ns) * 1e-6;
+    }
+}
+
+void CHW::RecordDeferredUploadStats(double cpu_ms, double gpu_ms, u32 textures_uploaded) noexcept
+{
+    std::scoped_lock lock(m_load_stats_mutex);
+    m_load_stats.deferred_upload_cpu_ms += cpu_ms;
+    m_load_stats.deferred_upload_gpu_ms += gpu_ms;
+    m_load_stats.textures_uploaded += textures_uploaded;
+}
+
+RenderLoadStats CHW::GetLoadStats() const noexcept
+{
+    std::scoped_lock lock(m_load_stats_mutex);
+    return m_load_stats;
+}
+
+void CHW::ResetLoadStats() noexcept
+{
+    std::scoped_lock lock(m_load_stats_mutex);
+    m_load_stats = RenderLoadStats{};
 }
 } // namespace render_sdlgpu
 } // namespace xray::render

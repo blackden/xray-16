@@ -11,6 +11,7 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <unordered_map>
 
 struct ImDrawData;
@@ -187,6 +188,11 @@ public:
     [[nodiscard]] const xr_vector<u8>* FindStaticVBData(SDL_GPUBuffer* buf) const noexcept;
     [[nodiscard]] const SdlGpuCompiledStage* NullFragmentStage() const noexcept { return m_null_ps.get(); }
 
+    void RecordShaderTiming(bool from_cache, uint64_t cache_read_ns, uint64_t compile_ns) noexcept;
+    void RecordDeferredUploadStats(double cpu_ms, double gpu_ms, u32 textures_uploaded) noexcept;
+    [[nodiscard]] RenderLoadStats GetLoadStats() const noexcept;
+    void ResetLoadStats() noexcept;
+
     CHWCaps Caps;
     u32 BackBufferCount{1};
     u32 CurrentBackBuffer{0};
@@ -241,6 +247,8 @@ private:
     SdlGpuContextState m_ctx_states[R__NUM_CONTEXTS]{};
     ImDrawData* m_queued_imgui_draw_data{};
     bool m_imgui_initialized{};
+    mutable std::mutex m_load_stats_mutex;
+    RenderLoadStats m_load_stats{};
 };
 
 extern CHW HW;

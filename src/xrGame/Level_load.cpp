@@ -10,6 +10,7 @@
 #include "xrPhysics/PhysicsCommon.h"
 #include "level_sounds.h"
 #include "GamePersistent.h"
+#include "xrEngine/LoadStats.hpp"
 
 bool CLevel::Load_GameSpecific_Before()
 {
@@ -147,7 +148,12 @@ bool CLevel::Load_GameSpecific_After()
         scripts = pLevel->r_string("level_scripts", "script");
     else
         scripts = "";
-    scriptEngine.add_script_process(ScriptProcessor::Level, scriptEngine.CreateScriptProcess("level", scripts));
+    {
+        xray::engine::ScopedLoadPhaseTimer lua_timer(
+            (g_pGamePersistent && g_pGamePersistent->IsLevelLoadSessionActive()) ? g_pGamePersistent : nullptr,
+            xray::engine::LoadPhaseKind::Lua);
+        scriptEngine.add_script_process(ScriptProcessor::Level, scriptEngine.CreateScriptProcess("level", scripts));
+    }
 
     BlockCheatLoad();
 

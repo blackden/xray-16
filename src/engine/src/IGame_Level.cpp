@@ -106,6 +106,9 @@ bool IGame_Level::Load(u32 dwNum)
 {
     ZoneScoped;
 
+    if (g_pGamePersistent)
+        g_pGamePersistent->BeginGameLoadSession();
+
     // Initialize level data
     g_pGamePersistent->Level_Set(dwNum);
     string_path temp;
@@ -126,7 +129,10 @@ bool IGame_Level::Load(u32 dwNum)
     // CForms
     g_pGamePersistent->LoadTitle("st_loading_cform");
 
-    ObjectSpace.Load(build_callback, serialize_callback, deserialize_callback, remapping_materials_callback);
+    {
+        xray::engine::ScopedLoadPhaseTimer cdb_timer(g_pGamePersistent, xray::engine::LoadPhaseKind::Cdb);
+        ObjectSpace.Load(build_callback, serialize_callback, deserialize_callback, remapping_materials_callback);
+    }
     g_pGamePersistent->SpatialSpace.initialize(ObjectSpace.GetBoundingVolume());
     g_pGamePersistent->SpatialSpacePhysic.initialize(ObjectSpace.GetBoundingVolume());
 

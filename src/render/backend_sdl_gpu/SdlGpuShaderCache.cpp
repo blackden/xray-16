@@ -159,6 +159,8 @@ const SdlGpuCompiledStage* SdlGpuShaderCache::GetOrCompileFile(std::string_view 
         return nullptr;
     }
 
+    render_sdlgpu::HW.RecordShaderTiming(res.shader.from_cache, res.cache_read_ns, res.compile_ns);
+
     return StoreCompiled(std::move(cache_id), std::string(logical_or_file), std::move(canonical_file),
                          std::move(res.shader), out_error);
 }
@@ -186,6 +188,8 @@ const SdlGpuCompiledStage* SdlGpuShaderCache::GetOrCompileSource(std::string_vie
             *out_error = res.error;
         return nullptr;
     }
+
+    render_sdlgpu::HW.RecordShaderTiming(res.shader.from_cache, res.cache_read_ns, res.compile_ns);
 
     std::string cache_id = MakeCacheId("src:" + res.shader.cache_key, source_name, stage, opts);
     if (const auto it = m_shaders.find(cache_id); it != m_shaders.end())

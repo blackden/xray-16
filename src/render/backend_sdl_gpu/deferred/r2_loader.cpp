@@ -205,6 +205,9 @@ void CRender::LoadBuffers(CStreamReader* base_fs, bool alternative)
 
     R_ASSERT2(base_fs, "Could not load geometry. File not found.");
     Resources->Evict();
+#if defined(USE_SDL_GPU)
+    HW.Tape().BeginUploadBatch();
+#endif
     // Vertex buffers
     {
         ZoneScopedN("Load VBs");
@@ -278,6 +281,9 @@ void CRender::LoadBuffers(CStreamReader* base_fs, bool alternative)
         }
         fs->close();
     }
+#if defined(USE_SDL_GPU)
+    HW.Tape().EndUploadBatch();
+#endif
 }
 
 void CRender::LoadVisuals(IReader* fs)
@@ -287,6 +293,9 @@ void CRender::LoadVisuals(IReader* fs)
 
     ZoneScoped;
 
+#if defined(USE_SDL_GPU)
+    HW.Tape().BeginUploadBatch();
+#endif
     while ((chunk = fs->open_chunk(index)) != 0)
     {
         ogf_header H;
@@ -299,6 +308,9 @@ void CRender::LoadVisuals(IReader* fs)
         chunk->close();
         index++;
     }
+#if defined(USE_SDL_GPU)
+    HW.Tape().EndUploadBatch();
+#endif
 }
 
 void CRender::LoadLights(IReader* fs)

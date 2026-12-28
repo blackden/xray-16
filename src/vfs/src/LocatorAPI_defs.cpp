@@ -175,7 +175,7 @@ xr_strlwr (dest);
 void FS_Path::rescan_path_cb()
 {
     m_Flags.set(flNeedRescan, TRUE);
-    FS.m_Flags.set(CLocatorAPI::flNeedRescan, TRUE);
+    FS.MarkRescanNeeded();
 }
 
 bool PatternMatch(pcstr s, pcstr mask)

@@ -13,6 +13,10 @@
 
 void CLevel::cl_Process_Spawn(NET_Packet& P)
 {
+    xray::engine::ScopedLoadPhaseTimer spawn_timer(
+        (g_pGamePersistent && g_pGamePersistent->IsLevelLoadSessionActive()) ? g_pGamePersistent : nullptr,
+        xray::engine::LoadPhaseKind::Spawn);
+
     // Begin analysis
     shared_str s_name;
     P.r_stringZ(s_name);

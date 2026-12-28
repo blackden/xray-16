@@ -7,6 +7,7 @@
 #include "xrServer.h"
 #include "ai_space.h"
 #include "game_sv_event_queue.h"
+#include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
 #include "xrNetServer/NET_Messages.h"
@@ -444,7 +445,12 @@ void game_sv_GameState::Create(shared_str& options)
             scripts = l_tpIniFile->r_string(type_name(), "script");
         else
             scripts = "";
-        scriptEngine.add_script_process(ScriptProcessor::Game, scriptEngine.CreateScriptProcess("game", scripts));
+        {
+            xray::engine::ScopedLoadPhaseTimer lua_timer(
+                (g_pGamePersistent && g_pGamePersistent->IsLevelLoadSessionActive()) ? g_pGamePersistent : nullptr,
+                xray::engine::LoadPhaseKind::Lua);
+            scriptEngine.add_script_process(ScriptProcessor::Game, scriptEngine.CreateScriptProcess("game", scripts));
+        }
     }
     xr_delete(l_tpIniFile);
 

@@ -14,6 +14,7 @@
 
 #include "IGame_Level.h"
 #include "IGame_Persistent.h"
+#include "ILoadingScreen.h"
 
 #include "xrScriptEngine/script_space.hpp"
 
@@ -167,6 +168,8 @@ void CRenderDevice::RenderEnd(void)
             Memory.mem_compact();
             Msg("* MEMORY USAGE: %d K", Memory.mem_usage() / 1024);
             Msg("* End of synchronization A[%d] R[%d]", b_is_Active, b_is_Ready);
+            if (g_pGamePersistent)
+                g_pGamePersistent->EmitLoadStatsIfPending();
             FIND_CHUNK_COUNTER_FLUSH();
             const bool headless = m_platform && m_platform->GetBackend() == xray::platform::Backend::Null;
             if (!headless && g_pGamePersistent->GameType() == 1 && !psDeviceFlags.test(rsAlwaysActive)) // haCk
@@ -979,5 +982,12 @@ void CLoadScreenRenderer::OnFrame()
 
 void CLoadScreenRenderer::OnRender()
 {
+    if (!g_pGamePersistent)
+        return;
     g_pGamePersistent->load_draw_internal();
+    if (g_pGamePersistent->m_pLoadingScreen && g_pGamePersistent->m_pLoadingScreen->IsShown() &&
+        g_pGamePersistent->CurrentProgressPct() >= 100)
+    {
+        g_pGamePersistent->MarkFinalLoadingFrameDrawn();
+    }
 }

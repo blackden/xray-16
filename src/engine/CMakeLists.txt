@@ -47,6 +47,7 @@ target_sources(xrEngine PRIVATE
     include/xrEngine/IRenderable.h
     include/xrEngine/ISheduled.h
     include/xrEngine/LightAnimLibrary.h
+    include/xrEngine/LoadStats.hpp
     include/xrEngine/ObjectAnimator.h
     include/xrEngine/ObjectDump.h
     include/xrEngine/ObjectSpaceDefs.hpp

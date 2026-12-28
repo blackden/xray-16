@@ -12,10 +12,12 @@
 
 #include "vfs/vfs.h"
 #include "vfs/stream_reader.h"
+#include "core/Compression/rt_compressor.h"
 #include "core/VfsHooks.h"
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstring>
 #include <filesystem>
 #include <set>
@@ -691,9 +693,10 @@ struct ArchEntry
 {
     std::string name; // VFS form, relative to the entry point: `arch\hello.txt`
     std::string data;
+    bool compress = false;
 };
 
-// Minimal uncompressed X-Ray archive: [666 ini header][0 data blob][1 file table]. Every byte is
+// Minimal X-Ray archive: [666 ini header][0 data blob][1 file table]. Every byte is
 // inside a chunk, so open_chunk()'s chunk walk ends cleanly at EOF.
 std::string BuildArchive(const std::vector<ArchEntry>& entries, const char* header_ini)
 {
@@ -706,11 +709,21 @@ std::string BuildArchive(const std::vector<ArchEntry>& entries, const char* head
     for (const ArchEntry& e : entries)
     {
         const u32 ptr = static_cast<u32>(blob_start + blob.size());
-        blob += e.data;
+        std::string payload = e.data;
+        if (e.compress && !e.data.empty())
+        {
+            const u32 worst = rtc_csize(static_cast<u32>(e.data.size()));
+            std::string comp(worst, '\0');
+            const size_t comp_sz = rtc_compress(comp.data(), comp.size(), e.data.data(), e.data.size());
+            CHECK(comp_sz > 0u && comp_sz < e.data.size());
+            comp.resize(comp_sz);
+            payload = std::move(comp);
+        }
+        blob += payload;
         PutU16(table, static_cast<u16>(e.name.size() + 4 * sizeof(u32)));
-        PutU32(table, static_cast<u32>(e.data.size())); // size_real
-        PutU32(table, static_cast<u32>(e.data.size())); // size_compr == size_real: stored
-        PutU32(table, 0);                               // crc
+        PutU32(table, static_cast<u32>(e.data.size()));  // size_real
+        PutU32(table, static_cast<u32>(payload.size())); // size_compr (< size_real triggers rtc_decompress)
+        PutU32(table, 0);                                // crc
         table += e.name;
         PutU32(table, ptr);
     }
@@ -1309,6 +1322,127 @@ void test_stream_reader_close_and_unload_archive()
     CHECK(xr_EFS == nullptr);
     CHECK(Core.Params == nullptr);
 }
+
+void test_locator_compressed_archive_mt()
+{
+    // Uninitialized CLocatorAPI reports 0.0 init time.
+    {
+        CLocatorAPI uninit_fs;
+        CHECK(uninit_fs.GetInitTimeMs() == 0.0);
+    }
+
+    TempDir root("vfs_mt_comp");
+    CHECK(root.ok());
+    if (!root.ok())
+        return;
+
+    fs::create_directories(root.path() / "gamedata");
+    fs::create_directories(root.path() / "appdata" / "logs");
+    WriteFile(root.path() / "fsgame.ltx", "$arch_dir$ = false| false| $fs_root$\r\n"
+                                          "$game_data$ = true| true| $fs_root$| gamedata\\\r\n"
+                                          "$app_data_root$ = false| false| $fs_root$| appdata\\\r\n"
+                                          "$logs$ = true| false| $app_data_root$| logs\\\r\n");
+
+    constexpr size_t kEntryCount = 8;
+    std::array<std::string, kEntryCount> names;
+    std::array<std::string, kEntryCount> payloads;
+    std::vector<ArchEntry> entries;
+    entries.reserve(kEntryCount);
+    for (size_t i = 0; i < kEntryCount; ++i)
+    {
+        names[i] = "mt_comp\\blob_" + std::to_string(i) + ".bin";
+        const std::string pattern = "openxray_vfs_mt_entry_" + std::to_string(i) + "_0123456789abcdef_";
+        const size_t target_len = 2048u + i * 512u;
+        while (payloads[i].size() < target_len)
+            payloads[i] += pattern;
+        payloads[i].resize(target_len);
+        entries.push_back(ArchEntry{names[i], payloads[i], true});
+    }
+
+    WriteFile(root.path() / "comp_mt.db",
+              BuildArchive(entries, "[header]\r\nauto_load = true\r\nentry_point = gamedata\r\n"));
+
+    const std::string fsgame = (root.path() / "fsgame.ltx").string();
+    RegisterCoreHooks();
+    Core.Initialize("vfs_hardening", "", /*init_fs=*/true, fsgame.c_str());
+    CHECK(xr_FS != nullptr);
+    if (xr_FS)
+    {
+        CHECK(std::isfinite(FS.GetInitTimeMs()));
+        CHECK(FS.GetInitTimeMs() >= 0.0);
+
+        constexpr size_t kThreads = 8;
+        constexpr size_t kIters = 250;
+        std::array<size_t, kThreads> errors{};
+        std::vector<std::thread> workers;
+        workers.reserve(kThreads);
+
+        for (size_t tid = 0; tid < kThreads; ++tid)
+        {
+            workers.emplace_back(
+                [&, tid]()
+                {
+                    size_t bad = 0;
+                    for (size_t iter = 0; iter < kIters; ++iter)
+                    {
+                        const size_t idx = (tid + iter) % kEntryCount;
+                        string_path fn_buf{};
+                        if (!FS.exist(fn_buf, "$game_data$", names[idx].c_str()))
+                        {
+                            ++bad;
+                            continue;
+                        }
+                        if ((iter % 10u) == 0u && FS.exist("$game_data$", "mt_comp\\does_not_exist.bin"))
+                        {
+                            ++bad;
+                            continue;
+                        }
+                        IReader* r = FS.r_open("$game_data$", names[idx].c_str());
+                        if (!r)
+                        {
+                            ++bad;
+                            continue;
+                        }
+                        if (static_cast<size_t>(r->length()) != payloads[idx].size() ||
+                            std::memcmp(r->pointer(), payloads[idx].data(), payloads[idx].size()) != 0)
+                        {
+                            ++bad;
+                        }
+                        FS.r_close(r);
+                        if (r != nullptr)
+                            ++bad;
+                    }
+                    errors[tid] = bad;
+                });
+        }
+
+        for (std::thread& w : workers)
+            w.join();
+        for (size_t tid = 0; tid < kThreads; ++tid)
+            CHECK_EQ(errors[tid], size_t{0});
+
+        // Exercise lock_rescan / MarkRescanNeeded / unlock_rescan synchronization.
+        FS_Path* gd_path = nullptr;
+        CHECK(FS.get_path("$game_data$", &gd_path) && gd_path != nullptr);
+        if (gd_path)
+        {
+            FS.lock_rescan();
+            gd_path->rescan_path_cb();
+            CHECK(FS.m_Flags.is(CLocatorAPI::flNeedRescan));
+            FS.unlock_rescan();
+            CHECK(!FS.m_Flags.is(CLocatorAPI::flNeedRescan));
+        }
+
+        FS.MarkRescanNeeded();
+        CHECK(FS.exist("$game_data$", names[0].c_str()));
+        CHECK(!FS.m_Flags.is(CLocatorAPI::flNeedRescan));
+    }
+    Core._destroy();
+
+    CHECK(xr_FS == nullptr);
+    CHECK(xr_EFS == nullptr);
+    CHECK(Core.Params == nullptr);
+}
 } // namespace
 
 int main()
@@ -1334,6 +1468,7 @@ int main()
     ShaderOverlayIgnoresStaleGlDirectory();
     test_locator_file_activity_mt();
     test_stream_reader_close_and_unload_archive();
+    test_locator_compressed_archive_mt();
 
     return xr_test::finish("vfs_hardening");
 }
