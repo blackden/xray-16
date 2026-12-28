@@ -659,6 +659,56 @@ bool VerifyModelPoolParallelPrefetch(const xr_vector<pcstr>& expected_names, pcs
     if (!HW.GetGpuDevice())
         return false;
 
+    bool loaded_gmlib = false;
+    if (skeleton_name && skeleton_name[0] && GMLib.CountMaterial() == 0)
+    {
+        CMemoryWriter w;
+        w.open_chunk(GAMEMTLS_CHUNK_VERSION);
+        w.w_u16(GAMEMTL_VERSION_COP);
+        w.close_chunk();
+
+        w.open_chunk(GAMEMTLS_CHUNK_AUTOINC);
+        w.w_u32(1);
+        w.w_u32(0);
+        w.close_chunk();
+
+        w.open_chunk(GAMEMTLS_CHUNK_MTLS);
+        w.open_chunk(0);
+        w.open_chunk(GAMEMTL_CHUNK_MAIN);
+        w.w_u32(0);
+        w.w_stringZ("default_object");
+        w.close_chunk();
+        w.open_chunk(GAMEMTL_CHUNK_FLAGS);
+        w.w_u32(SGameMtl::flDynamic);
+        w.close_chunk();
+        w.open_chunk(GAMEMTL_CHUNK_PHYSICS);
+        w.w_float(1.f);
+        w.w_float(0.f);
+        w.w_float(0.f);
+        w.w_float(0.f);
+        w.w_float(0.f);
+        w.close_chunk();
+        w.open_chunk(GAMEMTL_CHUNK_FACTORS);
+        w.w_float(1.f);
+        w.w_float(1.f);
+        w.w_float(1.f);
+        w.w_float(0.f);
+        w.close_chunk();
+        w.close_chunk();
+        w.close_chunk();
+
+        w.open_chunk(GAMEMTLS_CHUNK_MTLS_PAIR);
+        w.close_chunk();
+
+        if (IWriter* gw = FS.w_open("$game_data$", GAMEMTL_FILENAME))
+        {
+            gw->w(w.pointer(), static_cast<u32>(w.size()));
+            FS.w_close(gw);
+            GMLib.Load();
+            loaded_gmlib = true;
+        }
+    }
+
     const bool created_pool = (RImplementation.Models == nullptr);
     if (created_pool)
         RImplementation.Models = xr_new<CModelPool>();
@@ -698,7 +748,7 @@ bool VerifyModelPoolParallelPrefetch(const xr_vector<pcstr>& expected_names, pcs
             *strext(low_skel) = 0;
 
         dxRender_Visual* base = RImplementation.Models->Instance_Find(low_skel);
-        CKinematics* kin = base ? base->dcast_PKinematics() : nullptr;
+        IKinematics* kin = base ? base->dcast_PKinematics() : nullptr;
         if (!kin || kin->LL_BoneCount() == 0)
         {
             ok = false;
@@ -717,6 +767,8 @@ bool VerifyModelPoolParallelPrefetch(const xr_vector<pcstr>& expected_names, pcs
         RImplementation.Models->ClearPool(TRUE);
         xr_delete(RImplementation.Models);
     }
+    if (loaded_gmlib)
+        GMLib.Unload();
     return ok;
 }
 #endif

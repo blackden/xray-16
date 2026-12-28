@@ -12,11 +12,12 @@
 #include "common/temp_dir.hpp"
 #include "common/xr_test.hpp"
 
-#include "core/xrCore.h"
+#include "Common/d3d9compat.hpp"
 #include "core/Compression/rt_compressor.h"
-#include "core/FMesh.hpp"
-#include "core/FS.h"
-#include "materials/GameMtlLib.h"
+#include "xrCore/FMesh.hpp"
+#include "xrCore/FS.h"
+#include "xrCore/_obb.h"
+#include "xrCore/xrCore.h"
 #include "vfs/vfs.h"
 #include "vfs/xr_ini.h"
 
@@ -350,34 +351,6 @@ std::string make_rigid_skeleton_ogf()
     return std::string(static_cast<const char*>(w.pointer()), w.size());
 }
 
-std::string make_gamemtl_xr()
-{
-    CMemoryWriter w;
-    w.open_chunk(GAMEMTLS_CHUNK_VERSION);
-    w.w_u16(GAMEMTL_VERSION_COP);
-    w.close_chunk();
-
-    w.open_chunk(GAMEMTLS_CHUNK_AUTOINC);
-    w.w_u32(1);
-    w.w_u32(0);
-    w.close_chunk();
-
-    w.open_chunk(GAMEMTLS_CHUNK_MTLS);
-    SGameMtl mtl;
-    mtl.m_Name = "default_object";
-    mtl.m_Desc = "dynamic test material";
-    mtl.Flags.set(SGameMtl::flDynamic, TRUE);
-    w.open_chunk(0);
-    mtl.Save(w);
-    w.close_chunk();
-    w.close_chunk();
-
-    w.open_chunk(GAMEMTLS_CHUNK_MTLS_PAIR);
-    w.close_chunk();
-
-    return std::string(static_cast<const char*>(w.pointer()), w.size());
-}
-
 class FakeEngineHost final : public IRenderEngineHost
 {
 public:
@@ -564,13 +537,12 @@ void test_parallel_dds_and_batched_upload_and_model_prefetch()
     write_bytes(root / "accel_tex.db",
                 build_archive(entries, "[header]\r\nauto_load = true\r\nentry_point = gamedata\r\n"));
 
-    // Synthetic .ogf meshes and gamemtl.xr in loose gamedata
+    // Synthetic .ogf meshes in loose gamedata
     write_bytes(root / "gamedata" / "meshes" / "pref_mesh_0.ogf", make_static_ogf(0.f));
     write_bytes(root / "gamedata" / "meshes" / "pref_mesh_1.ogf", make_static_ogf(1.f));
     write_bytes(root / "gamedata" / "meshes" / "pref_mesh_2.ogf", make_static_ogf(2.f));
     write_bytes(root / "gamedata" / "meshes" / "pref_mesh_3.ogf", make_static_ogf(3.f));
     write_bytes(root / "gamedata" / "meshes" / "pref_skel.ogf", make_rigid_skeleton_ogf());
-    write_bytes(root / "gamedata" / "gamemtl.xr", make_gamemtl_xr());
 
     const std::string fsgame = (root / "fsgame.ltx").string();
     xray::vfs::RegisterCoreHooks();
@@ -584,8 +556,6 @@ void test_parallel_dds_and_batched_upload_and_model_prefetch()
     CInifile settings_ini(sys_ltx_path.c_str());
     const CInifile* prev_settings = pSettings;
     pSettings = &settings_ini;
-
-    GMLib.Load();
 
     FakeEngineHost host;
     RendererModule* mod = GetSdlGpuRendererModule();
@@ -654,7 +624,6 @@ void test_parallel_dds_and_batched_upload_and_model_prefetch()
         mod->BindEngineHost(nullptr);
     }
 
-    GMLib.Unload();
     pSettings = prev_settings;
     Core._destroy();
 }
