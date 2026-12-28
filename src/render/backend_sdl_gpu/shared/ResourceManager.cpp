@@ -380,31 +380,16 @@ void CResourceManager::DeferredUpload()
         if (!T || T->flags.bLoaded)
             continue;
 
-        if (T->pSurface != nullptr)
+        if (T->surface_get() != nullptr)
         {
-            T->flags.bLoaded = true;
-            T->desc_cache = nullptr;
-            T->PostLoad();
+            T->Load();
             continue;
         }
 
-        T->flags.bUser = false;
-        T->flags.MemoryUsage = 0;
-
-        if (nullptr == T->cName.c_str() || 0 == xr_stricmp(T->cName.c_str(), "$null"))
+        if (nullptr == T->cName.c_str() || 0 == xr_stricmp(T->cName.c_str(), "$null") ||
+            0 == strncmp(T->cName.c_str(), "$user$", sizeof("$user$") - 1))
         {
-            T->flags.bLoaded = true;
-            T->desc_cache = nullptr;
-            T->PostLoad();
-            continue;
-        }
-
-        if (0 == strncmp(T->cName.c_str(), "$user$", sizeof("$user$") - 1))
-        {
-            T->flags.bLoaded = true;
-            T->desc_cache = nullptr;
-            T->flags.bUser = true;
-            T->PostLoad();
+            T->Load();
             continue;
         }
 
@@ -488,7 +473,6 @@ void CResourceManager::DeferredUpload()
             SDL_GPUTexture* pTexture = SdlGpuTextureUtils::UploadPreparedTextureGpu(prepared[i], mem, desc, w, h);
 
             T->flags.bLoaded = true;
-            T->desc_cache = nullptr;
             T->flags.bUser = false;
             if (pTexture)
             {
@@ -499,6 +483,8 @@ void CResourceManager::DeferredUpload()
             }
             else
             {
+                T->surface_set(nullptr);
+                T->size_set(0, 0);
                 T->flags.MemoryUsage = 0;
             }
             T->PostLoad();

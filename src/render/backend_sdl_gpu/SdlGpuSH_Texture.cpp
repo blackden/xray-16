@@ -38,6 +38,7 @@ CTexture::~CTexture()
 void CTexture::surface_set(SDL_GPUTexture* surf)
 {
     pSurface = surf;
+    desc_cache = nullptr;
     if (surf)
     {
         if (const auto* meta = HW.FindTextureMeta(surf))
