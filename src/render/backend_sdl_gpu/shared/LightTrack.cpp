@@ -4,6 +4,7 @@
 
 #include "stdafx.h"
 #include "LightTrack.h"
+#include "SkeletonCustom.h"
 #include "Include/xrRender/RenderVisual.h"
 
 #ifdef _EDITOR
@@ -174,10 +175,15 @@ void CROS_impl::update(IRenderable* O)
     IGameObject* _object = RHost().AsGameObject(O); // ray-query ignore handle
 
     // select sample, randomize position inside object
-    vis_data& vis = O->GetRenderData().visual->getVisData();
+    auto* visual = static_cast<dxRender_Visual*>(O->GetRenderData().visual);
+    Fsphere sphere;
+    if (auto* kin = PCKinematics(visual))
+        kin->CopyVisSphere(sphere);
+    else
+        sphere = visual->vis.sphere;
     Fvector position;
-    O->GetRenderData().xform.transform_tiny(position, vis.sphere.P);
-    position.y += .3f * vis.sphere.R;
+    O->GetRenderData().xform.transform_tiny(position, sphere.P);
+    position.y += .3f * sphere.R;
     Fvector direction;
     direction.random_dir();
     //.			position.mad(direction,0.25f*radius);
@@ -302,8 +308,13 @@ void CROS_impl::smart_update(IRenderable* O)
     //	Acquire current position
     Fvector position;
     VERIFY(dynamic_cast<CROS_impl*>(O->renderable_ROS()));
-    vis_data& vis = O->GetRenderData().visual->getVisData();
-    O->GetRenderData().xform.transform_tiny(position, vis.sphere.P);
+    auto* visual = static_cast<dxRender_Visual*>(O->GetRenderData().visual);
+    Fsphere sphere;
+    if (auto* kin = PCKinematics(visual))
+        kin->CopyVisSphere(sphere);
+    else
+        sphere = visual->vis.sphere;
+    O->GetRenderData().xform.transform_tiny(position, sphere.P);
 
     if (ticks_to_update <= 0)
     {
@@ -440,9 +451,14 @@ void CROS_impl::prepare_lights(Fvector& position, IRenderable* O)
     IGameObject* _object = RHost().AsGameObject(O); // ray-query ignore handle
     float dt = RDevice().fTimeDelta;
 
-    vis_data& vis = O->GetRenderData().visual->getVisData();
+    auto* visual = static_cast<dxRender_Visual*>(O->GetRenderData().visual);
+    Fsphere sphere;
+    if (auto* kin = PCKinematics(visual))
+        kin->CopyVisSphere(sphere);
+    else
+        sphere = visual->vis.sphere;
     float radius;
-    radius = vis.sphere.R;
+    radius = sphere.R;
     // light-tracing
     BOOL bTraceLights = MODE & IRender_ObjectSpecific::TRACE_LIGHTS;
     if ((!O->renderable_ShadowGenerate()) && (!O->renderable_ShadowReceive()))

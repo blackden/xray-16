@@ -300,10 +300,12 @@ void R_dsgraph_structure::add_leafs_dynamic(IRenderable* root, dxRender_Visual* 
         BOOL _use_lod = FALSE;
         if (pV->m_lod)
         {
+            Fsphere vis_sphere;
+            pV->CopyVisSphere(vis_sphere);
             Fvector Tpos;
             float D;
-            xform.transform_tiny(Tpos, pV->vis.sphere.P);
-            float ssa = CalcSSA(D, Tpos, pV->vis.sphere.R / 2.f); // assume dynamics never consume full sphere
+            xform.transform_tiny(Tpos, vis_sphere.P);
+            float ssa = CalcSSA(D, Tpos, vis_sphere.R / 2.f); // assume dynamics never consume full sphere
             if (ssa < r_ssaLOD_A)
                 _use_lod = TRUE;
         }
@@ -344,8 +346,26 @@ void R_dsgraph_structure::add_leafs_static(dxRender_Visual* pVisual)
 {
     ZoneScoped;
 
-    if (o.use_hom && !RImplementation.HOM.visible(pVisual->vis))
-        return;
+    if (o.use_hom)
+    {
+        if (auto* kin = PCKinematics(pVisual))
+        {
+            vis_data& vis = pVisual->vis;
+            vis_data v_copy{};
+            kin->CopyVisBounds(v_copy.box, v_copy.sphere);
+            v_copy.hom_frame = vis.hom_frame;
+            v_copy.hom_tested = vis.hom_tested;
+            const BOOL bVisible = RImplementation.HOM.visible(v_copy);
+            vis.hom_frame = v_copy.hom_frame;
+            vis.hom_tested = v_copy.hom_tested;
+            if (!bVisible)
+                return;
+        }
+        else if (!RImplementation.HOM.visible(pVisual->vis))
+        {
+            return;
+        }
+    }
 
     // Visual is 100% visible - simply add it
     switch (pVisual->Type)
@@ -551,14 +571,34 @@ void R_dsgraph_structure::add_static(dxRender_Visual* pVisual, const CFrustum& v
     ZoneScoped;
 
     vis_data& vis = pVisual->vis;
+    Fbox vis_box;
+    Fsphere vis_sphere;
+    if (auto* kin = PCKinematics(pVisual))
+        kin->CopyVisBounds(vis_box, vis_sphere);
+    else
+    {
+        vis_box = vis.box;
+        vis_sphere = vis.sphere;
+    }
 
     // Check frustum visibility and calculate distance to visual's center
-    const EFC_Visible VIS = view.testSAABB(vis.sphere.P, vis.sphere.R, vis.box.data(), planes);
+    const EFC_Visible VIS = view.testSAABB(vis_sphere.P, vis_sphere.R, vis_box.data(), planes);
     if (fcvNone == VIS)
         return;
 
-    if (o.use_hom && !RImplementation.HOM.visible(vis))
-        return;
+    if (o.use_hom)
+    {
+        vis_data v_copy{};
+        v_copy.box = vis_box;
+        v_copy.sphere = vis_sphere;
+        v_copy.hom_frame = vis.hom_frame;
+        v_copy.hom_tested = vis.hom_tested;
+        const BOOL bVisible = RImplementation.HOM.visible(v_copy);
+        vis.hom_frame = v_copy.hom_frame;
+        vis.hom_tested = v_copy.hom_tested;
+        if (!bVisible)
+            return;
+    }
 
     // If we get here visual is visible or partially visible
     switch (pVisual->Type)
@@ -915,11 +955,20 @@ void R_dsgraph_structure::build_subspace()
                         VERIFY(renderable);
 
                         // Occlusion: copy only HOM-relevant fields so marker[0..3] written by
-                        // concurrent PHASE_SMAP workers are never clobbered (#145).
-                        vis_data& v_orig = ((dxRender_Visual*)renderable->GetRenderData().visual)->vis;
+                        // concurrent PHASE_SMAP workers are never clobbered (#145), and snapshot
+                        // CKinematics bounds under m_vis_bounds_mutex against CalculateBones().
+                        auto* visual = static_cast<dxRender_Visual*>(renderable->GetRenderData().visual);
+                        vis_data& v_orig = visual->vis;
                         vis_data v_copy{};
-                        v_copy.sphere = v_orig.sphere;
-                        v_copy.box.xform(v_orig.box, renderable->GetRenderData().xform);
+                        Fbox orig_box;
+                        if (auto* kin = PCKinematics(visual))
+                            kin->CopyVisBounds(orig_box, v_copy.sphere);
+                        else
+                        {
+                            orig_box = v_orig.box;
+                            v_copy.sphere = v_orig.sphere;
+                        }
+                        v_copy.box.xform(orig_box, renderable->GetRenderData().xform);
                         v_copy.hom_frame = v_orig.hom_frame;
                         v_copy.hom_tested = v_orig.hom_tested;
                         BOOL bVisible = RImplementation.HOM.visible(v_copy);

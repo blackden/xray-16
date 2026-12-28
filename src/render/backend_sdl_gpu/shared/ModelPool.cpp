@@ -369,6 +369,7 @@ void CModelPool::Delete(dxRender_Visual*& V, BOOL bDiscard)
     if (RDevice().is_rendering)
     {
         VERIFY(!bDiscard);
+        std::scoped_lock<std::mutex> lock{m_delete_queue_mutex};
         ModelsToDelete.push_back(V);
     }
     else
@@ -380,9 +381,13 @@ void CModelPool::Delete(dxRender_Visual*& V, BOOL bDiscard)
 
 void CModelPool::DeleteQueue()
 {
-    for (u32 it = 0; it < ModelsToDelete.size(); it++)
-        DeleteInternal(ModelsToDelete[it]);
-    ModelsToDelete.clear();
+    xr_vector<dxRender_Visual*> batch;
+    {
+        std::scoped_lock<std::mutex> lock{m_delete_queue_mutex};
+        batch.swap(ModelsToDelete);
+    }
+    for (u32 it = 0; it < batch.size(); it++)
+        DeleteInternal(batch[it]);
 }
 
 void CModelPool::Discard(dxRender_Visual*& V, BOOL b_complete)

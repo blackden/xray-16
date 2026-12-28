@@ -19,6 +19,9 @@
 #endif
 #include "ShadersExternalData.h" //--#SM+#--
 
+#include <atomic>
+#include <mutex>
+
 class IGame_Level;
 class IRenderVisual;
 class ILoadingScreen;
@@ -75,11 +78,16 @@ public:
     params m_game_params;
 
 public:
+    mutable std::recursive_mutex m_particles_lock;
     xr_set<CPS_Instance*> ps_active;
     xr_vector<CPS_Instance*> ps_destroy;
     xr_vector<CPS_Instance*> ps_needtoplay;
 
 public:
+    void ps_register(CPS_Instance* psi);
+    void ps_unregister(CPS_Instance* psi);
+    void ps_schedule_destroy(CPS_Instance* psi);
+    void ps_schedule_play(CPS_Instance* psi);
     void destroy_particles(const bool& all_particles);
 
 private:
@@ -88,7 +96,7 @@ private:
     EVENT eDisconnect;
     EVENT eStartMPDemo;
 
-    u32 ll_dwReference{};
+    std::atomic<u32> ll_dwReference{0u};
     int load_stage{};
     int max_load_stage{};
     CTimer phase_timer;

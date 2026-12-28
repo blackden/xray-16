@@ -7,6 +7,7 @@ class CSoundRender_Emitter;
 class CSoundRender_Scene final : public ISoundScene
 {
 public:
+    CSoundRender_Scene();
     ~CSoundRender_Scene() override;
 
     void stop_emitters() const override;
@@ -61,6 +62,7 @@ private:
 
     bool bUserEnvironment{};
     CSoundRender_Environment s_user_environment;
+    CSoundRender_Environment m_identity_environment;
 
     int m_iPauseCounter{1};
 };

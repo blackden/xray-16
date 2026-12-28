@@ -5,6 +5,10 @@
 
 #include <FlexibleVertexFormat.h>
 
+#include <atomic>
+#include <thread>
+#include <vector>
+
 namespace xray::render::RENDER_NAMESPACE
 {
 namespace
@@ -385,5 +389,81 @@ void IndexStreamBuffer::Unmap()
 bool IndexStreamBuffer::IsValid() const
 {
     return m_DeviceBuffer != nullptr;
+}
+
+namespace
+{
+template <typename BufferT> bool ExerciseBufferAtomicRefcount()
+{
+    constexpr u32 kThreads = 4;
+    constexpr u32 kIters = 2000;
+
+    BufferT buf;
+    buf.AddRef();
+
+    std::atomic<bool> start{false};
+    std::atomic<bool> ok{true};
+    std::vector<std::thread> workers;
+    workers.reserve(kThreads);
+    for (u32 t = 0; t < kThreads; ++t)
+    {
+        workers.emplace_back(
+            [&]()
+            {
+                while (!start.load(std::memory_order_acquire))
+                    std::this_thread::yield();
+                for (u32 i = 0; i < kIters; ++i)
+                {
+                    buf.AddRef();
+                    if (buf.Release() == 0u)
+                        ok.store(false, std::memory_order_relaxed);
+                }
+            });
+    }
+    start.store(true, std::memory_order_release);
+    for (std::thread& w : workers)
+        w.join();
+
+    if (!ok.load(std::memory_order_acquire))
+        return false;
+    if (buf.Release() != 0u)
+        return false;
+
+    // Concurrent terminal release: exactly one thread must observe 0 (Destroy trigger).
+    for (u32 round = 0; round < 32; ++round)
+    {
+        for (u32 t = 0; t < kThreads; ++t)
+            buf.AddRef();
+
+        std::atomic<bool> go{false};
+        std::atomic<u32> zero_count{0u};
+        workers.clear();
+        for (u32 t = 0; t < kThreads; ++t)
+        {
+            workers.emplace_back(
+                [&]()
+                {
+                    while (!go.load(std::memory_order_acquire))
+                        std::this_thread::yield();
+                    if (buf.Release() == 0u)
+                        zero_count.fetch_add(1u, std::memory_order_relaxed);
+                });
+        }
+        go.store(true, std::memory_order_release);
+        for (std::thread& w : workers)
+            w.join();
+
+        if (zero_count.load(std::memory_order_acquire) != 1u)
+            return false;
+    }
+
+    return true;
+}
+} // namespace
+
+bool VerifyBufferUtilsAtomicRefcounting()
+{
+    return ExerciseBufferAtomicRefcount<VertexStagingBuffer>() && ExerciseBufferAtomicRefcount<IndexStagingBuffer>() &&
+           ExerciseBufferAtomicRefcount<VertexStreamBuffer>() && ExerciseBufferAtomicRefcount<IndexStreamBuffer>();
 }
 } // namespace xray::render::RENDER_NAMESPACE

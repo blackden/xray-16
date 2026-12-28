@@ -14,17 +14,19 @@ namespace
 constexpr int NULL_SCANCODE_COUNT = 512; // == SDL_SCANCODE_COUNT; no SDL in `null`
 
 std::atomic<std::uint32_t> g_next_window_id{1};
-NullPlatform* g_hooked = nullptr;
+std::atomic<NullPlatform*> g_hooked{nullptr};
 
 bool hook_set_clipboard(pcstr utf8)
 {
-    return g_hooked && g_hooked->SetClipboardText(utf8);
+    NullPlatform* const hooked = g_hooked.load(std::memory_order_acquire);
+    return hooked && hooked->SetClipboardText(utf8);
 }
 
 bool hook_get_clipboard(xr_string& out)
 {
+    NullPlatform* const hooked = g_hooked.load(std::memory_order_acquire);
     std::string text;
-    if (!g_hooked || !g_hooked->GetClipboardText(text))
+    if (!hooked || !hooked->GetClipboardText(text))
         return false;
     out.assign(text.c_str(), text.size());
     return true;
@@ -32,12 +34,14 @@ bool hook_get_clipboard(xr_string& out)
 
 AssertionResult hook_show_message(pcstr title, pcstr message, bool simple, void* /*parent*/)
 {
-    return g_hooked ? g_hooked->ShowMessage(title, message, simple, nullptr) : AssertionResult::undefined;
+    NullPlatform* const hooked = g_hooked.load(std::memory_order_acquire);
+    return hooked ? hooked->ShowMessage(title, message, simple, nullptr) : AssertionResult::undefined;
 }
 
 pcstr hook_last_error()
 {
-    return g_hooked ? g_hooked->GetLastError() : "";
+    NullPlatform* const hooked = g_hooked.load(std::memory_order_acquire);
+    return hooked ? hooked->GetLastError() : "";
 }
 } // namespace
 
@@ -102,7 +106,7 @@ void NullPlatform::Shutdown()
     if (m_hooks_installed)
     {
         ::core::SetPlatformHooks({});
-        g_hooked = nullptr;
+        g_hooked.store(nullptr, std::memory_order_release);
         m_hooks_installed = false;
     }
 }
@@ -115,7 +119,7 @@ void NullPlatform::InstallCoreHooks()
     hooks.show_message = hook_show_message;
     hooks.last_error = hook_last_error;
     hooks.pump_events = nullptr; // nothing to pump
-    g_hooked = this;
+    g_hooked.store(this, std::memory_order_release);
     ::core::SetPlatformHooks(hooks);
     m_hooks_installed = true;
 }
@@ -134,12 +138,14 @@ std::string NullPlatform::GetUserPrefDir(const char* org, const char* app) const
 
 bool NullPlatform::SetClipboardText(const char* utf8)
 {
+    std::lock_guard<std::mutex> lock(m_clipboard_mutex);
     m_clipboard = utf8 ? utf8 : "";
     return true;
 }
 
 bool NullPlatform::GetClipboardText(std::string& out) const
 {
+    std::lock_guard<std::mutex> lock(m_clipboard_mutex);
     out = m_clipboard;
     return !out.empty();
 }

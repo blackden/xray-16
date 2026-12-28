@@ -5,6 +5,8 @@
 
 #include "platform/IPlatform.hpp"
 
+#include <atomic>
+#include <mutex>
 #include <string>
 
 namespace xray::platform::null
@@ -124,8 +126,8 @@ public:
     void InstallCoreHooks() override;
 
     void PumpEvents() override {}
-    bool QuitRequested() override { return m_quit; }
-    void RequestQuit() override { m_quit = true; }
+    bool QuitRequested() override { return m_quit.load(std::memory_order_acquire); }
+    void RequestQuit() override { m_quit.store(true, std::memory_order_release); }
 
     std::string GetExecutableDir() const override;
     std::string GetUserPrefDir(const char* org, const char* app) const override;
@@ -151,8 +153,9 @@ public:
 
 private:
     NullInput m_input;
+    mutable std::mutex m_clipboard_mutex;
     std::string m_clipboard;
-    bool m_quit{};
+    std::atomic<bool> m_quit{false};
     bool m_hooks_installed{};
 };
 } // namespace xray::platform::null

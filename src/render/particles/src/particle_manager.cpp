@@ -162,7 +162,10 @@ void CParticleManager::StopEffect(int effect_id, int alist_id, bool deffered)
     {
         VERIFY(pe);
         if (pe)
+        {
+            std::scoped_lock<std::recursive_mutex> pe_guard{pe->pe_lock};
             pe->p_count = 0;
+        }
     }
     pa->unlock();
 }
@@ -179,13 +182,16 @@ void CParticleManager::Update(int effect_id, int alist_id, float dt)
     VERIFY(pe);
 
     pa->lock();
-
-    // Step through all the actions in the action list.
-    float kill_old_time = 1.0f;
-    for (auto& it : *pa)
     {
-        VERIFY(it);
-        it->Execute(pe, dt, kill_old_time);
+        std::scoped_lock<std::recursive_mutex> pe_guard{pe->pe_lock};
+
+        // Step through all the actions in the action list.
+        float kill_old_time = 1.0f;
+        for (auto& it : *pa)
+        {
+            VERIFY(it);
+            it->Execute(pe, dt, kill_old_time);
+        }
     }
     pa->unlock();
 }
@@ -229,18 +235,21 @@ void CParticleManager::Transform(int alist_id, const Fmatrix& full, const Fvecto
 void CParticleManager::RemoveParticle(int effect_id, u32 p_id)
 {
     ParticleEffect* pe = GetEffectPtr(effect_id);
+    std::scoped_lock<std::recursive_mutex> pe_guard{pe->pe_lock};
     pe->Remove(p_id);
 }
 
 void CParticleManager::SetMaxParticles(int effect_id, u32 max_particles)
 {
     ParticleEffect* pe = GetEffectPtr(effect_id);
+    std::scoped_lock<std::recursive_mutex> pe_guard{pe->pe_lock};
     pe->Resize(max_particles);
 }
 
 void CParticleManager::SetCallback(int effect_id, OnBirthParticleCB b, OnDeadParticleCB d, void* owner, u32 param)
 {
     ParticleEffect* pe = GetEffectPtr(effect_id);
+    std::scoped_lock<std::recursive_mutex> pe_guard{pe->pe_lock};
     pe->b_cb = b;
     pe->d_cb = d;
     pe->owner = owner;
@@ -250,6 +259,7 @@ void CParticleManager::SetCallback(int effect_id, OnBirthParticleCB b, OnDeadPar
 void CParticleManager::GetParticles(int effect_id, Particle*& particles, u32& cnt)
 {
     ParticleEffect* pe = GetEffectPtr(effect_id);
+    std::scoped_lock<std::recursive_mutex> pe_guard{pe->pe_lock};
     particles = pe->particles;
     cnt = pe->p_count;
 }
@@ -257,6 +267,7 @@ void CParticleManager::GetParticles(int effect_id, Particle*& particles, u32& cn
 u32 CParticleManager::GetParticlesCount(int effect_id)
 {
     ParticleEffect* pe = GetEffectPtr(effect_id);
+    std::scoped_lock<std::recursive_mutex> pe_guard{pe->pe_lock};
     return pe->p_count;
 }
 

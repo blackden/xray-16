@@ -525,24 +525,15 @@ void CApplication::ShowSplash(bool topmost)
     SDL_SetWindowPosition(m_window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
     SDL_ShowWindow(m_window);
 
-    m_splash_thread = Threading::RunThread("Splash Thread", &CApplication::SplashProc, this);
-    SDL_PumpEvents();
-}
-
-constexpr u32 SPLASH_FRAMERATE = 30;
-
-void CApplication::SplashProc()
-{
     {
         ZoneScopedN("Update splash image");
-        const auto current = SDL_GetWindowSurface(m_window);
-        SDL_BlitSurface(m_surface, nullptr, current, nullptr);
-        SDL_UpdateWindowSurface(m_window);
+        if (SDL_Surface* const current = SDL_GetWindowSurface(m_window))
+        {
+            SDL_BlitSurface(m_surface, nullptr, current, nullptr);
+            SDL_UpdateWindowSurface(m_window);
+        }
     }
-    while (!m_should_exit.load(std::memory_order_acquire))
-    {
-        Sleep(SPLASH_FRAMERATE);
-    }
+    SDL_PumpEvents();
 }
 
 void CApplication::HideSplash()
@@ -551,9 +542,6 @@ void CApplication::HideSplash()
         return;
 
     ZoneScoped;
-
-    m_should_exit.store(true, std::memory_order_release);
-    m_splash_thread.join();
 
     SDL_DestroyWindow(m_window);
     m_window = nullptr;

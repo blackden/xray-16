@@ -165,6 +165,8 @@ namespace render_sdlgpu
 // Regression check: verifies deferred sector_id propagation to shadowed point-light omniparts and build_subspace
 // bounds.
 [[nodiscard]] bool VerifyDeferredLightSectorAndSubspaceBounds();
+// Regression check: verifies BufferUtils atomic AddRef/Release refcounting under multi-thread contention.
+[[nodiscard]] bool VerifyBufferUtilsAtomicRefcounting();
 // Computes the rain shadowmap bounding-sphere radius matching render_rain::calculate()
 // (`aspect_h_over_w` = height / width, e.g. 9.0f / 16.0f = 0.5625f).
 [[nodiscard]] float ComputeRainBoundingSphereRadius(float fov_deg, float aspect_h_over_w, float rain_far) noexcept;

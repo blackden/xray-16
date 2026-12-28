@@ -30,7 +30,10 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
+#include <atomic>
 #include <memory>
+#include <mutex>
 
 // SDL3 display helpers (Device_mode.cpp). `psDeviceMode.Monitor` is an index into
 // SDL_GetDisplays(); SDL3 APIs take an SDL_DisplayID.
@@ -55,6 +58,14 @@ class DevToolsHost; // DevToolsHost.h (M3.6 #38): include it to call Device.edit
 class CRenderDevice : public IWindowHandler
 {
 public:
+    enum class FramePhase : u8
+    {
+        Idle = 0,
+        Phase1Read,
+        Phase2Main,
+        Phase3Parallel
+    };
+
     // Main objects used for creating and rendering the 3D scene
     // Real application window resolution
     SDL_Rect m_rcWindowBounds{};
@@ -304,17 +315,37 @@ public:
 
     [[nodiscard]] bool IsMtJobSystemEnabled() const noexcept;
 
+    [[nodiscard]] FramePhase GetFramePhase() const noexcept { return m_frame_phase.load(std::memory_order_acquire); }
+
+    void AddSeqParallel(const fastdelegate::FastDelegate0<>& delegate)
+    {
+        std::scoped_lock<std::mutex> lock{m_seq_parallel_lock};
+        seqParallel.push_back(delegate);
+    }
+
+    [[nodiscard]] bool HasSeqParallel(const fastdelegate::FastDelegate0<>& delegate) const
+    {
+        std::scoped_lock<std::mutex> lock{m_seq_parallel_lock};
+        return std::find(seqParallel.begin(), seqParallel.end(), delegate) != seqParallel.end();
+    }
+
     void AddPhase1ReadJob(const fastdelegate::FastDelegate0<>& delegate) { seqPhase1Read.push_back(delegate); }
 
     void FlushPhase1ReadJobs();
 
     ICF void remove_from_seq_parallel(const fastdelegate::FastDelegate0<>& delegate)
     {
-        seqParallel.erase(std::remove(seqParallel.begin(), seqParallel.end(), delegate), seqParallel.end());
+        {
+            std::scoped_lock<std::mutex> lock{m_seq_parallel_lock};
+            seqParallel.erase(std::remove(seqParallel.begin(), seqParallel.end(), delegate), seqParallel.end());
+        }
         seqPhase1Read.erase(std::remove(seqPhase1Read.begin(), seqPhase1Read.end(), delegate), seqPhase1Read.end());
     }
 
 private:
+    mutable std::mutex m_seq_parallel_lock;
+    std::atomic<FramePhase> m_frame_phase{FramePhase::Idle};
+
     void CalcFrameStats();
 
     // Main-window move / resize / display / scale events (M2.5 #27).

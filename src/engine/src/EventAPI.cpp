@@ -54,6 +54,7 @@ IC bool ev_sort(CEvent* E1, CEvent* E2)
 }
 void CEventAPI::Dump()
 {
+    ScopeLock lock{&CS};
     std::sort(Events.begin(), Events.end(), ev_sort);
     for (u32 i = 0; i < Events.size(); i++)
         Msg("* [%d] %s", Events[i]->RefCount(), Events[i]->GetFull());
@@ -148,40 +149,66 @@ void CEventAPI::OnFrame()
 {
     ZoneScoped;
 
-    CS.Enter();
-    if (Events_Deferred.empty())
+    xr_vector<Deferred> batch;
     {
-        CS.Leave();
-        return;
+        ScopeLock lock{&CS};
+        if (Events_Deferred.empty())
+            return;
+        batch.swap(Events_Deferred);
     }
-    for (u32 I = 0; I < Events_Deferred.size(); I++)
+
+    struct ActiveDeferredGuard
     {
-        Deferred& DEF = Events_Deferred[I];
+        CEventAPI& api;
+        const xr_vector<Deferred>* prev_batch;
+        size_t prev_index;
+
+        ActiveDeferredGuard(CEventAPI& owner, const xr_vector<Deferred>& current) : api(owner)
+        {
+            ScopeLock lock{&api.CS};
+            prev_batch = api.m_active_deferred;
+            prev_index = api.m_active_deferred_index;
+            api.m_active_deferred = &current;
+            api.m_active_deferred_index = 0;
+        }
+        ~ActiveDeferredGuard()
+        {
+            ScopeLock lock{&api.CS};
+            api.m_active_deferred = prev_batch;
+            api.m_active_deferred_index = prev_index;
+        }
+    } active_guard{*this, batch};
+
+    for (size_t i = 0; i < batch.size(); ++i)
+    {
+        Deferred& DEF = batch[i];
         Signal(DEF.E, DEF.P1, DEF.P2);
-        Destroy(Events_Deferred[I].E);
+        {
+            ScopeLock lock{&CS};
+            m_active_deferred_index = i + 1;
+        }
+        Destroy(DEF.E);
     }
-    Events_Deferred.clear();
-    CS.Leave();
 }
 
 bool CEventAPI::Peek(pcstr EName)
 {
-    CS.Enter();
-    if (Events_Deferred.empty())
+    ScopeLock lock{&CS};
+    if (m_active_deferred)
     {
-        CS.Leave();
-        return false;
+        for (size_t i = m_active_deferred_index; i < m_active_deferred->size(); ++i)
+        {
+            const Deferred& DEF = (*m_active_deferred)[i];
+            if (DEF.E && xr_stricmp(DEF.E->GetFull(), EName) == 0)
+                return true;
+        }
     }
     for (u32 I = 0; I < Events_Deferred.size(); I++)
     {
-        Deferred& DEF = Events_Deferred[I];
+        const Deferred& DEF = Events_Deferred[I];
         if (xr_stricmp(DEF.E->GetFull(), EName) == 0)
-        {
-            CS.Leave();
             return true;
-        }
     }
-    CS.Leave();
     return false;
 }
 

@@ -26,6 +26,8 @@ class CEventAPI : private Noncopyable
 private:
     xr_vector<EVENT> Events;
     xr_vector<Deferred> Events_Deferred;
+    const xr_vector<Deferred>* m_active_deferred{};
+    size_t m_active_deferred_index{};
     Lock CS;
 
 public:

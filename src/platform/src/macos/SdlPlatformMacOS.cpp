@@ -8,6 +8,7 @@
 
 #include <CoreGraphics/CoreGraphics.h>
 
+#include <atomic>
 #include <memory>
 #include <vector>
 
@@ -22,7 +23,7 @@ public:
 
     ~SdlPlatformMacOS() override
     {
-        if (m_gamma_changed)
+        if (m_gamma_changed.load(std::memory_order_acquire))
             CGDisplayRestoreColorSyncSettings();
     }
 
@@ -53,12 +54,12 @@ public:
         if (CGSetDisplayTransferByTable(display, static_cast<uint32_t>(size), r.data(), g.data(), b.data()) !=
             kCGErrorSuccess)
             return SDL_SetError("CGSetDisplayTransferByTable failed");
-        m_gamma_changed = true;
+        m_gamma_changed.store(true, std::memory_order_release);
         return true;
     }
 
 private:
-    bool m_gamma_changed{};
+    std::atomic<bool> m_gamma_changed{false};
 };
 } // namespace
 

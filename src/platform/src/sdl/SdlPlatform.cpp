@@ -7,12 +7,15 @@
 
 #include <SDL3/SDL.h>
 
+#include <atomic>
+#include <cstdio>
+
 namespace xray::platform::sdl
 {
 namespace
 {
 // The platform whose hooks are installed into `core` (one per process).
-SdlPlatform* g_hooked = nullptr;
+std::atomic<SdlPlatform*> g_hooked{nullptr};
 
 constexpr SDL_MessageBoxButtonData assert_buttons[] = {
     /* .flags, .buttonID, .text */
@@ -25,16 +28,24 @@ AssertionResult show_message(pcstr title, pcstr message, bool simple, SDL_Window
 {
     const std::string formatted = message ? TruncateAlertMessage(message) : std::string{};
     pcstr displayMessage = formatted.c_str();
-    SDL_Window* const dialog_parent = SDL_IsMainThread() ? parent : nullptr;
+
+    // SDL3 / AppKit modal alerts must only run on the main thread; off-main-thread callers
+    // emit cleanly to stderr so Cocoa / WindowServer can never deadlock.
+    if (!SDL_IsMainThread())
+    {
+        std::fprintf(stderr, "[%s] %s\n", title ? title : "", displayMessage);
+        std::fflush(stderr);
+        return simple ? AssertionResult::ok : AssertionResult::undefined;
+    }
 
     if (simple)
     {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, displayMessage, dialog_parent);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, displayMessage, parent);
         return AssertionResult::ok;
     }
 
     const SDL_MessageBoxData data = {
-        SDL_MESSAGEBOX_ERROR, dialog_parent, title, displayMessage, static_cast<int>(SDL_arraysize(assert_buttons)),
+        SDL_MESSAGEBOX_ERROR, parent, title, displayMessage, static_cast<int>(SDL_arraysize(assert_buttons)),
         assert_buttons,       nullptr};
 
     int button = -1;
@@ -154,13 +165,15 @@ SDL_AssertState SDLCALL assertion_handler(const SDL_AssertData* data, void* /*us
 // `core::PlatformHooks` trampolines (plain function pointers).
 bool hook_set_clipboard(pcstr utf8)
 {
-    return g_hooked && g_hooked->SetClipboardText(utf8);
+    SdlPlatform* const hooked = g_hooked.load(std::memory_order_acquire);
+    return hooked && hooked->SetClipboardText(utf8);
 }
 
 bool hook_get_clipboard(xr_string& out)
 {
+    SdlPlatform* const hooked = g_hooked.load(std::memory_order_acquire);
     std::string text;
-    if (!g_hooked || !g_hooked->GetClipboardText(text))
+    if (!hooked || !hooked->GetClipboardText(text))
         return false;
     out.assign(text.c_str(), text.size());
     return true;
@@ -224,7 +237,7 @@ void SdlPlatform::Shutdown()
     if (m_hooks_installed)
     {
         ::core::SetPlatformHooks({});
-        g_hooked = nullptr;
+        g_hooked.store(nullptr, std::memory_order_release);
         m_hooks_installed = false;
     }
     if (m_initialized)
@@ -244,7 +257,7 @@ void SdlPlatform::InstallCoreHooks()
     hooks.show_message = hook_show_message;
     hooks.last_error = hook_last_error;
     hooks.pump_events = hook_pump_events;
-    g_hooked = this;
+    g_hooked.store(this, std::memory_order_release);
     ::core::SetPlatformHooks(hooks);
     m_hooks_installed = true;
 }

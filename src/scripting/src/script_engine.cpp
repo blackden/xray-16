@@ -130,6 +130,7 @@ string4096 CScriptEngine::g_ca_stdout;
 void CScriptEngine::reinit()
 {
     ZoneScoped;
+    m_owner_thread_id.store(std::this_thread::get_id(), std::memory_order_release);
     stateMapLock.Enter();
     stateMap.reserve(32); // 32 lua states should be enough
     stateMapLock.Leave();
@@ -327,6 +328,7 @@ bool CScriptEngine::parse_namespace(pcstr caNamespaceName, pstr b, size_t b_size
 bool CScriptEngine::load_buffer(lua_State* L, LPCSTR caBuffer, size_t tSize, LPCSTR caScriptName,
                                 LPCSTR caNameSpaceName)
 {
+    VerifyLuaOwnerThread("CScriptEngine::load_buffer");
     int l_iErrorCode;
     if (caNameSpaceName && xr_strcmp(GlobalNamespace, caNameSpaceName))
     {
@@ -621,6 +623,7 @@ void CScriptEngine::flush_log()
 
 CScriptEngine::CScriptEngine(bool is_editor, bool is_with_profiler)
 {
+    m_owner_thread_id.store(std::this_thread::get_id(), std::memory_order_release);
     luabind::allocator = &luabind_allocator;
     luabind::allocator_context = nullptr;
     m_current_thread = nullptr;
@@ -904,6 +907,7 @@ void CScriptEngine::init(export_func exporter, bool loadGlobalNamespace)
 {
     ZoneScoped;
 
+    m_owner_thread_id.store(std::this_thread::get_id(), std::memory_order_release);
     reinit();
     luabind::open(lua());
 
@@ -1043,6 +1047,7 @@ bool CScriptEngine::load_file(const char* scriptName, const char* namespaceName)
 
 bool CScriptEngine::process_file_if_exists(LPCSTR file_name, bool warn_if_not_exist)
 {
+    VerifyLuaOwnerThread("CScriptEngine::process_file_if_exists");
     const size_t string_length = xr_strlen(file_name);
     if (!warn_if_not_exist && no_file_exists(file_name, string_length))
         return false;
@@ -1073,10 +1078,12 @@ bool CScriptEngine::process_file_if_exists(LPCSTR file_name, bool warn_if_not_ex
 
 bool CScriptEngine::process_file(LPCSTR file_name)
 {
+    VerifyLuaOwnerThread("CScriptEngine::process_file");
     return process_file_if_exists(file_name, true);
 }
 bool CScriptEngine::process_file(LPCSTR file_name, bool reload_modules)
 {
+    VerifyLuaOwnerThread("CScriptEngine::process_file");
     m_reload_modules = reload_modules;
     bool result = process_file_if_exists(file_name, true);
     m_reload_modules = false;
@@ -1085,6 +1092,7 @@ bool CScriptEngine::process_file(LPCSTR file_name, bool reload_modules)
 
 bool CScriptEngine::function_object(LPCSTR function_to_call, luabind::object& object, int type)
 {
+    VerifyLuaOwnerThread("CScriptEngine::function_object");
     if (!xr_strlen(function_to_call))
         return false;
     string256 name_space = {0}, function = {0};
@@ -1217,6 +1225,7 @@ void CScriptEngine::add_no_file(pcstr file_name, size_t string_length)
 
 void CScriptEngine::collect_all_garbage()
 {
+    VerifyLuaOwnerThread("CScriptEngine::collect_all_garbage");
     lua_gc(lua(), LUA_GCCOLLECT, 0);
     lua_gc(lua(), LUA_GCCOLLECT, 0);
 }

@@ -961,6 +961,208 @@ void test_window_deactivate_respects_always_active_task_pause()
 
     CHECK(xray::engine::TryRuntime() == nullptr);
 }
+
+void test_frame_phase_seq_parallel_and_reentrant_event_api()
+{
+    const int saved_mt = ps_mt_job_system;
+
+    xr_test::TempDir root("engine_phase_event_api");
+    CHECK(root.ok());
+    if (!root.ok())
+        return;
+
+    const std::string fsltx = (root.path() / "fsgame.ltx").string();
+    build_scratch_game_tree(root.path());
+
+    const std::string cmd = "-platform null -nogame -nosound -max_frames 1 -fsltx " + fsltx;
+    const auto backend = CApplication::SelectPlatform(cmd.c_str());
+    CHECK(backend.has_value());
+    if (!backend)
+        return;
+
+    RendererModule* const null_module = xray::render::GetNullRendererModule();
+    CHECK(null_module != nullptr);
+    if (!null_module)
+        return;
+
+    const std::array<RendererModule*, 1> modules = {null_module};
+    {
+        CApplication app(cmd.c_str(), *backend, nullptr, std::span<RendererModule* const>{modules});
+        CRenderDevice& dev = xray::engine::GetDevice();
+        dev.Run();
+
+        // 1. Re-entrant CEventAPI::Defer() during OnFrame() must not invalidate the active batch or drop events,
+        //    while Peek() continues seeing both remaining in-flight and newly deferred events.
+        {
+            struct ReentrantReceiver final : public IEventReceiver
+            {
+                CEventAPI* api{};
+                EVENT ev_a{};
+                EVENT ev_b{};
+                EVENT ev_c{};
+                EVENT ev_pad{};
+                int a_count{};
+                int b_count{};
+                int c_count{};
+                int pad_count{};
+                bool saw_b_in_peek{};
+                bool saw_c_in_peek_after_defer{};
+                bool b_ran_before_c{};
+                u64 c_p1{};
+                u64 c_p2{};
+
+                void OnEvent(EVENT E, u64 P1, u64 P2) override
+                {
+                    if (E == ev_a)
+                    {
+                        ++a_count;
+                        saw_b_in_peek = api->Peek("TEST:REENTRANT_B");
+                        api->Defer("TEST:REENTRANT_C", 42u, 99u);
+                        // Force reallocation of Events_Deferred while OnFrame iterates the swapped batch.
+                        for (u64 i = 0; i < 32; ++i)
+                            api->Defer("TEST:REENTRANT_PAD", i, 0u);
+                        saw_c_in_peek_after_defer = api->Peek("TEST:REENTRANT_C");
+                    }
+                    else if (E == ev_b)
+                    {
+                        ++b_count;
+                        b_ran_before_c = (c_count == 0);
+                    }
+                    else if (E == ev_c)
+                    {
+                        ++c_count;
+                        c_p1 = P1;
+                        c_p2 = P2;
+                    }
+                    else if (E == ev_pad)
+                    {
+                        ++pad_count;
+                    }
+                }
+            };
+
+            CEventAPI api;
+            ReentrantReceiver recv;
+            recv.api = &api;
+            recv.ev_a = api.Handler_Attach("TEST:REENTRANT_A", &recv);
+            recv.ev_b = api.Handler_Attach("TEST:REENTRANT_B", &recv);
+            recv.ev_c = api.Handler_Attach("TEST:REENTRANT_C", &recv);
+            recv.ev_pad = api.Handler_Attach("TEST:REENTRANT_PAD", &recv);
+
+            api.Defer("TEST:REENTRANT_A");
+            api.Defer("TEST:REENTRANT_B");
+            api.OnFrame();
+
+            CHECK_EQ(recv.a_count, 1);
+            CHECK_EQ(recv.b_count, 1);
+            CHECK_EQ(recv.c_count, 0);
+            CHECK_EQ(recv.pad_count, 0);
+            CHECK(recv.saw_b_in_peek);
+            CHECK(recv.saw_c_in_peek_after_defer);
+            CHECK(recv.b_ran_before_c);
+            CHECK(api.Peek("TEST:REENTRANT_C"));
+
+            api.OnFrame();
+            CHECK_EQ(recv.c_count, 1);
+            CHECK_EQ(recv.c_p1, u64{42});
+            CHECK_EQ(recv.c_p2, u64{99});
+            CHECK_EQ(recv.pad_count, 32);
+            CHECK(!api.Peek("TEST:REENTRANT_C"));
+
+            api.Dump();
+            api.Handler_Detach(recv.ev_pad, &recv);
+            api.Handler_Detach(recv.ev_c, &recv);
+            api.Handler_Detach(recv.ev_b, &recv);
+            api.Handler_Detach(recv.ev_a, &recv);
+            api._destroy();
+        }
+
+        // 2. FramePhase transitions & seqParallel batch swap safety (both MT and serial modes).
+        for (const int mt_mode : {1, 0})
+        {
+            ps_mt_job_system = mt_mode;
+
+            struct PhaseProbe final : public pureFrame
+            {
+                CRenderDevice* dev{};
+                std::atomic<bool> saw_phase2{false};
+                std::atomic<bool> saw_phase1{false};
+                std::atomic<bool> saw_phase3_first{false};
+                std::atomic<bool> saw_phase3_second{false};
+                std::atomic<int> first_runs{0};
+                std::atomic<int> second_runs{0};
+                bool queue_phase1{true};
+
+                void RunPhase1()
+                {
+                    if (dev->GetFramePhase() == CRenderDevice::FramePhase::Phase1Read)
+                        saw_phase1.store(true, std::memory_order_release);
+                }
+
+                void RunParallelFirst()
+                {
+                    if (dev->GetFramePhase() == CRenderDevice::FramePhase::Phase3Parallel)
+                        saw_phase3_first.store(true, std::memory_order_release);
+                    first_runs.fetch_add(1, std::memory_order_relaxed);
+                    // Re-entrant enqueue during Phase 3 must land in next frame's queue cleanly.
+                    dev->AddSeqParallel(fastdelegate::FastDelegate0<>(this, &PhaseProbe::RunParallelSecond));
+                }
+
+                void RunParallelSecond()
+                {
+                    if (dev->GetFramePhase() == CRenderDevice::FramePhase::Phase3Parallel)
+                        saw_phase3_second.store(true, std::memory_order_release);
+                    second_runs.fetch_add(1, std::memory_order_relaxed);
+                }
+
+                void OnFrame() override
+                {
+                    if (dev->GetFramePhase() == CRenderDevice::FramePhase::Phase2Main)
+                        saw_phase2.store(true, std::memory_order_release);
+                    if (queue_phase1)
+                    {
+                        queue_phase1 = false;
+                        dev->AddPhase1ReadJob(fastdelegate::FastDelegate0<>(this, &PhaseProbe::RunPhase1));
+                    }
+                }
+            };
+
+            PhaseProbe probe;
+            probe.dev = &dev;
+
+            CHECK(dev.GetFramePhase() == CRenderDevice::FramePhase::Idle);
+            dev.seqFrame.Add(&probe);
+
+            const fastdelegate::FastDelegate0<> del_first(&probe, &PhaseProbe::RunParallelFirst);
+            const fastdelegate::FastDelegate0<> del_second(&probe, &PhaseProbe::RunParallelSecond);
+            dev.AddSeqParallel(del_first);
+            CHECK(dev.HasSeqParallel(del_first));
+
+            // Frame 1: runs Phase2 -> Phase1Read -> Phase3Parallel (del_first enqueues del_second) -> Idle.
+            dev.ProcessFrame();
+            CHECK(dev.GetFramePhase() == CRenderDevice::FramePhase::Idle);
+            CHECK(probe.saw_phase2.load(std::memory_order_acquire));
+            CHECK(probe.saw_phase1.load(std::memory_order_acquire));
+            CHECK(probe.saw_phase3_first.load(std::memory_order_acquire));
+            CHECK_EQ(probe.first_runs.load(std::memory_order_relaxed), 1);
+            CHECK_EQ(probe.second_runs.load(std::memory_order_relaxed), 0);
+            CHECK(!dev.HasSeqParallel(del_first));
+            CHECK(dev.HasSeqParallel(del_second));
+
+            // Frame 2: drains del_second enqueued during Frame 1's Phase 3.
+            dev.ProcessFrame();
+            CHECK(dev.GetFramePhase() == CRenderDevice::FramePhase::Idle);
+            CHECK(probe.saw_phase3_second.load(std::memory_order_acquire));
+            CHECK_EQ(probe.second_runs.load(std::memory_order_relaxed), 1);
+            CHECK(!dev.HasSeqParallel(del_second));
+
+            dev.seqFrame.Remove(&probe);
+        }
+    }
+
+    ps_mt_job_system = saved_mt;
+    CHECK(xray::engine::TryRuntime() == nullptr);
+}
 } // namespace
 
 int main()
@@ -976,5 +1178,6 @@ int main()
     test_quit_label_platform_resolution();
     test_stats_filtered_log_and_qpc_concurrency();
     test_window_deactivate_respects_always_active_task_pause();
+    test_frame_phase_seq_parallel_and_reentrant_event_api();
     return xr_test::finish("engine_smoke_test");
 }

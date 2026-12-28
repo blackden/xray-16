@@ -43,7 +43,10 @@ void CRenderDevice::Destroy()
     seqFrame.Clear();
     seqFrameMT.Clear();
     seqDeviceReset.Clear();
-    seqParallel.clear();
+    {
+        std::scoped_lock<std::mutex> lock{m_seq_parallel_lock};
+        seqParallel.clear();
+    }
     seqPhase1Read.clear();
     xr_delete(Statistic);
 

@@ -526,8 +526,10 @@ const SdlGpuCompiledStage* CHW::FindShaderMeta(SDL_GPUShader* sh) const noexcept
 
 void CHW::RegisterTextureMeta(SDL_GPUTexture* tex, SdlGpuTextureMeta meta)
 {
-    if (tex)
-        m_texture_meta[tex] = meta;
+    if (!tex)
+        return;
+    m_texture_meta_mru[PtrMruSlot(tex, kTextureMruSlots - 1)].Invalidate();
+    m_texture_meta[tex] = meta;
 }
 
 void CHW::UnregisterTextureMeta(SDL_GPUTexture* tex)

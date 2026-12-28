@@ -151,12 +151,14 @@ protected:
     accel* bone_map_N; // bones associations (shared) - sorted by name
     accel* bone_map_P; // bones associations (shared) - sorted by name-pointer
 
-    BOOL Update_Visibility;
+    std::atomic<BOOL> Update_Visibility{FALSE};
     mutable std::recursive_mutex m_ucalc_mutex;
+    // Leaf mutex guarding concurrent vis.box / vis.sphere updates in CalculateBones() vs dsgraph reads.
+    mutable std::mutex m_vis_bounds_mutex;
     std::atomic<u32> UCalc_Time{0};
     bool m_in_ucalc{false};
     std::atomic<bool> m_ucalc_invalidated{false};
-    s32 UCalc_Visibox;
+    std::atomic<s32> UCalc_Visibox{0};
 
     Flags64 visimask;
 
@@ -166,7 +168,7 @@ protected:
     virtual CBoneData* CreateBoneData(u16 ID) { return xr_new<CBoneData>(ID); }
     virtual void IBoneInstances_Create();
     virtual void IBoneInstances_Destroy();
-    void Visibility_Invalidate() { Update_Visibility = TRUE; }
+    void Visibility_Invalidate() { Update_Visibility.store(TRUE, std::memory_order_release); }
     void Visibility_Update();
 
     void LL_Validate();
@@ -249,6 +251,17 @@ public:
         return (*bones)[bone_id]->obb;
     }
     const Fbox& GetBox() const override { return vis.box; }
+    void CopyVisBounds(Fbox& out_box, Fsphere& out_sphere) const noexcept
+    {
+        std::scoped_lock<std::mutex> lock{m_vis_bounds_mutex};
+        out_box = vis.box;
+        out_sphere = vis.sphere;
+    }
+    void CopyVisSphere(Fsphere& out_sphere) const noexcept
+    {
+        std::scoped_lock<std::mutex> lock{m_vis_bounds_mutex};
+        out_sphere = vis.sphere;
+    }
     void LL_GetBindTransform(xr_vector<Fmatrix>& matrices) override;
     int LL_GetBoneGroups(xr_vector<xr_vector<u16>>& groups) override;
 

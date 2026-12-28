@@ -13,9 +13,11 @@
 #include "xrScriptEngine/script_callback_ex.h"
 #include "xrScriptEngine/script_engine.hpp"
 
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace
@@ -289,6 +291,61 @@ void test_script_callback_ex_self_assign()
     CHECK(sink.errors.empty());
     service->Shutdown();
 }
+
+void test_lua_owner_thread_check()
+{
+    ErrorSink sink;
+    const auto service = CreateScriptEngine();
+    CHECK(service->Initialize(TestDesc(&sink)));
+    CScriptEngine* const legacy = service->Legacy();
+    CHECK(legacy != nullptr);
+    if (!legacy)
+    {
+        service->Shutdown();
+        return;
+    }
+
+    CHECK(legacy->IsOwnerThread());
+    std::atomic<bool> worker_is_owner{true};
+    std::thread worker([&]() { worker_is_owner.store(legacy->IsOwnerThread(), std::memory_order_release); });
+    worker.join();
+    CHECK(!worker_is_owner.load(std::memory_order_acquire));
+
+    service->Shutdown();
+
+    // Re-initializing on a different thread binds ownership to the new initializing thread.
+    std::atomic<bool> reinit_ok{false};
+    std::atomic<bool> reinit_worker_owner{false};
+    std::atomic<bool> reinit_main_owner{true};
+    std::atomic<bool> ready_for_main_check{false};
+    std::atomic<bool> main_check_done{false};
+    std::thread reinit_worker(
+        [&]()
+        {
+            if (service->Initialize(TestDesc(&sink)))
+            {
+                reinit_ok.store(true, std::memory_order_release);
+                if (CScriptEngine* const eng = service->Legacy())
+                    reinit_worker_owner.store(eng->IsOwnerThread(), std::memory_order_release);
+            }
+            ready_for_main_check.store(true, std::memory_order_release);
+            while (!main_check_done.load(std::memory_order_acquire))
+                std::this_thread::yield();
+            service->Shutdown();
+        });
+
+    while (!ready_for_main_check.load(std::memory_order_acquire))
+        std::this_thread::yield();
+    if (CScriptEngine* const eng = service->Legacy())
+        reinit_main_owner.store(eng->IsOwnerThread(), std::memory_order_release);
+    main_check_done.store(true, std::memory_order_release);
+    reinit_worker.join();
+
+    CHECK(reinit_ok.load(std::memory_order_acquire));
+    CHECK(reinit_worker_owner.load(std::memory_order_acquire));
+    CHECK(!reinit_main_owner.load(std::memory_order_acquire));
+    CHECK(sink.errors.empty());
+}
 } // namespace
 
 int main()
@@ -302,6 +359,7 @@ int main()
     test_set_error_sink_after_initialize();
     test_gc_concat_stress_and_gc64_pointer_range();
     test_script_callback_ex_self_assign();
+    test_lua_owner_thread_check();
 
     Core._destroy();
     return xr_test::finish("scripting_service");
