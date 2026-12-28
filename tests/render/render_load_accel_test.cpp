@@ -12,12 +12,13 @@
 #include "common/temp_dir.hpp"
 #include "common/xr_test.hpp"
 
+#include "xrCore/xrCore.h"
+
 #include "Common/d3d9compat.hpp"
 #include "core/Compression/rt_compressor.h"
 #include "xrCore/FMesh.hpp"
 #include "xrCore/FS.h"
 #include "xrCore/_obb.h"
-#include "xrCore/xrCore.h"
 #include "vfs/vfs.h"
 #include "vfs/xr_ini.h"
 
