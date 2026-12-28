@@ -12,6 +12,7 @@
 
 #include "core/xrCore.h"
 
+#include "core/Threading/TaskManager.hpp"
 #include "core/_math.h"
 #include "vfs/vfs.h"
 #include "render/RenderBackendNull.hpp"
@@ -31,11 +32,14 @@
 
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cmath>
-#include <span>
+#include <condition_variable>
 #include <cstdint>
 #include <filesystem>
 #include <limits>
+#include <mutex>
+#include <span>
 #include <string>
 #include <thread>
 #include <vector>
@@ -830,6 +834,133 @@ void test_stats_filtered_log_and_qpc_concurrency()
 
     CHECK(xray::engine::TryRuntime() == nullptr);
 }
+
+void test_window_deactivate_respects_always_active_task_pause()
+{
+    xr_test::TempDir root("engine_always_active_pause");
+    CHECK(root.ok());
+    if (!root.ok())
+        return;
+
+    const std::string fsltx = (root.path() / "fsgame.ltx").string();
+    CHECK(fsltx.find(' ') == std::string::npos);
+
+    build_scratch_game_tree(root.path());
+
+    const std::string cmd = "-platform null -nogame -nosound -max_frames 1 -fsltx " + fsltx;
+    const auto backend = CApplication::SelectPlatform(cmd.c_str());
+    CHECK(backend.has_value());
+    if (!backend)
+        return;
+
+    RendererModule* const null_module = xray::render::GetNullRendererModule();
+    CHECK(null_module != nullptr);
+    if (!null_module)
+        return;
+
+    const std::array<RendererModule*, 1> modules = {null_module};
+    {
+        CApplication app(cmd.c_str(), *backend, nullptr, std::span<RendererModule* const>{modules});
+        xray::engine::EngineContext* const runtime = xray::engine::TryRuntime();
+        CHECK(runtime != nullptr);
+        if (!runtime || !runtime->device)
+            return;
+
+        CRenderDevice& device = *runtime->device;
+        const Flags32 saved_flags = psDeviceFlags;
+        struct RestoreGuard
+        {
+            Flags32 saved;
+            ~RestoreGuard()
+            {
+                psDeviceFlags = saved;
+                if (TaskScheduler)
+                    TaskScheduler->Pause(false);
+            }
+        } restore_guard{saved_flags};
+
+        // Start from focused state.
+        device.OnWindowActivate(device.m_sdlWnd, true);
+        CHECK(device.b_is_InFocus);
+        CHECK(device.b_is_Active);
+
+        // Case 1: rsAlwaysActive ON -> losing focus keeps b_is_Active true and MUST NOT pause TaskScheduler.
+        psDeviceFlags.set(rsAlwaysActive, TRUE);
+        device.OnWindowActivate(device.m_sdlWnd, false);
+        CHECK(!device.b_is_InFocus);
+        CHECK(device.b_is_Active);
+
+        if (TaskScheduler && TaskScheduler->GetWorkersCount() > 1)
+        {
+            std::mutex m;
+            std::condition_variable cv;
+            bool worker_ran = false;
+
+            Task& task = TaskManager::AddTask(
+                [&]()
+                {
+                    std::lock_guard<std::mutex> lock(m);
+                    worker_ran = true;
+                    cv.notify_all();
+                });
+
+            {
+                std::unique_lock<std::mutex> lock(m);
+                cv.wait_for(lock, std::chrono::milliseconds(2000), [&]() { return worker_ran; });
+            }
+            CHECK(worker_ran);
+            TaskScheduler->Wait(task);
+        }
+
+        // Case 2: rsAlwaysActive OFF -> losing focus sets b_is_Active false and pauses workers until focus returns.
+        device.OnWindowActivate(device.m_sdlWnd, true);
+        CHECK(device.b_is_InFocus);
+        if (TaskScheduler)
+            TaskScheduler->Drain();
+
+        psDeviceFlags.set(rsAlwaysActive, FALSE);
+        device.OnWindowActivate(device.m_sdlWnd, false);
+        CHECK(!device.b_is_InFocus);
+        CHECK(!device.b_is_Active);
+
+        if (TaskScheduler && TaskScheduler->GetWorkersCount() > 1)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+
+            std::mutex m;
+            std::condition_variable cv;
+            bool ran = false;
+
+            Task& paused_task = TaskManager::AddTask(
+                [&]()
+                {
+                    std::lock_guard<std::mutex> lock(m);
+                    ran = true;
+                    cv.notify_all();
+                });
+
+            {
+                std::unique_lock<std::mutex> lock(m);
+                cv.wait_for(lock, std::chrono::milliseconds(50), [&]() { return ran; });
+            }
+            CHECK(!ran);
+
+            // Regaining focus unconditionally unpauses TaskScheduler and wakes workers.
+            device.OnWindowActivate(device.m_sdlWnd, true);
+            CHECK(device.b_is_InFocus);
+            CHECK(device.b_is_Active);
+
+            {
+                std::unique_lock<std::mutex> lock(m);
+                cv.wait_for(lock, std::chrono::milliseconds(2000), [&]() { return ran; });
+            }
+            CHECK(ran);
+            TaskScheduler->Wait(paused_task);
+        }
+    }
+
+    CHECK(xray::engine::TryRuntime() == nullptr);
+}
 } // namespace
 
 int main()
@@ -844,5 +975,6 @@ int main()
     test_string_table_deterministic_overlay_order();
     test_quit_label_platform_resolution();
     test_stats_filtered_log_and_qpc_concurrency();
+    test_window_deactivate_respects_always_active_task_pause();
     return xr_test::finish("engine_smoke_test");
 }

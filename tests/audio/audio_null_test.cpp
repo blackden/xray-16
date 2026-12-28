@@ -10,6 +10,7 @@
 #include "common/xr_test.hpp"
 
 #include "core/xrCore.h"
+#include "core/Threading/TaskManager.hpp"
 #include "core/VfsHooks.h"
 #include "vfs/vfs.h"
 
@@ -654,6 +655,46 @@ void test_openal_null_driver_dedup_prefill_and_refresh()
                     playing.stop();
                     manager->update(P, D, N, R);
                     playing.destroy();
+                }
+
+                // Regression: emitter prefill + wait_prefill() under TaskScheduler->Pause(true)
+                // (including nested LIFO render task above prefill) must not deadlock.
+                if (TaskScheduler)
+                {
+                    struct PauseGuard
+                    {
+                        ~PauseGuard()
+                        {
+                            if (TaskScheduler)
+                                TaskScheduler->Pause(false);
+                        }
+                    } pause_guard;
+
+                    TaskScheduler->Drain();
+                    TaskScheduler->Pause(true);
+                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+
+                    const auto start = std::chrono::steady_clock::now();
+                    ref_sound paused_sound;
+                    CHECK(paused_sound.create("test_tone", st_Effect, kGameType));
+                    paused_sound.play(nullptr, sm_2D);
+
+                    const Fvector P{0.f, 0.f, 0.f}, D{0.f, 0.f, 1.f}, N{0.f, 1.f, 0.f}, R{1.f, 0.f, 0.f};
+                    for (int tick = 0; tick < 4; ++tick)
+                    {
+                        manager->update(P, D, N, R);
+                        Task& render_task = TaskManager::AddTask([manager]() { manager->render(); });
+                        TaskScheduler->Wait(render_task);
+                    }
+
+                    paused_sound.stop();
+                    manager->update(P, D, N, R);
+                    paused_sound.destroy();
+
+                    const auto elapsed_ms =
+                        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start)
+                            .count();
+                    CHECK(elapsed_ms < 5000);
                 }
 
                 manager->refresh_sources();
