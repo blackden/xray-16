@@ -437,8 +437,6 @@ private:
 public:
     void remove_objects();
     void OnSessionTerminate(pcstr reason) override;
-    // Dead MP update compression removed; retained as no-op for Level_start.cpp call site.
-    void init_compression() {}
 #ifdef DEBUG
     LevelGraphDebugRender* GetLevelGraphDebugRender() const { return levelGraphDebugRender; }
 #endif
