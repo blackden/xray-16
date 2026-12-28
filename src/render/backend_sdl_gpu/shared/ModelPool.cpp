@@ -234,6 +234,9 @@ void CModelPool::Destroy()
 
     // cleanup motions container
     g_pMotionsContainer->clean(false);
+
+    extern shared_str s_bones_array_const;
+    s_bones_array_const = nullptr;
 }
 
 CModelPool::CModelPool()

@@ -595,80 +595,82 @@ void test_parallel_dds_and_batched_upload_and_model_prefetch()
     if (TaskScheduler)
         CHECK(TaskScheduler->GetWorkersCount() >= size_t{2});
 
-    const std::string sys_ltx_path = (root / "gamedata" / "system.ltx").string();
-    CInifile settings_ini(sys_ltx_path.c_str());
-    const CInifile* prev_settings = pSettings;
-    pSettings = &settings_ini;
-
-    FakeEngineHost host;
-    RendererModule* mod = GetSdlGpuRendererModule();
-    CHECK(mod != nullptr);
-    if (mod)
     {
-        mod->BindEngineHost(&host);
-        mod->SetupEnv(RENDERER_SDL_GPU_MODE);
-        const RendererModuleServices svc = mod->GetServices();
-        CHECK(svc.render != nullptr);
-        if (svc.render)
+        const std::string sys_ltx_path = (root / "gamedata" / "system.ltx").string();
+        CInifile settings_ini(sys_ltx_path.c_str());
+        const CInifile* prev_settings = pSettings;
+        pSettings = &settings_ini;
+
+        FakeEngineHost host;
+        RendererModule* mod = GetSdlGpuRendererModule();
+        CHECK(mod != nullptr);
+        if (mod)
         {
-            u32 w = 64;
-            u32 h = 64;
-            float w2 = 32.f;
-            float h2 = 32.f;
-            svc.render->Create(nullptr, w, h, w2, h2);
-
-            // Test A: ParallelDdsAndBatchedUpload (> 64 textures across 2 waves + compressed .db + conversions)
-            xr_vector<std::string> wave_names;
-            xr_vector<pcstr> tex_ptrs;
-            tex_ptrs.push_back("tex_rgba8_check");
-            tex_ptrs.push_back("tex_dxt1_check");
-            tex_ptrs.push_back("tex_a8_conv");
-            tex_ptrs.push_back("tex_bgra8_conv");
-            tex_ptrs.push_back("tex_bgr8_conv");
-            tex_ptrs.push_back("TestMixed\\Tex_Lod");
-            tex_ptrs.push_back("missing_probe_bump");
-            wave_names.reserve(kWaveExtras);
-            for (int i = 0; i < kWaveExtras; ++i)
+            mod->BindEngineHost(&host);
+            mod->SetupEnv(RENDERER_SDL_GPU_MODE);
+            const RendererModuleServices svc = mod->GetServices();
+            CHECK(svc.render != nullptr);
+            if (svc.render)
             {
-                wave_names.push_back("tex_wave_" + std::to_string(i));
-                tex_ptrs.push_back(wave_names.back().c_str());
+                u32 w = 64;
+                u32 h = 64;
+                float w2 = 32.f;
+                float h2 = 32.f;
+                svc.render->Create(nullptr, w, h, w2, h2);
+
+                // Test A: ParallelDdsAndBatchedUpload (> 64 textures across 2 waves + compressed .db + conversions)
+                xr_vector<std::string> wave_names;
+                xr_vector<pcstr> tex_ptrs;
+                tex_ptrs.push_back("tex_rgba8_check");
+                tex_ptrs.push_back("tex_dxt1_check");
+                tex_ptrs.push_back("tex_a8_conv");
+                tex_ptrs.push_back("tex_bgra8_conv");
+                tex_ptrs.push_back("tex_bgr8_conv");
+                tex_ptrs.push_back("TestMixed\\Tex_Lod");
+                tex_ptrs.push_back("missing_probe_bump");
+                wave_names.reserve(kWaveExtras);
+                for (int i = 0; i < kWaveExtras; ++i)
+                {
+                    wave_names.push_back("tex_wave_" + std::to_string(i));
+                    tex_ptrs.push_back(wave_names.back().c_str());
+                }
+
+                std::array<uint8_t, 4> rgba_readback{};
+                RenderLoadStats load_stats{};
+                CHECK(xray::render::render_sdlgpu::VerifyDeferredUploadAndReadback(tex_ptrs, "tex_rgba8_check",
+                                                                                   rgba_readback, load_stats));
+                CHECK_EQ(load_stats.textures_uploaded, static_cast<u32>(tex_ptrs.size()));
+                CHECK(load_stats.deferred_upload_cpu_ms >= 0.0);
+                CHECK(load_stats.deferred_upload_gpu_ms >= 0.0);
+                CHECK_EQ(rgba_readback[0], uint8_t{220});
+                CHECK_EQ(rgba_readback[1], uint8_t{40});
+                CHECK_EQ(rgba_readback[2], uint8_t{120});
+                CHECK_EQ(rgba_readback[3], uint8_t{255});
+
+                // Verify converted A8 texture readback as well (alpha replicated to RGB and A)
+                std::array<uint8_t, 4> a8_readback{};
+                RenderLoadStats a8_stats{};
+                xr_vector<pcstr> single_a8{"tex_a8_conv"};
+                CHECK(xray::render::render_sdlgpu::VerifyDeferredUploadAndReadback(single_a8, "tex_a8_conv",
+                                                                                   a8_readback, a8_stats));
+                CHECK_EQ(a8_readback[0], uint8_t{165});
+                CHECK_EQ(a8_readback[1], uint8_t{165});
+                CHECK_EQ(a8_readback[2], uint8_t{165});
+                CHECK_EQ(a8_readback[3], uint8_t{165});
+
+                // Test D: ModelPoolParallelPrefetch
+                const xr_vector<pcstr> expected_models{"pref_mesh_0", "pref_mesh_1", "pref_mesh_2", "pref_mesh_3",
+                                                       "pref_skel"};
+                CHECK(xray::render::render_sdlgpu::VerifyModelPoolParallelPrefetch(expected_models, "pref_skel"));
+
+                svc.render->Destroy();
             }
-
-            std::array<uint8_t, 4> rgba_readback{};
-            RenderLoadStats load_stats{};
-            CHECK(xray::render::render_sdlgpu::VerifyDeferredUploadAndReadback(tex_ptrs, "tex_rgba8_check",
-                                                                               rgba_readback, load_stats));
-            CHECK_EQ(load_stats.textures_uploaded, static_cast<u32>(tex_ptrs.size()));
-            CHECK(load_stats.deferred_upload_cpu_ms >= 0.0);
-            CHECK(load_stats.deferred_upload_gpu_ms >= 0.0);
-            CHECK_EQ(rgba_readback[0], uint8_t{220});
-            CHECK_EQ(rgba_readback[1], uint8_t{40});
-            CHECK_EQ(rgba_readback[2], uint8_t{120});
-            CHECK_EQ(rgba_readback[3], uint8_t{255});
-
-            // Verify converted A8 texture readback as well (alpha replicated to RGB and A)
-            std::array<uint8_t, 4> a8_readback{};
-            RenderLoadStats a8_stats{};
-            xr_vector<pcstr> single_a8{"tex_a8_conv"};
-            CHECK(xray::render::render_sdlgpu::VerifyDeferredUploadAndReadback(single_a8, "tex_a8_conv", a8_readback,
-                                                                               a8_stats));
-            CHECK_EQ(a8_readback[0], uint8_t{165});
-            CHECK_EQ(a8_readback[1], uint8_t{165});
-            CHECK_EQ(a8_readback[2], uint8_t{165});
-            CHECK_EQ(a8_readback[3], uint8_t{165});
-
-            // Test D: ModelPoolParallelPrefetch
-            const xr_vector<pcstr> expected_models{"pref_mesh_0", "pref_mesh_1", "pref_mesh_2", "pref_mesh_3",
-                                                   "pref_skel"};
-            CHECK(xray::render::render_sdlgpu::VerifyModelPoolParallelPrefetch(expected_models, "pref_skel"));
-
-            svc.render->Destroy();
+            mod->ClearEnv();
+            mod->BindEngineHost(nullptr);
         }
-        mod->ClearEnv();
-        mod->BindEngineHost(nullptr);
-    }
 
-    pSettings = prev_settings;
+        pSettings = prev_settings;
+    }
     Core._destroy();
 }
 

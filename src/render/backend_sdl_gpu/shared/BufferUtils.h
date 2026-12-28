@@ -59,6 +59,7 @@ public:
           m_RefCounter(other.m_RefCounter.exchange(0u, std::memory_order_acq_rel)),
           m_AllowReadBack(other.m_AllowReadBack)
     {
+        VERIFY(!other.m_HeapOwned);
         other.m_DeviceBuffer = nullptr;
         other.m_HostBuffer = nullptr;
         other.m_Size = 0;
@@ -68,6 +69,7 @@ public:
     {
         if (this != &other)
         {
+            VERIFY(!other.m_HeapOwned);
             Destroy();
             m_DeviceBuffer = other.m_DeviceBuffer;
             m_HostBuffer = other.m_HostBuffer;
@@ -83,6 +85,7 @@ public:
     }
     ~VertexStagingBuffer();
 
+    void MarkHeapAllocated() noexcept { m_HeapOwned = true; }
     void Create(size_t size, bool allowReadBack = false);
     bool IsValid() const;
     void* Map(size_t offset = 0, size_t size = 0, bool read = false);
@@ -97,7 +100,14 @@ public:
         const u32 prev = m_RefCounter.fetch_sub(1u, std::memory_order_acq_rel);
         VERIFY2(prev > 0u, "Attempt to release unused object");
         if (prev == 1u)
+        {
             Destroy();
+            if (m_HeapOwned)
+            {
+                auto* self = this;
+                xr_delete(self);
+            }
+        }
         return prev - 1u;
     }
 
@@ -117,6 +127,7 @@ private:
     size_t m_Size{};
     std::atomic<u32> m_RefCounter{0u};
     bool m_AllowReadBack{}; // specifies whether host will want to have the data back (e.g. skinning code)
+    bool m_HeapOwned{false};
 };
 
 class IndexStagingBuffer
@@ -130,6 +141,7 @@ public:
           m_RefCounter(other.m_RefCounter.exchange(0u, std::memory_order_acq_rel)),
           m_AllowReadBack(other.m_AllowReadBack)
     {
+        VERIFY(!other.m_HeapOwned);
         other.m_DeviceBuffer = nullptr;
         other.m_HostBuffer = nullptr;
         other.m_Size = 0;
@@ -139,6 +151,7 @@ public:
     {
         if (this != &other)
         {
+            VERIFY(!other.m_HeapOwned);
             Destroy();
             m_DeviceBuffer = other.m_DeviceBuffer;
             m_HostBuffer = other.m_HostBuffer;
@@ -154,6 +167,7 @@ public:
     }
     ~IndexStagingBuffer();
 
+    void MarkHeapAllocated() noexcept { m_HeapOwned = true; }
     void Create(size_t size, bool allowReadBack = false, bool managed = true);
     bool IsValid() const;
     void* Map(size_t offset = 0, size_t size = 0, bool read = false);
@@ -168,7 +182,14 @@ public:
         const u32 prev = m_RefCounter.fetch_sub(1u, std::memory_order_acq_rel);
         VERIFY2(prev > 0u, "Attempt to release unused object");
         if (prev == 1u)
+        {
             Destroy();
+            if (m_HeapOwned)
+            {
+                auto* self = this;
+                xr_delete(self);
+            }
+        }
         return prev - 1u;
     }
 
@@ -188,6 +209,7 @@ private:
     size_t m_Size{};
     std::atomic<u32> m_RefCounter{0u};
     bool m_AllowReadBack{}; // specifies whether host will want to have the data back (e.g. skinning code)
+    bool m_HeapOwned{false};
 };
 
 /**

@@ -126,6 +126,7 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
             VERIFY(nullptr == p_rm_Vertices);
             vStride = GetFVFVertexSize(fvf);
             p_rm_Vertices = xr_new<VertexStagingBuffer>();
+            p_rm_Vertices->MarkHeapAllocated();
             p_rm_Vertices->Create(vCount * vStride);
             u8* bytes = static_cast<u8*>(p_rm_Vertices->Map());
             CopyMemory(bytes, data->pointer(), vCount * vStride);
@@ -159,6 +160,7 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
 
             VERIFY(nullptr == p_rm_Indices);
             p_rm_Indices = xr_new<IndexStagingBuffer>();
+            p_rm_Indices->MarkHeapAllocated();
             p_rm_Indices->Create(iCount * 2, true); // indices are read in model-wallmarks code
             u8* bytes = static_cast<u8*>(p_rm_Indices->Map());
             CopyMemory(bytes, data->pointer(), iCount * 2);
