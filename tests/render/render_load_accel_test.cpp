@@ -16,6 +16,7 @@
 
 #include "Common/d3d9compat.hpp"
 #include "core/Compression/rt_compressor.h"
+#include "core/Threading/TaskManager.hpp"
 #include "xrCore/FMesh.hpp"
 #include "xrCore/FS.h"
 #include "xrCore/_obb.h"
@@ -319,7 +320,7 @@ std::string make_static_ogf(float offset_x)
     w.w(indices.data(), static_cast<u32>(sizeof(indices)));
     w.close_chunk();
 
-    return std::string(static_cast<const char*>(w.pointer()), w.size());
+    return std::string(reinterpret_cast<const char*>(w.pointer()), w.size());
 }
 
 std::string make_rigid_skeleton_ogf()
@@ -349,7 +350,7 @@ std::string make_rigid_skeleton_ogf()
     w.open_chunk(OGF_CHILDREN);
     w.close_chunk();
 
-    return std::string(static_cast<const char*>(w.pointer()), w.size());
+    return std::string(reinterpret_cast<const char*>(w.pointer()), w.size());
 }
 
 class FakeEngineHost final : public IRenderEngineHost
