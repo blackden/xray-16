@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+
 #include "xrCore/Threading/Lock.hpp" // XXX: Remove from header. Put in .cpp.
 #include "Common/Noncopyable.hpp"
 #include "xrCore/math_constants.h"
@@ -70,7 +72,7 @@ class MODEL : Noncopyable
 private:
     Lock* pcs;
     Opcode::OPCODE_Model* tree{};
-    volatile u32 status{S_INIT}; // 0=ready, 1=init, 2=building
+    std::atomic<u32> status{S_INIT}; // 0=ready, 1=init, 2=building
     u32 model_crc32{};
 
     // tris
@@ -117,7 +119,7 @@ public:
 
     void syncronize() const
     {
-        if (S_READY != status)
+        if (S_READY != status.load(std::memory_order_acquire))
             syncronize_impl();
     }
 

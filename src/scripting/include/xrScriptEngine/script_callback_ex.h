@@ -57,6 +57,9 @@ public:
 
     CScriptCallbackEx& operator=(const CScriptCallbackEx& callback)
     {
+        if (this == &callback)
+            return *this;
+
         clear();
         if (callback.m_functor.is_valid() && callback.m_functor.interpreter())
             m_functor = callback.m_functor;

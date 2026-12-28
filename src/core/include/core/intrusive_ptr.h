@@ -8,9 +8,13 @@
 
 #pragma once
 
+#include <atomic>
+
 struct intrusive_base
 {
     intrusive_base() XR_NOEXCEPT : m_ref_count(0) {}
+    intrusive_base(const intrusive_base&) XR_NOEXCEPT : m_ref_count(0) {}
+    intrusive_base& operator=(const intrusive_base&) XR_NOEXCEPT { return *this; }
 
     template <typename T> void release(T* object) XR_NOEXCEPT
     {
@@ -23,14 +27,14 @@ struct intrusive_base
         }
     }
 
-    void acquire() XR_NOEXCEPT { ++m_ref_count; }
+    void acquire() XR_NOEXCEPT { m_ref_count.fetch_add(1, std::memory_order_relaxed); }
 
-    bool release() XR_NOEXCEPT { return --m_ref_count == 0; }
+    bool release() XR_NOEXCEPT { return m_ref_count.fetch_sub(1, std::memory_order_acq_rel) == 1; }
 
-    bool released() const XR_NOEXCEPT { return m_ref_count == 0; }
+    bool released() const XR_NOEXCEPT { return m_ref_count.load(std::memory_order_acquire) == 0; }
 
 private:
-    size_t m_ref_count;
+    std::atomic<size_t> m_ref_count{0};
 };
 
 template <typename ObjectType, typename BaseType = intrusive_base> class intrusive_ptr
@@ -49,8 +53,10 @@ protected:
         if (!m_object)
             return;
 
-        if (m_object->release())
-            m_object->release(m_object);
+        object_type* obj = m_object;
+        m_object = nullptr;
+        if (obj->release())
+            obj->release(obj);
     }
 
 public:
@@ -74,30 +80,38 @@ public:
 
     self_type& operator=(object_type* rhs) XR_NOEXCEPT
     {
+        if (m_object == rhs)
+            return *this;
+        if (rhs != nullptr)
+            rhs->acquire();
         dec();
         m_object = rhs;
-        if (m_object != nullptr)
-            m_object->acquire();
 
         return *this;
     }
 
     self_type& operator=(const self_type& rhs) XR_NOEXCEPT
     {
+        object_type* next = rhs.m_object;
+        if (m_object == next)
+            return *this;
+        if (next != nullptr)
+            next->acquire();
         dec();
-        m_object = rhs.m_object;
-        if (m_object != nullptr)
-            m_object->acquire();
+        m_object = next;
 
         return *this;
     }
 
     self_type& operator=(self_type&& rhs) XR_NOEXCEPT
     {
+        if (this == &rhs)
+            return *this;
+        object_type* next = rhs.m_object;
+        rhs.m_object = nullptr;
         dec();
-        m_object = rhs.m_object;
-        if (m_object != nullptr)
-            rhs.m_object = nullptr;
+        m_object = next;
+
         return *this;
     }
 

@@ -15,7 +15,7 @@
 #include "PosixPath.hpp"
 #include "vfs/stream_reader.h"
 #include "vfs/file_stream_reader.h"
-#include "core/Threading/Lock.hpp"
+#include <mutex>
 #include "core/Crypto/trivial_encryptor.h"
 #include "core/OsPaths.h"
 
@@ -73,6 +73,7 @@ struct eq_fname_check
 };
 
 xr_vector<_open_file> g_open_files;
+static std::mutex g_open_files_lock;
 
 void _check_open_file(const shared_str& _fname)
 {
@@ -105,8 +106,7 @@ void setup_reader(IReader* _r, _open_file& _of)
 }
 template <typename T> void _register_open_file(T* _r, pcstr _fname)
 {
-    Lock _lock;
-    _lock.Enter();
+    std::lock_guard<std::mutex> guard(g_open_files_lock);
 
     shared_str f = _fname;
     _check_open_file(f);
@@ -114,24 +114,22 @@ template <typename T> void _register_open_file(T* _r, pcstr _fname)
     _open_file& _of = find_free_item(_fname);
     setup_reader(_r, _of);
     _of._used += 1;
-
-    _lock.Leave();
 }
 
 template <typename T> void _unregister_open_file(T* _r)
 {
-    Lock _lock;
-    _lock.Enter();
+    std::lock_guard<std::mutex> guard(g_open_files_lock);
 
     auto it = std::find_if(g_open_files.begin(), g_open_files.end(), eq_pointer<T>(_r));
     VERIFY(it != g_open_files.end());
     _open_file& _of = *it;
     _of._reader = nullptr;
-    _lock.Leave();
 }
 
 void _dump_open_files(int mode)
 {
+    std::lock_guard<std::mutex> guard(g_open_files_lock);
+
     if (mode == 1)
     {
         for (const auto& file : g_open_files)
@@ -1383,6 +1381,10 @@ void CLocatorAPI::_destroy()
     // folders) into m_files, so it must run before m_files is freed, or those entries leak.
     _dump_open_files(1);
     CloseLog();
+    {
+        std::lock_guard<std::mutex> guard(g_open_files_lock);
+        xr_vector<_open_file>{}.swap(g_open_files);
+    }
 
     for (auto& it : m_files)
     {
@@ -1608,9 +1610,9 @@ size_t CLocatorAPI::file_list(FS_FileSet& dest, pcstr path, u32 flags /*= FS_Lis
     return dest.size();
 }
 
-void CLocatorAPI::check_cached_files(pstr fname, const size_t& fname_size, const file& desc, pcstr& source_name)
+void CLocatorAPI::check_cached_files(pstr fname, const size_t& fname_size, const file& desc, pcstr& source_name,
+                                     string_path& source_name_buf)
 {
-    string_path fname_copy;
     if (m_paths.size() <= 1)
         return;
 
@@ -1673,8 +1675,8 @@ void CLocatorAPI::check_cached_files(pstr fname, const size_t& fname_size, const
     }
 
     // Use
-    source_name = &fname_copy[0];
-    xr_strcpy(fname_copy, sizeof fname_copy, fname);
+    xr_strcpy(source_name_buf, sizeof(source_name_buf), fname);
+    source_name = &source_name_buf[0];
     xr_strcpy(fname, fname_size, fname_in_cache);
 }
 
@@ -1697,11 +1699,12 @@ void CLocatorAPI::file_from_cache_impl(CStreamReader*& R, pstr fname, const file
 }
 
 template <typename T>
-void CLocatorAPI::file_from_cache(T*& R, pstr fname, const size_t& fname_size, const file& desc, pcstr& source_name)
+void CLocatorAPI::file_from_cache(T*& R, pstr fname, const size_t& fname_size, const file& desc, pcstr& source_name,
+                                  [[maybe_unused]] string_path& source_name_buf)
 {
 #ifdef DEBUG
     if (m_Flags.is(flCacheFiles))
-        check_cached_files(fname, fname_size, desc, source_name);
+        check_cached_files(fname, fname_size, desc, source_name, source_name_buf);
 #endif // DEBUG
 
     file_from_cache_impl(R, fname, desc);
@@ -1894,6 +1897,7 @@ template <typename T> T* CLocatorAPI::r_open_impl(pcstr path, pcstr _fname)
 {
     T* R = nullptr;
     string_path fname;
+    string_path source_name_buf{};
     const file* desc = nullptr;
     pcstr source_name = &fname[0];
 
@@ -1902,7 +1906,7 @@ template <typename T> T* CLocatorAPI::r_open_impl(pcstr path, pcstr _fname)
 
     // OK, analyse
     if (VFS_STANDARD_FILE == desc->vfs)
-        file_from_cache(R, fname, sizeof fname, *desc, source_name);
+        file_from_cache(R, fname, sizeof fname, *desc, source_name, source_name_buf);
     else
         file_from_archive(R, fname, *desc);
 

@@ -6,6 +6,7 @@
 
 #include "core/FMesh.hpp"
 #include "core/Animation/Motion.hpp"
+#include "core/Threading/ScopeLock.hpp"
 
 motions_container* g_pMotionsContainer = nullptr;
 
@@ -236,10 +237,16 @@ MotionVec* motions_value::bone_motions(const shared_str& bone_name)
     return &(*I).second;
 }
 //-----------------------------------
-motions_container::motions_container() {}
+motions_container::motions_container()
+#ifdef CONFIG_PROFILE_LOCKS
+    : m_lock(MUTEX_PROFILE_ID(motions_container))
+#endif
+{
+}
 // extern shared_str s_bones_array_const;
 motions_container::~motions_container()
 {
+    ScopeLock scope(&m_lock);
     // clean (false);
     // clean (true);
     // dump ();
@@ -250,30 +257,39 @@ motions_container::~motions_container()
 
 bool motions_container::has(shared_str key)
 {
+    ScopeLock scope(&m_lock);
     return (container.find(key) != container.end());
 }
 motions_value* motions_container::dock(shared_str key, IReader* data, vecBones* bones)
 {
-    motions_value* result = nullptr;
+    ScopeLock scope(&m_lock);
     const auto I = container.find(key);
     if (I != container.end())
-        result = I->second;
-    if (nullptr == result)
     {
-        // loading motions
-        VERIFY(data);
-        result = xr_new<motions_value>();
-        result->m_dwReference = 0;
-        const BOOL bres = result->load(key.c_str(), data, bones);
-        if (bres)
-            container.insert(std::make_pair(key, result));
-        else
-            xr_delete(result);
+        motions_value* result = I->second;
+        result->m_dwReference.fetch_add(1u, std::memory_order_acq_rel);
+        return result;
     }
+
+    if (!data)
+    {
+        VERIFY(data);
+        return nullptr;
+    }
+
+    // loading motions
+    motions_value* result = xr_new<motions_value>();
+    result->m_dwReference.store(1u, std::memory_order_relaxed);
+    const BOOL bres = result->load(key.c_str(), data, bones);
+    if (bres)
+        container.insert(std::make_pair(key, result));
+    else
+        xr_delete(result);
     return result;
 }
 void motions_container::clean(bool force_destroy)
 {
+    ScopeLock scope(&m_lock);
     auto it = container.begin();
     const auto _E = container.end();
     if (force_destroy)
@@ -290,7 +306,7 @@ void motions_container::clean(bool force_destroy)
         for (; it != _E;)
         {
             motions_value* sv = it->second;
-            if (0 == sv->m_dwReference)
+            if (0u == sv->m_dwReference.load(std::memory_order_acquire))
             {
                 const auto i_current = it;
                 const auto i_next = ++it;
@@ -307,6 +323,7 @@ void motions_container::clean(bool force_destroy)
 }
 void motions_container::dump()
 {
+    ScopeLock scope(&m_lock);
     auto it = container.begin();
     const auto _E = container.end();
     Log("--- motion container --- begin:");
@@ -314,7 +331,8 @@ void motions_container::dump()
     for (u32 k = 0; it != _E; k++, ++it)
     {
         sz += it->second->mem_usage();
-        Msg("#%3d: [%3d/%5d Kb] - %s", k, it->second->m_dwReference, it->second->mem_usage() / 1024, it->first.c_str());
+        Msg("#%3d: [%3u/%5zu Kb] - %s", k, it->second->m_dwReference.load(std::memory_order_acquire),
+            it->second->mem_usage() / 1024, it->first.c_str());
     }
     Msg("--- items: %zu, mem usage: %zu Kb ", container.size(), sz / 1024);
     Log("--- motion container --- end.");
@@ -355,8 +373,6 @@ bool CMotionDef::StopAtEnd()
 bool shared_motions::create(shared_str key, IReader* data, vecBones* bones)
 {
     motions_value* v = g_pMotionsContainer->dock(key, data, bones);
-    if (nullptr != v)
-        v->m_dwReference++;
     destroy();
     p_ = v;
     return (nullptr != v);
@@ -366,7 +382,7 @@ bool shared_motions::create(shared_motions const& rhs)
 {
     motions_value* v = rhs.p_;
     if (nullptr != v)
-        v->m_dwReference++;
+        v->m_dwReference.fetch_add(1u, std::memory_order_relaxed);
     destroy();
     p_ = v;
     return (nullptr != v);

@@ -27,7 +27,12 @@ CSoundRender_Source* CSoundRender_Core::i_create_source(pcstr name)
     {
         ScopeLock scope(&s_sources_lock);
         CSoundRender_Source* S = xr_new<CSoundRender_Source>(std::move(source));
-        s_sources.emplace(id, S);
+        const auto [it, inserted] = s_sources.emplace(id, S);
+        if (!inserted)
+        {
+            xr_delete(S);
+            return it->second;
+        }
         return S;
     }
 

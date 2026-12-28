@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include <mutex>
 #include "xrCore/_flags.h"
 #include "xrCore/xrstring.h"
 #include "xrCommon/xr_vector.h"
@@ -19,6 +20,7 @@ private:
     CGameFont* fpsFont;
     xr_unique_ptr<CStatGraph> fpsGraph;
     xr_vector<shared_str> errors;
+    mutable std::mutex m_errors_lock;
 
 public:
     CStats();

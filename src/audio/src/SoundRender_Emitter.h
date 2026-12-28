@@ -1,5 +1,9 @@
 #pragma once
 
+#include <atomic>
+#include <condition_variable>
+#include <mutex>
+
 #include "xrCore/_std_extensions.h"
 
 #include "xrSound/SoundRender.h"
@@ -7,8 +11,6 @@
 #include "SoundRender_Scene.h"
 
 struct OggVorbis_File;
-
-class Task;
 
 class CSoundRender_Emitter final : public CSound_emitter
 {
@@ -85,10 +87,12 @@ private:
     OggVorbis_File* ovf{};
 
     xr_vector<u8> temp_buf[sdef_target_count_prefill];
-    std::atomic<Task*> prefill_task{};
+    mutable std::mutex prefill_mutex;
+    mutable std::condition_variable prefill_cv;
+    bool prefill_in_flight{false};
 
     size_t current_block{};
-    int filled_blocks{};
+    std::atomic<int> filled_blocks{};
 
     void fill_block(void* ptr, u32 size);
     void fill_data(void* dest, u32 offset, u32 size);

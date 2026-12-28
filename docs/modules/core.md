@@ -98,6 +98,16 @@ GUI-session services (clipboard, dialogs, event pump) through
   reference (`dwReference >= 1`) under `impl->cs` (or `nullptr` for `nullptr`),
   preventing `str_container::clean()` UAF races; `shared_str::_set(pcstr)`
   adopts that reference directly before `_dec()`.
+- Shared containers (`smem_container`, `motions_container`, `shared_container<T>`)
+  guard lookup/insertion/eviction/dump with per-container `Lock`s and return
+  `dock()` entries with an atomic refcount already acquired (`>= 1`, `acq_rel` on
+  hit, `1` on insert); wrappers (`ref_smem`, `shared_motions`, `shared_item`)
+  adopt `dock()` results without re-incrementing.
+- `xr_resource` (`resptr_base`), `intrusive_base` (`intrusive_ptr`),
+  `smem_value`, `motions_value`, and `shared_value` use `std::atomic` refcounts
+  with `relaxed` acquire / `acq_rel` release, copy-safe base semantics (copies
+  start at `0`, copy-assignment preserves live refcounts), and self-/child-
+  replacement-safe pointer `operator=`.
 - Build hygiene: `cxx_std_20` (`PUBLIC`), `-Wall -Wextra -Werror` (`PRIVATE`);
   whole tree gets `-fstack-protector-strong` (#64,
   `cmake/XRay.Compiler.GNULike.cmake`).

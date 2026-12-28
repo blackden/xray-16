@@ -11,14 +11,21 @@
 #include "common/xr_test.hpp"
 
 #include "core/xrCore.h"
+
+#include "core/_math.h"
 #include "vfs/vfs.h"
 #include "render/RenderBackendNull.hpp"
+#include "Include/xrRender/FontRender.h"
+#include "Include/xrRender/RenderFactory.h"
+#include "Include/xrRender/StatGraphRender.h"
 
 #include "xrEngine/Engine.h"
 #include "xrEngine/EngineRuntime.hpp"
 #include "xrEngine/EventAPI.h"
 #include "xrEngine/Rain.h"
+#include "xrEngine/Stats.h"
 #include "xrEngine/StringTable/StringTable.h"
+#include "xrEngine/defines.h"
 #include "xrEngine/device.h"
 #include "xrEngine/x_ray.h"
 
@@ -30,6 +37,8 @@
 #include <filesystem>
 #include <limits>
 #include <string>
+#include <thread>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -654,6 +663,173 @@ void test_quit_label_platform_resolution()
         CHECK(!StringTable().has_translation_for_platform("ui_mm_quit2macos", true));
     }
 }
+
+class MockFontRender final : public IFontRender
+{
+public:
+    void Initialize(cpcstr /*cShader*/, cpcstr /*cTexture*/) override {}
+    void SetShader() override {}
+    Ivector2 GetTextureSize() override { return {128, 128}; }
+    void DrawQuads(const FontVertex* /*vertices*/, u32 /*count*/) override {}
+};
+
+class MockStatGraphRender final : public IStatGraphRender
+{
+public:
+    void Copy(IStatGraphRender& /*_in*/) override {}
+    void OnDeviceCreate() override {}
+    void OnDeviceDestroy() override {}
+    void OnRender(xray::render::StatGraphData& /*owner*/) override {}
+};
+
+class MockStatsRenderFactory final : public IRenderFactory
+{
+public:
+    IUISequenceVideoItem* CreateUISequenceVideoItem() override { return nullptr; }
+    void DestroyUISequenceVideoItem(IUISequenceVideoItem* /*pObject*/) override {}
+    IUIShader* CreateUIShader() override { return nullptr; }
+    void DestroyUIShader(IUIShader* /*pObject*/) override {}
+    IStatGraphRender* CreateStatGraphRender() override { return new MockStatGraphRender(); }
+    void DestroyStatGraphRender(IStatGraphRender* pObject) override { delete pObject; }
+#ifdef DEBUG
+    IObjectSpaceRender* CreateObjectSpaceRender() override { return nullptr; }
+    void DestroyObjectSpaceRender(IObjectSpaceRender* /*pObject*/) override {}
+#endif
+    IWallMarkArray* CreateWallMarkArray() override { return nullptr; }
+    void DestroyWallMarkArray(IWallMarkArray* /*pObject*/) override {}
+    IEnvironmentRender* CreateEnvironmentRender() override { return nullptr; }
+    void DestroyEnvironmentRender(IEnvironmentRender* /*pObject*/) override {}
+    IEnvDescriptorRender* CreateEnvDescriptorRender() override { return nullptr; }
+    void DestroyEnvDescriptorRender(IEnvDescriptorRender* /*pObject*/) override {}
+    IRainRender* CreateRainRender() override { return nullptr; }
+    void DestroyRainRender(IRainRender* /*pObject*/) override {}
+    ILensFlareRender* CreateLensFlareRender() override { return nullptr; }
+    void DestroyLensFlareRender(ILensFlareRender* /*pObject*/) override {}
+    IImGuiRender* CreateImGuiRender() override { return nullptr; }
+    void DestroyImGuiRender(IImGuiRender* /*pObject*/) override {}
+    IThunderboltRender* CreateThunderboltRender() override { return nullptr; }
+    void DestroyThunderboltRender(IThunderboltRender* /*pObject*/) override {}
+    IThunderboltDescRender* CreateThunderboltDescRender() override { return nullptr; }
+    void DestroyThunderboltDescRender(IThunderboltDescRender* /*pObject*/) override {}
+    IFlareRender* CreateFlareRender() override { return nullptr; }
+    void DestroyFlareRender(IFlareRender* /*pObject*/) override {}
+    IFontRender* CreateFontRender() override { return new MockFontRender(); }
+    void DestroyFontRender(IFontRender* pObject) override { delete pObject; }
+};
+
+void test_stats_filtered_log_and_qpc_concurrency()
+{
+    xr_test::TempDir root("engine_stats_mt");
+    CHECK(root.ok());
+    if (!root.ok())
+        return;
+
+    build_scratch_game_tree(root.path());
+    fs::create_directories(root.path() / "gamedata" / "textures");
+    xr_test::WriteFile(root.path() / "fsgame.ltx", "$app_data_root$ = true| false| $fs_root$| _appdata_\\\r\n"
+                                                   "$arch_dir$ = false| false| $fs_root$\r\n"
+                                                   "$game_data$ = false| true| $fs_root$| gamedata\\\r\n"
+                                                   "$game_config$ = true| false| $game_data$| configs\\\r\n"
+                                                   "$game_shaders$ = true| true| $game_data$| shaders\\\r\n"
+                                                   "$game_textures$ = true| true| $game_data$| textures\\\r\n"
+                                                   "$logs$ = true| false| $app_data_root$| logs\\\r\n"
+                                                   "$screenshots$ = true| false| $app_data_root$| screenshots\\\r\n"
+                                                   "$game_saves$ = true| false| $app_data_root$| savedgames\\\r\n"
+                                                   "$downloads$ = false| false| $app_data_root$\r\n");
+
+    xr_test::WriteFile(root.path() / "gamedata" / "configs" / "system.ltx", "[sound]\r\n"
+                                                                            "occlusion_scale = 0.5\r\n"
+                                                                            "[stat_font]\r\n"
+                                                                            "shader = font\r\n"
+                                                                            "texture = ui_font_hud_01\r\n"
+                                                                            "size = 12\r\n"
+                                                                            "[hud_font_di]\r\n"
+                                                                            "shader = font\r\n"
+                                                                            "texture = ui_font_hud_01\r\n"
+                                                                            "size = 12\r\n");
+
+    xr_test::WriteFile(root.path() / "gamedata" / "textures" / "ui_font_hud_01.ini", "[font_size]\r\n"
+                                                                                     "height = 16\r\n"
+                                                                                     "width = 8\r\n"
+                                                                                     "cpl = 16\r\n");
+
+    const std::string fsltx = (root.path() / "fsgame.ltx").string();
+    const std::string cmd = "-platform null -nogame -nosound -max_frames 1 -fsltx " + fsltx;
+    const auto backend = CApplication::SelectPlatform(cmd.c_str());
+    CHECK(backend.has_value());
+    if (!backend)
+        return;
+
+    RendererModule* const null_module = xray::render::GetNullRendererModule();
+    CHECK(null_module != nullptr);
+    if (!null_module)
+        return;
+
+    const std::array<RendererModule*, 1> modules = {null_module};
+    {
+        CApplication app(cmd.c_str(), *backend, nullptr, std::span<RendererModule* const>{modules});
+        xray::engine::EngineContext* const runtime = xray::engine::TryRuntime();
+        CHECK(runtime != nullptr);
+        if (!runtime)
+            return;
+
+        const Flags32 saved_device_flags = psDeviceFlags;
+        psDeviceFlags.set(rsStatistic | rsCameraPos | rsShowFPS | rsShowFPSGraph, FALSE);
+
+        MockStatsRenderFactory mock_factory;
+        IRenderFactory* const prev_runtime_factory = runtime->render_factory;
+        IRenderFactory* const prev_active_factory = xray::render::ActiveRenderFactory();
+        runtime->render_factory = &mock_factory;
+        xray::render::SetActiveRenderFactory(&mock_factory);
+
+        {
+            CStats stats;
+            stats.OnDeviceCreate();
+
+            CPU::qpc_counter.store(0u, std::memory_order_relaxed);
+            std::atomic<u64> observed_qpc{0u};
+
+            constexpr size_t kWorkers = 4;
+            constexpr size_t kIters = 200;
+            std::vector<std::thread> workers;
+            workers.reserve(kWorkers);
+
+            for (size_t tid = 0; tid < kWorkers; ++tid)
+            {
+                workers.emplace_back(
+                    [tid]()
+                    {
+                        for (size_t i = 0; i < kIters; ++i)
+                        {
+                            Msg("! stats_mt worker %zu iter %zu", tid, i);
+                            (void)CPU::QPC();
+                        }
+                    });
+            }
+
+            for (size_t frame = 0; frame < kIters; ++frame)
+            {
+                stats.Show();
+                observed_qpc.fetch_add(CPU::qpc_counter.exchange(0u, std::memory_order_relaxed),
+                                       std::memory_order_relaxed);
+            }
+
+            for (std::thread& w : workers)
+                w.join();
+
+            observed_qpc.fetch_add(CPU::qpc_counter.exchange(0u, std::memory_order_relaxed), std::memory_order_relaxed);
+            CHECK(observed_qpc.load(std::memory_order_relaxed) >= static_cast<u64>(kWorkers * kIters));
+
+            stats.OnDeviceDestroy();
+        }
+
+        xray::render::SetActiveRenderFactory(prev_active_factory);
+        runtime->render_factory = prev_runtime_factory;
+        psDeviceFlags = saved_device_flags;
+    }
+
+    CHECK(xray::engine::TryRuntime() == nullptr);
+}
 } // namespace
 
 int main()
@@ -667,5 +843,6 @@ int main()
     test_phase1_read_job_queue_and_removal();
     test_string_table_deterministic_overlay_order();
     test_quit_label_platform_resolution();
+    test_stats_filtered_log_and_qpc_concurrency();
     return xr_test::finish("engine_smoke_test");
 }

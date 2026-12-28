@@ -248,9 +248,16 @@ void CSoundRender_Core::refresh_sources()
     stop_emitters();
     load_sound_params(true);
 
-    for (const auto& kv : s_sources)
+    xr_vector<CSoundRender_Source*> sources;
     {
-        CSoundRender_Source* s = kv.second;
+        ScopeLock scope(&s_sources_lock);
+        sources.reserve(s_sources.size());
+        for (const auto& kv : s_sources)
+            sources.push_back(kv.second);
+    }
+
+    for (CSoundRender_Source* s : sources)
+    {
         s->unload();
         s->load(s->file_name());
     }

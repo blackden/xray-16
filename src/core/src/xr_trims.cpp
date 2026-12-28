@@ -334,8 +334,7 @@ void _SequenceToList(xr_vector<xr_string>& lst, pcstr in, char separator)
 
 xr_string _ListToSequence(const xr_vector<xr_string>& lst)
 {
-    static xr_string out; // XXX: can cause crashes on exit
-    out.clear();
+    xr_string out;
     if (!lst.empty())
     {
         out = lst.front();

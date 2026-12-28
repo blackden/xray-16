@@ -6,6 +6,8 @@
 #include "cdb/xrCDB.h"
 #include "xrCore/Threading/Lock.hpp"
 
+#include <thread>
+
 namespace Opcode
 {
 #include "OPCODE/OPC_TreeBuilders.h"
@@ -28,7 +30,7 @@ MODEL::MODEL()
 MODEL::~MODEL()
 {
     syncronize(); // maybe model still in building
-    status = S_INIT;
+    status.store(S_INIT, std::memory_order_release);
     xr_delete(tree);
     xr_free(tris);
     tris_count = 0;
@@ -43,13 +45,15 @@ void MODEL::syncronize_impl() const
     Lock* C = pcs;
     C->Enter();
     C->Leave();
+    while (S_BUILD == status.load(std::memory_order_acquire))
+        std::this_thread::yield();
 }
 
 void MODEL::build(const void* V, u32 Vcnt, const void* T, u32 Tcnt, build_callback* bc, void* bcp)
 {
     ZoneScoped;
 
-    R_ASSERT(S_INIT == status);
+    R_ASSERT(S_INIT == status.load(std::memory_order_acquire));
     R_ASSERT((Vcnt >= 4) && (Tcnt >= 2));
 
     _initialize_cpu_thread();
@@ -57,22 +61,24 @@ void MODEL::build(const void* V, u32 Vcnt, const void* T, u32 Tcnt, build_callba
     if (!strstr(Core.Params, "-mt_cdb"))
     {
         build_internal(V, Vcnt, T, Tcnt, bc, bcp);
-        status = S_READY;
+        status.store(S_READY, std::memory_order_release);
     }
     else
     {
         Threading::SpawnThread("CDB-construction",
-                               [&, this]
+                               [this, V, Vcnt, T, Tcnt, bc, bcp]
                                {
-                                   ScopeLock lock{pcs};
-                                   build_internal(V, Vcnt, T, Tcnt, bc, bcp);
-                                   status = S_READY;
+                                   {
+                                       ScopeLock lock{pcs};
+                                       build_internal(V, Vcnt, T, Tcnt, bc, bcp);
+                                   }
+                                   status.store(S_READY, std::memory_order_release);
                                    // Msg("* xrCDB: cform build completed, memory usage: %d K", memory() / 1024);
                                });
 
-        while (S_INIT == status)
+        while (S_INIT == status.load(std::memory_order_acquire))
         {
-            if (status != S_INIT)
+            if (status.load(std::memory_order_acquire) != S_INIT)
                 break;
             Sleep(5);
         }
@@ -102,7 +108,7 @@ void MODEL::build_internal(const void* V, u32 Vcnt, const void* T, u32 Tcnt, bui
         bc(verts, Vcnt, tris, Tcnt, bcp);
 
     // Release data pointers
-    status = S_BUILD;
+    status.store(S_BUILD, std::memory_order_release);
 
     // Allocate temporary "OPCODE" tris + convert tris to 'pointer' form
     u32* temp_tris = xr_alloc<u32>(tris_count * 3);
@@ -270,7 +276,7 @@ bool MODEL::deserialize(pcstr fileName, bool skipCrc32Check /*= false*/, deseria
     // 4. Load the OPCODE tree
     const bool success = tree->Load(rstream);
     if (success)
-        status = S_READY;
+        status.store(S_READY, std::memory_order_release);
 
     FS.r_close(rstream);
     return success;
@@ -287,12 +293,12 @@ void MODEL::deserialize_tree(IReader* rstream)
     // Load the OPCODE tree
     const bool success = tree->Load(rstream, true, false);
     if (success)
-        status = S_READY;
+        status.store(S_READY, std::memory_order_release);
 }
 
 size_t MODEL::memory()
 {
-    if (S_BUILD == status)
+    if (S_BUILD == status.load(std::memory_order_acquire))
     {
         Msg("! xrCDB: model still isn't ready");
         return 0;

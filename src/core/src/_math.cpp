@@ -47,13 +47,13 @@ bool HasAVX512F = XR_HAS_X86_FEATURE("avx512f");
 
 u64 qpc_freq = 1000000000; // QPC() returns nanoseconds
 
-u32 qpc_counter = 0;
+std::atomic<u32> qpc_counter{0u};
 
 u64 QPC() noexcept
 {
     const u64 _dest =
         u64(std::chrono::duration_cast<std::chrono::nanoseconds>(steady::now().time_since_epoch()).count());
-    qpc_counter++;
+    qpc_counter.fetch_add(1u, std::memory_order_relaxed);
     return _dest;
 }
 

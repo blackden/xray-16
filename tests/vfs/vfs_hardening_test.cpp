@@ -14,10 +14,12 @@
 #include "core/VfsHooks.h"
 
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <filesystem>
 #include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -1083,6 +1085,83 @@ void ShaderOverlayIgnoresStaleGlDirectory()
                                      Norm(fs::canonical(game_root / "gamedata" / "shaders").string() + "/"));
                        });
 }
+
+void test_locator_file_activity_mt()
+{
+    TempDir root("vfs_file_activity");
+    CHECK(root.ok());
+    if (!root.ok())
+        return;
+
+    fs::create_directories(root.path() / "gamedata" / "mt");
+    fs::create_directories(root.path() / "appdata" / "logs");
+    WriteFile(root.path() / "fsgame.ltx", "$arch_dir$ = false| false| $fs_root$\r\n"
+                                          "$game_data$ = true| true| $fs_root$| gamedata\\\r\n"
+                                          "$app_data_root$ = false| false| $fs_root$| appdata\\\r\n"
+                                          "$logs$ = true| false| $app_data_root$| logs\\\r\n");
+
+    constexpr size_t kFileCount = 4;
+    std::array<std::string, kFileCount> names;
+    std::array<std::string, kFileCount> payloads;
+    for (size_t i = 0; i < kFileCount; ++i)
+    {
+        names[i] = "mt\\item_" + std::to_string(i) + ".txt";
+        payloads[i] = "payload_for_item_" + std::to_string(i);
+        WriteFile(root.path() / "gamedata" / "mt" / ("item_" + std::to_string(i) + ".txt"), payloads[i]);
+    }
+
+    const std::string fsgame = (root.path() / "fsgame.ltx").string();
+    RegisterCoreHooks();
+    Core.Initialize("vfs_hardening", "-file_activity", /*init_fs=*/true, fsgame.c_str());
+    CHECK(xr_FS != nullptr);
+    if (xr_FS)
+    {
+        CHECK(FS.m_Flags.test(CLocatorAPI::flDumpFileActivity));
+
+        constexpr size_t kThreads = 4;
+        constexpr size_t kIters = 64;
+        std::array<size_t, kThreads> errors{};
+        std::vector<std::thread> workers;
+        workers.reserve(kThreads);
+
+        for (size_t tid = 0; tid < kThreads; ++tid)
+        {
+            workers.emplace_back(
+                [&, tid]()
+                {
+                    size_t bad = 0;
+                    for (size_t iter = 0; iter < kIters; ++iter)
+                    {
+                        const size_t idx = (tid + iter) % kFileCount;
+                        IReader* r = FS.r_open("$game_data$", names[idx].c_str());
+                        if (!r)
+                        {
+                            ++bad;
+                            continue;
+                        }
+                        const std::string got(static_cast<const char*>(r->pointer()), r->length());
+                        if (got != payloads[idx])
+                            ++bad;
+                        FS.r_close(r);
+                        if (r != nullptr)
+                            ++bad;
+                    }
+                    errors[tid] = bad;
+                });
+        }
+
+        for (std::thread& w : workers)
+            w.join();
+
+        for (size_t tid = 0; tid < kThreads; ++tid)
+            CHECK_EQ(errors[tid], size_t{0});
+    }
+    Core._destroy();
+
+    CHECK(xr_FS == nullptr);
+    CHECK(xr_EFS == nullptr);
+    CHECK(Core.Params == nullptr);
+}
 } // namespace
 
 int main()
@@ -1106,6 +1185,7 @@ int main()
     test_locator_lifecycle(); // also runs the CInifile tests inside the Core/FS lifetime
     ConfigOverlayResolvesBundledXml();
     ShaderOverlayIgnoresStaleGlDirectory();
+    test_locator_file_activity_mt();
 
     return xr_test::finish("vfs_hardening");
 }

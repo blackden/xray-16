@@ -236,7 +236,7 @@ std::pair<u8*, size_t> CSoundRender_Emitter::obtain_block()
     ++current_block;
     if (current_block >= sdef_target_count_prefill)
         current_block = 0;
-    --filled_blocks;
+    filled_blocks.fetch_sub(1, std::memory_order_acq_rel);
     return result;
 }
 
@@ -245,47 +245,61 @@ void CSoundRender_Emitter::fill_all_blocks()
     current_block = 0;
     for (size_t i = 0; i < sdef_target_count_prefill; ++i)
         fill_block(temp_buf[i].data(), temp_buf[i].size());
-    filled_blocks = sdef_target_count_prefill;
+    filled_blocks.store(static_cast<int>(sdef_target_count_prefill), std::memory_order_release);
 }
 
 void CSoundRender_Emitter::dispatch_prefill()
 {
     wait_prefill();
-    if (filled_blocks >= static_cast<int>(sdef_target_count_prefill))
+    if (filled_blocks.load(std::memory_order_acquire) >= static_cast<int>(sdef_target_count_prefill))
         return;
 
-    const auto task = &TaskScheduler->AddTask(
+    {
+        std::lock_guard<std::mutex> lock(prefill_mutex);
+        prefill_in_flight = true;
+    }
+
+    TaskScheduler->AddTask(
         [this]
         {
-            size_t next_block_to_fill = (current_block + filled_blocks) % sdef_target_count_prefill;
+            struct PrefillGuard
+            {
+                CSoundRender_Emitter* self;
 
-            while (filled_blocks < static_cast<int>(sdef_target_count_prefill))
+                ~PrefillGuard()
+                {
+                    std::lock_guard<std::mutex> lock(self->prefill_mutex);
+                    self->prefill_in_flight = false;
+                    self->prefill_cv.notify_all();
+                }
+            } guard{this};
+
+            size_t next_block_to_fill =
+                (current_block + filled_blocks.load(std::memory_order_acquire)) % sdef_target_count_prefill;
+
+            while (filled_blocks.load(std::memory_order_acquire) < static_cast<int>(sdef_target_count_prefill))
             {
                 auto& block = temp_buf[next_block_to_fill];
 
                 fill_block(block.data(), block.size());
 
                 next_block_to_fill = (next_block_to_fill + 1) % sdef_target_count_prefill;
-                filled_blocks++;
+                filled_blocks.fetch_add(1, std::memory_order_release);
             }
-
-            prefill_task.store(nullptr, std::memory_order_release);
         });
-
-    prefill_task.store(task, std::memory_order_release);
 }
 
 void CSoundRender_Emitter::discard_prefilled_blocks()
 {
     wait_prefill();
     current_block = 0;
-    filled_blocks = 0;
+    filled_blocks.store(0, std::memory_order_release);
 }
 
 void CSoundRender_Emitter::wait_prefill() const
 {
-    if (const auto task = prefill_task.load(std::memory_order_acquire))
-        TaskScheduler->Wait(*task);
+    std::unique_lock<std::mutex> lock(prefill_mutex);
+    prefill_cv.wait(lock, [this] { return !prefill_in_flight; });
 }
 
 u32 CSoundRender_Emitter::get_bytes_total() const
