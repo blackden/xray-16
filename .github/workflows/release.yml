@@ -160,6 +160,7 @@ jobs:
 
       - name: Configure and build macos-arm64-release
         run: |
+          rm -rf build/macos-arm64-release/src/xr_3da/xr_3da_lto
           cmake --preset macos-arm64-release \
             -DCMAKE_PREFIX_PATH="${HOME}/.cache/openxray-deps-macos14" \
             -DCMAKE_IGNORE_PREFIX_PATH="/opt/homebrew;/opt/homebrew/opt/openal-soft;/opt/homebrew/opt/jpeg-turbo;/usr/local" \
@@ -178,10 +179,20 @@ jobs:
           mkdir -p dist
           DSYM_BUNDLE="dist/OpenXRay-${RELEASE_VERSION}-macOS-arm64.dSYM"
           rm -rf "${DSYM_BUNDLE}"
+          empty_oso="$(nm -pa bin/arm64/Release/xr_3da | awk '$2 == "66" && NF == 3 {c++} END {print c+0}')"
+          test "${empty_oso}" -eq 0
           dsymutil bin/arm64/Release/xr_3da -o "${DSYM_BUNDLE}"
           test -d "${DSYM_BUNDLE}/Contents/Resources/DWARF"
           dwarfdump --uuid "${DSYM_BUNDLE}" | grep -q "arm64"
-          dwarfdump --debug-line "${DSYM_BUNDLE}" | grep -q "Line Table"
+          DEBUG_LINE_LOG="$(mktemp)"
+          trap 'rm -f "${DEBUG_LINE_LOG}"' EXIT
+          dwarfdump --debug-line "${DSYM_BUNDLE}" > "${DEBUG_LINE_LOG}"
+          grep -q "Line Table" "${DEBUG_LINE_LOG}"
+          grep -q "device.cpp" "${DEBUG_LINE_LOG}"
+          grep -q "map_location.cpp" "${DEBUG_LINE_LOG}"
+          rm -f "${DEBUG_LINE_LOG}"
+          trap - EXIT
+          rm -rf build/macos-arm64-release/src/xr_3da/xr_3da_lto
           ditto -c -k --sequesterRsrc --keepParent \
             "${DSYM_BUNDLE}" \
             "dist/${DSYM_ZIP_FILENAME}"

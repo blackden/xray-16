@@ -181,6 +181,39 @@ fn find_matching_brace(s: &str, open_idx: usize) -> Option<usize> {
     None
 }
 
+fn find_matching_paren(s: &str, open_idx: usize) -> Option<usize> {
+    let bytes = s.as_bytes();
+    let mut depth = 0usize;
+    for (i, &b) in bytes.iter().enumerate().skip(open_idx) {
+        if b == b'(' {
+            depth += 1;
+        } else if b == b')' {
+            depth -= 1;
+            if depth == 0 {
+                return Some(i);
+            }
+        }
+    }
+    None
+}
+
+/// Match an integer zero literal (`0`, `0u`, `0U`, `0ul`, `0ULL`, etc.) at the
+/// start of `s`, returning its byte length. Rejects `01`, `0x1`, `0.5`, `0foo`.
+fn match_zero_literal(s: &str) -> Option<usize> {
+    let b = s.as_bytes();
+    if b.first() != Some(&b'0') {
+        return None;
+    }
+    let mut i = 1;
+    while i < b.len() && matches!(b[i], b'u' | b'U' | b'l' | b'L') {
+        i += 1;
+    }
+    if i < b.len() && (is_ident_byte(b[i]) || b[i] == b'.' || b[i] == b'\'') {
+        return None;
+    }
+    Some(i)
+}
+
 fn contains_word(haystack: &str, word: &str) -> bool {
     let hb = haystack.as_bytes();
     let wb = word.as_bytes();
@@ -543,6 +576,424 @@ pub fn check_vfs_overlay_parity(root: &Path) -> Vec<AuditFinding> {
     findings
 }
 
+/// Detector 4: `split-refcount-dec` — non-atomic split decrement-then-zero-test
+/// (`--<ident>;` followed within the next statement by `if (<ident> == 0`,
+/// `if (0 == <ident>`, or `if (!<ident>)`) on a refcount member/identifier.
+fn is_refcount_terminal(terminal: &str) -> bool {
+    terminal.to_ascii_lowercase().contains("ref")
+}
+
+fn cond_tests_ident_zero(cond: &str, ident: &str) -> bool {
+    let cb = cond.as_bytes();
+    let mut search = 0;
+    while let Some(rel_pos) = cond[search..].find(ident) {
+        let pos = search + rel_pos;
+        let end = pos + ident.len();
+        search = end;
+
+        let left_ok =
+            pos == 0 || (!is_ident_byte(cb[pos - 1]) && !matches!(cb[pos - 1], b'.' | b'>' | b':'));
+        if !left_ok {
+            continue;
+        }
+        if end < cb.len() && is_ident_byte(cb[end]) {
+            continue;
+        }
+
+        // Allow optional `.load(...)` on atomic refcounts; reject other member accesses.
+        let mut expr_end = end;
+        if let Some(after_dot) = cond[end..].strip_prefix('.') {
+            let after_ws = after_dot.trim_start();
+            if let Some(after_load) = after_ws.strip_prefix("load") {
+                let after_load_ws = after_load.trim_start();
+                if after_load_ws.starts_with('(') {
+                    let paren_idx = cond.len() - after_load_ws.len();
+                    if let Some(close) = find_matching_paren(cond, paren_idx) {
+                        expr_end = close + 1;
+                    } else {
+                        continue;
+                    }
+                } else {
+                    continue;
+                }
+            } else {
+                continue;
+            }
+        } else if cond[end..].starts_with("->") {
+            continue;
+        }
+
+        let mut left = cond[..pos].trim_end();
+        let mut right = cond[expr_end..].trim_start();
+        while left.ends_with('(') && right.starts_with(')') {
+            left = left[..left.len() - 1].trim_end();
+            right = right[1..].trim_start();
+        }
+
+        // Form 1: `<ident> == 0`
+        if let Some(after_eq) = right.strip_prefix("==")
+            && !after_eq.starts_with('=')
+            && match_zero_literal(after_eq.trim_start()).is_some()
+        {
+            return true;
+        }
+
+        // Form 2: `0 == <ident>`
+        if let Some(before_eq) = left.strip_suffix("==")
+            && !before_eq.ends_with('=')
+        {
+            let lhs = before_eq.trim_end();
+            let lb = lhs.as_bytes();
+            let mut tok_start = lb.len();
+            while tok_start > 0
+                && (is_ident_byte(lb[tok_start - 1])
+                    || lb[tok_start - 1] == b'.'
+                    || lb[tok_start - 1] == b'\'')
+            {
+                tok_start -= 1;
+            }
+            let tok = &lhs[tok_start..];
+            if !tok.is_empty() && match_zero_literal(tok) == Some(tok.len()) {
+                return true;
+            }
+        }
+
+        // Form 3: `!<ident>` (logical negation, not `!!<ident>` or `!<ident> == ...`)
+        if left.ends_with('!')
+            && !left.ends_with("!!")
+            && (right.is_empty()
+                || right.starts_with(')')
+                || right.starts_with("&&")
+                || right.starts_with("||"))
+        {
+            return true;
+        }
+    }
+    false
+}
+
+pub fn check_split_refcount_dec(rel: &str, stripped: &str) -> Vec<AuditFinding> {
+    if !rel.starts_with("src/") || is_excluded_rel(rel) {
+        return Vec::new();
+    }
+    let bytes = stripped.as_bytes();
+    let mut findings = Vec::new();
+    let mut idx = 0;
+
+    while let Some(pos) = stripped[idx..].find("--") {
+        let abs = idx + pos;
+        idx = abs + 2;
+
+        if abs > 0 && (is_ident_byte(bytes[abs - 1]) || bytes[abs - 1] == b'-') {
+            continue;
+        }
+        if abs + 2 < bytes.len() && bytes[abs + 2] == b'-' {
+            continue;
+        }
+
+        let mut p = abs + 2;
+        while p < bytes.len() && matches!(bytes[p], b' ' | b'\t') {
+            p += 1;
+        }
+        let ident_start = p;
+        if p >= bytes.len() || !(bytes[p].is_ascii_alphabetic() || bytes[p] == b'_') {
+            continue;
+        }
+        let mut last_seg_start = p;
+        while p < bytes.len() {
+            while p < bytes.len() && is_ident_byte(bytes[p]) {
+                p += 1;
+            }
+            if p < bytes.len() && bytes[p] == b'.' {
+                let next = p + 1;
+                if next < bytes.len() && (bytes[next].is_ascii_alphabetic() || bytes[next] == b'_')
+                {
+                    p = next;
+                    last_seg_start = p;
+                    continue;
+                }
+            } else if p + 1 < bytes.len()
+                && ((bytes[p] == b'-' && bytes[p + 1] == b'>')
+                    || (bytes[p] == b':' && bytes[p + 1] == b':'))
+            {
+                let next = p + 2;
+                if next < bytes.len() && (bytes[next].is_ascii_alphabetic() || bytes[next] == b'_')
+                {
+                    p = next;
+                    last_seg_start = p;
+                    continue;
+                }
+            }
+            break;
+        }
+        let ident = &stripped[ident_start..p];
+        let terminal = &stripped[last_seg_start..p];
+        if !is_refcount_terminal(terminal) {
+            continue;
+        }
+
+        while p < bytes.len() && matches!(bytes[p], b' ' | b'\t') {
+            p += 1;
+        }
+        if p >= bytes.len() || bytes[p] != b';' {
+            continue;
+        }
+        p += 1;
+
+        while p < bytes.len() && bytes[p].is_ascii_whitespace() {
+            p += 1;
+        }
+        if !stripped[p..].starts_with("if") {
+            continue;
+        }
+        let after_if = p + 2;
+        if after_if < bytes.len() && is_ident_byte(bytes[after_if]) {
+            continue;
+        }
+        let mut q = after_if;
+        while q < bytes.len() && bytes[q].is_ascii_whitespace() {
+            q += 1;
+        }
+        if q >= bytes.len() || bytes[q] != b'(' {
+            continue;
+        }
+        let Some(close_paren) = find_matching_paren(stripped, q) else {
+            continue;
+        };
+        let cond = &stripped[q + 1..close_paren];
+        if cond_tests_ident_zero(cond, ident) {
+            findings.push(AuditFinding {
+                severity: "high",
+                rule: "split-refcount-dec",
+                file: rel.to_string(),
+                line: line_number_of(stripped, abs),
+                message: format!(
+                    "non-atomic split decrement `--{ident};` followed by zero-test `if (...)` — test the atomic decrement return value (`fetch_sub(1, acq_rel) == 1`) instead"
+                ),
+            });
+        }
+    }
+    findings
+}
+
+/// Detector 5: `dock-zero-ref` — `dock(` container definitions in `src/` that
+/// assign or initialize `dwReference`, `m_dwReference`, or `m_ref_cnt` to `0`
+/// instead of acquiring `>= 1` under the container lock before returning.
+fn placement_new_inits_zero(stmt_tail: &str) -> bool {
+    let trimmed = stmt_tail.trim_end();
+    let Some(last) = trimmed.as_bytes().last().copied() else {
+        return false;
+    };
+    let (open_ch, close_ch) = match last {
+        b')' => (b'(', b')'),
+        b'}' => (b'{', b'}'),
+        _ => return false,
+    };
+    let bytes = trimmed.as_bytes();
+    let mut depth = 0usize;
+    let mut open_idx = None;
+    for i in (0..bytes.len()).rev() {
+        if bytes[i] == close_ch {
+            depth += 1;
+        } else if bytes[i] == open_ch {
+            depth -= 1;
+            if depth == 0 {
+                open_idx = Some(i);
+                break;
+            }
+        }
+    }
+    let Some(oi) = open_idx else {
+        return false;
+    };
+    let inner = trimmed[oi + 1..trimmed.len() - 1].trim();
+    !inner.is_empty() && match_zero_literal(inner) == Some(inner.len())
+}
+
+pub fn check_dock_zero_ref(rel: &str, stripped: &str) -> Vec<AuditFinding> {
+    if !rel.starts_with("src/") || is_excluded_rel(rel) {
+        return Vec::new();
+    }
+    const TARGET_FIELDS: [&str; 3] = ["dwReference", "m_dwReference", "m_ref_cnt"];
+
+    let bytes = stripped.as_bytes();
+    let mut findings = Vec::new();
+    let mut idx = 0;
+
+    while let Some(pos) = stripped[idx..].find("dock") {
+        let abs = idx + pos;
+        idx = abs + 4;
+
+        let left_ok = abs == 0 || !is_ident_byte(bytes[abs - 1]);
+        let right_ok = abs + 4 < bytes.len() && !is_ident_byte(bytes[abs + 4]);
+        if !left_ok || !right_ok {
+            continue;
+        }
+        // Reject member calls (`container->dock(...)`, `c.dock(...)`).
+        let before = stripped[..abs].trim_end();
+        if before.ends_with('.') || before.ends_with("->") {
+            continue;
+        }
+
+        let mut p = abs + 4;
+        while p < bytes.len() && bytes[p].is_ascii_whitespace() {
+            p += 1;
+        }
+        if p >= bytes.len() || bytes[p] != b'(' {
+            continue;
+        }
+        let Some(close_paren) = find_matching_paren(stripped, p) else {
+            continue;
+        };
+
+        // Skip optional qualifiers (`const`, `noexcept`, `override`, `final`) before `{`.
+        let mut q = close_paren + 1;
+        loop {
+            while q < bytes.len() && bytes[q].is_ascii_whitespace() {
+                q += 1;
+            }
+            let rest = &stripped[q..];
+            if let Some(kw) = ["const", "noexcept", "override", "final"]
+                .into_iter()
+                .find(|kw| {
+                    rest.starts_with(kw)
+                        && (q + kw.len() >= bytes.len() || !is_ident_byte(bytes[q + kw.len()]))
+                })
+            {
+                q += kw.len();
+                if kw == "noexcept" {
+                    let mut nq = q;
+                    while nq < bytes.len() && bytes[nq].is_ascii_whitespace() {
+                        nq += 1;
+                    }
+                    if nq < bytes.len()
+                        && bytes[nq] == b'('
+                        && let Some(nc) = find_matching_paren(stripped, nq)
+                    {
+                        q = nc + 1;
+                    }
+                }
+                continue;
+            }
+            break;
+        }
+        if q >= bytes.len() || bytes[q] != b'{' {
+            continue;
+        }
+        let Some(close_brace) = find_matching_brace(stripped, q) else {
+            continue;
+        };
+
+        let body_start = q + 1;
+        let body = &stripped[body_start..close_brace];
+        let bb = body.as_bytes();
+        let mut bi = 0;
+
+        while bi < bb.len() {
+            if !(bb[bi].is_ascii_alphabetic() || bb[bi] == b'_') {
+                bi += 1;
+                continue;
+            }
+            let f_start = bi;
+            while bi < bb.len() && is_ident_byte(bb[bi]) {
+                bi += 1;
+            }
+            let field = &body[f_start..bi];
+            if !TARGET_FIELDS.contains(&field) {
+                continue;
+            }
+
+            let after = body[bi..].trim_start();
+            let mut flagged = false;
+
+            // Pattern A: `field = 0` / `= 0u` (not `==`)
+            if let Some(after_eq) = after.strip_prefix('=')
+                && !after_eq.starts_with('=')
+            {
+                let rhs = after_eq.trim_start();
+                if let Some(zlen) = match_zero_literal(rhs) {
+                    let post = rhs[zlen..].trim_start();
+                    if post.is_empty()
+                        || post.starts_with(';')
+                        || post.starts_with(',')
+                        || post.starts_with(')')
+                        || post.starts_with('}')
+                    {
+                        flagged = true;
+                    }
+                }
+            }
+
+            // Pattern B: `field{0}` / `{0u}`
+            if !flagged && let Some(after_open) = after.strip_prefix('{') {
+                let inner = after_open.trim_start();
+                if let Some(zlen) = match_zero_literal(inner)
+                    && inner[zlen..].trim_start().starts_with('}')
+                {
+                    flagged = true;
+                }
+            }
+
+            // Pattern C: `field(0)` / `(0u)`
+            if !flagged && let Some(after_open) = after.strip_prefix('(') {
+                let inner = after_open.trim_start();
+                if let Some(zlen) = match_zero_literal(inner)
+                    && inner[zlen..].trim_start().starts_with(')')
+                {
+                    flagged = true;
+                }
+            }
+
+            // Pattern D: placement-new `::new (&result->dwReference) std::atomic<u32>(0u)` / `{0u}`
+            if !flagged && let Some(after_rparen) = after.strip_prefix(')') {
+                let stmt_begin = body[..f_start]
+                    .rfind(|c: char| matches!(c, ';' | '{' | '}'))
+                    .map_or(0, |p| p + 1);
+                let prefix = &body[stmt_begin..f_start];
+                if contains_word(prefix, "new")
+                    && prefix.contains('&')
+                    && let Some(semi) = after_rparen.find(';')
+                    && placement_new_inits_zero(&after_rparen[..semi])
+                {
+                    flagged = true;
+                }
+            }
+
+            // Pattern E: pointer `.store(0, ...)` on heap entry (`result->m_dwReference.store(0u, ...)`);
+            // stack search keys (`sv.dwReference.store(0u, ...)`) use `.` and are intentionally allowed.
+            if !flagged
+                && body[..f_start].trim_end().ends_with("->")
+                && let Some(after_dot) = after.strip_prefix('.')
+                && let Some(after_store) = after_dot.trim_start().strip_prefix("store")
+                && let Some(after_lparen) = after_store.trim_start().strip_prefix('(')
+            {
+                let arg = after_lparen.trim_start();
+                if let Some(zlen) = match_zero_literal(arg) {
+                    let post = arg[zlen..].trim_start();
+                    if post.starts_with(',') || post.starts_with(')') {
+                        flagged = true;
+                    }
+                }
+            }
+
+            if flagged {
+                findings.push(AuditFinding {
+                    severity: "high",
+                    rule: "dock-zero-ref",
+                    file: rel.to_string(),
+                    line: line_number_of(stripped, body_start + f_start),
+                    message: format!(
+                        "`dock()` initializes `{field}` to 0 — acquire a reference (`>= 1`) under the container lock before returning"
+                    ),
+                });
+            }
+        }
+
+        idx = close_brace + 1;
+    }
+    findings
+}
+
 fn resolve_seeds(
     root: &Path,
     args: &AuditArgs,
@@ -648,6 +1099,8 @@ pub fn run(cwd: &Path, args: &AuditArgs) -> Report {
         };
         findings.extend(check_empty_switch_cases(f, raw, stripped));
         findings.extend(check_tls_lambda_capture(f, stripped));
+        findings.extend(check_split_refcount_dec(f, stripped));
+        findings.extend(check_dock_zero_ref(f, stripped));
     }
 
     findings.extend(check_vfs_overlay_parity(&root));
@@ -886,5 +1339,147 @@ void RenderRain() {
         assert_eq!(hits.len(), 1);
         assert!(hits[0].message.contains("gamedata/scripts"));
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn split_refcount_dec_flags_split_patterns_and_ignores_safe_code() {
+        let bad = r#"
+class Buf {
+    u32 m_RefCounter{};
+    void Release() {
+        --m_RefCounter;
+        if (m_RefCounter == 0)
+            Destroy();
+    }
+};
+void drop_ptr(Node* p_) {
+    --p_->ref_count;
+    if (0 == p_->ref_count)
+        delete p_;
+}
+void drop_ref(u32& dwReference) {
+    --dwReference;
+    if (!dwReference)
+        free_it();
+}
+void drop_atomic_load(std::atomic<u32>& m_dwReference) {
+    --m_dwReference;
+    if (m_dwReference.load(std::memory_order_acquire) == 0u)
+        free_it();
+}
+"#;
+        let stripped = scan::strip_cpp(bad, true);
+        let hits = check_split_refcount_dec("src/render/shared/BufferUtils.h", &stripped);
+        assert_eq!(hits.len(), 4, "expected 4 hits, got {hits:?}");
+        assert!(
+            hits.iter()
+                .all(|h| h.severity == "high" && h.rule == "split-refcount-dec")
+        );
+
+        // Excluded/null paths are skipped.
+        assert!(
+            check_split_refcount_dec("src/render/backend_null/NullBuf.h", &stripped).is_empty()
+        );
+
+        // Safe patterns: atomic fetch_sub, single-expression decrement, non-refcount counters, non-zero test.
+        let safe = r#"
+void safe_release(std::atomic<u32>& m_RefCounter) {
+    if (m_RefCounter.fetch_sub(1u, std::memory_order_acq_rel) == 1u)
+        Destroy();
+}
+void single_expr(std::atomic<u32>& m_RefCounter) {
+    if (--m_RefCounter == 0)
+        Destroy();
+}
+void non_ref_counters(u32& init_counter, u32& counter) {
+    --init_counter;
+    if (0 == init_counter)
+        teardown();
+    --counter;
+    if (!counter)
+        unload();
+}
+void nonzero_test(u32& m_RefCounter) {
+    --m_RefCounter;
+    if (m_RefCounter != 0)
+        keep();
+}
+"#;
+        let safe_stripped = scan::strip_cpp(safe, true);
+        assert!(check_split_refcount_dec("src/core/src/safe.cpp", &safe_stripped).is_empty());
+    }
+
+    #[test]
+    fn dock_zero_ref_flags_zero_init_and_allows_acquired_or_search_key() {
+        let bad = r#"
+str_value* str_container::dock(pcstr value) const {
+    str_value* result = alloc_val();
+    ::new (&result->dwReference) std::atomic<u32>(0u);
+    return result;
+}
+smem_value* smem_container::dock(u32 crc) {
+    smem_value* result = alloc_mem();
+    result->dwReference = 0;
+    return result;
+}
+motions_value* motions_container::dock(shared_str key) {
+    motions_value* result = xr_new<motions_value>();
+    result->m_dwReference = 0u;
+    result->m_dwReference.store(0u, std::memory_order_relaxed);
+    return result;
+}
+class shared_container {
+    template <typename F> T* dock(shared_str key, const F& p) {
+        T* result = xr_new<T>();
+        result->m_ref_cnt = 0;
+        T alt{ .m_ref_cnt{0u} };
+        return result;
+    }
+};
+str_value* alt_container::dock(pcstr value) {
+    str_value* result = alloc_val();
+    ::new (&result->dwReference) std::atomic<u32>{0};
+    return result;
+}
+"#;
+        let stripped = scan::strip_cpp(bad, true);
+        let hits = check_dock_zero_ref("src/core/src/xrstring.cpp", &stripped);
+        assert_eq!(hits.len(), 7, "expected 7 hits, got {hits:?}");
+        assert!(
+            hits.iter()
+                .all(|h| h.severity == "high" && h.rule == "dock-zero-ref")
+        );
+
+        // Excluded/null paths are skipped.
+        assert!(check_dock_zero_ref("src/core/null/xrstring.cpp", &stripped).is_empty());
+
+        // Safe dock implementations: stack search key `sv.dwReference.store(0u, ...)`,
+        // acquired refcount >= 1, comparisons, and non-dock functions.
+        let safe = r#"
+str_value* str_container::dock(pcstr value) const {
+    str_value sv{};
+    sv.dwReference.store(0u, std::memory_order_relaxed);
+    str_value* result = find(&sv);
+    if (!result) {
+        result = alloc_val();
+        ::new (&result->dwReference) std::atomic<u32>(1u);
+    } else {
+        if (0 == result->dwReference.load(std::memory_order_acquire))
+            return nullptr;
+        result->dwReference.fetch_add(1u, std::memory_order_acq_rel);
+    }
+    return result;
+}
+motions_value* motions_container::dock(shared_str key) {
+    motions_value* result = xr_new<motions_value>();
+    result->m_dwReference.store(1u, std::memory_order_relaxed);
+    return result;
+}
+void smem_container::reset(smem_value* v) {
+    v->dwReference = 0;
+}
+"#;
+        let safe_stripped = scan::strip_cpp(safe, true);
+        assert!(check_dock_zero_ref("src/core/src/xrstring.cpp", &safe_stripped).is_empty());
     }
 }
