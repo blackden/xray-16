@@ -106,12 +106,13 @@ protected:
     void GoldenAutotestParse();
     void GoldenAutotestUpdate();
 
-    // Headless QA autotest hook: `-qa <scenario_id>` drives res/gamedata/scripts/xr_qa_bot.script.
+    // Headless QA autotest hook: `-qa <scenario_id>[:<soak_cycles>]` drives res/gamedata/scripts/xr_qa_bot.script.
     struct QaAutotest
     {
         bool requested{};
         bool started{};
         string128 scenario_id{};
+        u32 soak_cycles{};
     } m_qa;
     void QaAutotestParse();
     void QaAutotestUpdate();
@@ -437,6 +438,14 @@ private:
 public:
     void remove_objects();
     void OnSessionTerminate(pcstr reason) override;
+
+    static u32 ProcessRssKb();
+    static bool GoldenHasNext();
+    static bool GoldenIsBatch();
+    static bool GoldenAdvance();
+    static pcstr QaSessionGet(pcstr key);
+    static void QaSessionSet(pcstr key, pcstr val);
+    static void QaSessionClear();
 #ifdef DEBUG
     LevelGraphDebugRender* GetLevelGraphDebugRender() const { return levelGraphDebugRender; }
 #endif

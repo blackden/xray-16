@@ -979,7 +979,14 @@ void CLevel::script_register(lua_State* luaState)
                 return "";
             pcstr hint = ml->GetHint();
             return hint ? hint : "";
-        })
+        }),
+        def("process_rss_kb", &CLevel::ProcessRssKb),
+        def("golden_has_next", &CLevel::GoldenHasNext),
+        def("golden_is_batch", &CLevel::GoldenIsBatch),
+        def("golden_advance", &CLevel::GoldenAdvance),
+        def("qa_session_get", &CLevel::QaSessionGet),
+        def("qa_session_set", &CLevel::QaSessionSet),
+        def("qa_session_clear", &CLevel::QaSessionClear)
     ];
 
     module(luaState, "actor_stats")[def("add_points", &add_actor_points), def("add_points_str", &add_actor_points_str),

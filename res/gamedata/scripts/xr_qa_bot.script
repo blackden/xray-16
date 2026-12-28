@@ -1,5 +1,5 @@
 --[[
-    xr_qa_bot.script -- deterministic headless QA bot driver for Zaton (CoP).
+    xr_qa_bot.script -- deterministic headless QA bot driver for Zaton/CoP.
 
     Driven from C++ (src/xrGame/Level.cpp) when the engine is started with
         -platform null -qa_headless -qa <scenario_id>
@@ -14,16 +14,29 @@
 --]]
 
 local MAX_STEP_FRAMES = 2500
+local JUMP_TIMEOUT_FRAMES = 1200
 local PISTOL_SLOT = 2
 local RIFLE_SLOT = 3
 local SAVE_NAME = "qa_bot_test"
 local SAVE_FILE = SAVE_NAME .. ".scop"
+local PRIPYAT_SAVE_NAME = "qa_pripyat_test"
+local PRIPYAT_SAVE_FILE = PRIPYAT_SAVE_NAME .. ".scop"
+local SOAK_SAVE_NAME = "qa_soak_test"
+local SOAK_SAVE_FILE = SOAK_SAVE_NAME .. ".scop"
+local SOAK_DEFAULT_CYCLES = 30
+local SOAK_WARMUP_CYCLES = 3
+local SOAK_MAX_RSS_GROWTH_KB = 262144 -- 256 MiB
+local INVALID_VERTEX_ID = 4294967295 -- u32(-1); level.vertex_id() returns it (+1) for "no AI node"
+
+local WEATHER_CLEAR = { "default_clear", "w_clear1", "default" }
+local WEATHER_STORM = { "default_thunder", "default_groza", "default_storm", "w_storm1", "default_rain", "w_rain1" }
 
 local SCENARIO_ORDER = {
     "skadovsk_door",
     "npc_talk_trade",
     "weapon_fire_cdb",
     "save_load_cycle",
+    "level_transitions",
 }
 
 local state = nil
@@ -34,6 +47,51 @@ end
 
 local function console_exec(cmd)
     get_console():execute(cmd)
+end
+
+local function has_session_api()
+    return type(level.qa_session_get) == "function" and type(level.qa_session_set) == "function"
+end
+
+local function session_get(key)
+    if type(level.qa_session_get) ~= "function" then
+        return nil
+    end
+    local val = level.qa_session_get(key)
+    if val == nil or val == "" then
+        return nil
+    end
+    return val
+end
+
+local function session_set(key, val)
+    if type(level.qa_session_set) == "function" then
+        level.qa_session_set(key, val ~= nil and tostring(val) or "")
+    end
+end
+
+local function get_rss_kb()
+    if type(level.process_rss_kb) == "function" then
+        return tonumber(level.process_rss_kb()) or 0
+    end
+    return 0
+end
+
+local function delete_save_file(filename)
+    local fs = getFS()
+    if fs:exist("$game_saves$", filename) ~= nil then
+        fs:file_delete("$game_saves$", filename)
+    end
+end
+
+local function apply_weather(candidates)
+    for _, name in ipairs(candidates) do
+        level.set_weather(name, true)
+        if level.get_weather() == name then
+            return name
+        end
+    end
+    return nil
 end
 
 local function get_actor()
@@ -573,11 +631,379 @@ local function step_save_load_cycle(ctx)
     return false, "invalid_save_load_phase"
 end
 
+------------------------------------------------------------------------------
+-- Scenario 5: level_transitions (zaton -> jupiter -> pripyat -> save/reload)
+------------------------------------------------------------------------------
+
+local function check_spawn_medkit(sim, actor, stage)
+    local se = sim:create("medkit", actor:position(), actor:level_vertex_id(), actor:game_vertex_id(), actor:id())
+    if not se then
+        return "spawn_medkit_failed:" .. tostring(stage)
+    end
+    return nil
+end
+
+local function check_vertex_id(actor, stage)
+    local lvid = level.vertex_id(actor:position())
+    if not lvid or lvid >= INVALID_VERTEX_ID then
+        return string.format("invalid_vertex_id:%s:%s", tostring(stage), tostring(lvid))
+    end
+    return nil
+end
+
+local function check_snd_volume(stage)
+    local vol = level.get_snd_volume()
+    if type(vol) ~= "number" or vol < 0.0 or vol > 1.0 then
+        return string.format("invalid_snd_volume:%s:%s", tostring(stage), tostring(vol))
+    end
+    return nil
+end
+
+local function check_downward_ray_pick(actor, stage)
+    local pos = actor:position()
+    local ray_origin = vector():set(pos.x, pos.y + 1.0, pos.z)
+    local ray_dir = vector():set(0, -1, 0)
+    local rq = rq_result()
+    local picked = level.ray_pick(ray_origin, ray_dir, 50.0, rq_target.rqtBoth, rq, actor)
+    if not picked then
+        return "ray_pick_missed_ground:" .. tostring(stage)
+    end
+    return nil
+end
+
+local function step_level_transitions(ctx)
+    if not has_session_api() then
+        return false, "qa_session_api_missing"
+    end
+
+    local actor = get_actor()
+    if not actor or not actor:alive() then
+        return false, "actor_dead_or_missing"
+    end
+    local sim = alife()
+    if not sim then
+        return false, "no_alife"
+    end
+
+    local stage = session_get("lt_stage") or "zaton"
+
+    if stage == "zaton" then
+        if not ctx.phase then
+            local err = check_spawn_medkit(sim, actor, stage)
+                or check_vertex_id(actor, stage)
+                or check_snd_volume(stage)
+                or check_downward_ray_pick(actor, stage)
+            if err then
+                return false, err
+            end
+            qa_log("ASSERT_OK %s stage=zaton rss_kb=%d", state.current_id, get_rss_kb())
+            session_set("lt_stage", "jupiter")
+            game.jump_to_level("jupiter")
+            ctx.phase = "wait_jump"
+            ctx.wait_frames = 0
+            return false
+        end
+        if ctx.phase == "wait_jump" then
+            ctx.wait_frames = ctx.wait_frames + 1
+            if ctx.wait_frames > JUMP_TIMEOUT_FRAMES then
+                return false, "jump_to_level_timeout:jupiter"
+            end
+            return false
+        end
+        return false, "invalid_lt_phase:zaton"
+    end
+
+    if stage == "jupiter" then
+        if not ctx.phase then
+            local cur_level = level.name()
+            if cur_level ~= "jupiter" then
+                return false, string.format("unexpected_level:want=jupiter,got=%s", tostring(cur_level))
+            end
+            local err = check_spawn_medkit(sim, actor, stage)
+                or check_vertex_id(actor, stage)
+                or check_snd_volume(stage)
+                or check_downward_ray_pick(actor, stage)
+            if err then
+                return false, err
+            end
+            qa_log("ASSERT_OK %s stage=jupiter rss_kb=%d", state.current_id, get_rss_kb())
+            session_set("lt_stage", "pripyat")
+            game.jump_to_level("pripyat")
+            ctx.phase = "wait_jump"
+            ctx.wait_frames = 0
+            return false
+        end
+        if ctx.phase == "wait_jump" then
+            ctx.wait_frames = ctx.wait_frames + 1
+            if ctx.wait_frames > JUMP_TIMEOUT_FRAMES then
+                return false, "jump_to_level_timeout:pripyat"
+            end
+            return false
+        end
+        return false, "invalid_lt_phase:jupiter"
+    end
+
+    if stage == "pripyat" then
+        if not ctx.phase then
+            local cur_level = level.name()
+            if cur_level ~= "pripyat" then
+                return false, string.format("unexpected_level:want=pripyat,got=%s", tostring(cur_level))
+            end
+            local err = check_spawn_medkit(sim, actor, stage)
+                or check_snd_volume(stage)
+                or check_downward_ray_pick(actor, stage)
+            if err then
+                return false, err
+            end
+            qa_log("ASSERT_OK %s stage=pripyat rss_kb=%d", state.current_id, get_rss_kb())
+            delete_save_file(PRIPYAT_SAVE_FILE)
+            console_exec("save " .. PRIPYAT_SAVE_NAME)
+            ctx.phase = "wait_save"
+            ctx.wait_frames = 0
+            return false
+        end
+        if ctx.phase == "wait_save" then
+            ctx.wait_frames = ctx.wait_frames + 1
+            if getFS():exist("$game_saves$", PRIPYAT_SAVE_FILE) ~= nil then
+                ctx.phase = "settle_save"
+                ctx.wait_frames = 0
+                return false
+            end
+            if ctx.wait_frames > 180 then
+                return false, "save_file_not_written:" .. PRIPYAT_SAVE_FILE
+            end
+            return false
+        end
+        if ctx.phase == "settle_save" then
+            ctx.wait_frames = ctx.wait_frames + 1
+            if ctx.wait_frames < 2 then
+                return false
+            end
+            session_set("lt_stage", "pripyat_reloaded")
+            console_exec("load " .. PRIPYAT_SAVE_NAME)
+            ctx.phase = "loading"
+            ctx.wait_frames = 0
+            return false
+        end
+        if ctx.phase == "loading" then
+            ctx.wait_frames = ctx.wait_frames + 1
+            if ctx.wait_frames > 600 then
+                return false, "load_did_not_restart_level:" .. PRIPYAT_SAVE_NAME
+            end
+            return false
+        end
+        return false, "invalid_lt_phase:pripyat"
+    end
+
+    if stage == "pripyat_reloaded" then
+        local cur_level = level.name()
+        if cur_level ~= "pripyat" then
+            return false, string.format("unexpected_level:want=pripyat,got=%s", tostring(cur_level))
+        end
+        local err = check_downward_ray_pick(actor, stage)
+        if err then
+            return false, err
+        end
+        delete_save_file(PRIPYAT_SAVE_FILE)
+        session_set("lt_stage", "")
+        qa_log("ASSERT_OK %s stage=pripyat_reloaded rss_kb=%d", state.current_id, get_rss_kb())
+        return true
+    end
+
+    return false, "unknown_lt_stage:" .. tostring(stage)
+end
+
+------------------------------------------------------------------------------
+-- Scenario 6: soak_stability (standalone multi-cycle save/load + RSS check)
+------------------------------------------------------------------------------
+
+local function step_soak_stability(ctx)
+    if not has_session_api() then
+        return false, "qa_session_api_missing"
+    end
+    if type(level.process_rss_kb) ~= "function" then
+        return false, "process_rss_kb_missing"
+    end
+
+    local actor = get_actor()
+    if not actor or not actor:alive() then
+        return false, "actor_dead_or_missing"
+    end
+    local actor_id = actor:id()
+
+    local cycle = tonumber(session_get("soak_cycle")) or 1
+    local total = tonumber(session_get("soak_total")) or SOAK_DEFAULT_CYCLES
+    if total < 1 then
+        return false, "invalid_soak_total:" .. tostring(total)
+    end
+
+    if cycle > total then
+        local rss_kb = tonumber(level.process_rss_kb())
+        if not rss_kb then
+            return false, "invalid_rss_kb:final"
+        end
+        local baseline_kb = tonumber(session_get("soak_baseline_rss_kb"))
+        local delta_kb = baseline_kb and (rss_kb - baseline_kb) or 0
+        if baseline_kb and delta_kb > SOAK_MAX_RSS_GROWTH_KB then
+            return false, string.format("rss_growth_exceeded:final,baseline=%d,rss=%d,delta=%d,max=%d",
+                baseline_kb, rss_kb, delta_kb, SOAK_MAX_RSS_GROWTH_KB)
+        end
+        if level.map_has_object_spot(actor_id, QA_SPOT_TYPE) == 0 then
+            return false, "pda_spot_missing_final"
+        end
+        local err = check_pda_hints(actor_id, { expected_hint = game.translate_string(QA_SPOT_HINT_KEY) }, "final")
+        if err then
+            return false, err
+        end
+        level.map_remove_object_spot(actor_id, QA_SPOT_TYPE)
+        delete_save_file(SOAK_SAVE_FILE)
+        session_set("soak_cycle", "")
+        session_set("soak_total", "")
+        session_set("soak_baseline_rss_kb", "")
+        qa_log("ASSERT_OK %s complete cycles=%d baseline_rss_kb=%d final_rss_kb=%d delta_kb=%d",
+            state.current_id, total, baseline_kb or 0, rss_kb, delta_kb)
+        return true
+    end
+
+    if not ctx.phase then
+        ctx.phase = "settle_init"
+        ctx.wait_frames = 0
+        return false
+    end
+
+    if ctx.phase == "settle_init" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames < 2 then
+            return false
+        end
+
+        local weather_candidates = (cycle % 2 == 1) and WEATHER_CLEAR or WEATHER_STORM
+        local applied_weather = apply_weather(weather_candidates)
+        if not applied_weather or level.get_weather() ~= applied_weather then
+            return false, string.format("weather_switch_failed:cycle=%d,got=%s", cycle, tostring(level.get_weather()))
+        end
+        ctx.weather = applied_weather
+
+        if cycle == 1 then
+            if level.map_has_object_spot(actor_id, QA_SPOT_TYPE) ~= 0 then
+                level.map_remove_object_spot(actor_id, QA_SPOT_TYPE)
+            end
+            level.map_add_object_spot_ser(actor_id, QA_SPOT_TYPE, QA_SPOT_HINT_KEY)
+        elseif level.map_has_object_spot(actor_id, QA_SPOT_TYPE) == 0 then
+            return false, "pda_spot_missing_after_load:cycle=" .. tostring(cycle)
+        end
+
+        ctx.expected_hint = game.translate_string(QA_SPOT_HINT_KEY)
+        if ctx.expected_hint == "" or ctx.expected_hint == QA_SPOT_HINT_KEY then
+            ctx.expected_hint = level.qa_map_spot_hint(actor_id, QA_SPOT_TYPE)
+        end
+        if ctx.expected_hint == "" or ctx.expected_hint == "no hint" then
+            return false, string.format("pda_spot_initial_hint_invalid:cycle=%d:%s", cycle, tostring(ctx.expected_hint))
+        end
+        ctx.vanilla_spot_id, ctx.vanilla_spot_hint = find_vanilla_primary_spot(actor_id)
+        local pre_err = check_pda_hints(actor_id, ctx, "pre_ui_reset_cycle_" .. tostring(cycle))
+        if pre_err then
+            return false, pre_err
+        end
+
+        console_exec("ui_scale 1.5")
+        ctx.phase = "check_ui_reset_1"
+        ctx.wait_frames = 0
+        return false
+    end
+
+    if ctx.phase == "check_ui_reset_1" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames < 2 then
+            return false
+        end
+        local err = check_pda_hints(actor_id, ctx, "ui_scale_1.5_cycle_" .. tostring(cycle))
+        if err then
+            return false, err
+        end
+        console_exec("ui_scale 0")
+        ctx.phase = "check_ui_reset_2"
+        ctx.wait_frames = 0
+        return false
+    end
+
+    if ctx.phase == "check_ui_reset_2" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames < 2 then
+            return false
+        end
+        local err = check_pda_hints(actor_id, ctx, "ui_scale_0_cycle_" .. tostring(cycle))
+        if err then
+            return false, err
+        end
+
+        local rss_kb = tonumber(level.process_rss_kb())
+        if not rss_kb then
+            return false, "invalid_rss_kb:cycle=" .. tostring(cycle)
+        end
+        if cycle == SOAK_WARMUP_CYCLES then
+            session_set("soak_baseline_rss_kb", tostring(rss_kb))
+        end
+        local baseline_kb = tonumber(session_get("soak_baseline_rss_kb"))
+        local delta_kb = baseline_kb and (rss_kb - baseline_kb) or 0
+        if cycle > SOAK_WARMUP_CYCLES and baseline_kb and delta_kb > SOAK_MAX_RSS_GROWTH_KB then
+            return false, string.format("rss_growth_exceeded:cycle=%d,baseline=%d,rss=%d,delta=%d,max=%d",
+                cycle, baseline_kb, rss_kb, delta_kb, SOAK_MAX_RSS_GROWTH_KB)
+        end
+
+        qa_log("ASSERT_OK %s cycle=%d/%d weather=%s rss_kb=%d delta_kb=%d",
+            state.current_id, cycle, total, tostring(ctx.weather), rss_kb, delta_kb)
+
+        delete_save_file(SOAK_SAVE_FILE)
+        console_exec("save " .. SOAK_SAVE_NAME)
+        ctx.phase = "wait_save"
+        ctx.wait_frames = 0
+        return false
+    end
+
+    if ctx.phase == "wait_save" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if getFS():exist("$game_saves$", SOAK_SAVE_FILE) ~= nil then
+            ctx.phase = "settle_save"
+            ctx.wait_frames = 0
+            return false
+        end
+        if ctx.wait_frames > 180 then
+            return false, "save_file_not_written:" .. SOAK_SAVE_FILE
+        end
+        return false
+    end
+
+    if ctx.phase == "settle_save" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames < 2 then
+            return false
+        end
+        session_set("soak_cycle", tostring(cycle + 1))
+        console_exec("load " .. SOAK_SAVE_NAME)
+        ctx.phase = "loading"
+        ctx.wait_frames = 0
+        return false
+    end
+
+    if ctx.phase == "loading" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames > 600 then
+            return false, "load_did_not_restart_level:" .. SOAK_SAVE_NAME
+        end
+        return false
+    end
+
+    return false, "invalid_soak_phase"
+end
+
 local runners = {
     skadovsk_door = step_skadovsk_door,
     npc_talk_trade = step_npc_talk_trade,
     weapon_fire_cdb = step_weapon_fire_cdb,
     save_load_cycle = step_save_load_cycle,
+    level_transitions = step_level_transitions,
+    soak_stability = step_soak_stability,
 }
 
 ------------------------------------------------------------------------------
@@ -611,21 +1037,46 @@ function init(scenario_id, resumed)
     }
 
     if scenario_id == "all" then
+        state.queue = SCENARIO_ORDER
         if state.resumed then
-            state.queue = { "save_load_cycle" }
+            local saved_idx = tonumber(session_get("queue_idx"))
+            local saved_id = session_get("current_id")
+            if saved_idx and saved_idx >= 1 and saved_idx <= #state.queue and state.queue[saved_idx] == saved_id then
+                state.queue_idx = saved_idx
+                state.current_id = saved_id
+            elseif saved_id and runners[saved_id] then
+                for i, id in ipairs(state.queue) do
+                    if id == saved_id then
+                        state.queue_idx = i
+                        state.current_id = id
+                        break
+                    end
+                end
+            end
+            if not state.current_id then
+                state.current_id = scenario_id
+                return fail("missing_resumed_session_state")
+            end
         else
-            state.queue = SCENARIO_ORDER
+            state.queue_idx = 1
+            state.current_id = state.queue[1]
         end
     elseif runners[scenario_id] then
         state.queue = { scenario_id }
+        state.queue_idx = 1
+        state.current_id = scenario_id
     else
         state.current_id = scenario_id
         qa_log("START %s", tostring(scenario_id))
         return fail("unknown_scenario")
     end
 
-    state.current_id = state.queue[1]
-    qa_log("START %s", state.current_id)
+    session_set("queue_idx", tostring(state.queue_idx))
+    session_set("current_id", state.current_id)
+
+    if not state.resumed then
+        qa_log("START %s", state.current_id)
+    end
 end
 
 function on_frame(_dt)
@@ -656,8 +1107,13 @@ function on_frame(_dt)
             state.current_id = state.queue[state.queue_idx]
             state.ctx = {}
             state.frame = 0
+            state.resumed = false
+            session_set("queue_idx", tostring(state.queue_idx))
+            session_set("current_id", state.current_id)
             qa_log("START %s", state.current_id)
         else
+            session_set("queue_idx", "")
+            session_set("current_id", "")
             finish()
         end
     end

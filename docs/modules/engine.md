@@ -68,14 +68,17 @@ includes.
   `-nogame` (`CApplication::SelectPlatform`), uses `xrRenderNull` + `audio::Null`,
   skips splash/window/GL/game, and supports `-max_frames <N>` for clean exit.
 - 3-phase frame pipeline (`mt_job_system`, default `1`, #136) & concurrency guards:
-  1. Phase-1A read-only jobs (`AddPhase1ReadJob`) queued during `CSheduler::Update()`
-     are flushed at the end of `CSheduler::Update()` before Phase-2 `CLevel::OnFrame()`.
+  1. Phase-1A read-only jobs (`AddPhase1ReadJob`, guarded by `m_phase1_read_lock`)
+     queued during `CSheduler::Update()` are flushed by `FlushPhase1ReadJobs()`
+     (swaps `seqPhase1Read` under `m_phase1_read_lock`, releases before execution)
+     before Phase-2 `CLevel::OnFrame()`.
   2. Phase-1B read-only jobs queued during `seqFrame.Process()` are flushed before
      `stats.EngineTotal.End()`, `OnCameraUpdated()`, and `DoRender()`.
   3. Phase-3 (`ProcessFrame()`): swaps `seqParallel` into a local batch under
-     `m_seq_parallel_lock` (`AddSeqParallel`, `HasSeqParallel`, `remove_from_seq_parallel`)
-     before running `seqParallel` + `seqFrameMT` concurrently with `DoRender()` when
-     `mt_job_system=1` (or synchronously before `DoRender()` when `0`).
+     `m_seq_parallel_lock` (`AddSeqParallel`, `HasSeqParallel`, `remove_from_seq_parallel`,
+     which locks `m_seq_parallel_lock` and `m_phase1_read_lock` separately; `Destroy()`
+     clears both under their locks) before running `seqParallel` + `seqFrameMT`
+     concurrently with `DoRender()` when `mt_job_system=1` (or serially when `0`).
   `CRenderDevice::GetFramePhase()` tracks atomic `FramePhase` transitions
   (`Idle`/`Phase1Read`/`Phase2Main`/`Phase3Parallel`). `CApplication::ShowSplash()`
   blits directly on the main thread (no splash worker thread). `CEventAPI::OnFrame()`

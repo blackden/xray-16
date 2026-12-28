@@ -49,6 +49,15 @@
 #include "xrPhysics/console_vars.h"
 #include "xrNetServer/NET_Messages.h"
 #include "xrEngine/GameFont.h"
+#include "saved_game_wrapper.h"
+
+#if defined(XR_PLATFORM_APPLE)
+#include <libproc.h>
+#include <unistd.h>
+#elif defined(XR_PLATFORM_LINUX)
+#include <cstdio>
+#include <unistd.h>
+#endif
 
 #ifdef DEBUG
 #include "level_debug.h"
@@ -113,25 +122,200 @@ CLevel::CLevel()
     QaAutotestParse();
 }
 
+namespace
+{
+constexpr pcstr kGoldenCanonicalScenes[] = {
+    "golden_01_zaton_day", "golden_02_storm_rain", "golden_03_night_light", "golden_04_combat_efx", "golden_05_ui_pda",
+};
+
+struct LevelGoldenBatchState
+{
+    bool initialized{};
+    bool batch_mode{};
+    string16 mode{};
+    xr_vector<xr_string> queue;
+    size_t index{};
+};
+
+LevelGoldenBatchState s_level_golden_batch;
+xr_map<xr_string, xr_string> s_level_qa_session;
+} // namespace
+
+u32 CLevel::ProcessRssKb()
+{
+#if defined(XR_PLATFORM_APPLE)
+    struct proc_taskinfo ti{};
+    if (proc_pidinfo(getpid(), PROC_PIDTASKINFO, 0, &ti, static_cast<int>(sizeof(ti))) != static_cast<int>(sizeof(ti)))
+    {
+        return 0;
+    }
+    const u64 rss_kb = static_cast<u64>(ti.pti_resident_size) / 1024ULL;
+    return rss_kb > static_cast<u64>(u32(-1)) ? u32(-1) : static_cast<u32>(rss_kb);
+#elif defined(XR_PLATFORM_LINUX)
+    std::FILE* f = std::fopen("/proc/self/statm", "r");
+    if (!f)
+        return 0;
+    unsigned long long size_pages = 0;
+    unsigned long long resident_pages = 0;
+    const int parsed = std::fscanf(f, "%llu %llu", &size_pages, &resident_pages);
+    std::fclose(f);
+    if (parsed != 2)
+        return 0;
+    const long page_size = sysconf(_SC_PAGESIZE);
+    if (page_size <= 0)
+        return 0;
+    const u64 rss_kb = (static_cast<u64>(resident_pages) * static_cast<u64>(page_size)) / 1024ULL;
+    return rss_kb > static_cast<u64>(u32(-1)) ? u32(-1) : static_cast<u32>(rss_kb);
+#else
+    return 0;
+#endif
+}
+
+bool CLevel::GoldenHasNext()
+{
+    return s_level_golden_batch.initialized && s_level_golden_batch.index + 1 < s_level_golden_batch.queue.size();
+}
+
+bool CLevel::GoldenIsBatch()
+{
+    return s_level_golden_batch.initialized && s_level_golden_batch.batch_mode;
+}
+
+bool CLevel::GoldenAdvance()
+{
+    if (!s_level_golden_batch.initialized || s_level_golden_batch.index + 1 >= s_level_golden_batch.queue.size())
+        return false;
+
+    pcstr next_scene = s_level_golden_batch.queue[s_level_golden_batch.index + 1].c_str();
+    if (!CSavedGameWrapper::saved_game_exist(next_scene) || !CSavedGameWrapper::valid_saved_game(next_scene))
+    {
+        Msg("[GOLDEN] ERROR %s missing_or_invalid_save", next_scene);
+        xray::engine::GetConsole()->Execute("flush");
+        xray::engine::GetConsole()->Execute("quit");
+        return false;
+    }
+
+    ++s_level_golden_batch.index;
+    if (xray::engine::GetGameLevel())
+        xr_strcpy(Level().m_golden.scene_id, next_scene);
+
+    string512 cmd;
+    xr_sprintf(cmd, "load %s", next_scene);
+    xray::engine::GetConsole()->Execute(cmd);
+    return true;
+}
+
+pcstr CLevel::QaSessionGet(pcstr key)
+{
+    if (!key)
+        return "";
+    const auto it = s_level_qa_session.find(xr_string(key));
+    if (it == s_level_qa_session.end())
+        return "";
+    return it->second.c_str();
+}
+
+void CLevel::QaSessionSet(pcstr key, pcstr val)
+{
+    if (!key)
+        return;
+    s_level_qa_session[xr_string(key)] = val ? val : "";
+}
+
+void CLevel::QaSessionClear()
+{
+    s_level_qa_session.clear();
+}
+
 void CLevel::GoldenAutotestParse()
 {
+    if (s_level_golden_batch.initialized)
+    {
+        if (s_level_golden_batch.index < s_level_golden_batch.queue.size())
+        {
+            xr_strcpy(m_golden.mode, s_level_golden_batch.mode);
+            xr_strcpy(m_golden.scene_id, s_level_golden_batch.queue[s_level_golden_batch.index].c_str());
+            m_golden.requested = true;
+        }
+        return;
+    }
+
     pcstr arg = strstr(Core.Params, "-golden ");
     if (!arg)
         return;
 
-    // `-golden <mode>:<scene_id>`; both parts are plain identifiers.
+    // `-golden <mode>:<scene_spec>`, where <scene_spec> is a scene id, `all`, or `s1,s2,...`.
     string16 mode{};
-    string128 scene_id{};
-    if (sscanf(arg + xr_strlen("-golden "), "%15[a-z]:%127[A-Za-z0-9_]", mode, scene_id) != 2)
+    string512 scene_spec{};
+    if (sscanf(arg + xr_strlen("-golden "), " %15[a-z]:%511[^ \t\r\n]", mode, scene_spec) != 2)
     {
         Msg("! [GOLDEN] ERROR - malformed -golden argument, expected -golden <mode>:<scene_id>");
         return;
     }
 
-    xr_strcpy(m_golden.mode, mode);
-    xr_strcpy(m_golden.scene_id, scene_id);
+    xr_vector<xr_string> tokens;
+    pcstr p = scene_spec;
+    while (true)
+    {
+        pcstr tok_start = p;
+        while (*p && *p != ',')
+        {
+            const char c = *p;
+            const bool valid_char =
+                (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+            if (!valid_char)
+            {
+                Msg("! [GOLDEN] ERROR - invalid character in scene_id '%s'", scene_spec);
+                return;
+            }
+            ++p;
+        }
+        const size_t tok_len = static_cast<size_t>(p - tok_start);
+        if (tok_len == 0)
+        {
+            Msg("! [GOLDEN] ERROR - empty scene_id token in '%s'", scene_spec);
+            return;
+        }
+        if (tok_len >= sizeof(m_golden.scene_id))
+        {
+            Msg("! [GOLDEN] ERROR - scene_id token too long in '%s'", scene_spec);
+            return;
+        }
+        tokens.emplace_back(tok_start, tok_len);
+        if (*p != ',')
+            break;
+        ++p;
+    }
+
+    const bool is_all = tokens.size() == 1 && tokens[0] == "all";
+    const bool is_batch = is_all || tokens.size() > 1;
+    if (is_batch && xr_strcmp(mode, "verify") != 0)
+    {
+        Msg("! [GOLDEN] ERROR - batch mode is only supported for verify (got %s:%s)", mode, scene_spec);
+        return;
+    }
+
+    s_level_golden_batch.queue.clear();
+    if (is_all)
+    {
+        for (pcstr scene : kGoldenCanonicalScenes)
+            s_level_golden_batch.queue.emplace_back(scene);
+    }
+    else
+    {
+        s_level_golden_batch.queue = std::move(tokens);
+    }
+
+    xr_strcpy(s_level_golden_batch.mode, mode);
+    s_level_golden_batch.index = 0;
+    s_level_golden_batch.batch_mode = is_batch;
+    s_level_golden_batch.initialized = true;
+
+    xr_strcpy(m_golden.mode, s_level_golden_batch.mode);
+    xr_strcpy(m_golden.scene_id, s_level_golden_batch.queue[0].c_str());
     m_golden.requested = true;
-    Msg("* [GOLDEN] requested mode=%s scene=%s", m_golden.mode, m_golden.scene_id);
+    Msg("* [GOLDEN] requested mode=%s scene=%s batch=%s count=%zu", m_golden.mode, m_golden.scene_id,
+        is_batch ? "true" : "false", s_level_golden_batch.queue.size());
 }
 
 extern bool bShowPauseString;
@@ -192,14 +376,82 @@ void CLevel::QaAutotestParse()
     if (!arg)
         return;
 
-    string128 scenario_id{};
-    if (sscanf(arg + xr_strlen("-qa "), "%127[A-Za-z0-9_]", scenario_id) != 1)
+    string128 raw_arg{};
+    if (sscanf(arg + xr_strlen("-qa "), " %127[^ \t\r\n]", raw_arg) != 1)
     {
         Msg("! [QA] FAIL unknown malformed_qa_argument");
         return;
     }
 
+    string128 scenario_id{};
+    u32 soak_cycles = 0;
+    pcstr colon = strchr(raw_arg, ':');
+    if (colon)
+    {
+        const size_t id_len = static_cast<size_t>(colon - raw_arg);
+        if (id_len == 0 || id_len >= sizeof(scenario_id))
+        {
+            Msg("! [QA] FAIL unknown malformed_qa_argument");
+            return;
+        }
+        for (size_t i = 0; i < id_len; ++i)
+        {
+            const char c = raw_arg[i];
+            const bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+            if (!ok)
+            {
+                Msg("! [QA] FAIL unknown malformed_qa_argument");
+                return;
+            }
+        }
+        xr_memcpy(scenario_id, raw_arg, id_len);
+        scenario_id[id_len] = '\0';
+
+        pcstr num_str = colon + 1;
+        if (*num_str == '\0')
+        {
+            Msg("! [QA] FAIL %s malformed_qa_cycles", scenario_id);
+            return;
+        }
+        u64 parsed = 0;
+        for (pcstr p = num_str; *p; ++p)
+        {
+            if (*p < '0' || *p > '9')
+            {
+                Msg("! [QA] FAIL %s malformed_qa_cycles", scenario_id);
+                return;
+            }
+            parsed = parsed * 10 + static_cast<u64>(*p - '0');
+            if (parsed > 10000)
+            {
+                Msg("! [QA] FAIL %s malformed_qa_cycles", scenario_id);
+                return;
+            }
+        }
+        if (parsed == 0)
+        {
+            Msg("! [QA] FAIL %s malformed_qa_cycles", scenario_id);
+            return;
+        }
+        soak_cycles = static_cast<u32>(parsed);
+    }
+    else
+    {
+        for (pcstr p = raw_arg; *p; ++p)
+        {
+            const char c = *p;
+            const bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+            if (!ok)
+            {
+                Msg("! [QA] FAIL unknown malformed_qa_argument");
+                return;
+            }
+        }
+        xr_strcpy(scenario_id, raw_arg);
+    }
+
     xr_strcpy(m_qa.scenario_id, scenario_id);
+    m_qa.soak_cycles = soak_cycles;
     m_qa.requested = true;
     Msg("* [QA] requested scenario=%s", m_qa.scenario_id);
 }
@@ -222,6 +474,16 @@ void CLevel::QaAutotestUpdate()
         {
             m_qa.started = true;
             const bool resumed = s_qa_init_count > 0;
+            if (!resumed)
+            {
+                s_level_qa_session.clear();
+                if (m_qa.soak_cycles > 0)
+                {
+                    string32 buf;
+                    xr_sprintf(buf, "%u", m_qa.soak_cycles);
+                    s_level_qa_session["soak_total"] = buf;
+                }
+            }
             ++s_qa_init_count;
             luabind::functor<void> init;
             if (!xray::engine::Runtime().script_engine->functor(function, init))
@@ -1209,6 +1471,12 @@ void CLevel::OnAlifeSimulatorLoaded()
     MapManager().ResetStorage();
     GameTaskManager().ResetStorage();
     m_qa.started = false;
+    if (s_level_golden_batch.initialized && s_level_golden_batch.index < s_level_golden_batch.queue.size())
+    {
+        m_golden.started = false;
+        xr_strcpy(m_golden.mode, s_level_golden_batch.mode);
+        xr_strcpy(m_golden.scene_id, s_level_golden_batch.queue[s_level_golden_batch.index].c_str());
+    }
 }
 
 void CLevel::OnSessionTerminate(pcstr reason)

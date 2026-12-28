@@ -65,8 +65,7 @@ public:
         if (xray::engine::GetDevice().dwTimeGlobal < m_last_fail_time + time_to_wait_after_fail)
             return;
 
-        xray::engine::GetDevice().seqParallel.push_back(
-            fastdelegate::FastDelegate0<>(this, &CLevelPathBuilder::process));
+        xray::engine::GetDevice().AddSeqParallel(fastdelegate::FastDelegate0<>(this, &CLevelPathBuilder::process));
     }
 
     void process_impl()

@@ -21,12 +21,14 @@ pub const QA_PRESETS: [&str; 4] = [
     "linux-ubsan-opt",
 ];
 pub const QA_RENDERERS: [&str; 3] = ["renderer_null", "renderer_r3", "renderer_sdl_gpu"];
-pub const SCENARIOS: [&str; 4] = [
+pub const SCENARIOS: [&str; 5] = [
     "skadovsk_door",
     "npc_talk_trade",
     "weapon_fire_cdb",
     "save_load_cycle",
+    "level_transitions",
 ];
+pub const STANDALONE_SCENARIOS: [&str; 1] = ["soak_stability"];
 
 #[allow(dead_code)]
 pub const USER_QA_LTX: &str = "renderer renderer_null
@@ -69,12 +71,15 @@ pub fn parse_qa_preset(s: &str) -> Result<String, String> {
 }
 
 pub fn parse_qa_scenario(s: &str) -> Result<String, String> {
-    if s == "all" || (is_safe_name(s) && SCENARIOS.contains(&s)) {
+    if s == "all"
+        || (is_safe_name(s) && (SCENARIOS.contains(&s) || STANDALONE_SCENARIOS.contains(&s)))
+    {
         Ok(s.to_string())
     } else {
         Err(format!(
-            "unknown QA scenario '{s}' (expected 'all' or one of: {})",
-            SCENARIOS.join(", ")
+            "unknown QA scenario '{s}' (expected 'all' or one of: {}, {})",
+            SCENARIOS.join(", "),
+            STANDALONE_SCENARIOS.join(", ")
         ))
     }
 }
@@ -117,8 +122,8 @@ pub fn validate(args: &HalQaArgs) -> Result<QaPlan, String> {
     parse_qa_preset(&args.preset)?;
     parse_qa_renderer(&args.renderer)?;
     parse_qa_scenario(&args.scenario)?;
-    if !(10..=600).contains(&args.timeout) {
-        return Err(format!("--timeout {} out of range 10..=600", args.timeout));
+    if !(10..=3600).contains(&args.timeout) {
+        return Err(format!("--timeout {} out of range 10..=3600", args.timeout));
     }
     let game_word = remote_dir_word(&args.game_dir)?;
     let scenarios: Vec<&'static str> = if args.scenario == "all" {
@@ -126,6 +131,7 @@ pub fn validate(args: &HalQaArgs) -> Result<QaPlan, String> {
     } else {
         SCENARIOS
             .iter()
+            .chain(STANDALONE_SCENARIOS.iter())
             .copied()
             .filter(|s| *s == args.scenario)
             .collect()
@@ -324,9 +330,14 @@ def run_one(scenario):
     for f in glob.glob(os.path.join(LOGS, "*")):
         if os.path.isfile(f) or os.path.islink(f):
             os.remove(f)
-    save_file = os.path.join(SAVES, "qa_bot_test.scop")
-    if os.path.exists(save_file):
-        os.remove(save_file)
+    stale_saves = []
+    for base in ("qa_bot_test", "qa_pripyat_test", "qa_soak_test"):
+        stale_saves.append(os.path.join(SAVES, base + ".scop"))
+        stale_saves.append(os.path.join(SAVES, base + ".dds"))
+    stale_saves.extend(glob.glob(os.path.join(SAVES, "*autosave.*")))
+    for save_file in stale_saves:
+        if os.path.isfile(save_file) or os.path.islink(save_file):
+            os.remove(save_file)
     shutil.copyfile(os.path.join(QA_DIR, "user_qa.ltx"), os.path.join(APP, "user_qa.ltx"))
 
     if RENDERER != "renderer_null":
@@ -584,6 +595,32 @@ mod tests {
         .unwrap();
         assert_eq!(r3.renderer, "renderer_r3");
 
+        let lt = validate(&HalQaArgs {
+            scenario: "level_transitions".into(),
+            ..default_args()
+        })
+        .unwrap();
+        assert_eq!(lt.scenarios, ["level_transitions"]);
+        assert!(p.scenarios.contains(&"level_transitions"));
+        assert!(!p.scenarios.contains(&"soak_stability"));
+
+        let soak = validate(&HalQaArgs {
+            preset: "linux-tsan".into(),
+            scenario: "soak_stability".into(),
+            timeout: 1200,
+            ..default_args()
+        })
+        .unwrap();
+        assert_eq!(soak.scenarios, ["soak_stability"]);
+        assert_eq!(soak.timeout, 1200);
+
+        let max_to = validate(&HalQaArgs {
+            timeout: 3600,
+            ..default_args()
+        })
+        .unwrap();
+        assert_eq!(max_to.timeout, 3600);
+
         for bad in [
             HalQaArgs {
                 preset: "linux-headless-debug".into(),
@@ -607,6 +644,10 @@ mod tests {
             },
             HalQaArgs {
                 timeout: 5,
+                ..default_args()
+            },
+            HalQaArgs {
+                timeout: 3601,
                 ..default_args()
             },
             HalQaArgs {
@@ -723,6 +764,7 @@ mod tests {
                 make_item("npc_talk_trade", true, 0, vec![]),
                 make_item("weapon_fire_cdb", true, 0, vec![]),
                 make_item("save_load_cycle", true, 0, vec![]),
+                make_item("level_transitions", true, 0, vec![]),
             ]
         });
         evaluate_report(&mut r_ok, &plan, &good);
@@ -738,12 +780,29 @@ mod tests {
                 make_item("npc_talk_trade", true, 0, vec!["lua_error: ! [LUA] crash"]),
                 make_item("weapon_fire_cdb", true, 0, vec![]),
                 make_item("save_load_cycle", true, 0, vec![]),
+                make_item("level_transitions", true, 0, vec![]),
             ]
         });
         evaluate_report(&mut r_bad, &plan, &bad);
         assert!(!r_bad.ok);
         assert_eq!(r_bad.exit_code, EXIT_FAILURE);
         assert_eq!(r_bad.details["overall_pass"], false);
+
+        // Standalone soak_stability evaluates properly when explicitly requested.
+        let soak_plan = validate(&HalQaArgs {
+            scenario: "soak_stability".into(),
+            timeout: 1200,
+            ..default_args()
+        })
+        .unwrap();
+        let mut r_soak = Report::new("hal qa");
+        let soak_doc = json!({
+            "overall_pass": true,
+            "scenarios": [make_item("soak_stability", true, 0, vec![])]
+        });
+        evaluate_report(&mut r_soak, &soak_plan, &soak_doc);
+        assert!(r_soak.ok);
+        assert_eq!(r_soak.details["overall_pass"], true);
 
         // Missing scenario MUST fail even if present scenarios passed.
         let mut r_missing = Report::new("hal qa");
@@ -1162,6 +1221,97 @@ mod tests {
             assert!(!r_bad.ok, "evaluate_report should fail on: {err_line}");
         }
 
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn qa_script_cleans_stale_saves_before_run() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let base: PathBuf =
+            std::env::temp_dir().join(format!("xr-dev-qa-cleanup-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let home = base.join("home");
+        let bin_dir = home.join("openxray/bin/fake_arch/Release");
+        let game_dir = home.join("Games/STALKER-CoP");
+        let gamedata = home.join("openxray/res/gamedata");
+        let fakebin = base.join("fakebin");
+        let saves_dir = home.join(".cache/xr-dev-qa/linux-release/_appdata_/savedgames");
+        std::fs::create_dir_all(&bin_dir).unwrap();
+        std::fs::create_dir_all(&gamedata).unwrap();
+        std::fs::create_dir_all(&fakebin).unwrap();
+        std::fs::create_dir_all(&saves_dir).unwrap();
+        for link in GAME_LINKS {
+            std::fs::create_dir_all(game_dir.join(link)).unwrap();
+        }
+
+        for stale in [
+            "qa_bot_test.scop",
+            "qa_bot_test.dds",
+            "qa_pripyat_test.scop",
+            "qa_pripyat_test.dds",
+            "qa_soak_test.scop",
+            "qa_soak_test.dds",
+            "claude - autosave.scop",
+            "claude - autosave.dds",
+            "unrelated.scop",
+        ] {
+            std::fs::write(saves_dir.join(stale), b"stale").unwrap();
+        }
+
+        let write_exe = |path: &PathBuf, content: &str| {
+            std::fs::write(path, content).unwrap();
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        };
+        write_exe(&fakebin.join("uname"), "#!/bin/sh\necho fake_arch\n");
+        write_exe(&fakebin.join("ldd"), "#!/bin/sh\necho 'not dynamic'\n");
+        write_exe(&fakebin.join("nm"), "#!/bin/sh\necho ''\n");
+        write_exe(
+            &bin_dir.join("xr_3da"),
+            "#!/bin/sh\n\
+             ls -1 _appdata_/savedgames > \"$HOME/seen_saves.txt\"\n\
+             echo '[QA] START level_transitions'\n\
+             echo '[QA] ASSERT_OK level_transitions ok'\n\
+             echo '[QA] DONE level_transitions'\n\
+             exit 0\n",
+        );
+
+        let plan = validate(&HalQaArgs {
+            preset: "linux-release".into(),
+            scenario: "level_transitions".into(),
+            ..default_args()
+        })
+        .unwrap();
+        let script = qa_script(
+            &plan,
+            &format!("export PATH=\"{}:/usr/bin:/bin\"", fakebin.display()),
+        );
+        let out = Command::new("sh")
+            .args(["-c", &script])
+            .env("HOME", &home)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "stderr: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let seen = std::fs::read_to_string(home.join("seen_saves.txt")).unwrap();
+        assert_eq!(seen.trim(), "unrelated.scop");
+        for stale in [
+            "qa_bot_test.scop",
+            "qa_bot_test.dds",
+            "qa_pripyat_test.scop",
+            "qa_pripyat_test.dds",
+            "qa_soak_test.scop",
+            "qa_soak_test.dds",
+            "claude - autosave.scop",
+            "claude - autosave.dds",
+        ] {
+            assert!(!saves_dir.join(stale).exists(), "stale {stale} survived");
+        }
+        assert!(saves_dir.join("unrelated.scop").exists());
         let _ = std::fs::remove_dir_all(&base);
     }
 }

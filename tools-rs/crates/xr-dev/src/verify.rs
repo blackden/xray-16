@@ -242,6 +242,7 @@ pub struct VerifyPlan {
     pub thresholds: Thresholds,
     pub max_flip: f64,
     pub metal_validation: bool,
+    pub single_process: bool,
 }
 
 impl VerifyPlan {
@@ -336,12 +337,21 @@ pub fn remote_dir_word(s: &str) -> Result<String, String> {
 /// Policy checks before anything touches the Mac (clap checks the same, but
 /// [`VerifyPlan`] is also built from code).
 pub fn validate(host: &str, args: &Air15VerifyArgs) -> Result<VerifyPlan, String> {
+    if args.single_process && args.isolated_processes {
+        return Err("--single-process conflicts with --isolated-processes".to_string());
+    }
+    if args.single_process && args.generate {
+        return Err("--single-process cannot be used with --generate".to_string());
+    }
     let renderer = parse_verify_renderer(&args.renderer)?;
     let compare_renderer = args
         .compare_renderer
         .as_deref()
         .map(parse_verify_renderer)
         .transpose()?;
+    if args.single_process && compare_renderer.is_some() {
+        return Err("--single-process cannot be used with --compare-renderer".to_string());
+    }
     let preset = parse_verify_preset(&args.preset)?;
     let resolution = parse_resolution(&args.resolution)?;
 
@@ -407,6 +417,7 @@ pub fn validate(host: &str, args: &Air15VerifyArgs) -> Result<VerifyPlan, String
         },
         max_flip,
         metal_validation: !args.no_metal_validation,
+        single_process: args.single_process,
     })
 }
 
@@ -619,6 +630,8 @@ pub fn python_config(plan: &VerifyPlan, tools: &RemoteTools) -> Value {
         "user_golden_ltx": user_golden_ltx(&plan.renderer, &plan.resolution),
         "ref_user_golden_ltx": ref_ltx,
         "scenes": plan.scenes,
+        "canonical_scenes": SCENES,
+        "single_process": plan.single_process,
         "timeout": plan.timeout,
         "thresholds": plan.thresholds.to_json(),
         "metal_validation": plan.metal_validation,
@@ -713,7 +726,7 @@ RE_GL = re.compile(
     r"|VK_ERROR_|MTL.*validation|AGXMetal.*Code=|MTLDebugDevice|fallback.*stub_default|Replacing.*stub_default|stub_default.*fallback|CreateShader.*missing",
     re.I,
 )
-RE_GOLDEN = re.compile(r"\[GOLDEN\] (FRAME_STATS|SCREENSHOT|SCENE_DONE|ERROR) (\S+)\s*(.*)")
+RE_GOLDEN = re.compile(r"\[GOLDEN\] (FRAME_STATS|SCREENSHOT|SCENE_DONE|ERROR|RSS_BEFORE|RSS_AFTER) (\S+)\s*(.*)")
 RE_CENSUS = re.compile(r"\[GOLDEN\]\s+SHADER_CENSUS\s+(.*)")
 
 
@@ -827,7 +840,8 @@ def parse_shader_census(scene, lines):
 def parse_log(scene, lines):
     r = {"fatal_errors": 0, "lua_errors": 0, "lua_panics": 0, "gl_errors_count": 0,
          "gl_error_lines": [], "scene_done": False, "golden_errors": [], "stats": None,
-         "screenshot_marker": None, "census_pairs": parse_shader_census(scene, lines)}
+         "screenshot_marker": None, "census_pairs": parse_shader_census(scene, lines),
+         "rss_before_kb": None, "rss_after_kb": None}
     for l in lines:
         if RE_FATAL.search(l):
             r["fatal_errors"] += 1
@@ -849,6 +863,15 @@ def parse_log(scene, lines):
             r["golden_errors"].append(rest.strip()[:300])
         elif kind == "SCREENSHOT":
             r["screenshot_marker"] = rest.strip() or None
+        elif kind in ("RSS_BEFORE", "RSS_AFTER"):
+            kv = dict(p.split("=", 1) for p in rest.split() if "=" in p)
+            if "rss_kb" in kv:
+                try:
+                    val = int(kv["rss_kb"])
+                except ValueError:
+                    val = None
+                if val is not None:
+                    r["rss_before_kb" if kind == "RSS_BEFORE" else "rss_after_kb"] = val
         elif kind == "FRAME_STATS":
             kv = dict(p.split("=", 1) for p in rest.split() if "=" in p)
             try:
@@ -974,7 +997,7 @@ def image_metrics(r, shot, ref, tmp):
     r["mean_abs_diff"] = round(sum(abs(x - y) for x, y in zip(cur, refg)) / len(cur), 3)
 
 
-def failed_checks(r):
+def failed_checks(r, is_final_in_batch=True):
     f = []
     if r["timed_out"]:
         f.append("timed_out")
@@ -991,9 +1014,10 @@ def failed_checks(r):
             f.append(k)
     if r["gl_errors_count"] > TH["max_new_gl_errors"]:
         f.append("gl_errors")
-    q = r["quit_duration_ms"]
-    if (q is None and r["scene_done"]) or (q is not None and q > TH["max_quit_ms"]):
-        f.append("quit_duration")
+    if not CFG.get("single_process") or is_final_in_batch:
+        q = r["quit_duration_ms"]
+        if (q is None and r["scene_done"]) or (q is not None and q > TH["max_quit_ms"]):
+            f.append("quit_duration")
     if r["avg_fps"] is None or r["avg_fps"] < TH["min_fps"]:
         f.append("min_fps")
     if r["screenshot"] is None:
@@ -1183,6 +1207,10 @@ def run_scene(scene, tmp, ref_cache_dir=None):
     p = run["parsed"]
     for k in ("fatal_errors", "lua_errors", "lua_panics", "gl_errors_count", "gl_error_lines", "scene_done", "golden_errors"):
         r[k] = p[k]
+    if p["rss_before_kb"] is not None:
+        r["rss_before_kb"] = p["rss_before_kb"]
+    if p["rss_after_kb"] is not None:
+        r["rss_after_kb"] = p["rss_after_kb"]
     st = p["stats"]
     if st:
         r["frames_measured"] = int(st["frames"])
@@ -1233,6 +1261,186 @@ def run_scene(scene, tmp, ref_cache_dir=None):
     return r
 
 
+def slice_batch_logs(scenes_list, lines):
+    n = len(scenes_list)
+    total = len(lines)
+    slices = []
+    start = 0
+    for k in range(n):
+        if k == n - 1:
+            end = total
+        else:
+            s_cur = scenes_list[k]
+            s_next = scenes_list[k + 1]
+            done_pat = re.compile(r"\[GOLDEN\]\s+SCENE_DONE\s+" + re.escape(s_cur) + r"(?:\s|$)")
+            next_start_pat = re.compile(r"\[GOLDEN\]\s+SCENE_START\s+" + re.escape(s_next) + r"(?:\s|$)")
+            end = None
+            for i in range(start, total):
+                if done_pat.search(lines[i]):
+                    end = i + 1
+                    break
+            if end is None:
+                for i in range(start, total):
+                    if next_start_pat.search(lines[i]):
+                        end = i
+                        break
+            if end is None:
+                end = total
+        slices.append(lines[start:end])
+        start = end
+    return slices
+
+
+def run_single_process(tmp):
+    scenes_list = CFG["scenes"]
+    n = len(scenes_list)
+    if n == 0:
+        return []
+    save = lambda s: os.path.join(SAVES, s + ".scop")
+    ref_path = lambda s: os.path.join(REF, s + ".jpg")
+
+    missing_save = {s for s in scenes_list if not os.path.isfile(save(s))}
+    if missing_save:
+        return [
+            skipped(s, "prereq_save_missing" if s in missing_save else "prereq_batch_aborted")
+            for s in scenes_list
+        ]
+    missing_ref = {s for s in scenes_list if not os.path.isfile(ref_path(s))}
+    if missing_ref:
+        return [
+            skipped(s, "prereq_ref_missing" if s in missing_ref else "prereq_batch_aborted")
+            for s in scenes_list
+        ]
+
+    shutil.copyfile(os.path.join(GOLDEN, "user_golden.ltx"), os.path.join(APP, "user_golden.ltx"))
+    for f in glob.glob(os.path.join(LOGS, "*")):
+        if os.path.isfile(f) or os.path.islink(f):
+            os.remove(f)
+    for s in scenes_list:
+        shot = os.path.join(SHOTS, s + ".jpg")
+        if os.path.exists(shot):
+            os.remove(shot)
+
+    canon = CFG.get("canonical_scenes", [])
+    scene_spec = "all" if scenes_list == canon else ",".join(scenes_list)
+    start0 = CFG["start"][scenes_list[0]]
+    argv = [XR_BIN, "-renderer", RENDERER, "-nosplash", "-nointro", "-silent_error_mode", "-force_flushlog", "-i",
+            "-fsltx", os.path.join(GOLDEN, "fsgame.ltx"), "-ltx", "user_golden.ltx",
+            "-golden", "%s:%s" % (MODE, scene_spec), "-start", start0, "client(localhost)"]
+    log("single-process (%s): %s" % (RENDERER, " ".join(argv)))
+    wake = subprocess.Popen([CFG["caffeinate"], "-u", "-t", "5"], stdin=DEVNULL, stdout=DEVNULL, stderr=DEVNULL)
+    time.sleep(1)
+    out = open(os.path.join(LOGS, "xr_3da.stdout"), "wb")
+    env = os.environ.copy()
+    if CFG.get("metal_validation", True):
+        env["MTL_DEBUG_LAYER"] = "1"
+        env["METAL_DEVICE_WRAPPER_TYPE"] = "1"
+    try:
+        proc = subprocess.Popen(argv, cwd=GOLDEN, stdin=DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+                                start_new_session=True, env=env)
+    except OSError as e:
+        out.close()
+        for p in (wake,):
+            try:
+                p.wait(timeout=6)
+            except subprocess.TimeoutExpired:
+                p.kill()
+        out_res = []
+        for idx, s in enumerate(scenes_list):
+            if idx == 0:
+                r = new_result(s)
+                r["golden_errors"].append("launch failed: %s" % e)
+                r["exit_code"] = -1
+                r["failed_checks"] = failed_checks(r, is_final_in_batch=(n == 1))
+                out_res.append(r)
+            else:
+                out_res.append(skipped(s, "prereq_batch_aborted"))
+        return out_res
+
+    hold = subprocess.Popen([CFG["caffeinate"], "-di", "-w", str(proc.pid)], stdin=DEVNULL, stdout=DEVNULL, stderr=DEVNULL)
+    t0 = time.monotonic()
+    done_at = None
+    last_scene = scenes_list[-1]
+    tail = LogTail("[GOLDEN] SCENE_DONE " + last_scene)
+    tick = 0
+    timed_out = False
+    quit_hung = False
+    total_timeout = CFG["timeout"] * n
+    while True:
+        rc = proc.poll()
+        now = time.monotonic()
+        if done_at is None and tick % LOG_POLL_TICKS == 0 and tail.seen():
+            done_at = now
+        tick += 1
+        if rc is not None:
+            break
+        if now - t0 >= total_timeout:
+            timed_out = True
+            kill_group(proc)
+            break
+        if done_at is not None and now - done_at > TH["max_quit_ms"] / 1000.0 + QUIT_GRACE_S:
+            quit_hung = True
+            kill_group(proc)
+            break
+        time.sleep(POLL_S)
+    end = time.monotonic()
+    out.close()
+    for p in (hold, wake):
+        try:
+            p.wait(timeout=6)
+        except subprocess.TimeoutExpired:
+            p.kill()
+    if done_at is None and tail.seen():
+        done_at = end
+    quit_ms = None
+    if done_at is not None and not timed_out and not quit_hung:
+        quit_ms = int(round((end - done_at) * 1000))
+
+    lines = read_logs()
+    slices = slice_batch_logs(scenes_list, lines)
+    non_empty = [i for i, sl in enumerate(slices) if sl]
+    last_reached = non_empty[-1] if non_empty else 0
+
+    results = []
+    for k, s in enumerate(scenes_list):
+        if k > last_reached:
+            results.append(skipped(s, "prereq_batch_aborted"))
+            continue
+        r = new_result(s)
+        p = parse_log(s, slices[k])
+        for fld in ("fatal_errors", "lua_errors", "lua_panics", "gl_errors_count", "gl_error_lines", "scene_done", "golden_errors"):
+            r[fld] = p[fld]
+        if p["rss_before_kb"] is not None:
+            r["rss_before_kb"] = p["rss_before_kb"]
+        if p["rss_after_kb"] is not None:
+            r["rss_after_kb"] = p["rss_after_kb"]
+        st = p["stats"]
+        if st:
+            r["frames_measured"] = int(st["frames"])
+            r["avg_fps"], r["min_fps"], r["max_fps"] = st["avg_fps"], st["min_fps"], st["max_fps"]
+            r["avg_frametime_ms"], r["p95_frametime_ms"] = st["avg_ms"], st["p95_ms"]
+        if k < last_reached:
+            r["exit_code"] = 0
+            r["timed_out"] = False
+            r["quit_hung"] = False
+            r["quit_duration_ms"] = None
+        else:
+            r["exit_code"] = proc.returncode
+            r["timed_out"] = timed_out
+            r["quit_hung"] = quit_hung
+            r["quit_duration_ms"] = quit_ms if k == n - 1 else None
+        shot = os.path.join(SHOTS, s + ".jpg")
+        if os.path.isfile(shot):
+            r["screenshot"] = s + ".jpg"
+            image_metrics(r, shot, ref_path(s), tmp)
+        is_final = (k == n - 1)
+        r["failed_checks"] = failed_checks(r, is_final_in_batch=is_final)
+        r["pass"] = not r["failed_checks"]
+        r.pop("quit_hung", None)
+        results.append(r)
+    return results
+
+
 def main():
     scenes = []
     tmp = tempfile.mkdtemp(prefix="xr-dev-verify-")
@@ -1242,26 +1450,32 @@ def main():
     if MODE == "verify" and COMPARE_RENDERER:
         ref_cache_dir = os.path.join(GOLDEN, "reference_by_renderer", COMPARE_RENDERER, RESOLUTION)
     try:
-        if ref_cache_dir is not None:
-            ref_failed = ensure_reference_captures(ref_cache_dir, tmp)
-        for s in CFG["scenes"]:
-            if base_failed:
-                # Never generate on top of a failed (or stale, older) base save.
-                r = skipped(s, "prereq_base_failed")
-            elif s in ref_failed:
-                r = skipped(s, "prereq_ref_failed")
-                r["golden_errors"] = [ref_failed[s]]
-            else:
-                r = run_scene(s, tmp, ref_cache_dir=ref_cache_dir)
-                base_failed = MODE == "gen" and s == CFG["base"] and not r["pass"]
-            log("%s: %s %s" % (s, "PASS" if r["pass"] else "FAIL", ",".join(r["failed_checks"])))
-            scenes.append(r)
+        if CFG.get("single_process"):
+            scenes = run_single_process(tmp)
+            for r in scenes:
+                log("%s: %s %s" % (r["id"], "PASS" if r["pass"] else "FAIL", ",".join(r["failed_checks"])))
+        else:
+            if ref_cache_dir is not None:
+                ref_failed = ensure_reference_captures(ref_cache_dir, tmp)
+            for s in CFG["scenes"]:
+                if base_failed:
+                    # Never generate on top of a failed (or stale, older) base save.
+                    r = skipped(s, "prereq_base_failed")
+                elif s in ref_failed:
+                    r = skipped(s, "prereq_ref_failed")
+                    r["golden_errors"] = [ref_failed[s]]
+                else:
+                    r = run_scene(s, tmp, ref_cache_dir=ref_cache_dir)
+                    base_failed = MODE == "gen" and s == CFG["base"] and not r["pass"]
+                log("%s: %s %s" % (s, "PASS" if r["pass"] else "FAIL", ",".join(r["failed_checks"])))
+                scenes.append(r)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     overall = bool(scenes) and all(r["pass"] for r in scenes)
     report = {"version": 1, "mode": MODE, "host": CFG["host"], "git_sha": GIT_SHA,
               "preset": CFG["preset"], "renderer": RENDERER, "compare_renderer": COMPARE_RENDERER,
               "resolution": RESOLUTION,
+              "single_process": bool(CFG.get("single_process", False)),
               "metal_validation_enabled": bool(CFG.get("metal_validation", True)),
               "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
               "overall_pass": overall, "thresholds": TH, "scenes": scenes}
@@ -1309,7 +1523,21 @@ fn num(v: &Value, k: &str) -> Option<f64> {
 
 /// Gate failures of one `autotest.json` scene, recomputed from its metrics.
 /// Names match the remote `failed_checks`.
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn scene_failures(scene: &Value, mode: &str, t: &Thresholds) -> Vec<String> {
+    scene_failures_with_batch(scene, mode, t, false, true)
+}
+
+/// Gate failures with explicit `single_process` batch context: in `single_process`
+/// mode, non-final scenes (`is_final_in_batch == false`) transition via `load`
+/// without quitting, so `quit_duration_ms: null` does not fail `quit_duration`.
+pub fn scene_failures_with_batch(
+    scene: &Value,
+    mode: &str,
+    t: &Thresholds,
+    single_process: bool,
+    is_final_in_batch: bool,
+) -> Vec<String> {
     let mut f: Vec<&str> = Vec::new();
     let timed_out = scene.get("timed_out").and_then(Value::as_bool) != Some(false);
     let done = scene.get("scene_done").and_then(Value::as_bool) == Some(true);
@@ -1329,10 +1557,12 @@ pub fn scene_failures(scene: &Value, mode: &str, t: &Thresholds) -> Vec<String> 
     if num(scene, "gl_errors_count").is_none_or(|n| n > t.max_new_gl_errors as f64) {
         f.push("gl_errors");
     }
-    match num(scene, "quit_duration_ms") {
-        None if done => f.push("quit_duration"),
-        Some(q) if q > t.max_quit_ms as f64 => f.push("quit_duration"),
-        _ => {}
+    if !single_process || is_final_in_batch {
+        match num(scene, "quit_duration_ms") {
+            None if done => f.push("quit_duration"),
+            Some(q) if q > t.max_quit_ms as f64 => f.push("quit_duration"),
+            _ => {}
+        }
     }
     if num(scene, "avg_fps").is_none_or(|fps| fps < t.min_fps) {
         f.push("min_fps");
@@ -1504,6 +1734,7 @@ pub fn evaluate(
     if mode != Some(plan_mode) {
         return Err(format!("autotest.json mode {mode:?}, expected {plan_mode}"));
     }
+    let single_process = autotest.get("single_process").and_then(Value::as_bool) == Some(true);
     let empty = Vec::new();
     let reported = autotest
         .get("scenes")
@@ -1511,7 +1742,8 @@ pub fn evaluate(
         .unwrap_or(&empty);
     let mut scenes = Vec::new();
     let mut failed = Vec::new();
-    for id in requested {
+    for (idx, id) in requested.iter().enumerate() {
+        let is_final_in_batch = idx + 1 == requested.len();
         let Some(s) = reported
             .iter()
             .find(|s| s.get("id").and_then(Value::as_str) == Some(id))
@@ -1532,7 +1764,7 @@ pub fn evaluate(
             .unwrap_or_default();
         // A `prereq_*` scene never launched: its empty metrics explain nothing.
         if !checks.iter().any(|c| c.starts_with("prereq_")) {
-            for c in scene_failures(s, plan_mode, t) {
+            for c in scene_failures_with_batch(s, plan_mode, t, single_process, is_final_in_batch) {
                 if !checks.contains(&c) {
                     checks.push(c);
                 }
@@ -1546,7 +1778,7 @@ pub fn evaluate(
             failed.push(id.to_string());
         }
         let pick = |k: &str| s.get(k).cloned().unwrap_or(Value::Null);
-        scenes.push(json!({
+        let mut entry = json!({
             "id": id,
             "pass": checks.is_empty(),
             "failed_checks": checks,
@@ -1559,7 +1791,15 @@ pub fn evaluate(
             "gl_errors_count": pick("gl_errors_count"),
             "screenshot": pick("screenshot"),
             "shader_census": pick("shader_census"),
-        }));
+        });
+        if let Some(obj) = entry.as_object_mut() {
+            for k in ["rss_before_kb", "rss_after_kb"] {
+                if let Some(v) = s.get(k).filter(|v| !v.is_null()) {
+                    obj.insert(k.to_string(), v.clone());
+                }
+            }
+        }
+        scenes.push(entry);
     }
     Ok(Evaluation {
         overall_pass: failed.is_empty() && !requested.is_empty(),
@@ -1593,6 +1833,8 @@ pub(crate) mod tests {
             compare_dir: None,
             max_flip: None,
             no_metal_validation: false,
+            single_process: false,
+            isolated_processes: false,
         }
     }
 
@@ -3040,6 +3282,304 @@ exit 0
             at2["scenes"][0]["shader_census"]["missing_in_cand"],
             json!(["sky2+sky2"])
         );
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn single_process_validation_and_quit_duration_gating() {
+        let mut a = args();
+        a.single_process = true;
+        let plan = validate("air13", &a).unwrap();
+        assert!(plan.single_process);
+        let cfg = python_config(&plan, &RemoteTools::default());
+        assert_eq!(cfg["single_process"], true);
+        assert_eq!(cfg["canonical_scenes"], json!(SCENES));
+
+        let bad_gen = Air15VerifyArgs {
+            single_process: true,
+            generate: true,
+            ..args()
+        };
+        assert!(validate("air13", &bad_gen).unwrap_err().contains("--generate"));
+
+        let bad_cmp = Air15VerifyArgs {
+            single_process: true,
+            compare_renderer: Some("renderer_r3".into()),
+            ..args()
+        };
+        assert!(
+            validate("air13", &bad_cmp)
+                .unwrap_err()
+                .contains("--compare-renderer")
+        );
+
+        let bad_iso = Air15VerifyArgs {
+            single_process: true,
+            isolated_processes: true,
+            ..args()
+        };
+        assert!(
+            validate("air13", &bad_iso)
+                .unwrap_err()
+                .contains("--isolated-processes")
+        );
+
+        // Non-final scenes in single_process mode allow quit_duration_ms: null;
+        // final scene still requires quit_duration_ms <= MAX_QUIT_MS.
+        let mut non_final = passing_scene("golden_01_zaton_day");
+        non_final["quit_duration_ms"] = Value::Null;
+        non_final["rss_before_kb"] = json!(100_000);
+        non_final["rss_after_kb"] = json!(112_000);
+        assert!(scene_failures_with_batch(&non_final, "verify", &th(), true, false).is_empty());
+        assert_eq!(
+            scene_failures_with_batch(&non_final, "verify", &th(), true, true),
+            ["quit_duration"]
+        );
+        assert_eq!(
+            scene_failures_with_batch(&non_final, "verify", &th(), false, false),
+            ["quit_duration"]
+        );
+
+        let mut final_ok = passing_scene("golden_02_storm_rain");
+        final_ok["rss_before_kb"] = json!(112_000);
+        final_ok["rss_after_kb"] = json!(118_000);
+
+        let doc_ok = json!({
+            "version": 1,
+            "mode": "verify",
+            "single_process": true,
+            "overall_pass": true,
+            "scenes": [non_final.clone(), final_ok.clone()]
+        });
+        let ids = ["golden_01_zaton_day", "golden_02_storm_rain"];
+        let ev = evaluate(&doc_ok, "verify", &ids, &th()).unwrap();
+        assert!(ev.overall_pass, "{ev:?}");
+        assert_eq!(ev.scenes[0]["rss_before_kb"], 100_000);
+        assert_eq!(ev.scenes[0]["rss_after_kb"], 112_000);
+        assert_eq!(ev.scenes[1]["rss_after_kb"], 118_000);
+
+        // Final scene missing quit_duration_ms in single_process mode MUST fail.
+        let mut final_missing_quit = final_ok;
+        final_missing_quit["quit_duration_ms"] = Value::Null;
+        let doc_bad = json!({
+            "version": 1,
+            "mode": "verify",
+            "single_process": true,
+            "overall_pass": true,
+            "scenes": [non_final, final_missing_quit]
+        });
+        let ev_bad = evaluate(&doc_bad, "verify", &ids, &th()).unwrap();
+        assert!(!ev_bad.overall_pass);
+        assert_eq!(ev_bad.failed, ["golden_02_storm_rain"]);
+        assert_eq!(ev_bad.scenes[1]["failed_checks"], json!(["quit_duration"]));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn script_single_process_end_to_end_and_log_slicing() {
+        use std::os::unix::fs::PermissionsExt;
+        use std::path::Path;
+        if !Path::new("/usr/bin/python3").is_file() {
+            return;
+        }
+        let base = std::env::temp_dir().join(format!("xr-dev-verify-sp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let home = base.join("home");
+        let bin = base.join("bin");
+        let fix = base.join("fixtures");
+        let golden = home.join("Games/STALKER-CoP-golden");
+        for d in [
+            &bin,
+            &fix,
+            &home.join("openxray/res/gamedata"),
+            &home.join("Games/STALKER-CoP/resources"),
+            &golden.join("reference"),
+            &golden.join("_appdata_/savedgames"),
+        ] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        let frame = bmp(64, 48, |x, y| {
+            [(x * 4) as u8, (y * 5) as u8, ((x + y) * 2) as u8]
+        });
+        std::fs::write(fix.join("frame.bmp"), &frame).unwrap();
+        for s in SCENES {
+            std::fs::write(golden.join(format!("reference/{s}.jpg")), &frame).unwrap();
+            std::fs::write(golden.join(format!("_appdata_/savedgames/{s}.scop")), b"save").unwrap();
+        }
+
+        let exe = |p: &Path, body: &str| {
+            std::fs::write(p, body).unwrap();
+            std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        };
+        exe(
+            &bin.join("sips"),
+            "#!/bin/sh\n[ \"$1 $2 $3\" = \"-s format bmp\" ] && [ \"$5\" = --out ] || exit 9\ncp \"$4\" \"$6\"\n",
+        );
+        exe(&bin.join("caffeinate"), "#!/bin/sh\nexit 0\n");
+        exe(
+            &bin.join("xr_3da"),
+            r#"#!/bin/sh
+printf '%s\n' "$*" >> "$HOME/xr.calls"
+G=; SPEC=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -fsltx) G=$(dirname "$2"); shift ;;
+    -golden) SPEC=${2#*:}; shift ;;
+  esac
+  shift
+done
+L="$G/_appdata_/logs/openxray_test.log"
+: > "$L"
+if [ "$SPEC" = "all" ]; then
+  SCENES="golden_01_zaton_day golden_02_storm_rain golden_03_night_light golden_04_combat_efx golden_05_ui_pda"
+else
+  SCENES=$(echo "$SPEC" | tr ',' ' ')
+fi
+idx=0
+for S in $SCENES; do
+  idx=$((idx + 1))
+  if [ "$XR_SP_CASE" = "load_error_before_02" ] && [ "$idx" = 2 ]; then
+    echo "[GOLDEN] ERROR $S missing_or_invalid_save" >> "$L"
+    exit 1
+  fi
+  if [ "$XR_SP_CASE" = "transition_gl_error_02" ] && [ "$idx" = 2 ]; then
+    echo "GL_INVALID_OPERATION during transition load" >> "$L"
+  fi
+  echo "[GOLDEN] SCENE_START $S mode=verify" >> "$L"
+  echo "[GOLDEN] RSS_BEFORE $S rss_kb=$((100000 + idx * 1000))" >> "$L"
+  if [ "$XR_SP_CASE" = "crash_02" ] && [ "$idx" = 2 ]; then
+    echo "FATAL ERROR in $S" >> "$L"
+    kill -ILL $$
+  fi
+  echo "[GOLDEN] FRAME_STATS $S frames=60 avg_fps=58.4 min_fps=49.2 max_fps=62.1 avg_ms=17.12 p95_ms=19.80" >> "$L"
+  cp "$XR_FIX/frame.bmp" "$G/_appdata_/screenshots/$S.jpg"
+  echo "[GOLDEN] SCREENSHOT $S $S.jpg" >> "$L"
+  echo "[GOLDEN] RSS_AFTER $S rss_kb=$((100500 + idx * 1000))" >> "$L"
+  echo "[GOLDEN] SCENE_DONE $S" >> "$L"
+done
+exit 0
+"#,
+        );
+        let tools = RemoteTools {
+            xr_3da: bin.join("xr_3da").display().to_string(),
+            sips: bin.join("sips").display().to_string(),
+            python3: "/usr/bin/python3".into(),
+            caffeinate: bin.join("caffeinate").display().to_string(),
+        };
+
+        let run_sp = |scenes: Vec<String>, case: &str| {
+            let _ = std::fs::remove_file(home.join("xr.calls"));
+            let mut a = args();
+            a.single_process = true;
+            a.scene = scenes;
+            let mut plan = validate("air13", &a).unwrap();
+            plan.timeout = 10;
+            let script = verify_script(&plan, &tools, ":");
+            let out = Command::new("sh")
+                .args(["-c", &script])
+                .env("HOME", &home)
+                .env("PATH", "/usr/bin:/bin")
+                .env("XR_FIX", &fix)
+                .env("XR_SP_CASE", case)
+                .output()
+                .unwrap();
+            let at: Value = serde_json::from_str(
+                &std::fs::read_to_string(golden.join("autotest.json")).unwrap(),
+            )
+            .unwrap();
+            let calls = std::fs::read_to_string(home.join("xr.calls")).unwrap();
+            (out.status.code(), at, calls, plan)
+        };
+
+        // 1. Full 5/5 single-process pass with -golden verify:all and RSS telemetry.
+        let (code, at, calls, plan) = run_sp(vec![], "pass");
+        assert_eq!(code, Some(0), "{at:#}");
+        assert_eq!(calls.lines().count(), 1, "one xr_3da process:\n{calls}");
+        assert!(calls.contains("-golden verify:all -start server(golden_01_zaton_day/single/alife/load) client(localhost)"));
+        assert_eq!(at["single_process"], true);
+        assert_eq!(at["overall_pass"], true);
+        for i in 0..4 {
+            assert_eq!(at["scenes"][i]["pass"], true);
+            assert_eq!(at["scenes"][i]["exit_code"], 0);
+            assert_eq!(at["scenes"][i]["quit_duration_ms"], Value::Null);
+            assert_eq!(at["scenes"][i]["rss_before_kb"], 100_000 + (i + 1) * 1000);
+            assert_eq!(at["scenes"][i]["rss_after_kb"], 100_500 + (i + 1) * 1000);
+        }
+        assert_eq!(at["scenes"][4]["pass"], true);
+        assert!(at["scenes"][4]["quit_duration_ms"].as_u64().is_some());
+        assert_eq!(at["scenes"][4]["rss_before_kb"], 105_000);
+        assert_eq!(at["scenes"][4]["rss_after_kb"], 105_500);
+        let ev = evaluate(&at, "verify", &plan.scenes, &plan.thresholds).unwrap();
+        assert!(ev.overall_pass);
+
+        // 2. Subset passes comma-separated -golden verify:<s1,s2>.
+        let (code, at_sub, calls_sub, plan_sub) = run_sp(
+            vec!["golden_01_zaton_day".into(), "golden_03_night_light".into()],
+            "pass",
+        );
+        assert_eq!(code, Some(0));
+        assert!(calls_sub.contains("-golden verify:golden_01_zaton_day,golden_03_night_light "));
+        assert!(evaluate(&at_sub, "verify", &plan_sub.scenes, &plan_sub.thresholds).unwrap().overall_pass);
+
+        // 3. Transition error between SCENE_DONE[0] and SCENE_START[1] is attributed to scene[1], not scene[0].
+        let (code, at_tr, _, plan_tr) = run_sp(vec![], "transition_gl_error_02");
+        assert_eq!(code, Some(1));
+        assert_eq!(at_tr["scenes"][0]["pass"], true);
+        assert_eq!(at_tr["scenes"][0]["gl_errors_count"], 0);
+        assert_eq!(at_tr["scenes"][1]["pass"], false);
+        assert_eq!(at_tr["scenes"][1]["gl_errors_count"], 1);
+        assert_eq!(at_tr["scenes"][1]["failed_checks"], json!(["gl_errors"]));
+        let ev_tr = evaluate(&at_tr, "verify", &plan_tr.scenes, &plan_tr.thresholds).unwrap();
+        assert_eq!(ev_tr.failed, ["golden_02_storm_rain"]);
+
+        // 4. Crash on scene[1]: scene[0] passes, scene[1] gets crash/fatal, scenes[2..4] get prereq_batch_aborted.
+        let (code, at_cr, _, plan_cr) = run_sp(vec![], "crash_02");
+        assert_eq!(code, Some(1));
+        assert_eq!(at_cr["scenes"][0]["pass"], true);
+        assert_eq!(at_cr["scenes"][0]["exit_code"], 0);
+        assert_eq!(at_cr["scenes"][1]["exit_code"], -4);
+        assert!(
+            at_cr["scenes"][1]["failed_checks"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("crash"))
+        );
+        for i in 2..5 {
+            assert_eq!(at_cr["scenes"][i]["exit_code"], Value::Null);
+            assert_eq!(at_cr["scenes"][i]["timed_out"], false);
+            assert_eq!(at_cr["scenes"][i]["scene_done"], false);
+            assert_eq!(
+                at_cr["scenes"][i]["failed_checks"],
+                json!(["prereq_batch_aborted"])
+            );
+        }
+        let ev_cr = evaluate(&at_cr, "verify", &plan_cr.scenes, &plan_cr.thresholds).unwrap();
+        assert_eq!(
+            ev_cr.failed,
+            [
+                "golden_02_storm_rain",
+                "golden_03_night_light",
+                "golden_04_combat_efx",
+                "golden_05_ui_pda"
+            ]
+        );
+
+        // 5. Load failure after SCENE_DONE[0] before SCENE_START[1]: scene[0] passes, scene[1] captures golden_error, [2..4] prereq_batch_aborted.
+        let (code, at_ld, _, _) = run_sp(vec![], "load_error_before_02");
+        assert_eq!(code, Some(1));
+        assert_eq!(at_ld["scenes"][0]["pass"], true);
+        assert_eq!(at_ld["scenes"][1]["exit_code"], 1);
+        assert_eq!(
+            at_ld["scenes"][1]["golden_errors"],
+            json!(["missing_or_invalid_save"])
+        );
+        for i in 2..5 {
+            assert_eq!(
+                at_ld["scenes"][i]["failed_checks"],
+                json!(["prereq_batch_aborted"])
+            );
+        }
 
         let _ = std::fs::remove_dir_all(&base);
     }

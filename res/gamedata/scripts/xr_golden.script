@@ -80,6 +80,13 @@ local function console_exec(cmd)
     get_console():execute(cmd)
 end
 
+local function get_rss_kb()
+    if level.process_rss_kb then
+        return level.process_rss_kb()
+    end
+    return 0
+end
+
 local function get_actor_object()
     local db_module = rawget(_G, "db")
     local actor = db_module and db_module.actor
@@ -548,11 +555,25 @@ local function step_capture()
         state.save_wait_frame = state.frame
         state.phase = "save"
     else
+        if device():is_paused() then
+            device():pause(false)
+        end
+        level.set_time_factor(1)
         if state.scene.cleanup then
             state.scene.cleanup(state.ctx)
         end
+        golden_log("RSS_AFTER %s rss_kb=%d", state.scene_id, get_rss_kb())
         golden_log("SCENE_DONE %s", state.scene_id)
-        finish()
+        state.phase = "done"
+        console_exec("flush")
+        if level.golden_has_next and level.golden_has_next() then
+            level.golden_advance()
+        else
+            if level.golden_is_batch and level.golden_is_batch() then
+                golden_log("BATCH_DONE")
+            end
+            console_exec("quit")
+        end
     end
 end
 
@@ -573,6 +594,7 @@ end
 
 local function step_post_save()
     if state.frame - state.save_frame >= SAVE_SETTLE_FRAMES then
+        golden_log("RSS_AFTER %s rss_kb=%d", state.scene_id, get_rss_kb())
         golden_log("SCENE_DONE %s", state.scene_id)
         finish()
     end
@@ -602,6 +624,7 @@ function init(mode, scene_id)
         last_change_frame = 0,
     }
     golden_log("SCENE_START %s mode=%s", scene_id, tostring(mode))
+    golden_log("RSS_BEFORE %s rss_kb=%d", scene_id, get_rss_kb())
 
     if mode ~= "gen" and mode ~= "verify" then
         return fail("unknown_mode")

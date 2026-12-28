@@ -405,7 +405,7 @@ pub struct HalQaArgs {
     pub game_dir: String,
 
     /// Per-scenario engine timeout in seconds
-    #[arg(long, value_name = "SECS", default_value_t = DEFAULT_QA_TIMEOUT, value_parser = value_parser!(u32).range(10..=600))]
+    #[arg(long, value_name = "SECS", default_value_t = DEFAULT_QA_TIMEOUT, value_parser = value_parser!(u32).range(10..=3600))]
     pub timeout: u32,
 }
 
@@ -608,6 +608,17 @@ pub struct Air15VerifyArgs {
     /// Disable Metal validation layer (MTL_DEBUG_LAYER=1, METAL_DEVICE_WRAPPER_TYPE=1)
     #[arg(long)]
     pub no_metal_validation: bool,
+
+    /// Run all requested verify scenes sequentially inside one xr_3da process
+    #[arg(
+        long,
+        conflicts_with_all = ["isolated_processes", "generate", "compare_renderer"]
+    )]
+    pub single_process: bool,
+
+    /// Run each golden scene in an isolated xr_3da process (default)
+    #[arg(long, conflicts_with = "single_process")]
+    pub isolated_processes: bool,
 }
 
 #[cfg(test)]
@@ -957,6 +968,8 @@ mod tests {
         assert_eq!(v.compare_dir, None);
         assert_eq!(v.max_flip, None);
         assert!(!v.no_metal_validation);
+        assert!(!v.single_process);
+        assert!(!v.isolated_processes);
         let (host, _) = verify_args(&["air15", "verify", "--json"]).unwrap();
         assert_eq!(host.as_deref(), Some("air15"));
     }
@@ -997,11 +1010,14 @@ mod tests {
             "--max-flip",
             "0.1",
             "--no-metal-validation",
+            "--isolated-processes",
         ])
         .unwrap();
         assert_eq!(host.as_deref(), Some("air15"));
         assert!(v.generate);
         assert!(v.no_metal_validation);
+        assert!(!v.single_process);
+        assert!(v.isolated_processes);
         assert_eq!(v.renderer, "renderer_sdl_gpu");
         assert_eq!(v.compare_renderer.as_deref(), Some("renderer_r3"));
         assert_eq!(v.preset, "macos-arm64-release");
@@ -1079,6 +1095,25 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(msg.contains("unknown golden scene 'x'"), "{msg}");
+
+        let (_, sp) = verify_args(&["mac", "verify", "--single-process"]).unwrap();
+        assert!(sp.single_process);
+        assert!(!sp.isolated_processes);
+
+        for conflict in [
+            &["mac", "verify", "--single-process", "--isolated-processes"][..],
+            &["mac", "verify", "--single-process", "--generate"][..],
+            &[
+                "mac",
+                "verify",
+                "--single-process",
+                "--compare-renderer",
+                "renderer_r3",
+            ][..],
+        ] {
+            let err = verify_args(conflict).unwrap_err();
+            assert_eq!(err.exit_code(), 2, "{conflict:?}");
+        }
     }
 
     fn hal(a: &[&str]) -> Result<(Option<String>, HalCommand), clap::Error> {
@@ -1362,6 +1397,39 @@ mod tests {
         assert_eq!(q.renderer, "renderer_sdl_gpu");
         assert_eq!(q.scenario, "skadovsk_door");
 
+        let (_, cmd) = hal(&[
+            "hal",
+            "qa",
+            "--scenario",
+            "level_transitions",
+            "--timeout",
+            "1200",
+        ])
+        .unwrap();
+        let HalCommand::Qa(q) = cmd else {
+            panic!("expected hal qa")
+        };
+        assert_eq!(q.scenario, "level_transitions");
+        assert_eq!(q.timeout, 1200);
+
+        let (_, cmd) = hal(&[
+            "hal",
+            "qa",
+            "--preset",
+            "linux-tsan",
+            "--scenario",
+            "soak_stability",
+            "--timeout",
+            "3600",
+        ])
+        .unwrap();
+        let HalCommand::Qa(q) = cmd else {
+            panic!("expected hal qa")
+        };
+        assert_eq!(q.preset, "linux-tsan");
+        assert_eq!(q.scenario, "soak_stability");
+        assert_eq!(q.timeout, 3600);
+
         // --compare-renderer satisfies --max-flip requirement without --compare-dir.
         let (_, v) = verify_args(&[
             "mac",
@@ -1390,6 +1458,7 @@ mod tests {
             &["hal", "qa", "--renderer", "evil;id"][..],
             &["hal", "qa", "--scenario", "unknown"][..],
             &["hal", "qa", "--timeout", "9"][..],
+            &["hal", "qa", "--timeout", "3601"][..],
             &["hal", "qa", "--game-dir", "relative"][..],
         ] {
             let err = parse(bad).unwrap_err();
