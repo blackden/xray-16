@@ -6,6 +6,9 @@
 #include "xrCommon/xr_vector.h"
 #include "Common/Noncopyable.hpp"
 
+#include <atomic>
+#include <cstddef>
+
 // fwd. decl.
 class Lock;
 
@@ -15,12 +18,17 @@ class Lock;
 #pragma warning(disable : 4200)
 struct smem_value
 {
-    u32 dwReference;
+    std::atomic<u32> dwReference;
     u32 dwCRC;
     u32 dwLength; // XXX: make size_t
     u32 _align_16;
     u8 value[];
 };
+static_assert(std::atomic<u32>::is_always_lock_free);
+static_assert(sizeof(std::atomic<u32>) == sizeof(u32));
+static_assert(alignof(std::atomic<u32>) <= 4);
+static_assert(sizeof(smem_value) == 16);
+static_assert(offsetof(smem_value, value) == 16);
 // generic predicate for "less"
 IC bool smem_sort(const smem_value* A, const smem_value* B)
 {
@@ -55,6 +63,7 @@ IC bool smem_equal(const smem_value* A, u32 dwCRC, u32 dwLength, u8* ptr)
     return 0 == memcmp(A->value, ptr, dwLength);
 };
 #pragma warning(pop)
+#pragma pack(pop)
 
 //////////////////////////////////////////////////////////////////////////
 class smem_container : Noncopyable
@@ -87,19 +96,18 @@ protected:
     // ref-counting
     void _dec()
     {
-        if (0 == p_)
+        if (nullptr == p_)
             return;
-        p_->dwReference--;
-        if (0 == p_->dwReference)
-            p_ = 0;
+        p_->dwReference.fetch_sub(1u, std::memory_order_acq_rel);
+        p_ = nullptr;
     }
 
 public:
     void _set(ref_smem const& rhs)
     {
         smem_value* v = rhs.p_;
-        if (0 != v)
-            ++v->dwReference;
+        if (nullptr != v)
+            v->dwReference.fetch_add(1u, std::memory_order_relaxed);
         _dec();
         p_ = v;
     }
@@ -122,8 +130,6 @@ public:
     void create(u32 dwCRC, u32 dwLength, T* ptr)
     {
         smem_value* v = g_pSharedMemoryContainer->dock(dwCRC, dwLength * sizeof(T), ptr);
-        if (0 != v)
-            ++v->dwReference;
         _dec();
         p_ = v;
     }
@@ -160,10 +166,7 @@ public:
     [[nodiscard]]
     u32 ref_count() const
     {
-        if (0 == p_)
-            return 0;
-
-        return p_->dwReference;
+        return p_ ? p_->dwReference.load(std::memory_order_acquire) : 0u;
     }
 };
 
@@ -198,7 +201,5 @@ template <class T> IC void swap(ref_smem<T>& lhs, ref_smem<T>& rhs)
 {
     lhs.swap(rhs);
 }
-
-#pragma pack(pop)
 
 #endif

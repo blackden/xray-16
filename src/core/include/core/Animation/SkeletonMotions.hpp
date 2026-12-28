@@ -4,9 +4,11 @@
 
 #include "core/Animation/Bone.hpp"
 #include "core/Animation/SkeletonMotionDefs.hpp"
+#include "core/Threading/Lock.hpp"
 #include "math/_quaternion.h"
 #include "math/_vector3d.h"
 
+#include <atomic>
 #include <functional>
 
 // fwd. decl.
@@ -215,7 +217,7 @@ struct motions_value
     accel_map m_cycle;      // motion data itself (shared)
     accel_map m_fx;         // motion data itself (shared)
     CPartition m_partition; // partition
-    u32 m_dwReference;
+    std::atomic<u32> m_dwReference{0u};
     BoneMotionMap m_motions;
     MotionDefVec m_mdefs;
 
@@ -239,6 +241,7 @@ struct motions_value
 class motions_container
 {
     using SharedMotionsMap = xr_map<shared_str, motions_value*>;
+    mutable Lock m_lock;
     SharedMotionsMap container;
 
 public:
@@ -260,11 +263,10 @@ protected:
     // ref-counting
     void destroy()
     {
-        if (0 == p_)
+        if (nullptr == p_)
             return;
-        p_->m_dwReference--;
-        if (0 == p_->m_dwReference)
-            p_ = 0;
+        p_->m_dwReference.fetch_sub(1u, std::memory_order_acq_rel);
+        p_ = nullptr;
     }
 
 public:

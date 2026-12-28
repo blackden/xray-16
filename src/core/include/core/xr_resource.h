@@ -3,18 +3,16 @@
 #define xr_resourceH
 #include "core/xrstring.h"
 
+#include <atomic>
+
 // resource itself, the base class for all derived resources
 struct xr_resource
 {
     xr_resource() = default;
     virtual ~xr_resource() = default;
 
-    xr_resource(xr_resource const& other) { *this = other; }
-    xr_resource& operator=(xr_resource const& other)
-    {
-        ref_count.exchange(other.ref_count);
-        return *this;
-    }
+    xr_resource(xr_resource const&) noexcept : ref_count{0u} {}
+    xr_resource& operator=(xr_resource const&) noexcept { return *this; }
 
     std::atomic<u32> ref_count{0};
 };
@@ -50,24 +48,23 @@ protected:
     // ref-counting
     void _inc()
     {
-        if (0 == p_)
+        if (nullptr == p_)
             return;
-        ++p_->ref_count;
+        p_->ref_count.fetch_add(1u, std::memory_order_relaxed);
     }
     void _dec()
     {
-        if (0 == p_)
+        if (nullptr == p_)
             return;
-        --p_->ref_count;
-        if (0 == p_->ref_count)
+        if (p_->ref_count.fetch_sub(1u, std::memory_order_acq_rel) == 1u)
             xr_delete(p_);
     }
 
 public:
     ICF void _set(T* rhs)
     {
-        if (0 != rhs)
-            ++rhs->ref_count;
+        if (nullptr != rhs)
+            rhs->ref_count.fetch_add(1u, std::memory_order_relaxed);
         _dec();
         p_ = rhs;
     }

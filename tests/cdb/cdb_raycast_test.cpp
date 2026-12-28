@@ -4,9 +4,12 @@
 //  - a 16x16 grid floor hit by many rays: each ray must find exactly the triangle under it
 //  - MODEL / COLLIDER / Core torn down so ASan / LSan see no leak
 
+#include "common/temp_dir.hpp"
 #include "common/xr_test.hpp"
 
+#include "core/VfsHooks.h"
 #include "core/xrCore.h"
+#include "vfs/vfs.h"
 #include "math/_fbox.h"
 #include "cdb/Frustum.h"
 #include "cdb/ISpatial.h"
@@ -16,7 +19,9 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <filesystem>
 #include <memory>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -794,6 +799,109 @@ void test_spatial_db_concurrent_readers()
     for (size_t tid = 0; tid < kThreads; ++tid)
         CHECK_EQ(mismatches[tid], size_t{0});
 }
+
+void test_mt_cdb_build_and_deserialize()
+{
+    xr_test::TempDir root("cdb_mt");
+    CHECK(root.ok());
+    if (!root.ok())
+        return;
+
+    std::filesystem::create_directories(root.path() / "gamedata");
+    std::filesystem::create_directories(root.path() / "appdata" / "logs");
+    xr_test::WriteFile(root.path() / "fsgame.ltx", "$arch_dir$ = false| false| $fs_root$\r\n"
+                                                   "$game_data$ = true| true| $fs_root$| gamedata\\\r\n"
+                                                   "$app_data_root$ = false| false| $fs_root$| appdata\\\r\n"
+                                                   "$logs$ = true| false| $app_data_root$| logs\\\r\n");
+
+    const std::string fsgame = (root.path() / "fsgame.ltx").string();
+    xray::vfs::RegisterCoreHooks();
+    Core.Initialize("cdb_raycast_mt", "-mt_cdb", /*init_fs=*/true, fsgame.c_str());
+    CHECK(xr_FS != nullptr);
+    CHECK(Core.Params && std::strstr(Core.Params, "-mt_cdb") != nullptr);
+
+    std::vector<Fvector> verts;
+    for (u32 j = 0; j <= kGrid; ++j)
+        for (u32 i = 0; i <= kGrid; ++i)
+            verts.push_back(V(static_cast<float>(i), 0.f, static_cast<float>(j)));
+    const auto at = [](u32 i, u32 j) { return j * (kGrid + 1) + i; };
+    std::vector<CDB::TRI> tris;
+    for (u32 j = 0; j < kGrid; ++j)
+    {
+        for (u32 i = 0; i < kGrid; ++i)
+        {
+            const u32 cell = j * kGrid + i;
+            tris.push_back(Tri(at(i, j), at(i, j + 1), at(i + 1, j), cell % 16));
+            tris.push_back(Tri(at(i + 1, j + 1), at(i + 1, j), at(i, j + 1), cell % 16));
+        }
+    }
+
+    {
+        constexpr u32 kCrc = 0x12345678u;
+        CDB::MODEL model;
+        model.set_model_crc32(kCrc);
+        model.build(verts.data(), static_cast<u32>(verts.size()), tris.data(), static_cast<u32>(tris.size()));
+
+        constexpr size_t kReaders = 4;
+        std::array<size_t, kReaders> reader_errors{};
+        std::vector<std::thread> readers;
+        readers.reserve(kReaders);
+
+        for (size_t tid = 0; tid < kReaders; ++tid)
+        {
+            readers.emplace_back(
+                [&, tid]()
+                {
+                    size_t bad = 0;
+                    // Query memory() while CDB-construction may still be in S_BUILD, then syncronize().
+                    const size_t early_mem = model.memory();
+                    (void)early_mem;
+                    model.syncronize();
+                    if (model.memory() == 0u)
+                        ++bad;
+
+                    CDB::COLLIDER col;
+                    col.ray_query(CDB::OPT_CULL | CDB::OPT_ONLYNEAREST, &model, V(2.2f, 5.f, 3.3f), kDown, 50.f);
+                    if (col.r_count() != 1u || std::abs(col.r_begin()[0].range - 5.f) > 1e-4f)
+                        ++bad;
+                    reader_errors[tid] = bad;
+                });
+        }
+
+        for (std::thread& t : readers)
+            t.join();
+        for (size_t tid = 0; tid < kReaders; ++tid)
+            CHECK_EQ(reader_errors[tid], size_t{0});
+
+        const size_t expected_mem = model.memory();
+        CHECK(expected_mem > 0u);
+
+        string_path cache_path{};
+        FS.update_path(cache_path, "$app_data_root$", "mt_grid.cform");
+        CHECK(model.serialize(cache_path));
+
+        CDB::MODEL loaded;
+        loaded.set_model_crc32(kCrc);
+        CHECK(loaded.deserialize(cache_path));
+        loaded.syncronize();
+        CHECK_EQ(loaded.get_verts_count(), model.get_verts_count());
+        CHECK_EQ(loaded.get_tris_count(), model.get_tris_count());
+        CHECK_EQ(loaded.memory(), expected_mem);
+
+        CDB::COLLIDER col;
+        col.ray_query(CDB::OPT_CULL | CDB::OPT_ONLYNEAREST, &loaded, V(2.2f, 5.f, 3.3f), kDown, 50.f);
+        CHECK_EQ(col.r_count(), size_t{1});
+        if (col.r_count() == 1u)
+        {
+            CHECK_NEAR(col.r_begin()[0].range, 5.0, 1e-4);
+            CHECK_EQ(col.r_begin()[0].id, 2 * (3 * int(kGrid) + 2));
+        }
+    }
+
+    Core._destroy();
+    CHECK(xr_FS == nullptr);
+    CHECK(Core.Params == nullptr);
+}
 } // namespace
 
 int main()
@@ -816,5 +924,6 @@ int main()
         test_spatial_db_concurrent_readers();
     }
     Core._destroy();
+    test_mt_cdb_build_and_deserialize();
     return xr_test::finish("cdb_raycast");
 }

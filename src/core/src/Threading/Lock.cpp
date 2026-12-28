@@ -73,6 +73,9 @@ Lock::Lock(Lock&& other) noexcept(false)
 
 Lock& Lock::operator=(Lock&& other) noexcept(false)
 {
+    if (this == &other)
+        return *this;
+
     xr_delete(impl);
     impl = other.impl;
     lockCounter.store(other.lockCounter.load(std::memory_order_acquire), std::memory_order_release);

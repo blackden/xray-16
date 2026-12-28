@@ -10,6 +10,7 @@
 #include "core/xrCore.h"
 
 #include "scripting/IScriptEngine.hpp"
+#include "xrScriptEngine/script_callback_ex.h"
 #include "xrScriptEngine/script_engine.hpp"
 
 #include <cstdint>
@@ -226,6 +227,68 @@ void test_gc_concat_stress_and_gc64_pointer_range()
         CHECK(!service->IsInitialized());
     }
 }
+
+void test_script_callback_ex_self_assign()
+{
+    ErrorSink sink;
+    const auto service = CreateScriptEngine();
+    CHECK(service->Initialize(TestDesc(&sink)));
+    lua_State* L = service->LuaState();
+    CHECK(L != nullptr);
+    if (!L)
+    {
+        service->Shutdown();
+        return;
+    }
+
+    CHECK(service->DoString("=callback_setup", R"lua(
+        cb_total = 0
+        function cb_add(v)
+            cb_total = cb_total + v
+        end
+
+        cb_obj = { sum = 0 }
+        function cb_obj:add(v)
+            self.sum = self.sum + v
+        end
+    )lua"));
+
+    {
+        CScriptCallbackEx<void> fn_cb;
+        const luabind::object fn_obj = luabind::globals(L)["cb_add"];
+        fn_cb.set(fn_obj);
+        CHECK(static_cast<bool>(fn_cb));
+        fn_cb(10);
+        CHECK_EQ(GlobalNumber(L, "cb_total"), lua_Number(10));
+
+        // Self-assignment must keep m_functor intact rather than clearing before copy.
+        CScriptCallbackEx<void>& fn_alias = fn_cb;
+        fn_cb = fn_alias;
+        CHECK(static_cast<bool>(fn_cb));
+        fn_cb(5);
+        CHECK_EQ(GlobalNumber(L, "cb_total"), lua_Number(15));
+
+        CScriptCallbackEx<void> method_cb;
+        const luabind::object tbl_obj = luabind::globals(L)["cb_obj"];
+        method_cb.set(tbl_obj["add"], tbl_obj);
+        CHECK(static_cast<bool>(method_cb));
+        method_cb(3);
+        CHECK_EQ(luabind::object_cast<int>(tbl_obj["sum"]), 3);
+
+        CScriptCallbackEx<void>& method_alias = method_cb;
+        method_cb = method_alias;
+        CHECK(static_cast<bool>(method_cb));
+        CHECK(method_cb == method_alias);
+        method_cb(4);
+        CHECK_EQ(luabind::object_cast<int>(tbl_obj["sum"]), 7);
+
+        fn_cb.clear();
+        method_cb.clear();
+    }
+
+    CHECK(sink.errors.empty());
+    service->Shutdown();
+}
 } // namespace
 
 int main()
@@ -238,6 +301,7 @@ int main()
     test_nested_services_restore_active_engine();
     test_set_error_sink_after_initialize();
     test_gc_concat_stress_and_gc64_pointer_range();
+    test_script_callback_ex_self_assign();
 
     Core._destroy();
     return xr_test::finish("scripting_service");

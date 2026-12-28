@@ -236,7 +236,7 @@ std::pair<u8*, size_t> CSoundRender_Emitter::obtain_block()
     ++current_block;
     if (current_block >= sdef_target_count_prefill)
         current_block = 0;
-    --filled_blocks;
+    filled_blocks.fetch_sub(1, std::memory_order_acq_rel);
     return result;
 }
 
@@ -245,46 +245,46 @@ void CSoundRender_Emitter::fill_all_blocks()
     current_block = 0;
     for (size_t i = 0; i < sdef_target_count_prefill; ++i)
         fill_block(temp_buf[i].data(), temp_buf[i].size());
-    filled_blocks = sdef_target_count_prefill;
+    filled_blocks.store(static_cast<int>(sdef_target_count_prefill), std::memory_order_release);
 }
 
 void CSoundRender_Emitter::dispatch_prefill()
 {
     wait_prefill();
-    if (filled_blocks >= static_cast<int>(sdef_target_count_prefill))
+    if (filled_blocks.load(std::memory_order_acquire) >= static_cast<int>(sdef_target_count_prefill))
         return;
 
-    const auto task = &TaskScheduler->AddTask(
+    Task& task = TaskScheduler->CreateTask(
         [this]
         {
-            size_t next_block_to_fill = (current_block + filled_blocks) % sdef_target_count_prefill;
+            size_t next_block_to_fill =
+                (current_block + filled_blocks.load(std::memory_order_acquire)) % sdef_target_count_prefill;
 
-            while (filled_blocks < static_cast<int>(sdef_target_count_prefill))
+            while (filled_blocks.load(std::memory_order_acquire) < static_cast<int>(sdef_target_count_prefill))
             {
                 auto& block = temp_buf[next_block_to_fill];
 
                 fill_block(block.data(), block.size());
 
                 next_block_to_fill = (next_block_to_fill + 1) % sdef_target_count_prefill;
-                filled_blocks++;
+                filled_blocks.fetch_add(1, std::memory_order_release);
             }
-
-            prefill_task.store(nullptr, std::memory_order_release);
         });
 
-    prefill_task.store(task, std::memory_order_release);
+    prefill_task.store(&task, std::memory_order_release);
+    TaskScheduler->PushTask(task);
 }
 
 void CSoundRender_Emitter::discard_prefilled_blocks()
 {
     wait_prefill();
     current_block = 0;
-    filled_blocks = 0;
+    filled_blocks.store(0, std::memory_order_release);
 }
 
 void CSoundRender_Emitter::wait_prefill() const
 {
-    if (const auto task = prefill_task.load(std::memory_order_acquire))
+    if (Task* task = prefill_task.exchange(nullptr, std::memory_order_acq_rel))
         TaskScheduler->Wait(*task);
 }
 

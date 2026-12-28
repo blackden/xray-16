@@ -1,8 +1,21 @@
 #include "common/xr_test.hpp"
 
 #include "core/xrCore.h"
+
+#include "core/Animation/Bone.hpp"
+#include "core/Animation/SkeletonMotions.hpp"
+#include "core/Compression/ppmd_compressor.h"
+#include "core/FMesh.hpp"
+#include "core/FS.h"
+#include "core/Threading/Lock.hpp"
 #include "core/Threading/ParallelFor.hpp"
 #include "core/Threading/TaskManager.hpp"
+#include "core/_math.h"
+#include "core/intrusive_ptr.h"
+#include "core/xr_resource.h"
+#include "core/xr_shared.h"
+#include "core/xr_trims.h"
+#include "core/xrsharedmem.h"
 #include "math/_random.h"
 
 #include <array>
@@ -10,9 +23,11 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdio>
+#include <cstring>
 #include <string_view>
 #include <thread>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace
@@ -432,6 +447,803 @@ void test_repeated_shutdown_stress()
     TaskScheduler = xr_make_unique<TaskManager>();
     TaskScheduler->SpawnThreads();
 }
+
+struct TestResource : public xr_resource
+{
+    using Ptr = resptr_core<TestResource, resptr_base<TestResource>>;
+
+    std::atomic<int>* live{nullptr};
+    Ptr child;
+
+    explicit TestResource(std::atomic<int>* live_counter) noexcept : live(live_counter)
+    {
+        if (live)
+            live->fetch_add(1, std::memory_order_relaxed);
+    }
+
+    TestResource(const TestResource&) = default;
+    TestResource& operator=(const TestResource&) = default;
+
+    ~TestResource() override
+    {
+        if (live)
+            live->fetch_sub(1, std::memory_order_acq_rel);
+    }
+};
+
+void test_resptr_concurrent_copy_and_drop()
+{
+    std::atomic<int> live{0};
+
+    {
+        TestResource::Ptr p1(xr_new<TestResource>(&live));
+        CHECK_EQ(live.load(std::memory_order_acquire), 1);
+        CHECK_EQ(p1->ref_count.load(std::memory_order_acquire), u32{1});
+
+        // Copy constructor of xr_resource MUST initialize ref_count to 0, not copy source ref_count.
+        TestResource::Ptr p1_alias(p1);
+        CHECK_EQ(p1->ref_count.load(std::memory_order_acquire), u32{2});
+        {
+            TestResource copied(*p1);
+            CHECK_EQ(copied.ref_count.load(std::memory_order_acquire), u32{0});
+            CHECK_EQ(live.load(std::memory_order_acquire), 2);
+        }
+        CHECK_EQ(live.load(std::memory_order_acquire), 1);
+
+        // Copy assignment of xr_resource MUST preserve destination ref_count.
+        TestResource::Ptr p2(xr_new<TestResource>(&live));
+        CHECK_EQ(p2->ref_count.load(std::memory_order_acquire), u32{1});
+        *p2 = *p1;
+        CHECK_EQ(p2->ref_count.load(std::memory_order_acquire), u32{1});
+        CHECK_EQ(p1->ref_count.load(std::memory_order_acquire), u32{2});
+
+        // Self-assignment via reference alias.
+        auto& p1_ref = p1;
+        p1 = p1_ref;
+        CHECK_EQ(p1._get(), p1_alias._get());
+        CHECK_EQ(p1->ref_count.load(std::memory_order_acquire), u32{2});
+
+        // Child-replaces-parent: rhs must be acquired before old root is released.
+        TestResource::Ptr root(xr_new<TestResource>(&live));
+        root->child = TestResource::Ptr(xr_new<TestResource>(&live));
+        CHECK_EQ(live.load(std::memory_order_acquire), 4);
+        root = root->child;
+        CHECK_EQ(live.load(std::memory_order_acquire), 3);
+        CHECK(root._get() != nullptr);
+        if (root._get())
+            CHECK_EQ(root->ref_count.load(std::memory_order_acquire), u32{1});
+    }
+    CHECK_EQ(live.load(std::memory_order_acquire), 0);
+
+    // 4 threads x 4096 iterations concurrently copying/assigning/dropping shared xr_resource.
+    constexpr size_t kThreads = 4;
+    constexpr size_t kIters = 4096;
+    {
+        TestResource::Ptr shared_res(xr_new<TestResource>(&live));
+        std::array<size_t, kThreads> ok_counts{};
+        std::vector<std::thread> workers;
+        workers.reserve(kThreads);
+
+        for (size_t tid = 0; tid < kThreads; ++tid)
+        {
+            workers.emplace_back(
+                [&shared_res, &ok_counts, tid]()
+                {
+                    size_t ok = 0;
+                    for (size_t i = 0; i < kIters; ++i)
+                    {
+                        TestResource::Ptr a(shared_res);
+                        TestResource::Ptr b(a);
+                        auto& a_ref = a;
+                        a = a_ref;
+                        b = a;
+                        TestResource::Ptr temp(xr_new<TestResource>(shared_res->live));
+                        temp = shared_res;
+                        if (a._get() == shared_res._get() && b._get() == shared_res._get() &&
+                            temp._get() == shared_res._get())
+                        {
+                            ++ok;
+                        }
+                    }
+                    ok_counts[tid] = ok;
+                });
+        }
+
+        for (std::thread& w : workers)
+            w.join();
+        for (size_t tid = 0; tid < kThreads; ++tid)
+            CHECK_EQ(ok_counts[tid], kIters);
+        CHECK_EQ(shared_res->ref_count.load(std::memory_order_acquire), u32{1});
+    }
+    CHECK_EQ(live.load(std::memory_order_acquire), 0);
+}
+
+void test_smem_dock_vs_clean_race()
+{
+    static_assert(sizeof(smem_value) == 16);
+    static_assert(offsetof(smem_value, value) == 16);
+    CHECK_EQ(sizeof(smem_value), size_t{16});
+    CHECK_EQ(offsetof(smem_value, value), size_t{16});
+
+    CHECK(g_pSharedMemoryContainer != nullptr);
+    if (!g_pSharedMemoryContainer)
+        return;
+
+    // Single-threaded ref_smem<u32>::create & clean() eviction verification.
+    {
+        constexpr std::array<u32, 4> kProbeData = {0x11111111u, 0x22222222u, 0x33333333u, 0x44444444u};
+        u32 probe_crc = crc32(kProbeData.data(), static_cast<u32>(kProbeData.size() * sizeof(u32)));
+        if (probe_crc == 0u)
+            probe_crc = 1u;
+
+        {
+            ref_smem<u32> r;
+            r.create(probe_crc, static_cast<u32>(kProbeData.size()), const_cast<u32*>(kProbeData.data()));
+            CHECK_EQ(r.ref_count(), u32{1});
+            CHECK_EQ(r.size(), u32{4});
+            CHECK(*r != nullptr);
+            if (*r)
+                CHECK_EQ(std::memcmp(*r, kProbeData.data(), sizeof(kProbeData)), 0);
+
+            ref_smem<u32> r_copy(r);
+            CHECK_EQ(r.ref_count(), u32{2});
+            auto& r_alias = r;
+            r = r_alias;
+            CHECK_EQ(r.ref_count(), u32{2});
+        }
+        g_pSharedMemoryContainer->clean();
+
+        // Re-docking after clean() must yield a fresh entry with ref_count() == 1.
+        ref_smem<u32> r_after;
+        r_after.create(probe_crc, static_cast<u32>(kProbeData.size()), const_cast<u32*>(kProbeData.data()));
+        CHECK_EQ(r_after.ref_count(), u32{1});
+    }
+    g_pSharedMemoryContainer->clean();
+
+    // 4 worker threads x 4096 iterations vs concurrent clean() every 200 us.
+    constexpr size_t kWorkers = 4;
+    constexpr size_t kIters = 4096;
+    constexpr size_t kWords = 4;
+    constexpr size_t kHotCount = 8;
+
+    std::array<std::array<u32, kWords>, kHotCount> hot_payloads{};
+    std::array<u32, kHotCount> hot_crcs{};
+    for (size_t h = 0; h < kHotCount; ++h)
+    {
+        for (size_t w = 0; w < kWords; ++w)
+            hot_payloads[h][w] = static_cast<u32>(0xA5000000u + (h << 8) + w);
+        u32 c = crc32(hot_payloads[h].data(), static_cast<u32>(kWords * sizeof(u32)));
+        hot_crcs[h] = (c != 0u) ? c : 1u;
+    }
+
+    std::atomic<bool> workers_done{false};
+    std::array<size_t, kWorkers> ok_counts{};
+    std::vector<std::thread> workers;
+    workers.reserve(kWorkers);
+
+    std::thread cleaner(
+        [&workers_done]()
+        {
+            while (!workers_done.load(std::memory_order_acquire))
+            {
+                g_pSharedMemoryContainer->clean();
+                std::this_thread::sleep_for(std::chrono::microseconds(200));
+            }
+        });
+
+    for (size_t tid = 0; tid < kWorkers; ++tid)
+    {
+        workers.emplace_back(
+            [&hot_payloads, &hot_crcs, &ok_counts, tid]()
+            {
+                size_t ok = 0;
+                for (size_t i = 0; i < kIters; ++i)
+                {
+                    const size_t h = (tid + i) % kHotCount;
+                    std::array<u32, kWords> uniq_payload = {
+                        static_cast<u32>(tid + 1u),
+                        static_cast<u32>(i + 1u),
+                        static_cast<u32>((tid * 131u) ^ i),
+                        static_cast<u32>(0x5A5A0000u + i),
+                    };
+                    u32 uniq_crc = crc32(uniq_payload.data(), static_cast<u32>(kWords * sizeof(u32)));
+                    if (uniq_crc == 0u)
+                        uniq_crc = 1u;
+
+                    bool iter_ok = true;
+                    {
+                        ref_smem<u32> s_hot;
+                        s_hot.create(hot_crcs[h], static_cast<u32>(kWords), hot_payloads[h].data());
+
+                        ref_smem<u32> s_uniq;
+                        s_uniq.create(uniq_crc, static_cast<u32>(kWords), uniq_payload.data());
+
+                        ref_smem<u32> s_copy(s_hot);
+                        auto& s_hot_alias = s_hot;
+                        s_hot = s_hot_alias;
+
+                        if (!*s_hot || s_hot.size() != kWords ||
+                            std::memcmp(*s_hot, hot_payloads[h].data(), kWords * sizeof(u32)) != 0)
+                        {
+                            iter_ok = false;
+                        }
+                        if (!*s_copy || *s_copy != *s_hot)
+                            iter_ok = false;
+                        if (!*s_uniq || s_uniq.size() != kWords ||
+                            std::memcmp(*s_uniq, uniq_payload.data(), kWords * sizeof(u32)) != 0)
+                        {
+                            iter_ok = false;
+                        }
+                    }
+                    if (iter_ok)
+                        ++ok;
+                }
+                ok_counts[tid] = ok;
+            });
+    }
+
+    for (std::thread& w : workers)
+        w.join();
+    workers_done.store(true, std::memory_order_release);
+    cleaner.join();
+
+    for (size_t tid = 0; tid < kWorkers; ++tid)
+        CHECK_EQ(ok_counts[tid], kIters);
+
+    g_pSharedMemoryContainer->clean();
+}
+
+struct TestIntrusiveCustomBase : public intrusive_base
+{
+    std::atomic<int>* release_calls{nullptr};
+
+    template <typename T> void release(T* object) XR_NOEXCEPT
+    {
+        if (release_calls)
+            release_calls->fetch_add(1, std::memory_order_acq_rel);
+        xr_delete(object);
+    }
+
+    using intrusive_base::release;
+};
+
+struct TestIntrusiveHolder;
+
+struct TestIntrusiveNode : public TestIntrusiveCustomBase
+{
+    std::atomic<int>* live{nullptr};
+    TestIntrusiveHolder* holder{nullptr};
+
+    TestIntrusiveNode(std::atomic<int>* live_counter, std::atomic<int>* release_counter) noexcept : live(live_counter)
+    {
+        release_calls = release_counter;
+        if (live)
+            live->fetch_add(1, std::memory_order_relaxed);
+    }
+
+    ~TestIntrusiveNode();
+};
+
+using TestIntrusivePtr = intrusive_ptr<TestIntrusiveNode, TestIntrusiveCustomBase>;
+
+struct TestIntrusiveHolder
+{
+    TestIntrusivePtr child;
+};
+
+TestIntrusiveNode::~TestIntrusiveNode()
+{
+    xr_delete(holder);
+    if (live)
+        live->fetch_sub(1, std::memory_order_acq_rel);
+}
+
+void test_intrusive_ptr_self_assign_and_mt()
+{
+    std::atomic<int> live{0};
+    std::atomic<int> releases{0};
+
+    {
+        TestIntrusivePtr p(xr_new<TestIntrusiveNode>(&live, &releases));
+        CHECK_EQ(live.load(std::memory_order_acquire), 1);
+        CHECK_EQ(releases.load(std::memory_order_acquire), 0);
+
+        // Copy, raw pointer, and move self-assignment must NOT invoke release(T*) or free the node.
+        auto& p_alias = p;
+        p = p_alias;
+        p = const_cast<TestIntrusiveNode*>(p.get());
+        p = std::move(p_alias);
+        CHECK(static_cast<bool>(p));
+        CHECK_EQ(live.load(std::memory_order_acquire), 1);
+        CHECK_EQ(releases.load(std::memory_order_acquire), 0);
+
+        // Nested child replacement (copy): p = p->holder->child.
+        p->holder = xr_new<TestIntrusiveHolder>();
+        p->holder->child = TestIntrusivePtr(xr_new<TestIntrusiveNode>(&live, &releases));
+        CHECK_EQ(live.load(std::memory_order_acquire), 2);
+        p = p->holder->child;
+        CHECK_EQ(live.load(std::memory_order_acquire), 1);
+        CHECK_EQ(releases.load(std::memory_order_acquire), 1);
+        CHECK(static_cast<bool>(p));
+
+        // Nested child replacement (move): p = std::move(p->holder->child).
+        p->holder = xr_new<TestIntrusiveHolder>();
+        p->holder->child = TestIntrusivePtr(xr_new<TestIntrusiveNode>(&live, &releases));
+        CHECK_EQ(live.load(std::memory_order_acquire), 2);
+        p = std::move(p->holder->child);
+        CHECK_EQ(live.load(std::memory_order_acquire), 1);
+        CHECK_EQ(releases.load(std::memory_order_acquire), 2);
+        CHECK(static_cast<bool>(p));
+    }
+    CHECK_EQ(live.load(std::memory_order_acquire), 0);
+    CHECK_EQ(releases.load(std::memory_order_acquire), 3);
+
+    // 4 threads x 4096 iterations concurrently copying/assigning/moving/dropping.
+    constexpr size_t kThreads = 4;
+    constexpr size_t kIters = 4096;
+    releases.store(0, std::memory_order_relaxed);
+    {
+        TestIntrusivePtr shared_node(xr_new<TestIntrusiveNode>(&live, &releases));
+        std::array<size_t, kThreads> ok_counts{};
+        std::vector<std::thread> workers;
+        workers.reserve(kThreads);
+
+        for (size_t tid = 0; tid < kThreads; ++tid)
+        {
+            workers.emplace_back(
+                [&shared_node, &live, &releases, &ok_counts, tid]()
+                {
+                    size_t ok = 0;
+                    for (size_t i = 0; i < kIters; ++i)
+                    {
+                        TestIntrusivePtr a(shared_node);
+                        TestIntrusivePtr b(a);
+                        auto& a_alias = a;
+                        a = a_alias;
+                        b = std::move(a);
+                        TestIntrusivePtr c(xr_new<TestIntrusiveNode>(&live, &releases));
+                        auto& c_alias = c;
+                        c = std::move(c_alias);
+                        c = shared_node;
+                        if (b.get() == shared_node.get() && c.get() == shared_node.get())
+                            ++ok;
+                    }
+                    ok_counts[tid] = ok;
+                });
+        }
+
+        for (std::thread& w : workers)
+            w.join();
+        for (size_t tid = 0; tid < kThreads; ++tid)
+            CHECK_EQ(ok_counts[tid], kIters);
+        CHECK_EQ(live.load(std::memory_order_acquire), 1);
+    }
+    CHECK_EQ(live.load(std::memory_order_acquire), 0);
+    CHECK_EQ(releases.load(std::memory_order_acquire), static_cast<int>(kThreads * kIters + 1));
+}
+
+struct TestSharedItem : public shared_value
+{
+    u32 payload{0};
+};
+
+void test_shared_container_and_motions_mt()
+{
+    // Part A: shared_container + shared_item.
+    {
+        shared_container<TestSharedItem> container;
+
+        TestSharedItem* docked = container.dock(shared_str("probe"),
+                                                [](const shared_str&, TestSharedItem* item)
+                                                {
+                                                    item->payload = 42u;
+                                                    return true;
+                                                });
+        CHECK(docked != nullptr);
+        if (docked)
+        {
+            CHECK_EQ(docked->m_ref_cnt.load(std::memory_order_acquire), u32{1});
+            CHECK_EQ(docked->payload, u32{42});
+            docked->m_ref_cnt.fetch_sub(1u, std::memory_order_acq_rel);
+        }
+
+        TestSharedItem* failed =
+            container.dock(shared_str("rejected"), [](const shared_str&, TestSharedItem*) { return false; });
+        CHECK(failed == nullptr);
+        container.clean(false);
+
+        {
+            shared_item<TestSharedItem> item;
+            item.create(shared_str("item_probe"), &container,
+                        [](const shared_str&, TestSharedItem* v)
+                        {
+                            v->payload = 99u;
+                            return true;
+                        });
+            CHECK(item.get_value() != nullptr);
+            if (item.get_value())
+            {
+                CHECK_EQ(item.get_value()->m_ref_cnt.load(std::memory_order_acquire), u32{1});
+                CHECK_EQ(item.get_value()->payload, u32{99});
+            }
+        }
+        container.clean(false);
+
+        constexpr size_t kWorkers = 4;
+        constexpr size_t kIters = 2048;
+        static constexpr std::array<const char*, 6> kHotKeys = {
+            "sc_hot_0", "sc_hot_1", "sc_hot_2", "sc_hot_3", "sc_hot_4", "sc_hot_5",
+        };
+
+        std::atomic<bool> workers_done{false};
+        std::array<size_t, kWorkers> ok_counts{};
+        std::vector<std::thread> workers;
+        workers.reserve(kWorkers);
+
+        std::thread cleaner(
+            [&container, &workers_done]()
+            {
+                while (!workers_done.load(std::memory_order_acquire))
+                {
+                    container.clean(false);
+                    std::this_thread::sleep_for(std::chrono::microseconds(200));
+                }
+            });
+
+        for (size_t tid = 0; tid < kWorkers; ++tid)
+        {
+            workers.emplace_back(
+                [&container, &ok_counts, tid]()
+                {
+                    size_t ok = 0;
+                    char key_buf[64];
+                    for (size_t i = 0; i < kIters; ++i)
+                    {
+                        std::snprintf(key_buf, sizeof(key_buf), "sc_uniq_%zu_%zu", tid, i);
+                        const shared_str hot_key(kHotKeys[(tid + i) % kHotKeys.size()]);
+                        const shared_str uniq_key(key_buf);
+                        const u32 expected_uniq = static_cast<u32>((tid << 16) ^ i);
+
+                        shared_item<TestSharedItem> hot_item;
+                        hot_item.create(hot_key, &container,
+                                        [](const shared_str&, TestSharedItem* v)
+                                        {
+                                            v->payload = 777u;
+                                            return true;
+                                        });
+                        shared_item<TestSharedItem> hot_copy(hot_item);
+
+                        shared_item<TestSharedItem> uniq_item;
+                        uniq_item.create(uniq_key, &container,
+                                         [expected_uniq](const shared_str&, TestSharedItem* v)
+                                         {
+                                             v->payload = expected_uniq;
+                                             return true;
+                                         });
+
+                        if (hot_item.get_value() && hot_copy.get_value() == hot_item.get_value() &&
+                            hot_item.get_value()->payload == 777u && uniq_item.get_value() &&
+                            uniq_item.get_value()->payload == expected_uniq)
+                        {
+                            ++ok;
+                        }
+                    }
+                    ok_counts[tid] = ok;
+                });
+        }
+
+        for (std::thread& w : workers)
+            w.join();
+        workers_done.store(true, std::memory_order_release);
+        cleaner.join();
+
+        for (size_t tid = 0; tid < kWorkers; ++tid)
+            CHECK_EQ(ok_counts[tid], kIters);
+
+        container.clean(false);
+    }
+
+    // Part B: motions_container + shared_motions with minimal in-memory OGF buffer.
+    {
+        CBoneData* root_bone = xr_new<CBoneData>(u16{0});
+        root_bone->SetParentID(BI_NONE);
+        root_bone->name = "root";
+        vecBones bones;
+        bones.push_back(root_bone);
+
+        struct BonesGuard
+        {
+            vecBones& ref;
+            ~BonesGuard()
+            {
+                for (CBoneData* b : ref)
+                    xr_delete(b);
+            }
+        } bones_guard{bones};
+
+        CMemoryWriter ogf_writer;
+        // OGF_S_SMPARAMS
+        ogf_writer.open_chunk(OGF_S_SMPARAMS);
+        ogf_writer.w_u16(xrOGF_SMParamsVersion);
+        ogf_writer.w_u16(1); // part_count
+        ogf_writer.w_stringZ("default");
+        ogf_writer.w_u16(1); // bone count in part
+        ogf_writer.w_stringZ("root");
+        ogf_writer.w_u32(0); // m_idx
+        ogf_writer.w_u16(1); // mot_count
+        ogf_writer.w_stringZ("idle");
+        ogf_writer.w_u32(0); // dwFlags (cycle)
+        ogf_writer.w_u16(0); // bone_or_part
+        ogf_writer.w_u16(0); // motion
+        ogf_writer.w_float(1.0f);
+        ogf_writer.w_float(1.0f);
+        ogf_writer.w_float(1.0f); // accrue
+        ogf_writer.w_float(0.5f); // falloff (< accrue)
+        ogf_writer.w_u32(0);      // marks count (version >= 4)
+        ogf_writer.close_chunk();
+
+        // OGF_S_MOTIONS
+        ogf_writer.open_chunk(OGF_S_MOTIONS);
+        u32 dwCNT = 1;
+        ogf_writer.w_chunk(0, &dwCNT, sizeof(dwCNT));
+        ogf_writer.open_chunk(1); // m_idx + 1
+        ogf_writer.w_stringZ("idle");
+        constexpr u32 kKeyCount = 2;
+        ogf_writer.w_u32(kKeyCount);
+        ogf_writer.w_u8(0); // rotation keys present, translation keys absent
+        std::array<CKeyQR, kKeyCount> rot_keys{CKeyQR{0, 0, 0, 32767}, CKeyQR{128, 0, 0, 32766}};
+        u32 crc_q = crc32(rot_keys.data(), static_cast<u32>(sizeof(rot_keys)));
+        if (crc_q == 0u)
+            crc_q = 1u;
+        ogf_writer.w_u32(crc_q);
+        ogf_writer.w(rot_keys.data(), sizeof(rot_keys));
+        ogf_writer.w_fvector3(Fvector{0.f, 0.f, 0.f});
+        ogf_writer.close_chunk();
+        ogf_writer.close_chunk();
+
+        motions_container local_motions;
+        struct MotionsContainerGuard
+        {
+            motions_container* prev;
+            explicit MotionsContainerGuard(motions_container* active) : prev(g_pMotionsContainer)
+            {
+                g_pMotionsContainer = active;
+            }
+            ~MotionsContainerGuard()
+            {
+                if (g_pMotionsContainer)
+                    g_pMotionsContainer->clean(true);
+                g_pMotionsContainer = prev;
+            }
+        } motions_guard(&local_motions);
+
+        u8* const ogf_bytes = ogf_writer.pointer();
+        const size_t ogf_size = ogf_writer.size();
+
+        {
+            IReader probe_reader(ogf_bytes, ogf_size);
+            motions_value* mv = g_pMotionsContainer->dock(shared_str("mot_probe"), &probe_reader, &bones);
+            CHECK(mv != nullptr);
+            if (mv)
+            {
+                CHECK_EQ(mv->m_dwReference.load(std::memory_order_acquire), u32{1});
+                CHECK(mv->bone_motions(shared_str("root")) != nullptr);
+                // Cache hit with nullptr data must succeed and increment m_dwReference.
+                motions_value* mv_hit = g_pMotionsContainer->dock(shared_str("mot_probe"), nullptr, &bones);
+                CHECK(mv_hit == mv);
+                CHECK_EQ(mv->m_dwReference.load(std::memory_order_acquire), u32{2});
+                mv->m_dwReference.fetch_sub(2u, std::memory_order_acq_rel);
+            }
+            g_pMotionsContainer->clean(false);
+            CHECK(!g_pMotionsContainer->has(shared_str("mot_probe")));
+        }
+
+#ifndef DEBUG
+        CHECK(g_pMotionsContainer->dock(shared_str("missing_key"), nullptr, &bones) == nullptr);
+#endif
+
+        constexpr size_t kWorkers = 4;
+        constexpr size_t kIters = 512;
+        static constexpr std::array<const char*, 4> kHotMotionKeys = {
+            "mot_hot_0",
+            "mot_hot_1",
+            "mot_hot_2",
+            "mot_hot_3",
+        };
+
+        std::atomic<bool> workers_done{false};
+        std::array<size_t, kWorkers> ok_counts{};
+        std::vector<std::thread> workers;
+        workers.reserve(kWorkers);
+
+        std::thread cleaner(
+            [&workers_done]()
+            {
+                while (!workers_done.load(std::memory_order_acquire))
+                {
+                    g_pMotionsContainer->clean(false);
+                    (void)g_pMotionsContainer->has(shared_str("mot_hot_0"));
+                    std::this_thread::sleep_for(std::chrono::microseconds(200));
+                }
+            });
+
+        for (size_t tid = 0; tid < kWorkers; ++tid)
+        {
+            workers.emplace_back(
+                [ogf_bytes, ogf_size, &bones, &ok_counts, tid]()
+                {
+                    size_t ok = 0;
+                    char key_buf[64];
+                    for (size_t i = 0; i < kIters; ++i)
+                    {
+                        std::snprintf(key_buf, sizeof(key_buf), "mot_u_%zu_%zu", tid, i);
+                        const shared_str hot_key(kHotMotionKeys[(tid + i) % kHotMotionKeys.size()]);
+                        const shared_str uniq_key(key_buf);
+
+                        // Each worker constructs its own local IReader over the shared read-only bytes.
+                        IReader hot_reader(ogf_bytes, ogf_size);
+                        IReader uniq_reader(ogf_bytes, ogf_size);
+
+                        shared_motions sm_hot;
+                        const bool hot_ok = sm_hot.create(hot_key, &hot_reader, &bones);
+                        shared_motions sm_copy(sm_hot);
+
+                        shared_motions sm_uniq;
+                        const bool uniq_ok = sm_uniq.create(uniq_key, &uniq_reader, &bones);
+
+                        if (hot_ok && uniq_ok && sm_copy == sm_hot && sm_hot.bone_motions(shared_str("root")) &&
+                            sm_uniq.bone_motions(shared_str("root")))
+                        {
+                            ++ok;
+                        }
+                    }
+                    ok_counts[tid] = ok;
+                });
+        }
+
+        for (std::thread& w : workers)
+            w.join();
+        workers_done.store(true, std::memory_order_release);
+        cleaner.join();
+
+        for (size_t tid = 0; tid < kWorkers; ++tid)
+            CHECK_EQ(ok_counts[tid], kIters);
+
+        g_pMotionsContainer->clean(false);
+    }
+    if (g_pSharedMemoryContainer)
+        g_pSharedMemoryContainer->clean();
+}
+
+void test_core_cat_a_concurrency_fixes()
+{
+    // 1. CPU::QPC() across 4 threads concurrently with CPU::qpc_counter.exchange(0u).
+    {
+        constexpr size_t kThreads = 4;
+        constexpr size_t kIters = 4096;
+        (void)CPU::qpc_counter.exchange(0u, std::memory_order_relaxed);
+
+        std::atomic<size_t> active_workers{kThreads};
+        std::vector<std::thread> workers;
+        workers.reserve(kThreads);
+
+        for (size_t tid = 0; tid < kThreads; ++tid)
+        {
+            workers.emplace_back(
+                [&active_workers]()
+                {
+                    for (size_t i = 0; i < kIters; ++i)
+                        (void)CPU::QPC();
+                    active_workers.fetch_sub(1, std::memory_order_release);
+                });
+        }
+
+        u64 exchanged_sum = 0;
+        while (active_workers.load(std::memory_order_acquire) > 0)
+        {
+            exchanged_sum += CPU::qpc_counter.exchange(0u, std::memory_order_relaxed);
+            std::this_thread::yield();
+        }
+        for (std::thread& w : workers)
+            w.join();
+        exchanged_sum += CPU::qpc_counter.exchange(0u, std::memory_order_relaxed);
+        CHECK_EQ(exchanged_sum, static_cast<u64>(kThreads * kIters));
+    }
+
+    // 2. ppmd_compress / ppmd_decompress called before explicit ppmd_initialize() and concurrently across 4 threads.
+    {
+        constexpr size_t kThreads = 4;
+        constexpr size_t kIters = 32;
+        std::array<size_t, kThreads> ok_counts{};
+        std::vector<std::thread> workers;
+        workers.reserve(kThreads);
+
+        for (size_t tid = 0; tid < kThreads; ++tid)
+        {
+            workers.emplace_back(
+                [&ok_counts, tid]()
+                {
+                    size_t ok = 0;
+                    for (size_t i = 0; i < kIters; ++i)
+                    {
+                        std::string payload = "ppmd_mt_payload_";
+                        for (int rep = 0; rep < 16; ++rep)
+                            payload += "t" + std::to_string(tid) + "_i" + std::to_string(i) + "_";
+
+                        std::vector<u8> compressed(payload.size() * 2 + 1024, 0);
+                        const u32 csize = ppmd_compress(compressed.data(), static_cast<u32>(compressed.size()),
+                                                        payload.data(), static_cast<u32>(payload.size()));
+
+                        std::vector<u8> restored(payload.size() + 64, 0);
+                        const u32 dsize = ppmd_decompress(restored.data(), static_cast<u32>(restored.size()),
+                                                          compressed.data(), csize);
+
+                        if (csize > 0 && dsize == payload.size() &&
+                            std::memcmp(restored.data(), payload.data(), payload.size()) == 0)
+                        {
+                            ++ok;
+                        }
+                    }
+                    ok_counts[tid] = ok;
+                });
+        }
+
+        for (std::thread& w : workers)
+            w.join();
+        for (size_t tid = 0; tid < kThreads; ++tid)
+            CHECK_EQ(ok_counts[tid], kIters);
+    }
+
+    // 3. _ListToSequence concurrent calls across 4 threads.
+    {
+        constexpr size_t kThreads = 4;
+        constexpr size_t kIters = 2048;
+        std::array<size_t, kThreads> ok_counts{};
+        std::vector<std::thread> workers;
+        workers.reserve(kThreads);
+
+        for (size_t tid = 0; tid < kThreads; ++tid)
+        {
+            workers.emplace_back(
+                [&ok_counts, tid]()
+                {
+                    size_t ok = 0;
+                    const xr_string a = ("alpha_" + std::to_string(tid)).c_str();
+                    const xr_string b = ("beta_" + std::to_string(tid)).c_str();
+                    const xr_string c = ("gamma_" + std::to_string(tid)).c_str();
+                    const xr_string expected = a + "," + b + "," + c;
+                    const xr_vector<xr_string> vec_str{a, b, c};
+                    const xr_vector<shared_str> vec_shared{shared_str(a.c_str()), shared_str(b.c_str()),
+                                                           shared_str(c.c_str())};
+
+                    for (size_t i = 0; i < kIters; ++i)
+                    {
+                        const xr_string seq1 = _ListToSequence(vec_str);
+                        const shared_str seq2 = _ListToSequence(vec_shared);
+                        if (seq1 == expected && seq2.c_str() && std::string_view(seq2.c_str()) == expected.c_str())
+                            ++ok;
+                    }
+                    ok_counts[tid] = ok;
+                });
+        }
+
+        for (std::thread& w : workers)
+            w.join();
+        for (size_t tid = 0; tid < kThreads; ++tid)
+            CHECK_EQ(ok_counts[tid], kIters);
+    }
+
+    // 4. Lock self-move assignment.
+    {
+        Lock lock;
+        Lock& lock_alias = lock;
+        lock = std::move(lock_alias);
+        lock.Enter();
+        CHECK(lock.IsLocked());
+        lock.Leave();
+        CHECK(!lock.IsLocked());
+    }
+}
 } // namespace
 
 int main()
@@ -445,6 +1257,11 @@ int main()
     test_shared_str_concurrent_refcount();
     test_shared_str_dock_vs_clean_race();
     test_repeated_shutdown_stress();
+    test_resptr_concurrent_copy_and_drop();
+    test_smem_dock_vs_clean_race();
+    test_intrusive_ptr_self_assign_and_mt();
+    test_shared_container_and_motions_mt();
+    test_core_cat_a_concurrency_fixes();
     Core._destroy();
 
     return xr_test::finish("core_task_manager");

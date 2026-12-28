@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+
 #include "xrCore/_std_extensions.h"
 
 #include "xrSound/SoundRender.h"
@@ -85,10 +87,10 @@ private:
     OggVorbis_File* ovf{};
 
     xr_vector<u8> temp_buf[sdef_target_count_prefill];
-    std::atomic<Task*> prefill_task{};
+    mutable std::atomic<Task*> prefill_task{};
 
     size_t current_block{};
-    int filled_blocks{};
+    std::atomic<int> filled_blocks{};
 
     void fill_block(void* ptr, u32 size);
     void fill_data(void* dest, u32 offset, u32 size);

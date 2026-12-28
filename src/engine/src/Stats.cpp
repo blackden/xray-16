@@ -154,8 +154,7 @@ void CStats::Show()
         font.OutNext("TEST 2:      %2.2fms, %d", gTestTimer2.result, gTestTimer2.count);
         font.OutNext("TEST 3:      %2.2fms, %d", gTestTimer3.result, gTestTimer3.count);
         font.OutSkip();
-        font.OutNext("QPC: %u", CPU::qpc_counter);
-        CPU::qpc_counter = 0;
+        font.OutNext("QPC: %u", CPU::qpc_counter.exchange(0u, std::memory_order_relaxed));
     }
     if (psDeviceFlags.test(rsCameraPos))
     {
@@ -166,13 +165,27 @@ void CStats::Show()
         font.SetHeight(refHeight);
     }
 #ifdef DEBUG
-    if (!g_bDisableRedText && errors.size() && g_bShowRedText)
+    if (!g_bDisableRedText && g_bShowRedText && g_ErrorLineCount > 0)
     {
-        font.SetColor(color_rgba(255, 16, 16, 191));
-        font.OutSet(400, 0);
+        xr_vector<shared_str> errorsSnapshot;
+        {
+            std::lock_guard<std::mutex> guard(m_errors_lock);
+            if (!errors.empty())
+            {
+                const size_t count = errors.size();
+                const size_t maxLines = static_cast<size_t>(g_ErrorLineCount);
+                const size_t start = count > maxLines ? (count - maxLines) : 0;
+                errorsSnapshot.assign(errors.begin() + start, errors.end());
+            }
+        }
+        if (!errorsSnapshot.empty())
+        {
+            font.SetColor(color_rgba(255, 16, 16, 191));
+            font.OutSet(400, 0);
 
-        for (u32 it = (u32)_max(int(0), (int)errors.size() - g_ErrorLineCount); it < errors.size(); it++)
-            font.OutNext("%s", errors[it].c_str());
+            for (const shared_str& err : errorsSnapshot)
+                font.OutNext("%s", err.c_str());
+        }
     }
 #endif
     font.OnRender();
@@ -249,7 +262,11 @@ void CStats::OnDeviceDestroy()
 void CStats::FilteredLog(const char* s)
 {
     if (s && s[0] == '!' && s[1] == ' ')
-        errors.push_back(shared_str(s));
+    {
+        shared_str entry(s);
+        std::lock_guard<std::mutex> guard(m_errors_lock);
+        errors.push_back(std::move(entry));
+    }
 }
 
 void CStats::OnRender()

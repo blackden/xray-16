@@ -2,6 +2,8 @@
 #include "core/Compression/ppmd_compressor.h"
 #include "core/Compression/PPMd.h"
 
+#include <mutex>
+
 const u32 suballocator_size = 32;
 const u32 order_model = 8;
 const MR_METHOD restoration_method_cut_off = MRM_RESTART;
@@ -12,19 +14,13 @@ extern compression::ppmd::stream* trained_model;
 
 void _STDCALL PrintInfo(_PPMD_FILE* DecodedFile, _PPMD_FILE* EncodedFile) {}
 
-static xr_unique_ptr<Lock> PPMD_Lock; // XXX: can cause crashes on launch/exit due to alloc/free
-
-static void PPMd_Lock()
+static std::mutex& ppmd_mutex()
 {
-    PPMD_Lock->Enter();
+    static std::mutex m;
+    return m;
 }
 
-static void PPMd_Unlock()
-{
-    PPMD_Lock->Leave();
-}
-
-void ppmd_initialize()
+static void ppmd_initialize_locked()
 {
     if (trained_model)
         trained_model->rewind();
@@ -33,8 +29,6 @@ void ppmd_initialize()
     if (initialized)
         return;
 
-    PPMD_Lock = xr_make_unique<Lock>();
-
     initialized = true;
     if (StartSubAllocator(suballocator_size))
         return;
@@ -42,29 +36,34 @@ void ppmd_initialize()
     exit(-1);
 }
 
+void ppmd_initialize()
+{
+    std::lock_guard<std::mutex> guard(ppmd_mutex());
+    ppmd_initialize_locked();
+}
+
 u32 ppmd_compress(void* dest_buffer, const u32& dest_buffer_size, const void* source_buffer,
                   const u32& source_buffer_size)
 {
-    PPMd_Lock();
-    ppmd_initialize();
+    std::lock_guard<std::mutex> guard(ppmd_mutex());
+    ppmd_initialize_locked();
 
     stream source(source_buffer, source_buffer_size);
     stream dest(dest_buffer, dest_buffer_size);
     EncodeFile(&dest, &source, order_model, restoration_method_cut_off);
 
-    PPMd_Unlock();
     return (dest.tell() + 1);
 }
 
 u32 ppmd_trained_compress(void* dest_buffer, const u32& dest_buffer_size, const void* source_buffer,
                           const u32& source_buffer_size, compression::ppmd::stream* tmodel)
 {
-    PPMd_Lock();
+    std::lock_guard<std::mutex> guard(ppmd_mutex());
 
     stream* old_stream = trained_model;
     trained_model = tmodel;
 
-    ppmd_initialize();
+    ppmd_initialize_locked();
 
     stream source(source_buffer, source_buffer_size);
     stream dest(dest_buffer, dest_buffer_size);
@@ -72,33 +71,31 @@ u32 ppmd_trained_compress(void* dest_buffer, const u32& dest_buffer_size, const 
 
     trained_model = old_stream;
 
-    PPMd_Unlock();
     return (dest.tell() + 1);
 }
 
 u32 ppmd_decompress(void* dest_buffer, const u32& dest_buffer_size, const void* source_buffer,
                     const u32& source_buffer_size)
 {
-    PPMd_Lock();
-    ppmd_initialize();
+    std::lock_guard<std::mutex> guard(ppmd_mutex());
+    ppmd_initialize_locked();
 
     stream source(source_buffer, source_buffer_size);
     stream dest(dest_buffer, dest_buffer_size);
     DecodeFile(&dest, &source, order_model, restoration_method_cut_off);
 
-    PPMd_Unlock();
     return (dest.tell());
 }
 
 u32 ppmd_trained_decompress(void* dest_buffer, const u32& dest_buffer_size, const void* source_buffer,
                             const u32& source_buffer_size, compression::ppmd::stream* tmodel)
 {
-    PPMd_Lock();
+    std::lock_guard<std::mutex> guard(ppmd_mutex());
 
     stream* old_stream = trained_model;
     trained_model = tmodel;
 
-    ppmd_initialize();
+    ppmd_initialize_locked();
 
     stream source(source_buffer, source_buffer_size);
     stream dest(dest_buffer, dest_buffer_size);
@@ -106,7 +103,6 @@ u32 ppmd_trained_decompress(void* dest_buffer, const u32& dest_buffer_size, cons
 
     trained_model = old_stream;
 
-    PPMd_Unlock();
     return (dest.tell());
 }
 
@@ -115,8 +111,8 @@ static const u32 compress_chunk_size = 100 * 1024; // 100 kb
 u32 ppmd_compress_mt(void* dest_buffer, const u32& dest_buffer_size, const void* source_buffer,
                      const u32& source_buffer_size, ppmd_yield_callback_t ycb)
 {
-    PPMd_Lock();
-    ppmd_initialize();
+    std::lock_guard<std::mutex> guard(ppmd_mutex());
+    ppmd_initialize_locked();
 
     u32 rest_src_buff = source_buffer_size;
     u8 const* src_buff_chunk = static_cast<u8 const*>(source_buffer);
@@ -146,15 +142,14 @@ u32 ppmd_compress_mt(void* dest_buffer, const u32& dest_buffer_size, const void*
             ycb();
     }
 
-    PPMd_Unlock();
     return result_size;
 }
 
 u32 ppmd_decompress_mt(void* dest_buffer, const u32& dest_buffer_size, const void* source_buffer,
                        const u32& source_buffer_size, ppmd_yield_callback_t ycb)
 {
-    PPMd_Lock();
-    ppmd_initialize();
+    std::lock_guard<std::mutex> guard(ppmd_mutex());
+    ppmd_initialize_locked();
 
     u32 rest_src_buff = source_buffer_size;
     u8 const* src_buff_chunk = static_cast<u8 const*>(source_buffer);
@@ -186,6 +181,5 @@ u32 ppmd_decompress_mt(void* dest_buffer, const u32& dest_buffer_size, const voi
             ycb();
     }
 
-    PPMd_Unlock();
     return result_size;
 }
