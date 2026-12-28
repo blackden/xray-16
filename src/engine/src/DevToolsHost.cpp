@@ -377,14 +377,24 @@ void DevToolsHost::OnDeviceDestroy()
 
 void DevToolsHost::OnDeviceResetBegin()
 {
-    if (m_imgui_render)
-        m_imgui_render->OnDeviceResetBegin();
+    if (!m_imgui_render)
+        return;
+    ImGuiContext* ctx = GetImGuiContext();
+    if (!ctx)
+        return;
+    ImGui::SetCurrentContext(ctx);
+    m_imgui_render->OnDeviceResetBegin();
 }
 
 void DevToolsHost::OnDeviceResetEnd()
 {
-    if (m_imgui_render)
-        m_imgui_render->OnDeviceResetEnd();
+    if (!m_imgui_render)
+        return;
+    ImGuiContext* ctx = GetImGuiContext();
+    if (!ctx)
+        return;
+    ImGui::SetCurrentContext(ctx);
+    m_imgui_render->OnDeviceResetEnd();
 }
 
 void DevToolsHost::BeginFrame(float delta_time, int logical_width, int logical_height, float framebuffer_scale)

@@ -2625,6 +2625,20 @@ void main() {
 }
 } // namespace
 
+namespace xray::render::render_sdlgpu
+{
+// Defined in src/render/backend_sdl_gpu/shared/dxImGuiRender.cpp (xrImGuiSDLGPU is PRIVATE to xrRender_SDLGPU).
+[[nodiscard]] bool VerifyImGuiDeviceReset();
+} // namespace xray::render::render_sdlgpu
+
+namespace
+{
+void test_imgui_device_reset_recreates_tex_transfer_buffer()
+{
+    CHECK(xray::render::render_sdlgpu::VerifyImGuiDeviceReset());
+}
+} // namespace
+
 int main()
 {
     ensure_offscreen_video_hint();
@@ -2645,6 +2659,7 @@ int main()
     test_shader_cache_schema_version_bumped();
     test_rain_bounding_sphere_covers_wide_aspect_frustum();
     test_rain_shadow_two_sided_ceiling_occludes_vertical_wall();
+    test_imgui_device_reset_recreates_tex_transfer_buffer();
     CHECK(xray::render::render_sdlgpu::VerifyTextureSlotHygieneAndFeedbackGuard());
     CHECK(xray::render::render_sdlgpu::VerifyGameSaveDdsThumbnailTest());
     CHECK(xray::render::render_sdlgpu::VerifyDeferredLightSectorAndSubspaceBounds());
