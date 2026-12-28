@@ -62,39 +62,43 @@ void CMapLocation::destroy()
     delete_data(m_complex_spot_border_na);
 }
 
-void CMapLocation::LoadSpot(pcstr type)
+void CMapLocation::LoadSpot(pcstr type, bool bReload /*= false*/)
 {
     auto& uiXml = CMapManager::m_uiSpotXml;
 
     string512 path_base, path;
     xr_strcpy(path_base, type);
     R_ASSERT3(uiXml.NavigateToNode(path_base, 0), "XML node not found in file map_spots.xml", path_base);
-    pcstr s = uiXml.ReadAttrib(path_base, 0, "hint", "no hint");
-    SetHint(s);
 
-    s = uiXml.ReadAttrib(path_base, 0, "store", nullptr);
-    if (s)
+    if (!bReload)
     {
-        m_flags.set(eSerailizable, true);
-    }
+        pcstr s = uiXml.ReadAttrib(path_base, 0, "hint", "no hint");
+        SetHint(s);
 
-    s = uiXml.ReadAttrib(path_base, 0, "no_offline", nullptr);
-    if (s)
-    {
-        m_flags.set(eHideInOffline, true);
-    }
+        s = uiXml.ReadAttrib(path_base, 0, "store", nullptr);
+        if (s)
+        {
+            m_flags.set(eSerailizable, true);
+        }
 
-    m_ttl = uiXml.ReadAttribInt(path_base, 0, "ttl", 0);
-    if (m_ttl > 0)
-    {
-        m_flags.set(eTTL, true);
-        UpdateTTL();
-    }
+        s = uiXml.ReadAttrib(path_base, 0, "no_offline", nullptr);
+        if (s)
+        {
+            m_flags.set(eHideInOffline, true);
+        }
 
-    s = uiXml.ReadAttrib(path_base, 0, "pos_to_actor", nullptr);
-    if (s)
-    {
-        m_flags.set(ePosToActor, true);
+        m_ttl = uiXml.ReadAttribInt(path_base, 0, "ttl", 0);
+        if (m_ttl > 0)
+        {
+            m_flags.set(eTTL, true);
+            UpdateTTL();
+        }
+
+        s = uiXml.ReadAttrib(path_base, 0, "pos_to_actor", nullptr);
+        if (s)
+        {
+            m_flags.set(ePosToActor, true);
+        }
     }
 
     strconcat(path, path_base, ":level_map");
@@ -218,10 +222,22 @@ void CMapLocation::LoadSpot(pcstr type)
         xr_delete(m_complex_spot_pointer);
     }
 
+    delete_data(m_level_map_spot_border);
+    delete_data(m_mini_map_spot_border);
+    delete_data(m_complex_spot_border);
+    delete_data(m_level_map_spot_border_na);
+    delete_data(m_mini_map_spot_border_na);
+    delete_data(m_complex_spot_border_na);
+
     if (m_minimap_spot == nullptr && m_level_spot == nullptr && m_complex_spot == nullptr)
     {
         DisableSpot();
     }
+}
+
+void CMapLocation::OnUIReset(pcstr default_type)
+{
+    LoadSpot(default_type, true);
 }
 
 void CMapLocation::InitUserSpot(const shared_str& level_name, const Fvector& pos)
@@ -787,6 +803,11 @@ CRelationMapLocation::CRelationMapLocation(const shared_str& type, u16 object_id
     m_b_visible = false;
     m_b_minimap_visible = true;
     m_b_levelmap_visible = true;
+}
+
+void CRelationMapLocation::OnUIReset(pcstr default_type)
+{
+    LoadSpot(m_curr_spot_name.size() ? m_curr_spot_name.c_str() : default_type, true);
 }
 
 xr_vector<CMapLocation*> find_locations_res;

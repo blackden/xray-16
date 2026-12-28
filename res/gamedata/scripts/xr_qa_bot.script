@@ -424,21 +424,108 @@ local function step_weapon_fire_cdb(ctx)
 end
 
 ------------------------------------------------------------------------------
--- Scenario 4: save_load_cycle
+-- Scenario 4: save_load_cycle (includes PDA OnUIReset map spot hint check)
 ------------------------------------------------------------------------------
+
+local QA_SPOT_TYPE = "primary_object"
+local QA_SPOT_HINT_KEY = "st_game_saved"
+
+local function find_vanilla_primary_spot(exclude_id)
+    local sim = alife()
+    if not sim then
+        return nil, nil
+    end
+    for id = 1, 65534 do
+        if id ~= exclude_id and sim:object(id) and level.map_has_object_spot(id, QA_SPOT_TYPE) ~= 0 then
+            local hint = level.qa_map_spot_hint(id, QA_SPOT_TYPE)
+            if hint ~= "" and hint ~= "no hint" then
+                return id, hint
+            end
+        end
+    end
+    return nil, nil
+end
+
+local function check_pda_hints(actor_id, ctx, stage)
+    local actor_hint = level.qa_map_spot_hint(actor_id, QA_SPOT_TYPE)
+    if actor_hint == "" or actor_hint == "no hint" or actor_hint ~= ctx.expected_hint then
+        return string.format("pda_spot_hint_corrupted:%s:got=%s,want=%s", stage, tostring(actor_hint),
+            tostring(ctx.expected_hint))
+    end
+    if ctx.vanilla_spot_id then
+        local vanilla_hint = level.qa_map_spot_hint(ctx.vanilla_spot_id, QA_SPOT_TYPE)
+        if vanilla_hint == "" or vanilla_hint == "no hint" or vanilla_hint ~= ctx.vanilla_spot_hint then
+            return string.format("pda_vanilla_hint_corrupted:%s:id=%d,got=%s,want=%s", stage, ctx.vanilla_spot_id,
+                tostring(vanilla_hint), tostring(ctx.vanilla_spot_hint))
+        end
+    end
+    return nil
+end
 
 local function step_save_load_cycle(ctx)
     local actor = get_actor()
     if not actor or not actor:alive() then
         return false, "actor_dead_or_missing"
     end
+    local actor_id = actor:id()
 
     if state.resumed then
-        qa_log("ASSERT_OK %s reloaded actor_alive=true", state.current_id)
+        if level.map_has_object_spot(actor_id, QA_SPOT_TYPE) == 0 then
+            return false, "pda_spot_missing_after_load"
+        end
+        local hint_reloaded = level.qa_map_spot_hint(actor_id, QA_SPOT_TYPE)
+        local expected = game.translate_string(QA_SPOT_HINT_KEY)
+        if hint_reloaded == "" or hint_reloaded == "no hint" or hint_reloaded ~= expected then
+            return false, string.format("pda_spot_hint_corrupted:reloaded:got=%s,want=%s", tostring(hint_reloaded),
+                tostring(expected))
+        end
+        level.map_remove_object_spot(actor_id, QA_SPOT_TYPE)
+        qa_log("ASSERT_OK %s reloaded actor_alive=true pda_hint_preserved=true", state.current_id)
         return true
     end
 
     if not ctx.phase then
+        if level.map_has_object_spot(actor_id, QA_SPOT_TYPE) ~= 0 then
+            level.map_remove_object_spot(actor_id, QA_SPOT_TYPE)
+        end
+        level.map_add_object_spot_ser(actor_id, QA_SPOT_TYPE, QA_SPOT_HINT_KEY)
+        ctx.expected_hint = level.qa_map_spot_hint(actor_id, QA_SPOT_TYPE)
+        if ctx.expected_hint == "" or ctx.expected_hint == "no hint" then
+            return false, string.format("pda_spot_initial_hint_invalid:%s", tostring(ctx.expected_hint))
+        end
+        ctx.vanilla_spot_id, ctx.vanilla_spot_hint = find_vanilla_primary_spot(actor_id)
+        -- Trigger CMapManager::OnUIReset() via CCC_UIScale (`ui_scale 1.5` -> `ui_scale 0`).
+        console_exec("ui_scale 1.5")
+        ctx.phase = "check_ui_reset_1"
+        ctx.wait_frames = 0
+        return false
+    end
+
+    if ctx.phase == "check_ui_reset_1" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames < 2 then
+            return false
+        end
+        local err = check_pda_hints(actor_id, ctx, "ui_scale_1.5")
+        if err then
+            return false, err
+        end
+        console_exec("ui_scale 0")
+        ctx.phase = "check_ui_reset_2"
+        ctx.wait_frames = 0
+        return false
+    end
+
+    if ctx.phase == "check_ui_reset_2" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames < 2 then
+            return false
+        end
+        local err = check_pda_hints(actor_id, ctx, "ui_scale_0")
+        if err then
+            return false, err
+        end
+        qa_log("ASSERT_OK %s pda_hints_survived_ui_reset vanilla_id=%d", state.current_id, ctx.vanilla_spot_id or -1)
         local fs = getFS()
         if fs:exist("$game_saves$", SAVE_FILE) ~= nil then
             fs:file_delete("$game_saves$", SAVE_FILE)

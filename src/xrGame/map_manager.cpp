@@ -150,7 +150,7 @@ void CMapManager::OnUIReset()
     m_uiSpotXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "map_spots.xml");
     for (const SLocationKey& locationKey : Locations())
     {
-        locationKey.location->LoadSpot(locationKey.spot_type.c_str());
+        locationKey.location->OnUIReset(locationKey.spot_type.c_str());
     }
 }
 
