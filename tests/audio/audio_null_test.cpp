@@ -9,8 +9,8 @@
 #include "common/temp_dir.hpp"
 #include "common/xr_test.hpp"
 
-#include "core/VfsHooks.h"
 #include "core/xrCore.h"
+#include "core/VfsHooks.h"
 #include "vfs/vfs.h"
 
 #include "audio/IAudio.hpp"
