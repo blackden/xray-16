@@ -11,7 +11,6 @@
 #include "GlobalFeelTouch.hpp"
 #include "Level_network_map_sync.h"
 #include "secure_messaging.h"
-#include "traffic_optimization.h"
 
 class CHUDManager;
 class CParticlesObject;
@@ -151,7 +150,6 @@ private:
     {
         CStatTimer ClientSend;
         CStatTimer ClientRecv;
-        CStatTimer ClientCompressor;
         // dbg stats
         CStatTimer ClientSendInternal;
         CStatTimer BulletManagerCommit;
@@ -161,7 +159,6 @@ private:
         {
             ClientSend.FrameStart();
             ClientRecv.FrameStart();
-            ClientCompressor.FrameStart();
             ClientSendInternal.FrameStart();
             BulletManagerCommit.FrameStart();
         }
@@ -170,7 +167,6 @@ private:
         {
             ClientSend.FrameEnd();
             ClientRecv.FrameEnd();
-            ClientCompressor.FrameEnd();
             ClientSendInternal.FrameEnd();
             BulletManagerCommit.FrameEnd();
         }
@@ -316,7 +312,6 @@ public:
     void cl_Process_Spawn(NET_Packet& P);
     void ProcessGameEvents();
     void ProcessGameSpawns();
-    void ProcessCompressedUpdate(NET_Packet& P, const Flags8& compression_type);
 
     // Input
     void IR_OnKeyboardPress(int key) override;
@@ -442,13 +437,6 @@ private:
 public:
     void remove_objects();
     void OnSessionTerminate(pcstr reason) override;
-    compression::ppmd_trained_stream* m_trained_stream = nullptr;
-    compression::lzo_dictionary_buffer m_lzo_dictionary;
-    // aligned to 16 bytes m_lzo_working_buffer
-    u8* m_lzo_working_memory = nullptr;
-    u8* m_lzo_working_buffer = nullptr;
-    void init_compression();
-    void deinit_compression();
 #ifdef DEBUG
     LevelGraphDebugRender* GetLevelGraphDebugRender() const { return levelGraphDebugRender; }
 #endif

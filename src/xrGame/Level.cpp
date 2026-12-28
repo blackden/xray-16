@@ -334,7 +334,6 @@ CLevel::~CLevel()
     {
         StopSaveDemo();
     }
-    deinit_compression();
 }
 
 shared_str CLevel::name() const
@@ -918,7 +917,6 @@ void CLevel::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     font.OutNext("Client:");
     font.OutNext("- receive:    %2.2fms, %d", stats.ClientRecv.result, stats.ClientRecv.count);
     font.OutNext("- send:       %2.2fms, %d", stats.ClientSend.result, stats.ClientSend.count);
-    font.OutNext("- compress:   %2.2fms", stats.ClientCompressor.result);
     font.OutNext("- int send:   %2.2fms, %d", stats.ClientSendInternal.result, stats.ClientSendInternal.count);
     font.OutNext("- bmcommit:   %2.2fms, %d", stats.BulletManagerCommit.result, stats.BulletManagerCommit.count);
     stats.FrameStart();

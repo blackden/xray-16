@@ -5,4 +5,4 @@
 #include "stdafx.h"
 #include "cdb/xrXRC.h"
 
-xrXRC XRC("global");
+thread_local xrXRC XRC("tls");

@@ -19,6 +19,9 @@
 #include "script_space_forward.hpp"
 #include "Functor.hpp"
 
+#include <atomic>
+#include <thread>
+
 #ifndef MASTER_GOLD
 #define USE_DEBUGGER
 #define USE_LUA_STUDIO
@@ -62,6 +65,7 @@ private:
     static Lock stateMapLock;
     static xr_unordered_map<lua_State*, CScriptEngine*> stateMap;
     lua_State* m_virtual_machine;
+    std::atomic<std::thread::id> m_owner_thread_id{std::this_thread::get_id()};
     CScriptThread* m_current_thread;
     bool m_reload_modules;
     string128 m_last_no_file;
@@ -122,7 +126,22 @@ protected:
 public:
     CScriptProfiler* m_profiler;
 
-    lua_State* lua() { return m_virtual_machine; }
+    [[nodiscard]] bool IsOwnerThread() const noexcept
+    {
+        return std::this_thread::get_id() == m_owner_thread_id.load(std::memory_order_acquire);
+    }
+
+    void VerifyLuaOwnerThread(pcstr caller) const
+    {
+        if (m_virtual_machine && !IsOwnerThread())
+            FATAL_F("LuaJIT fault-domain violation in %s: called from non-owner thread", caller);
+    }
+
+    lua_State* lua()
+    {
+        VerifyLuaOwnerThread("CScriptEngine::lua");
+        return m_virtual_machine;
+    }
     void current_thread(CScriptThread* thread)
     {
         VERIFY(thread && !m_current_thread || !thread);
@@ -243,6 +262,7 @@ private:
 template <typename TResult>
 IC bool CScriptEngine::functor(LPCSTR function_to_call, luabind::functor<TResult>& lua_function)
 {
+    VerifyLuaOwnerThread("CScriptEngine::functor");
     luabind::object object;
     if (!function_object(function_to_call, object))
         return false;

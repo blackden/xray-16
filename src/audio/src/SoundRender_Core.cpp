@@ -36,7 +36,7 @@ CSoundRender_Core::CSoundRender_Core(xray::audio::OpenALAudio& p) : Parent(p)
     e_current.set_identity();
     e_target.set_identity();
     bReady = false;
-    isLocked = false;
+    isLocked.store(false, std::memory_order_release);
     fTimer_Value = Timer.GetElapsed_sec();
     fTimer_Delta = 0.0f;
     fTimerPersistent_Value = TimerPersistent.GetElapsed_sec();

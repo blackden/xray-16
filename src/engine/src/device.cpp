@@ -40,6 +40,18 @@ using namespace xray;
 
 namespace
 {
+struct ScopedFramePhase
+{
+    std::atomic<CRenderDevice::FramePhase>& phase;
+    CRenderDevice::FramePhase prev;
+
+    ScopedFramePhase(std::atomic<CRenderDevice::FramePhase>& target, CRenderDevice::FramePhase next) noexcept
+        : phase(target), prev(target.exchange(next, std::memory_order_acq_rel))
+    {
+    }
+    ~ScopedFramePhase() noexcept { phase.store(prev, std::memory_order_release); }
+};
+
 // Lid sleep keeps the app focused: the main window is only occluded, then exposed again.
 bool s_mainWindowOccluded = false;
 
@@ -331,27 +343,35 @@ void CRenderDevice::ProcessFrame()
 
     OnCameraUpdated();
 
-    auto runSeqParallel = [this]
+    xr_vector<fastdelegate::FastDelegate0<>> parallelBatch;
+    {
+        std::scoped_lock<std::mutex> lock{m_seq_parallel_lock};
+        parallelBatch.swap(seqParallel);
+    }
+
+    auto runSeqParallel = [this, &parallelBatch]
     {
         ZoneScopedN("ProcessParallelSequence");
-        for (u32 pit = 0; pit < seqParallel.size(); pit++)
-            seqParallel[pit]();
-        seqParallel.clear();
+        for (u32 pit = 0; pit < parallelBatch.size(); pit++)
+            parallelBatch[pit]();
         seqFrameMT.Process();
     };
 
-    if (IsMtJobSystemEnabled())
     {
-        const auto& processSeqParallel = TaskScheduler->AddTask(runSeqParallel);
+        ScopedFramePhase phase_guard{m_frame_phase, FramePhase::Phase3Parallel};
+        if (IsMtJobSystemEnabled())
+        {
+            const auto& processSeqParallel = TaskScheduler->AddTask(runSeqParallel);
 
-        DoRender();
+            DoRender();
 
-        TaskScheduler->Wait(processSeqParallel);
-    }
-    else
-    {
-        runSeqParallel();
-        DoRender();
+            TaskScheduler->Wait(processSeqParallel);
+        }
+        else
+        {
+            runSeqParallel();
+            DoRender();
+        }
     }
 
     const u64 frameEndTime = TimerGlobal.GetElapsed_ms();
@@ -648,6 +668,7 @@ u32 app_inactive_time_start = 0;
 void CRenderDevice::FrameMove()
 {
     ZoneScoped;
+    ScopedFramePhase phase_guard{m_frame_phase, FramePhase::Phase2Main};
 
     dwFrame++;
     Core.dwFrame = dwFrame;
@@ -861,6 +882,8 @@ void CRenderDevice::FlushPhase1ReadJobs()
 {
     if (seqPhase1Read.empty())
         return;
+
+    ScopedFramePhase phase_guard{m_frame_phase, FramePhase::Phase1Read};
 
     xr_vector<fastdelegate::FastDelegate0<>> batch;
     batch.swap(seqPhase1Read);

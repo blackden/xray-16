@@ -23,25 +23,29 @@ private:
         u32 m_encrypt_seed;
     };
 
-    key m_key;
+    struct table_set
+    {
+        key m_key;
+        type m_alphabet[alphabet_size];
+        type m_alphabet_back[alphabet_size];
+    };
 
 public:
     const key m_key_russian;
     const key m_key_worldwide;
 
 private:
-    key_flag m_current_key;
+    table_set m_tables_russian;
+    table_set m_tables_worldwide;
 
-    type m_alphabet[alphabet_size];
-    type m_alphabet_back[alphabet_size];
-
-    void initialize(key_flag what);
+    static void build_tables(const key& k, table_set& out);
+    const table_set& select_tables(key_flag what) const;
 
 public:
     trivial_encryptor();
 
-    void encode(pcvoid source, const u32& source_size, pvoid destination, key_flag what = key_flag::worldwide);
-    void decode(pcvoid source, const u32& source_size, pvoid destination, key_flag what = key_flag::worldwide);
+    void encode(pcvoid source, const u32& source_size, pvoid destination, key_flag what = key_flag::worldwide) const;
+    void decode(pcvoid source, const u32& source_size, pvoid destination, key_flag what = key_flag::worldwide) const;
 };
 
 extern trivial_encryptor g_trivial_encryptor;

@@ -7,18 +7,24 @@
 #include "core/log.h"
 #include "core/Threading/ScopeLock.hpp"
 
+#include <atomic>
 #include <chrono>
+#include <condition_variable>
+#include <mutex>
 
 class CTimer_paused;
 
 class pauseMngr : Noncopyable
 {
     xr_vector<CTimer_paused*> m_timers;
-    bool paused;
+    mutable std::mutex m_lock;
+    std::condition_variable m_pause_cv;
+    bool m_pausing{false};
+    std::atomic<bool> paused{false};
 
 public:
     pauseMngr();
-    bool Paused() const { return paused; }
+    bool Paused() const { return paused.load(std::memory_order_acquire); }
     void Pause(const bool b);
     void Register(CTimer_paused& t);
     void UnRegister(CTimer_paused& t);

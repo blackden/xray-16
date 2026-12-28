@@ -39,7 +39,7 @@ void CKinematics::CalculateBones(BOOL bForceExact)
         ~UCalcRecursionGuard() { flag = false; }
     } ucalc_guard{m_in_ucalc};
     m_ucalc_invalidated.store(false, std::memory_order_release);
-    if (Update_Visibility)
+    if (Update_Visibility.load(std::memory_order_acquire))
         Visibility_Update();
 
     _DBG_SINGLE_USE_MARKER;
@@ -63,13 +63,13 @@ void CKinematics::CalculateBones(BOOL bForceExact)
 #endif
     VERIFY(LL_GetBonesVisible() != 0);
     // Calculate BOXes/Spheres if needed
-    UCalc_Visibox++;
-    if (UCalc_Visibox >= psSkeletonUpdate)
+    const s32 visibox = UCalc_Visibox.fetch_add(1, std::memory_order_acq_rel) + 1;
+    if (visibox >= psSkeletonUpdate)
     {
         ZoneScopedN("Skeleton update");
 
         // mark
-        UCalc_Visibox = -(::Random.randI(psSkeletonUpdate - 1));
+        UCalc_Visibox.store(-(::Random.randI(psSkeletonUpdate - 1)), std::memory_order_release);
 
         // the update itself
         Fbox Box;
@@ -115,14 +115,22 @@ void CKinematics::CalculateBones(BOOL bForceExact)
         if (bones->size())
         {
             // previous frame we have updated box - update sphere
-            vis.box.vMin = (Box.vMin);
-            vis.box.vMax = (Box.vMax);
-            vis.box.getsphere(vis.sphere.P, vis.sphere.R);
+            Fsphere sphere;
+            Box.getsphere(sphere.P, sphere.R);
+            {
+                std::scoped_lock<std::mutex> bounds_lock{m_vis_bounds_mutex};
+                vis.box.vMin = Box.vMin;
+                vis.box.vMax = Box.vMax;
+                vis.sphere = sphere;
+            }
         }
 #ifdef DEBUG
-        // Validate
-        VERIFY3(_valid(vis.box.vMin) && _valid(vis.box.vMax), "Invalid bones-xform in model", dbg_name.c_str());
-        if (vis.sphere.R > 1000.f)
+        // Validate via locked snapshot so no unlocked read races with concurrent bounds updates.
+        Fbox dbg_box{};
+        Fsphere dbg_sphere{};
+        CopyVisBounds(dbg_box, dbg_sphere);
+        VERIFY3(_valid(dbg_box.vMin) && _valid(dbg_box.vMax), "Invalid bones-xform in model", dbg_name.c_str());
+        if (dbg_sphere.R > 1000.f)
         {
             for (u16 ii = 0; ii < LL_BoneCount(); ++ii)
             {
@@ -133,7 +141,7 @@ void CKinematics::CalculateBones(BOOL bForceExact)
             }
             Log("end-------");
         }
-        VERIFY3(vis.sphere.R < 1000.f, "Invalid bones-xform in model", dbg_name.c_str());
+        VERIFY3(dbg_sphere.R < 1000.f, "Invalid bones-xform in model", dbg_name.c_str());
 #endif
     }
 

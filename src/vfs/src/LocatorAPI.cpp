@@ -181,6 +181,7 @@ const CLocatorAPI::file* CLocatorAPI::Register(pcstr name, size_t vfs, u32 crc, 
                                                u32 size_compressed, u32 modif)
 {
     ZoneScoped;
+    std::lock_guard<std::recursive_mutex> guard(m_files_lock);
 
     string_path temp_file_name;
     xr_strcpy(temp_file_name, sizeof temp_file_name, name);
@@ -229,7 +230,7 @@ const CLocatorAPI::file* CLocatorAPI::Register(pcstr name, size_t vfs, u32 crc, 
     {
         _splitpath(temp, path, folder, nullptr, nullptr);
         xr_strcat(path, folder);
-        if (!exist(path))
+        if (file_find_it(path) == m_files.end())
         {
             desc.name = xr_strdup(path);
             desc.vfs = VFS_STANDARD_FILE;
@@ -460,20 +461,28 @@ void CLocatorAPI::ProcessArchive(pcstr _path)
 
 void CLocatorAPI::unload_archive(CLocatorAPI::archive& A)
 {
-    files_it I = m_files.begin();
-    for (; I != m_files.end(); ++I)
+    xr_vector<pstr> removed_names;
     {
-        const file& entry = *I;
-        if (entry.vfs == A.vfs_idx)
+        std::lock_guard<std::recursive_mutex> guard(m_files_lock);
+        for (files_it I = m_files.begin(); I != m_files.end();)
         {
-#ifndef MASTER_GOLD
-            Msg("unregistering file [%s]", I->name);
-#endif // #ifndef MASTER_GOLD
-            auto str = pstr(I->name);
-            xr_free(str);
-            m_files.erase(I);
-            break;
+            if (I->vfs == A.vfs_idx)
+            {
+                removed_names.push_back(pstr(I->name));
+                I = m_files.erase(I);
+            }
+            else
+            {
+                ++I;
+            }
         }
+    }
+    for (pstr str : removed_names)
+    {
+#ifndef MASTER_GOLD
+        Msg("unregistering file [%s]", str);
+#endif // #ifndef MASTER_GOLD
+        xr_free(str);
     }
     A.close();
 }
@@ -599,14 +608,20 @@ void CLocatorAPI::SetDiskPathOverride(pcstr vfsPath, pcstr rawOsPath)
 {
     const xr_string key = NormalizeDiskOverrideKey(vfsPath);
     if (!key.empty() && rawOsPath && rawOsPath[0])
+    {
+        std::lock_guard<std::recursive_mutex> guard(m_files_lock);
         m_disk_path_overrides[key] = rawOsPath;
+    }
 }
 
 void CLocatorAPI::EraseDiskPathOverride(pcstr vfsPath)
 {
     const xr_string key = NormalizeDiskOverrideKey(vfsPath);
     if (!key.empty())
+    {
+        std::lock_guard<std::recursive_mutex> guard(m_files_lock);
         m_disk_path_overrides.erase(key);
+    }
 }
 
 void CLocatorAPI::EraseDiskPathOverridesInDir(pcstr vfsDir, bool recursive)
@@ -615,6 +630,7 @@ void CLocatorAPI::EraseDiskPathOverridesInDir(pcstr vfsDir, bool recursive)
     if (prefix.empty())
         return;
 
+    std::lock_guard<std::recursive_mutex> guard(m_files_lock);
     for (auto it = m_disk_path_overrides.begin(); it != m_disk_path_overrides.end();)
     {
         const xr_string& key = it->first;
@@ -640,6 +656,7 @@ bool CLocatorAPI::FindDiskPathOverride(pcstr vfsPath, xr_string& outOsPath) cons
     const xr_string key = NormalizeDiskOverrideKey(vfsPath);
     if (key.empty())
         return false;
+    std::lock_guard<std::recursive_mutex> guard(m_files_lock);
     const auto it = m_disk_path_overrides.find(key);
     if (it == m_disk_path_overrides.end())
         return false;
@@ -1347,7 +1364,12 @@ void CLocatorAPI::_initialize(u32 flags, pcstr target_folder, pcstr fs_name)
     };
 
     const size_t M2 = Memory.mem_usage();
-    Msg("FS: %zu files cached %zu archives, %zuKb memory used.", m_files.size(), m_archives.size(), (M2 - M1) / 1024);
+    size_t files_count = 0;
+    {
+        std::lock_guard<std::recursive_mutex> guard(m_files_lock);
+        files_count = m_files.size();
+    }
+    Msg("FS: %zu files cached %zu archives, %zuKb memory used.", files_count, m_archives.size(), (M2 - M1) / 1024);
 
     m_Flags.set(flReady, true);
 
@@ -1386,12 +1408,16 @@ void CLocatorAPI::_destroy()
         xr_vector<_open_file>{}.swap(g_open_files);
     }
 
-    for (auto& it : m_files)
     {
-        auto str = pstr(it.name);
-        xr_free(str);
+        std::lock_guard<std::recursive_mutex> guard(m_files_lock);
+        for (auto& it : m_files)
+        {
+            auto str = pstr(it.name);
+            xr_free(str);
+        }
+        m_files.clear();
+        m_disk_path_overrides.clear();
     }
-    m_files.clear();
 
     for (auto& it : m_paths)
     {
@@ -1407,12 +1433,13 @@ void CLocatorAPI::_destroy()
         it.close();
     }
     m_archives.clear();
-    m_disk_path_overrides.clear();
     xray::vfs::ClearOsRootPrefixes();
 }
 
 const CLocatorAPI::file* CLocatorAPI::GetFileDesc(pcstr path)
 {
+    check_pathes();
+    std::lock_guard<std::recursive_mutex> guard(m_files_lock);
     auto it = file_find_it(path);
     return it != m_files.end() ? &*it : nullptr;
 }
@@ -1421,6 +1448,8 @@ FileStatus CLocatorAPI::exist(pcstr fn, FSType fsType /*= FSType::Virtual*/)
 {
     if ((fsType | FSType::Virtual) == FSType::Virtual)
     {
+        check_pathes();
+        std::lock_guard<std::recursive_mutex> guard(m_files_lock);
         auto it = file_find_it(fn);
         if (it != m_files.end())
             return FileStatus(true, false);
@@ -1474,6 +1503,8 @@ xr_vector<pstr>* CLocatorAPI::file_list_open(pcstr _path, u32 flags)
         update_path(N, _path, "");
     else
         xr_strcpy(N, sizeof N, _path);
+
+    std::lock_guard<std::recursive_mutex> guard(m_files_lock);
 
     file desc;
     desc.name = N;
@@ -1543,15 +1574,17 @@ size_t CLocatorAPI::file_list(FS_FileSet& dest, pcstr path, u32 flags /*= FS_Lis
     else
         xr_strcpy(N, sizeof N, path);
 
+    xr_vector<xr_string> masks;
+    _SequenceToList(masks, mask);
+    bool b_mask = !masks.empty();
+
+    std::lock_guard<std::recursive_mutex> guard(m_files_lock);
+
     file desc;
     desc.name = N;
     files_it I = m_files.find(desc);
     if (I == m_files.end())
         return 0;
-
-    xr_vector<xr_string> masks;
-    _SequenceToList(masks, mask);
-    bool b_mask = !masks.empty();
 
     size_t base_len = xr_strlen(N);
     for (++I; I != m_files.end(); ++I)
@@ -1636,19 +1669,31 @@ void CLocatorAPI::check_cached_files(pstr fname, const size_t& fname_size, const
 
     string_path fname_in_cache;
     update_path(fname_in_cache, "$cache$", path_file + len_base);
-    files_it fit = file_find_it(fname_in_cache);
-    if (fit != m_files.end())
+    check_pathes();
+    bool cache_found = false;
+    u32 cache_size_real = 0;
+    u32 cache_modif = 0;
+    {
+        std::lock_guard<std::recursive_mutex> guard(m_files_lock);
+        files_it fit = file_find_it(fname_in_cache);
+        if (fit != m_files.end())
+        {
+            cache_found = true;
+            cache_size_real = fit->size_real;
+            cache_modif = fit->modif;
+        }
+    }
+    if (cache_found)
     {
         // use
-        const file& fc = *fit;
-        if (fc.size_real == desc.size_real && fc.modif == desc.modif)
+        if (cache_size_real == desc.size_real && cache_modif == desc.modif)
         {
             // use
         }
         else
         {
             // copy & use
-            Msg("copy: db[%X],cache[%X] - '%s', ", desc.modif, fc.modif, fname);
+            Msg("copy: db[%X],cache[%X] - '%s', ", desc.modif, cache_modif, fname);
             bCopy = true;
         }
     }
@@ -1864,7 +1909,7 @@ template <typename T> void CLocatorAPI::copy_file_to_build(T*& r, pcstr source_n
     }
 }
 
-bool CLocatorAPI::check_for_file(pcstr path, pcstr _fname, string_path& fname, const file*& desc)
+bool CLocatorAPI::check_for_file(pcstr path, pcstr _fname, string_path& fname, file& desc)
 {
     check_pathes();
 
@@ -1876,20 +1921,27 @@ bool CLocatorAPI::check_for_file(pcstr path, pcstr _fname, string_path& fname, c
         update_path(fname, path, fname);
 
     // Search entry
-    file desc_f;
-    desc_f.name = fname;
-    files_it I = m_files.find(desc_f);
-    if (I == m_files.end())
     {
-        if (!exist(fname, FSType::External))
-            return false;
-        const file* extFile = RegisterExternal(fname);
-        if (!extFile)
-            return false;
-        desc = extFile;
+        std::lock_guard<std::recursive_mutex> guard(m_files_lock);
+        file desc_f;
+        desc_f.name = fname;
+        files_it I = m_files.find(desc_f);
+        if (I != m_files.end())
+        {
+            desc = *I;
+            return true;
+        }
     }
-    else
-        desc = &*I;
+
+    struct stat buffer{};
+    if (xray::vfs::PosixStat(fname, &buffer) == -1)
+        return false;
+
+    std::lock_guard<std::recursive_mutex> guard(m_files_lock);
+    const file* extFile = Register(fname, size_t(-1), 0, 0, buffer.st_size, buffer.st_size, u32(buffer.st_mtime));
+    if (!extFile)
+        return false;
+    desc = *extFile;
     return true;
 }
 
@@ -1898,17 +1950,17 @@ template <typename T> T* CLocatorAPI::r_open_impl(pcstr path, pcstr _fname)
     T* R = nullptr;
     string_path fname;
     string_path source_name_buf{};
-    const file* desc = nullptr;
+    file desc{};
     pcstr source_name = &fname[0];
 
     if (!check_for_file(path, _fname, fname, desc))
         return nullptr;
 
     // OK, analyse
-    if (VFS_STANDARD_FILE == desc->vfs)
-        file_from_cache(R, fname, sizeof fname, *desc, source_name, source_name_buf);
+    if (VFS_STANDARD_FILE == desc.vfs)
+        file_from_cache(R, fname, sizeof fname, desc, source_name, source_name_buf);
     else
-        file_from_archive(R, fname, *desc);
+        file_from_archive(R, fname, desc);
 
 #ifdef DEBUG
     if (R && m_Flags.is(flBuildCopy | flReady))
@@ -1939,10 +1991,14 @@ void CLocatorAPI::r_close(IReader*& fs)
 
 void CLocatorAPI::r_close(CStreamReader*& fs)
 {
+    if (!fs)
+        return;
+
     if (m_Flags.test(flDumpFileActivity))
         _unregister_open_file(fs);
 
     fs->close();
+    fs = nullptr;
 }
 
 IWriter* CLocatorAPI::w_open(pcstr path, pcstr _fname)
@@ -2005,8 +2061,6 @@ void CLocatorAPI::w_close(IWriter*& S)
 
 CLocatorAPI::files_it CLocatorAPI::file_find_it(pcstr fname)
 {
-    check_pathes();
-
     file desc_f;
     string_path file_name;
     VERIFY(xr_strlen(fname) * sizeof(char) < sizeof(file_name));
@@ -2042,12 +2096,15 @@ CLocatorAPI::files_it CLocatorAPI::file_find_it(pcstr fname)
 
 bool CLocatorAPI::dir_delete(pcstr initial, pcstr nm, bool remove_files)
 {
+    check_pathes();
+
     string_path fpath;
     if (initial && initial[0])
         update_path(fpath, initial, nm);
     else
         xr_strcpy(fpath, sizeof fpath, nm);
 
+    std::lock_guard<std::recursive_mutex> guard(m_files_lock);
     files_set folders;
     files_it I;
     // remove files
@@ -2096,12 +2153,15 @@ bool CLocatorAPI::dir_delete(pcstr initial, pcstr nm, bool remove_files)
 
 void CLocatorAPI::file_delete(pcstr path, pcstr nm)
 {
+    check_pathes();
+
     string_path fname;
     if (path && path[0])
         update_path(fname, path, nm);
     else
         xr_strcpy(fname, sizeof fname, nm);
 
+    std::lock_guard<std::recursive_mutex> guard(m_files_lock);
     const files_it I = file_find_it(fname);
     if (I != m_files.end())
     {
@@ -2134,6 +2194,9 @@ void CLocatorAPI::file_copy(pcstr src, pcstr dest)
 
 void CLocatorAPI::file_rename(pcstr src, pcstr dest, bool overwrite)
 {
+    check_pathes();
+
+    std::lock_guard<std::recursive_mutex> guard(m_files_lock);
     files_it S = file_find_it(src);
     if (S != m_files.end())
     {
@@ -2173,9 +2236,14 @@ void CLocatorAPI::file_rename(pcstr src, pcstr dest, bool overwrite)
 
 int CLocatorAPI::file_length(pcstr src)
 {
-    files_it it = file_find_it(src);
-    if (it != m_files.end())
-        return it->size_real;
+    check_pathes();
+
+    {
+        std::lock_guard<std::recursive_mutex> guard(m_files_lock);
+        files_it it = file_find_it(src);
+        if (it != m_files.end())
+            return it->size_real;
+    }
     struct stat buffer;
     if (xray::vfs::PosixStat(src, &buffer) != -1)
         return buffer.st_size;
@@ -2241,6 +2309,7 @@ u32 CLocatorAPI::get_file_age(pcstr nm)
 {
     check_pathes();
 
+    std::lock_guard<std::recursive_mutex> guard(m_files_lock);
     files_it I = file_find_it(nm);
     return I != m_files.end() ? I->modif : u32(-1);
 }
@@ -2263,6 +2332,7 @@ void CLocatorAPI::set_file_age(pcstr nm, u32 age)
     else
     {
         // update record
+        std::lock_guard<std::recursive_mutex> guard(m_files_lock);
         files_it I = file_find_it(nm);
         if (I != m_files.end())
         {
@@ -2274,32 +2344,37 @@ void CLocatorAPI::set_file_age(pcstr nm, u32 age)
 
 void CLocatorAPI::rescan_path(pcstr full_path, bool bRecurse)
 {
-    file desc;
-    desc.name = full_path;
-    // No early return on end(): the path may sort after every indexed file (or be empty in the index)
-    // while it has new files on disk. Recurse() is a no-op for a missing directory (glob() fails).
-    files_it I = m_files.lower_bound(desc);
-
-    size_t base_len = xr_strlen(full_path);
-    for (; I != m_files.end();)
+    xr_vector<pstr> removed_names;
     {
-        files_it cur_item = I;
-        const file& entry = *cur_item;
-        I = cur_item;
-        ++I;
-        if (0 != strncmp(entry.name, full_path, base_len))
-            break; // end of list
-        if (entry.vfs != VFS_STANDARD_FILE)
-            continue;
-        pcstr entry_begin = entry.name + base_len;
-        if (!bRecurse && strchr(entry_begin, _DELIMITER))
-            continue;
-        // erase item
-        auto str = pstr(cur_item->name);
-        xr_free(str);
-        m_files.erase(cur_item);
+        std::lock_guard<std::recursive_mutex> guard(m_files_lock);
+        file desc;
+        desc.name = full_path;
+        // No early return on end(): the path may sort after every indexed file (or be empty in the index)
+        // while it has new files on disk. Recurse() is a no-op for a missing directory (glob() fails).
+        files_it I = m_files.lower_bound(desc);
+
+        size_t base_len = xr_strlen(full_path);
+        for (; I != m_files.end();)
+        {
+            files_it cur_item = I;
+            const file& entry = *cur_item;
+            I = cur_item;
+            ++I;
+            if (0 != strncmp(entry.name, full_path, base_len))
+                break; // end of list
+            if (entry.vfs != VFS_STANDARD_FILE)
+                continue;
+            pcstr entry_begin = entry.name + base_len;
+            if (!bRecurse && strchr(entry_begin, _DELIMITER))
+                continue;
+            // erase item
+            removed_names.push_back(pstr(cur_item->name));
+            m_files.erase(cur_item);
+        }
+        EraseDiskPathOverridesInDir(full_path, bRecurse);
     }
-    EraseDiskPathOverridesInDir(full_path, bRecurse);
+    for (pstr str : removed_names)
+        xr_free(str);
     bNoRecurse = !bRecurse;
     Recurse(full_path);
 }

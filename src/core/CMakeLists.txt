@@ -34,14 +34,7 @@ target_sources(xrCore PRIVATE
     include/core/Animation/SkeletonMotionDefs.hpp
     include/core/Animation/SkeletonMotions.hpp
     include/core/ChooseTypes.H
-    include/core/Compression/Coder.hpp
-    include/core/Compression/PPMd.h
-    include/core/Compression/PPMdType.h
-    include/core/Compression/SubAlloc.hpp
-    include/core/Compression/compression_ppmd_stream.h
-    include/core/Compression/compression_ppmd_stream_inline.h
     include/core/Compression/lzo_compressor.h
-    include/core/Compression/ppmd_compressor.h
     include/core/Compression/rt_compressor.h
     include/core/Containers/AssociativeVector.hpp
     include/core/Containers/AssociativeVectorComparer.hpp
@@ -132,14 +125,7 @@ target_sources(xrCore PRIVATE
     include/xrCore/Animation/SkeletonMotionDefs.hpp
     include/xrCore/Animation/SkeletonMotions.hpp
     include/xrCore/ChooseTypes.H
-    include/xrCore/Compression/Coder.hpp
-    include/xrCore/Compression/PPMd.h
-    include/xrCore/Compression/PPMdType.h
-    include/xrCore/Compression/SubAlloc.hpp
-    include/xrCore/Compression/compression_ppmd_stream.h
-    include/xrCore/Compression/compression_ppmd_stream_inline.h
     include/xrCore/Compression/lzo_compressor.h
-    include/xrCore/Compression/ppmd_compressor.h
     include/xrCore/Compression/rt_compressor.h
     include/xrCore/Containers/AssociativeVector.hpp
     include/xrCore/Containers/AssociativeVectorComparer.hpp
@@ -229,11 +215,8 @@ target_sources(xrCore PRIVATE
     src/Animation/Motion.cpp
     src/Animation/SkeletonMotions.cpp
     src/Animation/interp.cpp
-    src/Compression/Model.cpp
     src/Compression/lzo_compressor.cpp
-    src/Compression/ppmd_compressor.cpp
     src/Compression/rt_compressor.cpp
-    src/Compression/rt_compressor9.cpp
     src/Crypto/trivial_encryptor.cpp
     src/Crypto/xr_dsa.cpp
     src/Crypto/xr_dsa_signer.cpp

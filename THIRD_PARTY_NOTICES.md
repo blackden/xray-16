@@ -26,7 +26,6 @@ This document records the third-party components, embedded sub-components, and b
 | **KHR/khrplatform.h** | `sdk/include/KHR/` | Unlinked SDK header | `MIT` | Copyright © 2008–2018 The Khronos Group Inc. (`sdk/include/KHR/khrplatform.h:4-25`). No longer compiled after `backend_opengl` retirement (`#123`). |
 | **DirectXMesh / FlexibleVertexFormat** | `sdk/include/DirectXMesh/` | Header-only (`xrRender_SDLGPU`) | `MIT` | Copyright © Microsoft Corporation (`sdk/include/DirectXMesh/FlexibleVertexFormat.h:6-7`). |
 | **TinyXML** | `src/vfs/include/vfs/XML/`, `src/vfs/src/XML/` | Static (`xrVfs`) | `Zlib` | Copyright © 2000–2006 Lee Thomason (`src/vfs/include/vfs/XML/tinyxml.h:1-23`). |
-| **PPMd** | `src/core/src/Compression/Model.cpp`, `PPMd.h` | Static (`xrCore`) | Public Domain | Dmitry Shkarin (1997, 1999–2001). |
 | **FastDelegate** | `src/core/include/core/fastdelegate.h` | Header-only (`xrCore`) | Public Domain / Author permissive | Don Clugston (2004); no explicit SPDX tag in source header. |
 | **Filtered Image Rescaling** | `src/render/backend_sdl_gpu/shared/xrImage_Resampler.cpp` | Static (`xrRender_SDLGPU`) | Upstream sample | Dale Schumacher (`xrImage_Resampler.cpp:4`). |
 | **PT Sans Narrow Regular** (`openxray_sans.ttf`) | `res/gamedata/fonts/openxray_sans.ttf` | Bundled asset | `OFL-1.1` | Copyright © 2010 ParaType Ltd. (unmodified; Reserved Font Names "PT Sans", "PT Serif", and "ParaType"; `LICENSES/OFL-1.1.txt`). |

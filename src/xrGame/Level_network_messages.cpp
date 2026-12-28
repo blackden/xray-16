@@ -176,9 +176,7 @@ void CLevel::ClientReceive()
         break;
         case M_COMPRESSED_UPDATE_OBJECTS:
         {
-            Flags8 compression_type;
-            P->r_u8(compression_type.flags);
-            ProcessCompressedUpdate(*P, compression_type);
+            Msg("! M_COMPRESSED_UPDATE_OBJECTS ignored: multiplayer packet compression removed");
         }
         break;
         case M_CL_UPDATE:

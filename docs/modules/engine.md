@@ -67,18 +67,26 @@ includes.
 - Headless boot (`-platform null` / `-headless` / `-dedicated`): requires
   `-nogame` (`CApplication::SelectPlatform`), uses `xrRenderNull` + `audio::Null`,
   skips splash/window/GL/game, and supports `-max_frames <N>` for clean exit.
-- 3-phase frame pipeline (`mt_job_system`, default `1`, #136):
+- 3-phase frame pipeline (`mt_job_system`, default `1`, #136) & concurrency guards:
   1. Phase-1A read-only jobs (`AddPhase1ReadJob`) queued during `CSheduler::Update()`
      are flushed at the end of `CSheduler::Update()` before Phase-2 `CLevel::OnFrame()`.
   2. Phase-1B read-only jobs queued during `seqFrame.Process()` are flushed before
      `stats.EngineTotal.End()`, `OnCameraUpdated()`, and `DoRender()`.
-  3. Phase-3 (`ProcessFrame()`): `seqParallel` + `seqFrameMT` overlap `DoRender()`
-     when `mt_job_system=1`; run synchronously before `DoRender()` when `0`.
-  `remove_from_seq_parallel` erases from both `seqParallel` and `seqPhase1Read`;
-  `CRenderDevice::Destroy()` clears both. `CObjectList::Update` parallelizes
-  `PostUpdateCL` (`>= 256` items), `CEffect_Rain::OnFrame` uses per-probe
-  `collide::ray_cache` slots, and `CCF_Skeleton::_RayQuery` uses `std::shared_mutex`.
-  Lua exposes `engine_total_ms()` and `render_total_ms()` on `render_device`.
+  3. Phase-3 (`ProcessFrame()`): swaps `seqParallel` into a local batch under
+     `m_seq_parallel_lock` (`AddSeqParallel`, `HasSeqParallel`, `remove_from_seq_parallel`)
+     before running `seqParallel` + `seqFrameMT` concurrently with `DoRender()` when
+     `mt_job_system=1` (or synchronously before `DoRender()` when `0`).
+  `CRenderDevice::GetFramePhase()` tracks atomic `FramePhase` transitions
+  (`Idle`/`Phase1Read`/`Phase2Main`/`Phase3Parallel`). `CApplication::ShowSplash()`
+  blits directly on the main thread (no splash worker thread). `CEventAPI::OnFrame()`
+  swaps `Events_Deferred` into a local batch while keeping remaining entries visible
+  to `Peek()` so re-entrant `Defer()` never invalidates the iterated vector; `Dump()`
+  locks `CS`. `IGame_Persistent` uses atomic `ll_dwReference` and `m_particles_lock`
+  (`ps_register`/`ps_unregister`/`ps_schedule_destroy`/`ps_schedule_play`).
+  `CObjectList::Update` parallelizes `PostUpdateCL` (`>= 256` items),
+  `CEffect_Rain::OnFrame` uses per-probe `collide::ray_cache` slots, and
+  `CCF_Skeleton::_RayQuery` uses `std::shared_mutex`. Lua exposes
+  `engine_total_ms()` and `render_total_ms()` on `render_device`.
 - Native UTF-8 text gateway & TrueType vector font atlas (#144): `StringTable`
   and `line_edit_control` keep UTF-8 forward (using `NormalizeToUtf8()` and
   UTF-8 boundary helpers). `CStringTable::Init()` parses language XMLs in

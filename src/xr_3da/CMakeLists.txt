@@ -33,6 +33,12 @@ target_link_libraries(xr_3da
     xrGame
 )
 
+if (APPLE)
+    target_link_options(xr_3da PRIVATE
+        "$<$<CONFIG:Release,RelWithDebInfo,ReleaseMasterGold>:-Wl,-object_path_lto,${CMAKE_CURRENT_BINARY_DIR}/xr_3da_lto>"
+    )
+endif()
+
 set_target_properties(xr_3da PROPERTIES
     PREFIX ""
 )

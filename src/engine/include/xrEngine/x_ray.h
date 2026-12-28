@@ -38,8 +38,6 @@ class CApplication final
     std::unique_ptr<CInput> m_input;
 
     SDL_Window* m_window{};
-    std::thread m_splash_thread;
-    std::atomic_bool m_should_exit;
 
     SDL_Surface* m_surface{};
 
@@ -50,8 +48,6 @@ private:
     GameModule* m_game_module{};
 
 private:
-    void SplashProc();
-
     void ShowSplash(bool topmost);
     void HideSplash();
 

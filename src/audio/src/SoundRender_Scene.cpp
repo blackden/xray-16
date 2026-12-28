@@ -8,6 +8,11 @@
 #include "SoundRender_Scene.h"
 #include "SoundRender_Emitter.h"
 
+CSoundRender_Scene::CSoundRender_Scene()
+{
+    m_identity_environment.set_identity();
+}
+
 CSoundRender_Scene::~CSoundRender_Scene()
 {
     ZoneScoped;
@@ -370,8 +375,6 @@ void CSoundRender_Scene::set_user_env(CSound_environment* E)
 
 CSound_environment* CSoundRender_Scene::get_environment(const Fvector& P)
 {
-    static CSoundRender_Environment identity;
-
     if (bUserEnvironment)
     {
         return &s_user_environment;
@@ -398,11 +401,9 @@ CSound_environment* CSoundRender_Scene::get_environment(const Fvector& P)
             const u16 id_back = (u16)((T->dummy & 0xffff0000) >> 16); //	back face
             return envLib->Get(id_back);
         }
-        identity.set_identity();
-        return &identity;
+        return &m_identity_environment;
     }
-    identity.set_identity();
-    return &identity;
+    return &m_identity_environment;
 }
 
 void CSoundRender_Scene::set_environment_size(CSound_environment* src_env, CSound_environment** dst_env)

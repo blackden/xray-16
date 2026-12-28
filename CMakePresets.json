@@ -128,8 +128,8 @@
       "inherits": "macos-base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "CMAKE_C_FLAGS_RELEASE": "-O3 -DNDEBUG -fstack-protector-strong",
-        "CMAKE_CXX_FLAGS_RELEASE": "-O3 -DNDEBUG -fstack-protector-strong"
+        "CMAKE_C_FLAGS_RELEASE": "-O3 -g -DNDEBUG -fstack-protector-strong",
+        "CMAKE_CXX_FLAGS_RELEASE": "-O3 -g -DNDEBUG -fstack-protector-strong"
       }
     },
     {

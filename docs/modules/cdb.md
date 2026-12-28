@@ -24,8 +24,9 @@ rendering, fonts or `GEnv`.
   `CDB::COLLIDER`, `CDB::RESULT`, `CDB::TRI`, `CDB::Collector`, `TestRayTri`.
 - `xrXRC.h`: `xrXRC` — timed wrapper over `COLLIDER`; public `Stats`
   (`ColliderStatistics`: `FrameStart()`/`FrameEnd()`, `RayPs`, `BoxPs`) and
-  `Name()`. Global `XRC`. Formatting of stats is the caller's job
-  (renderer: `DumpXrcStatistics` in `Layers/xrRender/HOM.cpp`).
+  `Name()`. `thread_local xrXRC XRC` provides per-thread collider isolation.
+  Formatting of stats is the caller's job (renderer: `DumpXrcStatistics` in
+  `Layers/xrRender/HOM.cpp`).
 - `Frustum.h`: `CFrustum`, `sPoly`. `Intersect.hpp`: OBB/sphere/box tests.
 - `ISpatial.h`: `ISpatial` (with `dcast_GameObject/FeelSound/Renderable/Light`
   and default `dcast_CForm() → nullptr`), `SpatialBase`, `ISpatial_DB`
@@ -68,6 +69,7 @@ rendering, fonts or `GEnv`.
 - Graph: `xr-dev graph cdb` → `cmake_links: xrMiscMath, xrCore, xrOPCODE`,
   `forbidden_includes_total: 0`, `has_root_src_include: false`, no singletons.
 - Unit tests: `ctest -R cdb` (`cdb_raycast`, including 8-thread concurrent
-  `ISpatial_DB` `q_ray`/`q_box`/`q_frustum` stress check).
+  `ISpatial_DB` `q_ray`/`q_box`/`q_frustum` and 4-thread `thread_local XRC`
+  isolation checks).
 - Live oracle: CoP level load — bullets hit walls/NPCs, actor collides, AI
   `GetNearest` works (manual check on a desktop build).

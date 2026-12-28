@@ -83,4 +83,4 @@ public:
 
     xrXRC(const char* name = "<unknown>") : name(name) {}
 };
-extern xrXRC XRC;
+extern thread_local xrXRC XRC;

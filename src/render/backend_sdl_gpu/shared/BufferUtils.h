@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+
 namespace xray::render::RENDER_NAMESPACE
 {
 u32 GetFVFVertexSize(u32 FVF);
@@ -49,6 +51,36 @@ HRESULT CreateConstantBuffer(ConstantBufferHandle* ppBuffer, u32 DataSize);
 class VertexStagingBuffer
 {
 public:
+    VertexStagingBuffer() = default;
+    VertexStagingBuffer(const VertexStagingBuffer&) = delete;
+    VertexStagingBuffer& operator=(const VertexStagingBuffer&) = delete;
+    VertexStagingBuffer(VertexStagingBuffer&& other) noexcept
+        : m_DeviceBuffer(other.m_DeviceBuffer), m_HostBuffer(other.m_HostBuffer), m_Size(other.m_Size),
+          m_RefCounter(other.m_RefCounter.exchange(0u, std::memory_order_acq_rel)),
+          m_AllowReadBack(other.m_AllowReadBack)
+    {
+        other.m_DeviceBuffer = nullptr;
+        other.m_HostBuffer = nullptr;
+        other.m_Size = 0;
+        other.m_AllowReadBack = false;
+    }
+    VertexStagingBuffer& operator=(VertexStagingBuffer&& other) noexcept
+    {
+        if (this != &other)
+        {
+            Destroy();
+            m_DeviceBuffer = other.m_DeviceBuffer;
+            m_HostBuffer = other.m_HostBuffer;
+            m_Size = other.m_Size;
+            m_RefCounter.store(other.m_RefCounter.exchange(0u, std::memory_order_acq_rel), std::memory_order_release);
+            m_AllowReadBack = other.m_AllowReadBack;
+            other.m_DeviceBuffer = nullptr;
+            other.m_HostBuffer = nullptr;
+            other.m_Size = 0;
+            other.m_AllowReadBack = false;
+        }
+        return *this;
+    }
     ~VertexStagingBuffer();
 
     void Create(size_t size, bool allowReadBack = false);
@@ -58,15 +90,15 @@ public:
     VertexBufferHandle GetBufferHandle() const;
     void DiscardHostBuffer();
 
-    void AddRef() { ++m_RefCounter; }
+    void AddRef() { m_RefCounter.fetch_add(1u, std::memory_order_relaxed); }
 
     u32 Release()
     {
-        VERIFY2(m_RefCounter, "Attempt to release unused object");
-        --m_RefCounter;
-        if (m_RefCounter == 0)
+        const u32 prev = m_RefCounter.fetch_sub(1u, std::memory_order_acq_rel);
+        VERIFY2(prev > 0u, "Attempt to release unused object");
+        if (prev == 1u)
             Destroy();
-        return m_RefCounter;
+        return prev - 1u;
     }
 
     operator VertexBufferHandle() const { return m_DeviceBuffer; }
@@ -83,13 +115,43 @@ private:
     VertexBufferHandle m_DeviceBuffer{};
     HostBufferHandle m_HostBuffer{};
     size_t m_Size{};
-    u32 m_RefCounter{};
+    std::atomic<u32> m_RefCounter{0u};
     bool m_AllowReadBack{}; // specifies whether host will want to have the data back (e.g. skinning code)
 };
 
 class IndexStagingBuffer
 {
 public:
+    IndexStagingBuffer() = default;
+    IndexStagingBuffer(const IndexStagingBuffer&) = delete;
+    IndexStagingBuffer& operator=(const IndexStagingBuffer&) = delete;
+    IndexStagingBuffer(IndexStagingBuffer&& other) noexcept
+        : m_DeviceBuffer(other.m_DeviceBuffer), m_HostBuffer(other.m_HostBuffer), m_Size(other.m_Size),
+          m_RefCounter(other.m_RefCounter.exchange(0u, std::memory_order_acq_rel)),
+          m_AllowReadBack(other.m_AllowReadBack)
+    {
+        other.m_DeviceBuffer = nullptr;
+        other.m_HostBuffer = nullptr;
+        other.m_Size = 0;
+        other.m_AllowReadBack = false;
+    }
+    IndexStagingBuffer& operator=(IndexStagingBuffer&& other) noexcept
+    {
+        if (this != &other)
+        {
+            Destroy();
+            m_DeviceBuffer = other.m_DeviceBuffer;
+            m_HostBuffer = other.m_HostBuffer;
+            m_Size = other.m_Size;
+            m_RefCounter.store(other.m_RefCounter.exchange(0u, std::memory_order_acq_rel), std::memory_order_release);
+            m_AllowReadBack = other.m_AllowReadBack;
+            other.m_DeviceBuffer = nullptr;
+            other.m_HostBuffer = nullptr;
+            other.m_Size = 0;
+            other.m_AllowReadBack = false;
+        }
+        return *this;
+    }
     ~IndexStagingBuffer();
 
     void Create(size_t size, bool allowReadBack = false, bool managed = true);
@@ -99,15 +161,15 @@ public:
     IndexBufferHandle GetBufferHandle() const;
     void DiscardHostBuffer();
 
-    void AddRef() { ++m_RefCounter; }
+    void AddRef() { m_RefCounter.fetch_add(1u, std::memory_order_relaxed); }
 
     u32 Release()
     {
-        VERIFY2(m_RefCounter, "Attempt to release unused object");
-        --m_RefCounter;
-        if (m_RefCounter == 0)
+        const u32 prev = m_RefCounter.fetch_sub(1u, std::memory_order_acq_rel);
+        VERIFY2(prev > 0u, "Attempt to release unused object");
+        if (prev == 1u)
             Destroy();
-        return m_RefCounter;
+        return prev - 1u;
     }
 
     operator IndexBufferHandle() const { return m_DeviceBuffer; }
@@ -124,7 +186,7 @@ private:
     IndexBufferHandle m_DeviceBuffer{};
     HostBufferHandle m_HostBuffer{};
     size_t m_Size{};
-    u32 m_RefCounter{};
+    std::atomic<u32> m_RefCounter{0u};
     bool m_AllowReadBack{}; // specifies whether host will want to have the data back (e.g. skinning code)
 };
 
@@ -141,6 +203,25 @@ private:
 class VertexStreamBuffer
 {
 public:
+    VertexStreamBuffer() = default;
+    VertexStreamBuffer(const VertexStreamBuffer&) = delete;
+    VertexStreamBuffer& operator=(const VertexStreamBuffer&) = delete;
+    VertexStreamBuffer(VertexStreamBuffer&& other) noexcept
+        : m_DeviceBuffer(other.m_DeviceBuffer), m_RefCounter(other.m_RefCounter.exchange(0u, std::memory_order_acq_rel))
+    {
+        other.m_DeviceBuffer = nullptr;
+    }
+    VertexStreamBuffer& operator=(VertexStreamBuffer&& other) noexcept
+    {
+        if (this != &other)
+        {
+            Destroy();
+            m_DeviceBuffer = other.m_DeviceBuffer;
+            m_RefCounter.store(other.m_RefCounter.exchange(0u, std::memory_order_acq_rel), std::memory_order_release);
+            other.m_DeviceBuffer = nullptr;
+        }
+        return *this;
+    }
     ~VertexStreamBuffer();
 
     void Create(size_t size);
@@ -149,17 +230,15 @@ public:
     void Unmap();
     bool IsValid() const;
 
-    void AddRef() { ++m_RefCounter; }
+    void AddRef() { m_RefCounter.fetch_add(1u, std::memory_order_relaxed); }
 
     u32 Release()
     {
-        VERIFY2(m_RefCounter, "Attempt to release unused object");
-        --m_RefCounter;
-        if (m_RefCounter == 0)
-        {
+        const u32 prev = m_RefCounter.fetch_sub(1u, std::memory_order_acq_rel);
+        VERIFY2(prev > 0u, "Attempt to release unused object");
+        if (prev == 1u)
             Destroy();
-        }
-        return m_RefCounter;
+        return prev - 1u;
     }
 
     operator VertexBufferHandle() const { return m_DeviceBuffer; }
@@ -168,12 +247,31 @@ private:
     void Destroy();
 
     VertexBufferHandle m_DeviceBuffer{};
-    u32 m_RefCounter{};
+    std::atomic<u32> m_RefCounter{0u};
 };
 
 class IndexStreamBuffer
 {
 public:
+    IndexStreamBuffer() = default;
+    IndexStreamBuffer(const IndexStreamBuffer&) = delete;
+    IndexStreamBuffer& operator=(const IndexStreamBuffer&) = delete;
+    IndexStreamBuffer(IndexStreamBuffer&& other) noexcept
+        : m_DeviceBuffer(other.m_DeviceBuffer), m_RefCounter(other.m_RefCounter.exchange(0u, std::memory_order_acq_rel))
+    {
+        other.m_DeviceBuffer = nullptr;
+    }
+    IndexStreamBuffer& operator=(IndexStreamBuffer&& other) noexcept
+    {
+        if (this != &other)
+        {
+            Destroy();
+            m_DeviceBuffer = other.m_DeviceBuffer;
+            m_RefCounter.store(other.m_RefCounter.exchange(0u, std::memory_order_acq_rel), std::memory_order_release);
+            other.m_DeviceBuffer = nullptr;
+        }
+        return *this;
+    }
     ~IndexStreamBuffer();
 
     void Create(size_t size);
@@ -182,17 +280,15 @@ public:
     void Unmap();
     bool IsValid() const;
 
-    void AddRef() { ++m_RefCounter; }
+    void AddRef() { m_RefCounter.fetch_add(1u, std::memory_order_relaxed); }
 
     u32 Release()
     {
-        VERIFY2(m_RefCounter, "Attempt to release unused object");
-        --m_RefCounter;
-        if (m_RefCounter == 0)
-        {
+        const u32 prev = m_RefCounter.fetch_sub(1u, std::memory_order_acq_rel);
+        VERIFY2(prev > 0u, "Attempt to release unused object");
+        if (prev == 1u)
             Destroy();
-        }
-        return m_RefCounter;
+        return prev - 1u;
     }
 
     operator IndexBufferHandle() const { return m_DeviceBuffer; }
@@ -201,6 +297,6 @@ private:
     void Destroy();
 
     IndexBufferHandle m_DeviceBuffer{};
-    u32 m_RefCounter{};
+    std::atomic<u32> m_RefCounter{0u};
 };
 } // namespace xray::render::RENDER_NAMESPACE

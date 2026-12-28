@@ -15,6 +15,8 @@
 #include "xrCommon/predicates.h"
 #include "Common/Noncopyable.hpp"
 
+#include <mutex>
+
 #if defined(XR_PLATFORM_POSIX)
 #include <stdint.h>
 #define _A_HIDDEN 0x02
@@ -166,6 +168,7 @@ private:
     files_set m_files;
     bool bNoRecurse{true};
     xr_unordered_map<xr_string, xr_string> m_disk_path_overrides;
+    mutable std::recursive_mutex m_files_lock;
 
     void SetDiskPathOverride(pcstr vfsPath, pcstr rawOsPath);
     void EraseDiskPathOverride(pcstr vfsPath);
@@ -214,7 +217,7 @@ private:
     void copy_file_to_build(IWriter* W, CStreamReader* r);
     template <typename T> void copy_file_to_build(T*& R, pcstr source_name);
 
-    bool check_for_file(pcstr path, pcstr _fname, string_path& fname, const file*& desc);
+    bool check_for_file(pcstr path, pcstr _fname, string_path& fname, file& desc);
 
     template <typename T> T* r_open_impl(pcstr path, pcstr _fname);
 

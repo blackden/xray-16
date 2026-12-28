@@ -14,7 +14,7 @@ void CSoundRender_Core::update(const Fvector& P, const Fvector& D, const Fvector
     if (0 == bReady)
         return;
     Stats.Update.Begin();
-    isLocked = true;
+    isLocked.store(true, std::memory_order_release);
 
     Timer.time_factor(psSoundTimeFactor); //--#SM+#--
     {
@@ -74,7 +74,7 @@ void CSoundRender_Core::update(const Fvector& P, const Fvector& D, const Fvector
     for (CSoundRender_Scene* scene : m_scenes)
         scene->update();
 
-    isLocked = false;
+    isLocked.store(false, std::memory_order_release);
     Stats.Update.End();
 }
 
@@ -82,7 +82,7 @@ void CSoundRender_Core::render()
 {
     ZoneScoped;
 
-    isLocked = true;
+    isLocked.store(true, std::memory_order_release);
     Stats.Render.Begin();
 
     for (CSoundRender_Target* T : s_targets)
@@ -94,7 +94,7 @@ void CSoundRender_Core::render()
     }
 
     Stats.Render.End();
-    isLocked = false;
+    isLocked.store(false, std::memory_order_release);
 }
 
 void CSoundRender_Core::statistic(CSound_stats* dest, CSound_stats_ext* ext)

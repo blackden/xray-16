@@ -8,6 +8,8 @@
 #include "SoundRender_Effects.h"
 #include "SoundRender_Scene.h"
 
+#include <atomic>
+
 namespace xray::audio
 {
 class OpenALAudio;
@@ -36,7 +38,7 @@ protected:
     };
 
 private:
-    volatile bool isLocked;
+    std::atomic<bool> isLocked{false};
 
 public:
     struct SListener
@@ -147,10 +149,11 @@ public:
     void i_destroy_source(CSoundRender_Source* S);
     void i_start(CSoundRender_Emitter* E) const;
     bool i_allow_play(const CSoundRender_Emitter* E);
-    bool i_locked() override { return isLocked; }
+    bool i_locked() override { return isLocked.load(std::memory_order_acquire); }
 
     void env_apply();
     void load_sound_params(bool forceReload = false);
+    [[nodiscard]] Lock& sound_params_lock() noexcept { return m_sound_params_lock; }
     [[nodiscard]] const xray::audio::SoundParamsRegistry* sound_params() const noexcept { return &m_sound_params; }
 
     [[nodiscard]] CSoundRender_Effects* effects() const { return m_effects; }

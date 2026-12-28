@@ -12,7 +12,6 @@
 #include "id_generator.h"
 #include "xrEngine/mp_logging.h"
 #include "secure_messaging.h"
-#include "xrServer_updates_compressor.h"
 #include "xrClientsPool.h"
 #include "xrCommon/xr_unordered_map.h"
 
@@ -86,10 +85,7 @@ private:
     xr_vector<u16> conn_spawned_ids;
     cheaters_t m_cheaters;
 
-    typedef server_updates_compressor::send_ready_updates_t::const_iterator update_iterator_t;
-    update_iterator_t m_update_begin;
-    update_iterator_t m_update_end;
-    server_updates_compressor m_updator;
+    xr_vector<NET_Packet> m_update_packets;
 
     void MakeUpdatePackets();
     void SendUpdatePacketsToAll();

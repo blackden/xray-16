@@ -225,8 +225,16 @@ bool CSoundRender_Source::LoadWave(pcstr pName)
 
     const vorbis_comment* ovm = ov_comment(&ovf, -1);
     const std::string_view logicalName = !fname.empty() ? std::string_view(fname.c_str()) : std::string_view(pName);
-    const xray::audio::SoundMetadataResolveResult resolved =
-        xray::audio::ResolveSoundSourceMetadata(logicalName, ovm, SoundRender ? SoundRender->sound_params() : nullptr);
+    xray::audio::SoundMetadataResolveResult resolved{};
+    if (SoundRender)
+    {
+        ScopeLock scope(&SoundRender->sound_params_lock());
+        resolved = xray::audio::ResolveSoundSourceMetadata(logicalName, ovm, SoundRender->sound_params());
+    }
+    else
+    {
+        resolved = xray::audio::ResolveSoundSourceMetadata(logicalName, ovm, nullptr);
+    }
 
     m_info.baseVolume = resolved.metadata.baseVolume;
     m_info.minDist = resolved.metadata.minDist;

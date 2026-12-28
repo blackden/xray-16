@@ -365,7 +365,10 @@ void IGame_Persistent::Start(pcstr op)
     else
         UpdateGameType();
 
-    VERIFY(ps_destroy.empty());
+    {
+        std::scoped_lock<std::recursive_mutex> lock{m_particles_lock};
+        VERIFY(ps_destroy.empty());
+    }
 }
 
 void IGame_Persistent::Disconnect()
@@ -425,8 +428,7 @@ void IGame_Persistent::OnGameEnd()
 
 void IGame_Persistent::LoadBegin()
 {
-    ll_dwReference++;
-    if (1 == ll_dwReference)
+    if (ll_dwReference.fetch_add(1u, std::memory_order_acq_rel) == 0u)
     {
         loaded = false;
         phase_timer.Start();
@@ -436,8 +438,9 @@ void IGame_Persistent::LoadBegin()
 
 void IGame_Persistent::LoadEnd()
 {
-    ll_dwReference--;
-    if (0 == ll_dwReference)
+    const u32 prev = ll_dwReference.fetch_sub(1u, std::memory_order_acq_rel);
+    VERIFY(prev > 0u);
+    if (prev == 1u)
     {
         Msg("* phase time: %d ms", phase_timer.GetElapsed_ms());
         Msg("* phase cmem: %d K", Memory.mem_usage() / 1024);
@@ -502,7 +505,7 @@ void IGame_Persistent::LoadTitle(pcstr ls_title, bool change_tip, shared_str map
 
 void IGame_Persistent::LoadStage(bool draw /*= true*/)
 {
-    VERIFY(ll_dwReference);
+    VERIFY(ll_dwReference.load(std::memory_order_acquire) != 0u);
     if (!load_screen_renderer.IsActive())
     {
         Msg("* phase time: %d ms", phase_timer.GetElapsed_ms());
@@ -548,6 +551,35 @@ void IGame_Persistent::ShowLoadingScreen(bool show) const
     m_pLoadingScreen->Show(show);
 }
 
+void IGame_Persistent::ps_register(CPS_Instance* psi)
+{
+    std::scoped_lock<std::recursive_mutex> lock{m_particles_lock};
+    ps_active.insert(psi);
+}
+
+void IGame_Persistent::ps_unregister(CPS_Instance* psi)
+{
+    std::scoped_lock<std::recursive_mutex> lock{m_particles_lock};
+    auto it = ps_active.find(psi);
+    VERIFY(it != ps_active.end());
+    ps_active.erase(it);
+
+    [[maybe_unused]] auto it2 = std::find(ps_destroy.begin(), ps_destroy.end(), psi);
+    VERIFY(it2 == ps_destroy.end());
+}
+
+void IGame_Persistent::ps_schedule_destroy(CPS_Instance* psi)
+{
+    std::scoped_lock<std::recursive_mutex> lock{m_particles_lock};
+    ps_destroy.push_back(psi);
+}
+
+void IGame_Persistent::ps_schedule_play(CPS_Instance* psi)
+{
+    std::scoped_lock<std::recursive_mutex> lock{m_particles_lock};
+    ps_needtoplay.push_back(psi);
+}
+
 void IGame_Persistent::OnFrame()
 {
     ZoneScoped;
@@ -559,28 +591,39 @@ void IGame_Persistent::OnFrame()
     if (!xray::engine::GetDevice().Paused() || xray::engine::GetDevice().dwPrecacheFrame)
         Environment().OnFrame();
 
-    stats.Starting = ps_needtoplay.size();
-    stats.Active = ps_active.size();
-    stats.Destroying = ps_destroy.size();
-    // Play req particle systems
-    while (ps_needtoplay.size())
+    xr_vector<CPS_Instance*> need_to_play;
     {
-        CPS_Instance* psi = ps_needtoplay.back();
-        ps_needtoplay.pop_back();
-        psi->Play(false);
+        std::scoped_lock<std::recursive_mutex> lock{m_particles_lock};
+        stats.Starting = ps_needtoplay.size();
+        stats.Active = ps_active.size();
+        stats.Destroying = ps_destroy.size();
+        need_to_play.swap(ps_needtoplay);
     }
-    // Destroy inactive particle systems
-    while (ps_destroy.size())
+    // Play req particle systems (preserve LIFO pop order outside m_particles_lock)
+    for (auto it = need_to_play.rbegin(); it != need_to_play.rend(); ++it)
+        (*it)->Play(false);
+
+    // Destroy inactive particle systems outside m_particles_lock so destructors can unregister cleanly
+    for (;;)
     {
-        // u32 cnt = ps_destroy.size();
-        CPS_Instance* psi = ps_destroy.back();
-        VERIFY(psi);
-        if (psi->Locked())
+        CPS_Instance* psi = nullptr;
+        bool locked = false;
+        {
+            std::scoped_lock<std::recursive_mutex> lock{m_particles_lock};
+            if (ps_destroy.empty())
+                break;
+            psi = ps_destroy.back();
+            VERIFY(psi);
+            if (psi->Locked())
+                locked = true;
+            else
+                ps_destroy.pop_back();
+        }
+        if (locked)
         {
             Log("--locked");
             break;
         }
-        ps_destroy.pop_back();
         psi->PSI_internal_delete();
     }
 #endif
@@ -591,36 +634,61 @@ void IGame_Persistent::destroy_particles(const bool& all_particles)
     ZoneScoped;
 
 #ifndef _EDITOR
-    ps_needtoplay.clear();
-
-    while (ps_destroy.size())
     {
-        CPS_Instance* psi = ps_destroy.back();
-        VERIFY(psi);
-        VERIFY(!psi->Locked());
-        ps_destroy.pop_back();
+        std::scoped_lock<std::recursive_mutex> lock{m_particles_lock};
+        ps_needtoplay.clear();
+    }
+
+    for (;;)
+    {
+        CPS_Instance* psi = nullptr;
+        {
+            std::scoped_lock<std::recursive_mutex> lock{m_particles_lock};
+            if (ps_destroy.empty())
+                break;
+            psi = ps_destroy.back();
+            VERIFY(psi);
+            VERIFY(!psi->Locked());
+            ps_destroy.pop_back();
+        }
         psi->PSI_internal_delete();
     }
 
     // delete active particles
     if (all_particles)
     {
-        for (; !ps_active.empty();)
-            (*ps_active.begin())->PSI_internal_delete();
+        for (;;)
+        {
+            CPS_Instance* psi = nullptr;
+            {
+                std::scoped_lock<std::recursive_mutex> lock{m_particles_lock};
+                if (ps_active.empty())
+                    break;
+                psi = *ps_active.begin();
+            }
+            psi->PSI_internal_delete();
+        }
     }
     else
     {
-        u32 active_size = ps_active.size();
-        CPS_Instance** I = (CPS_Instance**)xr_alloca(active_size * sizeof(CPS_Instance*));
-        std::copy(ps_active.begin(), ps_active.end(), I);
-
-        CPS_Instance** E = std::remove_if(I, I + active_size, [](CPS_Instance* const& object)
-                                          { return (!object->destroy_on_game_load()); });
-        for (; I != E; ++I)
-            (*I)->PSI_internal_delete();
+        xr_vector<CPS_Instance*> to_delete;
+        {
+            std::scoped_lock<std::recursive_mutex> lock{m_particles_lock};
+            to_delete.reserve(ps_active.size());
+            for (CPS_Instance* object : ps_active)
+            {
+                if (object->destroy_on_game_load())
+                    to_delete.push_back(object);
+            }
+        }
+        for (CPS_Instance* object : to_delete)
+            object->PSI_internal_delete();
     }
 
-    VERIFY(ps_needtoplay.empty() && ps_destroy.empty() && (!all_particles || ps_active.empty()));
+    {
+        std::scoped_lock<std::recursive_mutex> lock{m_particles_lock};
+        VERIFY(ps_needtoplay.empty() && ps_destroy.empty() && (!all_particles || ps_active.empty()));
+    }
 #endif
 }
 

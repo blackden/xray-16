@@ -2,6 +2,8 @@
 //////////////////////////////////////////////////////////////////////
 #pragma once
 
+#include <mutex>
+
 namespace xray::render::RENDER_NAMESPACE
 {
 // refs
@@ -38,6 +40,7 @@ class CModelPool
     typedef REGISTRY::iterator REGISTRY_IT;
 
     xr_vector<ModelDef> Models;                 // Reference / Base
+    std::mutex m_delete_queue_mutex;            // Guards ModelsToDelete concurrent push/drain
     xr_vector<dxRender_Visual*> ModelsToDelete; //
     REGISTRY Registry;                          // Just pairing of pointer / Name
     POOL Pool;                                  // Unused / Inactive

@@ -47,7 +47,10 @@ M3.5 #37).
   `IScriptEngine::Initialize()` makes its engine active; `Shutdown()` hands the
   slot back to the engine that was active before (nested services restore
   correctly). The slot is an atomic pointer; the VM itself is single-threaded
-  (main thread).
+  (owner thread tracked atomically via `IsOwnerThread()` and enforced by
+  `VerifyLuaOwnerThread()` in `lua()`, `functor()`, `function_object()`,
+  `collect_all_garbage()`, `load_buffer()`, `process_file()`, and
+  `process_file_if_exists()`, updated on ctor/`init()`/`reinit()`).
 - L3/L4 still read `GEnv.ScriptEngine` (written by the game module); inside
   `src/scripting/` only `GetActiveScriptEngine()` is used.
 - Errors: `CScriptEngine::script_log(Error, …)` forwards to the injected

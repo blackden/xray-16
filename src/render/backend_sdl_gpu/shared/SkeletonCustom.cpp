@@ -424,7 +424,7 @@ void CKinematics::CalculateBones_Invalidate()
 {
     m_ucalc_invalidated.store(true, std::memory_order_release);
     UCalc_Time.store(0x0, std::memory_order_release);
-    UCalc_Visibox = psSkeletonUpdate;
+    UCalc_Visibox.store(psSkeletonUpdate, std::memory_order_release);
 }
 
 void CKinematics::Spawn()
@@ -533,7 +533,7 @@ void CKinematics::Visibility_Update()
 {
     ZoneScoped;
 
-    Update_Visibility = FALSE;
+    Update_Visibility.store(FALSE, std::memory_order_release);
     // check visible
     for (u32 c_it = 0; c_it < children.size(); c_it++)
     {
