@@ -118,11 +118,20 @@ jobs:
           } >> "${GITHUB_ENV}"
           echo "release_version=${RELEASE_VERSION}" >> "${GITHUB_OUTPUT}"
 
-      - name: Install Homebrew dependencies
+      - name: Install build tools
         env:
           HOMEBREW_NO_AUTO_UPDATE: 1
           HOMEBREW_NO_INSTALL_CLEANUP: 1
-        run: brew bundle --file=Brewfile
+        run: brew install cmake ninja ccache clang-format
+
+      - name: Cache macOS 14.0 dependency prefix
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/openxray-deps-macos14
+          key: macos14-arm64-deps-${{ hashFiles('scripts/mac/bootstrap_macos14_deps.sh') }}
+
+      - name: Build isolated macOS 14.0 dependency prefix
+        run: bash scripts/mac/bootstrap_macos14_deps.sh
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -152,6 +161,8 @@ jobs:
       - name: Configure and build macos-arm64-release
         run: |
           cmake --preset macos-arm64-release \
+            -DCMAKE_PREFIX_PATH="${HOME}/.cache/openxray-deps-macos14" \
+            -DCMAKE_IGNORE_PREFIX_PATH="/opt/homebrew;/opt/homebrew/opt/openal-soft;/opt/homebrew/opt/jpeg-turbo;/usr/local" \
             -DXRAY_FORK_VERSION="${RELEASE_VERSION}" \
             -DCMAKE_C_FLAGS_RELEASE="-O3 -g -DNDEBUG -fstack-protector-strong" \
             -DCMAKE_CXX_FLAGS_RELEASE="-O3 -g -DNDEBUG -fstack-protector-strong"
@@ -206,6 +217,7 @@ jobs:
           done
 
           test -d dist/OpenXRay.app/Contents/Resources/gamedata/shaders/gpu
+          ls dist/OpenXRay.app/Contents/MacOS/libmimalloc*.dylib >/dev/null
           test -d dist/OpenXRay.app/Contents/Resources/gamedata/fonts
           test -d dist/OpenXRay.app/Contents/Resources/gamedata/configs
           test -d dist/OpenXRay.app/Contents/Resources/gamedata/scripts

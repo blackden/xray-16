@@ -57,10 +57,27 @@ make run FSGAME_LTX="$HOME/Games/STALKER-CS/fsgame.ltx"
 
 ## Packaging `.app` and `.dmg`
 
+Release bundles must start on macOS 14 (`LSMinimumSystemVersion`). Homebrew dylibs from a newer
+host carry a newer `minos`, so the engine is linked against an isolated prefix instead:
+
+```bash
+scripts/mac/bootstrap_macos14_deps.sh          # ~1 min once; no-op when up to date (--force rebuilds)
+cmake --preset macos-arm64-release \
+  -DCMAKE_IGNORE_PREFIX_PATH="/opt/homebrew;/opt/homebrew/opt/openal-soft;/opt/homebrew/opt/jpeg-turbo;/usr/local"
+```
+
+The script builds pinned, SHA-256-verified sources (libogg, libvorbis, libtheora, libjpeg-turbo,
+OpenAL Soft, mimalloc, SDL3) with `MACOSX_DEPLOYMENT_TARGET=14.0` into
+`~/.cache/openxray-deps-macos14` (override: `OPENXRAY_MACOS_DEPS_PREFIX`). It does not touch
+`/opt/homebrew` or `/usr/local` and needs no `sudo`. `CMakePresets.json` prefers this prefix.
+
 - `make package` (or `scripts/mac/package_app.sh`): builds `macos-arm64-release`
-  and packages `dist/OpenXRay.app` with bundled Homebrew dylibs, GL shaders
+  and packages `dist/OpenXRay.app` with the bundled dylibs, SDL_GPU shaders
   (`Contents/Resources/gamedata/shaders/gpu`), OpenAL Soft HRTF data, and
-  ad-hoc codesigning (`codesign --verify --deep --strict`).
+  ad-hoc codesigning (`codesign --verify --deep --strict`). Packaging fails when any bundled
+  Mach-O has `minos` above `OPENXRAY_MAX_MINOS` (default `14.0`), an absolute `LC_RPATH`, or a
+  dependency outside `/System`, `/usr/lib` and `@rpath`. `OPENXRAY_ALLOW_HOST_MINOS=1` skips only
+  the `minos` check for local-only bundles.
 - `make all-in-one` (or `scripts/mac/package_all_in_one.sh`): creates
   `dist/OpenXRay-AllInOne.dmg` containing `OpenXRay.app` and `STALKER-CoP/`
   side-by-side.

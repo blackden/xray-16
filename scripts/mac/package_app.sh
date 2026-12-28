@@ -26,6 +26,10 @@ APP_VERSION="${APP_VERSION:-dev}"
 BUNDLE_ID="${BUNDLE_ID:-com.blackden.openxray}"
 PRODUCT_NAME="${PRODUCT_NAME:-OpenXRay}"
 DEFAULT_FSGAME_LTX="${DEFAULT_FSGAME_LTX:-\$HOME/Games/STALKER-CoP/fsgame.ltx}"
+# Isolated macOS 14.0 dependency prefix (scripts/mac/bootstrap_macos14_deps.sh) and the highest
+# LC_BUILD_VERSION minos any bundled Mach-O may carry (LSMinimumSystemVersion is 14.0).
+DEPS_PREFIX="${OPENXRAY_MACOS_DEPS_PREFIX:-${HOME}/.cache/openxray-deps-macos14}"
+MAX_MINOS="${OPENXRAY_MAX_MINOS:-14.0}"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SRC_DIR="${REPO_ROOT}/bin/${HOST_ARCH}/${BUILD_TYPE}"
@@ -65,9 +69,10 @@ walk_deps() {
     if [[ "$binary" == *.dylib ]]; then
         own_id="$(otool -D "$binary" | awk 'NR==2 {print $1}')"
     fi
-    otool -L "$binary" | awk -v own="$own_id" '
+    otool -L "$binary" | awk -v own="$own_id" -v pfx="${DEPS_PREFIX}/" '
         NR == 1 { next }
         own != "" && $1 == own { next }
+        (pfx != "/" && index($1, pfx) == 1) ||
         $1 ~ /^\/opt\/homebrew\// ||
         $1 ~ /^\/usr\/local\/(opt|Cellar|lib)\// ||
         $1 ~ /^@loader_path\// ||
@@ -82,6 +87,10 @@ resolve_dep_path() {
     base=$(basename "$dep")
 
     case "$dep" in
+        "${DEPS_PREFIX}"/*)
+            printf '%s\n' "$dep"
+            return 0
+            ;;
         /opt/homebrew/*|/usr/local/opt/*|/usr/local/Cellar/*|/usr/local/lib/*)
             printf '%s\n' "$dep"
             return 0
@@ -117,8 +126,20 @@ resolve_dep_path() {
                     return 0
                 fi
             fi
+            local rpath_dir
+            while IFS= read -r rpath_dir; do
+                [ -n "$rpath_dir" ] || continue
+                case "$rpath_dir" in
+                    @*) continue ;;
+                esac
+                if [ -f "${rpath_dir}/${rel}" ]; then
+                    printf '%s\n' "${rpath_dir}/${rel}"
+                    return 0
+                fi
+            done < <(otool -l "$binary" | awk '/cmd LC_RPATH/{f=1;next} f && $1=="path"{print $2; f=0}')
             local cand
             for cand in \
+                "${DEPS_PREFIX}/lib/${rel}" \
                 "/opt/homebrew/lib/${rel}" \
                 /opt/homebrew/opt/*/lib/"${rel}" \
                 "/usr/local/lib/${rel}" \
@@ -194,6 +215,22 @@ for binary in "${MACOS_DIR}"/*; do
     esac
 done
 
+# Absolute LC_RPATH entries (build tree, dependency prefix, Homebrew) must not survive into the bundle.
+strip_host_rpaths() {
+    local binary="$1" rp
+    while IFS= read -r rp; do
+        [ -n "$rp" ] || continue
+        case "$rp" in
+            /*) install_name_tool -delete_rpath "$rp" "$binary" ;;
+        esac
+    done < <(otool -l "$binary" | awk '/cmd LC_RPATH/{f=1;next} f && $1=="path"{print $2; f=0}')
+}
+for binary in "${MACOS_DIR}"/*; do
+    case "$binary" in
+        *.dylib|*/xr_3da|*/xrUnpack) strip_host_rpaths "$binary" ;;
+    esac
+done
+
 echo "==> Copying SDL_GPU shaders and reference fsgame.ltx"
 SHADERS_SRC="${REPO_ROOT}/res/gamedata/shaders/gpu"
 if [ ! -d "${SHADERS_SRC}" ]; then
@@ -262,6 +299,7 @@ echo "==> Copying openal-soft HRTF data"
 HRTF_DST_DIR="${RESOURCES_DIR}/openal/hrtf"
 mkdir -p "${HRTF_DST_DIR}"
 HRTF_CANDIDATES=(
+    "${DEPS_PREFIX}/share/openal/hrtf"
     "/opt/homebrew/opt/openal-soft/share/openal/hrtf"
     "/usr/local/opt/openal-soft/share/openal/hrtf"
 )
@@ -426,6 +464,34 @@ exec "\${SCRIPT_DIR}/xr_3da" \\
     >> "\${LOG_DIR}/openxray.log" 2>&1
 EOF
 chmod +x "${MACOS_DIR}/${PRODUCT_NAME}"
+
+echo "==> Verifying hermetic closure and Mach-O minos <= ${MAX_MINOS}"
+minos_le() { # got limit
+    awk -v got="$1" -v lim="$2" 'BEGIN { split(got,g,"."); split(lim,l,"."); exit ((g[1]+0 < l[1]+0) || (g[1]+0 == l[1]+0 && g[2]+0 <= l[2]+0)) ? 0 : 1 }'
+}
+for bin in "${MACOS_DIR}/xr_3da" "${MACOS_DIR}/xrUnpack" "${MACOS_DIR}"/*.dylib; do
+    [ -f "$bin" ] || continue
+    bad_deps="$(otool -L "$bin" | awk 'NR > 1 {print $1}' | grep -Ev '^(/System/|/usr/lib/|@rpath/|@executable_path/|@loader_path/)' || true)"
+    if [ -n "${bad_deps}" ]; then
+        echo "ERROR: non-hermetic runtime library path(s) in $(basename "$bin"):" >&2
+        printf '%s\n' "${bad_deps}" >&2
+        exit 1
+    fi
+    bad_rpaths="$(otool -l "$bin" | awk '/cmd LC_RPATH/{f=1;next} f && $1=="path"{print $2; f=0}' | grep '^/' || true)"
+    if [ -n "${bad_rpaths}" ]; then
+        echo "ERROR: absolute LC_RPATH in $(basename "$bin"): ${bad_rpaths}" >&2
+        exit 1
+    fi
+    if [ "${OPENXRAY_ALLOW_HOST_MINOS:-0}" != "1" ]; then
+        minos="$(vtool -show-build "$bin" | awk '/minos/ {print $2; exit}')"
+        if [ -z "${minos}" ] || ! minos_le "${minos}" "${MAX_MINOS}"; then
+            echo "ERROR: $(basename "$bin") has minos '${minos}' > ${MAX_MINOS}." >&2
+            echo "       Build against the isolated prefix: scripts/mac/bootstrap_macos14_deps.sh" >&2
+            echo "       (or set OPENXRAY_ALLOW_HOST_MINOS=1 for a local-only bundle)." >&2
+            exit 1
+        fi
+    fi
+done
 
 echo "==> Ad-hoc codesigning bundle"
 # Three-pass sign so the outer bundle's CodeResources hashes match the final
