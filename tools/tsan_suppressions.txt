@@ -7,6 +7,8 @@ called_from_lib:libpulse.so
 called_from_lib:libpulsecommon-
 called_from_lib:libasound.so
 called_from_lib:libpipewire-
+called_from_lib:libdbus-1.so
+mutex:libdbus-1.so
 called_from_lib:libGLX_mesa.so
 called_from_lib:libEGL_mesa.so
 called_from_lib:libLLVM
