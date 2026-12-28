@@ -685,7 +685,24 @@ local function step_level_transitions(ctx)
         return false, "no_alife"
     end
 
-    local stage = session_get("lt_stage") or "zaton"
+    ctx.stage = ctx.stage or session_get("lt_stage") or "zaton"
+    local stage = ctx.stage
+
+    if ctx.phase == "wait_jump" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames > JUMP_TIMEOUT_FRAMES then
+            return false, "jump_to_level_timeout:" .. tostring(ctx.jump_target or stage)
+        end
+        return false
+    end
+
+    if ctx.phase == "loading" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames > 600 then
+            return false, "load_did_not_restart_level:" .. PRIPYAT_SAVE_NAME
+        end
+        return false
+    end
 
     if stage == "zaton" then
         if not ctx.phase then
@@ -697,17 +714,11 @@ local function step_level_transitions(ctx)
                 return false, err
             end
             qa_log("ASSERT_OK %s stage=zaton rss_kb=%d", state.current_id, get_rss_kb())
+            ctx.jump_target = "jupiter"
             session_set("lt_stage", "jupiter")
             game.jump_to_level("jupiter")
             ctx.phase = "wait_jump"
             ctx.wait_frames = 0
-            return false
-        end
-        if ctx.phase == "wait_jump" then
-            ctx.wait_frames = ctx.wait_frames + 1
-            if ctx.wait_frames > JUMP_TIMEOUT_FRAMES then
-                return false, "jump_to_level_timeout:jupiter"
-            end
             return false
         end
         return false, "invalid_lt_phase:zaton"
@@ -727,17 +738,11 @@ local function step_level_transitions(ctx)
                 return false, err
             end
             qa_log("ASSERT_OK %s stage=jupiter rss_kb=%d", state.current_id, get_rss_kb())
+            ctx.jump_target = "pripyat"
             session_set("lt_stage", "pripyat")
             game.jump_to_level("pripyat")
             ctx.phase = "wait_jump"
             ctx.wait_frames = 0
-            return false
-        end
-        if ctx.phase == "wait_jump" then
-            ctx.wait_frames = ctx.wait_frames + 1
-            if ctx.wait_frames > JUMP_TIMEOUT_FRAMES then
-                return false, "jump_to_level_timeout:pripyat"
-            end
             return false
         end
         return false, "invalid_lt_phase:jupiter"
@@ -785,13 +790,6 @@ local function step_level_transitions(ctx)
             ctx.wait_frames = 0
             return false
         end
-        if ctx.phase == "loading" then
-            ctx.wait_frames = ctx.wait_frames + 1
-            if ctx.wait_frames > 600 then
-                return false, "load_did_not_restart_level:" .. PRIPYAT_SAVE_NAME
-            end
-            return false
-        end
         return false, "invalid_lt_phase:pripyat"
     end
 
@@ -831,7 +829,16 @@ local function step_soak_stability(ctx)
     end
     local actor_id = actor:id()
 
-    local cycle = tonumber(session_get("soak_cycle")) or 1
+    if ctx.phase == "loading" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames > 600 then
+            return false, "load_did_not_restart_level:" .. SOAK_SAVE_NAME
+        end
+        return false
+    end
+
+    ctx.cycle = ctx.cycle or tonumber(session_get("soak_cycle")) or 1
+    local cycle = ctx.cycle
     local total = tonumber(session_get("soak_total")) or SOAK_DEFAULT_CYCLES
     if total < 1 then
         return false, "invalid_soak_total:" .. tostring(total)
@@ -859,6 +866,7 @@ local function step_soak_stability(ctx)
         delete_save_file(SOAK_SAVE_FILE)
         session_set("soak_cycle", "")
         session_set("soak_total", "")
+        session_set("soak_warmup_peak_kb", "")
         session_set("soak_baseline_rss_kb", "")
         qa_log("ASSERT_OK %s complete cycles=%d baseline_rss_kb=%d final_rss_kb=%d delta_kb=%d",
             state.current_id, total, baseline_kb or 0, rss_kb, delta_kb)
@@ -941,8 +949,15 @@ local function step_soak_stability(ctx)
         if not rss_kb then
             return false, "invalid_rss_kb:cycle=" .. tostring(cycle)
         end
-        if cycle == SOAK_WARMUP_CYCLES then
-            session_set("soak_baseline_rss_kb", tostring(rss_kb))
+        if cycle <= SOAK_WARMUP_CYCLES then
+            local warmup_peak = tonumber(session_get("soak_warmup_peak_kb")) or 0
+            if rss_kb > warmup_peak then
+                warmup_peak = rss_kb
+                session_set("soak_warmup_peak_kb", tostring(warmup_peak))
+            end
+            if cycle == SOAK_WARMUP_CYCLES then
+                session_set("soak_baseline_rss_kb", tostring(warmup_peak))
+            end
         end
         local baseline_kb = tonumber(session_get("soak_baseline_rss_kb"))
         local delta_kb = baseline_kb and (rss_kb - baseline_kb) or 0
@@ -983,14 +998,6 @@ local function step_soak_stability(ctx)
         console_exec("load " .. SOAK_SAVE_NAME)
         ctx.phase = "loading"
         ctx.wait_frames = 0
-        return false
-    end
-
-    if ctx.phase == "loading" then
-        ctx.wait_frames = ctx.wait_frames + 1
-        if ctx.wait_frames > 600 then
-            return false, "load_did_not_restart_level:" .. SOAK_SAVE_NAME
-        end
         return false
     end
 

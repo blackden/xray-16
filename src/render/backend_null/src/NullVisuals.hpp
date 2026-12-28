@@ -14,7 +14,9 @@ class CInifile;
 #include "Include/xrRender/ParticleCustom.h"
 #include "Include/xrRender/RenderVisual.h"
 
+#include <atomic>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -149,7 +151,7 @@ public:
 
     BOOL LL_GetBoneVisible(u16 bone_id) override;
     void LL_SetBoneVisible(u16 bone_id, BOOL val, BOOL bRecursive) override;
-    u64 LL_GetBonesVisible() override { return m_visimask.get(); }
+    u64 LL_GetBonesVisible() override;
     void LL_SetBonesVisible(u64 mask) override;
 
     void LL_AddTransformToBone(KinematicsABT::additional_bone_transform& offset) override;
@@ -188,7 +190,10 @@ protected:
     NullVisual* m_lod{nullptr};
     u16 m_root_bone{0};
     Flags64 m_visimask{};
-    u32 m_ucalc_time{u32(-1)};
+    mutable std::recursive_mutex m_ucalc_mutex;
+    std::atomic<u32> m_ucalc_time{u32(-1)};
+    std::atomic<bool> m_ucalc_invalidated{false};
+    bool m_in_ucalc{false};
     UpdateCallback m_update_callback{nullptr};
     void* m_update_callback_param{nullptr};
 };
@@ -220,8 +225,8 @@ public:
     CMotion* LL_GetRootMotion(MotionID id) override;
     CMotion* LL_GetMotion(MotionID id, u16 bone_id) override;
 
-    void LL_BuldBoneMatrixDequatize(const CBoneData*, u8, SKeyTable&) override {}
-    void LL_BoneMatrixBuild(CBoneInstance&, const Fmatrix*, const SKeyTable&) override {}
+    void LL_BuldBoneMatrixDequatize(const CBoneData* bd, u8 channel_mask, SKeyTable& keys) override;
+    void LL_BoneMatrixBuild(CBoneInstance& bi, const Fmatrix* parent, const SKeyTable& keys) override;
 
     void LL_AddTransformToBone(KinematicsABT::additional_bone_transform& offset) override
     {
@@ -282,6 +287,7 @@ private:
 
     void InitBlendStartup();
     void InitBlendInstances();
+    void BlendAdd(u16 bone_id, CBlend* handle);
     CBlend* CreateBlend();
     void FadeCycle(u16 part, float falloff, u8 mask_channel);
     void BoneMotionStart(CBoneData* bd, CBlend* handle);

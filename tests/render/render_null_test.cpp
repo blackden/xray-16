@@ -36,7 +36,9 @@
 #include "xrParticles/psystem.h"
 
 #include <array>
+#include <atomic>
 #include <cstring>
+#include <thread>
 
 using namespace xray::render;
 
@@ -529,6 +531,223 @@ void test_null_services_factory_and_kinematics()
 
         services.render->model_Delete(skel_vis, true);
         CHECK(skel_vis == nullptr);
+    }
+
+    // Regression (#169 Gate 1): NullKinematicsAnimated LL_BuldBoneMatrixDequatize / LL_BoneMatrixBuild
+    // and multi-threaded CalculateBones + Bone_GetAnimPos TSan safety.
+    {
+        CMemoryWriter anim_writer;
+        ogf_header anim_hdr{};
+        anim_hdr.format_version = xrOGF_FormatVersion;
+        anim_hdr.type = MT_SKELETON_ANIM;
+        anim_hdr.shader_id = 1;
+        anim_hdr.bb.min.set(-1.f, -1.f, -1.f);
+        anim_hdr.bb.max.set(1.f, 1.f, 1.f);
+        anim_hdr.bs.c.set(0.f, 0.f, 0.f);
+        anim_hdr.bs.r = 1.732f;
+        anim_writer.w_chunk(OGF_HEADER, &anim_hdr, sizeof(anim_hdr));
+
+        anim_writer.open_chunk(OGF_S_BONE_NAMES);
+        anim_writer.w_u32(2);
+        Fobb anim_obb{};
+        anim_obb.m_rotate.identity();
+        anim_obb.m_translate.set(0.f, 0.f, 0.f);
+        anim_obb.m_halfsize.set(0.5f, 0.5f, 0.5f);
+        anim_writer.w_stringZ("root");
+        anim_writer.w_stringZ("");
+        anim_writer.w(&anim_obb, sizeof(anim_obb));
+        anim_writer.w_stringZ("child");
+        anim_writer.w_stringZ("root");
+        anim_writer.w(&anim_obb, sizeof(anim_obb));
+        anim_writer.close_chunk();
+
+        anim_writer.open_chunk(OGF_S_SMPARAMS);
+        anim_writer.w_u16(xrOGF_SMParamsVersion);
+        anim_writer.w_u16(1); // part_count
+        anim_writer.w_stringZ("default");
+        anim_writer.w_u16(2); // bones in part
+        anim_writer.w_stringZ("root");
+        anim_writer.w_u32(0);
+        anim_writer.w_stringZ("child");
+        anim_writer.w_u32(1);
+        anim_writer.w_u16(2); // mot_count
+        // Motion 0: "walk"
+        anim_writer.w_stringZ("walk");
+        anim_writer.w_u32(0);
+        anim_writer.w_u16(0);
+        anim_writer.w_u16(0);
+        anim_writer.w_float(1.f);
+        anim_writer.w_float(1.f);
+        anim_writer.w_float(2.f);
+        anim_writer.w_float(1.f);
+        anim_writer.w_u32(0); // marks
+        // Motion 1: "run"
+        anim_writer.w_stringZ("run");
+        anim_writer.w_u32(0);
+        anim_writer.w_u16(0);
+        anim_writer.w_u16(1);
+        anim_writer.w_float(1.f);
+        anim_writer.w_float(1.f);
+        anim_writer.w_float(2.f);
+        anim_writer.w_float(1.f);
+        anim_writer.w_u32(0); // marks
+        anim_writer.close_chunk();
+
+        anim_writer.open_chunk(OGF_S_MOTIONS);
+        anim_writer.open_chunk(0);
+        anim_writer.w_u32(2);
+        anim_writer.close_chunk();
+
+        constexpr u32 kFrames = 4;
+        const std::array<CKeyQR, kFrames> id_rot{CKeyQR{0, 0, 0, 32767}, CKeyQR{0, 0, 0, 32767}, CKeyQR{0, 0, 0, 32767},
+                                                 CKeyQR{0, 0, 0, 32767}};
+        const std::array<CKeyQT8, kFrames> zero_t8{CKeyQT8{0, 0, 0}, CKeyQT8{0, 0, 0}, CKeyQT8{0, 0, 0},
+                                                   CKeyQT8{0, 0, 0}};
+        const u32 crc_rot = crc32(id_rot.data(), static_cast<u32>(sizeof(id_rot)));
+        const u32 crc_t8 = crc32(zero_t8.data(), static_cast<u32>(sizeof(zero_t8)));
+        const Fvector zero_size{0.f, 0.f, 0.f};
+
+        // Motion 0 ("walk"): root has flTKeyPresent at (1.5, 2.5, 3.5), child at (0, 1, 0)
+        anim_writer.open_chunk(1);
+        anim_writer.w_stringZ("walk");
+        anim_writer.w_u32(kFrames);
+        anim_writer.w_u8(flTKeyPresent);
+        anim_writer.w_u32(crc_rot);
+        anim_writer.w(id_rot.data(), sizeof(id_rot));
+        anim_writer.w_u32(crc_t8);
+        anim_writer.w(zero_t8.data(), sizeof(zero_t8));
+        anim_writer.w_fvector3(zero_size);
+        anim_writer.w_fvector3(Fvector{1.5f, 2.5f, 3.5f});
+        anim_writer.w_u8(flRKeyAbsent);
+        anim_writer.w(&id_rot[0], sizeof(CKeyQR));
+        anim_writer.w_fvector3(Fvector{0.f, 1.f, 0.f});
+        anim_writer.close_chunk();
+
+        // Motion 1 ("run"): root at (3.5, 2.5, 1.5), child at (0, 2, 0)
+        anim_writer.open_chunk(2);
+        anim_writer.w_stringZ("run");
+        anim_writer.w_u32(kFrames);
+        anim_writer.w_u8(flRKeyAbsent);
+        anim_writer.w(&id_rot[0], sizeof(CKeyQR));
+        anim_writer.w_fvector3(Fvector{3.5f, 2.5f, 1.5f});
+        anim_writer.w_u8(flRKeyAbsent);
+        anim_writer.w(&id_rot[0], sizeof(CKeyQR));
+        anim_writer.w_fvector3(Fvector{0.f, 2.f, 0.f});
+        anim_writer.close_chunk();
+        anim_writer.close_chunk();
+
+        IReader anim_reader(anim_writer.pointer(), static_cast<int>(anim_writer.size()));
+        IRenderVisual* anim_vis = services.render->model_Create("synthetic_anim", &anim_reader);
+        CHECK(anim_vis != nullptr);
+        if (anim_vis)
+        {
+            IKinematics* kin = anim_vis->dcast_PKinematics();
+            IKinematicsAnimated* ka = anim_vis->dcast_PKinematicsAnimated();
+            CHECK(kin != nullptr);
+            CHECK(ka != nullptr);
+            if (kin && ka)
+            {
+                const MotionID walk_id = ka->ID_Cycle_Safe("walk");
+                const MotionID run_id = ka->ID_Cycle_Safe("run");
+                CHECK(walk_id.valid());
+                CHECK(run_id.valid());
+
+                CBlend* walk_blend = ka->PlayCycle("walk", FALSE);
+                CHECK(walk_blend != nullptr);
+                CHECK_EQ(ka->LL_PartBlendsCount(0), 1u);
+
+                // Reproduces animation_movement_controller::get_animation_root_position()
+                SKeyTable keys{};
+                ka->LL_BuldBoneMatrixDequatize(&kin->LL_GetData(0), u8(1 << 0), keys);
+                CHECK_EQ(keys.chanel_blend_conts[0], 1);
+                CHECK(keys.blends[0][0] == walk_blend);
+
+                CBoneInstance bi = kin->LL_GetBoneInstance(0);
+                ka->LL_BoneMatrixBuild(bi, &Fidentity, keys);
+                CHECK_NEAR(bi.mTransform.c.x, 1.5f, 1e-4f);
+                CHECK_NEAR(bi.mTransform.c.y, 2.5f, 1e-4f);
+                CHECK_NEAR(bi.mTransform.c.z, 3.5f, 1e-4f);
+
+                // Blend channel 0 + channel 1 using m_channel_factors
+                CBlend* run_blend = ka->LL_PlayCycle(0, run_id, FALSE, nullptr, nullptr, 1);
+                CHECK(run_blend != nullptr);
+                SKeyTable blended_keys{};
+                ka->LL_BuldBoneMatrixDequatize(&kin->LL_GetData(0), u8((1 << 0) | (1 << 1)), blended_keys);
+                CHECK_EQ(blended_keys.chanel_blend_conts[0], 1);
+                CHECK_EQ(blended_keys.chanel_blend_conts[1], 1);
+                ka->LL_BoneMatrixBuild(bi, &Fidentity, blended_keys);
+                CHECK_NEAR(bi.mTransform.c.x, 2.5f, 1e-4f);
+                CHECK_NEAR(bi.mTransform.c.y, 2.5f, 1e-4f);
+                CHECK_NEAR(bi.mTransform.c.z, 2.5f, 1e-4f);
+
+                // Empty key table yields identity matrix
+                SKeyTable empty_keys{};
+                ka->LL_BoneMatrixBuild(bi, nullptr, empty_keys);
+                CHECK_NEAR(bi.mTransform._11, 1.f, 1e-5f);
+                CHECK_NEAR(bi.mTransform.c.x, 0.f, 1e-5f);
+
+                // Close cycles cleans m_blend_instances
+                ka->LL_CloseCycle(0, u8((1 << 0) | (1 << 1)));
+                SKeyTable cleared_keys{};
+                ka->LL_BuldBoneMatrixDequatize(&kin->LL_GetData(0), u8(-1), cleared_keys);
+                CHECK_EQ(cleared_keys.chanel_blend_conts[0], 0);
+                CHECK_EQ(cleared_keys.chanel_blend_conts[1], 0);
+
+                // Multi-threaded TSan stress: CalculateBones + Bone_GetAnimPos + LL_PlayCycle + LL_SetBoneVisible
+                CHECK(ka->PlayCycle("walk", FALSE) != nullptr);
+                std::atomic<bool> all_valid{true};
+                constexpr int kIters = 200;
+                std::array<std::thread, 4> workers{
+                    std::thread(
+                        [&]
+                        {
+                            for (int i = 0; i < kIters; ++i)
+                            {
+                                kin->CalculateBones_Invalidate();
+                                kin->CalculateBones(TRUE);
+                            }
+                        }),
+                    std::thread(
+                        [&]
+                        {
+                            for (int i = 0; i < kIters; ++i)
+                            {
+                                Fmatrix pos{};
+                                kin->Bone_GetAnimPos(pos, 1, u8(-1), false);
+                                if (!_valid(pos))
+                                    all_valid.store(false, std::memory_order_relaxed);
+                            }
+                        }),
+                    std::thread(
+                        [&]
+                        {
+                            for (int i = 0; i < kIters; ++i)
+                            {
+                                ka->LL_PlayCycle(0, (i & 1) ? run_id : walk_id, TRUE, nullptr, nullptr, 0);
+                                ka->LL_UpdateTracks(0.016f, true, false);
+                            }
+                        }),
+                    std::thread(
+                        [&]
+                        {
+                            for (int i = 0; i < kIters; ++i)
+                            {
+                                kin->LL_SetBoneVisible(1, TRUE, FALSE);
+                                Fmatrix pos{};
+                                kin->Bone_GetAnimPos(pos, 1, u8(1 << 0), true);
+                                if (!_valid(pos))
+                                    all_valid.store(false, std::memory_order_relaxed);
+                            }
+                        }),
+                };
+                for (auto& w : workers)
+                    w.join();
+                CHECK(all_valid.load());
+            }
+
+            services.render->model_Delete(anim_vis, true);
+            CHECK(anim_vis == nullptr);
+        }
     }
 
     SetActiveRenderFactory(nullptr);

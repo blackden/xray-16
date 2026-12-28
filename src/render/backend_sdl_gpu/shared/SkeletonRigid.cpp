@@ -261,6 +261,7 @@ void CKinematics::Bone_GetAnimPos(Fmatrix& pos, u16 id, u8 mask_channel, bool ig
 {
     ZoneScoped;
 
+    std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
     R_ASSERT(id < LL_BoneCount());
     CBoneInstance bi = LL_GetBoneInstance(id);
     BoneChain_Calculate(&LL_GetData(id), bi, mask_channel, ignore_callbacks);
