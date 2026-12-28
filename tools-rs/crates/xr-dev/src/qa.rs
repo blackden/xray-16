@@ -31,6 +31,7 @@ pub const SCENARIOS: [&str; 4] = [
 #[allow(dead_code)]
 pub const USER_QA_LTX: &str = "renderer renderer_null
 rs_always_active on
+rs_fps_limit 30
 keypress_on_start 0
 debug_show_red_text 0
 ";
@@ -39,6 +40,7 @@ pub fn user_qa_ltx(renderer: &str) -> String {
     format!(
         "renderer {renderer}\n\
          rs_always_active on\n\
+         rs_fps_limit 30\n\
          keypress_on_start 0\n\
          debug_show_red_text 0\n"
     )
@@ -631,6 +633,7 @@ mod tests {
                 let script = qa_script(&plan, path_export);
                 assert!(script.contains("-qa_headless"));
                 assert!(script.contains(&format!("renderer {renderer}\n")));
+                assert!(script.contains("rs_fps_limit 30\n"));
                 if renderer != "renderer_null" {
                     assert!(!script.contains("renderer renderer_null\n"));
                     assert!(script.contains("SDL_VIDEODRIVER"));

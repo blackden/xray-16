@@ -65,6 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`#153` (PR #154, `fca917025`):** Propagated deferred `sector_id` to shadowed point-light omniparts and guarded `build_subspace`.
 - **`#155` (PR #156, `b171af395`):** Added macOS quit-to-OS localized strings, bundled configs/scripts overlays, and indoor rain occlusion refinements.
 - **`#157` (PR #158, `a8e46cdf3`):** Fixed `str_container::dock` UAF race, MainMenu Lua reset lifecycle, and LuaJIT aliasing/GC64 guard.
+- **`#163`:** Guarded null `Level().CurrentEntity()` in `CMapLocation::UpdateSpotPointer` (`src/xrGame/map_location.cpp`) to prevent a transient post-reload segfault on `CUIMiniMap::UpdateSpots()` under 30 FPS pacing (`user_qa.ltx` `rs_fps_limit 30`).
 
 ### M5.QA-2 & Legal Package (`#127–#130`, PRs `#131–#134`)
 - **`#127` (PR #131, `df14ca6a0`):** Dual-contour legal package (`PolyForm-Noncommercial-1.0.0`), replacement of GPL `liblzo2` with vendored MIT `lzokay`, and UBSan hardening.

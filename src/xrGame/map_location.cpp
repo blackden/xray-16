@@ -577,25 +577,28 @@ void CMapLocation::UpdateSpotPointer(CUICustomMap* map, CMapSpotPointer* sp)
 
         if (IsGameTypeSingle())
         {
-            float dist_to_target = Level().CurrentEntity()->Position().distance_to(ttt);
-            CGameTask* task = Level().GameTaskManager().HasGameTask(this, true);
-            if (task)
+            if (const IGameObject* currentEntity = Level().CurrentEntity())
             {
-                map->SetPointerDistance(dist_to_target);
+                float dist_to_target = currentEntity->Position().distance_to(ttt);
+                CGameTask* task = Level().GameTaskManager().HasGameTask(this, true);
+                if (task)
+                {
+                    map->SetPointerDistance(dist_to_target);
+                }
+
+                u32 clr = sp->GetTextureColor();
+                u32 a = 0xff;
+                if (dist_to_target >= 0.0f && dist_to_target < 10.0f)
+                    a = 255;
+                else if (dist_to_target >= 10.0f && dist_to_target < 50.0f)
+                    a = 200;
+                else if (dist_to_target >= 50.0f && dist_to_target < 100.0f)
+                    a = 150;
+                else
+                    a = 100;
+
+                sp->SetTextureColor(subst_alpha(clr, a));
             }
-
-            u32 clr = sp->GetTextureColor();
-            u32 a = 0xff;
-            if (dist_to_target >= 0.0f && dist_to_target < 10.0f)
-                a = 255;
-            else if (dist_to_target >= 10.0f && dist_to_target < 50.0f)
-                a = 200;
-            else if (dist_to_target >= 50.0f && dist_to_target < 100.0f)
-                a = 150;
-            else
-                a = 100;
-
-            sp->SetTextureColor(subst_alpha(clr, a));
         }
     }
 }
