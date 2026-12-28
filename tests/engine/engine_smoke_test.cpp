@@ -10,8 +10,9 @@
 #include "common/temp_dir.hpp"
 #include "common/xr_test.hpp"
 
-#include "core/_math.h"
 #include "core/xrCore.h"
+
+#include "core/_math.h"
 #include "vfs/vfs.h"
 #include "render/RenderBackendNull.hpp"
 #include "Include/xrRender/FontRender.h"
