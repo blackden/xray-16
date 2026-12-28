@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Build an isolated macOS 14.0 (arm64) dependency prefix for OpenXRay.
-# Does not touch /opt/homebrew or /usr/local. No sudo. No rm -rf (python shutil.rmtree).
+# Does not touch /opt/homebrew or /usr/local. No sudo. Directory removal goes through python shutil.rmtree.
 # Usage: scripts/mac/bootstrap_macos14_deps.sh [--force]
 set -euo pipefail
 
+# Bump SCHEMA_STAMP whenever a pinned URL, SHA-256 or build flag below changes.
 SCHEMA_STAMP="macos14-arm64-v1"
 FORCE=0
 [ "${1:-}" = "--force" ] && FORCE=1
@@ -125,6 +126,8 @@ SRC="$(fetch libjpeg-turbo-3.2.2 https://github.com/libjpeg-turbo/libjpeg-turbo/
 cmake_build "${SRC}" libjpeg-turbo -DENABLE_SHARED=ON -DENABLE_STATIC=OFF -DWITH_JPEG8=ON -DWITH_TURBOJPEG=OFF
 
 SRC="$(fetch openal-soft-1.25.2 https://openal-soft.org/openal-releases/openal-soft-1.25.2.tar.bz2 1dbaac44e7579d5bc8847ca8db4b2e8b9fd3961041f35ee20def4958301e1089)"
+# OpenAL Soft promotes -Wfunction-effects to an error and the macOS 27 SDK CoreAudio callback cast
+# trips it; pre-seeding the check_cxx_compiler_flag cache variable disables both flags.
 cmake_build "${SRC}" openal-soft \
   -DHAVE_WFUNCTION_EFFECTS=OFF \
   -DLIBTYPE=SHARED -DALSOFT_UTILS=OFF -DALSOFT_NO_CONFIG_UTIL=ON -DALSOFT_EXAMPLES=OFF -DALSOFT_TESTS=OFF \
