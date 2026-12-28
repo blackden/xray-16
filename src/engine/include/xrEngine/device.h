@@ -329,7 +329,11 @@ public:
         return std::find(seqParallel.begin(), seqParallel.end(), delegate) != seqParallel.end();
     }
 
-    void AddPhase1ReadJob(const fastdelegate::FastDelegate0<>& delegate) { seqPhase1Read.push_back(delegate); }
+    void AddPhase1ReadJob(const fastdelegate::FastDelegate0<>& delegate)
+    {
+        std::scoped_lock<std::mutex> lock{m_phase1_read_lock};
+        seqPhase1Read.push_back(delegate);
+    }
 
     void FlushPhase1ReadJobs();
 
@@ -339,11 +343,15 @@ public:
             std::scoped_lock<std::mutex> lock{m_seq_parallel_lock};
             seqParallel.erase(std::remove(seqParallel.begin(), seqParallel.end(), delegate), seqParallel.end());
         }
-        seqPhase1Read.erase(std::remove(seqPhase1Read.begin(), seqPhase1Read.end(), delegate), seqPhase1Read.end());
+        {
+            std::scoped_lock<std::mutex> lock{m_phase1_read_lock};
+            seqPhase1Read.erase(std::remove(seqPhase1Read.begin(), seqPhase1Read.end(), delegate), seqPhase1Read.end());
+        }
     }
 
 private:
     mutable std::mutex m_seq_parallel_lock;
+    mutable std::mutex m_phase1_read_lock;
     std::atomic<FramePhase> m_frame_phase{FramePhase::Idle};
 
     void CalcFrameStats();

@@ -632,6 +632,7 @@ fn run_verify(
     r.set("preset", plan.preset.as_str());
     r.set("renderer", plan.renderer.as_str());
     r.set("resolution", plan.resolution.as_str());
+    r.set("single_process", plan.single_process);
     if let Some(cmp_r) = &plan.compare_renderer {
         r.set("compare_renderer", cmp_r.as_str());
         r.set("max_flip", plan.max_flip);
@@ -1486,6 +1487,21 @@ present\n\
             },
             Air15VerifyArgs {
                 max_flip: Some(0.1),
+                ..ok.clone()
+            },
+            Air15VerifyArgs {
+                single_process: true,
+                generate: true,
+                ..ok.clone()
+            },
+            Air15VerifyArgs {
+                single_process: true,
+                compare_renderer: Some("renderer_r3".into()),
+                ..ok.clone()
+            },
+            Air15VerifyArgs {
+                single_process: true,
+                isolated_processes: true,
                 ..ok.clone()
             },
         ] {

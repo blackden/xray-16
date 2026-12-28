@@ -291,7 +291,7 @@ void NullKinematics::Load(pcstr name, IReader* data, u32 dw_flags, NullModelPool
                     xr_strcpy(with_ext, sizeof(with_ext), lod_name);
                 else
                     strconcat(sizeof(with_ext), with_ext, lod_name, ".ogf");
-                if (FS.exist(fn, "$level$", with_ext) || FS.exist(fn, "$game_meshes$", with_ext))
+                if (xr_FS && (FS.exist(fn, "$level$", with_ext) || FS.exist(fn, "$game_meshes$", with_ext)))
                     m_lod = static_cast<NullVisual*>(pool.CreateChild(lod_name, nullptr));
             }
             ld->close();
@@ -300,8 +300,11 @@ void NullKinematics::Load(pcstr name, IReader* data, u32 dw_flags, NullModelPool
         if (IReader* ud = data->open_chunk(OGF_S_USERDATA))
         {
             pcstr cfg_path = "";
-            if (const auto* path = FS.get_path("$game_config$"))
-                cfg_path = path->m_Path;
+            if (xr_FS)
+            {
+                if (const auto* path = FS.get_path("$game_config$"))
+                    cfg_path = path->m_Path;
+            }
             m_shared->user_data = xr_new<CInifile>(ud, cfg_path);
             ud->close();
         }
@@ -544,6 +547,7 @@ u16 NullKinematics::LL_BoneCount() const
 
 u16 NullKinematics::LL_VisibleBoneCount()
 {
+    std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
     const u16 count = LL_BoneCount();
     const u64 mask = count >= 64 ? ~u64(0) : ((u64(1) << count) - 1);
     return static_cast<u16>(btwCount1(m_visimask.flags & mask));
@@ -604,6 +608,7 @@ void NullKinematics::LL_SetBoneRoot(u16 bone_id)
 
 BOOL NullKinematics::LL_GetBoneVisible(u16 bone_id)
 {
+    std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
     if (bone_id >= LL_BoneCount())
         return FALSE;
     return m_visimask.is(u64(1) << bone_id);
@@ -611,6 +616,7 @@ BOOL NullKinematics::LL_GetBoneVisible(u16 bone_id)
 
 void NullKinematics::LL_SetBoneVisible(u16 bone_id, BOOL val, BOOL bRecursive)
 {
+    std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
     if (bone_id >= LL_BoneCount())
         return;
 
@@ -630,8 +636,15 @@ void NullKinematics::LL_SetBoneVisible(u16 bone_id, BOOL val, BOOL bRecursive)
     }
 }
 
+u64 NullKinematics::LL_GetBonesVisible()
+{
+    std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
+    return m_visimask.get();
+}
+
 void NullKinematics::LL_SetBonesVisible(u64 mask)
 {
+    std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
     if (!m_shared || !m_shared->bones)
         return;
     m_visimask.assign(0);
@@ -655,11 +668,13 @@ void NullKinematics::LL_SetBonesVisible(u64 mask)
 
 void NullKinematics::LL_AddTransformToBone(KinematicsABT::additional_bone_transform& offset)
 {
+    std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
     m_bones_offsets.push_back(offset);
 }
 
 void NullKinematics::LL_ClearAdditionalTransform(u16 bone_id)
 {
+    std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
     if (bone_id == BI_NONE)
     {
         m_bones_offsets.clear();
@@ -752,6 +767,7 @@ void NullKinematics::BoneChainCalculate(const CBoneData* bd, CBoneInstance& bi, 
 
 void NullKinematics::Bone_GetAnimPos(Fmatrix& pos, u16 id, u8 channel_mask, bool ignore_callbacks)
 {
+    std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
     if (id >= LL_BoneCount())
     {
         pos.identity();
@@ -764,7 +780,8 @@ void NullKinematics::Bone_GetAnimPos(Fmatrix& pos, u16 id, u8 channel_mask, bool
 
 void NullKinematics::CalculateBones_Invalidate()
 {
-    m_ucalc_time = u32(-1);
+    m_ucalc_invalidated.store(true, std::memory_order_release);
+    m_ucalc_time.store(u32(-1), std::memory_order_release);
 }
 
 void NullKinematics::CalculateBones(BOOL bForceExact)
@@ -773,24 +790,43 @@ void NullKinematics::CalculateBones(BOOL bForceExact)
         return;
 
     const u32 now = CurrentTimeMs();
-    if (m_ucalc_time != u32(-1) && now == m_ucalc_time && !bForceExact)
+    const u32 cached = m_ucalc_time.load(std::memory_order_acquire);
+    if (cached != u32(-1) && now == cached && !bForceExact)
+        return;
+
+    std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
+    if (m_in_ucalc)
+        return;
+    const u32 prev = m_ucalc_time.load(std::memory_order_relaxed);
+    if (prev != u32(-1) && now == prev && !bForceExact)
         return;
 
     OnCalculateBones();
 
-    if (m_ucalc_time != u32(-1) && !bForceExact && now >= m_ucalc_time && (now - m_ucalc_time) < UCalc_Interval)
+    if (prev != u32(-1) && !bForceExact && now >= prev && (now - prev) < UCalc_Interval)
         return;
 
-    m_ucalc_time = now;
+    struct UCalcRecursionGuard
+    {
+        bool& flag;
+        explicit UCalcRecursionGuard(bool& f) noexcept : flag(f) { flag = true; }
+        ~UCalcRecursionGuard() { flag = false; }
+    } ucalc_guard{m_in_ucalc};
+
+    m_ucalc_invalidated.store(false, std::memory_order_release);
     Bone_Calculate((*m_shared->bones)[m_root_bone], &Fidentity);
 
     if (m_update_callback)
         m_update_callback(this);
+
+    if (!m_ucalc_invalidated.load(std::memory_order_acquire))
+        m_ucalc_time.store(now, std::memory_order_release);
 }
 
 bool NullKinematics::PickBone(const Fmatrix& parent_xform, pick_result& r, float dist, const Fvector& start,
                               const Fvector& dir, u16 bone_id)
 {
+    std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
     if (!m_shared || !m_shared->bones || bone_id >= m_shared->bones->size() || !LL_GetBoneVisible(bone_id))
         return false;
 
@@ -871,6 +907,8 @@ void NullKinematicsAnimated::Load(pcstr name, IReader* data, u32 dw_flags, NullM
 
     auto load_omf = [&](pcstr omf_path)
     {
+        if (!xr_FS)
+            return;
         string_path fn{};
         if (!FS.exist(fn, "$level$", omf_path) && !FS.exist(fn, "$game_meshes$", omf_path))
         {
@@ -909,11 +947,14 @@ void NullKinematicsAnimated::Load(pcstr name, IReader* data, u32 dw_flags, NullM
                 _GetItem(items_nm, k, nm);
                 if (strstr(nm, "\\*.omf") || strstr(nm, "/*.omf"))
                 {
-                    FS_FileSet fset;
-                    FS.file_list(fset, "$game_meshes$", FS_ListFiles, nm);
-                    FS.file_list(fset, "$level$", FS_ListFiles, nm);
-                    for (const auto& f : fset)
-                        load_omf(f.name.c_str());
+                    if (xr_FS)
+                    {
+                        FS_FileSet fset;
+                        FS.file_list(fset, "$game_meshes$", FS_ListFiles, nm);
+                        FS.file_list(fset, "$level$", FS_ListFiles, nm);
+                        for (const auto& f : fset)
+                            load_omf(f.name.c_str());
+                    }
                     continue;
                 }
                 xr_strcat(nm, ".omf");
@@ -930,11 +971,14 @@ void NullKinematicsAnimated::Load(pcstr name, IReader* data, u32 dw_flags, NullM
                 data->r_stringZ(nm, sizeof(nm));
                 if (strstr(nm, "\\*.omf") || strstr(nm, "/*.omf"))
                 {
-                    FS_FileSet fset;
-                    FS.file_list(fset, "$game_meshes$", FS_ListFiles, nm);
-                    FS.file_list(fset, "$level$", FS_ListFiles, nm);
-                    for (const auto& f : fset)
-                        load_omf(f.name.c_str());
+                    if (xr_FS)
+                    {
+                        FS_FileSet fset;
+                        FS.file_list(fset, "$game_meshes$", FS_ListFiles, nm);
+                        FS.file_list(fset, "$level$", FS_ListFiles, nm);
+                        for (const auto& f : fset)
+                            load_omf(f.name.c_str());
+                    }
                     continue;
                 }
                 xr_strcat(nm, ".omf");
@@ -954,7 +998,7 @@ void NullKinematicsAnimated::Load(pcstr name, IReader* data, u32 dw_flags, NullM
     if (!m_motions.empty())
     {
         m_partition = m_motions[0].motions.partition();
-        if (FS.get_path("$game_meshes$") && name && name[0])
+        if (xr_FS && FS.get_path("$game_meshes$") && name && name[0])
         {
             string_path ltx_rel{}, ltx_full{};
             MakeShortBaseName(name, ltx_rel);
@@ -1029,11 +1073,13 @@ std::pair<LPCSTR, LPCSTR> NullKinematicsAnimated::LL_MotionDefName_dbg(MotionID 
 
 u32 NullKinematicsAnimated::LL_PartBlendsCount(u32 bone_part_id)
 {
+    std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
     return bone_part_id < MAX_PARTS ? static_cast<u32>(m_blend_cycles[bone_part_id].size()) : 0u;
 }
 
 CBlend* NullKinematicsAnimated::LL_PartBlend(u32 bone_part_id, u32 n)
 {
+    std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
     if (bone_part_id >= MAX_PARTS || n >= m_blend_cycles[bone_part_id].size())
         return nullptr;
     return m_blend_cycles[bone_part_id][n];
@@ -1041,6 +1087,7 @@ CBlend* NullKinematicsAnimated::LL_PartBlend(u32 bone_part_id, u32 n)
 
 void NullKinematicsAnimated::LL_IterateBlends(IterateBlendsCallback& callback)
 {
+    std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
     for (CBlend& it : m_blend_pool)
     {
         if (it.blend_state() != CBlend::eFREE_SLOT)
@@ -1101,13 +1148,28 @@ u16 NullKinematicsAnimated::LL_PartID(LPCSTR b)
     return BI_NONE;
 }
 
+void NullKinematicsAnimated::BlendAdd(u16 bone_id, CBlend* handle)
+{
+    if (!handle || bone_id >= m_blend_instances.size())
+        return;
+    auto& vec = m_blend_instances[bone_id];
+    if (vec.size() >= MAX_BLENDED)
+    {
+        if (handle->fall_at_end)
+            return;
+        const auto min_it = std::min_element(vec.begin(), vec.end(), [](const CBlend* a, const CBlend* b)
+                                             { return (a ? a->blendAmount : 0.f) < (b ? b->blendAmount : 0.f); });
+        if (min_it != vec.end())
+            vec.erase(min_it);
+    }
+    vec.push_back(handle);
+}
+
 void NullKinematicsAnimated::BoneMotionStart(CBoneData* bd, CBlend* handle)
 {
     if (!bd || bd->GetSelfID() >= m_blend_instances.size())
         return;
-    auto& vec = m_blend_instances[bd->GetSelfID()];
-    if (vec.size() < MAX_BLENDED)
-        vec.push_back(handle);
+    BlendAdd(bd->GetSelfID(), handle);
     for (CBoneData* child : bd->children)
         BoneMotionStart(child, handle);
 }
@@ -1139,6 +1201,7 @@ void NullKinematicsAnimated::FadeCycle(u16 part, float falloff, u8 mask_channel)
 
 void NullKinematicsAnimated::LL_CloseCycle(u16 part, u8 mask_channel)
 {
+    std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
     if (part >= MAX_PARTS || !m_partition)
         return;
     auto& cycles = m_blend_cycles[part];
@@ -1151,13 +1214,16 @@ void NullKinematicsAnimated::LL_CloseCycle(u16 part, u8 mask_channel)
             continue;
         }
         bp->set_free_state();
-        const CPartDef& pd = (*m_partition)[bp->bone_or_part];
-        for (u32 b_idx : pd.bones)
+        if (bp->bone_or_part < MAX_PARTS)
         {
-            if (b_idx < m_blend_instances.size())
+            const CPartDef& pd = (*m_partition)[bp->bone_or_part];
+            for (u32 b_idx : pd.bones)
             {
-                auto& bv = m_blend_instances[b_idx];
-                bv.erase(std::remove(bv.begin(), bv.end(), bp), bv.end());
+                if (b_idx < m_blend_instances.size())
+                {
+                    auto& bv = m_blend_instances[b_idx];
+                    bv.erase(std::remove(bv.begin(), bv.end(), bp), bv.end());
+                }
             }
         }
         it = cycles.erase(it);
@@ -1166,6 +1232,7 @@ void NullKinematicsAnimated::LL_CloseCycle(u16 part, u8 mask_channel)
 
 void NullKinematicsAnimated::LL_SetChannelFactor(u16 channel, float factor)
 {
+    std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
     if (channel < MAX_CHANNELS)
         m_channel_factors[channel] = factor;
 }
@@ -1185,6 +1252,7 @@ CBlend* NullKinematicsAnimated::LL_PlayCycle(u16 partition, MotionID motion, BOO
                                              float blendFalloff, float Speed, BOOL noloop, PlayCallback Callback,
                                              LPVOID CallbackParam, u8 channel)
 {
+    std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
     if (!motion.valid() || !m_partition)
         return nullptr;
 
@@ -1232,8 +1300,8 @@ CBlend* NullKinematicsAnimated::LL_PlayCycle(u16 partition, MotionID motion, BOO
     const CPartDef& pd = (*m_partition)[partition];
     for (u32 b_idx : pd.bones)
     {
-        if (b_idx < m_blend_instances.size() && m_blend_instances[b_idx].size() < MAX_BLENDED)
-            m_blend_instances[b_idx].push_back(b);
+        if (b_idx < m_blend_instances.size())
+            BlendAdd(static_cast<u16>(b_idx), b);
     }
     m_blend_cycles[partition].push_back(b);
     return b;
@@ -1242,6 +1310,7 @@ CBlend* NullKinematicsAnimated::LL_PlayCycle(u16 partition, MotionID motion, BOO
 CBlend* NullKinematicsAnimated::LL_PlayCycle(u16 partition, MotionID motion, BOOL bMixIn, PlayCallback Callback,
                                              LPVOID CallbackParam, u8 channel)
 {
+    std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
     CMotionDef* def = LL_GetMotionDef(motion);
     if (!def)
         return nullptr;
@@ -1269,6 +1338,7 @@ void NullKinematicsAnimated::DestroyCycle(CBlend& b)
 
 void NullKinematicsAnimated::LL_UpdateTracks(float dt, bool b_force, bool leave_blends)
 {
+    std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
     const u32 cur_frame = (m_host_ptr && *m_host_ptr) ? (*m_host_ptr)->State().dwFrame : ++m_fallback_frame;
 
     for (u16 part = 0; part < MAX_PARTS; ++part)
@@ -1341,6 +1411,7 @@ void NullKinematicsAnimated::LL_UpdateTracks(float dt, bool b_force, bool leave_
 
 void NullKinematicsAnimated::UpdateTracks()
 {
+    std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
     const u32 now = (m_host_ptr && *m_host_ptr) ? (*m_host_ptr)->State().dwTimeGlobal : (m_fallback_time_ms += 33);
     if (m_update_last_time == now)
         return;
@@ -1468,6 +1539,7 @@ MotionID NullKinematicsAnimated::ID_FX(LPCSTR n)
 
 CBlend* NullKinematicsAnimated::PlayFX(MotionID m, float power_scale)
 {
+    std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
     CMotionDef* def = LL_GetMotionDef(m);
     if (!def || !m.valid())
         return nullptr;
@@ -1535,28 +1607,118 @@ float NullKinematicsAnimated::get_animation_length(MotionID motion_ID)
     return m ? (m->GetLength() / speed) : 0.1f;
 }
 
+void NullKinematicsAnimated::LL_BuldBoneMatrixDequatize(const CBoneData* bd, u8 channel_mask, SKeyTable& keys)
+{
+    if (!bd)
+        return;
+
+    std::scoped_lock<std::recursive_mutex> lock{m_ucalc_mutex};
+    const u16 self_id = bd->GetSelfID();
+    if (self_id >= m_blend_instances.size())
+        return;
+
+    for (CBlend* b : m_blend_instances[self_id])
+    {
+        if (!b || b->channel >= MAX_CHANNELS)
+            continue;
+        const u8 ch = b->channel;
+        if (!(channel_mask & (1 << ch)))
+            continue;
+
+        int& b_count = keys.chanel_blend_conts[ch];
+        if (b_count < 0 || b_count >= static_cast<int>(MAX_BLENDED))
+            continue;
+
+        keys.blends[ch][b_count] = b;
+        CKey& dst = keys.keys[ch][b_count];
+        if (const CMotion* m = LL_GetMotion(b->motionID, self_id))
+        {
+            DequantizeKey(dst, *b, *m);
+        }
+        else
+        {
+            dst.Q.identity();
+            dst.T.set(0.f, 0.f, 0.f);
+        }
+        ++b_count;
+    }
+}
+
+void NullKinematicsAnimated::LL_BoneMatrixBuild(CBoneInstance& bi, const Fmatrix* parent, const SKeyTable& keys)
+{
+    Fquaternion res_q{};
+    Fvector res_t{};
+    bool has_result = false;
+    float total_ch_factor = 0.f;
+
+    for (u32 ch = 0; ch < MAX_CHANNELS; ++ch)
+    {
+        const int count = std::min(keys.chanel_blend_conts[ch], static_cast<int>(MAX_BLENDED));
+        if (count <= 0)
+            continue;
+
+        CKey ch_key = keys.keys[ch][0];
+        float ch_w_sum = keys.blends[ch][0] ? std::max(0.f, keys.blends[ch][0]->blendAmount) : 0.f;
+        for (int i = 1; i < count; ++i)
+        {
+            const float w = keys.blends[ch][i] ? std::max(0.f, keys.blends[ch][i]->blendAmount) : 0.f;
+            ch_w_sum += w;
+            const float t = (ch_w_sum > EPS_S) ? clampr(w / ch_w_sum, 0.f, 1.f) : 0.f;
+            const Fquaternion prev_q = ch_key.Q;
+            ch_key.Q.slerp(prev_q, keys.keys[ch][i].Q, t);
+            const Fvector prev_t = ch_key.T;
+            ch_key.T.lerp(prev_t, keys.keys[ch][i].T, t);
+        }
+
+        const float ch_factor = std::max(0.f, m_channel_factors[ch]);
+        if (!has_result)
+        {
+            res_q = ch_key.Q;
+            res_t = ch_key.T;
+            total_ch_factor = ch_factor;
+            has_result = true;
+        }
+        else
+        {
+            total_ch_factor += ch_factor;
+            const float t = (total_ch_factor > EPS_S) ? clampr(ch_factor / total_ch_factor, 0.f, 1.f) : 0.f;
+            const Fquaternion prev_q = res_q;
+            res_q.slerp(prev_q, ch_key.Q, t);
+            const Fvector prev_t = res_t;
+            res_t.lerp(prev_t, ch_key.T, t);
+        }
+    }
+
+    if (!has_result)
+    {
+        res_q.identity();
+        res_t.set(0.f, 0.f, 0.f);
+    }
+
+    Fmatrix res;
+    res.mk_xform(res_q, res_t);
+    bi.mTransform.mul_43(parent ? *parent : Fidentity, res);
+}
+
 void NullKinematicsAnimated::BuildBoneMatrix(const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent,
                                              u8 channel_mask)
 {
-    const u16 self_id = bd->GetSelfID();
-    if (self_id < m_blend_instances.size())
+    SKeyTable keys;
+    LL_BuldBoneMatrixDequatize(bd, channel_mask, keys);
+    bool has_keys = false;
+    for (u32 ch = 0; ch < MAX_CHANNELS; ++ch)
     {
-        for (const CBlend* b : m_blend_instances[self_id])
+        if (keys.chanel_blend_conts[ch] > 0)
         {
-            if (b && (channel_mask & (1 << b->channel)))
-            {
-                if (const CMotion* m = LL_GetMotion(b->motionID, self_id))
-                {
-                    CKey key{};
-                    DequantizeKey(key, *b, *m);
-                    Fmatrix res;
-                    res.mk_xform(key.Q, key.T);
-                    bi.mTransform.mul_43(*parent, res);
-                    CalculateBonesAdditionalTransforms(bd, bi);
-                    return;
-                }
-            }
+            has_keys = true;
+            break;
         }
+    }
+    if (has_keys)
+    {
+        LL_BoneMatrixBuild(bi, parent, keys);
+        CalculateBonesAdditionalTransforms(bd, bi);
+        return;
     }
     NullKinematics::BuildBoneMatrix(bd, bi, parent, channel_mask);
 }
@@ -1639,6 +1801,8 @@ NullVisual* NullModelPool::LoadBase(pcstr name, IReader* data, bool allow_regist
         else
             xr_strcpy(file_name, sizeof(file_name), name);
 
+        if (!xr_FS)
+            return nullptr;
         string_path fn{};
         if (FS.exist(name))
             xr_strcpy(fn, sizeof(fn), name);

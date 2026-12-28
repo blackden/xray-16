@@ -880,13 +880,15 @@ bool CRenderDevice::IsMtJobSystemEnabled() const noexcept
 
 void CRenderDevice::FlushPhase1ReadJobs()
 {
-    if (seqPhase1Read.empty())
-        return;
+    xr_vector<fastdelegate::FastDelegate0<>> batch;
+    {
+        std::scoped_lock<std::mutex> lock{m_phase1_read_lock};
+        if (seqPhase1Read.empty())
+            return;
+        batch.swap(seqPhase1Read);
+    }
 
     ScopedFramePhase phase_guard{m_frame_phase, FramePhase::Phase1Read};
-
-    xr_vector<fastdelegate::FastDelegate0<>> batch;
-    batch.swap(seqPhase1Read);
 
     if (IsMtJobSystemEnabled() && batch.size() >= 8 && TaskScheduler && TaskScheduler->GetWorkersCount() > 1)
     {

@@ -654,10 +654,8 @@ void CAI_Stalker::net_Destroy()
         fastdelegate::FastDelegate0<>(this, &CAI_Stalker::update_object_handler));
 
 #ifdef DEBUG
-    fastdelegate::FastDelegate0<> f = fastdelegate::FastDelegate0<>(this, &CAI_Stalker::update_object_handler);
-    xr_vector<fastdelegate::FastDelegate0<>>::const_iterator I;
-    I = std::find(xray::engine::GetDevice().seqParallel.begin(), xray::engine::GetDevice().seqParallel.end(), f);
-    VERIFY(I == xray::engine::GetDevice().seqParallel.end());
+    const fastdelegate::FastDelegate0<> f = fastdelegate::FastDelegate0<>(this, &CAI_Stalker::update_object_handler);
+    VERIFY(!xray::engine::GetDevice().HasSeqParallel(f));
 #endif
 
     xr_delete(m_ce_close);

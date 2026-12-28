@@ -47,7 +47,10 @@ void CRenderDevice::Destroy()
         std::scoped_lock<std::mutex> lock{m_seq_parallel_lock};
         seqParallel.clear();
     }
-    seqPhase1Read.clear();
+    {
+        std::scoped_lock<std::mutex> lock{m_phase1_read_lock};
+        seqPhase1Read.clear();
+    }
     xr_delete(Statistic);
 
     m_sdlWnd = nullptr;

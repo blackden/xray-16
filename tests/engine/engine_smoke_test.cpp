@@ -1230,6 +1230,159 @@ void test_frame_phase_seq_parallel_and_reentrant_event_api()
     ps_mt_job_system = saved_mt;
     CHECK(xray::engine::TryRuntime() == nullptr);
 }
+
+void test_seq_parallel_and_phase1_concurrency()
+{
+    const int saved_mt = ps_mt_job_system;
+
+    xr_test::TempDir root("engine_seq_phase1_mt");
+    CHECK(root.ok());
+    if (!root.ok())
+        return;
+
+    const std::string fsltx = (root.path() / "fsgame.ltx").string();
+    build_scratch_game_tree(root.path());
+
+    const std::string cmd = "-platform null -nogame -nosound -max_frames 1 -fsltx " + fsltx;
+    const auto backend = CApplication::SelectPlatform(cmd.c_str());
+    CHECK(backend.has_value());
+    if (!backend)
+        return;
+
+    RendererModule* const null_module = xray::render::GetNullRendererModule();
+    CHECK(null_module != nullptr);
+    if (!null_module)
+        return;
+
+    const std::array<RendererModule*, 1> modules = {null_module};
+    {
+        CApplication app(cmd.c_str(), *backend, nullptr, std::span<RendererModule* const>{modules});
+        CRenderDevice& dev = xray::engine::GetDevice();
+        dev.Run();
+
+        struct JobTarget
+        {
+            CRenderDevice* dev{};
+            std::atomic<u64> phase1_runs{0};
+            std::atomic<u64> parallel_runs{0};
+            std::atomic<u64> reentrant_runs{0};
+
+            void RunPhase1() { phase1_runs.fetch_add(1, std::memory_order_relaxed); }
+            void RunParallel() { parallel_runs.fetch_add(1, std::memory_order_relaxed); }
+            void RunReentrantPhase1() { reentrant_runs.fetch_add(1, std::memory_order_relaxed); }
+            void RunPhase1AndRequeue()
+            {
+                phase1_runs.fetch_add(1, std::memory_order_relaxed);
+                // Re-entrant enqueue + removal inside FlushPhase1ReadJobs must not deadlock
+                // against m_phase1_read_lock (lock must be released before executing batch).
+                const fastdelegate::FastDelegate0<> re_del(this, &JobTarget::RunReentrantPhase1);
+                dev->AddPhase1ReadJob(re_del);
+                const fastdelegate::FastDelegate0<> par_del(this, &JobTarget::RunParallel);
+                dev->remove_from_seq_parallel(par_del);
+            }
+        };
+
+        JobTarget target;
+        target.dev = &dev;
+
+        const fastdelegate::FastDelegate0<> del_p1(&target, &JobTarget::RunPhase1);
+        const fastdelegate::FastDelegate0<> del_par(&target, &JobTarget::RunParallel);
+        const fastdelegate::FastDelegate0<> del_requeue(&target, &JobTarget::RunPhase1AndRequeue);
+        const fastdelegate::FastDelegate0<> del_reentrant(&target, &JobTarget::RunReentrantPhase1);
+
+        // 1. Multi-threaded contention across AddSeqParallel, HasSeqParallel, AddPhase1ReadJob,
+        //    remove_from_seq_parallel, and FlushPhase1ReadJobs (both MT and serial flush modes).
+        for (const int mt_mode : {1, 0})
+        {
+            ps_mt_job_system = mt_mode;
+
+            std::atomic<bool> start{false};
+            std::atomic<bool> stop{false};
+
+            constexpr size_t kProducers = 2;
+            constexpr size_t kRemovers = 2;
+            constexpr size_t kIters = 500;
+
+            std::vector<std::thread> workers;
+            workers.reserve(kProducers + kRemovers);
+
+            for (size_t t = 0; t < kProducers; ++t)
+            {
+                workers.emplace_back(
+                    [&]()
+                    {
+                        while (!start.load(std::memory_order_acquire))
+                            std::this_thread::yield();
+                        for (size_t i = 0; i < kIters; ++i)
+                        {
+                            dev.AddSeqParallel(del_par);
+                            dev.AddPhase1ReadJob(del_p1);
+                            (void)dev.HasSeqParallel(del_par);
+                        }
+                    });
+            }
+
+            for (size_t t = 0; t < kRemovers; ++t)
+            {
+                workers.emplace_back(
+                    [&]()
+                    {
+                        while (!start.load(std::memory_order_acquire))
+                            std::this_thread::yield();
+                        while (!stop.load(std::memory_order_acquire))
+                        {
+                            (void)dev.HasSeqParallel(del_par);
+                            dev.remove_from_seq_parallel(del_par);
+                            dev.remove_from_seq_parallel(del_p1);
+                            std::this_thread::yield();
+                        }
+                    });
+            }
+
+            start.store(true, std::memory_order_release);
+            for (int f = 0; f < 100; ++f)
+            {
+                dev.FlushPhase1ReadJobs();
+                if ((f % 20) == 0)
+                    dev.ProcessFrame();
+            }
+            stop.store(true, std::memory_order_release);
+
+            for (std::thread& w : workers)
+                w.join();
+
+            dev.FlushPhase1ReadJobs();
+            dev.ProcessFrame();
+            dev.remove_from_seq_parallel(del_par);
+            dev.remove_from_seq_parallel(del_p1);
+            CHECK(!dev.HasSeqParallel(del_par));
+            CHECK(dev.seqPhase1Read.empty());
+        }
+
+        // 2. Re-entrant AddPhase1ReadJob + remove_from_seq_parallel inside a >= 16-job parallel batch.
+        ps_mt_job_system = 1;
+        target.phase1_runs.store(0, std::memory_order_relaxed);
+        target.reentrant_runs.store(0, std::memory_order_relaxed);
+
+        for (int i = 0; i < 16; ++i)
+            dev.AddPhase1ReadJob(del_requeue);
+        dev.FlushPhase1ReadJobs();
+        CHECK_EQ(target.phase1_runs.load(std::memory_order_relaxed), u64{16});
+
+        // Drain the 16 re-entrant jobs queued during the parallel batch above.
+        dev.FlushPhase1ReadJobs();
+        CHECK_EQ(target.reentrant_runs.load(std::memory_order_relaxed), u64{16});
+        CHECK(dev.seqPhase1Read.empty());
+
+        dev.remove_from_seq_parallel(del_requeue);
+        dev.remove_from_seq_parallel(del_reentrant);
+        CHECK(dev.seqParallel.empty());
+        CHECK(dev.seqPhase1Read.empty());
+    }
+
+    ps_mt_job_system = saved_mt;
+    CHECK(xray::engine::TryRuntime() == nullptr);
+}
 } // namespace
 
 int main()
@@ -1246,5 +1399,6 @@ int main()
     test_stats_filtered_log_and_qpc_concurrency();
     test_window_deactivate_respects_always_active_task_pause();
     test_frame_phase_seq_parallel_and_reentrant_event_api();
+    test_seq_parallel_and_phase1_concurrency();
     return xr_test::finish("engine_smoke_test");
 }
