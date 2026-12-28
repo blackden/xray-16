@@ -18,7 +18,8 @@ and saves console config safely (`ConfigSave`). CMake `STATIC` target `xrVfs`
 - `vfs.h`: `xray::vfs::RegisterCoreHooks()` — fills `core::VfsHooks`; call once
   before `Core.Initialize`.
 - `LocatorAPI.h`: `CLocatorAPI` / `FS` — `_initialize(flags, target, fs_name)`,
-  `r_open`/`w_open`, `exist`, `update_path`, `get_path`, `rescan_path`, archives.
+  `GetInitTimeMs()`, `r_open`/`w_open`, `exist`, `update_path`, `get_path`,
+  `rescan_path`, `MarkRescanNeeded()`, archives.
 - `GameDataResolver.hpp`: `GameDataQuery` → `ResolveGameData()` →
   `GameDataPaths {fsgame_ltx, game_root, shader_overlay_dir, appdata_root, source}`.
   Pure: environment comes in via the query (`exists` probe injected).
@@ -90,9 +91,13 @@ and saves console config safely (`ConfigSave`). CMake `STATIC` target `xrVfs`
 - `FS`/`EFS` are created by the `init_fs` hook and destroyed by `destroy_fs` on
   the last `Core` reference. `m_files` and `m_disk_path_overrides` are guarded
   by `mutable std::recursive_mutex m_files_lock` (never held across logging /
-  `Msg` / `CloseLog` to avoid `logCS <-> VFS` inversion); `unload_archive()`
-  erases all entries for the archive; `r_close(CStreamReader*&)` nulls the
-  pointer; `FS_DEBUG` `g_file_mappings` is guarded by a `std::mutex`.
+  `Msg` / `CloseLog` to avoid `logCS <-> VFS` inversion); `m_iLockRescan`
+  (`std::atomic<int>`) and `m_rescan_pending` (`std::atomic<bool>`) synchronize
+  rescan state so concurrent worker `FS.exist()`/`FS.r_open()`/`FS.r_close()`
+  calls (and `mmap` + `rtc_decompress` in `file_from_archive()` outside
+  `m_files_lock`) are data-race free; `unload_archive()` erases all entries for
+  the archive; `r_close(CStreamReader*&)` nulls the pointer; `FS_DEBUG`
+  `g_file_mappings` is guarded by a `std::mutex`.
 - Build hygiene: `cxx_std_20` (`PUBLIC`), `-Wall -Wextra -Werror` (`PRIVATE`).
 
 ## Verification
@@ -102,7 +107,8 @@ and saves console config safely (`ConfigSave`). CMake `STATIC` target `xrVfs`
 - Unit tests (`ctest -R vfs`):
   - `vfs_hardening`: `ResolveGameData` precedence table (fake `exists`),
     overlay order, `ResolveConfigSavePath` edge cases, `AtomicWriteFile`,
-    `CInifile` inheritance/round-trip, `.db`/`.xdb` archives, `-overlaypath`.
+    `CInifile` inheritance/round-trip, `.db`/`.xdb` archives, `-overlaypath`,
+    `GetInitTimeMs()`, and 8-thread concurrent `rtc_compress` `.db` reads.
   - `vfs_encoding`: CP1251 <-> UTF-8 round-trips (`PathEncoding.hpp`), NFD
     folding/decomposition, non-CP1251 OS root prefixes, raw-CP1251 fallback,
     `CLocatorAPI` + `CreateLog`/`RotateLogs` UTF-8 round-trips.

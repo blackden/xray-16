@@ -29,6 +29,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <chrono>
 #include <cstring>
 #include <exception>
 #include <fstream>
@@ -498,6 +499,7 @@ CompileResult ShaderCompiler::CompileSource(std::string_view source_name, std::s
                                             ShaderStage stage, const CompileOptions& options) const
 {
     CompileResult result;
+    const auto compile_start = std::chrono::steady_clock::now();
 
     const std::string norm_name = source_name.empty() ? std::string("shader") : normalize_rel_path(source_name);
     const std::string prepared_source = prepare_glsl_source(glsl_source, options.global_defines);
@@ -514,6 +516,7 @@ CompileResult ShaderCompiler::CompileSource(std::string_view source_name, std::s
     const bool use_disk_cache = options.enable_disk_cache && !options.cache_dir.empty();
     if (use_disk_cache)
     {
+        const auto cache_start = std::chrono::steady_clock::now();
         ShaderIncluder pre_includer(options);
         glslang::TShader pre_shader(lang);
         setup_glslang_shader(pre_shader, lang, &src_ptr, &src_len, &name_ptr);
@@ -531,9 +534,13 @@ CompileResult ShaderCompiler::CompileSource(std::string_view source_name, std::s
                 if (ReadCacheFile(cache_file_path, cached) && cached.cache_key == key &&
                     cached.format == options.target && cached.stage == stage)
                 {
+                    const auto cache_end = std::chrono::steady_clock::now();
                     cached.from_cache = true;
                     result.ok = true;
                     result.shader = std::move(cached);
+                    result.cache_read_ns = static_cast<uint64_t>(
+                        std::chrono::duration_cast<std::chrono::nanoseconds>(cache_end - cache_start).count());
+                    result.compile_ns = 0;
                     for (const auto& inc : pre_includer.RecordedIncludes())
                         result.resolved_includes.push_back(inc.name);
                     return result;
@@ -810,6 +817,10 @@ CompileResult ShaderCompiler::CompileSource(std::string_view source_name, std::s
         }
     }
 
+    const auto compile_end = std::chrono::steady_clock::now();
+    result.compile_ns = static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(compile_end - compile_start).count());
+    result.cache_read_ns = 0;
     result.ok = true;
     return result;
 }

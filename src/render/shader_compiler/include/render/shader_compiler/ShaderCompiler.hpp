@@ -139,6 +139,8 @@ struct CompileResult
     CompiledShader shader;
     std::string error;
     std::vector<std::string> resolved_includes;
+    uint64_t cache_read_ns{0};
+    uint64_t compile_ns{0};
 };
 
 class ShaderCompiler

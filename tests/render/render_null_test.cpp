@@ -409,6 +409,24 @@ void test_null_services_factory_and_kinematics()
     CHECK(!services.render->GetForceGPU_REF());
     CHECK_EQ(services.render->get_dx_level(), 0u);
 
+    // M2-render (#173): NullRender::GetLoadStats() returns zero-initialized RenderLoadStats and ResetLoadStats() is
+    // safe.
+    {
+        const RenderLoadStats null_stats = services.render->GetLoadStats();
+        CHECK_NEAR(null_stats.shader_cache_read_ms, 0.0, 0.0);
+        CHECK_NEAR(null_stats.shader_compile_ms, 0.0, 0.0);
+        CHECK_NEAR(null_stats.deferred_upload_cpu_ms, 0.0, 0.0);
+        CHECK_NEAR(null_stats.deferred_upload_gpu_ms, 0.0, 0.0);
+        CHECK_EQ(null_stats.shader_cache_hits, 0u);
+        CHECK_EQ(null_stats.shader_cache_misses, 0u);
+        CHECK_EQ(null_stats.textures_uploaded, 0u);
+        services.render->ResetLoadStats();
+        const RenderLoadStats after_reset = services.render->GetLoadStats();
+        CHECK_EQ(after_reset.textures_uploaded, 0u);
+        CHECK_EQ(after_reset.shader_cache_hits, 0u);
+        CHECK_EQ(after_reset.shader_cache_misses, 0u);
+    }
+
     SetActiveRenderFactory(services.factory);
     {
         FactoryPtr<IUISequenceVideoItem> video;

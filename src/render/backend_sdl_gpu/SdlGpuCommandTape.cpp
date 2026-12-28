@@ -391,6 +391,7 @@ void SdlGpuCommandTape::Shutdown()
     m_stream_rings.clear();
     ResetDedupState();
     m_recording = false;
+    m_upload_batch_active = false;
     m_device = nullptr;
 }
 
@@ -405,8 +406,180 @@ void SdlGpuCommandTape::UnregisterStreamRing(SdlGpuStreamRing* ring)
     m_stream_rings.erase(std::remove(m_stream_rings.begin(), m_stream_rings.end(), ring), m_stream_rings.end());
 }
 
+void SdlGpuCommandTape::BeginUploadBatch()
+{
+    VERIFY(!m_recording);
+    VERIFY(!m_upload_batch_active);
+    if (!m_device)
+        return;
+
+    if (m_frame_fences[m_ring_index])
+    {
+        SDL_WaitForGPUFences(m_device, true, &m_frame_fences[m_ring_index], 1);
+        SDL_ReleaseGPUFence(m_device, m_frame_fences[m_ring_index]);
+        m_frame_fences[m_ring_index] = nullptr;
+    }
+
+    m_buffer_uploads.clear();
+    m_texture_uploads.clear();
+    m_upload_staging.clear();
+    m_upload_batch_active = true;
+}
+
+void SdlGpuCommandTape::FlushUploadChunk()
+{
+    if (!m_device || m_upload_staging.empty())
+    {
+        m_buffer_uploads.clear();
+        m_texture_uploads.clear();
+        m_upload_staging.clear();
+        return;
+    }
+
+    const uint32_t needed = static_cast<uint32_t>(m_upload_staging.size);
+
+    if (m_frame_fences[m_ring_index])
+    {
+        SDL_WaitForGPUFences(m_device, true, &m_frame_fences[m_ring_index], 1);
+        SDL_ReleaseGPUFence(m_device, m_frame_fences[m_ring_index]);
+        m_frame_fences[m_ring_index] = nullptr;
+    }
+
+    if (m_upload_transfer_caps[m_ring_index] < needed)
+    {
+        if (m_upload_transfers[m_ring_index])
+            SDL_ReleaseGPUTransferBuffer(m_device, m_upload_transfers[m_ring_index]);
+
+        SDL_GPUTransferBufferCreateInfo tb_info{};
+        tb_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+        tb_info.size = std::max(needed, 65536u);
+        m_upload_transfers[m_ring_index] = SDL_CreateGPUTransferBuffer(m_device, &tb_info);
+        m_upload_transfer_caps[m_ring_index] = m_upload_transfers[m_ring_index] ? tb_info.size : 0u;
+    }
+
+    SDL_GPUTransferBuffer* staging_tb = m_upload_transfers[m_ring_index];
+    if (!staging_tb)
+    {
+        Msg("! [sdl][gpu][error]: FlushUploadChunk SDL_CreateGPUTransferBuffer(%u) failed: %s", needed, SDL_GetError());
+        m_buffer_uploads.clear();
+        m_texture_uploads.clear();
+        m_upload_staging.clear();
+        return;
+    }
+
+    void* mapped = SDL_MapGPUTransferBuffer(m_device, staging_tb, false);
+    if (!mapped)
+    {
+        Msg("! [sdl][gpu][error]: FlushUploadChunk SDL_MapGPUTransferBuffer(%u) failed: %s", needed, SDL_GetError());
+        m_buffer_uploads.clear();
+        m_texture_uploads.clear();
+        m_upload_staging.clear();
+        return;
+    }
+    std::memcpy(mapped, m_upload_staging.data(), needed);
+    SDL_UnmapGPUTransferBuffer(m_device, staging_tb);
+
+    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(m_device);
+    if (!cmd)
+    {
+        Msg("! [sdl][gpu][error]: FlushUploadChunk SDL_AcquireGPUCommandBuffer failed: %s", SDL_GetError());
+        m_buffer_uploads.clear();
+        m_texture_uploads.clear();
+        m_upload_staging.clear();
+        return;
+    }
+
+    SDL_GPUCopyPass* copy_pass = SDL_BeginGPUCopyPass(cmd);
+    if (!copy_pass)
+    {
+        Msg("! [sdl][gpu][error]: FlushUploadChunk SDL_BeginGPUCopyPass failed: %s", SDL_GetError());
+        SDL_CancelGPUCommandBuffer(cmd);
+        m_buffer_uploads.clear();
+        m_texture_uploads.clear();
+        m_upload_staging.clear();
+        return;
+    }
+
+    for (const auto& op : m_buffer_uploads)
+    {
+        const SDL_GPUTransferBufferLocation src{staging_tb, op.src_offset};
+        const SDL_GPUBufferRegion dst{op.dst, op.dst_offset, op.size};
+        SDL_UploadToGPUBuffer(copy_pass, &src, &dst, op.cycle);
+    }
+    for (const auto& op : m_texture_uploads)
+    {
+        SDL_GPUTextureTransferInfo src{};
+        src.transfer_buffer = staging_tb;
+        src.offset = op.src_offset;
+        src.pixels_per_row = 0;
+        src.rows_per_layer = 0;
+
+        SDL_GPUTextureRegion dst{};
+        dst.texture = op.dst;
+        dst.mip_level = op.mip_level;
+        dst.layer = op.layer;
+        dst.w = op.width;
+        dst.h = op.height;
+        dst.d = op.depth;
+        SDL_UploadToGPUTexture(copy_pass, &src, &dst, false);
+    }
+    SDL_EndGPUCopyPass(copy_pass);
+
+    for (const auto& op : m_texture_uploads)
+    {
+        if (op.generate_mipmaps && op.dst)
+            SDL_GenerateMipmapsForGPUTexture(cmd, op.dst);
+    }
+
+    m_frame_fences[m_ring_index] = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+    if (!m_frame_fences[m_ring_index])
+        Msg("! [sdl][gpu][error]: FlushUploadChunk SDL_SubmitGPUCommandBufferAndAcquireFence failed: %s",
+            SDL_GetError());
+
+    m_ring_index = (m_ring_index + 1) % RING_COUNT;
+    m_buffer_uploads.clear();
+    m_texture_uploads.clear();
+    m_upload_staging.clear();
+}
+
+void SdlGpuCommandTape::EndUploadBatch()
+{
+    if (!m_upload_batch_active)
+        return;
+
+    FlushUploadChunk();
+
+    if (m_device)
+    {
+        for (uint32_t i = 0; i < RING_COUNT; ++i)
+        {
+            if (m_frame_fences[i])
+            {
+                SDL_WaitForGPUFences(m_device, true, &m_frame_fences[i], 1);
+                SDL_ReleaseGPUFence(m_device, m_frame_fences[i]);
+                m_frame_fences[i] = nullptr;
+            }
+        }
+
+        constexpr uint32_t kMaxRetainedTransferBytes = 16u * 1024u * 1024u;
+        for (uint32_t i = 0; i < RING_COUNT; ++i)
+        {
+            if (m_upload_transfers[i] && m_upload_transfer_caps[i] > kMaxRetainedTransferBytes)
+            {
+                SDL_ReleaseGPUTransferBuffer(m_device, m_upload_transfers[i]);
+                m_upload_transfers[i] = nullptr;
+                m_upload_transfer_caps[i] = 0;
+            }
+        }
+    }
+
+    m_upload_staging.release();
+    m_upload_batch_active = false;
+}
+
 void SdlGpuCommandTape::BeginFrame()
 {
+    VERIFY(!m_upload_batch_active);
     if (!m_device)
         return;
 
@@ -459,8 +632,18 @@ void SdlGpuCommandTape::QueueBufferUpload(SDL_GPUBuffer* dst, uint32_t dst_offse
 
     if (!m_recording)
     {
-        ExecuteImmediateBufferUpload(dst, dst_offset, data, size_bytes, cycle);
-        return;
+        if (m_upload_batch_active)
+        {
+            VERIFY(size_bytes <= std::numeric_limits<uint32_t>::max() - 16u);
+            const size_t aligned_offset = (m_upload_staging.size + 15u) & ~size_t{15u};
+            if (!m_upload_staging.empty() && aligned_offset + size_bytes > kMaxBatchStagingBytes)
+                FlushUploadChunk();
+        }
+        else
+        {
+            ExecuteImmediateBufferUpload(dst, dst_offset, data, size_bytes, cycle);
+            return;
+        }
     }
 
     const uint32_t aligned = m_upload_staging.append(data, size_bytes, 16u);
@@ -476,8 +659,19 @@ void SdlGpuCommandTape::QueueTextureUpload(SDL_GPUTexture* dst, uint32_t width, 
 
     if (!m_recording)
     {
-        ExecuteImmediateTextureUpload(dst, width, height, depth, mip_level, layer, data, size_bytes, generate_mipmaps);
-        return;
+        if (m_upload_batch_active)
+        {
+            VERIFY(size_bytes <= std::numeric_limits<uint32_t>::max() - 16u);
+            const size_t aligned_offset = (m_upload_staging.size + 15u) & ~size_t{15u};
+            if (!m_upload_staging.empty() && aligned_offset + size_bytes > kMaxBatchStagingBytes)
+                FlushUploadChunk();
+        }
+        else
+        {
+            ExecuteImmediateTextureUpload(dst, width, height, depth, mip_level, layer, data, size_bytes,
+                                          generate_mipmaps);
+            return;
+        }
     }
 
     const uint32_t aligned = m_upload_staging.append(data, size_bytes, 16u);

@@ -348,6 +348,8 @@ void game_sv_Single::restart_simulator(LPCSTR saved_game_name)
     xr_strcpy(g_pGamePersistent->m_game_params.m_new_or_load, "load");
 
     g_pGamePersistent->LoadBegin();
+    if (g_pGamePersistent)
+        g_pGamePersistent->BeginGameLoadSession();
     m_alife_simulator = xr_new<CALifeSimulator>(&server(), &options);
     g_pGamePersistent->LoadTitle("st_client_synchronising");
     xray::engine::GetDevice().PreCache(60, true);

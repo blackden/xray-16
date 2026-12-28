@@ -269,6 +269,9 @@ public:
     RenderContext GetCurrentContext() const override { return m_context; }
     void MakeContextCurrent(RenderContext context) override { m_context = context; }
 
+    [[nodiscard]] xray::render::RenderLoadStats GetLoadStats() const override { return {}; }
+    void ResetLoadStats() override {}
+
 private:
     NullModelPool& EnsurePool();
 

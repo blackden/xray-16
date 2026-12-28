@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 #include "xrServer.h"
 #include "xrMessages.h"
+#include "xrEngine/IGame_Persistent.h"
 
 #if 1 // def DEBUG
 #define USE_DESIGNER_KEY
@@ -12,6 +13,10 @@
 
 void xrServer::SLS_Default()
 {
+    xray::engine::ScopedLoadPhaseTimer spawn_timer(
+        (g_pGamePersistent && g_pGamePersistent->IsLevelLoadSessionActive()) ? g_pGamePersistent : nullptr,
+        xray::engine::LoadPhaseKind::Spawn);
+
     if (game->custom_sls_default())
     {
         game->sls_default();

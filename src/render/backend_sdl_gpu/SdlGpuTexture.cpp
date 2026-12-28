@@ -62,6 +62,64 @@ u32 calc_texture_size(int lod, u32 mip_cnt, size_t orig_size)
 
 namespace
 {
+constexpr std::array<SDL_GPUTextureType, SdlGpuTextureUtils::FormatSupportCache::kNumTextureTypes> kTextureTypes = {
+    SDL_GPU_TEXTURETYPE_2D,   SDL_GPU_TEXTURETYPE_2D_ARRAY,   SDL_GPU_TEXTURETYPE_3D,
+    SDL_GPU_TEXTURETYPE_CUBE, SDL_GPU_TEXTURETYPE_CUBE_ARRAY,
+};
+
+constexpr std::array<SDL_GPUTextureFormat, SdlGpuTextureUtils::FormatSupportCache::kNumFormats> kTextureFormats = {
+    SDL_GPU_TEXTUREFORMAT_BC1_RGBA_UNORM,     SDL_GPU_TEXTUREFORMAT_BC1_RGBA_UNORM_SRGB,
+    SDL_GPU_TEXTUREFORMAT_BC2_RGBA_UNORM,     SDL_GPU_TEXTUREFORMAT_BC2_RGBA_UNORM_SRGB,
+    SDL_GPU_TEXTUREFORMAT_BC3_RGBA_UNORM,     SDL_GPU_TEXTUREFORMAT_BC3_RGBA_UNORM_SRGB,
+    SDL_GPU_TEXTUREFORMAT_BC4_R_UNORM,        SDL_GPU_TEXTUREFORMAT_BC5_RG_UNORM,
+    SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM,     SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM_SRGB,
+    SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,     SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB,
+    SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM,     SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM_SRGB,
+    SDL_GPU_TEXTUREFORMAT_R8_UNORM,           SDL_GPU_TEXTUREFORMAT_R8G8_UNORM,
+    SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT, SDL_GPU_TEXTUREFORMAT_R32G32B32A32_FLOAT,
+};
+
+int TextureTypeIndex(SDL_GPUTextureType type) noexcept
+{
+    for (size_t i = 0; i < kTextureTypes.size(); ++i)
+    {
+        if (kTextureTypes[i] == type)
+            return static_cast<int>(i);
+    }
+    return -1;
+}
+
+int TextureFormatIndex(SDL_GPUTextureFormat fmt) noexcept
+{
+    for (size_t i = 0; i < kTextureFormats.size(); ++i)
+    {
+        if (kTextureFormats[i] == fmt)
+            return static_cast<int>(i);
+    }
+    return -1;
+}
+
+int GetTextureLoadLodFromConfig(LPCSTR fn, const SdlGpuTextureUtils::TextureDecodeConfig& cfg) noexcept
+{
+    for (const auto& prefix : cfg.reduce_lod_prefixes)
+    {
+        if (!prefix.empty() && strstr(fn, prefix.c_str()))
+        {
+            if (cfg.texture_lod < 1)
+                return 0;
+            if (cfg.texture_lod < 3)
+                return 1;
+            return 2;
+        }
+    }
+
+    if (cfg.texture_lod < 2)
+        return 0;
+    if (cfg.texture_lod < 4)
+        return 1;
+    return 2;
+}
+
 SDL_GPUTextureType TranslateTarget(gli::target t) noexcept
 {
     switch (t)
@@ -418,53 +476,118 @@ SDL_GPUTexture* CRender::texture_load(pcstr fRName, u32& ret_msize, SDL_GPUTextu
     if (!dev)
         return nullptr;
 
-    string_path fn;
+    const SdlGpuTextureUtils::TextureDecodeConfig cfg = SdlGpuTextureUtils::BuildTextureDecodeConfig(dev);
+    const SdlGpuTextureUtils::PreparedTextureCpu prepared = SdlGpuTextureUtils::PrepareTextureCpu(fRName, cfg);
+    return SdlGpuTextureUtils::UploadPreparedTextureGpu(prepared, ret_msize, ret_desc, ret_width, ret_height);
+}
+
+namespace SdlGpuTextureUtils
+{
+bool FormatSupportCache::IsSupported(SDL_GPUTextureType type, SDL_GPUTextureFormat fmt) const noexcept
+{
+    const int ti = TextureTypeIndex(type);
+    const int fi = TextureFormatIndex(fmt);
+    if (ti < 0 || fi < 0)
+        return false;
+    return sampler_supported[static_cast<size_t>(ti)][static_cast<size_t>(fi)];
+}
+
+TextureDecodeConfig BuildTextureDecodeConfig(SDL_GPUDevice* dev)
+{
+    TextureDecodeConfig cfg;
+    if (pSettings && pSettings->section_exist("reduce_lod_texture_list"))
+    {
+        const CInifile::Sect& sect = pSettings->r_section("reduce_lod_texture_list");
+        cfg.reduce_lod_prefixes.reserve(sect.Data.size());
+        for (const auto& item : sect.Data)
+            cfg.reduce_lod_prefixes.emplace_back(item.first.c_str());
+    }
+    cfg.texture_lod = g_device_state ? RDevice().texture_lod : 0;
+
+    if (dev)
+    {
+        for (size_t ti = 0; ti < FormatSupportCache::kNumTextureTypes; ++ti)
+        {
+            for (size_t fi = 0; fi < FormatSupportCache::kNumFormats; ++fi)
+            {
+                cfg.format_support.sampler_supported[ti][fi] = SDL_GPUTextureSupportsFormat(
+                    dev, kTextureFormats[fi], kTextureTypes[ti], SDL_GPU_TEXTUREUSAGE_SAMPLER);
+            }
+        }
+    }
+    return cfg;
+}
+
+PreparedTextureCpu PrepareTextureCpu(pcstr fRName, const TextureDecodeConfig& cfg)
+{
+    PreparedTextureCpu out;
+    if (!fRName || !fRName[0])
+        return out;
+
+    out.debug_name = fRName;
+
     {
         string_path fname;
         xr_strcpy(fname, fRName);
         fix_texture_name(fname);
 
-        if (!FS.exist(fn, "$game_textures$", fname, ".dds") && strstr(fname, "_bump"))
+        if (!FS.exist(out.resolved_fn, "$game_textures$", fname, ".dds") && strstr(fname, "_bump"))
         {
-            Msg("! Fallback to default bump map: %s", fname);
+            out.warnings.emplace_back(xr_string("! Fallback to default bump map: ") + fname);
             if (strstr(fname, "_bump#"))
-                R_ASSERT1_CURE(FS.exist(fn, "$game_textures$", "ed\\ed_dummy_bump#", ".dds"), return nullptr);
+            {
+                if (!FS.exist(out.resolved_fn, "$game_textures$", "ed\\ed_dummy_bump#", ".dds"))
+                    return out;
+            }
             else
-                R_ASSERT1_CURE(FS.exist(fn, "$game_textures$", "ed\\ed_dummy_bump", ".dds"), return nullptr);
+            {
+                if (!FS.exist(out.resolved_fn, "$game_textures$", "ed\\ed_dummy_bump", ".dds"))
+                    return out;
+            }
         }
         else
         {
             bool exist = false;
             for (cpcstr folder : {"$level$", "$game_saves$", "$game_textures$"})
             {
-                exist = FS.exist(fn, folder, fname, ".dds");
+                exist = FS.exist(out.resolved_fn, folder, fname, ".dds");
                 if (exist)
                     break;
             }
 
             if (!exist)
             {
-                Msg("! Can't find texture '%s'", fname);
-                if (!FS.exist(fn, "$game_textures$", "ed\\ed_not_existing_texture", ".dds"))
-                    return nullptr;
+                out.warnings.emplace_back(xr_string("! Can't find texture '") + fname + "'");
+                if (!FS.exist(out.resolved_fn, "$game_textures$", "ed\\ed_not_existing_texture", ".dds"))
+                    return out;
             }
         }
     }
 
-    IReader* S = FS.r_open(fn);
-    R_ASSERT2_CURE(S, fn, { return nullptr; });
-    const size_t img_size = S->length();
+    IReader* S = FS.r_open(out.resolved_fn);
+    if (!S)
+    {
+        out.warnings.emplace_back(xr_string("! [sdl][gpu][tex]: failed to open '") + out.resolved_fn + "'");
+        return out;
+    }
 
+    const size_t img_size = S->length();
     gli::texture texture = LoadGliTextureAligned(S->pointer(), img_size);
-    R_ASSERT2(!texture.empty(), fn);
+    FS.r_close(S);
+
+    if (texture.empty())
+    {
+        out.warnings.emplace_back(xr_string("! [sdl][gpu][tex]: invalid or empty DDS '") + out.resolved_fn + "'");
+        return out;
+    }
 
     const SDL_GPUTextureType target = TranslateTarget(texture.target());
     SDL_GPUTextureFormat gpu_fmt = TranslateGliFormat(texture.format());
     bool manual_rgba8_convert = false;
 
     const bool need_decode_3d = (texture.target() == gli::TARGET_3D && gli::is_compressed(texture.format()));
-    const bool unsupported_fmt = (gpu_fmt == SDL_GPU_TEXTUREFORMAT_INVALID) ||
-                                 !SDL_GPUTextureSupportsFormat(dev, gpu_fmt, target, SDL_GPU_TEXTUREUSAGE_SAMPLER);
+    const bool unsupported_fmt =
+        (gpu_fmt == SDL_GPU_TEXTUREFORMAT_INVALID) || !cfg.format_support.IsSupported(target, gpu_fmt);
 
     if (need_decode_3d || unsupported_fmt || HasSwizzleRemap(texture))
     {
@@ -492,90 +615,134 @@ SDL_GPUTexture* CRender::texture_load(pcstr fRName, u32& ret_msize, SDL_GPUTextu
         }
     }
 
-    if (gpu_fmt == SDL_GPU_TEXTUREFORMAT_INVALID)
+    if (texture.empty() || gpu_fmt == SDL_GPU_TEXTUREFORMAT_INVALID)
     {
-        Msg("! [sdl][gpu][tex]: unsupported texture format %d for '%s'", int(texture.format()), fn);
-        FS.r_close(S);
-        return nullptr;
+        out.warnings.emplace_back(xr_string("! [sdl][gpu][tex]: unsupported texture format ") +
+                                  std::to_string(int(texture.format())).c_str() + " for '" + out.resolved_fn + "'");
+        return out;
     }
 
     const auto ext = texture.extent();
-    SDL_GPUTextureCreateInfo ci{};
-    ci.type = target;
-    ci.format = gpu_fmt;
-    ci.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
-    ci.width = static_cast<u32>(ext.x);
-    ci.height = static_cast<u32>(ext.y);
-    ci.num_levels = static_cast<u32>(texture.levels());
-    ci.sample_count = SDL_GPU_SAMPLECOUNT_1;
+    out.target = target;
+    out.gpu_fmt = gpu_fmt;
+    out.width = static_cast<u32>(ext.x);
+    out.height = static_cast<u32>(ext.y);
+    out.num_levels = static_cast<u32>(texture.levels());
 
     if (target == SDL_GPU_TEXTURETYPE_3D)
-        ci.layer_count_or_depth = static_cast<u32>(ext.z);
+        out.layer_count_or_depth = static_cast<u32>(ext.z);
     else if (target == SDL_GPU_TEXTURETYPE_CUBE)
-        ci.layer_count_or_depth = 6;
+        out.layer_count_or_depth = 6;
     else if (target == SDL_GPU_TEXTURETYPE_CUBE_ARRAY)
-        ci.layer_count_or_depth = static_cast<u32>(texture.layers() * 6);
+        out.layer_count_or_depth = static_cast<u32>(texture.layers() * 6);
     else if (target == SDL_GPU_TEXTURETYPE_2D_ARRAY)
-        ci.layer_count_or_depth = static_cast<u32>(texture.layers());
+        out.layer_count_or_depth = static_cast<u32>(texture.layers());
     else
-        ci.layer_count_or_depth = 1;
+        out.layer_count_or_depth = 1;
 
-    SDL_GPUTexture* pTexture = SDL_CreateGPUTexture(dev, &ci);
-    if (!pTexture)
-    {
-        Msg("! [sdl][gpu][tex]: SDL_CreateGPUTexture failed for '%s': %s", fn, SDL_GetError());
-        FS.r_close(S);
-        return nullptr;
-    }
-    SDL_SetGPUTextureName(dev, pTexture, fRName);
+    out.texture = std::move(texture);
+    out.mips.reserve(out.texture.layers() * out.texture.faces() * out.texture.levels());
 
-    xr_vector<u8> converted;
-    for (size_t layer = 0; layer < texture.layers(); ++layer)
+    for (size_t layer = 0; layer < out.texture.layers(); ++layer)
     {
-        for (size_t face = 0; face < texture.faces(); ++face)
+        for (size_t face = 0; face < out.texture.faces(); ++face)
         {
-            for (size_t level = 0; level < texture.levels(); ++level)
+            for (size_t level = 0; level < out.texture.levels(); ++level)
             {
-                const auto lext = texture.extent(level);
+                const auto lext = out.texture.extent(level);
                 const u32 upload_layer =
                     (target == SDL_GPU_TEXTURETYPE_CUBE || target == SDL_GPU_TEXTURETYPE_CUBE_ARRAY)
                         ? static_cast<u32>(layer * 6 + face)
                         : static_cast<u32>(layer);
                 const u32 depth = (target == SDL_GPU_TEXTURETYPE_3D) ? static_cast<u32>(lext.z) : 1u;
 
-                const void* src_ptr = texture.data(layer, face, level);
-                u32 src_bytes = static_cast<u32>(texture.size(level));
+                PreparedMipUpload mip;
+                mip.width = static_cast<u32>(lext.x);
+                mip.height = static_cast<u32>(lext.y);
+                mip.depth = depth;
+                mip.mip_level = static_cast<u32>(level);
+                mip.upload_layer = upload_layer;
+
+                const void* src_ptr = out.texture.data(layer, face, level);
                 if (manual_rgba8_convert)
                 {
-                    const u32 texels = static_cast<u32>(lext.x) * static_cast<u32>(lext.y) * depth;
+                    const u32 texels = mip.width * mip.height * depth;
                     const bool converted_ok = ConvertUncompressedToRGBA8(
-                        texture.format(), static_cast<const u8*>(src_ptr), texels, converted);
-                    R_ASSERT2(converted_ok, fn);
-                    src_ptr = converted.data();
-                    src_bytes = static_cast<u32>(converted.size());
+                        out.texture.format(), static_cast<const u8*>(src_ptr), texels, mip.owned_bytes);
+                    if (!converted_ok)
+                    {
+                        out.warnings.emplace_back(xr_string("! [sdl][gpu][tex]: RGBA8 conversion failed for '") +
+                                                  out.resolved_fn + "'");
+                        return out;
+                    }
+                    mip.size_bytes = static_cast<u32>(mip.owned_bytes.size());
+                }
+                else
+                {
+                    mip.data_ptr = src_ptr;
+                    mip.size_bytes = static_cast<u32>(out.texture.size(level));
                 }
 
-                HW.Tape().QueueTextureUpload(pTexture, static_cast<u32>(lext.x), static_cast<u32>(lext.y), depth,
-                                             static_cast<u32>(level), upload_layer, src_ptr, src_bytes, false);
+                out.mips.push_back(std::move(mip));
             }
         }
     }
 
-    FS.r_close(S);
-
-    xr_strlwr(fn);
-    ret_desc = target;
-    ret_width = static_cast<u32>(ext.x);
-    ret_height = static_cast<u32>(ext.y);
-    HW.RegisterTextureMeta(pTexture, SdlGpuTextureMeta{gpu_fmt, target, ret_width, ret_height, false});
-
-    const int img_loaded_lod = gli::is_target_cube(texture.target()) ? 0 : get_texture_load_lod(fn);
-    ret_msize = calc_texture_size(img_loaded_lod, static_cast<u32>(texture.levels()), img_size);
-    return pTexture;
+    xr_strlwr(out.resolved_fn);
+    const int img_loaded_lod =
+        gli::is_target_cube(out.texture.target()) ? 0 : GetTextureLoadLodFromConfig(out.resolved_fn, cfg);
+    out.mem_usage = calc_texture_size(img_loaded_lod, out.num_levels, img_size);
+    out.valid = true;
+    return out;
 }
 
-namespace SdlGpuTextureUtils
+SDL_GPUTexture* UploadPreparedTextureGpu(const PreparedTextureCpu& prepared, u32& ret_msize,
+                                         SDL_GPUTextureType& ret_desc, u32& ret_width, u32& ret_height)
 {
+    ret_msize = 0;
+    for (const auto& w : prepared.warnings)
+        Msg("%s", w.c_str());
+
+    if (!prepared.valid)
+        return nullptr;
+
+    SDL_GPUDevice* dev = HW.GetGpuDevice();
+    if (!dev)
+        return nullptr;
+
+    SDL_GPUTextureCreateInfo ci{};
+    ci.type = prepared.target;
+    ci.format = prepared.gpu_fmt;
+    ci.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    ci.width = prepared.width;
+    ci.height = prepared.height;
+    ci.layer_count_or_depth = prepared.layer_count_or_depth;
+    ci.num_levels = prepared.num_levels;
+    ci.sample_count = SDL_GPU_SAMPLECOUNT_1;
+
+    SDL_GPUTexture* pTexture = SDL_CreateGPUTexture(dev, &ci);
+    if (!pTexture)
+    {
+        Msg("! [sdl][gpu][tex]: SDL_CreateGPUTexture failed for '%s': %s", prepared.resolved_fn, SDL_GetError());
+        return nullptr;
+    }
+    SDL_SetGPUTextureName(dev, pTexture, prepared.debug_name.c_str());
+
+    for (const auto& mip : prepared.mips)
+    {
+        const void* src_ptr = !mip.owned_bytes.empty() ? mip.owned_bytes.data() : mip.data_ptr;
+        HW.Tape().QueueTextureUpload(pTexture, mip.width, mip.height, mip.depth, mip.mip_level, mip.upload_layer,
+                                     src_ptr, mip.size_bytes, false);
+    }
+
+    ret_desc = prepared.target;
+    ret_width = prepared.width;
+    ret_height = prepared.height;
+    ret_msize = prepared.mem_usage;
+    HW.RegisterTextureMeta(pTexture,
+                           SdlGpuTextureMeta{prepared.gpu_fmt, prepared.target, ret_width, ret_height, false});
+    return pTexture;
+}
 bool VerifyAlignedGliDdsLoad()
 {
     gli::texture2d src_tex(gli::FORMAT_RGBA8_UNORM_PACK8, gli::extent2d{1, 1}, 1);

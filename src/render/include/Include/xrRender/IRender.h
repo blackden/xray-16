@@ -308,4 +308,7 @@ public:
 
     virtual RenderContext GetCurrentContext() const = 0;
     virtual void MakeContextCurrent(RenderContext context) = 0;
+
+    [[nodiscard]] virtual xray::render::RenderLoadStats GetLoadStats() const { return {}; }
+    virtual void ResetLoadStats() {}
 };

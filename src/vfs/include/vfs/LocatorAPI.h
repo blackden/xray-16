@@ -15,6 +15,7 @@
 #include "xrCommon/predicates.h"
 #include "Common/Noncopyable.hpp"
 
+#include <atomic>
 #include <mutex>
 
 #if defined(XR_PLATFORM_POSIX)
@@ -162,7 +163,9 @@ private:
     using FFVec = xr_vector<_finddata_t>;
     FFVec rec_files;
 
-    int m_iLockRescan;
+    std::atomic<int> m_iLockRescan{0};
+    std::atomic<bool> m_rescan_pending{false};
+    double m_init_time_ms{0.0};
     void check_pathes();
 
     files_set m_files;
@@ -246,6 +249,7 @@ public:
     ~CLocatorAPI();
     void _initialize(u32 flags, pcstr target_folder = nullptr, pcstr fs_name = nullptr);
     void _destroy();
+    [[nodiscard]] double GetInitTimeMs() const noexcept { return m_init_time_ms; }
 
     CStreamReader* rs_open(pcstr initial, pcstr N);
     IReader* r_open(pcstr initial, pcstr N);
@@ -298,6 +302,7 @@ public:
 
     void rescan_path(pcstr full_path, bool bRecurse);
     // editor functions
+    void MarkRescanNeeded() noexcept;
     void rescan_pathes();
     void lock_rescan();
     void unlock_rescan();

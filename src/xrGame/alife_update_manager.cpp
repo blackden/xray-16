@@ -246,6 +246,10 @@ void CALifeUpdateManager::new_game(LPCSTR save_name)
 
 void CALifeUpdateManager::load(LPCSTR game_name, bool no_assert, bool new_only)
 {
+    xray::engine::ScopedLoadPhaseTimer spawn_timer(
+        (g_pGamePersistent && g_pGamePersistent->IsLevelLoadSessionActive()) ? g_pGamePersistent : nullptr,
+        xray::engine::LoadPhaseKind::Spawn);
+
     g_pGamePersistent->LoadTitle("st_loading_alife_simulator");
 
 #ifdef DEBUG

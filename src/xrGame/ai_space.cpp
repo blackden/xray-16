@@ -21,6 +21,7 @@
 #include "alife_simulator.h"
 #include "moving_objects.h"
 #include "doors_manager.h"
+#include "xrEngine/IGame_Persistent.h"
 
 CAI_Space* g_ai_space;
 
@@ -150,6 +151,9 @@ void CAI_Space::SetupScriptEngine()
 void CAI_Space::RestartScriptEngine()
 {
     ZoneScoped;
+    xray::engine::ScopedLoadPhaseTimer lua_timer(
+        (g_pGamePersistent && g_pGamePersistent->IsLevelLoadSessionActive()) ? g_pGamePersistent : nullptr,
+        xray::engine::LoadPhaseKind::Lua);
 
     if (xray::engine::Runtime().script_engine != nullptr)
     {

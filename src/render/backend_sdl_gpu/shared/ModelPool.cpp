@@ -3,6 +3,10 @@
 #include "ModelPool.h"
 
 #include "materials/GameMtlLib.h"
+#include "xrCore/Threading/ParallelFor.hpp"
+
+#include <string>
+#include <unordered_set>
 
 #ifndef _EDITOR
 #include "xrCore/FMesh.hpp"
@@ -29,6 +33,42 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
+namespace
+{
+void RegisterSkeletonMaterials(dxRender_Visual* V, u32 type)
+{
+    switch (type)
+    {
+    case MT_SKELETON_ANIM:
+    case MT_SKELETON_RIGID:
+    {
+        const u16 def_idx = GMLib.GetMaterialIdx("default_object");
+        R_ASSERT2(GMLib.GetMaterialByIdx(def_idx)->Flags.is(SGameMtl::flDynamic), "'default_object' - must be dynamic");
+        auto* K = static_cast<CKinematics*>(V);
+        VERIFY(K);
+        const u16 cnt = K->LL_BoneCount();
+        for (u16 k = 0; k < cnt; k++)
+        {
+            CBoneData& bd = K->LL_GetData(k);
+            if (bd.game_mtl_name.c_str())
+            {
+                bd.game_mtl_idx = GMLib.GetMaterialIdx(bd.game_mtl_name.c_str());
+                R_ASSERT2(GMLib.GetMaterialByIdx(bd.game_mtl_idx)->Flags.is(SGameMtl::flDynamic),
+                          "Required dynamic game material");
+            }
+            else
+            {
+                bd.game_mtl_idx = def_idx;
+            }
+        }
+    }
+    break;
+    default:
+        break;
+    }
+}
+} // namespace
+
 dxRender_Visual* CModelPool::Instance_Create(u32 type)
 {
     dxRender_Visual* V = nullptr;
@@ -136,45 +176,8 @@ dxRender_Visual* CModelPool::Instance_Load(const char* N, BOOL allow_register)
 #endif // DEBUG
 
     IReader* data = FS.r_open(fn);
-    ogf_header H;
-    data->r_chunk_safe(OGF_HEADER, &H, sizeof(H));
-    dxRender_Visual* V = Instance_Create(H.type);
-    V->Load(N, data, 0);
+    dxRender_Visual* V = Instance_Load(N, data, allow_register);
     FS.r_close(data);
-
-    // Register material
-    switch (H.type)
-    {
-    case MT_SKELETON_ANIM:
-    case MT_SKELETON_RIGID:
-    {
-        const u16 def_idx = GMLib.GetMaterialIdx("default_object");
-        R_ASSERT2(GMLib.GetMaterialByIdx(def_idx)->Flags.is(SGameMtl::flDynamic), "'default_object' - must be dynamic");
-        auto* K = static_cast<CKinematics*>(V);
-        VERIFY(K);
-        const u16 cnt = K->LL_BoneCount();
-        for (u16 k = 0; k < cnt; k++)
-        {
-            CBoneData& bd = K->LL_GetData(k);
-            if (bd.game_mtl_name.c_str())
-            {
-                bd.game_mtl_idx = GMLib.GetMaterialIdx(bd.game_mtl_name.c_str());
-                R_ASSERT2(GMLib.GetMaterialByIdx(bd.game_mtl_idx)->Flags.is(SGameMtl::flDynamic),
-                          "Required dynamic game material");
-            }
-            else
-            {
-                bd.game_mtl_idx = def_idx;
-            }
-        }
-    }
-    break;
-    } // switch (V->getType())
-
-    // Registration
-    if (allow_register)
-        Instance_Register(N, V);
-
     return V;
 }
 
@@ -186,6 +189,8 @@ dxRender_Visual* CModelPool::Instance_Load(LPCSTR name, IReader* data, BOOL allo
     data->r_chunk_safe(OGF_HEADER, &H, sizeof(H));
     V = Instance_Create(H.type);
     V->Load(name, data, 0);
+
+    RegisterSkeletonMaterials(V, H.type);
 
     // Registration
     if (allow_register)
@@ -229,6 +234,9 @@ void CModelPool::Destroy()
 
     // cleanup motions container
     g_pMotionsContainer->clean(false);
+
+    extern shared_str s_bones_array_const;
+    s_bones_array_const = nullptr;
 }
 
 CModelPool::CModelPool()
@@ -448,13 +456,123 @@ void CModelPool::Prefetch()
     // prefetch visuals
     string256 section;
     strconcat(sizeof(section), section, "prefetch_visuals_", RHost().GameTypeName());
+    if (!pSettings || !pSettings->section_exist(section))
+    {
+        Logging(TRUE);
+        return;
+    }
+
     const CInifile::Sect& sect = pSettings->r_section(section);
+
+    struct PrefetchEntry
+    {
+        string_path low_name{};
+        string_path resolved_fn{};
+        IReader* reader{};
+    };
+
+    xr_vector<PrefetchEntry> entries;
+    entries.reserve(sect.Data.size());
+    std::unordered_set<std::string> seen_names;
+    seen_names.reserve(sect.Data.size());
+
     for (auto I = sect.Data.cbegin(); I != sect.Data.cend(); ++I)
     {
-        const CInifile::Item& item = *I;
-        dxRender_Visual* V = Create(item.first.c_str());
-        Delete(V, FALSE);
+        pcstr name = I->first.c_str();
+        if (!name || !name[0])
+            continue;
+
+        PrefetchEntry entry;
+        VERIFY(xr_strlen(name) < sizeof(entry.low_name));
+        xr_strcpy(entry.low_name, name);
+        xr_strlwr(entry.low_name);
+        if (strext(entry.low_name))
+            *strext(entry.low_name) = 0;
+
+        if (!seen_names.emplace(entry.low_name).second)
+            continue;
+
+        if (Pool.find(entry.low_name) != Pool.end() || Instance_Find(entry.low_name) != nullptr)
+            continue;
+
+        entries.push_back(entry);
     }
+
+    auto open_ogf = [](PrefetchEntry& e)
+    {
+        string_path name;
+        if (nullptr == strext(e.low_name))
+            strconcat(sizeof(name), name, e.low_name, ".ogf");
+        else
+            xr_strcpy(name, sizeof(name), e.low_name);
+
+        if (!FS.exist(e.low_name))
+        {
+            if (!FS.exist(e.resolved_fn, "$level$", name))
+            {
+                if (!FS.exist(e.resolved_fn, "$game_meshes$", name))
+                    return;
+            }
+        }
+        else
+        {
+            xr_strcpy(e.resolved_fn, e.low_name);
+        }
+
+        e.reader = FS.r_open(e.resolved_fn);
+    };
+
+    const bool use_mt = (g_engine_host && g_engine_host->IsMtJobSystemEnabled() && TaskScheduler &&
+                         TaskScheduler->GetWorkersCount() > 1 && entries.size() > 1);
+    if (use_mt)
+    {
+        xr_parallel_for(TaskRange<size_t>(0, entries.size(), 1),
+                        [&](const TaskRange<size_t>& range)
+                        {
+                            for (size_t i = range.begin(); i != range.end(); ++i)
+                                open_ogf(entries[i]);
+                        });
+    }
+    else
+    {
+        for (auto& e : entries)
+            open_ogf(e);
+    }
+
+#if defined(USE_SDL_GPU)
+    HW.Tape().BeginUploadBatch();
+#endif
+    for (auto& e : entries)
+    {
+        if (Pool.find(e.low_name) != Pool.end() || Instance_Find(e.low_name) != nullptr)
+        {
+            if (e.reader)
+                FS.r_close(e.reader);
+            continue;
+        }
+
+        if (!e.reader)
+        {
+            dxRender_Visual* V = Create(e.low_name);
+            Delete(V, FALSE);
+            continue;
+        }
+
+        bAllowChildrenDuplicate = FALSE;
+        dxRender_Visual* Base = Instance_Load(e.low_name, e.reader, TRUE);
+        FS.r_close(e.reader);
+        bAllowChildrenDuplicate = TRUE;
+
+        if (Base)
+        {
+            dxRender_Visual* V = Instance_Duplicate(Base);
+            Registry.emplace(V, e.low_name);
+            Delete(V, FALSE);
+        }
+    }
+#if defined(USE_SDL_GPU)
+    HW.Tape().EndUploadBatch();
+#endif
     Logging(TRUE);
 }
 
@@ -537,6 +655,163 @@ void CModelPool::memory_stats(u32& vb_mem_video, u32& vb_mem_system, u32& ib_mem
         vb_mem_system += vis_ptr->m_fast->p_rm_Vertices->GetSystemMemoryUsage();
     }
 }
+
+#if defined(USE_SDL_GPU)
+bool VerifyModelPoolParallelPrefetch(const xr_vector<pcstr>& expected_names, pcstr skeleton_name)
+{
+    if (!HW.GetGpuDevice())
+        return false;
+
+    bool loaded_gmlib = false;
+    if (skeleton_name && skeleton_name[0] && GMLib.CountMaterial() == 0)
+    {
+        CMemoryWriter w;
+        w.open_chunk(GAMEMTLS_CHUNK_VERSION);
+        w.w_u16(GAMEMTL_VERSION_COP);
+        w.close_chunk();
+
+        w.open_chunk(GAMEMTLS_CHUNK_AUTOINC);
+        w.w_u32(1);
+        w.w_u32(0);
+        w.close_chunk();
+
+        w.open_chunk(GAMEMTLS_CHUNK_MTLS);
+        w.open_chunk(0);
+        w.open_chunk(GAMEMTL_CHUNK_MAIN);
+        w.w_u32(0);
+        w.w_stringZ("default_object");
+        w.close_chunk();
+        w.open_chunk(GAMEMTL_CHUNK_FLAGS);
+        w.w_u32(SGameMtl::flDynamic);
+        w.close_chunk();
+        w.open_chunk(GAMEMTL_CHUNK_PHYSICS);
+        w.w_float(1.f);
+        w.w_float(0.f);
+        w.w_float(0.f);
+        w.w_float(0.f);
+        w.w_float(0.f);
+        w.close_chunk();
+        w.open_chunk(GAMEMTL_CHUNK_FACTORS);
+        w.w_float(1.f);
+        w.w_float(1.f);
+        w.w_float(1.f);
+        w.w_float(0.f);
+        w.close_chunk();
+        w.close_chunk();
+        w.close_chunk();
+
+        w.open_chunk(GAMEMTLS_CHUNK_MTLS_PAIR);
+        w.close_chunk();
+
+        if (IWriter* gw = FS.w_open("$game_data$", GAMEMTL_FILENAME))
+        {
+            gw->w(w.pointer(), static_cast<u32>(w.size()));
+            FS.w_close(gw);
+            GMLib.Load();
+            loaded_gmlib = true;
+        }
+    }
+
+    const bool created_pool = (RImplementation.Models == nullptr);
+    if (created_pool)
+        RImplementation.Models = xr_new<CModelPool>();
+
+    RImplementation.models_Prefetch();
+
+    xr_vector<dxRender_Visual*> base_ptrs;
+    base_ptrs.reserve(expected_names.size());
+
+    bool ok = true;
+    for (pcstr raw_name : expected_names)
+    {
+        string_path low_name;
+        xr_strcpy(low_name, raw_name);
+        xr_strlwr(low_name);
+        if (strext(low_name))
+            *strext(low_name) = 0;
+
+        dxRender_Visual* base = RImplementation.Models->Instance_Find(low_name);
+        if (!base)
+        {
+            ok = false;
+            break;
+        }
+        base_ptrs.push_back(base);
+        dxRender_Visual* inst = RImplementation.Models->Create(raw_name);
+        if (!inst)
+        {
+            ok = false;
+            break;
+        }
+        RImplementation.Models->Delete(inst, FALSE);
+    }
+
+    if (ok && skeleton_name && skeleton_name[0])
+    {
+        string_path low_skel;
+        xr_strcpy(low_skel, skeleton_name);
+        xr_strlwr(low_skel);
+        if (strext(low_skel))
+            *strext(low_skel) = 0;
+
+        dxRender_Visual* base = RImplementation.Models->Instance_Find(low_skel);
+        IKinematics* kin = base ? base->dcast_PKinematics() : nullptr;
+        if (!kin || kin->LL_BoneCount() == 0)
+        {
+            ok = false;
+        }
+        else
+        {
+            const u16 mtl_idx = kin->LL_GetData(0).game_mtl_idx;
+            const SGameMtl* mtl = GMLib.GetMaterialByIdx(mtl_idx);
+            if (!mtl || !mtl->Flags.is(SGameMtl::flDynamic))
+                ok = false;
+        }
+    }
+
+    // Second Prefetch() must skip all already-pooled entries without duplicating Models or Pool refs.
+    if (ok)
+    {
+        RImplementation.models_Prefetch();
+        for (size_t i = 0; i < expected_names.size(); ++i)
+        {
+            string_path low_name;
+            xr_strcpy(low_name, expected_names[i]);
+            xr_strlwr(low_name);
+            if (strext(low_name))
+                *strext(low_name) = 0;
+
+            if (RImplementation.Models->Instance_Find(low_name) != base_ptrs[i])
+            {
+                ok = false;
+                break;
+            }
+            dxRender_Visual* inst = RImplementation.Models->Create(expected_names[i]);
+            if (!inst)
+            {
+                ok = false;
+                break;
+            }
+            // Discard(TRUE) drops refs from 1 -> 0 and erases base ONLY if no duplicate ref was added.
+            RImplementation.Models->Delete(inst, TRUE);
+            if (RImplementation.Models->Instance_Find(low_name) != nullptr)
+            {
+                ok = false;
+                break;
+            }
+        }
+    }
+
+    if (created_pool)
+    {
+        RImplementation.Models->ClearPool(TRUE);
+        xr_delete(RImplementation.Models);
+    }
+    if (loaded_gmlib)
+        GMLib.Unload();
+    return ok;
+}
+#endif
 
 #ifdef _EDITOR
 IC bool _IsBoxVisible(dxRender_Visual* visual, const Fmatrix& transform)

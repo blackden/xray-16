@@ -20,6 +20,40 @@
 
 IGame_Persistent* g_pGamePersistent = nullptr;
 
+namespace xray::engine
+{
+ScopedLoadPhaseTimer::ScopedLoadPhaseTimer(IGame_Persistent* persistent, LoadPhaseKind kind) noexcept
+    : m_persistent(persistent), m_kind(kind)
+{
+    if (!m_persistent)
+        return;
+    m_start_tp = std::chrono::steady_clock::now();
+    if (m_kind == LoadPhaseKind::Spawn)
+    {
+        m_start_load_draw_ms = m_persistent->GetLoadDrawMs();
+        m_start_lua_ms = m_persistent->GetLoadLuaMs();
+    }
+}
+
+ScopedLoadPhaseTimer::~ScopedLoadPhaseTimer() noexcept
+{
+    if (!m_persistent)
+        return;
+    const double wall_ms =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - m_start_tp).count();
+    if (m_kind == LoadPhaseKind::Spawn)
+    {
+        const double load_draw_delta = m_persistent->GetLoadDrawMs() - m_start_load_draw_ms;
+        const double lua_delta = m_persistent->GetLoadLuaMs() - m_start_lua_ms;
+        m_persistent->RecordLoadPhase(m_kind, std::max(0.0, wall_ms - load_draw_delta - lua_delta));
+    }
+    else
+    {
+        m_persistent->RecordLoadPhase(m_kind, wall_ms);
+    }
+}
+} // namespace xray::engine
+
 IGame_Persistent::IGame_Persistent()
 {
     ZoneScoped;
@@ -274,6 +308,7 @@ void IGame_Persistent::OnEvent(EVENT E, u64 P1, u64 P2)
         xray::engine::SetGameLevel(CreateLevel());
         R_ASSERT(xray::engine::GetGameLevel());
         LoadBegin();
+        BeginGameLoadSession();
         Start(op_server);
         xray::engine::GetGameLevel()->net_Start(op_server, op_client);
         LoadEnd();
@@ -326,6 +361,7 @@ void IGame_Persistent::OnEvent(EVENT E, u64 P1, u64 P2)
         //-----------------------------------------------------------
 
         LoadBegin();
+        BeginGameLoadSession();
         Start(""); // server_options.c_str()); - no prefetch !
         xray::engine::GetGameLevel()->net_StartPlayDemo();
         LoadEnd();
@@ -395,16 +431,24 @@ void IGame_Persistent::Prefetch()
 {
     ZoneScoped;
 
+    BeginGameLoadSession();
+
     // prefetch game objects & models
     CTimer timer;
     timer.Start();
     const auto memoryBefore = Memory.mem_usage();
 
     Log("Loading objects...");
-    ObjectPool.prefetch();
+    {
+        xray::engine::ScopedLoadPhaseTimer obj_timer(this, xray::engine::LoadPhaseKind::ObjectPrefetch);
+        ObjectPool.prefetch();
+    }
 
     Log("Loading models...");
-    xray::engine::Runtime().render->models_Prefetch();
+    {
+        xray::engine::ScopedLoadPhaseTimer models_timer(this, xray::engine::LoadPhaseKind::ModelsPrefetch);
+        xray::engine::Runtime().render->models_Prefetch();
+    }
 
     Log("Loading textures...");
     xray::engine::Runtime().render->ResourcesDeferredUpload();
@@ -433,6 +477,15 @@ void IGame_Persistent::LoadBegin()
         loaded = false;
         phase_timer.Start();
         load_stage = 0;
+        max_load_stage = 0;
+        m_load_stats = xray::engine::LoadStatsSnapshot{};
+        m_load_stats_pending = true;
+        m_has_level_load_work = false;
+        m_last_updated_progress_pct = 0;
+        m_load_wall_start = std::chrono::steady_clock::now();
+        m_load_draw_throttle.Reset();
+        if (IRender* r = xray::engine::Runtime().render)
+            r->ResetLoadStats();
     }
 }
 
@@ -445,22 +498,104 @@ void IGame_Persistent::LoadEnd()
         Msg("* phase time: %d ms", phase_timer.GetElapsed_ms());
         Msg("* phase cmem: %d K", Memory.mem_usage() / 1024);
         xray::engine::GetConsole()->Execute("stat_memory");
+        EnsureFinalLoadingFrameDrawn();
+        EmitLoadStatsIfPending();
         loaded = true;
     }
+}
+
+void IGame_Persistent::BeginGameLoadSession() noexcept
+{
+    m_has_level_load_work = true;
+}
+
+bool IGame_Persistent::IsLevelLoadSessionActive() const noexcept
+{
+    return m_load_stats_pending && m_has_level_load_work && !loaded;
+}
+
+void IGame_Persistent::RecordLoadPhase(xray::engine::LoadPhaseKind phase, double ms) noexcept
+{
+    if (!IsLevelLoadSessionActive() || ms <= 0.0)
+        return;
+
+    using xray::engine::LoadPhaseKind;
+    switch (phase)
+    {
+    case LoadPhaseKind::Cdb:
+        m_load_stats.cdb_ms += ms;
+        break;
+    case LoadPhaseKind::Spawn:
+        m_load_stats.spawn_ms += ms;
+        break;
+    case LoadPhaseKind::Lua:
+        m_load_stats.lua_ms += ms;
+        break;
+    case LoadPhaseKind::ObjectPrefetch:
+        m_load_stats.obj_prefetch_ms += ms;
+        break;
+    case LoadPhaseKind::ModelsPrefetch:
+        m_load_stats.models_prefetch_ms += ms;
+        break;
+    }
+}
+
+int IGame_Persistent::CurrentProgressPct() const noexcept
+{
+    if (max_load_stage <= 0)
+        return 0;
+    const int clamped_stage = std::min(load_stage, max_load_stage);
+    return std::clamp((clamped_stage * 100) / max_load_stage, 0, 100);
+}
+
+void IGame_Persistent::MarkFinalLoadingFrameDrawn() noexcept
+{
+    if (m_last_updated_progress_pct >= 100)
+        m_load_draw_throttle.MarkFinalDrawn();
+}
+
+void IGame_Persistent::EmitLoadStatsIfPending()
+{
+    if (!m_load_stats_pending)
+        return;
+    m_load_stats_pending = false;
+    if (!m_has_level_load_work)
+        return;
+
+    m_load_stats.vfs_ms = xr_FS ? FS.GetInitTimeMs() : 0.0;
+    if (IRender* r = xray::engine::Runtime().render)
+    {
+        const xray::render::RenderLoadStats rstats = r->GetLoadStats();
+        m_load_stats.xsgc_read_ms = rstats.shader_cache_read_ms;
+        m_load_stats.xsgc_compile_ms = rstats.shader_compile_ms;
+        m_load_stats.xsgc_hits = rstats.shader_cache_hits;
+        m_load_stats.xsgc_misses = rstats.shader_cache_misses;
+        m_load_stats.upload_cpu_ms = rstats.deferred_upload_cpu_ms;
+        m_load_stats.upload_gpu_ms = rstats.deferred_upload_gpu_ms;
+        m_load_stats.textures_uploaded = rstats.textures_uploaded;
+    }
+    m_load_stats.total_ms =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - m_load_wall_start).count();
+
+    const xr_string line = xray::engine::FormatLoadStatsLine(m_load_stats);
+    Log(line.c_str());
 }
 
 void IGame_Persistent::LoadTitle(pcstr ls_title, bool change_tip, shared_str map_name)
 {
     ZoneScoped;
 
-    if (ls_title)
+    if (m_pLoadingScreen)
     {
-        string256 buff;
-        xr_sprintf(buff, "%s%s", StringTable().translate(ls_title).c_str(), "...");
-        m_pLoadingScreen->SetStageTitle(buff);
+        if (ls_title)
+        {
+            string256 buff;
+            xr_sprintf(buff, "%s%s", StringTable().translate(ls_title).c_str(), "...");
+            m_pLoadingScreen->SetStageTitle(buff);
+        }
+        else if (!change_tip)
+            m_pLoadingScreen->SetStageTitle("");
     }
-    else if (!change_tip)
-        m_pLoadingScreen->SetStageTitle("");
 
     if (change_tip)
     {
@@ -468,22 +603,25 @@ void IGame_Persistent::LoadTitle(pcstr ls_title, bool change_tip, shared_str map
 
         bool noTips = false;
         string512 buff;
-        u8 tip_num;
-        luabind::functor<u8> m_functor;
+        u8 tip_num{};
         const bool is_single = !xr_strcmp(m_game_params.m_game_type, "single");
-        if (is_single)
         {
-            if (xray::engine::Runtime().script_engine->functor("loadscreen.get_tip_number", m_functor))
-                tip_num = m_functor(map_name.c_str());
+            xray::engine::ScopedLoadPhaseTimer lua_timer(this, xray::engine::LoadPhaseKind::Lua);
+            luabind::functor<u8> m_functor;
+            if (is_single)
+            {
+                if (xray::engine::Runtime().script_engine->functor("loadscreen.get_tip_number", m_functor))
+                    tip_num = m_functor(map_name.c_str());
+                else
+                    noTips = true;
+            }
             else
-                noTips = true;
-        }
-        else
-        {
-            if (xray::engine::Runtime().script_engine->functor("loadscreen.get_mp_tip_number", m_functor))
-                tip_num = m_functor(map_name.c_str());
-            else
-                noTips = true;
+            {
+                if (xray::engine::Runtime().script_engine->functor("loadscreen.get_mp_tip_number", m_functor))
+                    tip_num = m_functor(map_name.c_str());
+                else
+                    noTips = true;
+            }
         }
         if (noTips)
             return;
@@ -496,8 +634,11 @@ void IGame_Persistent::LoadTitle(pcstr ls_title, bool change_tip, shared_str map
         else
             xr_sprintf(buff, "ls_mp_tip_%d", tip_num);
 
-        m_pLoadingScreen->SetStageTip(StringTable().translate("ls_header").c_str(), tmp.c_str(),
-                                      StringTable().translate(buff).c_str());
+        if (m_pLoadingScreen)
+        {
+            m_pLoadingScreen->SetStageTip(StringTable().translate("ls_header").c_str(), tmp.c_str(),
+                                          StringTable().translate(buff).c_str());
+        }
     }
 
     LoadStage();
@@ -518,37 +659,72 @@ void IGame_Persistent::LoadStage(bool draw /*= true*/)
     else
         max_load_stage = 14;
 
-    m_pLoadingScreen->Show(true);
-    m_pLoadingScreen->Update(load_stage, max_load_stage);
+    const int clamped_stage = (max_load_stage > 0) ? std::min(load_stage, max_load_stage) : load_stage;
+    const int progress_pct = (max_load_stage > 0) ? std::clamp((clamped_stage * 100) / max_load_stage, 0, 100) : 100;
+    if (m_pLoadingScreen)
+    {
+        m_pLoadingScreen->Show(true);
+        m_pLoadingScreen->Update(clamped_stage, max_load_stage);
+    }
+    m_last_updated_progress_pct = progress_pct;
 
     if (draw)
-        LoadDraw();
+        LoadDrawImpl(false, progress_pct);
     ++load_stage;
 }
 
 void IGame_Persistent::LoadDraw() const
 {
+    LoadDrawImpl(false, m_last_updated_progress_pct);
+}
+
+void IGame_Persistent::LoadDrawImpl(bool force, int progress_pct) const
+{
     if (loaded)
         return;
 
+    if (!m_load_draw_throttle.ShouldDraw(std::chrono::steady_clock::now(), progress_pct, force))
+    {
+        ++m_load_stats.load_draw_skipped;
+        return;
+    }
+
+    const auto draw_start = std::chrono::steady_clock::now();
     xray::engine::GetDevice().dwFrame += 1;
 
-    if (!xray::engine::GetDevice().RenderBegin())
-        return;
+    if (xray::engine::GetDevice().RenderBegin())
+    {
+        load_draw_internal();
+        xray::engine::GetDevice().RenderEnd();
+    }
 
-    load_draw_internal();
+    const double draw_ms =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - draw_start).count();
+    m_load_stats.load_draw_ms += draw_ms;
+    ++m_load_stats.load_draw_calls;
+}
 
-    xray::engine::GetDevice().RenderEnd();
+void IGame_Persistent::EnsureFinalLoadingFrameDrawn() const
+{
+    if (!m_load_draw_throttle.HasDrawnFinal() && m_has_level_load_work && m_pLoadingScreen &&
+        m_pLoadingScreen->IsShown())
+    {
+        m_pLoadingScreen->Update(max_load_stage, max_load_stage);
+        m_last_updated_progress_pct = 100;
+        LoadDrawImpl(true, 100);
+    }
 }
 
 void IGame_Persistent::load_draw_internal() const
 {
-    m_pLoadingScreen->Draw();
+    if (m_pLoadingScreen)
+        m_pLoadingScreen->Draw();
 }
 
 void IGame_Persistent::ShowLoadingScreen(bool show) const
 {
-    m_pLoadingScreen->Show(show);
+    if (m_pLoadingScreen)
+        m_pLoadingScreen->Show(show);
 }
 
 void IGame_Persistent::ps_register(CPS_Instance* psi)

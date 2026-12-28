@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "materials/GameMtlLib.h"
 #include "Common/FSMacros.hpp"
+#include <string_view>
 
 CGameMtlLibrary GMLib;
 
@@ -17,9 +18,9 @@ const char* SGameMtlPair::dbg_Name() const
 
 bool assign_default_acoustics(const shared_str& material, SGameMtl::MtlAcoustics& acoustics)
 {
-    using entry_type = std::tuple<shared_str, SGameMtl::MtlAcoustics>;
+    using entry_type = std::tuple<std::string_view, SGameMtl::MtlAcoustics>;
 
-    static entry_type predefined[] = {
+    static constexpr entry_type predefined[] = {
         {"default", {{0.10f, 0.20f, 0.30f}, 0.05f, {0.100f, 0.050f, 0.030f}}},
         {"default_object", {{0.10f, 0.20f, 0.30f}, 0.05f, {0.100f, 0.050f, 0.030f}}},
 
@@ -74,11 +75,12 @@ bool assign_default_acoustics(const shared_str& material, SGameMtl::MtlAcoustics
         {"objects\\tin_can", {{0.05f, 0.10f, 0.15f}, 0.2f, {0.70f, 0.60f, 0.50f}}},
     };
 
+    const std::string_view mat_sv = material.c_str() ? std::string_view(material.c_str()) : std::string_view{};
     auto it = std::find_if(std::begin(predefined), std::end(predefined),
-                           [&material](const entry_type& entry)
+                           [mat_sv](const entry_type& entry)
                            {
                                const auto& [name, _] = entry;
-                               return name == material;
+                               return name == mat_sv;
                            });
 
     bool found = true;
@@ -226,7 +228,10 @@ void CGameMtlLibrary::Load()
     R_ASSERT(materials.empty());
 
     IReader* F = FS.r_open(name);
+    R_ASSERT(F);
     IReader& fs = *F;
+
+    const u32 file_crc32 = (fs.length() > 0 && fs.pointer() != nullptr) ? crc32(fs.pointer(), fs.length()) : 0;
 
     R_ASSERT(fs.find_chunk(GAMEMTLS_CHUNK_VERSION));
     const auto file_version = static_cast<EGameMtlVersion>(fs.r_u16());
@@ -237,7 +242,7 @@ void CGameMtlLibrary::Load()
         return;
     }
 
-    m_library_crc32 = crc32(fs.pointer(), fs.length());
+    m_library_crc32 = file_crc32;
 
     R_ASSERT(fs.find_chunk(GAMEMTLS_CHUNK_AUTOINC));
     material_index = fs.r_u32();

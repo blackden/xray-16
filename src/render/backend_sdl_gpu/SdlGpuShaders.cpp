@@ -278,6 +278,8 @@ HRESULT CRender::shader_compile(pcstr name, IReader* /*fs*/, pcstr pFunctionName
         return E_FAIL;
     }
 
+    HW.RecordShaderTiming(res.shader.from_cache, res.cache_read_ns, res.compile_ns);
+
     const std::string debug_label = FormatShaderDebugLabel(logical ? logical : "", canonical_file);
 
     const SDL_PropertiesID props = SDL_CreateProperties();

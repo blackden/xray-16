@@ -3,6 +3,7 @@
 #define IGame_PersistentH
 
 #include "GameTypeIds.h"
+#include "LoadStats.hpp"
 
 #include "xrCommon/xr_set.h"
 #include "xrCommon/xr_vector.h"
@@ -20,6 +21,7 @@
 #include "ShadersExternalData.h" //--#SM+#--
 
 #include <atomic>
+#include <chrono>
 #include <mutex>
 
 class IGame_Level;
@@ -103,6 +105,16 @@ private:
 
     bool loaded{};
 
+    mutable xray::engine::LoadStatsSnapshot m_load_stats{};
+    mutable xray::engine::LoadDrawThrottle m_load_draw_throttle{};
+    std::chrono::steady_clock::time_point m_load_wall_start{};
+    bool m_load_stats_pending{false};
+    bool m_has_level_load_work{false};
+    mutable int m_last_updated_progress_pct{0};
+
+    void LoadDrawImpl(bool force, int progress_pct) const;
+    void EnsureFinalLoadingFrameDrawn() const;
+
     // Levels
     struct sLevelInfo
     {
@@ -182,6 +194,17 @@ public:
     void LoadTitle(pcstr ls_title = nullptr, bool change_tip = false, shared_str map_name = nullptr);
     void LoadStage(bool draw = true);
     void LoadDraw() const;
+
+    void BeginGameLoadSession() noexcept;
+    [[nodiscard]] bool IsLevelLoadSessionActive() const noexcept;
+    void RecordLoadPhase(xray::engine::LoadPhaseKind phase, double ms) noexcept;
+    [[nodiscard]] double GetLoadDrawMs() const noexcept { return m_load_stats.load_draw_ms; }
+    [[nodiscard]] double GetLoadLuaMs() const noexcept { return m_load_stats.lua_ms; }
+    [[nodiscard]] int CurrentProgressPct() const noexcept;
+    [[nodiscard]] int CurrentDisplayedProgressPct() const noexcept { return m_last_updated_progress_pct; }
+    void MarkFinalLoadingFrameDrawn() noexcept;
+    void EmitLoadStatsIfPending();
+    [[nodiscard]] const xray::engine::LoadStatsSnapshot& GetLoadStatsSnapshot() const noexcept { return m_load_stats; }
 
     void load_draw_internal() const;
     void ShowLoadingScreen(bool show) const;

@@ -17,3 +17,13 @@ xr_add_l0_test(renderer_selection_test
     LAYER l3
 )
 target_compile_options(renderer_selection_test PRIVATE -Wno-deprecated-enum-compare)
+
+# L3 `engine` (M3 #173): [LOAD_STATS] formatting, LoadDrawThrottle policy,
+# ScopedLoadPhaseTimer delta exclusion, and IGame_Persistent load session guards.
+xr_add_l0_test(load_stats_and_throttle
+    SOURCES load_stats_and_throttle_test.cpp
+    LIBS xrEngine xrRenderNull xrScriptEngine xrCDB xrCore xrVfs xrMiscMath
+    LABELS engine
+    LAYER l3
+)
+target_compile_options(load_stats_and_throttle PRIVATE -Wno-deprecated-enum-compare)

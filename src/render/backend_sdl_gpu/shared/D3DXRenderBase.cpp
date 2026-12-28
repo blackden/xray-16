@@ -306,6 +306,16 @@ xrImTextureData D3DXRenderBase::GetImGuiTextureId(pcstr texture_name)
     return {texture->GetImTextureID(), {(float)texture->get_Width(), (float)texture->get_Height()}};
 }
 
+xray::render::RenderLoadStats D3DXRenderBase::GetLoadStats() const
+{
+    return HW.GetLoadStats();
+}
+
+void D3DXRenderBase::ResetLoadStats()
+{
+    HW.ResetLoadStats();
+}
+
 void D3DXRenderBase::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
 {
     BasicStats.FrameEnd();

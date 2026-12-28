@@ -117,6 +117,17 @@ namespace xray::render
 {
 using ::DeviceState;
 
+struct RenderLoadStats
+{
+    double shader_cache_read_ms{0.0};   // .xsgc disk cache hit reads
+    double shader_compile_ms{0.0};      // GLSL->SPIR-V/MSL compile + .xsgc write (misses)
+    double deferred_upload_cpu_ms{0.0}; // Parallel CPU VFS read + LZO/lzokay + DDS/GLI parse/convert
+    double deferred_upload_gpu_ms{0.0}; // Main-thread SDL_CreateGPUTexture + batched CopyPass + fence
+    u32 shader_cache_hits{0};
+    u32 shader_cache_misses{0};
+    u32 textures_uploaded{0};
+};
+
 // Camera and timing for one frame, written by L3 (replaces reads of `Device.*` camera state).
 struct RenderSceneView
 {

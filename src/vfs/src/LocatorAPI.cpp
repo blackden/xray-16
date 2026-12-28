@@ -15,6 +15,7 @@
 #include "PosixPath.hpp"
 #include "vfs/stream_reader.h"
 #include "vfs/file_stream_reader.h"
+#include <chrono>
 #include <mutex>
 #include "core/Crypto/trivial_encryptor.h"
 #include "core/OsPaths.h"
@@ -161,12 +162,11 @@ CLocatorAPI::CLocatorAPI()
 #else
 #error Select or add implementation for your platform
 #endif
-    m_iLockRescan = 0;
 }
 
 CLocatorAPI::~CLocatorAPI()
 {
-    VERIFY(0 == m_iLockRescan);
+    VERIFY(0 == m_iLockRescan.load(std::memory_order_acquire));
 }
 
 const CLocatorAPI::file* CLocatorAPI::RegisterExternal(pcstr name)
@@ -1393,6 +1393,7 @@ void CLocatorAPI::_initialize(u32 flags, pcstr target_folder, pcstr fs_name)
 
     CreateLog(nullptr != strstr(Core.Params, "-nolog"));
     xrDebug::OnFilesystemInitialized();
+    m_init_time_ms = std::chrono::duration<double, std::milli>(t.getElapsedTime()).count();
 }
 
 void CLocatorAPI::_destroy()
@@ -1434,6 +1435,8 @@ void CLocatorAPI::_destroy()
     }
     m_archives.clear();
     xray::vfs::ClearOsRootPrefixes();
+    m_rescan_pending.store(false, std::memory_order_release);
+    m_init_time_ms = 0.0;
 }
 
 const CLocatorAPI::file* CLocatorAPI::GetFileDesc(pcstr path)
@@ -2379,8 +2382,15 @@ void CLocatorAPI::rescan_path(pcstr full_path, bool bRecurse)
     Recurse(full_path);
 }
 
+void CLocatorAPI::MarkRescanNeeded() noexcept
+{
+    m_Flags.set(flNeedRescan, TRUE);
+    m_rescan_pending.store(true, std::memory_order_release);
+}
+
 void CLocatorAPI::rescan_pathes()
 {
+    m_rescan_pending.store(false, std::memory_order_release);
     m_Flags.set(flNeedRescan, false);
     for (const auto& it : m_paths)
     {
@@ -2397,19 +2407,19 @@ void CLocatorAPI::rescan_pathes()
 
 void CLocatorAPI::lock_rescan()
 {
-    m_iLockRescan++;
+    m_iLockRescan.fetch_add(1, std::memory_order_acq_rel);
 }
 void CLocatorAPI::unlock_rescan()
 {
-    m_iLockRescan--;
-    VERIFY(m_iLockRescan >= 0);
-    if (0 == m_iLockRescan && m_Flags.is(flNeedRescan))
+    const int remaining = m_iLockRescan.fetch_sub(1, std::memory_order_acq_rel) - 1;
+    VERIFY(remaining >= 0);
+    if (0 == remaining && m_rescan_pending.load(std::memory_order_acquire))
         rescan_pathes();
 }
 
 void CLocatorAPI::check_pathes()
 {
-    if (m_Flags.is(flNeedRescan) && 0 == m_iLockRescan)
+    if (m_rescan_pending.load(std::memory_order_acquire) && m_iLockRescan.load(std::memory_order_acquire) == 0)
     {
         lock_rescan();
         rescan_pathes();

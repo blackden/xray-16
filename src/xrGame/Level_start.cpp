@@ -30,6 +30,8 @@ bool CLevel::net_Start(const char* op_server, const char* op_client)
     net_start_result_total = TRUE;
 
     g_pGamePersistent->LoadBegin();
+    if (g_pGamePersistent)
+        g_pGamePersistent->BeginGameLoadSession();
 
     string256 player_name;
     modify_player_name(xr_strlen(Core.UserName) ? Core.UserName : Core.CompName, player_name);
