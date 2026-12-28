@@ -6,6 +6,8 @@
 #include "cdb/xrCDB.h"
 #include "xrCore/Threading/Lock.hpp"
 
+#include <thread>
+
 namespace Opcode
 {
 #include "OPCODE/OPC_TreeBuilders.h"
@@ -43,6 +45,8 @@ void MODEL::syncronize_impl() const
     Lock* C = pcs;
     C->Enter();
     C->Leave();
+    while (S_BUILD == status.load(std::memory_order_acquire))
+        std::this_thread::yield();
 }
 
 void MODEL::build(const void* V, u32 Vcnt, const void* T, u32 Tcnt, build_callback* bc, void* bcp)
@@ -62,10 +66,12 @@ void MODEL::build(const void* V, u32 Vcnt, const void* T, u32 Tcnt, build_callba
     else
     {
         Threading::SpawnThread("CDB-construction",
-                               [&, this]
+                               [this, V, Vcnt, T, Tcnt, bc, bcp]
                                {
-                                   ScopeLock lock{pcs};
-                                   build_internal(V, Vcnt, T, Tcnt, bc, bcp);
+                                   {
+                                       ScopeLock lock{pcs};
+                                       build_internal(V, Vcnt, T, Tcnt, bc, bcp);
+                                   }
                                    status.store(S_READY, std::memory_order_release);
                                    // Msg("* xrCDB: cform build completed, memory usage: %d K", memory() / 1024);
                                });
