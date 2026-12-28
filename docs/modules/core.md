@@ -108,6 +108,16 @@ GUI-session services (clipboard, dialogs, event pump) through
   with `relaxed` acquire / `acq_rel` release, copy-safe base semantics (copies
   start at `0`, copy-assignment preserves live refcounts), and self-/child-
   replacement-safe pointer `operator=`.
+- Compression & Crypto: dead MP `PPMd` and `rtc9_*` are removed; LZO1X
+  (`rtc_*` / `lzo_*`) uses `xrLzokay`; `LzHuf` (`_compressLZ`/`_decompressLZ`)
+  is stateless (per-call heap `LzHufContext`); `trivial_encryptor` precomputes
+  immutable `russian`/`worldwide` lookup tables at construction (`encode`/`decode`
+  are `const` and race-free).
+- `CEventNotifier::ExecuteCallbacks` snapshots active callbacks under `m_lock`
+  and invokes `ProcessEvent()` outside `m_lock`; `pauseMngr` guards `m_timers`
+  with `std::mutex` + in-flight pause barrier while running `t->Pause(b)`
+  outside the lock; `out_of_memory_handler()` null-checks `g_pStringContainer`
+  and `g_pSharedMemoryContainer`.
 - Build hygiene: `cxx_std_20` (`PUBLIC`), `-Wall -Wextra -Werror` (`PRIVATE`);
   whole tree gets `-fstack-protector-strong` (#64,
   `cmake/XRay.Compiler.GNULike.cmake`).

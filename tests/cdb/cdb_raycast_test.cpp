@@ -14,6 +14,7 @@
 #include "cdb/Frustum.h"
 #include "cdb/ISpatial.h"
 #include "cdb/xrCDB.h"
+#include "cdb/xrXRC.h"
 
 #include <algorithm>
 #include <array>
@@ -902,6 +903,80 @@ void test_mt_cdb_build_and_deserialize()
     CHECK(xr_FS == nullptr);
     CHECK(Core.Params == nullptr);
 }
+
+void test_thread_local_xrc_isolation(const CDB::MODEL& m)
+{
+    constexpr size_t kThreads = 4;
+    constexpr size_t kIters = 128;
+    std::array<const xrXRC*, kThreads> tls_addrs{};
+    std::array<size_t, kThreads> mismatches{};
+    std::vector<std::thread> threads;
+    threads.reserve(kThreads);
+
+    for (size_t tid = 0; tid < kThreads; ++tid)
+    {
+        threads.emplace_back(
+            [&, tid]()
+            {
+                tls_addrs[tid] = &XRC;
+                size_t bad = 0;
+                for (size_t iter = 0; iter < kIters; ++iter)
+                {
+                    if (tid == 0)
+                    {
+                        XRC.ray_query(0, &m, V(2, 10, 3), kDown, 100.f);
+                        std::this_thread::yield();
+                        if (XRC.r_count() != 2u)
+                            ++bad;
+                    }
+                    else if (tid == 1)
+                    {
+                        XRC.ray_query(CDB::OPT_ONLYNEAREST, &m, V(8, 1, 9), kDown, 100.f);
+                        std::this_thread::yield();
+                        if (XRC.r_count() != 1u || XRC.r_begin()[0].id != 1)
+                            ++bad;
+                    }
+                    else if (tid == 2)
+                    {
+                        XRC.ray_query(0, &m, V(20, 10, 20), kDown, 100.f);
+                        std::this_thread::yield();
+                        if (XRC.r_count() != 0u)
+                            ++bad;
+                    }
+                    else
+                    {
+                        XRC.box_query(0, &m, V(5, 0, 5), V(5, 1, 5));
+                        std::this_thread::yield();
+                        if (XRC.r_count() != 2u)
+                        {
+                            ++bad;
+                        }
+                        else
+                        {
+                            for (size_t i = 0; i < XRC.r_count(); ++i)
+                            {
+                                if (XRC.r_begin()[i].material != kFloorMaterial)
+                                    ++bad;
+                            }
+                        }
+                    }
+                }
+                XRC.r_clear_compact();
+                mismatches[tid] = bad;
+            });
+    }
+
+    for (std::thread& t : threads)
+        t.join();
+
+    for (size_t i = 0; i < kThreads; ++i)
+    {
+        CHECK_EQ(mismatches[i], size_t{0});
+        CHECK(tls_addrs[i] != nullptr);
+        for (size_t j = i + 1; j < kThreads; ++j)
+            CHECK(tls_addrs[i] != tls_addrs[j]);
+    }
+}
 } // namespace
 
 int main()
@@ -922,6 +997,7 @@ int main()
         test_multidepth_aabb_traversal_and_options();
         test_unaligned_cform_build_and_load_geom();
         test_spatial_db_concurrent_readers();
+        test_thread_local_xrc_isolation(*model);
     }
     Core._destroy();
     test_mt_cdb_build_and_deserialize();

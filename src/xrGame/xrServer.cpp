@@ -251,9 +251,11 @@ void xrServer::SendGameUpdateTo(IClient* client)
 void xrServer::MakeUpdatePackets()
 {
     NET_Packet tmpPacket;
+    NET_Packet accPacket;
     u32 position;
 
-    m_updator.begin_updates();
+    m_update_packets.clear();
+    accPacket.w_begin(M_UPDATE_OBJECTS);
 
     xrS_entities::iterator I = entities.begin();
     xrS_entities::iterator E = entities.end();
@@ -285,19 +287,24 @@ void xrServer::MakeUpdatePackets()
             if (g_Dump_Update_Write)
                 Msg("* %s : %d", Test.name(), ObjectSize);
 #endif
-            m_updator.write_update_for(Test.ID, tmpPacket);
+            if (accPacket.w_tell() + tmpPacket.w_tell() >= sizeof(accPacket.B.data))
+            {
+                m_update_packets.push_back(accPacket);
+                accPacket.w_begin(M_UPDATE_OBJECTS);
+            }
+            accPacket.w(tmpPacket.B.data, tmpPacket.B.count);
         }
     } // all entities
 
-    m_updator.end_updates(m_update_begin, m_update_end);
+    if (accPacket.w_tell() > 2)
+        m_update_packets.push_back(accPacket);
 }
 
 void xrServer::SendUpdatePacketsToAll()
 {
     m_last_updates_size = 0;
-    for (update_iterator_t i = m_update_begin; i != m_update_end; ++i)
+    for (NET_Packet& to_send : m_update_packets)
     {
-        NET_Packet& to_send = **i;
         if (to_send.B.count > 2)
         {
             m_last_updates_size += to_send.B.count;
@@ -932,9 +939,6 @@ void xrServer::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     stats.FrameEnd();
     font.OutNext("Server:");
     font.OutNext("- update:     %2.2fms, %d", stats.Update.result, stats.Update.count);
-    m_updator.CompressStats.FrameEnd();
-    font.OutNext("- compress:   %2.2fms", m_updator.CompressStats.result);
-    m_updator.CompressStats.FrameStart();
     stats.FrameStart();
 }
 

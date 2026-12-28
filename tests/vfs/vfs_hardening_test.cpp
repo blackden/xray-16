@@ -11,6 +11,7 @@
 #include "common/xr_test.hpp"
 
 #include "vfs/vfs.h"
+#include "vfs/stream_reader.h"
 #include "core/VfsHooks.h"
 
 #include <algorithm>
@@ -1162,6 +1163,152 @@ void test_locator_file_activity_mt()
     CHECK(xr_EFS == nullptr);
     CHECK(Core.Params == nullptr);
 }
+
+void test_stream_reader_close_and_unload_archive()
+{
+    TempDir root("vfs_unload");
+    CHECK(root.ok());
+    if (!root.ok())
+        return;
+
+    fs::create_directories(root.path() / "gamedata");
+    fs::create_directories(root.path() / "appdata" / "savedgames");
+    fs::create_directories(root.path() / "appdata" / "logs");
+    WriteFile(root.path() / "gamedata" / "loose.txt", "loose payload");
+    WriteFile(root.path() / "fsgame.ltx", "$arch_dir$ = false| false| $fs_root$\r\n"
+                                          "$game_data$ = true| true| $fs_root$| gamedata\\\r\n"
+                                          "$app_data_root$ = false| false| $fs_root$| appdata\\\r\n"
+                                          "$game_saves$ = true| false| $app_data_root$| savedgames\\\r\n"
+                                          "$logs$ = true| false| $app_data_root$| logs\\\r\n");
+    WriteFile(root.path() / "multi.db",
+              BuildArchive(
+                  {{"unld\\one.txt", "entry one"}, {"unld\\two.txt", "entry two"}, {"unld\\three.txt", "entry three"}},
+                  "[header]\r\nauto_load = true\r\nentry_point = gamedata\r\n"));
+
+    const std::string fsgame = (root.path() / "fsgame.ltx").string();
+    RegisterCoreHooks();
+    Core.Initialize("vfs_hardening", "", /*init_fs=*/true, fsgame.c_str());
+    CHECK(xr_FS != nullptr);
+    if (xr_FS)
+    {
+        // 1. r_close(CStreamReader*&) must close and null out the caller's pointer (archive & loose file).
+        {
+            CStreamReader* sr = FS.rs_open("$game_data$", "unld\\one.txt");
+            CHECK(sr != nullptr);
+            if (sr)
+            {
+                std::string buf(sr->length(), '\0');
+                sr->r(buf.data(), buf.size());
+                CHECK_STR(buf, "entry one");
+                FS.r_close(sr);
+                CHECK(sr == nullptr);
+                FS.r_close(sr); // closing nullptr is a safe no-op
+                CHECK(sr == nullptr);
+            }
+
+            CStreamReader* loose_sr = FS.rs_open("$game_data$", "loose.txt");
+            CHECK(loose_sr != nullptr);
+            if (loose_sr)
+            {
+                std::string buf(loose_sr->length(), '\0');
+                loose_sr->r(buf.data(), buf.size());
+                CHECK_STR(buf, "loose payload");
+                FS.r_close(loose_sr);
+                CHECK(loose_sr == nullptr);
+            }
+        }
+
+        // 2. Concurrent VFS reads/listing vs w_open/w_close mutations under m_files_lock.
+        {
+            constexpr size_t kThreads = 4;
+            constexpr size_t kIters = 32;
+            std::array<size_t, kThreads> errors{};
+            std::vector<std::thread> workers;
+            workers.reserve(kThreads);
+
+            for (size_t tid = 0; tid < kThreads; ++tid)
+            {
+                workers.emplace_back(
+                    [&, tid]()
+                    {
+                        size_t bad = 0;
+                        for (size_t iter = 0; iter < kIters; ++iter)
+                        {
+                            if ((tid & 1u) == 0)
+                            {
+                                if (!FS.exist("$game_data$", "unld\\two.txt"))
+                                    ++bad;
+                                IReader* r = FS.r_open("$game_data$", "unld\\three.txt");
+                                if (!r)
+                                {
+                                    ++bad;
+                                }
+                                else
+                                {
+                                    const std::string got(static_cast<const char*>(r->pointer()), r->length());
+                                    if (got != "entry three")
+                                        ++bad;
+                                    FS.r_close(r);
+                                }
+                                FS_FileSet listing;
+                                if (FS.file_list(listing, "$game_data$", FS_ListFiles, "unld\\*.txt") != 3u)
+                                    ++bad;
+                            }
+                            else
+                            {
+                                const std::string fname =
+                                    "mt_" + std::to_string(tid) + "_" + std::to_string(iter % 4) + ".sav";
+                                IWriter* w = FS.w_open("$game_saves$", fname.c_str());
+                                if (!w)
+                                {
+                                    ++bad;
+                                }
+                                else
+                                {
+                                    w->w_string("save_data");
+                                    FS.w_close(w);
+                                    if (!FS.exist("$game_saves$", fname.c_str()))
+                                        ++bad;
+                                }
+                            }
+                        }
+                        errors[tid] = bad;
+                    });
+            }
+
+            for (std::thread& w : workers)
+                w.join();
+            for (size_t tid = 0; tid < kThreads; ++tid)
+                CHECK_EQ(errors[tid], size_t{0});
+        }
+
+        // 3. unload_archive() must remove ALL entries belonging to the unloaded archive (not break on first).
+        CHECK(FS.exist("$game_data$", "unld\\one.txt"));
+        CHECK(FS.exist("$game_data$", "unld\\two.txt"));
+        CHECK(FS.exist("$game_data$", "unld\\three.txt"));
+
+        bool unloaded = false;
+        for (auto& arch : FS.m_archives)
+        {
+            if (arch.path.c_str() && std::strstr(arch.path.c_str(), "multi.db") != nullptr)
+            {
+                FS.unload_archive(arch);
+                unloaded = true;
+                break;
+            }
+        }
+        CHECK(unloaded);
+        CHECK(!FS.exist("$game_data$", "unld\\one.txt"));
+        CHECK(!FS.exist("$game_data$", "unld\\two.txt"));
+        CHECK(!FS.exist("$game_data$", "unld\\three.txt"));
+        CHECK(FS.exist("$game_data$", "loose.txt"));
+    }
+    Core._destroy();
+
+    CHECK(xr_FS == nullptr);
+    CHECK(xr_EFS == nullptr);
+    CHECK(Core.Params == nullptr);
+}
 } // namespace
 
 int main()
@@ -1186,6 +1333,7 @@ int main()
     ConfigOverlayResolvesBundledXml();
     ShaderOverlayIgnoresStaleGlDirectory();
     test_locator_file_activity_mt();
+    test_stream_reader_close_and_unload_archive();
 
     return xr_test::finish("vfs_hardening");
 }

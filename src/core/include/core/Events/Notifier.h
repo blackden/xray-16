@@ -15,6 +15,7 @@
 
 #include <limits>
 #include <algorithm>
+#include <utility>
 
 /*!
     \brief Base abstract class for implementing event handling callbacks
@@ -70,17 +71,17 @@ private:
         class CCallbackWrapper
         {
         public:
-            xr_unique_ptr<CEventNotifierCallback> callback;
+            xr_shared_ptr<CEventNotifierCallback> callback;
             bool destroying = false;
-            bool executing = false;
+            u32 executing = 0;
 
-            CCallbackWrapper(CEventNotifierCallback* cb) : callback(cb) {};
-            bool operator==(const CEventNotifierCallback* cb) { return cb == callback.get(); }
+            CCallbackWrapper(CEventNotifierCallback* cb) : callback(cb, xr_custom_deleter<CEventNotifierCallback>()) {}
+            bool operator==(const CEventNotifierCallback* cb) const { return cb == callback.get(); }
             void Reset()
             {
-                callback.reset(nullptr);
+                callback.reset();
                 destroying = false;
-                executing = false;
+                executing = 0;
             }
         };
         xr_vector<CCallbackWrapper> m_callbacks;
@@ -99,8 +100,15 @@ private:
         {
             ScopeLock lock(&m_lock);
             auto it = std::find(m_callbacks.begin(), m_callbacks.end(), static_cast<CEventNotifierCallback*>(nullptr));
-            return (it == m_callbacks.end()) ? (m_callbacks.emplace_back(cb), m_callbacks.size() - 1)
-                                             : (it->callback.reset(cb), std::distance(m_callbacks.begin(), it));
+            if (it == m_callbacks.end())
+            {
+                m_callbacks.emplace_back(cb);
+                return m_callbacks.size() - 1;
+            }
+            it->callback.reset(cb, xr_custom_deleter<CEventNotifierCallback>());
+            it->destroying = false;
+            it->executing = 0;
+            return std::distance(m_callbacks.begin(), it);
         }
 
         template <class CB, class... Args> CEventNotifierCallback::CID CreateRegisteredCallback(Args&&... args)
@@ -119,7 +127,9 @@ private:
             }
             else
             {
-                m_callbacks[cid].callback.reset(cb);
+                m_callbacks[cid].callback.reset(cb, xr_custom_deleter<CEventNotifierCallback>());
+                m_callbacks[cid].destroying = false;
+                m_callbacks[cid].executing = 0;
             }
 
             return cb->GetCid();
@@ -128,18 +138,22 @@ private:
         bool UnregisterCallback(CEventNotifierCallback::CID cid)
         {
             bool result = false;
-            ScopeLock lock(&m_lock);
-            if (cid < m_callbacks.size() && m_callbacks[cid].callback != nullptr)
+            xr_shared_ptr<CEventNotifierCallback> to_destroy;
             {
-                if (!m_callbacks[cid].destroying)
+                ScopeLock lock(&m_lock);
+                if (cid < m_callbacks.size() && m_callbacks[cid].callback != nullptr)
                 {
-                    result = true;
-                    m_callbacks[cid].destroying = true;
-                }
+                    if (!m_callbacks[cid].destroying)
+                    {
+                        result = true;
+                        m_callbacks[cid].destroying = true;
+                    }
 
-                if (!m_callbacks[cid].executing)
-                {
-                    m_callbacks[cid].Reset();
+                    if (m_callbacks[cid].executing == 0)
+                    {
+                        to_destroy = std::move(m_callbacks[cid].callback);
+                        m_callbacks[cid].Reset();
+                    }
                 }
             }
             return result;
@@ -147,19 +161,40 @@ private:
 
         void ExecuteCallbacks()
         {
-            ScopeLock lock(&m_lock);
-            for (CEventNotifierCallback::CID i = 0; i < m_callbacks.size(); ++i)
+            xr_vector<std::pair<CEventNotifierCallback::CID, xr_shared_ptr<CEventNotifierCallback>>> snapshot;
             {
-                auto& cb = m_callbacks[i];
-                if (cb.callback != nullptr && !cb.destroying)
+                ScopeLock lock(&m_lock);
+                snapshot.reserve(m_callbacks.size());
+                for (CEventNotifierCallback::CID i = 0; i < m_callbacks.size(); ++i)
                 {
-                    cb.executing = true;
-                    cb.callback->ProcessEvent();
-                    cb.executing = false;
+                    auto& cb = m_callbacks[i];
+                    if (cb.callback != nullptr && !cb.destroying)
+                        snapshot.emplace_back(i, cb.callback);
+                }
+            }
 
-                    if (cb.destroying)
+            for (auto& [cid, cb] : snapshot)
+            {
+                {
+                    ScopeLock lock(&m_lock);
+                    if (cid >= m_callbacks.size() || m_callbacks[cid].callback != cb || m_callbacks[cid].destroying)
+                        continue;
+                    ++m_callbacks[cid].executing;
+                }
+
+                cb->ProcessEvent();
+
+                xr_shared_ptr<CEventNotifierCallback> to_destroy;
+                {
+                    ScopeLock lock(&m_lock);
+                    if (cid < m_callbacks.size() && m_callbacks[cid].callback == cb)
                     {
-                        UnregisterCallback(i);
+                        --m_callbacks[cid].executing;
+                        if (m_callbacks[cid].executing == 0 && m_callbacks[cid].destroying)
+                        {
+                            to_destroy = std::move(m_callbacks[cid].callback);
+                            m_callbacks[cid].Reset();
+                        }
                     }
                 }
             }

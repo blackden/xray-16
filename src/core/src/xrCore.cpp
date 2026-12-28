@@ -22,9 +22,6 @@
 #include ".GitInfo.hpp"
 #endif
 
-#include "core/Compression/compression_ppmd_stream.h"
-extern compression::ppmd::stream* trained_model;
-
 xrCore Core;
 
 pcstr xrCore::SelectPosixLoginName(pcstr pw_name, pcstr pw_gecos, pcstr env_user, pcstr env_logname) noexcept
@@ -318,12 +315,6 @@ void xrCore::_destroy()
         if (const auto destroy_vfs = core::GetVfsHooks().destroy_fs)
             destroy_vfs();
 
-        if (trained_model)
-        {
-            void* buffer = trained_model->buffer();
-            xr_free(buffer);
-            xr_delete(trained_model);
-        }
         TaskScheduler = nullptr;
         xr_free(Params);
         Memory._destroy();

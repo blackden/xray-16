@@ -659,7 +659,6 @@ target_sources(xrGame PRIVATE
     level_location_selector.h
     level_location_selector_inline.h
     level_map_locations.cpp
-    Level_network_compressed_updates.cpp
     Level_network.cpp
     Level_network_Demo.cpp
     Level_network_Demo.h
@@ -1333,8 +1332,6 @@ target_sources(xrGame PRIVATE
     trade_parameters.cpp
     trade_parameters.h
     trade_parameters_inline.h
-    traffic_optimization.cpp
-    traffic_optimization.h
     trajectories.cpp
     trajectories.h
     UIDialogHolder.cpp
@@ -1462,8 +1459,6 @@ target_sources(xrGame PRIVATE
     xrServer_sls_clear.cpp
     xrServer_svclient_validation.cpp
     xrServer_svclient_validation.h
-    xrServer_updates_compressor.cpp
-    xrServer_updates_compressor.h
     xr_time.cpp
     xr_time.h
     ZoneCampfire.cpp

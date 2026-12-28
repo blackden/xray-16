@@ -4,14 +4,17 @@
 
 #include "core/Animation/Bone.hpp"
 #include "core/Animation/SkeletonMotions.hpp"
-#include "core/Compression/ppmd_compressor.h"
+#include "core/Crypto/trivial_encryptor.h"
+#include "core/Events/Notifier.h"
 #include "core/FMesh.hpp"
 #include "core/FS.h"
+#include "core/FTimer.h"
 #include "core/Threading/Lock.hpp"
 #include "core/Threading/ParallelFor.hpp"
 #include "core/Threading/TaskManager.hpp"
 #include "core/_math.h"
 #include "core/intrusive_ptr.h"
+#include "core/lzhuf.h"
 #include "core/xr_resource.h"
 #include "core/xr_shared.h"
 #include "core/xr_trims.h"
@@ -31,8 +34,6 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
-
-extern void ppmd_initialize();
 
 namespace
 {
@@ -1169,36 +1170,216 @@ void test_core_cat_a_concurrency_fixes()
         CHECK_EQ(exchanged_sum, static_cast<u64>(kThreads * kIters));
     }
 
-    // 2. Concurrent ppmd_initialize() across 4 threads (ppmd_mutex() + initialized guard).
+    // 2. Stateless _compressLZ / _decompressLZ (LzHuf) concurrent round-trip across 4 threads.
     {
         constexpr size_t kThreads = 4;
-        constexpr size_t kIters = 64;
+        constexpr size_t kIters = 24;
+        std::array<std::vector<u8>, kThreads> payloads;
+        std::array<std::vector<u8>, kThreads> ref_compressed;
+        for (size_t tid = 0; tid < kThreads; ++tid)
+        {
+            payloads[tid].resize(2048 + tid * 257);
+            for (size_t i = 0; i < payloads[tid].size(); ++i)
+                payloads[tid][i] = static_cast<u8>(((i / 5) * (tid + 3) + (i % 17) * 11 + tid * 37) & 0xffu);
+
+            u8* ref_buf = nullptr;
+            size_t ref_sz = 0;
+            _compressLZ(&ref_buf, &ref_sz, payloads[tid].data(), payloads[tid].size());
+            CHECK(ref_buf != nullptr && ref_sz > 0);
+            if (ref_buf)
+            {
+                ref_compressed[tid].assign(ref_buf, ref_buf + ref_sz);
+                xr_free(ref_buf);
+            }
+        }
+
         std::array<size_t, kThreads> ok_counts{};
         std::vector<std::thread> workers;
         workers.reserve(kThreads);
-
         for (size_t tid = 0; tid < kThreads; ++tid)
         {
             workers.emplace_back(
-                [&ok_counts, tid]()
+                [&, tid]()
                 {
                     size_t ok = 0;
-                    for (size_t i = 0; i < kIters; ++i)
+                    std::vector<u8> local_src = payloads[tid];
+                    for (size_t iter = 0; iter < kIters; ++iter)
                     {
-                        ppmd_initialize();
-                        ++ok;
+                        u8* comp = nullptr;
+                        size_t comp_sz = 0;
+                        _compressLZ(&comp, &comp_sz, local_src.data(), local_src.size());
+                        if (!comp || comp_sz != ref_compressed[tid].size() ||
+                            std::memcmp(comp, ref_compressed[tid].data(), comp_sz) != 0)
+                        {
+                            xr_free(comp);
+                            continue;
+                        }
+
+                        u8* decomp = nullptr;
+                        size_t decomp_sz = 0;
+                        const bool dec_ok = _decompressLZ(&decomp, &decomp_sz, comp, comp_sz, local_src.size());
+                        if (dec_ok && decomp && decomp_sz == local_src.size() &&
+                            std::memcmp(decomp, local_src.data(), local_src.size()) == 0)
+                        {
+                            ++ok;
+                        }
+                        xr_free(decomp);
+                        xr_free(comp);
                     }
                     ok_counts[tid] = ok;
                 });
         }
-
         for (std::thread& w : workers)
             w.join();
         for (size_t tid = 0; tid < kThreads; ++tid)
             CHECK_EQ(ok_counts[tid], kIters);
     }
 
-    // 3. _ListToSequence concurrent calls across 4 threads.
+    // 3. Immutable trivial_encryptor alternating russian/worldwide keys concurrently across 4 threads.
+    {
+        constexpr size_t kThreads = 4;
+        constexpr size_t kIters = 256;
+        constexpr u32 kLen = 512;
+
+        std::array<std::vector<u8>, kThreads> plains;
+        std::array<std::vector<u8>, kThreads> ref_ru;
+        std::array<std::vector<u8>, kThreads> ref_ww;
+        for (size_t tid = 0; tid < kThreads; ++tid)
+        {
+            plains[tid].resize(kLen);
+            for (u32 i = 0; i < kLen; ++i)
+                plains[tid][i] = static_cast<u8>((i * 19 + tid * 53 + 7) & 0xffu);
+            ref_ru[tid].resize(kLen);
+            ref_ww[tid].resize(kLen);
+            g_trivial_encryptor.encode(plains[tid].data(), kLen, ref_ru[tid].data(),
+                                       trivial_encryptor::key_flag::russian);
+            g_trivial_encryptor.encode(plains[tid].data(), kLen, ref_ww[tid].data(),
+                                       trivial_encryptor::key_flag::worldwide);
+            CHECK(ref_ru[tid] != ref_ww[tid]);
+        }
+
+        std::array<size_t, kThreads> ok_counts{};
+        std::vector<std::thread> workers;
+        workers.reserve(kThreads);
+        for (size_t tid = 0; tid < kThreads; ++tid)
+        {
+            workers.emplace_back(
+                [&, tid]()
+                {
+                    size_t ok = 0;
+                    std::vector<u8> enc(kLen);
+                    std::vector<u8> dec(kLen);
+                    for (size_t iter = 0; iter < kIters; ++iter)
+                    {
+                        const bool use_ru = ((tid + iter) & 1u) != 0;
+                        const auto flag =
+                            use_ru ? trivial_encryptor::key_flag::russian : trivial_encryptor::key_flag::worldwide;
+                        const auto& expected_enc = use_ru ? ref_ru[tid] : ref_ww[tid];
+
+                        g_trivial_encryptor.encode(plains[tid].data(), kLen, enc.data(), flag);
+                        g_trivial_encryptor.decode(enc.data(), kLen, dec.data(), flag);
+                        if (enc == expected_enc && dec == plains[tid])
+                            ++ok;
+                    }
+                    ok_counts[tid] = ok;
+                });
+        }
+        for (std::thread& w : workers)
+            w.join();
+        for (size_t tid = 0; tid < kThreads; ++tid)
+            CHECK_EQ(ok_counts[tid], kIters);
+    }
+
+    // 4. pauseMngr concurrent register / pause / unregister across 4 threads.
+    {
+        constexpr size_t kTimerThreads = 3;
+        constexpr size_t kIters = 1000;
+        std::atomic<bool> stop_pausing{false};
+
+        std::thread pauser(
+            [&]()
+            {
+                bool state = false;
+                while (!stop_pausing.load(std::memory_order_acquire))
+                {
+                    state = !state;
+                    g_pauseMngr().Pause(state);
+                    (void)g_pauseMngr().Paused();
+                    std::this_thread::yield();
+                }
+            });
+
+        std::vector<std::thread> workers;
+        workers.reserve(kTimerThreads);
+        for (size_t tid = 0; tid < kTimerThreads; ++tid)
+        {
+            workers.emplace_back(
+                []()
+                {
+                    for (size_t i = 0; i < kIters; ++i)
+                    {
+                        CTimer_paused t;
+                        if ((i & 31u) == 0)
+                            std::this_thread::yield();
+                    }
+                });
+        }
+        for (std::thread& w : workers)
+            w.join();
+        stop_pausing.store(true, std::memory_order_release);
+        pauser.join();
+        g_pauseMngr().Pause(false);
+        CHECK(!g_pauseMngr().Paused());
+    }
+
+    // 5. CEventNotifier::ExecuteCallbacks releases m_lock before invoking callbacks (re-entrancy + lock order).
+    {
+        CEventNotifier<2> notifier;
+        std::atomic<int> calls{0};
+        std::atomic<int> secondary_calls{0};
+        std::mutex external_lock;
+
+        class SecondaryCb final : public CEventNotifierCallbackWithCid
+        {
+            std::atomic<int>& m_counter;
+
+        public:
+            SecondaryCb(CID cid, std::atomic<int>& counter) : CEventNotifierCallbackWithCid(cid), m_counter(counter) {}
+            void ProcessEvent() override { m_counter.fetch_add(1, std::memory_order_relaxed); }
+        };
+
+        class ReentrantCb final : public CEventNotifierCallbackWithCid
+        {
+            CEventNotifier<2>& m_notifier;
+            std::atomic<int>& m_counter;
+            std::atomic<int>& m_secondary_counter;
+            std::mutex& m_ext;
+
+        public:
+            ReentrantCb(CID cid, CEventNotifier<2>& n, std::atomic<int>& c, std::atomic<int>& sc, std::mutex& ext)
+                : CEventNotifierCallbackWithCid(cid), m_notifier(n), m_counter(c), m_secondary_counter(sc), m_ext(ext)
+            {
+            }
+            void ProcessEvent() override
+            {
+                std::lock_guard<std::mutex> guard(m_ext);
+                m_counter.fetch_add(1, std::memory_order_relaxed);
+                m_notifier.CreateRegisteredCallback<SecondaryCb>(0, m_secondary_counter);
+                m_notifier.UnregisterCallback(GetCid(), 0);
+            }
+        };
+
+        notifier.CreateRegisteredCallback<ReentrantCb>(0, notifier, calls, secondary_calls, external_lock);
+        notifier.FireEvent(0);
+        CHECK_EQ(calls.load(), 1);
+        CHECK_EQ(secondary_calls.load(), 0);
+
+        notifier.FireEvent(0);
+        CHECK_EQ(calls.load(), 1);
+        CHECK_EQ(secondary_calls.load(), 1);
+    }
+
+    // 6. _ListToSequence concurrent calls across 4 threads.
     {
         constexpr size_t kThreads = 4;
         constexpr size_t kIters = 2048;

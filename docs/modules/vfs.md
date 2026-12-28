@@ -88,7 +88,11 @@ and saves console config safely (`ConfigSave`). CMake `STATIC` target `xrVfs`
 - Files written outside `CLocatorAPI` (atomic `cfg_save`) are re-indexed with
   `FS.rescan_path(dir, false)`.
 - `FS`/`EFS` are created by the `init_fs` hook and destroyed by `destroy_fs` on
-  the last `Core` reference. Not thread-safe for path mutation; reads are.
+  the last `Core` reference. `m_files` and `m_disk_path_overrides` are guarded
+  by `mutable std::recursive_mutex m_files_lock` (never held across logging /
+  `Msg` / `CloseLog` to avoid `logCS <-> VFS` inversion); `unload_archive()`
+  erases all entries for the archive; `r_close(CStreamReader*&)` nulls the
+  pointer; `FS_DEBUG` `g_file_mappings` is guarded by a `std::mutex`.
 - Build hygiene: `cxx_std_20` (`PUBLIC`), `-Wall -Wextra -Werror` (`PRIVATE`).
 
 ## Verification

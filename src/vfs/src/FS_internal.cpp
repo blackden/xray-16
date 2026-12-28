@@ -12,8 +12,10 @@
 #endif
 #include <sys/stat.h>
 #include <fcntl.h>
+#include <mutex>
 
 #ifdef FS_DEBUG
+static std::mutex g_file_mappings_lock;
 u32 g_file_mapped_memory = 0;
 u32 g_file_mapped_count = 0;
 typedef xr_map<u32, std::pair<u32, shared_str>> FILE_MAPPINGS;
@@ -21,6 +23,7 @@ FILE_MAPPINGS g_file_mappings;
 
 void register_file_mapping(void* address, const u32& size, pcstr file_name)
 {
+    std::lock_guard<std::mutex> guard(g_file_mappings_lock);
     FILE_MAPPINGS::const_iterator I = g_file_mappings.find(*(u32*)&address);
     VERIFY(I == g_file_mappings.end());
     g_file_mappings.insert(std::make_pair(*(u32*)&address, std::make_pair(size, shared_str(file_name))));
@@ -39,6 +42,7 @@ void register_file_mapping(void* address, const u32& size, pcstr file_name)
 
 void unregister_file_mapping(void* address, const u32& size)
 {
+    std::lock_guard<std::mutex> guard(g_file_mappings_lock);
     FILE_MAPPINGS::iterator I = g_file_mappings.find(*(u32*)&address);
     VERIFY(I != g_file_mappings.end());
     // VERIFY2 ((*I).second.first == size,make_string("file mapping sizes are different: %d ->
@@ -58,12 +62,23 @@ void unregister_file_mapping(void* address, const u32& size)
 
 void dump_file_mappings()
 {
-    Msg("* active file mappings (%d):", g_file_mappings.size());
+    struct mapping_entry
+    {
+        u32 addr;
+        u32 size;
+        shared_str name;
+    };
+    xr_vector<mapping_entry> snapshot;
+    {
+        std::lock_guard<std::mutex> guard(g_file_mappings_lock);
+        snapshot.reserve(g_file_mappings.size());
+        for (const auto& entry : g_file_mappings)
+            snapshot.push_back({entry.first, entry.second.first, entry.second.second});
+    }
 
-    FILE_MAPPINGS::const_iterator I = g_file_mappings.begin();
-    FILE_MAPPINGS::const_iterator E = g_file_mappings.end();
-    for (; I != E; ++I)
-        Msg("* [0x%08x][%d][%s]", (*I).first, (*I).second.first, (*I).second.second.c_str());
+    Msg("* active file mappings (%zu):", snapshot.size());
+    for (const auto& entry : snapshot)
+        Msg("* [0x%08x][%u][%s]", entry.addr, entry.size, entry.name.c_str());
 }
 #endif // DEBUG
 //////////////////////////////////////////////////////////////////////

@@ -24,30 +24,45 @@ pauseMngr& g_pauseMngr()
     return manager;
 }
 
-pauseMngr::pauseMngr() : paused(false)
+pauseMngr::pauseMngr() : m_pausing(false), paused(false)
 {
     m_timers.reserve(3);
 }
 void pauseMngr::Pause(const bool b)
 {
-    if (paused == b)
-        return;
+    xr_vector<CTimer_paused*> snapshot;
+    {
+        std::unique_lock<std::mutex> guard(m_lock);
+        m_pause_cv.wait(guard, [this] { return !m_pausing; });
+        if (paused.load(std::memory_order_relaxed) == b)
+            return;
+        m_pausing = true;
+        snapshot = m_timers;
+    }
 
-    for (auto& timer : m_timers)
+    for (auto* timer : snapshot)
     {
         timer->Pause(b);
     }
 
-    paused = b;
+    {
+        std::lock_guard<std::mutex> guard(m_lock);
+        paused.store(b, std::memory_order_release);
+        m_pausing = false;
+    }
+    m_pause_cv.notify_all();
 }
 
 void pauseMngr::Register(CTimer_paused& t)
 {
+    std::lock_guard<std::mutex> guard(m_lock);
     m_timers.push_back(&t);
 }
 
 void pauseMngr::UnRegister(CTimer_paused& t)
 {
+    std::unique_lock<std::mutex> guard(m_lock);
+    m_pause_cv.wait(guard, [this] { return !m_pausing; });
     const auto it = std::find(m_timers.cbegin(), m_timers.cend(), &t);
     if (it != m_timers.end())
         m_timers.erase(it);
