@@ -17,6 +17,7 @@
 #include "Common/d3d9compat.hpp"
 #include "core/Compression/rt_compressor.h"
 #include "core/Threading/TaskManager.hpp"
+#include "xrCore/Animation/Bone.hpp"
 #include "xrCore/FMesh.hpp"
 #include "xrCore/FS.h"
 #include "xrCore/_obb.h"
@@ -347,7 +348,44 @@ std::string make_rigid_skeleton_ogf()
     w.w(&obb, sizeof(obb));
     w.close_chunk();
 
+    CMemoryWriter child;
+    ogf_header chdr{};
+    chdr.format_version = xrOGF_FormatVersion;
+    chdr.type = MT_SKELETON_GEOMDEF_ST;
+    chdr.shader_id = 0;
+    chdr.bb.min.set(-1.f, -1.f, -1.f);
+    chdr.bb.max.set(1.f, 1.f, 1.f);
+    chdr.bs.c.set(0.f, 0.f, 0.f);
+    chdr.bs.r = 1.732f;
+    child.w_chunk(OGF_HEADER, &chdr, sizeof(chdr));
+
+    std::array<vertBoned1W, 3> cverts{};
+    for (size_t i = 0; i < cverts.size(); ++i)
+    {
+        cverts[i].P.set(static_cast<float>(i), 0.f, 0.f);
+        cverts[i].N.set(0.f, 0.f, 1.f);
+        cverts[i].T.set(1.f, 0.f, 0.f);
+        cverts[i].B.set(0.f, 1.f, 0.f);
+        cverts[i].u = 0.f;
+        cverts[i].v = 0.f;
+        cverts[i].matrix = 0u;
+    }
+    child.open_chunk(OGF_VERTICES);
+    child.w_u32(OGF_VERTEXFORMAT_FVF_1L);
+    child.w_u32(static_cast<u32>(cverts.size()));
+    child.w(cverts.data(), static_cast<u32>(sizeof(cverts)));
+    child.close_chunk();
+
+    const std::array<u16, 3> cindices = {{0, 1, 2}};
+    child.open_chunk(OGF_INDICES);
+    child.w_u32(static_cast<u32>(cindices.size()));
+    child.w(cindices.data(), static_cast<u32>(sizeof(cindices)));
+    child.close_chunk();
+
     w.open_chunk(OGF_CHILDREN);
+    w.open_chunk(0);
+    w.w(child.pointer(), static_cast<u32>(child.size()));
+    w.close_chunk();
     w.close_chunk();
 
     return std::string(reinterpret_cast<const char*>(w.pointer()), w.size());
