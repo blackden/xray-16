@@ -607,6 +607,7 @@ void IGame_Persistent::OnFrame()
     for (;;)
     {
         CPS_Instance* psi = nullptr;
+        bool locked = false;
         {
             std::scoped_lock<std::recursive_mutex> lock{m_particles_lock};
             if (ps_destroy.empty())
@@ -614,11 +615,14 @@ void IGame_Persistent::OnFrame()
             psi = ps_destroy.back();
             VERIFY(psi);
             if (psi->Locked())
-            {
-                Log("--locked");
-                break;
-            }
-            ps_destroy.pop_back();
+                locked = true;
+            else
+                ps_destroy.pop_back();
+        }
+        if (locked)
+        {
+            Log("--locked");
+            break;
         }
         psi->PSI_internal_delete();
     }

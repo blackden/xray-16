@@ -54,10 +54,21 @@ IC bool ev_sort(CEvent* E1, CEvent* E2)
 }
 void CEventAPI::Dump()
 {
-    ScopeLock lock{&CS};
-    std::sort(Events.begin(), Events.end(), ev_sort);
-    for (u32 i = 0; i < Events.size(); i++)
-        Msg("* [%d] %s", Events[i]->RefCount(), Events[i]->GetFull());
+    struct DumpEntry
+    {
+        u32 ref_count;
+        xr_string name;
+    };
+    xr_vector<DumpEntry> snapshot;
+    {
+        ScopeLock lock{&CS};
+        std::sort(Events.begin(), Events.end(), ev_sort);
+        snapshot.reserve(Events.size());
+        for (u32 i = 0; i < Events.size(); i++)
+            snapshot.push_back({Events[i]->RefCount(), Events[i]->GetFull()});
+    }
+    for (const DumpEntry& entry : snapshot)
+        Msg("* [%u] %s", entry.ref_count, entry.name.c_str());
 }
 
 EVENT CEventAPI::Create(const char* N)
@@ -150,34 +161,37 @@ void CEventAPI::OnFrame()
     ZoneScoped;
 
     xr_vector<Deferred> batch;
-    {
-        ScopeLock lock{&CS};
-        if (Events_Deferred.empty())
-            return;
-        batch.swap(Events_Deferred);
-    }
-
     struct ActiveDeferredGuard
     {
         CEventAPI& api;
-        const xr_vector<Deferred>* prev_batch;
-        size_t prev_index;
+        const xr_vector<Deferred>* prev_batch{};
+        size_t prev_index{};
+        bool active{};
 
-        ActiveDeferredGuard(CEventAPI& owner, const xr_vector<Deferred>& current) : api(owner)
+        ActiveDeferredGuard(CEventAPI& owner, xr_vector<Deferred>& current) : api(owner)
         {
             ScopeLock lock{&api.CS};
+            if (api.Events_Deferred.empty())
+                return;
+            current.swap(api.Events_Deferred);
             prev_batch = api.m_active_deferred;
             prev_index = api.m_active_deferred_index;
             api.m_active_deferred = &current;
             api.m_active_deferred_index = 0;
+            active = true;
         }
         ~ActiveDeferredGuard()
         {
+            if (!active)
+                return;
             ScopeLock lock{&api.CS};
             api.m_active_deferred = prev_batch;
             api.m_active_deferred_index = prev_index;
         }
     } active_guard{*this, batch};
+
+    if (!active_guard.active)
+        return;
 
     for (size_t i = 0; i < batch.size(); ++i)
     {

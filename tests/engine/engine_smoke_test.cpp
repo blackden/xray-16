@@ -1077,6 +1077,73 @@ void test_frame_phase_seq_parallel_and_reentrant_event_api()
             api._destroy();
         }
 
+        // 1b. Concurrent CEventAPI::Defer() + OnFrame() vs Peek():
+        //     publishing m_active_deferred atomically with batch.swap(Events_Deferred) under CS ensures
+        //     a concurrent Peek() never observes a spurious false while an event is continuously queued/in-flight.
+        {
+            struct KeepAliveReceiver final : public IEventReceiver
+            {
+                CEventAPI* api{};
+                EVENT ev_stay{};
+                std::atomic<bool> re_defer{true};
+                std::atomic<int> deliveries{0};
+
+                void OnEvent(EVENT E, u64 /*P1*/, u64 /*P2*/) override
+                {
+                    if (E == ev_stay)
+                    {
+                        deliveries.fetch_add(1, std::memory_order_relaxed);
+                        if (re_defer.load(std::memory_order_acquire))
+                            api->Defer(ev_stay);
+                    }
+                }
+            };
+
+            CEventAPI api;
+            KeepAliveReceiver recv;
+            recv.api = &api;
+            recv.ev_stay = api.Handler_Attach("TEST:CONCURRENT_STAY", &recv);
+            api.Defer(recv.ev_stay);
+            CHECK(api.Peek("TEST:CONCURRENT_STAY"));
+
+            std::atomic<bool> start{false};
+            std::atomic<bool> stop{false};
+            std::atomic<u64> peek_calls{0u};
+            std::atomic<u64> spurious_false{0u};
+
+            std::thread peeker(
+                [&]()
+                {
+                    while (!start.load(std::memory_order_acquire))
+                        std::this_thread::yield();
+                    while (!stop.load(std::memory_order_acquire))
+                    {
+                        peek_calls.fetch_add(1u, std::memory_order_relaxed);
+                        if (!api.Peek("TEST:CONCURRENT_STAY"))
+                            spurious_false.fetch_add(1u, std::memory_order_relaxed);
+                    }
+                });
+
+            constexpr int kFrames = 2000;
+            start.store(true, std::memory_order_release);
+            for (int f = 0; f < kFrames; ++f)
+                api.OnFrame();
+            stop.store(true, std::memory_order_release);
+            peeker.join();
+
+            CHECK_EQ(recv.deliveries.load(std::memory_order_relaxed), kFrames);
+            CHECK(peek_calls.load(std::memory_order_relaxed) > 0u);
+            CHECK_EQ(spurious_false.load(std::memory_order_relaxed), u64{0});
+
+            recv.re_defer.store(false, std::memory_order_release);
+            api.OnFrame();
+            CHECK_EQ(recv.deliveries.load(std::memory_order_relaxed), kFrames + 1);
+            CHECK(!api.Peek("TEST:CONCURRENT_STAY"));
+
+            api.Handler_Detach(recv.ev_stay, &recv);
+            api._destroy();
+        }
+
         // 2. FramePhase transitions & seqParallel batch swap safety (both MT and serial modes).
         for (const int mt_mode : {1, 0})
         {
