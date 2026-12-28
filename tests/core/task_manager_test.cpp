@@ -21,9 +21,11 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include <mutex>
 #include <string_view>
 #include <thread>
 #include <type_traits>
@@ -1246,6 +1248,95 @@ void test_core_cat_a_concurrency_fixes()
         CHECK(!lock.IsLocked());
     }
 }
+
+void test_cooperative_wait_under_pause()
+{
+    CHECK(TaskScheduler != nullptr);
+    if (!TaskScheduler)
+        return;
+
+    struct PauseGuard
+    {
+        ~PauseGuard()
+        {
+            if (TaskScheduler)
+                TaskScheduler->Pause(false);
+        }
+    } pause_guard;
+
+    // Part A: Nested LIFO cooperative wait while TaskScheduler workers are paused.
+    // Reproduces the audio prefill + seqFrameMT deadlock when all workers sleep on shouldPause.
+    TaskScheduler->Drain();
+    TaskScheduler->Pause(true);
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+
+    std::mutex cv_mutex;
+    std::condition_variable cv;
+    std::atomic<bool> in_flight{true};
+    std::atomic<int> work_ran{0};
+
+    Task& work_task = TaskManager::AddTask(
+        [&]()
+        {
+            work_ran.fetch_add(1, std::memory_order_relaxed);
+            std::lock_guard<std::mutex> lock(cv_mutex);
+            in_flight.store(false, std::memory_order_release);
+            cv.notify_all();
+        });
+
+    Task& outer_task = TaskManager::AddTask(
+        [&]()
+        {
+            while (in_flight.load(std::memory_order_acquire))
+            {
+                if (TaskScheduler && TaskScheduler->ExecuteOneTask())
+                    continue;
+                std::unique_lock<std::mutex> lock(cv_mutex);
+                if (!in_flight.load(std::memory_order_relaxed))
+                    break;
+                cv.wait_for(lock, std::chrono::milliseconds(1),
+                            [&] { return !in_flight.load(std::memory_order_relaxed); });
+            }
+        });
+
+    const auto start = std::chrono::steady_clock::now();
+    TaskScheduler->Wait(outer_task);
+    TaskScheduler->Wait(work_task);
+    const auto elapsed_ms =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+
+    CHECK(!in_flight.load(std::memory_order_acquire));
+    CHECK_EQ(work_ran.load(std::memory_order_acquire), 1);
+    CHECK(elapsed_ms < 5000);
+
+    // Part B: Unpaused worker path wakes cooperative waiter via CV notification.
+    TaskScheduler->Pause(false);
+    in_flight.store(true, std::memory_order_release);
+
+    Task& async_task = TaskManager::AddTask(
+        [&]()
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            work_ran.fetch_add(1, std::memory_order_relaxed);
+            std::lock_guard<std::mutex> lock(cv_mutex);
+            in_flight.store(false, std::memory_order_release);
+            cv.notify_all();
+        });
+
+    while (in_flight.load(std::memory_order_acquire))
+    {
+        if (TaskScheduler && TaskScheduler->ExecuteOneTask())
+            continue;
+        std::unique_lock<std::mutex> lock(cv_mutex);
+        if (!in_flight.load(std::memory_order_relaxed))
+            break;
+        cv.wait_for(lock, std::chrono::milliseconds(1), [&] { return !in_flight.load(std::memory_order_relaxed); });
+    }
+    TaskScheduler->Wait(async_task);
+
+    CHECK(!in_flight.load(std::memory_order_acquire));
+    CHECK_EQ(work_ran.load(std::memory_order_acquire), 2);
+}
 } // namespace
 
 int main()
@@ -1264,6 +1355,7 @@ int main()
     test_intrusive_ptr_self_assign_and_mt();
     test_shared_container_and_motions_mt();
     test_core_cat_a_concurrency_fixes();
+    test_cooperative_wait_under_pause();
     Core._destroy();
 
     return xr_test::finish("core_task_manager");

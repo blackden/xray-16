@@ -44,6 +44,12 @@ void CMapSpot::Load(CUIXml& xml, LPCSTR path)
 
     m_originSize = GetWndSize();
 
+    if (m_border_static)
+    {
+        DetachChild(m_border_static);
+        m_border_static = nullptr;
+    }
+
     string512 str;
     strconcat(sizeof(str), str, path, ":static_border");
     if (xml.NavigateToNode(str))
@@ -276,6 +282,19 @@ void CComplexMapSpot::Load(CUIXml& xml, LPCSTR path) // complex_spot_template
 {
     inherited::Load(xml, path);
 
+    const auto detach_child = [this](CUIStaticOrig*& child)
+    {
+        if (child)
+        {
+            DetachChild(child);
+            child = nullptr;
+        }
+    };
+    detach_child(m_left_icon);
+    detach_child(m_right_icon);
+    detach_child(m_top_icon);
+    detach_child(m_timer);
+
     XML_NODE stored_root = xml.GetLocalRoot();
     XML_NODE node = xml.NavigateToNode(path, 0);
     xml.SetLocalRoot(node);
@@ -284,6 +303,8 @@ void CComplexMapSpot::Load(CUIXml& xml, LPCSTR path) // complex_spot_template
     m_right_icon = CreateStaticOrig(xml, "right_icon");
     m_top_icon = CreateStaticOrig(xml, "top_icon");
     m_timer = CreateStaticOrig(xml, "timer");
+    if (m_timer)
+        m_timer->Show(!m_infinity_time);
 
     xml.SetLocalRoot(stored_root);
 }

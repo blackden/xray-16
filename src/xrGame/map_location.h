@@ -50,13 +50,13 @@ protected:
     CSE_ALifeDynamicObject* m_owner_se_object{};
     int m_ttl;
     u32 m_actual_time{};
-    Fvector m_position_global; // last global position, actual time only current frame
+    Fvector m_position_global;  // last global position, actual time only current frame
     Fvector2 m_position_on_map; // last position on parent map, actual time only current frame
     struct SCachedValues
     {
-        u32 m_updatedFrame{ u32(-1) };
-        GameGraph::_GRAPH_ID m_graphID{ GameGraph::_GRAPH_ID(-1) };
-        Fvector2 m_Position{ 10000, 10000 };
+        u32 m_updatedFrame{u32(-1)};
+        GameGraph::_GRAPH_ID m_graphID{GameGraph::_GRAPH_ID(-1)};
+        Fvector2 m_Position{10000, 10000};
         Fvector2 m_Direction;
         shared_str m_LevelName;
         bool m_Actuality;
@@ -77,7 +77,8 @@ public:
 
     void destroy() override;
 
-    void LoadSpot(pcstr type);
+    void LoadSpot(pcstr type, bool bReload = false);
+    virtual void OnUIReset(pcstr default_type);
 
     IC bool HintEnabled() const { return !!m_flags.test(eHintEnabled); }
     pcstr GetHint() const;
@@ -118,7 +119,7 @@ public:
     shared_str m_owner_task_id;
 
 #ifdef DEBUG
-    virtual void Dump(){};
+    virtual void Dump() {};
 #endif
 
 private:
@@ -137,8 +138,11 @@ class CRelationMapLocation : public CMapLocation
 
 protected:
     bool IsVisible() const { return m_b_visible; };
+
 public:
     CRelationMapLocation(const shared_str& type, u16 object_id, u16 pInvOwnerActorID);
+
+    void OnUIReset(pcstr default_type) override;
 
     virtual bool Update();
 

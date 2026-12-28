@@ -89,7 +89,7 @@ private:
     xr_vector<u8> temp_buf[sdef_target_count_prefill];
     mutable std::mutex prefill_mutex;
     mutable std::condition_variable prefill_cv;
-    bool prefill_in_flight{false};
+    std::atomic<bool> prefill_in_flight{false};
 
     size_t current_block{};
     std::atomic<int> filled_blocks{};

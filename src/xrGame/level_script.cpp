@@ -969,6 +969,16 @@ void CLevel::script_register(lua_State* luaState)
             else
                 actor->IR_OnKeyboardRelease(kWPN_FIRE);
             return true;
+        }),
+        def("qa_map_spot_hint", +[](u16 id, LPCSTR spot_type) -> LPCSTR
+        {
+            if (!spot_type)
+                return "";
+            const CMapLocation* ml = Level().MapManager().GetMapLocation(spot_type, id);
+            if (!ml)
+                return "";
+            pcstr hint = ml->GetHint();
+            return hint ? hint : "";
         })
     ];
 

@@ -6,6 +6,7 @@
 #include <backends/imgui_impl_opengl3.h>
 #elif defined(USE_SDL_GPU)
 #include <backends/imgui_impl_sdlgpu3.h>
+#include <cstring>
 #endif
 
 namespace xray::render::RENDER_NAMESPACE
@@ -48,7 +49,7 @@ void dxImGuiRender::Frame()
 #if defined(USE_OGL)
     ImGui_ImplOpenGL3_NewFrame();
 #elif defined(USE_SDL_GPU)
-    if (HW.GetGpuDevice())
+    if (HW.IsImGuiInitialized() && HW.GetGpuDevice())
         ImGui_ImplSDLGPU3_NewFrame();
 #endif
 }
@@ -67,18 +68,20 @@ void dxImGuiRender::OnDeviceCreate(ImGuiContext* context)
     ImGui::SetAllocatorFunctions([](size_t size, void* /*user_data*/) { return xr_malloc(size); },
                                  [](void* ptr, void* /*user_data*/) { xr_free(ptr); });
     ImGui::SetCurrentContext(context);
-
-    ImGuiIO& io = ImGui::GetIO();
-    io.BackendRendererName = "xrRender";
+    m_reinit_after_reset = false;
 
 #if defined(USE_OGL)
     ImGui_ImplOpenGL3_Init();
 #elif defined(USE_SDL_GPU)
     HW.InitImGui();
 #endif
+
+    ImGuiIO& io = ImGui::GetIO();
+    io.BackendRendererName = "xrRender";
 }
 void dxImGuiRender::OnDeviceDestroy()
 {
+    m_reinit_after_reset = false;
 #if defined(USE_OGL)
     ImGui_ImplOpenGL3_Shutdown();
 #elif defined(USE_SDL_GPU)
@@ -92,7 +95,13 @@ void dxImGuiRender::OnDeviceResetBegin()
     ImGui_ImplOpenGL3_DestroyDeviceObjects();
 #elif defined(USE_SDL_GPU)
     if (HW.IsImGuiInitialized() && HW.GetGpuDevice())
-        ImGui_ImplSDLGPU3_DestroyDeviceObjects();
+    {
+        // Upstream imgui_impl_sdlgpu3::DestroyDeviceObjects() nulls TexTransferBuffer without zeroing
+        // TexTransferBufferSize; full Shutdown/Init recreates backend state cleanly without forking Externals/imgui.
+        SDL_WaitForGPUIdle(HW.GetGpuDevice());
+        HW.ShutdownImGui();
+        m_reinit_after_reset = true;
+    }
 #endif
 }
 
@@ -101,8 +110,175 @@ void dxImGuiRender::OnDeviceResetEnd()
 #if defined(USE_OGL)
     ImGui_ImplOpenGL3_CreateDeviceObjects();
 #elif defined(USE_SDL_GPU)
-    if (HW.IsImGuiInitialized() && HW.GetGpuDevice())
-        ImGui_ImplSDLGPU3_CreateDeviceObjects();
+    if (m_reinit_after_reset && HW.GetGpuDevice())
+    {
+        m_reinit_after_reset = false;
+        HW.InitImGui();
+        if (ImGui::GetCurrentContext())
+            ImGui::GetIO().BackendRendererName = "xrRender";
+    }
 #endif
 }
+
+#if defined(USE_SDL_GPU)
+bool VerifyImGuiDeviceReset()
+{
+    if (HW.IsCreated())
+        return false;
+
+    ImGuiMemAllocFunc prev_alloc = nullptr;
+    ImGuiMemFreeFunc prev_free = nullptr;
+    void* prev_user_data = nullptr;
+    ImGui::GetAllocatorFunctions(&prev_alloc, &prev_free, &prev_user_data);
+    ImGuiContext* const prev_ctx = ImGui::GetCurrentContext();
+
+    bool hw_created = false;
+    bool imgui_created = false;
+    ImGuiContext* ctx = nullptr;
+    dxImGuiRender imgui_render;
+
+    auto cleanup = [&]()
+    {
+        if (imgui_created)
+        {
+            if (ctx)
+                ImGui::SetCurrentContext(ctx);
+            imgui_render.OnDeviceDestroy();
+            imgui_created = false;
+        }
+        if (ctx)
+        {
+            ImGui::DestroyContext(ctx);
+            ctx = nullptr;
+        }
+        ImGui::SetCurrentContext(prev_ctx);
+        if (prev_alloc && prev_free)
+            ImGui::SetAllocatorFunctions(prev_alloc, prev_free, prev_user_data);
+        if (hw_created)
+        {
+            HW.DestroyDevice();
+            hw_created = false;
+        }
+    };
+
+    struct ScopeGuard
+    {
+        decltype(cleanup)& fn;
+        ~ScopeGuard() { fn(); }
+    } guard{cleanup};
+
+    if (!HW.CreateDevice(nullptr, false))
+        return false;
+    hw_created = true;
+
+    // Match DevToolsHost/dxImGuiRender allocator setup before CreateContext so DestroyContext frees with xr_free.
+    ImGui::SetAllocatorFunctions([](size_t size, void* /*user_data*/) { return xr_malloc(size); },
+                                 [](void* ptr, void* /*user_data*/) { xr_free(ptr); });
+    ctx = ImGui::CreateContext();
+    if (!ctx)
+        return false;
+    ImGui::SetCurrentContext(ctx);
+
+    ImGuiIO& init_io = ImGui::GetIO();
+    init_io.IniFilename = nullptr;
+    init_io.LogFilename = nullptr;
+
+    imgui_render.OnDeviceCreate(ctx);
+    imgui_created = true;
+    if (!HW.IsImGuiInitialized())
+        return false;
+    if (!init_io.BackendRendererName || std::strcmp(init_io.BackendRendererName, "xrRender") != 0)
+        return false;
+
+    auto render_and_prepare = [&](const char* label) -> bool
+    {
+        ImGui::SetCurrentContext(ctx);
+        imgui_render.Frame();
+
+        ImGuiIO& io = ImGui::GetIO();
+        io.DisplaySize = ImVec2(320.0f, 240.0f);
+        io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
+        io.DeltaTime = 1.0f / 60.0f;
+
+        ImGui::NewFrame();
+        ImGui::SetNextWindowPos(ImVec2(8.0f, 8.0f), ImGuiCond_Always);
+        ImGui::SetNextWindowSize(ImVec2(240.0f, 80.0f), ImGuiCond_Always);
+        if (ImGui::Begin(label))
+            ImGui::TextUnformatted(label);
+        ImGui::End();
+        ImGui::Render();
+
+        ImDrawData* draw_data = ImGui::GetDrawData();
+        if (!draw_data || draw_data->TotalVtxCount <= 0 || draw_data->TotalIdxCount <= 0)
+            return false;
+
+        SDL_GPUDevice* dev = HW.GetGpuDevice();
+        if (!dev)
+            return false;
+
+        SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(dev);
+        if (!cmd)
+            return false;
+
+        ImGui_ImplSDLGPU3_PrepareDrawData(draw_data, cmd);
+        if (!SDL_SubmitGPUCommandBuffer(cmd))
+            return false;
+        SDL_WaitForGPUIdle(dev);
+
+        if (!draw_data->Textures || draw_data->Textures->Size <= 0)
+            return false;
+
+        bool has_ready_texture = false;
+        for (ImTextureData* tex : *draw_data->Textures)
+        {
+            if (!tex)
+                continue;
+            if (tex->Status != ImTextureStatus_OK || tex->GetTexID() == ImTextureID_Invalid)
+                return false;
+            has_ready_texture = true;
+        }
+        return has_ready_texture;
+    };
+
+    // Frame 1: initial font atlas upload (populates TexTransferBuffer and TexTransferBufferSize > 0).
+    if (!render_and_prepare("ImGuiResetFrame1"))
+        return false;
+
+    // Simulate mid-session CRenderDevice::Reset().
+    ImGui::SetCurrentContext(ctx);
+    imgui_render.OnDeviceResetBegin();
+    if (HW.IsImGuiInitialized())
+        return false;
+    for (ImTextureData* tex : ImGui::GetPlatformIO().Textures)
+    {
+        if (tex && tex->RefCount == 1 && tex->GetTexID() != ImTextureID_Invalid)
+            return false;
+    }
+
+    imgui_render.OnDeviceResetEnd();
+    if (!HW.IsImGuiInitialized())
+        return false;
+    if (!ImGui::GetIO().BackendRendererName || std::strcmp(ImGui::GetIO().BackendRendererName, "xrRender") != 0)
+        return false;
+
+    // Frame 2: post-reset font atlas WantCreate upload must allocate a fresh TexTransferBuffer without SIGSEGV.
+    if (!render_and_prepare("ImGuiResetFrame2"))
+        return false;
+
+    // Back-to-back reset without an intervening frame + redundant OnDeviceResetEnd no-op check, then Frame 3.
+    ImGui::SetCurrentContext(ctx);
+    imgui_render.OnDeviceResetBegin();
+    imgui_render.OnDeviceResetEnd();
+    imgui_render.OnDeviceResetBegin();
+    imgui_render.OnDeviceResetEnd();
+    imgui_render.OnDeviceResetEnd();
+    if (!HW.IsImGuiInitialized())
+        return false;
+    if (!render_and_prepare("ImGuiResetFrame3"))
+        return false;
+
+    cleanup();
+    return !HW.IsImGuiInitialized() && !HW.IsCreated();
+}
+#endif
 } // namespace xray::render::RENDER_NAMESPACE

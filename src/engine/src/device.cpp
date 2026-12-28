@@ -824,7 +824,8 @@ void CRenderDevice::OnWindowActivate(SDL_Window* window, bool activated)
             seqAppDeactivate.Process();
             if (backend)
                 backend->OnAppDeactivate();
-            TaskScheduler->Pause(true);
+            if (!b_is_Active)
+                TaskScheduler->Pause(true);
         }
     }
 }

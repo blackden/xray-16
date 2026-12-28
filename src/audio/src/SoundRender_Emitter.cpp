@@ -7,6 +7,8 @@
 
 #include "xrCore/Threading/TaskManager.hpp"
 
+#include <chrono>
+
 extern u32 psSoundModel;
 extern float psSoundVEffects;
 
@@ -256,7 +258,7 @@ void CSoundRender_Emitter::dispatch_prefill()
 
     {
         std::lock_guard<std::mutex> lock(prefill_mutex);
-        prefill_in_flight = true;
+        prefill_in_flight.store(true, std::memory_order_release);
     }
 
     TaskScheduler->AddTask(
@@ -269,7 +271,7 @@ void CSoundRender_Emitter::dispatch_prefill()
                 ~PrefillGuard()
                 {
                     std::lock_guard<std::mutex> lock(self->prefill_mutex);
-                    self->prefill_in_flight = false;
+                    self->prefill_in_flight.store(false, std::memory_order_release);
                     self->prefill_cv.notify_all();
                 }
             } guard{this};
@@ -298,8 +300,22 @@ void CSoundRender_Emitter::discard_prefilled_blocks()
 
 void CSoundRender_Emitter::wait_prefill() const
 {
-    std::unique_lock<std::mutex> lock(prefill_mutex);
-    prefill_cv.wait(lock, [this] { return !prefill_in_flight; });
+    while (prefill_in_flight.load(std::memory_order_acquire))
+    {
+        if (TaskScheduler && TaskScheduler->ExecuteOneTask())
+            continue;
+
+        std::unique_lock<std::mutex> lock(prefill_mutex);
+        if (!prefill_in_flight.load(std::memory_order_relaxed))
+            return;
+        if (prefill_cv.wait_for(lock, std::chrono::milliseconds(1),
+                                [this] { return !prefill_in_flight.load(std::memory_order_relaxed); }))
+            return;
+    }
+
+    // Synchronize with PrefillGuard::~PrefillGuard() releasing prefill_mutex after notify_all(),
+    // so callers (especially ~CSoundRender_Emitter) cannot destroy prefill_cv while a worker still notifies.
+    std::lock_guard<std::mutex> lock(prefill_mutex);
 }
 
 u32 CSoundRender_Emitter::get_bytes_total() const
