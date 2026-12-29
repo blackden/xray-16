@@ -8,7 +8,9 @@
 #   HOST_ARCH                target architecture (default: $(uname -m))
 #   BUILD_DIR                CMake build directory (default: <repo>/build/linux-release-pkg)
 #   SKIP_BUILD               1 = skip cmake configure/build, package existing binaries (default: 0)
-#   OPENXRAY_ALLOW_HOST_GLIBC 1 = skip GLIBC <= 2.35 / GLIBCXX <= 3.4.30 check (default: 0)
+#   OPENXRAY_ALLOW_HOST_GLIBC 1 = skip GLIBC <= 2.31 / GLIBCXX <= 3.4.28 check (default: 0)
+#   OPENXRAY_MAX_GLIBC        max required GLIBC symbol version (default: 2.31; Ubuntu 22.04+ & Steam Runtime Sniper)
+#   OPENXRAY_MAX_GLIBCXX      max required GLIBCXX symbol version (default: 3.4.28; Ubuntu 22.04+ & Steam Runtime Sniper)
 #   JOBS                     parallel build jobs (default: nproc)
 #
 # Outputs:
@@ -16,6 +18,7 @@
 #   dist/OpenXRay-${APP_VERSION}-Linux-${HOST_ARCH}-debug-symbols.tar.zst
 
 set -euo pipefail
+export LC_ALL=C
 
 APP_VERSION="${APP_VERSION:-dev}"
 OUTPUT_SUBDIR="${OUTPUT_SUBDIR:-ReleasePkg}"
@@ -24,6 +27,8 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BUILD_DIR="${BUILD_DIR:-${REPO_ROOT}/build/linux-release-pkg}"
 SKIP_BUILD="${SKIP_BUILD:-0}"
 OPENXRAY_ALLOW_HOST_GLIBC="${OPENXRAY_ALLOW_HOST_GLIBC:-0}"
+MAX_GLIBC="${OPENXRAY_MAX_GLIBC:-2.31}"
+MAX_GLIBCXX="${OPENXRAY_MAX_GLIBCXX:-3.4.28}"
 JOBS="${JOBS:-$(nproc 2>/dev/null || echo 4)}"
 
 SRC_DIR="${REPO_ROOT}/bin/${HOST_ARCH}/${OUTPUT_SUBDIR}"
@@ -210,10 +215,10 @@ for sofile in "${LIB_DIR}"/*.so*; do
 done
 
 if [ "${OPENXRAY_ALLOW_HOST_GLIBC}" != "1" ]; then
-    echo "==> Checking ELF ABI ceiling (GLIBC <= 2.35, GLIBCXX <= 3.4.30)"
+    echo "==> Checking ELF ABI ceiling (GLIBC <= ${MAX_GLIBC}, GLIBCXX <= ${MAX_GLIBCXX}; Ubuntu 22.04+ & Steam Runtime Sniper)"
     check_elf_abi_ceiling() {
         local elf="$1"
-        readelf --version-info "${elf}" | awk -v elf="${elf}" '
+        readelf --version-info "${elf}" | awk -v elf="${elf}" -v max_glibc="${MAX_GLIBC}" -v max_glibcxx="${MAX_GLIBCXX}" '
             function ver_gt(v, lim,   a, b, n, m, i, va, vb) {
                 n = split(v, a, ".")
                 m = split(lim, b, ".")
@@ -233,14 +238,14 @@ if [ "${OPENXRAY_ALLOW_HOST_GLIBC}" != "1" ]; then
                         sym = $(i + 1)
                         if (sym ~ /^GLIBC_/) {
                             ver = substr(sym, 7)
-                            if (ver_gt(ver, "2.35")) {
-                                printf("ERROR: %s requires %s (> GLIBC_2.35)\n", elf, sym) > "/dev/stderr"
+                            if (ver_gt(ver, max_glibc)) {
+                                printf("ERROR: %s requires %s (> GLIBC_%s)\n", elf, sym, max_glibc) > "/dev/stderr"
                                 bad = 1
                             }
                         } else if (sym ~ /^GLIBCXX_/) {
                             ver = substr(sym, 9)
-                            if (ver_gt(ver, "3.4.30")) {
-                                printf("ERROR: %s requires %s (> GLIBCXX_3.4.30)\n", elf, sym) > "/dev/stderr"
+                            if (ver_gt(ver, max_glibcxx)) {
+                                printf("ERROR: %s requires %s (> GLIBCXX_%s)\n", elf, sym, max_glibcxx) > "/dev/stderr"
                                 bad = 1
                             }
                         }
@@ -489,8 +494,11 @@ USER_LTX="${APPDATA_DIR}/_appdata_/user.ltx"
 upsert_ltx() {
     local kv="$1"
     local key="${kv%% *}"
-    if grep -qE "^${key} " "${USER_LTX}"; then
-        sed -i -e "s|^${key} .*|${kv}|" "${USER_LTX}"
+    if [ -s "${USER_LTX}" ] && [ "$(tail -c 1 "${USER_LTX}" | wc -l)" -eq 0 ]; then
+        printf '\n' >> "${USER_LTX}"
+    fi
+    if grep -qE "^${key}([[:space:]]|$)" "${USER_LTX}"; then
+        sed -i -E -e "s#^${key}([[:space:]].*|\$)#${kv}#" "${USER_LTX}"
     else
         printf '%s\n' "${kv}" >> "${USER_LTX}"
     fi

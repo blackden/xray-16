@@ -202,6 +202,15 @@ grep -qxF "vid_window_mode st_opt_windowed" "${DECK_LTX}"
 grep -qxF "vid_mode 1280x800" "${DECK_LTX}"
 grep -qxF "rs_fullscreen off" "${DECK_LTX}"
 
+# user.ltx without trailing newline (and bare key without trailing space) must not concatenate/duplicate lines
+printf 'vid_mode\nrs_fullscreen on' > "${DECK_LTX}"
+run_dry "${HOME_DECK}" OPENXRAY_FSGAME_LTX="${ENV_FSLTX}" OPENXRAY_SAFE_VIDEO=1 >/dev/null
+assert_eq "$(grep -c '^vid_mode' "${DECK_LTX}")" "1" "safe-video-no-eof-nl-vid-mode-count"
+assert_eq "$(grep -c '^rs_fullscreen' "${DECK_LTX}")" "1" "safe-video-no-eof-nl-fullscreen-count"
+grep -qxF "vid_window_mode st_opt_windowed" "${DECK_LTX}"
+grep -qxF "vid_mode 1280x800" "${DECK_LTX}"
+grep -qxF "rs_fullscreen off" "${DECK_LTX}"
+
 # 4. Exec path passes -overlaypath (space-free symlink) and -nointro and preserves args
 HOME_EXEC="${TMP_DIR}/home exec spaces"
 mkdir -p "${HOME_EXEC}"
