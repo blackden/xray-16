@@ -11,9 +11,11 @@ use crate::util::{is_safe_name, sh_quote};
 use crate::verify::{FSGAME_LTX, GAME_LINKS, remote_dir_word};
 
 pub const DEFAULT_QA_PRESET: &str = "linux-asan-ubsan";
-pub const DEFAULT_QA_RENDERER: &str = "renderer_null";
+pub const DEFAULT_QA_RENDERER: &str = "renderer_sdl_gpu";
 pub const DEFAULT_QA_GAME_DIR: &str = "$HOME/Games/STALKER-CoP";
 pub const DEFAULT_QA_TIMEOUT: u32 = 180;
+pub const SHADER_CORPUS_DIR_REL: &str = "res/gamedata/shaders/gpu";
+pub const EXPECTED_SHADER_CORPUS_FILES: usize = 290;
 pub const QA_PRESETS: [&str; 4] = [
     "linux-asan-ubsan",
     "linux-release",
@@ -198,6 +200,11 @@ pub fn qa_script(plan: &QaPlan, path_export: &str) -> String {
         String::new()
     };
     let user_ltx = user_qa_ltx(&plan.renderer);
+    let require_sdl_gpu = u8::from(plan.renderer == "renderer_sdl_gpu");
+    let corpus_bin = format!(
+        "$HOME/build/openxray-{}/tests/render/shader_corpus_parity_test",
+        plan.preset
+    );
     let cfg_json = sh_quote(
         &json!({
             "preset": plan.preset,
@@ -205,6 +212,9 @@ pub fn qa_script(plan: &QaPlan, path_export: &str) -> String {
             "game_dir": plan.game_dir,
             "scenarios": plan.scenarios,
             "timeout": plan.timeout,
+            "corpus_bin": corpus_bin,
+            "expected_shader_files": EXPECTED_SHADER_CORPUS_FILES,
+            "shader_corpus_dir": SHADER_CORPUS_DIR_REL,
         })
         .to_string(),
     );
@@ -214,10 +224,14 @@ pub fn qa_script(plan: &QaPlan, path_export: &str) -> String {
 prereq() {{ echo "xr-dev: $*" >&2; exit {EXIT_PREREQ}; }}
 ARCH=$(uname -m)
 XR_BIN="{REMOTE_SRC}/bin/$ARCH/{cfg_subdir}/xr_3da"
+CORPUS_BIN="$HOME/build/openxray-{preset}/tests/render/shader_corpus_parity_test"
 GAME_DIR={game}
 GAMEDATA="{REMOTE_SRC}/res/gamedata"
 QA_DIR="$HOME/.cache/xr-dev-qa/{preset}"
 [ -f "$XR_BIN" ] && [ -x "$XR_BIN" ] || prereq "$XR_BIN missing or not executable (run: xr-dev hal build --preset {preset} --target xr_3da)"
+if [ {require_sdl_gpu} = 1 ]; then
+  [ -f "$CORPUS_BIN" ] && [ -x "$CORPUS_BIN" ] || prereq "$CORPUS_BIN missing or not executable (run: xr-dev hal build --preset {preset} --target shader_corpus_parity_test)"
+fi
 if [ {require_asan} = 1 ]; then
   ASAN_SO_DIR=""
   for cc in clang++ clang++-19 g++; do
@@ -297,6 +311,7 @@ RE_ORACLE_ERRORS = [
     ("sanitizer_error", re.compile(r"ERROR:\s+(?:AddressSanitizer|LeakSanitizer|UndefinedBehaviorSanitizer)|runtime error:")),
     ("shader_fallback", re.compile(r"fallback.*stub_default|Replacing.*stub_default|stub_default.*fallback|CreateShader.*missing", re.I)),
     ("sdl_gpu_error", re.compile(r"\[sdl\]\[gpu\]\[(?:error|critical)\]|\[sdl\]\[gpu\](?!\[(?:trace|verbose|debug|info|warn)\]).*(?:error|critical|fail|validation)|\bSDL_GPU[ _:\[]+(?:error|critical|fail|validation)", re.I)),
+    ("vulkan_validation", re.compile(r"VUID-[A-Za-z0-9_-]+|validation(?: layer)?.*error|VK_ERROR_", re.I)),
     ("engine_error", re.compile(r"\bERROR\b")),
 ]
 
@@ -344,6 +359,9 @@ def run_one(scenario):
         platform_args = ["-platform", "linux", "-renderer", RENDERER]
         env = os.environ.copy()
         env["SDL_VIDEODRIVER"] = "offscreen"
+        env["SDL_AUDIODRIVER"] = "dummy"
+        env["SDL_MAC_BACKGROUND_APP"] = "1"
+        env["XR_SDL_GPU_VALIDATION"] = "1"
     else:
         platform_args = ["-platform", "null", "-qa_headless"]
         env = None
@@ -449,9 +467,103 @@ def run_one(scenario):
     }
 
 
+def run_shader_corpus():
+    gamedata_real = os.path.realpath(os.path.join(QA_DIR, "gamedata"))
+    shader_dir = os.path.join(gamedata_real, "shaders", "gpu")
+    expected_min = int(CFG.get("expected_shader_files", 290))
+    variants_exists = os.path.isfile(os.path.join(shader_dir, "variants.ltx"))
+    file_count = 0
+    if os.path.isdir(shader_dir):
+        for _, _, files in os.walk(shader_dir):
+            file_count += len(files)
+
+    failures = []
+    seen_fail = set()
+
+    def add_failure(msg):
+        if msg not in seen_fail:
+            seen_fail.add(msg)
+            failures.append(msg[:300])
+
+    if not os.path.isdir(shader_dir):
+        add_failure("missing_shader_corpus_dir")
+    if not variants_exists:
+        add_failure("missing_variants_ltx")
+    if file_count < expected_min:
+        add_failure("shader_corpus_count:%d<%d" % (file_count, expected_min))
+
+    corpus_bin = CFG.get("corpus_bin", "")
+    if corpus_bin.startswith("$HOME"):
+        corpus_bin = os.environ.get("HOME", "") + corpus_bin[len("$HOME"):]
+    else:
+        corpus_bin = os.path.expandvars(corpus_bin)
+
+    env = os.environ.copy()
+    env["SDL_VIDEODRIVER"] = "offscreen"
+    env["SDL_AUDIODRIVER"] = "dummy"
+    env["SDL_MAC_BACKGROUND_APP"] = "1"
+    env["XR_SDL_GPU_VALIDATION"] = "1"
+
+    repo_root = os.path.dirname(os.path.dirname(gamedata_real))
+    corpus_cwd = repo_root if os.path.isdir(repo_root) else QA_DIR
+
+    timed_out = False
+    exit_code = -1
+    out_path = os.path.join(LOGS, "shader_corpus_parity_test.stdout")
+    lines = []
+    sys.stderr.write("xr-dev: qa [shader_corpus] %s\n" % corpus_bin)
+    sys.stderr.flush()
+
+    with open(out_path, "wb") as out:
+        try:
+            proc = subprocess.Popen(
+                [corpus_bin], cwd=corpus_cwd, stdin=subprocess.DEVNULL, stdout=out,
+                stderr=subprocess.STDOUT, start_new_session=True, env=env
+            )
+            t0 = time.monotonic()
+            while True:
+                rc = proc.poll()
+                if rc is not None:
+                    exit_code = rc
+                    break
+                if time.monotonic() - t0 >= TIMEOUT:
+                    timed_out = True
+                    kill_group(proc)
+                    exit_code = proc.returncode if proc.returncode is not None else -1
+                    break
+                time.sleep(0.1)
+        except OSError as exc:
+            add_failure("launch_failed: %s" % exc)
+
+    if os.path.isfile(out_path):
+        with open(out_path, "rb") as fh:
+            lines = fh.read().decode("utf-8", "replace").splitlines()
+
+    if timed_out:
+        add_failure("timed_out")
+    elif exit_code != 0:
+        add_failure("non_zero_exit:%s" % exit_code)
+
+    for line in lines:
+        for kind, pat in RE_ORACLE_ERRORS:
+            if pat.search(line):
+                add_failure("%s: %s" % (kind, line.strip()))
+
+    return {
+        "pass": (len(failures) == 0 and exit_code == 0 and not timed_out and variants_exists and file_count >= expected_min),
+        "file_count": file_count,
+        "expected_min": expected_min,
+        "exit_code": exit_code,
+        "timed_out": timed_out,
+        "failures": failures,
+    }
+
+
 def main():
+    corpus = run_shader_corpus() if RENDERER == "renderer_sdl_gpu" else None
     results = [run_one(s) for s in CFG["scenarios"]]
-    overall = all(r["pass"] for r in results)
+    corpus_ok = True if corpus is None else corpus["pass"]
+    overall = corpus_ok and all(r["pass"] for r in results)
     doc = {
         "preset": CFG["preset"],
         "renderer": RENDERER,
@@ -459,6 +571,8 @@ def main():
         "overall_pass": overall,
         "scenarios": results,
     }
+    if corpus is not None:
+        doc["shader_corpus"] = corpus
     sys.stdout.write("@@qa_json\n")
     sys.stdout.write(json.dumps(doc))
     sys.stdout.write("\n@@end\n")
@@ -483,6 +597,35 @@ pub fn evaluate_report(r: &mut Report, plan: &QaPlan, doc: &Value) {
         r.fail(EXIT_USAGE, "qa report missing 'scenarios' array");
         return;
     };
+
+    let mut corpus_ok = true;
+    let mut evaluated_corpus: Option<Value> = None;
+    if plan.renderer == "renderer_sdl_gpu" {
+        if let Some(sc) = doc.get("shader_corpus").filter(|v| v.is_object()) {
+            let exit_ok = sc.get("exit_code").and_then(|v| v.as_i64()) == Some(0);
+            let not_timed_out = sc.get("timed_out").and_then(|v| v.as_bool()) == Some(false);
+            let no_failures = sc
+                .get("failures")
+                .and_then(|v| v.as_array())
+                .is_some_and(|a| a.is_empty());
+            let count_ok = sc
+                .get("file_count")
+                .and_then(|v| v.as_u64())
+                .is_some_and(|n| n >= EXPECTED_SHADER_CORPUS_FILES as u64);
+            let remote_pass = sc.get("pass").and_then(|v| v.as_bool()) == Some(true);
+            corpus_ok = exit_ok && not_timed_out && no_failures && count_ok && remote_pass;
+            let mut entry = sc.clone();
+            if let Some(obj) = entry.as_object_mut() {
+                obj.insert("pass".into(), Value::Bool(corpus_ok));
+            }
+            evaluated_corpus = Some(entry);
+        } else {
+            corpus_ok = false;
+            evaluated_corpus = Some(Value::Null);
+        }
+    } else if let Some(sc) = doc.get("shader_corpus") {
+        evaluated_corpus = Some(sc.clone());
+    }
 
     let mut seen: HashSet<&str> = HashSet::new();
     let mut failed_ids: Vec<String> = Vec::new();
@@ -520,18 +663,25 @@ pub fn evaluate_report(r: &mut Report, plan: &QaPlan, doc: &Value) {
         }
     }
 
-    let overall_pass = failed_ids.is_empty() && seen.len() == plan.scenarios.len();
+    let overall_pass = corpus_ok && failed_ids.is_empty() && seen.len() == plan.scenarios.len();
     r.set("preset", plan.preset.as_str());
     r.set("renderer", plan.renderer.as_str());
     r.set("game_dir", plan.game_dir.as_str());
     r.set("overall_pass", overall_pass);
+    if let Some(sc) = evaluated_corpus {
+        r.set("shader_corpus", sc);
+    }
     r.set("scenarios", Value::Array(evaluated_scenarios));
 
     if !overall_pass {
-        r.fail(
-            EXIT_FAILURE,
-            format!("QA scenarios failed: {}", failed_ids.join(", ")),
-        );
+        let mut msgs = Vec::new();
+        if !corpus_ok {
+            msgs.push("shader_corpus".to_string());
+        }
+        if !failed_ids.is_empty() {
+            msgs.push(format!("scenarios: {}", failed_ids.join(", ")));
+        }
+        r.fail(EXIT_FAILURE, format!("QA failed: {}", msgs.join("; ")));
     }
 }
 
@@ -551,14 +701,46 @@ mod tests {
         }
     }
 
+    fn populate_fake_shader_corpus(home: &std::path::Path, count: usize, with_variants: bool) {
+        let gpu_dir = home.join(format!("openxray/{SHADER_CORPUS_DIR_REL}"));
+        let _ = std::fs::remove_dir_all(&gpu_dir);
+        std::fs::create_dir_all(&gpu_dir).unwrap();
+        let mut remaining = count;
+        if with_variants && remaining > 0 {
+            std::fs::write(gpu_dir.join("variants.ltx"), "[variants]\n").unwrap();
+            remaining -= 1;
+        }
+        for i in 0..remaining {
+            std::fs::write(gpu_dir.join(format!("s_{i}.ps")), "// shader\n").unwrap();
+        }
+    }
+
+    fn write_fake_corpus_bin(home: &std::path::Path, preset: &str, content: &str) {
+        use std::os::unix::fs::PermissionsExt;
+        let bin = home.join(format!(
+            "build/openxray-{preset}/tests/render/shader_corpus_parity_test"
+        ));
+        std::fs::create_dir_all(bin.parent().unwrap()).unwrap();
+        std::fs::write(&bin, content).unwrap();
+        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
     #[test]
     fn validate_accepts_valid_plans_and_rejects_bad_inputs() {
         let p = validate(&default_args()).unwrap();
         assert_eq!(p.preset, "linux-asan-ubsan");
+        assert_eq!(p.renderer, "renderer_sdl_gpu");
         assert_eq!(p.scenarios, SCENARIOS);
         assert_eq!(p.config_subdir(), "AsanUbsan");
         assert!(p.require_asan());
         assert!(p.require_ubsan());
+
+        let null_p = validate(&HalQaArgs {
+            renderer: "renderer_null".into(),
+            ..default_args()
+        })
+        .unwrap();
+        assert_eq!(null_p.renderer, "renderer_null");
 
         let ubsan_opt = validate(&HalQaArgs {
             preset: "linux-ubsan-opt".into(),
@@ -675,6 +857,11 @@ mod tests {
                 assert!(script.contains("-qa_headless"));
                 assert!(script.contains(&format!("renderer {renderer}\n")));
                 assert!(script.contains("rs_fps_limit 30\n"));
+                assert!(script.contains(&format!(
+                    "CORPUS_BIN=\"$HOME/build/openxray-{preset}/tests/render/shader_corpus_parity_test\""
+                )));
+                assert!(script.contains("SDL_AUDIODRIVER"));
+                assert!(script.contains("XR_SDL_GPU_VALIDATION"));
                 if renderer != "renderer_null" {
                     assert!(!script.contains("renderer renderer_null\n"));
                     assert!(script.contains("SDL_VIDEODRIVER"));
@@ -753,12 +940,24 @@ mod tests {
                 "log_tail": []
             })
         };
+        let good_corpus = || {
+            json!({
+                "pass": true,
+                "file_count": EXPECTED_SHADER_CORPUS_FILES,
+                "expected_min": EXPECTED_SHADER_CORPUS_FILES,
+                "exit_code": 0,
+                "timed_out": false,
+                "failures": []
+            })
+        };
 
         let mut r_ok = Report::new("hal qa");
         let good = json!({
             "preset": "linux-asan-ubsan",
+            "renderer": "renderer_sdl_gpu",
             "game_dir": DEFAULT_QA_GAME_DIR,
             "overall_pass": true,
+            "shader_corpus": good_corpus(),
             "scenarios": [
                 make_item("skadovsk_door", true, 0, vec![]),
                 make_item("npc_talk_trade", true, 0, vec![]),
@@ -770,11 +969,13 @@ mod tests {
         evaluate_report(&mut r_ok, &plan, &good);
         assert!(r_ok.ok);
         assert_eq!(r_ok.details["overall_pass"], true);
+        assert_eq!(r_ok.details["shader_corpus"]["pass"], true);
 
         // Tampered remote overall_pass:true with non-empty failure MUST fail locally.
         let mut r_bad = Report::new("hal qa");
         let bad = json!({
             "overall_pass": true,
+            "shader_corpus": good_corpus(),
             "scenarios": [
                 make_item("skadovsk_door", true, 0, vec![]),
                 make_item("npc_talk_trade", true, 0, vec!["lua_error: ! [LUA] crash"]),
@@ -788,6 +989,66 @@ mod tests {
         assert_eq!(r_bad.exit_code, EXIT_FAILURE);
         assert_eq!(r_bad.details["overall_pass"], false);
 
+        // Tampered or missing shader_corpus MUST fail for renderer_sdl_gpu.
+        for bad_corpus in [
+            None,
+            Some(json!({
+                "pass": true, "file_count": 289, "expected_min": 290,
+                "exit_code": 0, "timed_out": false, "failures": []
+            })),
+            Some(json!({
+                "pass": true, "file_count": 290, "expected_min": 290,
+                "exit_code": 1, "timed_out": false, "failures": []
+            })),
+            Some(json!({
+                "pass": true, "file_count": 290, "expected_min": 290,
+                "exit_code": 0, "timed_out": true, "failures": []
+            })),
+            Some(json!({
+                "pass": true, "file_count": 290, "expected_min": 290,
+                "exit_code": 0, "timed_out": false, "failures": ["non_zero_exit:1"]
+            })),
+        ] {
+            let mut r_c = Report::new("hal qa");
+            let mut doc = json!({
+                "overall_pass": true,
+                "scenarios": [
+                    make_item("skadovsk_door", true, 0, vec![]),
+                    make_item("npc_talk_trade", true, 0, vec![]),
+                    make_item("weapon_fire_cdb", true, 0, vec![]),
+                    make_item("save_load_cycle", true, 0, vec![]),
+                    make_item("level_transitions", true, 0, vec![]),
+                ]
+            });
+            if let Some(c) = bad_corpus {
+                doc.as_object_mut()
+                    .unwrap()
+                    .insert("shader_corpus".into(), c);
+            }
+            evaluate_report(&mut r_c, &plan, &doc);
+            assert!(!r_c.ok);
+            assert_eq!(r_c.exit_code, EXIT_FAILURE);
+            assert_eq!(r_c.details["overall_pass"], false);
+        }
+
+        // Explicit renderer_null does not require shader_corpus.
+        let null_plan = validate(&HalQaArgs {
+            renderer: "renderer_null".into(),
+            scenario: "skadovsk_door".into(),
+            ..default_args()
+        })
+        .unwrap();
+        let mut r_null = Report::new("hal qa");
+        evaluate_report(
+            &mut r_null,
+            &null_plan,
+            &json!({
+                "overall_pass": true,
+                "scenarios": [make_item("skadovsk_door", true, 0, vec![])]
+            }),
+        );
+        assert!(r_null.ok);
+
         // Standalone soak_stability evaluates properly when explicitly requested.
         let soak_plan = validate(&HalQaArgs {
             scenario: "soak_stability".into(),
@@ -798,6 +1059,7 @@ mod tests {
         let mut r_soak = Report::new("hal qa");
         let soak_doc = json!({
             "overall_pass": true,
+            "shader_corpus": good_corpus(),
             "scenarios": [make_item("soak_stability", true, 0, vec![])]
         });
         evaluate_report(&mut r_soak, &soak_plan, &soak_doc);
@@ -808,6 +1070,7 @@ mod tests {
         let mut r_missing = Report::new("hal qa");
         let missing = json!({
             "overall_pass": true,
+            "shader_corpus": good_corpus(),
             "scenarios": [
                 make_item("skadovsk_door", true, 0, vec![]),
             ]
@@ -836,6 +1099,8 @@ mod tests {
         for link in GAME_LINKS {
             std::fs::create_dir_all(game_dir.join(link)).unwrap();
         }
+        populate_fake_shader_corpus(&home, EXPECTED_SHADER_CORPUS_FILES, true);
+        write_fake_corpus_bin(&home, "linux-asan-ubsan", "#!/bin/sh\nexit 0\n");
 
         // Fake uname, nm, ldd
         let write_exe = |path: &PathBuf, content: &str| {
@@ -889,7 +1154,7 @@ mod tests {
             .unwrap();
         assert_eq!(out_no_asan.status.code(), Some(EXIT_PREREQ));
 
-        // 2. With __asan_init and clean logs, all 4 scenarios pass.
+        // 2. With __asan_init and clean logs, all 5 scenarios + shader corpus pass.
         let out_pass = Command::new("sh")
             .args(["-c", &script])
             .env("HOME", &home)
@@ -906,6 +1171,7 @@ mod tests {
         evaluate_report(&mut r, &plan, &doc);
         assert!(r.ok);
         assert_eq!(r.details["overall_pass"], true);
+        assert_eq!(r.details["shader_corpus"]["pass"], true);
 
         // 3. With a LUA error in one scenario, log oracle fails.
         let out_fail = Command::new("sh")
@@ -941,6 +1207,10 @@ mod tests {
         std::fs::create_dir_all(&fakebin).unwrap();
         for link in GAME_LINKS {
             std::fs::create_dir_all(game_dir.join(link)).unwrap();
+        }
+        populate_fake_shader_corpus(&home, EXPECTED_SHADER_CORPUS_FILES, true);
+        for p in ["linux-ubsan-opt", "linux-release", "linux-tsan"] {
+            write_fake_corpus_bin(&home, p, "#!/bin/sh\nexit 0\n");
         }
 
         let write_exe = |path: &PathBuf, content: &str| {
@@ -1099,6 +1369,18 @@ mod tests {
         for link in GAME_LINKS {
             std::fs::create_dir_all(game_dir.join(link)).unwrap();
         }
+        populate_fake_shader_corpus(&home, EXPECTED_SHADER_CORPUS_FILES, true);
+        write_fake_corpus_bin(
+            &home,
+            "linux-asan-ubsan",
+            "#!/bin/sh\n\
+             [ \"$SDL_VIDEODRIVER\" = offscreen ] || exit 21\n\
+             [ \"$SDL_AUDIODRIVER\" = dummy ] || exit 22\n\
+             [ \"$SDL_MAC_BACKGROUND_APP\" = 1 ] || exit 23\n\
+             [ \"$XR_SDL_GPU_VALIDATION\" = 1 ] || exit 24\n\
+             echo 'shader_corpus_parity_test: 290/290 ok'\n\
+             exit 0\n",
+        );
 
         let write_exe = |path: &PathBuf, content: &str| {
             std::fs::write(path, content).unwrap();
@@ -1116,6 +1398,9 @@ mod tests {
             &bin_dir.join("xr_3da"),
             "#!/bin/sh\n\
              [ \"$SDL_VIDEODRIVER\" = offscreen ] || exit 11\n\
+             [ \"$SDL_AUDIODRIVER\" = dummy ] || exit 13\n\
+             [ \"$SDL_MAC_BACKGROUND_APP\" = 1 ] || exit 14\n\
+             [ \"$XR_SDL_GPU_VALIDATION\" = 1 ] || exit 15\n\
              grep -q '^renderer renderer_sdl_gpu$' _appdata_/user_qa.ltx || exit 12\n\
              printf '%s\n' \"$*\" >> \"$HOME/xr_qa.calls\"\n\
              sc=\"\"\n\
@@ -1164,21 +1449,25 @@ mod tests {
 
         let doc = parse_qa_json(&String::from_utf8_lossy(&out_ok.stdout)).unwrap();
         assert_eq!(doc["renderer"], "renderer_sdl_gpu");
+        assert_eq!(doc["shader_corpus"]["pass"], true);
+        assert_eq!(doc["shader_corpus"]["file_count"], EXPECTED_SHADER_CORPUS_FILES);
         let mut r = Report::new("hal qa");
         evaluate_report(&mut r, &plan, &doc);
         assert!(r.ok);
+        assert_eq!(r.details["shader_corpus"]["pass"], true);
         assert!(
             !home
                 .join(".cache/xr-dev-qa/linux-asan-ubsan/ubsan_supp.txt")
                 .exists()
         );
 
-        // Legitimate SHADER_CENSUS / RM_Dump lines mentioning stub_default MUST pass.
+        // Legitimate SHADER_CENSUS / RM_Dump / validation=1 lines MUST pass.
         for ok_line in [
             "[GOLDEN] SHADER_CENSUS golden_05_ui_pda vs=stub_default ps=stub_default draw_calls=62",
             "* RM_Dump:        :   2: stub_default",
             "command line -platform linux -renderer renderer_sdl_gpu -nosplash -nointro -nosound -silent_error_mode",
             "= [sdl][gpu][info]: initialized driver='vulkan' (0 errors)",
+            "= [sdl][gpu][info]: initialized driver='vulkan' device='llvmpipe' depth_fmt=56 claimed_window=0 validation=1",
         ] {
             let out_pass = Command::new("sh")
                 .args(["-c", &script])
@@ -1197,7 +1486,7 @@ mod tests {
             assert!(r_pass.ok, "evaluate_report false positive on: {ok_line}");
         }
 
-        // Each shader-fallback / SDL_GPU error line MUST fail the oracle.
+        // Each shader-fallback / SDL_GPU / Vulkan validation error line MUST fail the oracle.
         for err_line in [
             "! shader fallback to stub_default",
             "CreateShader: x.ps is missing. Replacing it with stub_default.ps",
@@ -1207,6 +1496,10 @@ mod tests {
             "SDL_GPU error: CreateGraphicsPipeline failed",
             "SDL_GPU: failed to create pipeline",
             "SDL_GPU validation layer error",
+            "Validation Error: [ VUID-VkGraphicsPipelineCreateInfo-layout-00756 ] Object 0: handle = 0x1",
+            "VUID-vkCmdDraw-None-02699: descriptor set not bound",
+            "Vulkan validation layer error: invalid image layout",
+            "VK_ERROR_DEVICE_LOST in SDL_SubmitGPUCommandBuffer",
         ] {
             let out_bad = Command::new("sh")
                 .args(["-c", &script])
@@ -1220,6 +1513,144 @@ mod tests {
             evaluate_report(&mut r_bad, &plan, &doc_bad);
             assert!(!r_bad.ok, "evaluate_report should fail on: {err_line}");
         }
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn qa_script_enforces_corpus_prereq_count_and_vulkan_oracle_in_level_transitions() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let base: PathBuf =
+            std::env::temp_dir().join(format!("xr-dev-qa-corpus-gate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let home = base.join("home");
+        let bin_dir = home.join("openxray/bin/fake_arch/Release");
+        let game_dir = home.join("Games/STALKER-CoP");
+        let gamedata = home.join("openxray/res/gamedata");
+        let fakebin = base.join("fakebin");
+        std::fs::create_dir_all(&bin_dir).unwrap();
+        std::fs::create_dir_all(&gamedata).unwrap();
+        std::fs::create_dir_all(&fakebin).unwrap();
+        for link in GAME_LINKS {
+            std::fs::create_dir_all(game_dir.join(link)).unwrap();
+        }
+
+        let write_exe = |path: &PathBuf, content: &str| {
+            std::fs::write(path, content).unwrap();
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        };
+        write_exe(&fakebin.join("uname"), "#!/bin/sh\necho fake_arch\n");
+        write_exe(&fakebin.join("ldd"), "#!/bin/sh\necho 'not dynamic'\n");
+        write_exe(&fakebin.join("nm"), "#!/bin/sh\necho ''\n");
+        write_exe(
+            &bin_dir.join("xr_3da"),
+            "#!/bin/sh\n\
+             echo '[QA] START level_transitions'\n\
+             echo '[QA] ASSERT_OK level_transitions ok'\n\
+             if [ -n \"$VULKAN_VUID_ERR\" ]; then\n\
+               echo \"$VULKAN_VUID_ERR\"\n\
+             fi\n\
+             echo '[QA] DONE level_transitions'\n\
+             exit 0\n",
+        );
+
+        let path_export = format!("export PATH=\"{}:/usr/bin:/bin\"", fakebin.display());
+        let plan = validate(&HalQaArgs {
+            preset: "linux-release".into(),
+            renderer: "renderer_sdl_gpu".into(),
+            scenario: "level_transitions".into(),
+            ..default_args()
+        })
+        .unwrap();
+        let script = qa_script(&plan, &path_export);
+
+        // 1. Missing shader_corpus_parity_test MUST exit EXIT_PREREQ (3).
+        populate_fake_shader_corpus(&home, EXPECTED_SHADER_CORPUS_FILES, true);
+        let out_missing = Command::new("sh")
+            .args(["-c", &script])
+            .env("HOME", &home)
+            .output()
+            .unwrap();
+        assert_eq!(out_missing.status.code(), Some(EXIT_PREREQ));
+        assert!(
+            String::from_utf8_lossy(&out_missing.stderr).contains("shader_corpus_parity_test")
+        );
+
+        // Explicit --renderer renderer_null succeeds without shader_corpus_parity_test.
+        let null_plan = validate(&HalQaArgs {
+            preset: "linux-release".into(),
+            renderer: "renderer_null".into(),
+            scenario: "level_transitions".into(),
+            ..default_args()
+        })
+        .unwrap();
+        let null_script = qa_script(&null_plan, &path_export);
+        let out_null = Command::new("sh")
+            .args(["-c", &null_script])
+            .env("HOME", &home)
+            .output()
+            .unwrap();
+        assert!(out_null.status.success());
+
+        // 2. < 290 shader files fails overall_pass even when corpus binary exits 0.
+        write_fake_corpus_bin(&home, "linux-release", "#!/bin/sh\nexit 0\n");
+        populate_fake_shader_corpus(&home, EXPECTED_SHADER_CORPUS_FILES - 1, true);
+        let out_short = Command::new("sh")
+            .args(["-c", &script])
+            .env("HOME", &home)
+            .output()
+            .unwrap();
+        assert_eq!(out_short.status.code(), Some(1));
+        let doc_short = parse_qa_json(&String::from_utf8_lossy(&out_short.stdout)).unwrap();
+        assert_eq!(doc_short["overall_pass"], false);
+        assert_eq!(doc_short["shader_corpus"]["pass"], false);
+        assert_eq!(doc_short["shader_corpus"]["file_count"], 289);
+        let mut r_short = Report::new("hal qa");
+        evaluate_report(&mut r_short, &plan, &doc_short);
+        assert!(!r_short.ok);
+
+        // 3. Failing shader_corpus_parity_test fails overall_pass.
+        populate_fake_shader_corpus(&home, EXPECTED_SHADER_CORPUS_FILES, true);
+        write_fake_corpus_bin(
+            &home,
+            "linux-release",
+            "#!/bin/sh\necho 'compile failed'\nexit 1\n",
+        );
+        let out_corpus_fail = Command::new("sh")
+            .args(["-c", &script])
+            .env("HOME", &home)
+            .output()
+            .unwrap();
+        assert_eq!(out_corpus_fail.status.code(), Some(1));
+        let doc_cf = parse_qa_json(&String::from_utf8_lossy(&out_corpus_fail.stdout)).unwrap();
+        assert_eq!(doc_cf["overall_pass"], false);
+        assert_eq!(doc_cf["shader_corpus"]["pass"], false);
+        assert_eq!(doc_cf["shader_corpus"]["exit_code"], 1);
+        let mut r_cf = Report::new("hal qa");
+        evaluate_report(&mut r_cf, &plan, &doc_cf);
+        assert!(!r_cf.ok);
+
+        // 4. Passing corpus + VUID validation error in level_transitions fails the oracle.
+        write_fake_corpus_bin(&home, "linux-release", "#!/bin/sh\nexit 0\n");
+        let out_vuid = Command::new("sh")
+            .args(["-c", &script])
+            .env("HOME", &home)
+            .env(
+                "VULKAN_VUID_ERR",
+                "Validation Error: [ VUID-VkImageViewCreateInfo-usage-02274 ] invalid view",
+            )
+            .output()
+            .unwrap();
+        assert_eq!(out_vuid.status.code(), Some(1));
+        let doc_vuid = parse_qa_json(&String::from_utf8_lossy(&out_vuid.stdout)).unwrap();
+        assert_eq!(doc_vuid["shader_corpus"]["pass"], true);
+        assert_eq!(doc_vuid["scenarios"][0]["id"], "level_transitions");
+        assert_eq!(doc_vuid["scenarios"][0]["pass"], false);
+        let mut r_vuid = Report::new("hal qa");
+        evaluate_report(&mut r_vuid, &plan, &doc_vuid);
+        assert!(!r_vuid.ok);
 
         let _ = std::fs::remove_dir_all(&base);
     }
@@ -1245,6 +1676,8 @@ mod tests {
         for link in GAME_LINKS {
             std::fs::create_dir_all(game_dir.join(link)).unwrap();
         }
+        populate_fake_shader_corpus(&home, EXPECTED_SHADER_CORPUS_FILES, true);
+        write_fake_corpus_bin(&home, "linux-release", "#!/bin/sh\nexit 0\n");
 
         for stale in [
             "qa_bot_test.scop",

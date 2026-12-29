@@ -363,7 +363,7 @@ pub enum HalCommand {
     Test(TestArgs),
     /// Run differential oracle probe on the runner (and optionally a Mac host)
     Diff(HalDiffArgs),
-    /// Run headless Zaton QA scenarios via xr_3da -platform null -qa_headless on the runner
+    /// Run Zaton QA scenarios (defaults to offscreen renderer_sdl_gpu + 290-shader SPIR-V corpus gate) on the runner
     Qa(HalQaArgs),
     /// Build `linux-fuzzer` and run libFuzzer parser targets on the runner
     Fuzz(HalFuzzArgs),
@@ -1356,10 +1356,22 @@ mod tests {
             panic!("expected hal qa")
         };
         assert_eq!(q.preset, "linux-asan-ubsan");
-        assert_eq!(q.renderer, "renderer_null");
+        assert_eq!(q.renderer, "renderer_sdl_gpu");
         assert_eq!(q.scenario, "all");
         assert_eq!(q.game_dir, "$HOME/Games/STALKER-CoP");
         assert_eq!(q.timeout, 180);
+
+        let (_, cmd) = hal(&["hal", "qa", "--renderer", "renderer_null"]).unwrap();
+        let HalCommand::Qa(q) = cmd else {
+            panic!("expected hal qa")
+        };
+        assert_eq!(q.renderer, "renderer_null");
+
+        let (_, cmd) = hal(&["hal", "qa", "--renderer", "renderer_r3"]).unwrap();
+        let HalCommand::Qa(q) = cmd else {
+            panic!("expected hal qa")
+        };
+        assert_eq!(q.renderer, "renderer_r3");
 
         let (_, cmd) = hal(&[
             "hal",

@@ -8,6 +8,7 @@
 
 #include <backends/imgui_impl_sdlgpu3.h>
 
+#include <cstdlib>
 #include <cstring>
 
 #if defined(__linux__)
@@ -99,6 +100,13 @@ bool SdlGpuHW::CreateDevice(SDL_Window* sdl_window, bool debug_mode)
     if (m_device)
         return false;
 
+    if (!debug_mode)
+    {
+        const char* validation_env = std::getenv("XR_SDL_GPU_VALIDATION");
+        if (validation_env && std::strcmp(validation_env, "1") == 0)
+            debug_mode = true;
+    }
+
     if (sdl_window == nullptr && SDL_WasInit(SDL_INIT_VIDEO) == 0)
     {
 #if !defined(XR_PLATFORM_APPLE)
@@ -166,8 +174,9 @@ bool SdlGpuHW::CreateDevice(SDL_Window* sdl_window, bool debug_mode)
 
     m_depth_stencil_format = ResolveDepthStencilFormat(m_device, RenderFormat::Depth24Stencil8);
 
-    Msg("= [sdl][gpu][info]: initialized driver='%s' device='%s' depth_fmt=%d claimed_window=%d", m_driver_name.c_str(),
-        m_device_name.c_str(), static_cast<int>(m_depth_stencil_format), m_window_claimed ? 1 : 0);
+    Msg("= [sdl][gpu][info]: initialized driver='%s' device='%s' depth_fmt=%d claimed_window=%d validation=%d",
+        m_driver_name.c_str(), m_device_name.c_str(), static_cast<int>(m_depth_stencil_format),
+        m_window_claimed ? 1 : 0, debug_mode ? 1 : 0);
     return true;
 }
 
