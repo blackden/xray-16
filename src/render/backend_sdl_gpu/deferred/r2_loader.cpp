@@ -1047,6 +1047,23 @@ bool VerifyWarmLevelRetention()
     RImplementation.HWOCC.occq_create(occq_size);
     RImplementation.m_created = true;
 
+    struct RetentionCleanupGuard
+    {
+        bool armed = true;
+        ~RetentionCleanupGuard()
+        {
+            if (!armed)
+                return;
+            RImplementation.level_SetNextName("__retention_cleanup__");
+            if (RImplementation.b_loaded)
+                RImplementation.level_Unload();
+            RImplementation.level_ClearRetainedCache();
+            RImplementation.m_created = false;
+            RDevice().b_is_Ready = false;
+            RImplementation.OnDeviceDestroy(false);
+        }
+    } cleanup_guard;
+
     // Create a dynamic/HUD texture ("wpn\\test_hud") and a level-specific texture ("levels\\zaton\\lmap_test").
     ref_texture hud_tex;
     hud_tex.create("wpn\\test_hud");
@@ -1066,6 +1083,7 @@ bool VerifyWarmLevelRetention()
     // 1. Cold load Zaton.
     RImplementation.ResetLoadStats();
     RImplementation.level_Load(zaton_level_stream);
+    const u32 zaton_crc = RImplementation.m_loaded_level_crc;
     if (RImplementation.Visuals.empty() || RImplementation.nVB.empty() || RImplementation.xVB.empty() ||
         RImplementation.nIB.empty() || RImplementation.xIB.empty() || RImplementation.nDC.empty() ||
         RImplementation.xDC.empty() || RImplementation.SWIs.empty() || !RImplementation.rmPortals ||
@@ -1163,7 +1181,8 @@ bool VerifyWarmLevelRetention()
 
     zaton_mutated_stream->seek(0);
     RImplementation.level_Load(zaton_mutated_stream);
-    if (RImplementation.m_retained_level.valid || RImplementation.rmPortals == expected_portals)
+    if (RImplementation.m_retained_level.valid || !RImplementation.rmPortals ||
+        RImplementation.m_loaded_level_quality != ebqDraft || RImplementation.m_loaded_level_crc == zaton_crc)
         return false;
 
     // Re-attach synthetic shader referencing level_tex onto Shaders[0] for cross-level & OnDeviceDestroy checks.
@@ -1223,6 +1242,7 @@ bool VerifyWarmLevelRetention()
     if (!RImplementation.m_retained_level.valid)
         return false;
 
+    cleanup_guard.armed = false;
     RImplementation.m_created = false;
     RDevice().b_is_Ready = false;
     RImplementation.OnDeviceDestroy(false);

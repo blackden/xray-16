@@ -414,6 +414,9 @@ void CResourceManager::DeferredUpload()
     for (CTexture* T : main_thread_targets)
         T->Load();
 
+    if (seq_targets.empty() && dds_targets.empty())
+        return;
+
     double total_cpu_ms = 0.0;
     double total_gpu_ms = 0.0;
     u32 uploaded_count = 0;
