@@ -58,7 +58,10 @@ void CWeaponMagazinedWGrenade::Load(LPCSTR section)
     iMagazineSize2 = iMagazineSize;
 }
 
-void CWeaponMagazinedWGrenade::net_Destroy() { inherited::net_Destroy(); }
+void CWeaponMagazinedWGrenade::net_Destroy()
+{
+    inherited::net_Destroy();
+}
 bool CWeaponMagazinedWGrenade::net_Spawn(CSE_Abstract* DC)
 {
     CSE_ALifeItemWeapon* const weapon = smart_cast<CSE_ALifeItemWeapon*>(DC);
@@ -159,6 +162,7 @@ bool CWeaponMagazinedWGrenade::SwitchMode()
     PlayAnimModeSwitch();
 
     m_BriefInfo_CalcFrame = 0;
+    InvalidateBriefInfoCache();
 
     return true;
 }
@@ -178,6 +182,7 @@ void CWeaponMagazinedWGrenade::PerformSwitchGL()
     iAmmoElapsed = (int)m_magazine.size();
 
     m_BriefInfo_CalcFrame = 0;
+    InvalidateBriefInfoCache();
 }
 
 bool CWeaponMagazinedWGrenade::Action(u16 cmd, u32 flags)
@@ -220,7 +225,7 @@ void CWeaponMagazinedWGrenade::state_Fire(float dt)
 {
     VERIFY(fOneShotTime > 0.f);
 
-    //режим стрельбы подствольника
+    // режим стрельбы подствольника
     if (m_bGrenadeMode)
     {
         /*
@@ -245,7 +250,7 @@ void CWeaponMagazinedWGrenade::state_Fire(float dt)
             FireEnd();
         */
     }
-    //режим стрельбы очередями
+    // режим стрельбы очередями
     else
         inherited::state_Fire(dt);
 }
@@ -333,8 +338,8 @@ void CWeaponMagazinedWGrenade::LaunchGrenade()
 //.				DBG_OpenCashedDraw();
 //.				DBG_DrawLine(p1,Fvector().add(p1,d),color_xrgb(255,0,0));
 #endif
-                u8 canfire0 = TransferenceAndThrowVelToThrowDir(
-                    Transference, CRocketLauncher::m_fLaunchSpeed, EffectiveGravity(), res);
+                u8 canfire0 = TransferenceAndThrowVelToThrowDir(Transference, CRocketLauncher::m_fLaunchSpeed,
+                                                                EffectiveGravity(), res);
 #ifdef DEBUG
 //.				if(canfire0>0)DBG_DrawLine(p1,Fvector().add(p1,res[0]),color_xrgb(0,255,0));
 //.				if(canfire0>1)DBG_DrawLine(p1,Fvector().add(p1,res[1]),color_xrgb(0,0,255));
@@ -394,7 +399,7 @@ void CWeaponMagazinedWGrenade::ReloadMagazine()
 {
     inherited::ReloadMagazine();
 
-    //перезарядка подствольного гранатомета
+    // перезарядка подствольного гранатомета
     if (iAmmoElapsed && !getRocketCount() && m_bGrenadeMode)
     {
         shared_str fake_grenade_name = pSettings->r_string(m_ammoTypes[m_ammoType].c_str(), "fake_grenade_name");
@@ -426,7 +431,9 @@ void CWeaponMagazinedWGrenade::OnAnimationEnd(u32 state)
 {
     switch (state)
     {
-    case eSwitch: { SwitchState(eIdle);
+    case eSwitch:
+    {
+        SwitchState(eIdle);
     }
     break;
     case eFire:
@@ -485,7 +492,7 @@ bool CWeaponMagazinedWGrenade::Attach(PIItem pIItem, bool b_send_event)
 
         CRocketLauncher::m_fLaunchSpeed = pGrenadeLauncher->GetGrenadeVel();
 
-        //уничтожить подствольник из инвентаря
+        // уничтожить подствольник из инвентаря
         if (b_send_event)
         {
             if (OnServer())
@@ -511,11 +518,11 @@ bool CWeaponMagazinedWGrenade::Detach(LPCSTR item_section_name, bool b_spawn_ite
     {
         m_flagsAddOnState &= ~CSE_ALifeItemWeapon::eWeaponAddonGrenadeLauncher;
 
-		// Now we need to unload GL's magazine
-		if (!m_bGrenadeMode)
-			PerformSwitchGL();
-		UnloadMagazine();
-		PerformSwitchGL();
+        // Now we need to unload GL's magazine
+        if (!m_bGrenadeMode)
+            PerformSwitchGL();
+        UnloadMagazine();
+        PerformSwitchGL();
 
         UpdateAddonsVisibility();
 
@@ -556,7 +563,7 @@ float CWeaponMagazinedWGrenade::CurrentZoomFactor()
     return inherited::CurrentZoomFactor();
 }
 
-//виртуальные функции для проигрывания анимации HUD
+// виртуальные функции для проигрывания анимации HUD
 void CWeaponMagazinedWGrenade::PlayAnimShow()
 {
     VERIFY(GetState() == eShowing);
@@ -623,7 +630,8 @@ void CWeaponMagazinedWGrenade::PlayAnimIdle()
         if (IsZoomed())
         {
             if (m_bGrenadeMode)
-                PlayHUDMotion("anm_idle_g_aim", "anim_idle_g_aim", /*FALSE*/TRUE, NULL, GetState()); //AVO: fix fast anim switch
+                PlayHUDMotion("anm_idle_g_aim", "anim_idle_g_aim", /*FALSE*/ TRUE, NULL,
+                              GetState()); // AVO: fix fast anim switch
             else
                 PlayHUDMotion("anm_idle_w_gl_aim", "anim_idle_gl_aim", TRUE, NULL, GetState());
         }
@@ -738,7 +746,8 @@ void CWeaponMagazinedWGrenade::PlayAnimModeSwitch()
 {
     // Respect SOC/CS/COP animations naming with two possible animation assignments and do not spam in logs on checks.
     // Possible place to inject anm_switch_g_empty / anm_switch_empty logics later with CoC/anomaly-like implementation.
-    cpcstr animation = m_bGrenadeMode ? WhichHUDAnimationExist("anm_switch_g", "anim_switch_grenade_on", true) : WhichHUDAnimationExist("anm_switch", "anim_switch_grenade_off", true);
+    cpcstr animation = m_bGrenadeMode ? WhichHUDAnimationExist("anm_switch_g", "anim_switch_grenade_on", true)
+                                      : WhichHUDAnimationExist("anm_switch", "anim_switch_grenade_off", true);
 
     if (animation)
         PlayHUDMotion(animation, TRUE, this, eSwitch);
@@ -828,13 +837,13 @@ float CWeaponMagazinedWGrenade::Weight() const
 bool CWeaponMagazinedWGrenade::IsNecessaryItem(const shared_str& item_sect)
 {
     return (std::find(m_ammoTypes.begin(), m_ammoTypes.end(), item_sect) != m_ammoTypes.end() ||
-        std::find(m_ammoTypes2.begin(), m_ammoTypes2.end(), item_sect) != m_ammoTypes2.end());
+            std::find(m_ammoTypes2.begin(), m_ammoTypes2.end(), item_sect) != m_ammoTypes2.end());
 }
 
 u8 CWeaponMagazinedWGrenade::GetCurrentHudOffsetIdx()
 {
     bool b_aiming = ((IsZoomed() && m_zoom_params.m_fZoomRotationFactor <= 1.f) ||
-        (!IsZoomed() && m_zoom_params.m_fZoomRotationFactor > 0.f));
+                     (!IsZoomed() && m_zoom_params.m_fZoomRotationFactor > 0.f));
 
     if (!b_aiming)
         return 0;
@@ -942,7 +951,8 @@ bool CWeaponMagazinedWGrenade::GetBriefInfo(II_BriefInfo& info)
             info.fire_mode._set(int_str);
         }
     }
-    if (m_pInventory->ModifyFrame() <= m_BriefInfo_CalcFrame)
+    if (!m_BriefInfo_HudDirty && m_BriefInfo_HudModifyFrame != 0 &&
+        m_pInventory->ModifyFrame() <= m_BriefInfo_HudModifyFrame)
         return false;
 
     const size_t at_size = m_bGrenadeMode ? m_ammoTypes2.size() : m_ammoTypes.size();
@@ -950,12 +960,12 @@ bool CWeaponMagazinedWGrenade::GetBriefInfo(II_BriefInfo& info)
     {
         info.fmj_ammo._set("--");
         info.ap_ammo._set("--");
-        info.third_ammo._set("--"); //Alundaio
+        info.third_ammo._set("--"); // Alundaio
         info.total_ammo = "--";
     }
     else
     {
-        //Alundaio: Added third ammo type and cleanup
+        // Alundaio: Added third ammo type and cleanup
         info.fmj_ammo._set("");
         info.ap_ammo._set("");
         info.third_ammo._set("");
@@ -1001,7 +1011,9 @@ bool CWeaponMagazinedWGrenade::GetBriefInfo(II_BriefInfo& info)
     if (!IsGrenadeLauncherAttached())
     {
         info.grenade = "";
-        return false;
+        m_BriefInfo_HudDirty = false;
+        m_BriefInfo_HudModifyFrame = m_pInventory->ModifyFrame();
+        return true;
     }
 
     int total2 = m_bGrenadeMode ? GetAmmoCount(0) : GetAmmoCount2(0);
@@ -1016,6 +1028,8 @@ bool CWeaponMagazinedWGrenade::GetBriefInfo(II_BriefInfo& info)
     }
     info.grenade = int_str;
 
+    m_BriefInfo_HudDirty = false;
+    m_BriefInfo_HudModifyFrame = m_pInventory->ModifyFrame();
     return true;
 }
 

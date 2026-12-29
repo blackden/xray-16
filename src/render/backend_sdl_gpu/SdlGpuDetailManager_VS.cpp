@@ -2,6 +2,9 @@
 #include "shared/DetailManager.h"
 #include "shared/BufferUtils.h"
 
+#include <cmath>
+#include <limits>
+
 namespace xray::render::RENDER_NAMESPACE
 {
 namespace detail_manager
@@ -26,6 +29,30 @@ void CDetailManager::hw_Load_Shaders()
     hwc_s_array = T1.get("array");
 }
 
+namespace
+{
+[[nodiscard]] float WrapAngleTwoPi(float value) noexcept
+{
+    if (!std::isfinite(value))
+        return 0.0f;
+    float wrapped = std::fmod(value, PI_MUL_2);
+    if (wrapped < 0.0f)
+        wrapped += PI_MUL_2;
+    if (wrapped >= PI_MUL_2 || wrapped == 0.0f)
+        wrapped = 0.0f;
+    return wrapped;
+}
+
+void AdvanceDetailWindTimers(CDetailManager& dm, float delta_t) noexcept
+{
+    if (std::fabs(dm.swing_current.rot1) > 1e-6f)
+        dm.m_time_rot_1 = WrapAngleTwoPi(dm.m_time_rot_1 + PI_MUL_2 * delta_t / dm.swing_current.rot1);
+    if (std::fabs(dm.swing_current.rot2) > 1e-6f)
+        dm.m_time_rot_2 = WrapAngleTwoPi(dm.m_time_rot_2 + PI_MUL_2 * delta_t / dm.swing_current.rot2);
+    dm.m_time_pos = WrapAngleTwoPi(dm.m_time_pos + delta_t * dm.swing_current.speed);
+}
+} // namespace
+
 void CDetailManager::hw_Render(CBackend& cmd_list, const Fsphere* bounds)
 {
     using namespace detail_manager;
@@ -37,9 +64,7 @@ void CDetailManager::hw_Render(CBackend& cmd_list, const Fsphere* bounds)
         fDelta = 0.03f;
     m_global_time_old = RDevice().fTimeGlobal;
 
-    m_time_rot_1 += PI_MUL_2 * fDelta / swing_current.rot1;
-    m_time_rot_2 += PI_MUL_2 * fDelta / swing_current.rot2;
-    m_time_pos += fDelta * swing_current.speed;
+    AdvanceDetailWindTimers(*this, fDelta);
 
     float tm_rot1 = m_time_rot_1;
     float tm_rot2 = m_time_rot_2;
@@ -209,5 +234,51 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list, const Fvector4& consts, 
         vOffset += hw_BatchSize * Object.number_vertices;
         iOffset += hw_BatchSize * Object.number_indices;
     }
+}
+
+[[nodiscard]] bool VerifyDetailManagerTimeWrap()
+{
+    auto in_range = [](float v) -> bool { return std::isfinite(v) && v >= 0.0f && v < PI_MUL_2; };
+
+    CDetailManager dm;
+    dm.swing_current.rot1 = 5.0f;
+    dm.swing_current.rot2 = 10.0f;
+    dm.swing_current.amp1 = 0.3f;
+    dm.swing_current.amp2 = 0.5f;
+    dm.swing_current.speed = 1.7f;
+
+    // Simulate > 100,000 seconds with large jumps and fine 60 FPS frames.
+    for (int i = 0; i < 100; ++i)
+    {
+        AdvanceDetailWindTimers(dm, 1000.0f);
+        if (!in_range(dm.m_time_rot_1) || !in_range(dm.m_time_rot_2) || !in_range(dm.m_time_pos))
+            return false;
+    }
+
+    for (int i = 0; i < 5000; ++i)
+    {
+        const float prev_pos = dm.m_time_pos;
+        constexpr float dt = 0.016f;
+        AdvanceDetailWindTimers(dm, dt);
+        if (!in_range(dm.m_time_rot_1) || !in_range(dm.m_time_rot_2) || !in_range(dm.m_time_pos))
+            return false;
+        const float expected_pos = WrapAngleTwoPi(prev_pos + dt * dm.swing_current.speed);
+        if (std::fabs(dm.m_time_pos - expected_pos) > 1e-5f)
+            return false;
+        const float wave_w = dm.m_time_pos / PI_MUL_2;
+        if (!std::isfinite(wave_w) || wave_w < 0.0f || wave_w >= 1.0f)
+            return false;
+    }
+
+    // Negative deltas and tiny negative wrap boundaries must stay strictly inside [0, PI_MUL_2).
+    AdvanceDetailWindTimers(dm, -1000.0f);
+    if (!in_range(dm.m_time_rot_1) || !in_range(dm.m_time_rot_2) || !in_range(dm.m_time_pos))
+        return false;
+    if (!in_range(WrapAngleTwoPi(-1e-9f)) || !in_range(WrapAngleTwoPi(-0.0f)))
+        return false;
+    if (WrapAngleTwoPi(std::numeric_limits<float>::quiet_NaN()) != 0.0f)
+        return false;
+
+    return true;
 }
 } // namespace xray::render::RENDER_NAMESPACE

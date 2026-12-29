@@ -488,6 +488,123 @@ void test_persistent_load_session_and_guards()
             CHECK(capture.LoadStatsLines()[0].find("cdb=4.2ms") != std::string::npos);
     }
 }
+
+void test_precache_preserves_camera_basis_and_loading_screen()
+{
+    xr_test::TempDir root("engine_precache_camera_basis");
+    CHECK(root.ok());
+    if (!root.ok())
+        return;
+
+    const std::string fsltx = (root.path() / "fsgame.ltx").string();
+    CHECK(fsltx.find(' ') == std::string::npos);
+    build_scratch_game_tree(root.path());
+
+    const std::string cmd = "-platform null -nogame -nosound -max_frames 1 -fsltx " + fsltx;
+    const auto backend = CApplication::SelectPlatform(cmd.c_str());
+    CHECK(backend.has_value());
+    if (!backend)
+        return;
+
+    RendererModule* const null_module = xray::render::GetNullRendererModule();
+    CHECK(null_module != nullptr);
+    if (!null_module)
+        return;
+
+    const std::array<RendererModule*, 1> modules = {null_module};
+    CApplication app(cmd.c_str(), *backend, nullptr, std::span<RendererModule* const>{modules});
+
+    MockLoadingScreen mock_screen;
+    IGame_Persistent persistent;
+    persistent.m_pLoadingScreen = &mock_screen;
+    g_pGamePersistent = &persistent;
+
+    struct PersistentGuard
+    {
+        IGame_Persistent* p;
+        ~PersistentGuard()
+        {
+            if (load_screen_renderer.IsActive())
+                load_screen_renderer.Stop();
+            p->m_pLoadingScreen = nullptr;
+            g_pGamePersistent = nullptr;
+        }
+    } guard{&persistent};
+
+    CRenderDevice& dev = xray::engine::GetDevice();
+
+    // Non-North loaded camera basis (facing +X, NOT (0, 0, +1)).
+    const Fvector expected_pos{10.0f, 2.0f, -5.0f};
+    const Fvector expected_dir{1.0f, 0.0f, 0.0f};
+    const Fvector expected_top{0.0f, 1.0f, 0.0f};
+    Fvector expected_right{};
+    expected_right.crossproduct(expected_top, expected_dir);
+
+    dev.vCameraPosition = expected_pos;
+    dev.vCameraDirection = expected_dir;
+    dev.vCameraTop = expected_top;
+    dev.vCameraRight = expected_right;
+    dev.mView.build_camera_dir(expected_pos, expected_dir, expected_top);
+    const Fmatrix expected_view = dev.mView;
+
+    dev.PreCache(2, false);
+    CHECK_EQ(dev.dwPrecacheFrame, u32{2});
+    CHECK(load_screen_renderer.IsActive());
+    CHECK(mock_screen.IsShown());
+
+    auto check_camera_basis = [&]()
+    {
+        CHECK_NEAR(dev.vCameraPosition.x, expected_pos.x, 1e-5f);
+        CHECK_NEAR(dev.vCameraPosition.y, expected_pos.y, 1e-5f);
+        CHECK_NEAR(dev.vCameraPosition.z, expected_pos.z, 1e-5f);
+
+        CHECK_NEAR(dev.vCameraDirection.x, expected_dir.x, 1e-5f);
+        CHECK_NEAR(dev.vCameraDirection.y, expected_dir.y, 1e-5f);
+        CHECK_NEAR(dev.vCameraDirection.z, expected_dir.z, 1e-5f);
+
+        CHECK_NEAR(dev.vCameraTop.x, expected_top.x, 1e-5f);
+        CHECK_NEAR(dev.vCameraTop.y, expected_top.y, 1e-5f);
+        CHECK_NEAR(dev.vCameraTop.z, expected_top.z, 1e-5f);
+
+        CHECK_NEAR(dev.vCameraRight.x, expected_right.x, 1e-5f);
+        CHECK_NEAR(dev.vCameraRight.y, expected_right.y, 1e-5f);
+        CHECK_NEAR(dev.vCameraRight.z, expected_right.z, 1e-5f);
+
+        for (int r = 0; r < 4; ++r)
+        {
+            for (int c = 0; c < 4; ++c)
+                CHECK_NEAR(dev.mView.m[r][c], expected_view.m[r][c], 1e-5f);
+        }
+    };
+
+    // Frame 1 (dwPrecacheFrame == 2): OnCameraUpdated() must preserve loaded basis & mView.
+    dev.dwFrame = 1;
+    dev.OnCameraUpdated();
+    check_camera_basis();
+    CHECK(load_screen_renderer.IsActive());
+    CHECK(mock_screen.IsShown());
+
+    // RenderEnd() decrements dwPrecacheFrame 2 -> 1 and saves camera basis.
+    dev.RenderBegin();
+    dev.RenderEnd();
+    CHECK_EQ(dev.dwPrecacheFrame, u32{1});
+    CHECK_NEAR(dev.vCameraDirectionSaved.x, expected_dir.x, 1e-5f);
+    CHECK_NEAR(dev.vCameraDirectionSaved.y, expected_dir.y, 1e-5f);
+    CHECK_NEAR(dev.vCameraDirectionSaved.z, expected_dir.z, 1e-5f);
+    CHECK(load_screen_renderer.IsActive());
+
+    // Frame 2 (dwPrecacheFrame == 1): OnCameraUpdated() still preserves loaded basis.
+    dev.dwFrame = 2;
+    dev.OnCameraUpdated();
+    check_camera_basis();
+    CHECK(load_screen_renderer.IsActive());
+
+    dev.RenderBegin();
+    dev.RenderEnd();
+    CHECK_EQ(dev.dwPrecacheFrame, u32{0});
+    load_screen_renderer.Stop();
+    CHECK(!load_screen_renderer.IsActive());
+}
 } // namespace
 
 int main()
@@ -495,5 +612,6 @@ int main()
     test_load_stats_formatting_and_null();
     test_load_draw_throttle_policy();
     test_persistent_load_session_and_guards();
+    test_precache_preserves_camera_basis_and_loading_screen();
     return xr_test::finish("load_stats_and_throttle");
 }

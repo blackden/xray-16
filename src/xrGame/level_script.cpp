@@ -38,6 +38,9 @@
 #include "HUDManager.h"
 #include "raypick.h"
 #include "ui/UIMainIngameWnd.h"
+#include "ui/UIHudStatesWnd.h"
+#include "Inventory.h"
+#include "WeaponMagazined.h"
 #include "UIZoneMap.h"
 #include "cdb/xr_collide_defs.h"
 #include "xrNetServer/NET_Messages.h"
@@ -969,6 +972,42 @@ void CLevel::script_register(lua_State* luaState)
             else
                 actor->IR_OnKeyboardRelease(kWPN_FIRE);
             return true;
+        }),
+        def("qa_reload_active_weapon", +[](bool press) -> bool
+        {
+            CActor* actor = Actor();
+            if (!actor || !actor->g_Alive())
+                return false;
+            if (press)
+                actor->IR_OnKeyboardPress(kWPN_RELOAD);
+            else
+                actor->IR_OnKeyboardRelease(kWPN_RELOAD);
+            return true;
+        }),
+        def("qa_unload_active_weapon", +[]() -> bool
+        {
+            CActor* actor = Actor();
+            if (!actor || !actor->g_Alive())
+                return false;
+            PIItem item = actor->inventory().ActiveItem();
+            CWeaponMagazined* wpn = item ? smart_cast<CWeaponMagazined*>(item) : nullptr;
+            if (!wpn)
+                return false;
+            wpn->UnloadMagazine(true);
+            return true;
+        }),
+        def("qa_hud_ammo_info", +[]() -> LPCSTR
+        {
+            static xr_string s_info;
+            s_info.clear();
+            auto* ui = CurrentGameUI();
+            if (!ui || !ui->UIMainIngameWnd)
+                return "";
+            const CUIHudStatesWnd* hud = ui->UIMainIngameWnd->get_hud_states();
+            if (!hud)
+                return "";
+            s_info = hud->GetQaHudAmmoInfo();
+            return s_info.c_str();
         }),
         def("qa_map_spot_hint", +[](u16 id, LPCSTR spot_type) -> LPCSTR
         {

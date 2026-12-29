@@ -124,7 +124,13 @@ includes.
   windows at `5 Hz` via `<= 25 ms` event-pumping slices (skipping `DoRender()`
   only when `dwPrecacheFrame == 0`, excluded for `-platform null`/`-qa*`/`-golden`),
   and exposes `GetFrameSlackNs()` from previous frame work vs effective period
-  for `CLevel::script_gc()`. `PreCache` defaults to `2` frames (`g_precache_frames`).
+  for `CLevel::script_gc()`. `PreCache` defaults to `2` frames (`g_precache_frames`)
+  and preserves the loaded camera basis in `CRenderDevice::OnCameraUpdated()`.
+- SDL3 event hygiene & gamepad parity (`v1.2.2`): `DrainUnhandledSdlEvents()`
+  drains unhandled SDL3 events per frame without touching `QUIT`/`TERMINATING`/
+  `DISPLAY_*`/`WINDOW_*`/`GAMEPAD_ADDED..REMAPPED`; `CInput::SetCurrentInputType()`
+  guards transitions, `KeyUpdate()`/`MouseUpdate()`/`ControllerUpdate()` drain
+  up to 16 batches, and `psControllerStickSensY` defaults to `0.16f`.
 
 ## Verification
 - Build: `xr-dev build linux-headless-debug --target xrEngine --jobs 2 --errors-only`

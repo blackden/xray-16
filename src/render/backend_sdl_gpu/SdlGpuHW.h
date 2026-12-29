@@ -147,6 +147,9 @@ public:
     void InitImGui();
     void ShutdownImGui();
     [[nodiscard]] bool IsImGuiInitialized() const noexcept { return m_imgui_initialized; }
+    [[nodiscard]] bool IsImGuiFrameReady() const noexcept { return m_imgui_frame_ready; }
+    [[nodiscard]] bool HasQueuedImGuiDrawData() const noexcept { return m_queued_imgui_draw_data != nullptr; }
+    void MarkImGuiFrameReady() noexcept { m_imgui_frame_ready = true; }
     void QueueImGuiDrawData(ImDrawData* data);
 
     SdlGpuContextState& MutableState(u32 ctx_id) noexcept
@@ -251,6 +254,7 @@ private:
     SdlGpuContextState m_ctx_states[R__NUM_CONTEXTS]{};
     ImDrawData* m_queued_imgui_draw_data{};
     bool m_imgui_initialized{};
+    bool m_imgui_frame_ready{false};
     mutable std::mutex m_load_stats_mutex;
     RenderLoadStats m_load_stats{};
 };

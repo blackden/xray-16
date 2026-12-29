@@ -302,6 +302,8 @@ void CWeaponMagazined::UnloadMagazine(bool spawn_ammo)
     }
 
     VERIFY((u32)iAmmoElapsed == m_magazine.size());
+    m_BriefInfo_CalcFrame = 0;
+    InvalidateBriefInfoCache();
 
     if (IsGameTypeSingle() && ParentIsActor())
     {
@@ -328,11 +330,15 @@ void CWeaponMagazined::UnloadMagazine(bool spawn_ammo)
         if (l_it->second && !unlimited_ammo())
             SpawnAmmo(l_it->second, l_it->first);
     }
+
+    m_BriefInfo_CalcFrame = 0;
+    InvalidateBriefInfoCache();
 }
 
 void CWeaponMagazined::ReloadMagazine()
 {
     m_BriefInfo_CalcFrame = 0;
+    InvalidateBriefInfoCache();
 
     // устранить осечку при перезарядке
     if (IsMisfire())
@@ -1260,6 +1266,7 @@ bool CWeaponMagazined::SwitchMode()
         m_iQueueSize = 1;
 
     PlaySound("sndEmptyClick", get_LastFP());
+    InvalidateBriefInfoCache();
 
     return true;
 }
@@ -1367,7 +1374,8 @@ bool CWeaponMagazined::GetBriefInfo(II_BriefInfo& info)
     else
         info.fire_mode = "";
 
-    if (m_pInventory->ModifyFrame() <= m_BriefInfo_CalcFrame)
+    if (!m_BriefInfo_HudDirty && m_BriefInfo_HudModifyFrame != 0 &&
+        m_pInventory->ModifyFrame() <= m_BriefInfo_HudModifyFrame)
     {
         return false;
     }
@@ -1431,6 +1439,8 @@ bool CWeaponMagazined::GetBriefInfo(II_BriefInfo& info)
         info.name = StringTable().translate(pSettings->r_string(ammo_type, "inv_name_short"));
         info.icon = ammo_type;
     }
+    m_BriefInfo_HudDirty = false;
+    m_BriefInfo_HudModifyFrame = m_pInventory->ModifyFrame();
     return true;
 }
 

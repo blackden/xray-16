@@ -369,6 +369,188 @@ SDL_GPUTexture* PickSyntheticTexture(const TextureBundle& tb, const ReflectedSam
         return tb.tex_2d;
     }
 }
+
+void test_vulkan_vertex_y_inversion_parity(RenderBackendSdlGpu* backend)
+{
+    constexpr uint32_t kRtW = 64;
+    constexpr uint32_t kRtH = 64;
+
+    RenderTextureDesc rt_desc{};
+    rt_desc.width = kRtW;
+    rt_desc.height = kRtH;
+    rt_desc.format = RenderFormat::RGBA8;
+    const RenderHandle rt_h = backend->CreateRenderTarget(rt_desc);
+    CHECK(rt_h != INVALID_RENDER_HANDLE);
+    SDL_GPUTexture* rt_tex = backend->GetGPUTexture(rt_h);
+    CHECK(rt_tex != nullptr);
+
+    struct SimpleVert
+    {
+        float pos[3];
+    };
+    // Top-half quad in GL/DX clip space (y in [0.0, 1.0]).
+    // With Y-inversion active (SPIR-V setInvertY / MSL flip_vert_y) + SDL_FLIP_VERTICAL blit on present,
+    // offscreen RT uses GL bottom-up layout so clip +Y renders into the bottom half (rows [kRtH/2, kRtH)).
+    const std::array<SimpleVert, 6> top_half_quad = {{
+        {{-1.0f, 0.0f, 0.5f}},
+        {{1.0f, 0.0f, 0.5f}},
+        {{1.0f, 1.0f, 0.5f}},
+        {{-1.0f, 0.0f, 0.5f}},
+        {{1.0f, 1.0f, 0.5f}},
+        {{-1.0f, 1.0f, 0.5f}},
+    }};
+    const RenderHandle vb_h =
+        backend->CreateBuffer(RenderBufferKind::Vertex, sizeof(top_half_quad), top_half_quad.data());
+    SDL_GPUBuffer* vb = backend->GetGPUBuffer(vb_h);
+    CHECK(vb != nullptr);
+
+    static constexpr const char* kVsSrc = R"(#version 450
+layout(location = 0) in vec3 a_pos;
+void main()
+{
+    gl_Position = vec4(a_pos.xy, 0.5, 1.0);
+}
+)";
+    static constexpr const char* kPsSrc = R"(#version 450
+layout(location = 0) out vec4 SV_Target0;
+void main()
+{
+    SV_Target0 = vec4(1.0, 0.0, 0.0, 1.0);
+}
+)";
+
+    ShaderCompiler compiler;
+    const TargetFormat target_fmt = backend->GetHW().CompilerTargetFormat();
+
+    auto render_and_check = [&](bool enable_flip, bool expect_bottom_half)
+    {
+        CompileOptions vs_opts;
+        vs_opts.target = target_fmt;
+        vs_opts.enable_disk_cache = false;
+        vs_opts.flip_vert_y_spirv = enable_flip;
+        vs_opts.flip_vert_y_msl = enable_flip;
+
+        CompileOptions ps_opts;
+        ps_opts.target = target_fmt;
+        ps_opts.enable_disk_cache = false;
+
+        const CompileResult vs_res = compiler.CompileSource("y_parity_test.vs", kVsSrc, ShaderStage::Vertex, vs_opts);
+        const CompileResult ps_res = compiler.CompileSource("y_parity_test.ps", kPsSrc, ShaderStage::Pixel, ps_opts);
+        CHECK(vs_res.ok);
+        CHECK(ps_res.ok);
+        if (!vs_res.ok || !ps_res.ok)
+            return;
+
+        SDL_GPUDevice* dev = backend->GetDevice();
+        const SDL_GPUShaderFormat gpu_fmt =
+            (target_fmt == TargetFormat::MSL) ? SDL_GPU_SHADERFORMAT_MSL : SDL_GPU_SHADERFORMAT_SPIRV;
+
+        SDL_GPUShaderCreateInfo vs_ci{};
+        vs_ci.code = vs_res.shader.bytecode.data();
+        vs_ci.code_size = vs_res.shader.bytecode.size();
+        vs_ci.entrypoint = vs_res.shader.entry_point.c_str();
+        vs_ci.format = gpu_fmt;
+        vs_ci.stage = SDL_GPU_SHADERSTAGE_VERTEX;
+        SDL_GPUShader* gpu_vs = SDL_CreateGPUShader(dev, &vs_ci);
+        CHECK(gpu_vs != nullptr);
+
+        SDL_GPUShaderCreateInfo ps_ci{};
+        ps_ci.code = ps_res.shader.bytecode.data();
+        ps_ci.code_size = ps_res.shader.bytecode.size();
+        ps_ci.entrypoint = ps_res.shader.entry_point.c_str();
+        ps_ci.format = gpu_fmt;
+        ps_ci.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
+        SDL_GPUShader* gpu_ps = SDL_CreateGPUShader(dev, &ps_ci);
+        CHECK(gpu_ps != nullptr);
+
+        if (gpu_vs && gpu_ps)
+        {
+            auto vs_stage = std::make_unique<SdlGpuCompiledStage>();
+            vs_stage->gpu_shader = gpu_vs;
+            vs_stage->metadata = vs_res.shader;
+            auto ps_stage = std::make_unique<SdlGpuCompiledStage>();
+            ps_stage->gpu_shader = gpu_ps;
+            ps_stage->metadata = ps_res.shader;
+
+            SdlGpuPsoDesc pso_desc{};
+            pso_desc.vertex_shader = vs_stage.get();
+            pso_desc.fragment_shader = ps_stage.get();
+            pso_desc.vertex_buffers.push_back(
+                SDL_GPUVertexBufferDescription{0, sizeof(SimpleVert), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0});
+            pso_desc.vertex_attributes.push_back(SDL_GPUVertexAttribute{0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0});
+            pso_desc.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+            pso_desc.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+            pso_desc.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+            pso_desc.rasterizer_state.front_face = SDL_GPU_FRONTFACE_CLOCKWISE;
+            pso_desc.rasterizer_state.enable_depth_clip = true;
+            pso_desc.multisample_state = MakeDefaultMultisampleState();
+            pso_desc.depth_stencil_state = MakeDefaultDepthStencilState(false, false);
+            pso_desc.color_targets.push_back(MakeDefaultColorTargetDesc(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM));
+            pso_desc.has_depth_stencil_target = false;
+            pso_desc.debug_label = enable_flip ? "y_parity_flip_on" : "y_parity_flip_off";
+
+            std::string pso_err;
+            SDL_GPUGraphicsPipeline* pso = backend->PsoCache().GetOrCreate(pso_desc, &pso_err);
+            CHECK(pso != nullptr);
+            if (pso)
+            {
+                SdlGpuCommandTape& tape = backend->CommandTape();
+                tape.BeginFrame();
+                tape.RecordClearRT(rt_tex, SDL_FColor{0.f, 0.f, 0.f, 0.f});
+
+                SdlGpuPassTargetKey targets{};
+                targets.color[0] = rt_tex;
+
+                SdlGpuDrawRecord draw{};
+                draw.pipeline = pso;
+                draw.viewport = SDL_GPUViewport{0.f, 0.f, float(kRtW), float(kRtH), 0.f, 1.f};
+                draw.vb = vb;
+                draw.indexed = false;
+                draw.vertex_count = 6;
+                draw.first_vertex = 0;
+
+                tape.RecordDraw(targets, draw, nullptr, 0, false, nullptr, 0, false, nullptr, 0, nullptr, 0);
+                CHECK(tape.Flush(nullptr, false, nullptr, 0, 0, nullptr));
+
+                std::vector<uint8_t> rgba;
+                CHECK(backend->ReadbackFrame(rt_h, kRtW, kRtH, rgba));
+                CHECK_EQ(rgba.size(), size_t(kRtW) * kRtH * 4u);
+
+                const size_t top_px = (size_t(kRtH / 4) * kRtW + (kRtW / 2)) * 4u;
+                const size_t bot_px = (size_t(3 * kRtH / 4) * kRtW + (kRtW / 2)) * 4u;
+                const auto is_red = [&](size_t idx)
+                {
+                    return rgba[idx + 0] >= 250u && rgba[idx + 1] == 0u && rgba[idx + 2] == 0u && rgba[idx + 3] >= 250u;
+                };
+                const auto is_zero = [&](size_t idx)
+                { return rgba[idx + 0] == 0u && rgba[idx + 1] == 0u && rgba[idx + 2] == 0u && rgba[idx + 3] == 0u; };
+
+                if (expect_bottom_half)
+                {
+                    CHECK(is_zero(top_px));
+                    CHECK(is_red(bot_px));
+                }
+                else
+                {
+                    CHECK(is_red(top_px));
+                    CHECK(is_zero(bot_px));
+                }
+            }
+            backend->PsoCache().InvalidateShaderStage(vs_stage.get());
+            backend->PsoCache().InvalidateShaderStage(ps_stage.get());
+        }
+        if (gpu_vs)
+            SDL_ReleaseGPUShader(dev, gpu_vs);
+        if (gpu_ps)
+            SDL_ReleaseGPUShader(dev, gpu_ps);
+    };
+
+    render_and_check(true, true);
+    render_and_check(false, false);
+
+    backend->DestroyBuffer(vb_h);
+    backend->DestroyRenderTarget(rt_h);
+}
 } // namespace
 
 int main()
@@ -622,6 +804,8 @@ int main()
     }
 
     CHECK_EQ(tested_families, static_cast<uint32_t>(cases.size()));
+
+    test_vulkan_vertex_y_inversion_parity(backend);
 
     tex_bundle.Destroy(backend->GetDevice());
     backend->DestroyBuffer(ndc_vb_h);

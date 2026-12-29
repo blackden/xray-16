@@ -73,4 +73,8 @@ public:
     int Run();
 };
 
+// Drains unhandled SDL3 events so the 65,535-entry queue cannot saturate; preserves
+// QUIT, TERMINATING, DISPLAY_*, WINDOW_*, and GAMEPAD_ADDED..REMAPPED.
+void DrainUnhandledSdlEvents(bool drain_input_ranges) noexcept;
+
 #endif //__XR_BASE_H__

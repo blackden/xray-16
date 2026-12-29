@@ -1,6 +1,7 @@
 #pragma once
 
 #include "xrUICore/Windows/UIWindow.h"
+#include "xrCommon/xr_string.h"
 
 #include "alife_space.h"
 #include "inventory_space.h"
@@ -71,6 +72,8 @@ private:
 
     bool m_fake_indicators_update{};
     bool m_b_force_update;
+    PIItem m_last_active_item{};
+    xr_string m_last_total_ammo;
 
     CZoneList hud_zones_list;
 
@@ -110,6 +113,9 @@ public:
     void DrawZoneIndicators();
 
     void EnableFakeIndicators(bool enable);
+
+    [[nodiscard]]
+    xr_string GetQaHudAmmoInfo() const;
 
     pcstr GetDebugType() override { return "CUIHudStatesWnd"; }
 

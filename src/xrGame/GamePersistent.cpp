@@ -630,7 +630,7 @@ void CGamePersistent::update_logo_intro()
 extern int g_keypress_on_start;
 void CGamePersistent::game_loaded()
 {
-    if (xray::engine::GetDevice().dwPrecacheFrame <= 2)
+    if (xray::engine::GetDevice().dwPrecacheFrame == 0)
     {
         m_intro_event = nullptr;
         if (xray::engine::GetGameLevel() && xray::engine::GetGameLevel()->bReady && g_keypress_on_start &&
@@ -648,7 +648,8 @@ void CGamePersistent::game_loaded()
 void CGamePersistent::update_game_loaded()
 {
     xr_delete(m_intro);
-    load_screen_renderer.Stop();
+    if (xray::engine::GetDevice().dwPrecacheFrame == 0)
+        load_screen_renderer.Stop();
     start_game_intro();
 }
 
@@ -660,7 +661,7 @@ void CGamePersistent::start_game_intro()
     }
 
     if (xray::engine::GetGameLevel() && xray::engine::GetGameLevel()->bReady &&
-        xray::engine::GetDevice().dwPrecacheFrame <= 2)
+        xray::engine::GetDevice().dwPrecacheFrame == 0)
     {
         if (0 == xr_stricmp(m_game_params.m_new_or_load, "new"))
         {
@@ -686,7 +687,7 @@ void CGamePersistent::OnFrame()
     ZoneScoped;
 
     const u32 precache_frame = xray::engine::GetDevice().dwPrecacheFrame;
-    if (precache_frame == 0)
+    if (precache_frame == 0 && m_intro_event.empty() && !load_screen_renderer.IsActive())
         m_game_loaded_triggered = false;
 
     if (precache_frame > 0 && precache_frame <= 2 && m_intro_event.empty() && !m_game_loaded_triggered)
@@ -714,7 +715,7 @@ void CGamePersistent::OnFrame()
 #endif
     if (!m_intro_event.empty())
         m_intro_event();
-    else if (!m_intro)
+    if (m_intro_event.empty() && !m_intro)
     {
         if (xray::engine::GetDevice().dwPrecacheFrame == 0)
             load_screen_renderer.Stop();

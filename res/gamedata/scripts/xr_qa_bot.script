@@ -376,6 +376,60 @@ local function find_actor_weapon(actor)
     return nil, nil
 end
 
+local function is_weapon_idle(wpn)
+    if not wpn then
+        return false
+    end
+    local st = wpn:get_state()
+    return st == 1 or st == 4 -- CHUDState::eIdle (1) or eBore (4)
+end
+
+local function parse_hud_ammo_info(info)
+    if type(info) ~= "string" or info == "" then
+        return nil
+    end
+    local cur = string.match(info, "cur=([^;]*)")
+    local fmj = string.match(info, "fmj=([^;]*)")
+    local ap = string.match(info, "ap=([^;]*)")
+    local total = string.match(info, "total=([^;]*)")
+    local sign = string.match(info, "sign=([^;]*)")
+    local icon = string.match(info, "icon=([^;]*)")
+    if cur == nil or fmj == nil or ap == nil or total == nil or sign == nil or icon == nil then
+        return nil
+    end
+    return { cur = cur, fmj = fmj, ap = ap, total = total, sign = sign, icon = icon, raw = info }
+end
+
+local function assert_hud_ammo_populated(stage_label)
+    if type(level.qa_hud_ammo_info) ~= "function" then
+        return "qa_hud_ammo_info_missing:" .. tostring(stage_label)
+    end
+    local raw = level.qa_hud_ammo_info()
+    local parsed = parse_hud_ammo_info(raw)
+    if not parsed then
+        return string.format("hud_ammo_info_invalid:%s:%s", tostring(stage_label), tostring(raw))
+    end
+    if not string.match(parsed.cur, "^%d+$") then
+        return string.format("hud_cur_ammo_invalid:%s:%s", tostring(stage_label), raw)
+    end
+    if not string.match(parsed.fmj, "^%d+$") and not string.match(parsed.ap, "^%d+$") then
+        return string.format("hud_reserve_ammo_empty:%s:%s", tostring(stage_label), raw)
+    end
+    if not string.match(parsed.total, "^%d+$") then
+        return string.format("hud_total_ammo_invalid:%s:%s", tostring(stage_label), raw)
+    end
+    if parsed.sign ~= "" then
+        local sign_cur, sign_total = string.match(parsed.sign, "^([^/]+)/([^/]+)$")
+        if not sign_cur or sign_cur == "" or not sign_total or sign_total == "" then
+            return string.format("hud_sign_ammo_invalid:%s:%s", tostring(stage_label), raw)
+        end
+    end
+    if parsed.icon ~= "1" then
+        return string.format("hud_ammo_icon_hidden:%s:%s", tostring(stage_label), raw)
+    end
+    return nil, parsed
+end
+
 local function step_weapon_fire_cdb(ctx)
     local actor = get_actor()
     if not actor then
@@ -390,23 +444,62 @@ local function step_weapon_fire_cdb(ctx)
 
     if ctx.phase == "ensure_weapon" then
         ctx.wait_frames = ctx.wait_frames + 1
-        local wpn, slot = find_actor_weapon(actor)
-        if not wpn then
-            if not ctx.spawned then
+        local pistol = actor:item_in_slot(PISTOL_SLOT)
+        if not pistol then
+            if not ctx.spawned_pistol then
                 alife():create("wpn_pm", actor:position(), actor:level_vertex_id(), actor:game_vertex_id(), actor:id())
                 alife():create("ammo_9x18_fmj", actor:position(), actor:level_vertex_id(), actor:game_vertex_id(),
                     actor:id())
-                ctx.spawned = true
+                ctx.spawned_pistol = true
             elseif ctx.wait_frames > 150 then
-                return false, "spawned_weapon_missing"
+                return false, "spawned_pistol_missing"
             end
             return false
         end
-        ctx.wpn_id = wpn:id()
-        ctx.slot = slot
-        actor:activate_slot(slot)
+
+        local rifle = actor:item_in_slot(RIFLE_SLOT)
+        if not rifle then
+            if not ctx.spawned_rifle then
+                alife():create("wpn_ak74u", actor:position(), actor:level_vertex_id(), actor:game_vertex_id(),
+                    actor:id())
+                alife():create("ammo_5.45x39_fmj", actor:position(), actor:level_vertex_id(), actor:game_vertex_id(),
+                    actor:id())
+                ctx.spawned_rifle = true
+            elseif ctx.wait_frames > 150 then
+                return false, "spawned_rifle_missing"
+            end
+            return false
+        end
+
+        if pistol:get_ammo_total() <= pistol:get_ammo_in_magazine() then
+            if not ctx.spawned_pistol_ammo then
+                alife():create("ammo_9x18_fmj", actor:position(), actor:level_vertex_id(), actor:game_vertex_id(),
+                    actor:id())
+                ctx.spawned_pistol_ammo = true
+            elseif ctx.wait_frames > 200 then
+                return false, "spawned_pistol_ammo_missing"
+            end
+            return false
+        end
+
+        if rifle:get_ammo_total() <= rifle:get_ammo_in_magazine() then
+            if not ctx.spawned_rifle_ammo then
+                alife():create("ammo_5.45x39_fmj", actor:position(), actor:level_vertex_id(), actor:game_vertex_id(),
+                    actor:id())
+                ctx.spawned_rifle_ammo = true
+            elseif ctx.wait_frames > 200 then
+                return false, "spawned_rifle_ammo_missing"
+            end
+            return false
+        end
+
+        ctx.wpn_id = pistol:id()
+        ctx.rifle_id = rifle:id()
+        ctx.slot = PISTOL_SLOT
+        actor:activate_slot(PISTOL_SLOT)
         ctx.phase = "wait_idle"
         ctx.wait_frames = 0
+        ctx.hud_frames = 0
         return false
     end
 
@@ -416,29 +509,50 @@ local function step_weapon_fire_cdb(ctx)
             ctx.wait_start_ms = time_global()
         end
         local active = actor:active_item()
-        if active and active:id() == ctx.wpn_id and active:get_state() == 0 then
-            local ammo = active:get_ammo_in_magazine()
-            if ammo <= 0 then
-                return false, "weapon_empty_magazine"
+        if active and active:id() == ctx.wpn_id then
+            ctx.hud_frames = (ctx.hud_frames or 0) + 1
+            if ctx.hud_frames == 1 then
+                local err, parsed = assert_hud_ammo_populated("pistol_frame1")
+                if err then
+                    return false, err
+                end
+                qa_log("ASSERT_OK %s hud_pistol_frame1 %s", state.current_id, parsed.raw)
+            elseif ctx.hud_frames == 2 then
+                local err, parsed = assert_hud_ammo_populated("pistol_frame2")
+                if err then
+                    return false, err
+                end
+                qa_log("ASSERT_OK %s hud_pistol_frame2 %s", state.current_id, parsed.raw)
             end
-            ctx.ammo_before = ammo
 
-            local dev = device()
-            local look_target = vector():set(dev.cam_pos):mad(dev.cam_dir, 10.0)
-            look_target.y = look_target.y - 1.5
-            actor:actor_look_at_point(look_target)
+            if ctx.hud_frames >= 2 and is_weapon_idle(active) then
+                local err = assert_hud_ammo_populated("pre_fire")
+                if err then
+                    return false, err
+                end
+                local ammo = active:get_ammo_in_magazine()
+                if ammo <= 0 then
+                    return false, "weapon_empty_magazine"
+                end
+                ctx.ammo_before = ammo
 
-            local rq = rq_result()
-            local picked = level.ray_pick(dev.cam_pos, dev.cam_dir, 200.0, rq_target.rqtBoth, rq, actor)
-            ctx.ray_picked = picked
-            qa_log("ASSERT_OK %s cdb_ray_pick hit=%s ammo_before=%d", state.current_id, tostring(picked), ammo)
+                local dev = device()
+                local look_target = vector():set(dev.cam_pos):mad(dev.cam_dir, 10.0)
+                look_target.y = look_target.y - 1.5
+                actor:actor_look_at_point(look_target)
 
-            if not level.qa_fire_active_weapon(true) then
-                return false, "qa_fire_press_failed"
+                local rq = rq_result()
+                local picked = level.ray_pick(dev.cam_pos, dev.cam_dir, 200.0, rq_target.rqtBoth, rq, actor)
+                ctx.ray_picked = picked
+                qa_log("ASSERT_OK %s cdb_ray_pick hit=%s ammo_before=%d", state.current_id, tostring(picked), ammo)
+
+                if not level.qa_fire_active_weapon(true) then
+                    return false, "qa_fire_press_failed"
+                end
+                ctx.phase = "fire_hold"
+                ctx.wait_frames = 0
+                return false
             end
-            ctx.phase = "fire_hold"
-            ctx.wait_frames = 0
-            return false
         end
         if ctx.wait_frames > 1500 and (time_global() - ctx.wait_start_ms) > 5000 then
             local aid = active and active:id() or -1
@@ -474,8 +588,263 @@ local function step_weapon_fire_cdb(ctx)
         if ammo_after >= ctx.ammo_before then
             return false, string.format("ammo_unchanged:%d->%d", ctx.ammo_before, ammo_after)
         end
-        qa_log("ASSERT_OK %s fired ammo=%d->%d", state.current_id, ctx.ammo_before, ammo_after)
-        return true
+        local err, parsed = assert_hud_ammo_populated("post_fire")
+        if err then
+            return false, err
+        end
+        if parsed.cur ~= tostring(ammo_after) then
+            return false, string.format("hud_post_fire_cur_mismatch:want=%d,got=%s", ammo_after, parsed.raw)
+        end
+        ctx.ammo_after = ammo_after
+        qa_log("ASSERT_OK %s fired ammo=%d->%d hud=%s", state.current_id, ctx.ammo_before, ammo_after, parsed.raw)
+
+        if type(level.qa_reload_active_weapon) ~= "function" or not level.qa_reload_active_weapon(true) then
+            return false, "qa_reload_press_failed"
+        end
+        ctx.phase = "reload_hold"
+        ctx.wait_frames = 0
+        return false
+    end
+
+    if ctx.phase == "reload_hold" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames < 2 then
+            return false
+        end
+        level.qa_reload_active_weapon(false)
+        ctx.phase = "wait_reload"
+        ctx.wait_frames = 0
+        ctx.reload_start_ms = time_global()
+        ctx.reload_settle = 0
+        return false
+    end
+
+    if ctx.phase == "wait_reload" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        local active = actor:active_item()
+        if active and active:id() == ctx.wpn_id and is_weapon_idle(active) and
+            active:get_ammo_in_magazine() > ctx.ammo_after then
+            ctx.reload_settle = (ctx.reload_settle or 0) + 1
+            if ctx.reload_settle == 1 then
+                local err = assert_hud_ammo_populated("post_reload_frame1")
+                if err then
+                    return false, err
+                end
+                return false
+            end
+            local err, parsed = assert_hud_ammo_populated("post_reload_frame2")
+            if err then
+                return false, err
+            end
+            local reloaded_ammo = active:get_ammo_in_magazine()
+            if parsed.cur ~= tostring(reloaded_ammo) then
+                return false, string.format("hud_post_reload_cur_mismatch:want=%d,got=%s", reloaded_ammo, parsed.raw)
+            end
+            qa_log("ASSERT_OK %s reloaded ammo=%d->%d hud=%s", state.current_id, ctx.ammo_after, reloaded_ammo,
+                parsed.raw)
+
+            active:unload_magazine()
+            ctx.phase = "unload_false_check"
+            ctx.wait_frames = 0
+            return false
+        end
+        if ctx.wait_frames > 1500 and (time_global() - (ctx.reload_start_ms or time_global())) > 5000 then
+            local ast = active and active:get_state() or -1
+            local aammo = active and active:get_ammo_in_magazine() or -1
+            return false, string.format("weapon_reload_timeout:state=%d ammo=%d after=%d", ast, aammo, ctx.ammo_after)
+        end
+        return false
+    end
+
+    if ctx.phase == "unload_false_check" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        local err, parsed = assert_hud_ammo_populated("unload_false_frame" .. tostring(ctx.wait_frames))
+        if err then
+            return false, err
+        end
+        if parsed.cur ~= "0" then
+            return false, string.format("hud_unload_false_cur_mismatch:want=0,got=%s", parsed.raw)
+        end
+        if ctx.wait_frames < 2 then
+            return false
+        end
+        qa_log("ASSERT_OK %s hud_unload_false %s", state.current_id, parsed.raw)
+
+        if not level.qa_reload_active_weapon(true) then
+            return false, "qa_reload2_press_failed"
+        end
+        ctx.phase = "reload2_hold"
+        ctx.wait_frames = 0
+        return false
+    end
+
+    if ctx.phase == "reload2_hold" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames < 2 then
+            return false
+        end
+        level.qa_reload_active_weapon(false)
+        ctx.phase = "wait_reload2"
+        ctx.wait_frames = 0
+        ctx.reload_start_ms = time_global()
+        ctx.reload_settle = 0
+        return false
+    end
+
+    if ctx.phase == "wait_reload2" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        local active = actor:active_item()
+        if active and active:id() == ctx.wpn_id and is_weapon_idle(active) and active:get_ammo_in_magazine() > 0 then
+            ctx.reload_settle = (ctx.reload_settle or 0) + 1
+            if ctx.reload_settle < 2 then
+                local err = assert_hud_ammo_populated("post_reload2_frame1")
+                if err then
+                    return false, err
+                end
+                return false
+            end
+            local err, parsed = assert_hud_ammo_populated("post_reload2_frame2")
+            if err then
+                return false, err
+            end
+            ctx.pre_unload_mag = active:get_ammo_in_magazine()
+            ctx.pre_unload_total = tonumber(parsed.total)
+            ctx.pre_unload_fmj = tonumber(parsed.fmj)
+            if not ctx.pre_unload_total then
+                return false, "hud_pre_unload_total_missing:" .. parsed.raw
+            end
+            if type(level.qa_unload_active_weapon) ~= "function" or not level.qa_unload_active_weapon() then
+                return false, "qa_unload_active_weapon_failed"
+            end
+            ctx.phase = "unload_true_check"
+            ctx.wait_frames = 0
+            return false
+        end
+        if ctx.wait_frames > 1500 and (time_global() - (ctx.reload_start_ms or time_global())) > 5000 then
+            return false, "weapon_reload2_timeout"
+        end
+        return false
+    end
+
+    if ctx.phase == "unload_true_check" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        local err, parsed = assert_hud_ammo_populated("unload_true_frame" .. tostring(ctx.wait_frames))
+        if err then
+            return false, err
+        end
+        if parsed.cur ~= "0" then
+            return false, string.format("hud_unload_true_cur_mismatch:want=0,got=%s", parsed.raw)
+        end
+        local got_total = tonumber(parsed.total)
+        local want_total = ctx.pre_unload_total + ctx.pre_unload_mag
+        if got_total ~= want_total then
+            return false, string.format("hud_unload_true_reserve_stale:want=%d,got=%s", want_total, parsed.raw)
+        end
+        if ctx.pre_unload_fmj and ctx.pre_unload_fmj > 0 then
+            local got_fmj = tonumber(parsed.fmj)
+            if not got_fmj or got_fmj < ctx.pre_unload_fmj then
+                return false, string.format("hud_unload_true_fmj_stale:prev=%d,got=%s", ctx.pre_unload_fmj, parsed.raw)
+            end
+        end
+        if ctx.wait_frames < 2 then
+            return false
+        end
+        qa_log("ASSERT_OK %s hud_unload_true %s", state.current_id, parsed.raw)
+
+        if not level.qa_reload_active_weapon(true) then
+            return false, "qa_reload3_press_failed"
+        end
+        ctx.phase = "reload3_hold"
+        ctx.wait_frames = 0
+        return false
+    end
+
+    if ctx.phase == "reload3_hold" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames < 2 then
+            return false
+        end
+        level.qa_reload_active_weapon(false)
+        ctx.phase = "wait_reload3"
+        ctx.wait_frames = 0
+        ctx.reload_start_ms = time_global()
+        ctx.reload_settle = 0
+        return false
+    end
+
+    if ctx.phase == "wait_reload3" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        local active = actor:active_item()
+        if active and active:id() == ctx.wpn_id and is_weapon_idle(active) and active:get_ammo_in_magazine() > 0 then
+            ctx.reload_settle = (ctx.reload_settle or 0) + 1
+            if ctx.reload_settle < 2 then
+                local err = assert_hud_ammo_populated("post_reload3_frame1")
+                if err then
+                    return false, err
+                end
+                return false
+            end
+            local err, parsed = assert_hud_ammo_populated("post_reload3_frame2")
+            if err then
+                return false, err
+            end
+            local got_total = tonumber(parsed.total)
+            if got_total ~= ctx.pre_unload_total then
+                return false, string.format("hud_post_unload_reload_reserve_mismatch:want=%d,got=%s",
+                    ctx.pre_unload_total, parsed.raw)
+            end
+            if ctx.pre_unload_fmj and tonumber(parsed.fmj) ~= ctx.pre_unload_fmj then
+                return false, string.format("hud_post_unload_reload_fmj_mismatch:want=%d,got=%s",
+                    ctx.pre_unload_fmj, parsed.raw)
+            end
+            qa_log("ASSERT_OK %s hud_post_unload_reload %s", state.current_id, parsed.raw)
+
+            actor:activate_slot(RIFLE_SLOT)
+            ctx.phase = "switch_rifle"
+            ctx.wait_frames = 0
+            ctx.switch_start_ms = time_global()
+            ctx.switch_hud_frames = 0
+            return false
+        end
+        if ctx.wait_frames > 1500 and (time_global() - (ctx.reload_start_ms or time_global())) > 5000 then
+            return false, "weapon_reload3_timeout"
+        end
+        return false
+    end
+
+    if ctx.phase == "switch_rifle" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        local active = actor:active_item()
+        if active and active:id() == ctx.rifle_id then
+            ctx.switch_hud_frames = (ctx.switch_hud_frames or 0) + 1
+            if ctx.switch_hud_frames == 1 then
+                local err, parsed = assert_hud_ammo_populated("switch_rifle_frame1")
+                if err then
+                    return false, err
+                end
+                qa_log("ASSERT_OK %s hud_switch_rifle_frame1 %s", state.current_id, parsed.raw)
+            elseif ctx.switch_hud_frames == 2 then
+                local err, parsed = assert_hud_ammo_populated("switch_rifle_frame2")
+                if err then
+                    return false, err
+                end
+                qa_log("ASSERT_OK %s hud_switch_rifle_frame2 %s", state.current_id, parsed.raw)
+            end
+            if ctx.switch_hud_frames >= 2 and is_weapon_idle(active) then
+                local err, parsed = assert_hud_ammo_populated("switch_rifle_idle")
+                if err then
+                    return false, err
+                end
+                qa_log("ASSERT_OK %s hud_switch_rifle_idle %s", state.current_id, parsed.raw)
+                return true
+            end
+        end
+        if ctx.wait_frames > 1500 and (time_global() - (ctx.switch_start_ms or time_global())) > 5000 then
+            local aid = active and active:id() or -1
+            local ast = active and active:get_state() or -1
+            return false, string.format("weapon_switch_timeout:active=%d state=%d target=%d", aid, ast, ctx.rifle_id)
+        end
+        return false
     end
 
     return false, "invalid_fire_phase"
@@ -528,6 +897,19 @@ local function step_save_load_cycle(ctx)
     local actor_id = actor:id()
 
     if state.resumed then
+        ctx.resumed_frames = (ctx.resumed_frames or 0) + 1
+        if ctx.resumed_frames == 1 then
+            local err, parsed = assert_hud_ammo_populated("save_load_frame1")
+            if err then
+                return false, err
+            end
+            qa_log("ASSERT_OK %s hud_post_load_frame1 %s", state.current_id, parsed.raw)
+            return false
+        end
+        local err, parsed = assert_hud_ammo_populated("save_load_frame2")
+        if err then
+            return false, err
+        end
         if level.map_has_object_spot(actor_id, QA_SPOT_TYPE) == 0 then
             return false, "pda_spot_missing_after_load"
         end
@@ -538,12 +920,50 @@ local function step_save_load_cycle(ctx)
                 tostring(expected))
         end
         level.map_remove_object_spot(actor_id, QA_SPOT_TYPE)
-        qa_log("ASSERT_OK %s reloaded actor_alive=true pda_hint_preserved=true rss_kb=%d", state.current_id,
-            get_rss_kb())
+        qa_log("ASSERT_OK %s reloaded actor_alive=true pda_hint_preserved=true hud=%s rss_kb=%d",
+            state.current_id, parsed.raw, get_rss_kb())
         return true
     end
 
     if not ctx.phase then
+        ctx.phase = "ensure_weapon_for_save"
+        ctx.wait_frames = 0
+        return false
+    end
+
+    if ctx.phase == "ensure_weapon_for_save" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        local wpn, slot = find_actor_weapon(actor)
+        if not wpn then
+            if not ctx.spawned then
+                alife():create("wpn_pm", actor:position(), actor:level_vertex_id(), actor:game_vertex_id(), actor:id())
+                alife():create("ammo_9x18_fmj", actor:position(), actor:level_vertex_id(), actor:game_vertex_id(),
+                    actor:id())
+                ctx.spawned = true
+            elseif ctx.wait_frames > 150 then
+                return false, "spawned_weapon_missing_for_save"
+            end
+            return false
+        end
+        local active = actor:active_item()
+        if not active or active:id() ~= wpn:id() then
+            actor:activate_slot(slot)
+            if ctx.wait_frames > 300 then
+                return false, "weapon_activate_timeout_for_save"
+            end
+            return false
+        end
+        if not is_weapon_idle(active) then
+            if ctx.wait_frames > 300 then
+                return false, "weapon_idle_timeout_for_save"
+            end
+            return false
+        end
+        local hud_err = assert_hud_ammo_populated("pre_save")
+        if hud_err then
+            return false, hud_err
+        end
+
         if level.map_has_object_spot(actor_id, QA_SPOT_TYPE) ~= 0 then
             level.map_remove_object_spot(actor_id, QA_SPOT_TYPE)
         end
@@ -583,6 +1003,10 @@ local function step_save_load_cycle(ctx)
         local err = check_pda_hints(actor_id, ctx, "ui_scale_0")
         if err then
             return false, err
+        end
+        local hud_err = assert_hud_ammo_populated("post_ui_reset")
+        if hud_err then
+            return false, hud_err
         end
         qa_log("ASSERT_OK %s pda_hints_survived_ui_reset vanilla_id=%d", state.current_id, ctx.vanilla_spot_id or -1)
         local fs = getFS()

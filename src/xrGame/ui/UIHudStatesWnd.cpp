@@ -31,6 +31,9 @@ CUIHudStatesWnd::CUIHudStatesWnd() : CUIWindow(CUIHudStatesWnd::GetDebugType()),
 void CUIHudStatesWnd::reset_ui()
 {
     hud_zones_list.clear();
+    m_b_force_update = true;
+    m_last_active_item = nullptr;
+    m_last_total_ammo.clear();
 }
 
 void CUIHudStatesWnd::InitFromXml(CUIXml& xml, LPCSTR path)
@@ -160,6 +163,9 @@ void CUIHudStatesWnd::InitFromXml(CUIXml& xml, LPCSTR path)
 void CUIHudStatesWnd::on_connected()
 {
     Load_section();
+    m_b_force_update = true;
+    m_last_active_item = nullptr;
+    m_last_total_ammo.clear();
 }
 void CUIHudStatesWnd::Load_section()
 {
@@ -321,6 +327,14 @@ void CUIHudStatesWnd::UpdateActiveItemInfo(CActor* actor)
     PIItem item = actor->inventory().ActiveItem();
     if (item)
     {
+        if (item != m_last_active_item)
+        {
+            m_b_force_update = true;
+            m_last_active_item = item;
+            m_last_total_ammo.clear();
+        }
+
+        const bool forced_update = m_b_force_update;
         if (m_b_force_update)
         {
             if (item->cast_weapon())
@@ -329,11 +343,13 @@ void CUIHudStatesWnd::UpdateActiveItemInfo(CActor* actor)
         }
 
         II_BriefInfo item_info;
-        item->GetBriefInfo(item_info);
+        const bool full_update = item->GetBriefInfo(item_info);
 
         if (m_fire_mode)
+        {
+            m_fire_mode->Show(true);
             m_fire_mode->SetText(item_info.fire_mode.c_str());
-        SetAmmoIcon(item_info.icon.c_str());
+        }
 
         if (m_ui_weapon_cur_ammo)
         {
@@ -341,34 +357,60 @@ void CUIHudStatesWnd::UpdateActiveItemInfo(CActor* actor)
             m_ui_weapon_cur_ammo->SetText(item_info.cur_ammo.c_str());
         }
 
-        if (m_ui_weapon_fmj_ammo)
+        if (full_update)
         {
-            m_ui_weapon_fmj_ammo->Show(true);
-            m_ui_weapon_fmj_ammo->SetText(item_info.fmj_ammo.c_str());
-            m_ui_weapon_fmj_ammo->SetTextColor(color_rgba(238, 155, 23, 150));
-        }
+            SetAmmoIcon(item_info.icon.c_str());
 
-        if (m_ui_weapon_ap_ammo)
-        {
-            m_ui_weapon_ap_ammo->Show(true);
-            m_ui_weapon_ap_ammo->SetText(item_info.ap_ammo.c_str());
-            m_ui_weapon_ap_ammo->SetTextColor(color_rgba(238, 155, 23, 150));
-        }
+            if (m_ui_weapon_fmj_ammo)
+            {
+                m_ui_weapon_fmj_ammo->Show(true);
+                m_ui_weapon_fmj_ammo->SetText(item_info.fmj_ammo.c_str());
+                m_ui_weapon_fmj_ammo->SetTextColor(color_rgba(238, 155, 23, 150));
+            }
 
-        // Alundaio: Third ammo type and also set text color for each ammo type
-        if (m_ui_weapon_third_ammo)
+            if (m_ui_weapon_ap_ammo)
+            {
+                m_ui_weapon_ap_ammo->Show(true);
+                m_ui_weapon_ap_ammo->SetText(item_info.ap_ammo.c_str());
+                m_ui_weapon_ap_ammo->SetTextColor(color_rgba(238, 155, 23, 150));
+            }
+
+            // Alundaio: Third ammo type and also set text color for each ammo type
+            if (m_ui_weapon_third_ammo)
+            {
+                m_ui_weapon_third_ammo->Show(true);
+                m_ui_weapon_third_ammo->SetText(item_info.third_ammo.c_str());
+                m_ui_weapon_third_ammo->SetTextColor(color_rgba(238, 155, 23, 150));
+            }
+
+            if (m_ui_grenade)
+            {
+                m_ui_grenade->Show(true);
+                m_ui_grenade->SetText(item_info.grenade.c_str());
+            }
+
+            m_last_total_ammo = item_info.total_ammo.c_str();
+        }
+        else if (forced_update)
         {
-            m_ui_weapon_third_ammo->Show(true);
-            m_ui_weapon_third_ammo->SetText(item_info.third_ammo.c_str());
-            m_ui_weapon_third_ammo->SetTextColor(color_rgba(238, 155, 23, 150));
+            SetAmmoIcon("");
+            if (m_ui_weapon_fmj_ammo)
+                m_ui_weapon_fmj_ammo->Show(false);
+            if (m_ui_weapon_ap_ammo)
+                m_ui_weapon_ap_ammo->Show(false);
+            if (m_ui_weapon_third_ammo)
+                m_ui_weapon_third_ammo->Show(false);
+            if (m_ui_grenade)
+                m_ui_grenade->Show(false);
+            m_last_total_ammo.clear();
         }
 
         if (m_ui_weapon_sign_ammo)
         {
-            if (item_info.cur_ammo.size() && item_info.total_ammo.size())
+            if (item_info.cur_ammo.size() && !m_last_total_ammo.empty())
             {
                 string64 temp;
-                xr_sprintf(temp, "%s/%s", item_info.cur_ammo.c_str(), item_info.total_ammo.c_str());
+                xr_sprintf(temp, "%s/%s", item_info.cur_ammo.c_str(), m_last_total_ammo.c_str());
 
                 m_ui_weapon_sign_ammo->Show(true);
                 m_ui_weapon_sign_ammo->SetText(temp);
@@ -397,15 +439,8 @@ void CUIHudStatesWnd::UpdateActiveItemInfo(CActor* actor)
             }
         }
 
-        if (m_fire_mode)
-            m_fire_mode->Show(true);
-
         if (m_ui_grenade)
         {
-            m_ui_grenade->Show(true);
-
-            m_ui_grenade->SetText(item_info.grenade.c_str());
-
             CWeaponMagazinedWGrenade* wpn = smart_cast<CWeaponMagazinedWGrenade*>(item);
             if (wpn && wpn->m_bGrenadeMode)
                 m_ui_grenade->SetTextColor(color_rgba(238, 155, 23, 255));
@@ -415,17 +450,24 @@ void CUIHudStatesWnd::UpdateActiveItemInfo(CActor* actor)
 
         if (CWeaponMagazined* wpnm = smart_cast<CWeaponMagazined*>(item))
         {
-            if (wpnm->m_ammoType == 0 && m_ui_weapon_fmj_ammo)
-                m_ui_weapon_fmj_ammo->SetTextColor(color_rgba(238, 155, 23, 255));
-            else if (wpnm->m_ammoType == 1 && m_ui_weapon_ap_ammo)
-                m_ui_weapon_ap_ammo->SetTextColor(color_rgba(238, 155, 23, 255));
-            else if (wpnm->m_ammoType == 2 && m_ui_weapon_third_ammo)
-                m_ui_weapon_third_ammo->SetTextColor(color_rgba(238, 155, 23, 255));
+            if (m_ui_weapon_fmj_ammo)
+                m_ui_weapon_fmj_ammo->SetTextColor(wpnm->m_ammoType == 0 ? color_rgba(238, 155, 23, 255)
+                                                                         : color_rgba(238, 155, 23, 150));
+            if (m_ui_weapon_ap_ammo)
+                m_ui_weapon_ap_ammo->SetTextColor(wpnm->m_ammoType == 1 ? color_rgba(238, 155, 23, 255)
+                                                                        : color_rgba(238, 155, 23, 150));
+            if (m_ui_weapon_third_ammo)
+                m_ui_weapon_third_ammo->SetTextColor(wpnm->m_ammoType == 2 ? color_rgba(238, 155, 23, 255)
+                                                                           : color_rgba(238, 155, 23, 150));
         }
         //-Alundaio
     }
     else
     {
+        m_last_active_item = nullptr;
+        m_last_total_ammo.clear();
+        m_b_force_update = true;
+
         m_ui_weapon_icon->Show(false);
 
         if (m_ui_weapon_cur_ammo)
@@ -449,6 +491,24 @@ void CUIHudStatesWnd::UpdateActiveItemInfo(CActor* actor)
         if (m_ui_grenade)
             m_ui_grenade->Show(false);
     }
+}
+
+xr_string CUIHudStatesWnd::GetQaHudAmmoInfo() const
+{
+    auto read_shown_text = [](const CUIStatic* st) -> pcstr
+    {
+        if (!st || !st->IsShown())
+            return "";
+        pcstr txt = st->GetText();
+        return txt ? txt : "";
+    };
+
+    const int icon_shown = (m_ui_weapon_icon && m_ui_weapon_icon->IsShown()) ? 1 : 0;
+    string256 buf;
+    xr_sprintf(buf, "cur=%s;fmj=%s;ap=%s;total=%s;sign=%s;icon=%d", read_shown_text(m_ui_weapon_cur_ammo),
+               read_shown_text(m_ui_weapon_fmj_ammo), read_shown_text(m_ui_weapon_ap_ammo), m_last_total_ammo.c_str(),
+               read_shown_text(m_ui_weapon_sign_ammo), icon_shown);
+    return buf;
 }
 
 void CUIHudStatesWnd::SetAmmoIcon(const shared_str& sect_name)

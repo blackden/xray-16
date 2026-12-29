@@ -37,6 +37,7 @@
 #include <mutex>
 #include <sstream>
 #include <tuple>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace xray::render::shader_compiler
@@ -390,7 +391,10 @@ std::string compute_cache_key(const std::string& prepared_source,
     hasher.UpdateU32(ShaderCompiler::CACHE_SCHEMA_VERSION);
     hasher.UpdateU8(static_cast<uint8_t>(options.target));
     hasher.UpdateU8(static_cast<uint8_t>(stage));
-    hasher.UpdateU8((stage == ShaderStage::Vertex && options.flip_vert_y_msl) ? 1u : 0u);
+    hasher.UpdateU8(
+        (stage == ShaderStage::Vertex && options.target == TargetFormat::MSL && options.flip_vert_y_msl) ? 1u : 0u);
+    hasher.UpdateU8(
+        (stage == ShaderStage::Vertex && options.target == TargetFormat::SPIRV && options.flip_vert_y_spirv) ? 1u : 0u);
     hasher.UpdateU32(static_cast<uint32_t>(prepared_source.size()));
     hasher.Update(prepared_source);
     hasher.UpdateU32(static_cast<uint32_t>(includes.size()));
@@ -415,6 +419,272 @@ void setup_glslang_shader(glslang::TShader& shader, EShLanguage lang, const char
     shader.setEnvTarget(glslang::EShTargetSpv, glslang::EShTargetSpv_1_3);
     shader.setAutoMapBindings(true);
     shader.setAutoMapLocations(true);
+}
+
+// glslang::TShader::setInvertY() is HLSL-only (a no-op for EShSourceGlsl), so for SPIR-V vertex shaders
+// with flip_vert_y_spirv enabled we negate BuiltIn Position.y directly in the SPIR-V stream before OpReturn.
+bool invert_spirv_position_y(std::vector<uint32_t>& spirv, std::string* error)
+{
+    constexpr uint32_t kSpirvMagic = 0x07230203u;
+    constexpr uint16_t kOpEntryPoint = 15u;
+    constexpr uint16_t kOpTypeInt = 21u;
+    constexpr uint16_t kOpTypeFloat = 22u;
+    constexpr uint16_t kOpTypePointer = 32u;
+    constexpr uint16_t kOpConstant = 43u;
+    constexpr uint16_t kOpFunction = 54u;
+    constexpr uint16_t kOpFunctionEnd = 56u;
+    constexpr uint16_t kOpVariable = 59u;
+    constexpr uint16_t kOpLoad = 61u;
+    constexpr uint16_t kOpStore = 62u;
+    constexpr uint16_t kOpAccessChain = 65u;
+    constexpr uint16_t kOpDecorate = 71u;
+    constexpr uint16_t kOpMemberDecorate = 72u;
+    constexpr uint16_t kOpFNegate = 127u;
+    constexpr uint16_t kOpReturn = 253u;
+
+    constexpr uint32_t kExecutionModelVertex = 0u;
+    constexpr uint32_t kStorageClassOutput = 3u;
+    constexpr uint32_t kDecorationBuiltIn = 11u;
+    constexpr uint32_t kBuiltInPosition = 0u;
+
+    if (spirv.size() < 5 || spirv[0] != kSpirvMagic)
+    {
+        if (error)
+            *error = "Invalid SPIR-V header for Y-inversion";
+        return false;
+    }
+
+    uint32_t vertex_entry_fn = 0;
+    uint32_t float32_type_id = 0;
+    uint32_t int32_type_id = 0;
+    uint32_t uint32_type_id = 0;
+    uint32_t output_ptr_float_id = 0;
+    size_t first_function_idx = spirv.size();
+
+    std::unordered_set<uint32_t> direct_pos_vars;
+    std::unordered_map<uint32_t, uint32_t> struct_pos_member; // struct_type_id -> member_idx
+    struct PtrTypeInfo
+    {
+        uint32_t storage_class{};
+        uint32_t pointee_type{};
+    };
+    std::unordered_map<uint32_t, PtrTypeInfo> ptr_types;
+    struct OutputVar
+    {
+        uint32_t var_id{};
+        uint32_t ptr_type_id{};
+    };
+    std::vector<OutputVar> output_vars;
+    struct ConstKey
+    {
+        uint32_t type_id{};
+        uint32_t value{};
+    };
+    std::vector<std::pair<ConstKey, uint32_t>> constants_32;
+
+    size_t idx = 5;
+    while (idx < spirv.size())
+    {
+        const uint32_t inst = spirv[idx];
+        const uint32_t wc = inst >> 16;
+        const uint16_t op = static_cast<uint16_t>(inst & 0xFFFFu);
+        if (wc == 0 || idx + wc > spirv.size())
+        {
+            if (error)
+                *error = "Malformed SPIR-V instruction stream during Y-inversion";
+            return false;
+        }
+
+        if (op == kOpFunction && first_function_idx == spirv.size())
+            first_function_idx = idx;
+
+        if (op == kOpEntryPoint && wc >= 4 && spirv[idx + 1] == kExecutionModelVertex)
+            vertex_entry_fn = spirv[idx + 2];
+        else if (op == kOpDecorate && wc >= 4 && spirv[idx + 2] == kDecorationBuiltIn &&
+                 spirv[idx + 3] == kBuiltInPosition)
+            direct_pos_vars.insert(spirv[idx + 1]);
+        else if (op == kOpMemberDecorate && wc >= 5 && spirv[idx + 3] == kDecorationBuiltIn &&
+                 spirv[idx + 4] == kBuiltInPosition)
+            struct_pos_member[spirv[idx + 1]] = spirv[idx + 2];
+        else if (op == kOpTypeFloat && wc >= 3 && spirv[idx + 2] == 32u)
+            float32_type_id = spirv[idx + 1];
+        else if (op == kOpTypeInt && wc >= 4 && spirv[idx + 2] == 32u)
+        {
+            if (spirv[idx + 3] == 1u)
+                int32_type_id = spirv[idx + 1];
+            else if (spirv[idx + 3] == 0u)
+                uint32_type_id = spirv[idx + 1];
+        }
+        else if (op == kOpTypePointer && wc == 4)
+        {
+            ptr_types[spirv[idx + 1]] = PtrTypeInfo{spirv[idx + 2], spirv[idx + 3]};
+            if (spirv[idx + 2] == kStorageClassOutput && float32_type_id != 0 && spirv[idx + 3] == float32_type_id)
+                output_ptr_float_id = spirv[idx + 1];
+        }
+        else if (op == kOpConstant && wc == 4)
+            constants_32.push_back({ConstKey{spirv[idx + 1], spirv[idx + 3]}, spirv[idx + 2]});
+        else if (op == kOpVariable && wc >= 4 && spirv[idx + 3] == kStorageClassOutput)
+            output_vars.push_back(OutputVar{spirv[idx + 2], spirv[idx + 1]});
+
+        idx += wc;
+    }
+
+    if (first_function_idx == spirv.size() || vertex_entry_fn == 0 || float32_type_id == 0)
+        return true;
+
+    // Re-check output_ptr_float_id in case OpTypePointer appeared before OpTypeFloat in any stream.
+    if (output_ptr_float_id == 0)
+    {
+        for (const auto& [pid, pinfo] : ptr_types)
+        {
+            if (pinfo.storage_class == kStorageClassOutput && pinfo.pointee_type == float32_type_id)
+            {
+                output_ptr_float_id = pid;
+                break;
+            }
+        }
+    }
+
+    uint32_t pos_var_id = 0;
+    bool pos_is_struct = false;
+    uint32_t pos_member_idx = 0;
+    for (const auto& ov : output_vars)
+    {
+        if (direct_pos_vars.count(ov.var_id) != 0)
+        {
+            pos_var_id = ov.var_id;
+            pos_is_struct = false;
+            break;
+        }
+        const auto pt_it = ptr_types.find(ov.ptr_type_id);
+        if (pt_it != ptr_types.end())
+        {
+            const auto sm_it = struct_pos_member.find(pt_it->second.pointee_type);
+            if (sm_it != struct_pos_member.end())
+            {
+                pos_var_id = ov.var_id;
+                pos_is_struct = true;
+                pos_member_idx = sm_it->second;
+                break;
+            }
+        }
+    }
+
+    if (pos_var_id == 0)
+        return true;
+
+    uint32_t next_id = spirv[3];
+    std::vector<uint32_t> new_globals;
+
+    if (output_ptr_float_id == 0)
+    {
+        output_ptr_float_id = next_id++;
+        new_globals.push_back((4u << 16) | kOpTypePointer);
+        new_globals.push_back(output_ptr_float_id);
+        new_globals.push_back(kStorageClassOutput);
+        new_globals.push_back(float32_type_id);
+    }
+
+    uint32_t index_int_type_id = int32_type_id != 0 ? int32_type_id : uint32_type_id;
+    if (index_int_type_id == 0)
+    {
+        index_int_type_id = next_id++;
+        new_globals.push_back((4u << 16) | kOpTypeInt);
+        new_globals.push_back(index_int_type_id);
+        new_globals.push_back(32u);
+        new_globals.push_back(1u);
+    }
+
+    auto find_or_emit_const = [&](uint32_t val) -> uint32_t
+    {
+        for (const auto& [k, cid] : constants_32)
+        {
+            if (k.type_id == index_int_type_id && k.value == val)
+                return cid;
+        }
+        const uint32_t cid = next_id++;
+        new_globals.push_back((4u << 16) | kOpConstant);
+        new_globals.push_back(index_int_type_id);
+        new_globals.push_back(cid);
+        new_globals.push_back(val);
+        constants_32.push_back({ConstKey{index_int_type_id, val}, cid});
+        return cid;
+    };
+
+    const uint32_t const_member_id = pos_is_struct ? find_or_emit_const(pos_member_idx) : 0u;
+    const uint32_t const_y_id = find_or_emit_const(1u);
+
+    std::vector<uint32_t> patched;
+    patched.reserve(spirv.size() + new_globals.size() + 32);
+    patched.insert(patched.end(), spirv.begin(), spirv.begin() + static_cast<std::ptrdiff_t>(first_function_idx));
+    patched.insert(patched.end(), new_globals.begin(), new_globals.end());
+
+    bool in_entry_fn = false;
+    idx = first_function_idx;
+    while (idx < spirv.size())
+    {
+        const uint32_t inst = spirv[idx];
+        const uint32_t wc = inst >> 16;
+        const uint16_t op = static_cast<uint16_t>(inst & 0xFFFFu);
+        if (wc == 0 || idx + wc > spirv.size())
+        {
+            if (error)
+                *error = "Malformed SPIR-V function stream during Y-inversion";
+            return false;
+        }
+
+        if (op == kOpFunction && wc >= 3)
+            in_entry_fn = (spirv[idx + 2] == vertex_entry_fn);
+        else if (op == kOpFunctionEnd)
+            in_entry_fn = false;
+
+        if (in_entry_fn && op == kOpReturn)
+        {
+            const uint32_t pos_y_ptr = next_id++;
+            const uint32_t pos_y = next_id++;
+            const uint32_t neg_y = next_id++;
+
+            if (pos_is_struct)
+            {
+                patched.push_back((6u << 16) | kOpAccessChain);
+                patched.push_back(output_ptr_float_id);
+                patched.push_back(pos_y_ptr);
+                patched.push_back(pos_var_id);
+                patched.push_back(const_member_id);
+                patched.push_back(const_y_id);
+            }
+            else
+            {
+                patched.push_back((5u << 16) | kOpAccessChain);
+                patched.push_back(output_ptr_float_id);
+                patched.push_back(pos_y_ptr);
+                patched.push_back(pos_var_id);
+                patched.push_back(const_y_id);
+            }
+
+            patched.push_back((4u << 16) | kOpLoad);
+            patched.push_back(float32_type_id);
+            patched.push_back(pos_y);
+            patched.push_back(pos_y_ptr);
+
+            patched.push_back((4u << 16) | kOpFNegate);
+            patched.push_back(float32_type_id);
+            patched.push_back(neg_y);
+            patched.push_back(pos_y);
+
+            patched.push_back((3u << 16) | kOpStore);
+            patched.push_back(pos_y_ptr);
+            patched.push_back(neg_y);
+        }
+
+        patched.insert(patched.end(), spirv.begin() + static_cast<std::ptrdiff_t>(idx),
+                       spirv.begin() + static_cast<std::ptrdiff_t>(idx + wc));
+        idx += wc;
+    }
+
+    patched[3] = next_id;
+    spirv = std::move(patched);
+    return true;
 }
 
 ReflectedTextureType map_texture_type(const spirv_cross::SPIRType& type) noexcept
@@ -752,6 +1022,15 @@ CompileResult ShaderCompiler::CompileSource(std::string_view source_name, std::s
 
         if (options.target == TargetFormat::SPIRV)
         {
+            if (stage == ShaderStage::Vertex && options.flip_vert_y_spirv)
+            {
+                std::string flip_err;
+                if (!invert_spirv_position_y(spirv, &flip_err))
+                {
+                    result.error = flip_err;
+                    return result;
+                }
+            }
             result.shader.entry_point = "main";
             const size_t byte_len = spirv.size() * sizeof(uint32_t);
             result.shader.bytecode.resize(byte_len);

@@ -14,7 +14,10 @@ CWeaponShotgun::CWeaponShotgun()
 }
 
 CWeaponShotgun::~CWeaponShotgun() {}
-void CWeaponShotgun::net_Destroy() { inherited::net_Destroy(); }
+void CWeaponShotgun::net_Destroy()
+{
+    inherited::net_Destroy();
+}
 void CWeaponShotgun::Load(LPCSTR section)
 {
     inherited::Load(section);
@@ -45,7 +48,7 @@ bool CWeaponShotgun::Action(u16 cmd, u32 flags)
         return true;
 
     if (m_bTriStateReload && GetState() == eReload && cmd == kWPN_FIRE && flags & CMD_START &&
-        m_sub_state == eSubstateReloadInProcess) //остановить перезагрузку
+        m_sub_state == eSubstateReloadInProcess) // остановить перезагрузку
     {
         AddCartridge(1);
         m_sub_state = eSubstateReloadEnd;
@@ -133,7 +136,9 @@ void CWeaponShotgun::OnStateSwitch(u32 S, u32 oldState)
         if (HaveCartridgeInInventory(1))
             switch2_AddCartgidge();
         break;
-    case eSubstateReloadEnd: switch2_EndReload(); break;
+    case eSubstateReloadEnd:
+        switch2_EndReload();
+        break;
     };
 }
 
@@ -237,9 +242,12 @@ u8 CWeaponShotgun::AddCartridge(u8 cnt)
 
     VERIFY((u32)iAmmoElapsed == m_magazine.size());
 
-    //выкинуть коробку патронов, если она пустая
+    // выкинуть коробку патронов, если она пустая
     if (m_pCurrentAmmo && !m_pCurrentAmmo->m_boxCurr && OnServer())
         m_pCurrentAmmo->SetDropManual(TRUE);
+
+    m_BriefInfo_CalcFrame = 0;
+    InvalidateBriefInfoCache();
 
     return cnt;
 }

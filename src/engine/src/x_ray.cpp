@@ -379,6 +379,29 @@ CApplication::~CApplication()
     FrameMarkEnd(FRAME_MARK_APPLICATION_SHUTDOWN);
 }
 
+void DrainUnhandledSdlEvents(bool drain_input_ranges) noexcept
+{
+    if (!SDL_WasInit(SDL_INIT_EVENTS))
+        return;
+
+    // Never flush SDL_EVENT_QUIT, SDL_EVENT_TERMINATING, SDL_EVENT_DISPLAY_*,
+    // SDL_EVENT_WINDOW_*, or SDL_EVENT_GAMEPAD_ADDED..SDL_EVENT_GAMEPAD_REMAPPED.
+    SDL_FlushEvents(SDL_EVENT_LOW_MEMORY, SDL_EVENT_SYSTEM_THEME_CHANGED);
+    SDL_FlushEvents(SDL_EVENT_KEYBOARD_ADDED, SDL_EVENT_SCREEN_KEYBOARD_HIDDEN);
+    SDL_FlushEvents(SDL_EVENT_MOUSE_ADDED, SDL_EVENT_MOUSE_REMOVED);
+    SDL_FlushEvents(SDL_EVENT_JOYSTICK_AXIS_MOTION, SDL_EVENT_JOYSTICK_UPDATE_COMPLETE);
+    SDL_FlushEvents(SDL_EVENT_GAMEPAD_UPDATE_COMPLETE, SDL_EVENT_GAMEPAD_STEAM_HANDLE_UPDATED);
+    SDL_FlushEvents(SDL_EVENT_FINGER_DOWN, SDL_EVENT_LAST);
+
+    if (drain_input_ranges)
+    {
+        SDL_FlushEvents(SDL_EVENT_KEY_DOWN, SDL_EVENT_KEYMAP_CHANGED);
+        SDL_FlushEvents(SDL_EVENT_MOUSE_MOTION, SDL_EVENT_MOUSE_WHEEL);
+        SDL_FlushEvents(SDL_EVENT_GAMEPAD_AXIS_MOTION, SDL_EVENT_GAMEPAD_BUTTON_UP);
+        SDL_FlushEvents(SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN, SDL_EVENT_GAMEPAD_SENSOR_UPDATE);
+    }
+}
+
 int CApplication::Run()
 {
     HideSplash();
@@ -457,6 +480,7 @@ int CApplication::Run()
             device.OnWindowActivate(device.m_sdlWnd, shouldActivate);
         }
 
+        const bool inputSkippedBeforeFrame = !device.b_is_Ready || !g_loading_events.empty();
         device.ProcessFrame();
 
         // `-max_frames <N>`: the same clean quit as the `quit` console command; the engine
@@ -467,6 +491,13 @@ int CApplication::Run()
             Msg("* -max_frames %u reached: quitting", m_max_frames);
             m_engine->Event.Defer("KERNEL:disconnect");
             m_engine->Event.Defer("KERNEL:quit");
+        }
+
+        if (hasEvents)
+        {
+            const bool drainInputRanges = !m_input || !SDL_WasInit(SDL_INIT_VIDEO) || inputSkippedBeforeFrame ||
+                                          device.dwPrecacheFrame != 0 || device.IsAnselActive;
+            DrainUnhandledSdlEvents(drainInputRanges);
         }
 
         FrameMarkEnd(FRAME_MARK_APPLICATION_RUN);

@@ -2633,6 +2633,10 @@ namespace xray::render::render_sdlgpu
 [[nodiscard]] bool VerifyImGuiDeviceReset();
 // Defined in src/render/backend_sdl_gpu/SdlGpuHW.cpp (CHW is PRIVATE to xrRender_SDLGPU).
 [[nodiscard]] bool VerifyShaderMetaUnregisterEvictsPsoCache();
+// Defined in src/render/backend_sdl_gpu/shared/DetailManager.cpp.
+[[nodiscard]] bool VerifyDetailManagerContinuousFade();
+// Defined in src/render/backend_sdl_gpu/SdlGpuDetailManager_VS.cpp.
+[[nodiscard]] bool VerifyDetailManagerTimeWrap();
 } // namespace xray::render::render_sdlgpu
 
 namespace
@@ -2943,6 +2947,254 @@ void main() { o_col = vec4(0.2, 0.4, 0.6, 1.0); }
     CHECK(!vs_cache_key.empty());
     CHECK(!ps_cache_key.empty());
 }
+
+void test_detail_manager_continuous_fade_and_wave_wrap()
+{
+    // 1. Bounded [0, PI_MUL_2) wind/wave time wrap across 100,000+ simulated seconds.
+    CHECK(xray::render::render_sdlgpu::VerifyDetailManagerTimeWrap());
+
+    // 2. Continuous per-frame slot fade update without 15-30 frame freezing.
+    CHECK(xray::render::render_sdlgpu::VerifyDetailManagerContinuousFade());
+
+    // 3. common.h calc_cyclic(x) compiles cleanly to both SPIR-V and MSL and has C1 continuity across x = 1.0.
+    const std::filesystem::path gpu_shaders_dir = []() -> std::filesystem::path
+    {
+        std::error_code ec;
+        const std::array<std::filesystem::path, 2> seeds = {
+            std::filesystem::path(__FILE__).parent_path(),
+            std::filesystem::current_path(ec),
+        };
+        for (const auto& seed : seeds)
+        {
+            std::filesystem::path cur = seed;
+            for (int depth = 0; depth < 8 && !cur.empty(); ++depth)
+            {
+                const std::filesystem::path candidate = cur / "res" / "gamedata" / "shaders" / "gpu";
+                if (std::filesystem::is_directory(candidate, ec) &&
+                    std::filesystem::exists(candidate / "shared" / "common.h", ec))
+                {
+                    return candidate;
+                }
+                const std::filesystem::path parent = cur.parent_path();
+                if (parent == cur)
+                    break;
+                cur = parent;
+            }
+        }
+        return {};
+    }();
+    CHECK(!gpu_shaders_dir.empty());
+    if (gpu_shaders_dir.empty())
+        return;
+
+    const char* cyclic_vs_src = R"(#version 450
+#include "shared/common.h"
+layout(location = 0) in vec2 a_pos;
+layout(location = 0) out vec2 v_uv;
+void main()
+{
+    float wave = calc_cyclic(a_pos.x);
+    gl_Position = vec4(a_pos.x, a_pos.y + 0.0 * wave, 0.0, 1.0);
+    v_uv = a_pos * 0.5 + 0.5;
+}
+)";
+
+    ShaderCompiler compiler;
+    CompileOptions spirv_opts{};
+    spirv_opts.target = TargetFormat::SPIRV;
+    spirv_opts.shader_root = gpu_shaders_dir;
+    spirv_opts.enable_disk_cache = false;
+
+    CompileOptions msl_opts = spirv_opts;
+    msl_opts.target = TargetFormat::MSL;
+
+    const CompileResult vs_spirv =
+        compiler.CompileSource("calc_cyclic_probe.vs", cyclic_vs_src, ShaderStage::Vertex, spirv_opts);
+    CHECK(vs_spirv.ok);
+    CHECK(!vs_spirv.shader.bytecode.empty());
+
+    const CompileResult vs_msl =
+        compiler.CompileSource("calc_cyclic_probe.vs", cyclic_vs_src, ShaderStage::Vertex, msl_opts);
+    CHECK(vs_msl.ok);
+    CHECK(!vs_msl.shader.bytecode.empty());
+    if (vs_msl.ok)
+    {
+        const std::string msl_text(vs_msl.shader.bytecode.begin(), vs_msl.shader.bytecode.end());
+        CHECK(msl_text.find("cos(") != std::string::npos);
+        CHECK(msl_text.find("sqrt2") == std::string::npos);
+    }
+
+    VariantTable variants;
+    std::string vt_err;
+    CHECK(variants.LoadFromFile(gpu_shaders_dir / "variants.ltx", &vt_err));
+    const CompileResult detail_spirv =
+        compiler.CompileFile("deffer_detail_w_flat", ShaderStage::Vertex, &variants, spirv_opts);
+    CHECK(detail_spirv.ok);
+    const CompileResult detail_msl =
+        compiler.CompileFile("deffer_detail_w_flat", ShaderStage::Vertex, &variants, msl_opts);
+    CHECK(detail_msl.ok);
+
+    // Execute GPU evaluation of common.h calc_cyclic(x) across wrap boundary x = 1.0.
+    auto backend_iface = CreateSdlGpuRenderBackend();
+    auto* gpu = dynamic_cast<RenderBackendSdlGpu*>(backend_iface.get());
+    CHECK(gpu != nullptr);
+    if (!gpu)
+        return;
+
+    constexpr uint32_t kOutW = 4;
+    constexpr uint32_t kOutH = 1;
+    RenderInitDesc init_desc{};
+    init_desc.native_window = nullptr;
+    init_desc.width = kOutW;
+    init_desc.height = kOutH;
+    if (!gpu->Create(init_desc))
+    {
+        CHECK(false);
+        return;
+    }
+
+    CompileOptions backend_opts{};
+    backend_opts.shader_root = gpu_shaders_dir;
+    backend_opts.enable_disk_cache = false;
+    gpu->ShaderCache().SetBaseCompileOptions(backend_opts);
+
+    const char* eval_ps_src = R"(#version 450
+#include "shared/common.h"
+layout(location = 0) in vec2 v_uv;
+layout(location = 0) out vec4 SV_Target0;
+void main()
+{
+    if (v_uv.x < 0.25)
+    {
+        SV_Target0 = vec4(0.5 + 0.5 * calc_cyclic(0.0), 0.5 + 0.5 * calc_cyclic(0.5),
+                          0.5 + 0.5 * calc_cyclic(0.25), 1.0);
+    }
+    else if (v_uv.x < 0.50)
+    {
+        const float h = 0.002;
+        float d_left = (calc_cyclic(1.0) - calc_cyclic(1.0 - h)) / h;
+        float d_right = (calc_cyclic(1.0 + h) - calc_cyclic(1.0)) / h;
+        SV_Target0 = vec4(clamp(abs(d_left) / 10.0, 0.0, 1.0), clamp(abs(d_right) / 10.0, 0.0, 1.0),
+                          clamp(abs(d_left - d_right) / 16.0, 0.0, 1.0), 1.0);
+    }
+    else if (v_uv.x < 0.75)
+    {
+        SV_Target0 = vec4(clamp(abs(calc_cyclic(0.37) - calc_cyclic(1.37)), 0.0, 1.0),
+                          clamp(abs(calc_cyclic(0.81) - calc_cyclic(2.81)), 0.0, 1.0),
+                          0.5 + 0.5 * calc_cyclic(1.0), 1.0);
+    }
+    else
+    {
+        const float h = 0.002;
+        float d_left = (calc_cyclic(2.0) - calc_cyclic(2.0 - h)) / h;
+        float d_right = (calc_cyclic(2.0 + h) - calc_cyclic(2.0)) / h;
+        SV_Target0 = vec4(0.0, 0.0, clamp(abs(d_left - d_right) / 16.0, 0.0, 1.0), 1.0);
+    }
+}
+)";
+
+    std::string sh_err;
+    const SdlGpuCompiledStage* vs = gpu->ShaderCache().GetOrCompileSource("calc_cyclic_eval.vs", cyclic_vs_src,
+                                                                          ShaderStage::Vertex, nullptr, &sh_err);
+    const SdlGpuCompiledStage* ps =
+        gpu->ShaderCache().GetOrCompileSource("calc_cyclic_eval.ps", eval_ps_src, ShaderStage::Pixel, nullptr, &sh_err);
+    CHECK(vs != nullptr && ps != nullptr);
+
+    RenderTextureDesc rt_desc{};
+    rt_desc.width = kOutW;
+    rt_desc.height = kOutH;
+    rt_desc.format = RenderFormat::RGBA8;
+    const RenderHandle rt_h = gpu->CreateRenderTarget(rt_desc);
+    CHECK(rt_h != INVALID_RENDER_HANDLE);
+
+    struct Pos2
+    {
+        float x, y;
+    };
+    const std::array<Pos2, 3> tri = {{{-1.0f, -1.0f}, {3.0f, -1.0f}, {-1.0f, 3.0f}}};
+    const RenderHandle vb_h =
+        gpu->CreateBuffer(RenderBufferKind::Vertex, static_cast<uint32_t>(sizeof(tri)), tri.data());
+    CHECK(vb_h != INVALID_RENDER_HANDLE);
+
+    SDL_GPUTextureFormat rt_fmt = SDL_GPU_TEXTUREFORMAT_INVALID;
+    SDL_GPUTexture* gpu_rt = gpu->GetGPUTexture(rt_h, &rt_fmt);
+    SDL_GPUBuffer* gpu_vb = gpu->GetGPUBuffer(vb_h);
+
+    if (vs && ps && gpu_rt && gpu_vb)
+    {
+        SdlGpuPsoDesc pso_desc{};
+        pso_desc.vertex_shader = vs;
+        pso_desc.fragment_shader = ps;
+        pso_desc.vertex_buffers.push_back(
+            SDL_GPUVertexBufferDescription{0, static_cast<Uint32>(sizeof(Pos2)), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0});
+        pso_desc.vertex_attributes.push_back(SDL_GPUVertexAttribute{0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 0});
+        pso_desc.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+        pso_desc.rasterizer_state = MakeDefaultRasterizerState();
+        pso_desc.multisample_state = MakeDefaultMultisampleState();
+        pso_desc.depth_stencil_state = MakeDefaultDepthStencilState(false, false);
+        pso_desc.color_targets.push_back(MakeDefaultColorTargetDesc(rt_fmt));
+
+        std::string pso_err;
+        SDL_GPUGraphicsPipeline* pso = gpu->PsoCache().GetOrCreate(pso_desc, &pso_err);
+        CHECK(pso != nullptr);
+        if (pso)
+        {
+            CHECK(gpu->BeginFrame());
+            SDL_GPUCommandBuffer* cmd = gpu->CurrentCommandBuffer();
+            CHECK(cmd != nullptr);
+
+            SDL_GPUColorTargetInfo target{};
+            target.texture = gpu_rt;
+            target.clear_color = SDL_FColor{0.0f, 0.0f, 0.0f, 1.0f};
+            target.load_op = SDL_GPU_LOADOP_CLEAR;
+            target.store_op = SDL_GPU_STOREOP_STORE;
+
+            SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &target, 1, nullptr);
+            CHECK(pass != nullptr);
+            if (pass)
+            {
+                const SDL_GPUViewport vp{0.0f, 0.0f, static_cast<float>(kOutW), static_cast<float>(kOutH), 0.0f, 1.0f};
+                const SDL_Rect sc{0, 0, static_cast<int>(kOutW), static_cast<int>(kOutH)};
+                SDL_SetGPUViewport(pass, &vp);
+                SDL_SetGPUScissor(pass, &sc);
+                SDL_BindGPUGraphicsPipeline(pass, pso);
+                const SDL_GPUBufferBinding vb_bind{gpu_vb, 0};
+                SDL_BindGPUVertexBuffers(pass, 0, &vb_bind, 1);
+                SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+                SDL_EndGPURenderPass(pass);
+            }
+            gpu->EndFrame();
+
+            std::vector<uint8_t> rgba;
+            CHECK(gpu->ReadbackFrame(rt_h, kOutW, kOutH, rgba));
+            CHECK_EQ(rgba.size(), size_t{kOutW} * kOutH * 4u);
+            if (rgba.size() == size_t{kOutW} * kOutH * 4u)
+            {
+                // Pixel 0: cos(0)=+1 (255), cos(pi)=-1 (0), cos(pi/2)=0 (128).
+                CHECK(rgba[0] >= uint8_t{253});
+                CHECK(rgba[1] <= uint8_t{2});
+                CHECK(std::abs(static_cast<int>(rgba[2]) - 128) <= 2);
+
+                // Pixel 1: C1 continuity at x = 1.0 (left/right slopes near 0, jump near 0).
+                CHECK(rgba[4] <= uint8_t{3});
+                CHECK(rgba[5] <= uint8_t{3});
+                CHECK(rgba[6] <= uint8_t{3});
+
+                // Pixel 2: period-1 parity and calc_cyclic(1.0) == +1.0.
+                CHECK(rgba[8] <= uint8_t{2});
+                CHECK(rgba[9] <= uint8_t{2});
+                CHECK(rgba[10] >= uint8_t{253});
+
+                // Pixel 3: C1 continuity at x = 2.0.
+                CHECK(rgba[14] <= uint8_t{3});
+            }
+        }
+    }
+
+    gpu->DestroyBuffer(vb_h);
+    gpu->DestroyRenderTarget(rt_h);
+    gpu->Destroy();
+}
 } // namespace
 
 int main()
@@ -2969,6 +3221,7 @@ int main()
     test_imgui_device_reset_recreates_tex_transfer_buffer();
     test_shader_meta_unregister_evicts_pso_cache();
     test_pso_manifest_roundtrip_and_corruption();
+    test_detail_manager_continuous_fade_and_wave_wrap();
     CHECK(xray::render::render_sdlgpu::VerifyTextureSlotHygieneAndFeedbackGuard());
     CHECK(xray::render::render_sdlgpu::VerifyGameSaveDdsThumbnailTest());
     CHECK(xray::render::render_sdlgpu::VerifyDeferredLightSectorAndSubspaceBounds());

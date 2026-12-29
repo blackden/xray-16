@@ -117,12 +117,6 @@ private:
 
     xr_vector<SDL_Gamepad*> controllers;
 
-    void SetCurrentInputType(InputType type);
-
-    void MouseUpdate();
-    void KeyUpdate();
-    void ControllerUpdate();
-
     void OpenController(SDL_JoystickID id);
 
     MessageRegistry<pureKeyMapChanged> seqKeyMapChanged;
@@ -190,6 +184,11 @@ public:
     auto GetCurrentInputType() const { return currentInputType; }
     auto IsCurrentInputTypeController() const { return GetCurrentInputType() == InputType::Controller; }
     auto IsCurrentInputTypeKeyboardMouse() const { return GetCurrentInputType() == InputType::KeyboardMouse; }
+    void SetCurrentInputType(InputType type);
+
+    void MouseUpdate();
+    void KeyUpdate();
+    void ControllerUpdate();
 
 public:
     void ExclusiveMode(const bool exclusive);

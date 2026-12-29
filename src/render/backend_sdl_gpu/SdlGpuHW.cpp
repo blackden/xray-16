@@ -346,6 +346,7 @@ void CHW::DestroyDevice()
 {
     SavePsoManifest();
     m_queued_imgui_draw_data = nullptr;
+    m_imgui_frame_ready = false;
     m_imgui_initialized = false;
     m_static_vb_data.clear();
     for (auto& [buf, ring] : m_stream_rings)
@@ -386,6 +387,8 @@ shader_compiler::ShaderCompiler& CHW::Compiler()
 
 void CHW::Reset()
 {
+    m_queued_imgui_draw_data = nullptr;
+    m_imgui_frame_ready = false;
     if (GpuDevice())
         SDL_WaitForGPUIdle(GpuDevice());
     m_tape.CancelFrame();
@@ -446,6 +449,7 @@ void CHW::InitImGui()
     if (m_imgui_initialized || !GpuDevice())
         return;
 
+    m_imgui_frame_ready = false;
     ImGui_ImplSDLGPU3_InitInfo info{GpuDevice(), SwapchainFormat(), SDL_GPU_SAMPLECOUNT_1,
                                     SDL_GPU_SWAPCHAINCOMPOSITION_SDR, PresentMode()};
     if (ImGui_ImplSDLGPU3_Init(&info))
@@ -455,6 +459,7 @@ void CHW::InitImGui()
 void CHW::ShutdownImGui()
 {
     m_queued_imgui_draw_data = nullptr;
+    m_imgui_frame_ready = false;
     if (m_imgui_initialized)
     {
         if (GpuDevice())
@@ -465,6 +470,11 @@ void CHW::ShutdownImGui()
 
 void CHW::QueueImGuiDrawData(ImDrawData* data)
 {
+    if (!m_imgui_initialized || !m_imgui_frame_ready || !data || !data->Valid)
+    {
+        m_queued_imgui_draw_data = nullptr;
+        return;
+    }
     m_queued_imgui_draw_data = data;
 }
 
