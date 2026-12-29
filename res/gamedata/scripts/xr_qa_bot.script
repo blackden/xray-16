@@ -382,12 +382,14 @@ local function parse_hud_ammo_info(info)
     end
     local cur = string.match(info, "cur=([^;]*)")
     local fmj = string.match(info, "fmj=([^;]*)")
+    local ap = string.match(info, "ap=([^;]*)")
+    local total = string.match(info, "total=([^;]*)")
     local sign = string.match(info, "sign=([^;]*)")
     local icon = string.match(info, "icon=([^;]*)")
-    if cur == nil or fmj == nil or sign == nil or icon == nil then
+    if cur == nil or fmj == nil or ap == nil or total == nil or sign == nil or icon == nil then
         return nil
     end
-    return { cur = cur, fmj = fmj, sign = sign, icon = icon, raw = info }
+    return { cur = cur, fmj = fmj, ap = ap, total = total, sign = sign, icon = icon, raw = info }
 end
 
 local function assert_hud_ammo_populated(stage_label)
@@ -399,15 +401,20 @@ local function assert_hud_ammo_populated(stage_label)
     if not parsed then
         return string.format("hud_ammo_info_invalid:%s:%s", tostring(stage_label), tostring(raw))
     end
-    if parsed.cur == "" then
-        return string.format("hud_cur_ammo_empty:%s:%s", tostring(stage_label), raw)
+    if not string.match(parsed.cur, "^%d+$") then
+        return string.format("hud_cur_ammo_invalid:%s:%s", tostring(stage_label), raw)
     end
-    if parsed.fmj == "" then
-        return string.format("hud_fmj_ammo_empty:%s:%s", tostring(stage_label), raw)
+    if not string.match(parsed.fmj, "^%d+$") and not string.match(parsed.ap, "^%d+$") then
+        return string.format("hud_reserve_ammo_empty:%s:%s", tostring(stage_label), raw)
     end
-    local sign_cur, sign_total = string.match(parsed.sign, "^([^/]+)/([^/]+)$")
-    if not sign_cur or sign_cur == "" or not sign_total or sign_total == "" then
-        return string.format("hud_sign_ammo_invalid:%s:%s", tostring(stage_label), raw)
+    if not string.match(parsed.total, "^%d+$") then
+        return string.format("hud_total_ammo_invalid:%s:%s", tostring(stage_label), raw)
+    end
+    if parsed.sign ~= "" then
+        local sign_cur, sign_total = string.match(parsed.sign, "^([^/]+)/([^/]+)$")
+        if not sign_cur or sign_cur == "" or not sign_total or sign_total == "" then
+            return string.format("hud_sign_ammo_invalid:%s:%s", tostring(stage_label), raw)
+        end
     end
     if parsed.icon ~= "1" then
         return string.format("hud_ammo_icon_hidden:%s:%s", tostring(stage_label), raw)
@@ -693,9 +700,10 @@ local function step_weapon_fire_cdb(ctx)
                 return false, err
             end
             ctx.pre_unload_mag = active:get_ammo_in_magazine()
-            ctx.pre_unload_total = tonumber(string.match(parsed.sign, "/(%d+)$"))
+            ctx.pre_unload_total = tonumber(parsed.total)
+            ctx.pre_unload_fmj = tonumber(parsed.fmj)
             if not ctx.pre_unload_total then
-                return false, "hud_pre_unload_sign_total_missing:" .. parsed.raw
+                return false, "hud_pre_unload_total_missing:" .. parsed.raw
             end
             if type(level.qa_unload_active_weapon) ~= "function" or not level.qa_unload_active_weapon() then
                 return false, "qa_unload_active_weapon_failed"
@@ -719,10 +727,16 @@ local function step_weapon_fire_cdb(ctx)
         if parsed.cur ~= "0" then
             return false, string.format("hud_unload_true_cur_mismatch:want=0,got=%s", parsed.raw)
         end
-        local sign_total = tonumber(string.match(parsed.sign, "/(%d+)$"))
+        local got_total = tonumber(parsed.total)
         local want_total = ctx.pre_unload_total + ctx.pre_unload_mag
-        if sign_total ~= want_total then
+        if got_total ~= want_total then
             return false, string.format("hud_unload_true_reserve_stale:want=%d,got=%s", want_total, parsed.raw)
+        end
+        if ctx.pre_unload_fmj and ctx.pre_unload_fmj > 0 then
+            local got_fmj = tonumber(parsed.fmj)
+            if not got_fmj or got_fmj < ctx.pre_unload_fmj then
+                return false, string.format("hud_unload_true_fmj_stale:prev=%d,got=%s", ctx.pre_unload_fmj, parsed.raw)
+            end
         end
         if ctx.wait_frames < 2 then
             return false
@@ -766,10 +780,14 @@ local function step_weapon_fire_cdb(ctx)
             if err then
                 return false, err
             end
-            local sign_total = tonumber(string.match(parsed.sign, "/(%d+)$"))
-            if sign_total ~= ctx.pre_unload_total then
+            local got_total = tonumber(parsed.total)
+            if got_total ~= ctx.pre_unload_total then
                 return false, string.format("hud_post_unload_reload_reserve_mismatch:want=%d,got=%s",
                     ctx.pre_unload_total, parsed.raw)
+            end
+            if ctx.pre_unload_fmj and tonumber(parsed.fmj) ~= ctx.pre_unload_fmj then
+                return false, string.format("hud_post_unload_reload_fmj_mismatch:want=%d,got=%s",
+                    ctx.pre_unload_fmj, parsed.raw)
             end
             qa_log("ASSERT_OK %s hud_post_unload_reload %s", state.current_id, parsed.raw)
 

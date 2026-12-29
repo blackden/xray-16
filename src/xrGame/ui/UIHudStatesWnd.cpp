@@ -505,8 +505,9 @@ xr_string CUIHudStatesWnd::GetQaHudAmmoInfo() const
 
     const int icon_shown = (m_ui_weapon_icon && m_ui_weapon_icon->IsShown()) ? 1 : 0;
     string256 buf;
-    xr_sprintf(buf, "cur=%s;fmj=%s;sign=%s;icon=%d", read_shown_text(m_ui_weapon_cur_ammo),
-               read_shown_text(m_ui_weapon_fmj_ammo), read_shown_text(m_ui_weapon_sign_ammo), icon_shown);
+    xr_sprintf(buf, "cur=%s;fmj=%s;ap=%s;total=%s;sign=%s;icon=%d", read_shown_text(m_ui_weapon_cur_ammo),
+               read_shown_text(m_ui_weapon_fmj_ammo), read_shown_text(m_ui_weapon_ap_ammo), m_last_total_ammo.c_str(),
+               read_shown_text(m_ui_weapon_sign_ammo), icon_shown);
     return buf;
 }
 
