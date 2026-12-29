@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "MainMenu.h"
+#include "GamePersistent.h"
 #include "ui/UIDialogWnd.h"
 #include "ui/UIMessageBoxEx.h"
 #include "xrEngine/XR_IOConsole.h"
@@ -245,7 +246,7 @@ void CMainMenu::Activate(bool bActivate)
             xray::engine::GetDevice().Reset();
 #else
             // Do only a precache for Debug and Mixed
-            xray::engine::GetDevice().PreCache(20, false);
+            xray::engine::GetDevice().PreCache(2, false);
 #endif
         }
     }
@@ -516,17 +517,7 @@ void CMainMenu::OnFrame()
     // screenshot stuff
     if (m_Flags.test(flGameSaveScreenshot) && xray::engine::GetDevice().dwFrame > m_screenshotFrame)
     {
-        m_Flags.set(flGameSaveScreenshot, FALSE);
-        xray::engine::Runtime().render->Screenshot(IRender::SM_FOR_GAMESAVE, m_screenshot_name);
-
-        if (xray::engine::GetGameLevel() && m_Flags.test(flActive))
-        {
-            xray::engine::GetDevice().seqFrame.Remove(xray::engine::GetGameLevel());
-            xray::engine::GetDevice().seqRender.Remove(xray::engine::GetGameLevel());
-        };
-
-        if (m_Flags.test(flRestoreConsole))
-            xray::engine::GetConsole()->Show();
+        FlushPendingSaveScreenshot();
     }
 
     if (IsActive())
@@ -539,6 +530,25 @@ void CMainMenu::OnFrame()
                 m_startDialog->SendMessage(m_startDialog, MAIN_MENU_RELOADED, NULL);
         }
     }
+}
+
+void CMainMenu::FlushPendingSaveScreenshot()
+{
+    if (!m_Flags.test(flGameSaveScreenshot))
+        return;
+
+    m_Flags.set(flGameSaveScreenshot, FALSE);
+    if (xray::engine::Runtime().render)
+        xray::engine::Runtime().render->Screenshot(IRender::SM_FOR_GAMESAVE, m_screenshot_name);
+
+    if (xray::engine::GetGameLevel() && m_Flags.test(flActive))
+    {
+        xray::engine::GetDevice().seqFrame.Remove(xray::engine::GetGameLevel());
+        xray::engine::GetDevice().seqRender.Remove(xray::engine::GetGameLevel());
+    }
+
+    if (m_Flags.test(flRestoreConsole))
+        xray::engine::GetConsole()->Show();
 }
 
 void CMainMenu::OnDeviceCreate() {}
@@ -625,6 +635,8 @@ void CMainMenu::DestroyInternal(bool bForce)
 
 void CMainMenu::OnScriptEngineReset()
 {
+    if (g_pGamePersistent)
+        GamePersistent().CancelPendingSaveCallbacks();
     // Tear down any existing main-menu Lua dialog before SetupScriptEngine() closes the old lua_State*.
     DestroyInternal(true);
     if (IsActive())

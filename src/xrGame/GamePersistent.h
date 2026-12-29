@@ -5,6 +5,11 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "player_hud_tune.h"
 
+#include <atomic>
+#include <condition_variable>
+#include <mutex>
+#include <string>
+
 class Task;
 class CMainMenu;
 class CUICursor;
@@ -58,6 +63,21 @@ private:
     void WeathersUpdate();
     void UpdateDof();
 
+    struct SaveOffloadCoordinator
+    {
+        std::mutex save_mutex;
+        std::condition_variable save_cv;
+        std::atomic<bool> save_in_flight{false};
+
+        std::mutex cb_mutex;
+        xr_vector<std::string> pending_callbacks;
+        std::atomic<bool> callbacks_cancelled{false};
+        std::atomic<bool> needs_saves_rescan{false};
+    };
+
+    SaveOffloadCoordinator m_save_coordinator;
+    bool m_game_loaded_triggered{false};
+
 public:
     IReader* pDemoFile{};
     u32 uTime2Change{};
@@ -105,6 +125,12 @@ public:
 
     // By reference: a dev tool is registered by address and is not copyable (M3.6 #38).
     [[nodiscard]] const CHudTuner& GetHudTuner() const { return m_hudTuner; }
+
+    void EnqueueAsyncSave(xr_vector<u8> snapshot_bytes, u32 source_count, u32 alife_version, std::string vfs_target,
+                          std::string os_target, std::string save_fname);
+    void WaitPendingSave(bool invoke_callbacks = true);
+    void DrainPendingSaveCallbacks();
+    void CancelPendingSaveCallbacks();
 };
 
 IC CGamePersistent& GamePersistent()

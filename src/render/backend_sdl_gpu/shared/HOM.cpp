@@ -123,7 +123,8 @@ void CHOM::Load()
     CL.calc_adjacency(adjacency);
 
     // Create RASTER-triangles
-    m_pTris = xr_alloc<occTri>(CL.getTS());
+    m_tris_count = CL.getTS();
+    m_pTris = xr_alloc<occTri>(m_tris_count);
 
     xr_parallel_for(TaskRange<size_t>(0, CL.getTS()),
                     [&](const TaskRange<size_t>& range)
@@ -187,7 +188,27 @@ void CHOM::Unload()
     ZoneScoped;
     xr_delete(m_pModel);
     xr_free(m_pTris);
+    m_tris_count = 0;
     bEnabled = FALSE;
+}
+
+void CHOM::ResetForReload()
+{
+    stats.FrameStart();
+    xrc.r_free();
+    if (m_pTris)
+    {
+        for (size_t i = 0; i < m_tris_count; ++i)
+            m_pTris[i].skip = 0;
+    }
+    bEnabled = m_pModel ? TRUE : FALSE;
+}
+
+size_t CHOM::EstimateMemoryBytes() const
+{
+    size_t total = m_pModel ? m_pModel->memory() : 0;
+    total += m_tris_count * sizeof(occTri);
+    return total;
 }
 
 void CHOM::Render_DB(CFrustum& base)

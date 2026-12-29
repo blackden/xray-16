@@ -1,6 +1,9 @@
 #include "stdafx.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cctype>
+#include <string_view>
 
 #include "Render.h"
 #include "DevToolsHost.h"
@@ -55,6 +58,34 @@ struct ScopedFramePhase
 
 // Lid sleep keeps the app focused: the main window is only occluded, then exposed again.
 bool s_mainWindowOccluded = false;
+
+bool HasThrottleExclusionToken(pcstr cmdline) noexcept
+{
+    if (!cmdline || !cmdline[0])
+        return false;
+
+    std::string_view sv(cmdline);
+    size_t pos = 0;
+    std::string_view prev;
+    while (pos < sv.size())
+    {
+        while (pos < sv.size() && std::isspace(static_cast<unsigned char>(sv[pos])))
+            ++pos;
+        if (pos >= sv.size())
+            break;
+        size_t end = pos;
+        while (end < sv.size() && !std::isspace(static_cast<unsigned char>(sv[end])))
+            ++end;
+        const std::string_view tok = sv.substr(pos, end - pos);
+        if (tok == "-qa_headless" || tok == "-qa" || tok == "-golden")
+            return true;
+        if (prev == "-platform" && tok == "null")
+            return true;
+        prev = tok;
+        pos = end;
+    }
+    return false;
+}
 
 xray::render::IRenderBackend* ActiveRenderBackend()
 {
@@ -333,6 +364,48 @@ void CRenderDevice::DoRender()
         std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - renderStart).count();
 }
 
+bool CRenderDevice::IsBackgroundThrottleExcluded(pcstr cmdline, bool is_null_platform) noexcept
+{
+    return is_null_platform || HasThrottleExclusionToken(cmdline);
+}
+
+u64 CRenderDevice::ComputeEffectiveFramePeriodNs(int fps_limit, int fps_limit_menu, bool paused, bool has_level,
+                                                 bool vsync, u64 display_refresh_period_ns) noexcept
+{
+    const int active_cap = (paused || !has_level) ? fps_limit_menu : fps_limit;
+    const u64 fps_cap_period_ns =
+        (active_cap > 0 && active_cap < 501) ? (1'000'000'000ULL / static_cast<u64>(active_cap)) : 0ULL;
+
+    if (!vsync)
+        return fps_cap_period_ns;
+
+    const u64 display_period_ns = (display_refresh_period_ns > 0) ? display_refresh_period_ns : kDefaultRefreshPeriodNs;
+    return std::max(fps_cap_period_ns, display_period_ns);
+}
+
+u64 CRenderDevice::ComputeFrameSlackNs(u64 effective_period_ns, u64 last_work_ns) noexcept
+{
+    return (effective_period_ns > last_work_ns) ? (effective_period_ns - last_work_ns) : 0ULL;
+}
+
+u64 CRenderDevice::GetDisplayRefreshPeriodNs() const noexcept
+{
+    if (m_platform && m_platform->GetBackend() == xray::platform::Backend::Null)
+        return kDefaultRefreshPeriodNs;
+
+    const SDL_DisplayID did = m_displayId ? m_displayId : SDL_GetPrimaryDisplay();
+    if (did != 0)
+    {
+        if (const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(did); mode && mode->refresh_rate > 0.0f)
+        {
+            const double period = 1'000'000'000.0 / static_cast<double>(mode->refresh_rate);
+            if (period > 0.0)
+                return static_cast<u64>(period);
+        }
+    }
+    return kDefaultRefreshPeriodNs;
+}
+
 void CRenderDevice::ProcessFrame()
 {
     ZoneScoped;
@@ -340,7 +413,12 @@ void CRenderDevice::ProcessFrame()
     if (!BeforeFrame())
         return;
 
-    const u64 frameStartTime = TimerGlobal.GetElapsed_ms();
+    const auto frameStart = std::chrono::steady_clock::now();
+    const bool has_level = xray::engine::GetGameLevel() != nullptr;
+    const bool is_null_platform = m_platform && m_platform->GetBackend() == xray::platform::Backend::Null;
+    const bool throttle_excluded = IsBackgroundThrottleExcluded(Core.Params, is_null_platform);
+    const bool is_minimized_or_occluded = m_window && (m_window->IsMinimized() || s_mainWindowOccluded);
+    const bool throttle_5hz = !throttle_excluded && dwPrecacheFrame == 0 && is_minimized_or_occluded;
 
     FrameMove();
 
@@ -360,6 +438,12 @@ void CRenderDevice::ProcessFrame()
         seqFrameMT.Process();
     };
 
+    if (throttle_5hz)
+    {
+        ScopedFramePhase phase_guard{m_frame_phase, FramePhase::Phase3Parallel};
+        runSeqParallel();
+    }
+    else
     {
         ScopedFramePhase phase_guard{m_frame_phase, FramePhase::Phase3Parallel};
         if (IsMtJobSystemEnabled())
@@ -377,19 +461,55 @@ void CRenderDevice::ProcessFrame()
         }
     }
 
-    const u64 frameEndTime = TimerGlobal.GetElapsed_ms();
-    const u64 frameTime = frameEndTime - frameStartTime;
+    const auto workEnd = std::chrono::steady_clock::now();
+    const u64 workNs = static_cast<u64>(
+        std::max<std::int64_t>(0, std::chrono::duration_cast<std::chrono::nanoseconds>(workEnd - frameStart).count()));
 
-    u32 updateDelta = 1000 / ps_fps_limit;
+    const bool paused = Paused();
+    const u64 displayRefreshNs = GetDisplayRefreshPeriodNs();
+    const u64 effectivePeriodNs = ComputeEffectiveFramePeriodNs(ps_fps_limit, ps_fps_limit_in_menu, paused, has_level,
+                                                                psDeviceFlags.test(rsVSync), displayRefreshNs);
+    m_lastFrameSlackNs.store(throttle_5hz ? 0ULL : ComputeFrameSlackNs(effectivePeriodNs, workNs),
+                             std::memory_order_relaxed);
 
-    if (Paused() || xray::engine::GetGameLevel() == nullptr)
-        updateDelta = 1000 / ps_fps_limit_in_menu;
+    const int activeCap = (paused || !has_level) ? ps_fps_limit_in_menu : ps_fps_limit;
+    const u64 capPeriodNs =
+        (activeCap > 0 && activeCap < 501) ? (1'000'000'000ULL / static_cast<u64>(activeCap)) : 0ULL;
+    const u64 targetFrameNs = throttle_5hz ? kBackgroundThrottlePeriodNs : capPeriodNs;
 
-    if (frameTime < updateDelta)
-        Sleep(updateDelta - frameTime);
-
-    if (!b_is_Active)
-        Sleep(1);
+    if (targetFrameNs > workNs)
+    {
+        if (throttle_5hz)
+        {
+            const auto deadline = frameStart + std::chrono::nanoseconds(targetFrameNs);
+            while (true)
+            {
+                const auto now = std::chrono::steady_clock::now();
+                if (now >= deadline)
+                    break;
+                const u64 remaining =
+                    static_cast<u64>(std::chrono::duration_cast<std::chrono::nanoseconds>(deadline - now).count());
+                const u64 slice = std::min(remaining, kBackgroundSleepSliceNs);
+                SDL_DelayPrecise(slice);
+                SDL_PumpEvents();
+                if (!m_window || (!m_window->IsMinimized() && !s_mainWindowOccluded) ||
+                    SDL_HasEvent(SDL_EVENT_WINDOW_EXPOSED) || SDL_HasEvent(SDL_EVENT_WINDOW_RESTORED) ||
+                    SDL_HasEvent(SDL_EVENT_WINDOW_FOCUS_GAINED) || SDL_HasEvent(SDL_EVENT_QUIT) ||
+                    SDL_HasEvent(SDL_EVENT_TERMINATING))
+                {
+                    break;
+                }
+            }
+        }
+        else
+        {
+            SDL_DelayPrecise(targetFrameNs - workNs);
+        }
+    }
+    else if (!b_is_Active && !is_null_platform)
+    {
+        SDL_DelayPrecise(1'000'000ULL);
+    }
 }
 
 void CRenderDevice::ProcessEvent(const SDL_Event& event)

@@ -227,6 +227,7 @@ public:
     int w2cg_Z(int z) { return cache_cz - dm_size + (dm_cache_line - 1 - z); }
     void Load();
     void Unload();
+    void ResetRuntimeCaches();
     // Renders the visible details; with bounds, only those of the slots that intersect them.
     void Render(CBackend& cmd_list, const Fsphere* bounds = nullptr);
 

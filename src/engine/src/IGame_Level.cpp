@@ -34,6 +34,14 @@ IGame_Level::~IGame_Level()
 {
     ZoneScoped;
 
+    if (Sound)
+        Sound->set_geometry_occ(nullptr, Fbox().invalidate());
+
+    bool retain_cdb = false;
+    if (IRender* r = xray::engine::Runtime().render)
+        retain_cdb = r->level_IsNextLevelSame();
+    CDB::LevelModelCache::Instance().OnLevelUnload(retain_cdb);
+
     if (strstr(Core.Params, "-nes_texture_storing"))
         xray::engine::Runtime().render->ResourcesStoreNecessaryTextures();
     xr_delete(pLevel);

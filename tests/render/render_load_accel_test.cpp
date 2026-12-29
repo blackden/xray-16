@@ -56,6 +56,7 @@ namespace xray::render::render_sdlgpu
 [[nodiscard]] bool VerifyDeferredUploadAndReadback(const xr_vector<pcstr>& tex_names, pcstr readback_tex_name,
                                                    std::array<uint8_t, 4>& out_rgba, RenderLoadStats& out_stats);
 [[nodiscard]] bool VerifyModelPoolParallelPrefetch(const xr_vector<pcstr>& expected_names, pcstr skeleton_name);
+[[nodiscard]] bool VerifyWarmLevelRetention();
 } // namespace xray::render::render_sdlgpu
 
 namespace
@@ -431,6 +432,17 @@ std::string make_rigid_skeleton_ogf()
     return std::string(reinterpret_cast<const char*>(w.pointer()), w.size());
 }
 
+class NoOpShaderScriptRegistrar final : public xray::render::IShaderScriptRegistrar
+{
+public:
+    bool Initialize(Exporter) override { return true; }
+    void Shutdown() override {}
+    void LoadFileIntoNamespace(const char*, const char*) override {}
+    bool HasFunction(const char*, const char*) override { return false; }
+    const char* GlobalNamespace() const override { return "_G"; }
+    lua_State* GetLuaState() override { return nullptr; }
+};
+
 class FakeEngineHost final : public IRenderEngineHost
 {
 public:
@@ -474,7 +486,7 @@ public:
     bool IsDebugMode() const override { return false; }
     bool IsMtJobSystemEnabled() const override { return true; }
 
-    bool IsLevelLoaded() const override { return false; }
+    bool IsLevelLoaded() const override { return level_loaded; }
     CObjectSpace& ObjectSpace() override
     {
         FATAL("Not expected in render_load_accel");
@@ -484,7 +496,7 @@ public:
     IRenderable* ViewEntityRenderable() override { return nullptr; }
     ISpatial* ViewEntitySpatial() override { return nullptr; }
     IGameObject* AsGameObject(IRenderable*) override { return nullptr; }
-    shared_str LevelName() const override { return {}; }
+    shared_str LevelName() const override { return level_name; }
 
     IEnvironmentSource& Environment() override
     {
@@ -493,6 +505,8 @@ public:
     }
     ISpatial_DB& SpatialSpace() override
     {
+        if (spatial_db)
+            return *spatial_db;
         FATAL("Not expected in render_load_accel");
         std::abort();
     }
@@ -520,6 +534,8 @@ public:
 
     IShaderScriptRegistrar& ShaderScripts() override
     {
+        if (allow_shader_scripts)
+            return shader_scripts;
         FATAL("Not expected in render_load_accel");
         std::abort();
     }
@@ -555,6 +571,11 @@ public:
     float vis_distance{1.f};
     Flags32 hud_flags{};
     bool is_rendering{};
+    bool level_loaded{false};
+    bool allow_shader_scripts{false};
+    NoOpShaderScriptRegistrar shader_scripts{};
+    shared_str level_name;
+    ISpatial_DB* spatial_db{nullptr};
 };
 
 void test_parallel_dds_and_batched_upload_and_model_prefetch()
@@ -1079,6 +1100,87 @@ void main() { SV_Target0 = vec4(0.25, 0.5, 0.75, 1.0); }
     mod->ClearEnv();
     mod->BindEngineHost(nullptr);
 }
+
+void test_warm_level_asset_retention()
+{
+    xr_test::TempDir tmp("render_warm_retention");
+    CHECK(tmp.ok());
+    if (!tmp.ok())
+        return;
+
+    const fs::path root = tmp.path();
+    fs::create_directories(root / "gamedata" / "levels" / "zaton");
+    fs::create_directories(root / "gamedata" / "textures" / "wpn");
+    fs::create_directories(root / "gamedata" / "textures" / "levels" / "zaton");
+    fs::create_directories(root / "gamedata" / "meshes");
+    fs::create_directories(root / "appdata" / "savedgames");
+    fs::create_directories(root / "appdata" / "logs");
+
+    write_bytes(root / "fsgame.ltx", "$arch_dir$ = false| false| $fs_root$\r\n"
+                                     "$game_data$ = true| true| $fs_root$| gamedata\\\r\n"
+                                     "$game_textures$ = true| true| $game_data$| textures\\\r\n"
+                                     "$game_meshes$ = true| true| $game_data$| meshes\\\r\n"
+                                     "$game_levels$ = true| false| $game_data$| levels\\\r\n"
+                                     "$level$ = false| false| $game_levels$| zaton\\\r\n"
+                                     "$app_data_root$ = false| false| $fs_root$| appdata\\\r\n"
+                                     "$game_saves$ = true| false| $app_data_root$| savedgames\\\r\n"
+                                     "$logs$ = true| false| $app_data_root$| logs\\\r\n");
+    write_bytes(root / "gamedata" / "system.ltx", "[reduce_lod_texture_list]\r\n");
+    write_bytes(root / "gamedata" / "textures" / "wpn" / "test_hud.dds",
+                make_synthetic_dds(DdsKind::RGBA8, 2, 2, 1, {200, 100, 50, 255}));
+    write_bytes(root / "gamedata" / "textures" / "levels" / "zaton" / "lmap_test.dds",
+                make_synthetic_dds(DdsKind::RGBA8, 2, 2, 1, {50, 100, 200, 255}));
+    write_bytes(root / "gamedata" / "meshes" / "pref_mesh_0.ogf", make_static_ogf(0.f));
+    write_bytes(root / "gamedata" / "meshes" / "pref_mesh_1.ogf", make_static_ogf(1.f));
+
+    const std::string fsgame = (root / "fsgame.ltx").string();
+    xray::vfs::RegisterCoreHooks();
+    Core.Initialize("render_warm_retention", "", true, fsgame.c_str());
+
+    {
+        const std::string sys_ltx_path = (root / "gamedata" / "system.ltx").string();
+        CInifile settings_ini(sys_ltx_path.c_str());
+        const CInifile* prev_settings = pSettings;
+        pSettings = &settings_ini;
+
+        ISpatial_DB spatial("test_render_warm_spatial");
+        Fbox bounds;
+        bounds.set(Fvector{-128.f, -128.f, -128.f}, Fvector{128.f, 128.f, 128.f});
+        spatial.initialize(bounds);
+
+        FakeEngineHost host;
+        host.level_loaded = true;
+        host.allow_shader_scripts = true;
+        host.level_name = "zaton";
+        host.spatial_db = &spatial;
+
+        RendererModule* mod = GetSdlGpuRendererModule();
+        CHECK(mod != nullptr);
+        if (mod)
+        {
+            mod->BindEngineHost(&host);
+            mod->SetupEnv(RENDERER_SDL_GPU_MODE);
+            const RendererModuleServices svc = mod->GetServices();
+            CHECK(svc.render != nullptr);
+            if (svc.render)
+            {
+                u32 w = 64;
+                u32 h = 64;
+                float w2 = 32.f;
+                float h2 = 32.f;
+                svc.render->Create(nullptr, w, h, w2, h2);
+                CHECK(xray::render::render_sdlgpu::VerifyWarmLevelRetention());
+                svc.render->Destroy();
+            }
+            mod->ClearEnv();
+            mod->BindEngineHost(nullptr);
+        }
+
+        pSettings = prev_settings;
+    }
+
+    Core._destroy();
+}
 } // namespace
 
 int main()
@@ -1087,5 +1189,6 @@ int main()
     test_parallel_dds_and_batched_upload_and_model_prefetch();
     test_multi_chunk_upload_batch();
     test_shader_cache_timing_stats();
+    test_warm_level_asset_retention();
     return xr_test::finish("render_load_accel");
 }

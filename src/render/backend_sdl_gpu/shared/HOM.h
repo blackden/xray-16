@@ -45,6 +45,7 @@ private:
     xrXRC xrc;
     CDB::MODEL* m_pModel;
     occTri* m_pTris;
+    size_t m_tris_count{0};
     BOOL bEnabled;
     Fmatrix m_xform;
     Fmatrix m_xform_01;
@@ -57,6 +58,9 @@ private:
 public:
     void Load();
     void Unload();
+    void ResetForReload();
+    [[nodiscard]] bool HasLoadedData() const noexcept { return m_pModel != nullptr; }
+    [[nodiscard]] size_t EstimateMemoryBytes() const;
 
     void Disable();
     void Enable();

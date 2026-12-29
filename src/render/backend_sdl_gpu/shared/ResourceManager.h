@@ -232,6 +232,11 @@ public:
     void StoreNecessaryTextures();
     void DestroyNecessaryTextures();
     void Dump(bool bBrief);
+    [[nodiscard]] const CTexture* FindTextureForTest(pcstr name) const
+    {
+        const auto it = m_textures.find(name);
+        return (it != m_textures.end()) ? it->second : nullptr;
+    }
 
 private:
     template <typename T> T& GetShaderMap();

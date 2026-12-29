@@ -10,6 +10,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <mutex>
 #include <unordered_map>
@@ -159,6 +160,9 @@ public:
 
     [[nodiscard]] SdlGpuCommandTape& Tape() noexcept { return m_tape; }
     [[nodiscard]] SdlGpuPsoCache& PsoCache() noexcept { return m_pso_cache; }
+    [[nodiscard]] std::filesystem::path PsoManifestPath() const;
+    void WarmupPsoManifest();
+    void SavePsoManifest() const;
     [[nodiscard]] shader_compiler::ShaderCompiler& Compiler();
     [[nodiscard]] const shader_compiler::VariantTable& Variants();
     void InvalidateVariants() noexcept { m_variants_loaded = false; }

@@ -12,6 +12,9 @@
 #include "xrPhysics/IPHWorld.h"
 #include "physics_game.h"
 
+#include <algorithm>
+
+extern int g_precache_frames;
 extern pureFrame* g_pNetProcessor;
 
 bool CLevel::net_Start_client(const char* options)
@@ -250,7 +253,7 @@ bool CLevel::net_start_client6()
             game->OnConnected();
 
         g_pGamePersistent->LoadTitle("st_client_synchronising");
-        xray::engine::GetDevice().PreCache(60, true);
+        xray::engine::GetDevice().PreCache(static_cast<u32>(std::clamp(g_precache_frames, 1, 60)), true);
         net_start_result_total = TRUE;
     }
     else

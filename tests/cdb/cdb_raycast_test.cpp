@@ -8,13 +8,17 @@
 #include "common/xr_test.hpp"
 
 #include "core/xrCore.h"
+#include "core/xrMemory.h"
 #include "core/VfsHooks.h"
 #include "vfs/vfs.h"
+#include "vfs/xr_ini.h"
+#include "Common/LevelStructure.hpp"
 #include "math/_fbox.h"
 #include "cdb/Frustum.h"
 #include "cdb/ISpatial.h"
 #include "cdb/xrCDB.h"
 #include "cdb/xrXRC.h"
+#include "cdb/xr_area.h"
 
 #include <algorithm>
 #include <array>
@@ -977,6 +981,222 @@ void test_thread_local_xrc_isolation(const CDB::MODEL& m)
             CHECK(tls_addrs[i] != tls_addrs[j]);
     }
 }
+
+std::string build_cform_blob(u32 mat_tag, float z_offset)
+{
+    constexpr u32 kGridN = 4;
+    std::vector<Fvector> verts;
+    for (u32 j = 0; j <= kGridN; ++j)
+        for (u32 i = 0; i <= kGridN; ++i)
+            verts.push_back(V(static_cast<float>(i), z_offset, static_cast<float>(j)));
+    const auto at = [](u32 i, u32 j) { return j * (kGridN + 1) + i; };
+    std::vector<CDB::TRI> tris;
+    for (u32 j = 0; j < kGridN; ++j)
+    {
+        for (u32 i = 0; i < kGridN; ++i)
+        {
+            tris.push_back(Tri(at(i, j), at(i, j + 1), at(i + 1, j), mat_tag));
+            tris.push_back(Tri(at(i + 1, j + 1), at(i + 1, j), at(i, j + 1), mat_tag));
+        }
+    }
+
+    hdrCFORM hdr{};
+    hdr.version = CFORM_CURRENT_VERSION;
+    hdr.vertcount = static_cast<u32>(verts.size());
+    hdr.facecount = static_cast<u32>(tris.size());
+    hdr.aabb.set(V(0.f, z_offset - 1.f, 0.f),
+                 V(static_cast<float>(kGridN), z_offset + 1.f, static_cast<float>(kGridN)));
+
+    CMemoryWriter w;
+    w.w(&hdr, sizeof(hdr));
+    w.w(verts.data(), static_cast<u32>(verts.size() * sizeof(Fvector)));
+    w.w(tris.data(), static_cast<u32>(tris.size() * sizeof(CDB::TRI)));
+    return std::string(reinterpret_cast<const char*>(w.pointer()), w.size());
+}
+
+void test_memory_budget_tier_and_level_model_cache()
+{
+    // 1. Memory tier classification (<= 9 GiB -> Low8GiB, > 9 GiB -> Standard16GiBPlus).
+    CHECK(ClassifyMemoryBudgetTier(0) == MemoryBudgetTier::Low8GiB);
+    CHECK(ClassifyMemoryBudgetTier(8ull * 1024ull * 1024ull * 1024ull) == MemoryBudgetTier::Low8GiB);
+    CHECK(ClassifyMemoryBudgetTier(kMemoryBudgetLowTierMaxBytes) == MemoryBudgetTier::Low8GiB);
+    CHECK(ClassifyMemoryBudgetTier(kMemoryBudgetLowTierMaxBytes + 1ull) == MemoryBudgetTier::Standard16GiBPlus);
+    CHECK(ClassifyMemoryBudgetTier(15ull * 1024ull * 1024ull * 1024ull) == MemoryBudgetTier::Standard16GiBPlus);
+    CHECK(QueryPhysicalMemoryBytes() > 0ull);
+
+    xr_test::TempDir root("cdb_level_cache");
+    CHECK(root.ok());
+    if (!root.ok())
+        return;
+
+    std::filesystem::create_directories(root.path() / "gamedata" / "levels" / "zaton");
+    std::filesystem::create_directories(root.path() / "gamedata" / "levels" / "jupiter");
+    std::filesystem::create_directories(root.path() / "gamedata" / "levels" / "pripyat");
+    std::filesystem::create_directories(root.path() / "appdata" / "logs");
+    xr_test::WriteFile(root.path() / "fsgame.ltx", "$arch_dir$ = false| false| $fs_root$\r\n"
+                                                   "$game_data$ = true| true| $fs_root$| gamedata\\\r\n"
+                                                   "$game_levels$ = true| false| $game_data$| levels\\\r\n"
+                                                   "$level$ = false| false| $game_levels$| zaton\\\r\n"
+                                                   "$app_data_root$ = false| false| $fs_root$| appdata\\\r\n"
+                                                   "$logs$ = true| false| $app_data_root$| logs\\\r\n");
+
+    const std::string cform_zaton_v1 = build_cform_blob(1, 0.f);
+    const std::string cform_zaton_v2 = build_cform_blob(2, 0.f);
+    const std::string cform_jupiter = build_cform_blob(3, 1.f);
+    const std::string cform_pripyat = build_cform_blob(4, 2.f);
+
+    const std::string fsgame = (root.path() / "fsgame.ltx").string();
+    xray::vfs::RegisterCoreHooks();
+    Core.Initialize("cdb_level_cache", "", /*init_fs=*/true, fsgame.c_str());
+
+    auto& cache = CDB::LevelModelCache::Instance();
+    cache.Clear();
+
+    static u32 s_materials_crc = 0x11111111u;
+    static int s_build_calls = 0;
+    auto on_build = [](Fvector*, u32, CDB::TRI*, u32, void*) { ++s_build_calls; };
+    auto on_ser = [](IWriter& w) { w.w_u32(s_materials_crc); };
+    auto on_deser = [](IReader& r) { return r.r_u32() == s_materials_crc; };
+
+    {
+        ISpatial_DB spatial("test_cache_spatial");
+        Fbox bounds;
+        bounds.set(V(-16.f, -16.f, -16.f), V(16.f, 16.f, 16.f));
+        spatial.initialize(bounds);
+
+        // 2. Low8GiB (max_extra_bytes == 0): retains active model across same-level reload,
+        //    evicts immediately on cross-level transition.
+        cache.SetMaxExtraBytes(0);
+        s_build_calls = 0;
+        s_materials_crc = 0xAAAAAAAAu;
+
+        auto make_reader = [](std::string& blob)
+        { return xr_new<IReader>(static_cast<void*>(blob.data()), blob.size(), 0); };
+
+        std::string buf_zaton_v1 = cform_zaton_v1;
+        std::string buf_zaton_v2 = cform_zaton_v2;
+        std::string buf_jupiter = cform_jupiter;
+        std::string buf_pripyat = cform_pripyat;
+
+        FS.get_path("$level$")->_set("zaton\\");
+        const CDB::MODEL* zaton_ptr = nullptr;
+        std::weak_ptr<CDB::MODEL> zaton_weak;
+        size_t one_model_bytes = 0;
+        {
+            CObjectSpace os(&spatial);
+            os.Load(make_reader(buf_zaton_v1), on_build, on_ser, on_deser, nullptr);
+            zaton_ptr = os.GetStaticModel();
+            zaton_weak = os.GetStaticModelShared();
+            CHECK(zaton_ptr != nullptr);
+            CHECK(os.GetStaticTris() == zaton_ptr->get_tris());
+            CHECK(os.GetStaticVerts() == zaton_ptr->get_verts());
+            CHECK_EQ(s_build_calls, 1);
+            one_model_bytes = os.GetStaticModelShared()->memory();
+            CHECK(one_model_bytes > 0u);
+        }
+
+        // Same-level reload (RAM cache hits first without touching disk or rebuild).
+        {
+            CObjectSpace os(&spatial);
+            os.Load(make_reader(buf_zaton_v1), on_build, on_ser, on_deser, nullptr);
+            CHECK_EQ(os.GetStaticModel(), zaton_ptr);
+            CHECK_EQ(s_build_calls, 1);
+            CHECK_EQ(cache.GetStats().hits, u64{1});
+        }
+
+        // Materials CRC invalidation forces miss + rebuild (and Low8GiB evicts previous model).
+        s_materials_crc = 0xBBBBBBBBu;
+        {
+            const auto misses_before = cache.GetStats().misses;
+            CObjectSpace os(&spatial);
+            os.Load(make_reader(buf_zaton_v1), on_build, on_ser, on_deser, nullptr);
+            CHECK(zaton_weak.expired());
+            CHECK_EQ(cache.GetStats().misses, misses_before + 1u);
+            CHECK_EQ(s_build_calls, 2);
+            zaton_weak = os.GetStaticModelShared();
+        }
+
+        // CForm CRC invalidation forces miss + rebuild.
+        {
+            const auto misses_before = cache.GetStats().misses;
+            CObjectSpace os(&spatial);
+            os.Load(make_reader(buf_zaton_v2), on_build, on_ser, on_deser, nullptr);
+            CHECK(zaton_weak.expired());
+            CHECK_EQ(cache.GetStats().misses, misses_before + 1u);
+            CHECK_EQ(s_build_calls, 3);
+        }
+
+        // Low8GiB cross-level unload immediately evicts prior level.
+        cache.OnLevelUnload(false);
+        CHECK_EQ(cache.GetStats().entry_count, size_t{0});
+
+        // 3. Standard16GiBPlus LRU: allow 2 cached levels (2.5 * one_model_bytes), verify Zaton -> Jupiter -> Zaton
+        // hit,
+        //    and verify Pripyat evicts oldest non-active entry (Jupiter).
+        cache.Clear();
+        cache.SetMaxExtraBytes(one_model_bytes * 2u + one_model_bytes / 2u);
+        s_build_calls = 0;
+
+        FS.get_path("$level$")->_set("zaton\\");
+        const CDB::MODEL* zaton_lru_ptr = nullptr;
+        {
+            CObjectSpace os(&spatial);
+            os.Load(make_reader(buf_zaton_v1), on_build, on_ser, on_deser, nullptr);
+            zaton_lru_ptr = os.GetStaticModel();
+        }
+        cache.OnLevelUnload(false);
+        CHECK_EQ(cache.GetStats().entry_count, size_t{1});
+
+        FS.get_path("$level$")->_set("jupiter\\");
+        std::weak_ptr<CDB::MODEL> jupiter_weak;
+        {
+            CObjectSpace os(&spatial);
+            os.Load(make_reader(buf_jupiter), on_build, on_ser, on_deser, nullptr);
+            jupiter_weak = os.GetStaticModelShared();
+        }
+        CHECK_EQ(cache.GetStats().entry_count, size_t{2}); // active=jupiter, prior=zaton
+
+        // Transition back to Zaton: hits retained prior-level Zaton without rebuild!
+        cache.OnLevelUnload(false);
+        FS.get_path("$level$")->_set("zaton\\");
+        {
+            CObjectSpace os(&spatial);
+            os.Load(make_reader(buf_zaton_v1), on_build, on_ser, on_deser, nullptr);
+            CHECK_EQ(os.GetStaticModel(), zaton_lru_ptr);
+            CHECK_EQ(s_build_calls, 2); // only zaton(1) + jupiter(1), no rebuild on return to zaton
+        }
+
+        // Now Zaton is most recently used & active, Jupiter is prior LRU.
+        // Tightening extra budget to 1.5x before Pripyat ensures Pripyat keeps Zaton?
+        // With 2.5x extra, Pripyat active + (Zaton, Jupiter) <= 2.5x; on unload Pripyat + Zaton = 2x <= 2.5x,
+        // or set budget to 1.5 * one_model_bytes while Pripyat loads (active=Pripyat, 1 extra=Zaton -> Jupiter
+        // evicted).
+        cache.SetMaxExtraBytes(one_model_bytes + one_model_bytes / 2u);
+        FS.get_path("$level$")->_set("pripyat\\");
+        {
+            CObjectSpace os(&spatial);
+            os.Load(make_reader(buf_pripyat), on_build, on_ser, on_deser, nullptr);
+            CHECK_EQ(s_build_calls, 3);
+        }
+        CHECK_EQ(cache.GetStats().entry_count, size_t{2});
+        CHECK(cache.GetStats().evictions >= u64{1});
+        CHECK(jupiter_weak.expired());
+
+        // Verify Jupiter was the one evicted (misses) while Zaton was retained (hits).
+        FS.get_path("$level$")->_set("jupiter\\");
+        {
+            auto miss_before = cache.GetStats().misses;
+            CObjectSpace os(&spatial);
+            os.Load(make_reader(buf_jupiter), on_build, on_ser, on_deser, nullptr);
+            CHECK_EQ(cache.GetStats().misses, miss_before + 1u);
+        }
+
+        cache.Clear();
+        CHECK_EQ(cache.GetStats().entry_count, size_t{0});
+    }
+
+    Core._destroy();
+}
 } // namespace
 
 int main()
@@ -1001,5 +1221,6 @@ int main()
     }
     Core._destroy();
     test_mt_cdb_build_and_deserialize();
+    test_memory_budget_tier_and_level_model_cache();
     return xr_test::finish("cdb_raycast");
 }

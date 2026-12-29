@@ -44,6 +44,9 @@ void D3DXRenderBase::updateGamma()
 
 void D3DXRenderBase::OnDeviceDestroy(bool bKeepTextures)
 {
+    level_ClearRetainedCache();
+    if (Resources)
+        Resources->DestroyNecessaryTextures();
     UIRenderImpl.DestroyUIGeom();
     DUImpl.OnDeviceDestroy();
     m_PortalFadeGeom.destroy();

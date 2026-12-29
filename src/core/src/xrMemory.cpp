@@ -3,12 +3,14 @@
 #include <algorithm>
 #include <bit>
 #include <cstddef>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
 // Same names SDL_GetPlatform() reported (no SDL in L0, M2.4 #26).
 #if defined(XR_PLATFORM_APPLE)
 #define XR_PLATFORM_NAME "macOS"
+#include <sys/sysctl.h>
 #elif defined(XR_PLATFORM_LINUX)
 #define XR_PLATFORM_NAME "Linux"
 #else
@@ -386,4 +388,46 @@ void* xr_malloc(size_t size)
 void* xr_realloc(void* ptr, size_t size)
 {
     return Memory.mem_realloc(ptr, size);
+}
+
+u64 QueryPhysicalMemoryBytes() noexcept
+{
+#if defined(XR_PLATFORM_APPLE)
+    u64 memsize = 0;
+    size_t len = sizeof(memsize);
+    if (sysctlbyname("hw.memsize", &memsize, &len, nullptr, 0) == 0 && memsize > 0)
+        return memsize;
+    return 0;
+#elif defined(XR_PLATFORM_LINUX)
+    if (FILE* f = std::fopen("/proc/meminfo", "r"))
+    {
+        char line[256]{};
+        unsigned long long kb = 0;
+        bool found = false;
+        while (std::fgets(line, sizeof(line), f))
+        {
+            if (std::sscanf(line, "MemTotal: %llu kB", &kb) == 1 && kb > 0)
+            {
+                found = true;
+                break;
+            }
+        }
+        std::fclose(f);
+        if (found)
+            return static_cast<u64>(kb) * 1024ull;
+    }
+    struct sysinfo si{};
+    if (sysinfo(&si) == 0 && si.totalram > 0 && si.mem_unit > 0)
+        return static_cast<u64>(si.totalram) * static_cast<u64>(si.mem_unit);
+    return 0;
+#else
+    return 0;
+#endif
+}
+
+MemoryBudgetTier ClassifyMemoryBudgetTier(u64 phys_bytes) noexcept
+{
+    if (phys_bytes == 0 || phys_bytes <= kMemoryBudgetLowTierMaxBytes)
+        return MemoryBudgetTier::Low8GiB;
+    return MemoryBudgetTier::Standard16GiBPlus;
 }

@@ -44,6 +44,8 @@ class CModelPool
     xr_vector<dxRender_Visual*> ModelsToDelete; //
     REGISTRY Registry;                          // Just pairing of pointer / Name
     POOL Pool;                                  // Unused / Inactive
+    xr_map<dxRender_Visual*, u64> PoolUseSeq;   // LRU sequence for inactive pooled instances
+    u64 m_pool_seq{0};
     BOOL bLogging;
     BOOL bForceDiscard;
     BOOL bAllowChildrenDuplicate;
@@ -72,6 +74,10 @@ public:
     void Logging(BOOL bEnable) { bLogging = bEnable; }
     void Prefetch();
     void ClearPool(BOOL b_complete);
+    void EvictToBudget(size_t budget_bytes);
+    [[nodiscard]] size_t EstimateMemoryBytes() const;
+    [[nodiscard]] size_t GetPooledInstanceCount() const noexcept { return Pool.size(); }
+    [[nodiscard]] size_t GetBaseModelCount() const noexcept { return Models.size(); }
 
     void dump();
 

@@ -163,3 +163,16 @@ void* xr_realloc(void* ptr, size_t size);
 pstr xr_strdup(pcstr string);
 
 void log_vminfo();
+
+enum class MemoryBudgetTier : u8
+{
+    Low8GiB = 0,
+    Standard16GiBPlus = 1,
+};
+
+inline constexpr u64 kMemoryBudgetLowTierMaxBytes = 9ull * 1024ull * 1024ull * 1024ull;
+inline constexpr size_t kDefaultCdbPriorLevelBudgetBytes = 256ull * 1024ull * 1024ull;
+inline constexpr size_t kDefaultRenderRetainedBudgetBytes = 1536ull * 1024ull * 1024ull;
+
+[[nodiscard]] u64 QueryPhysicalMemoryBytes() noexcept;
+[[nodiscard]] MemoryBudgetTier ClassifyMemoryBudgetTier(u64 phys_bytes) noexcept;

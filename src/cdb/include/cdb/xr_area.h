@@ -6,6 +6,8 @@
 #include "xrCore/_sphere.h"
 #include "math/_fbox.h"
 
+#include <memory>
+
 // fwd. decl.
 class ISpatial;
 class ISpatial_DB;
@@ -48,11 +50,15 @@ struct hdrCFORM;
 class CObjectSpace : protected CObjectSpaceData, public Noncopyable
 {
     ISpatial_DB* SpatialSpace{};
-    CDB::MODEL Static;
+    std::shared_ptr<CDB::MODEL> Static;
     Fbox m_BoundingVolume;
     IObjectSpaceDebugRender* m_debugRender{}; // not owned
 
 private:
+    void CreateInternal(const void* verts, const void* tris, const hdrCFORM& H, CDB::build_callback build_callback,
+                        CDB::serialize_callback serialize_callback, CDB::deserialize_callback deserialize_callback,
+                        CDB::remapping_materials_callback remapping_materials_callback, IReader* cacheStream,
+                        u32 cform_crc32, u32 materials_crc32);
     bool _RayTest(const Fvector& start, const Fvector& dir, float range, collide::rq_target tgt,
                   collide::ray_cache* cache, IGameObject* ignore_object);
     bool _RayPick(const Fvector& start, const Fvector& dir, float range, collide::rq_target tgt, collide::rq_result& R,
@@ -104,9 +110,10 @@ public:
     int GetNearest(xr_vector<ISpatial*>& q_spatial, xr_vector<IGameObject*>& q_nearest, const Fvector& point,
                    float range, IGameObject* ignore_object);
 
-    CDB::TRI* GetStaticTris() { return Static.get_tris(); }
-    Fvector* GetStaticVerts() { return Static.get_verts(); }
-    CDB::MODEL* GetStaticModel() { return &Static; }
+    CDB::TRI* GetStaticTris() { return Static ? Static->get_tris() : nullptr; }
+    Fvector* GetStaticVerts() { return Static ? Static->get_verts() : nullptr; }
+    CDB::MODEL* GetStaticModel() { return Static.get(); }
+    [[nodiscard]] std::shared_ptr<CDB::MODEL> GetStaticModelShared() const { return Static; }
     const Fbox& GetBoundingVolume() const { return m_BoundingVolume; }
     // Debugging
     void SetDebugRender(IObjectSpaceDebugRender* render) { m_debugRender = render; }

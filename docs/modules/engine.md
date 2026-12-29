@@ -110,15 +110,21 @@ includes.
   `UploadDynamicAtlas`, console `ui_vector_fonts`, default `1`, and
   `ui_font_scale`, default `1.0`, range `0.75..2.0`, gently dampening `>25px`
   titles), decoding via `DecodeUtf8OrCp1251ToWide` with legacy `.dds` fallback.
-- Level-load telemetry & throttling (#173): `IGame_Persistent` tracks per-session
-  `[LOAD_STATS]` phase timings (`BeginGameLoadSession()`, `IsLevelLoadSessionActive()`,
-  `RecordLoadPhase()`, `MarkFinalLoadingFrameDrawn()`, `EmitLoadStatsIfPending()`)
-  guarded by `m_has_level_load_work` so `CRenderDevice::Reset(true)` resize
-  precaches never emit `[LOAD_STATS]`. `LoadStage()` clamps progress to
-  `max_load_stage`, `LoadDraw()` throttles synchronous loading draws to ~30 Hz
-  via `LoadDrawThrottle`, and `[LOAD_STATS]` emits once per session (after
-  `PreCache` `dwPrecacheFrame == 0` in `RenderEnd()`, or in `LoadEnd()` after
-  ensuring the final `100%` frame when `PreCache` is inactive).
+- Level-load telemetry, warm retention & memory budget (#173, PR-4.5A):
+  `IGame_Persistent::OnAppStart()` configures `CDB::LevelModelCache` (`0 B` /
+  `256 MiB`) and `IRender::SetMemoryBudgetBytes` (`0 B` / `1536 MiB`) from
+  `ClassifyMemoryBudgetTier(QueryPhysicalMemoryBytes())`. `~IGame_Level()`
+  clears `Sound->set_geometry_occ(nullptr, ...)` before `ObjectSpace` drops
+  or evicts `shared_ptr<CDB::MODEL>`. `CRenderDevice::Destroy()`,
+  `IGame_Persistent::OnGameEnd()`, and `KERNEL:quit` clear retained caches
+  before `Resources->OnDeviceDestroy()`. `[LOAD_STATS]` logs phase timings
+  guarded by `m_has_level_load_work`, throttled via `LoadDrawThrottle` (~30 Hz).
+- Nanosecond frame pacer & GC slack (PR-4.5B): `ProcessFrame()` paces with
+  `steady_clock` + `SDL_DelayPrecise()`, throttles minimized/occluded real
+  windows at `5 Hz` via `<= 25 ms` event-pumping slices (skipping `DoRender()`
+  only when `dwPrecacheFrame == 0`, excluded for `-platform null`/`-qa*`/`-golden`),
+  and exposes `GetFrameSlackNs()` from previous frame work vs effective period
+  for `CLevel::script_gc()`. `PreCache` defaults to `2` frames (`g_precache_frames`).
 
 ## Verification
 - Build: `xr-dev build linux-headless-debug --target xrEngine --jobs 2 --errors-only`

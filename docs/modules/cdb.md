@@ -61,7 +61,11 @@ rendering, fonts or `GEnv`.
 - `ISpatial_DB::insert` fatals in DEBUG on invalid spheres, logging the
   `STYPE_*` mask, whether the spatial is a game object, centre and radius.
 - `CDB::MODEL` cache: `cdb_cache/<level>/objspace.bin` or embedded in
-  `level.cform`; disabled by `-no_cdb_cache`.
+  `level.cform`; disabled by `-no_cdb_cache`. `CObjectSpace::Static` is backed
+  by `std::shared_ptr<CDB::MODEL>` with thread-safe `CDB::LevelModelCache`
+  keyed by `(level_key, cform_crc32, materials_crc32)` (`0 B` extra on
+  `Low8GiB`, `256 MiB` prior-level LRU on `Standard16GiBPlus` per
+  `ClassifyMemoryBudgetTier(QueryPhysicalMemoryBytes())`).
 - Build hygiene: `cxx_std_20` (`PUBLIC`), `-Wall -Wextra -Werror` (`PRIVATE`).
 
 ## Verification

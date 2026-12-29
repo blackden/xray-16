@@ -5,9 +5,11 @@
 
 #include "platform/DisplayMath.hpp"
 #include "platform/Platform.hpp"
+#include "vfs/PathEncoding.hpp"
 
 #include <backends/imgui_impl_sdlgpu3.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 
@@ -342,6 +344,7 @@ bool CHW::CreateDevice(SDL_Window* sdl_window, bool debug_mode)
 
 void CHW::DestroyDevice()
 {
+    SavePsoManifest();
     m_queued_imgui_draw_data = nullptr;
     m_imgui_initialized = false;
     m_static_vb_data.clear();
@@ -914,6 +917,88 @@ void CHW::ResetLoadStats() noexcept
 {
     std::scoped_lock lock(m_load_stats_mutex);
     m_load_stats = RenderLoadStats{};
+}
+
+std::filesystem::path CHW::PsoManifestPath() const
+{
+    if (!xr_FS || !FS.path_exist("$app_data_root$"))
+        return {};
+
+    string_path manifest_path{};
+    FS.update_path(manifest_path, "$app_data_root$", "shader_cache" DELIMITER "pso_manifest.bin");
+    const xr_string os_path = xray::vfs::ToPosixPath(manifest_path);
+    return os_path.empty() ? std::filesystem::path{} : std::filesystem::path(os_path.c_str());
+}
+
+void CHW::WarmupPsoManifest()
+{
+    if (!GpuDevice())
+        return;
+
+    const std::filesystem::path path = PsoManifestPath();
+    if (path.empty())
+        return;
+
+    std::unordered_map<std::string, const SdlGpuCompiledStage*> loaded_stages;
+    loaded_stages.reserve(m_shader_meta.size() + 1u);
+
+    auto make_stage_map_key = [](std::string_view logical_name, std::string_view canonical_file,
+                                 shader_compiler::ShaderStage stage, std::string_view cache_key)
+    {
+        std::string out;
+        out.reserve(logical_name.size() + canonical_file.size() + cache_key.size() + 16);
+        out.append(logical_name);
+        out.push_back('\x1F');
+        out.append(canonical_file);
+        out.push_back('\x1F');
+        out.push_back(stage == shader_compiler::ShaderStage::Vertex ? 'V' : 'P');
+        out.push_back('\x1F');
+        out.append(cache_key);
+        return out;
+    };
+
+    for (const auto& [sh, meta] : m_shader_meta)
+    {
+        (void)sh;
+        if (meta && meta->gpu_shader)
+        {
+            loaded_stages.emplace(make_stage_map_key(meta->logical_name, meta->canonical_file, meta->metadata.stage,
+                                                     meta->metadata.cache_key),
+                                  meta.get());
+        }
+    }
+    if (m_null_ps && m_null_ps->gpu_shader)
+    {
+        loaded_stages.emplace(make_stage_map_key(m_null_ps->logical_name, m_null_ps->canonical_file,
+                                                 m_null_ps->metadata.stage, m_null_ps->metadata.cache_key),
+                              m_null_ps.get());
+    }
+
+    const SdlGpuPsoManifestStats stats = m_pso_cache.WarmupFromManifest(
+        path, CompilerTargetFormat(),
+        [&loaded_stages, &make_stage_map_key](const SdlGpuPsoStageKey& key) -> const SdlGpuCompiledStage*
+        {
+            const auto it =
+                loaded_stages.find(make_stage_map_key(key.logical_name, key.canonical_file, key.stage, key.cache_key));
+            return (it != loaded_stages.end()) ? it->second : nullptr;
+        });
+
+    if (stats.ok && stats.loaded > 0)
+    {
+        Msg("* [sdl][gpu][pso]: warmup loaded=%zu warmed=%zu skipped=%zu", stats.loaded, stats.warmed, stats.skipped);
+    }
+}
+
+void CHW::SavePsoManifest() const
+{
+    if (!GpuDevice() || m_pso_cache.CachedPipelineCount() == 0)
+        return;
+
+    const std::filesystem::path path = PsoManifestPath();
+    if (path.empty())
+        return;
+
+    (void)m_pso_cache.SaveManifest(path, CompilerTargetFormat());
 }
 
 bool VerifyShaderMetaUnregisterEvictsPsoCache()

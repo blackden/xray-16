@@ -7,7 +7,9 @@
 
 #include "xrCore/Threading/TaskManager.hpp"
 
+#include <algorithm>
 #include <chrono>
+#include <cstring>
 
 extern u32 psSoundModel;
 extern float psSoundVEffects;
@@ -143,6 +145,26 @@ void CSoundRender_Emitter::move_cursor(int offset)
 
 void CSoundRender_Emitter::fill_data(void* dest, u32 offset, u32 size)
 {
+    if (size == 0)
+        return;
+
+    if (const std::shared_ptr<const xr_vector<u8>> pcm = source()->get_or_decode_cached_pcm())
+    {
+        const size_t total = pcm->size();
+        if (offset < total)
+        {
+            const size_t copy_bytes = std::min<size_t>(size, total - offset);
+            std::memcpy(dest, pcm->data() + offset, copy_bytes);
+            if (copy_bytes < size)
+                std::memset(static_cast<u8*>(dest) + copy_bytes, 0, size - copy_bytes);
+        }
+        else
+        {
+            std::memset(dest, 0, size);
+        }
+        return;
+    }
+
     if (!ovf)
         ovf = source()->open();
     source()->decompress(dest, offset, size, ovf);

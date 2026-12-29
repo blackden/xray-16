@@ -30,6 +30,9 @@ void CRenderDevice::Destroy()
         Statistic->OnDeviceDestroy();
     if (IRender* render = xray::engine::Runtime().render)
     {
+        render->level_SetNextName("");
+        render->level_ClearRetainedCache();
+        render->ResourcesDestroyNecessaryTextures();
         render->OnDeviceDestroy(false);
         Memory.mem_compact();
         render->Destroy();
@@ -92,7 +95,7 @@ void CRenderDevice::Reset(bool precache /*= true*/)
     SetupStates();
 
     if (precache)
-        PreCache(20, false);
+        PreCache(2, false);
 
     const auto tm_end = TimerAsync();
     Msg("*** RESET [%d ms]", tm_end - tm_start);

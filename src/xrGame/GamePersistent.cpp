@@ -32,7 +32,13 @@
 #include "xrEngine/PerformanceAlert.hpp"
 #include "xrEngine/xr_input.h"
 #include "ui/UILoadingScreen.h"
+#include "xrCore/Compression/rt_compressor.h"
 #include "xrCore/Threading/TaskManager.hpp"
+
+#include <chrono>
+#include <cstdio>
+#include <filesystem>
+#include <memory>
 
 #include "xrPhysics/IPHWorld.h"
 
@@ -79,10 +85,184 @@ CGamePersistent::~CGamePersistent()
 {
     ZoneScoped;
 
+    WaitPendingSave(false);
     FS.r_close(pDemoFile);
     xray::engine::GetDevice().seqFrame.Remove(this);
     xray::engine::GetEngine().Event.Handler_Detach(eDemoStart, this);
     xray::engine::GetEngine().Event.Handler_Detach(eQuickLoad, this);
+}
+
+void CGamePersistent::EnqueueAsyncSave(xr_vector<u8> snapshot_bytes, u32 source_count, u32 alife_version,
+                                       std::string vfs_target, std::string os_target, std::string save_fname)
+{
+    m_save_coordinator.callbacks_cancelled.store(false, std::memory_order_release);
+
+    struct AsyncSaveJob
+    {
+        xr_vector<u8> snapshot_bytes;
+        u32 source_count{};
+        u32 alife_version{};
+        std::string vfs_target;
+        std::string os_target;
+        std::string save_fname;
+    };
+
+    auto execute_job = [](SaveOffloadCoordinator& coord, AsyncSaveJob* raw_job)
+    {
+        std::unique_ptr<AsyncSaveJob> job(raw_job);
+        const u32 src_count = job->source_count;
+        const u32 ver = job->alife_version;
+        u32 dest_count = src_count > 0 ? rtc_csize(src_count) : 0u;
+        xr_vector<u8> dest_data(dest_count);
+        if (src_count > 0)
+        {
+            dest_count =
+                static_cast<u32>(rtc_compress(dest_data.data(), dest_count, job->snapshot_bytes.data(), src_count));
+        }
+
+        const std::string os_tmp = job->os_target + ".tmp";
+        std::FILE* f = std::fopen(os_tmp.c_str(), "wb");
+        bool ok = (f != nullptr);
+        if (ok)
+        {
+            const u32 marker = u32(-1);
+            ok = std::fwrite(&marker, sizeof(marker), 1, f) == 1 && std::fwrite(&ver, sizeof(ver), 1, f) == 1 &&
+                 std::fwrite(&src_count, sizeof(src_count), 1, f) == 1;
+            if (ok && dest_count > 0)
+                ok = std::fwrite(dest_data.data(), 1, dest_count, f) == dest_count;
+            ok = (std::fflush(f) == 0) && ok;
+            ok = (std::fclose(f) == 0) && ok;
+        }
+
+        std::error_code ec;
+        if (ok)
+        {
+            std::filesystem::rename(std::filesystem::path(os_tmp), std::filesystem::path(job->os_target), ec);
+            ok = !ec;
+        }
+
+        if (!ok)
+        {
+            std::filesystem::remove(std::filesystem::path(os_tmp), ec);
+            Msg("! Cannot open savegame file '%s'", job->vfs_target.c_str());
+            return;
+        }
+
+        coord.needs_saves_rescan.store(true, std::memory_order_release);
+
+#ifdef DEBUG
+        Msg("* Game %s is successfully saved to file '%s' (%u bytes compressed to %u)", job->save_fname.c_str(),
+            job->vfs_target.c_str(), src_count, dest_count + 4u);
+#else
+        Msg("* Game %s is successfully saved to file '%s'", job->save_fname.c_str(), job->vfs_target.c_str());
+#endif
+
+        if (!coord.callbacks_cancelled.load(std::memory_order_acquire))
+        {
+            std::lock_guard<std::mutex> lock(coord.cb_mutex);
+            if (!coord.callbacks_cancelled.load(std::memory_order_relaxed))
+                coord.pending_callbacks.push_back(std::move(job->save_fname));
+        }
+    };
+
+    auto* job = new AsyncSaveJob{std::move(snapshot_bytes), source_count,         alife_version,
+                                 std::move(vfs_target),     std::move(os_target), std::move(save_fname)};
+
+    if (!TaskScheduler)
+    {
+        execute_job(m_save_coordinator, job);
+        return;
+    }
+
+    m_save_coordinator.save_in_flight.store(true, std::memory_order_release);
+    TaskScheduler->AddTask(
+        [this, job, execute_job]()
+        {
+            struct SaveGuard
+            {
+                SaveOffloadCoordinator& coord;
+                ~SaveGuard()
+                {
+                    std::lock_guard<std::mutex> lock(coord.save_mutex);
+                    coord.save_in_flight.store(false, std::memory_order_release);
+                    coord.save_cv.notify_all();
+                }
+            } guard{m_save_coordinator};
+
+            execute_job(m_save_coordinator, job);
+        });
+}
+
+void CGamePersistent::WaitPendingSave(bool invoke_callbacks)
+{
+    while (m_save_coordinator.save_in_flight.load(std::memory_order_acquire))
+    {
+        if (TaskScheduler && TaskScheduler->ExecuteOneTask())
+            continue;
+
+        std::unique_lock<std::mutex> lock(m_save_coordinator.save_mutex);
+        if (!m_save_coordinator.save_in_flight.load(std::memory_order_relaxed))
+            break;
+        m_save_coordinator.save_cv.wait_for(
+            lock, std::chrono::milliseconds(1),
+            [this] { return !m_save_coordinator.save_in_flight.load(std::memory_order_relaxed); });
+    }
+
+    if (m_pMainMenu)
+        static_cast<CMainMenu*>(m_pMainMenu)->FlushPendingSaveScreenshot();
+
+    if (xray::engine::Runtime().render)
+        xray::engine::Runtime().render->FlushPendingIO();
+
+    if (m_save_coordinator.needs_saves_rescan.exchange(false, std::memory_order_acq_rel) && xr_FS &&
+        FS.path_exist("$game_saves$"))
+    {
+        if (const FS_Path* saves = FS.get_path("$game_saves$"))
+            FS.rescan_path(saves->m_Path, false);
+    }
+
+    if (invoke_callbacks)
+        DrainPendingSaveCallbacks();
+    else
+        CancelPendingSaveCallbacks();
+}
+
+void CGamePersistent::DrainPendingSaveCallbacks()
+{
+    if (m_save_coordinator.needs_saves_rescan.exchange(false, std::memory_order_acq_rel) && xr_FS &&
+        FS.path_exist("$game_saves$"))
+    {
+        if (const FS_Path* saves = FS.get_path("$game_saves$"))
+            FS.rescan_path(saves->m_Path, false);
+    }
+
+    xr_vector<std::string> batch;
+    {
+        std::lock_guard<std::mutex> lock(m_save_coordinator.cb_mutex);
+        if (m_save_coordinator.pending_callbacks.empty())
+            return;
+        batch.swap(m_save_coordinator.pending_callbacks);
+    }
+
+    if (m_save_coordinator.callbacks_cancelled.load(std::memory_order_acquire))
+        return;
+
+    if (!ai().get_alife() || !xray::engine::Runtime().script_engine || !xray::engine::Runtime().script_engine->lua())
+        return;
+
+    for (const std::string& save_fname : batch)
+    {
+        luabind::functor<void> funct2;
+        if (xray::engine::Runtime().script_engine->functor("alife_storage_manager.CALifeStorageManager_save", funct2))
+            funct2(save_fname.c_str());
+    }
+}
+
+void CGamePersistent::CancelPendingSaveCallbacks()
+{
+    m_save_coordinator.callbacks_cancelled.store(true, std::memory_order_release);
+    std::lock_guard<std::mutex> lock(m_save_coordinator.cb_mutex);
+    m_save_coordinator.pending_callbacks.clear();
 }
 
 IGame_Level* CGamePersistent::CreateLevel()
@@ -97,6 +277,15 @@ void CGamePersistent::DestroyLevel(IGame_Level*& lvl)
 
 void CGamePersistent::PreStart(LPCSTR op)
 {
+    m_game_loaded_triggered = false;
+    if (op && strstr(op, "/new"))
+    {
+        if (xray::engine::Runtime().render)
+        {
+            xray::engine::Runtime().render->level_SetNextName("");
+            xray::engine::Runtime().render->level_ClearRetainedCache();
+        }
+    }
     inherited::PreStart(op);
 }
 
@@ -125,6 +314,8 @@ void CGamePersistent::OnAppStart()
 
 void CGamePersistent::OnAppEnd()
 {
+    WaitPendingSave(false);
+
     if (m_pMainMenu->IsActive())
         m_pMainMenu->Activate(false);
 
@@ -148,6 +339,9 @@ void CGamePersistent::Start(LPCSTR op)
 void CGamePersistent::Disconnect()
 {
     ZoneScoped;
+
+    WaitPendingSave(false);
+    m_game_loaded_triggered = false;
 
     // destroy ambient particles
     CParticlesObject::Destroy(ambient_particles);
@@ -491,8 +685,13 @@ void CGamePersistent::OnFrame()
 {
     ZoneScoped;
 
-    if (xray::engine::GetDevice().dwPrecacheFrame == 5 && m_intro_event.empty())
+    const u32 precache_frame = xray::engine::GetDevice().dwPrecacheFrame;
+    if (precache_frame == 0)
+        m_game_loaded_triggered = false;
+
+    if (precache_frame > 0 && precache_frame <= 2 && m_intro_event.empty() && !m_game_loaded_triggered)
     {
+        m_game_loaded_triggered = true;
         LoadTitle();
         m_intro_event.bind(this, &CGamePersistent::game_loaded);
     }
@@ -671,6 +870,9 @@ void CGamePersistent::OnEvent(EVENT E, u64 P1, u64 P2)
 
     if (E == eQuickLoad)
     {
+        WaitPendingSave(false);
+        m_game_loaded_triggered = false;
+
         if (xray::engine::GetDevice().Paused())
             xray::engine::GetDevice().Pause(FALSE, TRUE, TRUE, "eQuickLoad");
 
@@ -693,6 +895,8 @@ void CGamePersistent::OnEvent(EVENT E, u64 P1, u64 P2)
         game_sv_Single* game = smart_cast<game_sv_Single*>(Level().Server->GetGameState());
         R_ASSERT(game);
         game->restart_simulator(saved_name);
+        if (xray::engine::Runtime().render)
+            xray::engine::Runtime().render->level_SetNextName("");
         xr_free(saved_name);
         return;
     }
