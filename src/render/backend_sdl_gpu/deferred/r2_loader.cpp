@@ -1029,6 +1029,10 @@ bool VerifyWarmLevelRetention()
     if (created_models)
         RImplementation.Models = xr_new<CModelPool>();
 
+    RImplementation.Vertex.Create();
+    RImplementation.Index.Create();
+    RImplementation.CreateQuadIB();
+    RCache.OnDeviceCreate();
     RImplementation.HWOCC.occq_create(occq_size);
     RImplementation.m_created = true;
 

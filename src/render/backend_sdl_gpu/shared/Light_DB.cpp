@@ -145,6 +145,8 @@ void CLight_DB::DetachForRetain()
             xr_delete(p_light);
         L->frame_render = 0;
         L->m_xform_frame = 0;
+        L->hom.hom_frame = 0;
+        L->hom.hom_tested = 0;
         L->vis.frame2test = 0;
         L->vis.query_id = 0;
         L->vis.query_order = 0;
@@ -164,6 +166,8 @@ void CLight_DB::DetachForRetain()
         s->spatial_unregister();
         s->frame_render = 0;
         s->m_xform_frame = 0;
+        s->hom.hom_frame = 0;
+        s->hom.hom_tested = 0;
         for (u32 id = 0; id < R__NUM_CONTEXTS; ++id)
             s->svis[id].invalidate();
     }
@@ -178,6 +182,8 @@ void CLight_DB::ReattachRetained()
             return;
         L->frame_render = 0;
         L->m_xform_frame = 0;
+        L->hom.hom_frame = 0;
+        L->hom.hom_tested = 0;
         L->vis.frame2test = 0;
         L->vis.query_id = 0;
         L->vis.query_order = 0;
@@ -197,6 +203,8 @@ void CLight_DB::ReattachRetained()
         light* s = static_cast<light*>(sun._get());
         s->frame_render = 0;
         s->m_xform_frame = 0;
+        s->hom.hom_frame = 0;
+        s->hom.hom_tested = 0;
         for (u32 id = 0; id < R__NUM_CONTEXTS; ++id)
             s->svis[id].invalidate();
     }

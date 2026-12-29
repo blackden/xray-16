@@ -7,6 +7,7 @@
 #include <vorbis/vorbisfile.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 
 CSoundRender_Source::~CSoundRender_Source()
@@ -306,7 +307,8 @@ bool CSoundRender_Source::is_pcm_cache_eligible() const noexcept
 
 std::shared_ptr<const xr_vector<u8>> CSoundRender_Source::get_or_decode_cached_pcm() const
 {
-    if (!SoundRender || psSoundPcmCacheMB <= 0 || !is_pcm_cache_eligible())
+    const int cap_mb = std::clamp(std::atomic_ref<int>(psSoundPcmCacheMB).load(std::memory_order_relaxed), 0, 64);
+    if (!SoundRender || cap_mb <= 0 || !is_pcm_cache_eligible())
         return {};
 
     const xr_string key = !fname.empty() ? xr_string(fname.c_str()) : xr_string(pname.c_str());
@@ -324,12 +326,8 @@ std::shared_ptr<const xr_vector<u8>> CSoundRender_Source::get_or_decode_cached_p
     decompress(decoded->data(), 0, dwBytesTotal, local_ovf);
     close(local_ovf);
 
-    const int cap_mb = psSoundPcmCacheMB;
-    if (cap_mb > 0)
-    {
-        const size_t max_bytes = static_cast<size_t>(cap_mb) * 1024u * 1024u;
-        SoundRender->pcm_cache().Insert(key, m_data_info.format, decoded, max_bytes);
-    }
+    const size_t max_bytes = static_cast<size_t>(cap_mb) * 1024u * 1024u;
+    SoundRender->pcm_cache().Insert(key, m_data_info.format, decoded, max_bytes);
 
     return decoded;
 }

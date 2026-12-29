@@ -6,6 +6,9 @@
 #include "SoundRender_Source.h"
 #include "SoundRender_Target.h"
 
+#include <algorithm>
+#include <atomic>
+
 void CSoundRender_Emitter::start(const ref_sound& _owner, u32 flags, float delay)
 {
     const bool _loop = flags & sm_Looped;
@@ -42,7 +45,8 @@ void CSoundRender_Emitter::start(const ref_sound& _owner, u32 flags, float delay
     for (auto& buf : temp_buf)
         buf.resize(source()->data_info().bytesPerBuffer);
 
-    if (!(psSoundPcmCacheMB > 0 && source()->is_pcm_cache_eligible()))
+    const int cap_mb = std::clamp(std::atomic_ref<int>(psSoundPcmCacheMB).load(std::memory_order_relaxed), 0, 64);
+    if (!(cap_mb > 0 && source()->is_pcm_cache_eligible()))
         ovf = source()->open();
 }
 

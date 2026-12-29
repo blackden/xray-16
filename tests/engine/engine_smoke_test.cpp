@@ -1128,6 +1128,8 @@ void test_frame_phase_seq_parallel_and_reentrant_event_api()
             start.store(true, std::memory_order_release);
             for (int f = 0; f < kFrames; ++f)
                 api.OnFrame();
+            while (peek_calls.load(std::memory_order_acquire) == 0u)
+                std::this_thread::yield();
             stop.store(true, std::memory_order_release);
             peeker.join();
 

@@ -2754,6 +2754,8 @@ void test_pso_manifest_roundtrip_and_corruption()
 
     const std::filesystem::path shader_dir = tmp.path() / "shaders";
     const std::filesystem::path manifest_path = tmp.path() / "shader_cache" / "pso_manifest.bin";
+    std::filesystem::create_directories(shader_dir);
+    std::filesystem::create_directories(manifest_path.parent_path());
     xr_test::WriteFile(shader_dir / "manifest_test.vs", R"(#version 450
 layout(location = 0) in vec3 a_pos;
 void main() { gl_Position = vec4(a_pos, 1.0); }
@@ -2897,32 +2899,37 @@ void main() { o_col = vec4(0.2, 0.4, 0.6, 1.0); }
         std::vector<uint8_t> bytes;
         {
             std::ifstream in(manifest_path, std::ios::binary | std::ios::ate);
-            const auto sz = static_cast<size_t>(in.tellg());
-            bytes.resize(sz);
-            in.seekg(0);
-            in.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(sz));
+            const auto sz = in.tellg();
+            CHECK(in.is_open() && sz > 32);
+            if (in.is_open() && sz > 32)
+            {
+                bytes.resize(static_cast<size_t>(sz));
+                in.seekg(0);
+                in.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(sz));
+            }
         }
-        CHECK(bytes.size() > 32);
-
-        const std::filesystem::path corrupt_path = tmp.path() / "shader_cache" / "corrupt_manifest.bin";
+        if (bytes.size() > 32)
         {
-            auto flipped = bytes;
-            flipped.back() ^= 0x5Au;
-            std::ofstream out(corrupt_path, std::ios::binary | std::ios::trunc);
-            out.write(reinterpret_cast<const char*>(flipped.data()), static_cast<std::streamsize>(flipped.size()));
-        }
-        const SdlGpuPsoManifestStats corrupt_st = fresh_cache.WarmupFromManifest(corrupt_path, target_fmt, resolve);
-        CHECK(!corrupt_st.ok);
-        CHECK_EQ(fresh_cache.CachedPipelineCount(), size_t{0});
+            const std::filesystem::path corrupt_path = tmp.path() / "shader_cache" / "corrupt_manifest.bin";
+            {
+                auto flipped = bytes;
+                flipped.back() ^= 0x5Au;
+                std::ofstream out(corrupt_path, std::ios::binary | std::ios::trunc);
+                out.write(reinterpret_cast<const char*>(flipped.data()), static_cast<std::streamsize>(flipped.size()));
+            }
+            const SdlGpuPsoManifestStats corrupt_st = fresh_cache.WarmupFromManifest(corrupt_path, target_fmt, resolve);
+            CHECK(!corrupt_st.ok);
+            CHECK_EQ(fresh_cache.CachedPipelineCount(), size_t{0});
 
-        const std::filesystem::path trunc_path = tmp.path() / "shader_cache" / "trunc_manifest.bin";
-        {
-            std::ofstream out(trunc_path, std::ios::binary | std::ios::trunc);
-            out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size() / 2));
+            const std::filesystem::path trunc_path = tmp.path() / "shader_cache" / "trunc_manifest.bin";
+            {
+                std::ofstream out(trunc_path, std::ios::binary | std::ios::trunc);
+                out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size() / 2));
+            }
+            const SdlGpuPsoManifestStats trunc_st = fresh_cache.WarmupFromManifest(trunc_path, target_fmt, resolve);
+            CHECK(!trunc_st.ok);
+            CHECK_EQ(fresh_cache.CachedPipelineCount(), size_t{0});
         }
-        const SdlGpuPsoManifestStats trunc_st = fresh_cache.WarmupFromManifest(trunc_path, target_fmt, resolve);
-        CHECK(!trunc_st.ok);
-        CHECK_EQ(fresh_cache.CachedPipelineCount(), size_t{0});
 
         fresh_cache.Shutdown();
         gpu->ShaderCache().SetVariantTable(nullptr);
