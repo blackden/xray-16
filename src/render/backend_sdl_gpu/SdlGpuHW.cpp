@@ -8,6 +8,7 @@
 
 #include <backends/imgui_impl_sdlgpu3.h>
 
+#include <cstdlib>
 #include <cstring>
 
 #if defined(__linux__)
@@ -99,6 +100,13 @@ bool SdlGpuHW::CreateDevice(SDL_Window* sdl_window, bool debug_mode)
     if (m_device)
         return false;
 
+    if (!debug_mode)
+    {
+        const char* validation_env = std::getenv("XR_SDL_GPU_VALIDATION");
+        if (validation_env && std::strcmp(validation_env, "1") == 0)
+            debug_mode = true;
+    }
+
     if (sdl_window == nullptr && SDL_WasInit(SDL_INIT_VIDEO) == 0)
     {
 #if !defined(XR_PLATFORM_APPLE)
@@ -166,8 +174,9 @@ bool SdlGpuHW::CreateDevice(SDL_Window* sdl_window, bool debug_mode)
 
     m_depth_stencil_format = ResolveDepthStencilFormat(m_device, RenderFormat::Depth24Stencil8);
 
-    Msg("= [sdl][gpu][info]: initialized driver='%s' device='%s' depth_fmt=%d claimed_window=%d", m_driver_name.c_str(),
-        m_device_name.c_str(), static_cast<int>(m_depth_stencil_format), m_window_claimed ? 1 : 0);
+    Msg("= [sdl][gpu][info]: initialized driver='%s' device='%s' depth_fmt=%d claimed_window=%d validation=%d",
+        m_driver_name.c_str(), m_device_name.c_str(), static_cast<int>(m_depth_stencil_format),
+        m_window_claimed ? 1 : 0, debug_mode ? 1 : 0);
     return true;
 }
 
@@ -488,15 +497,13 @@ void CHW::RegisterShaderMeta(SDL_GPUShader* sh, std::unique_ptr<SdlGpuCompiledSt
     if (!sh || !meta)
         return;
     const SdlGpuCompiledStage* raw = meta.get();
-    std::unique_ptr<SdlGpuCompiledStage> prev;
     auto& slot = m_shader_meta[sh];
-    prev = std::move(slot);
-    slot = std::move(meta);
-    if (prev)
+    if (slot)
     {
         m_shader_meta_mru[PtrMruSlot(sh, kShaderMruSlots - 1)].Invalidate();
-        m_pso_cache.ClearFast();
+        m_pso_cache.InvalidateShaderStage(slot.get());
     }
+    slot = std::move(meta);
     m_shader_meta_mru[PtrMruSlot(sh, kShaderMruSlots - 1)].Store(sh, raw);
 }
 
@@ -505,8 +512,15 @@ void CHW::UnregisterShaderMeta(SDL_GPUShader* sh)
     if (!sh)
         return;
     m_shader_meta_mru[PtrMruSlot(sh, kShaderMruSlots - 1)].Invalidate();
-    m_pso_cache.ClearFast();
-    m_shader_meta.erase(sh);
+    if (const auto it = m_shader_meta.find(sh); it != m_shader_meta.end())
+    {
+        m_pso_cache.InvalidateShaderStage(it->second.get());
+        m_shader_meta.erase(it);
+    }
+    else
+    {
+        m_pso_cache.ClearFast();
+    }
 }
 
 const SdlGpuCompiledStage* CHW::FindShaderMeta(SDL_GPUShader* sh) const noexcept
@@ -900,6 +914,135 @@ void CHW::ResetLoadStats() noexcept
 {
     std::scoped_lock lock(m_load_stats_mutex);
     m_load_stats = RenderLoadStats{};
+}
+
+bool VerifyShaderMetaUnregisterEvictsPsoCache()
+{
+    CHW hw;
+    if (!hw.CreateDevice(nullptr, false))
+        return false;
+
+    const auto make_stage = [&](const char* name, const char* src, shader_compiler::ShaderStage stage_kind,
+                                SDL_GPUShaderStage gpu_stage,
+                                SDL_GPUShader*& out_gpu_shader) -> std::unique_ptr<SdlGpuCompiledStage>
+    {
+        shader_compiler::CompileOptions opts;
+        opts.target = hw.CompilerTargetFormat();
+        opts.enable_disk_cache = false;
+        opts.global_defines.push_back(shader_compiler::MacroDefine{
+            stage_kind == shader_compiler::ShaderStage::Vertex ? "XRAY_STAGE_VS" : "XRAY_STAGE_PS", "1", false});
+        const auto res = hw.Compiler().CompileSource(name, src, stage_kind, opts);
+        if (!res.ok)
+            return nullptr;
+
+        SDL_GPUShaderCreateInfo sci{};
+        sci.code = res.shader.bytecode.data();
+        sci.code_size = res.shader.bytecode.size();
+        sci.entrypoint = res.shader.entry_point.c_str();
+        sci.format = (res.shader.format == shader_compiler::TargetFormat::MSL) ? SDL_GPU_SHADERFORMAT_MSL
+                                                                               : SDL_GPU_SHADERFORMAT_SPIRV;
+        sci.stage = gpu_stage;
+        out_gpu_shader = SDL_CreateGPUShader(hw.GpuDevice(), &sci);
+        if (!out_gpu_shader)
+            return nullptr;
+
+        auto stage = std::make_unique<SdlGpuCompiledStage>();
+        stage->gpu_shader = out_gpu_shader;
+        stage->metadata = res.shader;
+        stage->logical_name = name;
+        stage->canonical_file = name;
+        stage->debug_label = name;
+        return stage;
+    };
+
+    const char* vs_src = "#version 450\nvoid main() { gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }\n";
+    const char* ps_src = "#version 450\nlayout(location = 0) out vec4 o;\nvoid main() { o = vec4(1.0); }\n";
+
+    SDL_GPUShader* vs1 = nullptr;
+    SDL_GPUShader* ps1 = nullptr;
+    SDL_GPUShader* vs2 = nullptr;
+    SDL_GPUShader* ps2 = nullptr;
+    auto m_vs1 =
+        make_stage("evict_vs1.vs", vs_src, shader_compiler::ShaderStage::Vertex, SDL_GPU_SHADERSTAGE_VERTEX, vs1);
+    auto m_ps1 =
+        make_stage("evict_ps1.ps", ps_src, shader_compiler::ShaderStage::Pixel, SDL_GPU_SHADERSTAGE_FRAGMENT, ps1);
+    auto m_vs2 =
+        make_stage("evict_vs2.vs", vs_src, shader_compiler::ShaderStage::Vertex, SDL_GPU_SHADERSTAGE_VERTEX, vs2);
+    auto m_ps2 =
+        make_stage("evict_ps2.ps", ps_src, shader_compiler::ShaderStage::Pixel, SDL_GPU_SHADERSTAGE_FRAGMENT, ps2);
+
+    bool ok = (m_vs1 && m_ps1 && m_vs2 && m_ps2);
+    if (ok)
+    {
+        hw.RegisterShaderMeta(vs1, std::move(m_vs1));
+        hw.RegisterShaderMeta(ps1, std::move(m_ps1));
+        hw.RegisterShaderMeta(vs2, std::move(m_vs2));
+        hw.RegisterShaderMeta(ps2, std::move(m_ps2));
+
+        const auto make_desc = [](const SdlGpuCompiledStage* vs, const SdlGpuCompiledStage* ps)
+        {
+            SdlGpuPsoDesc desc{};
+            desc.vertex_shader = vs;
+            desc.fragment_shader = ps;
+            desc.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+            desc.color_targets.push_back(MakeDefaultColorTargetDesc(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM));
+            return desc;
+        };
+
+        const SdlGpuCompiledStage* s_vs1 = hw.FindShaderMeta(vs1);
+        const SdlGpuCompiledStage* s_ps1 = hw.FindShaderMeta(ps1);
+        const SdlGpuCompiledStage* s_vs2 = hw.FindShaderMeta(vs2);
+        const SdlGpuCompiledStage* s_ps2 = hw.FindShaderMeta(ps2);
+
+        SDL_GPUGraphicsPipeline* pso1 = hw.PsoCache().GetOrCreate(make_desc(s_vs1, s_ps1));
+        SDL_GPUGraphicsPipeline* pso2 = hw.PsoCache().GetOrCreate(make_desc(s_vs2, s_ps2));
+        ok = ok && (pso1 != nullptr) && (pso2 != nullptr) && (hw.PsoCache().CachedPipelineCount() == 2u);
+
+        SdlGpuFastPsoKey fast_key{};
+        fast_key.vs_stage = s_vs1;
+        fast_key.ps_stage = s_ps1;
+        hw.PsoCache().RememberFast(fast_key, pso1);
+
+        // Unregister vs1: evicts pso1 (both slow m_pipelines and fast cache) while keeping pso2 intact.
+        SDL_GPUShader* old_vs1 = vs1;
+        hw.UnregisterShaderMeta(vs1);
+        SDL_ReleaseGPUShader(hw.GpuDevice(), vs1);
+        vs1 = nullptr;
+
+        SDL_GPUGraphicsPipeline* fast_hit = nullptr;
+        ok = ok && (hw.FindShaderMeta(old_vs1) == nullptr) && (hw.PsoCache().CachedPipelineCount() == 1u) &&
+             !hw.PsoCache().FindFast(fast_key, fast_hit);
+
+        // Re-query and insert a new PSO reusing ps1 after vs1 was freed (must not UAF freed SdlGpuCompiledStage).
+        SDL_GPUGraphicsPipeline* pso3 = hw.PsoCache().GetOrCreate(make_desc(s_vs2, s_ps1));
+        ok = ok && (pso3 != nullptr) && (hw.PsoCache().CachedPipelineCount() == 2u);
+        ok = ok && (hw.PsoCache().GetOrCreate(make_desc(s_vs2, s_ps1)) == pso3);
+
+        // Overwrite ps1 metadata via RegisterShaderMeta: must evict pso3 before destroying old ps1 metadata.
+        auto m_ps1_dup = std::make_unique<SdlGpuCompiledStage>(*s_ps1);
+        hw.RegisterShaderMeta(ps1, std::move(m_ps1_dup));
+        ok = ok && (hw.PsoCache().CachedPipelineCount() == 1u);
+
+        // Unregister remaining stages and verify cache returns to 0.
+        hw.UnregisterShaderMeta(ps1);
+        ok = ok && (hw.PsoCache().CachedPipelineCount() == 1u);
+        hw.UnregisterShaderMeta(vs2);
+        ok = ok && (hw.PsoCache().CachedPipelineCount() == 0u);
+        hw.UnregisterShaderMeta(ps2);
+        ok = ok && (hw.PsoCache().CachedPipelineCount() == 0u);
+    }
+
+    if (vs1)
+        SDL_ReleaseGPUShader(hw.GpuDevice(), vs1);
+    if (ps1)
+        SDL_ReleaseGPUShader(hw.GpuDevice(), ps1);
+    if (vs2)
+        SDL_ReleaseGPUShader(hw.GpuDevice(), vs2);
+    if (ps2)
+        SDL_ReleaseGPUShader(hw.GpuDevice(), ps2);
+
+    hw.DestroyDevice();
+    return ok;
 }
 } // namespace render_sdlgpu
 } // namespace xray::render

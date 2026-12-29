@@ -667,7 +667,7 @@ bool CConsole::add_internal_cmds(pcstr in_str, vecTipsEx& out_v)
     // word in begin
     xr_string name2;
 
-    for (const auto [name, command] : xray::engine::GetConsole()->Commands)
+    for (const auto& [name, command] : xray::engine::GetConsole()->Commands)
     {
         u32 name_sz = xr_strlen(name);
         if (name_sz >= in_sz)
@@ -693,7 +693,7 @@ bool CConsole::add_internal_cmds(pcstr in_str, vecTipsEx& out_v)
     } // for
 
     // word in internal
-    for (const auto [name, command] : xray::engine::GetConsole()->Commands)
+    for (const auto& [name, command] : xray::engine::GetConsole()->Commands)
     {
         if (cpcstr fd_str = strstr(name, in_str))
         {

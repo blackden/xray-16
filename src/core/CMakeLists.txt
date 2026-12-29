@@ -282,6 +282,7 @@ target_include_directories(xrCore
 target_link_libraries(xrCore
     PUBLIC
     pthread
+    ${CMAKE_DL_LIBS} # dladdr (StackTrace.cpp); required on GLIBC <= 2.33, empty on macOS
     xrMiscMath
 
     PRIVATE

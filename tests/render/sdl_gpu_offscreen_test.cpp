@@ -13,6 +13,7 @@
 #include "common/xr_test.hpp"
 
 #include "core/xrCore.h"
+#include "core/log.h"
 #include "core/Animation/Bone.hpp"
 #include "cdb/ISpatial.h"
 #include "Include/xrRender/IRender.h"
@@ -33,6 +34,7 @@
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -2629,6 +2631,8 @@ namespace xray::render::render_sdlgpu
 {
 // Defined in src/render/backend_sdl_gpu/shared/dxImGuiRender.cpp (xrImGuiSDLGPU is PRIVATE to xrRender_SDLGPU).
 [[nodiscard]] bool VerifyImGuiDeviceReset();
+// Defined in src/render/backend_sdl_gpu/SdlGpuHW.cpp (CHW is PRIVATE to xrRender_SDLGPU).
+[[nodiscard]] bool VerifyShaderMetaUnregisterEvictsPsoCache();
 } // namespace xray::render::render_sdlgpu
 
 namespace
@@ -2637,6 +2641,109 @@ void test_imgui_device_reset_recreates_tex_transfer_buffer()
 {
     CHECK(xray::render::render_sdlgpu::VerifyImGuiDeviceReset());
 }
+
+void test_shader_meta_unregister_evicts_pso_cache()
+{
+    CHECK(xray::render::render_sdlgpu::VerifyShaderMetaUnregisterEvictsPsoCache());
+}
+
+struct EnvVarGuard
+{
+    const char* name;
+    std::optional<std::string> prev;
+
+    explicit EnvVarGuard(const char* env_name) : name(env_name)
+    {
+        if (const char* cur = std::getenv(name))
+            prev = cur;
+    }
+
+    ~EnvVarGuard()
+    {
+        if (prev.has_value())
+            setenv(name, prev->c_str(), 1);
+        else
+            unsetenv(name);
+    }
+
+    EnvVarGuard(const EnvVarGuard&) = delete;
+    EnvVarGuard& operator=(const EnvVarGuard&) = delete;
+};
+
+struct ValidationLogCapture
+{
+    std::vector<std::string> lines;
+    LogCallback prev_cb{};
+
+    static void OnLog(void* ctx, const char* s)
+    {
+        auto* self = static_cast<ValidationLogCapture*>(ctx);
+        if (s)
+            self->lines.emplace_back(s);
+        if (self->prev_cb)
+            self->prev_cb(s);
+    }
+
+    ValidationLogCapture() : prev_cb(SetLogCB(LogCallback(&ValidationLogCapture::OnLog, this))) {}
+    ~ValidationLogCapture() { SetLogCB(prev_cb); }
+
+    ValidationLogCapture(const ValidationLogCapture&) = delete;
+    ValidationLogCapture& operator=(const ValidationLogCapture&) = delete;
+
+    [[nodiscard]] bool HasInitLineWithValidation(bool expected) const
+    {
+        const std::string needle = expected ? "validation=1" : "validation=0";
+        for (const auto& line : lines)
+        {
+            if (line.find("[sdl][gpu][info]: initialized") != std::string::npos &&
+                line.find(needle) != std::string::npos)
+                return true;
+        }
+        return false;
+    }
+};
+
+void test_env_validation_flag_forces_debug_mode()
+{
+#ifdef DEBUG
+    static_assert(SdlGpuHW::DEFAULT_DEBUG_MODE);
+#else
+    static_assert(!SdlGpuHW::DEFAULT_DEBUG_MODE);
+#endif
+
+    EnvVarGuard env_guard("XR_SDL_GPU_VALIDATION");
+    ValidationLogCapture capture;
+
+    unsetenv("XR_SDL_GPU_VALIDATION");
+    {
+        SdlGpuHW hw;
+        if (!hw.CreateDevice(nullptr, false))
+        {
+            CHECK(false);
+            return;
+        }
+        CHECK(capture.HasInitLineWithValidation(false));
+        hw.DestroyDevice();
+    }
+
+    capture.lines.clear();
+    setenv("XR_SDL_GPU_VALIDATION", "0", 1);
+    {
+        SdlGpuHW hw;
+        CHECK(hw.CreateDevice(nullptr, false));
+        CHECK(capture.HasInitLineWithValidation(false));
+        hw.DestroyDevice();
+    }
+
+    capture.lines.clear();
+    setenv("XR_SDL_GPU_VALIDATION", "1", 1);
+    {
+        SdlGpuHW hw;
+        CHECK(hw.CreateDevice(nullptr, false));
+        CHECK(capture.HasInitLineWithValidation(true));
+        hw.DestroyDevice();
+    }
+}
 } // namespace
 
 int main()
@@ -2644,6 +2751,7 @@ int main()
     ensure_offscreen_video_hint();
     test_depth_stencil_fallback_and_window_flags();
     test_module_and_video_ownership();
+    test_env_validation_flag_forces_debug_mode();
     test_shader_fallback_disallowed_and_textured_draw();
     test_small_and_bcn_mip_texture_uploads();
     test_resource_member_alignment();
@@ -2660,6 +2768,7 @@ int main()
     test_rain_bounding_sphere_covers_wide_aspect_frustum();
     test_rain_shadow_two_sided_ceiling_occludes_vertical_wall();
     test_imgui_device_reset_recreates_tex_transfer_buffer();
+    test_shader_meta_unregister_evicts_pso_cache();
     CHECK(xray::render::render_sdlgpu::VerifyTextureSlotHygieneAndFeedbackGuard());
     CHECK(xray::render::render_sdlgpu::VerifyGameSaveDdsThumbnailTest());
     CHECK(xray::render::render_sdlgpu::VerifyDeferredLightSectorAndSubspaceBounds());

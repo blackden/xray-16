@@ -459,7 +459,7 @@ void UIDebuggerTool::on_tool_frame()
             {
                 if (ImGui::BeginCombo("##", UIStyles->GetCurrentStyleName()))
                 {
-                    for (const auto [name, id] : UIStyles->GetToken())
+                    for (const auto& [name, id] : UIStyles->GetToken())
                     {
                         if (!name)
                             continue;

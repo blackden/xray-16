@@ -181,7 +181,7 @@ void CEngineAPI::CreateRendererList(std::span<RendererModule* const> modules)
         if (modes.empty())
             return false;
 
-        for (const auto [mode, modeIndex] : modes)
+        for (const auto& [mode, modeIndex] : modes)
         {
             const auto it = renderModes.find(mode);
             if (it != renderModes.end())

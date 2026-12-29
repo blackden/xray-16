@@ -100,6 +100,9 @@ Frontend-internal (`frontend/include/render/frontend/`): `occRasterizer.h`
   gates `CRenderTarget::draw_rain()`, `set_CullModeOverride(CULL_NONE)` renders
   two-sided ceilings without clobbering `cull_mode`, and shaders clip
   `[0.002, 0.998]` shadow bounds with upward-weighted `normalOffset`.
+- Validation: `SdlGpuHW::CreateDevice` enables SDL_GPU debug/validation layers
+  when `debug_mode` is true (`DEBUG` builds) or `XR_SDL_GPU_VALIDATION=1` in
+  `Release` (logged as `validation=1`).
 - Ownership: the frontend owns neither backend, console sink nor script registrar.
 - Threading: frontend/null backend are single-threaded (main thread);
   `PAPI::ParticleManager()` guards its tables with a lock.

@@ -982,7 +982,7 @@ void CBaseMonster::add_debug_info(debug::text_tree& root_s)
     }
 
     int index = 1;
-    for (const auto [enemy, _] : EnemyMemory.get_memory())
+    for (const auto& [enemy, _] : EnemyMemory.get_memory())
     {
         if (enemy != EnemyMan.get_enemy())
         {

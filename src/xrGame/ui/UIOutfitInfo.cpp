@@ -138,7 +138,7 @@ void CUIOutfitInfo::InitFromXml(CUIXml& xml_doc)
         }
     }
 
-    for (const auto [hit_type, immunity, immunity_text] : immunity_names)
+    for (const auto& [hit_type, immunity, immunity_text] : immunity_names)
     {
         auto item = xr_new<CUIOutfitImmunity>(immunity);
 
@@ -161,7 +161,7 @@ void CUIOutfitInfo::AdjustElements()
 {
     auto pos = m_start_pos;
 
-    for (const auto [hit_type, _, __] : immunity_names)
+    for (const auto& [hit_type, _, __] : immunity_names)
     {
         auto item = m_items[hit_type];
         if (!item || !item->IsShown())

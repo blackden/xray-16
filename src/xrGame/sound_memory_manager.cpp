@@ -98,7 +98,7 @@ IC void CSoundMemoryManager::update_sound_threshold()
 IC u32 CSoundMemoryManager::priority(const MemorySpace::CSoundObject& sound) const
 {
     u32 priority = u32(-1);
-    for (const auto [type, prio] : m_priorities)
+    for (const auto& [type, prio] : m_priorities)
         if ((prio < priority) && (type & sound.m_sound_type) == type)
             priority = prio;
 

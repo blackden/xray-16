@@ -220,7 +220,7 @@ int CUIButton::GetAccelerator(size_t idx) const
 
 bool CUIButton::IsAccelerator(int iAccel) const
 {
-    for (const auto [accelerator, isKey] : m_accelerators)
+    for (const auto& [accelerator, isKey] : m_accelerators)
     {
         if (accelerator == -1)
             continue;
