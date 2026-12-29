@@ -603,11 +603,38 @@ if ! printf '%s\n' "${dry_out}" | grep -q "^OPENXRAY_FSGAME_LTX=${VERIFY_PKG}/fs
     exit 1
 fi
 
-mkdir -p "${VERIFY_DIR}/overlay/_appdata_/logs"
+SMOKE_DIR="${VERIFY_DIR}/smoke_game"
+mkdir -p \
+    "${SMOKE_DIR}/gamedata/configs" \
+    "${SMOKE_DIR}/gamedata/shaders" \
+    "${SMOKE_DIR}/_appdata_/logs" \
+    "${SMOKE_DIR}/_appdata_/savedgames" \
+    "${SMOKE_DIR}/_appdata_/screenshots"
+
+cat > "${SMOKE_DIR}/fsgame.ltx" <<'EOF'
+$app_data_root$ = true| false| $fs_root$| _appdata_\
+$arch_dir$ = false| false| $fs_root$
+$game_data$ = false| true| $fs_root$| gamedata\
+$game_config$ = true| false| $game_data$| configs\
+$game_shaders$ = true| true| $game_data$| shaders\
+$logs$ = true| false| $app_data_root$| logs\
+$screenshots$ = true| false| $app_data_root$| screenshots\
+$game_saves$ = true| false| $app_data_root$| savedgames\
+$downloads$ = false| false| $app_data_root$
+EOF
+
+printf '[sound]\nocclusion_scale = 0.5\n' > "${SMOKE_DIR}/gamedata/configs/system.ltx"
+printf '[game_type]\n' > "${SMOKE_DIR}/gamedata/configs/game.ltx"
+
 SDL_VIDEODRIVER=offscreen \
 SDL_AUDIODRIVER=dummy \
-OPENXRAY_FSGAME_LTX="${VERIFY_PKG}/fsgame.ltx" \
-"${VERIFY_PKG}/xr_3da" -platform null -nogame -nosound -max_frames 1 -overlaypath "${VERIFY_DIR}/overlay/"
+"${VERIFY_PKG}/xr_3da" -platform null -nogame -nosound -max_frames 1 -fsltx "${SMOKE_DIR}/fsgame.ltx"
+
+SDL_VIDEODRIVER=offscreen \
+SDL_AUDIODRIVER=dummy \
+OPENXRAY_FSGAME_LTX="${SMOKE_DIR}/fsgame.ltx" \
+HOME="${VERIFY_HOME}" \
+"${VERIFY_PKG}/openxray" -platform null -nogame -nosound -max_frames 1
 
 echo
 echo "==> Done"
