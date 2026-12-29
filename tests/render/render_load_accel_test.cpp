@@ -432,6 +432,17 @@ std::string make_rigid_skeleton_ogf()
     return std::string(reinterpret_cast<const char*>(w.pointer()), w.size());
 }
 
+class NoOpShaderScriptRegistrar final : public xray::render::IShaderScriptRegistrar
+{
+public:
+    bool Initialize(Exporter) override { return true; }
+    void Shutdown() override {}
+    void LoadFileIntoNamespace(const char*, const char*) override {}
+    bool HasFunction(const char*, const char*) override { return false; }
+    const char* GlobalNamespace() const override { return "_G"; }
+    lua_State* GetLuaState() override { return nullptr; }
+};
+
 class FakeEngineHost final : public IRenderEngineHost
 {
 public:
@@ -523,6 +534,8 @@ public:
 
     IShaderScriptRegistrar& ShaderScripts() override
     {
+        if (allow_shader_scripts)
+            return shader_scripts;
         FATAL("Not expected in render_load_accel");
         std::abort();
     }
@@ -559,6 +572,8 @@ public:
     Flags32 hud_flags{};
     bool is_rendering{};
     bool level_loaded{false};
+    bool allow_shader_scripts{false};
+    NoOpShaderScriptRegistrar shader_scripts{};
     shared_str level_name;
     ISpatial_DB* spatial_db{nullptr};
 };
@@ -1135,6 +1150,7 @@ void test_warm_level_asset_retention()
 
         FakeEngineHost host;
         host.level_loaded = true;
+        host.allow_shader_scripts = true;
         host.level_name = "zaton";
         host.spatial_db = &spatial;
 
