@@ -373,6 +373,32 @@ void SdlGpuPsoCache::Clear()
     m_valid_pipeline_count = 0;
 }
 
+void SdlGpuPsoCache::InvalidateShaderStage(const SdlGpuCompiledStage* stage)
+{
+    ClearFast();
+    if (!stage)
+        return;
+
+    for (auto it = m_pipelines.begin(); it != m_pipelines.end();)
+    {
+        if (it->first.vertex_shader == stage || it->first.fragment_shader == stage)
+        {
+            if (it->second.pipeline)
+            {
+                if (m_device)
+                    SDL_ReleaseGPUGraphicsPipeline(m_device, it->second.pipeline);
+                if (m_valid_pipeline_count > 0)
+                    --m_valid_pipeline_count;
+            }
+            it = m_pipelines.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
+}
+
 SDL_GPUGraphicsPipeline* SdlGpuPsoCache::GetOrCreate(const SdlGpuPsoDesc& desc, std::string* out_error)
 {
     if (!m_device || !desc.vertex_shader || !desc.fragment_shader || !desc.vertex_shader->gpu_shader ||

@@ -101,6 +101,7 @@ public:
     void Shutdown();
     void Clear();
     void ClearFast() noexcept;
+    void InvalidateShaderStage(const SdlGpuCompiledStage* stage);
     void SetPipelineCreateHookForTesting(PipelineCreateFn fn, void* userdata = nullptr) noexcept;
 
     [[nodiscard]] bool FindFast(const SdlGpuFastPsoKey& key, SDL_GPUGraphicsPipeline*& out_pipeline) noexcept;

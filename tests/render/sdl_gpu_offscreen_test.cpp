@@ -2631,6 +2631,8 @@ namespace xray::render::render_sdlgpu
 {
 // Defined in src/render/backend_sdl_gpu/shared/dxImGuiRender.cpp (xrImGuiSDLGPU is PRIVATE to xrRender_SDLGPU).
 [[nodiscard]] bool VerifyImGuiDeviceReset();
+// Defined in src/render/backend_sdl_gpu/SdlGpuHW.cpp (CHW is PRIVATE to xrRender_SDLGPU).
+[[nodiscard]] bool VerifyShaderMetaUnregisterEvictsPsoCache();
 } // namespace xray::render::render_sdlgpu
 
 namespace
@@ -2638,6 +2640,11 @@ namespace
 void test_imgui_device_reset_recreates_tex_transfer_buffer()
 {
     CHECK(xray::render::render_sdlgpu::VerifyImGuiDeviceReset());
+}
+
+void test_shader_meta_unregister_evicts_pso_cache()
+{
+    CHECK(xray::render::render_sdlgpu::VerifyShaderMetaUnregisterEvictsPsoCache());
 }
 
 struct EnvVarGuard
@@ -2761,6 +2768,7 @@ int main()
     test_rain_bounding_sphere_covers_wide_aspect_frustum();
     test_rain_shadow_two_sided_ceiling_occludes_vertical_wall();
     test_imgui_device_reset_recreates_tex_transfer_buffer();
+    test_shader_meta_unregister_evicts_pso_cache();
     CHECK(xray::render::render_sdlgpu::VerifyTextureSlotHygieneAndFeedbackGuard());
     CHECK(xray::render::render_sdlgpu::VerifyGameSaveDdsThumbnailTest());
     CHECK(xray::render::render_sdlgpu::VerifyDeferredLightSectorAndSubspaceBounds());
