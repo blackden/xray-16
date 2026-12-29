@@ -1579,6 +1579,32 @@ size_t CLocatorAPI::file_list(FS_FileSet& dest, pcstr path, u32 flags /*= FS_Lis
 
     xr_vector<xr_string> masks;
     _SequenceToList(masks, mask);
+    if (mask && mask[0] && strchr(mask, ',') != nullptr && strchr(mask, '*') == nullptr && strchr(mask, '?') == nullptr)
+    {
+        xr_string literal_mask(mask);
+        _Trim(literal_mask);
+        if (!literal_mask.empty())
+            masks.push_back(std::move(literal_mask));
+    }
+    const size_t base_mask_count = masks.size();
+    for (size_t i = 0; i < base_mask_count; ++i)
+    {
+        bool has_high = false;
+        for (char ch : masks[i])
+        {
+            if (static_cast<unsigned char>(ch) >= 0x80u)
+            {
+                has_high = true;
+                break;
+            }
+        }
+        if (has_high)
+        {
+            xr_string cp_mask = xray::vfs::FromPosixPath(masks[i].c_str());
+            if (!cp_mask.empty() && cp_mask != masks[i])
+                masks.push_back(std::move(cp_mask));
+        }
+    }
     bool b_mask = !masks.empty();
 
     std::lock_guard<std::recursive_mutex> guard(m_files_lock);

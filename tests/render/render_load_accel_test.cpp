@@ -147,15 +147,18 @@ enum class DdsKind
     A8,
     BGR8,
     DXT1,
+    DXT3,
+    DXT5,
+    CubemapRGBA8,
 };
 
 std::string make_synthetic_dds(DdsKind kind, u32 width, u32 height, u32 mip_count, std::array<u8, 4> rgba)
 {
     std::string dds;
-    dds.reserve(128 + width * height * 4 * 2);
+    dds.reserve(128 + width * height * 4 * (kind == DdsKind::CubemapRGBA8 ? 12u : 2u));
     dds += "DDS ";
     put_u32(dds, 124u); // dwSize
-    const bool compressed = (kind == DdsKind::DXT1);
+    const bool compressed = (kind == DdsKind::DXT1 || kind == DdsKind::DXT3 || kind == DdsKind::DXT5);
     u32 flags = 0x1u | 0x2u | 0x4u | 0x1000u; // CAPS | HEIGHT | WIDTH | PIXELFORMAT
     if (mip_count > 1)
         flags |= 0x20000u;                 // MIPMAPCOUNT
@@ -167,6 +170,8 @@ std::string make_synthetic_dds(DdsKind kind, u32 width, u32 height, u32 mip_coun
     u32 pitch_or_linear = 0;
     if (kind == DdsKind::DXT1)
         pitch_or_linear = std::max(1u, width / 4u) * std::max(1u, height / 4u) * 8u;
+    else if (kind == DdsKind::DXT3 || kind == DdsKind::DXT5)
+        pitch_or_linear = std::max(1u, width / 4u) * std::max(1u, height / 4u) * 16u;
     else if (kind == DdsKind::A8)
         pitch_or_linear = width;
     else if (kind == DdsKind::BGR8)
@@ -181,10 +186,13 @@ std::string make_synthetic_dds(DdsKind kind, u32 width, u32 height, u32 mip_coun
 
     // DDS_PIXELFORMAT (32 bytes)
     put_u32(dds, 32u);
-    if (kind == DdsKind::DXT1)
+    if (kind == DdsKind::DXT1 || kind == DdsKind::DXT3 || kind == DdsKind::DXT5)
     {
-        put_u32(dds, 0x4u);        // DDPF_FOURCC
-        put_u32(dds, 0x31545844u); // 'DXT1'
+        const u32 fourcc = (kind == DdsKind::DXT1)   ? 0x31545844u  // 'DXT1'
+                           : (kind == DdsKind::DXT3) ? 0x33545844u  // 'DXT3'
+                                                     : 0x35545844u; // 'DXT5'
+        put_u32(dds, 0x4u);                                         // DDPF_FOURCC
+        put_u32(dds, fourcc);
         put_u32(dds, 0u);
         put_u32(dds, 0u);
         put_u32(dds, 0u);
@@ -221,7 +229,7 @@ std::string make_synthetic_dds(DdsKind kind, u32 width, u32 height, u32 mip_coun
         put_u32(dds, 0x000000FFu);
         put_u32(dds, 0xFF000000u);
     }
-    else // RGBA8
+    else // RGBA8 / CubemapRGBA8
     {
         put_u32(dds, 0x41u); // DDPF_RGB | DDPF_ALPHAPIXELS
         put_u32(dds, 0u);
@@ -235,54 +243,86 @@ std::string make_synthetic_dds(DdsKind kind, u32 width, u32 height, u32 mip_coun
     u32 caps = 0x1000u; // DDSCAPS_TEXTURE
     if (mip_count > 1)
         caps |= 0x400008u; // DDSCAPS_COMPLEX | DDSCAPS_MIPMAP
+    if (kind == DdsKind::CubemapRGBA8)
+        caps |= 0x8u; // DDSCAPS_COMPLEX
     put_u32(dds, caps);
-    put_u32(dds, 0u);
+    put_u32(dds, kind == DdsKind::CubemapRGBA8 ? 0xFE00u : 0u); // DDSCAPS2_CUBEMAP | ALLFACES
     put_u32(dds, 0u);
     put_u32(dds, 0u);
     put_u32(dds, 0u);
 
-    for (u32 mip = 0; mip < mip_count; ++mip)
+    const u32 faces = (kind == DdsKind::CubemapRGBA8) ? 6u : 1u;
+    for (u32 face = 0; face < faces; ++face)
     {
-        const u32 mw = std::max(1u, width >> mip);
-        const u32 mh = std::max(1u, height >> mip);
-        if (kind == DdsKind::DXT1)
+        for (u32 mip = 0; mip < mip_count; ++mip)
         {
-            const u32 blocks_x = std::max(1u, (mw + 3u) / 4u);
-            const u32 blocks_y = std::max(1u, (mh + 3u) / 4u);
-            for (u32 b = 0; b < blocks_x * blocks_y; ++b)
+            const u32 mw = std::max(1u, width >> mip);
+            const u32 mh = std::max(1u, height >> mip);
+            if (kind == DdsKind::DXT1)
             {
-                // Solid white 4x4 BC1 block (c0=0xFFFF, c1=0xFFFF, indices=0)
-                const u8 block[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00};
-                dds.append(reinterpret_cast<const char*>(block), 8);
+                const u32 blocks_x = std::max(1u, (mw + 3u) / 4u);
+                const u32 blocks_y = std::max(1u, (mh + 3u) / 4u);
+                for (u32 b = 0; b < blocks_x * blocks_y; ++b)
+                {
+                    // Solid white 4x4 BC1 block (c0=0xFFFF, c1=0xFFFF, indices=0)
+                    const u8 block[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00};
+                    dds.append(reinterpret_cast<const char*>(block), 8);
+                }
             }
-        }
-        else
-        {
-            for (u32 px = 0; px < mw * mh; ++px)
+            else if (kind == DdsKind::DXT3)
             {
-                if (kind == DdsKind::A8)
+                const u32 blocks_x = std::max(1u, (mw + 3u) / 4u);
+                const u32 blocks_y = std::max(1u, (mh + 3u) / 4u);
+                for (u32 b = 0; b < blocks_x * blocks_y; ++b)
                 {
-                    dds.push_back(static_cast<char>(rgba[3]));
+                    // Explicit 4-bit alpha 0xA (170) + pure red RGB565 (0xF800) -> {255, 0, 0, 170}
+                    const u8 block[16] = {0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA,
+                                          0x00, 0xF8, 0x00, 0xF8, 0x00, 0x00, 0x00, 0x00};
+                    dds.append(reinterpret_cast<const char*>(block), 16);
                 }
-                else if (kind == DdsKind::BGR8)
+            }
+            else if (kind == DdsKind::DXT5)
+            {
+                const u32 blocks_x = std::max(1u, (mw + 3u) / 4u);
+                const u32 blocks_y = std::max(1u, (mh + 3u) / 4u);
+                for (u32 b = 0; b < blocks_x * blocks_y; ++b)
                 {
-                    dds.push_back(static_cast<char>(rgba[2]));
-                    dds.push_back(static_cast<char>(rgba[1]));
-                    dds.push_back(static_cast<char>(rgba[0]));
+                    // Interpolated alpha a0=204, a1=204, indices=0 + pure green RGB565 (0x07E0) -> {0, 255, 0, 204}
+                    const u8 block[16] = {0xCC, 0xCC, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                          0xE0, 0x07, 0xE0, 0x07, 0x00, 0x00, 0x00, 0x00};
+                    dds.append(reinterpret_cast<const char*>(block), 16);
                 }
-                else if (kind == DdsKind::BGRA8)
+            }
+            else
+            {
+                const u8 face_r =
+                    (kind == DdsKind::CubemapRGBA8) ? static_cast<u8>((rgba[0] + face * 30u) & 0xFFu) : rgba[0];
+                for (u32 px = 0; px < mw * mh; ++px)
                 {
-                    dds.push_back(static_cast<char>(rgba[2]));
-                    dds.push_back(static_cast<char>(rgba[1]));
-                    dds.push_back(static_cast<char>(rgba[0]));
-                    dds.push_back(static_cast<char>(rgba[3]));
-                }
-                else
-                {
-                    dds.push_back(static_cast<char>(rgba[0]));
-                    dds.push_back(static_cast<char>(rgba[1]));
-                    dds.push_back(static_cast<char>(rgba[2]));
-                    dds.push_back(static_cast<char>(rgba[3]));
+                    if (kind == DdsKind::A8)
+                    {
+                        dds.push_back(static_cast<char>(rgba[3]));
+                    }
+                    else if (kind == DdsKind::BGR8)
+                    {
+                        dds.push_back(static_cast<char>(rgba[2]));
+                        dds.push_back(static_cast<char>(rgba[1]));
+                        dds.push_back(static_cast<char>(rgba[0]));
+                    }
+                    else if (kind == DdsKind::BGRA8)
+                    {
+                        dds.push_back(static_cast<char>(rgba[2]));
+                        dds.push_back(static_cast<char>(rgba[1]));
+                        dds.push_back(static_cast<char>(rgba[0]));
+                        dds.push_back(static_cast<char>(rgba[3]));
+                    }
+                    else
+                    {
+                        dds.push_back(static_cast<char>(face_r));
+                        dds.push_back(static_cast<char>(rgba[1]));
+                        dds.push_back(static_cast<char>(rgba[2]));
+                        dds.push_back(static_cast<char>(rgba[3]));
+                    }
                 }
             }
         }
@@ -565,11 +605,17 @@ void test_parallel_dds_and_batched_upload_and_model_prefetch()
     write_bytes(root / "gamedata" / "textures" / "TestMixed" / "Tex_Lod.dds",
                 make_synthetic_dds(DdsKind::RGBA8, 4, 4, 3, {80, 160, 240, 255}));
 
-    // Compressed .db archive with DXT1 + >1 wave (68 textures) + static/skeleton .ogf meshes + gamemtl.xr
+    // Compressed .db archive with DXT1/DXT3/DXT5/Cubemap + >1 wave (68 textures) + static/skeleton .ogf meshes
     rtc_initialize();
     std::vector<ArchEntry> entries;
     entries.push_back(ArchEntry{"textures\\tex_dxt1_check.dds",
                                 make_synthetic_dds(DdsKind::DXT1, 4, 4, 3, {255, 255, 255, 255}), true});
+    entries.push_back(
+        ArchEntry{"textures\\tex_dxt3_check.dds", make_synthetic_dds(DdsKind::DXT3, 4, 4, 3, {255, 0, 0, 170}), true});
+    entries.push_back(ArchEntry{"textures\\tex_dxt5_bump_check.dds",
+                                make_synthetic_dds(DdsKind::DXT5, 4, 4, 3, {0, 255, 0, 204}), true});
+    entries.push_back(ArchEntry{"textures\\sky_cube_check.dds",
+                                make_synthetic_dds(DdsKind::CubemapRGBA8, 4, 4, 2, {40, 120, 200, 255}), true});
     constexpr int kWaveExtras = 68;
     for (int i = 0; i < kWaveExtras; ++i)
     {
@@ -623,6 +669,9 @@ void test_parallel_dds_and_batched_upload_and_model_prefetch()
                 xr_vector<pcstr> tex_ptrs;
                 tex_ptrs.push_back("tex_rgba8_check");
                 tex_ptrs.push_back("tex_dxt1_check");
+                tex_ptrs.push_back("tex_dxt3_check");
+                tex_ptrs.push_back("tex_dxt5_bump_check");
+                tex_ptrs.push_back("sky_cube_check");
                 tex_ptrs.push_back("tex_a8_conv");
                 tex_ptrs.push_back("tex_bgra8_conv");
                 tex_ptrs.push_back("tex_bgr8_conv");
@@ -647,16 +696,25 @@ void test_parallel_dds_and_batched_upload_and_model_prefetch()
                 CHECK_EQ(rgba_readback[2], uint8_t{120});
                 CHECK_EQ(rgba_readback[3], uint8_t{255});
 
-                // Verify converted A8 texture readback as well (alpha replicated to RGB and A)
-                std::array<uint8_t, 4> a8_readback{};
-                RenderLoadStats a8_stats{};
-                xr_vector<pcstr> single_a8{"tex_a8_conv"};
-                CHECK(xray::render::render_sdlgpu::VerifyDeferredUploadAndReadback(single_a8, "tex_a8_conv",
-                                                                                   a8_readback, a8_stats));
-                CHECK_EQ(a8_readback[0], uint8_t{165});
-                CHECK_EQ(a8_readback[1], uint8_t{165});
-                CHECK_EQ(a8_readback[2], uint8_t{165});
-                CHECK_EQ(a8_readback[3], uint8_t{165});
+                // Verify GPU texel readback for all remaining CoP 2D DDS formats (DXT1, DXT3, DXT5, A8, BGRA8, BGR8)
+                auto check_format_readback = [](pcstr tex_name, std::array<uint8_t, 4> expected)
+                {
+                    std::array<uint8_t, 4> rb{};
+                    RenderLoadStats st{};
+                    xr_vector<pcstr> one{tex_name};
+                    CHECK(xray::render::render_sdlgpu::VerifyDeferredUploadAndReadback(one, tex_name, rb, st));
+                    CHECK_EQ(st.textures_uploaded, u32{1});
+                    CHECK_EQ(rb[0], expected[0]);
+                    CHECK_EQ(rb[1], expected[1]);
+                    CHECK_EQ(rb[2], expected[2]);
+                    CHECK_EQ(rb[3], expected[3]);
+                };
+                check_format_readback("tex_dxt1_check", {255, 255, 255, 255});
+                check_format_readback("tex_dxt3_check", {255, 0, 0, 170});
+                check_format_readback("tex_dxt5_bump_check", {0, 255, 0, 204});
+                check_format_readback("tex_a8_conv", {165, 165, 165, 165});
+                check_format_readback("tex_bgra8_conv", {30, 180, 90, 255});
+                check_format_readback("tex_bgr8_conv", {12, 34, 200, 255});
 
                 // Test D: ModelPoolParallelPrefetch
                 const xr_vector<pcstr> expected_models{"pref_mesh_0", "pref_mesh_1", "pref_mesh_2", "pref_mesh_3",

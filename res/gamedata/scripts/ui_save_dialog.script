@@ -10,6 +10,7 @@ local saved_game_extension = ui_load_dialog.saved_game_extension
 class "save_item" (CUIListBoxItem)
 
 function save_item:__init(height) super(height)
+	self.raw_fname		= nil
 	self:SetTextColor	(GetARGB(255, 170, 170, 170))
 	self.fn				= self:GetTextItem()
 	self.fn:SetFont		(GetFontLetterica18Russian())
@@ -150,7 +151,7 @@ function save_dialog:delete_selected_file()
 	if index == -1 then return end
 
 	local item		= self.list_box:GetItemByIndex(index)
-	local filename	= item.fn:GetText()
+	local filename	= (item.raw_fname ~= nil and item.raw_fname ~= "" and item.raw_fname) or item.fn:GetText()
 
 	ui_load_dialog.delete_save_game(filename)
 
@@ -218,6 +219,7 @@ end
 
 function save_dialog:AddItemToList(file_name, date_time)
 	local _itm			= save_item(self.file_item_main_sz.y)
+	_itm.raw_fname		= file_name
 	_itm:SetWndSize		(self.file_item_main_sz)
 
 	_itm.fn:SetWndPos	(vector2():set(0,0))

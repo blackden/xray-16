@@ -5,6 +5,7 @@ class "load_item" (CUIListBoxItem)
 function load_item:__init(height) super(height)
 	printf("%f",height)
 	self.file_name		= "filename"
+	self.raw_fname		= nil
 
 		self:SetTextColor(GetARGB(255, 170, 170, 170))
 
@@ -109,8 +110,18 @@ function load_dialog:InitCallBacks()
 
 end
 
+local function item_raw_fname(item)
+	if item ~= nil and item.raw_fname ~= nil and item.raw_fname ~= "" then
+		return item.raw_fname
+	end
+	return item.fn:GetText()
+end
+
 function file_exist(fname)
 	local f = getFS();
+	if f:exist("$game_saves$", fname) ~= nil then
+		return true
+	end
 	local flist = f:file_list_open_ex("$game_saves$",bit_or(FS.FS_ListFiles,FS.FS_RootOnly) , fname)
 	local f_cnt = flist:Size()
 
@@ -148,12 +159,7 @@ function AddTimeDigit(str, dig)
 end
 
 function file_data(fname)
-	local f = getFS();
-	local flist = f:file_list_open_ex("$game_saves$",bit_or(FS.FS_ListFiles,FS.FS_RootOnly) , fname .. saved_game_extension)
-	local f_cnt = flist:Size()
-
-	if f_cnt > 0 then
-		local file		=	flist:GetAt(0)
+	if file_exist(fname .. saved_game_extension) then
 		local sg = CSavedGameWrapper(fname)
 
 		local y,m,d,h,min,sec,ms = 0,0,0,0,0,0,0
@@ -198,19 +204,20 @@ function load_dialog:OnListItemClicked()
 
 		return
 	end
-	local item_text				= item.fn:GetText()
-	self.file_caption:SetText	(item_text)
+	local display_text			= item.fn:GetText()
+	local item_fname			= item_raw_fname(item)
+	self.file_caption:SetText	(display_text)
 	self.file_caption:SetEllipsis(true)
-	self.file_data:SetText		(file_data(item_text))
+	self.file_data:SetText		(file_data(item_fname))
 
-	if file_exist(item_text .. saved_game_extension) ~= true then
+	if file_exist(item_fname .. saved_game_extension) ~= true then
 		self.list_box:RemoveItem(item)
 		return
 	end
 
 	local r = self.picture:GetTextureRect()
-	if file_exist(item_text .. ".dds") then
-		self.picture:InitTexture(item_text)
+	if file_exist(item_fname .. ".dds") then
+		self.picture:InitTexture(item_fname)
 	else
 		self.picture:InitTexture("ui\\ui_noise")
 	end
@@ -229,7 +236,7 @@ function load_dialog:OnMsgYes()
 	if self.msgbox_id == 1 then
 		local item  = self.list_box:GetItemByIndex(index)
 
-		local fname = item.fn:GetText()
+		local fname = item_raw_fname(item)
 
 		delete_save_game	(fname)
 
@@ -254,7 +261,7 @@ function load_dialog:load_game_internal()
 
 	local item  = self.list_box:GetItemByIndex(index)
 
-	local fname = item.fn:GetText()
+	local fname = item_raw_fname(item)
 
 	if (alife() == nil) then
 		console:execute	("disconnect")
@@ -276,7 +283,7 @@ function load_dialog:OnButton_load_clicked()
 		return
 	end
 
-	local fname		= item.fn:GetText()
+	local fname		= item_raw_fname(item)
 
 	if ( not valid_saved_game(fname) ) then
 		self.msgbox_id						= 0
@@ -338,6 +345,9 @@ end
 function load_dialog:AddItemToList(file_name, date_time)
 
 	local _itm			= load_item(self.file_item_main_sz.y)
+
+	_itm.file_name		= file_name
+	_itm.raw_fname		= file_name
 
 	_itm:SetWndSize		(self.file_item_main_sz)
 
