@@ -1578,7 +1578,6 @@ size_t CLocatorAPI::file_list(FS_FileSet& dest, pcstr path, u32 flags /*= FS_Lis
         xr_strcpy(N, sizeof N, path);
 
     xr_vector<xr_string> masks;
-    _SequenceToList(masks, mask);
     if (mask && mask[0] && strchr(mask, ',') != nullptr && strchr(mask, '*') == nullptr && strchr(mask, '?') == nullptr)
     {
         xr_string literal_mask(mask);
@@ -1586,24 +1585,9 @@ size_t CLocatorAPI::file_list(FS_FileSet& dest, pcstr path, u32 flags /*= FS_Lis
         if (!literal_mask.empty())
             masks.push_back(std::move(literal_mask));
     }
-    const size_t base_mask_count = masks.size();
-    for (size_t i = 0; i < base_mask_count; ++i)
+    else
     {
-        bool has_high = false;
-        for (char ch : masks[i])
-        {
-            if (static_cast<unsigned char>(ch) >= 0x80u)
-            {
-                has_high = true;
-                break;
-            }
-        }
-        if (has_high)
-        {
-            xr_string cp_mask = xray::vfs::FromPosixPath(masks[i].c_str());
-            if (!cp_mask.empty() && cp_mask != masks[i])
-                masks.push_back(std::move(cp_mask));
-        }
+        _SequenceToList(masks, mask);
     }
     bool b_mask = !masks.empty();
 
@@ -1611,63 +1595,103 @@ size_t CLocatorAPI::file_list(FS_FileSet& dest, pcstr path, u32 flags /*= FS_Lis
 
     file desc;
     desc.name = N;
-    files_it I = m_files.find(desc);
-    if (I == m_files.end())
+    files_it dir_it = m_files.find(desc);
+    if (dir_it == m_files.end())
         return 0;
 
     size_t base_len = xr_strlen(N);
-    for (++I; I != m_files.end(); ++I)
+    auto scan_entries = [&](const xr_vector<xr_string>& active_masks, bool list_folders) -> bool
     {
-        const file& entry = *I;
-        if (0 != strncmp(entry.name, N, base_len))
-            break; // end of list
-        pcstr end_symbol = entry.name + xr_strlen(entry.name) - 1;
-        if (*end_symbol != _DELIMITER)
+        bool matched_file = false;
+        files_it I = dir_it;
+        for (++I; I != m_files.end(); ++I)
         {
-            // file
-            if ((flags & FS_ListFiles) == 0)
-                continue;
-            pcstr entry_begin = entry.name + base_len;
-            if (flags & FS_RootOnly && strchr(entry_begin, _DELIMITER))
-                continue; // folder in folder
-            // check extension
-            if (b_mask)
+            const file& entry = *I;
+            if (0 != strncmp(entry.name, N, base_len))
+                break; // end of list
+            pcstr end_symbol = entry.name + xr_strlen(entry.name) - 1;
+            if (*end_symbol != _DELIMITER)
             {
-                bool bOK = false;
-                for (const auto& it : masks)
-                {
-                    if (PatternMatch(entry_begin, it.c_str()))
-                    {
-                        bOK = true;
-                        break;
-                    }
-                }
-                if (!bOK)
+                // file
+                if ((flags & FS_ListFiles) == 0)
                     continue;
+                pcstr entry_begin = entry.name + base_len;
+                if (flags & FS_RootOnly && strchr(entry_begin, _DELIMITER))
+                    continue; // folder in folder
+                // check extension
+                if (b_mask)
+                {
+                    bool bOK = false;
+                    for (const auto& it : active_masks)
+                    {
+                        if (PatternMatch(entry_begin, it.c_str()))
+                        {
+                            bOK = true;
+                            break;
+                        }
+                    }
+                    if (!bOK)
+                        continue;
+                }
+                matched_file = true;
+                FS_File file;
+                if (flags & FS_ClampExt)
+                    file.name = EFS.ChangeFileExt(entry_begin, "");
+                else
+                    file.name = entry_begin;
+                u32 fl = entry.vfs != VFS_STANDARD_FILE ? FS_File::flVFS : 0;
+                file.size = entry.size_real;
+                file.time_write = entry.modif;
+                file.attrib = fl;
+                dest.insert(file);
             }
-            FS_File file;
-            if (flags & FS_ClampExt)
-                file.name = EFS.ChangeFileExt(entry_begin, "");
-            else
-                file.name = entry_begin;
-            u32 fl = entry.vfs != VFS_STANDARD_FILE ? FS_File::flVFS : 0;
-            file.size = entry.size_real;
-            file.time_write = entry.modif;
-            file.attrib = fl;
-            dest.insert(file);
-        }
-        else
-        {
-            // folder
-            if ((flags & FS_ListFolders) == 0)
-                continue;
-            pcstr entry_begin = entry.name + base_len;
+            else if (list_folders)
+            {
+                // folder
+                if ((flags & FS_ListFolders) == 0)
+                    continue;
+                pcstr entry_begin = entry.name + base_len;
 
-            if (flags & FS_RootOnly && strchr(entry_begin, _DELIMITER) != end_symbol)
-                continue; // folder in folder
-            u32 fl = FS_File::flSubDir | (entry.vfs ? FS_File::flVFS : 0);
-            dest.insert(FS_File(entry_begin, entry.size_real, entry.modif, fl));
+                if (flags & FS_RootOnly && strchr(entry_begin, _DELIMITER) != end_symbol)
+                    continue; // folder in folder
+                u32 fl = FS_File::flSubDir | (entry.vfs ? FS_File::flVFS : 0);
+                dest.insert(FS_File(entry_begin, entry.size_real, entry.modif, fl));
+            }
         }
+        return matched_file;
+    };
+
+    const bool matched_raw = scan_entries(masks, true);
+    if (b_mask && !matched_raw && (flags & FS_ListFiles) != 0)
+    {
+        xr_vector<xr_string> cp_masks;
+        bool converted_any = false;
+        cp_masks.reserve(masks.size());
+        for (const auto& m : masks)
+        {
+            bool has_high = false;
+            for (char ch : m)
+            {
+                if (static_cast<unsigned char>(ch) >= 0x80u)
+                {
+                    has_high = true;
+                    break;
+                }
+            }
+            if (has_high)
+            {
+                xr_string cp_mask = xray::vfs::FromPosixPath(m.c_str());
+                if (!cp_mask.empty() && cp_mask != m)
+                {
+                    cp_masks.push_back(std::move(cp_mask));
+                    converted_any = true;
+                    continue;
+                }
+            }
+            cp_masks.push_back(m);
+        }
+        if (converted_any)
+            scan_entries(cp_masks, false);
     }
     return dest.size();
 }

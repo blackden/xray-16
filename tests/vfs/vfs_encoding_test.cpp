@@ -519,7 +519,7 @@ void test_locator_utf8_roundtrips()
             {
                 FS_FileSet matched;
                 const size_t n = FS.file_list(matched, "$game_saves$", FS_ListFiles | FS_RootOnly,
-                                              "*\xD0\x97\xD0\xB0\xD1\x82\xD0\xBE\xD0\xBD\xD0\xB0*,*"
+                                              "*\xD0\x97\xD0\xB0\xD1\x82\xD0\xBE\xD0\xBD\xD0\xB0*.scop,*"
                                               "\xD1\x81\xD0\xB2\xD0\xB5\xD1\x87\xD0\xB5\xD0\xBD\xD0\xB8\xD1\x8F*.scop");
                 CHECK_EQ(n, size_t{2});
             }
@@ -529,20 +529,58 @@ void test_locator_utf8_roundtrips()
                 const size_t n = FS.file_list(matched, "$game_saves$", FS_ListFiles | FS_RootOnly, cpYanovScop);
                 CHECK_EQ(n, size_t{1});
             }
-            // 5. Filename containing a comma (no wildcards)
+            // 5. Filename containing a comma (no wildcards): must not false-match fragment siblings
             {
+                const char* utf8ZoneScop = "\xD0\x97\xD0\xBE\xD0\xBD\xD0\xB0.scop"; // "Зона.scop"
+                CHECK(WriteVfs("$game_saves$", utf8ZoneScop, "zone_only_scop"));
                 FS_FileSet matched_utf8;
                 CHECK_EQ(FS.file_list(matched_utf8, "$game_saves$", FS_ListFiles | FS_RootOnly, utf8CommaScop),
                          size_t{1});
                 CHECK(matched_utf8.find(FS_File(cpCommaScop)) != matched_utf8.end());
                 FS_FileSet matched_cp;
                 CHECK_EQ(FS.file_list(matched_cp, "$game_saves$", FS_ListFiles | FS_RootOnly, cpCommaScop), size_t{1});
+
+                // After deleting "привет, Зона.scop", sibling "Зона.scop" must NOT false-match.
+                FS.file_delete("$game_saves$", utf8CommaScop);
+                FS_FileSet matched_after_del;
+                CHECK_EQ(FS.file_list(matched_after_del, "$game_saves$", FS_ListFiles | FS_RootOnly, utf8CommaScop),
+                         size_t{0});
+                FS.file_delete("$game_saves$", utf8ZoneScop);
+                CHECK(!FS.exist("$game_saves$", utf8ZoneScop));
+            }
+            // 6. Two-pass precedence: exact CP1251 match takes priority over UTF-8 fallback ("Рё" vs "и")
+            {
+                const char* utf8RyoScop = "\xD0\xA0\xD1\x91.scop"; // UTF-8 "Рё.scop" -> CP1251 "\xD0\xB8.scop"
+                const char* cpRyoScop = "\xD0\xB8.scop";           // CP1251 "Рё.scop" (same bytes as UTF-8 "и.scop")
+                const char* utf8IScop = "\xD0\xB8.scop";           // UTF-8 "и.scop" -> CP1251 "\xE8.scop"
+                const char* cpIScop = "\xE8.scop";                 // CP1251 "и.scop"
+                xr_test::WriteFile(savesDir / utf8RyoScop, "ryo_scop");
+                xr_test::WriteFile(savesDir / utf8IScop, "i_scop");
+                if (savesPath)
+                    FS.rescan_path(savesPath->m_Path, false);
+
+                // Pass 1 hits CP1251 "Рё.scop" directly; must NOT union-match "и.scop".
+                FS_FileSet matched_pass1;
+                CHECK_EQ(FS.file_list(matched_pass1, "$game_saves$", FS_ListFiles | FS_RootOnly, cpRyoScop), size_t{1});
+                CHECK(matched_pass1.find(FS_File(cpRyoScop)) != matched_pass1.end());
+                CHECK(matched_pass1.find(FS_File(cpIScop)) == matched_pass1.end());
+
+                // Once "Рё.scop" is gone, Pass 2 falls back UTF-8 "\xD0\xB8.scop" -> CP1251 "\xE8.scop" ("и.scop").
+                std::error_code ec;
+                fs::remove(savesDir / utf8RyoScop, ec);
+                if (savesPath)
+                    FS.rescan_path(savesPath->m_Path, false);
+                FS_FileSet matched_pass2;
+                CHECK_EQ(FS.file_list(matched_pass2, "$game_saves$", FS_ListFiles | FS_RootOnly, utf8IScop), size_t{1});
+                CHECK(matched_pass2.find(FS_File(cpIScop)) != matched_pass2.end());
+
+                FS.file_delete("$game_saves$", cpIScop);
+                CHECK(!FS.exist("$game_saves$", cpIScop));
             }
 
             FS.file_delete("$game_saves$", utf8YanovScop);
             FS.file_delete("$game_saves$", utf8YanovDds);
             FS.file_delete("$game_saves$", nfcGlowScop);
-            FS.file_delete("$game_saves$", utf8CommaScop);
             CHECK(!FS.exist("$game_saves$", utf8YanovScop));
             CHECK(!FS.exist("$game_saves$", utf8YanovDds));
             CHECK(!FS.exist("$game_saves$", nfcGlowScop));

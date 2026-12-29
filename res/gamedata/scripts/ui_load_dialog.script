@@ -111,7 +111,10 @@ function load_dialog:InitCallBacks()
 end
 
 local function item_raw_fname(item)
-	if item ~= nil and item.raw_fname ~= nil and item.raw_fname ~= "" then
+	if item == nil then
+		return ""
+	end
+	if item.raw_fname ~= nil and item.raw_fname ~= "" then
 		return item.raw_fname
 	end
 	return item.fn:GetText()
@@ -119,9 +122,6 @@ end
 
 function file_exist(fname)
 	local f = getFS();
-	if f:exist("$game_saves$", fname) ~= nil then
-		return true
-	end
 	local flist = f:file_list_open_ex("$game_saves$",bit_or(FS.FS_ListFiles,FS.FS_RootOnly) , fname)
 	local f_cnt = flist:Size()
 
@@ -235,6 +235,7 @@ function load_dialog:OnMsgYes()
 
 	if self.msgbox_id == 1 then
 		local item  = self.list_box:GetItemByIndex(index)
+		if item == nil then return end
 
 		local fname = item_raw_fname(item)
 
@@ -260,6 +261,7 @@ function load_dialog:load_game_internal()
 	if index == -1 then return end
 
 	local item  = self.list_box:GetItemByIndex(index)
+	if item == nil then return end
 
 	local fname = item_raw_fname(item)
 
