@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 use crate::air15::{EXIT_PREREQ, REMOTE_SRC, sections};
 use crate::cli::HalQaArgs;
+use crate::hal::ram_tmpdir_setup_sh;
 use crate::report::{EXIT_FAILURE, EXIT_USAGE, Report};
 use crate::util::{is_safe_name, sh_quote};
 use crate::verify::{FSGAME_LTX, GAME_LINKS, remote_dir_word};
@@ -219,8 +220,10 @@ pub fn qa_script(plan: &QaPlan, path_export: &str) -> String {
         .to_string(),
     );
 
+    let tmpdir_setup = ram_tmpdir_setup_sh();
     format!(
         r#"{path_export}
+{tmpdir_setup}
 prereq() {{ echo "xr-dev: $*" >&2; exit {EXIT_PREREQ}; }}
 ARCH=$(uname -m)
 XR_BIN="{REMOTE_SRC}/bin/$ARCH/{cfg_subdir}/xr_3da"
@@ -916,6 +919,11 @@ mod tests {
                     assert!(!script.contains("suppressions="));
                 }
                 assert!(!script.contains("ubsan_supp.txt"));
+                assert!(!script.contains("rm -rf"));
+                assert!(script.contains("/dev/shm"));
+                assert!(script.contains("MemAvailable"));
+                assert!(script.contains("/var/tmp"));
+                assert!(script.contains("trap '_xr_cleanup_tmpdir' EXIT"));
                 let ok = Command::new("sh")
                     .args(["-n", "-c", &script])
                     .status()
@@ -1851,6 +1859,93 @@ mod tests {
         assert_eq!(sc["quickload_ms"], 850.2);
         assert_eq!(sc["load_stats"].as_array().unwrap().len(), 2);
         assert_eq!(sc["load_stats"][1]["textures_uploaded"], 0);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn qa_script_exports_ephemeral_ram_tmpdir_and_cleans_up() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let base: PathBuf =
+            std::env::temp_dir().join(format!("xr-dev-qa-tmpdir-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let home = base.join("home");
+        let shm = base.join("shm");
+        let disk = base.join("disk");
+        let meminfo = base.join("meminfo");
+        let bin_dir = home.join("openxray/bin/fake_arch/Release");
+        let game_dir = home.join("Games/STALKER-CoP");
+        let gamedata = home.join("openxray/res/gamedata");
+        let fakebin = base.join("fakebin");
+        std::fs::create_dir_all(&shm).unwrap();
+        std::fs::create_dir_all(&disk).unwrap();
+        std::fs::create_dir_all(&bin_dir).unwrap();
+        std::fs::create_dir_all(&gamedata).unwrap();
+        std::fs::create_dir_all(&fakebin).unwrap();
+        for link in GAME_LINKS {
+            std::fs::create_dir_all(game_dir.join(link)).unwrap();
+        }
+        std::fs::write(&meminfo, "MemTotal: 16384000 kB\nMemAvailable: 5242880 kB\n").unwrap();
+
+        let write_exe = |path: &PathBuf, content: &str| {
+            std::fs::write(path, content).unwrap();
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        };
+        write_exe(&fakebin.join("uname"), "#!/bin/sh\necho fake_arch\n");
+        write_exe(&fakebin.join("ldd"), "#!/bin/sh\necho 'not dynamic'\n");
+        write_exe(&fakebin.join("nm"), "#!/bin/sh\necho ''\n");
+        write_exe(
+            &bin_dir.join("xr_3da"),
+            "#!/bin/sh\n\
+             printf '%s|%s|%s\\n' \"$TMPDIR\" \"$TMP\" \"$TEMP\" > \"$HOME/seen_tmpdir.txt\"\n\
+             : > \"$TMPDIR/scratch.tmp\"\n\
+             echo '[QA] START skadovsk_door'\n\
+             echo '[QA] ASSERT_OK skadovsk_door ok'\n\
+             echo '[QA] DONE skadovsk_door'\n\
+             exit 0\n",
+        );
+
+        let plan = validate(&HalQaArgs {
+            preset: "linux-release".into(),
+            renderer: "renderer_null".into(),
+            scenario: "skadovsk_door".into(),
+            ..default_args()
+        })
+        .unwrap();
+        let script = qa_script(
+            &plan,
+            &format!("export PATH=\"{}:/usr/bin:/bin\"", fakebin.display()),
+        );
+        let out = Command::new("sh")
+            .args(["-c", &script])
+            .env("HOME", &home)
+            .env("XR_DEV_SHM_DIR", &shm)
+            .env("XR_DEV_DISK_TMP_DIR", &disk)
+            .env("XR_DEV_MEMINFO_PATH", &meminfo)
+            .env_remove("NODE_CTL_DISABLE_RAM_TMPDIR")
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "stderr: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let seen = std::fs::read_to_string(home.join("seen_tmpdir.txt")).unwrap();
+        let parts: Vec<&str> = seen.trim().split('|').collect();
+        assert_eq!(parts.len(), 3);
+        assert_eq!(parts[0], parts[1]);
+        assert_eq!(parts[1], parts[2]);
+        assert!(
+            parts[0].starts_with(&format!("{}/node-ctl-", shm.display()))
+                && parts[0].contains("/tmp-"),
+            "got {seen}"
+        );
+        assert!(
+            !std::path::Path::new(parts[0]).exists(),
+            "ephemeral tmpdir should be cleaned up on exit: {}",
+            parts[0]
+        );
         let _ = std::fs::remove_dir_all(&base);
     }
 }

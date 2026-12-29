@@ -152,6 +152,50 @@ pub fn parse_status(log: &str) -> Map<String, Value> {
     m
 }
 
+/// POSIX sh snippet configuring a per-run ephemeral `TMPDIR`/`TMP`/`TEMP`
+/// backed by `/dev/shm/node-ctl-$(id -u)/tmp-$$` (`0700`) when `/dev/shm` is
+/// writable, `NODE_CTL_DISABLE_RAM_TMPDIR != 1`, and `/proc/meminfo`
+/// `MemAvailable >= 3584 MiB` (`3670016 KiB`), falling back to `/var/tmp`.
+/// Registers `EXIT`/`INT`/`TERM` `trap` cleanup without `rm -rf`.
+pub(crate) fn ram_tmpdir_setup_sh() -> &'static str {
+    r#"_xr_uid=$(id -u 2>/dev/null || echo 0)
+_xr_shm_base="${XR_DEV_SHM_DIR:-/dev/shm}"
+_xr_disk_base="${XR_DEV_DISK_TMP_DIR:-/var/tmp}"
+_xr_meminfo="${XR_DEV_MEMINFO_PATH:-/proc/meminfo}"
+_xr_mem_avail_kib=0
+if [ -r "$_xr_meminfo" ]; then
+  _xr_mem_avail_kib=$(awk '/^MemAvailable:/ {print $2; exit}' "$_xr_meminfo" 2>/dev/null || echo 0)
+  _xr_mem_avail_kib=${_xr_mem_avail_kib%%[!0-9]*}
+  _xr_mem_avail_kib=${_xr_mem_avail_kib:-0}
+fi
+_xr_tmp_base="$_xr_disk_base"
+if [ "${NODE_CTL_DISABLE_RAM_TMPDIR:-0}" != "1" ] && [ -d "$_xr_shm_base" ] && [ -w "$_xr_shm_base" ] && [ "$_xr_mem_avail_kib" -ge 3670016 ] 2>/dev/null; then
+  _xr_tmp_base="$_xr_shm_base"
+fi
+_xr_tmp_parent="$_xr_tmp_base/node-ctl-$_xr_uid"
+if ! mkdir -p "$_xr_tmp_parent" 2>/dev/null || [ ! -w "$_xr_tmp_parent" ]; then
+  _xr_tmp_parent="$_xr_disk_base/node-ctl-$_xr_uid"
+  mkdir -p "$_xr_tmp_parent" 2>/dev/null || true
+fi
+chmod 700 "$_xr_tmp_parent" 2>/dev/null || true
+XR_TMPDIR="$_xr_tmp_parent/tmp-$$"
+if mkdir -m 700 -p "$XR_TMPDIR" 2>/dev/null; then
+  chmod 700 "$XR_TMPDIR" 2>/dev/null || true
+  export TMPDIR="$XR_TMPDIR" TMP="$XR_TMPDIR" TEMP="$XR_TMPDIR"
+  _xr_cleanup_tmpdir() {
+    [ -n "${XR_TMPDIR:-}" ] || return 0
+    if command -v python3 >/dev/null 2>&1; then
+      python3 -c 'import shutil,sys; shutil.rmtree(sys.argv[1], ignore_errors=True)' "$XR_TMPDIR" >/dev/null 2>&1 || true
+    else
+      rmdir "$XR_TMPDIR" >/dev/null 2>&1 || true
+    fi
+  }
+  trap '_xr_cleanup_tmpdir' EXIT
+  trap '_xr_cleanup_tmpdir; exit 130' INT
+  trap '_xr_cleanup_tmpdir; exit 143' TERM
+fi"#
+}
+
 /// Remote configure (when needed) + build in `~/build/openxray-<preset>`.
 ///
 /// `env` holds `(NAME, shell word)` pairs from the preset's `environment`
@@ -195,8 +239,10 @@ else
 fi"#
         ),
     };
+    let tmpdir_setup = ram_tmpdir_setup_sh();
     format!(
         r#"{PATH_EXPORT}
+{tmpdir_setup}
 [ -f "{REMOTE_SRC}/CMakePresets.json" ] || {{ echo 'xr-dev: ~/openxray/CMakePresets.json missing (run xr-dev hal sync first)' >&2; exit {EXIT_PREREQ}; }}
 command -v cmake >/dev/null 2>&1 || {{ echo 'xr-dev: cmake not found on the Linux runner' >&2; exit {EXIT_PREREQ}; }}
 {exports}B="{dir}"
@@ -264,8 +310,10 @@ pub fn test_script(
     } else {
         "echo @@flaky\nctest --test-dir \"$B\" -L flaky -N || true\n".to_string()
     };
+    let tmpdir_setup = ram_tmpdir_setup_sh();
     format!(
         r#"{PATH_EXPORT}
+{tmpdir_setup}
 command -v ctest >/dev/null 2>&1 || {{ echo 'xr-dev: ctest not found on the Linux runner' >&2; exit {EXIT_PREREQ}; }}
 B="{dir}"
 [ -f "$B/CMakeCache.txt" ] || {{ echo 'xr-dev: {preset} is not configured on the runner (run: xr-dev hal build --preset {preset})' >&2; exit {EXIT_PREREQ}; }}
@@ -2255,5 +2303,106 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
         assert!(verify_xr_golden_blobs(&manifest, &[("senvironment.xr".into(), bad)]).is_err());
 
         cleanup_local_dir(&base);
+    }
+
+    #[test]
+    fn hal_scripts_embed_ram_tmpdir_and_trap_without_rm_rf() {
+        for script in [
+            build_script("linux-headless-debug", &BuildOpts::default(), &[]),
+            test_script("linux-headless-debug", None, false, false),
+        ] {
+            assert!(!script.contains("rm -rf"), "forbidden rm -rf in:\n{script}");
+            assert!(script.contains("/dev/shm"));
+            assert!(script.contains("node-ctl-"));
+            assert!(script.contains("NODE_CTL_DISABLE_RAM_TMPDIR"));
+            assert!(script.contains("MemAvailable"));
+            assert!(script.contains("3670016"));
+            assert!(script.contains("/var/tmp"));
+            assert!(script.contains(r#"export TMPDIR="$XR_TMPDIR" TMP="$XR_TMPDIR" TEMP="$XR_TMPDIR""#));
+            assert!(script.contains("trap '_xr_cleanup_tmpdir' EXIT"));
+            assert!(script.contains("trap '_xr_cleanup_tmpdir; exit 130' INT"));
+            assert!(script.contains("trap '_xr_cleanup_tmpdir; exit 143' TERM"));
+            assert!(script.contains("shutil.rmtree"));
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn ram_tmpdir_selects_shm_by_memavailable_falls_back_to_disk_and_cleans_up() {
+        use std::os::unix::fs::PermissionsExt;
+        let base = tmp("ram-tmpdir");
+        let shm = base.join("shm");
+        let disk = base.join("disk");
+        let meminfo = base.join("meminfo");
+        std::fs::create_dir_all(&shm).unwrap();
+        std::fs::create_dir_all(&disk).unwrap();
+
+        let run_case = |avail_kib: u64, disable_ram: Option<&str>| -> (String, std::path::PathBuf) {
+            std::fs::write(
+                &meminfo,
+                format!("MemTotal: 16384000 kB\nMemAvailable: {avail_kib} kB\n"),
+            )
+            .unwrap();
+            let probe = format!(
+                "{}\nprintf '%s|%s|%s\\n' \"$TMPDIR\" \"$TMP\" \"$TEMP\"\n\
+                 : > \"$TMPDIR/probe.o\"\n",
+                ram_tmpdir_setup_sh()
+            );
+            let mut cmd = Command::new("/bin/sh");
+            cmd.args(["-c", &probe])
+                .env("XR_DEV_SHM_DIR", &shm)
+                .env("XR_DEV_DISK_TMP_DIR", &disk)
+                .env("XR_DEV_MEMINFO_PATH", &meminfo);
+            match disable_ram {
+                Some(v) => {
+                    cmd.env("NODE_CTL_DISABLE_RAM_TMPDIR", v);
+                }
+                None => {
+                    cmd.env_remove("NODE_CTL_DISABLE_RAM_TMPDIR");
+                }
+            }
+            let out = cmd.output().unwrap();
+            assert!(
+                out.status.success(),
+                "stderr: {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            let line = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            let parts: Vec<&str> = line.split('|').collect();
+            assert_eq!(parts.len(), 3, "unexpected output: {line}");
+            assert_eq!(parts[0], parts[1]);
+            assert_eq!(parts[1], parts[2]);
+            let p = PathBuf::from(parts[0]);
+            assert!(!p.exists(), "tmp-$$ dir should be removed on EXIT: {}", p.display());
+            (line, p)
+        };
+
+        // 1. MemAvailable >= 3670016 KiB (3584 MiB) -> uses shm.
+        let (_, shm_tmp) = run_case(4_000_000, None);
+        assert!(shm_tmp.starts_with(&shm), "expected shm, got {}", shm_tmp.display());
+        let parent_mode = std::fs::metadata(shm_tmp.parent().unwrap())
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(parent_mode, 0o700);
+
+        // 2. MemAvailable < 3670016 KiB -> falls back to disk (/var/tmp).
+        let (_, disk_tmp) = run_case(3_670_015, None);
+        assert!(
+            disk_tmp.starts_with(&disk),
+            "expected disk fallback, got {}",
+            disk_tmp.display()
+        );
+
+        // 3. NODE_CTL_DISABLE_RAM_TMPDIR=1 -> falls back to disk even with plenty of RAM.
+        let (_, disabled_tmp) = run_case(8_000_000, Some("1"));
+        assert!(
+            disabled_tmp.starts_with(&disk),
+            "expected disk fallback when disabled, got {}",
+            disabled_tmp.display()
+        );
+
+        std::fs::remove_dir_all(&base).unwrap();
     }
 }
