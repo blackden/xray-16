@@ -11,7 +11,10 @@
 #   OPENXRAY_ALLOW_HOST_GLIBC 1 = skip GLIBC <= 2.31 / GLIBCXX <= 3.4.28 check (default: 0)
 #   OPENXRAY_MAX_GLIBC        max required GLIBC symbol version (default: 2.31; Ubuntu 22.04+ & Steam Runtime Sniper)
 #   OPENXRAY_MAX_GLIBCXX      max required GLIBCXX symbol version (default: 3.4.28; Ubuntu 22.04+ & Steam Runtime Sniper)
-#   JOBS                     parallel build jobs (default: nproc)
+#   JOBS                     parallel build jobs, or "auto" (default) to attach a
+#                            node-ctl jobserver FIFO when Ninja >= 1.12 (else nproc)
+#   NODE_CTL_JOBSERVER_FIFO  optional POSIX jobserver FIFO path; Docker callers can
+#                            bind-mount -v <fifo>:/run/hal-jobserver.fifo
 #
 # Outputs:
 #   dist/OpenXRay-${APP_VERSION}-Linux-${HOST_ARCH}.tar.gz
@@ -29,7 +32,34 @@ SKIP_BUILD="${SKIP_BUILD:-0}"
 OPENXRAY_ALLOW_HOST_GLIBC="${OPENXRAY_ALLOW_HOST_GLIBC:-0}"
 MAX_GLIBC="${OPENXRAY_MAX_GLIBC:-2.31}"
 MAX_GLIBCXX="${OPENXRAY_MAX_GLIBCXX:-3.4.28}"
-JOBS="${JOBS:-$(nproc 2>/dev/null || echo 4)}"
+JOBS="${JOBS:-auto}"
+
+ninja_supports_jobserver() {
+    command -v ninja >/dev/null 2>&1 || return 1
+    local ver maj rest min
+    ver="$(ninja --version 2>/dev/null || echo 0.0)"
+    maj="${ver%%.*}"
+    rest="${ver#*.}"
+    min="${rest%%.*}"
+    maj="${maj%%[!0-9]*}"
+    min="${min%%[!0-9]*}"
+    [ -n "${maj}" ] && [ -n "${min}" ] || return 1
+    [ "${maj}" -gt 1 ] || { [ "${maj}" -eq 1 ] && [ "${min}" -ge 12 ]; }
+}
+
+find_jobserver_fifo() {
+    local cand
+    for cand in \
+        "${NODE_CTL_JOBSERVER_FIFO:-}" \
+        "/run/hal-jobserver.fifo" \
+        "${XDG_STATE_HOME:-${HOME}/.local/state}/node-ctl/jobserver.fifo"; do
+        if [ -n "${cand}" ] && [ -p "${cand}" ]; then
+            printf '%s\n' "${cand}"
+            return 0
+        fi
+    done
+    return 1
+}
 
 SRC_DIR="${REPO_ROOT}/bin/${HOST_ARCH}/${OUTPUT_SUBDIR}"
 DIST_DIR="${REPO_ROOT}/dist"
@@ -69,8 +99,31 @@ if [ "${SKIP_BUILD}" != "1" ]; then
     fi
 
     (cd "${REPO_ROOT}" && cmake "${cmake_args[@]}")
-    echo "==> Building xr_3da, xrUnpack, and shader_corpus_parity_test (-j${JOBS})"
-    cmake --build "${BUILD_DIR}" --parallel "${JOBS}" --target xr_3da xrUnpack shader_corpus_parity_test
+    build_parallel_args=()
+    use_jobserver=0
+    if [ "${JOBS}" = "auto" ] && ninja_supports_jobserver; then
+        case " ${MAKEFLAGS:-} " in
+            *"--jobserver-auth="*)
+                use_jobserver=1
+                ;;
+            *)
+                if fifo_path="$(find_jobserver_fifo)"; then
+                    export MAKEFLAGS="${MAKEFLAGS:+${MAKEFLAGS} }--jobserver-auth=fifo:${fifo_path}"
+                    use_jobserver=1
+                fi
+                ;;
+        esac
+    fi
+    if [ "${use_jobserver}" -eq 1 ]; then
+        echo "==> Building xr_3da, xrUnpack, and shader_corpus_parity_test (jobserver: ${MAKEFLAGS})"
+    else
+        if [ "${JOBS}" = "auto" ]; then
+            JOBS="$(nproc 2>/dev/null || echo 4)"
+        fi
+        build_parallel_args=(--parallel "${JOBS}")
+        echo "==> Building xr_3da, xrUnpack, and shader_corpus_parity_test (-j${JOBS})"
+    fi
+    cmake --build "${BUILD_DIR}" "${build_parallel_args[@]}" --target xr_3da xrUnpack shader_corpus_parity_test
 fi
 
 for req_bin in xr_3da xrUnpack; do

@@ -3,7 +3,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::cli::{BuildArgs, BuildOpts};
+use crate::cli::{BuildArgs, BuildOpts, JobsArg};
 use crate::diag;
 use crate::presets::{self, PRESETS_FILE, ResolvedPreset};
 use crate::report::{EXIT_FAILURE, EXIT_USAGE, Report};
@@ -21,28 +21,97 @@ pub const JOBS_ENV: &str = "XR_DEV_JOBS";
 pub struct BuildPlan {
     pub binary_dir: PathBuf,
     /// Extra environment for every step: the preset's `environment`
-    /// (e.g. `CCACHE_SLOPPINESS`) plus the Linux `CCACHE_DIR` fallback.
+    /// (e.g. `CCACHE_SLOPPINESS`), the Linux `CCACHE_DIR` fallback, and any
+    /// dynamic `MAKEFLAGS` jobserver FIFO attachment.
     pub env: Vec<(String, String)>,
     /// Effective `--parallel` value, if any.
     pub jobs: Option<u32>,
+    /// Active jobserver FIFO path (or `"inherited"` when `MAKEFLAGS` already
+    /// carries `--jobserver-auth=`), when `--parallel` is omitted in `auto` mode.
+    pub jobserver_fifo: Option<String>,
     pub steps: Vec<Vec<String>>,
+}
+
+/// Parse `ninja --version` output (e.g. `"1.12.1"`, `"1.10.2.git"`) into `(major, minor)`.
+pub fn parse_ninja_version(raw: &str) -> Option<(u32, u32)> {
+    let trimmed = raw.trim();
+    let mut parts = trimmed.split('.');
+    let maj_str: String = parts
+        .next()?
+        .chars()
+        .take_while(|c| c.is_ascii_digit())
+        .collect();
+    let min_str: String = parts
+        .next()?
+        .chars()
+        .take_while(|c| c.is_ascii_digit())
+        .collect();
+    let maj = maj_str.parse::<u32>().ok()?;
+    let min = min_str.parse::<u32>().ok()?;
+    Some((maj, min))
+}
+
+/// Probe the local `ninja --version` (returns `None` if Ninja is absent or unparsable).
+pub fn probe_ninja_version() -> Option<(u32, u32)> {
+    let out = std::process::Command::new("ninja")
+        .arg("--version")
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    parse_ninja_version(&String::from_utf8_lossy(&out.stdout))
+}
+
+fn ninja_supports_jobserver(ver: Option<(u32, u32)>) -> bool {
+    ver.is_some_and(|(maj, min)| maj > 1 || (maj == 1 && min >= 12))
+}
+
+fn is_fifo_path(p: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::FileTypeExt;
+        std::fs::symlink_metadata(p).is_ok_and(|m| m.file_type().is_fifo())
+    }
+    #[cfg(not(unix))]
+    {
+        p.exists()
+    }
+}
+
+/// Probe for a `node-ctl` jobserver FIFO using ONLY the injected `env` closure
+/// so unit tests remain isolated from the host's `$HOME`.
+pub fn probe_jobserver_fifo(env: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
+    let mut candidates = Vec::new();
+    for key in ["NODE_CTL_JOBSERVER_FIFO", "XR_DEV_JOBSERVER_FIFO"] {
+        if let Some(p) = env(key).filter(|v| !v.trim().is_empty()) {
+            candidates.push(PathBuf::from(p.trim()));
+        }
+    }
+    if let Some(xdg) = env("XDG_STATE_HOME").filter(|v| !v.trim().is_empty()) {
+        candidates.push(PathBuf::from(xdg.trim()).join("node-ctl/jobserver.fifo"));
+    } else if let Some(home) = env("HOME").filter(|v| !v.trim().is_empty()) {
+        candidates.push(PathBuf::from(home.trim()).join(".local/state/node-ctl/jobserver.fifo"));
+    }
+    candidates.into_iter().find(|p| is_fifo_path(p))
 }
 
 /// `--jobs` wins; on `linux-*` presets fall back to a valid `XR_DEV_JOBS`
 /// (1..=64), then [`LINUX_DEFAULT_JOBS`]. Other presets keep the CMake default.
 pub fn effective_jobs(
     preset: &str,
-    explicit: Option<u32>,
+    explicit: Option<JobsArg>,
     env: &dyn Fn(&str) -> Option<String>,
 ) -> Option<u32> {
-    explicit.or_else(|| {
-        preset.starts_with("linux-").then(|| {
+    match explicit {
+        Some(JobsArg::Fixed(j)) => Some(j),
+        Some(JobsArg::Auto) | None => preset.starts_with("linux-").then(|| {
             env(JOBS_ENV)
                 .and_then(|v| v.trim().parse::<u32>().ok())
                 .filter(|j| (1..=64).contains(j))
                 .unwrap_or(LINUX_DEFAULT_JOBS)
-        })
-    })
+        }),
+    }
 }
 
 pub fn plan(
@@ -50,6 +119,16 @@ pub fn plan(
     opts: &BuildOpts,
     configure: bool,
     env: &dyn Fn(&str) -> Option<String>,
+) -> BuildPlan {
+    plan_with(preset, opts, configure, env, probe_ninja_version())
+}
+
+pub fn plan_with(
+    preset: &ResolvedPreset,
+    opts: &BuildOpts,
+    configure: bool,
+    env: &dyn Fn(&str) -> Option<String>,
+    ninja_version: Option<(u32, u32)>,
 ) -> BuildPlan {
     let is_set = |k: &str| env(k).is_some_and(|v| !v.is_empty());
     // `cmake --build <dir>` does not apply preset environments, so pass them
@@ -78,7 +157,45 @@ pub fn plan(
     if let Some(t) = &opts.target {
         build.extend(argv(&["--target", t]));
     }
-    let jobs = effective_jobs(&preset.name, opts.jobs, env);
+
+    let mut jobs = None;
+    let mut jobserver_fifo = None;
+    let uses_ninja = preset
+        .generator
+        .as_deref()
+        .is_none_or(|g| g.contains("Ninja"));
+
+    match opts.jobs {
+        Some(JobsArg::Fixed(j)) => {
+            jobs = Some(j);
+        }
+        Some(JobsArg::Auto) | None => {
+            let existing_makeflags = env("MAKEFLAGS").unwrap_or_default();
+            let has_makeflags_auth = existing_makeflags.contains("--jobserver-auth=");
+            let ninja_ok = !uses_ninja || ninja_supports_jobserver(ninja_version);
+            if ninja_ok && has_makeflags_auth {
+                let fifo_label = existing_makeflags
+                    .split_whitespace()
+                    .find_map(|tok| tok.strip_prefix("--jobserver-auth=fifo:"))
+                    .unwrap_or("inherited")
+                    .to_string();
+                jobserver_fifo = Some(fifo_label);
+            } else if ninja_ok && let Some(fifo) = probe_jobserver_fifo(env) {
+                let fifo_str = fifo.to_string_lossy().into_owned();
+                let auth_flag = format!("--jobserver-auth=fifo:{fifo_str}");
+                let new_makeflags = if existing_makeflags.trim().is_empty() {
+                    auth_flag
+                } else {
+                    format!("{} {auth_flag}", existing_makeflags.trim())
+                };
+                extra_env.push(("MAKEFLAGS".to_string(), new_makeflags));
+                jobserver_fifo = Some(fifo_str);
+            } else {
+                jobs = effective_jobs(&preset.name, opts.jobs, env);
+            }
+        }
+    }
+
     if let Some(j) = jobs {
         build.extend(argv(&["--parallel", &j.to_string()]));
     }
@@ -87,6 +204,7 @@ pub fn plan(
         binary_dir: preset.binary_dir.clone(),
         env: extra_env,
         jobs,
+        jobserver_fifo,
         steps,
     }
 }
@@ -137,6 +255,9 @@ pub fn run(cwd: &Path, args: &BuildArgs, env: &dyn Fn(&str) -> Option<String>) -
     }
     if let Some(j) = plan.jobs {
         report.set("jobs", j);
+    } else if let Some(fifo) = &plan.jobserver_fifo {
+        report.set("jobs", "auto");
+        report.set("jobserver_fifo", fifo.as_str());
     }
     let env_map: serde_json::Map<String, serde_json::Value> = plan
         .env
@@ -269,14 +390,21 @@ pub(crate) mod tests {
     fn linux_jobs_default_to_2_with_env_and_flag_overrides() {
         let none = |_: &str| None;
         assert_eq!(effective_jobs("linux-headless-debug", None, &none), Some(2));
-        assert_eq!(effective_jobs("linux-release", Some(8), &none), Some(8));
+        assert_eq!(
+            effective_jobs("linux-headless-debug", Some(JobsArg::Auto), &none),
+            Some(2)
+        );
+        assert_eq!(
+            effective_jobs("linux-release", Some(JobsArg::Fixed(8)), &none),
+            Some(8)
+        );
         let jobs_env = |v: &'static str| move |k: &str| (k == JOBS_ENV).then(|| v.to_string());
         assert_eq!(
             effective_jobs("linux-release", None, &jobs_env("3")),
             Some(3)
         );
         assert_eq!(
-            effective_jobs("linux-release", Some(1), &jobs_env("3")),
+            effective_jobs("linux-release", Some(JobsArg::Fixed(1)), &jobs_env("3")),
             Some(1)
         );
         for bad in ["0", "65", "abc", ""] {
@@ -308,6 +436,133 @@ pub(crate) mod tests {
             ])]
         );
         assert_eq!(p.jobs, Some(2));
+        assert_eq!(p.jobserver_fifo, None);
+    }
+
+    #[test]
+    fn parse_ninja_version_handles_release_and_suffixes() {
+        assert_eq!(parse_ninja_version("1.12.1\n"), Some((1, 12)));
+        assert_eq!(parse_ninja_version("1.12"), Some((1, 12)));
+        assert_eq!(parse_ninja_version("1.10.2.git"), Some((1, 10)));
+        assert_eq!(parse_ninja_version("2.0.0-rc1"), Some((2, 0)));
+        assert_eq!(parse_ninja_version(""), None);
+        assert!(ninja_supports_jobserver(Some((1, 12))));
+        assert!(ninja_supports_jobserver(Some((2, 0))));
+        assert!(!ninja_supports_jobserver(Some((1, 11))));
+        assert!(!ninja_supports_jobserver(None));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn auto_jobs_attaches_jobserver_fifo_only_when_ninja_ge_1_12() {
+        let root = temp_root("fifo");
+        let xdg = root.join("state");
+        let fifo_dir = xdg.join("node-ctl");
+        fs::create_dir_all(&fifo_dir).unwrap();
+        let fifo = fifo_dir.join("jobserver.fifo");
+        let status = std::process::Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .unwrap();
+        assert!(status.success());
+
+        let env = |k: &str| match k {
+            "XDG_STATE_HOME" => Some(xdg.to_string_lossy().into_owned()),
+            "HOME" => Some("/home/u".to_string()),
+            _ => None,
+        };
+
+        // Ninja 1.12.1 + FIFO -> omits --parallel and exports MAKEFLAGS.
+        let p_ok = plan_with(
+            &preset("linux-headless-debug"),
+            &BuildOpts {
+                jobs: Some(JobsArg::Auto),
+                ..BuildOpts::default()
+            },
+            false,
+            &env,
+            Some((1, 12)),
+        );
+        assert_eq!(p_ok.jobs, None);
+        assert_eq!(
+            p_ok.jobserver_fifo.as_deref(),
+            Some(fifo.to_string_lossy().as_ref())
+        );
+        assert_eq!(
+            p_ok.steps,
+            vec![argv(&["cmake", "--build", "/src/build/linux-headless-debug"])]
+        );
+        assert!(p_ok.env.iter().any(|(k, v)| {
+            k == "MAKEFLAGS" && v == &format!("--jobserver-auth=fifo:{}", fifo.display())
+        }));
+
+        // Ninja 1.10.1 + FIFO -> falls back to --parallel 2 without MAKEFLAGS (no OOM).
+        let p_old = plan_with(
+            &preset("linux-headless-debug"),
+            &BuildOpts::default(),
+            false,
+            &env,
+            Some((1, 10)),
+        );
+        assert_eq!(p_old.jobs, Some(2));
+        assert_eq!(p_old.jobserver_fifo, None);
+        assert!(!p_old.env.iter().any(|(k, _)| k == "MAKEFLAGS"));
+        assert_eq!(
+            p_old.steps,
+            vec![argv(&[
+                "cmake",
+                "--build",
+                "/src/build/linux-headless-debug",
+                "--parallel",
+                "2"
+            ])]
+        );
+
+        // Fixed(4) overrides FIFO even when Ninja 1.12 is present.
+        let p_fixed = plan_with(
+            &preset("linux-headless-debug"),
+            &BuildOpts {
+                jobs: Some(JobsArg::Fixed(4)),
+                ..BuildOpts::default()
+            },
+            false,
+            &env,
+            Some((1, 12)),
+        );
+        assert_eq!(p_fixed.jobs, Some(4));
+        assert_eq!(p_fixed.jobserver_fifo, None);
+        assert!(!p_fixed.env.iter().any(|(k, _)| k == "MAKEFLAGS"));
+        assert_eq!(
+            p_fixed.steps,
+            vec![argv(&[
+                "cmake",
+                "--build",
+                "/src/build/linux-headless-debug",
+                "--parallel",
+                "4"
+            ])]
+        );
+
+        // Caller MAKEFLAGS already containing --jobserver-auth= omits --parallel without duplicating.
+        let env_inherited = |k: &str| match k {
+            "MAKEFLAGS" => Some("--jobserver-auth=fifo:/run/hal-jobserver.fifo".to_string()),
+            _ => None,
+        };
+        let p_inh = plan_with(
+            &preset("linux-headless-debug"),
+            &BuildOpts::default(),
+            false,
+            &env_inherited,
+            Some((1, 12)),
+        );
+        assert_eq!(p_inh.jobs, None);
+        assert_eq!(
+            p_inh.jobserver_fifo.as_deref(),
+            Some("/run/hal-jobserver.fifo")
+        );
+        assert!(!p_inh.env.iter().any(|(k, _)| k == "MAKEFLAGS"));
+
+        fs::remove_dir_all(&root).unwrap();
     }
 
     fn env_home(key: &str) -> Option<String> {
@@ -318,7 +573,7 @@ pub(crate) mod tests {
     fn linux_plan_sets_shared_ccache_and_flags() {
         let opts = BuildOpts {
             target: Some("xrCore".into()),
-            jobs: Some(2),
+            jobs: Some(JobsArg::Fixed(2)),
             errors_only: true,
         };
         let p = plan(&preset("linux-headless-debug"), &opts, true, &env_home);
