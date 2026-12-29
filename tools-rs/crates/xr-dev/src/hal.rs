@@ -17,8 +17,8 @@ use crate::air15::{
     sections,
 };
 use crate::cli::{
-    BuildOpts, HalBuildArgs, HalCommand, HalDiffArgs, HalQaArgs, HalXrGoldenArgs, PakPackXrArgs,
-    PakUnpackXrArgs, XrKindArg,
+    BuildOpts, HalBuildArgs, HalCommand, HalDiffArgs, HalQaArgs, HalXrGoldenArgs, JobsArg,
+    PakPackXrArgs, PakUnpackXrArgs, XrKindArg,
 };
 use crate::ctest::{self, CtestSummary};
 use crate::diag;
@@ -59,9 +59,12 @@ fn display_build_dir(preset: &str) -> String {
     format!("~/build/openxray-{preset}")
 }
 
-/// `--jobs`, else [`DEFAULT_HAL_JOBS`].
+/// `--jobs`, else [`DEFAULT_HAL_JOBS`] fallback when FIFO/Ninja >= 1.12 is absent.
 pub fn effective_jobs(opts: &BuildOpts) -> u32 {
-    opts.jobs.unwrap_or(DEFAULT_HAL_JOBS)
+    match opts.jobs {
+        Some(JobsArg::Fixed(j)) => j,
+        Some(JobsArg::Auto) | None => DEFAULT_HAL_JOBS,
+    }
 }
 
 /// Clone `~/openxray` on first use, else fetch + checkout + fast-forward the
@@ -163,11 +166,35 @@ pub fn build_script(preset: &str, opts: &BuildOpts, env: &[(String, String)]) ->
         .iter()
         .map(|(k, w)| format!("export {k}={w}\n"))
         .collect();
-    let mut build = r#"cmake --build "$B""#.to_string();
+    let mut base_build = r#"cmake --build "$B""#.to_string();
     if let Some(t) = &opts.target {
-        build += &format!(" --target {}", sh_quote(t));
+        base_build += &format!(" --target {}", sh_quote(t));
     }
-    build += &format!(" --parallel {}", effective_jobs(opts));
+    let fallback_jobs = effective_jobs(opts);
+    let build_step = match opts.jobs {
+        Some(JobsArg::Fixed(_)) => format!("{base_build} --parallel {fallback_jobs} || exit 1"),
+        Some(JobsArg::Auto) | None => format!(
+            r#"_xr_fifo="$HOME/.local/state/node-ctl/jobserver.fifo"
+_xr_ninja_ok=0
+if [ -p "$_xr_fifo" ] && command -v ninja >/dev/null 2>&1; then
+  _xr_nv=$(ninja --version 2>/dev/null || echo 0.0)
+  _xr_nmaj=${{_xr_nv%%.*}}
+  _xr_nrest=${{_xr_nv#*.}}
+  _xr_nmin=${{_xr_nrest%%.*}}
+  _xr_nmaj=${{_xr_nmaj%%[!0-9]*}}
+  _xr_nmin=${{_xr_nmin%%[!0-9]*}}
+  if [ -n "$_xr_nmaj" ] && [ -n "$_xr_nmin" ] && {{ [ "$_xr_nmaj" -gt 1 ] || {{ [ "$_xr_nmaj" -eq 1 ] && [ "$_xr_nmin" -ge 12 ]; }}; }}; then
+    _xr_ninja_ok=1
+  fi
+fi
+if [ "$_xr_ninja_ok" -eq 1 ]; then
+  export MAKEFLAGS="--jobserver-auth=fifo:$_xr_fifo"
+  {base_build} -- -l 12 || exit 1
+else
+  {base_build} --parallel {fallback_jobs} || exit 1
+fi"#
+        ),
+    };
     format!(
         r#"{PATH_EXPORT}
 [ -f "{REMOTE_SRC}/CMakePresets.json" ] || {{ echo 'xr-dev: ~/openxray/CMakePresets.json missing (run xr-dev hal sync first)' >&2; exit {EXIT_PREREQ}; }}
@@ -187,7 +214,7 @@ if [ -n "$configure" ]; then
   printf '%s\n' {preset} > "$B/{PRESET_MARKER}"
   touch "$B/CMakeCache.txt"
 fi
-{build} || exit 1"#
+{build_step}"#
     )
 }
 
@@ -209,12 +236,12 @@ pub fn test_script(
     no_symbolizer: bool,
 ) -> String {
     let dir = remote_build_dir(preset);
-    let mut ctest = r#"ctest --test-dir "$B" --output-on-failure --no-tests=ignore"#.to_string();
+    let mut ctest_args = r#"--test-dir "$B" --output-on-failure --no-tests=ignore"#.to_string();
     if !include_flaky {
-        ctest += " -LE flaky";
+        ctest_args += " -LE flaky";
     }
     if let Some(f) = filter {
-        ctest += &format!(" -R {}", sh_quote(f));
+        ctest_args += &format!(" -R {}", sh_quote(f));
     }
     let sym_export = if is_sanitizer_preset(preset) {
         qa::symbolizer_export_sh(!no_symbolizer)
@@ -244,7 +271,11 @@ B="{dir}"
 [ -f "$B/CMakeCache.txt" ] || {{ echo 'xr-dev: {preset} is not configured on the runner (run: xr-dev hal build --preset {preset})' >&2; exit {EXIT_PREREQ}; }}
 if [ ! -f "$B/CTestTestfile.cmake" ]; then echo @@no_tests; exit 0; fi
 {sym_export}{tsan_export}{flaky_query}echo @@ctest
-{ctest} || {{ rc=$?; echo "xr-dev: ctest exit $rc" >&2; exit 1; }}"#
+if [ -x "$HOME/.local/bin/node-ctl" ] && [ -p "$HOME/.local/state/node-ctl/jobserver.fifo" ]; then
+  "$HOME/.local/bin/node-ctl" run hal9000 --min-slots 1 --max-slots 12 --mem-per-slot-mib 512 -- /bin/sh -c 'exec ctest -j "${{NODE_CTL_JOBS:-1}}" "$@"' sh {ctest_args} || {{ rc=$?; echo "xr-dev: ctest exit $rc" >&2; exit 1; }}
+else
+  ctest {ctest_args} || {{ rc=$?; echo "xr-dev: ctest exit $rc" >&2; exit 1; }}
+fi"#
     )
 }
 
@@ -1090,7 +1121,10 @@ pub fn run(
             if let Some(t) = &args.opts.target {
                 r.set("target", t.as_str());
             }
-            r.set("jobs", effective_jobs(&args.opts));
+            match args.opts.jobs {
+                Some(JobsArg::Fixed(j)) => r.set("jobs", j),
+                Some(JobsArg::Auto) | None => r.set("jobs", "auto"),
+            }
             let names: Vec<&str> = remote_env.iter().map(|(k, _)| k.as_str()).collect();
             r.set("environment", names);
             finish_build(&mut r, &text, args.opts.errors_only);
@@ -1163,7 +1197,7 @@ mod tests {
         d
     }
 
-    fn build_args(preset: &str, target: Option<&str>, jobs: Option<u32>) -> HalBuildArgs {
+    fn build_args(preset: &str, target: Option<&str>, jobs: Option<JobsArg>) -> HalBuildArgs {
         HalBuildArgs {
             preset: preset.into(),
             opts: BuildOpts {
@@ -1273,8 +1307,8 @@ mod tests {
         let nowhere = tmp("policy");
         let ok = |a: HalBuildArgs| validate_build(&nowhere, &a, &env);
         assert!(ok(build_args("linux-headless-debug", Some("xrCore"), None)).is_ok());
-        assert!(ok(build_args("linux-asan-ubsan", None, Some(4))).is_ok());
-        assert!(ok(build_args("linux-fuzzer", Some("fuzz_targets"), None)).is_ok());
+        assert!(ok(build_args("linux-asan-ubsan", None, Some(JobsArg::Fixed(4)))).is_ok());
+        assert!(ok(build_args("linux-fuzzer", Some("fuzz_targets"), Some(JobsArg::Auto))).is_ok());
         assert!(ok(build_args("linux-release", Some("xr_3da"), None)).is_ok());
         let err = ok(build_args("macos-arm64-debug", None, None)).unwrap_err();
         assert_eq!(
@@ -1313,22 +1347,98 @@ mod tests {
     fn jobs_default_to_10_and_flag_overrides() {
         assert_eq!(effective_jobs(&BuildOpts::default()), 10);
         let four = BuildOpts {
-            jobs: Some(4),
+            jobs: Some(JobsArg::Fixed(4)),
             ..BuildOpts::default()
         };
         assert_eq!(effective_jobs(&four), 4);
+        let auto = BuildOpts {
+            jobs: Some(JobsArg::Auto),
+            ..BuildOpts::default()
+        };
+        assert_eq!(effective_jobs(&auto), 10);
+
         let s = build_script("linux-headless-debug", &BuildOpts::default(), &[]);
+        assert!(s.contains("--jobserver-auth=fifo:$_xr_fifo"), "{s}");
+        assert!(s.contains(r#"cmake --build "$B" -- -l 12 || exit 1"#), "{s}");
         assert!(
-            s.ends_with(r#"cmake --build "$B" --parallel 10 || exit 1"#),
+            s.contains(r#"cmake --build "$B" --parallel 10 || exit 1"#),
             "{s}"
         );
         let opts = BuildOpts {
             target: Some("xrCore".into()),
-            jobs: Some(4),
+            jobs: Some(JobsArg::Fixed(4)),
             errors_only: true,
         };
         let s = build_script("linux-headless-debug", &opts, &[]);
         assert!(s.ends_with(r#"cmake --build "$B" --target xrCore --parallel 4 || exit 1"#));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn build_script_uses_fifo_when_ninja_ge_1_12_and_falls_back_otherwise() {
+        use std::os::unix::fs::PermissionsExt;
+        let home = tmp("build-fifo");
+        let bin = home.join("fakebin");
+        std::fs::create_dir_all(home.join("openxray")).unwrap();
+        std::fs::create_dir_all(home.join(".local/state/node-ctl")).unwrap();
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::write(home.join("openxray/CMakePresets.json"), "{}").unwrap();
+        let fifo = home.join(".local/state/node-ctl/jobserver.fifo");
+        assert!(
+            Command::new("mkfifo")
+                .arg(&fifo)
+                .status()
+                .unwrap()
+                .success()
+        );
+
+        let fake_cmake = bin.join("cmake");
+        std::fs::write(
+            &fake_cmake,
+            "#!/bin/sh\n\
+             echo \"cmake $* | MAKEFLAGS=${MAKEFLAGS:-unset}\" >> \"$HOME/calls\"\n\
+             if [ \"$1\" = -S ]; then : > \"$4/CMakeCache.txt\"; fi\n\
+             exit 0\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&fake_cmake, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let fake_ninja = bin.join("ninja");
+        let run_with_ninja = |ver: &str| {
+            std::fs::write(&fake_ninja, format!("#!/bin/sh\necho '{ver}'\n")).unwrap();
+            std::fs::set_permissions(&fake_ninja, std::fs::Permissions::from_mode(0o755)).unwrap();
+            let script = build_script("linux-headless-debug", &BuildOpts::default(), &[]);
+            let st = Command::new("sh")
+                .args(["-c", without_local_path(&script)])
+                .env("HOME", &home)
+                .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+                .env_remove("MAKEFLAGS")
+                .stdout(Stdio::null())
+                .status()
+                .unwrap();
+            assert!(st.success());
+            let calls = std::fs::read_to_string(home.join("calls")).unwrap();
+            std::fs::remove_file(home.join("calls")).unwrap();
+            calls
+        };
+
+        let ok_calls = run_with_ninja("1.12.1");
+        let last_ok = ok_calls.lines().last().unwrap();
+        assert!(
+            last_ok.contains("-- -l 12")
+                && last_ok.contains(&format!("MAKEFLAGS=--jobserver-auth=fifo:{}", fifo.display())),
+            "expected jobserver build:\n{ok_calls}"
+        );
+        assert!(!last_ok.contains("--parallel"), "{ok_calls}");
+
+        let old_calls = run_with_ninja("1.10.2");
+        let last_old = old_calls.lines().last().unwrap();
+        assert!(
+            last_old.contains("--parallel 10") && last_old.ends_with("MAKEFLAGS=unset"),
+            "expected fallback --parallel 10:\n{old_calls}"
+        );
+
+        std::fs::remove_dir_all(&home).unwrap();
     }
 
     #[test]
@@ -1665,6 +1775,9 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
         assert!(s.contains(
             r#"ctest --test-dir "$B" --output-on-failure --no-tests=ignore -LE flaky -R core_utf8 ||"#
         ));
+        assert!(s.contains(
+            r#""$HOME/.local/bin/node-ctl" run hal9000 --min-slots 1 --max-slots 12 --mem-per-slot-mib 512 -- /bin/sh -c 'exec ctest -j "${NODE_CTL_JOBS:-1}" "$@"' sh --test-dir "$B" --output-on-failure --no-tests=ignore -LE flaky -R core_utf8 ||"#
+        ));
         assert!(!s.contains("TSAN_OPTIONS"));
         assert!(!s.contains("UBSAN_SYMBOLIZER_PATH"));
 
@@ -1791,6 +1904,39 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
         assert_eq!(ctest::parse_ctest_total_tests(&sec["flaky"].join("\n")), 2);
         let s = ctest::parse_ctest(&sec["ctest"].join("\n"));
         assert_eq!((s.total, s.passed, s.failed), (3, 2, 1));
+
+        // With $HOME/.local/bin/node-ctl and jobserver.fifo present: wraps ctest with node-ctl run.
+        std::fs::create_dir_all(home.join(".local/bin")).unwrap();
+        std::fs::create_dir_all(home.join(".local/state/node-ctl")).unwrap();
+        let fake_nctl = home.join(".local/bin/node-ctl");
+        std::fs::write(
+            &fake_nctl,
+            "#!/bin/sh\n\
+             echo \"node-ctl: $*\"\n\
+             while [ \"$#\" -gt 0 ]; do\n\
+               if [ \"$1\" = \"--\" ]; then shift; break; fi\n\
+               shift\n\
+             done\n\
+             export NODE_CTL_JOBS=7\n\
+             exec \"$@\"\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&fake_nctl, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(
+            Command::new("mkfifo")
+                .arg(home.join(".local/state/node-ctl/jobserver.fifo"))
+                .status()
+                .unwrap()
+                .success()
+        );
+        let out = run();
+        assert_eq!(out.status.code(), Some(1), "wrapped ctest exit 8 maps to 1");
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            stdout.contains("node-ctl: run hal9000 --min-slots 1 --max-slots 12 --mem-per-slot-mib 512 --"),
+            "{stdout}"
+        );
+        assert!(stdout.contains("args: -j 7 --test-dir"), "{stdout}");
         std::fs::remove_dir_all(&home).unwrap();
     }
 
@@ -1891,6 +2037,15 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
                 &BuildOpts {
                     target: Some("xrCore".into()),
                     jobs: None,
+                    errors_only: false,
+                },
+                &[("CCACHE_DIR".into(), "\"${HOME}/.cache/ccache\"".into())],
+            ),
+            build_script(
+                "linux-headless-debug",
+                &BuildOpts {
+                    target: Some("xrCore".into()),
+                    jobs: Some(JobsArg::Fixed(4)),
                     errors_only: false,
                 },
                 &[("CCACHE_DIR".into(), "\"${HOME}/.cache/ccache\"".into())],

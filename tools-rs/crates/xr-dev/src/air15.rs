@@ -21,7 +21,7 @@ use std::time::SystemTime;
 
 use serde_json::{Map, Value};
 
-use crate::cli::{Air15BuildArgs, Air15Command, Air15VerifyArgs, BuildOpts};
+use crate::cli::{Air15BuildArgs, Air15Command, Air15VerifyArgs, BuildOpts, JobsArg};
 use crate::diag::{self, MAX_DIAGNOSTICS};
 use crate::git;
 use crate::presets::{self, ResolvedPreset};
@@ -169,13 +169,28 @@ pub fn build_script(preset: &str, opts: &BuildOpts, env: &[(String, String)]) ->
         .iter()
         .map(|(k, w)| format!("export {k}={w}\n"))
         .collect();
-    let mut build = r#"cmake --build "$B""#.to_string();
+    let mut base_build = r#"cmake --build "$B""#.to_string();
     if let Some(t) = &opts.target {
-        build += &format!(" --target {}", sh_quote(t));
+        base_build += &format!(" --target {}", sh_quote(t));
     }
-    if let Some(j) = opts.jobs {
-        build += &format!(" --parallel {j}");
-    }
+    let build_step = match opts.jobs {
+        Some(JobsArg::Fixed(j)) => format!("{base_build} --parallel {j} || exit 1"),
+        Some(JobsArg::Auto) | None => format!(
+            r#"_xr_fifo="${{XDG_STATE_HOME:-$HOME/.local/state}}/node-ctl/jobserver.fifo"
+if [ -p "$_xr_fifo" ] && command -v ninja >/dev/null 2>&1; then
+  _xr_nv=$(ninja --version 2>/dev/null || echo 0.0)
+  _xr_nmaj=${{_xr_nv%%.*}}
+  _xr_nrest=${{_xr_nv#*.}}
+  _xr_nmin=${{_xr_nrest%%.*}}
+  _xr_nmaj=${{_xr_nmaj%%[!0-9]*}}
+  _xr_nmin=${{_xr_nmin%%[!0-9]*}}
+  if [ -n "$_xr_nmaj" ] && [ -n "$_xr_nmin" ] && {{ [ "$_xr_nmaj" -gt 1 ] || {{ [ "$_xr_nmaj" -eq 1 ] && [ "$_xr_nmin" -ge 12 ]; }}; }}; then
+    export MAKEFLAGS="--jobserver-auth=fifo:$_xr_fifo"
+  fi
+fi
+{base_build} || exit 1"#
+        ),
+    };
     format!(
         r#"{PATH_EXPORT}
 [ -f "{REMOTE_SRC}/CMakePresets.json" ] || {{ echo 'xr-dev: ~/openxray/CMakePresets.json missing (run the xr-dev sync subcommand for this host first)' >&2; exit {EXIT_PREREQ}; }}
@@ -190,7 +205,7 @@ if [ -f "$B/CMakeCache.txt" ] && [ "$(cat "$B/{PRESET_MARKER}" 2>/dev/null)" != 
 fi
 cmake -S "{REMOTE_SRC}" -B "$B" $fresh --preset {preset} || exit 1
 printf '%s\n' {preset} > "$B/{PRESET_MARKER}"
-{build} || exit 1"#
+{build_step}"#
     )
 }
 
@@ -532,8 +547,14 @@ pub fn run(
             if let Some(t) = &args.opts.target {
                 r.set("target", t.as_str());
             }
-            if let Some(j) = args.opts.jobs {
-                r.set("jobs", j);
+            match args.opts.jobs {
+                Some(JobsArg::Fixed(j)) => {
+                    r.set("jobs", j);
+                }
+                Some(JobsArg::Auto) => {
+                    r.set("jobs", "auto");
+                }
+                None => {}
             }
             let names: Vec<&str> = remote_env.iter().map(|(k, _)| k.as_str()).collect();
             r.set("environment", names);
@@ -1131,6 +1152,7 @@ mod tests {
         assert!(s.contains(
             r#"cmake -S "$HOME/openxray" -B "$B" $fresh --preset macos-arm64-debug || exit 1"#
         ));
+        assert!(s.contains("--jobserver-auth=fifo:$_xr_fifo"));
         assert!(s.ends_with(r#"cmake --build "$B" || exit 1"#));
         assert_eq!(s.matches("build/openxray").count(), 1, "only one build dir");
         assert_eq!(s.matches(" -B ").count(), 1);
@@ -1138,11 +1160,95 @@ mod tests {
 
         let opts = BuildOpts {
             target: Some("xr_3da".into()),
-            jobs: Some(6),
+            jobs: Some(JobsArg::Fixed(6)),
             errors_only: false,
         };
         let s = build_script("macos-arm64-release", &opts, &[]);
         assert!(s.ends_with(r#"cmake --build "$B" --target xr_3da --parallel 6 || exit 1"#));
+
+        let auto_opts = BuildOpts {
+            target: Some("xr_3da".into()),
+            jobs: Some(JobsArg::Auto),
+            errors_only: false,
+        };
+        let s_auto = build_script("macos-arm64-release", &auto_opts, &[]);
+        assert!(s_auto.contains("--jobserver-auth=fifo:$_xr_fifo"));
+        assert!(s_auto.ends_with(r#"cmake --build "$B" --target xr_3da || exit 1"#));
+        assert!(!s_auto.contains("--parallel"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn build_script_attaches_fifo_only_when_ninja_ge_1_12() {
+        use std::os::unix::fs::PermissionsExt;
+        let home = std::env::temp_dir().join(format!("xr-dev-air15-fifo-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let bin = home.join("fakebin");
+        std::fs::create_dir_all(home.join("openxray")).unwrap();
+        std::fs::create_dir_all(home.join(".local/state/node-ctl")).unwrap();
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::write(home.join("openxray/CMakePresets.json"), "{}").unwrap();
+        let fifo = home.join(".local/state/node-ctl/jobserver.fifo");
+        assert!(
+            Command::new("mkfifo")
+                .arg(&fifo)
+                .status()
+                .unwrap()
+                .success()
+        );
+
+        let fake_cmake = bin.join("cmake");
+        std::fs::write(
+            &fake_cmake,
+            "#!/bin/sh\n\
+             echo \"cmake $* | MAKEFLAGS=${MAKEFLAGS:-unset}\" >> \"$HOME/calls\"\n\
+             [ \"$1\" = -S ] && : > \"$HOME/build/openxray/CMakeCache.txt\"\n\
+             exit 0\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&fake_cmake, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let fake_ninja = bin.join("ninja");
+        let run_with_ninja = |ver: &str| {
+            std::fs::write(&fake_ninja, format!("#!/bin/sh\necho '{ver}'\n")).unwrap();
+            std::fs::set_permissions(&fake_ninja, std::fs::Permissions::from_mode(0o755)).unwrap();
+            let script = build_script(
+                "macos-arm64-debug",
+                &BuildOpts {
+                    jobs: Some(JobsArg::Auto),
+                    ..BuildOpts::default()
+                },
+                &[],
+            );
+            let st = Command::new("sh")
+                .args(["-c", without_homebrew_path(&script)])
+                .env("HOME", &home)
+                .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+                .env_remove("XDG_STATE_HOME")
+                .env_remove("MAKEFLAGS")
+                .stdout(std::process::Stdio::null())
+                .status()
+                .unwrap();
+            assert!(st.success());
+            let calls = std::fs::read_to_string(home.join("calls")).unwrap();
+            std::fs::remove_file(home.join("calls")).unwrap();
+            calls
+        };
+
+        let ok_calls = run_with_ninja("1.12.1");
+        let last_ok = ok_calls.lines().last().unwrap();
+        assert!(
+            last_ok.contains(&format!("MAKEFLAGS=--jobserver-auth=fifo:{}", fifo.display())),
+            "{ok_calls}"
+        );
+        assert!(!last_ok.contains("--parallel"), "{ok_calls}");
+
+        let old_calls = run_with_ninja("1.11.1");
+        let last_old = old_calls.lines().last().unwrap();
+        assert!(last_old.ends_with("MAKEFLAGS=unset"), "{old_calls}");
+        assert!(!last_old.contains("--parallel"), "{old_calls}");
+
+        std::fs::remove_dir_all(&home).unwrap();
     }
 
     #[test]

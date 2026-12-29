@@ -21,6 +21,34 @@ use crate::verify::{
 /// Preset used by `xr-dev air15 build` / `xr-dev mac build` when `--preset` is omitted.
 pub const DEFAULT_AIR15_PRESET: &str = "macos-arm64-debug";
 
+/// `--jobs` argument: either `"auto"` (dynamic `node-ctl` jobserver FIFO when
+/// available with Ninja >= 1.12) or a fixed integer `1..=64`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JobsArg {
+    Auto,
+    Fixed(u32),
+}
+
+impl std::fmt::Display for JobsArg {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Auto => f.write_str("auto"),
+            Self::Fixed(n) => write!(f, "{n}"),
+        }
+    }
+}
+
+/// `--jobs` value parser: `"auto"` or `1..=64`.
+fn parse_jobs(s: &str) -> Result<JobsArg, String> {
+    if s.eq_ignore_ascii_case("auto") {
+        return Ok(JobsArg::Auto);
+    }
+    match s.parse::<u32>() {
+        Ok(v) if (1..=64).contains(&v) => Ok(JobsArg::Fixed(v)),
+        _ => Err(format!("invalid --jobs '{s}' (expected 'auto' or 1..=64)")),
+    }
+}
+
 /// `--host` value parser: an ssh alias, never an ssh option or a path.
 fn parse_host(s: &str) -> Result<String, String> {
     if is_safe_host(s) {
@@ -176,10 +204,10 @@ pub struct BuildOpts {
     #[arg(long, value_name = "MOD")]
     pub target: Option<String>,
 
-    /// Parallel jobs (`cmake --build --parallel N`). Omitted: CMake/Ninja default
-    /// or CMAKE_BUILD_PARALLEL_LEVEL. Use 2 on forge with parallel worktrees.
-    #[arg(long, short = 'j', value_name = "N", value_parser = value_parser!(u32).range(1..=64))]
-    pub jobs: Option<u32>,
+    /// Parallel jobs (`cmake --build --parallel N`, or `auto` for dynamic
+    /// `node-ctl` jobserver FIFO when Ninja >= 1.12 is available).
+    #[arg(long, short = 'j', value_name = "N|auto", value_parser = parse_jobs)]
+    pub jobs: Option<JobsArg>,
 
     /// Keep only errors (drop warnings) in the diagnostic excerpt
     #[arg(long)]
@@ -514,7 +542,7 @@ pub struct HalDiffArgs {
 
 #[derive(Debug, Clone, Args)]
 #[command(after_help = format!(
-    "--jobs defaults to {DEFAULT_HAL_JOBS} on the runner (12 threads)."
+    "--jobs defaults to auto (dynamic node-ctl jobserver FIFO when Ninja >= 1.12, else {DEFAULT_HAL_JOBS} on the 12-thread runner)."
 ))]
 pub struct HalBuildArgs {
     /// Linux configure preset
@@ -653,7 +681,7 @@ mod tests {
         };
         assert_eq!(b.preset, "linux-headless-debug");
         assert_eq!(b.opts.target.as_deref(), Some("xrCore"));
-        assert_eq!(b.opts.jobs, Some(2));
+        assert_eq!(b.opts.jobs, Some(JobsArg::Fixed(2)));
         assert!(b.opts.errors_only);
     }
 
@@ -681,10 +709,31 @@ mod tests {
     }
 
     #[test]
-    fn jobs_must_be_positive() {
+    fn jobs_must_be_positive_or_auto() {
         assert!(parse(&["build", "p", "--jobs", "0"]).is_err());
+        assert!(parse(&["build", "p", "--jobs", "65"]).is_err());
         assert!(parse(&["build", "p", "-j", "abc"]).is_err());
-        assert!(parse(&["build", "p", "-j", "4"]).is_ok());
+        assert_eq!(
+            match parse(&["build", "p", "-j", "4"]).unwrap().command {
+                Command::Build(b) => b.opts.jobs,
+                _ => panic!("expected build"),
+            },
+            Some(JobsArg::Fixed(4))
+        );
+        assert_eq!(
+            match parse(&["build", "p", "--jobs", "auto"]).unwrap().command {
+                Command::Build(b) => b.opts.jobs,
+                _ => panic!("expected build"),
+            },
+            Some(JobsArg::Auto)
+        );
+        assert_eq!(
+            match parse(&["build", "p", "-j", "auto"]).unwrap().command {
+                Command::Build(b) => b.opts.jobs,
+                _ => panic!("expected build"),
+            },
+            Some(JobsArg::Auto)
+        );
     }
 
     #[test]
@@ -877,8 +926,19 @@ mod tests {
         };
         assert_eq!(b.preset, "macos-arm64-release");
         assert_eq!(b.opts.target.as_deref(), Some("xr_3da"));
-        assert_eq!(b.opts.jobs, Some(6));
+        assert_eq!(b.opts.jobs, Some(JobsArg::Fixed(6)));
         assert!(b.opts.errors_only);
+
+        let Command::Air15 {
+            command: Air15Command::Build(b),
+            ..
+        } = parse(&["air15", "build", "--jobs", "auto"])
+            .unwrap()
+            .command
+        else {
+            panic!("expected air15 build")
+        };
+        assert_eq!(b.opts.jobs, Some(JobsArg::Auto));
     }
 
     #[test]
@@ -1170,9 +1230,19 @@ mod tests {
         };
         assert_eq!(preset, "linux-asan-ubsan");
         assert_eq!(opts.target.as_deref(), Some("xrCore"));
-        assert_eq!(opts.jobs, Some(4));
+        assert_eq!(opts.jobs, Some(JobsArg::Fixed(4)));
         assert!(opts.errors_only);
         assert!(parse(&["hal", "build", "--jobs", "0"]).is_err());
+        assert!(matches!(
+            hal(&["hal", "build", "--jobs", "auto"]).unwrap().1,
+            HalCommand::Build(HalBuildArgs {
+                opts: BuildOpts {
+                    jobs: Some(JobsArg::Auto),
+                    ..
+                },
+                ..
+            })
+        ));
         assert!(
             parse(&["hal", "build", "linux-release"]).is_err(),
             "--preset only"
