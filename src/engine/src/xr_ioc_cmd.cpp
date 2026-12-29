@@ -121,7 +121,7 @@ public:
     virtual void Execute(pcstr args)
     {
         Log("- --- Command listing: start ---");
-        for (const auto [name, command] : xray::engine::GetConsole()->Commands)
+        for (const auto& [name, command] : xray::engine::GetConsole()->Commands)
         {
             IConsole_Command& C = *command;
             TStatus status;
@@ -188,7 +188,7 @@ public:
         restore_path_separators(cfg_full_name); // FS-internal form, as VerifyPath()/rescan_path() expect
 
         CMemoryWriter buffer;
-        for (const auto [name, command] : xray::engine::GetConsole()->Commands)
+        for (const auto& [name, command] : xray::engine::GetConsole()->Commands)
             command->Save(&buffer);
 
         // #47: write to "<name>.tmp" and rename over the target, so a crash mid-save cannot

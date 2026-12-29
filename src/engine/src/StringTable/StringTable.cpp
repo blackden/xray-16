@@ -211,7 +211,7 @@ void CStringTable::SetLanguage()
                 {"fra", "_west"}, {"ger", "_west"}, {"ita", "_west"},
                 {"spa", "_west"}, {"pol", "_cent"}, {"cze", "_cent"},
             };
-            for (const auto [language, prefix] : known_prefixes)
+            for (const auto& [language, prefix] : known_prefixes)
             {
                 if (0 == xr_strcmp(pData->m_sLanguage, language))
                     pData->m_fontPrefix = prefix;

@@ -62,7 +62,7 @@ if [ "${SKIP_BUILD}" != "1" ]; then
         -DMEMORY_ALLOCATOR=standard
         -DXRAY_FORK_VERSION="${APP_VERSION}"
         "-DCMAKE_C_FLAGS_RELEASE=-O3 -g -DNDEBUG -fstack-protector-strong"
-        "-DCMAKE_CXX_FLAGS_RELEASE=-O3 -g -DNDEBUG -fstack-protector-strong"
+        "-DCMAKE_CXX_FLAGS_RELEASE=-O3 -g -DNDEBUG -fstack-protector-strong -Xclang -fno-pch-timestamp"
     )
     if [ -n "${OPENXRAY_LINUX_DEPS_PREFIX:-}" ] && [ -d "${OPENXRAY_LINUX_DEPS_PREFIX}" ]; then
         cmake_args+=("-DCMAKE_PREFIX_PATH=${OPENXRAY_LINUX_DEPS_PREFIX}")
