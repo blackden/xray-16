@@ -1098,6 +1098,7 @@ void test_warm_level_asset_retention()
     fs::create_directories(root / "gamedata" / "textures" / "wpn");
     fs::create_directories(root / "gamedata" / "textures" / "levels" / "zaton");
     fs::create_directories(root / "gamedata" / "meshes");
+    fs::create_directories(root / "appdata" / "savedgames");
     fs::create_directories(root / "appdata" / "logs");
 
     write_bytes(root / "fsgame.ltx", "$arch_dir$ = false| false| $fs_root$\r\n"
@@ -1107,6 +1108,7 @@ void test_warm_level_asset_retention()
                                      "$game_levels$ = true| false| $game_data$| levels\\\r\n"
                                      "$level$ = false| false| $game_levels$| zaton\\\r\n"
                                      "$app_data_root$ = false| false| $fs_root$| appdata\\\r\n"
+                                     "$game_saves$ = true| false| $app_data_root$| savedgames\\\r\n"
                                      "$logs$ = true| false| $app_data_root$| logs\\\r\n");
     write_bytes(root / "gamedata" / "system.ltx", "[reduce_lod_texture_list]\r\n");
     write_bytes(root / "gamedata" / "textures" / "wpn" / "test_hud.dds",
