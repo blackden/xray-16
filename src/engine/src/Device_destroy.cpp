@@ -30,6 +30,9 @@ void CRenderDevice::Destroy()
         Statistic->OnDeviceDestroy();
     if (IRender* render = xray::engine::Runtime().render)
     {
+        render->level_SetNextName("");
+        render->level_ClearRetainedCache();
+        render->ResourcesDestroyNecessaryTextures();
         render->OnDeviceDestroy(false);
         Memory.mem_compact();
         render->Destroy();

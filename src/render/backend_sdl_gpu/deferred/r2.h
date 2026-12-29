@@ -453,6 +453,10 @@ public:
 
     void level_Load(IReader*) override;
     void level_Unload() override;
+    void level_SetNextName(pcstr level_name) override;
+    void level_ClearRetainedCache() override;
+    void SetMemoryBudgetBytes(size_t bytes) override;
+    [[nodiscard]] bool level_IsNextLevelSame() const override;
 
 #if defined(USE_OGL)
     GLuint texture_load(pcstr fname, u32& msize, GLenum& ret_desc, u32& ret_width, u32& ret_height);
@@ -553,7 +557,51 @@ private:
 #error No graphics API selected or enabled!
 #endif
 
+    struct RetainedLevelState
+    {
+        bool valid{false};
+        xr_string level_name;
+        u16 level_version{0};
+        u16 level_quality{0};
+        u32 level_crc{0};
+
+        xr_vector<ref_shader> Shaders;
+        xr_vector<FSlideWindowItem> SWIs;
+        xr_vector<VertexDeclarator> nDC;
+        xr_vector<VertexDeclarator> xDC;
+        xr_vector<VertexStagingBuffer> nVB;
+        xr_vector<VertexStagingBuffer> xVB;
+        xr_vector<IndexStagingBuffer> nIB;
+        xr_vector<IndexStagingBuffer> xIB;
+        xr_vector<dxRender_Visual*> Visuals;
+
+        bool m_fast_geom_loaded{false};
+        CDB::MODEL* rmPortals{nullptr};
+        IRender_Sector::sector_id_t largest_sector_id{IRender_Sector::INVALID_SECTOR_ID};
+        xr_vector<CSector::level_sector_data_t> sectors_data;
+        xr_vector<CPortal::level_portal_data_t> portals_data;
+
+        CDetailManager* Details{nullptr};
+        bool hom_retained{false};
+        bool lights_retained{false};
+
+        u32 detail_dm_size{0};
+        float detail_density{0.f};
+        float detail_height{0.f};
+
+        size_t estimated_bytes{0};
+    };
+
     IRender_Sector::sector_id_t largest_sector_id{IRender_Sector::INVALID_SECTOR_ID};
+    RetainedLevelState m_retained_level;
+    xr_string m_next_level_name;
+    xr_string m_loaded_level_name;
+    u16 m_loaded_level_version{0};
+    u16 m_loaded_level_quality{0};
+    u32 m_loaded_level_crc{0};
+    xr_vector<CSector::level_sector_data_t> m_loaded_sectors_data;
+    xr_vector<CPortal::level_portal_data_t> m_loaded_portals_data;
+    size_t m_memory_budget_bytes{0};
 };
 
 extern CRender RImplementation;

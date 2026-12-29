@@ -19,7 +19,8 @@ using namespace collide;
 // Class	: CObjectSpace
 // Purpose	: stores space slots
 //----------------------------------------------------------------------
-CObjectSpace::CObjectSpace(ISpatial_DB* spatialSpace) : SpatialSpace(spatialSpace)
+CObjectSpace::CObjectSpace(ISpatial_DB* spatialSpace)
+    : SpatialSpace(spatialSpace), Static(std::make_shared<CDB::MODEL>())
 {
     m_BoundingVolume.invalidate();
 }
@@ -92,9 +93,15 @@ void CObjectSpace::Load(IReader* F, CDB::build_callback build_callback, CDB::ser
 {
     ZoneScoped;
 
-    static const bool use_cache = !strstr(Core.Params, "-no_cdb_cache");
-    if (use_cache)
-        Static.set_model_crc32(crc32(F->pointer(), F->length()));
+    const u32 cform_crc32 = (F->length() > 0) ? crc32(F->pointer(), F->length()) : 0;
+    u32 materials_crc32 = 0;
+    if (serialize_callback)
+    {
+        CMemoryWriter mw;
+        serialize_callback(mw);
+        if (mw.size() > 0)
+            materials_crc32 = crc32(mw.pointer(), mw.size());
+    }
 
     hdrCFORM H;
     F->r(&H, sizeof(hdrCFORM));
@@ -114,8 +121,8 @@ void CObjectSpace::Load(IReader* F, CDB::build_callback build_callback, CDB::ser
             cacheStream = F;
     }
 
-    Create(verts_raw, tris_raw, H, build_callback, serialize_callback, deserialize_callback,
-           remapping_materials_callback, cacheStream);
+    CreateInternal(verts_raw, tris_raw, H, build_callback, serialize_callback, deserialize_callback,
+                   remapping_materials_callback, cacheStream, cform_crc32, materials_crc32);
     FS.r_close(F);
 }
 
@@ -124,15 +131,59 @@ void CObjectSpace::Create(const void* verts, const void* tris, const hdrCFORM& H
                           CDB::remapping_materials_callback remapping_materials_callback,
                           IReader* cacheStream /*= nullptr*/)
 {
+    u32 cform_crc32 = crc32(&H, sizeof(H));
+    if (verts && H.vertcount > 0)
+        cform_crc32 = crc32(verts, static_cast<size_t>(H.vertcount) * sizeof(Fvector), cform_crc32);
+    if (tris && H.facecount > 0)
+        cform_crc32 = crc32(tris, static_cast<size_t>(H.facecount) * sizeof(CDB::TRI), cform_crc32);
+
+    u32 materials_crc32 = 0;
+    if (serialize_callback)
+    {
+        CMemoryWriter mw;
+        serialize_callback(mw);
+        if (mw.size() > 0)
+            materials_crc32 = crc32(mw.pointer(), mw.size());
+    }
+
+    CreateInternal(verts, tris, H, build_callback, serialize_callback, deserialize_callback,
+                   remapping_materials_callback, cacheStream, cform_crc32, materials_crc32);
+}
+
+void CObjectSpace::CreateInternal(const void* verts, const void* tris, const hdrCFORM& H,
+                                  CDB::build_callback build_callback, CDB::serialize_callback serialize_callback,
+                                  CDB::deserialize_callback deserialize_callback,
+                                  CDB::remapping_materials_callback remapping_materials_callback, IReader* cacheStream,
+                                  u32 cform_crc32, u32 materials_crc32)
+{
     ZoneScoped;
 
     R_ASSERT(CFORM_CURRENT_VERSION == H.version);
 
-    string_path file_name;
-    static const bool use_cache = !strstr(Core.Params, "-no_cdb_cache");
-    static const bool skip_crc32_check = strstr(Core.Params, "-skip_cdb_cache_crc32_check");
+    const bool use_cache = !Core.Params || !strstr(Core.Params, "-no_cdb_cache");
+    const bool skip_crc32_check = Core.Params && strstr(Core.Params, "-skip_cdb_cache_crc32_check");
 
-    strconcat(file_name, "cdb_cache" DELIMITER, FS.get_path("$level$")->m_Add, "objspace.bin");
+    const auto* level_path = FS.path_exist("$level$") ? FS.get_path("$level$") : nullptr;
+    pcstr level_add = (level_path && level_path->m_Add) ? level_path->m_Add : "";
+
+    CDB::LevelModelCacheKey cache_key{level_add, cform_crc32, materials_crc32};
+    if (use_cache)
+    {
+        Fbox cached_bounds{};
+        if (auto cached_model = CDB::LevelModelCache::Instance().Acquire(cache_key, &cached_bounds))
+        {
+            Static = std::move(cached_model);
+            m_BoundingVolume = cached_bounds;
+            return;
+        }
+    }
+
+    Static = std::make_shared<CDB::MODEL>();
+    if (use_cache)
+        Static->set_model_crc32(cform_crc32);
+
+    string_path file_name{};
+    strconcat(file_name, "cdb_cache" DELIMITER, level_add, "objspace.bin");
     FS.update_path(file_name, "$app_data_root$", file_name);
 
     if (use_cache && cacheStream)
@@ -142,7 +193,7 @@ void CObjectSpace::Create(const void* verts, const void* tris, const hdrCFORM& H
 #endif
 
         // Load geometry
-        Static.load_geom(verts, H.vertcount, tris, H.facecount);
+        Static->load_geom(verts, H.vertcount, tris, H.facecount);
 
         // Read game material list
         xr_map<u16, shared_str> gameMtls;
@@ -156,12 +207,12 @@ void CObjectSpace::Create(const void* verts, const void* tris, const hdrCFORM& H
         }
 
         if (remapping_materials_callback)
-            remapping_materials_callback(Static.get_tris(), Static.get_tris_count(), gameMtls);
+            remapping_materials_callback(Static->get_tris(), Static->get_tris_count(), gameMtls);
 
         // Load OPCODE tree
-        Static.deserialize_tree(cacheStream);
+        Static->deserialize_tree(cacheStream);
     }
-    else if (use_cache && FS.exist(file_name) && Static.deserialize(file_name, skip_crc32_check, deserialize_callback))
+    else if (use_cache && FS.exist(file_name) && Static->deserialize(file_name, skip_crc32_check, deserialize_callback))
     {
 #ifndef MASTER_GOLD
         Msg("* Loaded ObjectSpace cache (%s)...", file_name);
@@ -174,13 +225,15 @@ void CObjectSpace::Create(const void* verts, const void* tris, const hdrCFORM& H
             "Building the model from scratch..",
             file_name);
 #endif
-        Static.build(verts, H.vertcount, tris, H.facecount, build_callback);
+        Static->build(verts, H.vertcount, tris, H.facecount, build_callback);
 
         if (use_cache)
-            Static.serialize(file_name, serialize_callback);
+            Static->serialize(file_name, serialize_callback);
     }
 
     m_BoundingVolume.set(H.aabb);
+    if (use_cache)
+        CDB::LevelModelCache::Instance().Store(cache_key, Static, m_BoundingVolume);
 }
 
 //----------------------------------------------------------------------

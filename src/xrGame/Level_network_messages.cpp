@@ -341,10 +341,23 @@ void CLevel::ClientReceive()
                     CSavedGameWrapper wrapper(saved_name);
                     if (wrapper.level_id() == ai().level_graph().level_id())
                     {
+                        if (xray::engine::Runtime().render)
+                            xray::engine::Runtime().render->level_SetNextName("");
                         xray::engine::GetEngine().Event.Defer("Game:QuickLoad", size_t(xr_strdup(saved_name)), 0);
 
                         break;
                     }
+                    if (xray::engine::Runtime().render)
+                        xray::engine::Runtime().render->level_SetNextName(wrapper.level_name());
+                }
+            }
+            else
+            {
+                if (xray::engine::Runtime().render)
+                {
+                    xray::engine::Runtime().render->level_SetNextName("");
+                    if (m_type == M_CHANGE_LEVEL)
+                        xray::engine::Runtime().render->level_ClearRetainedCache();
                 }
             }
             MakeReconnect();
@@ -404,6 +417,12 @@ void CLevel::ClientReceive()
         case M_CHANGE_LEVEL_GAME:
         {
             Msg("- M_CHANGE_LEVEL_GAME Received");
+
+            if (xray::engine::Runtime().render)
+            {
+                xray::engine::Runtime().render->level_SetNextName("");
+                xray::engine::Runtime().render->level_ClearRetainedCache();
+            }
 
             if (OnClient())
             {

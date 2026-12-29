@@ -304,6 +304,11 @@ RE_QA_START = re.compile(r"\[QA\]\s+START\s+(\S+)")
 RE_QA_OK = re.compile(r"\[QA\]\s+ASSERT_OK\s+(\S+)\s*(.*)")
 RE_QA_FAIL = re.compile(r"\[QA\]\s+FAIL\s+(\S+)\s*(.*)")
 RE_QA_DONE = re.compile(r"\[QA\]\s+DONE\s+(\S+)")
+RE_LOAD_STATS = re.compile(
+    r"\[LOAD_STATS\]\s+.*?cdb=([0-9.]+)ms\s+spawn=([0-9.]+)ms.*?"
+    r"upload_cpu=([0-9.]+)ms\s+upload_gpu=([0-9.]+)ms\(textures=(\d+)\).*?"
+    r"total=([0-9.]+)ms"
+)
 
 RE_ORACLE_ERRORS = [
     ("lua_error", re.compile(r"!\s*\[LUA\]|LUA error|SCRIPT RUNTIME ERROR|SCRIPT ERROR|PANIC!")),
@@ -422,6 +427,7 @@ def run_one(scenario):
     asserts_ok = []
     failures = []
     seen_fail = set()
+    load_stats = []
 
     def add_failure(msg):
         if msg not in seen_fail:
@@ -447,6 +453,16 @@ def run_one(scenario):
         m = RE_QA_DONE.search(line)
         if m and m.group(1) == scenario:
             saw_done = True
+        lm = RE_LOAD_STATS.search(line)
+        if lm:
+            load_stats.append({
+                "cdb_ms": float(lm.group(1)),
+                "spawn_ms": float(lm.group(2)),
+                "upload_cpu_ms": float(lm.group(3)),
+                "upload_gpu_ms": float(lm.group(4)),
+                "textures_uploaded": int(lm.group(5)),
+                "total_ms": float(lm.group(6)),
+            })
         for kind, pat in RE_ORACLE_ERRORS:
             if pat.search(line):
                 add_failure("%s: %s" % (kind, line.strip()))
@@ -456,15 +472,36 @@ def run_one(scenario):
     if not saw_done:
         add_failure("missing_qa_done")
 
-    return {
+    if load_stats:
+        summary_parts = ["cold_load=%.1fms" % load_stats[0]["total_ms"]]
+        if len(load_stats) >= 2:
+            summary_parts.append(
+                "quickload=%.1fms(upload_cpu=%.1fms,upload_gpu=%.1fms,textures=%d)"
+                % (
+                    load_stats[1]["total_ms"],
+                    load_stats[1]["upload_cpu_ms"],
+                    load_stats[1]["upload_gpu_ms"],
+                    load_stats[1]["textures_uploaded"],
+                )
+            )
+        sys.stderr.write("xr-dev: qa [%s] %s\n" % (scenario, " ".join(summary_parts)))
+        sys.stderr.flush()
+
+    res = {
         "id": scenario,
         "pass": (len(failures) == 0 and saw_done and exit_code == 0 and not timed_out),
         "exit_code": exit_code,
         "timed_out": timed_out,
         "asserts_ok": asserts_ok,
         "failures": failures,
+        "load_stats": load_stats,
         "log_tail": [l[:300] for l in lines[-25:]],
     }
+    if load_stats:
+        res["cold_load_ms"] = load_stats[0]["total_ms"]
+        if len(load_stats) >= 2:
+            res["quickload_ms"] = load_stats[1]["total_ms"]
+    return res
 
 
 def run_shader_corpus():
@@ -1745,6 +1782,75 @@ mod tests {
             assert!(!saves_dir.join(stale).exists(), "stale {stale} survived");
         }
         assert!(saves_dir.join("unrelated.scop").exists());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn qa_script_parses_cold_and_quickload_load_stats() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let base: PathBuf =
+            std::env::temp_dir().join(format!("xr-dev-qa-loadstats-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let home = base.join("home");
+        let bin_dir = home.join("openxray/bin/fake_arch/Release");
+        let game_dir = home.join("Games/STALKER-CoP");
+        let gamedata = home.join("openxray/res/gamedata");
+        let fakebin = base.join("fakebin");
+        std::fs::create_dir_all(&bin_dir).unwrap();
+        std::fs::create_dir_all(&gamedata).unwrap();
+        std::fs::create_dir_all(&fakebin).unwrap();
+        for link in GAME_LINKS {
+            std::fs::create_dir_all(game_dir.join(link)).unwrap();
+        }
+
+        let write_exe = |path: &PathBuf, content: &str| {
+            std::fs::write(path, content).unwrap();
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        };
+        write_exe(&fakebin.join("uname"), "#!/bin/sh\necho fake_arch\n");
+        write_exe(&fakebin.join("ldd"), "#!/bin/sh\necho 'not dynamic'\n");
+        write_exe(&fakebin.join("nm"), "#!/bin/sh\necho ''\n");
+        write_exe(
+            &bin_dir.join("xr_3da"),
+            "#!/bin/sh\n\
+             echo '[QA] START save_load_cycle'\n\
+             echo '* [LOAD_STATS] vfs=12.0ms xsgc_read=5.0ms xsgc_compile=0.0ms(hits=10,misses=0) cdb=120.5ms spawn=450.2ms lua=30.0ms obj_prefetch=10.0ms models_prefetch=20.0ms upload_cpu=80.0ms upload_gpu=40.0ms(textures=120) load_draw=5.0ms(draws=4,skipped=1) total=4100.5ms'\n\
+             echo '[QA] ASSERT_OK save_load_cycle saved qa_bot_test.scop rss_kb=512000'\n\
+             echo '* [LOAD_STATS] vfs=0.0ms xsgc_read=0.0ms xsgc_compile=0.0ms(hits=0,misses=0) cdb=0.0ms spawn=310.4ms lua=12.0ms obj_prefetch=0.0ms models_prefetch=0.0ms upload_cpu=0.0ms upload_gpu=0.0ms(textures=0) load_draw=1.0ms(draws=2,skipped=0) total=850.2ms'\n\
+             echo '[QA] ASSERT_OK save_load_cycle reloaded actor_alive=true pda_hint_preserved=true rss_kb=518000'\n\
+             echo '[QA] DONE save_load_cycle'\n\
+             exit 0\n",
+        );
+
+        let plan = validate(&HalQaArgs {
+            preset: "linux-release".into(),
+            renderer: "renderer_null".into(),
+            scenario: "save_load_cycle".into(),
+            ..default_args()
+        })
+        .unwrap();
+        let script = qa_script(
+            &plan,
+            &format!("export PATH=\"{}:/usr/bin:/bin\"", fakebin.display()),
+        );
+        let out = Command::new("sh")
+            .args(["-c", &script])
+            .env("HOME", &home)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "stderr: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let doc = parse_qa_json(&String::from_utf8_lossy(&out.stdout)).unwrap();
+        let sc = &doc["scenarios"][0];
+        assert_eq!(sc["cold_load_ms"], 4100.5);
+        assert_eq!(sc["quickload_ms"], 850.2);
+        assert_eq!(sc["load_stats"].as_array().unwrap().len(), 2);
+        assert_eq!(sc["load_stats"][1]["textures_uploaded"], 0);
         let _ = std::fs::remove_dir_all(&base);
     }
 }

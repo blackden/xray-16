@@ -29,6 +29,15 @@ bool CLevel::net_Start(const char* op_server, const char* op_client)
 
     net_start_result_total = TRUE;
 
+    if (op_server && strstr(op_server, "/new"))
+    {
+        if (xray::engine::Runtime().render)
+        {
+            xray::engine::Runtime().render->level_SetNextName("");
+            xray::engine::Runtime().render->level_ClearRetainedCache();
+        }
+    }
+
     g_pGamePersistent->LoadBegin();
     if (g_pGamePersistent)
         g_pGamePersistent->BeginGameLoadSession();
@@ -243,6 +252,11 @@ bool CLevel::net_start6()
     }
     else
     {
+        if (xray::engine::Runtime().render)
+        {
+            xray::engine::Runtime().render->level_SetNextName("");
+            xray::engine::Runtime().render->level_ClearRetainedCache();
+        }
         Msg("! Failed to start client. Check the connection or level existance.");
 
         IGame_Level* level = xray::engine::GetGameLevel();

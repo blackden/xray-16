@@ -23,6 +23,12 @@ public:
     void LoadHemi();
 #endif
     void Unload();
+    void DetachForRetain();
+    void ReattachRetained();
+    [[nodiscard]] bool HasRetainedLights() const noexcept
+    {
+        return sun != nullptr || !v_static.empty() || !v_hemi.empty();
+    }
 
     light* Create();
     void Update();

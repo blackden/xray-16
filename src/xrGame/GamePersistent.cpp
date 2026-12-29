@@ -97,6 +97,14 @@ void CGamePersistent::DestroyLevel(IGame_Level*& lvl)
 
 void CGamePersistent::PreStart(LPCSTR op)
 {
+    if (op && strstr(op, "/new"))
+    {
+        if (xray::engine::Runtime().render)
+        {
+            xray::engine::Runtime().render->level_SetNextName("");
+            xray::engine::Runtime().render->level_ClearRetainedCache();
+        }
+    }
     inherited::PreStart(op);
 }
 
@@ -693,6 +701,8 @@ void CGamePersistent::OnEvent(EVENT E, u64 P1, u64 P2)
         game_sv_Single* game = smart_cast<game_sv_Single*>(Level().Server->GetGameState());
         R_ASSERT(game);
         game->restart_simulator(saved_name);
+        if (xray::engine::Runtime().render)
+            xray::engine::Runtime().render->level_SetNextName("");
         xr_free(saved_name);
         return;
     }

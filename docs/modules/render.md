@@ -112,13 +112,19 @@ Frontend-internal (`frontend/include/render/frontend/`): `occRasterizer.h`
   no global sprite lock).
   `CKinematics::CalculateBones` uses a per-instance `std::recursive_mutex` and
   atomic `UCalc_Time` (guards `DEBUG` `BasicStats.Animation` to worker `0`).
-- Load acceleration (#173): `SdlGpuCommandTape::{BeginUploadBatch, EndUploadBatch}`
-  batches texture/VB/IB uploads into 64 MiB CopyPass chunks across a 3-slot
-  fence ring and frees oversized (>16 MiB) transfer buffers on `EndUploadBatch()`;
-  `CResourceManager::DeferredUpload()` runs bounded 64-texture parallel CPU decode
-  waves (`TextureDecodeConfig` snapshot, zero SDL/pSettings in workers) followed
-  by batched GPU upload; `CModelPool::Prefetch()` parallelizes `.ogf` VFS reads
-  before main-thread batched instantiation; `LoadBuffers`/`LoadVisuals` are batched.
+- Load acceleration & warm retention (#173, PR-4.5A):
+  `SdlGpuCommandTape::{BeginUploadBatch, EndUploadBatch}` batches uploads into
+  64 MiB CopyPass chunks; `CResourceManager::DeferredUpload()` decodes in 64-tex
+  waves; `CModelPool::Prefetch()` parallelizes `.ogf` reads. `IRender` hooks
+  (`level_SetNextName`, `level_ClearRetainedCache`, `SetMemoryBudgetBytes`,
+  `level_IsNextLevelSame`) drive `CRender::RetainedLevelState` (retaining
+  `Visuals`, `nVB`/`xVB`, `nIB`/`xIB`, `nDC`/`xDC`, `SWIs`, `rmPortals`,
+  `largest_sector_id`, `m_fast_geom_loaded`, `Shaders`, `HOM`, `Details`,
+  `Lights`, `sectors_data`/`portals_data` across verified same-level reloads
+  with fresh `Wallmarks`/`dsgraph`/dynamic texture pinning -> `upload_cpu=0`).
+  Cross-level transitions release `RetainedLevelState`, unload `$level$`
+  textures, and enforce `Low8GiB` (`ClearPool`) or `1536 MiB` `CModelPool` LRU.
+  `D3DXRenderBase::OnDeviceDestroy` clears retained state before `Resources`.
 
 ## Status
 - M3.3 #35, M3.4 #36, M5.A-1..M5.A-8, #120, and M5.A-cleanup #123 done:

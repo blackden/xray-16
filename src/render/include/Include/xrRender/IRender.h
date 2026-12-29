@@ -185,6 +185,10 @@ public:
 
     virtual void level_Load(IReader* fs) = 0;
     virtual void level_Unload() = 0;
+    virtual void level_SetNextName(pcstr /*level_name*/) {}
+    virtual void level_ClearRetainedCache() {}
+    virtual void SetMemoryBudgetBytes(size_t /*bytes*/) {}
+    [[nodiscard]] virtual bool level_IsNextLevelSame() const { return false; }
 
     void shader_option_skinning(s32 mode) { m_skinning = mode; }
     virtual HRESULT shader_compile(pcstr name, IReader* fs, pcstr pFunctionName, pcstr pTarget, u32 Flags,

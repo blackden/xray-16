@@ -6,6 +6,7 @@
 #include "ILoadingScreen.h"
 #include "PerformanceAlert.hpp"
 #include "StringTable/StringTable.h"
+#include "cdb/xrCDB.h"
 #include "core/Threading/TaskManager.hpp"
 #include "xrScriptEngine/script_engine.hpp"
 
@@ -103,6 +104,20 @@ void IGame_Persistent::OnAppDeactivate() {}
 void IGame_Persistent::OnAppStart()
 {
     ZoneScoped;
+
+    const u64 phys_bytes = QueryPhysicalMemoryBytes();
+    const MemoryBudgetTier tier = ClassifyMemoryBudgetTier(phys_bytes);
+    const size_t cdb_extra_bytes =
+        (tier == MemoryBudgetTier::Standard16GiBPlus) ? kDefaultCdbPriorLevelBudgetBytes : 0u;
+    const size_t render_budget_bytes =
+        (tier == MemoryBudgetTier::Standard16GiBPlus) ? kDefaultRenderRetainedBudgetBytes : 0u;
+    CDB::LevelModelCache::Instance().SetMaxExtraBytes(cdb_extra_bytes);
+    if (IRender* r = xray::engine::Runtime().render)
+        r->SetMemoryBudgetBytes(render_budget_bytes);
+    Msg("* [mem-budget] phys=%llu MiB tier=%s cdb_extra=%zu MiB render_budget=%zu MiB",
+        static_cast<unsigned long long>(phys_bytes / (1024ull * 1024ull)),
+        (tier == MemoryBudgetTier::Standard16GiBPlus) ? "Standard16GiBPlus" : "Low8GiB",
+        cdb_extra_bytes / (1024ull * 1024ull), render_budget_bytes / (1024ull * 1024ull));
 
 #ifndef _EDITOR
     Environment().load();
@@ -317,8 +332,19 @@ void IGame_Persistent::OnEvent(EVENT E, u64 P1, u64 P2)
     }
     else if (E == eDisconnect)
     {
-        if (xray::engine::GetInput() != nullptr && true == xray::engine::GetEngine().Event.Peek("KERNEL:quit"))
+        const bool is_quit = xray::engine::GetEngine().Event.Peek("KERNEL:quit");
+        if (xray::engine::GetInput() != nullptr && is_quit)
             xray::engine::GetInput()->GrabInput(false);
+
+        if (is_quit)
+        {
+            if (IRender* r = xray::engine::Runtime().render)
+            {
+                r->level_SetNextName("");
+                r->level_ClearRetainedCache();
+            }
+            CDB::LevelModelCache::Instance().Clear();
+        }
 
         if (xray::engine::GetGameLevel())
         {
@@ -466,7 +492,14 @@ void IGame_Persistent::OnGameEnd()
 
 #ifndef _EDITOR
     ObjectPool.clear();
-    xray::engine::Runtime().render->models_Clear(true);
+    if (IRender* r = xray::engine::Runtime().render)
+    {
+        r->level_SetNextName("");
+        r->level_ClearRetainedCache();
+        r->ResourcesDestroyNecessaryTextures();
+        r->models_Clear(true);
+    }
+    CDB::LevelModelCache::Instance().Clear();
 #endif
 }
 

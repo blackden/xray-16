@@ -538,7 +538,8 @@ local function step_save_load_cycle(ctx)
                 tostring(expected))
         end
         level.map_remove_object_spot(actor_id, QA_SPOT_TYPE)
-        qa_log("ASSERT_OK %s reloaded actor_alive=true pda_hint_preserved=true", state.current_id)
+        qa_log("ASSERT_OK %s reloaded actor_alive=true pda_hint_preserved=true rss_kb=%d", state.current_id,
+            get_rss_kb())
         return true
     end
 
@@ -613,7 +614,7 @@ local function step_save_load_cycle(ctx)
         if ctx.wait_frames < 2 then
             return false
         end
-        qa_log("ASSERT_OK %s saved %s", state.current_id, SAVE_FILE)
+        qa_log("ASSERT_OK %s saved %s rss_kb=%d", state.current_id, SAVE_FILE, get_rss_kb())
         console_exec("load " .. SAVE_NAME)
         ctx.phase = "loading"
         ctx.wait_frames = 0

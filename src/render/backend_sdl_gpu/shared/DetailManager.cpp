@@ -245,6 +245,50 @@ void CDetailManager::Unload()
     m_visibles[1].clear();
     m_visibles[2].clear();
     FS.r_close(dtFS);
+    dtSlots = nullptr;
+}
+
+void CDetailManager::ResetRuntimeCaches()
+{
+    ZoneScoped;
+
+    WaitMTCalc();
+
+    for (u32 i = 0; i < 3; ++i)
+    {
+        for (auto& vis : m_visibles[i])
+            vis.clear();
+    }
+
+    m_time_rot_1 = 0.f;
+    m_time_rot_2 = 0.f;
+    m_time_pos = 0.f;
+    m_global_time_old = 0.f;
+
+    if (dtFS)
+    {
+        cache_task.clear();
+        for (u32 i = 0; i < dm_cache_size; ++i)
+        {
+            cache_pool[i].frame = 0;
+            cache_pool[i].type = stReady;
+            for (u32 k = 0; k < dm_obj_in_slot; ++k)
+            {
+                cache_pool[i].G[k].r_items[0].clear();
+                cache_pool[i].G[k].r_items[1].clear();
+                cache_pool[i].G[k].r_items[2].clear();
+            }
+        }
+        for (u32 z = 0; z < dm_cache1_line; ++z)
+        {
+            for (u32 x = 0; x < dm_cache1_line; ++x)
+            {
+                cache_level1[z][x].empty = 1;
+                cache_level1[z][x].vis.clear();
+            }
+        }
+        cache_Initialize();
+    }
 }
 
 extern float r_ssaDISCARD;

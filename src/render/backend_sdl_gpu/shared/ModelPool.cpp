@@ -211,6 +211,7 @@ void CModelPool::Destroy()
 {
     // Pool
     Pool.clear();
+    PoolUseSeq.clear();
 
     // Registry
     while (!Registry.empty())
@@ -289,6 +290,7 @@ dxRender_Visual* CModelPool::Create(const char* name, IReader* data)
         // 1. Instance found
         dxRender_Visual* Model = it->second;
         Model->Spawn();
+        PoolUseSeq.erase(Model);
         Pool.erase(it);
         return Model;
     }
@@ -360,6 +362,7 @@ void CModelPool::DeleteInternal(dxRender_Visual*& V, BOOL bDiscard)
         {
             // Registry entry found - move it to pool
             Pool.emplace(it->second, V);
+            PoolUseSeq[V] = ++m_pool_seq;
         }
         else
         {
@@ -400,6 +403,7 @@ void CModelPool::DeleteQueue()
 
 void CModelPool::Discard(dxRender_Visual*& V, BOOL b_complete)
 {
+    PoolUseSeq.erase(V);
     //
     REGISTRY_IT it = Registry.find(V);
     if (it != Registry.end())
@@ -581,6 +585,75 @@ void CModelPool::ClearPool(BOOL b_complete)
     for (auto& v : Pool)
         Discard(v.second, b_complete);
     Pool.clear();
+    PoolUseSeq.clear();
+}
+
+static size_t EstimateVisualBytes(dxRender_Visual* ptr)
+{
+    if (!ptr)
+        return 0;
+    size_t total = sizeof(*ptr);
+    if (Fvisual* vis_ptr = dynamic_cast<Fvisual*>(ptr))
+    {
+        if (vis_ptr->m_fast)
+        {
+            if (vis_ptr->m_fast->p_rm_Indices)
+            {
+                total += vis_ptr->m_fast->p_rm_Indices->GetVideoMemoryUsage();
+                total += vis_ptr->m_fast->p_rm_Indices->GetSystemMemoryUsage();
+            }
+            if (vis_ptr->m_fast->p_rm_Vertices)
+            {
+                total += vis_ptr->m_fast->p_rm_Vertices->GetVideoMemoryUsage();
+                total += vis_ptr->m_fast->p_rm_Vertices->GetSystemMemoryUsage();
+            }
+        }
+    }
+    if (FHierrarhyVisual* hier = dynamic_cast<FHierrarhyVisual*>(ptr))
+    {
+        for (dxRender_Visual* child : hier->children)
+            total += EstimateVisualBytes(child);
+    }
+    if (CKinematics* kin = PCKinematics(ptr))
+    {
+        total += kin->mem_usage(false);
+    }
+    return total;
+}
+
+size_t CModelPool::EstimateMemoryBytes() const
+{
+    size_t total = 0;
+    for (const auto& md : Models)
+        total += EstimateVisualBytes(md.model);
+    for (const auto& reg : Registry)
+        total += EstimateVisualBytes(reg.first);
+    return total;
+}
+
+void CModelPool::EvictToBudget(size_t budget_bytes)
+{
+    while (EstimateMemoryBytes() > budget_bytes && !Pool.empty())
+    {
+        auto victim_it = Pool.end();
+        u64 oldest_seq = static_cast<u64>(-1);
+        for (auto it = Pool.begin(); it != Pool.end(); ++it)
+        {
+            const auto seq_it = PoolUseSeq.find(it->second);
+            const u64 seq = (seq_it != PoolUseSeq.end()) ? seq_it->second : 0;
+            if (victim_it == Pool.end() || seq < oldest_seq)
+            {
+                oldest_seq = seq;
+                victim_it = it;
+            }
+        }
+        if (victim_it == Pool.end())
+            break;
+        dxRender_Visual* victim = victim_it->second;
+        PoolUseSeq.erase(victim);
+        Pool.erase(victim_it);
+        Discard(victim, TRUE);
+    }
 }
 
 dxRender_Visual* CModelPool::CreatePE(PS::CPEDef* source)

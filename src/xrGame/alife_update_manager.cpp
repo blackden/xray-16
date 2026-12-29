@@ -135,6 +135,12 @@ bool CALifeUpdateManager::change_level(NET_Packet& net_packet)
     if (m_changing_level)
         return (false);
 
+    if (xray::engine::Runtime().render)
+    {
+        xray::engine::Runtime().render->level_SetNextName("");
+        xray::engine::Runtime().render->level_ClearRetainedCache();
+    }
+
     luabind::functor<void> funct;
     if (xray::engine::Runtime().script_engine->functor("_G.CALifeUpdateManager__on_before_change_level", funct))
         funct(&net_packet);

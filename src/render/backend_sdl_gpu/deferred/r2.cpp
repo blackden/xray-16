@@ -503,6 +503,10 @@ void CRender::destroy()
         TaskScheduler->Wait(*ProcessHOMTask);
         ProcessHOMTask = nullptr;
     }
+    level_ClearRetainedCache();
+    for (u32 id = 0; id < R__NUM_PARALLEL_CONTEXTS; ++id)
+        contexts_pool[id].unload();
+    get_imm_context().unload();
     cleanup_contexts();
 
     HOM.OnDeviceDestroy();

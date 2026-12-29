@@ -1,12 +1,16 @@
 #pragma once
 
 #include <atomic>
+#include <memory>
+#include <mutex>
 
 #include "xrCore/Threading/Lock.hpp" // XXX: Remove from header. Put in .cpp.
 #include "Common/Noncopyable.hpp"
 #include "xrCore/math_constants.h"
 #include "xrCore/_vector3d.h"
+#include "xrCommon/xr_string.h"
 #include "xrCommon/xr_vector.h"
+#include "math/_fbox.h"
 
 // forward declarations
 class CFrustum;
@@ -16,8 +20,6 @@ class OPCODE_Model;
 class AABBNoLeafNode;
 }; // namespace Opcode
 
-struct Fbox3;
-using Fbox = Fbox3;
 class Lock;
 
 #pragma pack(push, 8)
@@ -332,5 +334,64 @@ public:
     void clear();
 };
 #pragma warning(pop)
-} // namespace CDB
 #pragma pack(pop)
+
+struct LevelModelCacheKey
+{
+    xr_string level_key;
+    u32 cform_crc32{};
+    u32 materials_crc32{};
+
+    [[nodiscard]] bool operator==(const LevelModelCacheKey& other) const noexcept = default;
+};
+
+struct LevelModelCacheStats
+{
+    size_t max_extra_bytes{};
+    size_t total_cached_bytes{};
+    size_t entry_count{};
+    u64 hits{};
+    u64 misses{};
+    u64 evictions{};
+};
+
+class LevelModelCache final : public Noncopyable
+{
+public:
+    static LevelModelCache& Instance();
+
+    void SetMaxExtraBytes(size_t max_extra_bytes);
+    [[nodiscard]] size_t GetMaxExtraBytes() const;
+
+    [[nodiscard]] std::shared_ptr<MODEL> Acquire(const LevelModelCacheKey& key, Fbox* out_bounds = nullptr);
+    void Store(const LevelModelCacheKey& key, const std::shared_ptr<MODEL>& model, const Fbox& bounds);
+    void OnLevelUnload(bool retain_active);
+    void EvictToBudget();
+    void Clear();
+
+    [[nodiscard]] LevelModelCacheStats GetStats() const;
+
+private:
+    LevelModelCache() = default;
+    void EvictLocked();
+
+    struct Entry
+    {
+        LevelModelCacheKey key;
+        std::shared_ptr<MODEL> model;
+        Fbox bounds{};
+        size_t bytes{};
+        u64 last_used_seq{};
+    };
+
+    mutable std::mutex m_mutex;
+    xr_vector<Entry> m_entries;
+    LevelModelCacheKey m_active_key;
+    bool m_has_active_key{false};
+    size_t m_max_extra_bytes{0};
+    u64 m_seq{0};
+    u64 m_hits{0};
+    u64 m_misses{0};
+    u64 m_evictions{0};
+};
+} // namespace CDB

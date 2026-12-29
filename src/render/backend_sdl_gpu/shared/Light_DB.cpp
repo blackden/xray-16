@@ -134,6 +134,75 @@ void CLight_DB::Unload()
     sun.destroy();
 }
 
+void CLight_DB::DetachForRetain()
+{
+    auto reset_light = [](light* L)
+    {
+        if (!L)
+            return;
+        L->set_active(false);
+        for (auto& p_light : L->omnipart)
+            xr_delete(p_light);
+        L->frame_render = 0;
+        L->m_xform_frame = 0;
+        L->vis.frame2test = 0;
+        L->vis.query_id = 0;
+        L->vis.query_order = 0;
+        L->vis.visible = true;
+        L->vis.pending = false;
+        L->vis.smap_ID = 0;
+        for (u32 id = 0; id < R__NUM_CONTEXTS; ++id)
+            L->svis[id].invalidate();
+    };
+    for (const ref_light& ref : v_static)
+        reset_light(static_cast<light*>(ref._get()));
+    for (const ref_light& ref : v_hemi)
+        reset_light(static_cast<light*>(ref._get()));
+    if (sun)
+    {
+        light* s = static_cast<light*>(sun._get());
+        s->spatial_unregister();
+        s->frame_render = 0;
+        s->m_xform_frame = 0;
+        for (u32 id = 0; id < R__NUM_CONTEXTS; ++id)
+            s->svis[id].invalidate();
+    }
+    package.clear();
+}
+
+void CLight_DB::ReattachRetained()
+{
+    auto reattach_light = [](light* L)
+    {
+        if (!L)
+            return;
+        L->frame_render = 0;
+        L->m_xform_frame = 0;
+        L->vis.frame2test = 0;
+        L->vis.query_id = 0;
+        L->vis.query_order = 0;
+        L->vis.visible = true;
+        L->vis.pending = false;
+        L->vis.smap_ID = 0;
+        for (u32 id = 0; id < R__NUM_CONTEXTS; ++id)
+            L->svis[id].invalidate();
+        L->set_active(true);
+    };
+    for (const ref_light& ref : v_static)
+        reattach_light(static_cast<light*>(ref._get()));
+    for (const ref_light& ref : v_hemi)
+        reattach_light(static_cast<light*>(ref._get()));
+    if (sun)
+    {
+        light* s = static_cast<light*>(sun._get());
+        s->frame_render = 0;
+        s->m_xform_frame = 0;
+        for (u32 id = 0; id < R__NUM_CONTEXTS; ++id)
+            s->svis[id].invalidate();
+    }
+    package.clear();
+}
+
 light* CLight_DB::Create()
 {
     light* L = xr_new<light>();

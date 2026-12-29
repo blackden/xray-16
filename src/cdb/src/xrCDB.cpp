@@ -303,9 +303,158 @@ size_t MODEL::memory()
         Msg("! xrCDB: model still isn't ready");
         return 0;
     }
-    size_t V = static_cast<size_t>(verts_count) * sizeof(Fvector);
-    size_t T = static_cast<size_t>(tris_count) * sizeof(TRI);
-    return tree->GetUsedBytes() + V + T + sizeof(*this) + sizeof(*tree);
+    const size_t V = static_cast<size_t>(verts_count) * sizeof(Fvector);
+    const size_t T = static_cast<size_t>(tris_count) * sizeof(TRI);
+    const size_t tree_bytes = tree ? (tree->GetUsedBytes() + sizeof(*tree)) : 0;
+    return tree_bytes + V + T + sizeof(*this);
+}
+
+LevelModelCache& LevelModelCache::Instance()
+{
+    static LevelModelCache instance;
+    return instance;
+}
+
+void LevelModelCache::SetMaxExtraBytes(size_t max_extra_bytes)
+{
+    std::scoped_lock lock{m_mutex};
+    m_max_extra_bytes = max_extra_bytes;
+    EvictLocked();
+}
+
+size_t LevelModelCache::GetMaxExtraBytes() const
+{
+    std::scoped_lock lock{m_mutex};
+    return m_max_extra_bytes;
+}
+
+std::shared_ptr<MODEL> LevelModelCache::Acquire(const LevelModelCacheKey& key, Fbox* out_bounds)
+{
+    std::scoped_lock lock{m_mutex};
+    for (Entry& entry : m_entries)
+    {
+        if (entry.key == key)
+        {
+            entry.last_used_seq = ++m_seq;
+            m_active_key = key;
+            m_has_active_key = true;
+            ++m_hits;
+            if (out_bounds)
+                *out_bounds = entry.bounds;
+            return entry.model;
+        }
+    }
+
+    ++m_misses;
+    if (m_max_extra_bytes == 0 && !m_entries.empty())
+    {
+        m_evictions += m_entries.size();
+        m_entries.clear();
+        m_has_active_key = false;
+    }
+    return nullptr;
+}
+
+void LevelModelCache::Store(const LevelModelCacheKey& key, const std::shared_ptr<MODEL>& model, const Fbox& bounds)
+{
+    if (!model)
+        return;
+
+    model->syncronize();
+    const size_t bytes = model->memory();
+
+    std::scoped_lock lock{m_mutex};
+    m_active_key = key;
+    m_has_active_key = true;
+
+    for (Entry& entry : m_entries)
+    {
+        if (entry.key == key)
+        {
+            entry.model = model;
+            entry.bounds = bounds;
+            entry.bytes = bytes;
+            entry.last_used_seq = ++m_seq;
+            EvictLocked();
+            return;
+        }
+    }
+
+    Entry entry;
+    entry.key = key;
+    entry.model = model;
+    entry.bounds = bounds;
+    entry.bytes = bytes;
+    entry.last_used_seq = ++m_seq;
+    m_entries.push_back(std::move(entry));
+    EvictLocked();
+}
+
+void LevelModelCache::OnLevelUnload(bool retain_active)
+{
+    std::scoped_lock lock{m_mutex};
+    if (!retain_active)
+    {
+        m_has_active_key = false;
+        EvictLocked();
+    }
+}
+
+void LevelModelCache::EvictToBudget()
+{
+    std::scoped_lock lock{m_mutex};
+    EvictLocked();
+}
+
+void LevelModelCache::Clear()
+{
+    std::scoped_lock lock{m_mutex};
+    m_entries.clear();
+    m_has_active_key = false;
+}
+
+LevelModelCacheStats LevelModelCache::GetStats() const
+{
+    std::scoped_lock lock{m_mutex};
+    LevelModelCacheStats stats;
+    stats.max_extra_bytes = m_max_extra_bytes;
+    stats.entry_count = m_entries.size();
+    stats.hits = m_hits;
+    stats.misses = m_misses;
+    stats.evictions = m_evictions;
+    for (const Entry& entry : m_entries)
+        stats.total_cached_bytes += entry.bytes;
+    return stats;
+}
+
+void LevelModelCache::EvictLocked()
+{
+    auto is_active = [this](const Entry& entry) { return m_has_active_key && entry.key == m_active_key; };
+
+    size_t extra_bytes = 0;
+    for (const Entry& entry : m_entries)
+    {
+        if (!is_active(entry))
+            extra_bytes += entry.bytes;
+    }
+
+    while (extra_bytes > m_max_extra_bytes)
+    {
+        auto victim = m_entries.end();
+        for (auto it = m_entries.begin(); it != m_entries.end(); ++it)
+        {
+            if (is_active(*it))
+                continue;
+            if (victim == m_entries.end() || it->last_used_seq < victim->last_used_seq)
+                victim = it;
+        }
+        if (victim == m_entries.end())
+            break;
+
+        extra_bytes -= victim->bytes;
+        m_entries.erase(victim);
+        ++m_evictions;
+    }
 }
 
 COLLIDER::~COLLIDER()
