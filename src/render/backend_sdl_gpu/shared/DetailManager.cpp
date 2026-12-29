@@ -8,6 +8,11 @@
 #include "DetailManager.h"
 #include "cdb/Intersect.hpp"
 
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <memory>
+
 #ifdef _EDITOR
 #include "ESceneClassList.h"
 #include "Scene.h"
@@ -372,9 +377,9 @@ void CDetailManager::UpdateVisibleM()
                         continue;
                     float alpha = (dist_sq < fade_start) ? 0.f : (dist_sq - fade_start) / fade_range;
                     float alpha_i = 1.f - alpha;
-                    float dist_sq_rcp = 1.f / dist_sq;
+                    float dist_sq_rcp = 1.f / std::max(dist_sq, 1e-6f);
 
-                    S.frame = RDevice().dwFrame + Random.randI(15, 30);
+                    S.frame = RDevice().dwFrame;
                     for (int sp_id = 0; sp_id < dm_obj_in_slot; sp_id++)
                     {
                         SlotPart& sp = S.G[sp_id];
@@ -516,5 +521,184 @@ void CDetailManager::DispatchMTCalc()
 
             UpdateVisibleM();
         });
+}
+
+[[nodiscard]] bool VerifyDetailManagerContinuousFade()
+{
+    struct LocalDeviceBacking
+    {
+        u32 dwWidth{1280u};
+        u32 dwHeight{720u};
+        u32 dwFrame{1u};
+        u32 dwTimeGlobal{};
+        u32 dwTimeContinual{};
+        float fTimeDelta{};
+        float fTimeGlobal{};
+        bool b_is_Ready{true};
+        Fvector vCameraPosition{};
+        Fvector vCameraDirection{};
+        Fvector vCameraTop{};
+        Fvector vCameraRight{};
+        Fvector vCameraPositionSaved{};
+        Fvector vCameraDirectionSaved{};
+        Fmatrix mView{};
+        Fmatrix mInvView{};
+        Fmatrix mProject{};
+        Fmatrix mFullTransform{};
+        Fmatrix mInvFullTransform{};
+        float fFOV{67.5f};
+        float fASPECT{16.0f / 9.0f};
+        Flags32 device_flags{};
+        DeviceMode device_mode{};
+        int texture_lod{};
+        float vis_distance{1.0f};
+        Flags32 hud_flags{};
+        bool is_rendering{};
+        RenderDeviceState state{
+            dwWidth,
+            dwHeight,
+            dwFrame,
+            dwTimeGlobal,
+            dwTimeContinual,
+            fTimeDelta,
+            fTimeGlobal,
+            b_is_Ready,
+            vCameraPosition,
+            vCameraDirection,
+            vCameraTop,
+            vCameraRight,
+            vCameraPositionSaved,
+            vCameraDirectionSaved,
+            mView,
+            mInvView,
+            mProject,
+            mFullTransform,
+            mInvFullTransform,
+            fFOV,
+            fASPECT,
+            device_flags,
+            device_mode,
+            texture_lod,
+            vis_distance,
+            hud_flags,
+            is_rendering,
+        };
+    };
+
+    struct ScopedDeviceState
+    {
+        std::unique_ptr<LocalDeviceBacking> local_backing;
+        RenderDeviceState* prev_state{g_device_state};
+        ScopedDeviceState()
+        {
+            if (!g_device_state)
+            {
+                local_backing = std::make_unique<LocalDeviceBacking>();
+                g_device_state = &local_backing->state;
+            }
+        }
+        ~ScopedDeviceState() { g_device_state = prev_state; }
+    } dev_guard;
+
+    struct ScopedDiscardGuard
+    {
+        float prev_discard{r_ssaDISCARD};
+        float prev_fade{dm_fade};
+        ScopedDiscardGuard() { r_ssaDISCARD = 1e-6f; }
+        ~ScopedDiscardGuard()
+        {
+            r_ssaDISCARD = prev_discard;
+            dm_fade = prev_fade;
+        }
+    } discard_guard;
+
+    RDevice().mView.build_camera_dir({0.f, 0.f, 0.f}, {0.f, 0.f, 1.f}, {0.f, 1.f, 0.f});
+    RDevice().mProject.build_projection(deg2rad(67.5f), 16.f / 9.f, 0.2f, 200.f);
+    RDevice().mFullTransform.mul(RDevice().mProject, RDevice().mView);
+
+    CDetailManager dm;
+    dm_fade = 47.5f;
+    CDetail detail_model{};
+    detail_model.bv_sphere.R = 1.0f;
+    dm.objects.push_back(&detail_model);
+    for (u32 i = 0; i < 3; ++i)
+        dm.m_visibles[i].resize(1);
+
+    CDetailManager::CacheSlot1& ms = dm.cache_level1[0][0];
+    ms.empty = 0;
+    ms.vis.sphere.set({0.f, 0.f, 20.f}, 2.f);
+    ms.vis.box.set({-1.f, -1.f, 19.f}, {1.f, 1.f, 21.f});
+    constexpr u32 slot_count = dm_cache1_count * dm_cache1_count;
+    std::array<CDetailManager::Slot*, slot_count> slot_ptrs{};
+    for (u32 i = 0; i < slot_count; ++i)
+    {
+        slot_ptrs[i] = &dm.cache_pool[i];
+        ms.slots[i] = &slot_ptrs[i];
+    }
+
+    CDetailManager::Slot& slot = dm.cache_pool[0];
+    slot.empty = 0;
+    slot.frame = 0;
+    slot.vis.sphere.set({0.f, 0.f, 20.f}, 1.f);
+    slot.vis.box.set({-1.f, -1.f, 19.f}, {1.f, 1.f, 21.f});
+
+    CDetailManager::SlotItem item{};
+    item.scale = 1.0f;
+    item.scale_calculated = 0.0f;
+    item.vis_ID = 1;
+    slot.G[0].id = 0;
+    slot.G[0].items.push_back(&item);
+    for (int i = 1; i < dm_obj_in_slot; ++i)
+        slot.G[i].id = DetailSlot::ID_Empty;
+
+    const float fade_limit = dm_fade * dm_fade;
+    const float fade_start = 1.f;
+    const float fade_range = fade_limit - fade_start;
+
+    bool ok = true;
+    float prev_scale = 2.0f;
+    const float eye_z_steps[4] = {10.f, 5.f, 0.f, -10.f};
+    for (u32 frame_idx = 1; frame_idx <= 4; ++frame_idx)
+    {
+        RDevice().dwFrame = frame_idx;
+        dm.EYE.set(0.f, 0.f, eye_z_steps[frame_idx - 1]);
+        dm.UpdateVisibleM();
+
+        const float dist_sq = dm.EYE.distance_to_sqr(slot.vis.sphere.P);
+        const float expected_alpha = 1.f - (dist_sq - fade_start) / fade_range;
+        if (slot.frame != frame_idx || dm.m_visibles[1][0].empty() ||
+            std::fabs(item.scale_calculated - expected_alpha) > 1e-5f || item.scale_calculated >= prev_scale)
+        {
+            ok = false;
+            break;
+        }
+        prev_scale = item.scale_calculated;
+    }
+
+    if (ok)
+    {
+        // Outside fade_limit: slot must be excluded immediately on the next frame.
+        RDevice().dwFrame = 5;
+        dm.EYE.set(0.f, 0.f, -30.f);
+        dm.UpdateVisibleM();
+        if (!dm.m_visibles[1][0].empty())
+            ok = false;
+    }
+
+    if (ok)
+    {
+        // Moving back inside fade_limit resumes per-frame evaluation immediately.
+        RDevice().dwFrame = 6;
+        dm.EYE.set(0.f, 0.f, 0.f);
+        dm.UpdateVisibleM();
+        if (slot.frame != 6u || dm.m_visibles[1][0].empty())
+            ok = false;
+    }
+
+    slot.G[0].items.clear();
+    for (u32 i = 0; i < slot_count; ++i)
+        ms.slots[i] = nullptr;
+    dm.objects.clear();
+    return ok;
 }
 } // namespace xray::render::RENDER_NAMESPACE

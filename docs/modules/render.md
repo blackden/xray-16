@@ -64,8 +64,8 @@ All targets compile as C++20 with `-Wall -Wextra -Werror` and have no
 - `render/RenderBackendSdlGpu.hpp`: `RENDERER_SDL_GPU_MODE` (`renderer_sdl_gpu`),
   `GetSdlGpuRendererModule()` / `render_sdlgpu::GetRendererModule()`.
 - `render/shader_compiler/ShaderCompiler.hpp`: `#version 450` GLSL -> SPIR-V 1.3
-  / MSL 2.4 + `variants.ltx` + `.xsgc` disk cache (`CACHE_SCHEMA_VERSION = 2`),
-  plus `CompileResult::{cache_read_ns, compile_ns}` load-timing breakdown.
+  / MSL 2.4 (`flip_vert_y_spirv`/`_msl`) + `variants.ltx` + `.xsgc` disk cache
+  (`CACHE_SCHEMA_VERSION = 2`) + `CompileResult::{cache_read_ns, compile_ns}`.
 - `render/vis_common.h`, `render/vis_object_data.h`: visibility data.
 - `Include/xrRender/*.h`: legacy factory interfaces (`IRender::GetLoadStats()`,
   `ResetLoadStats()`, `FlushPendingIO()`).

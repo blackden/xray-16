@@ -8,6 +8,7 @@ class dxImGuiRender final : public IImGuiRender
 {
     void SetState(ImDrawData* data);
     bool m_reinit_after_reset{false};
+    bool m_frame_prepared{false};
 
 public:
     void Copy(IImGuiRender& _in) override;

@@ -167,7 +167,16 @@ public:
     const shared_str& GetGrenadeLauncherName() const { return m_sGrenadeLauncherName; }
     const shared_str GetScopeName() const { return pSettings->r_string(m_scopes[m_cur_scope], "scope_name"); }
     const shared_str& GetSilencerName() const { return m_sSilencerName; }
-    IC void ForceUpdateAmmo() { m_BriefInfo_CalcFrame = 0; }
+    IC void InvalidateBriefInfoCache() const noexcept
+    {
+        m_BriefInfo_HudDirty = true;
+        m_BriefInfo_HudModifyFrame = 0;
+    }
+    IC void ForceUpdateAmmo()
+    {
+        m_BriefInfo_CalcFrame = 0;
+        InvalidateBriefInfoCache();
+    }
     u8 GetAddonsState() const { return m_flagsAddOnState; };
     void SetAddonsState(u8 st) { m_flagsAddOnState = st; } // dont use!!! for buy menu only!!!
 protected:
@@ -433,6 +442,8 @@ protected:
     // для подсчета в GetSuitableAmmoTotal
     mutable int m_iAmmoCurrentTotal;
     mutable u32 m_BriefInfo_CalcFrame; // кадр на котором просчитали кол-во патронов
+    mutable u32 m_BriefInfo_HudModifyFrame{0};
+    mutable bool m_BriefInfo_HudDirty{true};
     bool m_bAmmoWasSpawned;
 
     virtual bool IsNecessaryItem(const shared_str& item_sect);

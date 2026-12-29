@@ -305,19 +305,7 @@ void CRenderDevice::OnCameraUpdated()
 
     ZoneScoped;
 
-    // Precache
-    if (dwPrecacheFrame)
-    {
-        const float factor = float(dwPrecacheFrame) / float(dwPrecacheTotal);
-        const float angle = PI_MUL_2 * factor;
-        vCameraDirection.set(_sin(angle), 0, _cos(angle));
-        vCameraDirection.normalize();
-        vCameraTop.set(0, 1, 0);
-        vCameraRight.crossproduct(vCameraTop, vCameraDirection);
-        mView.build_camera_dir(vCameraPosition, vCameraDirection, vCameraTop);
-    }
-
-    // Matrices
+    // Matrices (preserve loaded camera basis while dwPrecacheFrame > 0)
     mInvView.invert(mView);
     mFullTransform.mul(mProject, mView);
     mInvFullTransform.invert_44(mFullTransform);

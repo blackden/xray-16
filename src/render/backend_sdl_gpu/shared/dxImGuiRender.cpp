@@ -50,7 +50,15 @@ void dxImGuiRender::Frame()
     ImGui_ImplOpenGL3_NewFrame();
 #elif defined(USE_SDL_GPU)
     if (HW.IsImGuiInitialized() && HW.GetGpuDevice())
+    {
         ImGui_ImplSDLGPU3_NewFrame();
+        m_frame_prepared = true;
+        HW.MarkImGuiFrameReady();
+    }
+    else
+    {
+        m_frame_prepared = false;
+    }
 #endif
 }
 
@@ -59,7 +67,8 @@ void dxImGuiRender::Render(ImDrawData* data)
 #if defined(USE_OGL)
     ImGui_ImplOpenGL3_RenderDrawData(data);
 #elif defined(USE_SDL_GPU)
-    HW.QueueImGuiDrawData(data);
+    if (m_frame_prepared && HW.IsImGuiInitialized())
+        HW.QueueImGuiDrawData(data);
 #endif
 }
 
@@ -69,6 +78,7 @@ void dxImGuiRender::OnDeviceCreate(ImGuiContext* context)
                                  [](void* ptr, void* /*user_data*/) { xr_free(ptr); });
     ImGui::SetCurrentContext(context);
     m_reinit_after_reset = false;
+    m_frame_prepared = false;
 
 #if defined(USE_OGL)
     ImGui_ImplOpenGL3_Init();
@@ -82,6 +92,7 @@ void dxImGuiRender::OnDeviceCreate(ImGuiContext* context)
 void dxImGuiRender::OnDeviceDestroy()
 {
     m_reinit_after_reset = false;
+    m_frame_prepared = false;
 #if defined(USE_OGL)
     ImGui_ImplOpenGL3_Shutdown();
 #elif defined(USE_SDL_GPU)
@@ -91,6 +102,7 @@ void dxImGuiRender::OnDeviceDestroy()
 
 void dxImGuiRender::OnDeviceResetBegin()
 {
+    m_frame_prepared = false;
 #if defined(USE_OGL)
     ImGui_ImplOpenGL3_DestroyDeviceObjects();
 #elif defined(USE_SDL_GPU)
@@ -107,6 +119,7 @@ void dxImGuiRender::OnDeviceResetBegin()
 
 void dxImGuiRender::OnDeviceResetEnd()
 {
+    m_frame_prepared = false;
 #if defined(USE_OGL)
     ImGui_ImplOpenGL3_CreateDeviceObjects();
 #elif defined(USE_SDL_GPU)
@@ -275,6 +288,90 @@ bool VerifyImGuiDeviceReset()
     if (!HW.IsImGuiInitialized())
         return false;
     if (!render_and_prepare("ImGuiResetFrame3"))
+        return false;
+
+    auto begin_frame_ui = [&](const char* label)
+    {
+        ImGui::SetCurrentContext(ctx);
+        imgui_render.Frame();
+
+        ImGuiIO& io = ImGui::GetIO();
+        io.DisplaySize = ImVec2(320.0f, 240.0f);
+        io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
+        io.DeltaTime = 1.0f / 60.0f;
+
+        ImGui::NewFrame();
+        ImGui::SetNextWindowPos(ImVec2(8.0f, 8.0f), ImGuiCond_Always);
+        ImGui::SetNextWindowSize(ImVec2(240.0f, 80.0f), ImGuiCond_Always);
+        if (ImGui::Begin(label))
+            ImGui::TextUnformatted(label);
+        ImGui::End();
+    };
+
+    // Flush any dummy-texture uploads queued during CreateDevice before exercising Tape().BeginFrame() / Present().
+    HW.Present();
+
+    // Path A: real FrameMove() order — Frame() -> NewFrame() -> CRenderDevice::Reset() BEFORE ImGui::Render().
+    begin_frame_ui("ImGuiResetPathA");
+    if (!HW.IsImGuiFrameReady())
+        return false;
+
+    imgui_render.OnDeviceResetBegin();
+    HW.Reset();
+    imgui_render.OnDeviceResetEnd();
+    if (!HW.IsImGuiInitialized() || HW.IsImGuiFrameReady() || HW.HasQueuedImGuiDrawData())
+        return false;
+
+    ImGui::Render();
+    ImDrawData* stale_a = ImGui::GetDrawData();
+    if (!stale_a || !stale_a->Valid || stale_a->TotalVtxCount <= 0)
+        return false;
+
+    // Queuing must be suppressed by dxImGuiRender::Render() and rejected by CHW::QueueImGuiDrawData().
+    imgui_render.Render(stale_a);
+    if (HW.HasQueuedImGuiDrawData())
+        return false;
+    HW.QueueImGuiDrawData(stale_a);
+    if (HW.HasQueuedImGuiDrawData())
+        return false;
+
+    HW.Tape().BeginFrame();
+    HW.Present();
+    HW.Tape().BeginFrame();
+    if (!HW.Tape().Flush(nullptr, false, nullptr, 0, 0, stale_a))
+        return false;
+
+    if (!render_and_prepare("ImGuiResetPathANextFrame"))
+        return false;
+
+    // Path B: mid-frame reset AFTER ImGui::Render() and queuing, before Present().
+    begin_frame_ui("ImGuiResetPathB");
+    ImGui::Render();
+    ImDrawData* stale_b = ImGui::GetDrawData();
+    if (!stale_b || !stale_b->Valid || stale_b->TotalVtxCount <= 0)
+        return false;
+
+    imgui_render.Render(stale_b);
+    if (!HW.HasQueuedImGuiDrawData())
+        return false;
+
+    imgui_render.OnDeviceResetBegin();
+    HW.Reset();
+    imgui_render.OnDeviceResetEnd();
+    if (!HW.IsImGuiInitialized() || HW.IsImGuiFrameReady() || HW.HasQueuedImGuiDrawData())
+        return false;
+
+    HW.QueueImGuiDrawData(stale_b);
+    if (HW.HasQueuedImGuiDrawData())
+        return false;
+
+    HW.Tape().BeginFrame();
+    HW.Present();
+    HW.Tape().BeginFrame();
+    if (!HW.Tape().Flush(nullptr, false, nullptr, 0, 0, stale_b))
+        return false;
+
+    if (!render_and_prepare("ImGuiResetPathBNextFrame"))
         return false;
 
     cleanup();

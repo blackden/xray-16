@@ -271,7 +271,7 @@ bool SdlPlatform::QuitRequested()
 {
     // SDL2's SDL_QuitRequested() macro, removed in SDL3.
     SDL_PumpEvents();
-    return SDL_PeepEvents(nullptr, 0, SDL_PEEKEVENT, SDL_EVENT_QUIT, SDL_EVENT_QUIT) > 0;
+    return SDL_HasEvent(SDL_EVENT_QUIT) || SDL_HasEvent(SDL_EVENT_TERMINATING);
 }
 
 void SdlPlatform::RequestQuit()

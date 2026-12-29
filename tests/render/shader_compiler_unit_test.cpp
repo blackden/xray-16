@@ -649,6 +649,116 @@ void main() { gl_Position = vec4(a_pos, 1.0); }
     std::filesystem::remove_all(tmp_dir, ec);
 #endif
 }
+
+bool spirv_contains_opcode(const std::vector<uint8_t>& bytecode, uint16_t target_op)
+{
+    if (bytecode.size() < 20 || (bytecode.size() % 4) != 0)
+        return false;
+    std::vector<uint32_t> words(bytecode.size() / 4);
+    std::memcpy(words.data(), bytecode.data(), bytecode.size());
+    if (words[0] != 0x07230203u)
+        return false;
+    size_t idx = 5;
+    while (idx < words.size())
+    {
+        const uint32_t wc = words[idx] >> 16;
+        const uint16_t op = static_cast<uint16_t>(words[idx] & 0xFFFFu);
+        if (wc == 0 || idx + wc > words.size())
+            break;
+        if (op == target_op)
+            return true;
+        idx += wc;
+    }
+    return false;
+}
+
+void test_compile_spirv_invert_y_and_cache_invalidation()
+{
+    static constexpr const char* kSimpleVs = R"(#version 450
+layout(location = 0) in vec3 a_pos;
+void main()
+{
+    gl_Position = vec4(a_pos, 1.0);
+}
+)";
+    static constexpr const char* kSimplePs = R"(#version 450
+layout(location = 0) out vec4 SV_Target0;
+void main()
+{
+    SV_Target0 = vec4(1.0, 0.0, 0.0, 1.0);
+}
+)";
+
+    std::error_code ec;
+    const std::filesystem::path tmp_root =
+        std::filesystem::temp_directory_path(ec) / "xray_shader_spirv_invert_y_test_tmp";
+    std::filesystem::remove_all(tmp_root, ec);
+
+    ShaderCompiler compiler;
+    CompileOptions spirv_true;
+    spirv_true.target = TargetFormat::SPIRV;
+    spirv_true.cache_dir = tmp_root / "cache";
+    spirv_true.enable_disk_cache = true;
+    spirv_true.flip_vert_y_spirv = true;
+
+    CompileOptions spirv_false = spirv_true;
+    spirv_false.flip_vert_y_spirv = false;
+
+    const CompileResult r_true = compiler.CompileSource("invert_y_test.vs", kSimpleVs, ShaderStage::Vertex, spirv_true);
+    CHECK(r_true.ok);
+    CHECK(!r_true.shader.from_cache);
+
+    const CompileResult r_false =
+        compiler.CompileSource("invert_y_test.vs", kSimpleVs, ShaderStage::Vertex, spirv_false);
+    CHECK(r_false.ok);
+    CHECK(!r_false.shader.from_cache);
+
+    // SPIR-V vertex shader with flip_vert_y_spirv=true must differ from false and emit OpFNegate (127).
+    CHECK(r_true.shader.cache_key != r_false.shader.cache_key);
+    CHECK(r_true.shader.bytecode != r_false.shader.bytecode);
+    CHECK(spirv_contains_opcode(r_true.shader.bytecode, 127u));
+    CHECK(!spirv_contains_opcode(r_false.shader.bytecode, 127u));
+
+    // Warm cache hit preserves flipped bytecode; toggling flip_vert_y_msl must NOT affect SPIR-V key.
+    CompileOptions spirv_true_no_msl_flip = spirv_true;
+    spirv_true_no_msl_flip.flip_vert_y_msl = false;
+    const CompileResult r_true_hit =
+        compiler.CompileSource("invert_y_test.vs", kSimpleVs, ShaderStage::Vertex, spirv_true_no_msl_flip);
+    CHECK(r_true_hit.ok);
+    CHECK(r_true_hit.shader.from_cache);
+    CHECK_STR(r_true_hit.shader.cache_key, r_true.shader.cache_key);
+    CHECK(r_true_hit.shader.bytecode == r_true.shader.bytecode);
+
+    // Pixel stage must NEVER invert Y or depend on flip_vert_y_spirv.
+    const CompileResult ps_true = compiler.CompileSource("invert_y_test.ps", kSimplePs, ShaderStage::Pixel, spirv_true);
+    const CompileResult ps_false =
+        compiler.CompileSource("invert_y_test.ps", kSimplePs, ShaderStage::Pixel, spirv_false);
+    CHECK(ps_true.ok);
+    CHECK(ps_false.ok);
+    CHECK_STR(ps_true.shader.cache_key, ps_false.shader.cache_key);
+    CHECK(ps_true.shader.bytecode == ps_false.shader.bytecode);
+
+    // MSL with both flip_vert_y_msl=true and flip_vert_y_spirv=true must flip exactly once (no double negation).
+    CompileOptions msl_opts;
+    msl_opts.target = TargetFormat::MSL;
+    msl_opts.enable_disk_cache = false;
+    msl_opts.flip_vert_y_msl = true;
+    msl_opts.flip_vert_y_spirv = true;
+    const CompileResult msl_res = compiler.CompileSource("invert_y_test.vs", kSimpleVs, ShaderStage::Vertex, msl_opts);
+    CHECK(msl_res.ok);
+    const std::string msl_src(msl_res.shader.bytecode.begin(), msl_res.shader.bytecode.end());
+    size_t flip_count = 0;
+    size_t pos = 0;
+    const std::string needle = "-(out.gl_Position.y)";
+    while ((pos = msl_src.find(needle, pos)) != std::string::npos)
+    {
+        ++flip_count;
+        pos += needle.size();
+    }
+    CHECK_EQ(flip_count, size_t{1});
+
+    std::filesystem::remove_all(tmp_root, ec);
+}
 } // namespace
 
 int main()
@@ -660,5 +770,6 @@ int main()
     test_xsgc_disk_cache_hit_and_invalidation();
     test_glslang_lifetime_and_concurrency();
     test_default_extension_and_posix_variant_path();
+    test_compile_spirv_invert_y_and_cache_invalidation();
     return xr_test::finish("shader_compiler_unit_test");
 }

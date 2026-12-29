@@ -91,6 +91,7 @@ CWeapon::CWeapon()
 
     m_iAmmoCurrentTotal = 0;
     m_BriefInfo_CalcFrame = 0;
+    InvalidateBriefInfoCache();
 
     iAmmoElapsed = -1;
     iMagazineSize = -1;
@@ -585,6 +586,7 @@ bool CWeapon::net_Spawn(CSE_Abstract* DC)
     InitAddons();
 
     m_dwWeaponIndependencyTime = 0;
+    InvalidateBriefInfoCache();
 
     VERIFY((u32)iAmmoElapsed == m_magazine.size());
     m_bAmmoWasSpawned = false;
@@ -780,6 +782,7 @@ void CWeapon::OnH_B_Independent(bool just_before_destroy)
     m_strapped_mode = false;
     m_zoom_params.m_bIsZoomModeNow = false;
     UpdateXForm();
+    InvalidateBriefInfoCache();
 }
 
 void CWeapon::OnH_A_Independent()
@@ -794,6 +797,7 @@ void CWeapon::OnH_A_Chield()
 {
     inherited::OnH_A_Chield();
     UpdateAddonsVisibility();
+    InvalidateBriefInfoCache();
 };
 
 void CWeapon::OnActiveItem()
@@ -801,6 +805,7 @@ void CWeapon::OnActiveItem()
     //. from Activate
     UpdateAddonsVisibility();
     m_BriefInfo_CalcFrame = 0;
+    InvalidateBriefInfoCache();
 
     //. Show
     SwitchState(eShowing);
@@ -815,6 +820,7 @@ void CWeapon::OnActiveItem()
 void CWeapon::OnHiddenItem()
 {
     m_BriefInfo_CalcFrame = 0;
+    InvalidateBriefInfoCache();
 
     StopLight();
 
@@ -849,6 +855,7 @@ void CWeapon::SendHiddenItem()
 void CWeapon::OnH_B_Chield()
 {
     m_dwWeaponIndependencyTime = 0;
+    InvalidateBriefInfoCache();
     inherited::OnH_B_Chield();
 
     OnZoomOut();
@@ -1166,7 +1173,7 @@ int CWeapon::GetSuitableAmmoTotal(bool use_item_to_spawn) const
     }
 
     // чтоб не делать лишних пересчетов
-    if (m_pInventory->ModifyFrame() <= m_BriefInfo_CalcFrame)
+    if (m_BriefInfo_CalcFrame != 0 && m_pInventory->ModifyFrame() <= m_BriefInfo_CalcFrame)
     {
         return ae_count + m_iAmmoCurrentTotal;
     }
@@ -1931,6 +1938,7 @@ void CWeapon::OnStateSwitch(u32 S, u32 oldState)
 {
     inherited::OnStateSwitch(S, oldState);
     m_BriefInfo_CalcFrame = 0;
+    InvalidateBriefInfoCache();
 
     if (S == eReload)
     {

@@ -938,8 +938,42 @@ bool SdlGpuCommandTape::Flush(SDL_Window* window, bool window_claimed, SDL_GPUTe
     }
 
     // Step 1: ImGui draw data preparation (uploads ImGui VB/IB before render passes).
-    if (imgui_draw_data && swapchain_tex && sw_w > 0 && sw_h > 0)
-        ImGui_ImplSDLGPU3_PrepareDrawData(imgui_draw_data, cmd);
+    bool imgui_prepared = false;
+    if (imgui_draw_data && imgui_draw_data->Valid && imgui_draw_data->TotalVtxCount > 0 && swapchain_tex && sw_w > 0 &&
+        sw_h > 0 && ImGui::GetCurrentContext() != nullptr && ImGui::GetIO().BackendRendererUserData != nullptr)
+    {
+        const int fb_width = static_cast<int>(imgui_draw_data->DisplaySize.x * imgui_draw_data->FramebufferScale.x);
+        const int fb_height = static_cast<int>(imgui_draw_data->DisplaySize.y * imgui_draw_data->FramebufferScale.y);
+        bool textures_ok = (imgui_draw_data->Textures != nullptr);
+        if (textures_ok)
+        {
+            for (const ImTextureData* tex : *imgui_draw_data->Textures)
+            {
+                if (tex && tex->Status == ImTextureStatus_Destroyed)
+                {
+                    textures_ok = false;
+                    break;
+                }
+            }
+        }
+        if (fb_width > 0 && fb_height > 0 && textures_ok)
+        {
+            ImGui_ImplSDLGPU3_PrepareDrawData(imgui_draw_data, cmd);
+            bool post_textures_ok = (imgui_draw_data->Textures != nullptr);
+            if (post_textures_ok)
+            {
+                for (const ImTextureData* tex : *imgui_draw_data->Textures)
+                {
+                    if (tex && (tex->Status != ImTextureStatus_OK || tex->GetTexID() == ImTextureID_Invalid))
+                    {
+                        post_textures_ok = false;
+                        break;
+                    }
+                }
+            }
+            imgui_prepared = post_textures_ok;
+        }
+    }
 
     // Step 2: Single batched SDL_GPUCopyPass (stream rings + staging buffers + textures/Theora).
     const bool has_staging_uploads = !m_upload_staging.empty();
@@ -1219,7 +1253,7 @@ bool SdlGpuCommandTape::Flush(SDL_Window* window, bool window_claimed, SDL_GPUTe
         }
 
         // Step 5: Swapchain SDL_GPURenderPass running ImGui overlay.
-        if (imgui_draw_data)
+        if (imgui_prepared)
         {
             SDL_GPUColorTargetInfo sw_info{};
             sw_info.texture = swapchain_tex;

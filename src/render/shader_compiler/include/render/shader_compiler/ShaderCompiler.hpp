@@ -130,6 +130,7 @@ struct CompileOptions
     bool enable_disk_cache{true};
     bool enable_hot_reload{true};
     bool flip_vert_y_msl{true};
+    bool flip_vert_y_spirv{true};
     uint32_t max_ubo_bytes{32768};
 };
 

@@ -124,13 +124,7 @@ void sincos(float x, out float s, out float c)
 
 float calc_cyclic(float x)
 {
-    float phase = 1.0 / (2.0 * 3.141592653589);
-    float sqrt2 = 1.4142136;
-    float sqrt2m2 = 2.8284271;
-    float f =
-        sqrt2m2 * frac(x) -
-        sqrt2; // [-sqrt2 .. +sqrt2] !No changes made, but this controls the grass wave (which is violent if I must say)
-    return f * f - 1.0; // [-1     .. +1]
+    return cos(2.0 * 3.14159265358979323846 * frac(x));
 }
 
 float2 calc_xz_wave(float2 dir2d_in, float f_frac)

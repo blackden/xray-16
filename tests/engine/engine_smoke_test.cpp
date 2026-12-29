@@ -23,12 +23,14 @@
 #include "xrEngine/Engine.h"
 #include "xrEngine/EngineRuntime.hpp"
 #include "xrEngine/EventAPI.h"
+#include "xrEngine/IInputReceiver.h"
 #include "xrEngine/Rain.h"
 #include "xrEngine/Stats.h"
 #include "xrEngine/StringTable/StringTable.h"
 #include "xrEngine/defines.h"
 #include "xrEngine/device.h"
 #include "xrEngine/x_ray.h"
+#include "xrEngine/xr_input.h"
 
 #include <array>
 #include <atomic>
@@ -1424,6 +1426,264 @@ void test_frame_pacer_and_slack_policies()
     CHECK_EQ(CRenderDevice::ComputeFrameSlackNs(k60Hz, 6'666'667ULL), u64{10'000'000});
     CHECK_EQ(CRenderDevice::ComputeFrameSlackNs(k60Hz, 20'000'000ULL), u64{0});
 }
+
+void test_controller_stick_vertical_sensitivity_parity()
+{
+    CHECK_NEAR(psControllerStickSensX, 0.12f, 1e-6f);
+    CHECK_NEAR(psControllerStickSensY, 0.16f, 1e-6f);
+    // CActor::OnAxisMove multiplies vertical stick deflection by 3/4 (0.75).
+    CHECK_NEAR(psControllerStickSensY * 0.75f, psControllerStickSensX, 1e-6f);
+}
+
+void test_sdl_event_queue_drain_and_input_transition_guard()
+{
+    auto pushEvent = [](SDL_Event ev)
+    { CHECK_EQ(SDL_PeepEvents(&ev, 1, SDL_ADDEVENT, SDL_EVENT_FIRST, SDL_EVENT_LAST), 1); };
+    auto pushType = [&](Uint32 type)
+    {
+        SDL_Event ev{};
+        ev.type = type;
+        pushEvent(ev);
+    };
+
+    // Part A: DrainUnhandledSdlEvents() contract without video/window dependencies.
+    {
+        const bool wasEventsInit = SDL_WasInit(SDL_INIT_EVENTS) != 0;
+        if (!wasEventsInit)
+            CHECK(SDL_InitSubSystem(SDL_INIT_EVENTS));
+
+        struct SdlEventsGuard
+        {
+            bool quit;
+            ~SdlEventsGuard()
+            {
+                SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+                if (quit)
+                    SDL_QuitSubSystem(SDL_INIT_EVENTS);
+            }
+        } guard{!wasEventsInit};
+
+        SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+
+        // Unhandled non-input event types that previously leaked to 65,535 entries.
+        pushType(SDL_EVENT_LOW_MEMORY);
+        pushType(SDL_EVENT_KEYBOARD_ADDED);
+        pushType(SDL_EVENT_MOUSE_ADDED);
+        pushType(SDL_EVENT_JOYSTICK_AXIS_MOTION);
+        pushType(SDL_EVENT_JOYSTICK_UPDATE_COMPLETE);
+        pushType(SDL_EVENT_GAMEPAD_UPDATE_COMPLETE);
+        pushType(SDL_EVENT_GAMEPAD_STEAM_HANDLE_UPDATED);
+        pushType(SDL_EVENT_FINGER_DOWN);
+        pushType(SDL_EVENT_SENSOR_UPDATE);
+        pushType(SDL_EVENT_USER);
+
+        // Input ranges (preserved when drain_input_ranges == false, drained when true).
+        pushType(SDL_EVENT_KEY_DOWN);
+        pushType(SDL_EVENT_MOUSE_MOTION);
+        pushType(SDL_EVENT_GAMEPAD_BUTTON_DOWN);
+        pushType(SDL_EVENT_GAMEPAD_SENSOR_UPDATE);
+
+        // System/hotplug events that must NEVER be flushed.
+        pushType(SDL_EVENT_QUIT);
+        pushType(SDL_EVENT_TERMINATING);
+        pushType(SDL_EVENT_DISPLAY_ADDED);
+        pushType(SDL_EVENT_WINDOW_RESIZED);
+        pushType(SDL_EVENT_GAMEPAD_ADDED);
+
+        DrainUnhandledSdlEvents(false);
+
+        CHECK(!SDL_HasEvent(SDL_EVENT_LOW_MEMORY));
+        CHECK(!SDL_HasEvent(SDL_EVENT_KEYBOARD_ADDED));
+        CHECK(!SDL_HasEvent(SDL_EVENT_MOUSE_ADDED));
+        CHECK(!SDL_HasEvent(SDL_EVENT_JOYSTICK_AXIS_MOTION));
+        CHECK(!SDL_HasEvent(SDL_EVENT_JOYSTICK_UPDATE_COMPLETE));
+        CHECK(!SDL_HasEvent(SDL_EVENT_GAMEPAD_UPDATE_COMPLETE));
+        CHECK(!SDL_HasEvent(SDL_EVENT_GAMEPAD_STEAM_HANDLE_UPDATED));
+        CHECK(!SDL_HasEvent(SDL_EVENT_FINGER_DOWN));
+        CHECK(!SDL_HasEvent(SDL_EVENT_SENSOR_UPDATE));
+        CHECK(!SDL_HasEvent(SDL_EVENT_USER));
+
+        CHECK(SDL_HasEvent(SDL_EVENT_KEY_DOWN));
+        CHECK(SDL_HasEvent(SDL_EVENT_MOUSE_MOTION));
+        CHECK(SDL_HasEvent(SDL_EVENT_GAMEPAD_BUTTON_DOWN));
+        CHECK(SDL_HasEvent(SDL_EVENT_GAMEPAD_SENSOR_UPDATE));
+
+        CHECK(SDL_HasEvent(SDL_EVENT_QUIT));
+        CHECK(SDL_HasEvent(SDL_EVENT_TERMINATING));
+        CHECK(SDL_HasEvent(SDL_EVENT_DISPLAY_ADDED));
+        CHECK(SDL_HasEvent(SDL_EVENT_WINDOW_RESIZED));
+        CHECK(SDL_HasEvent(SDL_EVENT_GAMEPAD_ADDED));
+
+        DrainUnhandledSdlEvents(true);
+
+        CHECK(!SDL_HasEvent(SDL_EVENT_KEY_DOWN));
+        CHECK(!SDL_HasEvent(SDL_EVENT_MOUSE_MOTION));
+        CHECK(!SDL_HasEvent(SDL_EVENT_GAMEPAD_BUTTON_DOWN));
+        CHECK(!SDL_HasEvent(SDL_EVENT_GAMEPAD_SENSOR_UPDATE));
+
+        CHECK(SDL_HasEvent(SDL_EVENT_QUIT));
+        CHECK(SDL_HasEvent(SDL_EVENT_TERMINATING));
+        CHECK(SDL_HasEvent(SDL_EVENT_DISPLAY_ADDED));
+        CHECK(SDL_HasEvent(SDL_EVENT_WINDOW_RESIZED));
+        CHECK(SDL_HasEvent(SDL_EVENT_GAMEPAD_ADDED));
+    }
+
+    // Part B: CInput transition guard and multi-batch KeyUpdate / MouseUpdate / ControllerUpdate draining.
+    {
+        xr_test::TempDir root("engine_sdl_input_guard");
+        CHECK(root.ok());
+        if (!root.ok())
+            return;
+
+        const std::string fsltx = (root.path() / "fsgame.ltx").string();
+        build_scratch_game_tree(root.path());
+
+        const std::string cmd = "-platform null -nogame -nosound -max_frames 1 -fsltx " + fsltx;
+        const auto backend = CApplication::SelectPlatform(cmd.c_str());
+        CHECK(backend.has_value());
+        if (!backend)
+            return;
+
+        RendererModule* const null_module = xray::render::GetNullRendererModule();
+        CHECK(null_module != nullptr);
+        if (!null_module)
+            return;
+
+        const bool wasEventsInit = SDL_WasInit(SDL_INIT_EVENTS) != 0;
+        const bool wasGamepadInit = SDL_WasInit(SDL_INIT_GAMEPAD) != 0;
+        CHECK(SDL_InitSubSystem(SDL_INIT_EVENTS | SDL_INIT_GAMEPAD));
+
+        struct SdlSubsystemGuard
+        {
+            bool quit_gamepad;
+            bool quit_events;
+            ~SdlSubsystemGuard()
+            {
+                SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+                if (quit_gamepad)
+                    SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+                if (quit_events)
+                    SDL_QuitSubSystem(SDL_INIT_EVENTS);
+            }
+        } sdl_guard{!wasGamepadInit, !wasEventsInit};
+
+        const std::array<RendererModule*, 1> modules = {null_module};
+        CApplication app(cmd.c_str(), *backend, nullptr, std::span<RendererModule* const>{modules});
+        CInput* const input = xray::engine::GetInput();
+        CHECK(input != nullptr);
+        if (!input)
+            return;
+
+        struct ProbeReceiver final : public IInputReceiver
+        {
+            int key_press_count{};
+            int key_release_count{};
+            int mouse_press_count{};
+            int mouse_release_count{};
+
+            void IR_OnKeyboardPress(int /*dik*/) override { ++key_press_count; }
+            void IR_OnKeyboardRelease(int /*dik*/) override { ++key_release_count; }
+            void IR_OnMousePress(int /*btn*/) override { ++mouse_press_count; }
+            void IR_OnMouseRelease(int /*btn*/) override { ++mouse_release_count; }
+        } probe;
+
+        input->iCapture(&probe);
+        struct CaptureGuard
+        {
+            CInput* in;
+            IInputReceiver* recv;
+            ~CaptureGuard() { in->iRelease(recv); }
+        } capture_guard{input, &probe};
+
+        SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+
+        // 1. Transition guard: SetCurrentInputType(Controller) only flushes on real transition.
+        input->SetCurrentInputType(CInput::Controller);
+        CHECK(input->IsCurrentInputTypeController());
+
+        pushType(SDL_EVENT_GAMEPAD_SENSOR_UPDATE);
+        input->SetCurrentInputType(CInput::Controller);
+        CHECK(SDL_HasEvent(SDL_EVENT_GAMEPAD_SENSOR_UPDATE));
+
+        input->SetCurrentInputType(CInput::KeyboardMouse);
+        CHECK(input->IsCurrentInputTypeKeyboardMouse());
+        CHECK(!SDL_HasEvent(SDL_EVENT_GAMEPAD_SENSOR_UPDATE));
+
+        // 2. KeyUpdate() batch loop: > 64 events ending with KEY_UP must consume trailing KEY_UP.
+        for (int i = 0; i < 70; ++i)
+        {
+            SDL_Event ev{};
+            ev.type = SDL_EVENT_KEY_DOWN;
+            ev.key.scancode = SDL_SCANCODE_A;
+            ev.key.repeat = false;
+            pushEvent(ev);
+        }
+        {
+            SDL_Event ev{};
+            ev.type = SDL_EVENT_KEY_UP;
+            ev.key.scancode = SDL_SCANCODE_A;
+            pushEvent(ev);
+        }
+        pushType(SDL_EVENT_KEYBOARD_ADDED);
+
+        input->KeyUpdate();
+        CHECK_EQ(probe.key_press_count, 70);
+        CHECK_EQ(probe.key_release_count, 1);
+        CHECK(!input->iGetAsyncKeyState(SDL_SCANCODE_A));
+        CHECK_EQ(SDL_PeepEvents(nullptr, 0, SDL_PEEKEVENT, SDL_EVENT_KEY_DOWN, SDL_EVENT_KEYMAP_CHANGED), 0);
+        CHECK(!SDL_HasEvent(SDL_EVENT_KEYBOARD_ADDED));
+
+        // 3. MouseUpdate() batch loop: > 256 events ending with MOUSE_BUTTON_UP must consume trailing release.
+        for (int i = 0; i < 260; ++i)
+        {
+            SDL_Event ev{};
+            ev.type = SDL_EVENT_MOUSE_MOTION;
+            ev.motion.xrel = 1.0f;
+            pushEvent(ev);
+        }
+        {
+            SDL_Event ev{};
+            ev.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+            ev.button.button = SDL_BUTTON_LEFT;
+            pushEvent(ev);
+        }
+        {
+            SDL_Event ev{};
+            ev.type = SDL_EVENT_MOUSE_BUTTON_UP;
+            ev.button.button = SDL_BUTTON_LEFT;
+            pushEvent(ev);
+        }
+        pushType(SDL_EVENT_MOUSE_ADDED);
+
+        input->MouseUpdate();
+        CHECK_EQ(probe.mouse_press_count, 1);
+        CHECK_EQ(probe.mouse_release_count, 1);
+        CHECK(!input->iGetAsyncKeyState(MOUSE_1));
+        CHECK_EQ(SDL_PeepEvents(nullptr, 0, SDL_PEEKEVENT, SDL_EVENT_MOUSE_MOTION, SDL_EVENT_MOUSE_WHEEL), 0);
+        CHECK(!SDL_HasEvent(SDL_EVENT_MOUSE_ADDED));
+
+        // 4. ControllerUpdate() when no gamepad is attached flushes joystick + gamepad input/tail ranges.
+        if (!input->IsControllerAvailable())
+        {
+            pushType(SDL_EVENT_JOYSTICK_AXIS_MOTION);
+            pushType(SDL_EVENT_GAMEPAD_AXIS_MOTION);
+            pushType(SDL_EVENT_GAMEPAD_BUTTON_UP);
+            pushType(SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN);
+            pushType(SDL_EVENT_GAMEPAD_SENSOR_UPDATE);
+            pushType(SDL_EVENT_GAMEPAD_UPDATE_COMPLETE);
+            pushType(SDL_EVENT_GAMEPAD_STEAM_HANDLE_UPDATED);
+
+            input->ControllerUpdate();
+            CHECK(!SDL_HasEvent(SDL_EVENT_JOYSTICK_AXIS_MOTION));
+            CHECK(!SDL_HasEvent(SDL_EVENT_GAMEPAD_AXIS_MOTION));
+            CHECK(!SDL_HasEvent(SDL_EVENT_GAMEPAD_BUTTON_UP));
+            CHECK(!SDL_HasEvent(SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN));
+            CHECK(!SDL_HasEvent(SDL_EVENT_GAMEPAD_SENSOR_UPDATE));
+            CHECK(!SDL_HasEvent(SDL_EVENT_GAMEPAD_UPDATE_COMPLETE));
+            CHECK(!SDL_HasEvent(SDL_EVENT_GAMEPAD_STEAM_HANDLE_UPDATED));
+        }
+    }
+}
 } // namespace
 
 int main()
@@ -1442,5 +1702,7 @@ int main()
     test_frame_phase_seq_parallel_and_reentrant_event_api();
     test_seq_parallel_and_phase1_concurrency();
     test_frame_pacer_and_slack_policies();
+    test_controller_stick_vertical_sensitivity_parity();
+    test_sdl_event_queue_drain_and_input_transition_guard();
     return xr_test::finish("engine_smoke_test");
 }
