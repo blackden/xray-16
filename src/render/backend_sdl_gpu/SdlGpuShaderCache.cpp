@@ -124,7 +124,7 @@ void SdlGpuShaderCache::Clear()
 const SdlGpuCompiledStage* SdlGpuShaderCache::GetOrCompileFile(std::string_view logical_or_file,
                                                                shader_compiler::ShaderStage stage,
                                                                const shader_compiler::CompileOptions* override_opts,
-                                                               std::string* out_error)
+                                                               std::string* out_error, bool quiet_probe)
 {
     if (!m_device)
     {
@@ -149,7 +149,7 @@ const SdlGpuCompiledStage* SdlGpuShaderCache::GetOrCompileFile(std::string_view 
     shader_compiler::CompileResult res = m_compiler.CompileFile(logical_or_file, stage, m_variants, opts);
     if (!res.ok)
     {
-        if (!m_shader_fallback_allowed)
+        if (!m_shader_fallback_allowed && !quiet_probe)
         {
             Msg("! [sdl][gpu][error]: CreateShader '%s' missing or failed: %s", std::string(logical_or_file).c_str(),
                 res.error.c_str());

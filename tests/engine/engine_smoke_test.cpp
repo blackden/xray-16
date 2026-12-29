@@ -1383,6 +1383,45 @@ void test_seq_parallel_and_phase1_concurrency()
     ps_mt_job_system = saved_mt;
     CHECK(xray::engine::TryRuntime() == nullptr);
 }
+
+void test_frame_pacer_and_slack_policies()
+{
+    // 1. 5 Hz throttling exclusions (-platform null, -qa_headless, -qa, -golden).
+    CHECK(CRenderDevice::IsBackgroundThrottleExcluded("-platform null -nogame", false));
+    CHECK(CRenderDevice::IsBackgroundThrottleExcluded("-qa_headless -qa skadovsk_door", false));
+    CHECK(CRenderDevice::IsBackgroundThrottleExcluded("-qa skadovsk_door", false));
+    CHECK(CRenderDevice::IsBackgroundThrottleExcluded("-golden verify:golden_01_zaton_day", false));
+    CHECK(CRenderDevice::IsBackgroundThrottleExcluded("", true));
+
+    // Normal windowed runs and substring traps must NOT be excluded.
+    CHECK(!CRenderDevice::IsBackgroundThrottleExcluded("-renderer renderer_sdl_gpu", false));
+    CHECK(!CRenderDevice::IsBackgroundThrottleExcluded("-fsltx /tmp/-qa_extra/fsgame.ltx", false));
+
+    // 2. Effective frame period: ps_fps_limit >= 501 is uncapped, VSync paces to display refresh.
+    constexpr u64 k60Hz = 16'666'667ULL;
+    constexpr u64 k120Hz = 8'333'333ULL;
+
+    // Uncapped + no VSync -> 0 period, 0 slack.
+    CHECK_EQ(CRenderDevice::ComputeEffectiveFramePeriodNs(501, 60, false, true, false, k60Hz), u64{0});
+    CHECK_EQ(CRenderDevice::ComputeFrameSlackNs(0ULL, 5'000'000ULL), u64{0});
+
+    // Uncapped + VSync -> display refresh period (16.667 ms at 60 Hz, 8.333 ms at 120 Hz).
+    CHECK_EQ(CRenderDevice::ComputeEffectiveFramePeriodNs(501, 60, false, true, true, k60Hz), k60Hz);
+    CHECK_EQ(CRenderDevice::ComputeEffectiveFramePeriodNs(501, 60, false, true, true, k120Hz), k120Hz);
+    CHECK_EQ(CRenderDevice::ComputeEffectiveFramePeriodNs(501, 60, false, true, true, 0ULL),
+             CRenderDevice::kDefaultRefreshPeriodNs);
+
+    // 30 FPS cap + VSync 60 Hz -> max(33.333 ms, 16.667 ms) = 33.333 ms.
+    CHECK_EQ(CRenderDevice::ComputeEffectiveFramePeriodNs(30, 60, false, true, true, k60Hz), u64{33'333'333});
+
+    // Paused / menu uses ps_fps_limit_in_menu.
+    CHECK_EQ(CRenderDevice::ComputeEffectiveFramePeriodNs(501, 60, true, true, false, k60Hz), u64{16'666'666});
+    CHECK_EQ(CRenderDevice::ComputeEffectiveFramePeriodNs(501, 60, false, false, false, k60Hz), u64{16'666'666});
+
+    // 3. Frame slack calculation (previous frame work vs effective period).
+    CHECK_EQ(CRenderDevice::ComputeFrameSlackNs(k60Hz, 6'666'667ULL), u64{10'000'000});
+    CHECK_EQ(CRenderDevice::ComputeFrameSlackNs(k60Hz, 20'000'000ULL), u64{0});
+}
 } // namespace
 
 int main()
@@ -1400,5 +1439,6 @@ int main()
     test_window_deactivate_respects_always_active_task_pause();
     test_frame_phase_seq_parallel_and_reentrant_event_api();
     test_seq_parallel_and_phase1_concurrency();
+    test_frame_pacer_and_slack_policies();
     return xr_test::finish("engine_smoke_test");
 }

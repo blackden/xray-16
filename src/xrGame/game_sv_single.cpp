@@ -9,6 +9,10 @@
 #include "GamePersistent.h"
 #include "xrServer.h"
 
+#include <algorithm>
+
+extern int g_precache_frames;
+
 game_sv_Single::game_sv_Single()
 {
     m_alife_simulator = NULL;
@@ -339,6 +343,9 @@ void game_sv_Single::on_death(CSE_Abstract* e_dest, CSE_Abstract* e_src)
 
 void game_sv_Single::restart_simulator(LPCSTR saved_game_name)
 {
+    if (g_pGamePersistent)
+        GamePersistent().WaitPendingSave(false);
+
     shared_str& options = *alife().server_command_line();
 
     delete_data(m_alife_simulator);
@@ -352,6 +359,6 @@ void game_sv_Single::restart_simulator(LPCSTR saved_game_name)
         g_pGamePersistent->BeginGameLoadSession();
     m_alife_simulator = xr_new<CALifeSimulator>(&server(), &options);
     g_pGamePersistent->LoadTitle("st_client_synchronising");
-    xray::engine::GetDevice().PreCache(60, true);
+    xray::engine::GetDevice().PreCache(static_cast<u32>(std::clamp(g_precache_frames, 1, 60)), true);
     g_pGamePersistent->LoadEnd();
 }

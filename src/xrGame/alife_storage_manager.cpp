@@ -17,9 +17,15 @@
 #include "alife_registry_container.h"
 #include "xrServer.h"
 #include "Level.h"
+#include "GamePersistent.h"
 #include "saved_game_wrapper.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "autosave_manager.h"
+#include "vfs/FS_internal.h"
+#include "vfs/PathEncoding.hpp"
+
+#include <cstring>
+#include <string>
 
 using namespace ALife;
 
@@ -28,6 +34,9 @@ extern string_path g_last_saved_game;
 CALifeStorageManager::~CALifeStorageManager() {}
 void CALifeStorageManager::save(LPCSTR save_name_no_check, bool update_name)
 {
+    if (g_pGamePersistent)
+        GamePersistent().WaitPendingSave(true);
+
     pcstr gameSaveExtension = SAVE_EXTENSION;
 
     LPCSTR game_saves_path = FS.get_path("$game_saves$")->m_Path;
@@ -60,9 +69,8 @@ void CALifeStorageManager::save(LPCSTR save_name_no_check, bool update_name)
         funct1((pcstr)m_save_name);
     //-Alundaio
 
-    u32 source_count;
-    u32 dest_count;
-    void* dest_data;
+    xr_vector<u8> snapshot_bytes;
+    u32 source_count = 0;
     {
         CMemoryWriter stream;
         header().save(stream);
@@ -72,14 +80,34 @@ void CALifeStorageManager::save(LPCSTR save_name_no_check, bool update_name)
         registry().save(stream);
 
         source_count = stream.tell();
-        void* source_data = stream.pointer();
-        dest_count = rtc_csize(source_count);
-        dest_data = xr_malloc(dest_count);
-        dest_count = rtc_compress(dest_data, dest_count, source_data, source_count);
+        if (source_count > 0)
+        {
+            snapshot_bytes.resize(source_count);
+            std::memcpy(snapshot_bytes.data(), stream.pointer(), source_count);
+        }
     }
 
     string_path temp;
     FS.update_path(temp, "$game_saves$", m_save_name);
+    VerifyPath(temp);
+    const xr_string os_target = xray::vfs::ToPosixPath(temp);
+    std::string save_fname(m_save_name);
+
+    if (!update_name)
+        xr_strcpy(m_save_name, saveBackup);
+
+    if (g_pGamePersistent)
+    {
+        GamePersistent().EnqueueAsyncSave(std::move(snapshot_bytes), source_count, ALIFE_VERSION, std::string(temp),
+                                          std::string(os_target.c_str()), std::move(save_fname));
+        return;
+    }
+
+    u32 dest_count = source_count > 0 ? rtc_csize(source_count) : 0u;
+    void* dest_data = dest_count > 0 ? xr_malloc(dest_count) : nullptr;
+    if (source_count > 0 && dest_data)
+        dest_count = rtc_compress(dest_data, dest_count, snapshot_bytes.data(), source_count);
+
     IWriter* writer = FS.w_open(temp);
     if (!writer || !writer->valid())
     {
@@ -87,32 +115,28 @@ void CALifeStorageManager::save(LPCSTR save_name_no_check, bool update_name)
         if (writer)
             FS.w_close(writer);
         xr_free(dest_data);
-        if (!update_name)
-            xr_strcpy(m_save_name, saveBackup);
         return;
     }
     writer->w_u32(u32(-1));
     writer->w_u32(ALIFE_VERSION);
 
     writer->w_u32(source_count);
-    writer->w(dest_data, dest_count);
+    if (dest_count > 0 && dest_data)
+        writer->w(dest_data, dest_count);
     xr_free(dest_data);
     FS.w_close(writer);
 #ifdef DEBUG
-    Msg("* Game %s is successfully saved to file '%s' (%d bytes compressed to %d)", m_save_name, temp, source_count,
-        dest_count + 4);
+    Msg("* Game %s is successfully saved to file '%s' (%d bytes compressed to %d)", save_fname.c_str(), temp,
+        source_count, dest_count + 4);
 #else  // DEBUG
-    Msg("* Game %s is successfully saved to file '%s'", m_save_name, temp);
+    Msg("* Game %s is successfully saved to file '%s'", save_fname.c_str(), temp);
 #endif // DEBUG
 
     // Alundaio: To get the savegame fname to make our own custom save states
     luabind::functor<void> funct2;
     if (xray::engine::Runtime().script_engine->functor("alife_storage_manager.CALifeStorageManager_save", funct2))
-        funct2((pcstr)m_save_name);
+        funct2(save_fname.c_str());
     //-Alundaio
-
-    if (!update_name)
-        xr_strcpy(m_save_name, saveBackup);
 }
 
 void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR file_name)
@@ -171,6 +195,9 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR fil
 
 bool CALifeStorageManager::load(LPCSTR save_name_no_check)
 {
+    if (g_pGamePersistent)
+        GamePersistent().WaitPendingSave(false);
+
     pcstr gameSaveExtension = SAVE_EXTENSION;
 
     LPCSTR game_saves_path = FS.get_path("$game_saves$")->m_Path;

@@ -49,8 +49,10 @@
 #include "xrPhysics/console_vars.h"
 #include "xrNetServer/NET_Messages.h"
 #include "xrEngine/GameFont.h"
+#include "GamePersistent.h"
 #include "saved_game_wrapper.h"
 
+#include <algorithm>
 #include <cstring>
 #include <utility>
 
@@ -521,6 +523,9 @@ CLevel::~CLevel()
 {
     ZoneScoped;
 
+    if (g_pGamePersistent)
+        GamePersistent().WaitPendingSave(false);
+
     xr_delete(g_player_hud);
     xr_delete(pHUD);
     Msg("- Destroying level");
@@ -938,6 +943,8 @@ void CLevel::OnFrame()
 #endif
     }
     g_pGamePersistent->Environment().SetGameTime(GetEnvironmentGameDayTimeSec(), game->GetEnvironmentGameTimeFactor());
+    if (g_pGamePersistent)
+        GamePersistent().DrainPendingSaveCallbacks();
     xray::engine::Runtime().script_engine->script_process(ScriptProcessor::Level)->update();
     if (m_golden.requested)
         GoldenAutotestUpdate();
@@ -972,25 +979,59 @@ u32 ps_lua_gc_method = 1;
 void CLevel::script_gc()
 {
     ZoneScoped;
+    if (ps_lua_gc_method == 0)
+        return;
+
     AIStats.LuaGC.Begin();
 
-    switch (ps_lua_gc_method)
+    lua_State* const L = xray::engine::Runtime().script_engine->lua();
+    const int cur_kb = lua_gc(L, LUA_GCCOUNT, 0);
+    if (m_gc_last_kb <= 0)
+        m_gc_last_kb = cur_kb;
+
+    ++m_gc_frames_since_step;
+    const bool heap_growth_trigger = (cur_kb - m_gc_last_kb) >= 8192;
+    const bool frame_cap_trigger = m_gc_frames_since_step >= 8u;
+    const bool anti_starvation = heap_growth_trigger || frame_cap_trigger;
+
+    const u64 slack_ns = xray::engine::GetDevice().GetFrameSlackNs();
+    const double slack_ms = static_cast<double>(slack_ns) * 1e-6;
+
+    int step_budget = 0;
+    int timeout_budget = 0;
+
+    if (slack_ms >= 0.5)
     {
-    case 0:
-        break;
+        const double scale = std::clamp(slack_ms / 4.0, 0.25, 2.0);
+        step_budget = std::max(1, static_cast<int>(static_cast<double>(psLUA_GCSTEP) * scale));
+        timeout_budget = std::clamp(static_cast<int>(slack_ns / 2000ULL), 250, psLUA_GCTIMEOUT);
+    }
+    else if (anti_starvation)
+    {
+        step_budget = std::max(1, psLUA_GCSTEP / 2);
+        timeout_budget = std::min(psLUA_GCTIMEOUT, 500);
+    }
 
-    case 2:
-        if (lua_gc(xray::engine::Runtime().script_engine->lua(), LUA_GCTIMEOUT, psLUA_GCTIMEOUT) >= 0)
+    if (step_budget > 0)
+    {
+        switch (ps_lua_gc_method)
+        {
+        case 2:
+            if (lua_gc(L, LUA_GCTIMEOUT, timeout_budget) >= 0)
+                break;
+            // LUA_GCTIMEOUT is unsupported, fallback to LUA_GCSTEP
+            [[fallthrough]];
+
+        default:
+            ps_lua_gc_method = 1;
+            [[fallthrough]];
+
+        case 1:
+            lua_gc(L, LUA_GCSTEP, step_budget);
             break;
-        // LUA_GCTIMEOUT is unsupported, fallback to LUA_GCSTEP
-        [[fallthrough]];
-
-    default:
-        ps_lua_gc_method = 1;
-
-    case 1:
-        lua_gc(xray::engine::Runtime().script_engine->lua(), LUA_GCSTEP, psLUA_GCSTEP);
-        break;
+        }
+        m_gc_frames_since_step = 0;
+        m_gc_last_kb = lua_gc(L, LUA_GCCOUNT, 0);
     }
 
     AIStats.LuaGC.End();

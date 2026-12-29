@@ -120,6 +120,7 @@ public:
     void OnDeviceCreate();
 
     void Screenshot(IRender::ScreenshotMode mode = IRender::SM_NORMAL, LPCSTR name = 0);
+    void FlushPendingSaveScreenshot();
     void RegisterPPDraw(CUIWindow* w);
     void UnregisterPPDraw(CUIWindow* w);
 

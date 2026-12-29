@@ -2744,6 +2744,198 @@ void test_env_validation_flag_forces_debug_mode()
         hw.DestroyDevice();
     }
 }
+
+void test_pso_manifest_roundtrip_and_corruption()
+{
+    xr_test::TempDir tmp("pso_manifest");
+    CHECK(tmp.ok());
+    if (!tmp.ok())
+        return;
+
+    const std::filesystem::path shader_dir = tmp.path() / "shaders";
+    const std::filesystem::path manifest_path = tmp.path() / "shader_cache" / "pso_manifest.bin";
+    xr_test::WriteFile(shader_dir / "manifest_test.vs", R"(#version 450
+layout(location = 0) in vec3 a_pos;
+void main() { gl_Position = vec4(a_pos, 1.0); }
+)");
+    xr_test::WriteFile(shader_dir / "manifest_test.ps", R"(#version 450
+layout(location = 0) out vec4 o_col;
+void main() { o_col = vec4(0.2, 0.4, 0.6, 1.0); }
+)");
+
+    VariantTable vt;
+    std::string vt_err;
+    CHECK(vt.LoadFromMemory("[variants]\nmanifest_test.vs = manifest_test.vs\nmanifest_test.ps = manifest_test.ps\n",
+                            &vt_err));
+
+    auto create_and_init_backend = [&](std::unique_ptr<IRenderBackend>& out_iface) -> RenderBackendSdlGpu*
+    {
+        out_iface = CreateSdlGpuRenderBackend();
+        auto* gpu = dynamic_cast<RenderBackendSdlGpu*>(out_iface.get());
+        if (!gpu)
+            return nullptr;
+        RenderInitDesc desc{};
+        desc.native_window = nullptr;
+        desc.width = 32;
+        desc.height = 32;
+        if (!gpu->Create(desc))
+            return nullptr;
+        CompileOptions opts;
+        opts.shader_root = shader_dir;
+        opts.enable_disk_cache = false;
+        gpu->ShaderCache().SetVariantTable(&vt);
+        gpu->ShaderCache().SetBaseCompileOptions(opts);
+        return gpu;
+    };
+
+    const TargetFormat target_fmt = [&]() -> TargetFormat
+    {
+        std::unique_ptr<IRenderBackend> probe_iface;
+        auto* probe = create_and_init_backend(probe_iface);
+        const TargetFormat fmt = probe ? probe->GetHW().CompilerTargetFormat() : TargetFormat::SPIRV;
+        if (probe)
+            probe->Destroy();
+        return fmt;
+    }();
+
+    std::string vs_cache_key;
+    std::string ps_cache_key;
+
+    // 1. Cold run: compile shaders, create PSO, persist pso_manifest.bin atomically.
+    {
+        std::unique_ptr<IRenderBackend> iface;
+        auto* gpu = create_and_init_backend(iface);
+        CHECK(gpu != nullptr);
+        if (!gpu)
+            return;
+
+        std::string err;
+        const SdlGpuCompiledStage* vs =
+            gpu->ShaderCache().GetOrCompileFile("manifest_test", ShaderStage::Vertex, nullptr, &err);
+        const SdlGpuCompiledStage* ps =
+            gpu->ShaderCache().GetOrCompileFile("manifest_test", ShaderStage::Pixel, nullptr, &err);
+        CHECK(vs != nullptr);
+        CHECK(ps != nullptr);
+        if (vs && ps)
+        {
+            vs_cache_key = vs->metadata.cache_key;
+            ps_cache_key = ps->metadata.cache_key;
+
+            SdlGpuPsoDesc desc{};
+            desc.vertex_shader = vs;
+            desc.fragment_shader = ps;
+            SDL_GPUVertexBufferDescription vb{};
+            vb.slot = 0;
+            vb.pitch = 12;
+            vb.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
+            desc.vertex_buffers.push_back(vb);
+            SDL_GPUVertexAttribute va{};
+            va.location = 0;
+            va.buffer_slot = 0;
+            va.format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;
+            va.offset = 0;
+            desc.vertex_attributes.push_back(va);
+            desc.color_targets.push_back(MakeDefaultColorTargetDesc(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM));
+
+            SDL_GPUGraphicsPipeline* pso = gpu->PsoCache().GetOrCreate(desc, &err);
+            CHECK(pso != nullptr);
+            CHECK_EQ(gpu->PsoCache().CachedPipelineCount(), size_t{1});
+            CHECK(gpu->PsoCache().SaveManifest(manifest_path, target_fmt));
+            CHECK(std::filesystem::exists(manifest_path));
+            std::filesystem::path leftover_tmp = manifest_path;
+            leftover_tmp += ".tmp";
+            CHECK(!std::filesystem::exists(leftover_tmp));
+        }
+
+        gpu->ShaderCache().SetVariantTable(nullptr);
+        gpu->Destroy();
+    }
+
+    // 2. Warm run: fresh PSO cache warms from pso_manifest.bin cleanly with zero [sdl][gpu][error] logs.
+    ValidationLogCapture log_capture;
+    {
+        std::unique_ptr<IRenderBackend> iface;
+        auto* gpu = create_and_init_backend(iface);
+        CHECK(gpu != nullptr);
+        if (!gpu)
+            return;
+
+        const auto resolve = [&](const SdlGpuPsoStageKey& key) -> const SdlGpuCompiledStage*
+        {
+            const SdlGpuCompiledStage* st = gpu->ShaderCache().GetOrCompileFile(key.logical_name, key.stage, nullptr,
+                                                                                nullptr, /*quiet_probe=*/true);
+            if (!st || (!key.cache_key.empty() && st->metadata.cache_key != key.cache_key))
+                return nullptr;
+            return st;
+        };
+
+        const SdlGpuPsoManifestStats st = gpu->PsoCache().WarmupFromManifest(manifest_path, target_fmt, resolve);
+        CHECK(st.ok);
+        CHECK_EQ(st.loaded, size_t{1});
+        CHECK_EQ(st.warmed, size_t{1});
+        CHECK_EQ(st.skipped, size_t{0});
+        CHECK_EQ(gpu->PsoCache().CachedPipelineCount(), size_t{1});
+
+        // Wrong target format must skip silently without errors.
+        const TargetFormat wrong_fmt = (target_fmt == TargetFormat::SPIRV) ? TargetFormat::MSL : TargetFormat::SPIRV;
+        SdlGpuPsoCache fresh_cache;
+        fresh_cache.Initialize(gpu->GetDevice());
+        const SdlGpuPsoManifestStats wrong_st = fresh_cache.WarmupFromManifest(manifest_path, wrong_fmt, resolve);
+        CHECK(!wrong_st.ok);
+        CHECK_EQ(wrong_st.warmed, size_t{0});
+        CHECK_EQ(fresh_cache.CachedPipelineCount(), size_t{0});
+
+        // Missing/stale shader cache_key must skip silently without errors.
+        const SdlGpuPsoManifestStats stale_st = fresh_cache.WarmupFromManifest(
+            manifest_path, target_fmt, [](const SdlGpuPsoStageKey&) -> const SdlGpuCompiledStage* { return nullptr; });
+        CHECK(stale_st.ok);
+        CHECK_EQ(stale_st.loaded, size_t{1});
+        CHECK_EQ(stale_st.warmed, size_t{0});
+        CHECK_EQ(stale_st.skipped, size_t{1});
+
+        // Corrupt & truncated manifest resilience: must fail safely with zero [sdl][gpu][error] noise.
+        std::vector<uint8_t> bytes;
+        {
+            std::ifstream in(manifest_path, std::ios::binary | std::ios::ate);
+            const auto sz = static_cast<size_t>(in.tellg());
+            bytes.resize(sz);
+            in.seekg(0);
+            in.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(sz));
+        }
+        CHECK(bytes.size() > 32);
+
+        const std::filesystem::path corrupt_path = tmp.path() / "shader_cache" / "corrupt_manifest.bin";
+        {
+            auto flipped = bytes;
+            flipped.back() ^= 0x5Au;
+            std::ofstream out(corrupt_path, std::ios::binary | std::ios::trunc);
+            out.write(reinterpret_cast<const char*>(flipped.data()), static_cast<std::streamsize>(flipped.size()));
+        }
+        const SdlGpuPsoManifestStats corrupt_st = fresh_cache.WarmupFromManifest(corrupt_path, target_fmt, resolve);
+        CHECK(!corrupt_st.ok);
+        CHECK_EQ(fresh_cache.CachedPipelineCount(), size_t{0});
+
+        const std::filesystem::path trunc_path = tmp.path() / "shader_cache" / "trunc_manifest.bin";
+        {
+            std::ofstream out(trunc_path, std::ios::binary | std::ios::trunc);
+            out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size() / 2));
+        }
+        const SdlGpuPsoManifestStats trunc_st = fresh_cache.WarmupFromManifest(trunc_path, target_fmt, resolve);
+        CHECK(!trunc_st.ok);
+        CHECK_EQ(fresh_cache.CachedPipelineCount(), size_t{0});
+
+        fresh_cache.Shutdown();
+        gpu->ShaderCache().SetVariantTable(nullptr);
+        gpu->Destroy();
+    }
+
+    for (const auto& line : log_capture.lines)
+    {
+        CHECK(line.find("[sdl][gpu][error]") == std::string::npos);
+    }
+    CHECK(!vs_cache_key.empty());
+    CHECK(!ps_cache_key.empty());
+}
 } // namespace
 
 int main()
@@ -2769,6 +2961,7 @@ int main()
     test_rain_shadow_two_sided_ceiling_occludes_vertical_wall();
     test_imgui_device_reset_recreates_tex_transfer_buffer();
     test_shader_meta_unregister_evicts_pso_cache();
+    test_pso_manifest_roundtrip_and_corruption();
     CHECK(xray::render::render_sdlgpu::VerifyTextureSlotHygieneAndFeedbackGuard());
     CHECK(xray::render::render_sdlgpu::VerifyGameSaveDdsThumbnailTest());
     CHECK(xray::render::render_sdlgpu::VerifyDeferredLightSectorAndSubspaceBounds());

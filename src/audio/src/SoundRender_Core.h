@@ -9,6 +9,41 @@
 #include "SoundRender_Scene.h"
 
 #include <atomic>
+#include <list>
+#include <memory>
+#include <mutex>
+
+enum class SoundFormat : u8;
+
+class SoundPcmCache
+{
+public:
+    static constexpr float kMaxDurationSec = 1.5f;
+    static constexpr size_t kMaxEntryBytes = 4u * 1024u * 1024u;
+
+    [[nodiscard]] std::shared_ptr<const xr_vector<u8>> Lookup(const xr_string& key, SoundFormat expected_format);
+    void Insert(const xr_string& key, SoundFormat format, std::shared_ptr<const xr_vector<u8>> pcm, size_t max_bytes);
+    void EvictToBudget(size_t max_bytes);
+    void Clear();
+
+    [[nodiscard]] size_t TotalBytes() const;
+    [[nodiscard]] size_t EntryCount() const;
+
+private:
+    struct Entry
+    {
+        xr_string key;
+        SoundFormat format{};
+        std::shared_ptr<const xr_vector<u8>> pcm;
+    };
+
+    using LruList = std::list<Entry>;
+
+    mutable std::mutex m_mutex;
+    LruList m_lru;
+    xr_unordered_map<xr_string, LruList::iterator> m_index;
+    size_t m_total_bytes{};
+};
 
 namespace xray::audio
 {
@@ -91,6 +126,7 @@ protected:
     Lock m_sound_params_lock;
     xray::audio::SoundParamsRegistry m_sound_params;
     bool m_sound_params_loaded{};
+    SoundPcmCache m_pcm_cache;
 
     u32 s_emitters_u; // emitter update marker
     xr_vector<CSoundRender_Target*> s_targets;
@@ -155,6 +191,8 @@ public:
     void load_sound_params(bool forceReload = false);
     [[nodiscard]] Lock& sound_params_lock() noexcept { return m_sound_params_lock; }
     [[nodiscard]] const xray::audio::SoundParamsRegistry* sound_params() const noexcept { return &m_sound_params; }
+    [[nodiscard]] SoundPcmCache& pcm_cache() noexcept { return m_pcm_cache; }
+    [[nodiscard]] const SoundPcmCache& pcm_cache() const noexcept { return m_pcm_cache; }
 
     [[nodiscard]] CSoundRender_Effects* effects() const { return m_effects; }
     [[nodiscard]] bool efx_active() const;

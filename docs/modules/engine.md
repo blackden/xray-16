@@ -119,6 +119,12 @@ includes.
   `IGame_Persistent::OnGameEnd()`, and `KERNEL:quit` clear retained caches
   before `Resources->OnDeviceDestroy()`. `[LOAD_STATS]` logs phase timings
   guarded by `m_has_level_load_work`, throttled via `LoadDrawThrottle` (~30 Hz).
+- Nanosecond frame pacer & GC slack (PR-4.5B): `ProcessFrame()` paces with
+  `steady_clock` + `SDL_DelayPrecise()`, throttles minimized/occluded real
+  windows at `5 Hz` via `<= 25 ms` event-pumping slices (skipping `DoRender()`
+  only when `dwPrecacheFrame == 0`, excluded for `-platform null`/`-qa*`/`-golden`),
+  and exposes `GetFrameSlackNs()` from previous frame work vs effective period
+  for `CLevel::script_gc()`. `PreCache` defaults to `2` frames (`g_precache_frames`).
 
 ## Verification
 - Build: `xr-dev build linux-headless-debug --target xrEngine --jobs 2 --errors-only`

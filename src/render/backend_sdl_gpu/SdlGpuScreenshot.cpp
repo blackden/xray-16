@@ -3,8 +3,17 @@
 
 #include "SdlGpuTextureUtils.hpp"
 #include "xrCore/Media/Image.hpp"
+#include "xrCore/Threading/TaskManager.hpp"
+#include "vfs/FS_internal.h"
+#include "vfs/PathEncoding.hpp"
 
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <mutex>
 #include <vector>
 
 namespace xray::render::RENDER_NAMESPACE
@@ -100,7 +109,73 @@ bool DownloadTextureRGBA8(SDL_GPUDevice* dev, SDL_GPUTexture* tex, u32 w, u32 h,
     SDL_ReleaseGPUTransferBuffer(dev, tb);
     return true;
 }
+
+struct ScreenshotOffloadCoordinator
+{
+    std::mutex mutex;
+    std::condition_variable cv;
+    std::atomic<u32> in_flight{0};
+};
+
+ScreenshotOffloadCoordinator g_screenshot_io;
+
+void WriteThumbnailDdsAtomic(const xr_vector<u8>& rgba, u32 w, u32 h, const std::string& os_target)
+{
+    std::vector<u8> dds_bytes;
+    if (!SdlGpuTextureUtils::BuildGameSaveDdsThumbnail(rgba.data(), w, h, true, dds_bytes, 128u))
+    {
+        Log("! Failed to build DDS thumbnail for save-game.");
+        return;
+    }
+
+    const std::string os_tmp = os_target + ".tmp";
+    std::FILE* f = std::fopen(os_tmp.c_str(), "wb");
+    if (!f)
+    {
+        Msg("! Failed to open save-game thumbnail for writing: %s", os_tmp.c_str());
+        return;
+    }
+
+    bool ok = dds_bytes.empty() || std::fwrite(dds_bytes.data(), 1, dds_bytes.size(), f) == dds_bytes.size();
+    ok = (std::fflush(f) == 0) && ok;
+    ok = (std::fclose(f) == 0) && ok;
+
+    std::error_code ec;
+    if (ok)
+    {
+        std::filesystem::rename(std::filesystem::path(os_tmp), std::filesystem::path(os_target), ec);
+        ok = !ec;
+    }
+    if (!ok)
+    {
+        std::filesystem::remove(std::filesystem::path(os_tmp), ec);
+        Msg("! Failed to atomically write save-game thumbnail: %s", os_target.c_str());
+        return;
+    }
+}
 } // namespace
+
+void CRender::FlushPendingIO()
+{
+    bool waited = false;
+    while (g_screenshot_io.in_flight.load(std::memory_order_acquire) > 0u)
+    {
+        waited = true;
+        if (TaskScheduler && TaskScheduler->ExecuteOneTask())
+            continue;
+
+        std::unique_lock<std::mutex> lock(g_screenshot_io.mutex);
+        if (g_screenshot_io.in_flight.load(std::memory_order_relaxed) == 0u)
+            break;
+        g_screenshot_io.cv.wait_for(lock, std::chrono::milliseconds(1),
+                                    [] { return g_screenshot_io.in_flight.load(std::memory_order_relaxed) == 0u; });
+    }
+    if (waited && xr_FS && FS.path_exist("$game_saves$"))
+    {
+        if (const FS_Path* saves = FS.get_path("$game_saves$"))
+            FS.rescan_path(saves->m_Path, false);
+    }
+}
 
 void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nullptr*/)
 {
@@ -211,21 +286,37 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
             break;
         }
 
-        std::vector<u8> dds_bytes;
-        if (!SdlGpuTextureUtils::BuildGameSaveDdsThumbnail(rgba.data(), w, h, true, dds_bytes, 128u))
-        {
-            Log("! Failed to build DDS thumbnail for save-game.");
-            break;
-        }
+        VerifyPath(target_path);
+        const xr_string os_target_xr = xray::vfs::ToPosixPath(target_path);
+        std::string os_target(os_target_xr.c_str());
 
-        IWriter* fs = FS.w_open(target_path);
-        if (!fs)
+        if (TaskScheduler)
         {
-            Msg("! Failed to open save-game thumbnail for writing: %s", target_path);
-            break;
+            g_screenshot_io.in_flight.fetch_add(1u, std::memory_order_acq_rel);
+            TaskScheduler->AddTask(
+                [rgba = std::move(rgba), w, h, os_target = std::move(os_target)]() mutable
+                {
+                    struct IoGuard
+                    {
+                        ~IoGuard()
+                        {
+                            std::lock_guard<std::mutex> lock(g_screenshot_io.mutex);
+                            g_screenshot_io.in_flight.fetch_sub(1u, std::memory_order_release);
+                            g_screenshot_io.cv.notify_all();
+                        }
+                    } guard;
+                    WriteThumbnailDdsAtomic(rgba, w, h, os_target);
+                });
         }
-        fs->w(dds_bytes.data(), static_cast<u32>(dds_bytes.size()));
-        FS.w_close(fs);
+        else
+        {
+            WriteThumbnailDdsAtomic(rgba, w, h, os_target);
+            if (xr_FS && FS.path_exist("$game_saves$"))
+            {
+                if (const FS_Path* saves = FS.get_path("$game_saves$"))
+                    FS.rescan_path(saves->m_Path, false);
+            }
+        }
         break;
     }
 

@@ -80,7 +80,7 @@ accepted but never attaches an emitter, so `ref_sound::_feedback()` stays
   environment, 1..5 = fixed EFX reverb preset), `snd_hrtf` (`auto`/`on`/`off`,
   default `auto` → `ALC_DONT_CARE_SOFT`; runtime switch via `alcResetDeviceSOFT`),
   `snd_device`, `snd_restart`, `snd_targets` (default `64`), `snd_cache_size`,
-  `snd_volume_*`.
+  `snd_pcm_cache_mb` (default `48`, 0..64 MiB), `snd_volume_*`.
 - `xrEngine` links `xrSound` `PUBLIC`: `Engine.h` includes `audio/IAudio.hpp`,
   so L4 targets see the audio headers through `xrEngine` until they link it.
 
@@ -102,7 +102,9 @@ accepted but never attaches an emitter, so `ref_sound::_feedback()` stays
   be cleared before the scene is destroyed; `ref_sound::play*()` is a no-op
   while it is `nullptr`.
 - `SoundRender` (`CSoundRender_Core*`) is private to the OpenAL backend, set in
-  `EnumerateDevices()` and cleared in `Shutdown()`.
+  `EnumerateDevices()` and cleared in `Shutdown()`. `SoundPcmCache` caches
+  decoded PCM (`<= 1.5 s`, `<= 4 MiB` per source) as `shared_ptr<const xr_vector<u8>>`
+  under `std::mutex` and clears on `_clear()` / `refresh_sources()` / `Shutdown()`.
 - Build hygiene: `cxx_std_20` (`PUBLIC`), `-Wall -Wextra -Werror` (`PRIVATE`).
 
 ## Verification
@@ -110,8 +112,8 @@ accepted but never attaches an emitter, so `ref_sound::_feedback()` stays
 - Graph: `xr-dev graph audio` → `target_layer: L2`, `forbidden_includes_total: 0`,
   `has_root_src_include: false`, `singleton_refs: (none)`.
 - Unit tests: `ctest -L audio` (labels `l2;audio`, aggregate target `l2_tests`:
-  `audio_null`, `audio_mixer`, `audio_sound_params`), run by `xr-dev test --headless`
-  and `xr-dev test --asan`. `audio_sound_params`
+  `audio_null`, `audio_mixer`, `audio_sound_params`, `audio_pcm_cache`), run by
+  `xr-dev test --headless` and `xr-dev test --asan`. `audio_sound_params`
   (`tests/audio/audio_sound_params_test.cpp`) covers clean `.ogg` defaults,
   text-only Vorbis tags under ASan, legacy v1–v3 and truncated binary comments,
   and `sound_params.ltx` wildcard/exact overlay resolution. `audio_null`

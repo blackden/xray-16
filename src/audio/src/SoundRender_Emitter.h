@@ -12,8 +12,15 @@
 
 struct OggVorbis_File;
 
+namespace xray::audio
+{
+bool VerifySoundPcmCacheForTest(pcstr short_name, pcstr long_name, const char* short_os_path);
+} // namespace xray::audio
+
 class CSoundRender_Emitter final : public CSound_emitter
 {
+    friend bool xray::audio::VerifySoundPcmCacheForTest(pcstr short_name, pcstr long_name, const char* short_os_path);
+
 public:
     enum State : u32
     {

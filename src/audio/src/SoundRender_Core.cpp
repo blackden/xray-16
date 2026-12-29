@@ -5,6 +5,10 @@
 #include "SoundRender_Source.h"
 #include "SoundRender_Emitter.h"
 
+#include <cstring>
+#include <thread>
+#include <vector>
+
 Flags32 psSoundFlags = {ss_Hardware | ss_EFX | ss_UseFloat32};
 
 int psSoundTargets = 64;
@@ -18,6 +22,7 @@ float psSoundVFactor = 1.0f;
 
 float psSoundVMusic = 1.f;
 int psSoundCacheSizeMB = 32;
+int psSoundPcmCacheMB = 48;
 int psSoundEFXPreset = 0;
 u32 psSoundHrtfMode = 0;
 const xr_token snd_hrtf_token[] = {
@@ -28,6 +33,94 @@ const xr_token snd_hrtf_token[] = {
 };
 
 CSoundRender_Core* SoundRender = nullptr;
+
+std::shared_ptr<const xr_vector<u8>> SoundPcmCache::Lookup(const xr_string& key, SoundFormat expected_format)
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    const auto it = m_index.find(key);
+    if (it == m_index.end())
+        return {};
+
+    if (it->second->format != expected_format)
+    {
+        if (it->second->pcm)
+            m_total_bytes -= it->second->pcm->size();
+        m_lru.erase(it->second);
+        m_index.erase(it);
+        return {};
+    }
+
+    m_lru.splice(m_lru.begin(), m_lru, it->second);
+    return it->second->pcm;
+}
+
+void SoundPcmCache::Insert(const xr_string& key, SoundFormat format, std::shared_ptr<const xr_vector<u8>> pcm,
+                           size_t max_bytes)
+{
+    if (max_bytes == 0 || !pcm || pcm->empty() || pcm->size() > kMaxEntryBytes || pcm->size() > max_bytes)
+        return;
+
+    std::lock_guard<std::mutex> lock(m_mutex);
+    if (const auto it = m_index.find(key); it != m_index.end())
+    {
+        if (it->second->format == format && it->second->pcm)
+        {
+            m_lru.splice(m_lru.begin(), m_lru, it->second);
+            return;
+        }
+        if (it->second->pcm)
+            m_total_bytes -= it->second->pcm->size();
+        m_lru.erase(it->second);
+        m_index.erase(it);
+    }
+
+    const size_t entry_bytes = pcm->size();
+    while (m_total_bytes + entry_bytes > max_bytes && !m_lru.empty())
+    {
+        const auto last = std::prev(m_lru.end());
+        if (last->pcm)
+            m_total_bytes -= last->pcm->size();
+        m_index.erase(last->key);
+        m_lru.erase(last);
+    }
+
+    m_lru.push_front(Entry{key, format, std::move(pcm)});
+    m_index.emplace(key, m_lru.begin());
+    m_total_bytes += entry_bytes;
+}
+
+void SoundPcmCache::EvictToBudget(size_t max_bytes)
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    while (m_total_bytes > max_bytes && !m_lru.empty())
+    {
+        const auto last = std::prev(m_lru.end());
+        if (last->pcm)
+            m_total_bytes -= last->pcm->size();
+        m_index.erase(last->key);
+        m_lru.erase(last);
+    }
+}
+
+void SoundPcmCache::Clear()
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    m_index.clear();
+    m_lru.clear();
+    m_total_bytes = 0;
+}
+
+size_t SoundPcmCache::TotalBytes() const
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    return m_total_bytes;
+}
+
+size_t SoundPcmCache::EntryCount() const
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    return m_lru.size();
+}
 
 CSoundRender_Core::CSoundRender_Core(xray::audio::OpenALAudio& p) : Parent(p)
 {
@@ -75,6 +168,7 @@ void CSoundRender_Core::load_sound_params(bool forceReload)
 void CSoundRender_Core::_clear()
 {
     bReady = false;
+    m_pcm_cache.Clear();
 
     // remove sources
     for (auto& kv : s_sources)
@@ -246,6 +340,7 @@ bool CSoundRender_Core::efx_active() const
 void CSoundRender_Core::refresh_sources()
 {
     stop_emitters();
+    m_pcm_cache.Clear();
     load_sound_params(true);
 
     xr_vector<CSoundRender_Source*> sources;
@@ -262,3 +357,163 @@ void CSoundRender_Core::refresh_sources()
         s->load(s->file_name());
     }
 }
+
+namespace xray::audio
+{
+bool VerifySoundPcmCacheForTest(pcstr short_name, pcstr long_name, const char* short_os_path)
+{
+    if (!SoundRender)
+        return false;
+
+    // 1. Unit checks on SoundPcmCache LRU, >4 MiB cap, 0-cap disable, and format mismatch eviction.
+    {
+        SoundPcmCache cache;
+        constexpr size_t kMiB = 1024u * 1024u;
+        auto a = std::make_shared<xr_vector<u8>>(2u * kMiB, 0x11);
+        auto b = std::make_shared<xr_vector<u8>>(1u * kMiB, 0x22);
+        auto c = std::make_shared<xr_vector<u8>>(1u * kMiB, 0x33);
+        auto too_big = std::make_shared<xr_vector<u8>>(4u * kMiB + 1u, 0x44);
+
+        cache.Insert("too_big", SoundFormat::PCM, too_big, 8u * kMiB);
+        if (cache.EntryCount() != 0u)
+            return false;
+
+        cache.Insert("disabled", SoundFormat::PCM, b, 0u);
+        if (cache.EntryCount() != 0u)
+            return false;
+
+        cache.Insert("a", SoundFormat::PCM, a, 3u * kMiB);
+        cache.Insert("b", SoundFormat::PCM, b, 3u * kMiB);
+        if (cache.EntryCount() != 2u || cache.TotalBytes() != 3u * kMiB)
+            return false;
+
+        // Touch "a" so "b" becomes LRU, then insert "c" (1 MiB) -> "b" must evict, "a" & "c" remain.
+        if (!cache.Lookup("a", SoundFormat::PCM))
+            return false;
+        cache.Insert("c", SoundFormat::PCM, c, 3u * kMiB);
+        if (cache.EntryCount() != 2u || cache.TotalBytes() != 3u * kMiB)
+            return false;
+        if (cache.Lookup("b", SoundFormat::PCM) != nullptr)
+            return false;
+        if (cache.Lookup("a", SoundFormat::PCM) == nullptr || cache.Lookup("c", SoundFormat::PCM) == nullptr)
+            return false;
+
+        // Format mismatch must miss and drop the stale entry.
+        if (cache.Lookup("a", SoundFormat::Float32) != nullptr)
+            return false;
+        if (cache.EntryCount() != 1u || cache.TotalBytes() != 1u * kMiB)
+            return false;
+
+        cache.Clear();
+        if (cache.EntryCount() != 0u || cache.TotalBytes() != 0u)
+            return false;
+    }
+
+    // 2. Live CSoundRender_Source + CSoundRender_Emitter::fill_data() checks.
+    SoundRender->pcm_cache().Clear();
+    const int saved_mb = psSoundPcmCacheMB;
+    psSoundPcmCacheMB = 48;
+
+    CSoundRender_Source* short_src = SoundRender->i_create_source(short_name);
+    CSoundRender_Source* long_src = SoundRender->i_create_source(long_name);
+    if (!short_src || !long_src)
+    {
+        psSoundPcmCacheMB = saved_mb;
+        return false;
+    }
+    if (!short_src->is_pcm_cache_eligible() || long_src->is_pcm_cache_eligible())
+    {
+        psSoundPcmCacheMB = saved_mb;
+        return false;
+    }
+
+    // First emitter populates PCM cache for short_src without leaving ovf open.
+    xr_vector<u8> baseline(short_src->bytes_total(), 0);
+    {
+        CSoundRender_Scene dummy_scene;
+        CSoundRender_Emitter em(&dummy_scene);
+        em.owner_data = xr_new<CSound>(short_src);
+        em.fill_data(baseline.data(), 0, static_cast<u32>(baseline.size()));
+        const bool ovf_was_open = (em.ovf != nullptr);
+        em.owner_data->handle = nullptr;
+        em.owner_data.destroy();
+        if (ovf_was_open)
+        {
+            psSoundPcmCacheMB = saved_mb;
+            return false;
+        }
+    }
+
+    if (SoundRender->pcm_cache().EntryCount() != 1u)
+    {
+        psSoundPcmCacheMB = saved_mb;
+        return false;
+    }
+
+    // Delete the .ogg file from disk: any FS.r_open / ov_read on cache hit would abort!
+    if (short_os_path && short_os_path[0])
+        std::remove(short_os_path);
+
+    // Concurrent multi-thread fill_data() hits must succeed and match baseline byte-for-byte.
+    std::atomic<bool> mt_ok{true};
+    {
+        constexpr size_t kWorkers = 4;
+        std::vector<std::thread> threads;
+        threads.reserve(kWorkers);
+        for (size_t w = 0; w < kWorkers; ++w)
+        {
+            threads.emplace_back(
+                [&, short_src]()
+                {
+                    CSoundRender_Scene local_scene;
+                    for (int iter = 0; iter < 16; ++iter)
+                    {
+                        CSoundRender_Emitter em(&local_scene);
+                        em.owner_data = xr_new<CSound>(short_src);
+                        xr_vector<u8> buf(short_src->bytes_total(), 0xAA);
+                        em.fill_data(buf.data(), 0, static_cast<u32>(buf.size()));
+                        const bool ovf_open = (em.ovf != nullptr);
+                        em.owner_data->handle = nullptr;
+                        em.owner_data.destroy();
+                        if (ovf_open || buf != baseline)
+                        {
+                            mt_ok.store(false, std::memory_order_relaxed);
+                            return;
+                        }
+                    }
+                });
+        }
+        for (auto& t : threads)
+            t.join();
+    }
+
+    if (!mt_ok.load(std::memory_order_relaxed))
+    {
+        psSoundPcmCacheMB = saved_mb;
+        return false;
+    }
+
+    // Long sound (> 1.5s) must bypass PCM cache and use streaming ovf.
+    {
+        CSoundRender_Scene dummy_scene;
+        CSoundRender_Emitter em(&dummy_scene);
+        em.owner_data = xr_new<CSound>(long_src);
+        const u32 chunk = std::min<u32>(4096u, long_src->bytes_total());
+        xr_vector<u8> buf(chunk, 0);
+        em.fill_data(buf.data(), 0, chunk);
+        const bool ovf_open = (em.ovf != nullptr);
+        long_src->close(em.ovf);
+        em.owner_data->handle = nullptr;
+        em.owner_data.destroy();
+        if (!ovf_open || SoundRender->pcm_cache().EntryCount() != 1u)
+        {
+            psSoundPcmCacheMB = saved_mb;
+            return false;
+        }
+    }
+
+    SoundRender->pcm_cache().Clear();
+    psSoundPcmCacheMB = saved_mb;
+    return SoundRender->pcm_cache().EntryCount() == 0u;
+}
+} // namespace xray::audio

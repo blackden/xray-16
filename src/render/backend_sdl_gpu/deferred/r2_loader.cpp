@@ -366,6 +366,8 @@ void CRender::level_Load(IReader* fs)
     m_loaded_level_quality = loading_quality;
     m_loaded_level_crc = loading_crc;
 
+    HW.WarmupPsoManifest();
+
     // End
     RHost().LoadEnd();
 
@@ -402,11 +404,13 @@ void CRender::level_Unload()
     if (!b_loaded)
         return;
 
+    HW.SavePsoManifest();
+
     for (light* L : Lights_LastFrame)
     {
         if (!L)
             continue;
-        for (int id = 0; id < R__NUM_CONTEXTS; ++id)
+        for (u32 id = 0; id < R__NUM_CONTEXTS; ++id)
             L->svis[id].resetoccq();
     }
     Lights_LastFrame.clear();
@@ -945,7 +949,7 @@ std::string BuildSyntheticLevelStream(u16 quality)
             u32 vb_id, vb_base, vb_cnt;
             u32 ib_id, ib_base, ib_cnt;
         };
-        const GContainerArgs gc{0, 0, 3, 0, 0, 3};
+        GContainerArgs gc{0, 0, 3, 0, 0, 3};
         vis.w_chunk(OGF_GCONTAINER, &gc, sizeof(gc));
 
         CMemoryWriter fp;
@@ -961,9 +965,9 @@ std::string BuildSyntheticLevelStream(u16 quality)
     {
         w.open_chunk(fsL_SECTORS);
         w.open_chunk(0);
-        const u16 portal_id = 0;
+        u16 portal_id = 0;
         w.w_chunk(fsP_Portals, &portal_id, sizeof(portal_id));
-        const u32 root_id = 0;
+        u32 root_id = 0;
         w.w_chunk(fsP_Root, &root_id, sizeof(root_id));
         w.close_chunk();
         w.close_chunk();

@@ -77,6 +77,8 @@ extern int psLUA_GCTIMEOUT;
 extern u32 ps_lua_gc_method;
 extern int g_auto_ammo_unload;
 
+int g_precache_frames = 2;
+
 extern int x_m_x;
 extern int x_m_z;
 extern BOOL net_cl_inputguaranteed;
@@ -2183,6 +2185,7 @@ void CCC_RegisterCommands()
     CMD1(CCC_LuaGCMethod, "lua_gc_method");
     CMD4(CCC_Integer, "lua_gcstep", &psLUA_GCSTEP, 1, 1000);
     CMD4(CCC_Integer, "lua_gc_timeout", &psLUA_GCTIMEOUT, 1000, 16000);
+    CMD4(CCC_Integer, "g_precache_frames", &g_precache_frames, 1, 60);
 
 #ifdef DEBUG
     CMD3(CCC_Mask, "ai_debug", &psAI_Flags, aiDebug);

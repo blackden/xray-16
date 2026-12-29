@@ -10,6 +10,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -85,9 +87,29 @@ struct SdlGpuPsoDesc
     std::string debug_label;
 };
 
+struct SdlGpuPsoStageKey
+{
+    std::string logical_name;
+    std::string canonical_file;
+    shader_compiler::ShaderStage stage{shader_compiler::ShaderStage::Vertex};
+    std::string cache_key;
+};
+
+struct SdlGpuPsoManifestStats
+{
+    size_t loaded{};
+    size_t warmed{};
+    size_t skipped{};
+    bool ok{};
+};
+
 class SdlGpuPsoCache
 {
 public:
+    static constexpr uint32_t MANIFEST_MAGIC = 0x4D505258u; // 'XRPM'
+    static constexpr uint32_t MANIFEST_SCHEMA_VERSION = 1u;
+    static constexpr size_t MANIFEST_MAX_ENTRIES = 4096u;
+
     SdlGpuPsoCache() = default;
     ~SdlGpuPsoCache();
 
@@ -96,6 +118,7 @@ public:
 
     using PipelineCreateFn = SDL_GPUGraphicsPipeline* (*)(SDL_GPUDevice*, const SDL_GPUGraphicsPipelineCreateInfo*,
                                                           void*);
+    using StageResolveFn = std::function<const SdlGpuCompiledStage*(const SdlGpuPsoStageKey&)>;
 
     void Initialize(SDL_GPUDevice* device);
     void Shutdown();
@@ -107,7 +130,13 @@ public:
     [[nodiscard]] bool FindFast(const SdlGpuFastPsoKey& key, SDL_GPUGraphicsPipeline*& out_pipeline) noexcept;
     void RememberFast(const SdlGpuFastPsoKey& key, SDL_GPUGraphicsPipeline* pipeline);
 
-    [[nodiscard]] SDL_GPUGraphicsPipeline* GetOrCreate(const SdlGpuPsoDesc& desc, std::string* out_error = nullptr);
+    [[nodiscard]] SDL_GPUGraphicsPipeline* GetOrCreate(const SdlGpuPsoDesc& desc, std::string* out_error = nullptr,
+                                                       bool quiet_probe = false);
+    [[nodiscard]] bool SaveManifest(const std::filesystem::path& path, shader_compiler::TargetFormat target_format,
+                                    size_t max_entries = MANIFEST_MAX_ENTRIES) const;
+    [[nodiscard]] SdlGpuPsoManifestStats WarmupFromManifest(const std::filesystem::path& path,
+                                                            shader_compiler::TargetFormat target_format,
+                                                            const StageResolveFn& resolve_stage);
     [[nodiscard]] std::string GetDebugLabel(SDL_GPUGraphicsPipeline* pipeline) const;
     [[nodiscard]] size_t CachedPipelineCount() const noexcept { return m_valid_pipeline_count; }
 

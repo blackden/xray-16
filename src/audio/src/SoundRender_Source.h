@@ -1,5 +1,7 @@
 #pragma once
 
+#include <memory>
+
 struct OggVorbis_File;
 
 enum class SoundFormat : u8
@@ -63,6 +65,9 @@ public:
     void close(OggVorbis_File*& ovf) const;
 
     void decompress(void* dest, u32 byte_offset, u32 size, OggVorbis_File* ovf) const;
+
+    [[nodiscard]] bool is_pcm_cache_eligible() const noexcept;
+    [[nodiscard]] std::shared_ptr<const xr_vector<u8>> get_or_decode_cached_pcm() const;
 
     [[nodiscard]] const auto& data_info() const { return m_data_info; }
     [[nodiscard]] const auto& info() const { return m_info; }

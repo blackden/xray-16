@@ -67,8 +67,8 @@ All targets compile as C++20 with `-Wall -Wextra -Werror` and have no
   / MSL 2.4 + `variants.ltx` + `.xsgc` disk cache (`CACHE_SCHEMA_VERSION = 2`),
   plus `CompileResult::{cache_read_ns, compile_ns}` load-timing breakdown.
 - `render/vis_common.h`, `render/vis_object_data.h`: visibility data.
-- `Include/xrRender/*.h`: legacy factory interfaces for L3/L4 until M4.1
-  (`IRender::GetLoadStats()`, `ResetLoadStats()`).
+- `Include/xrRender/*.h`: legacy factory interfaces (`IRender::GetLoadStats()`,
+  `ResetLoadStats()`, `FlushPendingIO()`).
 
 Frontend-internal (`frontend/include/render/frontend/`): `occRasterizer.h`
 (HOM), `R_light.h`, `SMAP_Allocator.h`.
@@ -125,6 +125,10 @@ Frontend-internal (`frontend/include/render/frontend/`): `occRasterizer.h`
   Cross-level transitions release `RetainedLevelState`, unload `$level$`
   textures, and enforce `Low8GiB` (`ClearPool`) or `1536 MiB` `CModelPool` LRU.
   `D3DXRenderBase::OnDeviceDestroy` clears retained state before `Resources`.
+- PSO manifest & async thumbnails (PR-4.5B): `SdlGpuPsoCache` persists
+  `$app_data_root$/shader_cache/pso_manifest.bin` (`'XRPM'` v1, CRC32, max 4096)
+  and warms silently (`quiet_probe`, zero `[sdl][gpu][error]`); `SM_FOR_GAMESAVE`
+  offloads `.dds` encoding/atomic rename onto `TaskScheduler` (`FlushPendingIO()`).
 
 ## Status
 - M3.3 #35, M3.4 #36, M5.A-1..M5.A-8, #120, and M5.A-cleanup #123 done:

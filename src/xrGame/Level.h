@@ -451,6 +451,9 @@ public:
 #endif
 
 private:
+    u32 m_gc_frames_since_step{0};
+    int m_gc_last_kb{0};
+
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 

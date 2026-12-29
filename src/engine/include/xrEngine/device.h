@@ -211,6 +211,19 @@ public:
 
 public:
     // Scene control
+    static constexpr u64 kBackgroundThrottlePeriodNs = 200'000'000ULL; // 5 Hz
+    static constexpr u64 kBackgroundSleepSliceNs = 25'000'000ULL;      // <= 25 ms wakeup slice
+    static constexpr u64 kDefaultRefreshPeriodNs = 16'666'667ULL;      // 60 Hz fallback
+
+    [[nodiscard]] static bool IsBackgroundThrottleExcluded(pcstr cmdline, bool is_null_platform) noexcept;
+    [[nodiscard]] static u64 ComputeEffectiveFramePeriodNs(int fps_limit, int fps_limit_menu, bool paused,
+                                                           bool has_level, bool vsync,
+                                                           u64 display_refresh_period_ns) noexcept;
+    [[nodiscard]] static u64 ComputeFrameSlackNs(u64 effective_period_ns, u64 last_work_ns) noexcept;
+
+    [[nodiscard]] u64 GetFrameSlackNs() const noexcept { return m_lastFrameSlackNs.load(std::memory_order_relaxed); }
+    [[nodiscard]] u64 GetDisplayRefreshPeriodNs() const noexcept;
+
     void ProcessFrame();
 
     void PreCache(u32 amount, bool wait_user_input);
@@ -353,6 +366,7 @@ private:
     mutable std::mutex m_seq_parallel_lock;
     mutable std::mutex m_phase1_read_lock;
     std::atomic<FramePhase> m_frame_phase{FramePhase::Idle};
+    std::atomic<u64> m_lastFrameSlackNs{0};
 
     void CalcFrameStats();
 

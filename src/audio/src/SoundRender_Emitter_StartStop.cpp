@@ -42,7 +42,8 @@ void CSoundRender_Emitter::start(const ref_sound& _owner, u32 flags, float delay
     for (auto& buf : temp_buf)
         buf.resize(source()->data_info().bytesPerBuffer);
 
-    ovf = source()->open();
+    if (!(psSoundPcmCacheMB > 0 && source()->is_pcm_cache_eligible()))
+        ovf = source()->open();
 }
 
 void CSoundRender_Emitter::i_stop()

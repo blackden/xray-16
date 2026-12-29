@@ -259,6 +259,7 @@ public:
     virtual void AfterWorldRender() = 0;  //--#SM+#-- После рендеринга мира (до UI)
 
     virtual void Screenshot(ScreenshotMode mode = SM_NORMAL, pcstr name = nullptr) = 0;
+    virtual void FlushPendingIO() {}
     virtual void SetPostProcessParams(const SPPInfo& ppi) = 0;
 
     // Constructor/destructor

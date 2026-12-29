@@ -22,6 +22,7 @@
 #include "xrEngine/profiler.h"
 #include "mt_config.h"
 #include "xrNetServer/NET_Messages.h"
+#include "GamePersistent.h"
 
 using namespace ALife;
 
@@ -134,6 +135,9 @@ bool CALifeUpdateManager::change_level(NET_Packet& net_packet)
 {
     if (m_changing_level)
         return (false);
+
+    if (g_pGamePersistent)
+        GamePersistent().WaitPendingSave(true);
 
     if (xray::engine::Runtime().render)
     {

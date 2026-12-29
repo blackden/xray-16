@@ -453,6 +453,7 @@ public:
 
     void level_Load(IReader*) override;
     void level_Unload() override;
+    void FlushPendingIO() override;
     void level_SetNextName(pcstr level_name) override;
     void level_ClearRetainedCache() override;
     void SetMemoryBudgetBytes(size_t bytes) override;
@@ -549,6 +550,10 @@ public:
 
     void addShaderOption(pcstr name, pcstr value);
     void clearAllShaderOptions() { m_ShaderOptions.clear(); }
+
+#if defined(USE_SDL_GPU)
+    friend bool VerifyWarmLevelRetention();
+#endif
 
 private:
 #if defined(USE_OGL) || defined(USE_SDL_GPU)

@@ -47,7 +47,8 @@ public:
 
     [[nodiscard]] const SdlGpuCompiledStage*
     GetOrCompileFile(std::string_view logical_or_file, shader_compiler::ShaderStage stage,
-                     const shader_compiler::CompileOptions* override_opts = nullptr, std::string* out_error = nullptr);
+                     const shader_compiler::CompileOptions* override_opts = nullptr, std::string* out_error = nullptr,
+                     bool quiet_probe = false);
 
     [[nodiscard]] const SdlGpuCompiledStage*
     GetOrCompileSource(std::string_view source_name, std::string_view glsl_source, shader_compiler::ShaderStage stage,

@@ -485,6 +485,7 @@ void CRender::create()
 void CRender::destroy()
 {
 #if defined(USE_OGL) || defined(USE_SDL_GPU)
+    FlushPendingIO();
     ShaderCensusFlush();
 #endif
     m_created = false; // first: no frame ticks once Models starts going away
