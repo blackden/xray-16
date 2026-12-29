@@ -344,6 +344,7 @@ jobs:
           apt-get install -y --no-install-recommends \
             ca-certificates curl gnupg python3-pip \
             ninja-build ccache pkg-config patchelf zstd binutils git ruby \
+            g++-10 libstdc++-10-dev \
             libjpeg-dev libopenal-dev libopenal-data \
             libogg-dev libvorbis-dev libtheora-dev libgl-dev \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
@@ -352,16 +353,16 @@ jobs:
             libudev-dev libdbus-1-dev libvulkan-dev
 
           curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | gpg --dearmor -o /usr/share/keyrings/llvm-archive-keyring.gpg
-          echo "deb [signed-by=/usr/share/keyrings/llvm-archive-keyring.gpg] http://apt.llvm.org/focal/ llvm-toolchain-focal-15 main" > /etc/apt/sources.list.d/llvm-15.list
+          echo "deb [signed-by=/usr/share/keyrings/llvm-archive-keyring.gpg] http://apt.llvm.org/focal/ llvm-toolchain-focal-16 main" > /etc/apt/sources.list.d/llvm-16.list
           apt-get update
-          apt-get install -y --no-install-recommends clang-15 lld-15
+          apt-get install -y --no-install-recommends clang-16 lld-16
 
           pip3 install --no-cache-dir --upgrade "pip<25"
           pip3 install --no-cache-dir "cmake>=3.23,<4"
-          ln -sf /usr/bin/clang-15 /usr/local/bin/clang
-          ln -sf /usr/bin/clang++-15 /usr/local/bin/clang++
-          ln -sf /usr/bin/ld.lld-15 /usr/local/bin/ld.lld
-          ln -sf /usr/bin/lld-15 /usr/local/bin/lld
+          ln -sf /usr/bin/clang-16 /usr/local/bin/clang
+          ln -sf /usr/bin/clang++-16 /usr/local/bin/clang++
+          ln -sf /usr/bin/ld.lld-16 /usr/local/bin/ld.lld
+          ln -sf /usr/bin/lld-16 /usr/local/bin/lld
 
           CMAKE_BIN="$(command -v cmake)"
           CMAKE_VER="$(cmake --version | awk 'NR==1 {print $3}')"

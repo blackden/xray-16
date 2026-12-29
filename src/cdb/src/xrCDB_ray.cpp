@@ -4,7 +4,7 @@
 #include "xrCore/_fbox.h"
 #include "cdb/xrCDB.h"
 
-#include <bit>
+#include <cstring>
 
 #if defined(XR_ARCHITECTURE_X64)
 #include <xmmintrin.h>
@@ -40,7 +40,10 @@ struct alignas(16) ray_t
 
 ICF u32 uf(float x)
 {
-    return std::bit_cast<u32>(x);
+    u32 bits = 0;
+    static_assert(sizeof(bits) == sizeof(x));
+    std::memcpy(&bits, &x, sizeof(bits));
+    return bits;
 }
 ICF bool isect_fpu(const Fvector& min, const Fvector& max, const ray_t& ray, Fvector& coord)
 {
