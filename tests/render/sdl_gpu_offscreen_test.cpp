@@ -3197,8 +3197,15 @@ void main()
 }
 } // namespace
 
-int main()
+int main(int argc, char** argv)
 {
+    CHECK(xray::render::render_sdlgpu::VerifyDsgraphPassSortStrictWeakOrdering());
+    for (int i = 1; i < argc; ++i)
+    {
+        if (std::strcmp(argv[i], "--dsgraph-sort-only") == 0)
+            return xr_test::finish("sdl_gpu_offscreen_test");
+    }
+
     ensure_offscreen_video_hint();
     test_depth_stencil_fallback_and_window_flags();
     test_module_and_video_ownership();

@@ -5,6 +5,11 @@
 #include "FBasicVisual.h"
 #include "SkeletonCustom.h"
 #include "FLOD.h"
+#include "render/backend_sdl_gpu/SdlGpuBackend.hpp"
+
+#include <cmath>
+#include <limits>
+#include <vector>
 
 extern float psHUD_FOV;
 
@@ -22,15 +27,19 @@ ICF float calcLOD(float ssa /*fDistSq*/, float /*R*/)
 
 template <class T> bool cmp_ssa(const T& lhs, const T& rhs)
 {
-    return lhs.ssa > rhs.ssa;
+    const float l_ssa = std::isnan(lhs.ssa) ? -1.f : lhs.ssa;
+    const float r_ssa = std::isnan(rhs.ssa) ? -1.f : rhs.ssa;
+    return l_ssa > r_ssa;
 }
 
-// Sorting by SSA and changes minimizations
+// Sorting by SSA and changes minimizations (strict weak ordering)
 template <typename T> bool cmp_pass(const T& left, const T& right)
 {
-    if (left->first->equal(*right->first))
-        return false;
-    return left->second.ssa >= right->second.ssa;
+    const float l_ssa = std::isnan(left->second.ssa) ? -1.f : left->second.ssa;
+    const float r_ssa = std::isnan(right->second.ssa) ? -1.f : right->second.ssa;
+    if (l_ssa != r_ssa)
+        return l_ssa > r_ssa;
+    return left->first->less(*right->first);
 }
 
 void R_dsgraph_structure::render_graph(u32 _priority)
@@ -401,5 +410,213 @@ void R_dsgraph_structure::render_R1_box(IRender_Sector::sector_id_t sector_id, F
         break;
         }
     }
+}
+
+bool VerifyDsgraphPassSortStrictWeakOrdering()
+{
+    struct ScopedNullResources
+    {
+        CResourceManager* saved{nullptr};
+        ScopedNullResources() : saved(RImplementation.Resources) { RImplementation.Resources = nullptr; }
+        ~ScopedNullResources() { RImplementation.Resources = saved; }
+    } guard;
+
+    constexpr size_t kPassCount = 48;
+    std::vector<ref_state> states;
+    states.reserve(kPassCount);
+    for (size_t i = 0; i < kPassCount; ++i)
+        states.emplace_back(xr_new<SState>());
+
+    std::vector<ref_constant_list> clists;
+    clists.reserve(4);
+    for (size_t i = 0; i < 4; ++i)
+        clists.emplace_back(xr_new<SConstantList>());
+
+    std::vector<ref_pass> passes;
+    passes.reserve(kPassCount);
+    for (size_t i = 0; i < kPassCount; ++i)
+    {
+        ref_pass p(xr_new<SPass>());
+        if (i >= 36 && i <= 39)
+        {
+            // Distinct SPass* addresses with identical fields (equal(*passes[0]) == true)
+            p->state = states[0];
+            p->C = clists[0];
+        }
+        else
+        {
+            p->state = states[i];
+            p->C = clists[i % clists.size()];
+        }
+        passes.push_back(p);
+    }
+
+    // SPass::less equivalence class must match SPass::equal 1-to-1.
+    for (size_t i = 0; i < kPassCount; ++i)
+    {
+        for (size_t j = 0; j < kPassCount; ++j)
+        {
+            const bool less_equiv = !passes[i]->less(*passes[j]) && !passes[j]->less(*passes[i]);
+            if (less_equiv != passes[i]->equal(*passes[j]))
+                return false;
+        }
+    }
+
+    {
+        mapNormal_T map;
+        const float qnan = std::numeric_limits<float>::quiet_NaN();
+        for (size_t i = 0; i < kPassCount; ++i)
+        {
+            auto* node = map.insert(passes[i]._get());
+            float ssa = 10.0f;
+            if (i == 37)
+                ssa = 2.0f;
+            else if (i == 39 || i == 44 || i == 47)
+                ssa = qnan;
+            else if (i == 40 || i == 46)
+                ssa = 5.0f;
+            else if (i == 41)
+                ssa = 100.0f;
+            else if (i == 42)
+                ssa = +0.0f;
+            else if (i == 43)
+                ssa = -0.0f;
+            node->second.ssa = ssa;
+        }
+
+        xr_vector<mapNormal_T::value_type*> nrmPasses;
+        map.get_any_p(nrmPasses);
+        if (nrmPasses.size() != kPassCount)
+            return false;
+
+        using NodePtr = mapNormal_T::value_type*;
+        const auto check_swo_axioms = [](const xr_vector<NodePtr>& items) -> bool
+        {
+            const size_t n = items.size();
+            for (size_t i = 0; i < n; ++i)
+            {
+                if (cmp_pass<NodePtr>(items[i], items[i]))
+                    return false;
+                for (size_t j = 0; j < n; ++j)
+                {
+                    const bool ij = cmp_pass<NodePtr>(items[i], items[j]);
+                    const bool ji = cmp_pass<NodePtr>(items[j], items[i]);
+                    if (ij && ji)
+                        return false;
+                    const bool eq_ij = !ij && !ji;
+                    for (size_t k = 0; k < n; ++k)
+                    {
+                        const bool jk = cmp_pass<NodePtr>(items[j], items[k]);
+                        const bool ik = cmp_pass<NodePtr>(items[i], items[k]);
+                        if (ij && jk && !ik)
+                            return false;
+                        const bool eq_jk = !jk && !cmp_pass<NodePtr>(items[k], items[j]);
+                        const bool eq_ik = !ik && !cmp_pass<NodePtr>(items[k], items[i]);
+                        if (eq_ij && eq_jk && !eq_ik)
+                            return false;
+                    }
+                }
+            }
+            return true;
+        };
+
+        const auto check_sorted_non_neg = [](const xr_vector<NodePtr>& items) -> bool
+        {
+            if (items.size() != kPassCount)
+                return false;
+            bool seen_nan = false;
+            for (size_t i = 0; i < items.size(); ++i)
+            {
+                const bool is_nan = std::isnan(items[i]->second.ssa);
+                if (is_nan)
+                    seen_nan = true;
+                else if (seen_nan)
+                    return false;
+                if (i + 1 < items.size() && cmp_pass<NodePtr>(items[i + 1], items[i]))
+                    return false;
+            }
+            return true;
+        };
+
+        if (!check_swo_axioms(nrmPasses))
+            return false;
+
+        // 1. Mixed values (100, 10, 5, 2, +0, -0, NaN, duplicate SPass::equal with equal and distinct ssa).
+        std::sort(nrmPasses.begin(), nrmPasses.end(), cmp_pass<NodePtr>);
+        if (!check_sorted_non_neg(nrmPasses))
+            return false;
+
+        // 2. Deterministic LCG shuffles across 8 iterations.
+        u32 rng = 0xC0FFEE12u;
+        for (int iter = 0; iter < 8; ++iter)
+        {
+            for (size_t i = nrmPasses.size(); i > 1; --i)
+            {
+                rng = rng * 1664525u + 1013904223u;
+                std::swap(nrmPasses[i - 1], nrmPasses[rng % i]);
+            }
+            std::sort(nrmPasses.begin(), nrmPasses.end(), cmp_pass<NodePtr>);
+            if (!check_sorted_non_neg(nrmPasses))
+                return false;
+        }
+
+        // 3. All 48 distinct passes sharing equal ssa = 10.0f (exceeds libstdc++ _S_threshold = 16).
+        for (auto* node : nrmPasses)
+            node->second.ssa = 10.0f;
+        std::sort(nrmPasses.begin(), nrmPasses.end(), cmp_pass<NodePtr>);
+        if (!check_sorted_non_neg(nrmPasses))
+            return false;
+
+        // 4. Adversarial pivot pattern: front = 5.0f, remaining 47 entries = 10.0f (pivot == *(last - 1)).
+        nrmPasses[0]->second.ssa = 5.0f;
+        for (size_t i = 1; i < nrmPasses.size(); ++i)
+            nrmPasses[i]->second.ssa = 10.0f;
+        std::sort(nrmPasses.begin(), nrmPasses.end(), cmp_pass<NodePtr>);
+        if (!check_sorted_non_neg(nrmPasses))
+            return false;
+        if (nrmPasses.back()->second.ssa != 5.0f)
+            return false;
+
+        // 5. Verify cmp_ssa<_NormalItem> with NaN, -0.0f, +0.0f, equal ties, and >= 32 elements.
+        xr_vector<_NormalItem> ssa_items(32);
+        for (size_t i = 0; i < ssa_items.size(); ++i)
+        {
+            ssa_items[i].pVisual = nullptr;
+            if (i % 7 == 0)
+                ssa_items[i].ssa = qnan;
+            else if (i % 5 == 0)
+                ssa_items[i].ssa = -0.0f;
+            else if (i % 3 == 0)
+                ssa_items[i].ssa = +0.0f;
+            else if (i % 2 == 0)
+                ssa_items[i].ssa = 10.0f;
+            else
+                ssa_items[i].ssa = 5.0f;
+        }
+        for (size_t i = 0; i < ssa_items.size(); ++i)
+        {
+            if (cmp_ssa<_NormalItem>(ssa_items[i], ssa_items[i]))
+                return false;
+            for (size_t j = 0; j < ssa_items.size(); ++j)
+            {
+                if (cmp_ssa<_NormalItem>(ssa_items[i], ssa_items[j]) &&
+                    cmp_ssa<_NormalItem>(ssa_items[j], ssa_items[i]))
+                    return false;
+            }
+        }
+        std::sort(ssa_items.begin(), ssa_items.end(), cmp_ssa<_NormalItem>);
+        bool seen_ssa_nan = false;
+        for (size_t i = 0; i < ssa_items.size(); ++i)
+        {
+            if (std::isnan(ssa_items[i].ssa))
+                seen_ssa_nan = true;
+            else if (seen_ssa_nan)
+                return false;
+            if (i + 1 < ssa_items.size() && cmp_ssa<_NormalItem>(ssa_items[i + 1], ssa_items[i]))
+                return false;
+        }
+    }
+
+    return true;
 }
 } // namespace xray::render::RENDER_NAMESPACE

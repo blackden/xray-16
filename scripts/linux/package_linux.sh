@@ -115,15 +115,25 @@ if [ "${SKIP_BUILD}" != "1" ]; then
         esac
     fi
     if [ "${use_jobserver}" -eq 1 ]; then
-        echo "==> Building xr_3da, xrUnpack, and shader_corpus_parity_test (jobserver: ${MAKEFLAGS})"
+        echo "==> Building xr_3da, xrUnpack, shader_corpus_parity_test, and sdl_gpu_offscreen_test (jobserver: ${MAKEFLAGS})"
     else
         if [ "${JOBS}" = "auto" ]; then
             JOBS="$(nproc 2>/dev/null || echo 4)"
         fi
         build_parallel_args=(--parallel "${JOBS}")
-        echo "==> Building xr_3da, xrUnpack, and shader_corpus_parity_test (-j${JOBS})"
+        echo "==> Building xr_3da, xrUnpack, shader_corpus_parity_test, and sdl_gpu_offscreen_test (-j${JOBS})"
     fi
-    cmake --build "${BUILD_DIR}" "${build_parallel_args[@]}" --target xr_3da xrUnpack shader_corpus_parity_test
+    cmake --build "${BUILD_DIR}" "${build_parallel_args[@]}" --target xr_3da xrUnpack shader_corpus_parity_test sdl_gpu_offscreen_test
+
+    echo "==> Verifying dsgraph Strict Weak Ordering under packaging libstdc++ (sdl_gpu_offscreen_test --dsgraph-sort-only)"
+    test_ld_path="${SRC_DIR}"
+    if [ -n "${OPENXRAY_LINUX_DEPS_PREFIX:-}" ] && [ -d "${OPENXRAY_LINUX_DEPS_PREFIX}/lib" ]; then
+        test_ld_path="${test_ld_path}:${OPENXRAY_LINUX_DEPS_PREFIX}/lib"
+    fi
+    if [ -n "${LD_LIBRARY_PATH:-}" ]; then
+        test_ld_path="${test_ld_path}:${LD_LIBRARY_PATH}"
+    fi
+    LD_LIBRARY_PATH="${test_ld_path}" "${BUILD_DIR}/tests/render/sdl_gpu_offscreen_test" --dsgraph-sort-only
 fi
 
 for req_bin in xr_3da xrUnpack; do

@@ -98,6 +98,33 @@ bool SPass::equal(const SPass& other) const
     return true;
 }
 
+bool SPass::less(const SPass& other) const
+{
+    if (state != other.state)
+        return state < other.state;
+    if (ps != other.ps)
+        return ps < other.ps;
+    if (vs != other.vs)
+        return vs < other.vs;
+    if (gs != other.gs)
+        return gs < other.gs;
+#if defined(USE_OGL)
+    if (pp != other.pp)
+        return pp < other.pp;
+#endif
+    if (constants != other.constants)
+        return constants < other.constants;
+    if (T != other.T)
+        return T < other.T;
+    if (C != other.C)
+        return C < other.C;
+#ifdef _EDITOR
+    if (M != other.M)
+        return M < other.M;
+#endif
+    return false;
+}
+
 //
 ShaderElement::ShaderElement()
 {

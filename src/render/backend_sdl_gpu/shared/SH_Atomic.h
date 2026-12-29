@@ -123,7 +123,7 @@ typedef resptr_core<SPP, resptr_base<SPP>> ref_pp;
 //////////////////////////////////////////////////////////////////////////
 struct SState : public xr_resource_flagged
 {
-    ID3DState* state;
+    ID3DState* state{};
     SimulatorStates state_code;
     SState() = default;
     ~SState();
