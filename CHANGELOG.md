@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-29
+
+### Steam Deck `dsgraph` Strict Weak Ordering & `SState` Initialization Hotfix (`#184`)
+- **`dsgraph` `cmp_pass`/`cmp_ssa` Strict Weak Ordering (`fix(render)`):** Replaced the legacy `l_ssa >= r_ssa` / non-strict tie-breaker in `cmp_pass` and `cmp_ssa` (`src/render/backend_sdl_gpu/shared/r__dsgraph_render.cpp`) with strict `>` plus NaN-safe normalization (`std::isnan(...) ? -1.f : ...`) and a total-order tie-breaker `SPass::less()` (`Shader.{h,cpp}`), eliminating the `std::sort` `SIGSEGV` in `libstdc++-10` (`ubuntu:20.04` / Steam Deck) when rendering Zaton.
+- **`SState::state` Value Initialization (`fix(render)`):** Zero-initialized `SState::state{}` in `src/render/backend_sdl_gpu/shared/SH_Atomic.h` so `~SState()` cannot release an uninitialized handle.
+- **Packaging & Regression Gates (`test(render,ci)`):** Added `VerifyDsgraphPassSortStrictWeakOrdering()` and `--dsgraph-sort-only` in `tests/render/sdl_gpu_offscreen_test.cpp` (`SdlGpuBackend.hpp`), and wired `sdl_gpu_offscreen_test --dsgraph-sort-only` into `scripts/linux/package_linux.sh` and `.github/workflows/release.yml` so `libstdc++-10` builds fail closed on comparator regressions.
+- **Verification:** Certified with `xr-dev check`, `xr-dev pak verify` (`4` allowlisted), `xr-dev hal qa --preset linux-release --renderer renderer_sdl_gpu` (`5/5` scenarios + `290/290` SPIR-V), `xr-dev hal diff` (`1956/1956`, `0x37deb2fa`), and `xr-dev hal xr-golden` (`4/4`).
+
 ## [1.2.2] - 2026-12-29
 
 ### Steam Deck / Vulkan, ImGui Reset, Input Queue & HUD Hotfix Release (`#182`)
