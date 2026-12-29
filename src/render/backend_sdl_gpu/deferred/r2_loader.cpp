@@ -873,16 +873,27 @@ std::string BuildSyntheticLevelGeom()
     CMemoryWriter w;
 
     // fsL_VB: 1 declarator (FLOAT3 position) + 3 vertices
+    // Pad trailing chunk bytes so LoadBuffers' peek of (MAXD3DDECLLENGTH + 1) * sizeof(VertexElement) stays in bounds.
     {
         w.open_chunk(fsL_VB);
         w.w_u32(1); // count
-        std::array<VertexElement, MAXD3DDECLLENGTH + 1> decl{};
-        decl[0] = VertexElement{0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0};
-        decl[1] = D3DDECL_END();
-        w.w(decl.data(), static_cast<u32>(decl.size() * sizeof(VertexElement)));
+        const std::array<VertexElement, 2> decl = {{
+            VertexElement{0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
+            D3DDECL_END(),
+        }};
+        const u32 decl_bytes = static_cast<u32>(decl.size() * sizeof(VertexElement));
+        w.w(decl.data(), decl_bytes);
         w.w_u32(3); // vCount
         const std::array<Fvector, 3> verts = {{{0.f, 0.f, 0.f}, {1.f, 0.f, 0.f}, {0.f, 1.f, 0.f}}};
-        w.w(verts.data(), static_cast<u32>(sizeof(verts)));
+        const u32 verts_bytes = static_cast<u32>(sizeof(verts));
+        w.w(verts.data(), verts_bytes);
+        constexpr size_t peek_bytes = (MAXD3DDECLLENGTH + 1) * sizeof(VertexElement);
+        const size_t payload_bytes = decl_bytes + sizeof(u32) + verts_bytes;
+        if (payload_bytes < peek_bytes)
+        {
+            const std::array<u8, peek_bytes> pad{};
+            w.w(pad.data(), static_cast<u32>(peek_bytes - payload_bytes));
+        }
         w.close_chunk();
     }
 
