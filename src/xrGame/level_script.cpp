@@ -39,6 +39,8 @@
 #include "raypick.h"
 #include "ui/UIMainIngameWnd.h"
 #include "ui/UIHudStatesWnd.h"
+#include "Inventory.h"
+#include "WeaponMagazined.h"
 #include "UIZoneMap.h"
 #include "cdb/xr_collide_defs.h"
 #include "xrNetServer/NET_Messages.h"
@@ -980,6 +982,18 @@ void CLevel::script_register(lua_State* luaState)
                 actor->IR_OnKeyboardPress(kWPN_RELOAD);
             else
                 actor->IR_OnKeyboardRelease(kWPN_RELOAD);
+            return true;
+        }),
+        def("qa_unload_active_weapon", +[]() -> bool
+        {
+            CActor* actor = Actor();
+            if (!actor || !actor->g_Alive())
+                return false;
+            PIItem item = actor->inventory().ActiveItem();
+            CWeaponMagazined* wpn = item ? smart_cast<CWeaponMagazined*>(item) : nullptr;
+            if (!wpn)
+                return false;
+            wpn->UnloadMagazine(true);
             return true;
         }),
         def("qa_hud_ammo_info", +[]() -> LPCSTR

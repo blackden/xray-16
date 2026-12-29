@@ -1580,11 +1580,29 @@ void test_sdl_event_queue_drain_and_input_transition_guard()
             int key_release_count{};
             int mouse_press_count{};
             int mouse_release_count{};
+            int controller_button_a_press{};
+            int controller_button_a_release{};
+            int controller_axis_right_press{};
+            int controller_axis_right_release{};
 
             void IR_OnKeyboardPress(int /*dik*/) override { ++key_press_count; }
             void IR_OnKeyboardRelease(int /*dik*/) override { ++key_release_count; }
             void IR_OnMousePress(int /*btn*/) override { ++mouse_press_count; }
             void IR_OnMouseRelease(int /*btn*/) override { ++mouse_release_count; }
+            void IR_OnControllerPress(int dik, const ControllerAxisState& /*state*/) override
+            {
+                if (dik == XR_CONTROLLER_BUTTON_A)
+                    ++controller_button_a_press;
+                else if (dik == XR_CONTROLLER_AXIS_RIGHT)
+                    ++controller_axis_right_press;
+            }
+            void IR_OnControllerRelease(int dik, const ControllerAxisState& /*state*/) override
+            {
+                if (dik == XR_CONTROLLER_BUTTON_A)
+                    ++controller_button_a_release;
+                else if (dik == XR_CONTROLLER_AXIS_RIGHT)
+                    ++controller_axis_right_release;
+            }
         } probe;
 
         input->iCapture(&probe);
@@ -1681,6 +1699,71 @@ void test_sdl_event_queue_drain_and_input_transition_guard()
             CHECK(!SDL_HasEvent(SDL_EVENT_GAMEPAD_SENSOR_UPDATE));
             CHECK(!SDL_HasEvent(SDL_EVENT_GAMEPAD_UPDATE_COMPLETE));
             CHECK(!SDL_HasEvent(SDL_EVENT_GAMEPAD_STEAM_HANDLE_UPDATED));
+        }
+
+        // 5. Sole controller disconnect mid-hold must release held buttons/axes and clear controllerState.
+        {
+            SDL_VirtualJoystickDesc vdesc{};
+            SDL_INIT_INTERFACE(&vdesc);
+            vdesc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+            vdesc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+            vdesc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+            vdesc.button_mask = (1u << SDL_GAMEPAD_BUTTON_SOUTH);
+            vdesc.axis_mask = (1u << SDL_GAMEPAD_AXIS_LEFTX) | (1u << SDL_GAMEPAD_AXIS_LEFTY) |
+                              (1u << SDL_GAMEPAD_AXIS_RIGHTX) | (1u << SDL_GAMEPAD_AXIS_RIGHTY);
+            vdesc.name = "OpenXRay Virtual Gamepad";
+
+            const SDL_JoystickID vid = SDL_AttachVirtualJoystick(&vdesc);
+            CHECK(vid != 0);
+            if (vid != 0)
+            {
+                struct VirtualJoyGuard
+                {
+                    SDL_JoystickID id;
+                    bool detached{false};
+                    ~VirtualJoyGuard()
+                    {
+                        if (!detached && id != 0)
+                            SDL_DetachVirtualJoystick(id);
+                    }
+                } vjoy_guard{vid};
+
+                SDL_PumpEvents();
+                input->ControllerUpdate();
+                CHECK(input->IsControllerAvailable());
+
+                SDL_Gamepad* const gamepad = SDL_GetGamepadFromID(vid);
+                CHECK(gamepad != nullptr);
+                SDL_Joystick* const vjoy = gamepad ? SDL_GetGamepadJoystick(gamepad) : nullptr;
+                CHECK(vjoy != nullptr);
+
+                if (vjoy)
+                {
+                    CHECK(SDL_SetJoystickVirtualButton(vjoy, SDL_GAMEPAD_BUTTON_SOUTH, true));
+                    CHECK(SDL_SetJoystickVirtualAxis(vjoy, SDL_GAMEPAD_AXIS_RIGHTX, 32767));
+                    SDL_PumpEvents();
+                    input->ControllerUpdate();
+
+                    CHECK(input->IsCurrentInputTypeController());
+                    CHECK(input->iGetAsyncKeyState(XR_CONTROLLER_BUTTON_A));
+                    CHECK_EQ(probe.controller_button_a_press, 1);
+                    CHECK_EQ(probe.controller_axis_right_press, 1);
+                    CHECK(!fis_zero(input->iGetAsyncControllerState().axis.right.magnitude));
+
+                    // Disconnect mid-hold: SDL queues GAMEPAD_REMOVED without GAMEPAD_BUTTON_UP.
+                    CHECK(SDL_DetachVirtualJoystick(vid));
+                    vjoy_guard.detached = true;
+                    SDL_PumpEvents();
+                    input->ControllerUpdate();
+
+                    CHECK(!input->iGetAsyncKeyState(XR_CONTROLLER_BUTTON_A));
+                    CHECK(fis_zero(input->iGetAsyncControllerState().axis.right.magnitude));
+                    CHECK_EQ(probe.controller_button_a_release, 1);
+                    CHECK_EQ(probe.controller_axis_right_release, 1);
+                    if (!input->IsControllerAvailable())
+                        CHECK(input->IsCurrentInputTypeKeyboardMouse());
+                }
+            }
         }
     }
 }

@@ -628,6 +628,151 @@ local function step_weapon_fire_cdb(ctx)
             qa_log("ASSERT_OK %s reloaded ammo=%d->%d hud=%s", state.current_id, ctx.ammo_after, reloaded_ammo,
                 parsed.raw)
 
+            active:unload_magazine()
+            ctx.phase = "unload_false_check"
+            ctx.wait_frames = 0
+            return false
+        end
+        if ctx.wait_frames > 1500 and (time_global() - (ctx.reload_start_ms or time_global())) > 5000 then
+            local ast = active and active:get_state() or -1
+            local aammo = active and active:get_ammo_in_magazine() or -1
+            return false, string.format("weapon_reload_timeout:state=%d ammo=%d after=%d", ast, aammo, ctx.ammo_after)
+        end
+        return false
+    end
+
+    if ctx.phase == "unload_false_check" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        local err, parsed = assert_hud_ammo_populated("unload_false_frame" .. tostring(ctx.wait_frames))
+        if err then
+            return false, err
+        end
+        if parsed.cur ~= "0" then
+            return false, string.format("hud_unload_false_cur_mismatch:want=0,got=%s", parsed.raw)
+        end
+        if ctx.wait_frames < 2 then
+            return false
+        end
+        qa_log("ASSERT_OK %s hud_unload_false %s", state.current_id, parsed.raw)
+
+        if not level.qa_reload_active_weapon(true) then
+            return false, "qa_reload2_press_failed"
+        end
+        ctx.phase = "reload2_hold"
+        ctx.wait_frames = 0
+        return false
+    end
+
+    if ctx.phase == "reload2_hold" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames < 2 then
+            return false
+        end
+        level.qa_reload_active_weapon(false)
+        ctx.phase = "wait_reload2"
+        ctx.wait_frames = 0
+        ctx.reload_start_ms = time_global()
+        ctx.reload_settle = 0
+        return false
+    end
+
+    if ctx.phase == "wait_reload2" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        local active = actor:active_item()
+        if active and active:id() == ctx.wpn_id and active:get_state() == 0 and active:get_ammo_in_magazine() > 0 then
+            ctx.reload_settle = (ctx.reload_settle or 0) + 1
+            if ctx.reload_settle < 2 then
+                local err = assert_hud_ammo_populated("post_reload2_frame1")
+                if err then
+                    return false, err
+                end
+                return false
+            end
+            local err, parsed = assert_hud_ammo_populated("post_reload2_frame2")
+            if err then
+                return false, err
+            end
+            ctx.pre_unload_mag = active:get_ammo_in_magazine()
+            ctx.pre_unload_total = tonumber(string.match(parsed.sign, "/(%d+)$"))
+            if not ctx.pre_unload_total then
+                return false, "hud_pre_unload_sign_total_missing:" .. parsed.raw
+            end
+            if type(level.qa_unload_active_weapon) ~= "function" or not level.qa_unload_active_weapon() then
+                return false, "qa_unload_active_weapon_failed"
+            end
+            ctx.phase = "unload_true_check"
+            ctx.wait_frames = 0
+            return false
+        end
+        if ctx.wait_frames > 1500 and (time_global() - (ctx.reload_start_ms or time_global())) > 5000 then
+            return false, "weapon_reload2_timeout"
+        end
+        return false
+    end
+
+    if ctx.phase == "unload_true_check" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        local err, parsed = assert_hud_ammo_populated("unload_true_frame" .. tostring(ctx.wait_frames))
+        if err then
+            return false, err
+        end
+        if parsed.cur ~= "0" then
+            return false, string.format("hud_unload_true_cur_mismatch:want=0,got=%s", parsed.raw)
+        end
+        local sign_total = tonumber(string.match(parsed.sign, "/(%d+)$"))
+        local want_total = ctx.pre_unload_total + ctx.pre_unload_mag
+        if sign_total ~= want_total then
+            return false, string.format("hud_unload_true_reserve_stale:want=%d,got=%s", want_total, parsed.raw)
+        end
+        if ctx.wait_frames < 2 then
+            return false
+        end
+        qa_log("ASSERT_OK %s hud_unload_true %s", state.current_id, parsed.raw)
+
+        if not level.qa_reload_active_weapon(true) then
+            return false, "qa_reload3_press_failed"
+        end
+        ctx.phase = "reload3_hold"
+        ctx.wait_frames = 0
+        return false
+    end
+
+    if ctx.phase == "reload3_hold" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames < 2 then
+            return false
+        end
+        level.qa_reload_active_weapon(false)
+        ctx.phase = "wait_reload3"
+        ctx.wait_frames = 0
+        ctx.reload_start_ms = time_global()
+        ctx.reload_settle = 0
+        return false
+    end
+
+    if ctx.phase == "wait_reload3" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        local active = actor:active_item()
+        if active and active:id() == ctx.wpn_id and active:get_state() == 0 and active:get_ammo_in_magazine() > 0 then
+            ctx.reload_settle = (ctx.reload_settle or 0) + 1
+            if ctx.reload_settle < 2 then
+                local err = assert_hud_ammo_populated("post_reload3_frame1")
+                if err then
+                    return false, err
+                end
+                return false
+            end
+            local err, parsed = assert_hud_ammo_populated("post_reload3_frame2")
+            if err then
+                return false, err
+            end
+            local sign_total = tonumber(string.match(parsed.sign, "/(%d+)$"))
+            if sign_total ~= ctx.pre_unload_total then
+                return false, string.format("hud_post_unload_reload_reserve_mismatch:want=%d,got=%s",
+                    ctx.pre_unload_total, parsed.raw)
+            end
+            qa_log("ASSERT_OK %s hud_post_unload_reload %s", state.current_id, parsed.raw)
+
             actor:activate_slot(RIFLE_SLOT)
             ctx.phase = "switch_rifle"
             ctx.wait_frames = 0
@@ -636,9 +781,7 @@ local function step_weapon_fire_cdb(ctx)
             return false
         end
         if ctx.wait_frames > 1500 and (time_global() - (ctx.reload_start_ms or time_global())) > 5000 then
-            local ast = active and active:get_state() or -1
-            local aammo = active and active:get_ammo_in_magazine() or -1
-            return false, string.format("weapon_reload_timeout:state=%d ammo=%d after=%d", ast, aammo, ctx.ammo_after)
+            return false, "weapon_reload3_timeout"
         end
         return false
     end

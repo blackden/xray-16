@@ -3071,7 +3071,7 @@ void main()
     }
     else if (v_uv.x < 0.50)
     {
-        const float h = 0.01;
+        const float h = 0.002;
         float d_left = (calc_cyclic(1.0) - calc_cyclic(1.0 - h)) / h;
         float d_right = (calc_cyclic(1.0 + h) - calc_cyclic(1.0)) / h;
         SV_Target0 = vec4(clamp(abs(d_left) / 10.0, 0.0, 1.0), clamp(abs(d_right) / 10.0, 0.0, 1.0),
@@ -3085,7 +3085,7 @@ void main()
     }
     else
     {
-        const float h = 0.005;
+        const float h = 0.002;
         float d_left = (calc_cyclic(2.0) - calc_cyclic(2.0 - h)) / h;
         float d_right = (calc_cyclic(2.0 + h) - calc_cyclic(2.0)) / h;
         SV_Target0 = vec4(0.0, 0.0, clamp(abs(d_left - d_right) / 16.0, 0.0, 1.0), 1.0);

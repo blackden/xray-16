@@ -408,7 +408,7 @@ void CInput::ControllerUpdate()
 {
     ZoneScoped;
 
-    constexpr int ControllerButtonToKey[] = {
+    static constexpr int ControllerButtonToKey[] = {
         XR_CONTROLLER_BUTTON_A,
         XR_CONTROLLER_BUTTON_B,
         XR_CONTROLLER_BUTTON_X,
@@ -430,6 +430,43 @@ void CInput::ControllerUpdate()
         XR_CONTROLLER_BUTTON_PADDLE3,
         XR_CONTROLLER_BUTTON_PADDLE4,
         XR_CONTROLLER_BUTTON_TOUCHPAD,
+    };
+    static_assert(std::size(ControllerButtonToKey) == XR_CONTROLLER_BUTTON_COUNT);
+    static_assert(SDL_GAMEPAD_AXIS_COUNT == 6, "Align the depending code with the changes in SDL_GamepadAxis.");
+
+    static float axes[SDL_GAMEPAD_AXIS_COUNT]{};
+    static constexpr ControllerAxisState pressedAxis{1.0f};
+    static constexpr ControllerAxisState releasedAxis{};
+
+    const auto releaseAndResetControllerState = [this]()
+    {
+        for (int i = 0; i < XR_CONTROLLER_BUTTON_COUNT; ++i)
+        {
+            if (controllerState.buttons[i])
+            {
+                controllerState.buttons[i] = false;
+                if (!cbStack.empty())
+                    cbStack.back()->IR_OnControllerRelease(ControllerButtonToKey[i], releasedAxis);
+            }
+        }
+        static constexpr int axisCodes[] = {
+            XR_CONTROLLER_AXIS_LEFT,
+            XR_CONTROLLER_AXIS_RIGHT,
+            XR_CONTROLLER_AXIS_TRIGGER_LEFT,
+            XR_CONTROLLER_AXIS_TRIGGER_RIGHT,
+        };
+        static_assert(std::size(axisCodes) == XR_CONTROLLER_AXIS_COUNT);
+        for (int i = 0; i < XR_CONTROLLER_AXIS_COUNT; ++i)
+        {
+            if (!fis_zero(controllerState.axes[i].magnitude))
+            {
+                controllerState.axes[i] = {};
+                if (!cbStack.empty())
+                    cbStack.back()->IR_OnControllerRelease(axisCodes[i], releasedAxis);
+            }
+        }
+        std::fill(std::begin(axes), std::end(axes), 0.f);
+        controllerState = {};
     };
 
     SDL_Event events[MAX_CONTROLLER_EVENTS];
@@ -460,6 +497,8 @@ void CInput::ControllerUpdate()
                     controllers.erase(it);
                     SDL_CloseGamepad(controller);
                 }
+                if (static_cast<s32>(event.gdevice.which) == controllerState.id)
+                    releaseAndResetControllerState();
                 break;
             }
 
@@ -486,6 +525,9 @@ void CInput::ControllerUpdate()
 
     if (!IsControllerAvailable())
     {
+        releaseAndResetControllerState();
+        if (currentInputType == Controller)
+            SetCurrentInputType(KeyboardMouse);
         flushControllerInputAndTail();
         return;
     }
@@ -509,11 +551,6 @@ void CInput::ControllerUpdate()
 
     SDL_PumpEvents();
 
-    constexpr ControllerAxisState pressedAxis{1.0f};
-    constexpr ControllerAxisState releasedAxis{};
-
-    static_assert(SDL_GAMEPAD_AXIS_COUNT == 6, "Align the depending code with the changes in SDL_GamepadAxis.");
-    static float axes[SDL_GAMEPAD_AXIS_COUNT]{};
     bool axisMoved[SDL_GAMEPAD_AXIS_COUNT]{};
     const auto controllerPrev = controllerState;
 
