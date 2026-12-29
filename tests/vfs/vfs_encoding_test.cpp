@@ -459,6 +459,134 @@ void test_locator_utf8_roundtrips()
             CHECK(!HasDiskFile(savesDir, utf8NewDds));
         }
 
+        // 4e. Issue #175: CLocatorAPI::file_list resolves UTF-8 NFC/NFD/wildcard/comma masks against
+        // CP1251-indexed saves (regression: ui_load_dialog.script passes CUILines::GetText() UTF-8).
+        {
+            const char* utf8YanovScop = "ragnar - \xD0\xBF\xD0\xB5\xD1\x80\xD0\xB5\xD1\x85\xD0\xBE\xD0\xB4 "
+                                        "\xD1\x81 \xD0\x97\xD0\xB0\xD1\x82\xD0\xBE\xD0\xBD\xD0\xB0 "
+                                        "\xD0\xBD\xD0\xB0 \xC2\xAB\xD0\xAF\xD0\xBD\xD0\xBE\xD0\xB2\xC2\xBB.scop";
+            const char* utf8YanovDds = "ragnar - \xD0\xBF\xD0\xB5\xD1\x80\xD0\xB5\xD1\x85\xD0\xBE\xD0\xB4 "
+                                       "\xD1\x81 \xD0\x97\xD0\xB0\xD1\x82\xD0\xBE\xD0\xBD\xD0\xB0 "
+                                       "\xD0\xBD\xD0\xB0 \xC2\xAB\xD0\xAF\xD0\xBD\xD0\xBE\xD0\xB2\xC2\xBB.dds";
+            const char* cpYanovScop = "ragnar - \xEF\xE5\xF0\xE5\xF5\xEE\xE4 \xF1 \xC7\xE0\xF2\xEE\xED\xE0 "
+                                      "\xED\xE0 \xAB\xDF\xED\xEE\xE2\xBB.scop";
+            const std::string nfdGlowScop = "ragnar - \xD0\xBD\xD0\xB0\xD0\xB8\xCC\x86\xD0\xB4\xD0\xB5\xD0\xBD "
+                                            "\xD0\xB8\xD1\x81\xD1\x82\xD0\xBE\xD1\x87\xD0\xBD\xD0\xB8\xD0\xBA "
+                                            "\xD1\x81\xD1\x82\xD1\x80\xD0\xB0\xD0\xBD\xD0\xBD\xD0\xBE\xD0\xB3\xD0\xBE "
+                                            "\xD1\x81\xD0\xB2\xD0\xB5\xD1\x87\xD0\xB5\xD0\xBD\xD0\xB8\xD1\x8F.scop";
+            const char* nfcGlowScop = "ragnar - \xD0\xBD\xD0\xB0\xD0\xB9\xD0\xB4\xD0\xB5\xD0\xBD "
+                                      "\xD0\xB8\xD1\x81\xD1\x82\xD0\xBE\xD1\x87\xD0\xBD\xD0\xB8\xD0\xBA "
+                                      "\xD1\x81\xD1\x82\xD1\x80\xD0\xB0\xD0\xBD\xD0\xBD\xD0\xBE\xD0\xB3\xD0\xBE "
+                                      "\xD1\x81\xD0\xB2\xD0\xB5\xD1\x87\xD0\xB5\xD0\xBD\xD0\xB8\xD1\x8F.scop";
+            const char* utf8CommaScop =
+                "\xD0\xBF\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82, \xD0\x97\xD0\xBE\xD0\xBD\xD0\xB0.scop";
+            const char* cpCommaScop = "\xEF\xF0\xE8\xE2\xE5\xF2, \xC7\xEE\xED\xE0.scop";
+
+            CHECK(WriteVfs("$game_saves$", utf8YanovScop, "yanov_scop"));
+            CHECK(WriteVfs("$game_saves$", utf8YanovDds, "yanov_dds"));
+            CHECK(WriteVfs("$game_saves$", utf8CommaScop, "comma_scop"));
+            xr_test::WriteFile(savesDir / nfdGlowScop, "glow_nfd_scop");
+            if (savesPath)
+                FS.rescan_path(savesPath->m_Path, false);
+
+            // 1. Exact NFC UTF-8 mask (what CUILines::GetText() passes into ui_load_dialog.file_exist)
+            {
+                FS_FileSet matched;
+                const size_t n = FS.file_list(matched, "$game_saves$", FS_ListFiles | FS_RootOnly, utf8YanovScop);
+                CHECK_EQ(n, size_t{1});
+                CHECK(matched.find(FS_File(cpYanovScop)) != matched.end());
+            }
+            {
+                FS_FileSet matched;
+                const size_t n = FS.file_list(matched, "$game_saves$", FS_ListFiles | FS_RootOnly, utf8YanovDds);
+                CHECK_EQ(n, size_t{1});
+            }
+            // 2. Exact NFD & NFC UTF-8 masks against a pre-existing APFS NFD save
+            {
+                FS_FileSet matched_nfd;
+                CHECK_EQ(FS.file_list(matched_nfd, "$game_saves$", FS_ListFiles | FS_RootOnly, nfdGlowScop.c_str()),
+                         size_t{1});
+                FS_FileSet matched_nfc;
+                CHECK_EQ(FS.file_list(matched_nfc, "$game_saves$", FS_ListFiles | FS_RootOnly, nfcGlowScop), size_t{1});
+            }
+            // 3. UTF-8 wildcards (single & comma-separated sequence)
+            {
+                FS_FileSet matched;
+                const size_t n = FS.file_list(matched, "$game_saves$", FS_ListFiles | FS_RootOnly,
+                                              "*\xC2\xAB\xD0\xAF\xD0\xBD\xD0\xBE\xD0\xB2\xC2\xBB.scop");
+                CHECK_EQ(n, size_t{1});
+            }
+            {
+                FS_FileSet matched;
+                const size_t n = FS.file_list(matched, "$game_saves$", FS_ListFiles | FS_RootOnly,
+                                              "*\xD0\x97\xD0\xB0\xD1\x82\xD0\xBE\xD0\xBD\xD0\xB0*.scop,*"
+                                              "\xD1\x81\xD0\xB2\xD0\xB5\xD1\x87\xD0\xB5\xD0\xBD\xD0\xB8\xD1\x8F*.scop");
+                CHECK_EQ(n, size_t{2});
+            }
+            // 4. CP1251 exact mask
+            {
+                FS_FileSet matched;
+                const size_t n = FS.file_list(matched, "$game_saves$", FS_ListFiles | FS_RootOnly, cpYanovScop);
+                CHECK_EQ(n, size_t{1});
+            }
+            // 5. Filename containing a comma (no wildcards): must not false-match fragment siblings
+            {
+                const char* utf8ZoneScop = "\xD0\x97\xD0\xBE\xD0\xBD\xD0\xB0.scop"; // "Зона.scop"
+                CHECK(WriteVfs("$game_saves$", utf8ZoneScop, "zone_only_scop"));
+                FS_FileSet matched_utf8;
+                CHECK_EQ(FS.file_list(matched_utf8, "$game_saves$", FS_ListFiles | FS_RootOnly, utf8CommaScop),
+                         size_t{1});
+                CHECK(matched_utf8.find(FS_File(cpCommaScop)) != matched_utf8.end());
+                FS_FileSet matched_cp;
+                CHECK_EQ(FS.file_list(matched_cp, "$game_saves$", FS_ListFiles | FS_RootOnly, cpCommaScop), size_t{1});
+
+                // After deleting "привет, Зона.scop", sibling "Зона.scop" must NOT false-match.
+                FS.file_delete("$game_saves$", utf8CommaScop);
+                FS_FileSet matched_after_del;
+                CHECK_EQ(FS.file_list(matched_after_del, "$game_saves$", FS_ListFiles | FS_RootOnly, utf8CommaScop),
+                         size_t{0});
+                FS.file_delete("$game_saves$", utf8ZoneScop);
+                CHECK(!FS.exist("$game_saves$", utf8ZoneScop));
+            }
+            // 6. Two-pass precedence: exact CP1251 match takes priority over UTF-8 fallback ("Рё" vs "и")
+            {
+                const char* utf8RyoScop = "\xD0\xA0\xD1\x91.scop"; // UTF-8 "Рё.scop" -> CP1251 "\xD0\xB8.scop"
+                const char* cpRyoScop = "\xD0\xB8.scop";           // CP1251 "Рё.scop" (same bytes as UTF-8 "и.scop")
+                const char* utf8IScop = "\xD0\xB8.scop";           // UTF-8 "и.scop" -> CP1251 "\xE8.scop"
+                const char* cpIScop = "\xE8.scop";                 // CP1251 "и.scop"
+                xr_test::WriteFile(savesDir / utf8RyoScop, "ryo_scop");
+                xr_test::WriteFile(savesDir / utf8IScop, "i_scop");
+                if (savesPath)
+                    FS.rescan_path(savesPath->m_Path, false);
+
+                // Pass 1 hits CP1251 "Рё.scop" directly; must NOT union-match "и.scop".
+                FS_FileSet matched_pass1;
+                CHECK_EQ(FS.file_list(matched_pass1, "$game_saves$", FS_ListFiles | FS_RootOnly, cpRyoScop), size_t{1});
+                CHECK(matched_pass1.find(FS_File(cpRyoScop)) != matched_pass1.end());
+                CHECK(matched_pass1.find(FS_File(cpIScop)) == matched_pass1.end());
+
+                // Once "Рё.scop" is gone, Pass 2 falls back UTF-8 "\xD0\xB8.scop" -> CP1251 "\xE8.scop" ("и.scop").
+                std::error_code ec;
+                fs::remove(savesDir / utf8RyoScop, ec);
+                if (savesPath)
+                    FS.rescan_path(savesPath->m_Path, false);
+                FS_FileSet matched_pass2;
+                CHECK_EQ(FS.file_list(matched_pass2, "$game_saves$", FS_ListFiles | FS_RootOnly, utf8IScop), size_t{1});
+                CHECK(matched_pass2.find(FS_File(cpIScop)) != matched_pass2.end());
+
+                FS.file_delete("$game_saves$", cpIScop);
+                CHECK(!FS.exist("$game_saves$", cpIScop));
+            }
+
+            FS.file_delete("$game_saves$", utf8YanovScop);
+            FS.file_delete("$game_saves$", utf8YanovDds);
+            FS.file_delete("$game_saves$", nfcGlowScop);
+            CHECK(!FS.exist("$game_saves$", utf8YanovScop));
+            CHECK(!FS.exist("$game_saves$", utf8YanovDds));
+            CHECK(!FS.exist("$game_saves$", nfcGlowScop));
+            CHECK(!FS.exist("$game_saves$", utf8CommaScop));
+        }
+
         // 5. CreateLog + RotateLogs under non-CP1251 `$logs$` (-overlaypath) and OS UTF-8 SetLogDirectory().
         const std::string userUtf8 = S(Cp1251ToUtf8(Core.UserName));
         const std::string logBase = "vfs_encoding_" + userUtf8;
