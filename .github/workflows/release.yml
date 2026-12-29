@@ -446,8 +446,11 @@ jobs:
           test -f "dist/${TARBALL_FILENAME}"
           test -f "dist/${DBGSYM_FILENAME}"
 
-      - name: Run scoped Release CTest (shader_corpus_parity_test)
-        run: ctest --test-dir build/linux-release-pkg --output-on-failure --no-tests=error -R "shader_corpus_parity_test"
+      - name: Run scoped Release CTest (shader_corpus_parity_test & dsgraph sort)
+        run: |
+          ctest --test-dir build/linux-release-pkg --output-on-failure --no-tests=error -R "shader_corpus_parity_test"
+          LD_LIBRARY_PATH="${PWD}/bin/x86_64/ReleasePkg${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
+            ./build/linux-release-pkg/tests/render/sdl_gpu_offscreen_test --dsgraph-sort-only
 
       - name: Upload Linux x86_64 release artifacts
         uses: actions/upload-artifact@v4

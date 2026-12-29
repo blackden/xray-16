@@ -107,6 +107,7 @@ struct SPass : public xr_resource_flagged
     ~SPass();
 
     bool equal(const SPass& other) const;
+    bool less(const SPass& other) const;
 };
 typedef resptr_core<SPass, resptr_base<SPass>> ref_pass;
 
