@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-29
+
+### Wave 4.5 (`v1.2.1` Patch, `#180`) — Warm RAM Quickload Retention, Runtime Micro-Stutter Elimination & `node-ctl` Fleet Jobserver
+- **Warm Level Asset Retention & Adaptive RAM Budget (`perf(render,cdb,engine,game)`):** Retains GPU textures, static level geometry (`nVB`/`xVB`/`nIB`/`xIB`/`nDC`/`xDC`/`SWIs`), `.ogf` models, `Details`, `Lights`, `HOM`, and `CDB` `ObjectSpace`/`rmPortals` across same-level save reloads (`level_name == prev_level_name` with level identity + CRC check), reconstructing only dynamic `ALife` and `Lua` state from `.scop`, with guaranteed teardown on cross-level transitions (`Zaton -> Jupiter`) and shutdown plus adaptive memory ceilings (`Low8GiB` vs `Standard16GiBPlus` LRU). Measured on Zaton (`linux-release` `renderer_sdl_gpu` / `llvmpipe`): **cold load `5,497.9 ms` (`1,437` textures) -> warm quickload `1,758.8–1,805.8 ms` (`0` texture re-uploads, `cdb=0.0 ms`, `upload_cpu=0.0 ms`, `upload_gpu=0.0 ms`)**, `30/30` soak cycles `RM_Dump=0`.
+- **Background Atomic Quicksave (`perf(game)`):** Captures a synchronous `CMemoryWriter` RAM snapshot on the main thread and offloads compression, `.dds` thumbnail encoding, and atomic `.tmp -> .scop` rename to `TaskScheduler` (`src/xrGame/alife_storage_manager.cpp`, `MainMenu.cpp`, `GamePersistent.cpp`), with deterministic flush barriers before quickload, level transitions, and shutdown.
+- **PSO Warmup Manifest & `PreCache` Reduction (`perf(render,engine)`):** Persists `pso_manifest.bin` (`src/render/backend_sdl_gpu/SdlGpuPsoCache.cpp`, `SdlGpuHW.cpp`) to precompile `SDL_GPUGraphicsPipeline` states during level load and reduces legacy `PreCache(60)` to `1–2` frames (`src/engine/src/device.cpp`).
+- **Frame Pacer, Background Sleep, Audio RAM PCM-Cache & Frame-Slack LuaJIT GC (`perf(engine,audio,game)`):** Switched frame limiting to nanosecond `SDL_DelayPrecise` with `5 Hz` minimized/occluded background sleep (`src/engine/src/device.cpp`), added a `32–64 MiB` `L2 audio` RAM PCM cache for short combat/UI sounds (`< 1.5 s`, `src/audio/src/SoundRender_{Core,Source,Emitter}.cpp`, `tests/audio/audio_pcm_cache_test.cpp`), and scaled incremental `LuaJIT GC` (`src/xrGame/Level.cpp`) to remaining frame slack before vsync.
+- **Fleet Jobserver & Ephemeral `/dev/shm` `TMPDIR` (`feat(xr-dev)`, `#179`, `#180`):** Connected `xr-dev` (`--jobs auto` / default `MAKEFLAGS` POSIX FIFO + Docker bind-mount) to the `tools/node-ctl` fleet jobserver and added memory-guarded ephemeral `/dev/shm` `TMPDIR` provisioning with `trap` cleanup on `hal9000` (`tools-rs/crates/xr-dev/src/{hal,qa}.rs`).
+
 ## [1.2.0] - 2026-12-29
 
 ### Wave 4 (`v1.2.0` Final, `#177`) — Portable Linux/Steam Deck Vulkan Release, SPIR-V/`SDL_GPU` QA Gate & Dual-Platform Workflow
