@@ -255,6 +255,7 @@ void CMainMenu::Activate(bool bActivate)
 
 bool CMainMenu::ReloadUI()
 {
+    m_Flags.set(flNeedUIRestart, false);
     if (m_startDialog)
     {
         if (m_startDialog->IsShown())
@@ -714,8 +715,10 @@ void CMainMenu::OnDeviceReset()
 void CMainMenu::OnUIReset()
 {
     // At this point, we may still be executing Lua script.
-    // It is not safe to recreate the menu here.
-    m_Flags.set(flNeedUIRestart, true);
+    // It is not safe to recreate the menu here; defer to OnFrame() only while active
+    // (inactive menus already rebuild from scratch via ReloadUI() inside Activate(true)).
+    if (IsActive())
+        m_Flags.set(flNeedUIRestart, true);
 }
 
 // Main menu version label (formerly GAME_VERSION from xrGameSpy_MainDefs.h): fork version + git

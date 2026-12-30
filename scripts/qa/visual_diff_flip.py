@@ -318,8 +318,22 @@ def _convert_via_external_tool(path: str, tmpdir: str) -> Tuple[int, int, bytear
             with open(out_ppm, "rb") as fh:
                 return _decode_ppm_bytes(fh.read())
 
+    djpeg = shutil.which("djpeg")
+    if djpeg:
+        out_ppm = os.path.join(tmpdir, "decoded.ppm")
+        subprocess.run(
+            [djpeg, "-ppm", "-outfile", out_ppm, path],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=True,
+            timeout=60,
+        )
+        with open(out_ppm, "rb") as fh:
+            return _decode_ppm_bytes(fh.read())
+
     raise RuntimeError(
-        "cannot decode %s without Pillow, sips, ffmpeg, or ImageMagick" % path
+        "cannot decode %s without Pillow, sips, ffmpeg, ImageMagick, or djpeg" % path
     )
 
 

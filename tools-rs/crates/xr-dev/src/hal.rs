@@ -947,7 +947,13 @@ def decode_rgb_image(path, tmp):
                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=60)
             with open(out_ppm, "rb") as fh:
                 return decode_ppm(fh.read())
-    raise RuntimeError("no image decoder available (PIL, ffmpeg, or magick)")
+    djpeg = shutil.which("djpeg")
+    if djpeg:
+        subprocess.run([djpeg, "-ppm", "-outfile", out_ppm, path],
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=60)
+        with open(out_ppm, "rb") as fh:
+            return decode_ppm(fh.read())
+    raise RuntimeError("no image decoder available (PIL, ffmpeg, magick, or djpeg)")
 
 
 def check_luma(r, shot, tmp):

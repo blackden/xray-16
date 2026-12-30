@@ -482,6 +482,14 @@ scenes.golden_06_main_menu = {
         return false
     end,
     before_save = function()
+        if ui_mm_opt_main and ui_mm_opt_main.options_dialog then
+            local opt_dlg = ui_mm_opt_main.options_dialog()
+            opt_dlg:SetCurrentValues()
+            opt_dlg:UpdateDependControls()
+            opt_dlg = nil
+            collectgarbage("collect")
+            collectgarbage("collect")
+        end
         console_exec("main_menu off")
         mark_visual_change()
     end,
