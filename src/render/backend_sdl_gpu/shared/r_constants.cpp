@@ -128,16 +128,23 @@ void R_constant_table::merge(R_constant_table* T)
         {
             C->destination |= src->destination;
             VERIFY(C->type == src->type);
-            R_constant_load& sL = src->get_load(src->destination);
-            R_constant_load& dL = C->get_load(src->destination);
-            dL.index = sL.index;
-            dL.cls = sL.cls;
+            if (src->destination & RC_dest_pixel)
+                C->ps = src->ps;
+            if (src->destination & RC_dest_vertex)
+                C->vs = src->vs;
+            if (src->destination & RC_dest_geometry)
+                C->gs = src->gs;
 #if defined(USE_OGL)
-            dL.location = sL.location;
-            dL.program = sL.program;
-#elif defined(USE_SDL_GPU)
-            dL.location = sL.location;
+            if (src->destination & RC_dest_all)
+                C->pp = src->pp;
 #endif
+            if (src->destination & RC_dest_sampler)
+            {
+                // Keep pixel-stage sampler slot (< rstVertex) over vertex-stage so PS+VS order is deterministic
+                // and matches R_constant_table::parse.
+                if (src->samp.index < CTexture::rstVertex || C->samp.index >= CTexture::rstVertex)
+                    C->samp = src->samp;
+            }
         }
     }
 

@@ -75,6 +75,16 @@ BOOL R_constant_table::parse(void* _desc, u32 destination)
             const ref_constant& C = *it;
             R_ASSERT(C->destination == RC_dest_sampler);
             R_ASSERT(C->type == RC_sampler);
+            // A shared sampler across VS+PS has a single R_constant_load::samp slot;
+            // prefer the pixel stage (< rstVertex) deterministically regardless of parse/merge order,
+            // while still allowing same-stage or vertex-only updates.
+            if ((destination & RC_dest_pixel) != 0 || C->samp.index >= CTexture::rstVertex)
+            {
+                R_constant_load& L = C->samp;
+                L.index = stage_index;
+                L.cls = RC_sampler;
+                L.location = samp.slot;
+            }
         }
     }
 
@@ -248,7 +258,26 @@ bool VerifyConstantTableFromStages(const SdlGpuCompiledStage& vs_stage, const Sd
     if (!combined_parse->equal(*combined_merge))
         return false;
 
-    // 5. Verify shared uniform between VS and PS has both destination bits and distinct offsets.
+    // 4b. Reverse stage order (PS then VS) must also agree between parse(), merge(), and forward order.
+    ref_ctable combined_parse_rev = xr_new<R_constant_table>();
+    if (!combined_parse_rev->parse(const_cast<SdlGpuCompiledStage*>(&ps_stage), RC_dest_pixel))
+        return false;
+    if (!combined_parse_rev->parse(const_cast<SdlGpuCompiledStage*>(&vs_stage), RC_dest_vertex))
+        return false;
+    if (!check_sorted(*combined_parse_rev))
+        return false;
+
+    ref_ctable combined_merge_rev = xr_new<R_constant_table>();
+    combined_merge_rev->merge(ps_ct._get());
+    combined_merge_rev->merge(vs_ct._get());
+    if (!check_sorted(*combined_merge_rev))
+        return false;
+
+    if (!combined_parse_rev->equal(*combined_merge_rev) || !combined_parse_rev->equal(*combined_parse))
+        return false;
+
+    // 5. Verify shared uniform between VS and PS has both destination bits and distinct offsets,
+    //    and shared samplers resolve deterministically to the pixel stage slot.
     for (const auto& vu : vs_stage.metadata.uniform_buffer.constants)
     {
         for (const auto& pu : ps_stage.metadata.uniform_buffer.constants)
@@ -258,6 +287,19 @@ bool VerifyConstantTableFromStages(const SdlGpuCompiledStage& vs_stage, const Sd
                 ref_constant c = combined_merge->get(vu.name.c_str());
                 if (!c || c->destination != (RC_dest_vertex | RC_dest_pixel) || c->vs.location != vu.offset ||
                     c->ps.location != pu.offset)
+                    return false;
+            }
+        }
+    }
+    for (const auto& vsamp : vs_stage.metadata.samplers)
+    {
+        for (const auto& psamp : ps_stage.metadata.samplers)
+        {
+            if (vsamp.name == psamp.name)
+            {
+                ref_constant c = combined_merge->get(vsamp.name.c_str());
+                if (!c || c->destination != RC_dest_sampler || c->samp.index != psamp.slot ||
+                    c->samp.location != psamp.slot)
                     return false;
             }
         }
@@ -301,6 +343,63 @@ bool VerifyConstantTableFromStages(const SdlGpuCompiledStage& vs_stage, const Sd
 
     dx9_a->clear();
     if (!dx9_a->empty())
+        return false;
+
+    return true;
+}
+
+bool VerifyMultiStageConstantTableMerge(const SdlGpuCompiledStage& initial_vs_stage,
+                                        const SdlGpuCompiledStage& vs_stage, const SdlGpuCompiledStage& ps_stage)
+{
+    std::unique_ptr<str_container> owned_str_container;
+    if (!g_pStringContainer)
+    {
+        owned_str_container = std::make_unique<str_container>();
+        g_pStringContainer = owned_str_container.get();
+    }
+    struct ScopedStrReset
+    {
+        bool active{};
+        ~ScopedStrReset()
+        {
+            if (active)
+                g_pStringContainer = nullptr;
+        }
+    } str_reset{owned_str_container != nullptr};
+
+    struct ScopedNullResources
+    {
+        CResourceManager* saved{nullptr};
+        ScopedNullResources() : saved(RImplementation.Resources) { RImplementation.Resources = nullptr; }
+        ~ScopedNullResources() { RImplementation.Resources = saved; }
+    } res_guard;
+
+    const auto check_sorted = [](const R_constant_table& ct) -> bool
+    { return std::is_sorted(ct.table.begin(), ct.table.end(), constant_name_less); };
+
+    ref_ctable combined = xr_new<R_constant_table>();
+    if (!combined->parse(const_cast<SdlGpuCompiledStage*>(&vs_stage), RC_dest_vertex))
+        return false;
+    if (!combined->parse(const_cast<SdlGpuCompiledStage*>(&ps_stage), RC_dest_pixel))
+        return false;
+    if (!check_sorted(*combined))
+        return false;
+
+    // Target already contains overlapping constants from VS; merging a combined (RC_dest_vertex | RC_dest_pixel)
+    // table must copy per-stage loads without hitting FATAL("invalid enumeration for shader").
+    ref_ctable target_from_vs = xr_new<R_constant_table>();
+    if (!target_from_vs->parse(const_cast<SdlGpuCompiledStage*>(&initial_vs_stage), RC_dest_vertex))
+        return false;
+    target_from_vs->merge(combined._get());
+    if (!check_sorted(*target_from_vs) || !target_from_vs->equal(*combined))
+        return false;
+
+    // Also verify merging combined (RC_dest_vertex | RC_dest_pixel) into a table initialized from PS.
+    ref_ctable target_from_ps = xr_new<R_constant_table>();
+    if (!target_from_ps->parse(const_cast<SdlGpuCompiledStage*>(&ps_stage), RC_dest_pixel))
+        return false;
+    target_from_ps->merge(combined._get());
+    if (!check_sorted(*target_from_ps) || !target_from_ps->equal(*combined))
         return false;
 
     return true;

@@ -319,6 +319,13 @@ void test_ref_smem_with_memory_initialize()
     Memory._destroy();
     CHECK(g_pSharedMemoryContainer == nullptr);
 }
+
+void test_empty_container_stat_economy_no_underflow()
+{
+    auto container = std::make_unique<smem_container>();
+    const size_t eco = container->stat_economy();
+    CHECK(eco < 1000000u);
+}
 } // namespace
 
 int main()
@@ -328,5 +335,6 @@ int main()
     test_clean_preserves_live_entries();
     test_scale_across_buckets_and_stat_economy();
     test_ref_smem_with_memory_initialize();
+    test_empty_container_stat_economy_no_underflow();
     return xr_test::finish("core_shared_mem");
 }

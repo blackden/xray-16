@@ -124,8 +124,8 @@ size_t smem_container::stat_economy() const
     ptrdiff_t counter = 0;
     {
         ScopeLock scope(&lock);
-        counter -= sizeof(*this);
-        counter -= sizeof(cdb::allocator_type);
+        counter -= static_cast<ptrdiff_t>(sizeof(*this));
+        counter -= static_cast<ptrdiff_t>(sizeof(cdb::allocator_type));
         constexpr ptrdiff_t node_size = 20; // XXX: refactor
         for (const auto& bucket : buckets)
         {
@@ -139,5 +139,6 @@ size_t smem_container::stat_economy() const
         }
     }
 
-    return size_t(counter / ptrdiff_t(1024));
+    const ptrdiff_t kb = counter / ptrdiff_t(1024);
+    return kb > 0 ? static_cast<size_t>(kb) : 0u;
 }

@@ -17,6 +17,7 @@
 #include <limits>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace
@@ -239,12 +240,37 @@ void test_float_nan_root_and_ordering()
         }
     }
 }
+
+void test_insert_anyway_aliasing_key_on_resize()
+{
+    xr_fixed_map<std::string, int> map;
+    for (int i = 0; i < 64; ++i)
+        map.insert("key_long_enough_to_heap_allocate_" + std::to_string(i), i);
+
+    CHECK_EQ(map.size(), size_t{64});
+    CHECK_EQ(map.allocated(), size_t{64});
+
+    const std::string expected = map.at_index(0).first;
+    // Passing a const-ref to an existing node's key when pool == limit triggers resize() and
+    // must not dereference freed nodes[] in add(const K& key).
+    auto* inserted = map.insert_anyway(map.at_index(0).first, 999);
+    CHECK(inserted != nullptr);
+    if (inserted)
+    {
+        CHECK_EQ(inserted->first, expected);
+        CHECK_EQ(inserted->second, 999);
+    }
+}
 } // namespace
 
 int main()
 {
+    static_assert(!std::is_copy_constructible_v<xr_fixed_map<int, int>> &&
+                  !std::is_copy_assignable_v<xr_fixed_map<int, int>>);
+
     test_nontrivial_resize_clear_and_destroy();
     test_pointer_keys_total_order();
     test_float_nan_root_and_ordering();
+    test_insert_anyway_aliasing_key_on_resize();
     return xr_test::finish("core_fixed_map");
 }

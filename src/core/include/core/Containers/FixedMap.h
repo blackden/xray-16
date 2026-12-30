@@ -152,11 +152,12 @@ private:
 
     value_type* add(const K& key)
     {
+        const K key_copy(key);
         if (pool == limit)
             resize();
 
         value_type* node = nodes + pool;
-        node->first = key;
+        node->first = key_copy;
         node->second = T{};
         node->left = nullptr;
         node->right = nullptr;
@@ -234,6 +235,9 @@ public:
         limit = 0;
         nodes = nullptr;
     }
+
+    xr_fixed_map(const xr_fixed_map&) = delete;
+    xr_fixed_map& operator=(const xr_fixed_map&) = delete;
 
     ~xr_fixed_map() { destroy(); }
 
@@ -330,6 +334,16 @@ public:
 
     value_type* insert(const K& key, const T& value)
     {
+        if (pool == limit)
+        {
+            if constexpr (std::is_copy_constructible_v<T>)
+            {
+                const T value_copy(value);
+                value_type* N = insert(key);
+                N->second = value_copy;
+                return N;
+            }
+        }
         value_type* N = insert(key);
         N->second = value;
         return N;
@@ -337,6 +351,16 @@ public:
 
     value_type* insert_anyway(const K& key, const T& value)
     {
+        if (pool == limit)
+        {
+            if constexpr (std::is_copy_constructible_v<T>)
+            {
+                const T value_copy(value);
+                value_type* N = insert_anyway(key);
+                N->second = value_copy;
+                return N;
+            }
+        }
         value_type* N = insert_anyway(key);
         N->second = value;
         return N;

@@ -424,12 +424,10 @@ def count_live_in_pgid(pgid):
 def cleanup_pgid(pgid):
     if pgid is None:
         return 0
+    if count_live_in_pgid(pgid) == 0:
+        return 0
     for sig, max_wait in ((signal.SIGTERM, 1.0), (signal.SIGKILL, 1.0)):
-        try:
-            os.killpg(pgid, 0)
-        except ProcessLookupError:
-            return 0
-        except OSError:
+        if count_live_in_pgid(pgid) == 0:
             return 0
         try:
             os.killpg(pgid, sig)
@@ -439,11 +437,7 @@ def cleanup_pgid(pgid):
             pass
         deadline = time.monotonic() + max_wait
         while time.monotonic() < deadline:
-            try:
-                os.killpg(pgid, 0)
-            except ProcessLookupError:
-                return 0
-            except OSError:
+            if count_live_in_pgid(pgid) == 0:
                 return 0
             time.sleep(0.05)
     return count_live_in_pgid(pgid)
@@ -2208,19 +2202,38 @@ mod tests {
         assert!(call_lines[0].contains("run hal9000") && call_lines[0].contains("shader_corpus_parity_test"));
         assert!(call_lines[1].contains("run hal9000") && call_lines[1].contains("xr_3da"));
 
+        fn is_pid_terminated(pid: i32) -> bool {
+            let alive = Command::new("kill")
+                .args(["-0", &pid.to_string()])
+                .stderr(std::process::Stdio::null())
+                .status()
+                .unwrap()
+                .success();
+            if !alive {
+                return true;
+            }
+            // Under a PR_SET_CHILD_SUBREAPER parent (e.g. agent-exec, systemd --user),
+            // a killed grandchild remains as a zombie ('Z') until reaped by the subreaper.
+            match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
+                Ok(stat) => stat
+                    .rfind(')')
+                    .and_then(|rp| stat[rp + 1..].split_whitespace().next())
+                    .is_some_and(|state| state == "Z" || state == "X"),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
+                Err(_) => false,
+            }
+        }
+
         let orphan_pid: i32 = std::fs::read_to_string(home.join("orphan.pid"))
             .unwrap()
             .trim()
             .parse()
             .unwrap();
         // Verify the lingering sleep grandchild in the process group was terminated.
-        let alive = Command::new("kill")
-            .args(["-0", &orphan_pid.to_string()])
-            .stderr(std::process::Stdio::null())
-            .status()
-            .unwrap()
-            .success();
-        assert!(!alive, "orphan pid {orphan_pid} survived cleanup_pgid");
+        assert!(
+            is_pid_terminated(orphan_pid),
+            "orphan pid {orphan_pid} survived cleanup_pgid"
+        );
 
         let doc = parse_qa_json(&String::from_utf8_lossy(&out.stdout)).unwrap();
         assert_eq!(doc["orphans"], 0);
