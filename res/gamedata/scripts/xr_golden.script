@@ -30,14 +30,16 @@
 
 local WARMUP_FRAMES = 15 -- minimum warmup frames (shader/texture uploads, scene setup)
 local WARMUP_TIMEOUT_FRAMES = 1200 -- warmup fails only past both this many frames...
-local WARMUP_TIMEOUT_SECONDS = 45.0 -- ...and this much (clamped) real time
-local WARMUP_HARD_TIMEOUT_FRAMES = 6000 -- unconditional cap (e.g. dt stuck at 0)
+local WARMUP_TIMEOUT_SECONDS = 60.0 -- ...and this much (clamped) real time
+local WARMUP_HARD_TIMEOUT_FRAMES = 20000 -- unconditional cap (e.g. dt stuck at 0)
 local MAX_ELAPSED_STEP = 0.1 -- seconds: one loading hitch cannot eat the startup wait
 local SAMPLE_FRAMES = 60 -- frames measured for FRAME_STATS (minimum; see sample_ready)
 local SAMPLE_MAX_FRAMES = 120 -- scene sample_ready() must turn true within this many sample frames
 local STARTUP_QUIET_SECONDS = 5.0 -- gen golden_01: let CoP startup popups/autosave fire and fade
-local FRESH_ZATON_SETTLE_MS = 12000 -- 12s simulation time so startup HUD/quest toasts fade at any FPS
-local JUMP_SETTLE_MS = 14000 -- 14s simulation time after level jump (clears pri_a15 black fade-in)
+local FRESH_ZATON_SETTLE_MS = 16000 -- 16s simulation time so startup HUD/quest toasts fade at any FPS
+local JUMP_SETTLE_JUPITER_MS = 28000 -- 28s simulation time after Jupiter jump (clears Yanov intro cutscene)
+local JUMP_SETTLE_PRIPYAT_MS = 14000 -- 14s simulation time after Pripyat jump (clears pri_a15 black fade-in)
+local PDA_CENTER_SETTLE_SECONDS = 2.5 -- let CUIMapWnd smooth centering animation finish
 local SETTLE_FRAMES = 2 -- rendered frames required after any visual change before capture
 local SAVE_SETTLE_FRAMES = 2 -- frames to wait after `save` (M_SAVE_GAME loopback) before quit
 
@@ -412,12 +414,16 @@ scenes.golden_05_ui_pda = {
             pda:SetActiveSubdialog("eptMap")
             ctx.pda = pda
             ctx.pda_opened = true
+            ctx.pda_opened_elapsed = state.elapsed
             mark_visual_change()
             golden_log("PDA_OPEN %s eptMap", state.scene_id)
             return false
         end
         if not ctx.pda:IsShown() then
             return false, "pda_not_shown"
+        end
+        if state.fresh_start_new and (state.elapsed - (ctx.pda_opened_elapsed or 0)) < PDA_CENTER_SETTLE_SECONDS then
+            return false
         end
         return true
     end,
@@ -546,7 +552,7 @@ scenes.golden_07_hud_ammo = {
     end,
 }
 
-local function jump_day_scene(target_level, hours, minutes, weather)
+local function jump_day_scene(target_level, hours, minutes, weather, settle_ms)
     return {
         setup = function(ctx)
             local cur_level = level.name()
@@ -590,15 +596,15 @@ local function jump_day_scene(target_level, hours, minutes, weather)
                 return false
             end
             if ctx.arrived_via_jump or state.fresh_game then
-                return (time_global() - (ctx.arrive_tg_ms or 0)) >= JUMP_SETTLE_MS
+                return (time_global() - (ctx.arrive_tg_ms or 0)) >= settle_ms
             end
             return true
         end,
     }
 end
 
-scenes.golden_08_jupiter_day = jump_day_scene("jupiter", 12, 0, WEATHER_CLEAR)
-scenes.golden_09_pripyat_day = jump_day_scene("pripyat", 12, 0, WEATHER_CLEAR)
+scenes.golden_08_jupiter_day = jump_day_scene("jupiter", 12, 0, WEATHER_CLEAR, JUMP_SETTLE_JUPITER_MS)
+scenes.golden_09_pripyat_day = jump_day_scene("pripyat", 12, 0, WEATHER_CLEAR, JUMP_SETTLE_PRIPYAT_MS)
 
 ------------------------------------------------------------------------------
 -- frame statistics
@@ -688,6 +694,11 @@ local function step_warmup()
         return fail(reason)
     end
     if ready and state.frame >= WARMUP_FRAMES and settled() then
+        if state.mode == "verify" and state.fresh_start_new and not state.scene.keep_paused then
+            level.set_time_factor(0)
+            device():pause(true)
+            state.capture_frozen = true
+        end
         state.phase = "sample"
         state.samples = {}
         state.engine_ms_samples = {}
