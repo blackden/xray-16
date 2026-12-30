@@ -133,14 +133,14 @@ bool SdlGpuHW::CreateDevice(SDL_Window* sdl_window, bool debug_mode)
     SDL_GPUVulkanOptions vk_options{};
     vk_options.vulkan_api_version = kVulkanApiVersion11;
 
-    const SDL_PropertiesID props = SDL_CreateProperties();
-    if (props != 0)
+    const SDL_PropertiesID vk_props = SDL_CreateProperties();
+    if (vk_props != 0)
     {
-        SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true);
-        SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, debug_mode);
-        SDL_SetPointerProperty(props, SDL_PROP_GPU_DEVICE_CREATE_VULKAN_OPTIONS_POINTER, &vk_options);
-        m_device = SDL_CreateGPUDeviceWithProperties(props);
-        SDL_DestroyProperties(props);
+        SDL_SetBooleanProperty(vk_props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true);
+        SDL_SetBooleanProperty(vk_props, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, debug_mode);
+        SDL_SetPointerProperty(vk_props, SDL_PROP_GPU_DEVICE_CREATE_VULKAN_OPTIONS_POINTER, &vk_options);
+        m_device = SDL_CreateGPUDeviceWithProperties(vk_props);
+        SDL_DestroyProperties(vk_props);
     }
     if (!m_device)
         m_device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, debug_mode, nullptr);

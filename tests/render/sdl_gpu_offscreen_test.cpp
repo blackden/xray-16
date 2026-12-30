@@ -769,7 +769,7 @@ void main()
     const SdlGpuCompiledStage* vs = nullptr;
     const SdlGpuCompiledStage* ps = nullptr;
 #if !defined(_WIN32)
-    xr::test::TempDir vk_capture_dir("vk_val_cap");
+    xr_test::TempDir vk_capture_dir("vk_val_cap");
     const std::filesystem::path vk_cap_path = vk_capture_dir.path() / "vk_validation.log";
     const int saved_stdout = ::dup(STDOUT_FILENO);
     const int saved_stderr = ::dup(STDERR_FILENO);
