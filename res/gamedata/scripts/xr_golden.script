@@ -535,8 +535,19 @@ scenes.golden_07_hud_ammo = {
             return false
         end
         local wpn_state = active:get_state()
-        if wpn_state ~= 1 and wpn_state ~= 4 then
+        local freeze_idle_only = (state.mode == "gen") or is_cross_backend_freeze()
+        if wpn_state ~= 1 and (freeze_idle_only or wpn_state ~= 4) then
+            ctx.idle_tg_ms = nil
             return false
+        end
+        if freeze_idle_only then
+            if not ctx.idle_tg_ms then
+                ctx.idle_tg_ms = time_global()
+                return false
+            end
+            if (time_global() - ctx.idle_tg_ms) < 500 then
+                return false
+            end
         end
         if type(level.qa_hud_ammo_info) ~= "function" then
             return false, "qa_hud_ammo_info_missing"
@@ -605,9 +616,24 @@ local function jump_day_scene(target_level, hours, minutes, weather, settle_ms)
                 return false
             end
             if ctx.arrived_via_jump or state.fresh_game then
-                return (time_global() - (ctx.arrive_tg_ms or 0)) >= settle_ms
+                if (time_global() - (ctx.arrive_tg_ms or 0)) < settle_ms then
+                    return false
+                end
+            end
+            local actor = get_actor_object()
+            if actor and actor:is_talking() then
+                actor:stop_talk()
+                mark_visual_change()
+                return false
             end
             return true
+        end,
+        before_save = function()
+            local actor = get_actor_object()
+            if actor and actor:is_talking() then
+                actor:stop_talk()
+                mark_visual_change()
+            end
         end,
     }
 end
