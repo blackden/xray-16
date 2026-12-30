@@ -14,17 +14,16 @@ struct SBinocVisibleObj
 {
     SBinocVisibleObj() = default;
 
-    IGameObject* m_object{}
-    ;
-    CUIStatic m_lt{ "left top" };
-    CUIStatic m_lb{ "left bottom" };
-    CUIStatic m_rt{ "right top" };
-    CUIStatic m_rb{ "right bottom" };
+    IGameObject* m_object{};
+    CUIStatic m_lt{"left top"};
+    CUIStatic m_lb{"left bottom"};
+    CUIStatic m_rt{"right top"};
+    CUIStatic m_rb{"right bottom"};
 
-    Frect cur_rect;
+    Frect cur_rect{};
 
-    float m_upd_speed;
-    Flags8 m_flags;
+    float m_upd_speed{};
+    Flags8 m_flags{};
     void create_default(u32 color);
     void Draw();
     void Update();

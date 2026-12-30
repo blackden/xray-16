@@ -41,42 +41,42 @@ public:
 
 public:
     // general
-    u32 MODE;
-    u32 dwFrame;
-    u32 dwFrameSmooth;
+    u32 MODE{IRender_ObjectSpecific::TRACE_ALL};
+    u32 dwFrame{u32(-1)};
+    u32 dwFrameSmooth{u32(-1)};
 
     //
     xr_vector<Item> track;   // everything what touches
     xr_vector<Light> lights; //
 
-    bool result[lt_hemisamples];
+    bool result[lt_hemisamples]{};
     collide::ray_cache cache[lt_hemisamples];
     collide::ray_cache cache_sun;
-    s32 result_count;
-    u32 result_iterator;
-    u32 result_frame;
-    s32 result_sun;
+    s32 result_count{0};
+    u32 result_iterator{0};
+    u32 result_frame{u32(-1)};
+    s32 result_sun{0};
 
 public:
-    u32 shadow_gen_frame;
-    u32 shadow_recv_frame;
-    int shadow_recv_slot;
+    u32 shadow_gen_frame{u32(-1)};
+    u32 shadow_recv_frame{u32(-1)};
+    int shadow_recv_slot{-1};
 
 private:
-    float hemi_cube[NUM_FACES];
-    float hemi_cube_smooth[NUM_FACES];
+    float hemi_cube[NUM_FACES]{};
+    float hemi_cube_smooth[NUM_FACES]{};
 
-    float hemi_value;
-    float hemi_smooth;
-    float sun_value;
-    float sun_smooth;
+    float hemi_value{0.5f};
+    float hemi_smooth{0.5f};
+    float sun_value{0.2f};
+    float sun_smooth{0.2f};
 
-    Fvector approximate;
+    Fvector approximate{};
 
 #if RENDER != R_R1
-    Fvector last_position;
-    s32 ticks_to_update;
-    s32 sky_rays_uptodate;
+    Fvector last_position{};
+    s32 ticks_to_update{0};
+    s32 sky_rays_uptodate{0};
 #endif // RENDER!=R_R1
 public:
     virtual void force_mode(u32 mode) { MODE = mode; };

@@ -33,13 +33,13 @@ public:
 
 private:
     Poly poly;
-    CSector *pFace, *pBack;
+    CSector *pFace{nullptr}, *pBack{nullptr};
 
 public:
-    Fplane P;
-    Fsphere S;
-    u32 marker;
-    BOOL bDualRender;
+    Fplane P{};
+    Fsphere S{};
+    u32 marker{0};
+    BOOL bDualRender{FALSE};
 
     void setup(const level_portal_data_t& data, const xr_vector<CSector*>& portals);
 
@@ -113,12 +113,12 @@ public:
     };
 
 public:
-    u32 i_marker;                                    // input
-    u32 i_options;                                   // input:	culling options
-    Fvector i_vBase;                                 // input:	"view" point
-    Fmatrix i_mXFORM;                                // input:	4x4 xform
-    Fmatrix i_mXFORM_01;                             //
-    CSector* i_start;                                // input:	starting point
+    u32 i_marker{0xffffffff};                        // input
+    u32 i_options{0};                                // input:	culling options
+    Fvector i_vBase{};                               // input:	"view" point
+    Fmatrix i_mXFORM{};                              // input:	4x4 xform
+    Fmatrix i_mXFORM_01{};                           //
+    CSector* i_start{nullptr};                       // input:	starting point
     xr_vector<CSector*> r_sectors;                   // result
     xr_vector<std::pair<CPortal*, float>> f_portals; //
 

@@ -112,8 +112,12 @@ void CControlAnimation::play_part(SAnimationPart& part, PlayCallback callback)
 
     // initialize synchronization of prev and current animation
     float pos = -1.f;
-    if (part.blend && !part.blend->stop_at_end)
+    if (part.blend && !part.blend->stop_at_end && !fis_zero(part.blend->timeTotal))
+    {
         pos = fmod(part.blend->timeCurrent, part.blend->timeTotal) / part.blend->timeTotal;
+        if (pos < 0.f)
+            pos += 1.f;
+    }
 #ifdef DEBUG
 // IKinematicsAnimated * K = m_object->Visual()->dcast_PKinematicsAnimated();
 // Msg				("%6d Playing animation : %s , %s , Object %s",Device.dwTimeGlobal,

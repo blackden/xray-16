@@ -2,6 +2,9 @@
 #include "core/xr_types.h"
 #include "core/xrDebug_macros.h"
 
+#include <type_traits>
+#include <utility>
+
 // deprecated, use xr_array instead
 template <class T, size_t dim> class svector
 {
@@ -32,12 +35,12 @@ public:
     IC void resize(size_t c)
     {
         VERIFY(c <= dim);
-        count = c;
+        count = static_cast<u32>(c);
     }
 
     IC void reserve(size_t c) {}
 
-    IC void push_back(value_type e)
+    IC void push_back(const_reference e)
     {
         VERIFY(count < dim);
         array[count++] = e;
@@ -61,8 +64,16 @@ public:
         return array[id];
     }
 
-    IC reference front() { return array[0]; }
-    IC reference back() { return array[count - 1]; }
+    IC reference front()
+    {
+        VERIFY(!empty());
+        return array[0];
+    }
+    IC reference back()
+    {
+        VERIFY(!empty());
+        return array[count - 1];
+    }
 
     IC reference last()
     {
@@ -70,38 +81,61 @@ public:
         return array[count];
     }
 
-    IC const_reference front() const { return array[0]; }
-    IC const_reference back() const { return array[count - 1]; }
+    IC const_reference front() const
+    {
+        VERIFY(!empty());
+        return array[0];
+    }
+    IC const_reference back() const
+    {
+        VERIFY(!empty());
+        return array[count - 1];
+    }
     IC const_reference last() const
     {
         VERIFY(count < dim);
         return array[count];
     }
 
-    IC void inc() { count++; }
+    IC void inc()
+    {
+        VERIFY(count < dim);
+        count++;
+    }
     IC bool empty() const { return 0 == count; }
     IC void erase(u32 id)
     {
         VERIFY(id < count);
         count--;
         for (u32 i = id; i < count; i++)
-            array[i] = array[i + 1];
+            array[i] = std::move(array[i + 1]);
     }
 
     IC void erase(iterator it) { erase(u32(it - begin())); }
-    IC void insert(u32 id, reference V)
+    IC void insert(u32 id, const_reference V)
     {
-        VERIFY(id < count);
-        for (int i = count; i > int(id); i--)
-            array[i] = array[i - 1];
+        VERIFY(id <= count);
+        VERIFY(count < dim);
+        value_type val(V);
+        for (u32 i = count; i > id; --i)
+            array[i] = std::move(array[i - 1]);
         count++;
-        array[id] = V;
+        array[id] = std::move(val);
     }
     IC void assign(const_iterator p, size_t c)
     {
-        VERIFY(c > 0 && c <= dim);
-        CopyMemory(array, p, c * sizeof(value_type));
-        count = c;
+        VERIFY(c <= dim);
+        if constexpr (std::is_trivially_copyable_v<value_type>)
+        {
+            if (c > 0)
+                CopyMemory(array, p, c * sizeof(value_type));
+        }
+        else
+        {
+            for (size_t i = 0; i < c; ++i)
+                array[i] = p[i];
+        }
+        count = static_cast<u32>(c);
     }
     IC bool equal(const svector<value_type, dim>& base) const
     {

@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include <cmath>
 #include "ArtefactDetectorUI.h"
 #include "UIXmlInit.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
@@ -15,10 +16,13 @@ void CUIDetectorWave::Update()
     float dp = m_curr_v * xray::engine::GetDevice().fTimeDelta;
 
     P.x += dp;
-    if (P.x > 0)
-        P.x -= m_step;
-    else if (P.x < -(2 * m_step))
-        P.x += m_step;
+    if (m_step > EPS)
+    {
+        if (P.x > 0.0f)
+            P.x = std::fmod(P.x, m_step) - m_step;
+        else if (P.x < -(2.0f * m_step))
+            P.x = std::fmod(P.x, m_step) - m_step;
+    }
 
     SetWndPos(P);
     inherited::Update();

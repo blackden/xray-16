@@ -21,20 +21,20 @@ public:
     sh_list L_constants;
     sh_list L_matrices;
 
-    LPCSTR detail_texture;
-    R_constant_setup* detail_scaler;
+    LPCSTR detail_texture{nullptr};
+    R_constant_setup* detail_scaler{nullptr};
 
-    bool bFFP;
-    bool bDetail;
-    bool bDetail_Diffuse;
-    bool bDetail_Bump;
-    BOOL bUseSteepParallax;
-    int iElement;
+    bool bFFP{false};
+    bool bDetail{false};
+    bool bDetail_Diffuse{false};
+    bool bDetail_Bump{false};
+    BOOL bUseSteepParallax{FALSE};
+    int iElement{0};
 
 public:
     CSimulator RS;
-    IBlender* BT;
-    ShaderElement* SH;
+    IBlender* BT{nullptr};
+    ShaderElement* SH{nullptr};
 
 private:
     SPass dest;
@@ -43,7 +43,7 @@ private:
     STextureList passTextures;
     SMatrixList passMatrices;
     SConstantList passConstants;
-    u32 dwStage;
+    u32 dwStage{0};
 
 private:
     inline u32 BC(BOOL v) const { return v ? 1 : 0; }

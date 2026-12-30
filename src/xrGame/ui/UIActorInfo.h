@@ -47,11 +47,14 @@ protected:
 class CUIActorStaticticHeader final : public CUIWindow, public CUISelectable
 {
     CUIActorInfoWnd* m_actorInfoWnd;
+
 protected:
-    u32 m_stored_alpha;
+    u32 m_stored_alpha{};
+
 public:
-    CUIStatic* m_text1;
-    CUIStatic* m_text2;
+    CUIStatic* m_text1{};
+    CUIStatic* m_text2{};
+
 public:
     CUIActorStaticticHeader(CUIActorInfoWnd* w);
     void Init(CUIXml* xml, LPCSTR path, int idx_in_xml);
@@ -67,10 +70,10 @@ public:
 class CUIActorStaticticDetail final : public CUIWindow
 {
 public:
-    CUIStatic* m_text0;
-    CUIStatic* m_text1;
-    CUIStatic* m_text2;
-    CUIStatic* m_text3;
+    CUIStatic* m_text0{};
+    CUIStatic* m_text1{};
+    CUIStatic* m_text2{};
+    CUIStatic* m_text3{};
 
 public:
     CUIActorStaticticDetail() : CUIWindow(CUIActorStaticticDetail::GetDebugType()) {}

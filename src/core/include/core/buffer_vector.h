@@ -93,6 +93,7 @@ public:
 private:
     static inline void construct(pointer p);
     static inline void construct(pointer p, const_reference value);
+    static inline void construct(pointer p, value_type&& value);
     static inline void construct(iterator begin, iterator const& end);
     static inline void construct(iterator begin, iterator const& end, const_reference value);
 

@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include <functional>
 
 #ifdef DEBUG
 #include "stalker_animation_manager.h"
@@ -18,13 +19,13 @@ struct animation_id_predicate
 {
     IC bool operator()(const ANIMATION_ID& _1, const ANIMATION_ID& _2) const
     {
-        if (_1.first._get() < _2.first._get())
+        if (std::less<const str_value*>{}(_1.first._get(), _2.first._get()))
             return (true);
 
-        if (_2.first._get() < _1.first._get())
+        if (std::less<const str_value*>{}(_2.first._get(), _1.first._get()))
             return (false);
 
-        return (_1.second._get() < _2.second._get());
+        return std::less<const str_value*>{}(_1.second._get(), _2.second._get());
     }
 };
 
@@ -43,8 +44,7 @@ struct animation_stats
 
     IC animation_stats(const shared_str& visual_id, const u32& frame_count, const u32& start_count)
         : //		m_visual_id		(visual_id),
-          m_frame_count(frame_count),
-          m_start_count(start_count)
+          m_frame_count(frame_count), m_start_count(start_count)
     {
     }
 };
@@ -57,9 +57,11 @@ typedef std::pair<ANIMATION_ID, ANIMATION_ID> BLEND_ID;
 
 struct blend_id_predicate
 {
-    IC bool less(const shared_str& _1, const shared_str& _2) const { return (_1._get() < _2._get()); }
-    template <typename T>
-    IC bool less(const std::pair<T, T>& _1, const std::pair<T, T>& _2) const
+    IC bool less(const shared_str& _1, const shared_str& _2) const
+    {
+        return std::less<const str_value*>{}(_1._get(), _2._get());
+    }
+    template <typename T> IC bool less(const std::pair<T, T>& _1, const std::pair<T, T>& _2) const
     {
         if (less(_1.first, _2.first))
             return (true);
@@ -108,7 +110,8 @@ void show_animations()
 void show_blends()
 {
     u32 blend_count = g_blend_stats.size();
-    const BLEND_STATS_PAIR** const blends = (BLEND_STATS_PAIR const**)xr_alloca(blend_count * sizeof(BLEND_STATS_PAIR*));
+    const BLEND_STATS_PAIR** const blends =
+        (BLEND_STATS_PAIR const**)xr_alloca(blend_count * sizeof(BLEND_STATS_PAIR*));
     const BLEND_STATS_PAIR** i = blends;
     BLEND_STATS::const_iterator I = g_blend_stats.begin();
     BLEND_STATS::const_iterator E = g_blend_stats.end();
@@ -130,8 +133,8 @@ void show_blends()
         "    "
         "         animation_set2");
     for (i = blends; i != e; ++i)
-        Msg("%-32s %32s ->[%6d]-> %-32s %32s", (*i)->first.second.second.c_str(), (*i)->first.second.first.c_str(), (*i)->second,
-            (*i)->first.first.first.c_str(), (*i)->first.first.second.c_str());
+        Msg("%-32s %32s ->[%6d]-> %-32s %32s", (*i)->first.second.second.c_str(), (*i)->first.second.first.c_str(),
+            (*i)->second, (*i)->first.first.first.c_str(), (*i)->first.first.second.c_str());
 }
 
 void show_animation_stats()
@@ -146,8 +149,8 @@ void show_animation_stats()
 #endif
 }
 
-void add_animation(
-    const shared_str& animation_id, const shared_str& animation_set_id, const shared_str& visual_id, bool just_started)
+void add_animation(const shared_str& animation_id, const shared_str& animation_set_id, const shared_str& visual_id,
+                   bool just_started)
 {
     ANIMATION_ID query(animation_id, animation_set_id);
     ANIMATION_STATS::iterator I = g_animation_stats.find(query);
@@ -164,13 +167,13 @@ void add_animation(
 }
 
 void add_blend(const shared_str& animation_id, const shared_str& animation_set_id, const shared_str& visual_id,
-    const std::pair<LPCSTR, LPCSTR>* blend_id)
+               const std::pair<LPCSTR, LPCSTR>* blend_id)
 {
     if (!blend_id)
         return;
 
     BLEND_ID query = std::make_pair(std::make_pair(animation_id, animation_set_id),
-        std::make_pair(shared_str(blend_id->first), shared_str(blend_id->second)));
+                                    std::make_pair(shared_str(blend_id->first), shared_str(blend_id->second)));
 
     BLEND_STATS::iterator I = g_blend_stats.find(query);
     if (I != g_blend_stats.end())
@@ -183,17 +186,17 @@ void add_blend(const shared_str& animation_id, const shared_str& animation_set_i
 }
 
 void add_animation_stats(const shared_str& animation_id, const shared_str& animation_set_id,
-    const shared_str& visual_id, const std::pair<LPCSTR, LPCSTR>* blend_id, bool just_started)
+                         const shared_str& visual_id, const std::pair<LPCSTR, LPCSTR>* blend_id, bool just_started)
 {
     add_animation(animation_id, animation_set_id, visual_id, just_started);
     add_blend(animation_id, animation_set_id, visual_id, blend_id);
 }
 
-void CStalkerAnimationManager::add_animation_stats(
-    const ANIMATION_ID& animation_id, const BLEND_ID* blend_id, bool just_started)
+void CStalkerAnimationManager::add_animation_stats(const ANIMATION_ID& animation_id, const BLEND_ID* blend_id,
+                                                   bool just_started)
 {
-    ::add_animation_stats(
-        animation_id.first, animation_id.second, object().Visual()->getDebugName().c_str(), blend_id, just_started);
+    ::add_animation_stats(animation_id.first, animation_id.second, object().Visual()->getDebugName().c_str(), blend_id,
+                          just_started);
 }
 
 void CStalkerAnimationManager::add_animation_stats()
@@ -203,22 +206,22 @@ void CStalkerAnimationManager::add_animation_stats()
     if (script().animation())
     {
         add_animation_stats(m_skeleton_animated->LL_MotionDefName_dbg(script().animation()),
-            script().blend_id(m_skeleton_animated, blend), script().m_just_started);
+                            script().blend_id(m_skeleton_animated, blend), script().m_just_started);
         return;
     }
 
     if (global().animation())
     {
         add_animation_stats(m_skeleton_animated->LL_MotionDefName_dbg(global().animation()),
-            global().blend_id(m_skeleton_animated, blend), global().m_just_started);
+                            global().blend_id(m_skeleton_animated, blend), global().m_just_started);
         return;
     }
 
     //	add_animation_stats
     //(m_skeleton_animated->LL_MotionDefName_dbg(head().animation()),head().blend_id(m_skeleton_animated,blend),head().m_just_started);
     add_animation_stats(m_skeleton_animated->LL_MotionDefName_dbg(torso().animation()),
-        torso().blend_id(m_skeleton_animated, blend), torso().m_just_started);
+                        torso().blend_id(m_skeleton_animated, blend), torso().m_just_started);
     add_animation_stats(m_skeleton_animated->LL_MotionDefName_dbg(legs().animation()),
-        legs().blend_id(m_skeleton_animated, blend), legs().m_just_started);
+                        legs().blend_id(m_skeleton_animated, blend), legs().m_just_started);
 }
 #endif // DEBUG

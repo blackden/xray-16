@@ -38,7 +38,7 @@ public:
 
 class CEngine final : public pureFrame, public IEventReceiver
 {
-    EVENT eQuit;
+    EVENT eQuit{};
     // Service table owned by CApplication (M3.7 #39); outlives the engine.
     xray::engine::EngineContext& m_context;
     // L2 render orchestration (M3.3 #35): created in Initialize(), published as

@@ -91,7 +91,7 @@ public:
 // ***** The Core definition *****
 class xrCore
 {
-    u32 buildId;
+    u32 buildId{0};
     static const pcstr buildDate;
     static const pcstr buildCommit;
     static const pcstr buildBranch;

@@ -162,12 +162,12 @@ protected:
     CUIStatic* m_PartnerMoney{};
 
     // Trade bar
-    CUITradeBar* m_ActorTradeBar;
-    CUITradeBar* m_PartnerTradeBar;
+    CUITradeBar* m_ActorTradeBar{};
+    CUITradeBar* m_PartnerTradeBar{};
 
     // Weight bar
-    CUIWeightBar* m_ActorWeightBar;
-    CUIWeightBar* m_PartnerWeightBar;
+    CUIWeightBar* m_ActorWeightBar{};
+    CUIWeightBar* m_PartnerWeightBar{};
 
     // Drag&Drop lists
     CUIDragDropListEx* m_pLists[eListCount]{};

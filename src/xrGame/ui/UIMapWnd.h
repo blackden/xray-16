@@ -38,15 +38,15 @@ private:
     CUIGlobalMap* m_GlobalMap;
     GAME_MAPS m_GameMaps;
 
-    CUIFrameWindow* m_UIMainFrame;
-    bool m_scroll_mode;
-    CUIScrollBar* m_UIMainScrollV;
-    CUIScrollBar* m_UIMainScrollH;
-    CUIWindow* m_UILevelFrame;
-    CMapActionPlanner* m_ActionPlanner;
-    CUIFrameLineWnd* m_UIMainMapHeader;
-    CUIMapLocationHint* m_map_location_hint;
-    CMapLocation* m_cur_location;
+    CUIFrameWindow* m_UIMainFrame{};
+    bool m_scroll_mode{};
+    CUIScrollBar* m_UIMainScrollV{};
+    CUIScrollBar* m_UIMainScrollH{};
+    CUIWindow* m_UILevelFrame{};
+    CMapActionPlanner* m_ActionPlanner{};
+    CUIFrameLineWnd* m_UIMainMapHeader{};
+    CUIMapLocationHint* m_map_location_hint{};
+    CMapLocation* m_cur_location{};
 
 #ifdef DEBUG
 //	CUIStatic*					m_dbg_text_hint;
@@ -67,8 +67,8 @@ private:
         max_btn_nav = 9
     };
     CUI3tButton* m_btn_nav[max_btn_nav]{};
-    CUIStatic* m_btn_nav_parent;
-    u32 m_nav_timing;
+    CUIStatic* m_btn_nav_parent{};
+    u32 m_nav_timing{};
 
     void UpdateNav();
 
@@ -110,7 +110,7 @@ public:
     UIHint* hint_wnd;
 
 protected:
-    CUIPropertiesBox* m_UIPropertiesBox;
+    CUIPropertiesBox* m_UIPropertiesBox{};
 
 protected:
     void init_xml_nav(CUIXml& xml, pcstr start_from, bool critical);

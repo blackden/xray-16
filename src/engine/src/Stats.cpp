@@ -59,6 +59,7 @@ CStats::~CStats()
 {
     xray::engine::GetDevice().seqRender.Remove(this);
     xr_delete(statsFont);
+    xr_delete(fpsFont);
 }
 
 static void DumpTaskManagerStatistics(IGameFont& font, IPerformanceAlert* alert)

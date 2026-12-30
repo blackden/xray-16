@@ -249,13 +249,17 @@ void IReader::r_string(xr_string& dest)
 }
 void IReader::r_stringZ(char* dest, size_t tgt_sz)
 {
-    char* src = (char*)data;
-    size_t sz = xr_strlen(src);
-    R_ASSERT2(sz < tgt_sz, "Dest string less than needed.");
-    while ((src[Pos] != 0) && (!eof()))
-        *dest++ = src[Pos++];
-    *dest = 0;
-    Pos++;
+    R_ASSERT2(tgt_sz > 0, "Dest string buffer size must be > 0.");
+    const char* src = data;
+    size_t copied = 0;
+    while (!eof() && src[Pos] != 0)
+    {
+        R_ASSERT2(copied + 1 < tgt_sz, "Dest string less than needed.");
+        dest[copied++] = src[Pos++];
+    }
+    dest[copied] = 0;
+    if (!eof())
+        Pos++;
 }
 void IReader::r_stringZ(shared_str& dest)
 {

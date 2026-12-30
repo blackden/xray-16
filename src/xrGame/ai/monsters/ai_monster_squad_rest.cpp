@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include <cmath>
 #include "ai_monster_squad.h"
 #include "Entity.h"
 #include "xrAICore/Navigation/ai_object_location.h"
@@ -28,7 +29,11 @@ struct CPredicateSideSort
     CPredicateSideSort(Fvector pos) { target = pos; }
     bool operator()(CEntity* e1, CEntity* e2)
     {
-        return (e1->Position().distance_to_sqr(target) > e2->Position().distance_to_sqr(target));
+        const float d1 = e1->Position().distance_to_sqr(target);
+        const float d2 = e2->Position().distance_to_sqr(target);
+        if (std::isnan(d1) || std::isnan(d2))
+            return !std::isnan(d1) && std::isnan(d2);
+        return (d1 > d2);
     }
 };
 
@@ -201,7 +206,8 @@ void CMonsterSquad::Idle_AssignAction(ENTITY_VEC& members)
                     }
                 command.position.mad(right_pos, random_dir, random_r);
                 break;
-            default: NODEFAULT;
+            default:
+                NODEFAULT;
             }
 
             cur_type++;

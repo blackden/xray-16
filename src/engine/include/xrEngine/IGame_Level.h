@@ -54,18 +54,18 @@ public:
 //-----------------------------------------------------------------------------------------------------------
 class IGame_Level : public IInputReceiver, public pureRender, public pureFrame, public IEventReceiver
 {
-    bool m_world_rendered;
+    bool m_world_rendered{};
 
 protected:
     // Network interface
-    IGameObject* pCurrentEntity;
-    IGameObject* pCurrentViewEntity;
+    IGameObject* pCurrentEntity{};
+    IGameObject* pCurrentViewEntity{};
 
     // Static sounds
     xr_vector<ref_sound> Sounds_Random;
-    u32 Sounds_Random_dwNextTime;
-    bool Sounds_Random_Enabled;
-    CCameraManager* m_pCameras;
+    u32 Sounds_Random_dwNextTime{};
+    bool Sounds_Random_Enabled{};
+    CCameraManager* m_pCameras{};
 
     // temporary
     xr_vector<ISpatial*> snd_ER;
@@ -76,9 +76,9 @@ public:
     CObjectList Objects;
     CObjectSpace ObjectSpace;
     CCameraManager& Cameras() { return *m_pCameras; };
-    bool bReady;
+    bool bReady{};
 
-    CInifile* pLevel;
+    CInifile* pLevel{};
     CCustomHUD* pHUD{};
 
 public: // deferred sound events

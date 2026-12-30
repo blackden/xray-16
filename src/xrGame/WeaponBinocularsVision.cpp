@@ -270,7 +270,8 @@ void CBinocularsVision::Update()
             m_sounds.PlaySound("found_snd", Fvector().set(0, 0, 0), nullptr, true);
         }
     }
-    std::sort(m_active_objects.begin(), m_active_objects.end());
+    std::sort(m_active_objects.begin(), m_active_objects.end(),
+              [](const SBinocVisibleObj* lhs, const SBinocVisibleObj* rhs) { return *lhs < *rhs; });
 
     while (m_active_objects.size() && m_active_objects.back()->m_flags.test(flVisObjNotValid))
     {

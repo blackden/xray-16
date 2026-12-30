@@ -71,7 +71,7 @@ struct SGeometry : public xr_resource_flagged
     ref_declaration dcl;
     VertexBufferHandle vb;
     IndexBufferHandle ib;
-    u32 vb_stride;
+    u32 vb_stride{0};
     SGeometry() = default;
     ~SGeometry();
 };

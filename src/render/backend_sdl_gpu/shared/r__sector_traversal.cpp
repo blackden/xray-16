@@ -1,6 +1,8 @@
 #include "stdafx.h"
 #include "FVF.h"
 
+#include <cmath>
+
 namespace xray::render::RENDER_NAMESPACE
 {
 CPortalTraverser::CPortalTraverser()
@@ -73,6 +75,10 @@ void CPortalTraverser::fade_render()
               {
                   const float d1 = i_vBase.distance_to_sqr(p1.first->S.P);
                   const float d2 = i_vBase.distance_to_sqr(p2.first->S.P);
+                  if (std::isnan(d1))
+                      return false;
+                  if (std::isnan(d2))
+                      return true;
                   return d2 > d1; // descending, back to front
               });
 

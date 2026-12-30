@@ -15,10 +15,10 @@ public:
     {
     public:
         CStatTimer Update;
-        u32 Updated;
-        u32 Crows;
-        u32 Active;
-        u32 Total;
+        u32 Updated{};
+        u32 Crows{};
+        u32 Active{};
+        u32 Total{};
 
         IC void FrameStart()
         {
@@ -33,7 +33,7 @@ public:
     };
 
 private:
-    IGameObject* map_NETID[0xffff];
+    IGameObject* map_NETID[0xffff]{};
     typedef xr_vector<IGameObject*> Objects;
     Objects destroy_queue;
     Objects objects_active;
@@ -45,7 +45,7 @@ private:
     Objects m_primary_crows;
     xr_vector<Objects> m_secondary_crows;
     ObjectUpdateStatistics stats;
-    u32 statsFrame;
+    u32 statsFrame{u32(-1)};
 
 public:
     typedef fastdelegate::FastDelegate1<IGameObject*> RELCASE_CALLBACK;

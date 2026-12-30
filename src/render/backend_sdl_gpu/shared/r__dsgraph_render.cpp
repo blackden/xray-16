@@ -5,6 +5,7 @@
 #include "FBasicVisual.h"
 #include "SkeletonCustom.h"
 #include "FLOD.h"
+#include "DetailModel.h"
 #include "render/backend_sdl_gpu/SdlGpuBackend.hpp"
 
 #include <cmath>
@@ -613,6 +614,204 @@ bool VerifyDsgraphPassSortStrictWeakOrdering()
             else if (seen_ssa_nan)
                 return false;
             if (i + 1 < ssa_items.size() && cmp_ssa<_NormalItem>(ssa_items[i + 1], ssa_items[i]))
+                return false;
+        }
+    }
+
+    return true;
+}
+
+bool VerifyL2RenderAudit()
+{
+    struct ScopedNullResources
+    {
+        CResourceManager* saved{nullptr};
+        ScopedNullResources() : saved(RImplementation.Resources) { RImplementation.Resources = nullptr; }
+        ~ScopedNullResources() { RImplementation.Resources = saved; }
+    } guard;
+
+    struct ScopedDeviceState
+    {
+        u32 dwWidth{640};
+        u32 dwHeight{480};
+        u32 dwFrame{1};
+        u32 dwTimeGlobal{1};
+        u32 dwTimeContinual{1};
+        float fTimeDelta{0.016f};
+        float fTimeGlobal{1.f};
+        bool b_is_Ready{true};
+        Fvector vCameraPosition{};
+        Fvector vCameraDirection{0.f, 0.f, 1.f};
+        Fvector vCameraTop{0.f, 1.f, 0.f};
+        Fvector vCameraRight{1.f, 0.f, 0.f};
+        Fvector vCameraPositionSaved{};
+        Fvector vCameraDirectionSaved{0.f, 0.f, 1.f};
+        Fmatrix mView{Fidentity};
+        Fmatrix mInvView{Fidentity};
+        Fmatrix mProject{Fidentity};
+        Fmatrix mFullTransform{Fidentity};
+        Fmatrix mInvFullTransform{Fidentity};
+        float fFOV{67.5f};
+        float fASPECT{1.333f};
+        Flags32 device_flags{};
+        DeviceMode device_mode{};
+        int texture_lod{0};
+        float vis_distance{1.f};
+        Flags32 hud_flags{};
+        bool is_rendering{false};
+        RenderDeviceState state{
+            dwWidth,
+            dwHeight,
+            dwFrame,
+            dwTimeGlobal,
+            dwTimeContinual,
+            fTimeDelta,
+            fTimeGlobal,
+            b_is_Ready,
+            vCameraPosition,
+            vCameraDirection,
+            vCameraTop,
+            vCameraRight,
+            vCameraPositionSaved,
+            vCameraDirectionSaved,
+            mView,
+            mInvView,
+            mProject,
+            mFullTransform,
+            mInvFullTransform,
+            fFOV,
+            fASPECT,
+            device_flags,
+            device_mode,
+            texture_lod,
+            vis_distance,
+            hud_flags,
+            is_rendering,
+        };
+        RenderDeviceState* saved{nullptr};
+        ScopedDeviceState() : saved(g_device_state) { g_device_state = &state; }
+        ~ScopedDeviceState() { g_device_state = saved; }
+    } dev_guard;
+
+    const float qnan = std::numeric_limits<float>::quiet_NaN();
+
+    // 1. light_Package::sort() with NaN ranges, -0.0f/+0.0f, pending/non-pending across 32 lights.
+    {
+        ISpatial_DB spatial_db("l2_audit");
+        xr_vector<std::unique_ptr<light>> owned_lights;
+        light_Package pkg;
+        for (u32 i = 0; i < 32; ++i)
+        {
+            auto l = std::make_unique<light>(spatial_db);
+            l->vis.pending = (i % 3 == 0);
+            l->vis.query_order = (i * 7u) % 19u;
+            if (i % 5 == 0)
+                l->range = qnan;
+            else if (i % 4 == 0)
+                l->range = -0.0f;
+            else if (i % 2 == 0)
+                l->range = +0.0f;
+            else
+                l->range = static_cast<float>(i) + 1.0f;
+            pkg.v_point.push_back(l.get());
+            pkg.v_spot.push_back(l.get());
+            pkg.v_shadowed.push_back(l.get());
+            owned_lights.push_back(std::move(l));
+        }
+        pkg.sort();
+
+        auto check_light_vec = [](const xr_vector<light*>& vec) -> bool
+        {
+            if (vec.size() != 32)
+                return false;
+            bool seen_pending = false;
+            bool seen_nan_non_pending = false;
+            for (size_t i = 0; i < vec.size(); ++i)
+            {
+                const light* cur = vec[i];
+                if (cur->vis.pending)
+                {
+                    seen_pending = true;
+                }
+                else
+                {
+                    if (seen_pending)
+                        return false;
+                    if (std::isnan(cur->range))
+                        seen_nan_non_pending = true;
+                    else if (seen_nan_non_pending)
+                        return false;
+                }
+                if (i + 1 < vec.size())
+                {
+                    const light* nxt = vec[i + 1];
+                    if (!cur->vis.pending && !nxt->vis.pending && !std::isnan(cur->range) && !std::isnan(nxt->range) &&
+                        cur->range < nxt->range)
+                        return false;
+                    if (cur->vis.pending && nxt->vis.pending && cur->vis.query_order < nxt->vis.query_order)
+                        return false;
+                }
+            }
+            return true;
+        };
+
+        if (!check_light_vec(pkg.v_point) || !check_light_vec(pkg.v_spot) || !check_light_vec(pkg.v_shadowed))
+            return false;
+    }
+
+    // 2. CKinematics default ctor -> LL_BoneID(nullptr/empty) -> Release() -> ~CKinematics() without Load().
+    {
+        CKinematics kin;
+        if (kin.LL_BoneID(static_cast<LPCSTR>(nullptr)) != BI_NONE)
+            return false;
+        if (kin.LL_BoneID(shared_str{}) != BI_NONE)
+            return false;
+        kin.Release();
+    }
+
+    // 3. CDetail default ctor -> Unload() -> ~CDetail() without Load(), plus SGeometry & CROS_impl defaults.
+    {
+        CDetail detail;
+        if (detail.vertices != nullptr || detail.indices != nullptr)
+            return false;
+        detail.Unload();
+        if (detail.vertices != nullptr || detail.indices != nullptr)
+            return false;
+
+        SGeometry geom;
+        if (geom.vb_stride != 0u)
+            return false;
+
+        CROS_impl ros;
+        if (ros.dwFrameSmooth != u32(-1) || ros.shadow_gen_frame != u32(-1))
+            return false;
+        for (int f = 0; f < CROS_impl::NUM_FACES; ++f)
+        {
+            if (ros.get_luminocity_hemi_cube()[f] != 0.0f)
+                return false;
+        }
+    }
+
+    // 4. shared_str pointer-table sort + lower_bound via std::less<>{}.
+    {
+        xr_vector<std::pair<shared_str, u16>> bone_map_p;
+        for (u16 i = 0; i < 32; ++i)
+        {
+            string32 buf;
+            xr_sprintf(buf, "l2_audit_bone_%02u", static_cast<unsigned>(i));
+            bone_map_p.emplace_back(shared_str(buf), i);
+        }
+        std::sort(bone_map_p.begin(), bone_map_p.end(),
+                  [](const auto& a, const auto& b) { return std::less<>{}(a.first._get(), b.first._get()); });
+        for (u16 i = 0; i < 32; ++i)
+        {
+            string32 buf;
+            xr_sprintf(buf, "l2_audit_bone_%02u", static_cast<unsigned>(i));
+            shared_str key(buf);
+            const auto it =
+                std::lower_bound(bone_map_p.begin(), bone_map_p.end(), key, [](const auto& n, const shared_str& k)
+                                 { return std::less<>{}(n.first._get(), k._get()); });
+            if (it == bone_map_p.end() || it->first._get() != key._get() || it->second != i)
                 return false;
         }
     }

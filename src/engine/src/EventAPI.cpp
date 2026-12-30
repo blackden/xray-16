@@ -50,7 +50,9 @@ CEvent::~CEvent()
 //-----------------------------------------
 IC bool ev_sort(CEvent* E1, CEvent* E2)
 {
-    return E1->GetFull() < E2->GetFull();
+    const pcstr n1 = E1->GetFull();
+    const pcstr n2 = E2->GetFull();
+    return xr_strcmp(n1 ? n1 : "", n2 ? n2 : "") < 0;
 }
 void CEventAPI::Dump()
 {
@@ -121,6 +123,7 @@ void CEventAPI::Handler_Detach(EVENT& E, IEventReceiver* H)
     CS.Enter();
     E->Detach(H);
     Destroy(E);
+    E = nullptr;
     CS.Leave();
 }
 void CEventAPI::Signal(EVENT E, u64 P1, u64 P2)

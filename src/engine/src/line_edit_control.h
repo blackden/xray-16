@@ -128,46 +128,46 @@ private:
     void clamp_cur_pos();
 
 private:
-    Base* m_actions[CInput::COUNT_KB_BUTTONS];
+    Base* m_actions[CInput::COUNT_KB_BUTTONS]{};
 
-    char* m_edit_str;
-    char* m_undo_buf;
-    char* m_inserted;
-    char* m_buf0;
-    char* m_buf1;
-    char* m_buf2;
-    char* m_buf3;
+    char* m_edit_str{};
+    char* m_undo_buf{};
+    char* m_inserted{};
+    char* m_buf0{};
+    char* m_buf1{};
+    char* m_buf2{};
+    char* m_buf3{};
 
     enum
     {
         MIN_BUF_SIZE = 8,
         MAX_BUF_SIZE = 4096
     };
-    size_t m_buffer_size;
+    size_t m_buffer_size{};
 
-    size_t m_cur_pos;
-    size_t m_inserted_pos;
-    size_t m_select_start;
-    size_t m_p1;
-    size_t m_p2;
+    size_t m_cur_pos{};
+    size_t m_inserted_pos{};
+    size_t m_select_start{};
+    size_t m_p1{};
+    size_t m_p2{};
 
-    float m_accel;
-    float m_cur_time;
-    float m_rep_time;
-    float m_last_key_time;
-    u32 m_last_frame_time;
-    u32 m_last_changed_frame;
+    float m_accel{};
+    float m_cur_time{};
+    float m_rep_time{};
+    float m_last_key_time{};
+    u32 m_last_frame_time{};
+    u32 m_last_changed_frame{};
 
-    Flags32 m_key_state;
-    init_mode m_current_mode;
+    Flags32 m_key_state{};
+    init_mode m_current_mode{im_standart};
 
-    bool m_hold_mode;
-    bool m_insert_mode;
-    bool m_repeat_mode;
-    bool m_mark;
-    bool m_cursor_view;
-    bool m_need_update;
-    bool m_unselected_mode;
+    bool m_hold_mode{};
+    bool m_insert_mode{};
+    bool m_repeat_mode{};
+    bool m_mark{};
+    bool m_cursor_view{};
+    bool m_need_update{};
+    bool m_unselected_mode{};
 }; // class line_edit_control
 
 } // namespace text_editor

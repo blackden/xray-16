@@ -99,21 +99,22 @@ public:
         };
         u16 type{};
         u16 elem_id{u16(-1)};
+        bool disabled{};
 
         SElement() = default;
         SElement(u16 id, u16 t) : type(t), elem_id(id) {}
-        bool valid() const { return (elem_id != (u16(-1))) && (type != 0); }
+        bool valid() const { return !disabled && (elem_id != (u16(-1))) && (type != 0); }
         void center(Fvector& center) const;
     };
     using ElementVec = xr_vector<SElement>;
 
 private:
     mutable std::shared_mutex m_state_lock;
-    u64 vis_mask;
+    u64 vis_mask{};
     ElementVec elements;
 
-    u32 dwFrame;   // The model itself
-    u32 dwFrameTL; // Top level
+    u32 dwFrame{u32(-1)};   // The model itself
+    u32 dwFrameTL{u32(-1)}; // Top level
 
     void BuildState();
     void BuildTopLevel();

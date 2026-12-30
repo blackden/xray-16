@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include <cmath>
 #include "entity_alive.h"
 #include "InventoryOwner.h"
 #include "Inventory.h"
@@ -775,6 +776,8 @@ struct sort_surface_area_predicate
 {
     inline bool operator()(std::pair<u16, float> const& left, std::pair<u16, float> const& right) const
     {
+        if (std::isnan(left.second) || std::isnan(right.second))
+            return !std::isnan(left.second) && std::isnan(right.second);
         return left.second > right.second;
     }
 }; // struct sort_surface_area_predicate

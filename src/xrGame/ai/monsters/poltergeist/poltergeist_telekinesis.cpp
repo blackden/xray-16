@@ -1,12 +1,12 @@
 #include "StdAfx.h"
+#include <cmath>
 #include "poltergeist.h"
 #include "PhysicsShellHolder.h"
 #include "Level.h"
 #include "Actor.h"
 #include "xrPhysics/IColisiondamageInfo.h"
 
-CPolterTele::CPolterTele(CPoltergeist* polter)
-    : inherited(polter), m_pmt_object_collision_damage(0.5f) {}
+CPolterTele::CPolterTele(CPoltergeist* polter) : inherited(polter), m_pmt_object_collision_damage(0.5f) {}
 
 CPolterTele::~CPolterTele() {}
 
@@ -37,7 +37,10 @@ void CPolterTele::load(LPCSTR section)
     m_time_next = 0;
 }
 
-void CPolterTele::update_frame() { inherited::update_frame(); }
+void CPolterTele::update_frame()
+{
+    inherited::update_frame();
+}
 void CPolterTele::update_schedule()
 {
     inherited::update_schedule();
@@ -157,6 +160,8 @@ public:
     {
         const float dist1 = enemy_pos.distance_to(tpObject1->Position());
         const float dist2 = enemy_pos.distance_to(tpObject2->Position());
+        if (std::isnan(dist1) || std::isnan(dist2))
+            return !std::isnan(dist1) && std::isnan(dist2);
 
         return (dist1 < dist2);
     }
@@ -238,8 +243,7 @@ bool CPolterTele::tele_raise_objects()
 
     // сортировать и оставить только необходимое количество объектов
     std::sort(tele_objects.begin(), tele_objects.end(),
-        ::detail::poltergeist_telekinesis::best_object_predicate2(m_object->Position(), Actor()->Position())
-    );
+              ::detail::poltergeist_telekinesis::best_object_predicate2(m_object->Position(), Actor()->Position()));
 
     // оставить уникальные объекты
     tele_objects.erase(std::unique(tele_objects.begin(), tele_objects.end()), tele_objects.end());
@@ -265,8 +269,8 @@ bool CPolterTele::tele_raise_objects()
         // применить телекинез на объект
         bool rotate = false;
 
-        CTelekineticObject* tele_obj = m_object->CTelekinesis::activate(
-            obj, m_pmt_raise_speed, m_pmt_object_height, m_pmt_time_object_keep, rotate);
+        CTelekineticObject* tele_obj = m_object->CTelekinesis::activate(obj, m_pmt_raise_speed, m_pmt_object_height,
+                                                                        m_pmt_time_object_keep, rotate);
         tele_obj->set_sound(m_sound_tele_hold, m_sound_tele_throw);
 
         return true;
@@ -313,7 +317,8 @@ void CPolterTele::tele_fire_objects()
             VERIFY(hobj);
             hobj->set_collision_hit_callback(xr_new<SCollisionHitCallback>(hobj, m_pmt_object_collision_damage));
             m_object->CTelekinesis::fire_t(tele_object.get_object(), enemy_pos,
-                tele_object.get_object()->Position().distance_to(enemy_pos) / m_pmt_fly_velocity);
+                                           tele_object.get_object()->Position().distance_to(enemy_pos) /
+                                               m_pmt_fly_velocity);
             return;
         }
     }

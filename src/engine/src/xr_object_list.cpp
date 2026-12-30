@@ -243,7 +243,7 @@ void CObjectList::Update(bool bForce)
             stats.Updated = 0;
 
 #if 0
-            std::sort (m_own_crows.begin(), m_own_crows.end());
+            std::sort(m_own_crows.begin(), m_own_crows.end(), std::less<IGameObject*>{});
             m_own_crows.erase (
                 std::unique(
                     m_own_crows.begin(),
@@ -253,7 +253,7 @@ void CObjectList::Update(bool bForce)
             );
 #else
 #ifdef DEBUG
-            std::sort(m_primary_crows.begin(), m_primary_crows.end());
+            std::sort(m_primary_crows.begin(), m_primary_crows.end(), std::less<IGameObject*>{});
             VERIFY(std::unique(m_primary_crows.begin(), m_primary_crows.end()) == m_primary_crows.end());
 #endif // ifdef DEBUG
 #endif

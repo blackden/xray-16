@@ -244,6 +244,7 @@ bool CALifeStorageManager::load(LPCSTR save_name_no_check)
     if (!gameSaveIsValid)
     {
         Msg("! %s [%s]", mismatch, file_name);
+        FS.r_close(stream);
 
         xr_strcpy(m_save_name, saveBackup);
         return false;

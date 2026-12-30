@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <cmath>
+
 IC CMemberEnemy::CMemberEnemy(const CEntityAlive* object, squad_mask_type mask) : m_level_time(0)
 {
     m_object = object;
@@ -16,5 +18,13 @@ IC CMemberEnemy::CMemberEnemy(const CEntityAlive* object, squad_mask_type mask) 
     m_distribute_mask.zero();
 }
 
-IC bool CMemberEnemy::operator==(const CEntityAlive* object) const { return (m_object == object); }
-IC bool CMemberEnemy::operator<(const CMemberEnemy& enemy) const { return (m_probability > enemy.m_probability); }
+IC bool CMemberEnemy::operator==(const CEntityAlive* object) const
+{
+    return (m_object == object);
+}
+IC bool CMemberEnemy::operator<(const CMemberEnemy& enemy) const
+{
+    if (std::isnan(m_probability) || std::isnan(enemy.m_probability))
+        return !std::isnan(m_probability) && std::isnan(enemy.m_probability);
+    return (m_probability > enemy.m_probability);
+}

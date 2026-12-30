@@ -38,6 +38,7 @@
 #include <array>
 #include <atomic>
 #include <cstring>
+#include <limits>
 #include <thread>
 
 using namespace xray::render;
@@ -761,6 +762,19 @@ void test_null_services_factory_and_kinematics()
                 for (auto& w : workers)
                     w.join();
                 CHECK(all_valid.load());
+                // Wave B2-L2: NullKinematics LL_BoneID(shared_str) + NullKinematicsAnimated BlendAdd with NaN
+                // blendAmount.
+                CHECK(kin->LL_BoneID(shared_str("root")) != BI_NONE);
+                CHECK_EQ(kin->LL_BoneID(shared_str("nonexistent_bone")), BI_NONE);
+                const float qnan = std::numeric_limits<float>::quiet_NaN();
+                for (u32 i = 0; i < MAX_BLENDED + 2u; ++i)
+                {
+                    CBlend* b = ka->LL_PlayCycle(0, walk_id, FALSE, nullptr, nullptr, 0);
+                    CHECK(b != nullptr);
+                    if (b && (i % 2u == 0u))
+                        b->blendAmount = qnan;
+                }
+                ka->LL_CloseCycle(0, u8(-1));
             }
 
             services.render->model_Delete(anim_vis, true);

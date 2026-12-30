@@ -166,8 +166,8 @@ public:
     svector<Slot*, dm_max_cache_size> cache_task; // non-unpacked slots
     Slot* cache_pool;                             // just memory for slots
 
-    int cache_cx;
-    int cache_cz;
+    int cache_cx{0};
+    int cache_cz{0};
 
     PSS poolSI; // pool из которого выделяются SlotItem
 

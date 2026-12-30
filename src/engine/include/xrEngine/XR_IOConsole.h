@@ -65,22 +65,22 @@ public:
     };
 
 protected:
-    bool m_disable_tips;
+    bool m_disable_tips{};
 
 private:
-    EVENT eConsole;
+    EVENT eConsole{};
 
     vecHistory m_cmd_history;
-    u32 m_cmd_history_max;
-    int m_cmd_history_idx;
+    u32 m_cmd_history_max{};
+    int m_cmd_history_idx{};
     shared_str m_last_cmd;
 
     vecTips m_temp_tips;
     vecTipsEx m_tips;
     u32 m_tips_mode{};
     shared_str m_cur_cmd;
-    int m_select_tip;
-    int m_start_tip;
+    int m_select_tip{};
+    int m_start_tip{};
     u32 m_prev_length_str{};
 
 public:

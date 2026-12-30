@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cmath>
+
 #include <algorithm>
 
 #include "xrCDB.h"
@@ -152,7 +154,14 @@ class rq_results
 {
 protected:
     rqVec results;
-    static bool r_sort_pred(const rq_result& a, const rq_result& b) { return a.range < b.range; }
+    static bool r_sort_pred(const rq_result& a, const rq_result& b)
+    {
+        if (std::isnan(a.range))
+            return !std::isnan(b.range);
+        if (std::isnan(b.range))
+            return false;
+        return a.range < b.range;
+    }
 
 public:
     IC bool append_result(IGameObject* _who, float _range, int _element, bool bNearest)

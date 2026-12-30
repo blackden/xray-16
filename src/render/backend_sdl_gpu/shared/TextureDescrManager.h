@@ -25,8 +25,8 @@ class CTextureDescrMngr
     struct texture_spec
     {
         shared_str m_bump_name;
-        float m_material;
-        bool m_use_steep_parallax;
+        float m_material{0.f};
+        bool m_use_steep_parallax{false};
     };
     struct texture_desc
     {

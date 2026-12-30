@@ -1,5 +1,7 @@
 #include "stdafx.h"
 
+#include <cmath>
+
 namespace xray::render::RENDER_NAMESPACE
 {
 void CRenderTarget::u_calc_tc_noise(Fvector2& p0, Fvector2& p1)
@@ -25,9 +27,17 @@ void CRenderTarget::u_calc_tc_noise(Fvector2& p0, Fvector2& p1)
     {
         im_noise_shift_w = ::Random.randI(tw ? tw : 1);
         im_noise_shift_h = ::Random.randI(th ? th : 1);
-        float fps_time = 1 / param_noise_fps;
-        while (im_noise_time < 0)
-            im_noise_time += fps_time;
+        const float fps_time = 1.f / param_noise_fps;
+        if (std::isfinite(im_noise_time) && std::isfinite(fps_time) && fps_time > 0.f)
+        {
+            im_noise_time = fps_time - std::fmod(-im_noise_time, fps_time);
+            if (im_noise_time >= fps_time)
+                im_noise_time = 0.f;
+        }
+        else
+        {
+            im_noise_time = 0.f;
+        }
     }
 
     u32 shift_w = im_noise_shift_w;

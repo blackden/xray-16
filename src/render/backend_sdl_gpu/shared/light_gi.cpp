@@ -1,6 +1,8 @@
 #include "stdafx.h"
 #include "shared/light.h"
 
+#include <cmath>
+
 namespace xray::render::RENDER_NAMESPACE
 {
 void light::gi_generate()
@@ -64,7 +66,14 @@ void light::gi_generate()
 
     // sort & clip
     std::sort(indirect.begin(), indirect.end(),
-              [](const light_indirect& A, const light_indirect& B) { return A.E > B.E; });
+              [](const light_indirect& A, const light_indirect& B)
+              {
+                  if (std::isnan(A.E))
+                      return false;
+                  if (std::isnan(B.E))
+                      return true;
+                  return A.E > B.E;
+              });
     if (indirect.size() > indirect_photons)
         indirect.erase(indirect.begin() + indirect_photons, indirect.end());
 

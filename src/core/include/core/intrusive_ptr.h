@@ -9,6 +9,7 @@
 #pragma once
 
 #include <atomic>
+#include <functional>
 
 struct intrusive_base
 {
@@ -133,9 +134,15 @@ public:
 
     bool operator!=(const self_type& rhs) const XR_NOEXCEPT { return m_object != rhs.m_object; }
 
-    bool operator<(const self_type& rhs) const XR_NOEXCEPT { return m_object < rhs.m_object; }
+    bool operator<(const self_type& rhs) const XR_NOEXCEPT
+    {
+        return std::less<const object_type*>{}(m_object, rhs.m_object);
+    }
 
-    bool operator>(const self_type& rhs) const XR_NOEXCEPT { return m_object > rhs.m_object; }
+    bool operator>(const self_type& rhs) const XR_NOEXCEPT
+    {
+        return std::less<const object_type*>{}(rhs.m_object, m_object);
+    }
 
     void swap(self_type& rhs) XR_NOEXCEPT
     {

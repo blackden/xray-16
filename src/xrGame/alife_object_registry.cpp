@@ -97,6 +97,7 @@ CSE_ALifeDynamicObject* CALifeObjectRegistry::get_object(IReader& file_stream)
     u16 u_id;
     // Spawn
     tNetPacket.B.count = file_stream.r_u16();
+    R_ASSERT2(tNetPacket.B.count <= NET_PacketSizeLimit, "Corrupted save: spawn packet exceeds NET_PacketSizeLimit");
     file_stream.r(tNetPacket.B.data, tNetPacket.B.count);
     tNetPacket.r_begin(u_id);
     R_ASSERT2(M_SPAWN == u_id, "Invalid packet ID (!= M_SPAWN)");
@@ -118,6 +119,7 @@ CSE_ALifeDynamicObject* CALifeObjectRegistry::get_object(IReader& file_stream)
 
     // Update
     tNetPacket.B.count = file_stream.r_u16();
+    R_ASSERT2(tNetPacket.B.count <= NET_PacketSizeLimit, "Corrupted save: update packet exceeds NET_PacketSizeLimit");
     file_stream.r(tNetPacket.B.data, tNetPacket.B.count);
     tNetPacket.r_begin(u_id);
     R_ASSERT2(M_UPDATE == u_id, "Invalid packet ID (!= M_UPDATE)");

@@ -13,20 +13,20 @@ struct SAnimParams;
 // class
 class CDemoPlay : public CEffectorCam
 {
-    COMotion* m_pMotion;
-    SAnimParams* m_MParam;
+    COMotion* m_pMotion{};
+    SAnimParams* m_MParam{};
 
     xr_vector<Fmatrix> seq;
-    int m_count;
-    float fStartTime;
-    float fSpeed;
-    u32 dwCyclesLeft;
+    int m_count{};
+    float fStartTime{};
+    float fSpeed{};
+    u32 dwCyclesLeft{};
 
     // statistics
-    bool stat_started;
+    bool stat_started{};
     CTimer stat_Timer_frame;
     CTimer stat_Timer_total;
-    u32 stat_StartFrame;
+    u32 stat_StartFrame{};
     xr_vector<float> stat_table;
 
     void stat_Start();

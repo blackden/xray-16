@@ -1,4 +1,5 @@
 #pragma once
+#include <cmath>
 #include "UIGameLog.h"
 #include "HudSound.h"
 #include "alife_space.h"
@@ -153,7 +154,12 @@ protected:
         ALife::_OBJECT_ID npc_id;
         float value;
         bool operator==(const ALife::_OBJECT_ID id) const { return npc_id == id; }
-        bool operator<(const npc_visibility& m) const { return value < m.value; }
+        bool operator<(const npc_visibility& m) const
+        {
+            if (std::isnan(value) || std::isnan(m.value))
+                return !std::isnan(value) && std::isnan(m.value);
+            return value < m.value;
+        }
     };
     xr_vector<npc_visibility> m_npc_visibility;
     bool m_npc_visibility_changed{};

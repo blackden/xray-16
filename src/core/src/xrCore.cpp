@@ -105,8 +105,8 @@ void SanitizeString(pcstr str)
 }
 
 xrCore::xrCore()
-    : ApplicationName{}, ApplicationPath{}, WorkingPath{}, UserName{}, CompName{}, Params(nullptr), dwFrame(0),
-      PluginMode(false)
+    : ApplicationName{}, ApplicationTitle{}, ApplicationPath{}, WorkingPath{}, UserName{}, CompName{}, Params(nullptr),
+      dwFrame(0), PluginMode(false)
 {
     CalculateBuildId();
 }

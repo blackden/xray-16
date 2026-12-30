@@ -147,6 +147,7 @@ void CConsole::Destroy()
 
     Commands.clear();
     xray::engine::GetEngine().Event.Handler_Detach(eConsole, this);
+    eConsole = nullptr;
 }
 
 void CConsole::AddCommand(IConsole_Command* cc)

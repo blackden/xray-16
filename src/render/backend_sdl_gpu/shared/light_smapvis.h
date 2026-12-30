@@ -10,15 +10,15 @@ public:
         state_counting = 0,
         state_working = 1,
         state_usingTC = 3,
-    } state;
+    } state{state_counting};
     xr_vector<dxRender_Visual*> invisible;
 
-    u32 frame_sleep;
-    u32 test_count;
-    u32 test_current;
-    dxRender_Visual* testQ_V;
-    u32 testQ_id;
-    u32 testQ_frame;
+    u32 frame_sleep{0};
+    u32 test_count{0};
+    u32 test_current{0};
+    dxRender_Visual* testQ_V{nullptr};
+    u32 testQ_id{0};
+    u32 testQ_frame{0};
     int id{-1};
 
 public:

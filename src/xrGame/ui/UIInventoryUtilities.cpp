@@ -77,7 +77,7 @@ bool InventoryUtilities::GreaterRoomInRuck(PIItem item1, PIItem item2)
             if (item1->object().cNameSect() == item2->object().cNameSect())
                 return (item1->object().ID() > item2->object().ID());
             else
-                return (item1->object().cNameSect() > item2->object().cNameSect());
+                return (xr_strcmp(item1->object().cNameSect(), item2->object().cNameSect()) > 0);
         }
 
         return false;

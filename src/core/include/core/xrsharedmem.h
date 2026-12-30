@@ -8,6 +8,7 @@
 
 #include <atomic>
 #include <cstddef>
+#include <functional>
 
 // fwd. decl.
 class Lock;
@@ -191,11 +192,11 @@ template <class T> IC bool operator!=(ref_smem<T> const& a, ref_smem<T> const& b
 }
 template <class T> IC bool operator<(ref_smem<T> const& a, ref_smem<T> const& b)
 {
-    return a._get() < b._get();
+    return std::less<const smem_value*>{}(a._get(), b._get());
 }
 template <class T> IC bool operator>(ref_smem<T> const& a, ref_smem<T> const& b)
 {
-    return a._get() > b._get();
+    return std::less<const smem_value*>{}(b._get(), a._get());
 }
 
 // externally visible standard functionality

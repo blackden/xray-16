@@ -38,7 +38,9 @@ TEMPLATE_SPECIALIZATION
 IC void CConditionStateAbstract::add_condition(const _world_property& condition)
 {
     typename xr_vector<_world_property>::iterator I =
-        std::lower_bound(m_conditions.begin(), m_conditions.end(), condition);
+        std::lower_bound(m_conditions.begin(), m_conditions.end(), condition.condition(),
+                         [](const _world_property& lhs, const typename _world_property::condition_type& rhs)
+                         { return lhs.condition() < rhs; });
     VERIFY((I == m_conditions.end()) || ((*I).condition() != condition.condition()));
     m_conditions.insert(I, condition);
     m_hash ^= condition.hash_value();
@@ -191,7 +193,7 @@ CConditionStateAbstract::property(const typename _world_property::condition_type
 {
     typename xr_vector<_world_property>::const_iterator I = std::lower_bound(
         conditions().begin(), conditions().end(), _world_property(condition, typename _world_property::value_type(0)));
-    if (I == m_conditions.end())
+    if ((I == m_conditions.end()) || ((*I).condition() != condition))
         return (0);
     else
         return (&*I);

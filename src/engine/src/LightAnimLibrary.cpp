@@ -7,6 +7,9 @@
 #include "xrScriptEngine/ScriptExporter.hpp"
 #include "xrScriptEngine/script_space.hpp"
 
+#include <cmath>
+#include <iterator>
+
 //---------------------------------------------------------------------------
 #define LANIM_VERSION 0x0001
 //---------------------------------------------------------------------------
@@ -115,7 +118,10 @@ void CLAItem::Resize(int new_len)
 
 u32 CLAItem::InterpolateRGB(int frame)
 {
-    R_ASSERT(frame <= iFrameCount);
+    if (Keys.empty())
+        return 0;
+
+    R_ASSERT(frame >= 0 && frame <= iFrameCount);
 
     auto A = Keys.find(frame);
     auto B = Keys.end();
@@ -125,12 +131,10 @@ u32 CLAItem::InterpolateRGB(int frame)
     {
         B = Keys.upper_bound(frame); // ищем следующий ключ
         if (B == Keys.end())         // если его нет вернем цвет последнего ключа
-        {
-            --B;
+            return Keys.rbegin()->second;
+        if (B == Keys.begin()) // если нет предыдущего ключа вернем цвет первого ключа
             return B->second;
-        }
-        A = B; // иначе в A занесем предыдущий ключ
-        --A;
+        A = std::prev(B); // иначе в A занесем предыдущий ключ
     }
 
     R_ASSERT(Keys.size() > 1);
@@ -154,35 +158,52 @@ u32 CLAItem::InterpolateBGR(int frame)
 
 u32 CLAItem::CalculateRGB(float T, int& frame)
 {
-    frame = iFloor(fmodf(T, float(iFrameCount) / fFPS) * fFPS);
+    if (iFrameCount <= 0 || fFPS <= 0.0f || !std::isfinite(T))
+    {
+        frame = 0;
+        return InterpolateRGB(0);
+    }
+    const double period = static_cast<double>(iFrameCount) / static_cast<double>(fFPS);
+    double phase = std::fmod(static_cast<double>(T), period);
+    if (phase < 0.0)
+        phase += period;
+    frame = iFloor(static_cast<float>(phase * static_cast<double>(fFPS)));
+    clamp(frame, 0, iFrameCount - 1);
     return InterpolateRGB(frame);
 }
 
 u32 CLAItem::CalculateBGR(float T, int& frame)
 {
-    frame = iFloor(fmodf(T, float(iFrameCount) / fFPS) * fFPS);
+    if (iFrameCount <= 0 || fFPS <= 0.0f || !std::isfinite(T))
+    {
+        frame = 0;
+        return InterpolateBGR(0);
+    }
+    const double period = static_cast<double>(iFrameCount) / static_cast<double>(fFPS);
+    double phase = std::fmod(static_cast<double>(T), period);
+    if (phase < 0.0)
+        phase += period;
+    frame = iFloor(static_cast<float>(phase * static_cast<double>(fFPS)));
+    clamp(frame, 0, iFrameCount - 1);
     return InterpolateBGR(frame);
 }
 
 int CLAItem::PrevKeyFrame(int frame)
 {
+    if (Keys.empty())
+        return 0;
     auto A = Keys.lower_bound(frame);
-    if (A != Keys.end())
-    {
-        auto B = A;
-        --B;
-        if (B != Keys.end())
-            return B->first;
-        return A->first;
-    }
-    else
-    {
+    if (A == Keys.end())
         return Keys.rbegin()->first;
-    }
+    if (A == Keys.begin())
+        return A->first;
+    return std::prev(A)->first;
 }
 
 int CLAItem::NextKeyFrame(int frame)
 {
+    if (Keys.empty())
+        return 0;
     auto A = Keys.upper_bound(frame);
     if (A != Keys.end())
     {
@@ -355,7 +376,7 @@ void ELightAnimLibrary::RenameObject(pcstr nm0, pcstr nm1, EItemType type)
 
 struct lanim_wrapper
 {
-    CLAItem* item;
+    CLAItem* item{};
 
 public:
     lanim_wrapper(pcstr name) { load(name); }

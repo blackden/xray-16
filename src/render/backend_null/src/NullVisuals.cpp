@@ -9,7 +9,9 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstring>
+#include <functional>
 
 namespace xray::render
 {
@@ -369,7 +371,7 @@ void NullKinematics::Load(pcstr name, IReader* data, u32 dw_flags, NullModelPool
     std::sort(m_shared->bone_map_n->begin(), m_shared->bone_map_n->end(),
               [](const auto& a, const auto& b) { return xr_strcmp(a.first, b.first) < 0; });
     std::sort(m_shared->bone_map_p->begin(), m_shared->bone_map_p->end(),
-              [](const auto& a, const auto& b) { return a.first._get() < b.first._get(); });
+              [](const auto& a, const auto& b) { return std::less<>{}(a.first._get(), b.first._get()); });
 
     m_shared->root_bone = BI_NONE;
     for (size_t i = 0; i < m_shared->bones->size(); ++i)
@@ -508,8 +510,8 @@ u16 NullKinematics::LL_BoneID(const shared_str& b)
     if (!m_shared || !m_shared->bone_map_p)
         return BI_NONE;
     const auto* map = m_shared->bone_map_p;
-    const auto it = std::lower_bound(map->begin(), map->end(), b,
-                                     [](const auto& n, const shared_str& s) { return n.first._get() < s._get(); });
+    const auto it = std::lower_bound(map->begin(), map->end(), b, [](const auto& n, const shared_str& s)
+                                     { return std::less<>{}(n.first._get(), s._get()); });
     if (it == map->end() || it->first._get() != b._get())
         return BI_NONE;
     return it->second;
@@ -1157,8 +1159,17 @@ void NullKinematicsAnimated::BlendAdd(u16 bone_id, CBlend* handle)
     {
         if (handle->fall_at_end)
             return;
-        const auto min_it = std::min_element(vec.begin(), vec.end(), [](const CBlend* a, const CBlend* b)
-                                             { return (a ? a->blendAmount : 0.f) < (b ? b->blendAmount : 0.f); });
+        const auto min_it = std::min_element(vec.begin(), vec.end(),
+                                             [](const CBlend* a, const CBlend* b)
+                                             {
+                                                 const float wa = a ? a->blendAmount : 0.f;
+                                                 const float wb = b ? b->blendAmount : 0.f;
+                                                 if (std::isnan(wa))
+                                                     return !std::isnan(wb);
+                                                 if (std::isnan(wb))
+                                                     return false;
+                                                 return wa < wb;
+                                             });
         if (min_it != vec.end())
             vec.erase(min_it);
     }

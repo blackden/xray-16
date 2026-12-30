@@ -140,3 +140,40 @@ if (XRAY_TEST_SANITIZER_ENV)
 endif()
 
 add_dependencies(oracle_tests game_secure_messaging)
+
+# Regression test (Wave B B2-L4): CGraphAbstractSerialize, CConditionState::property, hash_fixed_vertex_manager.
+add_executable(ai_l4_regression l4_regression_test.cpp)
+
+target_include_directories(ai_l4_regression PRIVATE
+    "${XRAY_SOURCE_DIR}/tests"
+    "${XRAY_SOURCE_DIR}/sdk/include"
+)
+
+target_link_libraries(ai_l4_regression PRIVATE
+    xrAICore
+    xrEngine
+    xrCore
+    xrVfs
+    xrMiscMath
+    xrScriptEngine
+)
+
+target_compile_features(ai_l4_regression PRIVATE cxx_std_20)
+target_compile_options(ai_l4_regression PRIVATE -Wall -Wextra -Werror -Wno-pessimizing-move)
+
+set_target_properties(ai_l4_regression PROPERTIES
+    UNITY_BUILD OFF
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+)
+
+add_test(NAME ai_l4_regression COMMAND ai_l4_regression)
+set_tests_properties(ai_l4_regression PROPERTIES
+    LABELS "oracle"
+    TIMEOUT 120
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+)
+if (XRAY_TEST_SANITIZER_ENV)
+    set_tests_properties(ai_l4_regression PROPERTIES ENVIRONMENT "${XRAY_TEST_SANITIZER_ENV}")
+endif()
+
+add_dependencies(oracle_tests ai_l4_regression)

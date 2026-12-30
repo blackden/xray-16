@@ -123,16 +123,16 @@ public:
 class BasicPostProcessAnimator
 {
 protected:
-    SPPInfo m_EffectorParams;
-    CPostProcessParam* m_Params[POSTPROCESS_PARAMS_COUNT];
+    SPPInfo m_EffectorParams{};
+    CPostProcessParam* m_Params[POSTPROCESS_PARAMS_COUNT]{};
     shared_str m_Name;
-    float m_factor;
-    float m_dest_factor;
-    bool m_bStop;
-    float m_factor_speed;
-    bool m_bCyclic;
-    float m_start_time;
-    float f_length;
+    float m_factor{1.0f};
+    float m_dest_factor{1.0f};
+    bool m_bStop{false};
+    float m_factor_speed{1.0f};
+    bool m_bCyclic{false};
+    float m_start_time{-1.0f};
+    float f_length{0.0f};
 
 protected:
     void Update(float tm);

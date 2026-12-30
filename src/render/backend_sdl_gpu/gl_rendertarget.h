@@ -15,9 +15,9 @@ namespace xray::render::RENDER_NAMESPACE
 
 class CRenderTarget
 {
-    u32 dwWidth[R__NUM_CONTEXTS];
-    u32 dwHeight[R__NUM_CONTEXTS];
-    u32 dwAccumulatorClearMark;
+    u32 dwWidth[R__NUM_CONTEXTS]{};
+    u32 dwHeight[R__NUM_CONTEXTS]{};
+    u32 dwAccumulatorClearMark{0};
 
 public:
     enum eStencilOptimizeMode
@@ -26,7 +26,7 @@ public:
         SO_Combine,   //	Default
     };
 
-    u32 dwLightMarkerID;
+    u32 dwLightMarkerID{0};
 
     IBlender* b_accum_spot{};
     IBlender* b_accum_spot_msaa[8]{};
@@ -164,11 +164,11 @@ private:
     ref_shader s_bloom_dbg_2;
     ref_shader s_bloom;
     ref_shader s_bloom_msaa; // if MSAA is disabled, just an alias of s_bloom
-    float f_bloom_factor;
+    float f_bloom_factor{0.5f};
 
     // Luminance
     ref_shader s_luminance;
-    float f_luminance_adapt;
+    float f_luminance_adapt{0.5f};
 
     // Combine
     ref_geom g_combine;
@@ -195,28 +195,28 @@ public:
     ref_geom g_flip;
 #endif
 private:
-    float im_noise_time;
-    u32 im_noise_shift_w;
-    u32 im_noise_shift_h;
+    float im_noise_time{0.f};
+    u32 im_noise_shift_w{0};
+    u32 im_noise_shift_h{0};
 
-    float param_blur;
-    float param_gray;
-    float param_duality_h;
-    float param_duality_v;
-    float param_noise;
-    float param_noise_scale;
-    float param_noise_fps;
-    u32 param_color_base;
-    u32 param_color_gray;
-    Fvector param_color_add;
+    float param_blur{0.f};
+    float param_gray{0.f};
+    float param_duality_h{0.f};
+    float param_duality_v{0.f};
+    float param_noise{0.f};
+    float param_noise_scale{1.f};
+    float param_noise_fps{25.f};
+    u32 param_color_base{0};
+    u32 param_color_gray{0};
+    Fvector param_color_add{};
 
     //	Color mapping
-    float param_color_map_influence;
-    float param_color_map_interpolate;
+    float param_color_map_influence{0.f};
+    float param_color_map_interpolate{0.f};
     ColorMapManager color_map_manager;
 
     //	Igor: used for volumetric lights
-    bool m_bHasActiveVolumetric;
+    bool m_bHasActiveVolumetric{false};
 
 public:
     CRenderTarget();

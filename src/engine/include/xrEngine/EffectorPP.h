@@ -5,11 +5,11 @@ struct SPPInfo;
 // постпроцесс
 class CEffectorPP : public SBaseEffector
 {
-    EEffectorPPType eType;
-    bool bFreeOnRemove;
+    EEffectorPPType eType{};
+    bool bFreeOnRemove{};
 
 protected:
-    float fLifeTime;
+    float fLifeTime{};
 
 public:
     CEffectorPP(EEffectorPPType type, f32 lifeTime, bool free_on_remove = true);

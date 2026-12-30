@@ -9,7 +9,9 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
+#include <iterator>
 #include <utility>
 
 #include "core/xrCore.h"
@@ -54,11 +56,10 @@ public:
                          const allocator_type& allocator = allocator_type());
     IC AssociativeVector(const key_compare& predicate = key_compare(),
                          const allocator_type& allocator = allocator_type());
-    IC explicit AssociativeVector(const key_compare& predicate);
     IC iterator begin();
     IC iterator end();
     IC reverse_iterator rbegin();
-    IC iterator rend();
+    IC reverse_iterator rend();
     IC insert_result insert(const value_type& value);
     IC iterator insert(iterator where, const value_type& value);
     template <class TIterator> IC void insert(TIterator first, TIterator last);
@@ -114,14 +115,28 @@ IC _associative_vector::AssociativeVector(const key_compare& predicate, const al
 }
 
 TEMPLATE_SPECIALIZATION
-IC _associative_vector::AssociativeVector(const key_compare& predicate) : TComparer(predicate) {}
-TEMPLATE_SPECIALIZATION
 template <typename TIterator>
 IC _associative_vector::AssociativeVector(TIterator first, TIterator last, const key_compare& predicate,
                                           const allocator_type& allocator)
     : inherited(first, last), TComparer(predicate)
 {
-    std::sort(begin(), end(), static_cast<TComparer&>(*this));
+    std::stable_sort(begin(), end(), static_cast<TComparer&>(*this));
+    if (!empty())
+    {
+        iterator out = begin();
+        for (iterator it = begin(), e = end(); it != e; ++it)
+        {
+            if (out != begin() && !(*this)(*(out - 1), *it))
+                *(out - 1) = std::move(*it);
+            else
+            {
+                if (out != it)
+                    *out = std::move(*it);
+                ++out;
+            }
+        }
+        inherited::erase(out, end());
+    }
 }
 
 TEMPLATE_SPECIALIZATION
@@ -160,7 +175,7 @@ IC typename _associative_vector::reverse_iterator _associative_vector::rbegin()
 }
 
 TEMPLATE_SPECIALIZATION
-IC typename _associative_vector::iterator _associative_vector::rend()
+IC typename _associative_vector::reverse_iterator _associative_vector::rend()
 {
     actualize();
     return inherited::rend();
@@ -233,12 +248,12 @@ IC void swap(_associative_vector& left, _associative_vector& right)
 TEMPLATE_SPECIALIZATION
 IC typename _associative_vector::key_compare _associative_vector::key_comp() const
 {
-    return key_compare();
+    return static_cast<const key_compare&>(static_cast<const TComparer&>(*this));
 }
 TEMPLATE_SPECIALIZATION
 IC typename _associative_vector::TComparer _associative_vector::value_comp() const
 {
-    return TComparer(key_comp());
+    return static_cast<const TComparer&>(*this);
 }
 TEMPLATE_SPECIALIZATION
 IC void _associative_vector::erase(iterator element)
@@ -313,25 +328,47 @@ IC typename _associative_vector::insert_result _associative_vector::insert(const
 TEMPLATE_SPECIALIZATION
 IC typename _associative_vector::iterator _associative_vector::insert(iterator where, const value_type& value)
 {
-    if (where != end() && (*this)(*where, value) && (where - begin()) == size() && !(*this)(value, *(where + 1)) &&
-        (*this)(*(where + 1), value))
+    actualize();
+    if (where == end())
     {
-        return inherited::insert(where, value);
+        if (empty() || (*this)(inherited::back(), value))
+            return inherited::insert(where, value);
+        return insert(value).first;
     }
+    if ((*this)(value, *where) && (where == begin() || (*this)(*(where - 1), value)))
+        return inherited::insert(where, value);
     return insert(value).first;
 }
 
 TEMPLATE_SPECIALIZATION
 template <class TIterator> IC void _associative_vector::insert(TIterator first, TIterator last)
 {
-    if ((last - first) < log2(size() + (last - first)))
+    if (first == last)
+        return;
+    actualize();
+    const auto count = std::distance(first, last);
+    const size_t total = size() + static_cast<size_t>(count);
+    if (total > 1 && static_cast<double>(count) < std::log2(static_cast<double>(total)))
     {
         for (; first != last; ++first)
             insert(*first);
         return;
     }
     inherited::insert(end(), first, last);
-    std::sort(begin(), end(), static_cast<TComparer&>(*this));
+    std::stable_sort(begin(), end(), static_cast<TComparer&>(*this));
+    iterator out = begin();
+    for (iterator it = begin(), e = end(); it != e; ++it)
+    {
+        if (out != begin() && !(*this)(*(out - 1), *it))
+            *(out - 1) = std::move(*it);
+        else
+        {
+            if (out != it)
+                *out = std::move(*it);
+            ++out;
+        }
+    }
+    inherited::erase(out, end());
 }
 
 TEMPLATE_SPECIALIZATION

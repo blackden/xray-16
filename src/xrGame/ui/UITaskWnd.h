@@ -36,7 +36,7 @@ private:
     CUI3tButton* m_btn_focus{};
     CUI3tButton* m_btn_focus2{};
 
-    CUIMapFilters* m_filters;
+    CUIMapFilters* m_filters{};
 
     UITaskListWnd* m_task_wnd{};
     UIMapLegend* m_map_legend_wnd{};
@@ -122,5 +122,5 @@ public:
     bool show_hint{};
 
 protected:
-    u32 m_hint_wt;
+    u32 m_hint_wt{};
 };

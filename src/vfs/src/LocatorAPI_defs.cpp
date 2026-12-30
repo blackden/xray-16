@@ -93,7 +93,8 @@ void FS_Path::_set(pcstr add)
     // m_Path
     string_path temp;
     strconcat(sizeof(temp), temp, m_Root, m_Add);
-    if (temp[xr_strlen(temp) - 1] != _DELIMITER)
+    restore_path_separators(temp);
+    if (*temp && temp[xr_strlen(temp) - 1] != _DELIMITER)
         xr_strcat(temp, DELIMITER);
     xr_free(m_Path);
     m_Path = xr_fs_strlwr(xr_strdup(temp));
@@ -127,6 +128,7 @@ pcstr FS_Path::_update(string_path& dest, pcstr src) const
     if (m_Path && xr_strlen(m_Path) + xr_strlen(temp) < sizeof(fullPath))
     {
         strconcat(fullPath, m_Path, temp);
+        restore_path_separators(fullPath);
         if (FS.exist(fullPath, FSType::External) || FS.exist(fullPath, FSType::Virtual))
         {
             xr_strcpy(dest, fullPath);
@@ -151,6 +153,7 @@ pcstr FS_Path::_update(string_path& dest, pcstr src) const
             if (m_Path && xr_strlen(m_Path) + cp_src.size() < sizeof(fullPath))
             {
                 strconcat(fullPath, m_Path, cp_src.c_str());
+                restore_path_separators(fullPath);
                 if (FS.exist(fullPath, FSType::External) || FS.exist(fullPath, FSType::Virtual))
                 {
                     xr_strcpy(dest, fullPath);
@@ -162,6 +165,7 @@ pcstr FS_Path::_update(string_path& dest, pcstr src) const
     }
 
     xr_strlwr(temp);
+    restore_path_separators(temp);
     strconcat(sizeof(dest), dest, m_Path, temp);
     return xr_fs_strlwr(dest);
 }

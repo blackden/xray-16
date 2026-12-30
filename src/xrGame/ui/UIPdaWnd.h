@@ -25,30 +25,30 @@ class CUIPdaWnd final : public CUIDialogWnd
     typedef CUIDialogWnd inherited;
 
 protected:
-    CUITabControl* UITabControl;
-    CUI3tButton* m_btn_close;
+    CUITabControl* UITabControl{};
+    CUI3tButton* m_btn_close{};
 
-    CUIStatic* UIMainPdaFrame;
-    CUIStatic* UINoice;
+    CUIStatic* UIMainPdaFrame{};
+    CUIStatic* UINoice{};
 
-    CUIStatic* m_caption;
+    CUIStatic* m_caption{};
     shared_str m_caption_const;
-    CUIStatic* m_clock;
+    CUIStatic* m_clock{};
 
     // Текущий активный диалог
-    CUIWindow* m_pActiveDialog;
+    CUIWindow* m_pActiveDialog{};
     shared_str m_sActiveSection;
 
-    UIHint* m_hint_wnd;
+    UIHint* m_hint_wnd{};
 
 public:
     // Поддиалоги PDA
-    CUIMapWnd* pUIMapWnd;
-    CUITaskWnd* pUITaskWnd;
-    CUIFactionWarWnd* pUIFactionWarWnd;
-    CUIActorInfoWnd* pUIActorInfo;
-    CUIRankingWnd* pUIRankingWnd;
-    CUILogsWnd* pUILogsWnd;
+    CUIMapWnd* pUIMapWnd{};
+    CUITaskWnd* pUITaskWnd{};
+    CUIFactionWarWnd* pUIFactionWarWnd{};
+    CUIActorInfoWnd* pUIActorInfo{};
+    CUIRankingWnd* pUIRankingWnd{};
+    CUILogsWnd* pUILogsWnd{};
 
     virtual void Reset();
 

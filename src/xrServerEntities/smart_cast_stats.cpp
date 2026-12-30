@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include <functional>
 
 #ifdef DEBUG
 #define SMART_CAST_STATS
@@ -26,7 +27,8 @@ private:
         IC CStats(LPCSTR from, LPCSTR to, u32 count) : m_from(from), m_to(to), m_count(count) {}
         IC bool operator<(const CStats& stats) const
         {
-            return ((m_from < stats.m_from) || ((m_from == stats.m_from) && (m_to < stats.m_to)));
+            const std::less<LPCSTR> ptr_less;
+            return ptr_less(m_from, stats.m_from) || ((m_from == stats.m_from) && ptr_less(m_to, stats.m_to));
         }
     };
 
@@ -61,8 +63,14 @@ IC CSmartCastStats* CSmartCastStats::instance()
     return (m_instance);
 }
 
-IC void CSmartCastStats::_release() { xr_delete(m_instance); }
-IC CSmartCastStats& stats() { return (*CSmartCastStats::instance()); }
+IC void CSmartCastStats::_release()
+{
+    xr_delete(m_instance);
+}
+IC CSmartCastStats& stats()
+{
+    return (*CSmartCastStats::instance());
+}
 #ifdef SMART_CAST_STATS_ALL
 CSmartCastStats* g_smart_cast_opt = 0;
 
@@ -84,7 +92,10 @@ IC void CSmartCastStats::add(LPCSTR from, LPCSTR to)
         ++(const_cast<CStats&>(*I).m_count);
 }
 
-IC void CSmartCastStats::clear() { m_stats.clear(); }
+IC void CSmartCastStats::clear()
+{
+    m_stats.clear();
+}
 IC void CSmartCastStats::show()
 {
     if (m_stats.empty())

@@ -1102,4 +1102,50 @@ MotionID CKinematicsAnimated::ID_Motion(LPCSTR N, u16 slot)
     return motion_ID;
 }
 #endif
+
+bool VerifyAnimationKeySortAudit()
+{
+    const float qnan = std::numeric_limits<float>::quiet_NaN();
+    ConsistantKey keys[32]{};
+    for (int i = 0; i < 32; ++i)
+    {
+        float w = static_cast<float>(i % 7) * 0.25f;
+        if (i % 5 == 0)
+            w = qnan;
+        else if (i % 6 == 0)
+            w = -0.0f;
+        keys[i].set(nullptr, w);
+    }
+
+    for (int i = 0; i < 32; ++i)
+    {
+        if (keys[i] < keys[i])
+            return false;
+        for (int j = 0; j < 32; ++j)
+        {
+            const bool ij = keys[i] < keys[j];
+            const bool ji = keys[j] < keys[i];
+            if (ij && ji)
+                return false;
+            for (int k = 0; k < 32; ++k)
+            {
+                if (ij && (keys[j] < keys[k]) && !(keys[i] < keys[k]))
+                    return false;
+            }
+        }
+    }
+
+    MakeKeysSelected(keys, 32);
+    bool seen_nan = false;
+    for (int i = 0; i < 32; ++i)
+    {
+        if (std::isnan(keys[i].w))
+            seen_nan = true;
+        else if (seen_nan)
+            return false;
+        if (i + 1 < 32 && (keys[i + 1] < keys[i]))
+            return false;
+    }
+    return true;
+}
 } // namespace xray::render::RENDER_NAMESPACE

@@ -199,14 +199,16 @@ void CCameraManager::Update(const Fvector& P, const Fvector& D, const Fvector& N
     m_cam_info.r.crossproduct(m_cam_info.n, m_cam_info.d);
     m_cam_info.n.crossproduct(m_cam_info.d, m_cam_info.r);
 
-    float aspect = xray::engine::GetDevice().fHeight_2 / xray::engine::GetDevice().fWidth_2;
+    const float width2 = xray::engine::GetDevice().fWidth_2;
+    const float aspect = !fis_zero(width2) ? (xray::engine::GetDevice().fHeight_2 / width2) : 1.0f;
     float src = 10 * xray::engine::GetDevice().fTimeDelta;
     clamp(src, 0.f, 1.f);
     float dst = 1 - src;
     m_cam_info.fFov = m_cam_info.fFov * dst + fFOV_Dest * src;
     m_cam_info.fNear = VIEWPORT_NEAR;
     m_cam_info.fFar = m_cam_info.fFar * dst + fFAR_Dest * src;
-    m_cam_info.fAspect = m_cam_info.fAspect * dst + (fASPECT_Dest * aspect) * src;
+    if (!fis_zero(width2))
+        m_cam_info.fAspect = m_cam_info.fAspect * dst + (fASPECT_Dest * aspect) * src;
     m_cam_info.dont_apply = false;
 
     UpdateCamEffectors();

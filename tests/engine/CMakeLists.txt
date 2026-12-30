@@ -27,3 +27,13 @@ xr_add_l0_test(load_stats_and_throttle
     LAYER l3
 )
 target_compile_options(load_stats_and_throttle PRIVATE -Wno-deprecated-enum-compare)
+
+# L3 `engine` (Wave B / M6 B2-L3): dormant UB, strict-weak-ordering comparators,
+# LightAnimLibrary fmod/bounds, CameraManager zero-width guard, and shutdown member-init.
+xr_add_l0_test(engine_ub_and_timing_test
+    SOURCES ub_and_timing_test.cpp
+    LIBS xrEngine xrRenderNull xrScriptEngine xrCDB xrCore xrVfs xrMiscMath
+    LABELS engine
+    LAYER l3
+)
+target_compile_options(engine_ub_and_timing_test PRIVATE -Wno-deprecated-enum-compare)

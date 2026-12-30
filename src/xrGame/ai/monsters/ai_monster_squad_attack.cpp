@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include <cmath>
 #include "ai_monster_squad.h"
 #include "Entity.h"
 #include "entity_alive.h"
@@ -63,7 +64,11 @@ struct sort_predicate
     sort_predicate(const CEntity* pEnemy) : enemy(pEnemy) {}
     bool operator()(const CEntity* pE1, const CEntity* pE2) const
     {
-        return (pE1->Position().distance_to(enemy->Position()) > pE2->Position().distance_to(enemy->Position()));
+        const float d1 = pE1->Position().distance_to(enemy->Position());
+        const float d2 = pE2->Position().distance_to(enemy->Position());
+        if (std::isnan(d1) || std::isnan(d2))
+            return !std::isnan(d1) && std::isnan(d2);
+        return (d1 > d2);
     };
 };
 

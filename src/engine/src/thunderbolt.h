@@ -42,10 +42,10 @@ struct SThunderboltDesc
         void ed_show_params(); // ImGui editor
         void save(CInifile* config) const;
     };
-    SFlare* m_GradientTop;
-    SFlare* m_GradientCenter;
+    SFlare* m_GradientTop{};
+    SFlare* m_GradientCenter{};
     shared_str name;
-    CLAItem* color_anim;
+    CLAItem* color_anim{};
 
 public:
     SThunderboltDesc(const CInifile& pIni, shared_str const& sect);
@@ -79,11 +79,11 @@ class CEffect_Thunderbolt
 {
 protected:
     xr_vector<SThunderboltCollection*> collections;
-    SThunderboltDesc* current;
+    SThunderboltDesc* current{};
 
 private:
-    Fmatrix current_xform;
-    Fvector3 current_direction;
+    Fmatrix current_xform{};
+    Fvector3 current_direction{};
 
     FactoryPtr<IThunderboltRender> m_pRender;
     // ref_geom hGeom_model;
@@ -93,32 +93,32 @@ private:
         stIdle,
         stWorking
     };
-    EState state;
+    EState state{stIdle};
 
     // ref_geom hGeom_gradient;
 
-    Fvector lightning_center;
-    float lightning_size;
-    float lightning_phase;
+    Fvector lightning_center{};
+    float lightning_size{};
+    float lightning_phase{};
 
-    float life_time;
-    float current_time;
-    float next_lightning_time;
-    bool bEnabled;
+    float life_time{};
+    float current_time{};
+    float next_lightning_time{};
+    bool bEnabled{};
 
     CInifile* m_thunderbolt_collections_config{};
     CInifile* m_thunderbolts_config{};
 
     // params
     static constexpr float MAX_DIST_FACTOR = 0.95f;
-    Fvector2 p_var_alt;
-    float p_var_long;
-    float p_min_dist;
-    float p_tilt;
-    float p_second_prop;
-    float p_sky_color;
-    float p_sun_color;
-    float p_fog_color;
+    Fvector2 p_var_alt{};
+    float p_var_long{};
+    float p_min_dist{};
+    float p_tilt{};
+    float p_second_prop{};
+    float p_sky_color{};
+    float p_sun_color{};
+    float p_fog_color{};
 
 private:
     static bool RayPick(const Fvector& s, const Fvector& d, float& range);

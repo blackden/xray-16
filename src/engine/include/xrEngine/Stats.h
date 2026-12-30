@@ -16,8 +16,8 @@ DECLARE_MESSAGE(Stats);
 class CStats : public pureRender
 {
 private:
-    CGameFont* statsFont;
-    CGameFont* fpsFont;
+    CGameFont* statsFont{};
+    CGameFont* fpsFont{};
     xr_unique_ptr<CStatGraph> fpsGraph;
     xr_vector<shared_str> errors;
     mutable std::mutex m_errors_lock;

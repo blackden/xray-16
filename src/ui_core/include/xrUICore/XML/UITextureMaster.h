@@ -9,7 +9,11 @@
 
 #pragma once
 
+#include "Common/FSMacros.hpp"
+#include "xrCommon/xr_map.h"
 #include "xrUICore/ui_defs.h"
+
+#include <functional>
 
 class CUIXml;
 class CUIStaticItem;
@@ -26,10 +30,9 @@ struct sh_pair
     shared_str shader_name;
     bool operator<(const sh_pair& other) const
     {
-        if (texture_name < other.texture_name)
-            return true;
-        else
-            return shader_name < other.shader_name;
+        if (texture_name != other.texture_name)
+            return std::less<>{}(texture_name._get(), other.texture_name._get());
+        return std::less<>{}(shader_name._get(), other.shader_name._get());
     }
 };
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include "WeaponCustomPistol.h"
 #include "xrEngine/xr_collide_form.h"
 #include "xrCore/buffer_vector.h"
@@ -112,8 +113,8 @@ private:
     void MakeShot(Fvector const& pos, Fvector const& dir, float const k_hit = 1.0f);
     void GetVictimPos(CEntityAlive* victim, Fvector& pos_dest);
     u32 SelectHitsToShot(shot_targets_t& dst_dirs, Fvector const& f_pos);
-    bool SelectBestHitVictim(
-        Fvector const& f_pos, Fmatrix& parent_xform_dest, Fvector& fendpos_dest, Fsphere& query_sphere);
+    bool SelectBestHitVictim(Fvector const& f_pos, Fmatrix& parent_xform_dest, Fvector& fendpos_dest,
+                             Fsphere& query_sphere);
     IGameObject* TryPick(Fvector const& start_pos, Fvector const& dir, float const dist);
 
     static bool RayQueryCallback(collide::rq_result& result, LPVOID this_ptr);
@@ -154,8 +155,8 @@ private:
     class best_victim_selector
     {
     public:
-        best_victim_selector(
-            u16 except_id, Fvector const& pos, float query_distance, spartial_base_t::value_type& dest_result);
+        best_victim_selector(u16 except_id, Fvector const& pos, float query_distance,
+                             spartial_base_t::value_type& dest_result);
         best_victim_selector(best_victim_selector const& copy) = default;
         void operator()(spartial_base_t::value_type const& left);
 
@@ -169,9 +170,11 @@ private:
         spartial_base_t::value_type& m_dest_result;
     }; // class best_victim_selector
 
-    static bool shapes_compare_predicate(
-        victims_shapes_list_t::value_type const& left, victims_shapes_list_t::value_type const& right)
+    static bool shapes_compare_predicate(victims_shapes_list_t::value_type const& left,
+                                         victims_shapes_list_t::value_type const& right)
     {
+        if (std::isnan(left.second) || std::isnan(right.second))
+            return !std::isnan(left.second) && std::isnan(right.second);
         return left.second < right.second;
     }
 

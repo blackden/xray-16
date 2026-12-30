@@ -177,7 +177,7 @@ struct render_sun : public i_render_phase
     bool need_to_render_sunshafts{false};
     bool last_cascade_chain_mode{false};
 
-    u32 contexts_ids[R__NUM_SUN_CASCADES];
+    u32 contexts_ids[R__NUM_SUN_CASCADES]{};
 };
 
 struct render_sun_old : public i_render_phase
@@ -296,8 +296,8 @@ public:
         bool mt_calculate{};
         bool mt_render{};
 
-        float forcegloss_v;
-    } o;
+        float forcegloss_v{0.f};
+    } o{};
 
     struct RenderR2Statistics
     {
@@ -332,9 +332,9 @@ public:
     RenderR2Statistics Stats;
     // Sector detection and visibility
     IRender_Sector::sector_id_t last_sector_id{IRender_Sector::INVALID_SECTOR_ID};
-    u32 uLastLTRACK;
+    u32 uLastLTRACK{0};
     xrXRC Sectors_xrc;
-    CDB::MODEL* rmPortals;
+    CDB::MODEL* rmPortals{nullptr};
     CHOM HOM;
     Task* ProcessHOMTask{nullptr};
     R_occlusion HWOCC;
@@ -349,11 +349,11 @@ public:
     xr_vector<dxRender_Visual*> Visuals;
     CPSLibrary PSLibrary;
 
-    CDetailManager* Details;
-    CModelPool* Models;
-    CWallmarksEngine* Wallmarks;
+    CDetailManager* Details{nullptr};
+    CModelPool* Models{nullptr};
+    CWallmarksEngine* Wallmarks{nullptr};
 
-    CRenderTarget* Target; // Render-target
+    CRenderTarget* Target{nullptr}; // Render-target
 
     CLight_DB Lights;
     CLight_Compute_XFORM_and_VIS LR;

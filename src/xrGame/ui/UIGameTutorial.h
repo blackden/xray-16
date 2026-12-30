@@ -97,6 +97,7 @@ protected:
     CUISequencer* m_owner;
 
     virtual float current_factor() { return 1; }
+
 public:
     CUISequenceItem(CUISequencer* owner) : m_owner(owner) { m_flags.zero(); }
     virtual ~CUISequenceItem() {}
@@ -129,10 +130,7 @@ class CUISequenceSimpleItem : public CUISequenceItem
         float m_length{};
         bool m_visible{};
 
-        SSubItem(CUIStatic* wnd) : m_wnd(wnd)
-        {
-            R_ASSERT(m_wnd);
-        }
+        SSubItem(CUIStatic* wnd) : m_wnd(wnd) { R_ASSERT(m_wnd); }
 
         void Start();
         void Stop();
@@ -146,16 +144,16 @@ class CUISequenceSimpleItem : public CUISequenceItem
         bool m_bfinalize;
     };
 
-    bool isTimeDilatedInPDA;
+    bool isTimeDilatedInPDA{};
 
 public:
-    CUIWindow* m_UIWindow;
+    CUIWindow* m_UIWindow{};
     ref_sound m_sound;
-    float m_time_start;
-    float m_time_length;
-    string64 m_pda_section;
-    Fvector2 m_desired_cursor_pos;
-    EGameActions m_continue_action_guard;
+    float m_time_start{};
+    float m_time_length{};
+    string64 m_pda_section{};
+    Fvector2 m_desired_cursor_pos{};
+    EGameActions m_continue_action_guard{};
     xr_vector<SActionItem> m_actions;
 
 public:
@@ -212,7 +210,7 @@ public:
     virtual void Update();
     virtual void OnRender();
     virtual void OnKeyboardPress(int dik) {}
-    virtual void OnMousePress(int btn){};
+    virtual void OnMousePress(int btn) {};
     void OnControllerPress(int /*key*/) override {}
 
     virtual bool IsPlaying();

@@ -160,7 +160,7 @@ void ISpatial_NODE::_remove(ISpatial* S)
 
 ISpatial_DB::ISpatial_DB(pcstr name)
 {
-    xr_strcpy(Name, name);
+    xr_strcpy(Name, name ? name : "");
 }
 
 ISpatial_DB::~ISpatial_DB()

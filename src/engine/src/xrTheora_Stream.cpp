@@ -28,7 +28,8 @@ CTheoraStream::~CTheoraStream()
     theora_clear(&t_state);
     theora_comment_clear(&t_comment);
     theora_info_clear(&t_info);
-    FS.r_close(source);
+    if (source)
+        FS.r_close(source);
 }
 
 void CTheoraStream::Reset()

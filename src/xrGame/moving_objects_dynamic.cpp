@@ -7,6 +7,8 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include <cmath>
+#include <functional>
 #include "moving_objects.h"
 #include "ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
@@ -33,10 +35,11 @@ struct priority
 
     IC static bool predicate(const moving_object* _0, const moving_object* _1)
     {
+        const std::less<const moving_object*> ptr_less;
         if (standing(_0))
         {
             if (standing(_1))
-                return (_0 < _1);
+                return ptr_less(_0, _1);
 
             return (false);
         }
@@ -44,11 +47,14 @@ struct priority
         if (standing(_1))
             return (true);
 
-        return (_0 < _1);
+        return ptr_less(_0, _1);
     }
 
     IC static bool predicate2(const moving_objects::COLLISION_TIME& _0, const moving_objects::COLLISION_TIME& _1)
     {
+        if (std::isnan(_0.first) || std::isnan(_1.first))
+            return !std::isnan(_0.first) && std::isnan(_1.first);
+
         if (_0.first < _1.first)
             return (true);
 
@@ -149,9 +155,10 @@ void moving_objects::fill_nearest_moving(moving_object* object)
     u32 size = m_nearest_moving.size();
     moving_object** temp = (moving_object**)xr_alloca(size * sizeof(moving_object*));
     std::copy(m_nearest_moving.begin(), m_nearest_moving.end(), temp);
-    std::sort(temp, temp + size);
+    const std::less<const moving_object*> ptr_less;
+    std::sort(temp, temp + size, ptr_less);
     m_nearest_moving.erase(std::set_difference(temp, temp + size, m_visited_emitters.begin(), m_visited_emitters.end(),
-                                               m_nearest_moving.begin()),
+                                               m_nearest_moving.begin(), ptr_less),
                            m_nearest_moving.end());
 }
 
@@ -166,7 +173,8 @@ void moving_objects::generate_emitters()
 {
     remove_already_waited();
 
-    std::sort(m_collision_emitters.begin(), m_collision_emitters.end());
+    const std::less<const moving_object*> ptr_less;
+    std::sort(m_collision_emitters.begin(), m_collision_emitters.end(), ptr_less);
 
 // it should be alredy sorted here
 //	std::sort					(m_nearest_moving.begin(),m_nearest_moving.end());
@@ -177,7 +185,7 @@ void moving_objects::generate_emitters()
         NEAREST_MOVING::const_iterator E = m_nearest_moving.end();
         for (; J != E; ++I, ++J)
         {
-            VERIFY(*I < *J);
+            VERIFY(ptr_less(*I, *J));
         }
     }
 #endif // DEBUG
@@ -187,10 +195,11 @@ void moving_objects::generate_emitters()
 
     m_collision_emitters.erase(std::set_difference(m_nearest_moving.begin(), m_nearest_moving.end(),
                                                    m_collision_emitters.begin(), m_collision_emitters.begin() + size,
-                                                   m_collision_emitters.begin() + size),
+                                                   m_collision_emitters.begin() + size, ptr_less),
                                m_collision_emitters.end());
 
-    std::inplace_merge(m_collision_emitters.begin(), m_collision_emitters.begin() + size, m_collision_emitters.end());
+    std::inplace_merge(m_collision_emitters.begin(), m_collision_emitters.begin() + size, m_collision_emitters.end(),
+                       ptr_less);
 }
 
 bool moving_objects::exchange_all(moving_object* previous, moving_object* next, const u32& collision_count)
@@ -433,7 +442,7 @@ void moving_objects::resolve_collisions()
                 *J = *I;
         }
 
-        std::sort(collidees, collidees + collidee_count);
+        std::sort(collidees, collidees + collidee_count, std::less<const moving_object*>{});
         collidee_count = u32(std::unique(collidees, collidees + collidee_count) - collidees);
     }
 
@@ -508,7 +517,8 @@ void moving_objects::query_action_dynamic(moving_object* object)
         moving_object* object = m_collision_emitters.back();
         m_collision_emitters.pop_back();
 
-        m_visited_emitters.insert(std::lower_bound(m_visited_emitters.begin(), m_visited_emitters.end(), object),
+        m_visited_emitters.insert(std::lower_bound(m_visited_emitters.begin(), m_visited_emitters.end(), object,
+                                                   std::less<const moving_object*>{}),
                                   object);
 
         fill_nearest_moving(object);

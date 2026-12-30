@@ -18,15 +18,16 @@
 static std::mutex g_file_mappings_lock;
 u32 g_file_mapped_memory = 0;
 u32 g_file_mapped_count = 0;
-typedef xr_map<u32, std::pair<u32, shared_str>> FILE_MAPPINGS;
+typedef xr_map<uintptr_t, std::pair<u32, shared_str>> FILE_MAPPINGS;
 FILE_MAPPINGS g_file_mappings;
 
 void register_file_mapping(void* address, const u32& size, pcstr file_name)
 {
     std::lock_guard<std::mutex> guard(g_file_mappings_lock);
-    FILE_MAPPINGS::const_iterator I = g_file_mappings.find(*(u32*)&address);
+    const uintptr_t key = reinterpret_cast<uintptr_t>(address);
+    FILE_MAPPINGS::const_iterator I = g_file_mappings.find(key);
     VERIFY(I == g_file_mappings.end());
-    g_file_mappings.insert(std::make_pair(*(u32*)&address, std::make_pair(size, shared_str(file_name))));
+    g_file_mappings.insert(std::make_pair(key, std::make_pair(size, shared_str(file_name))));
 
     // Msg ("++register_file_mapping(%2d): [0x%08x]%s", g_file_mapped_count + 1, *((u32*)&address), file_name);
 
@@ -43,7 +44,8 @@ void register_file_mapping(void* address, const u32& size, pcstr file_name)
 void unregister_file_mapping(void* address, const u32& size)
 {
     std::lock_guard<std::mutex> guard(g_file_mappings_lock);
-    FILE_MAPPINGS::iterator I = g_file_mappings.find(*(u32*)&address);
+    const uintptr_t key = reinterpret_cast<uintptr_t>(address);
+    FILE_MAPPINGS::iterator I = g_file_mappings.find(key);
     VERIFY(I != g_file_mappings.end());
     // VERIFY2 ((*I).second.first == size,make_string("file mapping sizes are different: %d ->
     // %d",(*I).second.first,size));
@@ -64,7 +66,7 @@ void dump_file_mappings()
 {
     struct mapping_entry
     {
-        u32 addr;
+        uintptr_t addr;
         u32 size;
         shared_str name;
     };
@@ -78,7 +80,7 @@ void dump_file_mappings()
 
     Msg("* active file mappings (%zu):", snapshot.size());
     for (const auto& entry : snapshot)
-        Msg("* [0x%08x][%u][%s]", entry.addr, entry.size, entry.name.c_str());
+        Msg("* [0x%zx][%u][%s]", static_cast<size_t>(entry.addr), entry.size, entry.name.c_str());
 }
 #endif // DEBUG
 //////////////////////////////////////////////////////////////////////
@@ -181,7 +183,9 @@ void* FileDecompress(pcstr fn, pcstr sign, size_t* size)
     R_ASSERT(strncmp(M, F, 8) == 0);
 
     void* ptr = 0;
-    const size_t SZ = _readLZ(H, ptr, _filelength(H) - 8);
+    const size_t file_len = _filelength(H);
+    R_ASSERT(file_len >= 8);
+    const size_t SZ = _readLZ(H, ptr, file_len - 8);
     _close(H);
     if (size)
         *size = SZ;
@@ -262,7 +266,7 @@ CVirtualFileReader::CVirtualFileReader(pcstr cFileName)
     R_ASSERT3(hSrcFile != -1, cFileName, xrDebug::ErrorToString(GetLastError()));
     struct stat file_info;
     ::fstat(hSrcFile, &file_info);
-    Size = (int)file_info.st_size;
+    Size = static_cast<size_t>(file_info.st_size);
     R_ASSERT3(Size, cFileName, xrDebug::ErrorToString(GetLastError()));
     data = (char*)::mmap(NULL, Size, PROT_READ, MAP_SHARED, hSrcFile, 0);
     R_ASSERT3(data && data != MAP_FAILED, cFileName, xrDebug::ErrorToString(GetLastError()));
