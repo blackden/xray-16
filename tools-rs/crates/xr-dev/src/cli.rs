@@ -7,7 +7,10 @@ use clap::{ArgGroup, Args, Parser, Subcommand, value_parser};
 use crate::air15::{DEFAULT_MAC_HOST, HOST as DEFAULT_AIR15_HOST, MAC_HOST_ENV};
 use crate::diff::{DEFAULT_CAND_PRESET, DEFAULT_EPS, DEFAULT_REF_PRESET, DEFAULT_SEED};
 use crate::fuzz::resolve_targets;
-use crate::hal::{DEFAULT_HAL_HOST, DEFAULT_HAL_JOBS, HAL_HOST_ENV};
+use crate::hal::{
+    DEFAULT_HAL_HOST, DEFAULT_HAL_JOBS, DEFAULT_HAL_VERIFY_DIR, DEFAULT_HAL_VERIFY_PRESET,
+    HAL_HOST_ENV, parse_hal_verify_preset,
+};
 use crate::qa::{
     DEFAULT_QA_GAME_DIR, DEFAULT_QA_PRESET, DEFAULT_QA_RENDERER, DEFAULT_QA_TIMEOUT,
     parse_qa_preset, parse_qa_renderer, parse_qa_scenario,
@@ -15,7 +18,8 @@ use crate::qa::{
 use crate::util::{is_safe_host, is_safe_name};
 use crate::verify::{
     DEFAULT_GAME_DIR, DEFAULT_GOLDEN_DIR, DEFAULT_RENDERER, DEFAULT_RESOLUTION, VERIFY_PRESET,
-    parse_remote_dir, parse_resolution, parse_scene, parse_verify_preset, parse_verify_renderer,
+    VerifySuite, parse_remote_dir, parse_resolution, parse_verify_preset, parse_verify_renderer,
+    parse_verify_scene,
 };
 
 /// Preset used by `xr-dev air15 build` / `xr-dev mac build` when `--preset` is omitted.
@@ -397,6 +401,59 @@ pub enum HalCommand {
     Fuzz(HalFuzzArgs),
     /// Verify real CoP .xr archives via remote xrUnpack and local unpack-xr/pack-xr SHA-256 round-trip
     XrGolden(HalXrGoldenArgs),
+    /// Boot golden scenes offscreen on hal9000 (Vulkan) and copy autotest.json + screenshots back
+    Verify(HalVerifyArgs),
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct HalVerifyArgs {
+    /// Linux configure preset whose xr_3da binary to run
+    #[arg(long, value_name = "PRESET", default_value = DEFAULT_HAL_VERIFY_PRESET, value_parser = parse_hal_verify_preset)]
+    pub preset: String,
+
+    /// Renderer token to pass to xr_3da (`renderer_r3`, `renderer_sdl_gpu`)
+    #[arg(long, value_name = "TOKEN", default_value = DEFAULT_RENDERER, value_parser = parse_verify_renderer)]
+    pub renderer: String,
+
+    /// Scene suite (`canonical` or `cross-backend`)
+    #[arg(long, value_enum, default_value_t = VerifySuite::Canonical)]
+    pub suite: VerifySuite,
+
+    /// Video mode resolution `<W>x<H>` written into `user_golden.ltx`
+    #[arg(long, value_name = "WxH", default_value = DEFAULT_RESOLUTION, value_parser = parse_resolution)]
+    pub resolution: String,
+
+    /// Only this golden scene (repeatable; default: all scenes in --suite)
+    #[arg(long, value_name = "ID", value_parser = parse_verify_scene)]
+    pub scene: Vec<String>,
+
+    /// Read-only CoP install on the runner
+    #[arg(long, value_name = "PATH", default_value = DEFAULT_QA_GAME_DIR, value_parser = parse_remote_dir)]
+    pub game_dir: String,
+
+    /// Staging directory on the runner for _appdata_ and symlinks
+    #[arg(long, value_name = "PATH", default_value = DEFAULT_HAL_VERIFY_DIR, value_parser = parse_remote_dir)]
+    pub golden_dir: String,
+
+    /// Local directory for autotest.json + screenshots [default: .xr-dev-logs/hal-verify-<utc>/]
+    #[arg(long, value_name = "PATH")]
+    pub out_dir: Option<PathBuf>,
+
+    /// Per-scene engine timeout in seconds
+    #[arg(long, value_name = "SECS", default_value_t = 300, value_parser = value_parser!(u32).range(10..=600))]
+    pub timeout: u32,
+
+    /// Minimum average FPS per scene
+    #[arg(long, value_name = "F64", default_value_t = 15.0, value_parser = parse_min_fps)]
+    pub min_fps: f64,
+
+    /// Run all requested verify scenes sequentially inside one xr_3da process
+    #[arg(long, conflicts_with = "isolated_processes")]
+    pub single_process: bool,
+
+    /// Run each golden scene in an isolated xr_3da process (default)
+    #[arg(long, conflicts_with = "single_process")]
+    pub isolated_processes: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -576,6 +633,10 @@ pub struct Air15VerifyArgs {
     #[arg(long)]
     pub generate: bool,
 
+    /// Scene suite (`canonical` or `cross-backend`)
+    #[arg(long, value_enum, default_value_t = VerifySuite::Canonical)]
+    pub suite: VerifySuite,
+
     /// Renderer token to pass to xr_3da (`renderer_r3`, `renderer_sdl_gpu`)
     #[arg(long, value_name = "TOKEN", default_value = DEFAULT_RENDERER, value_parser = parse_verify_renderer)]
     pub renderer: String,
@@ -592,8 +653,8 @@ pub struct Air15VerifyArgs {
     #[arg(long, value_name = "WxH", default_value = DEFAULT_RESOLUTION, value_parser = parse_resolution)]
     pub resolution: String,
 
-    /// Only this golden scene (repeatable; default: all 5)
-    #[arg(long, value_name = "ID", value_parser = parse_scene)]
+    /// Only this golden scene (repeatable; default: all scenes in --suite)
+    #[arg(long, value_name = "ID", value_parser = parse_verify_scene)]
     pub scene: Vec<String>,
 
     /// Frozen golden archive on the Mac
@@ -1197,8 +1258,8 @@ mod tests {
         };
         assert_eq!(branch.as_deref(), Some("m1/10-x"));
         assert!(parse(&["hal"]).is_err(), "subcommand required");
-        assert!(parse(&["hal", "logs"]).is_err(), "no logs/verify on hal");
-        assert!(parse(&["hal", "verify"]).is_err());
+        assert!(parse(&["hal", "logs"]).is_err(), "no logs on hal");
+        assert!(parse(&["hal", "unknown-cmd"]).is_err());
     }
 
     #[test]
@@ -1641,5 +1702,73 @@ mod tests {
                 .exit_code(),
             2
         );
+    }
+
+    #[test]
+    fn hal_verify_and_suite_options() {
+        let (_, cmd) = hal(&["hal", "verify"]).unwrap();
+        let HalCommand::Verify(v) = cmd else {
+            panic!("expected hal verify")
+        };
+        assert_eq!(v.preset, DEFAULT_HAL_VERIFY_PRESET);
+        assert_eq!(v.renderer, DEFAULT_RENDERER);
+        assert_eq!(v.suite, VerifySuite::Canonical);
+        assert_eq!(v.resolution, DEFAULT_RESOLUTION);
+        assert!(v.scene.is_empty());
+        assert_eq!(v.game_dir, DEFAULT_QA_GAME_DIR);
+        assert_eq!(v.golden_dir, DEFAULT_HAL_VERIFY_DIR);
+        assert_eq!(v.out_dir, None);
+        assert_eq!(v.timeout, 300);
+        assert_eq!(v.min_fps, 15.0);
+        assert!(!v.single_process);
+
+        let (_, cmd) = hal(&[
+            "hal",
+            "verify",
+            "--preset",
+            "linux-release",
+            "--renderer",
+            "renderer_sdl_gpu",
+            "--suite",
+            "cross-backend",
+            "--scene",
+            "golden_06_main_menu",
+            "--scene",
+            "golden_08_jupiter_day",
+            "--out-dir",
+            "/tmp/hal-shots",
+            "--single-process",
+        ])
+        .unwrap();
+        let HalCommand::Verify(v) = cmd else {
+            panic!("expected hal verify")
+        };
+        assert_eq!(v.suite, VerifySuite::CrossBackend);
+        assert_eq!(v.scene, ["golden_06_main_menu", "golden_08_jupiter_day"]);
+        assert_eq!(v.out_dir, Some(PathBuf::from("/tmp/hal-shots")));
+        assert!(v.single_process);
+
+        let (_, mac_v) = verify_args(&[
+            "mac",
+            "verify",
+            "--suite",
+            "cross-backend",
+            "--compare-dir",
+            "/tmp/hal-shots",
+            "--scene",
+            "golden_07_hud_ammo",
+        ])
+        .unwrap();
+        assert_eq!(mac_v.suite, VerifySuite::CrossBackend);
+        assert_eq!(mac_v.scene, ["golden_07_hud_ammo"]);
+
+        for bad in [
+            &["hal", "verify", "--preset", "macos-arm64-debug"][..],
+            &["hal", "verify", "--suite", "bogus"][..],
+            &["hal", "verify", "--single-process", "--isolated-processes"][..],
+            &["hal", "verify", "--scene", "golden_06_nope"][..],
+        ] {
+            assert_eq!(parse(bad).unwrap_err().exit_code(), 2, "{bad:?}");
+        }
     }
 }

@@ -25,6 +25,7 @@
 #include "xrEngine/EventAPI.h"
 #include "xrEngine/IInputReceiver.h"
 #include "xrEngine/Rain.h"
+#include "xrEngine/SdlEventStorm.hpp"
 #include "xrEngine/Stats.h"
 #include "xrEngine/StringTable/StringTable.h"
 #include "xrEngine/defines.h"
@@ -49,6 +50,7 @@
 namespace fs = std::filesystem;
 
 extern int ps_mt_job_system;
+extern void DrainWindowAndDisplayEvents(CRenderDevice& device) noexcept;
 
 namespace
 {
@@ -1767,6 +1769,287 @@ void test_sdl_event_queue_drain_and_input_transition_guard()
         }
     }
 }
+
+void test_sdl_event_storm_drain_and_input_budget()
+{
+    xr_test::TempDir root("engine_sdl_event_storm");
+    CHECK(root.ok());
+    if (!root.ok())
+        return;
+
+    const std::string fsltx = (root.path() / "fsgame.ltx").string();
+    build_scratch_game_tree(root.path());
+
+    const std::string cmd = "-platform null -nogame -nosound -max_frames 1 -fsltx " + fsltx;
+    const auto backend = CApplication::SelectPlatform(cmd.c_str());
+    CHECK(backend.has_value());
+    if (!backend)
+        return;
+
+    RendererModule* const null_module = xray::render::GetNullRendererModule();
+    CHECK(null_module != nullptr);
+    if (!null_module)
+        return;
+
+    const bool wasEventsInit = SDL_WasInit(SDL_INIT_EVENTS) != 0;
+    const bool wasGamepadInit = SDL_WasInit(SDL_INIT_GAMEPAD) != 0;
+    CHECK(SDL_InitSubSystem(SDL_INIT_EVENTS | SDL_INIT_GAMEPAD));
+
+    struct SdlSubsystemGuard
+    {
+        bool quit_gamepad;
+        bool quit_events;
+        ~SdlSubsystemGuard()
+        {
+            SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+            if (quit_gamepad)
+                SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+            if (quit_events)
+                SDL_QuitSubSystem(SDL_INIT_EVENTS);
+        }
+    } sdl_guard{!wasGamepadInit, !wasEventsInit};
+
+    const std::array<RendererModule*, 1> modules = {null_module};
+    {
+        CApplication app(cmd.c_str(), *backend, nullptr, std::span<RendererModule* const>{modules});
+        CRenderDevice& device = xray::engine::GetDevice();
+        CInput* const input = xray::engine::GetInput();
+        CHECK(input != nullptr);
+        if (!input)
+            return;
+
+        SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+
+        // 1. Bounded batch window/display drain must clear > 32 queued WINDOW_* and DISPLAY_* events in 1 frame.
+        for (int i = 0; i < 120; ++i)
+        {
+            SDL_Event wev{};
+            wev.type = (i % 2 == 0) ? SDL_EVENT_WINDOW_FOCUS_LOST : SDL_EVENT_WINDOW_FOCUS_GAINED;
+            CHECK(SDL_PushEvent(&wev));
+
+            if (i % 4 == 0)
+            {
+                SDL_Event dev{};
+                dev.type = SDL_EVENT_DISPLAY_ORIENTATION;
+                CHECK(SDL_PushEvent(&dev));
+            }
+        }
+        DrainWindowAndDisplayEvents(device);
+        CHECK_EQ(SDL_PeepEvents(nullptr, 0, SDL_PEEKEVENT, SDL_EVENT_DISPLAY_FIRST, SDL_EVENT_DISPLAY_LAST), 0);
+        CHECK_EQ(SDL_PeepEvents(nullptr, 0, SDL_PEEKEVENT, SDL_EVENT_WINDOW_FIRST, SDL_EVENT_WINDOW_LAST), 0);
+
+        // 2. Active 500 Hz SdlEventStorm: bounded residual depth, < 2 ms/frame input processing,
+        //    and zero leaked events after Quiesce() + one drain frame.
+        xray::engine::SdlEventStorm storm;
+        xray::engine::SdlEventStormConfig cfg{};
+        cfg.rate_hz = 500;
+        cfg.enable_virtual_hotplug = true;
+        cfg.enable_window_focus_events = true;
+        CHECK(storm.Start(cfg));
+
+        double total_input_ms = 0.0;
+        constexpr int kFrames = 6;
+        for (int f = 0; f < kFrames; ++f)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(12));
+
+            DrainWindowAndDisplayEvents(device);
+
+            const auto t0 = std::chrono::steady_clock::now();
+            input->ControllerUpdate();
+            input->KeyUpdate();
+            input->MouseUpdate();
+            const auto t1 = std::chrono::steady_clock::now();
+            total_input_ms += std::chrono::duration<double, std::milli>(t1 - t0).count();
+
+            DrainUnhandledSdlEvents(false);
+
+            const int residual = SDL_PeepEvents(nullptr, 0, SDL_PEEKEVENT, SDL_EVENT_FIRST, SDL_EVENT_LAST);
+            CHECK(residual >= 0 && residual <= 64);
+        }
+
+        storm.Quiesce();
+        CHECK(storm.IsQuiesced());
+
+        DrainWindowAndDisplayEvents(device);
+        {
+            const auto t0 = std::chrono::steady_clock::now();
+            input->ControllerUpdate();
+            input->KeyUpdate();
+            input->MouseUpdate();
+            const auto t1 = std::chrono::steady_clock::now();
+            total_input_ms += std::chrono::duration<double, std::milli>(t1 - t0).count();
+        }
+        DrainUnhandledSdlEvents(false);
+
+        CHECK_EQ(SDL_PeepEvents(nullptr, 0, SDL_PEEKEVENT, SDL_EVENT_FIRST, SDL_EVENT_LAST), 0);
+
+        const double avg_input_ms = total_input_ms / static_cast<double>(kFrames + 1);
+        CHECK(avg_input_ms < 2.0);
+
+        const auto st = storm.GetStats();
+        CHECK(st.running);
+        CHECK(st.ticks_produced >= 10u);
+        CHECK(st.events_pushed >= 50u);
+        CHECK_EQ(st.push_failures, u64{0});
+        CHECK(st.virtual_hotplug_cycles >= 1u);
+        CHECK(st.user_event_type >= SDL_EVENT_USER);
+
+        storm.Stop();
+        CHECK(!storm.IsRunning());
+    }
+}
+
+void test_sdl_event_storm_application_run_and_immediate_quit()
+{
+    const char* selected_driver = nullptr;
+    bool has_offscreen_driver = false;
+    const int num_drivers = SDL_GetNumVideoDrivers();
+    for (int i = 0; i < num_drivers; ++i)
+    {
+        const char* drv = SDL_GetVideoDriver(i);
+        if (!drv)
+            continue;
+        if (std::string(drv) == "dummy")
+        {
+            selected_driver = "dummy";
+            break;
+        }
+        if (std::string(drv) == "offscreen")
+            has_offscreen_driver = true;
+    }
+    if (!selected_driver && has_offscreen_driver)
+        selected_driver = "offscreen";
+    if (!selected_driver)
+        return;
+
+    struct VideoDriverHintGuard
+    {
+        std::string prev_value;
+        bool had_prev{false};
+        explicit VideoDriverHintGuard(const char* driver)
+        {
+            if (const char* old = SDL_GetHint(SDL_HINT_VIDEO_DRIVER))
+            {
+                had_prev = true;
+                prev_value = old;
+            }
+            SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, driver, SDL_HINT_OVERRIDE);
+        }
+        ~VideoDriverHintGuard()
+        {
+            if (had_prev)
+                SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, prev_value.c_str(), SDL_HINT_OVERRIDE);
+            else
+                SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
+        }
+    } hint_guard(selected_driver);
+
+    xr_test::TempDir root("engine_sdl_storm_run");
+    CHECK(root.ok());
+    if (!root.ok())
+        return;
+
+    const std::string fsltx = (root.path() / "fsgame.ltx").string();
+    build_scratch_game_tree(root.path());
+
+    const std::string cmd = "-nogame -nosound -nosplash -qa_event_storm -fsltx " + fsltx;
+    const auto backend = CApplication::SelectPlatform(cmd.c_str());
+    CHECK(backend.has_value());
+    if (!backend)
+        return;
+    CHECK(*backend != xray::platform::Backend::Null);
+
+    RendererModule* const null_module = xray::render::GetNullRendererModule();
+    CHECK(null_module != nullptr);
+    if (!null_module)
+        return;
+
+    const std::array<RendererModule*, 1> modules = {null_module};
+    {
+        CApplication app(cmd.c_str(), *backend, nullptr, std::span<RendererModule* const>{modules});
+        CRenderDevice& device = xray::engine::GetDevice();
+        const auto* const render_backend = null_module->GetRenderBackend();
+        CHECK(render_backend != nullptr);
+        if (!render_backend)
+            return;
+
+        // Verify DrainWindowAndDisplayEvents preserves the LAST activation state across > 32 queued WINDOW_* events.
+        CHECK(device.m_sdlWnd != nullptr);
+        if (device.m_sdlWnd)
+        {
+            const Uint32 wid = SDL_GetWindowID(device.m_sdlWnd);
+            const Flags32 saved_flags = psDeviceFlags;
+            psDeviceFlags.set(rsAlwaysActive, FALSE);
+
+            for (int i = 0; i < 60; ++i)
+            {
+                SDL_Event ev{};
+                ev.type = (i == 59) ? SDL_EVENT_WINDOW_FOCUS_LOST : SDL_EVENT_WINDOW_FOCUS_GAINED;
+                ev.window.windowID = wid;
+                CHECK(SDL_PushEvent(&ev));
+            }
+            DrainWindowAndDisplayEvents(device);
+            CHECK(!device.b_is_InFocus);
+            CHECK(!device.b_is_Active);
+            CHECK_EQ(SDL_PeepEvents(nullptr, 0, SDL_PEEKEVENT, SDL_EVENT_WINDOW_FIRST, SDL_EVENT_WINDOW_LAST), 0);
+
+            for (int i = 0; i < 60; ++i)
+            {
+                SDL_Event ev{};
+                ev.type = (i == 59) ? SDL_EVENT_WINDOW_FOCUS_GAINED : SDL_EVENT_WINDOW_FOCUS_LOST;
+                ev.window.windowID = wid;
+                CHECK(SDL_PushEvent(&ev));
+            }
+            DrainWindowAndDisplayEvents(device);
+            CHECK(device.b_is_InFocus);
+            CHECK(device.b_is_Active);
+            CHECK_EQ(SDL_PeepEvents(nullptr, 0, SDL_PEEKEVENT, SDL_EVENT_WINDOW_FIRST, SDL_EVENT_WINDOW_LAST), 0);
+
+            psDeviceFlags = saved_flags;
+            if (TaskScheduler)
+                TaskScheduler->Pause(false);
+        }
+
+        struct StormQuitProbe final : public pureFrame
+        {
+            const xray::render::IRenderBackend* backend{};
+            u32 frames_seen{0};
+            bool quit_pushed{false};
+            std::uint64_t ticks_at_quit{0};
+
+            void OnFrame() override
+            {
+                ++frames_seen;
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                if (!quit_pushed && frames_seen >= 8 &&
+                    xray::engine::SdlEventStorm::Shared().GetStats().ticks_produced >= 12u)
+                {
+                    quit_pushed = true;
+                    ticks_at_quit = xray::render::GetNullBackendStats(*backend).ticks;
+                    SDL_Event quit{};
+                    quit.type = SDL_EVENT_QUIT;
+                    CHECK(SDL_PushEvent(&quit));
+                }
+            }
+        } probe;
+        probe.backend = render_backend;
+
+        device.seqFrame.Add(&probe);
+        CHECK_EQ(app.Run(), 0);
+        device.seqFrame.Remove(&probe);
+
+        CHECK(probe.quit_pushed);
+        CHECK(xray::render::GetNullBackendStats(*render_backend).ticks <= probe.ticks_at_quit + 1u);
+        CHECK(!xray::engine::SdlEventStorm::Shared().IsRunning());
+
+        const auto ip = xray::engine::GetInputProcessStats();
+        CHECK(ip.frames >= 8u);
+        CHECK(ip.avg_ms < 2.0);
+    }
+
+    CHECK(xray::engine::TryRuntime() == nullptr);
+}
 } // namespace
 
 int main()
@@ -1787,5 +2070,7 @@ int main()
     test_frame_pacer_and_slack_policies();
     test_controller_stick_vertical_sensitivity_parity();
     test_sdl_event_queue_drain_and_input_transition_guard();
+    test_sdl_event_storm_drain_and_input_budget();
+    test_sdl_event_storm_application_run_and_immediate_quit();
     return xr_test::finish("engine_smoke_test");
 }

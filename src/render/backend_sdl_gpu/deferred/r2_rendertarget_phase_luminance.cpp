@@ -1,5 +1,7 @@
 #include "stdafx.h"
 
+#include <cstring>
+
 namespace xray::render::RENDER_NAMESPACE
 {
 namespace phase_luminance
@@ -176,7 +178,11 @@ void CRenderTarget::phase_luminance()
 #endif
         RImplementation.Vertex.Unlock(4, g_bloom_filter->vb_stride);
 
-        f_luminance_adapt = .9f * f_luminance_adapt + .1f * RDevice().fTimeDelta * ps_r2_tonemap_adaptation;
+        const float lum_dt =
+            (Core.Params && std::strstr(Core.Params, "-cross_backend_freeze") && RDevice().fTimeDelta == 0.0f)
+                ? 0.033f
+                : RDevice().fTimeDelta;
+        f_luminance_adapt = .9f * f_luminance_adapt + .1f * lum_dt * ps_r2_tonemap_adaptation;
         float amount = ps_r2_ls_flags.test(R2FLAG_TONEMAP) ? ps_r2_tonemap_amount : 0;
         Fvector3 _none, _full, _result;
         _none.set(1, 0, 1);

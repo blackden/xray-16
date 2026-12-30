@@ -9,6 +9,7 @@
 //! copies those files with `scp` and [`evaluate`] re-checks every gate locally
 //! with the CLI thresholds, so a stale or partial `autotest.json` cannot pass.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
@@ -26,8 +27,49 @@ pub const SCENES: [&str; 5] = [
     "golden_04_combat_efx",
     "golden_05_ui_pda",
 ];
+/// Cross-backend Metal-vs-Vulkan scene suite (`--suite cross-backend`).
+pub const CROSS_BACKEND_SCENES: [&str; 6] = [
+    "golden_06_main_menu",
+    "golden_07_hud_ammo",
+    "golden_05_ui_pda",
+    "golden_01_zaton_day",
+    "golden_08_jupiter_day",
+    "golden_09_pripyat_day",
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]
+pub enum VerifySuite {
+    #[default]
+    Canonical,
+    #[value(name = "cross-backend")]
+    CrossBackend,
+}
+
+impl VerifySuite {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Canonical => "canonical",
+            Self::CrossBackend => "cross-backend",
+        }
+    }
+
+    pub fn scenes(self) -> &'static [&'static str] {
+        match self {
+            Self::Canonical => &SCENES,
+            Self::CrossBackend => &CROSS_BACKEND_SCENES,
+        }
+    }
+}
+
 /// Scene whose save every other `gen` scene loads.
 pub const BASE_SCENE: &str = SCENES[0];
+/// Prefix for temporary cross-backend `.scop` saves staged onto Mac so they
+/// never overwrite canonical `golden_*.scop` saves in `_appdata_/savedgames/`.
+pub const STAGED_SAVE_PREFIX: &str = "xr_cb_";
+
+pub fn staged_save_name(scene: &str) -> String {
+    format!("{STAGED_SAVE_PREFIX}{scene}")
+}
 pub const DEFAULT_GOLDEN_DIR: &str = "$HOME/Games/STALKER-CoP-golden";
 pub const DEFAULT_GAME_DIR: &str = "$HOME/Games/STALKER-CoP";
 /// `XRAY_COMPILE_OUTPUT_FOLDER` of `macos-arm64-debug` (cmake/XRay.Build.cmake).
@@ -208,6 +250,7 @@ pub struct Thresholds {
     pub max_quit_ms: u64,
     pub max_new_gl_errors: u64,
     pub require_shader_census: bool,
+    pub require_remote_ssim: bool,
 }
 
 impl Thresholds {
@@ -218,6 +261,7 @@ impl Thresholds {
             "max_quit_ms": self.max_quit_ms,
             "max_new_gl_errors": self.max_new_gl_errors,
             "require_shader_census": self.require_shader_census,
+            "require_remote_ssim": self.require_remote_ssim,
         })
     }
 }
@@ -227,11 +271,12 @@ impl Thresholds {
 pub struct VerifyPlan {
     pub host: String,
     pub generate: bool,
+    pub suite: VerifySuite,
     pub renderer: String,
     pub compare_renderer: Option<String>,
     pub preset: String,
     pub resolution: String,
-    /// Requested scenes in canonical order, deduplicated.
+    /// Requested scenes in suite order, deduplicated.
     pub scenes: Vec<&'static str>,
     /// `--golden-dir` as typed (for the report).
     pub golden_dir: String,
@@ -243,6 +288,9 @@ pub struct VerifyPlan {
     pub max_flip: f64,
     pub metal_validation: bool,
     pub single_process: bool,
+    pub use_new_game: bool,
+    pub use_staged_saves: bool,
+    pub cross_backend_freeze: bool,
 }
 
 impl VerifyPlan {
@@ -250,15 +298,80 @@ impl VerifyPlan {
     pub fn mode(&self) -> &'static str {
         if self.generate { "gen" } else { "verify" }
     }
+
+    /// Switches a `cross-backend` verify plan from fresh-game start to loading
+    /// shared `.scop` saves exported under `<compare_dir>/saves/` when every
+    /// requested scene has a `.scop` file there.
+    pub fn apply_staged_saves(&mut self, compare_dir: &Path) -> Vec<PathBuf> {
+        if self.suite != VerifySuite::CrossBackend
+            || self.generate
+            || self.compare_renderer.is_some()
+        {
+            return Vec::new();
+        }
+        let saves = collect_staged_saves(compare_dir, &self.scenes);
+        if !saves.is_empty() {
+            self.use_staged_saves = true;
+            self.cross_backend_freeze = true;
+            self.use_new_game = false;
+            self.thresholds.require_remote_ssim = false;
+        }
+        saves
+    }
+}
+
+/// Returns `<compare_dir>/saves/<scene>.scop` for every requested scene when all
+/// exist as regular files, or an empty vector otherwise.
+pub fn collect_staged_saves(compare_dir: &Path, scenes: &[&str]) -> Vec<PathBuf> {
+    if scenes.is_empty() {
+        return Vec::new();
+    }
+    let saves_dir = compare_dir.join("saves");
+    let mut paths = Vec::with_capacity(scenes.len());
+    for s in scenes {
+        let p = saves_dir.join(format!("{s}.scop"));
+        if !p.is_file() {
+            return Vec::new();
+        }
+        paths.push(p);
+    }
+    paths
 }
 
 /// `--scene` value parser: a canonical scene id only.
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn parse_scene(s: &str) -> Result<String, String> {
     canonical_scene(s)
         .map(str::to_string)
         .ok_or_else(|| format!("unknown golden scene '{s}' (one of: {})", SCENES.join(", ")))
 }
 
+/// `--scene` value parser accepting either canonical or cross-backend scene ids.
+pub fn parse_verify_scene(s: &str) -> Result<String, String> {
+    if is_safe_name(s) && (SCENES.contains(&s) || CROSS_BACKEND_SCENES.contains(&s)) {
+        return Ok(s.to_string());
+    }
+    Err(format!(
+        "unknown golden scene '{s}' (canonical: {}; cross-backend: {})",
+        SCENES.join(", "),
+        CROSS_BACKEND_SCENES.join(", ")
+    ))
+}
+
+pub fn suite_scene(suite: VerifySuite, s: &str) -> Result<&'static str, String> {
+    if is_safe_name(s)
+        && let Some(&found) = suite.scenes().iter().find(|c| **c == s)
+    {
+        return Ok(found);
+    }
+    Err(format!(
+        "unknown golden scene '{s}' for suite '{}' (one of: {})",
+        suite.as_str(),
+        suite.scenes().join(", ")
+    ))
+}
+
+#[cfg_attr(not(test), allow(dead_code))]
 fn canonical_scene(s: &str) -> Option<&'static str> {
     if !is_safe_name(s) {
         return None;
@@ -357,13 +470,22 @@ pub fn validate(host: &str, args: &Air15VerifyArgs) -> Result<VerifyPlan, String
 
     let mut requested = Vec::new();
     for s in &args.scene {
-        requested.push(canonical_scene(s).ok_or_else(|| parse_scene(s).unwrap_err())?);
+        requested.push(suite_scene(args.suite, s)?);
     }
-    let scenes: Vec<&'static str> = SCENES
+    let mut scenes: Vec<&'static str> = args
+        .suite
+        .scenes()
         .iter()
         .copied()
         .filter(|s| requested.is_empty() || requested.contains(s))
         .collect();
+    if args.generate
+        && let Some(pos) = scenes.iter().position(|s| *s == BASE_SCENE)
+        && pos > 0
+    {
+        scenes.remove(pos);
+        scenes.insert(0, BASE_SCENE);
+    }
     if !(10..=600).contains(&args.timeout) {
         return Err(format!("--timeout {} out of range 10..=600", args.timeout));
     }
@@ -396,9 +518,15 @@ pub fn validate(host: &str, args: &Air15VerifyArgs) -> Result<VerifyPlan, String
         return Err(format!("--max-flip {max_flip} must be within 0..=1"));
     }
     let require_shader_census = compare_renderer.is_some();
-    Ok(VerifyPlan {
+    let use_new_game = args.suite == VerifySuite::CrossBackend
+        && args.compare_dir.is_some()
+        && !args.generate
+        && compare_renderer.is_none();
+    let require_remote_ssim = !use_new_game;
+    let mut plan = VerifyPlan {
         host: host.to_string(),
         generate: args.generate,
+        suite: args.suite,
         renderer,
         compare_renderer,
         preset,
@@ -414,11 +542,21 @@ pub fn validate(host: &str, args: &Air15VerifyArgs) -> Result<VerifyPlan, String
             max_quit_ms: MAX_QUIT_MS,
             max_new_gl_errors: MAX_NEW_GL_ERRORS,
             require_shader_census,
+            require_remote_ssim,
         },
         max_flip,
         metal_validation: !args.no_metal_validation,
         single_process: args.single_process,
-    })
+        use_new_game,
+        use_staged_saves: false,
+        cross_backend_freeze: false,
+    };
+    if let Some(cmp) = &args.compare_dir
+        && cmp.is_absolute()
+    {
+        let _ = plan.apply_staged_saves(cmp);
+    }
+    Ok(plan)
 }
 
 /// Resolve `--compare-dir` relative to `cwd` and verify it exists as a directory.
@@ -466,6 +604,7 @@ pub fn flip_diff_argv(
     cand_dir: &Path,
     out_dir: &Path,
     max_flip: f64,
+    min_ssim: f64,
     scene_filters: &[&str],
 ) -> Vec<String> {
     let mut argv = vec![
@@ -479,6 +618,8 @@ pub fn flip_diff_argv(
         out_dir.display().to_string(),
         "--max-flip".to_string(),
         format!("{max_flip}"),
+        "--min-ssim".to_string(),
+        format!("{min_ssim}"),
         "--json".to_string(),
     ];
     for s in scene_filters {
@@ -498,8 +639,12 @@ pub struct FlipEvaluation {
     pub failed: Vec<String>,
 }
 
-/// Validate `visual_diff.json` against `max_flip`.
-pub fn evaluate_flip_diff(doc: &Value, max_flip: f64) -> Result<FlipEvaluation, String> {
+/// Validate `visual_diff.json` against `max_flip` and `expected_scenes`.
+pub fn evaluate_flip_diff(
+    doc: &Value,
+    max_flip: f64,
+    expected_scenes: &[&str],
+) -> Result<FlipEvaluation, String> {
     let version = doc.get("version").and_then(Value::as_u64);
     if version != Some(AUTOTEST_VERSION) {
         return Err(format!("visual_diff.json version {version:?}, expected 1"));
@@ -516,14 +661,20 @@ pub fn evaluate_flip_diff(doc: &Value, max_flip: f64) -> Result<FlipEvaluation, 
     if reported.is_empty() {
         return Err("visual_diff.json contains 0 scenes".to_string());
     }
+    let min_ssim_threshold = doc
+        .get("min_ssim_threshold")
+        .and_then(Value::as_f64)
+        .unwrap_or(DEFAULT_MIN_SSIM);
     let mut heatmaps = Vec::new();
     let mut failed = Vec::new();
+    let mut present = HashSet::new();
     for s in reported {
         let id = s
             .get("id")
             .and_then(Value::as_str)
             .unwrap_or("<unknown>")
             .to_string();
+        present.insert(id.clone());
         if let Some(hm) = s.get("heatmap_path").and_then(Value::as_str) {
             heatmaps.push(hm.to_string());
         }
@@ -532,8 +683,19 @@ pub fn evaluate_flip_diff(doc: &Value, max_flip: f64) -> Result<FlipEvaluation, 
             .get("mean_flip")
             .and_then(Value::as_f64)
             .is_some_and(|m| m.is_finite() && m <= max_flip);
-        if !(scene_pass && mean_ok) {
+        let ssim_ok = s
+            .get("ssim")
+            .and_then(Value::as_f64)
+            .is_some_and(|v| v.is_finite() && v >= min_ssim_threshold);
+        let y_ok = s.get("y_axis_inverted").and_then(Value::as_bool) != Some(true);
+        let luma_ok = s.get("black_or_flat_screen").and_then(Value::as_bool) != Some(true);
+        if !(scene_pass && mean_ok && ssim_ok && y_ok && luma_ok) {
             failed.push(id);
+        }
+    }
+    for &expected in expected_scenes {
+        if !present.contains(expected) {
+            failed.push(format!("{expected}(missing)"));
         }
     }
     let remote_overall = doc.get("overall_pass").and_then(Value::as_bool) == Some(true);
@@ -585,7 +747,12 @@ fn prereq_checks(plan: &VerifyPlan) -> String {
                 "base save",
             );
         }
-    } else {
+    } else if plan.use_staged_saves {
+        for s in &plan.scenes {
+            let save = staged_save_name(s);
+            need(format!("_appdata_/savedgames/{save}.scop"), "save");
+        }
+    } else if !plan.use_new_game {
         for s in &plan.scenes {
             if plan.compare_renderer.is_none() {
                 need(format!("reference/{s}.jpg"), "reference");
@@ -598,19 +765,26 @@ fn prereq_checks(plan: &VerifyPlan) -> String {
 
 /// Configuration handed to the embedded Python as one JSON argv word.
 pub fn python_config(plan: &VerifyPlan, tools: &RemoteTools) -> Value {
+    let scene_save = |s: &str| -> Option<String> {
+        if plan.use_staged_saves {
+            Some(staged_save_name(s))
+        } else if plan.use_new_game {
+            None
+        } else {
+            load_save(plan.generate, s).map(str::to_string)
+        }
+    };
     let load: serde_json::Map<String, Value> = plan
         .scenes
         .iter()
-        .map(|s| (s.to_string(), load_save(plan.generate, s).into()))
+        .map(|s| (s.to_string(), scene_save(s).into()))
         .collect();
     let start: serde_json::Map<String, Value> = plan
         .scenes
         .iter()
         .map(|s| {
-            (
-                s.to_string(),
-                start_server(load_save(plan.generate, s)).into(),
-            )
+            let sv = scene_save(s);
+            (s.to_string(), start_server(sv.as_deref()).into())
         })
         .collect();
     let ref_ltx = plan
@@ -622,6 +796,7 @@ pub fn python_config(plan: &VerifyPlan, tools: &RemoteTools) -> Value {
         "load": load,
         "start": start,
         "mode": plan.mode(),
+        "suite": plan.suite.as_str(),
         "host": plan.host,
         "preset": plan.preset,
         "renderer": plan.renderer,
@@ -632,6 +807,9 @@ pub fn python_config(plan: &VerifyPlan, tools: &RemoteTools) -> Value {
         "scenes": plan.scenes,
         "canonical_scenes": SCENES,
         "single_process": plan.single_process,
+        "cross_backend_freeze": plan.cross_backend_freeze,
+        "cleanup_staged_saves": plan.use_staged_saves,
+        "staged_save_prefix": STAGED_SAVE_PREFIX,
         "timeout": plan.timeout,
         "thresholds": plan.thresholds.to_json(),
         "metal_validation": plan.metal_validation,
@@ -1024,7 +1202,7 @@ def failed_checks(r, is_final_in_batch=True):
         f.append("screenshot_missing")
     elif r["black_frame"] is not False:
         f.append("black_frame")
-    if MODE == "verify" and (r["ssim"] is None or r["ssim"] < TH["min_ssim"]):
+    if MODE == "verify" and TH.get("require_remote_ssim", True) and (r["ssim"] is None or r["ssim"] < TH["min_ssim"]):
         f.append("ssim")
     if MODE == "verify" and TH.get("require_shader_census"):
         sc = r.get("shader_census") or {}
@@ -1069,8 +1247,10 @@ def launch_scene(scene, renderer, mode, start):
     if os.path.exists(shot):
         os.remove(shot)
     argv = [XR_BIN, "-renderer", renderer, "-nosplash", "-nointro", "-silent_error_mode", "-force_flushlog", "-i",
-            "-fsltx", os.path.join(GOLDEN, "fsgame.ltx"), "-ltx", "user_golden.ltx",
-            "-golden", "%s:%s" % (mode, scene), "-start", start, "client(localhost)"]
+            "-fsltx", os.path.join(GOLDEN, "fsgame.ltx"), "-ltx", "user_golden.ltx"]
+    if CFG.get("cross_backend_freeze"):
+        argv.append("-cross_backend_freeze")
+    argv.extend(["-golden", "%s:%s" % (mode, scene), "-start", start, "client(localhost)"])
     log("%s (%s): %s" % (scene, renderer, " ".join(argv)))
     wake = subprocess.Popen([CFG["caffeinate"], "-u", "-t", "5"], stdin=DEVNULL, stdout=DEVNULL, stderr=DEVNULL)
     time.sleep(1)
@@ -1237,8 +1417,10 @@ def run_scene(scene, tmp, ref_cache_dir=None):
             "extra_in_cand": extra,
             "parity": bool(ref_pairs) and bool(cand_pairs) and not missing and not extra,
         }
-    else:
+    elif TH.get("require_remote_ssim", True):
         ref = os.path.join(REF, scene + ".jpg")
+    else:
+        ref = ""
     if os.path.isfile(shot):
         r["screenshot"] = scene + ".jpg"
         if MODE == "gen":
@@ -1299,18 +1481,19 @@ def run_single_process(tmp):
     save = lambda s: os.path.join(SAVES, s + ".scop")
     ref_path = lambda s: os.path.join(REF, s + ".jpg")
 
-    missing_save = {s for s in scenes_list if not os.path.isfile(save(s))}
+    missing_save = {s for s in scenes_list if CFG["load"][s] is not None and not os.path.isfile(save(CFG["load"][s]))}
     if missing_save:
         return [
             skipped(s, "prereq_save_missing" if s in missing_save else "prereq_batch_aborted")
             for s in scenes_list
         ]
-    missing_ref = {s for s in scenes_list if not os.path.isfile(ref_path(s))}
-    if missing_ref:
-        return [
-            skipped(s, "prereq_ref_missing" if s in missing_ref else "prereq_batch_aborted")
-            for s in scenes_list
-        ]
+    if TH.get("require_remote_ssim", True):
+        missing_ref = {s for s in scenes_list if not os.path.isfile(ref_path(s))}
+        if missing_ref:
+            return [
+                skipped(s, "prereq_ref_missing" if s in missing_ref else "prereq_batch_aborted")
+                for s in scenes_list
+            ]
 
     shutil.copyfile(os.path.join(GOLDEN, "user_golden.ltx"), os.path.join(APP, "user_golden.ltx"))
     for f in glob.glob(os.path.join(LOGS, "*")):
@@ -1325,8 +1508,10 @@ def run_single_process(tmp):
     scene_spec = "all" if scenes_list == canon else ",".join(scenes_list)
     start0 = CFG["start"][scenes_list[0]]
     argv = [XR_BIN, "-renderer", RENDERER, "-nosplash", "-nointro", "-silent_error_mode", "-force_flushlog", "-i",
-            "-fsltx", os.path.join(GOLDEN, "fsgame.ltx"), "-ltx", "user_golden.ltx",
-            "-golden", "%s:%s" % (MODE, scene_spec), "-start", start0, "client(localhost)"]
+            "-fsltx", os.path.join(GOLDEN, "fsgame.ltx"), "-ltx", "user_golden.ltx"]
+    if CFG.get("cross_backend_freeze"):
+        argv.append("-cross_backend_freeze")
+    argv.extend(["-golden", "%s:%s" % (MODE, scene_spec), "-start", start0, "client(localhost)"])
     log("single-process (%s): %s" % (RENDERER, " ".join(argv)))
     wake = subprocess.Popen([CFG["caffeinate"], "-u", "-t", "5"], stdin=DEVNULL, stdout=DEVNULL, stderr=DEVNULL)
     time.sleep(1)
@@ -1435,7 +1620,8 @@ def run_single_process(tmp):
         shot = os.path.join(SHOTS, s + ".jpg")
         if os.path.isfile(shot):
             r["screenshot"] = s + ".jpg"
-            image_metrics(r, shot, ref_path(s), tmp)
+            ref = ref_path(s) if TH.get("require_remote_ssim", True) else ""
+            image_metrics(r, shot, ref, tmp)
         is_final = (k == n - 1)
         r["failed_checks"] = failed_checks(r, is_final_in_batch=is_final)
         r["pass"] = not r["failed_checks"]
@@ -1473,6 +1659,15 @@ def main():
                 log("%s: %s %s" % (s, "PASS" if r["pass"] else "FAIL", ",".join(r["failed_checks"])))
                 scenes.append(r)
     finally:
+        if CFG.get("cleanup_staged_saves"):
+            prefix = CFG.get("staged_save_prefix", "xr_cb_")
+            for s in CFG.get("scenes", []):
+                sp = os.path.join(SAVES, prefix + s + ".scop")
+                try:
+                    if os.path.isfile(sp):
+                        os.remove(sp)
+                except OSError:
+                    pass
         shutil.rmtree(tmp, ignore_errors=True)
     overall = bool(scenes) and all(r["pass"] for r in scenes)
     report = {"version": 1, "mode": MODE, "host": CFG["host"], "git_sha": GIT_SHA,
@@ -1575,7 +1770,7 @@ pub fn scene_failures_with_batch(
     } else if scene.get("black_frame").and_then(Value::as_bool) != Some(false) {
         f.push("black_frame");
     }
-    if mode == "verify" && num(scene, "ssim").is_none_or(|s| s < t.min_ssim) {
+    if mode == "verify" && t.require_remote_ssim && num(scene, "ssim").is_none_or(|s| s < t.min_ssim) {
         f.push("ssim");
     }
     if mode == "verify" && t.require_shader_census {
@@ -1822,6 +2017,7 @@ pub(crate) mod tests {
     pub(crate) fn args() -> Air15VerifyArgs {
         Air15VerifyArgs {
             generate: false,
+            suite: VerifySuite::Canonical,
             renderer: DEFAULT_RENDERER.into(),
             compare_renderer: None,
             preset: VERIFY_PRESET.into(),
@@ -1997,6 +2193,7 @@ pub(crate) mod tests {
             Path::new("/tmp/cand"),
             Path::new("/tmp/cand/flip"),
             0.15,
+            0.90,
             &["golden_01_zaton_day"],
         );
         assert_eq!(
@@ -2012,6 +2209,8 @@ pub(crate) mod tests {
                 "/tmp/cand/flip",
                 "--max-flip",
                 "0.15",
+                "--min-ssim",
+                "0.9",
                 "--json",
                 "--scene",
                 "golden_01_zaton_day",
@@ -2033,13 +2232,23 @@ pub(crate) mod tests {
                 "pass": true
             }]
         });
-        let ev = evaluate_flip_diff(&ok_doc, 0.15).unwrap();
+        let ev = evaluate_flip_diff(&ok_doc, 0.15, &["golden_01_zaton_day"]).unwrap();
         assert!(ev.overall_pass);
         assert_eq!(ev.method, "nvidia_flip");
         assert_eq!(ev.heatmaps, ["/tmp/cand/flip/golden_01_zaton_day_diff.png"]);
 
+        // Missing expected scene fails even when all reported scenes pass.
+        let missing = evaluate_flip_diff(
+            &ok_doc,
+            0.15,
+            &["golden_01_zaton_day", "golden_05_ui_pda"],
+        )
+        .unwrap();
+        assert!(!missing.overall_pass);
+        assert_eq!(missing.failed, ["golden_05_ui_pda(missing)"]);
+
         // Local threshold stricter than remote JSON still fails.
-        let strict = evaluate_flip_diff(&ok_doc, 0.02).unwrap();
+        let strict = evaluate_flip_diff(&ok_doc, 0.02, &["golden_01_zaton_day"]).unwrap();
         assert!(!strict.overall_pass);
         assert_eq!(strict.failed, ["golden_01_zaton_day"]);
         let _ = std::fs::remove_dir_all(&base);
@@ -2270,6 +2479,7 @@ pub(crate) mod tests {
             max_quit_ms: MAX_QUIT_MS,
             max_new_gl_errors: 0,
             require_shader_census: false,
+            require_remote_ssim: true,
         }
     }
 
@@ -3627,5 +3837,172 @@ exit 0
             .unwrap_or_default()
             .lines()
             .any(|l| l.ends_with(needle))
+    }
+
+    #[test]
+    fn cross_backend_suite_validation_and_new_game_mode() {
+        let mut a = args();
+        a.suite = VerifySuite::CrossBackend;
+        a.compare_dir = Some(PathBuf::from("/tmp"));
+        let plan = validate("macmini", &a).unwrap();
+        assert_eq!(plan.suite, VerifySuite::CrossBackend);
+        assert_eq!(plan.scenes, CROSS_BACKEND_SCENES);
+        assert!(plan.use_new_game);
+        assert!(!plan.thresholds.require_remote_ssim);
+
+        // No remote reference/*.jpg or *.scop prereqs when comparing cross-backend against --compare-dir.
+        assert_eq!(prereq_checks(&plan), "");
+        let cfg = python_config(&plan, &RemoteTools::default());
+        assert_eq!(cfg["suite"], "cross-backend");
+        assert_eq!(cfg["thresholds"]["require_remote_ssim"], false);
+        for s in CROSS_BACKEND_SCENES {
+            assert_eq!(cfg["load"][s], Value::Null);
+            assert_eq!(cfg["start"][s], "server(all/single/alife/new)");
+        }
+
+        // Reject canonical-only scenes under cross-backend and vice versa.
+        let mut bad_cb = args();
+        bad_cb.suite = VerifySuite::CrossBackend;
+        bad_cb.scene = vec!["golden_02_storm_rain".into()];
+        assert!(validate("macmini", &bad_cb).unwrap_err().contains("cross-backend"));
+
+        let mut bad_canon = args();
+        bad_canon.suite = VerifySuite::Canonical;
+        bad_canon.scene = vec!["golden_06_main_menu".into()];
+        assert!(validate("macmini", &bad_canon).unwrap_err().contains("canonical"));
+
+        // --generate under cross-backend places golden_01_zaton_day first.
+        let mut gen_cb = args();
+        gen_cb.suite = VerifySuite::CrossBackend;
+        gen_cb.generate = true;
+        let gen_plan = validate("macmini", &gen_cb).unwrap();
+        assert_eq!(gen_plan.scenes[0], BASE_SCENE);
+        assert!(!gen_plan.use_new_game);
+    }
+
+    #[test]
+    fn evaluate_flip_diff_rejects_y_inverted_black_flat_and_low_ssim() {
+        let base_scene = |id: &str| {
+            json!({
+                "id": id,
+                "method": "nvidia_flip",
+                "mean_flip": 0.05,
+                "mean_flip_y_flipped": 0.45,
+                "y_flip_ratio": 9.0,
+                "y_axis_inverted": false,
+                "max_flip": 0.2,
+                "ssim": 0.94,
+                "ref_mean_luma": 100.0,
+                "cand_mean_luma": 99.0,
+                "ref_std_luma": 25.0,
+                "cand_std_luma": 24.5,
+                "black_or_flat_screen": false,
+                "heatmap_path": format!("/tmp/{id}_diff.png"),
+                "pass": true
+            })
+        };
+
+        // 1. Clean cross-backend pass.
+        let ok = json!({
+            "version": 1,
+            "method": "nvidia_flip",
+            "max_flip_threshold": 0.15,
+            "min_ssim_threshold": 0.85,
+            "overall_pass": true,
+            "scenes": [base_scene("golden_06_main_menu")]
+        });
+        assert!(evaluate_flip_diff(&ok, 0.15, &["golden_06_main_menu"]).unwrap().overall_pass);
+
+        // 2. y_axis_inverted == true fails even if remote JSON had tampered pass/overall_pass=true.
+        let mut y_inv = base_scene("golden_06_main_menu");
+        y_inv["y_axis_inverted"] = json!(true);
+        let y_doc = json!({
+            "version": 1,
+            "method": "nvidia_flip",
+            "min_ssim_threshold": 0.85,
+            "overall_pass": true,
+            "scenes": [y_inv]
+        });
+        let ev_y = evaluate_flip_diff(&y_doc, 0.15, &["golden_06_main_menu"]).unwrap();
+        assert!(!ev_y.overall_pass);
+        assert_eq!(ev_y.failed, ["golden_06_main_menu"]);
+
+        // 3. black_or_flat_screen == true fails even if tampered pass=true.
+        let mut black = base_scene("golden_07_hud_ammo");
+        black["black_or_flat_screen"] = json!(true);
+        let b_doc = json!({
+            "version": 1,
+            "method": "nvidia_flip",
+            "min_ssim_threshold": 0.85,
+            "overall_pass": true,
+            "scenes": [black]
+        });
+        let ev_b = evaluate_flip_diff(&b_doc, 0.15, &["golden_07_hud_ammo"]).unwrap();
+        assert!(!ev_b.overall_pass);
+        assert_eq!(ev_b.failed, ["golden_07_hud_ammo"]);
+
+        // 4. SSIM below min_ssim_threshold fails even when mean_flip <= max_flip.
+        let mut low_ssim = base_scene("golden_08_jupiter_day");
+        low_ssim["ssim"] = json!(0.80);
+        let s_doc = json!({
+            "version": 1,
+            "method": "nvidia_flip",
+            "min_ssim_threshold": 0.85,
+            "overall_pass": true,
+            "scenes": [low_ssim]
+        });
+        let ev_s = evaluate_flip_diff(&s_doc, 0.15, &["golden_08_jupiter_day"]).unwrap();
+        assert!(!ev_s.overall_pass);
+        assert_eq!(ev_s.failed, ["golden_08_jupiter_day"]);
+    }
+
+    #[test]
+    fn cross_backend_staged_saves_override_new_game_and_emit_freeze_flag() {
+        let base = std::env::temp_dir().join(format!("xr-dev-staged-saves-{}", std::process::id()));
+        let saves_dir = base.join("saves");
+        std::fs::create_dir_all(&saves_dir).unwrap();
+
+        // Missing saves -> stays in new-game mode.
+        let mut a = args();
+        a.suite = VerifySuite::CrossBackend;
+        a.compare_dir = Some(base.clone());
+        let partial_plan = validate("macmini", &a).unwrap();
+        assert!(partial_plan.use_new_game);
+        assert!(!partial_plan.use_staged_saves);
+        assert!(!partial_plan.cross_backend_freeze);
+        assert!(collect_staged_saves(&base, &CROSS_BACKEND_SCENES).is_empty());
+
+        // Populate all 6 saves -> switches to staged save load + freeze.
+        for s in CROSS_BACKEND_SCENES {
+            std::fs::write(saves_dir.join(format!("{s}.scop")), b"fake-scop").unwrap();
+        }
+        let mut plan = validate("macmini", &a).unwrap();
+        assert!(!plan.use_new_game);
+        assert!(plan.use_staged_saves);
+        assert!(plan.cross_backend_freeze);
+        assert!(!plan.thresholds.require_remote_ssim);
+
+        let staged = plan.apply_staged_saves(&base);
+        assert_eq!(staged.len(), CROSS_BACKEND_SCENES.len());
+
+        let pre = prereq_checks(&plan);
+        for s in CROSS_BACKEND_SCENES {
+            assert!(pre.contains(&format!("_appdata_/savedgames/xr_cb_{s}.scop")));
+            assert!(!pre.contains(&format!("reference/{s}.jpg")));
+        }
+
+        let cfg = python_config(&plan, &RemoteTools::default());
+        assert_eq!(cfg["cross_backend_freeze"], true);
+        assert_eq!(cfg["cleanup_staged_saves"], true);
+        assert_eq!(cfg["staged_save_prefix"], "xr_cb_");
+        for s in CROSS_BACKEND_SCENES {
+            assert_eq!(cfg["load"][s], format!("xr_cb_{s}"));
+            assert_eq!(cfg["start"][s], format!("server(xr_cb_{s}/single/alife/load)"));
+        }
+        assert!(VERIFY_PY.contains("\"-cross_backend_freeze\""));
+        assert!(VERIFY_PY.contains("cleanup_staged_saves"));
+        assert!(VERIFY_PY.contains("save(CFG[\"load\"][s])"));
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

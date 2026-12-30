@@ -3,6 +3,7 @@
 #include "shared/BufferUtils.h"
 
 #include <cmath>
+#include <cstring>
 #include <limits>
 
 namespace xray::render::RENDER_NAMESPACE
@@ -64,14 +65,32 @@ void CDetailManager::hw_Render(CBackend& cmd_list, const Fsphere* bounds)
         fDelta = 0.03f;
     m_global_time_old = RDevice().fTimeGlobal;
 
+    const bool cross_backend_frozen =
+        Core.Params && std::strstr(Core.Params, "-cross_backend_freeze") && RDevice().fTimeDelta == 0.0f;
+    if (cross_backend_frozen)
+    {
+        m_time_rot_1 = 0.0f;
+        m_time_rot_2 = 0.0f;
+        m_time_pos = 0.0f;
+        fDelta = 0.0f;
+    }
+
     AdvanceDetailWindTimers(*this, fDelta);
 
     float tm_rot1 = m_time_rot_1;
     float tm_rot2 = m_time_rot_2;
 
     Fvector4 dir1, dir2;
-    dir1.set(_sin(tm_rot1), 0, _cos(tm_rot1), 0).normalize().mul(swing_current.amp1);
-    dir2.set(_sin(tm_rot2), 0, _cos(tm_rot2), 0).normalize().mul(swing_current.amp2);
+    if (cross_backend_frozen)
+    {
+        dir1.set(0.0f, 0.0f, 0.0f, 0.0f);
+        dir2.set(0.0f, 0.0f, 0.0f, 0.0f);
+    }
+    else
+    {
+        dir1.set(_sin(tm_rot1), 0, _cos(tm_rot1), 0).normalize().mul(swing_current.amp1);
+        dir2.set(_sin(tm_rot2), 0, _cos(tm_rot2), 0).normalize().mul(swing_current.amp2);
+    }
 
     // Setup geometry and DMA
     cmd_list.set_Geometry(hw_Geom);

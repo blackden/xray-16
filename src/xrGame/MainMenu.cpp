@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 #include "MainMenu.h"
 #include "GamePersistent.h"
+#include "Level.h"
 #include "ui/UIDialogWnd.h"
 #include "ui/UIMessageBoxEx.h"
 #include "xrEngine/XR_IOConsole.h"
@@ -528,6 +529,25 @@ void CMainMenu::OnFrame()
             m_Flags.set(flNeedUIRestart, false);
             if (ReloadUI() && m_startDialog)
                 m_startDialog->SendMessage(m_startDialog, MAIN_MENU_RELOADED, NULL);
+        }
+        if (xray::engine::GetGameLevel())
+        {
+            CLevel* lvl = smart_cast<CLevel*>(xray::engine::GetGameLevel());
+            if (lvl && lvl->IsGoldenRequested())
+            {
+                bShowPauseString = false;
+                if (GetUICursor().IsVisible())
+                {
+                    GetUICursor().SetUICursorPosition({0.0f, 0.0f});
+                    GetUICursor().Hide();
+                }
+                for (auto* mb : m_pMB_ErrDlgs)
+                {
+                    if (mb && mb->IsShown())
+                        mb->HideDialog();
+                }
+                lvl->GoldenAutotestTickFromMainMenu();
+            }
         }
     }
 }

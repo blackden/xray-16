@@ -55,6 +55,7 @@ target_sources(xrEngine PRIVATE
     include/xrEngine/PerformanceAlert.hpp
     include/xrEngine/Rain.h
     include/xrEngine/Render.h
+    include/xrEngine/SdlEventStorm.hpp
     include/xrEngine/ShadersExternalData.h
     include/xrEngine/StatGraph.h
     include/xrEngine/Stats.h
@@ -122,6 +123,7 @@ target_sources(xrEngine PRIVATE
     src/Render.cpp
     src/RenderEngineHost.cpp
     src/RenderEngineHost.h
+    src/SdlEventStorm.cpp
     src/StatGraph.cpp
     src/Stats.cpp
     src/StringTable/StringTable.cpp

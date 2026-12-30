@@ -5,6 +5,8 @@
 #include "Blender_Recorder.h"
 #include "Blender.h"
 
+#include <cstring>
+
 namespace xray::render::RENDER_NAMESPACE
 {
 // matrices
@@ -176,7 +178,10 @@ class cl_times : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        float t = RDevice().fTimeGlobal;
+        const float t =
+            (Core.Params && std::strstr(Core.Params, "-cross_backend_freeze") && RDevice().fTimeDelta == 0.0f)
+                ? 10.0f
+                : RDevice().fTimeGlobal;
         cmd_list.set_c(C, t, t * 10, t / 10, _sin(t));
     }
 };

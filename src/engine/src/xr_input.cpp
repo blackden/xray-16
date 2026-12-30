@@ -6,11 +6,14 @@
 #include "IInputReceiver.h"
 #include "GameFont.h"
 #include "XR_IOConsole.h"
+#include "xrEngine/SdlEventStorm.hpp"
 
 #include "platform/DisplayMath.hpp"
 #include "platform/TextInput.hpp"
 
 #include <imgui.h>
+
+#include <chrono>
 
 class DummyReceiver : public IInputReceiver
 {
@@ -59,7 +62,7 @@ static bool AltF4Pressed = false;
 constexpr size_t MAX_KEYBOARD_EVENTS = 64;
 constexpr size_t MAX_MOUSE_EVENTS = 256;
 constexpr size_t MAX_CONTROLLER_EVENTS = 256;
-constexpr int MAX_EVENT_BATCHES = 16;
+constexpr int MAX_EVENT_BATCHES = 64;
 
 namespace
 {
@@ -469,6 +472,8 @@ void CInput::ControllerUpdate()
         controllerState = {};
     };
 
+    SDL_PumpEvents();
+
     SDL_Event events[MAX_CONTROLLER_EVENTS];
     for (int batch = 0; batch < MAX_EVENT_BATCHES; ++batch)
     {
@@ -491,11 +496,14 @@ void CInput::ControllerUpdate()
             case SDL_EVENT_GAMEPAD_REMOVED:
             {
                 const auto controller = SDL_GetGamepadFromID(event.gdevice.which);
-                const auto it = std::find(controllers.begin(), controllers.end(), controller);
-                if (it != controllers.end())
+                if (controller)
                 {
-                    controllers.erase(it);
-                    SDL_CloseGamepad(controller);
+                    const auto it = std::find(controllers.begin(), controllers.end(), controller);
+                    if (it != controllers.end())
+                    {
+                        controllers.erase(it);
+                        SDL_CloseGamepad(controller);
+                    }
                 }
                 if (static_cast<s32>(event.gdevice.which) == controllerState.id)
                     releaseAndResetControllerState();
@@ -548,8 +556,6 @@ void CInput::ControllerUpdate()
         flushControllerInputAndTail();
         return;
     }
-
-    SDL_PumpEvents();
 
     bool axisMoved[SDL_GAMEPAD_AXIS_COUNT]{};
     const auto controllerPrev = controllerState;
@@ -1016,6 +1022,7 @@ void CInput::OnFrame(void)
     if (AltF4Pressed)
         return;
 
+    const auto frameStart = std::chrono::steady_clock::now();
     stats.FrameStart();
     stats.FrameTime.Begin();
 
@@ -1023,6 +1030,9 @@ void CInput::OnFrame(void)
     {
         stats.FrameTime.End();
         stats.FrameEnd();
+        const auto elapsedNs =
+            std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - frameStart).count();
+        xray::engine::RecordInputProcessDurationNs(static_cast<u64>(std::max<std::int64_t>(0, elapsedNs)));
         return;
     }
 
@@ -1038,6 +1048,9 @@ void CInput::OnFrame(void)
 
     stats.FrameTime.End();
     stats.FrameEnd();
+    const auto elapsedNs =
+        std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - frameStart).count();
+    xray::engine::RecordInputProcessDurationNs(static_cast<u64>(std::max<std::int64_t>(0, elapsedNs)));
 }
 
 IInputReceiver* CInput::CurrentIR()

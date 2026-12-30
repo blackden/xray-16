@@ -30,15 +30,20 @@
 
 local WARMUP_FRAMES = 15 -- minimum warmup frames (shader/texture uploads, scene setup)
 local WARMUP_TIMEOUT_FRAMES = 1200 -- warmup fails only past both this many frames...
-local WARMUP_TIMEOUT_SECONDS = 20.0 -- ...and this much (clamped) real time
-local WARMUP_HARD_TIMEOUT_FRAMES = 6000 -- unconditional cap (e.g. dt stuck at 0)
+local WARMUP_TIMEOUT_SECONDS = 90.0 -- ...and this much (clamped) real time
+local WARMUP_HARD_TIMEOUT_FRAMES = 20000 -- unconditional cap (e.g. dt stuck at 0)
 local MAX_ELAPSED_STEP = 0.1 -- seconds: one loading hitch cannot eat the startup wait
 local SAMPLE_FRAMES = 60 -- frames measured for FRAME_STATS (minimum; see sample_ready)
 local SAMPLE_MAX_FRAMES = 120 -- scene sample_ready() must turn true within this many sample frames
 local STARTUP_QUIET_SECONDS = 5.0 -- gen golden_01: let CoP startup popups/autosave fire and fade
+local FRESH_ZATON_SETTLE_MS = 16000 -- 16s simulation time so startup HUD/quest toasts fade at any FPS
+local JUMP_SETTLE_JUPITER_MS = 40000 -- 40s simulation time after Jupiter jump (clears Yanov intro cutscene into 1st-person HUD)
+local JUMP_SETTLE_PRIPYAT_MS = 25000 -- 25s simulation time after Pripyat jump before dismissing pri_a15 briefing dialog
+local PDA_CENTER_SETTLE_SECONDS = 2.5 -- let CUIMapWnd smooth centering animation finish
 local SETTLE_FRAMES = 2 -- rendered frames required after any visual change before capture
 local SAVE_SETTLE_FRAMES = 2 -- frames to wait after `save` (M_SAVE_GAME loopback) before quit
 
+local PISTOL_SLOT = 2 -- src/xrServerEntities/inventory_space.h
 local TORCH_SLOT = 10 -- src/xrServerEntities/inventory_space.h
 local ACTOR_ID = 0
 
@@ -104,12 +109,27 @@ local function settled()
     return state.frame - state.last_change_frame >= SETTLE_FRAMES
 end
 
+local function is_fresh_new_game()
+    if type(command_line) ~= "function" then
+        return false
+    end
+    local cmd = command_line() or ""
+    return string.find(cmd, "/new)", 1, true) ~= nil
+end
+
+local function is_cross_backend_freeze()
+    if type(command_line) ~= "function" then
+        return false
+    end
+    local cmd = command_line() or ""
+    return string.find(cmd, "-cross_backend_freeze", 1, true) ~= nil
+end
+
 -- Set absolute in-game time of day (hours:minutes) by advancing the clock forward.
--- gen mode only: the clock only moves forward, so a save that landed even one minute
--- past the target would be pushed ~24h ahead (full-day A-Life catch-up, possible surge).
--- verify mode relies on the game time restored from the .scop save instead.
-local function set_time_of_day(hours, minutes)
-    if state.mode ~= "gen" then
+-- Runs in gen mode or when booted from a fresh new game (/new), because a saved .scop
+-- already holds the frozen game time whereas fresh starts (and jump_to_level) need pinning.
+local function set_time_of_day(hours, minutes, force)
+    if not force and not state.fresh_game then
         return
     end
     local now = level.get_time_hours() * 60 + level.get_time_minutes()
@@ -117,6 +137,15 @@ local function set_time_of_day(hours, minutes)
     local delta = (target - now) % (24 * 60)
     if delta ~= 0 then
         level.change_game_time(0, math.floor(delta / 60), delta % 60)
+        if type(surge_manager) == "table" and type(surge_manager.get_surge_manager) == "function" then
+            local sm = surge_manager.get_surge_manager()
+            if sm then
+                sm.time_forwarded = true
+                if sm.last_surge_time ~= nil then
+                    sm.last_surge_time = game.get_game_time()
+                end
+            end
+        end
     end
     mark_visual_change()
 end
@@ -191,11 +220,11 @@ end
 -- cleanup(ctx)          -- optional, verify mode: undo transient UI before quit
 ------------------------------------------------------------------------------
 
--- gen: set the clock, then the weather. verify: the save already holds the exact game
--- time, so only the weather cycle is re-applied (and later pinned by keep_weather()).
+-- gen or fresh /new): set the clock, then the weather. saved .scop verify: the save already
+-- holds the exact game time, so only the weather cycle is re-applied (and later pinned by keep_weather()).
 local function day_scene(hours, minutes, weather)
     return function()
-        if state.mode == "gen" then
+        if state.fresh_game then
             set_time_of_day(hours, minutes)
         end
         if not apply_weather(weather) then
@@ -212,11 +241,20 @@ end
 local scenes = {}
 
 scenes.golden_01_zaton_day = {
-    setup = day_scene(12, 0, WEATHER_CLEAR),
-    -- gen: CoP's startup quest popups and the first scenario_autosave fire during the first
-    -- seconds of a new game; wait them out so neither the screenshot nor the .scop (and
-    -- therefore every later scene loaded from it) carries them.
-    tick = function()
+    setup = function(ctx)
+        ctx.setup_tg_ms = time_global()
+        return day_scene(12, 0, WEATHER_CLEAR)()
+    end,
+    -- gen or fresh /new): CoP's startup quest popups and the first scenario_autosave fire during
+    -- the first seconds of a new game; wait them out using simulation time so Metal and Lavapipe align.
+    tick = function(ctx)
+        if state.fresh_start_new then
+            return (time_global() - (ctx.setup_tg_ms or 0)) >= FRESH_ZATON_SETTLE_MS
+        end
+        if state.mode == "verify" and is_cross_backend_freeze() then
+            level.set_time_factor(0)
+            return state.frame >= 24
+        end
         return state.mode ~= "gen" or state.elapsed >= STARTUP_QUIET_SECONDS
     end,
 }
@@ -365,6 +403,7 @@ local golden_05_day = day_scene(12, 0, WEATHER_CLEAR)
 
 scenes.golden_05_ui_pda = {
     setup = function(ctx)
+        ctx.setup_tg_ms = time_global()
         local ok, reason = golden_05_day()
         if not ok then
             return false, reason
@@ -380,6 +419,9 @@ scenes.golden_05_ui_pda = {
         return true
     end,
     tick = function(ctx)
+        if state.fresh_start_new and (time_global() - (ctx.setup_tg_ms or 0)) < FRESH_ZATON_SETTLE_MS then
+            return false
+        end
         -- Open the PDA a few frames into warmup so the HUD/actor state is settled.
         if not ctx.pda_opened then
             if state.frame < 3 then
@@ -393,12 +435,17 @@ scenes.golden_05_ui_pda = {
             pda:SetActiveSubdialog("eptMap")
             ctx.pda = pda
             ctx.pda_opened = true
+            ctx.pda_opened_elapsed = state.elapsed
             mark_visual_change()
             golden_log("PDA_OPEN %s eptMap", state.scene_id)
             return false
         end
         if not ctx.pda:IsShown() then
             return false, "pda_not_shown"
+        end
+        if (state.fresh_start_new or is_cross_backend_freeze())
+            and (state.elapsed - (ctx.pda_opened_elapsed or 0)) < PDA_CENTER_SETTLE_SECONDS then
+            return false
         end
         return true
     end,
@@ -410,6 +457,254 @@ scenes.golden_05_ui_pda = {
     end,
 }
 scenes.golden_05_ui_pda.cleanup = scenes.golden_05_ui_pda.before_save
+
+scenes.golden_06_main_menu = {
+    keep_paused = true,
+    setup = function()
+        console_exec("main_menu on")
+        mark_visual_change()
+        return true
+    end,
+    tick = function()
+        local mm_mod = rawget(_G, "main_menu")
+        local mm = mm_mod and mm_mod.get_main_menu and mm_mod.get_main_menu()
+        if mm then
+            if not mm.IsActive then
+                return false, "main_menu_is_active_missing"
+            end
+            if mm:IsActive() then
+                return true
+            end
+        end
+        if state.frame > 60 then
+            return false, "main_menu_not_active"
+        end
+        return false
+    end,
+    before_save = function()
+        console_exec("main_menu off")
+        mark_visual_change()
+    end,
+}
+scenes.golden_06_main_menu.cleanup = scenes.golden_06_main_menu.before_save
+
+local function parse_hud_ammo_info(info)
+    if type(info) ~= "string" or info == "" then
+        return nil
+    end
+    local cur = string.match(info, "cur=([^;]*)")
+    local fmj = string.match(info, "fmj=([^;]*)")
+    local ap = string.match(info, "ap=([^;]*)")
+    local total = string.match(info, "total=([^;]*)")
+    local icon = string.match(info, "icon=([^;]*)")
+    if cur == nil or fmj == nil or ap == nil or total == nil or icon == nil then
+        return nil
+    end
+    return { cur = cur, fmj = fmj, ap = ap, total = total, icon = icon, raw = info }
+end
+
+scenes.golden_07_hud_ammo = {
+    setup = function(ctx)
+        ctx.setup_tg_ms = time_global()
+        return day_scene(12, 0, WEATHER_CLEAR)()
+    end,
+    tick = function(ctx)
+        if state.fresh_start_new and (time_global() - (ctx.setup_tg_ms or 0)) < FRESH_ZATON_SETTLE_MS then
+            return false
+        end
+        if state.mode == "verify" and is_cross_backend_freeze() then
+            level.set_time_factor(0)
+        end
+        if not ctx.indicators_shown then
+            level.show_indicators()
+            ctx.indicators_shown = true
+            mark_visual_change()
+            return false
+        end
+        local actor = get_actor_object()
+        local wpn = actor:item_in_slot(PISTOL_SLOT)
+        if not wpn then
+            if not ctx.spawned_wpn then
+                alife():create("wpn_pm", actor:position(), actor:level_vertex_id(), actor:game_vertex_id(), actor:id())
+                alife():create("ammo_9x18_fmj", actor:position(), actor:level_vertex_id(), actor:game_vertex_id(),
+                    actor:id())
+                ctx.spawned_wpn = state.frame
+            elseif state.frame - ctx.spawned_wpn > 150 then
+                return false, "hud_weapon_spawn_missing"
+            end
+            return false
+        end
+        if wpn:get_ammo_total() <= wpn:get_ammo_in_magazine() then
+            if not ctx.spawned_ammo then
+                alife():create("ammo_9x18_fmj", actor:position(), actor:level_vertex_id(), actor:game_vertex_id(),
+                    actor:id())
+                ctx.spawned_ammo = state.frame
+            elseif state.frame - ctx.spawned_ammo > 150 then
+                return false, "hud_ammo_spawn_missing"
+            end
+            return false
+        end
+        local active = actor:active_item()
+        if not active or active:id() ~= wpn:id() then
+            actor:activate_slot(PISTOL_SLOT)
+            mark_visual_change()
+            return false
+        end
+        local wpn_state = active:get_state()
+        local freeze_idle_only = (state.mode == "gen") or is_cross_backend_freeze()
+        if wpn_state ~= 1 and (freeze_idle_only or wpn_state ~= 4) then
+            ctx.idle_anim_s = nil
+            ctx.idle_frames = nil
+            return false
+        end
+        if state.mode == "gen" then
+            ctx.idle_anim_s = (ctx.idle_anim_s or 0) + math.min(state.last_dt or 0, 0.1)
+            if ctx.idle_anim_s < 0.6 then
+                return false
+            end
+        elseif is_cross_backend_freeze() then
+            ctx.idle_frames = (ctx.idle_frames or 0) + 1
+            if ctx.idle_frames < 6 then
+                return false
+            end
+        end
+        if type(level.qa_hud_ammo_info) ~= "function" then
+            return false, "qa_hud_ammo_info_missing"
+        end
+        local parsed = parse_hud_ammo_info(level.qa_hud_ammo_info())
+        if not parsed or not string.match(parsed.cur, "^%d+$")
+            or (not string.match(parsed.fmj, "^%d+$") and not string.match(parsed.ap, "^%d+$"))
+            or not string.match(parsed.total, "^%d+$")
+            or parsed.icon ~= "1" then
+            if state.frame > 300 then
+                return false, "hud_ammo_not_populated:" .. tostring(parsed and parsed.raw or "")
+            end
+            return false
+        end
+        if not ctx.hud_logged then
+            ctx.hud_logged = true
+            golden_log("HUD_CHECK %s %s", state.scene_id, parsed.raw)
+            mark_visual_change()
+            return false
+        end
+        return true
+    end,
+}
+
+local function jump_day_scene(target_level, hours, minutes, weather, settle_ms)
+    return {
+        setup = function(ctx)
+            local cur_level = level.name()
+            local phase = type(level.qa_session_get) == "function" and level.qa_session_get("golden_phase") or ""
+            if cur_level == target_level then
+                if type(level.qa_session_set) == "function" then
+                    level.qa_session_set("golden_phase", "")
+                end
+                set_time_of_day(hours, minutes, state.fresh_game or phase == ("jumping:" .. target_level))
+                if not apply_weather(weather) then
+                    return false, "no_weather_cycle"
+                end
+                ctx.arrive_tg_ms = time_global()
+                ctx.on_target_level = true
+                ctx.arrived_via_jump = (phase == ("jumping:" .. target_level))
+                return true
+            end
+            if phase == ("jumping:" .. target_level) then
+                if type(level.qa_session_set) == "function" then
+                    level.qa_session_set("golden_phase", "")
+                end
+                return false, "unexpected_level:" .. tostring(cur_level)
+            end
+            ctx.need_jump = target_level
+            return true
+        end,
+        tick = function(ctx)
+            if ctx.need_jump then
+                if ctx.jump_sent then
+                    return false
+                end
+                if state.frame < 3 then
+                    return false
+                end
+                if type(level.qa_session_set) == "function" then
+                    level.qa_session_set("golden_phase", "jumping:" .. ctx.need_jump)
+                end
+                golden_log("JUMP %s %s->%s", state.scene_id, tostring(level.name()), ctx.need_jump)
+                ctx.jump_sent = true
+                game.jump_to_level(ctx.need_jump)
+                return false
+            end
+            if ctx.arrived_via_jump or state.fresh_game then
+                if (time_global() - (ctx.arrive_tg_ms or 0)) < settle_ms then
+                    return false
+                end
+                local actor = get_actor_object()
+                if actor and actor:is_talking() then
+                    actor:stop_talk()
+                    ctx.post_talk_tg_ms = time_global()
+                    ctx.cam_stable_frames = 0
+                    mark_visual_change()
+                    return false
+                end
+                if target_level == "pripyat" then
+                    if not ctx.post_talk_tg_ms then
+                        ctx.post_talk_tg_ms = time_global()
+                    end
+                    if (time_global() - ctx.post_talk_tg_ms) < 15000 then
+                        ctx.cam_stable_frames = 0
+                        return false
+                    end
+                    local d = device()
+                    local dir = d.cam_dir
+                    if ctx.prev_cam_dir then
+                        local dx = math.abs(dir.x - ctx.prev_cam_dir.x)
+                        local dy = math.abs(dir.y - ctx.prev_cam_dir.y)
+                        local dz = math.abs(dir.z - ctx.prev_cam_dir.z)
+                        if dx < 1e-4 and dy < 1e-4 and dz < 1e-4 then
+                            ctx.cam_stable_frames = (ctx.cam_stable_frames or 0) + 1
+                        else
+                            ctx.cam_stable_frames = 0
+                        end
+                    else
+                        ctx.cam_stable_frames = 0
+                    end
+                    ctx.prev_cam_dir = { x = dir.x, y = dir.y, z = dir.z }
+                    if ctx.cam_stable_frames < 10 then
+                        return false
+                    end
+                end
+                return true
+            end
+            if state.mode == "verify" and is_cross_backend_freeze() then
+                level.set_time_factor(0)
+                if target_level == "pripyat" and state.frame < 10 then
+                    return false
+                end
+            end
+            local actor = get_actor_object()
+            if actor and actor:is_talking() then
+                actor:stop_talk()
+                ctx.talk_stopped_frame = state.frame
+                mark_visual_change()
+                return false
+            end
+            if ctx.talk_stopped_frame and state.frame <= ctx.talk_stopped_frame then
+                return false
+            end
+            return true
+        end,
+        before_save = function()
+            local actor = get_actor_object()
+            if actor and actor:is_talking() then
+                actor:stop_talk()
+                mark_visual_change()
+            end
+        end,
+    }
+end
+
+scenes.golden_08_jupiter_day = jump_day_scene("jupiter", 12, 0, WEATHER_CLEAR, JUMP_SETTLE_JUPITER_MS)
+scenes.golden_09_pripyat_day = jump_day_scene("pripyat", 12, 0, WEATHER_CLEAR, JUMP_SETTLE_PRIPYAT_MS)
 
 ------------------------------------------------------------------------------
 -- frame statistics
@@ -498,6 +793,14 @@ local function step_warmup()
     if reason then
         return fail(reason)
     end
+    if ready and not state.warmup_frozen and state.mode == "verify"
+        and (state.fresh_start_new or is_cross_backend_freeze()) and not state.scene.keep_paused then
+        state.warmup_frozen = true
+        level.set_time_factor(0)
+        device():pause(true)
+        state.capture_frozen = true
+        mark_visual_change()
+    end
     if ready and state.frame >= WARMUP_FRAMES and settled() then
         state.phase = "sample"
         state.samples = {}
@@ -538,8 +841,10 @@ end
 local function step_capture()
     if state.mode == "verify" and not state.capture_frozen then
         state.capture_frozen = true
-        level.set_time_factor(0)
-        device():pause(true)
+        if not state.scene.keep_paused then
+            level.set_time_factor(0)
+            device():pause(true)
+        end
         mark_visual_change()
         return
     end
@@ -555,13 +860,13 @@ local function step_capture()
         state.save_wait_frame = state.frame
         state.phase = "save"
     else
-        if device():is_paused() then
-            device():pause(false)
-        end
-        level.set_time_factor(1)
         if state.scene.cleanup then
             state.scene.cleanup(state.ctx)
         end
+        if not state.scene.keep_paused and device():is_paused() then
+            device():pause(false)
+        end
+        level.set_time_factor(1)
         golden_log("RSS_AFTER %s rss_kb=%d", state.scene_id, get_rss_kb())
         golden_log("SCENE_DONE %s", state.scene_id)
         state.phase = "done"
@@ -593,10 +898,15 @@ local function step_save()
 end
 
 local function step_post_save()
-    if state.frame - state.save_frame >= SAVE_SETTLE_FRAMES then
+    local elapsed = state.frame - state.save_frame
+    local fs = getFS and getFS() or nil
+    local exists = (not fs) or (fs:exist("$game_saves$", state.scene_id .. ".scop") ~= nil)
+    if elapsed >= SAVE_SETTLE_FRAMES and exists then
         golden_log("RSS_AFTER %s rss_kb=%d", state.scene_id, get_rss_kb())
         golden_log("SCENE_DONE %s", state.scene_id)
         finish()
+    elseif elapsed > 120 then
+        fail("save_file_missing")
     end
 end
 
@@ -613,6 +923,7 @@ local steps = {
 ------------------------------------------------------------------------------
 
 function init(mode, scene_id)
+    local fresh_new = is_fresh_new_game()
     state = {
         mode = mode,
         scene_id = scene_id,
@@ -622,6 +933,8 @@ function init(mode, scene_id)
         frame = 0,
         elapsed = 0, -- real seconds since init (sum of on_frame dt)
         last_change_frame = 0,
+        fresh_start_new = fresh_new,
+        fresh_game = (mode == "gen") or fresh_new,
     }
     golden_log("SCENE_START %s mode=%s", scene_id, tostring(mode))
     golden_log("RSS_BEFORE %s rss_kb=%d", scene_id, get_rss_kb())
@@ -650,7 +963,8 @@ function on_frame(dt)
         return
     end
     state.frame = state.frame + 1
-    state.elapsed = state.elapsed + math.min(dt or 0, MAX_ELAPSED_STEP)
+    state.last_dt = dt or 0
+    state.elapsed = state.elapsed + math.min(state.last_dt, MAX_ELAPSED_STEP)
     local step = steps[state.phase]
     local ok, err = pcall(step, dt)
     if not ok then

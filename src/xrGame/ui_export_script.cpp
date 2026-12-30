@@ -125,6 +125,7 @@ void CMainMenu::script_register(lua_State* luaState)
                       .def("GetFlieName", &NullPatchProgress::GetFlieName),
 
                   class_<CMainMenu, CDialogHolder>("CMainMenu")
+                      .def("IsActive", &CMainMenu::IsActive)
                       .def("GetGSVer", &CMainMenu::GetGSVer)
                       .def("GetDemoInfo", &CMainMenu::GetDemoInfo)
                       .def("GetLoginMngr", &GetNullLoginMngr)

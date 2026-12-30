@@ -17,6 +17,7 @@
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::SystemTime;
 
 use serde_json::{Map, Value};
@@ -101,6 +102,22 @@ pub fn scp_argv(host: &str, sources: &[String], dest: &Path) -> Vec<String> {
     v.push("--".into());
     v.extend(sources.iter().map(|s| format!("{host}:{s}")));
     v.push(dest.display().to_string());
+    v
+}
+
+/// `scp <options> -q -- <local>… <host>:<remote_dir>/` with [`SSH_OPTIONS`].
+pub fn scp_upload_argv(host: &str, sources: &[PathBuf], remote_dir: &str) -> Vec<String> {
+    debug_assert!(is_safe_host(host), "unchecked scp host '{host}'");
+    debug_assert!(
+        verify::is_safe_remote_file(remote_dir),
+        "unchecked remote dir '{remote_dir}'"
+    );
+    let mut v = vec!["scp".to_string()];
+    v.extend(ssh_option_args());
+    v.push("-q".into());
+    v.push("--".into());
+    v.extend(sources.iter().map(|s| s.display().to_string()));
+    v.push(format!("{host}:{}/", remote_dir.trim_end_matches('/')));
     v
 }
 
@@ -622,7 +639,7 @@ fn run_verify(
     args: &Air15VerifyArgs,
     env: &dyn Fn(&str) -> Option<String>,
 ) -> Report {
-    let plan = match verify::validate(host, args) {
+    let mut plan = match verify::validate(host, args) {
         Ok(p) => p,
         Err(msg) => {
             let mut r = Report::usage(label, msg);
@@ -641,6 +658,10 @@ fn run_verify(
         },
         None => None,
     };
+    let staged_saves = compare_dir
+        .as_deref()
+        .map(|d| plan.apply_staged_saves(d))
+        .unwrap_or_default();
     let out_dir: PathBuf = match &args.out_dir {
         Some(p) => cwd.join(p),
         None => root
@@ -678,6 +699,78 @@ fn run_verify(
         }
     };
     r.log_path = Some(log.path.clone());
+    if !staged_saves.is_empty() {
+        r.set(
+            "staged_saves",
+            staged_saves
+                .iter()
+                .map(|p| p.display().to_string())
+                .collect::<Vec<_>>(),
+        );
+        let prep = format!(
+            "GOLDEN_DIR={golden}\nmkdir -p \"$GOLDEN_DIR/_appdata_/savedgames\" && (cd \"$GOLDEN_DIR/_appdata_/savedgames\" && printf '@@savedir\\n%s\\n@@end\\n' \"$(pwd -P)\")",
+            golden = plan.golden_word,
+        );
+        let prep_argv = ssh_argv(host, &prep);
+        let prep_exit = match log.run(root, &prep_argv, &[]) {
+            Ok(st) => ssh_exit(host, st.code()),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                Some((EXIT_USAGE, format!("{} not found in PATH", prep_argv[0])))
+            }
+            Err(e) => Some((EXIT_FAILURE, format!("failed to start {}: {e}", prep_argv[0]))),
+        };
+        if let Some((code, msg)) = prep_exit {
+            r.fail(code, format!("cannot prepare remote savedgames dir: {msg}"));
+            r.output = tail(&log.read(), FAILURE_TAIL);
+            return r;
+        }
+        let prep_log = log.read();
+        let remote_saves_dir = sections(&prep_log)
+            .get("savedir")
+            .and_then(|v| v.first())
+            .map(|s| s.trim().to_string());
+        let Some(remote_saves_dir) = remote_saves_dir else {
+            r.fail(EXIT_FAILURE, "missing @@savedir from remote host");
+            r.output = tail(&log.read(), FAILURE_TAIL);
+            return r;
+        };
+        if !verify::is_safe_remote_file(&remote_saves_dir) {
+            r.fail(
+                EXIT_FAILURE,
+                format!("unsafe remote savedir '{remote_saves_dir}'"),
+            );
+            r.output = tail(&log.read(), FAILURE_TAIL);
+            return r;
+        }
+        let (_stage_guard, prefixed_saves) = match prepare_prefixed_staged_saves(&staged_saves) {
+            Ok(res) => res,
+            Err(e) => {
+                r.fail(
+                    EXIT_FAILURE,
+                    format!("failed to prepare prefixed staged saves: {e}"),
+                );
+                return r;
+            }
+        };
+        let up_argv = scp_upload_argv(host, &prefixed_saves, &remote_saves_dir);
+        match log.run(root, &up_argv, &[]) {
+            Ok(st) if st.success() => {}
+            Ok(st) => {
+                let code = st.code().map_or("signal".into(), |c| c.to_string());
+                r.fail(
+                    EXIT_FAILURE,
+                    format!("scp saves to {host} failed (exit {code})"),
+                );
+                r.output = tail(&log.read(), FAILURE_TAIL);
+                return r;
+            }
+            Err(e) => {
+                r.fail(EXIT_FAILURE, format!("failed to start scp: {e}"));
+                r.output = tail(&log.read(), FAILURE_TAIL);
+                return r;
+            }
+        }
+    }
     let script = verify::verify_script(&plan, &RemoteTools::for_preset(&plan.preset), PATH_EXPORT);
     let argv = ssh_argv(host, &script);
     let remote = match log.run(root, &argv, &[]) {
@@ -791,17 +884,14 @@ fn run_verify(
             .then(|| ref_out_dir.clone())
     });
     let flip_err = if let Some(ref_dir) = &effective_compare_dir {
-        let scene_filters: Vec<&str> = if args.scene.is_empty() {
-            Vec::new()
-        } else {
-            plan.scenes.clone()
-        };
+        let scene_filters: Vec<&str> = plan.scenes.clone();
         run_flip_diff(
             root,
             &log,
             ref_dir,
             &out_dir,
             plan.max_flip,
+            plan.thresholds.min_ssim,
             &scene_filters,
             env,
             &mut r,
@@ -827,12 +917,44 @@ fn run_verify(
     r
 }
 
+struct StageDirGuard(PathBuf);
+
+impl Drop for StageDirGuard {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn prepare_prefixed_staged_saves(sources: &[PathBuf]) -> io::Result<(StageDirGuard, Vec<PathBuf>)> {
+    static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+    let seq = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!(
+        "xr-dev-stage-{}-{seq}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir)?;
+    let guard = StageDirGuard(dir.clone());
+    let mut out = Vec::with_capacity(sources.len());
+    for src in sources {
+        let name = src
+            .file_name()
+            .and_then(|n| n.to_str())
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "invalid save file name"))?;
+        let dst = dir.join(format!("{}{}", verify::STAGED_SAVE_PREFIX, name));
+        std::fs::copy(src, &dst)?;
+        out.push(dst);
+    }
+    Ok((guard, out))
+}
+
 fn run_flip_diff(
     root: &Path,
     log: &LogSession,
     ref_dir: &Path,
     cand_dir: &Path,
     max_flip: f64,
+    min_ssim: f64,
     scene_filters: &[&str],
     env: &dyn Fn(&str) -> Option<String>,
     report: &mut Report,
@@ -853,6 +975,7 @@ fn run_flip_diff(
         cand_dir,
         &flip_out_dir,
         max_flip,
+        min_ssim,
         scene_filters,
     );
     let status = match log.run(root, &argv, &[]) {
@@ -872,7 +995,7 @@ fn run_flip_diff(
     })?;
     let doc: Value =
         serde_json::from_str(&doc_text).map_err(|e| format!("bad {}: {e}", json_path.display()))?;
-    let eval = verify::evaluate_flip_diff(&doc, max_flip)?;
+    let eval = verify::evaluate_flip_diff(&doc, max_flip, scene_filters)?;
     report.set(
         "flip_diff",
         serde_json::json!({
@@ -1533,6 +1656,22 @@ present\n\
                 "/tmp/out",
             ]
         );
+
+        let up = scp_upload_argv(
+            "macmini",
+            &[PathBuf::from("/tmp/saves/golden_01_zaton_day.scop")],
+            "/Users/r/Games/STALKER-CoP-golden/_appdata_/savedgames",
+        );
+        assert_eq!(up[0], "scp");
+        assert_eq!(opt_pairs(&up), SSH_OPTIONS);
+        let up_dd = up.iter().position(|a| a == "--").unwrap();
+        assert_eq!(
+            &up[up_dd + 1..],
+            [
+                "/tmp/saves/golden_01_zaton_day.scop",
+                "macmini:/Users/r/Games/STALKER-CoP-golden/_appdata_/savedgames/",
+            ]
+        );
     }
 
     #[test]
@@ -1650,6 +1789,7 @@ present\n\
             &ref_dir,
             &cand_dir,
             0.15,
+            0.85,
             &["golden_01_zaton_day"],
             &env,
             &mut rep,
@@ -1666,6 +1806,23 @@ present\n\
         let hm = rep.details["flip_diff"]["heatmaps"][0].as_str().unwrap();
         assert!(Path::new(hm).is_file(), "heatmap missing: {hm}");
 
+        // Missing expected scene in ref_dir fails closed instead of silently passing.
+        let mut missing_rep = Report::new("air13 verify");
+        let missing_err = run_flip_diff(
+            &root,
+            &log,
+            &ref_dir,
+            &cand_dir,
+            0.15,
+            0.85,
+            &["golden_01_zaton_day", "golden_05_ui_pda"],
+            &env,
+            &mut missing_rep,
+        )
+        .unwrap_err();
+        assert!(missing_err.contains("golden_05_ui_pda"), "{missing_err}");
+        assert_eq!(missing_rep.details["flip_diff"]["overall_pass"], false);
+
         // Overwrite candidate with white -> exceeds 0.15 max_flip.
         std::fs::write(cand_dir.join("golden_01_zaton_day.ppm"), ppm(250, 250, 250)).unwrap();
         let mut fail_rep = Report::new("air13 verify");
@@ -1675,6 +1832,7 @@ present\n\
             &ref_dir,
             &cand_dir,
             0.15,
+            0.85,
             &["golden_01_zaton_day"],
             &env,
             &mut fail_rep,
@@ -1682,6 +1840,28 @@ present\n\
         .unwrap_err();
         assert!(err.contains("golden_01_zaton_day"), "{err}");
         assert_eq!(fail_rep.details["flip_diff"]["overall_pass"], false);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn prepare_prefixed_staged_saves_prefixes_and_cleans_up_on_drop() {
+        let base = std::env::temp_dir().join(format!("xr-dev-air15-stage-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let src = base.join("golden_01_zaton_day.scop");
+        std::fs::write(&src, b"save-bytes").unwrap();
+        let stage_dir_path;
+        {
+            let (guard, prefixed) = prepare_prefixed_staged_saves(&[src]).unwrap();
+            stage_dir_path = guard.0.clone();
+            assert_eq!(prefixed.len(), 1);
+            assert_eq!(
+                prefixed[0].file_name().and_then(|n| n.to_str()),
+                Some("xr_cb_golden_01_zaton_day.scop")
+            );
+            assert_eq!(std::fs::read(&prefixed[0]).unwrap(), b"save-bytes");
+        }
+        assert!(!stage_dir_path.exists());
         let _ = std::fs::remove_dir_all(&base);
     }
 

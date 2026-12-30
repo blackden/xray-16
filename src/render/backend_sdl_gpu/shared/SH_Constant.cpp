@@ -1,5 +1,7 @@
 #include "stdafx.h"
 
+#include <cstring>
+
 #include "SH_Constant.h"
 
 /*
@@ -34,7 +36,9 @@ void CConstant::Calculate()
     if (modeProgrammable == dwMode)
         return;
 
-    float t = RDevice().fTimeGlobal;
+    const float t = (Core.Params && std::strstr(Core.Params, "-cross_backend_freeze") && RDevice().fTimeDelta == 0.0f)
+                        ? 10.0f
+                        : RDevice().fTimeGlobal;
     set_float(R.Calculate(t), G.Calculate(t), B.Calculate(t), A.Calculate(t));
 }
 

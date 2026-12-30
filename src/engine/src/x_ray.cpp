@@ -21,12 +21,14 @@
 #include "UIHost.h"
 #include "XR_IOConsole.h"
 #include "render/IRenderFrontend.hpp"
+#include "xrEngine/SdlEventStorm.hpp"
 #include "xr_input.h"
 
 #include <cctype>
 
 // global variables
 constexpr size_t MAX_WINDOW_EVENTS = 32;
+constexpr int MAX_WINDOW_EVENT_BATCHES = 64;
 
 CInifile* pGameIni = nullptr;
 
@@ -309,6 +311,9 @@ CApplication::~CApplication()
     CEngine& engine = *m_engine;
     CRenderDevice& device = *m_device;
 
+    // Stop any synthetic event storm before tearing down L4/L3/L1 and SDL_Quit().
+    xray::engine::SdlEventStorm::Shared().Stop();
+
     // L4: game. UI core and script engine die in OnAppEnd / destroy_persistent.
     xrDebug::Heartbeat();
     if (TaskScheduler)
@@ -402,42 +407,29 @@ void DrainUnhandledSdlEvents(bool drain_input_ranges) noexcept
     }
 }
 
-int CApplication::Run()
+void DrainWindowAndDisplayEvents(CRenderDevice& device) noexcept
 {
-    HideSplash();
-    // One device reference for the whole OS event loop.
-    CRenderDevice& device = *m_device;
-    device.Run();
+    if (!SDL_WasInit(SDL_INIT_EVENTS))
+        return;
 
-    // Main-thread hang watchdog (#63, #75): `dev_watchdog_seconds` from user.ltx (read by now),
-    // or `-watchdog <sec>`. Runtime changes of the cvar do not reconfigure it.
-    const u32 watchdogSeconds =
-        ParseU32Arg(Core.Params, "-watchdog", static_cast<u32>(std::max(g_dev_watchdog_seconds, 0)));
-    xrDebug::StartWatchdog(watchdogSeconds);
+    bool canCallActivate = false;
+    bool shouldActivate = false;
+    SDL_Event events[MAX_WINDOW_EVENTS];
 
-    const bool hasEvents = m_backend != xray::platform::Backend::Null;
-    u32 frames = 0;
-    bool frameLimitReached = false;
-
-    while (!m_platform->QuitRequested()) // pumps OS events
+    for (int batch = 0; batch < MAX_WINDOW_EVENT_BATCHES; ++batch)
     {
-        FrameMarkStart(FRAME_MARK_APPLICATION_RUN);
-        xrDebug::Heartbeat();
-        bool canCallActivate = false;
-        bool shouldActivate = false;
-
-        SDL_Event events[MAX_WINDOW_EVENTS];
-        int count = 0;
-        if (hasEvents)
+        // SDL3: display and window sub-events are distinct event types in two ranges.
+        int count =
+            SDL_PeepEvents(events, MAX_WINDOW_EVENTS, SDL_GETEVENT, SDL_EVENT_DISPLAY_FIRST, SDL_EVENT_DISPLAY_LAST);
+        count = std::max(count, 0);
+        if (count < static_cast<int>(MAX_WINDOW_EVENTS))
         {
-            // SDL3: display and window sub-events are distinct event types in two ranges.
-            count = SDL_PeepEvents(events, MAX_WINDOW_EVENTS, SDL_GETEVENT, SDL_EVENT_DISPLAY_FIRST,
-                                   SDL_EVENT_DISPLAY_LAST);
-            count = std::max(count, 0);
             const int windowCount = SDL_PeepEvents(events + count, static_cast<int>(MAX_WINDOW_EVENTS) - count,
                                                    SDL_GETEVENT, SDL_EVENT_WINDOW_FIRST, SDL_EVENT_WINDOW_LAST);
             count += std::max(windowCount, 0);
         }
+        if (count <= 0)
+            break;
 
         for (int i = 0; i < count; ++i)
         {
@@ -465,7 +457,9 @@ int CApplication::Run()
                     shouldActivate = activated;
                 }
                 else if (SDL_Window* window = SDL_GetWindowFromID(event.window.windowID))
+                {
                     device.OnWindowActivate(window, activated);
+                }
                 break;
             }
             } // switch (event.type)
@@ -474,11 +468,54 @@ int CApplication::Run()
             device.ProcessEvent(event);
         } // for (int i = 0; i < count; ++i)
 
-        // Workaround for screen blinking when there's too much timeouts
-        if (canCallActivate)
-        {
-            device.OnWindowActivate(device.m_sdlWnd, shouldActivate);
-        }
+        if (count < static_cast<int>(MAX_WINDOW_EVENTS))
+            break;
+    }
+
+    // Workaround for screen blinking when there's too much timeouts: apply final activation state.
+    if (canCallActivate)
+        device.OnWindowActivate(device.m_sdlWnd, shouldActivate);
+}
+
+int CApplication::Run()
+{
+    HideSplash();
+    // One device reference for the whole OS event loop.
+    CRenderDevice& device = *m_device;
+    device.Run();
+
+    // Main-thread hang watchdog (#63, #75): `dev_watchdog_seconds` from user.ltx (read by now),
+    // or `-watchdog <sec>`. Runtime changes of the cvar do not reconfigure it.
+    const u32 watchdogSeconds =
+        ParseU32Arg(Core.Params, "-watchdog", static_cast<u32>(std::max(g_dev_watchdog_seconds, 0)));
+    xrDebug::StartWatchdog(watchdogSeconds);
+
+    xray::engine::ResetInputProcessStats();
+    const bool cliEventStorm = HasWhitespaceDelimitedFlag(Core.Params, "-qa_event_storm");
+    if (cliEventStorm)
+    {
+        xray::engine::SdlEventStormConfig stormCfg{};
+        stormCfg.rate_hz = 500;
+        stormCfg.window_id = device.m_sdlWnd ? static_cast<u32>(SDL_GetWindowID(device.m_sdlWnd)) : 0u;
+        xray::engine::SdlEventStorm::Shared().Start(stormCfg);
+    }
+
+    const bool hasEvents = m_backend != xray::platform::Backend::Null;
+    u32 frames = 0;
+    bool frameLimitReached = false;
+    bool sawStormActive = cliEventStorm;
+    bool quitQueuedAtFrameEnd = false;
+    u32 framesAfterQuitQueued = 0;
+
+    while (!m_platform->QuitRequested()) // pumps OS events
+    {
+        FrameMarkStart(FRAME_MARK_APPLICATION_RUN);
+        xrDebug::Heartbeat();
+        if (quitQueuedAtFrameEnd)
+            ++framesAfterQuitQueued;
+
+        if (hasEvents)
+            DrainWindowAndDisplayEvents(device);
 
         const bool inputSkippedBeforeFrame = !device.b_is_Ready || !g_loading_events.empty();
         device.ProcessFrame();
@@ -498,10 +535,23 @@ int CApplication::Run()
             const bool drainInputRanges = !m_input || !SDL_WasInit(SDL_INIT_VIDEO) || inputSkippedBeforeFrame ||
                                           device.dwPrecacheFrame != 0 || device.IsAnselActive;
             DrainUnhandledSdlEvents(drainInputRanges);
+            if (SDL_WasInit(SDL_INIT_EVENTS) && (SDL_HasEvent(SDL_EVENT_QUIT) || SDL_HasEvent(SDL_EVENT_TERMINATING)))
+            {
+                quitQueuedAtFrameEnd = true;
+            }
         }
+
+        if (xray::engine::SdlEventStorm::Shared().IsRunning())
+            sawStormActive = true;
 
         FrameMarkEnd(FRAME_MARK_APPLICATION_RUN);
     } // while (!m_platform->QuitRequested())
+
+    if (sawStormActive || xray::engine::SdlEventStorm::Shared().IsRunning())
+    {
+        Msg("* [QA] STORM_QUIT quit_frames=%u", framesAfterQuitQueued);
+        xray::engine::SdlEventStorm::Shared().Stop();
+    }
 
     // OS-initiated quit (`Cmd+Q` / `SDL_EVENT_QUIT`) bypasses `KERNEL:disconnect` + `KERNEL:quit`.
     // Tear down any active level via the normal event path before `device.Shutdown()` and `~CApplication()`.

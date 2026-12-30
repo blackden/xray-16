@@ -44,7 +44,12 @@
 #include "UIZoneMap.h"
 #include "cdb/xr_collide_defs.h"
 #include "xrNetServer/NET_Messages.h"
+#include "xrEngine/SdlEventStorm.hpp"
 #include "xrEngine/xr_level_controller.h"
+
+#include <SDL3/SDL.h>
+
+#include <algorithm>
 
 LPCSTR command_line()
 {
@@ -1025,7 +1030,63 @@ void CLevel::script_register(lua_State* luaState)
         def("golden_advance", &CLevel::GoldenAdvance),
         def("qa_session_get", &CLevel::QaSessionGet),
         def("qa_session_set", &CLevel::QaSessionSet),
-        def("qa_session_clear", &CLevel::QaSessionClear)
+        def("qa_session_clear", &CLevel::QaSessionClear),
+        def("qa_event_storm_start", +[]() -> bool
+        {
+            if (!xray::engine::SdlEventStorm::Shared().IsRunning())
+                xray::engine::ResetInputProcessStats();
+            xray::engine::SdlEventStormConfig cfg{};
+            cfg.rate_hz = 500;
+            SDL_Window* const wnd = xray::engine::GetDevice().m_sdlWnd;
+            cfg.window_id = wnd ? static_cast<u32>(SDL_GetWindowID(wnd)) : 0u;
+            return xray::engine::SdlEventStorm::Shared().Start(cfg);
+        }),
+        def("qa_event_storm_start", +[](u32 rate_hz) -> bool
+        {
+            if (!xray::engine::SdlEventStorm::Shared().IsRunning())
+                xray::engine::ResetInputProcessStats();
+            xray::engine::SdlEventStormConfig cfg{};
+            cfg.rate_hz = rate_hz;
+            SDL_Window* const wnd = xray::engine::GetDevice().m_sdlWnd;
+            cfg.window_id = wnd ? static_cast<u32>(SDL_GetWindowID(wnd)) : 0u;
+            return xray::engine::SdlEventStorm::Shared().Start(cfg);
+        }),
+        def("qa_event_storm_stop", +[]()
+        {
+            xray::engine::SdlEventStorm::Shared().Stop();
+        }),
+        def("qa_event_storm_quiesce", +[]()
+        {
+            xray::engine::SdlEventStorm::Shared().Quiesce();
+        }),
+        def("qa_event_storm_resume", +[]()
+        {
+            xray::engine::SdlEventStorm::Shared().Resume();
+        }),
+        def("qa_event_storm_stats", +[]() -> LPCSTR
+        {
+            static xr_string s_storm_stats;
+            const auto st = xray::engine::SdlEventStorm::Shared().GetStats();
+            const auto ip = xray::engine::GetInputProcessStats();
+            const int qdepth = SDL_WasInit(SDL_INIT_EVENTS)
+                                   ? std::max(SDL_PeepEvents(nullptr, 0, SDL_PEEKEVENT, SDL_EVENT_LOW_MEMORY,
+                                                             SDL_EVENT_LAST),
+                                              0)
+                                   : 0;
+            char buf[512];
+            xr_sprintf(buf, sizeof(buf),
+                       "running=%d;quiesced=%d;rate_hz=%u;ticks=%llu;events=%llu;failures=%llu;hotplugs=%llu;"
+                       "queue_depth=%d;i_process_frames=%llu;i_process_avg_ms=%.4f;i_process_last_ms=%.4f;"
+                       "i_process_max_ms=%.4f",
+                       st.running ? 1 : 0, st.quiesced ? 1 : 0, st.rate_hz,
+                       static_cast<unsigned long long>(st.ticks_produced),
+                       static_cast<unsigned long long>(st.events_pushed),
+                       static_cast<unsigned long long>(st.push_failures),
+                       static_cast<unsigned long long>(st.virtual_hotplug_cycles), qdepth,
+                       static_cast<unsigned long long>(ip.frames), ip.avg_ms, ip.last_ms, ip.max_ms);
+            s_storm_stats = buf;
+            return s_storm_stats.c_str();
+        })
     ];
 
     module(luaState, "actor_stats")[def("add_points", &add_actor_points), def("add_points_str", &add_actor_points_str),

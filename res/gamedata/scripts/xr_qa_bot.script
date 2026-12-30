@@ -26,6 +26,9 @@ local SOAK_SAVE_FILE = SOAK_SAVE_NAME .. ".scop"
 local SOAK_DEFAULT_CYCLES = 30
 local SOAK_WARMUP_CYCLES = 3
 local SOAK_MAX_RSS_GROWTH_KB = 262144 -- 256 MiB
+local SOAK_STORM_RATE_HZ = 500
+local SOAK_MAX_IPROCESS_AVG_MS = 2.0
+local SOAK_MAX_ACTIVE_QUEUE_DEPTH = 512
 local INVALID_VERTEX_ID = 4294967295 -- u32(-1); level.vertex_id() returns it (+1) for "no AI node"
 
 local WEATHER_CLEAR = { "default_clear", "w_clear1", "default" }
@@ -1241,6 +1244,21 @@ end
 -- Scenario 6: soak_stability (standalone multi-cycle save/load + RSS check)
 ------------------------------------------------------------------------------
 
+local function parse_storm_stats(raw)
+    if type(raw) ~= "string" or raw == "" then
+        return nil
+    end
+    local out = {}
+    for k, v in string.gmatch(raw, "([%w_]+)=([^;]+)") do
+        local num = tonumber(v)
+        out[k] = num ~= nil and num or v
+    end
+    if out.running == nil or out.ticks == nil or out.events == nil then
+        return nil
+    end
+    return out
+end
+
 local function step_soak_stability(ctx)
     if not has_session_api() then
         return false, "qa_session_api_missing"
@@ -1271,6 +1289,60 @@ local function step_soak_stability(ctx)
     end
 
     if cycle > total then
+        local storm_active = (session_get("soak_storm_active") == "1")
+        if storm_active then
+            if ctx.phase ~= "storm_quiesce_wait" then
+                if type(level.qa_event_storm_quiesce) ~= "function" or type(level.qa_event_storm_stats) ~= "function" then
+                    return false, "qa_event_storm_api_missing"
+                end
+                level.qa_event_storm_quiesce()
+                ctx.phase = "storm_quiesce_wait"
+                ctx.wait_frames = 0
+                return false
+            end
+
+            ctx.wait_frames = ctx.wait_frames + 1
+            if ctx.wait_frames < 2 then
+                return false
+            end
+
+            local st = parse_storm_stats(level.qa_event_storm_stats())
+            if not st then
+                return false, "storm_stats_invalid:final"
+            end
+            if st.running ~= 1 or st.quiesced ~= 1 then
+                return false, string.format("storm_not_quiesced:running=%s,quiesced=%s",
+                    tostring(st.running), tostring(st.quiesced))
+            end
+            if st.ticks <= 0 or st.events <= 0 or (st.hotplugs or 0) <= 0 then
+                return false, string.format("storm_insufficient_activity:ticks=%s,events=%s,hotplugs=%s",
+                    tostring(st.ticks), tostring(st.events), tostring(st.hotplugs))
+            end
+            if (st.failures or 0) ~= 0 then
+                return false, string.format("storm_push_failures:%s", tostring(st.failures))
+            end
+            if (st.queue_depth or -1) ~= 0 then
+                return false, string.format("storm_queue_leak:depth=%s", tostring(st.queue_depth))
+            end
+            if (st.i_process_avg_ms or 999.0) >= SOAK_MAX_IPROCESS_AVG_MS then
+                return false, string.format("storm_i_process_budget_exceeded:avg_ms=%.4f,max=%.4f",
+                    tonumber(st.i_process_avg_ms) or 0.0, SOAK_MAX_IPROCESS_AVG_MS)
+            end
+
+            qa_log("STORM_STATS %s ticks=%d events=%d hotplugs=%d failures=%d queue_leaks=0 i_process_avg_ms=%.4f i_process_max_ms=%.4f",
+                state.current_id, st.ticks, st.events, st.hotplugs, st.failures,
+                st.i_process_avg_ms or 0.0, st.i_process_max_ms or 0.0)
+            qa_log("ASSERT_OK %s storm_budget_ok ticks=%d events=%d hotplugs=%d queue_leaks=0 i_process_avg_ms=%.4f",
+                state.current_id, st.ticks, st.events, st.hotplugs, st.i_process_avg_ms or 0.0)
+
+            -- Resume storm right before quit so SDL_EVENT_QUIT delivery is verified under active 500 Hz load.
+            if type(level.qa_event_storm_resume) == "function" then
+                level.qa_event_storm_resume()
+            end
+            session_set("soak_storm_active", "")
+            session_set("soak_prev_ticks", "")
+        end
+
         local rss_kb = tonumber(level.process_rss_kb())
         if not rss_kb then
             return false, "invalid_rss_kb:final"
@@ -1309,6 +1381,30 @@ local function step_soak_stability(ctx)
         ctx.wait_frames = ctx.wait_frames + 1
         if ctx.wait_frames < 2 then
             return false
+        end
+
+        if cycle == 1 and type(level.qa_event_storm_start) == "function" then
+            if level.qa_event_storm_start(SOAK_STORM_RATE_HZ) then
+                session_set("soak_storm_active", "1")
+                session_set("soak_prev_ticks", "0")
+                qa_log("ASSERT_OK %s storm_started rate_hz=%d", state.current_id, SOAK_STORM_RATE_HZ)
+            end
+        elseif session_get("soak_storm_active") == "1" and type(level.qa_event_storm_stats) == "function" then
+            local st = parse_storm_stats(level.qa_event_storm_stats())
+            if not st or st.running ~= 1 then
+                return false, string.format("storm_stopped_across_reload:cycle=%d", cycle)
+            end
+            local prev_ticks = tonumber(session_get("soak_prev_ticks")) or 0
+            if st.ticks <= prev_ticks then
+                return false, string.format("storm_stalled:cycle=%d,prev=%d,cur=%d", cycle, prev_ticks, st.ticks)
+            end
+            if (st.failures or 0) ~= 0 then
+                return false, string.format("storm_push_failures:cycle=%d,failures=%s", cycle, tostring(st.failures))
+            end
+            if (st.queue_depth or 0) > SOAK_MAX_ACTIVE_QUEUE_DEPTH then
+                return false, string.format("storm_queue_backlog:cycle=%d,depth=%d", cycle, st.queue_depth)
+            end
+            session_set("soak_prev_ticks", tostring(st.ticks))
         end
 
         local weather_candidates = (cycle % 2 == 1) and WEATHER_CLEAR or WEATHER_STORM
@@ -1394,6 +1490,54 @@ local function step_soak_stability(ctx)
 
         qa_log("ASSERT_OK %s cycle=%d/%d weather=%s rss_kb=%d delta_kb=%d",
             state.current_id, cycle, total, tostring(ctx.weather), rss_kb, delta_kb)
+
+        if session_get("soak_storm_active") == "1" and ((cycle % 10 == 0) or (cycle == total)) then
+            local st = parse_storm_stats(level.qa_event_storm_stats())
+            ctx.pre_vid_ticks = st and st.ticks or 0
+            console_exec("vid_restart")
+            ctx.phase = "wait_vid_restart"
+            ctx.wait_frames = 0
+            return false
+        end
+
+        delete_save_file(SOAK_SAVE_FILE)
+        console_exec("save " .. SOAK_SAVE_NAME)
+        ctx.phase = "wait_save"
+        ctx.wait_frames = 0
+        return false
+    end
+
+    if ctx.phase == "wait_vid_restart" then
+        ctx.wait_frames = ctx.wait_frames + 1
+        if ctx.wait_frames < 3 or device().precache_frame ~= 0 then
+            if ctx.wait_frames > 300 then
+                return false, "vid_restart_precache_timeout:cycle=" .. tostring(cycle)
+            end
+            return false
+        end
+
+        local err = check_pda_hints(actor_id, ctx, "vid_restart_cycle_" .. tostring(cycle))
+        if err then
+            return false, err
+        end
+        local st = parse_storm_stats(level.qa_event_storm_stats())
+        if not st or st.running ~= 1 then
+            return false, "storm_stopped_across_vid_restart:cycle=" .. tostring(cycle)
+        end
+        if st.ticks <= (ctx.pre_vid_ticks or 0) then
+            return false, string.format("storm_stalled_across_vid_restart:cycle=%d,pre=%d,cur=%d",
+                cycle, ctx.pre_vid_ticks or 0, st.ticks)
+        end
+        if (st.failures or 0) ~= 0 then
+            return false, string.format("storm_push_failures_vid_restart:cycle=%d,failures=%s",
+                cycle, tostring(st.failures))
+        end
+        if (st.queue_depth or 0) > SOAK_MAX_ACTIVE_QUEUE_DEPTH then
+            return false, string.format("storm_queue_backlog_vid_restart:cycle=%d,depth=%d", cycle, st.queue_depth)
+        end
+        session_set("soak_prev_ticks", tostring(st.ticks))
+        qa_log("ASSERT_OK %s vid_restart_survived cycle=%d ticks=%d->%d queue_depth=%d",
+            state.current_id, cycle, ctx.pre_vid_ticks or 0, st.ticks, st.queue_depth or 0)
 
         delete_save_file(SOAK_SAVE_FILE)
         console_exec("save " .. SOAK_SAVE_NAME)

@@ -12,6 +12,8 @@
 #include "Level_network_map_sync.h"
 #include "secure_messaging.h"
 
+#include <chrono>
+
 class CHUDManager;
 class CParticlesObject;
 class xrServer;
@@ -100,8 +102,12 @@ protected:
     {
         bool requested{};
         bool started{};
+        bool has_wall_tick{};
+        u32 last_tick_frame{u32(-1)};
+        std::chrono::steady_clock::time_point last_wall_tick{};
         string16 mode{};
         string128 scene_id{};
+        string64 phase{};
     } m_golden;
     void GoldenAutotestParse();
     void GoldenAutotestUpdate();
@@ -443,6 +449,8 @@ public:
     static bool GoldenHasNext();
     static bool GoldenIsBatch();
     static bool GoldenAdvance();
+    bool IsGoldenRequested() const { return m_golden.requested; }
+    void GoldenAutotestTickFromMainMenu();
     static pcstr QaSessionGet(pcstr key);
     static void QaSessionSet(pcstr key, pcstr val);
     static void QaSessionClear();
