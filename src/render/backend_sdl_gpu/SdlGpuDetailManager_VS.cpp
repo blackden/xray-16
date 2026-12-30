@@ -65,7 +65,7 @@ void CDetailManager::hw_Render(CBackend& cmd_list, const Fsphere* bounds)
         fDelta = 0.03f;
     m_global_time_old = RDevice().fTimeGlobal;
 
-    if (Core.Params && std::strstr(Core.Params, "-cross_backend_freeze") && RDevice().Paused())
+    if (Core.Params && std::strstr(Core.Params, "-cross_backend_freeze") && RDevice().fTimeDelta == 0.0f)
     {
         m_time_rot_1 = 0.0f;
         m_time_rot_2 = 0.0f;
