@@ -350,7 +350,6 @@ void test_smart_pointers_and_ordering()
 void test_member_init_and_ireader()
 {
     Memory._initialize();
-    g_pStringContainer = xr_new<str_container>();
 
     // BasicPostProcessAnimator default ctor initializes m_bCyclic = false
     {
@@ -400,7 +399,6 @@ void test_member_init_and_ireader()
         CHECK(reader.eof());
     }
 
-    xr_delete(g_pStringContainer);
     Memory._destroy();
 }
 } // namespace
