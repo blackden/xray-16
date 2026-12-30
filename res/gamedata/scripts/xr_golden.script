@@ -137,6 +137,15 @@ local function set_time_of_day(hours, minutes, force)
     local delta = (target - now) % (24 * 60)
     if delta ~= 0 then
         level.change_game_time(0, math.floor(delta / 60), delta % 60)
+        if type(surge_manager) == "table" and type(surge_manager.get_surge_manager) == "function" then
+            local sm = surge_manager.get_surge_manager()
+            if sm then
+                sm.time_forwarded = true
+                if sm.last_surge_time ~= nil then
+                    sm.last_surge_time = game.get_game_time()
+                end
+            end
+        end
     end
     mark_visual_change()
 end
@@ -668,7 +677,7 @@ local function jump_day_scene(target_level, hours, minutes, weather, settle_ms)
             end
             if state.mode == "verify" and is_cross_backend_freeze() then
                 level.set_time_factor(0)
-                if state.frame < 10 then
+                if target_level == "pripyat" and state.frame < 10 then
                     return false
                 end
             end
