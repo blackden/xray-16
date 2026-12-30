@@ -37,7 +37,7 @@ local SAMPLE_FRAMES = 60 -- frames measured for FRAME_STATS (minimum; see sample
 local SAMPLE_MAX_FRAMES = 120 -- scene sample_ready() must turn true within this many sample frames
 local STARTUP_QUIET_SECONDS = 5.0 -- gen golden_01: let CoP startup popups/autosave fire and fade
 local FRESH_ZATON_SETTLE_MS = 16000 -- 16s simulation time so startup HUD/quest toasts fade at any FPS
-local JUMP_SETTLE_JUPITER_MS = 28000 -- 28s simulation time after Jupiter jump (clears Yanov intro cutscene)
+local JUMP_SETTLE_JUPITER_MS = 40000 -- 40s simulation time after Jupiter jump (clears Yanov intro cutscene into 1st-person HUD)
 local JUMP_SETTLE_PRIPYAT_MS = 14000 -- 14s simulation time after Pripyat jump (clears pri_a15 black fade-in)
 local PDA_CENTER_SETTLE_SECONDS = 2.5 -- let CUIMapWnd smooth centering animation finish
 local SETTLE_FRAMES = 2 -- rendered frames required after any visual change before capture
@@ -115,6 +115,14 @@ local function is_fresh_new_game()
     end
     local cmd = command_line() or ""
     return string.find(cmd, "/new)", 1, true) ~= nil
+end
+
+local function is_cross_backend_freeze()
+    if type(command_line) ~= "function" then
+        return false
+    end
+    local cmd = command_line() or ""
+    return string.find(cmd, "-cross_backend_freeze", 1, true) ~= nil
 end
 
 -- Set absolute in-game time of day (hours:minutes) by advancing the clock forward.
@@ -422,7 +430,8 @@ scenes.golden_05_ui_pda = {
         if not ctx.pda:IsShown() then
             return false, "pda_not_shown"
         end
-        if state.fresh_start_new and (state.elapsed - (ctx.pda_opened_elapsed or 0)) < PDA_CENTER_SETTLE_SECONDS then
+        if (state.fresh_start_new or is_cross_backend_freeze())
+            and (state.elapsed - (ctx.pda_opened_elapsed or 0)) < PDA_CENTER_SETTLE_SECONDS then
             return false
         end
         return true
@@ -693,12 +702,15 @@ local function step_warmup()
     if reason then
         return fail(reason)
     end
+    if ready and not state.warmup_frozen and state.mode == "verify"
+        and (state.fresh_start_new or is_cross_backend_freeze()) and not state.scene.keep_paused then
+        state.warmup_frozen = true
+        level.set_time_factor(0)
+        device():pause(true)
+        state.capture_frozen = true
+        mark_visual_change()
+    end
     if ready and state.frame >= WARMUP_FRAMES and settled() then
-        if state.mode == "verify" and state.fresh_start_new and not state.scene.keep_paused then
-            level.set_time_factor(0)
-            device():pause(true)
-            state.capture_frozen = true
-        end
         state.phase = "sample"
         state.samples = {}
         state.engine_ms_samples = {}

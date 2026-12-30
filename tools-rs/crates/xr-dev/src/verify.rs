@@ -281,6 +281,8 @@ pub struct VerifyPlan {
     pub metal_validation: bool,
     pub single_process: bool,
     pub use_new_game: bool,
+    pub use_staged_saves: bool,
+    pub cross_backend_freeze: bool,
 }
 
 impl VerifyPlan {
@@ -288,6 +290,44 @@ impl VerifyPlan {
     pub fn mode(&self) -> &'static str {
         if self.generate { "gen" } else { "verify" }
     }
+
+    /// Switches a `cross-backend` verify plan from fresh-game start to loading
+    /// shared `.scop` saves exported under `<compare_dir>/saves/` when every
+    /// requested scene has a `.scop` file there.
+    pub fn apply_staged_saves(&mut self, compare_dir: &Path) -> Vec<PathBuf> {
+        if self.suite != VerifySuite::CrossBackend
+            || self.generate
+            || self.compare_renderer.is_some()
+        {
+            return Vec::new();
+        }
+        let saves = collect_staged_saves(compare_dir, &self.scenes);
+        if !saves.is_empty() {
+            self.use_staged_saves = true;
+            self.cross_backend_freeze = true;
+            self.use_new_game = false;
+            self.thresholds.require_remote_ssim = false;
+        }
+        saves
+    }
+}
+
+/// Returns `<compare_dir>/saves/<scene>.scop` for every requested scene when all
+/// exist as regular files, or an empty vector otherwise.
+pub fn collect_staged_saves(compare_dir: &Path, scenes: &[&str]) -> Vec<PathBuf> {
+    if scenes.is_empty() {
+        return Vec::new();
+    }
+    let saves_dir = compare_dir.join("saves");
+    let mut paths = Vec::with_capacity(scenes.len());
+    for s in scenes {
+        let p = saves_dir.join(format!("{s}.scop"));
+        if !p.is_file() {
+            return Vec::new();
+        }
+        paths.push(p);
+    }
+    paths
 }
 
 /// `--scene` value parser: a canonical scene id only.
@@ -475,7 +515,7 @@ pub fn validate(host: &str, args: &Air15VerifyArgs) -> Result<VerifyPlan, String
         && !args.generate
         && compare_renderer.is_none();
     let require_remote_ssim = !use_new_game;
-    Ok(VerifyPlan {
+    let mut plan = VerifyPlan {
         host: host.to_string(),
         generate: args.generate,
         suite: args.suite,
@@ -500,7 +540,15 @@ pub fn validate(host: &str, args: &Air15VerifyArgs) -> Result<VerifyPlan, String
         metal_validation: !args.no_metal_validation,
         single_process: args.single_process,
         use_new_game,
-    })
+        use_staged_saves: false,
+        cross_backend_freeze: false,
+    };
+    if let Some(cmp) = &args.compare_dir
+        && cmp.is_absolute()
+    {
+        let _ = plan.apply_staged_saves(cmp);
+    }
+    Ok(plan)
 }
 
 /// Resolve `--compare-dir` relative to `cwd` and verify it exists as a directory.
@@ -677,6 +725,10 @@ fn prereq_checks(plan: &VerifyPlan) -> String {
                 "base save",
             );
         }
+    } else if plan.use_staged_saves {
+        for s in &plan.scenes {
+            need(format!("_appdata_/savedgames/{s}.scop"), "save");
+        }
     } else if !plan.use_new_game {
         for s in &plan.scenes {
             if plan.compare_renderer.is_none() {
@@ -734,6 +786,7 @@ pub fn python_config(plan: &VerifyPlan, tools: &RemoteTools) -> Value {
         "scenes": plan.scenes,
         "canonical_scenes": SCENES,
         "single_process": plan.single_process,
+        "cross_backend_freeze": plan.cross_backend_freeze,
         "timeout": plan.timeout,
         "thresholds": plan.thresholds.to_json(),
         "metal_validation": plan.metal_validation,
@@ -1171,8 +1224,10 @@ def launch_scene(scene, renderer, mode, start):
     if os.path.exists(shot):
         os.remove(shot)
     argv = [XR_BIN, "-renderer", renderer, "-nosplash", "-nointro", "-silent_error_mode", "-force_flushlog", "-i",
-            "-fsltx", os.path.join(GOLDEN, "fsgame.ltx"), "-ltx", "user_golden.ltx",
-            "-golden", "%s:%s" % (mode, scene), "-start", start, "client(localhost)"]
+            "-fsltx", os.path.join(GOLDEN, "fsgame.ltx"), "-ltx", "user_golden.ltx"]
+    if CFG.get("cross_backend_freeze"):
+        argv.append("-cross_backend_freeze")
+    argv.extend(["-golden", "%s:%s" % (mode, scene), "-start", start, "client(localhost)"])
     log("%s (%s): %s" % (scene, renderer, " ".join(argv)))
     wake = subprocess.Popen([CFG["caffeinate"], "-u", "-t", "5"], stdin=DEVNULL, stdout=DEVNULL, stderr=DEVNULL)
     time.sleep(1)
@@ -1430,8 +1485,10 @@ def run_single_process(tmp):
     scene_spec = "all" if scenes_list == canon else ",".join(scenes_list)
     start0 = CFG["start"][scenes_list[0]]
     argv = [XR_BIN, "-renderer", RENDERER, "-nosplash", "-nointro", "-silent_error_mode", "-force_flushlog", "-i",
-            "-fsltx", os.path.join(GOLDEN, "fsgame.ltx"), "-ltx", "user_golden.ltx",
-            "-golden", "%s:%s" % (MODE, scene_spec), "-start", start0, "client(localhost)"]
+            "-fsltx", os.path.join(GOLDEN, "fsgame.ltx"), "-ltx", "user_golden.ltx"]
+    if CFG.get("cross_backend_freeze"):
+        argv.append("-cross_backend_freeze")
+    argv.extend(["-golden", "%s:%s" % (MODE, scene_spec), "-start", start0, "client(localhost)"])
     log("single-process (%s): %s" % (RENDERER, " ".join(argv)))
     wake = subprocess.Popen([CFG["caffeinate"], "-u", "-t", "5"], stdin=DEVNULL, stdout=DEVNULL, stderr=DEVNULL)
     time.sleep(1)
@@ -3852,5 +3909,51 @@ exit 0
         let ev_s = evaluate_flip_diff(&s_doc, 0.15).unwrap();
         assert!(!ev_s.overall_pass);
         assert_eq!(ev_s.failed, ["golden_08_jupiter_day"]);
+    }
+
+    #[test]
+    fn cross_backend_staged_saves_override_new_game_and_emit_freeze_flag() {
+        let base = std::env::temp_dir().join(format!("xr-dev-staged-saves-{}", std::process::id()));
+        let saves_dir = base.join("saves");
+        std::fs::create_dir_all(&saves_dir).unwrap();
+
+        // Missing saves -> stays in new-game mode.
+        let mut a = args();
+        a.suite = VerifySuite::CrossBackend;
+        a.compare_dir = Some(base.clone());
+        let partial_plan = validate("macmini", &a).unwrap();
+        assert!(partial_plan.use_new_game);
+        assert!(!partial_plan.use_staged_saves);
+        assert!(!partial_plan.cross_backend_freeze);
+        assert!(collect_staged_saves(&base, &CROSS_BACKEND_SCENES).is_empty());
+
+        // Populate all 6 saves -> switches to staged save load + freeze.
+        for s in CROSS_BACKEND_SCENES {
+            std::fs::write(saves_dir.join(format!("{s}.scop")), b"fake-scop").unwrap();
+        }
+        let mut plan = validate("macmini", &a).unwrap();
+        assert!(!plan.use_new_game);
+        assert!(plan.use_staged_saves);
+        assert!(plan.cross_backend_freeze);
+        assert!(!plan.thresholds.require_remote_ssim);
+
+        let staged = plan.apply_staged_saves(&base);
+        assert_eq!(staged.len(), CROSS_BACKEND_SCENES.len());
+
+        let pre = prereq_checks(&plan);
+        for s in CROSS_BACKEND_SCENES {
+            assert!(pre.contains(&format!("_appdata_/savedgames/{s}.scop")));
+            assert!(!pre.contains(&format!("reference/{s}.jpg")));
+        }
+
+        let cfg = python_config(&plan, &RemoteTools::default());
+        assert_eq!(cfg["cross_backend_freeze"], true);
+        for s in CROSS_BACKEND_SCENES {
+            assert_eq!(cfg["load"][s], s);
+            assert_eq!(cfg["start"][s], format!("server({s}/single/alife/load)"));
+        }
+        assert!(VERIFY_PY.contains("\"-cross_backend_freeze\""));
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

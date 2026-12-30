@@ -104,6 +104,22 @@ pub fn scp_argv(host: &str, sources: &[String], dest: &Path) -> Vec<String> {
     v
 }
 
+/// `scp <options> -q -- <local>… <host>:<remote_dir>/` with [`SSH_OPTIONS`].
+pub fn scp_upload_argv(host: &str, sources: &[PathBuf], remote_dir: &str) -> Vec<String> {
+    debug_assert!(is_safe_host(host), "unchecked scp host '{host}'");
+    debug_assert!(
+        verify::is_safe_remote_file(remote_dir),
+        "unchecked remote dir '{remote_dir}'"
+    );
+    let mut v = vec!["scp".to_string()];
+    v.extend(ssh_option_args());
+    v.push("-q".into());
+    v.push("--".into());
+    v.extend(sources.iter().map(|s| s.display().to_string()));
+    v.push(format!("{host}:{}/", remote_dir.trim_end_matches('/')));
+    v
+}
+
 /// Git ref names for `sync --branch`: `/`-separated components, each a
 /// [`is_safe_name`], none starting with `.` or ending in `.lock`, no `..`.
 pub fn is_safe_branch(b: &str) -> bool {
@@ -622,7 +638,7 @@ fn run_verify(
     args: &Air15VerifyArgs,
     env: &dyn Fn(&str) -> Option<String>,
 ) -> Report {
-    let plan = match verify::validate(host, args) {
+    let mut plan = match verify::validate(host, args) {
         Ok(p) => p,
         Err(msg) => {
             let mut r = Report::usage(label, msg);
@@ -641,6 +657,10 @@ fn run_verify(
         },
         None => None,
     };
+    let staged_saves = compare_dir
+        .as_deref()
+        .map(|d| plan.apply_staged_saves(d))
+        .unwrap_or_default();
     let out_dir: PathBuf = match &args.out_dir {
         Some(p) => cwd.join(p),
         None => root
@@ -678,6 +698,68 @@ fn run_verify(
         }
     };
     r.log_path = Some(log.path.clone());
+    if !staged_saves.is_empty() {
+        r.set(
+            "staged_saves",
+            staged_saves
+                .iter()
+                .map(|p| p.display().to_string())
+                .collect::<Vec<_>>(),
+        );
+        let prep = format!(
+            "GOLDEN_DIR={golden}\nmkdir -p \"$GOLDEN_DIR/_appdata_/savedgames\" && (cd \"$GOLDEN_DIR/_appdata_/savedgames\" && printf '@@savedir\\n%s\\n@@end\\n' \"$(pwd -P)\")",
+            golden = plan.golden_word,
+        );
+        let prep_argv = ssh_argv(host, &prep);
+        let prep_exit = match log.run(root, &prep_argv, &[]) {
+            Ok(st) => ssh_exit(host, st.code()),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                Some((EXIT_USAGE, format!("{} not found in PATH", prep_argv[0])))
+            }
+            Err(e) => Some((EXIT_FAILURE, format!("failed to start {}: {e}", prep_argv[0]))),
+        };
+        if let Some((code, msg)) = prep_exit {
+            r.fail(code, format!("cannot prepare remote savedgames dir: {msg}"));
+            r.output = tail(&log.read(), FAILURE_TAIL);
+            return r;
+        }
+        let prep_log = log.read();
+        let remote_saves_dir = sections(&prep_log)
+            .get("savedir")
+            .and_then(|v| v.first())
+            .map(|s| s.trim().to_string());
+        let Some(remote_saves_dir) = remote_saves_dir else {
+            r.fail(EXIT_FAILURE, "missing @@savedir from remote host");
+            r.output = tail(&log.read(), FAILURE_TAIL);
+            return r;
+        };
+        if !verify::is_safe_remote_file(&remote_saves_dir) {
+            r.fail(
+                EXIT_FAILURE,
+                format!("unsafe remote savedir '{remote_saves_dir}'"),
+            );
+            r.output = tail(&log.read(), FAILURE_TAIL);
+            return r;
+        }
+        let up_argv = scp_upload_argv(host, &staged_saves, &remote_saves_dir);
+        match log.run(root, &up_argv, &[]) {
+            Ok(st) if st.success() => {}
+            Ok(st) => {
+                let code = st.code().map_or("signal".into(), |c| c.to_string());
+                r.fail(
+                    EXIT_FAILURE,
+                    format!("scp saves to {host} failed (exit {code})"),
+                );
+                r.output = tail(&log.read(), FAILURE_TAIL);
+                return r;
+            }
+            Err(e) => {
+                r.fail(EXIT_FAILURE, format!("failed to start scp: {e}"));
+                r.output = tail(&log.read(), FAILURE_TAIL);
+                return r;
+            }
+        }
+    }
     let script = verify::verify_script(&plan, &RemoteTools::for_preset(&plan.preset), PATH_EXPORT);
     let argv = ssh_argv(host, &script);
     let remote = match log.run(root, &argv, &[]) {
@@ -1531,6 +1613,22 @@ present\n\
                 "air13:/Users/r/Games/STALKER-CoP-golden/autotest.json",
                 "air13:/Users/r/Games/STALKER-CoP-golden/_appdata_/screenshots/golden_01_zaton_day.jpg",
                 "/tmp/out",
+            ]
+        );
+
+        let up = scp_upload_argv(
+            "macmini",
+            &[PathBuf::from("/tmp/saves/golden_01_zaton_day.scop")],
+            "/Users/r/Games/STALKER-CoP-golden/_appdata_/savedgames",
+        );
+        assert_eq!(up[0], "scp");
+        assert_eq!(opt_pairs(&up), SSH_OPTIONS);
+        let up_dd = up.iter().position(|a| a == "--").unwrap();
+        assert_eq!(
+            &up[up_dd + 1..],
+            [
+                "/tmp/saves/golden_01_zaton_day.scop",
+                "macmini:/Users/r/Games/STALKER-CoP-golden/_appdata_/savedgames/",
             ]
         );
     }

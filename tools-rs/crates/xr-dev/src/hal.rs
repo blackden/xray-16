@@ -679,10 +679,11 @@ pub const HAL_VERIFY_PY: &str = r#"import glob, json, math, os, re, shutil, sign
 
 GOLDEN, XR_BIN, GIT_SHA, CFG = sys.argv[1], sys.argv[2], sys.argv[3], json.loads(sys.argv[4])
 MODE, TH = CFG["mode"], CFG["thresholds"]
+SUITE = CFG.get("suite", "canonical")
 RENDERER = CFG.get("renderer", "renderer_sdl_gpu")
 RESOLUTION = CFG.get("resolution", "1280x720")
 APP = os.path.join(GOLDEN, "_appdata_")
-LOGS, SHOTS = os.path.join(APP, "logs"), os.path.join(APP, "screenshots")
+LOGS, SHOTS, SAVES = os.path.join(APP, "logs"), os.path.join(APP, "screenshots"), os.path.join(APP, "savedgames")
 HOME_DIR = os.environ.get("HOME", "")
 NODE_CTL_BIN = os.path.join(HOME_DIR, ".local", "bin", "node-ctl")
 NODE_CTL_FIFO = os.path.join(HOME_DIR, ".local", "state", "node-ctl", "jobserver.fifo")
@@ -1032,7 +1033,14 @@ def skipped(scene, why):
     return r
 
 
-def launch_scene(scene, start):
+def clean_scene_save(scene):
+    for ext in (".scop", ".dds"):
+        p = os.path.join(SAVES, scene + ext)
+        if os.path.exists(p):
+            os.remove(p)
+
+
+def launch_scene(scene, start, mode="verify", extra_flags=()):
     shutil.copyfile(os.path.join(GOLDEN, "user_golden.ltx"), os.path.join(APP, "user_golden.ltx"))
     for f in glob.glob(os.path.join(LOGS, "*")):
         if os.path.isfile(f) or os.path.islink(f):
@@ -1044,10 +1052,11 @@ def launch_scene(scene, start):
         XR_BIN, "-platform", "linux", "-renderer", RENDERER,
         "-nosplash", "-nointro", "-nosound", "-silent_error_mode", "-force_flushlog", "-i",
         "-fsltx", os.path.join(GOLDEN, "fsgame.ltx"), "-ltx", "user_golden.ltx",
-        "-golden", "verify:%s" % scene, "-start", start, "client(localhost)",
+        *extra_flags,
+        "-golden", "%s:%s" % (mode, scene), "-start", start, "client(localhost)",
     ]
     argv, using_nctl = wrap_node_ctl(raw_argv)
-    log("%s (%s): %s" % (scene, RENDERER, " ".join(argv)))
+    log("%s (%s/%s): %s" % (scene, RENDERER, mode, " ".join(argv)))
     out = open(os.path.join(LOGS, "xr_3da.stdout"), "wb")
     env = os.environ.copy()
     env["SDL_VIDEODRIVER"] = "offscreen"
@@ -1136,6 +1145,38 @@ def run_single_process(tmp):
     n = len(scenes_list)
     if n == 0:
         return []
+    canon = CFG.get("canonical_scenes", [])
+    scene_spec = "all" if scenes_list == canon else ",".join(scenes_list)
+    start0 = CFG["start"][scenes_list[0]]
+    extra_flags = ()
+    orphans_pre = 0
+    if SUITE == "cross-backend":
+        for s in scenes_list:
+            clean_scene_save(s)
+        gen = launch_scene(scene_spec, start0, mode="gen")
+        orphans_pre = gen["orphans"]
+        missing = [s for s in scenes_list if not os.path.isfile(os.path.join(SAVES, s + ".scop"))]
+        if gen["launch_error"] is not None or gen["timed_out"] or gen["quit_hung"] or gen["exit_code"] != 0 or orphans_pre > 0 or missing:
+            out_res = []
+            for idx, s in enumerate(scenes_list):
+                r = new_result(s)
+                if idx == 0:
+                    r["exit_code"] = -1 if gen["launch_error"] is not None else gen["exit_code"]
+                    r["timed_out"] = gen["timed_out"]
+                    r["quit_hung"] = gen["quit_hung"]
+                    r["orphans"] = orphans_pre
+                    if gen["launch_error"] is not None:
+                        r["golden_errors"].append("gen launch failed: %s" % gen["launch_error"])
+                    if missing:
+                        r["golden_errors"].append("gen save missing: %s" % ",".join(missing))
+                    r["failed_checks"] = failed_checks(r, is_final_in_batch=(n == 1))
+                    r.pop("quit_hung", None)
+                else:
+                    r["failed_checks"] = ["prereq_batch_aborted"]
+                out_res.append(r)
+            return out_res
+        extra_flags = ("-cross_backend_freeze",)
+        start0 = "server(%s/single/alife/load)" % scenes_list[0]
     shutil.copyfile(os.path.join(GOLDEN, "user_golden.ltx"), os.path.join(APP, "user_golden.ltx"))
     for f in glob.glob(os.path.join(LOGS, "*")):
         if os.path.isfile(f) or os.path.islink(f):
@@ -1144,13 +1185,11 @@ def run_single_process(tmp):
         shot = os.path.join(SHOTS, s + ".jpg")
         if os.path.exists(shot):
             os.remove(shot)
-    canon = CFG.get("canonical_scenes", [])
-    scene_spec = "all" if scenes_list == canon else ",".join(scenes_list)
-    start0 = CFG["start"][scenes_list[0]]
     raw_argv = [
         XR_BIN, "-platform", "linux", "-renderer", RENDERER,
         "-nosplash", "-nointro", "-nosound", "-silent_error_mode", "-force_flushlog", "-i",
         "-fsltx", os.path.join(GOLDEN, "fsgame.ltx"), "-ltx", "user_golden.ltx",
+        *extra_flags,
         "-golden", "verify:%s" % scene_spec, "-start", start0, "client(localhost)",
     ]
     argv, using_nctl = wrap_node_ctl(raw_argv)
@@ -1269,15 +1308,54 @@ def run_single_process(tmp):
 
 def run_scene(scene, tmp):
     r = new_result(scene)
-    run = launch_scene(scene, CFG["start"][scene])
+    orphans = 0
+    start = CFG["start"][scene]
+    extra_flags = ()
+    if SUITE == "cross-backend":
+        clean_scene_save(scene)
+        gen = launch_scene(scene, start, mode="gen")
+        orphans += gen["orphans"]
+        if gen["launch_error"] is not None:
+            r["orphans"] = orphans
+            r["golden_errors"].append("gen launch failed: %s" % gen["launch_error"])
+            r["exit_code"] = -1
+            r["failed_checks"] = failed_checks(r)
+            return r
+        gp = gen["parsed"]
+        save_path = os.path.join(SAVES, scene + ".scop")
+        save_ok = os.path.isfile(save_path)
+        gen_bad = (
+            gen["timed_out"] or gen["quit_hung"] or gen["exit_code"] != 0
+            or orphans > 0 or not gp["scene_done"] or bool(gp["golden_errors"])
+            or gp["fatal_errors"] > 0 or gp["lua_errors"] > 0 or gp["lua_panics"] > 0
+            or gp["gl_errors_count"] > TH["max_new_gl_errors"] or not save_ok
+        )
+        if gen_bad:
+            r["timed_out"] = gen["timed_out"]
+            r["quit_hung"] = gen["quit_hung"]
+            r["orphans"] = orphans
+            r["exit_code"] = gen["exit_code"]
+            r["quit_duration_ms"] = gen["quit_duration_ms"]
+            for k in ("fatal_errors", "lua_errors", "lua_panics", "gl_errors_count", "gl_error_lines", "scene_done", "golden_errors"):
+                r[k] = gp[k]
+            if not save_ok:
+                r["golden_errors"].append("gen save missing: %s.scop" % scene)
+            r["failed_checks"] = failed_checks(r)
+            r["pass"] = not r["failed_checks"]
+            r.pop("quit_hung", None)
+            return r
+        start = "server(%s/single/alife/load)" % scene
+        extra_flags = ("-cross_backend_freeze",)
+    run = launch_scene(scene, start, mode="verify", extra_flags=extra_flags)
     if run["launch_error"] is not None:
+        r["orphans"] = orphans
         r["golden_errors"].append("launch failed: %s" % run["launch_error"])
         r["exit_code"] = -1
         r["failed_checks"] = failed_checks(r)
         return r
     r["timed_out"] = run["timed_out"]
     r["quit_hung"] = run["quit_hung"]
-    r["orphans"] = run["orphans"]
+    r["orphans"] = orphans + run["orphans"]
     r["exit_code"] = run["exit_code"]
     r["quit_duration_ms"] = run["quit_duration_ms"]
     p = run["parsed"]
@@ -1341,6 +1419,12 @@ def main():
     for r in scenes:
         if r["screenshot"]:
             print(os.path.realpath(os.path.join(SHOTS, r["screenshot"])))
+    print("@@saves")
+    if SUITE == "cross-backend":
+        for r in scenes:
+            sp = os.path.join(SAVES, r["id"] + ".scop")
+            if os.path.isfile(sp):
+                print(os.path.realpath(sp))
     print("@@overall_pass")
     print("true" if overall else "false")
     print("@@end")
@@ -1350,6 +1434,18 @@ def main():
 
 sys.exit(main())
 "#;
+
+pub fn parse_verify_saves(log: &str) -> Vec<String> {
+    sections(log)
+        .get("saves")
+        .map(|v| {
+            v.iter()
+                .map(|l| l.trim().to_string())
+                .filter(|l| !l.is_empty())
+                .collect()
+        })
+        .unwrap_or_default()
+}
 
 fn run_hal_verify(cwd: &Path, root: &Path, host: &str, label: &str, args: &HalVerifyArgs) -> Report {
     let plan = match validate_verify(host, args) {
@@ -1421,12 +1517,17 @@ fn run_hal_verify(cwd: &Path, root: &Path, host: &str, label: &str, args: &HalVe
     }
     let log_text = log.read();
     let (autotest, shots) = parse_verify(&log_text);
+    let saves = parse_verify_saves(&log_text);
     let Some(autotest) = autotest else {
         let why = remote.map_or_else(|| "remote exit 0".to_string(), |(_, m)| m);
         return fail_with_tail(r, EXIT_FAILURE, format!("no autotest.json reported ({why})"));
     };
     let sources: Vec<String> = std::iter::once(autotest).chain(shots).collect();
-    if let Some(bad) = sources.iter().find(|p| !verify::is_safe_remote_file(p)) {
+    if let Some(bad) = sources
+        .iter()
+        .chain(saves.iter())
+        .find(|p| !verify::is_safe_remote_file(p))
+    {
         return fail_with_tail(r, EXIT_FAILURE, format!("unsafe remote path '{bad}'"));
     }
     if let Err(e) = std::fs::create_dir_all(&out_dir) {
@@ -1444,6 +1545,36 @@ fn run_hal_verify(cwd: &Path, root: &Path, host: &str, label: &str, args: &HalVe
             return fail_with_tail(r, EXIT_FAILURE, format!("scp from {host} failed (exit {code})"));
         }
         Err(e) => return fail_with_tail(r, EXIT_FAILURE, format!("failed to start scp: {e}")),
+    }
+    if !saves.is_empty() {
+        let saves_out_dir = out_dir.join("saves");
+        if let Err(e) = std::fs::create_dir_all(&saves_out_dir) {
+            r.fail(
+                EXIT_FAILURE,
+                format!("cannot create {}: {e}", saves_out_dir.display()),
+            );
+            return r;
+        }
+        let saves_scp = scp_argv(host, &saves, &saves_out_dir);
+        match log.run(root, &saves_scp, &[]) {
+            Ok(st) if st.success() => {}
+            Ok(st) => {
+                let code = st.code().map_or("signal".into(), |c| c.to_string());
+                return fail_with_tail(
+                    r,
+                    EXIT_FAILURE,
+                    format!("scp saves from {host} failed (exit {code})"),
+                );
+            }
+            Err(e) => return fail_with_tail(r, EXIT_FAILURE, format!("failed to start scp: {e}")),
+        }
+        let local_saves: Vec<String> = saves
+            .iter()
+            .map(|s| saves_out_dir.join(s.rsplit('/').next().unwrap_or(s)))
+            .filter(|p| p.is_file())
+            .map(|p| p.display().to_string())
+            .collect();
+        r.set("saves", local_saves);
     }
     let local = |remote: &str| out_dir.join(remote.rsplit('/').next().unwrap_or(remote));
     let json_path = local(&sources[0]);
@@ -3683,16 +3814,32 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
 [ "$SDL_MAC_BACKGROUND_APP" = 1 ] || exit 13
 [ "$CRASHREPORTER_DISABLE" = 1 ] || exit 14
 [ "$XR_SDL_GPU_VALIDATION" = 1 ] || exit 15
-G=; S=
+G=; MODE=; S=; ST=; FREEZE=0
+ARGS="$*"
 while [ $# -gt 0 ]; do
   case "$1" in
     -fsltx) G=$(dirname "$2"); shift ;;
-    -golden) S=${2#*:}; shift ;;
+    -golden) MODE=${2%%:*}; S=${2#*:}; shift ;;
+    -start) ST="$2"; shift ;;
+    -cross_backend_freeze) FREEZE=1 ;;
   esac
   shift
 done
+echo "$MODE:$S:freeze=$FREEZE:start=$ST:$ARGS" >> "$G/invocations.txt"
 L="$G/_appdata_/logs/openxray_hal.log"
-echo "[GOLDEN] SCENE_START $S mode=verify" > "$L"
+echo "[GOLDEN] SCENE_START $S mode=$MODE" > "$L"
+if [ "$MODE" = gen ]; then
+  [ "$FREEZE" = 0 ] || exit 21
+  [ "$ST" = "server(all/single/alife/new)" ] || exit 22
+  if [ "$XR_SKIP_GEN_SAVE" != "$S" ]; then
+    printf 'fake-scop-%s\n' "$S" > "$G/_appdata_/savedgames/$S.scop"
+  fi
+  echo "[GOLDEN] SCENE_DONE $S" >> "$L"
+  exit 0
+fi
+[ "$FREEZE" = 1 ] || exit 23
+[ "$ST" = "server($S/single/alife/load)" ] || exit 24
+[ -f "$G/_appdata_/savedgames/$S.scop" ] || exit 25
 echo "[GOLDEN] FRAME_STATS $S frames=60 avg_fps=61.0 min_fps=52.0 max_fps=68.0 avg_ms=16.39 p95_ms=18.2" >> "$L"
 if [ "$XR_BLACK_SCENE" = "$S" ]; then
   cp "$XR_FIX/black.ppm" "$G/_appdata_/screenshots/$S.jpg"
@@ -3722,7 +3869,7 @@ exit 0
         let plan = validate_verify("hal", &args).unwrap();
         let script = hal_verify_script(&plan);
 
-        // 1. All 6 cross-backend scenes pass with ORPHANS=0 and valid autotest.json.
+        // 1. All 6 cross-backend scenes pass with ORPHANS=0, gen+verify invocations, @@saves, and valid autotest.json.
         let out_ok = Command::new("/bin/sh")
             .args(["-c", without_local_path(&script)])
             .env("HOME", &home)
@@ -3740,6 +3887,17 @@ exit 0
         );
         let stderr_ok = String::from_utf8_lossy(&out_ok.stderr);
         assert!(stderr_ok.contains("ORPHANS=0"), "{stderr_ok}");
+        let stdout_ok = String::from_utf8_lossy(&out_ok.stdout);
+        let parsed_saves = parse_verify_saves(&stdout_ok);
+        assert_eq!(parsed_saves.len(), 6, "{stdout_ok}");
+        for s in verify::CROSS_BACKEND_SCENES {
+            assert!(
+                parsed_saves.iter().any(|p| p.ends_with(&format!("/savedgames/{s}.scop"))),
+                "missing save for {s}: {parsed_saves:?}"
+            );
+        }
+        let inv = std::fs::read_to_string(home.join(".cache/xr-dev-verify/invocations.txt")).unwrap();
+        assert_eq!(inv.lines().count(), 12, "{inv}");
         let at_path = home.join(".cache/xr-dev-verify/autotest.json");
         let at: Value = serde_json::from_str(&std::fs::read_to_string(&at_path).unwrap()).unwrap();
         assert_eq!(at["overall_pass"], true);
@@ -3767,6 +3925,25 @@ exit 0
             verify::evaluate(&at_black, "verify", &plan.scenes, &plan.thresholds).unwrap();
         assert!(!ev_black.overall_pass);
         assert_eq!(ev_black.failed, ["golden_07_hud_ammo"]);
+
+        // 3. Missing .scop from gen step in golden_08_jupiter_day fails closed.
+        let out_nosave = Command::new("/bin/sh")
+            .args(["-c", without_local_path(&script)])
+            .env("HOME", &home)
+            .env("PATH", format!("{}:/usr/bin:/bin", fakebin.display()))
+            .env("XR_FIX", &fix)
+            .env("XR_SKIP_GEN_SAVE", "golden_08_jupiter_day")
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert_eq!(out_nosave.status.code(), Some(1));
+        let at_nosave: Value =
+            serde_json::from_str(&std::fs::read_to_string(&at_path).unwrap()).unwrap();
+        assert_eq!(at_nosave["overall_pass"], false);
+        let ev_nosave =
+            verify::evaluate(&at_nosave, "verify", &plan.scenes, &plan.thresholds).unwrap();
+        assert!(!ev_nosave.overall_pass);
+        assert_eq!(ev_nosave.failed, ["golden_08_jupiter_day"]);
 
         std::fs::remove_dir_all(&base).unwrap();
     }
