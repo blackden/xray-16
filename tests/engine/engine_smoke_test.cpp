@@ -1902,31 +1902,39 @@ void test_sdl_event_storm_drain_and_input_budget()
 
 void test_sdl_event_storm_application_run_and_immediate_quit()
 {
+    const char* selected_driver = nullptr;
     bool has_offscreen_driver = false;
     const int num_drivers = SDL_GetNumVideoDrivers();
     for (int i = 0; i < num_drivers; ++i)
     {
-        if (const char* drv = SDL_GetVideoDriver(i); drv && std::string(drv) == "offscreen")
+        const char* drv = SDL_GetVideoDriver(i);
+        if (!drv)
+            continue;
+        if (std::string(drv) == "dummy")
         {
-            has_offscreen_driver = true;
+            selected_driver = "dummy";
             break;
         }
+        if (std::string(drv) == "offscreen")
+            has_offscreen_driver = true;
     }
-    if (!has_offscreen_driver)
+    if (!selected_driver && has_offscreen_driver)
+        selected_driver = "offscreen";
+    if (!selected_driver)
         return;
 
     struct VideoDriverHintGuard
     {
         std::string prev_value;
         bool had_prev{false};
-        VideoDriverHintGuard()
+        explicit VideoDriverHintGuard(const char* driver)
         {
             if (const char* old = SDL_GetHint(SDL_HINT_VIDEO_DRIVER))
             {
                 had_prev = true;
                 prev_value = old;
             }
-            SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "offscreen", SDL_HINT_OVERRIDE);
+            SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, driver, SDL_HINT_OVERRIDE);
         }
         ~VideoDriverHintGuard()
         {
@@ -1935,7 +1943,7 @@ void test_sdl_event_storm_application_run_and_immediate_quit()
             else
                 SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
         }
-    } hint_guard;
+    } hint_guard(selected_driver);
 
     xr_test::TempDir root("engine_sdl_storm_run");
     CHECK(root.ok());
