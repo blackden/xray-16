@@ -241,11 +241,20 @@ void test_buffer_vector()
         CHECK_EQ(bv.size(), size_t{6});
         CHECK_STR(bv[0].text, "prefix_b_long_heap_allocated_string");
 
+        // Self-aliasing assign(count, bv[0]) must copy value before destroying elements
+        bv.assign(size_t{3}, bv[0]);
+        CHECK_EQ(bv.size(), size_t{3});
+        for (size_t i = 0; i < 3; ++i)
+        {
+            CHECK_EQ(bv[i].id, -1);
+            CHECK_STR(bv[i].text, "prefix_b_long_heap_allocated_string");
+        }
+
         buffer_vector<NonTrivialItem> bv2(storage2, 16, bv);
-        CHECK_EQ(bv2.size(), size_t{6});
-        bv2.erase(bv2.begin());
-        bv2.erase(bv2.begin() + 1, bv2.begin() + 3);
         CHECK_EQ(bv2.size(), size_t{3});
+        bv2.erase(bv2.begin());
+        bv2.erase(bv2.begin() + 1, bv2.begin() + 2);
+        CHECK_EQ(bv2.size(), size_t{1});
     }
 
     CHECK_EQ(NonTrivialItem::live_count.load(std::memory_order_relaxed), 0);

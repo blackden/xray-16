@@ -87,6 +87,27 @@ void test_condition_state_property_lookup()
     state.remove_condition(10u);
     CHECK(state.property(10u) == nullptr);
     CHECK(state.property(20u) != nullptr);
+
+    // Signed value_type regression: Prop(10u, -5) < Prop(10u, 0) under operator<, so
+    // lower_bound against value_type(0) skipped past Prop(10u, -5) in property()/remove_condition().
+    using IntProp = COperatorConditionAbstract<u32, int>;
+    using IntState = CConditionState<IntProp>;
+    IntState int_state;
+    int_state.add_condition(IntProp(10u, -5));
+    int_state.add_condition(IntProp(20u, 7));
+
+    const IntProp* ip10 = int_state.property(10u);
+    CHECK(ip10 != nullptr);
+    if (ip10)
+        CHECK_EQ(ip10->value(), -5);
+
+    int_state.remove_condition(10u);
+    CHECK(int_state.property(10u) == nullptr);
+    CHECK_EQ(int_state.conditions().size(), size_t{1});
+    const IntProp* ip20 = int_state.property(20u);
+    CHECK(ip20 != nullptr);
+    if (ip20)
+        CHECK_EQ(ip20->value(), 7);
 }
 
 void test_hash_fixed_to_u32()

@@ -132,6 +132,26 @@ void test_light_anim_fmod_and_bounds()
     item.CalculateRGB(std::numeric_limits<float>::infinity(), frame);
     CHECK_EQ(frame, 0);
 
+    // Non-finite fFPS (NaN / +inf) must not produce NaN period/phase or float-cast-overflow in CalculateRGB/BGR
+    {
+        CLAItem bad_fps = item;
+        bad_fps.fFPS = std::numeric_limits<float>::quiet_NaN();
+        frame = -1;
+        CHECK_EQ(bad_fps.CalculateRGB(1.0f, frame), color_rgba(10, 20, 30, 255));
+        CHECK_EQ(frame, 0);
+        frame = -1;
+        CHECK_EQ(bad_fps.CalculateBGR(1.0f, frame), color_rgba(30, 20, 10, 255));
+        CHECK_EQ(frame, 0);
+
+        bad_fps.fFPS = std::numeric_limits<float>::infinity();
+        frame = -1;
+        CHECK_EQ(bad_fps.CalculateRGB(1.0f, frame), color_rgba(10, 20, 30, 255));
+        CHECK_EQ(frame, 0);
+        frame = -1;
+        CHECK_EQ(bad_fps.CalculateBGR(1.0f, frame), color_rgba(30, 20, 10, 255));
+        CHECK_EQ(frame, 0);
+    }
+
     // Keyframe navigation at boundaries (no Keys.begin() decrement or Keys.rend() deref)
     CHECK_EQ(item.FirstKeyFrame(), 2);
     CHECK_EQ(item.LastKeyFrame(), 8);

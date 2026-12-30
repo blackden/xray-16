@@ -156,35 +156,40 @@ u32 CLAItem::InterpolateBGR(int frame)
     return color_rgba(color_get_B(c), color_get_G(c), color_get_R(c), color_get_A(c));
 }
 
-u32 CLAItem::CalculateRGB(float T, int& frame)
+namespace
 {
-    if (iFrameCount <= 0 || fFPS <= 0.0f || !std::isfinite(T))
-    {
-        frame = 0;
-        return InterpolateRGB(0);
-    }
-    const double period = static_cast<double>(iFrameCount) / static_cast<double>(fFPS);
+int ComputeLightAnimFrame(float T, int frameCount, float fps) noexcept
+{
+    if (frameCount <= 0 || !std::isfinite(fps) || fps <= 0.0f || !std::isfinite(T))
+        return 0;
+    const double period = static_cast<double>(frameCount) / static_cast<double>(fps);
+    if (!std::isfinite(period) || period <= 0.0)
+        return 0;
     double phase = std::fmod(static_cast<double>(T), period);
     if (phase < 0.0)
         phase += period;
-    frame = iFloor(static_cast<float>(phase * static_cast<double>(fFPS)));
-    clamp(frame, 0, iFrameCount - 1);
+    const double scaled = phase * static_cast<double>(fps);
+    if (!std::isfinite(scaled))
+        return 0;
+    int frame = iFloor(static_cast<float>(scaled));
+    clamp(frame, 0, frameCount - 1);
+    return frame;
+}
+} // namespace
+
+u32 CLAItem::CalculateRGB(float T, int& frame)
+{
+    frame = ComputeLightAnimFrame(T, iFrameCount, fFPS);
+    if (iFrameCount < 0)
+        return 0;
     return InterpolateRGB(frame);
 }
 
 u32 CLAItem::CalculateBGR(float T, int& frame)
 {
-    if (iFrameCount <= 0 || fFPS <= 0.0f || !std::isfinite(T))
-    {
-        frame = 0;
-        return InterpolateBGR(0);
-    }
-    const double period = static_cast<double>(iFrameCount) / static_cast<double>(fFPS);
-    double phase = std::fmod(static_cast<double>(T), period);
-    if (phase < 0.0)
-        phase += period;
-    frame = iFloor(static_cast<float>(phase * static_cast<double>(fFPS)));
-    clamp(frame, 0, iFrameCount - 1);
+    frame = ComputeLightAnimFrame(T, iFrameCount, fFPS);
+    if (iFrameCount < 0)
+        return 0;
     return InterpolateBGR(frame);
 }
 

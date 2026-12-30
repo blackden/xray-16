@@ -892,19 +892,18 @@ bool CInifile::save_as(pcstr new_fname)
 
 bool CInifile::section_exist(pcstr S) const
 {
-    if (!S)
-        return false;
-    auto I = std::lower_bound(DATA.begin(), DATA.end(), S, sect_pred);
-    return I != DATA.end() && (*I)->Name.c_str() && xr_strcmp((*I)->Name.c_str(), S) == 0;
+    return find_section(S) != nullptr;
 }
 
 bool CInifile::line_exist(pcstr S, pcstr L) const
 {
-    if (!L || !section_exist(S))
+    if (!L)
         return false;
-    Sect& I = r_section(S);
-    auto A = std::lower_bound(I.Data.begin(), I.Data.end(), L, item_pred);
-    return A != I.Data.end() && A->first.c_str() && xr_strcmp(A->first.c_str(), L) == 0;
+    const Sect* sec = find_section(S);
+    if (!sec)
+        return false;
+    auto A = std::lower_bound(sec->Data.cbegin(), sec->Data.cend(), L, item_pred);
+    return A != sec->Data.cend() && A->first.c_str() && xr_strcmp(A->first.c_str(), L) == 0;
 }
 
 u32 CInifile::line_count(pcstr Sname) const
@@ -949,20 +948,23 @@ const CInifile::Sect* CInifile::find_section(pcstr S) const noexcept
     xr_strcpy(section, sizeof section, S);
     xr_strlwr(section);
     auto I = std::lower_bound(DATA.cbegin(), DATA.cend(), section, sect_pred);
-    if (I == DATA.cend() || xr_strcmp((*I)->Name.c_str(), section) != 0)
+    if (I == DATA.cend() || !(*I)->Name.c_str() || xr_strcmp((*I)->Name.c_str(), section) != 0)
         return nullptr;
     return *I;
 }
 
 CInifile::Sect& CInifile::r_section(pcstr S) const
 {
+    if (!S)
+        xrDebug::Fatal(DEBUG_INFO, "Can't find section '<null>'.");
     char section[256];
+    R_ASSERT2(xr_strlen(S) < sizeof(section), make_string("Section name too long: '%s'", S).c_str());
     xr_strcpy(section, sizeof section, S);
     xr_strlwr(section);
     auto I = std::lower_bound(DATA.cbegin(), DATA.cend(), section, sect_pred);
     if (I == DATA.cend())
         xrDebug::Fatal(DEBUG_INFO, "Can't find section '%s'.", S);
-    else if (xr_strcmp((*I)->Name.c_str(), section))
+    else if (!(*I)->Name.c_str() || xr_strcmp((*I)->Name.c_str(), section))
     {
         // g_pStringContainer->verify();
 
@@ -977,7 +979,7 @@ CInifile::Sect& CInifile::r_section(pcstr S) const
         // FS.w_close (F);
         xrDebug::Fatal(DEBUG_INFO,
                        "Can't open section '%s' (only '%s' avail). Please attach [*.ini_log] file to your bug report",
-                       section, (*I)->Name.c_str());
+                       section, (*I)->Name.c_str() ? (*I)->Name.c_str() : "<null>");
     }
     return **I;
 }

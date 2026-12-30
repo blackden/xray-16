@@ -63,10 +63,12 @@ TEMPLATE_SPECIALIZATION
 template <typename input_iterator>
 inline void buffer_vector_specialized::assign(input_iterator begin, input_iterator const& end)
 {
+    const difference_type count = std::distance(begin, end);
+    VERIFY(count >= 0 && static_cast<size_type>(count) <= capacity());
+
     destroy(m_begin, m_end);
 
-    m_end = m_begin + (end - begin);
-    VERIFY(m_max_end >= m_end);
+    m_end = m_begin + count;
 
     for (iterator I = m_begin; begin != end; ++begin, ++I)
         construct(I, *begin);
@@ -75,13 +77,15 @@ inline void buffer_vector_specialized::assign(input_iterator begin, input_iterat
 TEMPLATE_SPECIALIZATION
 inline void buffer_vector_specialized::assign(size_type const& count, const_reference value)
 {
+    VERIFY(count <= capacity());
+    const value_type value_copy(value);
+
     destroy(m_begin, m_end);
 
     m_end = m_begin + count;
-    VERIFY(m_max_end >= m_end);
 
     for (iterator I = m_begin; I != m_end; ++I)
-        construct(I, value);
+        construct(I, value_copy);
 }
 
 TEMPLATE_SPECIALIZATION

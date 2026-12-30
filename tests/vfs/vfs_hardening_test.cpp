@@ -1487,6 +1487,11 @@ void test_vfs_audit_regressions()
         blob.push_back('\0');
         WriteFile(streamFile, blob);
     }
+    const fs::path emptyStreamFile = root.path() / "gamedata" / "empty_stream.bin";
+    WriteFile(emptyStreamFile, "");
+    const fs::path exactStreamFile = root.path() / "gamedata" / "exact_window.bin";
+    const std::string exactPayload(4096u, 'Z');
+    WriteFile(exactStreamFile, exactPayload);
 
     const std::string fsgame = (root.path() / "fsgame.ltx").string();
     RegisterCoreHooks();
@@ -1494,13 +1499,16 @@ void test_vfs_audit_regressions()
     CHECK(xr_FS != nullptr);
     if (xr_FS)
     {
-        // CInifile null-key / null-section safety in sect_pred & item_pred (requires g_pStringContainer)
+        // CInifile null-key / null-section safety + mixed-case section_exist / line_exist
         {
             IniFromText src(kIni);
             CHECK(!src.ini.section_exist(nullptr));
             CHECK(!src.ini.line_exist(nullptr, "name"));
             CHECK(!src.ini.line_exist("base", nullptr));
             CHECK(!src.ini.r_section("base").line_exist(nullptr));
+            CHECK(src.ini.section_exist("MiXeD"));
+            CHECK(src.ini.line_exist("MiXeD", "Key"));
+            CHECK(!src.ini.line_exist("MiXeD", "key"));
         }
 
         // Forward-slash VFS lookup via update_path + exist + r_open
@@ -1531,6 +1539,37 @@ void test_vfs_audit_regressions()
             CHECK_STR(s2.c_str(), "cross_boundary_string");
             FS.r_close(sr);
             CHECK(sr == nullptr);
+        }
+
+        // CStreamReader on 0-byte file and exact-window-size file (no hang, no memcpy(nullptr, 0))
+        {
+            CStreamReader* empty_sr = FS.rs_open("$game_data$", "empty_stream.bin");
+            CHECK(empty_sr != nullptr);
+            if (empty_sr)
+            {
+                CHECK_EQ(empty_sr->length(), size_t{0});
+                CHECK(empty_sr->eof());
+                u8 dummy = 0;
+                empty_sr->r(&dummy, 0);
+                FS.r_close(empty_sr);
+                CHECK(empty_sr == nullptr);
+            }
+
+            CStreamReader* exact_sr = FS.rs_open("$game_data$", "exact_window.bin");
+            CHECK(exact_sr != nullptr);
+            if (exact_sr)
+            {
+                CHECK_EQ(exact_sr->length(), size_t{4096});
+                std::string out(4096u, '\0');
+                exact_sr->r(out.data(), out.size());
+                CHECK_STR(out, exactPayload);
+                CHECK(exact_sr->eof());
+                CHECK_EQ(exact_sr->tell(), size_t{4096});
+                CHECK_EQ(exact_sr->elapsed(), intptr_t{0});
+                exact_sr->r(out.data(), 0);
+                FS.r_close(exact_sr);
+                CHECK(exact_sr == nullptr);
+            }
         }
 
         // dir_delete frees indexed strings cleanly (checked under LSan)

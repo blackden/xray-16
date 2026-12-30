@@ -91,32 +91,43 @@ void CStreamReader::advance(const int& offset)
 
 void CStreamReader::r(void* _buffer, size_t buffer_size)
 {
+    if (buffer_size == 0)
+        return;
+
     VERIFY(m_current_pointer >= m_start_pointer);
     VERIFY(size_t(m_current_pointer - m_start_pointer) <= m_current_window_size);
 
-    const int offset_inside_window = int(m_current_pointer - m_start_pointer);
-    if (offset_inside_window + buffer_size < m_current_window_size)
+    const size_t offset_inside_window = static_cast<size_t>(m_current_pointer - m_start_pointer);
+    const size_t remaining_in_window = m_current_window_size - offset_inside_window;
+    if (buffer_size <= remaining_in_window)
     {
+        R_ASSERT2(m_current_pointer != nullptr, "CStreamReader::r null window pointer");
         memcpy(_buffer, m_current_pointer, buffer_size);
         m_current_pointer += buffer_size;
         return;
     }
 
+    R_ASSERT2(static_cast<size_t>(elapsed()) >= buffer_size, "CStreamReader::r past EOF");
+
     u8* buffer = static_cast<u8*>(_buffer);
-    size_t elapsed_in_window = m_current_window_size - (m_current_pointer - m_start_pointer);
+    size_t elapsed_in_window = remaining_in_window;
 
-    do
+    while (buffer_size > 0)
     {
-        memcpy(buffer, m_current_pointer, elapsed_in_window);
-        buffer += elapsed_in_window;
-        buffer_size -= elapsed_in_window;
-        advance(elapsed_in_window);
-
-        elapsed_in_window = m_current_window_size;
-    } while (m_current_window_size < buffer_size);
-
-    memcpy(buffer, m_current_pointer, buffer_size);
-    advance(buffer_size);
+        if (elapsed_in_window == 0 || m_current_pointer == nullptr)
+        {
+            R_ASSERT2(false, "CStreamReader::r made zero progress");
+            break;
+        }
+        const size_t to_copy = std::min(buffer_size, elapsed_in_window);
+        memcpy(buffer, m_current_pointer, to_copy);
+        buffer += to_copy;
+        buffer_size -= to_copy;
+        advance(static_cast<int>(to_copy));
+        if (buffer_size == 0)
+            break;
+        elapsed_in_window = m_current_window_size - static_cast<size_t>(m_current_pointer - m_start_pointer);
+    }
 }
 
 CStreamReader* CStreamReader::open_chunk(const size_t& chunk_id)
