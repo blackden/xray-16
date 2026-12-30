@@ -81,8 +81,10 @@ public:
 
 private:
     typedef xr_vector<smem_value*> cdb;
+    static constexpr size_t kBucketCount = 4096;
+    static_assert((kBucketCount & (kBucketCount - 1)) == 0, "kBucketCount must be a power of two");
     mutable Lock lock;
-    cdb container;
+    cdb buckets[kBucketCount];
 };
 extern smem_container* g_pSharedMemoryContainer;
 
