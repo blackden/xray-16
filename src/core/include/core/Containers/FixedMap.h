@@ -1,6 +1,13 @@
 #pragma once
 
 #include "xrCommon/xr_allocator.h"
+#include "xrCommon/xr_vector.h"
+
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <type_traits>
+#include <utility>
 
 // Both xr_fixed_map and xr_fixed_map_node doesn't support move operation
 // Trying to do so will result in a crash at some point
@@ -67,9 +74,28 @@ public:
                   "xr_fixed_map<K, T, allocator> allocator mismatch");
 
 private:
+    static constexpr bool is_pod_kv = std::is_trivially_copyable_v<K> && std::is_trivially_copyable_v<T> &&
+                                      std::is_standard_layout_v<K> && std::is_standard_layout_v<T>;
+
     value_type* nodes;
     size_t pool;
     size_t limit;
+
+    static bool key_less(const K& lhs, const K& rhs)
+    {
+        if constexpr (std::is_floating_point_v<K>)
+        {
+            if (std::isnan(lhs))
+                return !std::isnan(rhs);
+            if (std::isnan(rhs))
+                return false;
+            return lhs < rhs;
+        }
+        else
+        {
+            return std::less<K>{}(lhs, rhs);
+        }
+    }
 
     void resize()
     {
@@ -93,7 +119,7 @@ private:
         value_type* newNodes = allocator::allocate(newLimit);
         R_ASSERT(newNodes);
 
-        if constexpr (std::is_trivial_v<T> && std::is_standard_layout_v<T>) // == C++20-deprecated std::is_pod
+        if constexpr (is_pod_kv)
         {
             ZeroMemory(newNodes, sizeof(value_type) * newLimit);
             if (pool)
@@ -126,7 +152,14 @@ private:
         }
 
         if (nodes)
+        {
+            if constexpr (!is_pod_kv)
+            {
+                for (value_type* cur = nodes; cur != nodes + limit; ++cur)
+                    cur->~value_type();
+            }
             allocator::deallocate(nodes, limit);
+        }
 
         nodes = newNodes;
         limit = newLimit;
@@ -139,6 +172,7 @@ private:
 
         value_type* node = nodes + pool;
         node->first = key;
+        node->second = T{};
         node->left = nullptr;
         node->right = nullptr;
         ++pool;
@@ -222,11 +256,14 @@ public:
     {
         if (nodes)
         {
-            for (value_type* cur = begin(); cur != last(); ++cur)
-                cur->~value_type();
+            if constexpr (!is_pod_kv)
+            {
+                for (value_type* cur = begin(); cur != last(); ++cur)
+                    cur->~value_type();
+            }
             allocator::deallocate(nodes, limit);
         }
-        nodes = 0;
+        nodes = nullptr;
         pool = 0;
         limit = 0;
     }
@@ -239,7 +276,7 @@ public:
         value_type* node = nodes;
 
     once_more:
-        if (key < node->first)
+        if (key_less(key, node->first))
         {
             if (node->left)
             {
@@ -253,7 +290,7 @@ public:
                 return N;
             }
         }
-        else if (key > node->first)
+        else if (key_less(node->first, key))
         {
             if (node->right)
             {
@@ -279,7 +316,7 @@ public:
         value_type* node = nodes;
 
     once_more:
-        if (key <= node->first)
+        if (!key_less(node->first, key))
         {
             if (node->left)
             {

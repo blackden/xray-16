@@ -245,7 +245,8 @@ local function find_talkable_npc()
     level.iterate_online_objects(function(obj)
         if obj and obj:is_stalker() and obj:alive() and obj:is_talk_enabled() then
             local nm = obj:name() or ""
-            if nm == "zat_b30_owl_stalker_trader" or nm == "zat_a2_stalker_barmen" then
+            if string.find(nm, "zat_b30_owl_stalker_trader", 1, true) == 1
+                or string.find(nm, "zat_a2_stalker_barmen", 1, true) == 1 then
                 preferred = obj
                 return true
             end

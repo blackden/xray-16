@@ -196,6 +196,39 @@ if mkdir -m 700 -p "$XR_TMPDIR" 2>/dev/null; then
 fi"#
 }
 
+/// POSIX sh snippet creating an ephemeral managed FIFO FD (`9<>`) under
+/// `$XR_TMPDIR` (or `${TMPDIR:-/tmp}`) when `node-ctl` and `jobserver.fifo`
+/// exist, so `node-ctl run` never observes immediate `stdin` EOF even when
+/// local `ssh` was spawned with `Stdio::null()`. Cleaned up via `trap`
+/// without `sleep` or `rm -rf`.
+pub(crate) fn managed_stdin_fifo_setup_sh() -> &'static str {
+    r#"_xr_stdin_fifo=""
+_xr_close_stdin_fifo() {
+  exec 9<&- 9>&- 2>/dev/null || true
+  if [ -n "${_xr_stdin_fifo:-}" ]; then
+    rm -f "$_xr_stdin_fifo" 2>/dev/null || true
+  fi
+}
+_xr_cleanup_managed() {
+  _xr_close_stdin_fifo
+  if command -v _xr_cleanup_tmpdir >/dev/null 2>&1; then
+    _xr_cleanup_tmpdir
+  fi
+}
+if [ -x "$HOME/.local/bin/node-ctl" ] && [ -p "$HOME/.local/state/node-ctl/jobserver.fifo" ]; then
+  _xr_stdin_dir="${XR_TMPDIR:-${TMPDIR:-/tmp}}"
+  _xr_stdin_fifo="$_xr_stdin_dir/.xr-stdin-$$.fifo"
+  if mkfifo -m 600 "$_xr_stdin_fifo" 2>/dev/null && exec 9<>"$_xr_stdin_fifo"; then
+    export XR_NODE_CTL_STDIN_FIFO="$_xr_stdin_fifo"
+    trap '_xr_cleanup_managed' EXIT
+    trap '_xr_cleanup_managed; exit 130' INT
+    trap '_xr_cleanup_managed; exit 143' TERM
+  else
+    _xr_stdin_fifo=""
+  fi
+fi"#
+}
+
 /// Remote configure (when needed) + build in `~/build/openxray-<preset>`.
 ///
 /// `env` holds `(NAME, shell word)` pairs from the preset's `environment`
@@ -268,7 +301,11 @@ fi
 pub fn is_sanitizer_preset(preset: &str) -> bool {
     matches!(
         preset,
-        "linux-asan-ubsan" | "linux-ubsan-opt" | "linux-tsan" | "linux-fuzzer"
+        "linux-asan-ubsan"
+            | "linux-stl-debug-asan"
+            | "linux-ubsan-opt"
+            | "linux-tsan"
+            | "linux-fuzzer"
     )
 }
 
@@ -311,16 +348,24 @@ pub fn test_script(
         "echo @@flaky\nctest --test-dir \"$B\" -L flaky -N || true\n".to_string()
     };
     let tmpdir_setup = ram_tmpdir_setup_sh();
+    let stdin_setup = managed_stdin_fifo_setup_sh();
     format!(
         r#"{PATH_EXPORT}
 {tmpdir_setup}
+{stdin_setup}
+export SDL_AUDIODRIVER=dummy SDL_MAC_BACKGROUND_APP=1 CRASHREPORTER_DISABLE=1
 command -v ctest >/dev/null 2>&1 || {{ echo 'xr-dev: ctest not found on the Linux runner' >&2; exit {EXIT_PREREQ}; }}
 B="{dir}"
 [ -f "$B/CMakeCache.txt" ] || {{ echo 'xr-dev: {preset} is not configured on the runner (run: xr-dev hal build --preset {preset})' >&2; exit {EXIT_PREREQ}; }}
 if [ ! -f "$B/CTestTestfile.cmake" ]; then echo @@no_tests; exit 0; fi
 {sym_export}{tsan_export}{flaky_query}echo @@ctest
 if [ -x "$HOME/.local/bin/node-ctl" ] && [ -p "$HOME/.local/state/node-ctl/jobserver.fifo" ]; then
-  "$HOME/.local/bin/node-ctl" run hal9000 --min-slots 1 --max-slots 12 --mem-per-slot-mib 512 -- /bin/sh -c 'exec ctest -j "${{NODE_CTL_JOBS:-1}}" "$@"' sh {ctest_args} || {{ rc=$?; echo "xr-dev: ctest exit $rc" >&2; exit 1; }}
+  if [ -n "${{_xr_stdin_fifo:-}}" ]; then
+    "$HOME/.local/bin/node-ctl" run hal9000 --min-slots 1 --max-slots 12 --mem-per-slot-mib 512 -- /bin/sh -c 'exec ctest -j "${{NODE_CTL_JOBS:-1}}" "$@"' sh {ctest_args} 0<&9 || {{ rc=$?; _xr_close_stdin_fifo; echo "xr-dev: ctest exit $rc" >&2; exit 1; }}
+    _xr_close_stdin_fifo
+  else
+    "$HOME/.local/bin/node-ctl" run hal9000 --min-slots 1 --max-slots 12 --mem-per-slot-mib 512 -- /bin/sh -c 'exec ctest -j "${{NODE_CTL_JOBS:-1}}" "$@"' sh {ctest_args} || {{ rc=$?; echo "xr-dev: ctest exit $rc" >&2; exit 1; }}
+  fi
 else
   ctest {ctest_args} || {{ rc=$?; echo "xr-dev: ctest exit $rc" >&2; exit 1; }}
 fi"#
@@ -1824,17 +1869,27 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
             r#"ctest --test-dir "$B" --output-on-failure --no-tests=ignore -LE flaky -R core_utf8 ||"#
         ));
         assert!(s.contains(
-            r#""$HOME/.local/bin/node-ctl" run hal9000 --min-slots 1 --max-slots 12 --mem-per-slot-mib 512 -- /bin/sh -c 'exec ctest -j "${NODE_CTL_JOBS:-1}" "$@"' sh --test-dir "$B" --output-on-failure --no-tests=ignore -LE flaky -R core_utf8 ||"#
+            r#""$HOME/.local/bin/node-ctl" run hal9000 --min-slots 1 --max-slots 12 --mem-per-slot-mib 512 -- /bin/sh -c 'exec ctest -j "${NODE_CTL_JOBS:-1}" "$@"' sh --test-dir "$B" --output-on-failure --no-tests=ignore -LE flaky -R core_utf8 0<&9 ||"#
         ));
+        assert!(s.contains("exec 9<>\"$_xr_stdin_fifo\""));
+        assert!(s.contains("export SDL_AUDIODRIVER=dummy SDL_MAC_BACKGROUND_APP=1 CRASHREPORTER_DISABLE=1"));
+        assert!(!s.contains("sleep "));
         assert!(!s.contains("TSAN_OPTIONS"));
         assert!(!s.contains("UBSAN_SYMBOLIZER_PATH"));
 
         assert!(is_sanitizer_preset("linux-asan-ubsan"));
+        assert!(is_sanitizer_preset("linux-stl-debug-asan"));
         assert!(is_sanitizer_preset("linux-ubsan-opt"));
         assert!(is_sanitizer_preset("linux-tsan"));
         assert!(is_sanitizer_preset("linux-fuzzer"));
         assert!(!is_sanitizer_preset("linux-headless-debug"));
         assert!(!is_sanitizer_preset("linux-release"));
+
+        let stl_s = test_script("linux-stl-debug-asan", None, true, false);
+        assert!(stl_s.contains("openxray-linux-stl-debug-asan"));
+        assert!(stl_s.contains("UBSAN_SYMBOLIZER_PATH"));
+        assert!(stl_s.contains("ASAN_SYMBOLIZER_PATH"));
+        assert!(stl_s.contains("llvm-symbolizer not found"));
 
         let inc = test_script("linux-asan-ubsan", None, true, false);
         assert!(inc.contains("openxray-linux-asan-ubsan"));
@@ -2404,5 +2459,85 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
         );
 
         std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_script_keeps_node_ctl_stdin_open_without_eof_under_null_stdin() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let home = tmp("stdin-fifo");
+        let bin = home.join("fakebin");
+        let b = home.join("build/openxray-linux-stl-debug-asan");
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::create_dir_all(&b).unwrap();
+        std::fs::create_dir_all(home.join(".local/bin")).unwrap();
+        std::fs::create_dir_all(home.join(".local/state/node-ctl")).unwrap();
+        std::fs::write(b.join("CMakeCache.txt"), "").unwrap();
+        std::fs::write(b.join("CTestTestfile.cmake"), "").unwrap();
+
+        let fake_sym = bin.join("llvm-symbolizer");
+        std::fs::write(&fake_sym, "#!/bin/sh\nexit 0\n").unwrap();
+        std::fs::set_permissions(&fake_sym, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let fake_ctest = bin.join("ctest");
+        std::fs::write(
+            &fake_ctest,
+            "#!/bin/sh\n\
+             for a in \"$@\"; do\n\
+               if [ \"$a\" = \"-N\" ]; then echo \"Total Tests: 0\"; exit 0; fi\n\
+             done\n\
+             echo '100% tests passed, 0 tests failed out of 1'\n\
+             exit 0\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&fake_ctest, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let fake_nctl = home.join(".local/bin/node-ctl");
+        std::fs::write(
+            &fake_nctl,
+            "#!/bin/sh\n\
+             python3 -c 'import os, select, stat; \
+             st = os.fstat(0); \
+             assert stat.S_ISFIFO(st.st_mode), \"stdin must be FIFO\"; \
+             p = select.poll(); p.register(0, select.POLLHUP); \
+             ev = p.poll(20); \
+             assert not any(r & select.POLLHUP for _, r in ev), f\"unexpected POLLHUP: {ev}\"' || exit 42\n\
+             echo \"ENV=$SDL_AUDIODRIVER|$SDL_MAC_BACKGROUND_APP|$CRASHREPORTER_DISABLE\"\n\
+             while [ \"$#\" -gt 0 ]; do\n\
+               if [ \"$1\" = \"--\" ]; then shift; break; fi\n\
+               shift\n\
+             done\n\
+             export NODE_CTL_JOBS=4\n\
+             exec \"$@\"\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&fake_nctl, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(
+            Command::new("mkfifo")
+                .arg(home.join(".local/state/node-ctl/jobserver.fifo"))
+                .status()
+                .unwrap()
+                .success()
+        );
+
+        let script = test_script("linux-stl-debug-asan", None, false, false);
+        let out = Command::new("/bin/sh")
+            .args(["-c", without_local_path(&script)])
+            .env("HOME", &home)
+            .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "status={:?}\nstdout:\n{}\nstderr:\n{}",
+            out.status,
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr),
+        );
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert!(stdout.contains("ENV=dummy|1|1"), "{stdout}");
+        std::fs::remove_dir_all(&home).unwrap();
     }
 }
