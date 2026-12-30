@@ -24,6 +24,71 @@
 #include "xrCore/Animation/Bone.hpp"
 #include "ph_valid_ode.h"
 
+#include <cmath>
+
+namespace
+{
+IC bool flush_subnormal_float(dReal& v) noexcept
+{
+    if (std::fpclassify(v) == FP_SUBNORMAL)
+    {
+        v = dReal(0);
+        return true;
+    }
+    return false;
+}
+
+IC bool flush_subnormal_vec3(dReal& x, dReal& y, dReal& z) noexcept
+{
+    const bool fx = flush_subnormal_float(x);
+    const bool fy = flush_subnormal_float(y);
+    const bool fz = flush_subnormal_float(z);
+    return fx || fy || fz;
+}
+
+void flush_body_subnormals(dBodyID body) noexcept
+{
+    if (!body)
+        return;
+
+    const dReal* pos = dBodyGetPosition(body);
+    dReal px = pos[0], py = pos[1], pz = pos[2];
+    if (flush_subnormal_vec3(px, py, pz))
+        dBodySetPosition(body, px, py, pz);
+
+    const dReal* lvel = dBodyGetLinearVel(body);
+    dReal vx = lvel[0], vy = lvel[1], vz = lvel[2];
+    if (flush_subnormal_vec3(vx, vy, vz))
+        dBodySetLinearVel(body, vx, vy, vz);
+
+    const dReal* avel = dBodyGetAngularVel(body);
+    dReal ax = avel[0], ay = avel[1], az = avel[2];
+    if (flush_subnormal_vec3(ax, ay, az))
+        dBodySetAngularVel(body, ax, ay, az);
+
+    const dReal* force = dBodyGetForce(body);
+    dReal fx = force[0], fy = force[1], fz = force[2];
+    if (flush_subnormal_vec3(fx, fy, fz))
+        dBodySetForce(body, fx, fy, fz);
+
+    const dReal* torque = dBodyGetTorque(body);
+    dReal tx = torque[0], ty = torque[1], tz = torque[2];
+    if (flush_subnormal_vec3(tx, ty, tz))
+        dBodySetTorque(body, tx, ty, tz);
+}
+
+void reset_character_rotation_and_avel(dBodyID body) noexcept
+{
+    if (!body)
+        return;
+
+    dMatrix3 R;
+    dRSetIdentity(R);
+    dBodySetAngularVel(body, 0.f, 0.f, 0.f);
+    dBodySetRotation(body, R);
+}
+} // namespace
+
 const float LOSE_CONTROL_DISTANCE = 0.5f; // fly distance to lose control
 const float CLAMB_DISTANCE = 0.5f;
 // const float CLIMB_GETUP_HEIGHT = 0.3f;
@@ -513,6 +578,12 @@ void CPHSimpleCharacter::PhDataUpdate(dReal /**step**/)
             b_lose_control = false;
         return;
     }
+
+    // Characters remain upright with zero angular velocity; reset rotation/avel and flush any
+    // non-FTZ subnormals before Disabling() -> Disable() -> ResetPositions() validates m_body.
+    reset_character_rotation_and_avel(m_body);
+    flush_body_subnormals(m_body);
+
     if (is_contact && !is_control && !b_lose_ground)
         Disabling();
 
@@ -544,10 +615,6 @@ void CPHSimpleCharacter::PhDataUpdate(dReal /**step**/)
     b_collision_restrictor_touch = false;
     b_foot_mtl_check = true;
     b_depart_control = false;
-    dMatrix3 R;
-    dRSetIdentity(R);
-    dBodySetAngularVel(m_body, 0.f, 0.f, 0.f);
-    dBodySetRotation(m_body, R);
 
     dMass mass;
     const float* linear_velocity = dBodyGetLinearVel(m_body);
@@ -559,10 +626,12 @@ void CPHSimpleCharacter::PhDataUpdate(dReal /**step**/)
 
     if (!fis_zero(l_air))
         dBodyAddForce(m_body, -linear_velocity[0] * l_air, -linear_velocity[1] * l_air, -linear_velocity[2] * l_air);
+    flush_body_subnormals(m_body);
     if (b_non_interactive)
     {
         Disable();
         dBodySetPosition(m_body, m_last_move.x, m_last_move.y, m_last_move.z);
+        flush_body_subnormals(m_body);
     }
     m_last_move.sub(cast_fv(dBodyGetPosition(m_body)), m_last_move);
     m_last_move.mul(1.f / fixed_step);
@@ -1106,6 +1175,8 @@ void CPHSimpleCharacter::SetPosition(const Fvector& pos)
     dGeomGetUserData(m_hat)->pushing_neg = false;
 
     dBodySetPosition(m_body, pos.x, pos.y + m_radius, pos.z);
+    reset_character_rotation_and_avel(m_body);
+    flush_body_subnormals(m_body);
     CPHDisablingTranslational::Reinit();
     m_body_interpolation.ResetPositions();
     CPHObject::spatial_move();
@@ -1262,6 +1333,7 @@ void CPHSimpleCharacter::doCaptureExist(bool& do_exist)
 // float max_hit_vel_limit = 3000.f;
 void CPHSimpleCharacter::SafeAndLimitVelocity()
 {
+    flush_body_subnormals(m_body);
     const float* linear_velocity = dBodyGetLinearVel(m_body);
     if (dV_valid(linear_velocity))
     {
@@ -1278,7 +1350,7 @@ void CPHSimpleCharacter::SafeAndLimitVelocity()
         {
             float sq_mag = m_acceleration.square_magnitude();
             float ll_limit = m_ext_imulse.dotproduct(cast_fv(linear_velocity)) * 10.f / fixed_step;
-            if (sq_mag > EPS_L)
+            if (sq_mag > EPS_L && mag > EPS_S)
             {
                 Fvector acc;
                 acc.set(Fvector().mul(m_acceleration, 1.f / _sqrt(sq_mag)));
@@ -1329,6 +1401,7 @@ void CPHSimpleCharacter::SafeAndLimitVelocity()
                          m_safe_position[1] - m_safe_velocity[1] * fixed_step,
                          m_safe_position[2] - m_safe_velocity[2] * fixed_step);
 
+    flush_body_subnormals(m_body);
     dVectorSet(m_safe_position, dBodyGetPosition(m_body));
     dVectorSet(m_safe_velocity, linear_velocity);
 }
@@ -1382,6 +1455,8 @@ void CPHSimpleCharacter::Disable()
         dGeomGetUserData(m_hat)->pushing_b_neg = false;
         dGeomGetUserData(m_cap)->pushing_neg = false;
         dGeomGetUserData(m_cap)->pushing_b_neg = false;
+        reset_character_rotation_and_avel(m_body);
+        flush_body_subnormals(m_body);
         CPHCharacter::Disable();
     }
 }

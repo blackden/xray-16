@@ -3,10 +3,32 @@
 #include "r_constants.h"
 #include "ResourceManager.h"
 
+#include <algorithm>
+#include <cstring>
+
 //.#include "xrCore/xrPool.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
+namespace
+{
+[[nodiscard]] int safe_strcmp(pcstr a, pcstr b) noexcept
+{
+    if (a == b)
+        return 0;
+    if (!a)
+        return -1;
+    if (!b)
+        return 1;
+    return std::strcmp(a, b);
+}
+
+[[nodiscard]] bool constant_name_less(const ref_constant& C1, const ref_constant& C2) noexcept
+{
+    return safe_strcmp(C1->name.c_str(), C2->name.c_str()) < 0;
+}
+} // namespace
+
 // pool
 //.static	poolSS<R_constant,512>			g_constant_allocator;
 
@@ -23,20 +45,23 @@ void R_constant_table::fatal(LPCSTR S)
 
 ref_constant R_constant_table::get(pcstr S, u16 type /*= u16(-1)*/) const
 {
+    if (!S)
+        return nullptr;
+
     // assumption - sorted by name
     c_table::const_iterator it;
     if (type == u16(-1))
     {
-        it = std::lower_bound(table.cbegin(), table.cend(), S,
-                              [](const ref_constant& C, cpcstr S) { return xr_strcmp(C->name.c_str(), S) < 0; });
+        it = std::lower_bound(table.cbegin(), table.cend(), S, [](const ref_constant& C, cpcstr name)
+                              { return safe_strcmp(C->name.c_str(), name) < 0; });
     }
     else
     {
         it = std::find_if(table.cbegin(), table.cend(), [&](const ref_constant& constant)
-                          { return 0 == xr_strcmp(constant->name.c_str(), S) && constant->type == type; });
+                          { return 0 == safe_strcmp(constant->name.c_str(), S) && constant->type == type; });
     }
 
-    if (it == table.cend() || (0 != xr_strcmp((*it)->name.c_str(), S)))
+    if (it == table.cend() || (0 != safe_strcmp((*it)->name.c_str(), S)))
         return nullptr;
     return *it;
 }
@@ -73,9 +98,12 @@ void R_constant_table::merge(R_constant_table* T)
     if (T->dx9compatibility)
         dx9compatibility = true;
 
+    if (!std::is_sorted(table.begin(), table.end(), constant_name_less))
+        std::sort(table.begin(), table.end(), constant_name_less);
+
     // Real merge
     xr_vector<ref_constant> table_tmp;
-    table_tmp.reserve(table.size());
+    table_tmp.reserve(T->table.size());
     for (u32 it = 0; it < T->table.size(); it++)
     {
         ref_constant src = T->table[it];
@@ -119,8 +147,7 @@ void R_constant_table::merge(R_constant_table* T)
         std::move(table_tmp.begin(), table_tmp.end(), std::back_inserter(table));
 
         // Sort
-        std::sort(table.begin(), table.end(),
-                  [](const ref_constant& C1, const ref_constant& C2) { return xr_strcmp(C1->name, C2->name) < 0; });
+        std::sort(table.begin(), table.end(), constant_name_less);
     }
 }
 
