@@ -25,7 +25,7 @@ public:
     virtual void on_key_press(line_edit_control* const control);
 
 protected:
-    base* m_previous_action;
+    base* m_previous_action{};
 
 }; // class base
 
@@ -42,7 +42,7 @@ public:
     virtual void on_key_press(line_edit_control* const control);
 
 protected:
-    key_state m_run_state;
+    key_state m_run_state{ks_free};
     Callback m_callback;
 
 }; // class callback_base
@@ -57,8 +57,8 @@ public:
     virtual void on_key_press(line_edit_control* const control);
 
 private:
-    key_state m_state;
-    base* m_type_pair;
+    key_state m_state{ks_free};
+    base* m_type_pair{};
 }; // class key_state_base
 
 } // namespace text_editor

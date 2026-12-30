@@ -2,6 +2,8 @@
 #include "xrCore/FMesh.hpp"
 #include "FLOD.h"
 
+#include <cmath>
+
 namespace xray::render::RENDER_NAMESPACE
 {
 namespace flod
@@ -65,7 +67,15 @@ void FLOD::Load(LPCSTR name, IReader* data, u32 dwFlags)
     Fvector3 S;
     vis.box.getradius(S);
     float r = vis.sphere.R;
-    std::sort(&S.x, &S.x + 3);
+    std::sort(&S.x, &S.x + 3,
+              [](float a, float b)
+              {
+                  if (std::isnan(a))
+                      return !std::isnan(b);
+                  if (std::isnan(b))
+                      return false;
+                  return a < b;
+              });
     float a = S.y;
     float Sf = 4.f * (0.5f * (r * r * asin(a / r) + a * _sqrt(r * r - a * a)));
     float Ss = M_PI * r * r;

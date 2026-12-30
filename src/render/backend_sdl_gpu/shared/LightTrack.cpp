@@ -7,6 +7,8 @@
 #include "SkeletonCustom.h"
 #include "Include/xrRender/RenderVisual.h"
 
+#include <cmath>
+
 #ifdef _EDITOR
 #include "IGame_Persistent.h"
 #include "Environment.h"
@@ -559,7 +561,15 @@ void CROS_impl::prepare_lights(Fvector& position, IRenderable* O)
         }
 #endif
         // Sort lights by importance - important for R1-shadows
-        std::sort(lights.begin(), lights.end(), [](const Light& L1, const Light& L2) { return L1.energy > L2.energy; });
+        std::sort(lights.begin(), lights.end(),
+                  [](const Light& L1, const Light& L2)
+                  {
+                      if (std::isnan(L1.energy))
+                          return false;
+                      if (std::isnan(L2.energy))
+                          return true;
+                      return L1.energy > L2.energy;
+                  });
     }
 }
 } // namespace xray::render::RENDER_NAMESPACE

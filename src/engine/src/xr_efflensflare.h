@@ -26,7 +26,7 @@ public:
 
     struct SSource : public SFlare
     {
-        bool ignore_color;
+        bool ignore_color{};
         bool ed_show_params(); // ImGui editor
     };
     using FlareVec = xr_vector<SFlare>;
@@ -47,8 +47,8 @@ public:
     // gradient
     SFlare m_Gradient;
 
-    float m_StateBlendUpSpeed;
-    float m_StateBlendDnSpeed;
+    float m_StateBlendUpSpeed{};
+    float m_StateBlendDnSpeed{};
 
     void SetGradient(float fMaxRadius, float fOpacity, pcstr tex_name, pcstr sh_name);
     void SetSource(float fRadius, bool ign_color, pcstr tex_name, pcstr sh_name);
@@ -81,22 +81,22 @@ private:
 #endif
 
 protected:
-    float fBlend;
-    u32 dwFrame;
+    float fBlend{};
+    u32 dwFrame{};
 
-    Fvector vSunDir;
-    Fvector vecLight;
-    Fvector vecX, vecY, vecDir, vecAxis, vecCenter;
-    bool bRender;
+    Fvector vSunDir{};
+    Fvector vecLight{};
+    Fvector vecX{}, vecY{}, vecDir{}, vecAxis{}, vecCenter{};
+    bool bRender{};
 
     // variable
-    Fcolor LightColor;
-    float fGradientValue;
+    Fcolor LightColor{};
+    float fGradientValue{};
 
     FactoryPtr<ILensFlareRender> m_pRender;
 
     xr_vector<CLensFlareDescriptor*> m_Palette;
-    CLensFlareDescriptor* m_Current;
+    CLensFlareDescriptor* m_Current{};
     CInifile* m_suns_config{};
 
 public:
@@ -109,8 +109,8 @@ public:
     };
 
 protected:
-    LFState m_State;
-    float m_StateBlend;
+    LFState m_State{lfsNone};
+    float m_StateBlend{};
 
 public:
     CLensFlare();

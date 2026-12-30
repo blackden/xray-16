@@ -268,7 +268,7 @@ void CEffect_Rain::OnFrame()
         }
         const float target = float(open) / float(sky_probe_count);
         float t = xray::engine::GetDevice().fTimeDelta;
-        clamp(t, 0.001f, 1.0f);
+        clamp(t, 0.0f, 1.0f);
         m_hemi_factor = m_hemi_factor * (1.0f - t) + target * t;
     }
 #endif

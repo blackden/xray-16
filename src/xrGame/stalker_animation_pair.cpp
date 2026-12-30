@@ -138,8 +138,12 @@ void CStalkerAnimationPair::play(IKinematicsAnimated* skeleton_animated, PlayCal
         if (m_step_dependence && continue_interrupted_animation)
         {
             VERIFY(!m_blend || !fis_zero(m_blend->timeTotal));
-            if (m_step_dependence && m_blend)
+            if (m_step_dependence && m_blend && !fis_zero(m_blend->timeTotal))
+            {
                 pos = fmod(m_blend->timeCurrent, m_blend->timeTotal) / m_blend->timeTotal;
+                if (pos < 0.f)
+                    pos += 1.f;
+            }
         }
         // DBG_OpenCashedDraw();
         // DBG_DrawBones( *m_object );

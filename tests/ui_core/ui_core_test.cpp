@@ -21,6 +21,7 @@
 #include "ui_core/UIContext.hpp"
 #include "ui_core/UIScale.hpp"
 
+#include "xrUICore/XML/UITextureMaster.h"
 #include "xrUICore/XML/UIXmlInitBase.h"
 #include "xrUICore/ui_base.h"
 
@@ -884,6 +885,42 @@ void test_ui_core_on_game_tree()
     pSettings = nullptr;
     test_retina_2560x1440_texture1600();
 }
+
+void test_sh_pair_strict_weak_ordering()
+{
+    // Regression test for sh_pair::operator< SWO violation: ("z", "1") vs ("a", "2").
+    const sh_pair p1{shared_str("z"), shared_str("1")};
+    const sh_pair p2{shared_str("a"), shared_str("2")};
+    const sh_pair p3{shared_str("a"), shared_str("1")};
+
+    CHECK(!(p1 < p1));
+    CHECK(!(p2 < p2));
+    CHECK(!(p1 < p2 && p2 < p1));
+    CHECK(!(p2 < p3 && p3 < p2));
+    CHECK(!(p1 < p3 && p3 < p1));
+
+    xr_map<sh_pair, int> table;
+    for (int i = 0; i < 32; ++i)
+    {
+        char tex[32];
+        char shd[32];
+        xr_sprintf(tex, "tex_%d", 31 - i);
+        xr_sprintf(shd, "shd_%d", i % 5);
+        table.emplace(sh_pair{shared_str(tex), shared_str(shd)}, i);
+    }
+    CHECK_EQ(table.size(), size_t(32));
+    for (int i = 0; i < 32; ++i)
+    {
+        char tex[32];
+        char shd[32];
+        xr_sprintf(tex, "tex_%d", 31 - i);
+        xr_sprintf(shd, "shd_%d", i % 5);
+        const auto it = table.find(sh_pair{shared_str(tex), shared_str(shd)});
+        CHECK(it != table.end());
+        if (it != table.end())
+            CHECK_EQ(it->second, i);
+    }
+}
 } // namespace
 
 int main()
@@ -909,6 +946,7 @@ int main()
         test_shader_handle();
         test_reset_listeners();
         test_ui_core_on_game_tree();
+        test_sh_pair_strict_weak_ordering();
     }
     Core._destroy();
 

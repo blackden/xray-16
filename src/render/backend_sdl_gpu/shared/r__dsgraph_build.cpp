@@ -10,6 +10,8 @@
 #include "ParticleGroup.h"
 #include "FTreeVisual.h"
 
+#include <cmath>
+
 namespace xray::render::RENDER_NAMESPACE
 {
 using namespace R_dsgraph;
@@ -866,6 +868,10 @@ void R_dsgraph_structure::build_subspace()
                       {
                           const float d1 = s1->GetSpatialData().sphere.P.distance_to_sqr(o.view_pos);
                           const float d2 = s2->GetSpatialData().sphere.P.distance_to_sqr(o.view_pos);
+                          if (std::isnan(d1))
+                              return false;
+                          if (std::isnan(d2))
+                              return true;
                           return d1 < d2;
                       });
         }

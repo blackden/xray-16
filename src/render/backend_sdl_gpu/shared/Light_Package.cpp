@@ -1,6 +1,8 @@
 #include "stdafx.h"
 #include "Light_Package.h"
 
+#include <cmath>
+
 namespace xray::render::RENDER_NAMESPACE
 {
 void light_Package::clear()
@@ -27,7 +29,13 @@ void light_Package::sort()
             if (l2->vis.pending)
                 return true; // _1 should be first
             else
+            {
+                if (std::isnan(l1->range))
+                    return false;
+                if (std::isnan(l2->range))
+                    return true;
                 return l1->range > l2->range; // sort by range
+            }
         }
     };
 

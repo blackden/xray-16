@@ -140,11 +140,11 @@ protected:
 
     // Statistics
     CStatGraph* pStatGraphS = nullptr;
-    u32 m_dwSPC; // SendedPacketsCount
-    u32 m_dwSPS; // SendedPacketsSize
+    u32 m_dwSPC{}; // SendedPacketsCount
+    u32 m_dwSPS{}; // SendedPacketsSize
     CStatGraph* pStatGraphR = nullptr;
-    u32 m_dwRPC; // ReceivedPacketsCount
-    u32 m_dwRPS; // ReceivedPacketsSize
+    u32 m_dwRPC{}; // ReceivedPacketsCount
+    u32 m_dwRPS{}; // ReceivedPacketsSize
 
 private:
     struct ClientStatistics
@@ -198,7 +198,7 @@ private:
     void OnSecureMessage(NET_Packet& P);
     void OnSecureKeySync(NET_Packet& P);
     void SecureSend(NET_Packet& P, u32 dwFlags = 0x0008 /*DPNSEND_GUARANTEED*/, u32 dwTimeout = 0);
-    secure_messaging::key_t m_secret_key;
+    secure_messaging::key_t m_secret_key{};
     bool m_bNeed_CrPr = false;
     u32 m_dwNumSteps = 0;
     bool m_bIn_CrPr = false;
@@ -228,8 +228,8 @@ public:
     shared_str const get_cdkey_digest() const { return m_client_digest; }
 
 private:
-    bool m_bConnectResultReceived;
-    bool m_bConnectResult;
+    bool m_bConnectResultReceived{};
+    bool m_bConnectResult{};
     xr_string m_sConnectResult;
 
 public:
@@ -255,10 +255,10 @@ public:
     void PrefetchSound(const char* name);
 
 protected:
-    bool net_start_result_total;
-    bool connected_to_server;
-    bool deny_m_spawn; // only for debug...
-    bool sended_request_connection_data;
+    bool net_start_result_total{};
+    bool connected_to_server{};
+    bool deny_m_spawn{}; // only for debug...
+    bool sended_request_connection_data{};
     void MakeReconnect();
     LevelMapSyncData map_data;
     bool synchronize_map_data();

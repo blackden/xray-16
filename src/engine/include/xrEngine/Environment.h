@@ -9,6 +9,8 @@
 #include "xrCommon/xr_map.h"
 #include "xrSound/Sound.h"
 
+#include <cmath>
+
 namespace xray::devtools
 {
 class DevTool;
@@ -39,17 +41,17 @@ class CLensFlareDescriptor;
 class CEnvModifier
 {
 public:
-    Fvector3 position;
-    float radius;
-    float power;
+    Fvector3 position{};
+    float radius{};
+    float power{};
 
-    float far_plane;
-    Fvector3 fog_color;
-    float fog_density;
-    Fvector3 ambient;
-    Fvector3 sky_color;
-    Fvector3 hemi_color;
-    Flags16 use_flags;
+    float far_plane{};
+    Fvector3 fog_color{};
+    float fog_density{};
+    Fvector3 ambient{};
+    Fvector3 sky_color{};
+    Fvector3 hemi_color{};
+    Flags16 use_flags{};
 
     void load(IReader* fs, u32 version);
     float sum(CEnvModifier& _another, Fvector3& view);
@@ -223,10 +225,21 @@ private:
     void SelectEnv(EnvVec* envs, CEnvDescriptor*& e, float tm);
 
 public:
-    static bool sort_env_pred(const CEnvDescriptor* x, const CEnvDescriptor* y) { return x->exec_time < y->exec_time; }
+    static bool float_less_nan_safe(float a, float b) noexcept
+    {
+        if (std::isnan(a))
+            return !std::isnan(b);
+        if (std::isnan(b))
+            return false;
+        return a < b;
+    }
+    static bool sort_env_pred(const CEnvDescriptor* x, const CEnvDescriptor* y)
+    {
+        return float_less_nan_safe(x->exec_time, y->exec_time);
+    }
     static bool sort_env_etl_pred(const CEnvDescriptor* x, const CEnvDescriptor* y)
     {
-        return x->exec_time_loaded < y->exec_time_loaded;
+        return float_less_nan_safe(x->exec_time_loaded, y->exec_time_loaded);
     }
 
 protected:
@@ -243,19 +256,19 @@ public:
     // wind blast params
     float wind_blast_strength{};
     Fvector wind_blast_direction{};
-    Fquaternion wind_blast_start_time;
-    Fquaternion wind_blast_stop_time;
+    Fquaternion wind_blast_start_time{};
+    Fquaternion wind_blast_stop_time{};
     float wind_blast_strength_start_value{};
     float wind_blast_strength_stop_value{};
-    Fquaternion wind_blast_current;
+    Fquaternion wind_blast_current{};
 
     // Environments
     CEnvDescriptorMixer CurrentEnv;
     CEnvDescriptor* Current[2]{};
 
     bool bWFX{};
-    float wfx_time;
-    CEnvDescriptor* WFX_end_desc[2];
+    float wfx_time{};
+    CEnvDescriptor* WFX_end_desc[2]{};
 
     EnvVec* CurrentWeather{};
     shared_str CurrentWeatherName;
@@ -270,7 +283,7 @@ public:
     CLensFlare* eff_LensFlare{};
     CEffect_Thunderbolt* eff_Thunderbolt{};
 
-    float fTimeFactor;
+    float fTimeFactor{};
 
     void SelectEnvs(float gt);
 

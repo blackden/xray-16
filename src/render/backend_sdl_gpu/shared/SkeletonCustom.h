@@ -133,23 +133,23 @@ public:
     virtual void LL_AddTransformToBone(KinematicsABT::additional_bone_transform& offset); //--#SM+#--
     virtual void LL_ClearAdditionalTransform(u16 bone_id = BI_NONE);                      //--#SM+#--
 public:
-    dxRender_Visual* m_lod;
+    dxRender_Visual* m_lod{nullptr};
 
 protected:
     SkeletonWMVec wallmarks;
-    u32 wm_frame;
+    u32 wm_frame{0};
 
     xr_vector<dxRender_Visual*> children_invisible;
 
     // Globals
-    CInifile* pUserData;
-    CBoneInstance* bone_instances; // bone instances
-    vecBones* bones;               // all bones (shared)
-    u16 iRoot;                     // Root bone index
+    CInifile* pUserData{nullptr};
+    CBoneInstance* bone_instances{nullptr}; // bone instances
+    vecBones* bones{nullptr};               // all bones (shared)
+    u16 iRoot{BI_NONE};                     // Root bone index
 
     // Fast search
-    accel* bone_map_N; // bones associations (shared) - sorted by name
-    accel* bone_map_P; // bones associations (shared) - sorted by name-pointer
+    accel* bone_map_N{nullptr}; // bones associations (shared) - sorted by name
+    accel* bone_map_P{nullptr}; // bones associations (shared) - sorted by name-pointer
 
     std::atomic<BOOL> Update_Visibility{FALSE};
     mutable std::recursive_mutex m_ucalc_mutex;
@@ -160,7 +160,7 @@ protected:
     std::atomic<bool> m_ucalc_invalidated{false};
     std::atomic<s32> UCalc_Visibox{0};
 
-    Flags64 visimask;
+    Flags64 visimask{};
 
     CSkeletonX* LL_GetChild(u32 idx);
 
@@ -174,8 +174,8 @@ protected:
     void LL_Validate();
 
 public:
-    UpdateCallback Update_Callback;
-    void* Update_Callback_Param;
+    UpdateCallback Update_Callback{nullptr};
+    void* Update_Callback_Param{nullptr};
 
 public:
     // wallmarks

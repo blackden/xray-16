@@ -36,11 +36,11 @@ static constexpr pcstr FSLTX = "fsgame.ltx";
 {
     union
     {
-        IReader* _reader;
+        IReader* _reader{nullptr};
         CStreamReader* _stream_reader;
     };
     shared_str _fn;
-    u32 _used;
+    u32 _used{0};
 };
 
 template <typename T> struct eq_pointer;
@@ -397,7 +397,7 @@ void CLocatorAPI::archive::open()
     struct stat file_info;
 #if defined(XR_PLATFORM_POSIX)
     // Open the file
-    if (hSrcFile)
+    if (hSrcFile >= 0)
         return;
 
     hSrcFile = xray::vfs::PosixOpenRead(path.c_str());
@@ -1449,7 +1449,7 @@ const CLocatorAPI::file* CLocatorAPI::GetFileDesc(pcstr path)
 
 FileStatus CLocatorAPI::exist(pcstr fn, FSType fsType /*= FSType::Virtual*/)
 {
-    if ((fsType | FSType::Virtual) == FSType::Virtual)
+    if ((fsType & FSType::Virtual) == FSType::Virtual)
     {
         check_pathes();
         std::lock_guard<std::recursive_mutex> guard(m_files_lock);
@@ -1457,7 +1457,7 @@ FileStatus CLocatorAPI::exist(pcstr fn, FSType fsType /*= FSType::Virtual*/)
         if (it != m_files.end())
             return FileStatus(true, false);
     }
-    if ((fsType | FSType::External) == FSType::External)
+    if ((fsType & FSType::External) == FSType::External)
     {
         struct stat buffer;
         return FileStatus(xray::vfs::PosixStat(fn, &buffer) == 0, true);
@@ -1972,6 +1972,7 @@ bool CLocatorAPI::check_for_file(pcstr path, pcstr _fname, string_path& fname, f
 
     if (path && path[0])
         update_path(fname, path, fname);
+    restore_path_separators(fname);
 
     // Search entry
     {
@@ -2118,6 +2119,7 @@ CLocatorAPI::files_it CLocatorAPI::file_find_it(pcstr fname)
     string_path file_name;
     VERIFY(xr_strlen(fname) * sizeof(char) < sizeof(file_name));
     xr_strcpy(file_name, sizeof file_name, fname);
+    restore_path_separators(file_name);
     desc_f.name = file_name;
 
     files_it it = m_files.find(desc_f);
@@ -2140,6 +2142,7 @@ CLocatorAPI::files_it CLocatorAPI::file_find_it(pcstr fname)
         {
             xr_strcpy(file_name, sizeof(file_name), cp_name.c_str());
             xr_fs_strlwr(file_name);
+            restore_path_separators(file_name);
             desc_f.name = file_name;
             return m_files.find(desc_f);
         }
@@ -2181,7 +2184,9 @@ bool CLocatorAPI::dir_delete(pcstr initial, pcstr nm, bool remove_files)
                     return false;
                 xray::vfs::PosixUnlink(entry.name);
                 EraseDiskPathOverride(entry.name);
+                auto str = pstr(cur_item->name);
                 m_files.erase(cur_item);
+                xr_free(str);
             }
             else
             {
@@ -2198,7 +2203,9 @@ bool CLocatorAPI::dir_delete(pcstr initial, pcstr nm, bool remove_files)
         {
             xray::vfs::PosixRmdir(r_it->name);
             EraseDiskPathOverride(r_it->name);
+            auto str = pstr(r_it->name);
             m_files.erase(*r_it);
+            xr_free(str);
         }
     }
     return true;
@@ -2552,18 +2559,7 @@ bool CLocatorAPI::archive_file_header::TryParseArchiveHeader(IReader& reader, ar
 
 CLocatorAPI::archive_file_header::archive_file_header(IReader& reader)
 {
-    size = reader.r_u16();
-    size_real = reader.r_u32();
-    size_compr = reader.r_u32();
-    crc = reader.r_u32();
-
-    const size_t name_length = size - ELEMENTS_SIZE;
-    VERIFY(name_length < sizeof(name));
-
-    reader.r(&name, name_length);
-    name[name_length] = 0;
-
-    ptr = reader.r_u32();
+    R_ASSERT2(TryParseArchiveHeader(reader, *this), "Invalid archive file header");
 }
 
 CLocatorAPI::archive_file_header::archive_file_header(IWriter& writer, pcstr file_name, u32 real_size,

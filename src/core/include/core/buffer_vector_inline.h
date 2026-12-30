@@ -9,6 +9,9 @@
 #ifndef BUFFER_VECTOR_INLINE_H_INCLUDED
 #define BUFFER_VECTOR_INLINE_H_INCLUDED
 
+#include <iterator>
+#include <utility>
+
 #define TEMPLATE_SPECIALIZATION template <typename T>
 #define buffer_vector_specialized buffer_vector<T>
 
@@ -50,6 +53,8 @@ inline buffer_vector_specialized::~buffer_vector()
 TEMPLATE_SPECIALIZATION
 inline typename buffer_vector_specialized::self_type& buffer_vector_specialized::operator=(self_type const& other)
 {
+    if (this == &other)
+        return *this;
     assign(other.begin(), other.end());
     return *this;
 }
@@ -58,10 +63,12 @@ TEMPLATE_SPECIALIZATION
 template <typename input_iterator>
 inline void buffer_vector_specialized::assign(input_iterator begin, input_iterator const& end)
 {
+    const difference_type count = std::distance(begin, end);
+    VERIFY(count >= 0 && static_cast<size_type>(count) <= capacity());
+
     destroy(m_begin, m_end);
 
-    m_end = m_begin + (end - begin);
-    VERIFY(m_max_end >= m_end);
+    m_end = m_begin + count;
 
     for (iterator I = m_begin; begin != end; ++begin, ++I)
         construct(I, *begin);
@@ -70,13 +77,15 @@ inline void buffer_vector_specialized::assign(input_iterator begin, input_iterat
 TEMPLATE_SPECIALIZATION
 inline void buffer_vector_specialized::assign(size_type const& count, const_reference value)
 {
+    VERIFY(count <= capacity());
+    const value_type value_copy(value);
+
     destroy(m_begin, m_end);
 
     m_end = m_begin + count;
-    VERIFY(m_max_end >= m_end);
 
     for (iterator I = m_begin; I != m_end; ++I)
-        construct(I, value);
+        construct(I, value_copy);
 }
 
 TEMPLATE_SPECIALIZATION
@@ -125,18 +134,25 @@ TEMPLATE_SPECIALIZATION
 template <typename input_iterator>
 inline void buffer_vector_specialized::insert(iterator const& where, input_iterator begin, input_iterator const& end)
 {
-    VERIFY(where >= m_begin);
+    VERIFY(where >= m_begin && where <= m_end);
+    if (begin == end)
+        return;
 
-    difference_type count = end - begin;
+    difference_type count = std::distance(begin, end);
+    VERIFY(count >= 0);
     VERIFY(m_end + count <= m_max_end);
 
-    iterator j = m_end + count - 1; // new end
-    iterator i = m_end - 1;         // old end
-    iterator e = where - 1;
-    for (; i != e; --i, --j)
+    if (where < m_end)
     {
-        construct(j, *i);
-        destroy(i);
+        iterator i = m_end;
+        iterator j = m_end + count;
+        while (i != where)
+        {
+            --i;
+            --j;
+            construct(j, std::move(*i));
+            destroy(i);
+        }
     }
 
     m_end += count;
@@ -148,22 +164,30 @@ inline void buffer_vector_specialized::insert(iterator const& where, input_itera
 TEMPLATE_SPECIALIZATION
 inline void buffer_vector_specialized::insert(iterator const& where, size_type const& count, const_reference value)
 {
-    VERIFY(where >= m_begin);
+    VERIFY(where >= m_begin && where <= m_end);
+    if (count == 0)
+        return;
     VERIFY(m_end + count <= m_max_end);
 
-    iterator j = m_end + count - 1; // new end
-    iterator i = m_end - 1;         // old end
-    iterator e = where - 1;
-    for (; i != e; --i, --j)
+    const value_type value_copy(value);
+
+    if (where < m_end)
     {
-        construct(j, *i);
-        destroy(i);
+        iterator i = m_end;
+        iterator j = m_end + count;
+        while (i != where)
+        {
+            --i;
+            --j;
+            construct(j, std::move(*i));
+            destroy(i);
+        }
     }
 
     m_end += count;
 
     for (iterator i = where, e = i + count; i != e; ++i)
-        construct(i, value);
+        construct(i, value_copy);
 }
 
 TEMPLATE_SPECIALIZATION
@@ -187,7 +211,7 @@ inline void buffer_vector_specialized::erase(iterator const& begin, iterator con
     for (iterator i = begin, j = end; j != m_end; ++i, ++j)
     {
         destroy(i);
-        construct(i, *j);
+        construct(i, std::move(*j));
     }
 
     size_type count = end - begin;
@@ -202,6 +226,7 @@ inline void buffer_vector_specialized::erase(iterator const& begin, iterator con
 TEMPLATE_SPECIALIZATION
 inline void buffer_vector_specialized::erase(iterator const& where)
 {
+    VERIFY(where >= m_begin && where < m_end);
     erase(where, where + 1);
 }
 TEMPLATE_SPECIALIZATION
@@ -353,6 +378,11 @@ TEMPLATE_SPECIALIZATION
 inline void buffer_vector_specialized::construct(pointer p, const_reference value)
 {
     new (p) T(value);
+}
+TEMPLATE_SPECIALIZATION
+inline void buffer_vector_specialized::construct(pointer p, value_type&& value)
+{
+    new (p) T(std::move(value));
 }
 TEMPLATE_SPECIALIZATION
 inline void buffer_vector_specialized::construct(iterator begin, iterator const& end)

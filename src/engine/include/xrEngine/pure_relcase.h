@@ -10,7 +10,7 @@ class IGameObject;
 class pure_relcase
 {
 private:
-    int m_ID;
+    int m_ID{};
 
 public:
     template <typename class_type> pure_relcase(void (class_type::*function_to_bind)(IGameObject*))

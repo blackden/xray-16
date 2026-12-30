@@ -4,13 +4,16 @@
 #include "ObjectAnimator.h"
 #include "xrCore/Animation/Motion.hpp"
 
-bool motion_sort_pred(COMotion* a, COMotion* b)
+static bool motion_sort_pred(const COMotion* a, const COMotion* b)
 {
-    return a->name < b->name;
+    const pcstr sa = a->name.c_str();
+    const pcstr sb = b->name.c_str();
+    return xr_strcmp(sa ? sa : "", sb ? sb : "") < 0;
 }
-bool motion_find_pred(COMotion* a, shared_str b)
+static bool motion_find_pred(const COMotion* a, pcstr b)
 {
-    return a->name < b;
+    const pcstr sa = a->name.c_str();
+    return xr_strcmp(sa ? sa : "", b ? b : "") < 0;
 }
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -105,7 +108,7 @@ COMotion* CObjectAnimator::Play(bool loop, pcstr name)
     if (name && name[0])
     {
         auto it = std::lower_bound(m_Motions.begin(), m_Motions.end(), name, motion_find_pred);
-        if ((it != m_Motions.end()) && (0 == xr_strcmp((*it)->Name(), name)))
+        if ((it != m_Motions.end()) && (*it)->Name() && (0 == xr_strcmp((*it)->Name(), name)))
         {
             bLoop = loop;
             SetActiveMotion(*it);

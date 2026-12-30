@@ -7,6 +7,8 @@
 #include "xrCore/FMesh.hpp"
 #include "cdb/Intersect.hpp"
 
+#include <functional>
+
 #ifndef _EDITOR
 #else
 #endif
@@ -25,6 +27,8 @@ Lock UCalc_Mutex
 //////////////////////////////////////////////////////////////////////
 u16 CKinematics::LL_BoneID(LPCSTR B)
 {
+    if (!B || !bone_map_N)
+        return BI_NONE;
     const auto I = std::lower_bound(bone_map_N->begin(), bone_map_N->end(), B,
                                     [](const auto& N, pcstr B) { return xr_strcmp(N.first.c_str(), B) < 0; });
     if (I == bone_map_N->end())
@@ -36,8 +40,10 @@ u16 CKinematics::LL_BoneID(LPCSTR B)
 
 u16 CKinematics::LL_BoneID(const shared_str& B)
 {
-    const auto I = std::lower_bound(bone_map_P->begin(), bone_map_P->end(), B,
-                                    [](const auto& N, const shared_str& B) { return N.first._get() < B._get(); });
+    if (!bone_map_P)
+        return BI_NONE;
+    const auto I = std::lower_bound(bone_map_P->begin(), bone_map_P->end(), B, [](const auto& N, const shared_str& B)
+                                    { return std::less<>{}(N.first._get(), B._get()); });
     if (I == bone_map_P->end())
         return BI_NONE;
     if (I->first._get() != B._get())
@@ -250,7 +256,7 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
     std::sort(bone_map_N->begin(), bone_map_N->end(),
               [](const auto& A, const auto& B) { return xr_strcmp(A.first, B.first) < 0; });
     std::sort(bone_map_P->begin(), bone_map_P->end(),
-              [](const auto& A, const auto& B) { return A.first._get() < B.first._get(); });
+              [](const auto& A, const auto& B) { return std::less<>{}(A.first._get(), B.first._get()); });
 
     // Attach bones to their parents
     iRoot = BI_NONE;
@@ -467,10 +473,13 @@ void CKinematics::Depart()
 void CKinematics::Release()
 {
     // xr_free bones
-    for (u32 i = 0; i < bones->size(); i++)
+    if (bones)
     {
-        CBoneData*& B = (*bones)[i];
-        xr_delete(B);
+        for (u32 i = 0; i < bones->size(); i++)
+        {
+            CBoneData*& B = (*bones)[i];
+            xr_delete(B);
+        }
     }
 
     // destroy shared data

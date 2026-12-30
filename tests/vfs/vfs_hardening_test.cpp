@@ -1443,6 +1443,143 @@ void test_locator_compressed_archive_mt()
     CHECK(xr_EFS == nullptr);
     CHECK(Core.Params == nullptr);
 }
+
+void test_vfs_audit_regressions()
+{
+    // 1. TryParseArchiveHeader rejects entry_size < ELEMENTS_SIZE without unsigned underflow
+    {
+        std::string bad;
+        PutU16(bad, static_cast<u16>(CLocatorAPI::archive_file_header::ELEMENTS_SIZE - 1));
+        PutU32(bad, 10u);
+        PutU32(bad, 10u);
+        PutU32(bad, 0u);
+        PutU32(bad, 0u);
+        IReader reader(bad.data(), bad.size());
+        CLocatorAPI::archive_file_header hdr;
+        CHECK(!CLocatorAPI::TryParseArchiveHeader(reader, hdr));
+    }
+
+    // 2. CInifile null-safety, FSType::Any, POSIX '/' normalization, dir_delete, CStreamReader::r_stringZ
+    TempDir root("vfs_audit_reg");
+    CHECK(root.ok());
+    if (!root.ok())
+        return;
+
+    fs::create_directories(root.path() / "gamedata" / "configs" / "nested");
+    fs::create_directories(root.path() / "appdata" / "logs");
+    WriteFile(root.path() / "fsgame.ltx", "$arch_dir$ = false| false| $fs_root$\r\n"
+                                          "$game_data$ = true| true| $fs_root$| gamedata\\\r\n"
+                                          "$app_data_root$ = false| false| $fs_root$| appdata\\\r\n"
+                                          "$logs$ = true| false| $app_data_root$| logs\\\r\n");
+    WriteFile(root.path() / "gamedata" / "configs" / "nested" / "sample.ltx", "[s]\nk = 1\n");
+
+    // External-only file outside VFS tree
+    const fs::path extFile = root.path() / "external_only.txt";
+    WriteFile(extFile, "ext");
+
+    // Stream file with strings crossing a small window boundary (> 4096 bytes page granularity test)
+    const fs::path streamFile = root.path() / "gamedata" / "stream_z.bin";
+    {
+        std::string blob;
+        blob.append(4090, 'a');
+        blob.push_back('\0');
+        blob.append("cross_boundary_string");
+        blob.push_back('\0');
+        WriteFile(streamFile, blob);
+    }
+    const fs::path emptyStreamFile = root.path() / "gamedata" / "empty_stream.bin";
+    WriteFile(emptyStreamFile, "");
+    const fs::path exactStreamFile = root.path() / "gamedata" / "exact_window.bin";
+    const std::string exactPayload(4096u, 'Z');
+    WriteFile(exactStreamFile, exactPayload);
+
+    const std::string fsgame = (root.path() / "fsgame.ltx").string();
+    RegisterCoreHooks();
+    Core.Initialize("vfs_hardening", "", /*init_fs=*/true, fsgame.c_str());
+    CHECK(xr_FS != nullptr);
+    if (xr_FS)
+    {
+        // CInifile null-key / null-section safety + mixed-case section_exist / line_exist
+        {
+            IniFromText src(kIni);
+            CHECK(!src.ini.section_exist(nullptr));
+            CHECK(!src.ini.line_exist(nullptr, "name"));
+            CHECK(!src.ini.line_exist("base", nullptr));
+            CHECK(!src.ini.r_section("base").line_exist(nullptr));
+            CHECK(src.ini.section_exist("MiXeD"));
+            CHECK(src.ini.line_exist("MiXeD", "Key"));
+            CHECK(!src.ini.line_exist("MiXeD", "key"));
+        }
+
+        // Forward-slash VFS lookup via update_path + exist + r_open
+        string_path fwd_path{};
+        FS.update_path(fwd_path, "$game_data$", "configs/nested/sample.ltx");
+        CHECK(FS.exist(fwd_path, FSType::Virtual));
+        CHECK(FS.exist(fwd_path, FSType::Any));
+        CHECK(FS.exist(extFile.string().c_str(), FSType::External));
+        CHECK(FS.exist(extFile.string().c_str(), FSType::Any));
+
+        IReader* r = FS.r_open(fwd_path);
+        CHECK(r != nullptr);
+        if (r)
+        {
+            FS.r_close(r);
+            CHECK(r == nullptr);
+        }
+
+        // CStreamReader::r_stringZ reading strings across a 4096+ byte boundary
+        CStreamReader* sr = FS.rs_open("$game_data$", "stream_z.bin");
+        CHECK(sr != nullptr);
+        if (sr)
+        {
+            shared_str s1, s2;
+            sr->r_stringZ(s1);
+            sr->r_stringZ(s2);
+            CHECK_EQ(s1.size(), size_t{4090});
+            CHECK_STR(s2.c_str(), "cross_boundary_string");
+            FS.r_close(sr);
+            CHECK(sr == nullptr);
+        }
+
+        // CStreamReader on 0-byte file and exact-window-size file (no hang, no memcpy(nullptr, 0))
+        {
+            CStreamReader* empty_sr = FS.rs_open("$game_data$", "empty_stream.bin");
+            CHECK(empty_sr != nullptr);
+            if (empty_sr)
+            {
+                CHECK_EQ(empty_sr->length(), size_t{0});
+                CHECK(empty_sr->eof());
+                u8 dummy = 0;
+                empty_sr->r(&dummy, 0);
+                FS.r_close(empty_sr);
+                CHECK(empty_sr == nullptr);
+            }
+
+            CStreamReader* exact_sr = FS.rs_open("$game_data$", "exact_window.bin");
+            CHECK(exact_sr != nullptr);
+            if (exact_sr)
+            {
+                CHECK_EQ(exact_sr->length(), size_t{4096});
+                std::string out(4096u, '\0');
+                exact_sr->r(out.data(), out.size());
+                CHECK_STR(out, exactPayload);
+                CHECK(exact_sr->eof());
+                CHECK_EQ(exact_sr->tell(), size_t{4096});
+                CHECK_EQ(exact_sr->elapsed(), intptr_t{0});
+                exact_sr->r(out.data(), 0);
+                FS.r_close(exact_sr);
+                CHECK(exact_sr == nullptr);
+            }
+        }
+
+        // dir_delete frees indexed strings cleanly (checked under LSan)
+        string_path nested_dir{};
+        FS.update_path(nested_dir, "$game_data$", "configs\\nested\\");
+        CHECK(FS.dir_delete(nested_dir, true));
+        CHECK(!FS.exist("$game_data$", "configs\\nested\\sample.ltx"));
+    }
+    Core._destroy();
+}
 } // namespace
 
 int main()
@@ -1469,6 +1606,7 @@ int main()
     test_locator_file_activity_mt();
     test_stream_reader_close_and_unload_archive();
     test_locator_compressed_archive_mt();
+    test_vfs_audit_regressions();
 
     return xr_test::finish("vfs_hardening");
 }

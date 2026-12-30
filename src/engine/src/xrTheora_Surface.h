@@ -7,19 +7,19 @@ class CTheoraStream;
 
 class CTheoraSurface
 {
-    CTheoraStream* m_rgb;
-    CTheoraStream* m_alpha;
+    CTheoraStream* m_rgb{};
+    CTheoraStream* m_alpha{};
 
-    u32 tm_start;
-    u32 tm_play;
-    u32 tm_total;
-    bool ready;
-    bool bShaderYUV2RGB;
-    int prefetch;
+    u32 tm_start{};
+    u32 tm_play{};
+    u32 tm_total{};
+    bool ready{};
+    bool bShaderYUV2RGB{};
+    int prefetch{};
 
 public:
-    bool playing;
-    bool looped;
+    bool playing{};
+    bool looped{};
 
 protected:
     void Reset();

@@ -25,7 +25,7 @@ public:
     // Для проигрывания только 1 цикла вызовите Cyclic(false);
 
     CUIColorAnimatorWrapper();
-    ~CUIColorAnimatorWrapper(){};
+    ~CUIColorAnimatorWrapper() {};
     // colorToModify - указатель на цвет который меняем
     // animationName - имя цветовой анимации
     explicit CUIColorAnimatorWrapper(const shared_str& animationName);
@@ -55,13 +55,13 @@ private:
     // Время прошедшее с начала анимации
     float animationTime;
     // Циклическое бесконечное проигрывание
-    bool isCyclic;
+    bool isCyclic{true};
     // Цвет который мы можем изменять переданный нам извне
-    u32* color;
+    u32* color{};
     // Текущий цвет анимации
-    u32 currColor;
+    u32 currColor{};
     // Текущий кадр анимации
-    int currFrame;
+    int currFrame{0};
     // Анимация закончилась?
     bool isDone;
     // Анимация прокручивается в реверсивном порядке? Не применимо для бесконечной анимации

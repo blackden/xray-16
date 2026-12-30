@@ -241,7 +241,7 @@ private:
     ISpatial* rt_insert_object{};
 
 public:
-    string64 Name;
+    string64 Name{};
     ISpatial_NODE* m_root{};
     Fvector m_center{};
     float m_bounds{};

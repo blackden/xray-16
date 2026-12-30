@@ -14,3 +14,5 @@ xr_add_l0_test(shader_ab_oracle_test SOURCES shader_ab_oracle_test.cpp sdl_gpu_t
 xr_add_l0_test(render_load_accel SOURCES render_load_accel_test.cpp sdl_gpu_test_stubs.cpp LIBS xrRender_SDLGPU xrShaderCompiler xrRenderFrontend xrCDB xrCore xrVfs xrMiscMath SDL3::SDL3 LABELS render LAYER l2)
 # Regression test: R_constant_table::parse / get / merge sorted-table invariant under _GLIBCXX_DEBUG.
 xr_add_l0_test(sdl_gpu_constants_test SOURCES sdl_gpu_constants_test.cpp sdl_gpu_test_stubs.cpp LIBS xrRender_SDLGPU xrShaderCompiler xrRenderFrontend xrCDB xrCore xrVfs xrMiscMath SDL3::SDL3 LABELS render LAYER l2)
+# Wave B2-L2 regression test: NaN-safe sort comparators, pointer std::less, member-init destructors.
+xr_add_l0_test(l2_audit_test SOURCES l2_audit_test.cpp sdl_gpu_test_stubs.cpp LIBS xrRender_SDLGPU xrShaderCompiler xrRenderFrontend xrCDB xrCore xrVfs xrMiscMath SDL3::SDL3 LABELS render LAYER l2)

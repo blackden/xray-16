@@ -1,5 +1,8 @@
 #pragma once
 
+#include <cmath>
+#include <functional>
+
 #include "Level.h"
 
 template <typename Object>
@@ -226,7 +229,7 @@ template <typename Object> void CStateBurerAttackTele<Object>::FindObjects()
     FindFreeObjects(m_nearest, pos);
 
     // оставить уникальные объекты
-    std::sort(tele_objects.begin(), tele_objects.end());
+    std::sort(tele_objects.begin(), tele_objects.end(), std::less<const CPhysicsShellHolder*>{});
     tele_objects.erase(std::unique(tele_objects.begin(), tele_objects.end()), tele_objects.end());
 }
 
@@ -389,6 +392,8 @@ public:
     {
         const float dist1 = enemy_pos.distance_to(tpObject1->Position());
         const float dist2 = enemy_pos.distance_to(tpObject2->Position());
+        if (std::isnan(dist1) || std::isnan(dist2))
+            return !std::isnan(dist1) && std::isnan(dist2);
 
         return dist1 < dist2;
     }

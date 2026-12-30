@@ -7,10 +7,10 @@ extern BOOL g_bCheckTime;
 class NET_Event
 {
 public:
-    u16 ID;
-    u32 timestamp;
-    u16 type;
-    u16 destination;
+    u16 ID{};
+    u32 timestamp{};
+    u16 type{};
+    u16 destination{};
     xr_vector<u8> data;
 
 public:

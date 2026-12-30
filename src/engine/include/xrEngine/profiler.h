@@ -27,8 +27,8 @@ extern void add_profile_portion(pcstr id, const u64& time);
 #pragma pack(push, 4)
 struct CProfileResultPortion
 {
-    u64 m_time;
-    pcstr m_timer_id;
+    u64 m_time{};
+    pcstr m_timer_id{};
 };
 #pragma pack(pop)
 
@@ -74,9 +74,9 @@ protected:
 protected:
     PORTIONS m_portions;
     TIMERS m_timers;
-    bool m_actual;
+    bool m_actual{};
     Lock m_section;
-    u32 m_call_count;
+    u32 m_call_count{};
 
 protected:
     void setup_timer(pcstr timer_id, const u64& timer_time, const u32& call_count);

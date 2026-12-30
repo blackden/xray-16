@@ -248,8 +248,9 @@ bool CEnvironment::SetWeatherFX(shared_str name)
         CEnvDescriptor* CE = CurrentWeather->at(CurrentWeather->size() - 2);
         CEnvDescriptor* CT = CurrentWeather->at(CurrentWeather->size() - 1);
         C0->copy(*Current[0]);
-        C0->exec_time =
-            NormalizeTime(fGameTime - ((rewind_tm / (Current[1]->exec_time - fGameTime)) * current_length - rewind_tm));
+        const float denom = Current[1]->exec_time - fGameTime;
+        C0->exec_time = !fis_zero(denom) ? NormalizeTime(fGameTime - ((rewind_tm / denom) * current_length - rewind_tm))
+                                         : NormalizeTime(fGameTime);
         C1->copy(*Current[1]);
         C1->exec_time = NormalizeTime(start_tm);
         for (auto t_it = CurrentWeather->begin() + 2; t_it != CurrentWeather->end() - 1; ++t_it)
@@ -308,7 +309,7 @@ void CEnvironment::StopWFX()
 
 IC bool lb_env_pred(const CEnvDescriptor* x, float val)
 {
-    return x->exec_time < val;
+    return CEnvironment::float_less_nan_safe(x->exec_time, val);
 }
 void CEnvironment::SelectEnv(EnvVec* envs, CEnvDescriptor*& e, float gt)
 {

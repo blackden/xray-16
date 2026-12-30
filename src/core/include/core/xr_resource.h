@@ -4,6 +4,7 @@
 #include "core/xrstring.h"
 
 #include <atomic>
+#include <functional>
 
 // resource itself, the base class for all derived resources
 struct xr_resource
@@ -42,7 +43,7 @@ struct xr_resource_named : public xr_resource_flagged
 template <class T> class resptr_base
 {
 protected:
-    T* p_;
+    T* p_{nullptr};
 
 protected:
     // ref-counting
@@ -98,12 +99,28 @@ public:
         C::p_ = rhs.p_;
         C::_inc();
     }
+    resptr_core(self&& rhs) noexcept
+    {
+        C::p_ = rhs.p_;
+        rhs.p_ = nullptr;
+    }
     ~resptr_core() { C::_dec(); }
     // assignment
     self& operator=(const self& rhs)
     {
         this->_set(rhs);
         return (self&)*this;
+    }
+    self& operator=(self&& rhs) noexcept
+    {
+        if (this != &rhs)
+        {
+            T* next = rhs.p_;
+            rhs.p_ = nullptr;
+            C::_dec();
+            C::p_ = next;
+        }
+        return *this;
     }
 
     // accessors
@@ -167,17 +184,17 @@ template <class T, typename D> void swap(resptr_core<T, D>& lhs, resptr_core<T, 
 // mem_fn support
 template <class T, typename D> T* get_pointer(resptr_core<T, D> const& p)
 {
-    return p.get();
+    return p._get();
 }
 
 // casting
 template <class T, class U, typename D> resptr_core<T, D> static_pointer_cast(resptr_core<U, D> const& p)
 {
-    return static_cast<T*>(p.get());
+    return static_cast<T*>(p._get());
 }
 template <class T, class U, typename D> resptr_core<T, D> dynamic_pointer_cast(resptr_core<U, D> const& p)
 {
-    return dynamic_cast<T*>(p.get());
+    return dynamic_cast<T*>(p._get());
 }
 
 #endif // xr_resourceH

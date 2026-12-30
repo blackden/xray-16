@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 
 #include "core/xr_types.h"
 #include "core/xrMemory.h"
@@ -244,11 +245,11 @@ IC bool operator!=(shared_str const& a, shared_str const& b)
 }
 IC bool operator<(shared_str const& a, shared_str const& b)
 {
-    return a._get() < b._get();
+    return std::less<const str_value*>{}(a._get(), b._get());
 }
 IC bool operator>(shared_str const& a, shared_str const& b)
 {
-    return a._get() > b._get();
+    return std::less<const str_value*>{}(b._get(), a._get());
 }
 // externally visible standard functionality
 IC void swap(shared_str& lhs, shared_str& rhs) noexcept

@@ -17,7 +17,9 @@ IC const int& CStreamReader::file_mapping_handle() const
 #if defined(XR_PLATFORM_POSIX)
 IC void CStreamReader::unmap()
 {
-    ::munmap(const_cast<u8*>(m_current_map_view_of_file), m_current_window_size);
+    if (m_current_map_view_of_file && m_current_map_view_of_file != MAP_FAILED && m_current_window_size > 0)
+        ::munmap(const_cast<u8*>(m_current_map_view_of_file), m_current_window_size);
+    m_current_map_view_of_file = nullptr;
 }
 #else
 #error Select or add implementation for your platform

@@ -5,15 +5,15 @@ class CBaseMonster;
 class CMonsterMorale
 {
     // external parameters
-    float m_hit_quant;
-    float m_attack_success_quant;
-    float m_team_mate_die;
-    float m_v_taking_heart;
-    float m_v_despondent;
-    float m_v_stable;
-    float m_despondent_threshold;
+    float m_hit_quant{};
+    float m_attack_success_quant{};
+    float m_team_mate_die{};
+    float m_v_taking_heart{};
+    float m_v_despondent{};
+    float m_v_stable{};
+    float m_despondent_threshold{};
 
-    CBaseMonster* m_object;
+    CBaseMonster* m_object{};
 
     enum EState
     {
@@ -22,9 +22,9 @@ class CMonsterMorale
         eDespondent
     };
 
-    EState m_state;
+    EState m_state{eStable};
 
-    float m_morale;
+    float m_morale{};
 
 public:
     CMonsterMorale() {}

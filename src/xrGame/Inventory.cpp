@@ -519,7 +519,8 @@ bool CInventory::Ruck(PIItem pIItem, bool strict_placement)
         if (new_type)
         {
             m_available_grenade_types.push_back(pGrenade->cNameSect());
-            std::sort(m_available_grenade_types.begin(), m_available_grenade_types.end());
+            std::sort(m_available_grenade_types.begin(), m_available_grenade_types.end(),
+                      [](const shared_str& lhs, const shared_str& rhs) { return xr_strcmp(lhs, rhs) < 0; });
         }
     }
 

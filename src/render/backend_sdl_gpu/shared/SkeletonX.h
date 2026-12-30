@@ -46,8 +46,8 @@ protected:
     ref_smem<vertBoned4W> Vertices4W; // shared
     ref_smem<u16> BonesUsed;          // actual bones which have influence on vertices
 
-    u16 RenderMode;
-    u16 ChildIDX;
+    u16 RenderMode{0};
+    u16 ChildIDX{u16(-1)};
 
     // render-mode specifics
     union
@@ -103,6 +103,9 @@ public:
     {
         Parent = nullptr;
         ChildIDX = u16(-1);
+        cache_DiscardID = 0;
+        cache_vCount = 0;
+        cache_vOffset = 0;
     }
 
     virtual void SetParent(CKinematics* K) { Parent = K; }

@@ -45,7 +45,7 @@ bool CCF_Skeleton::_ElementCenter(u16 elem_id, Fvector& e_center)
 {
     const auto it = std::lower_bound(elements.begin(), elements.end(), elem_id,
                                      [](const SElement& E, u16 elem) { return E.elem_id < elem; });
-    if (it->elem_id == elem_id)
+    if (it != elements.end() && it->elem_id == elem_id && it->valid())
     {
         it->center(e_center);
         return true;
@@ -163,8 +163,8 @@ void CCF_Skeleton::BuildState()
                 Msg("object name %s", owner->cName().c_str());
 #ifdef DEBUG
                 Msg(dbg_object_full_dump_string(owner).c_str());
-#endif                                // #ifdef DEBUG
-                I->elem_id = u16(-1); //. hack - disable invalid bone
+#endif                              // #ifdef DEBUG
+                I->disabled = true; //. disable invalid bone without breaking elem_id order
             }
         }
         break;

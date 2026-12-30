@@ -49,9 +49,9 @@ protected:
         mtObject = 0,
         mtSkeleton,
     };
-    EMotionType mtype;
-    int iFrameStart, iFrameEnd;
-    float fFPS;
+    EMotionType mtype{mtObject};
+    int iFrameStart{0}, iFrameEnd{0};
+    float fFPS{30.f};
 
 public:
     shared_str name;
@@ -94,7 +94,7 @@ public:
 class COMotion final : public CCustomMotion
 {
 protected:
-    CEnvelope* envs[ctMaxChannel];
+    CEnvelope* envs[ctMaxChannel]{};
 
 public:
     COMotion();
@@ -143,12 +143,12 @@ protected:
     BoneMotionVec bone_mots;
 
 public:
-    u16 m_BoneOrPart;
-    float fSpeed;
-    float fAccrue;
-    float fFalloff;
-    float fPower;
-    Flags8 m_Flags;
+    u16 m_BoneOrPart{BI_NONE};
+    float fSpeed{1.0f};
+    float fAccrue{2.0f};
+    float fFalloff{2.0f};
+    float fPower{1.f};
+    Flags8 m_Flags{};
 
     xr_vector<motion_marks> marks;
 

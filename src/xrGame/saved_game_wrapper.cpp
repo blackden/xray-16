@@ -41,7 +41,7 @@ bool CSavedGameWrapper::saved_game_exist(LPCSTR saved_game_name)
 
 bool CSavedGameWrapper::valid_saved_game(IReader& stream)
 {
-    if (stream.length() < 8)
+    if (stream.length() < 3 * sizeof(u32))
         return (false);
 
     if (stream.r_u32() != u32(-1))
@@ -94,11 +94,12 @@ CSavedGameWrapper::CSavedGameWrapper(LPCSTR saved_game_name)
     }
 
     u32 source_count = stream->r_u32();
-    void* source_data = xr_malloc(source_count);
-    rtc_decompress(source_data, source_count, stream->pointer(), stream->length() - 3 * sizeof(u32));
+    xr_vector<u8> source_data(source_count);
+    if (source_count > 0)
+        rtc_decompress(source_data.data(), source_count, stream->pointer(), stream->length() - 3 * sizeof(u32));
     FS.r_close(stream);
 
-    IReader reader(source_data, source_count);
+    IReader reader(source_data.data(), source_count);
 
     {
         CALifeTimeManager time_manager(alife_section);
@@ -197,6 +198,4 @@ CSavedGameWrapper::CSavedGameWrapper(LPCSTR saved_game_name)
             FS.r_close(spawn);
         F_entity_Destroy(object);
     }
-
-    xr_free(source_data);
 }

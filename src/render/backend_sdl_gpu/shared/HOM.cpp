@@ -11,6 +11,7 @@
 #include "Include/xrRender/IGameFont.hpp"
 #include "Include/xrRender/IPerformanceAlert.hpp"
 
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <vector>
@@ -249,7 +250,13 @@ void CHOM::Render_DB(CFrustum& base)
               {
                   const occTri& t0 = m_pTris[_1.id];
                   const occTri& t1 = m_pTris[_2.id];
-                  return COP.distance_to_sqr(t0.center) < COP.distance_to_sqr(t1.center);
+                  const float d0 = COP.distance_to_sqr(t0.center);
+                  const float d1 = COP.distance_to_sqr(t1.center);
+                  if (std::isnan(d0))
+                      return false;
+                  if (std::isnan(d1))
+                      return true;
+                  return d0 < d1;
               });
 
     // Build frustum with near plane only

@@ -27,7 +27,7 @@ private:
 
     struct SchedulerStatistics
     {
-        float Load;
+        float Load{};
         CStatTimer Update;
 
         SchedulerStatistics() { FrameStart(); }
@@ -45,8 +45,8 @@ private:
     xr_vector<Item> Items;
     xr_vector<Item> ItemsProcessed;
     xr_vector<ItemReg> Registration;
-    ISheduled* m_current_step_obj;
-    bool m_processing_now;
+    ISheduled* m_current_step_obj{};
+    bool m_processing_now{};
     SchedulerStatistics stats;
 
     IC void Push(Item& I);
@@ -57,8 +57,8 @@ private:
     void internal_Registration();
 
 public:
-    u64 cycles_start;
-    u64 cycles_limit;
+    u64 cycles_start{};
+    u64 cycles_limit{};
 
 public:
     void ProcessStep();

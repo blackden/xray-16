@@ -69,10 +69,19 @@ IC bool CProblemSolverAbstract::actual() const
     typename EVALUATORS::const_iterator e = evaluators().end();
     for (; I != E; ++I)
     {
+        if (i == e)
+        {
+            VERIFY(i != e);
+            return (false);
+        }
         if ((*i).first < (*I).condition())
             i = std::lower_bound(i, e, (*I).condition(), evaluators().value_comp());
-        VERIFY(i != e);
-        VERIFY((*i).first == (*I).condition());
+        if ((i == e) || ((*i).first != (*I).condition()))
+        {
+            VERIFY(i != e);
+            VERIFY((*i).first == (*I).condition());
+            return (false);
+        }
         if ((*i).second->evaluate() != (*I).value())
             return (false);
     }

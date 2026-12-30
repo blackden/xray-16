@@ -35,8 +35,8 @@ static const float r_spin1_factor = 0.3f;
 static const float r_shoulder_factor = 0.2f;
 static const float r_head_factor = 0.2f;
 
-CBlend* PlayMotionByParts(
-    IKinematicsAnimated* sa, MotionID motion_ID, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam);
+CBlend* PlayMotionByParts(IKinematicsAnimated* sa, MotionID motion_ID, BOOL bMixIn, PlayCallback Callback,
+                          LPVOID CallbackParam);
 
 void CActor::Spin0Callback(CBoneInstance* B)
 {
@@ -274,7 +274,7 @@ void CActor::steer_Vehicle(float angle)
     if (!m_holder)
         return;
 
-    //Alundaio: Re-enable Car
+    // Alundaio: Re-enable Car
     CCar* car = smart_cast<CCar*>(m_holder);
     u16 anim_type = car->DriverAnimationType();
     SVehicleAnimCollection& anims = m_vehicle_anims->m_vehicles_type_collections[anim_type];
@@ -317,7 +317,10 @@ CMotion* FindMotionKeys(MotionID motion_ID, IRenderVisual* V)
 #ifdef DEBUG
 BOOL g_ShowAnimationInfo = FALSE;
 constexpr pcstr mov_state[] = {
-    "idle", "walk", "run", "sprint",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
 };
 #endif // DEBUG
 
@@ -327,11 +330,11 @@ void CActor::g_SetAnimation(u32 mstate_rl)
     {
         if (m_current_legs || m_current_torso)
         {
-//            SActorState* ST = 0;
-//            if (mstate_rl & mcCrouch)
-//                ST = &m_anims->m_crouch;
-//            else
-//                ST = &m_anims->m_normal;
+            //            SActorState* ST = 0;
+            //            if (mstate_rl & mcCrouch)
+            //                ST = &m_anims->m_crouch;
+            //            else
+            //                ST = &m_anims->m_normal;
             mstate_real = 0;
             m_current_legs.invalidate();
             m_current_torso.invalidate();
@@ -373,7 +376,7 @@ void CActor::g_SetAnimation(u32 mstate_rl)
     MotionID M_torso;
     MotionID M_head;
 
-    //если мы просто стоим на месте
+    // если мы просто стоим на месте
     bool is_standing = false;
 
     // Legs
@@ -465,7 +468,9 @@ void CActor::g_SetAnimation(u32 mstate_rl)
                         {
                             switch (W->GetState())
                             {
-                            case CWeapon::eIdle: M_torso = TW->moving[moving_idx]; break;
+                            case CWeapon::eIdle:
+                                M_torso = TW->moving[moving_idx];
+                                break;
 
                             case CWeapon::eFire:
                                 if (is_standing)
@@ -481,19 +486,33 @@ void CActor::g_SetAnimation(u32 mstate_rl)
                                     M_torso = TW->fire_idle;
                                 break;
 
-                            case CWeapon::eReload: M_torso = TW->reload; break;
-                            case CWeapon::eShowing: M_torso = TW->draw; break;
-                            case CWeapon::eHiding: M_torso = TW->holster; break;
-                            default: M_torso = TW->moving[moving_idx]; break;
+                            case CWeapon::eReload:
+                                M_torso = TW->reload;
+                                break;
+                            case CWeapon::eShowing:
+                                M_torso = TW->draw;
+                                break;
+                            case CWeapon::eHiding:
+                                M_torso = TW->holster;
+                                break;
+                            default:
+                                M_torso = TW->moving[moving_idx];
+                                break;
                             }
                         }
                         else
                         {
                             switch (W->GetState())
                             {
-                            case CWeapon::eIdle: M_torso = W->IsZoomed() ? TW->zoom : TW->moving[moving_idx]; break;
-                            case CWeapon::eFire: M_torso = W->IsZoomed() ? TW->attack_zoom : TW->attack; break;
-                            case CWeapon::eFire2: M_torso = W->IsZoomed() ? TW->attack_zoom : TW->attack; break;
+                            case CWeapon::eIdle:
+                                M_torso = W->IsZoomed() ? TW->zoom : TW->moving[moving_idx];
+                                break;
+                            case CWeapon::eFire:
+                                M_torso = W->IsZoomed() ? TW->attack_zoom : TW->attack;
+                                break;
+                            case CWeapon::eFire2:
+                                M_torso = W->IsZoomed() ? TW->attack_zoom : TW->attack;
+                                break;
                             case CWeapon::eReload:
                                 if (!R3)
                                     M_torso = TW->reload;
@@ -502,17 +521,31 @@ void CActor::g_SetAnimation(u32 mstate_rl)
                                     CWeapon::EWeaponSubStates sub_st = W->GetReloadState();
                                     switch (sub_st)
                                     {
-                                    case CWeapon::eSubstateReloadBegin: M_torso = TW->reload; break;
-                                    case CWeapon::eSubstateReloadInProcess: M_torso = TW->reload_1; break;
-                                    case CWeapon::eSubstateReloadEnd: M_torso = TW->reload_2; break;
-                                    default: M_torso = TW->reload; break;
+                                    case CWeapon::eSubstateReloadBegin:
+                                        M_torso = TW->reload;
+                                        break;
+                                    case CWeapon::eSubstateReloadInProcess:
+                                        M_torso = TW->reload_1;
+                                        break;
+                                    case CWeapon::eSubstateReloadEnd:
+                                        M_torso = TW->reload_2;
+                                        break;
+                                    default:
+                                        M_torso = TW->reload;
+                                        break;
                                     }
                                 }
                                 break;
 
-                            case CWeapon::eShowing: M_torso = TW->draw; break;
-                            case CWeapon::eHiding: M_torso = TW->holster; break;
-                            default: M_torso = TW->moving[moving_idx]; break;
+                            case CWeapon::eShowing:
+                                M_torso = TW->draw;
+                                break;
+                            case CWeapon::eHiding:
+                                M_torso = TW->holster;
+                                break;
+                            default:
+                                M_torso = TW->moving[moving_idx];
+                                break;
                             }
                         }
                     }
@@ -522,28 +555,60 @@ void CActor::g_SetAnimation(u32 mstate_rl)
                         {
                             switch (M->GetState())
                             {
-                            case CMissile::eShowing: M_torso = TW->draw; break;
-                            case CMissile::eHiding: M_torso = TW->holster; break;
-                            case CMissile::eIdle: M_torso = TW->moving[moving_idx]; break;
-                            case CMissile::eThrowStart: M_torso = M_legs = M_head = TW->all_attack_0; break;
-                            case CMissile::eReady: M_torso = M_legs = M_head = TW->all_attack_1; break;
-                            case CMissile::eThrow: M_torso = M_legs = M_head = TW->all_attack_2; break;
-                            case CMissile::eThrowEnd: M_torso = M_legs = M_head = TW->all_attack_2; break;
-                            default: M_torso = TW->draw; break;
+                            case CMissile::eShowing:
+                                M_torso = TW->draw;
+                                break;
+                            case CMissile::eHiding:
+                                M_torso = TW->holster;
+                                break;
+                            case CMissile::eIdle:
+                                M_torso = TW->moving[moving_idx];
+                                break;
+                            case CMissile::eThrowStart:
+                                M_torso = M_legs = M_head = TW->all_attack_0;
+                                break;
+                            case CMissile::eReady:
+                                M_torso = M_legs = M_head = TW->all_attack_1;
+                                break;
+                            case CMissile::eThrow:
+                                M_torso = M_legs = M_head = TW->all_attack_2;
+                                break;
+                            case CMissile::eThrowEnd:
+                                M_torso = M_legs = M_head = TW->all_attack_2;
+                                break;
+                            default:
+                                M_torso = TW->draw;
+                                break;
                             }
                         }
                         else
                         {
                             switch (M->GetState())
                             {
-                            case CMissile::eShowing: M_torso = TW->draw; break;
-                            case CMissile::eHiding: M_torso = TW->holster; break;
-                            case CMissile::eIdle: M_torso = TW->moving[moving_idx]; break;
-                            case CMissile::eThrowStart: M_torso = TW->attack_zoom; break;
-                            case CMissile::eReady: M_torso = TW->fire_idle; break;
-                            case CMissile::eThrow: M_torso = TW->fire_end; break;
-                            case CMissile::eThrowEnd: M_torso = TW->fire_end; break;
-                            default: M_torso = TW->draw; break;
+                            case CMissile::eShowing:
+                                M_torso = TW->draw;
+                                break;
+                            case CMissile::eHiding:
+                                M_torso = TW->holster;
+                                break;
+                            case CMissile::eIdle:
+                                M_torso = TW->moving[moving_idx];
+                                break;
+                            case CMissile::eThrowStart:
+                                M_torso = TW->attack_zoom;
+                                break;
+                            case CMissile::eReady:
+                                M_torso = TW->fire_idle;
+                                break;
+                            case CMissile::eThrow:
+                                M_torso = TW->fire_end;
+                                break;
+                            case CMissile::eThrowEnd:
+                                M_torso = TW->fire_end;
+                                break;
+                            default:
+                                M_torso = TW->draw;
+                                break;
                             }
                         }
                     }
@@ -551,11 +616,20 @@ void CActor::g_SetAnimation(u32 mstate_rl)
                     {
                         switch (A->GetState())
                         {
-                        case CArtefact::eIdle: M_torso = TW->moving[moving_idx]; break;
-                        case CArtefact::eShowing: M_torso = TW->draw; break;
-                        case CArtefact::eHiding: M_torso = TW->holster; break;
-                        case CArtefact::eActivating: M_torso = TW->zoom; break;
-                        default: M_torso = TW->moving[moving_idx];
+                        case CArtefact::eIdle:
+                            M_torso = TW->moving[moving_idx];
+                            break;
+                        case CArtefact::eShowing:
+                            M_torso = TW->draw;
+                            break;
+                        case CArtefact::eHiding:
+                            M_torso = TW->holster;
+                            break;
+                        case CArtefact::eActivating:
+                            M_torso = TW->zoom;
+                            break;
+                        default:
+                            M_torso = TW->moving[moving_idx];
                         }
                     }
                 }
@@ -564,7 +638,7 @@ void CActor::g_SetAnimation(u32 mstate_rl)
     }
 
     // XXX: check why 'mid' was unused
-    //MotionID mid = smart_cast<IKinematicsAnimated*>(Visual())->ID_Cycle("norm_idle_0");
+    // MotionID mid = smart_cast<IKinematicsAnimated*>(Visual())->ID_Cycle("norm_idle_0");
 
     if (!M_legs)
     {
@@ -610,9 +684,14 @@ void CActor::g_SetAnimation(u32 mstate_rl)
     {
         float pos = 0.f;
         VERIFY(!m_current_legs_blend || !fis_zero(m_current_legs_blend->timeTotal));
-        if ((mstate_real & mcAnyMove) && (mstate_old & mcAnyMove) && m_current_legs_blend)
+        if ((mstate_real & mcAnyMove) && (mstate_old & mcAnyMove) && m_current_legs_blend &&
+            !fis_zero(m_current_legs_blend->timeTotal))
+        {
             pos = fmod(m_current_legs_blend->timeCurrent, m_current_legs_blend->timeTotal) /
-                m_current_legs_blend->timeTotal;
+                  m_current_legs_blend->timeTotal;
+            if (pos < 0.f)
+                pos += 1.f;
+        }
 
         IKinematicsAnimated* ka = smart_cast<IKinematicsAnimated*>(Visual());
         m_current_legs_blend = PlayMotionByParts(ka, M_legs, TRUE, legs_play_callback, this);
@@ -680,7 +759,7 @@ void CActor::g_SetAnimation(u32 mstate_rl)
 
         pFontStat->SetColor(color);
 
-        //Game().m_WeaponUsageStatistic->Draw();
+        // Game().m_WeaponUsageStatistic->Draw();
     };
 #endif
 

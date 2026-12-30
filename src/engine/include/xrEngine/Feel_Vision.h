@@ -37,14 +37,14 @@ public:
     struct feel_visible_Item
     {
         collide::ray_cache Cache;
-        Fvector cp_LP;
-        Fvector cp_LR_src;
-        Fvector cp_LR_dst;
-        Fvector cp_LAST; // last point found to be visible
-        IGameObject* O;
-        float fuzzy; // note range: (-1[no]..1[yes])
-        float Cache_vis;
-        u16 bone_id;
+        Fvector cp_LP{};
+        Fvector cp_LR_src{};
+        Fvector cp_LR_dst{};
+        Fvector cp_LAST{}; // last point found to be visible
+        IGameObject* O{};
+        float fuzzy{}; // note range: (-1[no]..1[yes])
+        float Cache_vis{};
+        u16 bone_id{};
     };
     xr_vector<feel_visible_Item> feel_visible;
 

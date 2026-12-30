@@ -107,7 +107,7 @@ public:
     void feel_sound_new(IGameObject* who, int type, const CSound_UserDataPtr& user_data, const Fvector& position,
                         float power) override;
     virtual Feel::Sound* dcast_FeelSound() { return this; }
-    float m_snd_noise;
+    float m_snd_noise{};
 #ifdef DEBUG
     virtual void OnRender();
 
@@ -149,9 +149,9 @@ public:
     virtual void StartTalk(CInventoryOwner* talk_partner);
     void RunTalkDialog(CInventoryOwner* talk_partner, bool disable_break);
     CActorStatisticMgr& StatisticMgr() { return *m_statistic_manager; }
-    CEncyclopediaRegistryWrapper* encyclopedia_registry;
-    CGameNewsRegistryWrapper* game_news_registry;
-    CCharacterPhysicsSupport* m_pPhysics_support;
+    CEncyclopediaRegistryWrapper* encyclopedia_registry{};
+    CGameNewsRegistryWrapper* game_news_registry{};
+    CCharacterPhysicsSupport* m_pPhysics_support{};
 
     virtual LPCSTR Name() const { return CInventoryOwner::Name(); }
 
@@ -214,38 +214,38 @@ protected:
 
 protected:
     // Death
-    float m_hit_slowmo;
-    float m_hit_probability;
-    s8 m_block_sprint_counter;
+    float m_hit_slowmo{};
+    float m_hit_probability{};
+    s8 m_block_sprint_counter{};
 
     // media
-    SndShockEffector* m_sndShockEffector;
+    SndShockEffector* m_sndShockEffector{};
     xr_vector<ref_sound> sndHit[ALife::eHitTypeMax];
     ref_sound sndDie[SND_DIE_COUNT];
 
-    float m_fLandingTime;
-    float m_fJumpTime;
-    float m_fFallTime;
-    float m_fCamHeightFactor;
+    float m_fLandingTime{};
+    float m_fJumpTime{};
+    float m_fFallTime{};
+    float m_fCamHeightFactor{};
 
     // Dropping
-    BOOL b_DropActivated;
-    float f_DropPower;
+    BOOL b_DropActivated{};
+    float f_DropPower{};
 
     // random seed для Zoom mode
-    s32 m_ZoomRndSeed;
+    s32 m_ZoomRndSeed{};
     // random seed для Weapon Effector Shot
-    s32 m_ShotRndSeed;
+    s32 m_ShotRndSeed{};
 
-    bool m_bOutBorder;
+    bool m_bOutBorder{};
     // сохраняет счетчик объектов в feel_touch, для которых необходимо обновлять размер колижена с актером
-    u32 m_feel_touch_characters;
+    u32 m_feel_touch_characters{};
 
 private:
     void SwitchOutBorder(bool new_border_state);
 
 public:
-    bool m_bAllowDeathRemove;
+    bool m_bAllowDeathRemove{};
 
     void SetZoomRndSeed(s32 Seed = 0);
     s32 GetZoomRndSeed() { return m_ZoomRndSeed; };
@@ -286,9 +286,9 @@ public:
     SActorMotions* m_anims;
     SActorVehicleAnims* m_vehicle_anims;
 
-    CBlend* m_current_legs_blend;
-    CBlend* m_current_torso_blend;
-    CBlend* m_current_jump_blend;
+    CBlend* m_current_legs_blend{};
+    CBlend* m_current_torso_blend{};
+    CBlend* m_current_jump_blend{};
     MotionID m_current_legs;
     MotionID m_current_torso;
     MotionID m_current_head;
@@ -340,13 +340,13 @@ protected:
     float currentFOV();
 
     // Cameras
-    CCameraBase* cameras[eacMaxCam];
-    EActorCameras cam_active;
-    float fPrevCamPos;
+    CCameraBase* cameras[eacMaxCam]{};
+    EActorCameras cam_active{};
+    float fPrevCamPos{};
     float current_ik_cam_shift;
-    Fvector vPrevCamDir;
-    float fCurAVelocity;
-    CEffectorBobbing* pCamBobbing;
+    Fvector vPrevCamDir{};
+    float fCurAVelocity{};
+    CEffectorBobbing* pCamBobbing{};
 
     // менеджер эффекторов, есть у каждого актрера
     CActorCameraManager* m_pActorEffector;
@@ -363,12 +363,12 @@ public:
     pcstr GetDefaultActionForObject() const { return m_sDefaultObjAction.c_str(); }
 
 protected:
-    CGameObject* m_pUsableObject;
+    CGameObject* m_pUsableObject{};
     // Person we're looking at
-    CInventoryOwner* m_pPersonWeLookingAt;
-    CHolderCustom* m_pVehicleWeLookingAt;
-    CGameObject* m_pObjectWeLookingAt;
-    CInventoryBox* m_pInvBoxWeLookingAt;
+    CInventoryOwner* m_pPersonWeLookingAt{};
+    CHolderCustom* m_pVehicleWeLookingAt{};
+    CGameObject* m_pObjectWeLookingAt{};
+    CInventoryBox* m_pInvBoxWeLookingAt{};
 
     // Tip for action for object we're looking at
     shared_str m_sDefaultObjAction;
@@ -382,12 +382,12 @@ protected:
 
     //	shared_str				m_quick_use_slots[4];
     // режим подбирания предметов
-    bool m_bPickupMode;
+    bool m_bPickupMode{};
     // расстояние (в метрах) на котором актер чувствует гранату (любую)
-    float m_fFeelGrenadeRadius;
-    float m_fFeelGrenadeTime; // время гранаты (сек) после которого актер чувствует гранату
+    float m_fFeelGrenadeRadius{};
+    float m_fFeelGrenadeTime{}; // время гранаты (сек) после которого актер чувствует гранату
     // расстояние подсветки предметов
-    float m_fPickupInfoRadius;
+    float m_fPickupInfoRadius{};
 
     void PickupModeUpdate();
     void PickupInfoDraw(IGameObject* object);
@@ -435,24 +435,24 @@ public:
     void SetWishfulBodyState(const u32 state) { mstate_wishful = state; }
 
 protected:
-    u32 mstate_wishful;
-    u32 mstate_old;
-    u32 mstate_real;
+    u32 mstate_wishful{};
+    u32 mstate_old{};
+    u32 mstate_real{};
 
-    BOOL m_bJumpKeyPressed;
+    BOOL m_bJumpKeyPressed{};
 
 public:
-    float m_fWalkAccel;
-    float m_fJumpSpeed;
-    float m_fRunFactor;
-    float m_fRunBackFactor;
-    float m_fWalkBackFactor;
-    float m_fCrouchFactor;
-    float m_fClimbFactor;
-    float m_fSprintFactor;
+    float m_fWalkAccel{};
+    float m_fJumpSpeed{};
+    float m_fRunFactor{};
+    float m_fRunBackFactor{};
+    float m_fWalkBackFactor{};
+    float m_fCrouchFactor{};
+    float m_fClimbFactor{};
+    float m_fSprintFactor{};
 
-    float m_fWalk_StrafeFactor;
-    float m_fRun_StrafeFactor;
+    float m_fWalk_StrafeFactor{};
+    float m_fRun_StrafeFactor{};
 
 public:
     Fvector GetMovementSpeed() { return NET_SavedAccel; };
@@ -502,23 +502,23 @@ protected:
     CFireDispertionController m_fdisp_controller;
     // если актер целится в прицел
     void SetZoomAimingMode(bool val) { m_bZoomAimingMode = val; }
-    bool m_bZoomAimingMode;
+    bool m_bZoomAimingMode{};
 
     // настройки аккуратности стрельбы
     // базовая дисперсия (когда игрок стоит на месте)
-    float m_fDispBase;
-    float m_fDispAim;
+    float m_fDispBase{};
+    float m_fDispAim{};
     // коэффициенты на сколько процентов увеличится базовая дисперсия
     // учитывает скорость актера
-    float m_fDispVelFactor;
+    float m_fDispVelFactor{};
     // если актер бежит
-    float m_fDispAccelFactor;
+    float m_fDispAccelFactor{};
     // если актер сидит
-    float m_fDispCrouchFactor;
+    float m_fDispCrouchFactor{};
     // crouch+no acceleration
-    float m_fDispCrouchNoAccelFactor;
+    float m_fDispCrouchNoAccelFactor{};
 
-    Fvector m_vMissileOffset;
+    Fvector m_vMissileOffset{};
 
 public:
     // Получение, и запись смещения для гранат
@@ -527,19 +527,19 @@ public:
 
 protected:
     // косточки используемые при стрельбе
-    int m_r_hand;
-    int m_l_finger1;
-    int m_r_finger2;
-    int m_head;
-    int m_eye_left;
-    int m_eye_right;
+    int m_r_hand{};
+    int m_l_finger1{};
+    int m_r_finger2{};
+    int m_head{};
+    int m_eye_left{};
+    int m_eye_right{};
 
-    int m_l_clavicle;
-    int m_r_clavicle;
-    int m_spine2;
-    int m_spine1;
-    int m_spine;
-    int m_neck;
+    int m_l_clavicle{};
+    int m_r_clavicle{};
+    int m_spine2{};
+    int m_spine1{};
+    int m_spine{};
+    int m_neck{};
 
     //////////////////////////////////////////////////////////////////////////
     // Network
@@ -562,10 +562,10 @@ public:
 
 protected:
     xr_deque<net_update> NET;
-    Fvector NET_SavedAccel;
-    net_update NET_Last;
-    BOOL NET_WasInterpolating; // previous update was by interpolation or by extrapolation
-    u32 NET_Time;              // server time of last update
+    Fvector NET_SavedAccel{};
+    net_update NET_Last{};
+    BOOL NET_WasInterpolating{}; // previous update was by interpolation or by extrapolation
+    u32 NET_Time{};              // server time of last update
 
     //---------------------------------------------
     void net_Import_Base(NET_Packet& P);
@@ -583,9 +583,9 @@ protected:
     //---------------------------------------------
     //	bool					m_bHasUpdate;
     /// spline coeff /////////////////////
-    float SCoeff[3][4];          // коэффициэнты для сплайна Бизье
-    float HCoeff[3][4];          // коэффициэнты для сплайна Эрмита
-    Fvector IPosS, IPosH, IPosL; // положение актера после интерполяции Бизье, Эрмита, линейной
+    float SCoeff[3][4]{};              // коэффициэнты для сплайна Бизье
+    float HCoeff[3][4]{};              // коэффициэнты для сплайна Эрмита
+    Fvector IPosS{}, IPosH{}, IPosL{}; // положение актера после интерполяции Бизье, Эрмита, линейной
 
 #ifdef DEBUG
     using VIS_POSITION = xr_deque<Fvector>;
@@ -595,24 +595,24 @@ protected:
     VIS_POSITION LastPosL;
 #endif
 
-    SPHNetState LastState;
-    SPHNetState RecalculatedState;
-    SPHNetState PredictedState;
+    SPHNetState LastState{};
+    SPHNetState RecalculatedState{};
+    SPHNetState PredictedState{};
 
-    InterpData IStart;
-    InterpData IRec;
-    InterpData IEnd;
+    InterpData IStart{};
+    InterpData IRec{};
+    InterpData IEnd{};
 
-    bool m_bInInterpolation;
-    bool m_bInterpolate;
-    u32 m_dwIStartTime;
-    u32 m_dwIEndTime;
-    u32 m_dwILastUpdateTime;
+    bool m_bInInterpolation{};
+    bool m_bInterpolate{};
+    u32 m_dwIStartTime{};
+    u32 m_dwIEndTime{};
+    u32 m_dwILastUpdateTime{};
 
     //---------------------------------------------
     using PH_STATES = xr_deque<SPHNetState>;
     PH_STATES m_States;
-    u16 m_u16NumBones;
+    u16 m_u16NumBones{};
     void net_ExportDeadBody(NET_Packet& P);
     //---------------------------------------------
     void CalculateInterpolationParams();
@@ -661,25 +661,25 @@ public:
     IC void lock_accel_for(u32 time) { m_time_lock_accel = xray::engine::GetDevice().dwTimeGlobal + time; }
 
 private:
-    CActorInputHandler* m_input_external_handler;
-    u32 m_time_lock_accel;
+    CActorInputHandler* m_input_external_handler{};
+    u32 m_time_lock_accel{};
 
     /////////////////////////////////////////
     // DEBUG INFO
 protected:
-    CStatGraph* pStatGraph;
+    CStatGraph* pStatGraph{};
 
     shared_str m_DefaultVisualOutfit;
 
-    LPCSTR invincibility_fire_shield_3rd;
-    LPCSTR invincibility_fire_shield_1st;
+    LPCSTR invincibility_fire_shield_3rd{};
+    LPCSTR invincibility_fire_shield_1st{};
     shared_str m_sHeadShotParticle;
-    u32 last_hit_frame;
+    u32 last_hit_frame{};
 #ifdef DEBUG
     friend class CLevelGraph;
 #endif
-    Fvector m_AutoPickUp_AABB;
-    Fvector m_AutoPickUp_AABB_Offset;
+    Fvector m_AutoPickUp_AABB{};
+    Fvector m_AutoPickUp_AABB_Offset{};
 
     void Check_for_AutoPickUp();
     void SelectBestWeapon(IGameObject* O);
@@ -707,14 +707,14 @@ public:
     virtual bool use_center_to_aim() const;
 
 protected:
-    u16 m_iLastHitterID;
-    u16 m_iLastHittingWeaponID;
-    s16 m_s16LastHittedElement;
-    Fvector m_vLastHitDir;
-    Fvector m_vLastHitPos;
-    float m_fLastHealth;
-    bool m_bWasHitted;
-    bool m_bWasBackStabbed;
+    u16 m_iLastHitterID{u16(-1)};
+    u16 m_iLastHittingWeaponID{u16(-1)};
+    s16 m_s16LastHittedElement{};
+    Fvector m_vLastHitDir{};
+    Fvector m_vLastHitPos{};
+    float m_fLastHealth{};
+    bool m_bWasHitted{};
+    bool m_bWasBackStabbed{};
 
     virtual bool Check_for_BackStab_Bone(u16 element);
 
@@ -784,7 +784,7 @@ public:
     }
 
 private:
-    ALife::_OBJECT_ID m_holder_id;
+    ALife::_OBJECT_ID m_holder_id{ALife::_OBJECT_ID(-1)};
 
 public:
     virtual bool register_schedule() const { return false; }

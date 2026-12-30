@@ -45,23 +45,24 @@ private:
     struct VectorFontState;
 
 protected:
-    Fvector2 vHalfPixel;
-    Ivector2 vTS;
-    EAligment eCurrentAlignment;
-    u8 uFlags;
-    u32 dwCurrentColor;
-    float fCurrentHeight;
-    float fCurrentX, fCurrentY;
-    Fvector2 vInterval;
-    float fHeight;
-    float fXStep;
-    float fYStep;
-    float fTCHeight;
+    Fvector2 vHalfPixel{};
+    Ivector2 vTS{};
+    EAligment eCurrentAlignment{alLeft};
+    u8 uFlags{};
+    u32 dwCurrentColor{};
+    float fCurrentHeight{};
+    float fCurrentX{};
+    float fCurrentY{};
+    Fvector2 vInterval{};
+    float fHeight{};
+    float fXStep{};
+    float fYStep{};
+    float fTCHeight{};
     float fScale{1.0f}; // IUIFont::SetScale: glyph quads, advances and measurements
     u32 nNumChars{256};
     xr_vector<String> strings;
     Fvector* TCMap{};
-    IFontRender* pFontRender;
+    IFontRender* pFontRender{};
     xr_vector<FontVertex> m_quads; // one draw batch, reused between frames
     bool m_is_vector{false};
     std::unique_ptr<VectorFontState> m_vec;

@@ -242,14 +242,22 @@ void CInifile::Destroy(CInifile* ini)
 
 bool sect_pred(const CInifile::Sect* x, pcstr val)
 {
-    return xr_strcmp(x->Name.c_str(), val) < 0;
+    pcstr lhs = (x && x->Name.c_str()) ? x->Name.c_str() : nullptr;
+    if (!lhs)
+        return val != nullptr;
+    if (!val)
+        return false;
+    return xr_strcmp(lhs, val) < 0;
 }
 
 bool item_pred(const CInifile::Item& x, pcstr val)
 {
-    if (!x.first || !val)
-        return x.first < val;
-    return xr_strcmp(x.first.c_str(), val) < 0;
+    pcstr lhs = x.first.c_str();
+    if (!lhs)
+        return val != nullptr;
+    if (!val)
+        return false;
+    return xr_strcmp(lhs, val) < 0;
 }
 
 bool _parse(pstr dest, pcstr src)
@@ -314,8 +322,10 @@ void _decorate(pstr dest, pcstr src)
 
 bool CInifile::Sect::line_exist(pcstr line, pcstr* value)
 {
+    if (!line)
+        return false;
     auto A = std::lower_bound(Data.begin(), Data.end(), line, item_pred);
-    if (A != Data.end() && xr_strcmp(A->first.c_str(), line) == 0)
+    if (A != Data.end() && A->first.c_str() && xr_strcmp(A->first.c_str(), line) == 0)
     {
         if (value)
             *value = A->second.c_str();
@@ -882,17 +892,18 @@ bool CInifile::save_as(pcstr new_fname)
 
 bool CInifile::section_exist(pcstr S) const
 {
-    auto I = std::lower_bound(DATA.begin(), DATA.end(), S, sect_pred);
-    return I != DATA.end() && xr_strcmp((*I)->Name.c_str(), S) == 0;
+    return find_section(S) != nullptr;
 }
 
 bool CInifile::line_exist(pcstr S, pcstr L) const
 {
-    if (!section_exist(S))
+    if (!L)
         return false;
-    Sect& I = r_section(S);
-    auto A = std::lower_bound(I.Data.begin(), I.Data.end(), L, item_pred);
-    return A != I.Data.end() && xr_strcmp(A->first.c_str(), L) == 0;
+    const Sect* sec = find_section(S);
+    if (!sec)
+        return false;
+    auto A = std::lower_bound(sec->Data.cbegin(), sec->Data.cend(), L, item_pred);
+    return A != sec->Data.cend() && A->first.c_str() && xr_strcmp(A->first.c_str(), L) == 0;
 }
 
 u32 CInifile::line_count(pcstr Sname) const
@@ -937,20 +948,23 @@ const CInifile::Sect* CInifile::find_section(pcstr S) const noexcept
     xr_strcpy(section, sizeof section, S);
     xr_strlwr(section);
     auto I = std::lower_bound(DATA.cbegin(), DATA.cend(), section, sect_pred);
-    if (I == DATA.cend() || xr_strcmp((*I)->Name.c_str(), section) != 0)
+    if (I == DATA.cend() || !(*I)->Name.c_str() || xr_strcmp((*I)->Name.c_str(), section) != 0)
         return nullptr;
     return *I;
 }
 
 CInifile::Sect& CInifile::r_section(pcstr S) const
 {
+    if (!S)
+        xrDebug::Fatal(DEBUG_INFO, "Can't find section '<null>'.");
     char section[256];
+    R_ASSERT2(xr_strlen(S) < sizeof(section), make_string("Section name too long: '%s'", S).c_str());
     xr_strcpy(section, sizeof section, S);
     xr_strlwr(section);
     auto I = std::lower_bound(DATA.cbegin(), DATA.cend(), section, sect_pred);
     if (I == DATA.cend())
         xrDebug::Fatal(DEBUG_INFO, "Can't find section '%s'.", S);
-    else if (xr_strcmp((*I)->Name.c_str(), section))
+    else if (!(*I)->Name.c_str() || xr_strcmp((*I)->Name.c_str(), section))
     {
         // g_pStringContainer->verify();
 
@@ -965,7 +979,7 @@ CInifile::Sect& CInifile::r_section(pcstr S) const
         // FS.w_close (F);
         xrDebug::Fatal(DEBUG_INFO,
                        "Can't open section '%s' (only '%s' avail). Please attach [*.ini_log] file to your bug report",
-                       section, (*I)->Name.c_str());
+                       section, (*I)->Name.c_str() ? (*I)->Name.c_str() : "<null>");
     }
     return **I;
 }
@@ -973,12 +987,14 @@ CInifile::Sect& CInifile::r_section(pcstr S) const
 pcstr CInifile::r_string(pcstr S, pcstr L) const
 {
     Sect const& I = r_section(S);
-    auto A = std::lower_bound(I.Data.cbegin(), I.Data.cend(), L, item_pred);
+    if (L)
+    {
+        auto A = std::lower_bound(I.Data.cbegin(), I.Data.cend(), L, item_pred);
+        if (A != I.Data.cend() && A->first.c_str() && xr_strcmp(A->first.c_str(), L) == 0)
+            return A->second.c_str();
+    }
 
-    if (A != I.Data.cend() && xr_strcmp(A->first.c_str(), L) == 0)
-        return A->second.c_str();
-
-    xrDebug::Fatal(DEBUG_INFO, "Can't find variable %s in [%s]", L, S);
+    xrDebug::Fatal(DEBUG_INFO, "Can't find variable %s in [%s]", L ? L : "<null>", S ? S : "<null>");
     return nullptr;
 }
 
@@ -1214,7 +1230,10 @@ void CInifile::w_string(pcstr S, pcstr L, pcstr V, pcstr comment)
     if (it != data.Data.end())
     {
         // Check for "first" matching
-        if (0 == xr_strcmp(it->first.c_str(), I.first.c_str()))
+        const bool same_key =
+            (!I.first.c_str() && !it->first.c_str()) ||
+            (I.first.c_str() && it->first.c_str() && 0 == xr_strcmp(it->first.c_str(), I.first.c_str()));
+        if (same_key)
         {
             bool b = m_flags.test(eOverrideNames);
             R_ASSERT2(b, make_string("name[%s] already exist in section[%s]", line, sect).c_str());

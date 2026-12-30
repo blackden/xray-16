@@ -15,25 +15,25 @@ class CController : public CBaseMonster, public CControlledActor
 
     u8 m_max_controlled_number;
     ref_sound control_start_sound; // звук, который играется в голове у актера
-    ref_sound control_hit_sound; // звук, который играется в голове у актера
+    ref_sound control_hit_sound;   // звук, который играется в голове у актера
 
     ref_sound m_sound_hit_fx;
-    SndShockEffector* m_sndShockEffector;
+    SndShockEffector* m_sndShockEffector{};
 
-    SAttackEffector m_control_effector;
+    SAttackEffector m_control_effector{};
 
-    u32 time_control_hit_started;
-    bool active_control_fx;
+    u32 time_control_hit_started{};
+    bool active_control_fx{};
 
-    LPCSTR particles_fire;
+    LPCSTR particles_fire{};
 
-    CControllerAnimation* m_custom_anim_base;
-    CControllerDirection* m_custom_dir_base;
+    CControllerAnimation* m_custom_anim_base{};
+    CControllerDirection* m_custom_dir_base{};
 
-    u32 m_psy_fire_start_time;
-    u32 m_psy_fire_delay;
+    u32 m_psy_fire_start_time{};
+    u32 m_psy_fire_delay{};
 
-    bool m_tube_at_once;
+    bool m_tube_at_once{};
 
 public:
     float aura_radius;
@@ -63,6 +63,7 @@ public:
 public:
     CControllerAnimation& custom_anim() { return (*m_custom_anim_base); }
     CControllerDirection& custom_dir() { return (*m_custom_dir_base); }
+
 public:
     xr_vector<CEntity*> m_controlled_objects;
 
@@ -145,13 +146,14 @@ public:
 
     void set_mental_state(EMentalState state);
     virtual void HitEntity(const CEntity* pEntity, float fDamage, float impulse, Fvector& dir, ALife::EHitType hit_type,
-        bool draw_hit_marks);
+                           bool draw_hit_marks);
 
 public:
     virtual bool use_center_to_aim() const { return true; }
     SAnimationTripleData anim_triple_control;
 
     pcstr get_monster_class_name() override { return "controller"; }
+
 private:
     float m_stamina_hit;
 

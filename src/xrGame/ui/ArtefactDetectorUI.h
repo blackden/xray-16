@@ -42,10 +42,10 @@ class CUIArtefactDetectorSimple final : public CUIArtefactDetectorBase
 {
     typedef CUIArtefactDetectorBase inherited;
 
-    CSimpleDetector* m_parent;
-    u16 m_flash_bone{ BI_NONE };
-    u16 m_on_off_bone{ BI_NONE };
-    u32 m_turn_off_flash_time;
+    CSimpleDetector* m_parent{};
+    u16 m_flash_bone{BI_NONE};
+    u16 m_on_off_bone{BI_NONE};
+    u32 m_turn_off_flash_time{0};
 
     ref_light m_flash_light;
     ref_light m_on_off_light;
@@ -68,17 +68,14 @@ class CUIArtefactDetectorAdv final : public CUIArtefactDetectorBase
     Fvector m_target_dir{};
     float m_cur_y_rot{};
     float m_curr_ang_speed{};
-    u16 m_bid{ BI_NONE };
+    u16 m_bid{BI_NONE};
 
 public:
     CUIArtefactDetectorAdv(CAdvancedDetector* parent) : m_parent(parent) {}
 
     void update() override;
 
-    void SetValue(const Fvector& direction)
-    {
-        m_target_dir = direction;
-    }
+    void SetValue(const Fvector& direction) { m_target_dir = direction; }
 
     float CurrentYRotation() const;
     static void BoneCallback(CBoneInstance* B);

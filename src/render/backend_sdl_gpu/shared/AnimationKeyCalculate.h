@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cmath>
+
 //------------------------------------------------------------------------------
 // calculate
 //------------------------------------------------------------------------------
@@ -26,6 +28,10 @@ struct ConsistantKey
 
 IC bool operator<(const ConsistantKey& A, const ConsistantKey& B) // note: inverse operator
 {
+    if (std::isnan(A.w))
+        return false;
+    if (std::isnan(B.w))
+        return true;
     return A.w > B.w;
 }
 /*

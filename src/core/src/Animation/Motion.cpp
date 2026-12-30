@@ -261,17 +261,20 @@ CSMotion::CSMotion() : CCustomMotion()
     m_Flags.zero();
 }
 
-CSMotion::CSMotion(CSMotion* source) : CCustomMotion(source)
+CSMotion::CSMotion(CSMotion* source)
+    : CCustomMotion(source), m_BoneOrPart(source->m_BoneOrPart), fSpeed(source->fSpeed), fAccrue(source->fAccrue),
+      fFalloff(source->fFalloff), fPower(source->fPower), m_Flags(source->m_Flags), marks(source->marks)
 {
     // bone motions
-    st_BoneMotion* src;
-    st_BoneMotion* dest;
+    bone_mots.resize(source->bone_mots.size());
     for (u32 i = 0; i < bone_mots.size(); i++)
     {
-        dest = &bone_mots[i];
-        src = &source->bone_mots[i];
+        st_BoneMotion& dest = bone_mots[i];
+        const st_BoneMotion& src = source->bone_mots[i];
+        dest.name = src.name;
+        dest.m_Flags = src.m_Flags;
         for (size_t ch = 0; ch < ctMaxChannel; ch++)
-            dest->envs[ch] = xr_new<CEnvelope>(src->envs[ch]);
+            dest.envs[ch] = src.envs[ch] ? xr_new<CEnvelope>(src.envs[ch]) : nullptr;
     }
 }
 

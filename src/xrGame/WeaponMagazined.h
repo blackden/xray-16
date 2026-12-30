@@ -23,18 +23,18 @@ protected:
     LPCSTR m_sSilencerFlameParticles;
     LPCSTR m_sSilencerSmokeParticles;
 
-    ESoundTypes m_eSoundShow;
-    ESoundTypes m_eSoundHide;
-    ESoundTypes m_eSoundShot;
-    ESoundTypes m_eSoundEmptyClick;
-    ESoundTypes m_eSoundReload;
-    ESoundTypes m_eSoundReloadEmpty;
-    ESoundTypes m_eSoundReloadMisfire;
+    ESoundTypes m_eSoundShow{};
+    ESoundTypes m_eSoundHide{};
+    ESoundTypes m_eSoundShot{};
+    ESoundTypes m_eSoundEmptyClick{};
+    ESoundTypes m_eSoundReload{};
+    ESoundTypes m_eSoundReloadEmpty{};
+    ESoundTypes m_eSoundReloadMisfire{};
 
-    bool m_sounds_enabled;
+    bool m_sounds_enabled{};
     // General
     // кадр момента пересчета UpdateSounds
-    u32 dwUpdateSounds_Frame;
+    u32 dwUpdateSounds_Frame{};
 
 protected:
     virtual void OnMagazineEmpty();
@@ -111,27 +111,27 @@ public:
 
 protected:
     // максимальный размер очереди, которой можно стрельнуть
-    int m_iQueueSize;
+    int m_iQueueSize{};
     // количество реально выстреляных патронов
-    int m_iShotNum;
+    int m_iShotNum{};
     // после какого патрона, при непрерывной стрельбе, начинается отдача (сделано из-за Абакана)
-    int m_iBaseDispersionedBulletsCount;
+    int m_iBaseDispersionedBulletsCount{};
     // скорость вылета патронов, на которые не влияет отдача (сделано из-за Абакана)
-    float m_fBaseDispersionedBulletsSpeed;
+    float m_fBaseDispersionedBulletsSpeed{};
     // скорость вылета остальных патронов
-    float m_fOldBulletSpeed;
-    Fvector m_vStartPos, m_vStartDir;
+    float m_fOldBulletSpeed{};
+    Fvector m_vStartPos{}, m_vStartDir{};
     // флаг того, что мы остановились после того как выстреляли
     // ровно столько патронов, сколько было задано в m_iQueueSize
-    bool m_bStopedAfterQueueFired;
+    bool m_bStopedAfterQueueFired{};
     // флаг того, что хотя бы один выстрел мы должны сделать
     //(даже если очень быстро нажали на курок и вызвалось FireEnd)
-    bool m_bFireSingleShot;
+    bool m_bFireSingleShot{};
     // режимы стрельбы
-    bool m_bHasDifferentFireModes;
+    bool m_bHasDifferentFireModes{};
     xr_vector<s8> m_aFireModes;
-    int m_iCurFireMode;
-    int m_iPrefferedFireMode;
+    int m_iCurFireMode{};
+    int m_iPrefferedFireMode{};
 
     // переменная блокирует использование
     // только разных типов патронов

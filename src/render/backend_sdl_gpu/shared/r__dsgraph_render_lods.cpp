@@ -2,6 +2,8 @@
 #include "FLOD.h"
 #include "xrCommon/xr_array.h"
 
+#include <cmath>
+
 #ifdef _EDITOR
 #include "IGame_Persistent.h"
 #include "Environment.h"
@@ -92,7 +94,14 @@ void R_dsgraph_structure::render_lods(bool _setup_zb, bool _clear)
             for (u32 s = 0; s < 8; s++)
                 selector.push_back(std::make_pair(Ldir.dotproduct(facets[s].N), s));
             std::sort(selector.begin(), selector.end(),
-                      [](const auto& v1, const auto& v2) { return v1.first < v2.first; });
+                      [](const auto& v1, const auto& v2)
+                      {
+                          if (std::isnan(v1.first))
+                              return !std::isnan(v2.first);
+                          if (std::isnan(v2.first))
+                              return false;
+                          return v1.first < v2.first;
+                      });
 
             const float dot_best = selector[selector.size() - 1].first;
             const float dot_next = selector[selector.size() - 2].first;

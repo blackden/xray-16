@@ -35,9 +35,9 @@ class IGame_Persistent : public pureFrame, public pureAppActivate, public pureAp
 public:
     struct ParticleStatistics
     {
-        u32 Starting;
-        u32 Active;
-        u32 Destroying;
+        u32 Starting{};
+        u32 Active{};
+        u32 Destroying{};
 
         ParticleStatistics() { FrameStart(); }
         void FrameStart()
@@ -93,10 +93,10 @@ public:
     void destroy_particles(const bool& all_particles);
 
 private:
-    EVENT eStart;
-    EVENT eStartLoad;
-    EVENT eDisconnect;
-    EVENT eStartMPDemo;
+    EVENT eStart{};
+    EVENT eStartLoad{};
+    EVENT eDisconnect{};
+    EVENT eStartMPDemo{};
 
     std::atomic<u32> ll_dwReference{0u};
     int load_stage{};
@@ -118,8 +118,8 @@ private:
     // Levels
     struct sLevelInfo
     {
-        char* folder;
-        char* name;
+        char* folder{};
+        char* name{};
     };
 
     xr_vector<sLevelInfo> Levels;
@@ -147,7 +147,7 @@ public:
 
 #ifndef _EDITOR
     IGame_ObjectPool ObjectPool;
-    CEnvironment* pEnvironment;
+    CEnvironment* pEnvironment{};
     CEnvironment& Environment() { return *pEnvironment; };
     void Prefetch();
 #endif
@@ -160,7 +160,7 @@ public:
 
     ParticleStatistics stats;
 
-    ShadersExternalData* m_pGShaderConstants; //--#SM+#--
+    ShadersExternalData* m_pGShaderConstants{}; //--#SM+#--
 
     const ParticleStatistics& GetStats() { return stats; }
     virtual bool OnRenderPPUI_query() { return false; }; // should return true if we want to have second function called

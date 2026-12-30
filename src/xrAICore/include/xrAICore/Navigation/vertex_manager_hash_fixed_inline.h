@@ -15,7 +15,7 @@ extern u32 to_u32(const GraphEngineSpace::CWorldState& other);
 ICF u32 to_u32(shared_str const& string)
 {
     const str_value* val = string._get();
-    return *(u32 const*)&val;
+    return static_cast<u32>(reinterpret_cast<uintptr_t>(val));
 }
 } // namespace hash_fixed_vertex_manager
 

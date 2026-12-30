@@ -578,6 +578,28 @@ pub fn run(cwd: &Path, args: &CheckArgs) -> Report {
         },
     );
 
+    let audit_findings = crate::audit::static_gate_findings(&root);
+    let audit_msgs: Vec<String> = audit_findings
+        .iter()
+        .map(|f| format!("{}:{}: [{}] {}", f.file, f.line, f.rule, f.message))
+        .collect();
+    if !audit_msgs.is_empty() {
+        let preview: Vec<String> = audit_msgs.iter().take(5).cloned().collect();
+        failures.push(format!(
+            "static audit gate ({} finding(s)): {}",
+            audit_msgs.len(),
+            preview.join("; ")
+        ));
+    }
+    r.set(
+        "audit_checks",
+        if audit_msgs.is_empty() {
+            "ok".into()
+        } else {
+            list(&audit_msgs)
+        },
+    );
+
     let ci = std::env::var_os("CI").is_some();
     match format_check(&root, args, ci, &mut r) {
         Format::Skipped(why) => r.set("format_check", format!("skipped ({why})")),
@@ -961,6 +983,45 @@ mod tests {
                 "tests/media/video.cpp (media_bad): includes <theora/theoradec.h> without linking Theora::Theora",
             ]
         );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn audit_static_gate_blocks_ub_regressions() {
+        let root = fixture("auditgate");
+        assert_eq!(
+            run(
+                &root,
+                &CheckArgs {
+                    update_baseline: true,
+                    ..args()
+                }
+            )
+            .exit_code,
+            0
+        );
+        let ok = run(&root, &args());
+        assert_eq!(ok.exit_code, 0, "{:?}", ok.error);
+        assert_eq!(ok.details["audit_checks"], "ok");
+
+        // Introduce a SWO comparator bug, a raw container memop, and a precache assumption.
+        fs::create_dir_all(root.join("src/xrGame")).unwrap();
+        fs::write(
+            root.join("src/xrGame/ub_regression.cpp"),
+            "void f(xr_vector<int>& v, CRenderDevice& d) {\n\
+             std::sort(v.begin(), v.end(), [](int a, int b) { return a <= b; });\n\
+             ZeroMemory(&v, sizeof(v));\n\
+             if (d.dwPrecacheFrame == 60) {}\n\
+             }\n",
+        )
+        .unwrap();
+        let bad = run(&root, &args());
+        assert_eq!(bad.exit_code, EXIT_FAILURE);
+        let checks = bad.details["audit_checks"].as_array().unwrap();
+        assert_eq!(checks.len(), 3, "{checks:?}");
+        assert!(checks[0].as_str().unwrap().contains("sort-comparator-swo"));
+        assert!(checks[1].as_str().unwrap().contains("raw-container-memop"));
+        assert!(checks[2].as_str().unwrap().contains("precache-assumption"));
         fs::remove_dir_all(&root).unwrap();
     }
 }
