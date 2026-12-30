@@ -1,5 +1,7 @@
 #include "stdafx.h"
 
+#include <cstring>
+
 #include "xrCore/FMesh.hpp"
 #include "FTreeVisual.h"
 #include "Common/OGF_GContainer_Vertices.hpp"
@@ -120,7 +122,11 @@ struct FTreeVisual_setup
         const auto& desc = REnv().CurrentDesc();
 
         // Calc wind-vector3, scale
-        float tm_rot = PI_MUL_2 * RDevice().fTimeGlobal / desc.m_fTreeRotation;
+        const float tree_time =
+            (Core.Params && std::strstr(Core.Params, "-cross_backend_freeze") && RDevice().fTimeDelta == 0.0f)
+                ? 10.0f
+                : RDevice().fTimeGlobal;
+        float tm_rot = PI_MUL_2 * tree_time / desc.m_fTreeRotation;
 
         wind.set(_sin(tm_rot), 0, _cos(tm_rot), 0);
         wind.normalize();
@@ -130,7 +136,7 @@ struct FTreeVisual_setup
 
         // setup constants
         wave.set(desc.m_fTreeWave.x, desc.m_fTreeWave.y, desc.m_fTreeWave.z,
-                 RDevice().fTimeGlobal * desc.m_fTreeSpeed); // wave
+                 tree_time * desc.m_fTreeSpeed); // wave
         wave.div(PI_MUL_2);
     }
 };

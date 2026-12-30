@@ -668,14 +668,18 @@ local function jump_day_scene(target_level, hours, minutes, weather, settle_ms)
             end
             if state.mode == "verify" and is_cross_backend_freeze() then
                 level.set_time_factor(0)
+                if state.frame < 10 then
+                    return false
+                end
             end
             local actor = get_actor_object()
             if actor and actor:is_talking() then
                 actor:stop_talk()
+                ctx.talk_stopped_frame = state.frame
                 mark_visual_change()
                 return false
             end
-            if state.mode == "verify" and is_cross_backend_freeze() and state.frame < 6 then
+            if ctx.talk_stopped_frame and state.frame <= ctx.talk_stopped_frame then
                 return false
             end
             return true
