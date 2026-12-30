@@ -64,6 +64,18 @@
       }
     },
     {
+      "name": "linux-stl-debug-asan",
+      "displayName": "Linux Debug with STL Debug + ASan + UBSan",
+      "description": "STL debug mode (_GLIBCXX_DEBUG) with ASan + UBSan",
+      "inherits": "linux-asan-ubsan",
+      "cacheVariables": {
+        "XRAY_OUTPUT_SUBDIR": "StlDebugAsan",
+        "XRAY_SHADER_COMPILER_FORCE_FETCH": "ON",
+        "CMAKE_C_FLAGS_DEBUG": "-Og -g -D_GLIBCXX_ASSERTIONS",
+        "CMAKE_CXX_FLAGS_DEBUG": "-Og -g -D_GLIBCXX_DEBUG -D_GLIBCXX_DEBUG_PEDANTIC -D_GLIBCXX_ASSERTIONS"
+      }
+    },
+    {
       "name": "linux-release",
       "displayName": "Linux Release (clang + lld + libstdc++)",
       "description": "Full Linux client build for cross-platform parity",
@@ -118,7 +130,8 @@
       "description": "air15 daily incremental build",
       "inherits": "macos-base",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug"
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_FLAGS_DEBUG": "-g -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_DEBUG"
       }
     },
     {
@@ -145,6 +158,7 @@
   "buildPresets": [
     { "name": "linux-headless-debug", "configurePreset": "linux-headless-debug" },
     { "name": "linux-asan-ubsan", "configurePreset": "linux-asan-ubsan" },
+    { "name": "linux-stl-debug-asan", "configurePreset": "linux-stl-debug-asan" },
     { "name": "linux-release", "configurePreset": "linux-release" },
     { "name": "linux-ubsan-opt", "configurePreset": "linux-ubsan-opt" },
     { "name": "linux-tsan", "configurePreset": "linux-tsan" },

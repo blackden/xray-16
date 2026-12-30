@@ -1,6 +1,13 @@
 #pragma once
 
 #include "xrCommon/xr_allocator.h"
+#include "xrCommon/xr_vector.h"
+
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <type_traits>
+#include <utility>
 
 // Both xr_fixed_map and xr_fixed_map_node doesn't support move operation
 // Trying to do so will result in a crash at some point
@@ -71,6 +78,22 @@ private:
     size_t pool;
     size_t limit;
 
+    static bool key_less(const K& lhs, const K& rhs)
+    {
+        if constexpr (std::is_floating_point_v<K>)
+        {
+            if (std::isnan(lhs))
+                return !std::isnan(rhs);
+            if (std::isnan(rhs))
+                return false;
+            return lhs < rhs;
+        }
+        else
+        {
+            return std::less<K>{}(lhs, rhs);
+        }
+    }
+
     void resize()
     {
         ZoneScoped;
@@ -93,19 +116,10 @@ private:
         value_type* newNodes = allocator::allocate(newLimit);
         R_ASSERT(newNodes);
 
-        if constexpr (std::is_trivial_v<T> && std::is_standard_layout_v<T>) // == C++20-deprecated std::is_pod
-        {
-            ZeroMemory(newNodes, sizeof(value_type) * newLimit);
-            if (pool)
-                CopyMemory(newNodes, nodes, allocated_memory());
-        }
-        else
-        {
-            for (value_type* cur = newNodes; cur != newNodes + newLimit; ++cur)
-                allocator::construct(cur);
-            if (pool)
-                std::copy(first(), last(), newNodes);
-        }
+        for (value_type* cur = newNodes; cur != newNodes + newLimit; ++cur)
+            allocator::construct(cur);
+        if (pool)
+            std::copy(first(), last(), newNodes);
 
         for (size_t i = 0; i < pool; ++i)
         {
@@ -126,7 +140,11 @@ private:
         }
 
         if (nodes)
+        {
+            for (value_type* cur = nodes; cur != nodes + limit; ++cur)
+                cur->~value_type();
             allocator::deallocate(nodes, limit);
+        }
 
         nodes = newNodes;
         limit = newLimit;
@@ -134,11 +152,13 @@ private:
 
     value_type* add(const K& key)
     {
+        const K key_copy(key);
         if (pool == limit)
             resize();
 
         value_type* node = nodes + pool;
-        node->first = key;
+        node->first = key_copy;
+        node->second = T{};
         node->left = nullptr;
         node->right = nullptr;
         ++pool;
@@ -216,6 +236,9 @@ public:
         nodes = nullptr;
     }
 
+    xr_fixed_map(const xr_fixed_map&) = delete;
+    xr_fixed_map& operator=(const xr_fixed_map&) = delete;
+
     ~xr_fixed_map() { destroy(); }
 
     void destroy()
@@ -226,7 +249,7 @@ public:
                 cur->~value_type();
             allocator::deallocate(nodes, limit);
         }
-        nodes = 0;
+        nodes = nullptr;
         pool = 0;
         limit = 0;
     }
@@ -239,7 +262,7 @@ public:
         value_type* node = nodes;
 
     once_more:
-        if (key < node->first)
+        if (key_less(key, node->first))
         {
             if (node->left)
             {
@@ -253,7 +276,7 @@ public:
                 return N;
             }
         }
-        else if (key > node->first)
+        else if (key_less(node->first, key))
         {
             if (node->right)
             {
@@ -279,7 +302,7 @@ public:
         value_type* node = nodes;
 
     once_more:
-        if (key <= node->first)
+        if (!key_less(node->first, key))
         {
             if (node->left)
             {
@@ -311,6 +334,16 @@ public:
 
     value_type* insert(const K& key, const T& value)
     {
+        if (pool == limit)
+        {
+            if constexpr (std::is_copy_constructible_v<T>)
+            {
+                const T value_copy(value);
+                value_type* N = insert(key);
+                N->second = value_copy;
+                return N;
+            }
+        }
         value_type* N = insert(key);
         N->second = value;
         return N;
@@ -318,6 +351,16 @@ public:
 
     value_type* insert_anyway(const K& key, const T& value)
     {
+        if (pool == limit)
+        {
+            if constexpr (std::is_copy_constructible_v<T>)
+            {
+                const T value_copy(value);
+                value_type* N = insert_anyway(key);
+                N->second = value_copy;
+                return N;
+            }
+        }
         value_type* N = insert_anyway(key);
         N->second = value;
         return N;

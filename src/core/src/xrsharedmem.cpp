@@ -37,14 +37,15 @@ smem_value* smem_container::dock(u32 dwCRC, u32 dwLength, void* ptr)
     sv.dwReference.store(0u, std::memory_order_relaxed);
     sv.dwCRC = dwCRC;
     sv.dwLength = dwLength;
-    auto it = std::lower_bound(container.begin(), container.end(), &sv, smem_search);
+    cdb& bucket = buckets[dwCRC & (kBucketCount - 1)];
+    auto it = std::lower_bound(bucket.begin(), bucket.end(), &sv, smem_search);
     const auto saved_place = it;
-    if (container.end() != it)
+    if (bucket.end() != it)
     {
         // supposedly found
         for (;; ++it)
         {
-            if (it == container.end())
+            if (it == bucket.end())
                 break;
             if ((*it)->dwCRC != dwCRC)
                 break;
@@ -69,7 +70,7 @@ smem_value* smem_container::dock(u32 dwCRC, u32 dwLength, void* ptr)
         result->dwLength = dwLength;
         result->_align_16 = 0u;
         CopyMemory(result->value, ptr, dwLength);
-        container.insert(saved_place, result);
+        bucket.insert(saved_place, result);
     }
 
     // exit
@@ -79,18 +80,26 @@ smem_value* smem_container::dock(u32 dwCRC, u32 dwLength, void* ptr)
 void smem_container::clean()
 {
     ScopeLock scope(&lock);
-    for (auto& v : container)
+    for (auto& bucket : buckets)
     {
-        if (v && v->dwReference.load(std::memory_order_acquire) == 0u)
+        if (bucket.empty())
+            continue;
+
+        bool removed = false;
+        for (auto& v : bucket)
         {
-            xr_free(v);
-            v = nullptr;
+            if (v && v->dwReference.load(std::memory_order_acquire) == 0u)
+            {
+                xr_free(v);
+                v = nullptr;
+                removed = true;
+            }
+        }
+        if (removed)
+        {
+            bucket.erase(std::remove(bucket.begin(), bucket.end(), static_cast<smem_value*>(nullptr)), bucket.end());
         }
     }
-    container.erase(std::remove(container.begin(), container.end(), static_cast<smem_value*>(nullptr)),
-                    container.end());
-    if (container.empty())
-        container.clear();
 }
 
 void smem_container::dump()
@@ -99,9 +108,13 @@ void smem_container::dump()
     FILE* F = fopen("x:\\$smem_dump$.txt", "w");
     if (!F)
         return;
-    for (auto& v : container)
+    for (const auto& bucket : buckets)
     {
-        fprintf(F, "%4u : crc[%6x], %u bytes\n", v->dwReference.load(std::memory_order_acquire), v->dwCRC, v->dwLength);
+        for (const auto& v : bucket)
+        {
+            fprintf(F, "%4u : crc[%6x], %u bytes\n", v->dwReference.load(std::memory_order_acquire), v->dwCRC,
+                    v->dwLength);
+        }
     }
     fclose(F);
 }
@@ -111,17 +124,21 @@ size_t smem_container::stat_economy() const
     ptrdiff_t counter = 0;
     {
         ScopeLock scope(&lock);
-        counter -= sizeof(*this);
-        counter -= sizeof(cdb::allocator_type);
+        counter -= static_cast<ptrdiff_t>(sizeof(*this));
+        counter -= static_cast<ptrdiff_t>(sizeof(cdb::allocator_type));
         constexpr ptrdiff_t node_size = 20; // XXX: refactor
-        for (auto& v : container)
+        for (const auto& bucket : buckets)
         {
-            const u32 refs = v->dwReference.load(std::memory_order_acquire);
-            counter -= 16;
-            counter -= node_size;
-            counter += (ptrdiff_t(refs) - 1) * ptrdiff_t(v->dwLength);
+            for (const auto& v : bucket)
+            {
+                const u32 refs = v->dwReference.load(std::memory_order_acquire);
+                counter -= 16;
+                counter -= node_size;
+                counter += (ptrdiff_t(refs) - 1) * ptrdiff_t(v->dwLength);
+            }
         }
     }
 
-    return size_t(counter / ptrdiff_t(1024));
+    const ptrdiff_t kb = counter / ptrdiff_t(1024);
+    return kb > 0 ? static_cast<size_t>(kb) : 0u;
 }

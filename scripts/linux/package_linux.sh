@@ -11,6 +11,11 @@
 #   OPENXRAY_ALLOW_HOST_GLIBC 1 = skip GLIBC <= 2.31 / GLIBCXX <= 3.4.28 check (default: 0)
 #   OPENXRAY_MAX_GLIBC        max required GLIBC symbol version (default: 2.31; Ubuntu 22.04+ & Steam Runtime Sniper)
 #   OPENXRAY_MAX_GLIBCXX      max required GLIBCXX symbol version (default: 3.4.28; Ubuntu 22.04+ & Steam Runtime Sniper)
+#   OPENXRAY_VERIFY_ZATON_QA  1 = run verify_packaged_zaton_qa.sh after tarball verification;
+#                             auto = run if CoP assets exist; 0 = skip (default: 0)
+#   OPENXRAY_GAME_DIR         S.T.A.L.K.E.R.: Call of Pripyat path for Zaton QA (default: $HOME/Games/STALKER-CoP)
+#   OPENXRAY_QA_DOCKER_IMAGE  optional container image passed to verify_packaged_zaton_qa.sh
+#   OPENXRAY_QA_TIMEOUT       timeout in seconds for Zaton QA (default: 180)
 #   JOBS                     parallel build jobs, or "auto" (default) to attach a
 #                            node-ctl jobserver FIFO when Ninja >= 1.12 (else nproc)
 #   NODE_CTL_JOBSERVER_FIFO  optional POSIX jobserver FIFO path; Docker callers can
@@ -32,7 +37,85 @@ SKIP_BUILD="${SKIP_BUILD:-0}"
 OPENXRAY_ALLOW_HOST_GLIBC="${OPENXRAY_ALLOW_HOST_GLIBC:-0}"
 MAX_GLIBC="${OPENXRAY_MAX_GLIBC:-2.31}"
 MAX_GLIBCXX="${OPENXRAY_MAX_GLIBCXX:-3.4.28}"
+OPENXRAY_VERIFY_ZATON_QA="${OPENXRAY_VERIFY_ZATON_QA:-0}"
+OPENXRAY_GAME_DIR="${OPENXRAY_GAME_DIR:-${HOME}/Games/STALKER-CoP}"
+OPENXRAY_QA_DOCKER_IMAGE="${OPENXRAY_QA_DOCKER_IMAGE:-}"
+OPENXRAY_QA_TIMEOUT="${OPENXRAY_QA_TIMEOUT:-180}"
 JOBS="${JOBS:-auto}"
+
+usage() {
+    cat <<'EOF'
+Usage: package_linux.sh [options]
+
+Options:
+  --verify-zaton-qa        Run verify_packaged_zaton_qa.sh after tarball smoke
+                           (equivalent to OPENXRAY_VERIFY_ZATON_QA=1)
+  --game-dir <path>        S.T.A.L.K.E.R.: Call of Pripyat path for Zaton QA
+  --docker-image <image>   Optional container image for Zaton QA
+  --qa-timeout <secs>      Timeout in seconds for Zaton QA (default: 180)
+  -h, --help               Show this help text and exit
+EOF
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --verify-zaton-qa)
+            OPENXRAY_VERIFY_ZATON_QA=1
+            shift
+            ;;
+        --game-dir)
+            [ $# -ge 2 ] || { echo "ERROR: --game-dir requires a path" >&2; exit 2; }
+            OPENXRAY_GAME_DIR="$2"
+            shift 2
+            ;;
+        --docker-image)
+            [ $# -ge 2 ] || { echo "ERROR: --docker-image requires an image name" >&2; exit 2; }
+            OPENXRAY_QA_DOCKER_IMAGE="$2"
+            shift 2
+            ;;
+        --qa-timeout)
+            [ $# -ge 2 ] || { echo "ERROR: --qa-timeout requires seconds" >&2; exit 2; }
+            OPENXRAY_QA_TIMEOUT="$2"
+            shift 2
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "ERROR: unknown option '$1'" >&2
+            exit 2
+            ;;
+    esac
+done
+
+case "${OPENXRAY_VERIFY_ZATON_QA}" in
+    0|false|no|""|1|true|yes|auto)
+        ;;
+    *)
+        echo "ERROR: invalid OPENXRAY_VERIFY_ZATON_QA='${OPENXRAY_VERIFY_ZATON_QA}' (expected 0, 1, or auto)." >&2
+        exit 2
+        ;;
+esac
+
+case "${OPENXRAY_VERIFY_ZATON_QA}" in
+    1|true|yes)
+        case "${OPENXRAY_QA_TIMEOUT}" in
+            ''|*[!0-9]*)
+                echo "ERROR: --qa-timeout must be a positive integer (got '${OPENXRAY_QA_TIMEOUT}')" >&2
+                exit 2
+                ;;
+        esac
+        if [ "${OPENXRAY_QA_TIMEOUT}" -lt 1 ] || [ "${OPENXRAY_QA_TIMEOUT}" -gt 3600 ]; then
+            echo "ERROR: --qa-timeout must be in range 1..3600 (got '${OPENXRAY_QA_TIMEOUT}')" >&2
+            exit 2
+        fi
+        if [ ! -d "${OPENXRAY_GAME_DIR}" ]; then
+            echo "ERROR: CoP game directory not found for --verify-zaton-qa: ${OPENXRAY_GAME_DIR}" >&2
+            exit 1
+        fi
+        ;;
+esac
 
 ninja_supports_jobserver() {
     command -v ninja >/dev/null 2>&1 || return 1
@@ -698,6 +781,45 @@ SDL_AUDIODRIVER=dummy \
 OPENXRAY_FSGAME_LTX="${SMOKE_DIR}/fsgame.ltx" \
 HOME="${VERIFY_HOME}" \
 "${VERIFY_PKG}/openxray" -platform null -nogame -nosound -max_frames 1
+
+run_zaton_qa=0
+case "${OPENXRAY_VERIFY_ZATON_QA}" in
+    1|true|yes)
+        run_zaton_qa=1
+        ;;
+    auto)
+        if [ -d "${OPENXRAY_GAME_DIR}/resources" ] || [ -d "${OPENXRAY_GAME_DIR}/levels" ]; then
+            run_zaton_qa=1
+        else
+            echo "==> Skipping Zaton QA (OPENXRAY_VERIFY_ZATON_QA=auto and CoP assets absent at ${OPENXRAY_GAME_DIR})"
+        fi
+        ;;
+    0|false|no|"")
+        ;;
+    *)
+        echo "ERROR: invalid OPENXRAY_VERIFY_ZATON_QA='${OPENXRAY_VERIFY_ZATON_QA}' (expected 0, 1, or auto)." >&2
+        exit 2
+        ;;
+esac
+
+if [ "${run_zaton_qa}" -eq 1 ]; then
+    echo "==> Running post-packaging Zaton save_load_cycle gate"
+    zaton_qa_args=(
+        --tarball "${TARBALL_PATH}"
+        --game-dir "${OPENXRAY_GAME_DIR}"
+        --timeout "${OPENXRAY_QA_TIMEOUT}"
+    )
+    if [ -n "${OPENXRAY_QA_DOCKER_IMAGE}" ]; then
+        zaton_qa_args+=(--docker-image "${OPENXRAY_QA_DOCKER_IMAGE}")
+    fi
+    if [ -x "${BUILD_DIR}/tests/render/sdl_gpu_offscreen_test" ]; then
+        zaton_qa_args+=(--dsgraph-test "${BUILD_DIR}/tests/render/sdl_gpu_offscreen_test")
+    fi
+    if [ "${OPENXRAY_ALLOW_HOST_GLIBC}" = "1" ]; then
+        zaton_qa_args+=(--allow-host-glibc)
+    fi
+    bash "${REPO_ROOT}/scripts/linux/verify_packaged_zaton_qa.sh" "${zaton_qa_args[@]}"
+fi
 
 echo
 echo "==> Done"

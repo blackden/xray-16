@@ -6,9 +6,19 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PKG_SCRIPT="${REPO_ROOT}/scripts/linux/package_linux.sh"
+ZATON_QA_SCRIPT="${REPO_ROOT}/scripts/linux/verify_packaged_zaton_qa.sh"
 
-echo "==> Checking syntax of scripts/linux/package_linux.sh"
+echo "==> Checking syntax of scripts/linux/package_linux.sh and verify_packaged_zaton_qa.sh"
 bash -n "${PKG_SCRIPT}"
+bash -n "${ZATON_QA_SCRIPT}"
+if [ ! -x "${ZATON_QA_SCRIPT}" ]; then
+    echo "FAIL [executable]: ${ZATON_QA_SCRIPT} must be executable" >&2
+    exit 1
+fi
+if grep -nE 'rm[[:space:]]+-rf\b' "${ZATON_QA_SCRIPT}"; then
+    echo "FAIL [no-rm-rf]: ${ZATON_QA_SCRIPT} must not use rm -rf" >&2
+    exit 1
+fi
 
 TMP_DIR="$(mktemp -d)"
 USER_TAG="$(id -un | tr ' ' '_')"
@@ -27,7 +37,7 @@ cleanup() {
             "${TMP_DIR}"*) rm -f "${USER_OVERLAY_LINK}" ;;
         esac
     fi
-    rm -rf "${TMP_DIR}"
+    python3 -c 'import shutil, sys; shutil.rmtree(sys.argv[1], ignore_errors=True)' "${TMP_DIR}"
 }
 trap cleanup EXIT
 
@@ -227,5 +237,286 @@ grep -qxF "ALSOFT_LOCAL_PATH=${MOCK_PKG}/openal/hrtf" "${EXEC_OUT}"
 grep -qxF "ARG=-overlaypath" "${EXEC_OUT}"
 grep -qxF "ARG=-nointro" "${EXEC_OUT}"
 grep -qxF "ARG=-extra_flag" "${EXEC_OUT}"
+
+echo "==> Testing package_linux.sh Zaton QA hook CLI & verify_packaged_zaton_qa.sh"
+assert_fails() {
+    local label="$1"
+    local expected_substr="$2"
+    shift 2
+    local out rc
+    set +e
+    out="$("$@" 2>&1)"
+    rc=$?
+    set -e
+    if [ "${rc}" -eq 0 ]; then
+        echo "FAIL [${label}]: expected non-zero exit, got 0 (output: ${out})" >&2
+        exit 1
+    fi
+    if [ -n "${expected_substr}" ] && ! printf '%s\n' "${out}" | grep -qF -- "${expected_substr}"; then
+        echo "FAIL [${label}]: expected '${expected_substr}' in output, got: ${out}" >&2
+        exit 1
+    fi
+}
+
+# package_linux.sh --help & invalid flag checks
+pkg_help="$("${PKG_SCRIPT}" --help)"
+printf '%s\n' "${pkg_help}" | grep -qF -- "--verify-zaton-qa"
+assert_fails "pkg-unknown-flag" "unknown option" "${PKG_SCRIPT}" --bogus-flag
+assert_fails "pkg-invalid-verify-env" "invalid OPENXRAY_VERIFY_ZATON_QA" \
+    env OPENXRAY_VERIFY_ZATON_QA=invalid_mode SKIP_BUILD=1 "${PKG_SCRIPT}"
+assert_fails "pkg-zaton-bad-timeout" "--qa-timeout must be a positive integer" \
+    env SKIP_BUILD=1 "${PKG_SCRIPT}" --verify-zaton-qa --qa-timeout bad
+assert_fails "pkg-zaton-missing-game-dir" "CoP game directory not found" \
+    env SKIP_BUILD=1 "${PKG_SCRIPT}" --verify-zaton-qa --game-dir "${TMP_DIR}/no_such_cop"
+
+# verify_packaged_zaton_qa.sh CLI & input validation
+qa_help="$("${ZATON_QA_SCRIPT}" --help)"
+printf '%s\n' "${qa_help}" | grep -qF -- "--tarball"
+printf '%s\n' "${qa_help}" | grep -qF -- "--game-dir"
+printf '%s\n' "${qa_help}" | grep -qF -- "--docker-image"
+printf '%s\n' "${qa_help}" | grep -qF -- "--timeout"
+assert_fails "zaton-unknown-flag" "unknown option" "${ZATON_QA_SCRIPT}" --bogus-flag
+assert_fails "zaton-missing-tarball-val" "--tarball requires" "${ZATON_QA_SCRIPT}" --tarball
+assert_fails "zaton-bad-timeout-alpha" "--timeout must be a positive integer" "${ZATON_QA_SCRIPT}" --timeout abc
+assert_fails "zaton-bad-timeout-zero" "--timeout must be in range 1..3600" "${ZATON_QA_SCRIPT}" --timeout 0
+
+MOCK_COP_EMPTY="${TMP_DIR}/mock_cop_empty"
+MOCK_COP="${TMP_DIR}/mock_cop"
+mkdir -p "${MOCK_COP_EMPTY}" "${MOCK_COP}/resources" "${MOCK_COP}/levels" "${MOCK_COP}/localization"
+
+QA_STAGE_PKG="${TMP_DIR}/qa_pkg_src/OpenXRay-test-Linux-x86_64"
+mkdir -p "${QA_STAGE_PKG}/lib" "${QA_STAGE_PKG}/gamedata/shaders/gpu" "${QA_STAGE_PKG}/openal/hrtf"
+touch "${QA_STAGE_PKG}/lib/libSDL3.so.0"
+touch "${QA_STAGE_PKG}/gamedata/shaders/gpu/variants.ltx"
+touch "${QA_STAGE_PKG}/openal/hrtf/default-44100.mhr"
+
+cat > "${QA_STAGE_PKG}/xrUnpack" <<'EOF'
+#!/usr/bin/env bash
+echo "Usage: xrUnpack <archive>" >&2
+exit 1
+EOF
+chmod +x "${QA_STAGE_PKG}/xrUnpack"
+
+cat > "${QA_STAGE_PKG}/xr_3da" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+
+mode="${MOCK_QA_MODE:-ok}"
+if [ -n "${MOCK_QA_CAPTURE:-}" ]; then
+    {
+        printf 'PWD=%s\n' "${PWD}"
+        printf 'SDL_VIDEODRIVER=%s\n' "${SDL_VIDEODRIVER:-}"
+        printf 'SDL_AUDIODRIVER=%s\n' "${SDL_AUDIODRIVER:-}"
+        printf 'SDL_MAC_BACKGROUND_APP=%s\n' "${SDL_MAC_BACKGROUND_APP:-}"
+        printf 'CRASHREPORTER_DISABLE=%s\n' "${CRASHREPORTER_DISABLE:-}"
+        printf 'ALSOFT_LOCAL_PATH=%s\n' "${ALSOFT_LOCAL_PATH:-}"
+        printf 'ARGS=%s\n' "$*"
+        printf 'HAS_RESOURCES=%s\n' "$([ -d resources ] && echo 1 || echo 0)"
+        printf 'HAS_GAMEDATA=%s\n' "$([ -f gamedata/shaders/gpu/variants.ltx ] && echo 1 || echo 0)"
+        cat user_qa.ltx
+    } > "${MOCK_QA_CAPTURE}"
+fi
+
+mkdir -p _appdata_/logs
+log_file="_appdata_/logs/xray_mock.log"
+
+case "${mode}" in
+    ok)
+        printf '[QA] START save_load_cycle\n'
+        # Emit invalid UTF-8 / CP1251 bytes into engine log to verify errors="replace".
+        printf 'CP1251 sample: \xd2\xe5\xf1\xf2\n' > "${log_file}"
+        printf '[QA] DONE save_load_cycle\n' >> "${log_file}"
+        exit 0
+        ;;
+    missing_start)
+        printf '[QA] DONE save_load_cycle\n'
+        exit 0
+        ;;
+    missing_done)
+        printf '[QA] START save_load_cycle\n'
+        exit 0
+        ;;
+    qa_fail)
+        printf '[QA] START save_load_cycle\n'
+        printf '[QA] FAIL save_load_cycle state mismatch\n'
+        printf '[QA] DONE save_load_cycle\n'
+        exit 0
+        ;;
+    lua_error)
+        printf '[QA] START save_load_cycle\n'
+        printf '\xd2\xe5\xf1\xf2 LUA error: xr_qa_bot.script:10: bad arg\n' > "${log_file}"
+        printf '[QA] DONE save_load_cycle\n'
+        exit 0
+        ;;
+    fatal_error)
+        printf '[QA] START save_load_cycle\n'
+        printf 'FATAL ERROR: Unhandled exception\n' > "${log_file}"
+        printf '[QA] DONE save_load_cycle\n'
+        exit 0
+        ;;
+    vk_error)
+        printf '[QA] START save_load_cycle\n'
+        printf 'VK_ERROR_DEVICE_LOST during queue submit\n'
+        printf '[QA] DONE save_load_cycle\n'
+        exit 0
+        ;;
+    sdl_gpu_error)
+        printf '[QA] START save_load_cycle\n'
+        printf '[sdl][gpu][error] pipeline creation failed\n'
+        printf '[QA] DONE save_load_cycle\n'
+        exit 0
+        ;;
+    nonzero_exit)
+        printf '[QA] START save_load_cycle\n'
+        printf '[QA] DONE save_load_cycle\n'
+        exit 139
+        ;;
+    orphan_exit0)
+        printf '[QA] START save_load_cycle\n'
+        printf '[QA] DONE save_load_cycle\n'
+        sleep 15 >/dev/null 2>&1 &
+        exit 0
+        ;;
+    timeout)
+        printf '[QA] START save_load_cycle\n'
+        sleep 15 >/dev/null 2>&1 &
+        wait
+        exit 0
+        ;;
+    *)
+        echo "unknown MOCK_QA_MODE=${mode}" >&2
+        exit 99
+        ;;
+esac
+EOF
+chmod +x "${QA_STAGE_PKG}/xr_3da"
+
+MOCK_TARBALL="${TMP_DIR}/OpenXRay-test-Linux-x86_64.tar.gz"
+tar -czf "${MOCK_TARBALL}" -C "${TMP_DIR}/qa_pkg_src" "OpenXRay-test-Linux-x86_64"
+
+assert_fails "zaton-missing-tarball-file" "tarball not found" \
+    "${ZATON_QA_SCRIPT}" --tarball "${TMP_DIR}/does_not_exist.tar.gz" --game-dir "${MOCK_COP}" --allow-host-glibc
+assert_fails "zaton-missing-game-dir" "game directory not found" \
+    "${ZATON_QA_SCRIPT}" --tarball "${MOCK_TARBALL}" --game-dir "${TMP_DIR}/no_such_cop" --allow-host-glibc
+assert_fails "zaton-empty-game-dir" "does not look like a S.T.A.L.K.E.R." \
+    "${ZATON_QA_SCRIPT}" --tarball "${MOCK_TARBALL}" --game-dir "${MOCK_COP_EMPTY}" --allow-host-glibc
+assert_fails "zaton-missing-dsgraph-bin" "dsgraph-test binary is missing" \
+    "${ZATON_QA_SCRIPT}" --tarball "${MOCK_TARBALL}" --game-dir "${MOCK_COP}" --dsgraph-test "${TMP_DIR}/no_dsgraph" --allow-host-glibc
+
+# Fake readelf tests for GLIBC <= 2.31 / GLIBCXX <= 3.4.28 ceiling
+FAKE_BIN="${TMP_DIR}/fake_bin"
+mkdir -p "${FAKE_BIN}"
+cat > "${FAKE_BIN}/readelf" <<'EOF'
+#!/usr/bin/env bash
+cat <<OUT
+Version needs section '.gnu.version_r' contains 2 entries:
+  0x0010:   Name: ${FAKE_GLIBC_SYM:-GLIBC_2.31}  Flags: none  Version: 2
+  0x0020:   Name: ${FAKE_GLIBCXX_SYM:-GLIBCXX_3.4.28}  Flags: none  Version: 3
+OUT
+EOF
+chmod +x "${FAKE_BIN}/readelf"
+
+assert_fails "zaton-abi-glibc-fail" "> GLIBC_2.31" \
+    env PATH="${FAKE_BIN}:${PATH}" FAKE_GLIBC_SYM="GLIBC_2.34" \
+    "${ZATON_QA_SCRIPT}" --tarball "${MOCK_TARBALL}" --game-dir "${MOCK_COP}"
+assert_fails "zaton-abi-glibcxx-fail" "> GLIBCXX_3.4.28" \
+    env PATH="${FAKE_BIN}:${PATH}" FAKE_GLIBCXX_SYM="GLIBCXX_3.4.30" \
+    "${ZATON_QA_SCRIPT}" --tarball "${MOCK_TARBALL}" --game-dir "${MOCK_COP}"
+
+# Mock dsgraph_test pass & fail
+DSGRAPH_OK="${TMP_DIR}/dsgraph_ok.sh"
+DSGRAPH_FAIL="${TMP_DIR}/dsgraph_fail.sh"
+cat > "${DSGRAPH_OK}" <<'EOF'
+#!/usr/bin/env bash
+[ "${1:-}" = "--dsgraph-sort-only" ] || exit 2
+exit 0
+EOF
+cat > "${DSGRAPH_FAIL}" <<'EOF'
+#!/usr/bin/env bash
+exit 1
+EOF
+chmod +x "${DSGRAPH_OK}" "${DSGRAPH_FAIL}"
+
+assert_fails "zaton-dsgraph-fail" "dsgraph-sort-only exited with 1" \
+    "${ZATON_QA_SCRIPT}" --tarball "${MOCK_TARBALL}" --game-dir "${MOCK_COP}" --dsgraph-test "${DSGRAPH_FAIL}" --allow-host-glibc
+
+# Happy path (with compliant fake readelf + dsgraph-test + CP1251 bytes in log)
+QA_CAPTURE="${TMP_DIR}/qa_capture.txt"
+ok_out="$(
+    PATH="${FAKE_BIN}:${PATH}" \
+    MOCK_QA_MODE=ok \
+    MOCK_QA_CAPTURE="${QA_CAPTURE}" \
+    "${ZATON_QA_SCRIPT}" \
+        --tarball "${MOCK_TARBALL}" \
+        --game-dir "${MOCK_COP}" \
+        --dsgraph-test "${DSGRAPH_OK}"
+)"
+printf '%s\n' "${ok_out}" | grep -qxF "ORPHANS=0"
+printf '%s\n' "${ok_out}" | grep -qxF "ZATON_PACKAGED_QA_OK"
+grep -qxF "SDL_VIDEODRIVER=offscreen" "${QA_CAPTURE}"
+grep -qxF "SDL_AUDIODRIVER=dummy" "${QA_CAPTURE}"
+grep -qxF "SDL_MAC_BACKGROUND_APP=1" "${QA_CAPTURE}"
+grep -qxF "CRASHREPORTER_DISABLE=1" "${QA_CAPTURE}"
+grep -qxF "HAS_RESOURCES=1" "${QA_CAPTURE}"
+grep -qxF "HAS_GAMEDATA=1" "${QA_CAPTURE}"
+grep -qxF "renderer renderer_sdl_gpu" "${QA_CAPTURE}"
+grep -qxF "rs_always_active on" "${QA_CAPTURE}"
+grep -qxF "rs_fps_limit 30" "${QA_CAPTURE}"
+grep -qF -- "-platform linux -renderer renderer_sdl_gpu -nosplash -nointro -nosound -silent_error_mode -force_flushlog -i -fsltx" "${QA_CAPTURE}"
+grep -qF -- "-ltx user_qa.ltx -qa save_load_cycle -start server(all/single/alife/new) client(localhost)" "${QA_CAPTURE}"
+
+# Fail-closed log/exit/orphan/timeout checks
+for fail_mode in missing_start missing_done qa_fail lua_error fatal_error vk_error sdl_gpu_error nonzero_exit orphan_exit0; do
+    assert_fails "zaton-fail-${fail_mode}" "packaged Zaton save_load_cycle QA failed" \
+        env MOCK_QA_MODE="${fail_mode}" \
+        "${ZATON_QA_SCRIPT}" --tarball "${MOCK_TARBALL}" --game-dir "${MOCK_COP}" --allow-host-glibc
+done
+
+assert_fails "zaton-timeout" "timed_out after 1s" \
+    env MOCK_QA_MODE=timeout \
+    "${ZATON_QA_SCRIPT}" --tarball "${MOCK_TARBALL}" --game-dir "${MOCK_COP}" --timeout 1 --allow-host-glibc
+
+# Mock docker execution test
+DOCKER_CAPTURE="${TMP_DIR}/docker_capture.txt"
+cat > "${FAKE_BIN}/docker" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+if [ "${1:-}" = "rm" ]; then
+    exit 0
+fi
+printf 'DOCKER_ARGS=%s\n' "$*" > "${MOCK_DOCKER_CAPTURE}"
+qa_mount=""
+prev=""
+for arg in "$@"; do
+    if [ "${prev}" = "-v" ]; then
+        case "${arg}" in
+            *:/qa:rw) qa_mount="${arg%%:/qa:rw}" ;;
+        esac
+    fi
+    prev="${arg}"
+done
+mkdir -p "${qa_mount}/_appdata_/logs"
+printf '[QA] START save_load_cycle\n'
+printf '[QA] DONE save_load_cycle\n' > "${qa_mount}/_appdata_/logs/xray_docker.log"
+exit 0
+EOF
+chmod +x "${FAKE_BIN}/docker"
+
+docker_out="$(
+    PATH="${FAKE_BIN}:${PATH}" \
+    MOCK_DOCKER_CAPTURE="${DOCKER_CAPTURE}" \
+    "${ZATON_QA_SCRIPT}" \
+        --tarball "${MOCK_TARBALL}" \
+        --game-dir "${MOCK_COP}" \
+        --docker-image "registry.gitlab.steamos.cloud/steamrt/sniper/platform:latest"
+)"
+printf '%s\n' "${docker_out}" | grep -qxF "ORPHANS=0"
+printf '%s\n' "${docker_out}" | grep -qxF "ZATON_PACKAGED_QA_OK"
+grep -qF -- "--rm --init" "${DOCKER_CAPTURE}"
+grep -qF -- ":/opt/openxray:ro" "${DOCKER_CAPTURE}"
+grep -qF -- ":/game:ro" "${DOCKER_CAPTURE}"
+grep -qF -- ":/qa:rw" "${DOCKER_CAPTURE}"
+grep -qF -- "SDL_VIDEODRIVER=offscreen" "${DOCKER_CAPTURE}"
+grep -qF -- "registry.gitlab.steamos.cloud/steamrt/sniper/platform:latest" "${DOCKER_CAPTURE}"
 
 echo "test_package_linux.sh: ALL PASSED"

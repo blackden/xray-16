@@ -47,6 +47,10 @@ GUI-session services (clipboard, dialogs, event pump) through
   pure POSIX/Darwin replacements for `SDL_GetBasePath`/`SDL_GetPrefPath`,
   trailing `/`.
 - `FS.h`: `IReader`, `IWriter`, `CMemoryWriter`, `CTempReader`, chunk helpers.
+- `Containers/FixedMap.h`: `xr_fixed_map<K, T>` — non-trivial `resize()` invokes
+  `~value_type()` on `[nodes, nodes + limit)` before deallocation, `add()` resets
+  `second = T{}` on `clear()`-reused slots, and `key_less` uses `std::less<K>`
+  with `NaN`-safe strict weak ordering for floating-point keys.
 - `xrDebug.h`, `xrMemory.h`, `xrstring.h`, `Threading/*`, `Compression/*`,
   `Crypto/*`, `Animation/*`, `PostProcess/*`, `Media/Image.hpp`.
 - `Threading/TaskManager.hpp`, `Task.hpp`, `ParallelFor.hpp` (#135): lock-free

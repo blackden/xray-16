@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use crate::air15::{EXIT_PREREQ, REMOTE_SRC, sections};
 use crate::cli::HalQaArgs;
-use crate::hal::ram_tmpdir_setup_sh;
+use crate::hal::{managed_stdin_fifo_setup_sh, ram_tmpdir_setup_sh};
 use crate::report::{EXIT_FAILURE, EXIT_USAGE, Report};
 use crate::util::{is_safe_name, sh_quote};
 use crate::verify::{FSGAME_LTX, GAME_LINKS, remote_dir_word};
@@ -17,8 +17,9 @@ pub const DEFAULT_QA_GAME_DIR: &str = "$HOME/Games/STALKER-CoP";
 pub const DEFAULT_QA_TIMEOUT: u32 = 180;
 pub const SHADER_CORPUS_DIR_REL: &str = "res/gamedata/shaders/gpu";
 pub const EXPECTED_SHADER_CORPUS_FILES: usize = 290;
-pub const QA_PRESETS: [&str; 4] = [
+pub const QA_PRESETS: [&str; 5] = [
     "linux-asan-ubsan",
+    "linux-stl-debug-asan",
     "linux-release",
     "linux-tsan",
     "linux-ubsan-opt",
@@ -102,6 +103,7 @@ impl QaPlan {
         match self.preset.as_str() {
             "linux-release" => "Release",
             "linux-asan-ubsan" => "AsanUbsan",
+            "linux-stl-debug-asan" => "StlDebugAsan",
             "linux-tsan" => "Tsan",
             "linux-ubsan-opt" => "UbsanOpt",
             _ => "Debug",
@@ -109,7 +111,10 @@ impl QaPlan {
     }
 
     pub fn require_asan(&self) -> bool {
-        self.preset == "linux-asan-ubsan"
+        matches!(
+            self.preset.as_str(),
+            "linux-asan-ubsan" | "linux-stl-debug-asan"
+        )
     }
 
     pub fn require_tsan(&self) -> bool {
@@ -117,7 +122,10 @@ impl QaPlan {
     }
 
     pub fn require_ubsan(&self) -> bool {
-        matches!(self.preset.as_str(), "linux-asan-ubsan" | "linux-ubsan-opt")
+        matches!(
+            self.preset.as_str(),
+            "linux-asan-ubsan" | "linux-stl-debug-asan" | "linux-ubsan-opt"
+        )
     }
 }
 
@@ -221,9 +229,12 @@ pub fn qa_script(plan: &QaPlan, path_export: &str) -> String {
     );
 
     let tmpdir_setup = ram_tmpdir_setup_sh();
+    let stdin_setup = managed_stdin_fifo_setup_sh();
     format!(
         r#"{path_export}
 {tmpdir_setup}
+{stdin_setup}
+export SDL_AUDIODRIVER=dummy SDL_MAC_BACKGROUND_APP=1 CRASHREPORTER_DISABLE=1
 prereq() {{ echo "xr-dev: $*" >&2; exit {EXIT_PREREQ}; }}
 ARCH=$(uname -m)
 XR_BIN="{REMOTE_SRC}/bin/$ARCH/{cfg_subdir}/xr_3da"
@@ -253,7 +264,7 @@ if [ {require_asan} = 1 ]; then
   export UBSAN_OPTIONS="print_stacktrace=1:halt_on_error=1"
   if ! ( (command -v ldd >/dev/null 2>&1 && ldd "$XR_BIN" 2>/dev/null | grep -qE 'libclang_rt\.asan|libasan') || \
          (command -v nm >/dev/null 2>&1 && (nm -D "$XR_BIN" 2>/dev/null | grep -q '__asan_init' || nm "$XR_BIN" 2>/dev/null | grep -q '__asan_init')) ); then
-    prereq "$XR_BIN is not ASan-instrumented (run: xr-dev hal build --preset linux-asan-ubsan --target xr_3da)"
+    prereq "$XR_BIN is not ASan-instrumented (run: xr-dev hal build --preset {preset} --target xr_3da)"
   fi
 {tsan_guard}elif [ {require_ubsan} = 1 ]; then
   export UBSAN_OPTIONS="print_stacktrace=1:halt_on_error=1"
@@ -294,7 +305,7 @@ echo "xr-dev: hal qa ({preset}, {renderer}) scenarios={scenarios}" >&2
     )
 }
 
-pub const QA_PY: &str = r#"import glob, json, os, re, shutil, signal, subprocess, sys, time
+pub const QA_PY: &str = r#"import glob, json, os, re, shutil, signal, stat, subprocess, sys, time
 
 QA_DIR, XR_BIN, CFG = sys.argv[1], sys.argv[2], json.loads(sys.argv[3])
 APP = os.path.join(QA_DIR, "_appdata_")
@@ -302,6 +313,9 @@ LOGS = os.path.join(APP, "logs")
 SAVES = os.path.join(APP, "savedgames")
 TIMEOUT = int(CFG["timeout"])
 RENDERER = CFG.get("renderer", "renderer_null")
+HOME_DIR = os.environ.get("HOME", "")
+NODE_CTL_BIN = os.path.join(HOME_DIR, ".local", "bin", "node-ctl")
+NODE_CTL_FIFO = os.path.join(HOME_DIR, ".local", "state", "node-ctl", "jobserver.fifo")
 
 RE_QA_START = re.compile(r"\[QA\]\s+START\s+(\S+)")
 RE_QA_OK = re.compile(r"\[QA\]\s+ASSERT_OK\s+(\S+)\s*(.*)")
@@ -322,6 +336,37 @@ RE_ORACLE_ERRORS = [
     ("vulkan_validation", re.compile(r"VUID-[A-Za-z0-9_-]+|validation(?: layer)?.*error|VK_ERROR_", re.I)),
     ("engine_error", re.compile(r"\bERROR\b")),
 ]
+
+
+def node_ctl_available():
+    if not (os.path.isfile(NODE_CTL_BIN) and os.access(NODE_CTL_BIN, os.X_OK)):
+        return False
+    try:
+        return stat.S_ISFIFO(os.stat(NODE_CTL_FIFO).st_mode)
+    except OSError:
+        return False
+
+
+def wrap_node_ctl(cmd):
+    if node_ctl_available():
+        return [
+            NODE_CTL_BIN, "run", "hal9000",
+            "--min-slots", "1",
+            "--max-slots", "4",
+            "--mem-per-slot-mib", "1024",
+            "--", *cmd,
+        ], True
+    return cmd, False
+
+
+def child_stdin_for(using_node_ctl):
+    if using_node_ctl:
+        try:
+            if stat.S_ISFIFO(os.fstat(9).st_mode):
+                return 9
+        except OSError:
+            pass
+    return subprocess.DEVNULL
 
 
 def read_all_logs():
@@ -349,6 +394,55 @@ def kill_group(proc):
             pass
 
 
+def count_live_in_pgid(pgid):
+    if not os.path.isdir("/proc"):
+        try:
+            os.killpg(pgid, 0)
+            return 1
+        except ProcessLookupError:
+            return 0
+        except OSError:
+            return 0
+    count = 0
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        try:
+            with open(os.path.join("/proc", entry, "stat"), "rb") as fh:
+                raw = fh.read().decode("utf-8", "replace")
+            rp = raw.rfind(")")
+            if rp == -1:
+                continue
+            fields = raw[rp + 2:].split()
+            if len(fields) >= 3 and fields[0] != "Z" and int(fields[2]) == pgid:
+                count += 1
+        except (OSError, ValueError):
+            continue
+    return count
+
+
+def cleanup_pgid(pgid):
+    if pgid is None:
+        return 0
+    if count_live_in_pgid(pgid) == 0:
+        return 0
+    for sig, max_wait in ((signal.SIGTERM, 1.0), (signal.SIGKILL, 1.0)):
+        if count_live_in_pgid(pgid) == 0:
+            return 0
+        try:
+            os.killpg(pgid, sig)
+        except ProcessLookupError:
+            return 0
+        except OSError:
+            pass
+        deadline = time.monotonic() + max_wait
+        while time.monotonic() < deadline:
+            if count_live_in_pgid(pgid) == 0:
+                return 0
+            time.sleep(0.05)
+    return count_live_in_pgid(pgid)
+
+
 def run_one(scenario):
     for f in glob.glob(os.path.join(LOGS, "*")):
         if os.path.isfile(f) or os.path.islink(f):
@@ -363,18 +457,18 @@ def run_one(scenario):
             os.remove(save_file)
     shutil.copyfile(os.path.join(QA_DIR, "user_qa.ltx"), os.path.join(APP, "user_qa.ltx"))
 
+    env = os.environ.copy()
+    env["SDL_AUDIODRIVER"] = "dummy"
+    env["SDL_MAC_BACKGROUND_APP"] = "1"
+    env["CRASHREPORTER_DISABLE"] = "1"
     if RENDERER != "renderer_null":
         platform_args = ["-platform", "linux", "-renderer", RENDERER]
-        env = os.environ.copy()
         env["SDL_VIDEODRIVER"] = "offscreen"
-        env["SDL_AUDIODRIVER"] = "dummy"
-        env["SDL_MAC_BACKGROUND_APP"] = "1"
         env["XR_SDL_GPU_VALIDATION"] = "1"
     else:
         platform_args = ["-platform", "null", "-qa_headless"]
-        env = None
 
-    argv = [
+    raw_argv = [
         XR_BIN,
         *platform_args,
         "-nosplash",
@@ -388,41 +482,47 @@ def run_one(scenario):
         "-qa", scenario,
         "-start", "server(all/single/alife/new)", "client(localhost)",
     ]
+    argv, using_nctl = wrap_node_ctl(raw_argv)
     sys.stderr.write("xr-dev: qa [%s] %s\n" % (scenario, " ".join(argv)))
     sys.stderr.flush()
 
     timed_out = False
     exit_code = None
+    orphans = 0
+    proc = None
     out_path = os.path.join(LOGS, "xr_3da.stdout")
     with open(out_path, "wb") as out:
         try:
             proc = subprocess.Popen(
-                argv, cwd=QA_DIR, stdin=subprocess.DEVNULL, stdout=out,
+                argv, cwd=QA_DIR, stdin=child_stdin_for(using_nctl), stdout=out,
                 stderr=subprocess.STDOUT, start_new_session=True, env=env
             )
+            t0 = time.monotonic()
+            while True:
+                rc = proc.poll()
+                if rc is not None:
+                    exit_code = rc
+                    break
+                if time.monotonic() - t0 >= TIMEOUT:
+                    timed_out = True
+                    kill_group(proc)
+                    exit_code = proc.returncode
+                    break
+                time.sleep(0.1)
         except OSError as exc:
             return {
                 "id": scenario,
                 "pass": False,
                 "exit_code": -1,
                 "timed_out": False,
+                "orphans": 0,
                 "asserts_ok": [],
                 "failures": ["launch_failed: %s" % exc],
                 "log_tail": [],
             }
-
-        t0 = time.monotonic()
-        while True:
-            rc = proc.poll()
-            if rc is not None:
-                exit_code = rc
-                break
-            if time.monotonic() - t0 >= TIMEOUT:
-                timed_out = True
-                kill_group(proc)
-                exit_code = proc.returncode
-                break
-            time.sleep(0.1)
+        finally:
+            if proc is not None:
+                orphans = cleanup_pgid(proc.pid)
 
     lines = read_all_logs()
     saw_start = False
@@ -441,6 +541,8 @@ def run_one(scenario):
         add_failure("timed_out")
     elif exit_code != 0:
         add_failure("non_zero_exit:%s" % exit_code)
+    if orphans > 0:
+        add_failure("orphan_processes:%d" % orphans)
 
     for line in lines:
         m = RE_QA_START.search(line)
@@ -492,9 +594,10 @@ def run_one(scenario):
 
     res = {
         "id": scenario,
-        "pass": (len(failures) == 0 and saw_done and exit_code == 0 and not timed_out),
+        "pass": (len(failures) == 0 and saw_done and exit_code == 0 and not timed_out and orphans == 0),
         "exit_code": exit_code,
         "timed_out": timed_out,
+        "orphans": orphans,
         "asserts_ok": asserts_ok,
         "failures": failures,
         "load_stats": load_stats,
@@ -542,6 +645,7 @@ def run_shader_corpus():
     env["SDL_VIDEODRIVER"] = "offscreen"
     env["SDL_AUDIODRIVER"] = "dummy"
     env["SDL_MAC_BACKGROUND_APP"] = "1"
+    env["CRASHREPORTER_DISABLE"] = "1"
     env["XR_SDL_GPU_VALIDATION"] = "1"
 
     repo_root = os.path.dirname(os.path.dirname(gamedata_real))
@@ -549,15 +653,18 @@ def run_shader_corpus():
 
     timed_out = False
     exit_code = -1
+    orphans = 0
+    proc = None
     out_path = os.path.join(LOGS, "shader_corpus_parity_test.stdout")
     lines = []
-    sys.stderr.write("xr-dev: qa [shader_corpus] %s\n" % corpus_bin)
+    corpus_argv, using_nctl = wrap_node_ctl([corpus_bin])
+    sys.stderr.write("xr-dev: qa [shader_corpus] %s\n" % " ".join(corpus_argv))
     sys.stderr.flush()
 
     with open(out_path, "wb") as out:
         try:
             proc = subprocess.Popen(
-                [corpus_bin], cwd=corpus_cwd, stdin=subprocess.DEVNULL, stdout=out,
+                corpus_argv, cwd=corpus_cwd, stdin=child_stdin_for(using_nctl), stdout=out,
                 stderr=subprocess.STDOUT, start_new_session=True, env=env
             )
             t0 = time.monotonic()
@@ -574,6 +681,9 @@ def run_shader_corpus():
                 time.sleep(0.1)
         except OSError as exc:
             add_failure("launch_failed: %s" % exc)
+        finally:
+            if proc is not None:
+                orphans = cleanup_pgid(proc.pid)
 
     if os.path.isfile(out_path):
         with open(out_path, "rb") as fh:
@@ -583,6 +693,8 @@ def run_shader_corpus():
         add_failure("timed_out")
     elif exit_code != 0:
         add_failure("non_zero_exit:%s" % exit_code)
+    if orphans > 0:
+        add_failure("orphan_processes:%d" % orphans)
 
     for line in lines:
         for kind, pat in RE_ORACLE_ERRORS:
@@ -590,11 +702,12 @@ def run_shader_corpus():
                 add_failure("%s: %s" % (kind, line.strip()))
 
     return {
-        "pass": (len(failures) == 0 and exit_code == 0 and not timed_out and variants_exists and file_count >= expected_min),
+        "pass": (len(failures) == 0 and exit_code == 0 and not timed_out and orphans == 0 and variants_exists and file_count >= expected_min),
         "file_count": file_count,
         "expected_min": expected_min,
         "exit_code": exit_code,
         "timed_out": timed_out,
+        "orphans": orphans,
         "failures": failures,
     }
 
@@ -602,12 +715,18 @@ def run_shader_corpus():
 def main():
     corpus = run_shader_corpus() if RENDERER == "renderer_sdl_gpu" else None
     results = [run_one(s) for s in CFG["scenarios"]]
+    total_orphans = (corpus.get("orphans", 0) if corpus is not None else 0) + sum(
+        r.get("orphans", 0) for r in results
+    )
+    sys.stderr.write("xr-dev: qa ORPHANS=%d\n" % total_orphans)
+    sys.stderr.flush()
     corpus_ok = True if corpus is None else corpus["pass"]
-    overall = corpus_ok and all(r["pass"] for r in results)
+    overall = corpus_ok and all(r["pass"] for r in results) and total_orphans == 0
     doc = {
         "preset": CFG["preset"],
         "renderer": RENDERER,
         "game_dir": CFG["game_dir"],
+        "orphans": total_orphans,
         "overall_pass": overall,
         "scenarios": results,
     }
@@ -652,8 +771,10 @@ pub fn evaluate_report(r: &mut Report, plan: &QaPlan, doc: &Value) {
                 .get("file_count")
                 .and_then(|v| v.as_u64())
                 .is_some_and(|n| n >= EXPECTED_SHADER_CORPUS_FILES as u64);
+            let no_orphans = sc.get("orphans").and_then(|v| v.as_u64()).unwrap_or(0) == 0;
             let remote_pass = sc.get("pass").and_then(|v| v.as_bool()) == Some(true);
-            corpus_ok = exit_ok && not_timed_out && no_failures && count_ok && remote_pass;
+            corpus_ok =
+                exit_ok && not_timed_out && no_failures && count_ok && no_orphans && remote_pass;
             let mut entry = sc.clone();
             if let Some(obj) = entry.as_object_mut() {
                 obj.insert("pass".into(), Value::Bool(corpus_ok));
@@ -685,8 +806,10 @@ pub fn evaluate_report(r: &mut Report, plan: &QaPlan, doc: &Value) {
             .get("failures")
             .and_then(|v| v.as_array())
             .is_some_and(|a| a.is_empty());
+        let no_orphans = item.get("orphans").and_then(|v| v.as_u64()).unwrap_or(0) == 0;
         let remote_pass = item.get("pass").and_then(|v| v.as_bool()) == Some(true);
-        let scenario_pass = exit_ok && not_timed_out && no_failures && remote_pass;
+        let scenario_pass =
+            exit_ok && not_timed_out && no_failures && no_orphans && remote_pass;
         if !scenario_pass {
             failed_ids.push(id.to_string());
         }
@@ -703,7 +826,9 @@ pub fn evaluate_report(r: &mut Report, plan: &QaPlan, doc: &Value) {
         }
     }
 
-    let overall_pass = corpus_ok && failed_ids.is_empty() && seen.len() == plan.scenarios.len();
+    let doc_orphans_ok = doc.get("orphans").and_then(|v| v.as_u64()).unwrap_or(0) == 0;
+    let overall_pass =
+        corpus_ok && doc_orphans_ok && failed_ids.is_empty() && seen.len() == plan.scenarios.len();
     r.set("preset", plan.preset.as_str());
     r.set("renderer", plan.renderer.as_str());
     r.set("game_dir", plan.game_dir.as_str());
@@ -717,6 +842,9 @@ pub fn evaluate_report(r: &mut Report, plan: &QaPlan, doc: &Value) {
         let mut msgs = Vec::new();
         if !corpus_ok {
             msgs.push("shader_corpus".to_string());
+        }
+        if !doc_orphans_ok {
+            msgs.push("orphans".to_string());
         }
         if !failed_ids.is_empty() {
             msgs.push(format!("scenarios: {}", failed_ids.join(", ")));
@@ -942,6 +1070,12 @@ mod tests {
             match preset {
                 "linux-asan-ubsan" => {
                     assert!(script.contains("if [ 1 = 1 ]; then"));
+                    assert!(script.contains("__asan_init"));
+                    assert!(script.contains("print_stacktrace=1:halt_on_error=1"));
+                }
+                "linux-stl-debug-asan" => {
+                    assert!(script.contains("if [ 1 = 1 ]; then"));
+                    assert!(script.contains("StlDebugAsan/xr_3da"));
                     assert!(script.contains("__asan_init"));
                     assert!(script.contains("print_stacktrace=1:halt_on_error=1"));
                 }
@@ -1946,6 +2080,178 @@ mod tests {
             "ephemeral tmpdir should be cleaned up on exit: {}",
             parts[0]
         );
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn qa_script_wraps_xr_and_corpus_with_node_ctl_managed_stdin_and_enforces_orphans_zero() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let base: PathBuf =
+            std::env::temp_dir().join(format!("xr-dev-qa-nctl-orphans-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let home = base.join("home");
+        let bin_dir = home.join("openxray/bin/fake_arch/StlDebugAsan");
+        let game_dir = home.join("Games/STALKER-CoP");
+        let gamedata = home.join("openxray/res/gamedata");
+        let fakebin = base.join("fakebin");
+        std::fs::create_dir_all(&bin_dir).unwrap();
+        std::fs::create_dir_all(&gamedata).unwrap();
+        std::fs::create_dir_all(&fakebin).unwrap();
+        std::fs::create_dir_all(home.join(".local/bin")).unwrap();
+        std::fs::create_dir_all(home.join(".local/state/node-ctl")).unwrap();
+        for link in GAME_LINKS {
+            std::fs::create_dir_all(game_dir.join(link)).unwrap();
+        }
+        populate_fake_shader_corpus(&home, EXPECTED_SHADER_CORPUS_FILES, true);
+        write_fake_corpus_bin(
+            &home,
+            "linux-stl-debug-asan",
+            "#!/bin/sh\n\
+             [ \"$SDL_AUDIODRIVER\" = dummy ] || exit 31\n\
+             [ \"$SDL_MAC_BACKGROUND_APP\" = 1 ] || exit 32\n\
+             [ \"$CRASHREPORTER_DISABLE\" = 1 ] || exit 33\n\
+             exit 0\n",
+        );
+
+        let write_exe = |path: &PathBuf, content: &str| {
+            std::fs::write(path, content).unwrap();
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        };
+        write_exe(&fakebin.join("uname"), "#!/bin/sh\necho fake_arch\n");
+        write_exe(&fakebin.join("ldd"), "#!/bin/sh\necho 'not dynamic'\n");
+        write_exe(&fakebin.join("llvm-symbolizer"), "#!/bin/sh\nexit 0\n");
+        write_exe(&fakebin.join("nm"), "#!/bin/sh\necho 'T __asan_init'\n");
+
+        // Fake node-ctl verifies FIFO non-EOF stdin even when outer sh runs with Stdio::null().
+        let fake_nctl = home.join(".local/bin/node-ctl");
+        write_exe(
+            &fake_nctl,
+            "#!/bin/sh\n\
+             python3 -c 'import os, select, stat; \
+             st = os.fstat(0); \
+             assert stat.S_ISFIFO(st.st_mode), \"node-ctl stdin must be FIFO\"; \
+             p = select.poll(); p.register(0, select.POLLHUP); \
+             ev = p.poll(20); \
+             assert not any(r & select.POLLHUP for _, r in ev), f\"unexpected POLLHUP: {ev}\"' || exit 42\n\
+             printf '%s\\n' \"$*\" >> \"$HOME/nctl_qa.calls\"\n\
+             while [ \"$#\" -gt 0 ]; do\n\
+               if [ \"$1\" = \"--\" ]; then shift; break; fi\n\
+               shift\n\
+             done\n\
+             exec \"$@\"\n",
+        );
+        assert!(
+            Command::new("mkfifo")
+                .arg(home.join(".local/state/node-ctl/jobserver.fifo"))
+                .status()
+                .unwrap()
+                .success()
+        );
+
+        // Fake xr_3da spawns a lingering background sleep in the same process group to verify
+        // QA_PY reaps lingering child processes via os.killpg and enforces ORPHANS=0.
+        write_exe(
+            &bin_dir.join("xr_3da"),
+            "#!/bin/sh\n\
+             [ \"$SDL_AUDIODRIVER\" = dummy ] || exit 41\n\
+             [ \"$SDL_MAC_BACKGROUND_APP\" = 1 ] || exit 42\n\
+             [ \"$CRASHREPORTER_DISABLE\" = 1 ] || exit 43\n\
+             sleep 30 </dev/null >/dev/null 2>&1 &\n\
+             echo $! > \"$HOME/orphan.pid\"\n\
+             echo '[QA] START skadovsk_door'\n\
+             echo '[QA] ASSERT_OK skadovsk_door ok'\n\
+             echo '[QA] DONE skadovsk_door'\n\
+             exit 0\n",
+        );
+
+        let plan = validate(&HalQaArgs {
+            preset: "linux-stl-debug-asan".into(),
+            renderer: "renderer_sdl_gpu".into(),
+            scenario: "skadovsk_door".into(),
+            ..default_args()
+        })
+        .unwrap();
+        assert_eq!(plan.config_subdir(), "StlDebugAsan");
+        assert!(plan.require_asan());
+        assert!(plan.require_ubsan());
+
+        let script = qa_script(
+            &plan,
+            &format!("export PATH=\"{}:/usr/bin:/bin\"", fakebin.display()),
+        );
+        let out = Command::new("sh")
+            .args(["-c", &script])
+            .env("HOME", &home)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "stdout:\n{}\nstderr:\n{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(stderr.contains("ORPHANS=0"), "stderr: {stderr}");
+
+        let calls = std::fs::read_to_string(home.join("nctl_qa.calls")).unwrap();
+        let call_lines: Vec<&str> = calls.lines().collect();
+        assert_eq!(call_lines.len(), 2, "expected corpus + xr_3da wrapped: {calls}");
+        assert!(call_lines[0].contains("run hal9000") && call_lines[0].contains("shader_corpus_parity_test"));
+        assert!(call_lines[1].contains("run hal9000") && call_lines[1].contains("xr_3da"));
+
+        fn is_pid_terminated(pid: i32) -> bool {
+            let alive = Command::new("kill")
+                .args(["-0", &pid.to_string()])
+                .stderr(std::process::Stdio::null())
+                .status()
+                .unwrap()
+                .success();
+            if !alive {
+                return true;
+            }
+            // Under a PR_SET_CHILD_SUBREAPER parent (e.g. agent-exec, systemd --user),
+            // a killed grandchild remains as a zombie ('Z') until reaped by the subreaper.
+            match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
+                Ok(stat) => stat
+                    .rfind(')')
+                    .and_then(|rp| stat[rp + 1..].split_whitespace().next())
+                    .is_some_and(|state| state == "Z" || state == "X"),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
+                Err(_) => false,
+            }
+        }
+
+        let orphan_pid: i32 = std::fs::read_to_string(home.join("orphan.pid"))
+            .unwrap()
+            .trim()
+            .parse()
+            .unwrap();
+        // Verify the lingering sleep grandchild in the process group was terminated.
+        assert!(
+            is_pid_terminated(orphan_pid),
+            "orphan pid {orphan_pid} survived cleanup_pgid"
+        );
+
+        let doc = parse_qa_json(&String::from_utf8_lossy(&out.stdout)).unwrap();
+        assert_eq!(doc["orphans"], 0);
+        assert_eq!(doc["shader_corpus"]["orphans"], 0);
+        assert_eq!(doc["scenarios"][0]["orphans"], 0);
+
+        let mut r = Report::new("hal qa");
+        evaluate_report(&mut r, &plan, &doc);
+        assert!(r.ok);
+
+        // Non-zero orphans in JSON report MUST fail evaluate_report.
+        let mut bad_doc = doc.clone();
+        bad_doc["orphans"] = json!(1);
+        let mut r_bad = Report::new("hal qa");
+        evaluate_report(&mut r_bad, &plan, &bad_doc);
+        assert!(!r_bad.ok);
+        assert_eq!(r_bad.exit_code, EXIT_FAILURE);
+
         let _ = std::fs::remove_dir_all(&base);
     }
 }

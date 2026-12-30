@@ -11,3 +11,5 @@ xr_add_l0_test(core_flight_recorder  SOURCES flight_recorder_test.cpp  LIBS xrCo
 xr_add_l0_test(core_level_structure  SOURCES level_structure_test.cpp  LIBS xrCore LABELS core)
 xr_add_l0_test(core_lzo_roundtrip    SOURCES lzo_roundtrip_test.cpp    LIBS xrCore LABELS core)
 xr_add_l0_test(core_task_manager     SOURCES task_manager_test.cpp     LIBS xrCore LABELS core)
+xr_add_l0_test(core_fixed_map        SOURCES fixed_map_test.cpp        LIBS xrCore LABELS core)
+xr_add_l0_test(core_shared_mem       SOURCES shared_mem_test.cpp       LIBS xrCore LABELS core)
