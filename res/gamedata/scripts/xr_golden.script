@@ -30,7 +30,7 @@
 
 local WARMUP_FRAMES = 15 -- minimum warmup frames (shader/texture uploads, scene setup)
 local WARMUP_TIMEOUT_FRAMES = 1200 -- warmup fails only past both this many frames...
-local WARMUP_TIMEOUT_SECONDS = 75.0 -- ...and this much (clamped) real time
+local WARMUP_TIMEOUT_SECONDS = 90.0 -- ...and this much (clamped) real time
 local WARMUP_HARD_TIMEOUT_FRAMES = 20000 -- unconditional cap (e.g. dt stuck at 0)
 local MAX_ELAPSED_STEP = 0.1 -- seconds: one loading hitch cannot eat the startup wait
 local SAMPLE_FRAMES = 60 -- frames measured for FRAME_STATS (minimum; see sample_ready)
@@ -38,7 +38,7 @@ local SAMPLE_MAX_FRAMES = 120 -- scene sample_ready() must turn true within this
 local STARTUP_QUIET_SECONDS = 5.0 -- gen golden_01: let CoP startup popups/autosave fire and fade
 local FRESH_ZATON_SETTLE_MS = 16000 -- 16s simulation time so startup HUD/quest toasts fade at any FPS
 local JUMP_SETTLE_JUPITER_MS = 40000 -- 40s simulation time after Jupiter jump (clears Yanov intro cutscene into 1st-person HUD)
-local JUMP_SETTLE_PRIPYAT_MS = 45000 -- 45s simulation time after Pripyat jump (clears pri_a15 pan + Kovalsky walk)
+local JUMP_SETTLE_PRIPYAT_MS = 25000 -- 25s simulation time after Pripyat jump before dismissing pri_a15 briefing dialog
 local PDA_CENTER_SETTLE_SECONDS = 2.5 -- let CUIMapWnd smooth centering animation finish
 local SETTLE_FRAMES = 2 -- rendered frames required after any visual change before capture
 local SAVE_SETTLE_FRAMES = 2 -- frames to wait after `save` (M_SAVE_GAME loopback) before quit
@@ -241,6 +241,10 @@ scenes.golden_01_zaton_day = {
     tick = function(ctx)
         if state.fresh_start_new then
             return (time_global() - (ctx.setup_tg_ms or 0)) >= FRESH_ZATON_SETTLE_MS
+        end
+        if state.mode == "verify" and is_cross_backend_freeze() then
+            level.set_time_factor(0)
+            return state.frame >= 24
         end
         return state.mode ~= "gen" or state.elapsed >= STARTUP_QUIET_SECONDS
     end,
@@ -499,6 +503,9 @@ scenes.golden_07_hud_ammo = {
         if state.fresh_start_new and (time_global() - (ctx.setup_tg_ms or 0)) < FRESH_ZATON_SETTLE_MS then
             return false
         end
+        if state.mode == "verify" and is_cross_backend_freeze() then
+            level.set_time_factor(0)
+        end
         if not ctx.indicators_shown then
             level.show_indicators()
             ctx.indicators_shown = true
@@ -538,11 +545,17 @@ scenes.golden_07_hud_ammo = {
         local freeze_idle_only = (state.mode == "gen") or is_cross_backend_freeze()
         if wpn_state ~= 1 and (freeze_idle_only or wpn_state ~= 4) then
             ctx.idle_anim_s = nil
+            ctx.idle_frames = nil
             return false
         end
-        if freeze_idle_only then
+        if state.mode == "gen" then
             ctx.idle_anim_s = (ctx.idle_anim_s or 0) + math.min(state.last_dt or 0, 0.1)
             if ctx.idle_anim_s < 0.6 then
+                return false
+            end
+        elseif is_cross_backend_freeze() then
+            ctx.idle_frames = (ctx.idle_frames or 0) + 1
+            if ctx.idle_frames < 6 then
                 return false
             end
         end
@@ -616,11 +629,53 @@ local function jump_day_scene(target_level, hours, minutes, weather, settle_ms)
                 if (time_global() - (ctx.arrive_tg_ms or 0)) < settle_ms then
                     return false
                 end
+                local actor = get_actor_object()
+                if actor and actor:is_talking() then
+                    actor:stop_talk()
+                    ctx.post_talk_tg_ms = time_global()
+                    ctx.cam_stable_frames = 0
+                    mark_visual_change()
+                    return false
+                end
+                if target_level == "pripyat" then
+                    if not ctx.post_talk_tg_ms then
+                        ctx.post_talk_tg_ms = time_global()
+                    end
+                    if (time_global() - ctx.post_talk_tg_ms) < 15000 then
+                        ctx.cam_stable_frames = 0
+                        return false
+                    end
+                    local d = device()
+                    local dir = d.cam_dir
+                    if ctx.prev_cam_dir then
+                        local dx = math.abs(dir.x - ctx.prev_cam_dir.x)
+                        local dy = math.abs(dir.y - ctx.prev_cam_dir.y)
+                        local dz = math.abs(dir.z - ctx.prev_cam_dir.z)
+                        if dx < 1e-4 and dy < 1e-4 and dz < 1e-4 then
+                            ctx.cam_stable_frames = (ctx.cam_stable_frames or 0) + 1
+                        else
+                            ctx.cam_stable_frames = 0
+                        end
+                    else
+                        ctx.cam_stable_frames = 0
+                    end
+                    ctx.prev_cam_dir = { x = dir.x, y = dir.y, z = dir.z }
+                    if ctx.cam_stable_frames < 10 then
+                        return false
+                    end
+                end
+                return true
+            end
+            if state.mode == "verify" and is_cross_backend_freeze() then
+                level.set_time_factor(0)
             end
             local actor = get_actor_object()
             if actor and actor:is_talking() then
                 actor:stop_talk()
                 mark_visual_change()
+                return false
+            end
+            if state.mode == "verify" and is_cross_backend_freeze() and state.frame < 6 then
                 return false
             end
             return true

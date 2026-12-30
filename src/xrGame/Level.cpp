@@ -366,6 +366,8 @@ void CLevel::GoldenAutotestParse()
     xr_strcpy(m_golden.scene_id, s_level_golden_batch.queue[0].c_str());
     m_golden.phase[0] = '\0';
     m_golden.requested = true;
+    if (strstr(Core.Params, "-cross_backend_freeze") != nullptr)
+        psDeviceFlags.set(rsConstantFPS, TRUE);
     Msg("* [GOLDEN] requested mode=%s scene=%s batch=%s count=%zu", m_golden.mode, m_golden.scene_id,
         is_batch ? "true" : "false", s_level_golden_batch.queue.size());
 }
@@ -429,6 +431,8 @@ void CLevel::GoldenAutotestUpdate()
         }
         if (m_golden.started && xray::engine::GetDevice().Paused())
             bShowPauseString = false;
+        if (m_golden.started && strstr(Core.Params, "-cross_backend_freeze") != nullptr)
+            psDeviceFlags.set(rsConstantFPS, xray::engine::GetDevice().Paused() ? FALSE : TRUE);
     }
     catch (const std::exception& e)
     {
