@@ -895,7 +895,7 @@ pub fn evaluate_report(r: &mut Report, plan: &QaPlan, doc: &Value) {
                     && budget_ok
                     && quit_ok
             }
-            None => true,
+            None => id != "soak_stability",
         };
         let scenario_pass =
             exit_ok && not_timed_out && no_failures && no_orphans && remote_pass && storm_ok;
@@ -1317,18 +1317,40 @@ mod tests {
         );
         assert!(r_null.ok);
 
-        // Standalone soak_stability evaluates properly when explicitly requested.
+        // Standalone soak_stability requires storm_stats and passes when valid.
         let soak_plan = validate(&HalQaArgs {
             scenario: "soak_stability".into(),
             timeout: 1200,
             ..default_args()
         })
         .unwrap();
+        let mut r_soak_missing = Report::new("hal qa");
+        let soak_missing_doc = json!({
+            "overall_pass": true,
+            "shader_corpus": good_corpus(),
+            "scenarios": [make_item("soak_stability", true, 0, vec![])]
+        });
+        evaluate_report(&mut r_soak_missing, &soak_plan, &soak_missing_doc);
+        assert!(!r_soak_missing.ok);
+        assert_eq!(r_soak_missing.exit_code, EXIT_FAILURE);
+        assert_eq!(r_soak_missing.details["overall_pass"], false);
+
+        let mut soak_item = make_item("soak_stability", true, 0, vec![]);
+        soak_item["storm_stats"] = json!({
+            "ticks": 1500,
+            "events": 9000,
+            "hotplugs": 60,
+            "failures": 0,
+            "queue_leaks": 0,
+            "i_process_avg_ms": 0.25,
+            "i_process_max_ms": 0.50,
+            "quit_frames": 1
+        });
         let mut r_soak = Report::new("hal qa");
         let soak_doc = json!({
             "overall_pass": true,
             "shader_corpus": good_corpus(),
-            "scenarios": [make_item("soak_stability", true, 0, vec![])]
+            "scenarios": [soak_item]
         });
         evaluate_report(&mut r_soak, &soak_plan, &soak_doc);
         assert!(r_soak.ok);

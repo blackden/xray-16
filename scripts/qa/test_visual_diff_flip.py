@@ -146,6 +146,66 @@ class TestVisualDiffFlip(unittest.TestCase):
         self.assertFalse(sc["y_axis_inverted"])
         self.assertFalse(sc["black_or_flat_screen"])
 
+    def test_missing_filtered_scenes_exit_1_and_write_failed_report(self) -> None:
+        w, h = 32, 32
+        _write_ppm(os.path.join(self.ref_dir, "golden_01_zaton_day.ppm"), w, h, _scene_pixel)
+        _write_ppm(os.path.join(self.cand_dir, "golden_01_zaton_day.ppm"), w, h, _scene_pixel)
+        _write_ppm(os.path.join(self.ref_dir, "golden_06_main_menu.ppm"), w, h, _scene_pixel)
+        _write_ppm(os.path.join(self.cand_dir, "golden_07_hud_ammo.ppm"), w, h, _scene_pixel)
+
+        code = vdf.main(
+            [
+                "--ref-dir",
+                self.ref_dir,
+                "--cand-dir",
+                self.cand_dir,
+                "--out-dir",
+                self.out_dir,
+                "--scene",
+                "golden_01_zaton_day",
+                "--scene",
+                "golden_06_main_menu",
+                "--scene",
+                "golden_07_hud_ammo",
+                "--scene",
+                "golden_08_jupiter_day",
+                "--scene",
+                "golden_06_main_menu",
+            ]
+        )
+        self.assertEqual(code, 1)
+        json_path = os.path.join(self.out_dir, "visual_diff.json")
+        self.assertTrue(os.path.isfile(json_path))
+        with open(json_path, "r", encoding="utf-8") as fh:
+            report = json.load(fh)
+        self.assertFalse(report["overall_pass"])
+        by_id = {sc["id"]: sc for sc in report["scenes"]}
+        self.assertEqual(
+            [sc["id"] for sc in report["scenes"]],
+            [
+                "golden_01_zaton_day",
+                "golden_06_main_menu",
+                "golden_07_hud_ammo",
+                "golden_08_jupiter_day",
+            ],
+        )
+        self.assertTrue(by_id["golden_01_zaton_day"]["pass"])
+        self.assertFalse(by_id["golden_06_main_menu"]["pass"])
+        self.assertEqual(by_id["golden_06_main_menu"]["error"], "missing_cand")
+        self.assertFalse(by_id["golden_07_hud_ammo"]["pass"])
+        self.assertEqual(by_id["golden_07_hud_ammo"]["error"], "missing_ref")
+        self.assertFalse(by_id["golden_08_jupiter_day"]["pass"])
+        self.assertEqual(by_id["golden_08_jupiter_day"]["error"], "missing_ref_and_cand")
+
+    def test_unfiltered_zero_pairs_exits_2(self) -> None:
+        empty_ref = os.path.join(self.tmp.name, "empty_ref")
+        empty_cand = os.path.join(self.tmp.name, "empty_cand")
+        os.makedirs(empty_ref)
+        os.makedirs(empty_cand)
+        code, report = vdf.compare_dirs(empty_ref, empty_cand, self.out_dir)
+        self.assertEqual(code, 2)
+        self.assertEqual(report, {})
+
 
 if __name__ == "__main__":
     unittest.main()

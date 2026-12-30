@@ -17,6 +17,7 @@
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::SystemTime;
 
 use serde_json::{Map, Value};
@@ -741,7 +742,17 @@ fn run_verify(
             r.output = tail(&log.read(), FAILURE_TAIL);
             return r;
         }
-        let up_argv = scp_upload_argv(host, &staged_saves, &remote_saves_dir);
+        let (_stage_guard, prefixed_saves) = match prepare_prefixed_staged_saves(&staged_saves) {
+            Ok(res) => res,
+            Err(e) => {
+                r.fail(
+                    EXIT_FAILURE,
+                    format!("failed to prepare prefixed staged saves: {e}"),
+                );
+                return r;
+            }
+        };
+        let up_argv = scp_upload_argv(host, &prefixed_saves, &remote_saves_dir);
         match log.run(root, &up_argv, &[]) {
             Ok(st) if st.success() => {}
             Ok(st) => {
@@ -873,17 +884,14 @@ fn run_verify(
             .then(|| ref_out_dir.clone())
     });
     let flip_err = if let Some(ref_dir) = &effective_compare_dir {
-        let scene_filters: Vec<&str> = if args.scene.is_empty() {
-            Vec::new()
-        } else {
-            plan.scenes.clone()
-        };
+        let scene_filters: Vec<&str> = plan.scenes.clone();
         run_flip_diff(
             root,
             &log,
             ref_dir,
             &out_dir,
             plan.max_flip,
+            plan.thresholds.min_ssim,
             &scene_filters,
             env,
             &mut r,
@@ -909,12 +917,44 @@ fn run_verify(
     r
 }
 
+struct StageDirGuard(PathBuf);
+
+impl Drop for StageDirGuard {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn prepare_prefixed_staged_saves(sources: &[PathBuf]) -> io::Result<(StageDirGuard, Vec<PathBuf>)> {
+    static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+    let seq = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!(
+        "xr-dev-stage-{}-{seq}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir)?;
+    let guard = StageDirGuard(dir.clone());
+    let mut out = Vec::with_capacity(sources.len());
+    for src in sources {
+        let name = src
+            .file_name()
+            .and_then(|n| n.to_str())
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "invalid save file name"))?;
+        let dst = dir.join(format!("{}{}", verify::STAGED_SAVE_PREFIX, name));
+        std::fs::copy(src, &dst)?;
+        out.push(dst);
+    }
+    Ok((guard, out))
+}
+
 fn run_flip_diff(
     root: &Path,
     log: &LogSession,
     ref_dir: &Path,
     cand_dir: &Path,
     max_flip: f64,
+    min_ssim: f64,
     scene_filters: &[&str],
     env: &dyn Fn(&str) -> Option<String>,
     report: &mut Report,
@@ -935,6 +975,7 @@ fn run_flip_diff(
         cand_dir,
         &flip_out_dir,
         max_flip,
+        min_ssim,
         scene_filters,
     );
     let status = match log.run(root, &argv, &[]) {
@@ -954,7 +995,7 @@ fn run_flip_diff(
     })?;
     let doc: Value =
         serde_json::from_str(&doc_text).map_err(|e| format!("bad {}: {e}", json_path.display()))?;
-    let eval = verify::evaluate_flip_diff(&doc, max_flip)?;
+    let eval = verify::evaluate_flip_diff(&doc, max_flip, scene_filters)?;
     report.set(
         "flip_diff",
         serde_json::json!({
@@ -1748,6 +1789,7 @@ present\n\
             &ref_dir,
             &cand_dir,
             0.15,
+            0.85,
             &["golden_01_zaton_day"],
             &env,
             &mut rep,
@@ -1764,6 +1806,23 @@ present\n\
         let hm = rep.details["flip_diff"]["heatmaps"][0].as_str().unwrap();
         assert!(Path::new(hm).is_file(), "heatmap missing: {hm}");
 
+        // Missing expected scene in ref_dir fails closed instead of silently passing.
+        let mut missing_rep = Report::new("air13 verify");
+        let missing_err = run_flip_diff(
+            &root,
+            &log,
+            &ref_dir,
+            &cand_dir,
+            0.15,
+            0.85,
+            &["golden_01_zaton_day", "golden_05_ui_pda"],
+            &env,
+            &mut missing_rep,
+        )
+        .unwrap_err();
+        assert!(missing_err.contains("golden_05_ui_pda"), "{missing_err}");
+        assert_eq!(missing_rep.details["flip_diff"]["overall_pass"], false);
+
         // Overwrite candidate with white -> exceeds 0.15 max_flip.
         std::fs::write(cand_dir.join("golden_01_zaton_day.ppm"), ppm(250, 250, 250)).unwrap();
         let mut fail_rep = Report::new("air13 verify");
@@ -1773,6 +1832,7 @@ present\n\
             &ref_dir,
             &cand_dir,
             0.15,
+            0.85,
             &["golden_01_zaton_day"],
             &env,
             &mut fail_rep,
@@ -1780,6 +1840,28 @@ present\n\
         .unwrap_err();
         assert!(err.contains("golden_01_zaton_day"), "{err}");
         assert_eq!(fail_rep.details["flip_diff"]["overall_pass"], false);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn prepare_prefixed_staged_saves_prefixes_and_cleans_up_on_drop() {
+        let base = std::env::temp_dir().join(format!("xr-dev-air15-stage-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let src = base.join("golden_01_zaton_day.scop");
+        std::fs::write(&src, b"save-bytes").unwrap();
+        let stage_dir_path;
+        {
+            let (guard, prefixed) = prepare_prefixed_staged_saves(&[src]).unwrap();
+            stage_dir_path = guard.0.clone();
+            assert_eq!(prefixed.len(), 1);
+            assert_eq!(
+                prefixed[0].file_name().and_then(|n| n.to_str()),
+                Some("xr_cb_golden_01_zaton_day.scop")
+            );
+            assert_eq!(std::fs::read(&prefixed[0]).unwrap(), b"save-bytes");
+        }
+        assert!(!stage_dir_path.exists());
         let _ = std::fs::remove_dir_all(&base);
     }
 

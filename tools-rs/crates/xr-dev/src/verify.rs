@@ -9,6 +9,7 @@
 //! copies those files with `scp` and [`evaluate`] re-checks every gate locally
 //! with the CLI thresholds, so a stale or partial `autotest.json` cannot pass.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
@@ -62,6 +63,13 @@ impl VerifySuite {
 
 /// Scene whose save every other `gen` scene loads.
 pub const BASE_SCENE: &str = SCENES[0];
+/// Prefix for temporary cross-backend `.scop` saves staged onto Mac so they
+/// never overwrite canonical `golden_*.scop` saves in `_appdata_/savedgames/`.
+pub const STAGED_SAVE_PREFIX: &str = "xr_cb_";
+
+pub fn staged_save_name(scene: &str) -> String {
+    format!("{STAGED_SAVE_PREFIX}{scene}")
+}
 pub const DEFAULT_GOLDEN_DIR: &str = "$HOME/Games/STALKER-CoP-golden";
 pub const DEFAULT_GAME_DIR: &str = "$HOME/Games/STALKER-CoP";
 /// `XRAY_COMPILE_OUTPUT_FOLDER` of `macos-arm64-debug` (cmake/XRay.Build.cmake).
@@ -596,6 +604,7 @@ pub fn flip_diff_argv(
     cand_dir: &Path,
     out_dir: &Path,
     max_flip: f64,
+    min_ssim: f64,
     scene_filters: &[&str],
 ) -> Vec<String> {
     let mut argv = vec![
@@ -609,6 +618,8 @@ pub fn flip_diff_argv(
         out_dir.display().to_string(),
         "--max-flip".to_string(),
         format!("{max_flip}"),
+        "--min-ssim".to_string(),
+        format!("{min_ssim}"),
         "--json".to_string(),
     ];
     for s in scene_filters {
@@ -628,8 +639,12 @@ pub struct FlipEvaluation {
     pub failed: Vec<String>,
 }
 
-/// Validate `visual_diff.json` against `max_flip`.
-pub fn evaluate_flip_diff(doc: &Value, max_flip: f64) -> Result<FlipEvaluation, String> {
+/// Validate `visual_diff.json` against `max_flip` and `expected_scenes`.
+pub fn evaluate_flip_diff(
+    doc: &Value,
+    max_flip: f64,
+    expected_scenes: &[&str],
+) -> Result<FlipEvaluation, String> {
     let version = doc.get("version").and_then(Value::as_u64);
     if version != Some(AUTOTEST_VERSION) {
         return Err(format!("visual_diff.json version {version:?}, expected 1"));
@@ -652,12 +667,14 @@ pub fn evaluate_flip_diff(doc: &Value, max_flip: f64) -> Result<FlipEvaluation, 
         .unwrap_or(DEFAULT_MIN_SSIM);
     let mut heatmaps = Vec::new();
     let mut failed = Vec::new();
+    let mut present = HashSet::new();
     for s in reported {
         let id = s
             .get("id")
             .and_then(Value::as_str)
             .unwrap_or("<unknown>")
             .to_string();
+        present.insert(id.clone());
         if let Some(hm) = s.get("heatmap_path").and_then(Value::as_str) {
             heatmaps.push(hm.to_string());
         }
@@ -674,6 +691,11 @@ pub fn evaluate_flip_diff(doc: &Value, max_flip: f64) -> Result<FlipEvaluation, 
         let luma_ok = s.get("black_or_flat_screen").and_then(Value::as_bool) != Some(true);
         if !(scene_pass && mean_ok && ssim_ok && y_ok && luma_ok) {
             failed.push(id);
+        }
+    }
+    for &expected in expected_scenes {
+        if !present.contains(expected) {
+            failed.push(format!("{expected}(missing)"));
         }
     }
     let remote_overall = doc.get("overall_pass").and_then(Value::as_bool) == Some(true);
@@ -727,7 +749,8 @@ fn prereq_checks(plan: &VerifyPlan) -> String {
         }
     } else if plan.use_staged_saves {
         for s in &plan.scenes {
-            need(format!("_appdata_/savedgames/{s}.scop"), "save");
+            let save = staged_save_name(s);
+            need(format!("_appdata_/savedgames/{save}.scop"), "save");
         }
     } else if !plan.use_new_game {
         for s in &plan.scenes {
@@ -742,28 +765,26 @@ fn prereq_checks(plan: &VerifyPlan) -> String {
 
 /// Configuration handed to the embedded Python as one JSON argv word.
 pub fn python_config(plan: &VerifyPlan, tools: &RemoteTools) -> Value {
+    let scene_save = |s: &str| -> Option<String> {
+        if plan.use_staged_saves {
+            Some(staged_save_name(s))
+        } else if plan.use_new_game {
+            None
+        } else {
+            load_save(plan.generate, s).map(str::to_string)
+        }
+    };
     let load: serde_json::Map<String, Value> = plan
         .scenes
         .iter()
-        .map(|s| {
-            let sv = if plan.use_new_game {
-                None
-            } else {
-                load_save(plan.generate, s)
-            };
-            (s.to_string(), sv.into())
-        })
+        .map(|s| (s.to_string(), scene_save(s).into()))
         .collect();
     let start: serde_json::Map<String, Value> = plan
         .scenes
         .iter()
         .map(|s| {
-            let sv = if plan.use_new_game {
-                None
-            } else {
-                load_save(plan.generate, s)
-            };
-            (s.to_string(), start_server(sv).into())
+            let sv = scene_save(s);
+            (s.to_string(), start_server(sv.as_deref()).into())
         })
         .collect();
     let ref_ltx = plan
@@ -787,6 +808,8 @@ pub fn python_config(plan: &VerifyPlan, tools: &RemoteTools) -> Value {
         "canonical_scenes": SCENES,
         "single_process": plan.single_process,
         "cross_backend_freeze": plan.cross_backend_freeze,
+        "cleanup_staged_saves": plan.use_staged_saves,
+        "staged_save_prefix": STAGED_SAVE_PREFIX,
         "timeout": plan.timeout,
         "thresholds": plan.thresholds.to_json(),
         "metal_validation": plan.metal_validation,
@@ -1458,7 +1481,7 @@ def run_single_process(tmp):
     save = lambda s: os.path.join(SAVES, s + ".scop")
     ref_path = lambda s: os.path.join(REF, s + ".jpg")
 
-    missing_save = {s for s in scenes_list if CFG["load"][s] is not None and not os.path.isfile(save(s))}
+    missing_save = {s for s in scenes_list if CFG["load"][s] is not None and not os.path.isfile(save(CFG["load"][s]))}
     if missing_save:
         return [
             skipped(s, "prereq_save_missing" if s in missing_save else "prereq_batch_aborted")
@@ -1636,6 +1659,15 @@ def main():
                 log("%s: %s %s" % (s, "PASS" if r["pass"] else "FAIL", ",".join(r["failed_checks"])))
                 scenes.append(r)
     finally:
+        if CFG.get("cleanup_staged_saves"):
+            prefix = CFG.get("staged_save_prefix", "xr_cb_")
+            for s in CFG.get("scenes", []):
+                sp = os.path.join(SAVES, prefix + s + ".scop")
+                try:
+                    if os.path.isfile(sp):
+                        os.remove(sp)
+                except OSError:
+                    pass
         shutil.rmtree(tmp, ignore_errors=True)
     overall = bool(scenes) and all(r["pass"] for r in scenes)
     report = {"version": 1, "mode": MODE, "host": CFG["host"], "git_sha": GIT_SHA,
@@ -2161,6 +2193,7 @@ pub(crate) mod tests {
             Path::new("/tmp/cand"),
             Path::new("/tmp/cand/flip"),
             0.15,
+            0.90,
             &["golden_01_zaton_day"],
         );
         assert_eq!(
@@ -2176,6 +2209,8 @@ pub(crate) mod tests {
                 "/tmp/cand/flip",
                 "--max-flip",
                 "0.15",
+                "--min-ssim",
+                "0.9",
                 "--json",
                 "--scene",
                 "golden_01_zaton_day",
@@ -2197,13 +2232,23 @@ pub(crate) mod tests {
                 "pass": true
             }]
         });
-        let ev = evaluate_flip_diff(&ok_doc, 0.15).unwrap();
+        let ev = evaluate_flip_diff(&ok_doc, 0.15, &["golden_01_zaton_day"]).unwrap();
         assert!(ev.overall_pass);
         assert_eq!(ev.method, "nvidia_flip");
         assert_eq!(ev.heatmaps, ["/tmp/cand/flip/golden_01_zaton_day_diff.png"]);
 
+        // Missing expected scene fails even when all reported scenes pass.
+        let missing = evaluate_flip_diff(
+            &ok_doc,
+            0.15,
+            &["golden_01_zaton_day", "golden_05_ui_pda"],
+        )
+        .unwrap();
+        assert!(!missing.overall_pass);
+        assert_eq!(missing.failed, ["golden_05_ui_pda(missing)"]);
+
         // Local threshold stricter than remote JSON still fails.
-        let strict = evaluate_flip_diff(&ok_doc, 0.02).unwrap();
+        let strict = evaluate_flip_diff(&ok_doc, 0.02, &["golden_01_zaton_day"]).unwrap();
         assert!(!strict.overall_pass);
         assert_eq!(strict.failed, ["golden_01_zaton_day"]);
         let _ = std::fs::remove_dir_all(&base);
@@ -3866,7 +3911,7 @@ exit 0
             "overall_pass": true,
             "scenes": [base_scene("golden_06_main_menu")]
         });
-        assert!(evaluate_flip_diff(&ok, 0.15).unwrap().overall_pass);
+        assert!(evaluate_flip_diff(&ok, 0.15, &["golden_06_main_menu"]).unwrap().overall_pass);
 
         // 2. y_axis_inverted == true fails even if remote JSON had tampered pass/overall_pass=true.
         let mut y_inv = base_scene("golden_06_main_menu");
@@ -3878,7 +3923,7 @@ exit 0
             "overall_pass": true,
             "scenes": [y_inv]
         });
-        let ev_y = evaluate_flip_diff(&y_doc, 0.15).unwrap();
+        let ev_y = evaluate_flip_diff(&y_doc, 0.15, &["golden_06_main_menu"]).unwrap();
         assert!(!ev_y.overall_pass);
         assert_eq!(ev_y.failed, ["golden_06_main_menu"]);
 
@@ -3892,7 +3937,7 @@ exit 0
             "overall_pass": true,
             "scenes": [black]
         });
-        let ev_b = evaluate_flip_diff(&b_doc, 0.15).unwrap();
+        let ev_b = evaluate_flip_diff(&b_doc, 0.15, &["golden_07_hud_ammo"]).unwrap();
         assert!(!ev_b.overall_pass);
         assert_eq!(ev_b.failed, ["golden_07_hud_ammo"]);
 
@@ -3906,7 +3951,7 @@ exit 0
             "overall_pass": true,
             "scenes": [low_ssim]
         });
-        let ev_s = evaluate_flip_diff(&s_doc, 0.15).unwrap();
+        let ev_s = evaluate_flip_diff(&s_doc, 0.15, &["golden_08_jupiter_day"]).unwrap();
         assert!(!ev_s.overall_pass);
         assert_eq!(ev_s.failed, ["golden_08_jupiter_day"]);
     }
@@ -3942,17 +3987,21 @@ exit 0
 
         let pre = prereq_checks(&plan);
         for s in CROSS_BACKEND_SCENES {
-            assert!(pre.contains(&format!("_appdata_/savedgames/{s}.scop")));
+            assert!(pre.contains(&format!("_appdata_/savedgames/xr_cb_{s}.scop")));
             assert!(!pre.contains(&format!("reference/{s}.jpg")));
         }
 
         let cfg = python_config(&plan, &RemoteTools::default());
         assert_eq!(cfg["cross_backend_freeze"], true);
+        assert_eq!(cfg["cleanup_staged_saves"], true);
+        assert_eq!(cfg["staged_save_prefix"], "xr_cb_");
         for s in CROSS_BACKEND_SCENES {
-            assert_eq!(cfg["load"][s], s);
-            assert_eq!(cfg["start"][s], format!("server({s}/single/alife/load)"));
+            assert_eq!(cfg["load"][s], format!("xr_cb_{s}"));
+            assert_eq!(cfg["start"][s], format!("server(xr_cb_{s}/single/alife/load)"));
         }
         assert!(VERIFY_PY.contains("\"-cross_backend_freeze\""));
+        assert!(VERIFY_PY.contains("cleanup_staged_saves"));
+        assert!(VERIFY_PY.contains("save(CFG[\"load\"][s])"));
 
         let _ = std::fs::remove_dir_all(&base);
     }

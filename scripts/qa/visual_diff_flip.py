@@ -838,21 +838,19 @@ def compare_dirs(
 
     if scenes_filter:
         seen = set()
-        ordered: List[str] = []
+        target_scenes: List[str] = []
         for s in scenes_filter:
-            if s not in seen and s in refs and s in cands:
+            if s not in seen:
                 seen.add(s)
-                ordered.append(s)
-        matched = ordered
+                target_scenes.append(s)
     else:
-        matched = sorted(set(refs.keys()) & set(cands.keys()))
-
-    if not matched:
-        sys.stderr.write(
-            "xr-dev: visual_diff_flip: 0 matched scenes between %s and %s\n"
-            % (ref_dir, cand_dir)
-        )
-        return 2, {}
+        target_scenes = sorted(set(refs.keys()) & set(cands.keys()))
+        if not target_scenes:
+            sys.stderr.write(
+                "xr-dev: visual_diff_flip: 0 matched scenes between %s and %s\n"
+                % (ref_dir, cand_dir)
+            )
+            return 2, {}
 
     os.makedirs(out_dir, exist_ok=True)
 
@@ -860,9 +858,38 @@ def compare_dirs(
     methods_used = set()
     overall_pass = True
 
-    for scene_id in matched:
-        ref_path = refs[scene_id]
-        cand_path = cands[scene_id]
+    for scene_id in target_scenes:
+        ref_path = refs.get(scene_id)
+        cand_path = cands.get(scene_id)
+        if ref_path is None or cand_path is None:
+            overall_pass = False
+            if ref_path is None and cand_path is None:
+                err = "missing_ref_and_cand"
+            elif ref_path is None:
+                err = "missing_ref"
+            else:
+                err = "missing_cand"
+            scene_reports.append(
+                {
+                    "id": scene_id,
+                    "method": None,
+                    "mean_flip": None,
+                    "mean_flip_y_flipped": None,
+                    "y_flip_ratio": None,
+                    "y_axis_inverted": False,
+                    "max_flip": None,
+                    "ssim": None,
+                    "ref_mean_luma": None,
+                    "cand_mean_luma": None,
+                    "ref_std_luma": None,
+                    "cand_std_luma": None,
+                    "black_or_flat_screen": False,
+                    "heatmap_path": None,
+                    "pass": False,
+                    "error": err,
+                }
+            )
+            continue
         try:
             rw, rh, ref_rgb = decode_image(ref_path)
             cw, ch, cand_rgb = decode_image(cand_path)
@@ -959,6 +986,8 @@ def compare_dirs(
         top_method = next(iter(methods_used))
     elif "nvidia_flip" in methods_used:
         top_method = "nvidia_flip"
+    elif not methods_used:
+        top_method = "nvidia_flip" if _flip is not None else "perceptual_lab_delta_fallback"
     else:
         top_method = "perceptual_lab_delta_fallback"
 

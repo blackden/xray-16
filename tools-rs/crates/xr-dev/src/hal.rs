@@ -537,6 +537,12 @@ pub fn validate_verify(host: &str, args: &HalVerifyArgs) -> Result<HalVerifyPlan
     if args.single_process && args.isolated_processes {
         return Err("--single-process conflicts with --isolated-processes".to_string());
     }
+    if args.single_process && args.suite == VerifySuite::CrossBackend {
+        return Err(
+            "--single-process is unsupported with --suite cross-backend (requires per-scene gen/load)"
+                .to_string(),
+        );
+    }
     let preset = parse_hal_verify_preset(&args.preset)?;
     let renderer = parse_verify_renderer(&args.renderer)?;
     let resolution = parse_resolution(&args.resolution)?;
@@ -3739,6 +3745,12 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
         bad_conflict.single_process = true;
         bad_conflict.isolated_processes = true;
         assert!(validate_verify("hal", &bad_conflict).is_err());
+
+        let mut bad_single_cb = args.clone();
+        bad_single_cb.suite = VerifySuite::CrossBackend;
+        bad_single_cb.single_process = true;
+        let single_cb_err = validate_verify("hal", &bad_single_cb).unwrap_err();
+        assert!(single_cb_err.contains("--single-process"), "{single_cb_err}");
 
         let mut bad_preset = args;
         bad_preset.preset = "macos-arm64-release".into();
