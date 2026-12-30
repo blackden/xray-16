@@ -24,6 +24,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 IMAGE_EXTS = (".png", ".bmp", ".ppm", ".jpg", ".jpeg")
 DEFAULT_MAX_FLIP = 0.15
+DEFAULT_MIN_SSIM = 0.85
 
 try:
     from PIL import Image as _PILImage  # type: ignore
@@ -630,6 +631,40 @@ def compute_ssim(ref_rgb: bytearray, cand_rgb: bytearray, w: int, h: int) -> flo
     return sum(vals) / len(vals)
 
 
+def flip_rgb_vertical(rgb: bytearray, w: int, h: int) -> bytearray:
+    """Return a copy of RGB buffer with rows reversed top-to-bottom."""
+    if _np is not None:
+        arr = _np.frombuffer(rgb, dtype=_np.uint8).reshape(h, w, 3)
+        return bytearray(arr[::-1].tobytes())
+    row_bytes = w * 3
+    out = bytearray(len(rgb))
+    for y in range(h):
+        src = (h - 1 - y) * row_bytes
+        dst = y * row_bytes
+        out[dst : dst + row_bytes] = rgb[src : src + row_bytes]
+    return out
+
+
+def compute_luma_stats(rgb: bytearray, w: int, h: int) -> Tuple[float, float]:
+    """Return (mean_luma, std_luma) in 0..255."""
+    n_px = w * h
+    if n_px == 0:
+        return 0.0, 0.0
+    if _np is not None:
+        arr = _np.frombuffer(rgb, dtype=_np.uint8).reshape(h, w, 3).astype(_np.float64)
+        luma = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
+        return float(_np.mean(luma)), float(_np.std(luma))
+    total = 0.0
+    total_sq = 0.0
+    for i in range(0, n_px * 3, 3):
+        y = 0.299 * rgb[i] + 0.587 * rgb[i + 1] + 0.114 * rgb[i + 2]
+        total += y
+        total_sq += y * y
+    mean_y = total / n_px
+    var_y = max(0.0, total_sq / n_px - mean_y * mean_y)
+    return mean_y, math.sqrt(var_y)
+
+
 # Inferno-like perceptual heatmap LUT (256 RGB triplets).
 _INFERNO_STOPS = (
     (0.00, (0, 0, 4)),
@@ -732,14 +767,22 @@ def _scan_images(directory: str) -> Dict[str, str]:
     return {stem: path for stem, (_, path) in best.items()}
 
 
-def _parse_max_flip(raw: str) -> float:
+def _parse_unit_float(raw: str, flag: str) -> float:
     try:
         v = float(raw)
     except ValueError as exc:
-        raise argparse.ArgumentTypeError("invalid --max-flip %r" % raw) from exc
+        raise argparse.ArgumentTypeError("invalid %s %r" % (flag, raw)) from exc
     if not math.isfinite(v) or v < 0.0 or v > 1.0:
-        raise argparse.ArgumentTypeError("--max-flip must be within 0..1, got %r" % raw)
+        raise argparse.ArgumentTypeError("%s must be within 0..1, got %r" % (flag, raw))
     return v
+
+
+def _parse_max_flip(raw: str) -> float:
+    return _parse_unit_float(raw, "--max-flip")
+
+
+def _parse_min_ssim(raw: str) -> float:
+    return _parse_unit_float(raw, "--min-ssim")
 
 
 def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
@@ -754,6 +797,12 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         type=_parse_max_flip,
         default=DEFAULT_MAX_FLIP,
         help="Maximum allowed mean_flip within 0..1 (default: %.2f)" % DEFAULT_MAX_FLIP,
+    )
+    p.add_argument(
+        "--min-ssim",
+        type=_parse_min_ssim,
+        default=DEFAULT_MIN_SSIM,
+        help="Minimum allowed SSIM within 0..1 (default: %.2f)" % DEFAULT_MIN_SSIM,
     )
     p.add_argument(
         "--scene",
@@ -775,6 +824,7 @@ def compare_dirs(
     out_dir: str,
     max_flip: float = DEFAULT_MAX_FLIP,
     scenes_filter: Optional[Sequence[str]] = None,
+    min_ssim: float = DEFAULT_MIN_SSIM,
 ) -> Tuple[int, dict]:
     if not os.path.isdir(ref_dir):
         sys.stderr.write("xr-dev: visual_diff_flip: ref-dir not found: %s\n" % ref_dir)
@@ -830,11 +880,36 @@ def compare_dirs(
             method, err_map, mean_flip, max_err = compute_flip_map(
                 ref_rgb, cand_rgb, rw, rh
             )
+            cand_y_flipped = flip_rgb_vertical(cand_rgb, rw, rh)
+            _, _, mean_flip_y_flipped, _ = compute_flip_map(
+                ref_rgb, cand_y_flipped, rw, rh
+            )
+            if mean_flip <= 1e-9 and mean_flip_y_flipped <= 1e-9:
+                y_flip_ratio = 1.0
+            else:
+                y_flip_ratio = mean_flip_y_flipped / max(mean_flip, 1e-9)
+            y_axis_inverted = bool(
+                mean_flip > max_flip
+                and (mean_flip_y_flipped < mean_flip * 0.6 or mean_flip_y_flipped < max_flip)
+            )
+
+            ref_mean_luma, ref_std_luma = compute_luma_stats(ref_rgb, rw, rh)
+            cand_mean_luma, cand_std_luma = compute_luma_stats(cand_rgb, rw, rh)
+            black_or_flat_screen = bool(
+                (cand_mean_luma < 2.0 and ref_mean_luma > 10.0)
+                or (cand_std_luma < 0.5 and ref_std_luma > 5.0)
+            )
+
             ssim_val = compute_ssim(ref_rgb, cand_rgb, rw, rh)
             heatmap_path = os.path.abspath(os.path.join(out_dir, scene_id + "_diff.png"))
             render_three_panel_png(heatmap_path, ref_rgb, cand_rgb, err_map, rw, rh)
 
-            passed = mean_flip <= max_flip
+            passed = (
+                (mean_flip <= max_flip)
+                and (ssim_val >= min_ssim)
+                and (not y_axis_inverted)
+                and (not black_or_flat_screen)
+            )
             if not passed:
                 overall_pass = False
             methods_used.add(method)
@@ -843,8 +918,16 @@ def compare_dirs(
                     "id": scene_id,
                     "method": method,
                     "mean_flip": round(mean_flip, 6),
+                    "mean_flip_y_flipped": round(mean_flip_y_flipped, 6),
+                    "y_flip_ratio": round(y_flip_ratio, 6),
+                    "y_axis_inverted": y_axis_inverted,
                     "max_flip": round(max_err, 6),
                     "ssim": round(ssim_val, 6),
+                    "ref_mean_luma": round(ref_mean_luma, 3),
+                    "cand_mean_luma": round(cand_mean_luma, 3),
+                    "ref_std_luma": round(ref_std_luma, 3),
+                    "cand_std_luma": round(cand_std_luma, 3),
+                    "black_or_flat_screen": black_or_flat_screen,
                     "heatmap_path": heatmap_path,
                     "pass": passed,
                 }
@@ -856,8 +939,16 @@ def compare_dirs(
                     "id": scene_id,
                     "method": None,
                     "mean_flip": None,
+                    "mean_flip_y_flipped": None,
+                    "y_flip_ratio": None,
+                    "y_axis_inverted": False,
                     "max_flip": None,
                     "ssim": None,
+                    "ref_mean_luma": None,
+                    "cand_mean_luma": None,
+                    "ref_std_luma": None,
+                    "cand_std_luma": None,
+                    "black_or_flat_screen": False,
                     "heatmap_path": None,
                     "pass": False,
                     "error": str(exc)[:300],
@@ -875,6 +966,7 @@ def compare_dirs(
         "version": 1,
         "method": top_method,
         "max_flip_threshold": max_flip,
+        "min_ssim_threshold": min_ssim,
         "overall_pass": overall_pass,
         "scenes": scene_reports,
     }
@@ -895,6 +987,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         out_dir=args.out_dir,
         max_flip=args.max_flip,
         scenes_filter=args.scene,
+        min_ssim=args.min_ssim,
     )
     if args.json and report:
         sys.stdout.write(json.dumps(report, indent=2) + "\n")

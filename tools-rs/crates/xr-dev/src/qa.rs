@@ -321,6 +321,11 @@ RE_QA_START = re.compile(r"\[QA\]\s+START\s+(\S+)")
 RE_QA_OK = re.compile(r"\[QA\]\s+ASSERT_OK\s+(\S+)\s*(.*)")
 RE_QA_FAIL = re.compile(r"\[QA\]\s+FAIL\s+(\S+)\s*(.*)")
 RE_QA_DONE = re.compile(r"\[QA\]\s+DONE\s+(\S+)")
+RE_STORM_STATS = re.compile(
+    r"\[QA\]\s+STORM_STATS\s+(\S+)\s+ticks=(\d+)\s+events=(\d+)\s+hotplugs=(\d+)\s+"
+    r"failures=(\d+)\s+queue_leaks=(\d+)\s+i_process_avg_ms=([0-9.]+)\s+i_process_max_ms=([0-9.]+)"
+)
+RE_STORM_QUIT = re.compile(r"\[QA\]\s+STORM_QUIT\s+quit_frames=(\d+)")
 RE_LOAD_STATS = re.compile(
     r"\[LOAD_STATS\]\s+.*?cdb=([0-9.]+)ms\s+spawn=([0-9.]+)ms.*?"
     r"upload_cpu=([0-9.]+)ms\s+upload_gpu=([0-9.]+)ms\(textures=(\d+)\).*?"
@@ -531,6 +536,8 @@ def run_one(scenario):
     failures = []
     seen_fail = set()
     load_stats = []
+    storm_stats = None
+    storm_quit_frames = None
 
     def add_failure(msg):
         if msg not in seen_fail:
@@ -558,6 +565,20 @@ def run_one(scenario):
         m = RE_QA_DONE.search(line)
         if m and m.group(1) == scenario:
             saw_done = True
+        sm = RE_STORM_STATS.search(line)
+        if sm and sm.group(1) == scenario:
+            storm_stats = {
+                "ticks": int(sm.group(2)),
+                "events": int(sm.group(3)),
+                "hotplugs": int(sm.group(4)),
+                "failures": int(sm.group(5)),
+                "queue_leaks": int(sm.group(6)),
+                "i_process_avg_ms": float(sm.group(7)),
+                "i_process_max_ms": float(sm.group(8)),
+            }
+        qm = RE_STORM_QUIT.search(line)
+        if qm:
+            storm_quit_frames = int(qm.group(1))
         lm = RE_LOAD_STATS.search(line)
         if lm:
             load_stats.append({
@@ -576,6 +597,47 @@ def run_one(scenario):
         add_failure("missing_qa_start")
     if not saw_done:
         add_failure("missing_qa_done")
+
+    if scenario == "soak_stability" and RENDERER != "renderer_null":
+        if storm_stats is None:
+            add_failure("missing_storm_stats")
+        else:
+            if storm_quit_frames is not None:
+                storm_stats["quit_frames"] = storm_quit_frames
+            else:
+                add_failure("missing_storm_quit")
+            if storm_stats["ticks"] <= 0 or storm_stats["events"] <= 0 or storm_stats["hotplugs"] <= 0:
+                add_failure("storm_insufficient_activity")
+            if storm_stats["failures"] > 0:
+                add_failure("storm_push_failures:%d" % storm_stats["failures"])
+            if storm_stats["queue_leaks"] > 0:
+                add_failure("storm_queue_leaks:%d" % storm_stats["queue_leaks"])
+            if storm_stats["i_process_avg_ms"] >= 2.0:
+                add_failure("storm_i_process_budget_exceeded:%.4f" % storm_stats["i_process_avg_ms"])
+            if storm_quit_frames is not None and storm_quit_frames > 1:
+                add_failure("storm_quit_delayed:%d" % storm_quit_frames)
+    elif storm_stats is not None:
+        if storm_quit_frames is not None:
+            storm_stats["quit_frames"] = storm_quit_frames
+        if storm_stats["queue_leaks"] > 0:
+            add_failure("storm_queue_leaks:%d" % storm_stats["queue_leaks"])
+        if storm_stats["i_process_avg_ms"] >= 2.0:
+            add_failure("storm_i_process_budget_exceeded:%.4f" % storm_stats["i_process_avg_ms"])
+
+    if storm_stats is not None:
+        sys.stderr.write(
+            "xr-dev: qa [%s] storm ticks=%d events=%d hotplugs=%d queue_leaks=%d i_process_avg_ms=%.4f quit_frames=%s\n"
+            % (
+                scenario,
+                storm_stats["ticks"],
+                storm_stats["events"],
+                storm_stats["hotplugs"],
+                storm_stats["queue_leaks"],
+                storm_stats["i_process_avg_ms"],
+                storm_stats.get("quit_frames", "n/a"),
+            )
+        )
+        sys.stderr.flush()
 
     if load_stats:
         summary_parts = ["cold_load=%.1fms" % load_stats[0]["total_ms"]]
@@ -603,6 +665,8 @@ def run_one(scenario):
         "load_stats": load_stats,
         "log_tail": [l[:300] for l in lines[-25:]],
     }
+    if storm_stats is not None:
+        res["storm_stats"] = storm_stats
     if load_stats:
         res["cold_load_ms"] = load_stats[0]["total_ms"]
         if len(load_stats) >= 2:
@@ -808,8 +872,33 @@ pub fn evaluate_report(r: &mut Report, plan: &QaPlan, doc: &Value) {
             .is_some_and(|a| a.is_empty());
         let no_orphans = item.get("orphans").and_then(|v| v.as_u64()).unwrap_or(0) == 0;
         let remote_pass = item.get("pass").and_then(|v| v.as_bool()) == Some(true);
+        let storm_ok = match item.get("storm_stats") {
+            Some(st) => {
+                let ticks_ok = st.get("ticks").and_then(|v| v.as_u64()).unwrap_or(0) > 0;
+                let events_ok = st.get("events").and_then(|v| v.as_u64()).unwrap_or(0) > 0;
+                let hotplugs_ok = st.get("hotplugs").and_then(|v| v.as_u64()).unwrap_or(0) > 0;
+                let failures_ok = st.get("failures").and_then(|v| v.as_u64()) == Some(0);
+                let leaks_ok = st.get("queue_leaks").and_then(|v| v.as_u64()) == Some(0);
+                let budget_ok = st
+                    .get("i_process_avg_ms")
+                    .and_then(|v| v.as_f64())
+                    .is_some_and(|ms| ms < 2.0);
+                let quit_ok = st
+                    .get("quit_frames")
+                    .and_then(|v| v.as_u64())
+                    .is_none_or(|qf| qf <= 1);
+                ticks_ok
+                    && events_ok
+                    && hotplugs_ok
+                    && failures_ok
+                    && leaks_ok
+                    && budget_ok
+                    && quit_ok
+            }
+            None => true,
+        };
         let scenario_pass =
-            exit_ok && not_timed_out && no_failures && no_orphans && remote_pass;
+            exit_ok && not_timed_out && no_failures && no_orphans && remote_pass && storm_ok;
         if !scenario_pass {
             failed_ids.push(id.to_string());
         }
@@ -2251,6 +2340,125 @@ mod tests {
         evaluate_report(&mut r_bad, &plan, &bad_doc);
         assert!(!r_bad.ok);
         assert_eq!(r_bad.exit_code, EXIT_FAILURE);
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn qa_script_parses_and_enforces_soak_storm_budgets() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let base: PathBuf =
+            std::env::temp_dir().join(format!("xr-dev-qa-storm-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let home = base.join("home");
+        let bin_dir = home.join("openxray/bin/fake_arch/Release");
+        let game_dir = home.join("Games/STALKER-CoP");
+        let gamedata = home.join("openxray/res/gamedata");
+        let fakebin = base.join("fakebin");
+        std::fs::create_dir_all(&bin_dir).unwrap();
+        std::fs::create_dir_all(&gamedata).unwrap();
+        std::fs::create_dir_all(&fakebin).unwrap();
+        for link in GAME_LINKS {
+            std::fs::create_dir_all(game_dir.join(link)).unwrap();
+        }
+        populate_fake_shader_corpus(&home, EXPECTED_SHADER_CORPUS_FILES, true);
+        write_fake_corpus_bin(&home, "linux-release", "#!/bin/sh\nexit 0\n");
+
+        let write_exe = |path: &PathBuf, content: &str| {
+            std::fs::write(path, content).unwrap();
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        };
+        write_exe(&fakebin.join("uname"), "#!/bin/sh\necho fake_arch\n");
+        write_exe(&fakebin.join("ldd"), "#!/bin/sh\necho 'not dynamic'\n");
+        write_exe(&fakebin.join("nm"), "#!/bin/sh\necho ''\n");
+        write_exe(
+            &bin_dir.join("xr_3da"),
+            "#!/bin/sh\n\
+             echo '[QA] START soak_stability'\n\
+             if [ \"$STORM_MODE\" != \"missing\" ]; then\n\
+               leaks=\"${STORM_LEAKS:-0}\"\n\
+               avg_ms=\"${STORM_AVG_MS:-0.1250}\"\n\
+               qframes=\"${STORM_QUIT_FRAMES:-0}\"\n\
+               echo \"[QA] STORM_STATS soak_stability ticks=1500 events=9000 hotplugs=60 failures=0 queue_leaks=$leaks i_process_avg_ms=$avg_ms i_process_max_ms=0.4500\"\n\
+               echo \"* [QA] STORM_QUIT quit_frames=$qframes\"\n\
+             fi\n\
+             echo '[QA] DONE soak_stability'\n\
+             exit 0\n",
+        );
+
+        let plan = validate(&HalQaArgs {
+            preset: "linux-release".into(),
+            renderer: "renderer_sdl_gpu".into(),
+            scenario: "soak_stability".into(),
+            ..default_args()
+        })
+        .unwrap();
+        let script = qa_script(
+            &plan,
+            &format!("export PATH=\"{}:/usr/bin:/bin\"", fakebin.display()),
+        );
+
+        // 1. Clean 500 Hz storm run passes and records parsed metrics.
+        let out_ok = Command::new("sh")
+            .args(["-c", &script])
+            .env("HOME", &home)
+            .output()
+            .unwrap();
+        assert!(
+            out_ok.status.success(),
+            "stderr: {}",
+            String::from_utf8_lossy(&out_ok.stderr)
+        );
+        let doc_ok = parse_qa_json(&String::from_utf8_lossy(&out_ok.stdout)).unwrap();
+        let st = &doc_ok["scenarios"][0]["storm_stats"];
+        assert_eq!(st["ticks"], 1500);
+        assert_eq!(st["events"], 9000);
+        assert_eq!(st["hotplugs"], 60);
+        assert_eq!(st["queue_leaks"], 0);
+        assert_eq!(st["quit_frames"], 0);
+        let mut r_ok = Report::new("hal qa");
+        evaluate_report(&mut r_ok, &plan, &doc_ok);
+        assert!(r_ok.ok);
+
+        // 2. Missing STORM_STATS under renderer_sdl_gpu fails.
+        let out_missing = Command::new("sh")
+            .args(["-c", &script])
+            .env("HOME", &home)
+            .env("STORM_MODE", "missing")
+            .output()
+            .unwrap();
+        assert_eq!(out_missing.status.code(), Some(1));
+
+        // 3. Non-zero queue leak, >= 2.0 ms i_Process avg, and delayed quit fail both QA_PY & evaluate_report.
+        for (env_k, env_v) in [
+            ("STORM_LEAKS", "3"),
+            ("STORM_AVG_MS", "2.1500"),
+            ("STORM_QUIT_FRAMES", "2"),
+        ] {
+            let out_bad = Command::new("sh")
+                .args(["-c", &script])
+                .env("HOME", &home)
+                .env(env_k, env_v)
+                .output()
+                .unwrap();
+            assert_eq!(out_bad.status.code(), Some(1), "expected fail for {env_k}={env_v}");
+            let doc_bad = parse_qa_json(&String::from_utf8_lossy(&out_bad.stdout)).unwrap();
+            let mut r_bad = Report::new("hal qa");
+            evaluate_report(&mut r_bad, &plan, &doc_bad);
+            assert!(!r_bad.ok, "evaluate_report should fail for {env_k}={env_v}");
+        }
+
+        // 4. Tampered remote pass=true with queue_leaks=2 must still fail evaluate_report.
+        let mut tampered = doc_ok.clone();
+        tampered["overall_pass"] = json!(true);
+        tampered["scenarios"][0]["pass"] = json!(true);
+        tampered["scenarios"][0]["storm_stats"]["queue_leaks"] = json!(2);
+        let mut r_tampered = Report::new("hal qa");
+        evaluate_report(&mut r_tampered, &plan, &tampered);
+        assert!(!r_tampered.ok);
+        assert_eq!(r_tampered.exit_code, EXIT_FAILURE);
 
         let _ = std::fs::remove_dir_all(&base);
     }

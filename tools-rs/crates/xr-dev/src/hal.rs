@@ -8,17 +8,18 @@
 //! `~/openxray`); every preset builds in its own `~/build/openxray-<preset>`.
 //! No Spotlight markers: on Linux `~/openxray` stays a clean git checkout.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use serde_json::{Map, Value, json};
 
 use crate::air15::{
-    self, EXIT_PREREQ, PRESET_MARKER, REMOTE_SRC, REPO_URL, execute, parse_df, process_list,
-    sections,
+    self, EXIT_PREREQ, PRESET_MARKER, REMOTE_SRC, REPO_URL, execute, parse_df, parse_verify,
+    process_list, scp_argv, sections,
 };
 use crate::cli::{
-    BuildOpts, HalBuildArgs, HalCommand, HalDiffArgs, HalQaArgs, HalXrGoldenArgs, JobsArg,
-    PakPackXrArgs, PakUnpackXrArgs, XrKindArg,
+    BuildOpts, HalBuildArgs, HalCommand, HalDiffArgs, HalQaArgs, HalVerifyArgs, HalXrGoldenArgs,
+    JobsArg, PakPackXrArgs, PakUnpackXrArgs, XrKindArg,
 };
 use crate::ctest::{self, CtestSummary};
 use crate::diag;
@@ -27,8 +28,15 @@ use crate::fuzz;
 use crate::presets::{self, ResolvedPreset};
 use crate::qa;
 use crate::report::{EXIT_FAILURE, EXIT_USAGE, Report};
-use crate::runner::child_lines;
-use crate::util::{find_presets_root, find_repo_root, is_safe_host, is_safe_name, sh_quote};
+use crate::runner::{LOG_DIR, LogSession, child_lines};
+use crate::util::{
+    find_presets_root, find_repo_root, is_safe_host, is_safe_name, sh_quote, utc_timestamp,
+};
+use crate::verify::{
+    self, FSGAME_LTX, GAME_LINKS, MAX_NEW_GL_ERRORS, MAX_QUIT_MS, Thresholds, VerifySuite,
+    parse_resolution, parse_verify_renderer, remote_dir_word, start_server, suite_scene,
+    user_golden_ltx,
+};
 
 /// Default ssh alias of the runner.
 pub const DEFAULT_HAL_HOST: &str = "hal";
@@ -36,8 +44,40 @@ pub const DEFAULT_HAL_HOST: &str = "hal";
 pub const HAL_HOST_ENV: &str = "XR_DEV_HAL_HOST";
 /// `hal build` parallelism when `--jobs` is omitted (12-thread runner).
 pub const DEFAULT_HAL_JOBS: u32 = 10;
+pub const DEFAULT_HAL_VERIFY_PRESET: &str = "linux-release";
+pub const DEFAULT_HAL_VERIFY_DIR: &str = "$HOME/.cache/xr-dev-verify";
+pub const HAL_VERIFY_PRESETS: [&str; 6] = [
+    "linux-release",
+    "linux-asan-ubsan",
+    "linux-stl-debug-asan",
+    "linux-ubsan-opt",
+    "linux-tsan",
+    "linux-headless-debug",
+];
 const PATH_EXPORT: &str = r#"export PATH="/usr/local/bin:$PATH""#;
 const FAILURE_TAIL: usize = 10;
+
+pub fn parse_hal_verify_preset(s: &str) -> Result<String, String> {
+    if is_safe_name(s) && HAL_VERIFY_PRESETS.contains(&s) {
+        Ok(s.to_string())
+    } else {
+        Err(format!(
+            "invalid --preset '{s}' (expected one of: {})",
+            HAL_VERIFY_PRESETS.join(", ")
+        ))
+    }
+}
+
+pub fn hal_verify_config_subdir(preset: &str) -> &'static str {
+    match preset {
+        "linux-release" => "Release",
+        "linux-asan-ubsan" => "AsanUbsan",
+        "linux-stl-debug-asan" => "StlDebugAsan",
+        "linux-ubsan-opt" => "UbsanOpt",
+        "linux-tsan" => "Tsan",
+        _ => "Debug",
+    }
+}
 
 /// Host for `xr-dev hal`: `--host`, else non-empty `$XR_DEV_HAL_HOST`, else
 /// `hal`. Not validated here: [`run`] rejects unsafe names before any ssh.
@@ -472,7 +512,989 @@ fn subcommand_name(cmd: &HalCommand) -> &'static str {
         HalCommand::Qa(_) => "qa",
         HalCommand::Fuzz(_) => "fuzz",
         HalCommand::XrGolden(_) => "xr-golden",
+        HalCommand::Verify(_) => "verify",
     }
+}
+
+#[derive(Debug, Clone)]
+pub struct HalVerifyPlan {
+    pub host: String,
+    pub preset: String,
+    pub renderer: String,
+    pub suite: VerifySuite,
+    pub resolution: String,
+    pub scenes: Vec<&'static str>,
+    pub golden_dir: String,
+    pub golden_word: String,
+    pub game_dir: String,
+    pub game_word: String,
+    pub timeout: u32,
+    pub thresholds: Thresholds,
+    pub single_process: bool,
+}
+
+pub fn validate_verify(host: &str, args: &HalVerifyArgs) -> Result<HalVerifyPlan, String> {
+    if args.single_process && args.isolated_processes {
+        return Err("--single-process conflicts with --isolated-processes".to_string());
+    }
+    let preset = parse_hal_verify_preset(&args.preset)?;
+    let renderer = parse_verify_renderer(&args.renderer)?;
+    let resolution = parse_resolution(&args.resolution)?;
+    let mut requested = Vec::new();
+    for s in &args.scene {
+        requested.push(suite_scene(args.suite, s)?);
+    }
+    let scenes: Vec<&'static str> = args
+        .suite
+        .scenes()
+        .iter()
+        .copied()
+        .filter(|s| requested.is_empty() || requested.contains(s))
+        .collect();
+    if !(10..=600).contains(&args.timeout) {
+        return Err(format!("--timeout {} out of range 10..=600", args.timeout));
+    }
+    if !args.min_fps.is_finite() || args.min_fps < 0.0 {
+        return Err(format!(
+            "--min-fps {} must be a finite number >= 0",
+            args.min_fps
+        ));
+    }
+    let golden_word = remote_dir_word(&args.golden_dir)?;
+    let game_word = remote_dir_word(&args.game_dir)?;
+    Ok(HalVerifyPlan {
+        host: host.to_string(),
+        preset,
+        renderer,
+        suite: args.suite,
+        resolution,
+        scenes,
+        golden_dir: args.golden_dir.clone(),
+        golden_word,
+        game_dir: args.game_dir.clone(),
+        game_word,
+        timeout: args.timeout,
+        thresholds: Thresholds {
+            min_fps: args.min_fps,
+            min_ssim: verify::DEFAULT_MIN_SSIM,
+            max_quit_ms: MAX_QUIT_MS,
+            max_new_gl_errors: MAX_NEW_GL_ERRORS,
+            require_shader_census: false,
+            require_remote_ssim: false,
+        },
+        single_process: args.single_process,
+    })
+}
+
+pub fn hal_verify_python_config(plan: &HalVerifyPlan) -> Value {
+    let start: Map<String, Value> = plan
+        .scenes
+        .iter()
+        .map(|s| ((*s).to_string(), start_server(None).into()))
+        .collect();
+    json!({
+        "mode": "verify",
+        "suite": plan.suite.as_str(),
+        "host": plan.host,
+        "preset": plan.preset,
+        "renderer": plan.renderer,
+        "resolution": plan.resolution,
+        "scenes": plan.scenes,
+        "canonical_scenes": verify::SCENES,
+        "start": start,
+        "single_process": plan.single_process,
+        "timeout": plan.timeout,
+        "thresholds": plan.thresholds.to_json(),
+    })
+}
+
+pub fn hal_verify_script(plan: &HalVerifyPlan) -> String {
+    let links = GAME_LINKS.join(" ");
+    let cfg_subdir = hal_verify_config_subdir(&plan.preset);
+    let user_ltx = user_golden_ltx(&plan.renderer, &plan.resolution);
+    let cfg_json = sh_quote(&hal_verify_python_config(plan).to_string());
+    let sym_export = if is_sanitizer_preset(&plan.preset) {
+        qa::symbolizer_export_sh(true)
+    } else {
+        String::new()
+    };
+    let asan_env = if matches!(
+        plan.preset.as_str(),
+        "linux-asan-ubsan" | "linux-stl-debug-asan"
+    ) {
+        "export ASAN_OPTIONS=\"detect_leaks=0:halt_on_error=1:abort_on_error=0:detect_stack_use_after_return=1:strict_string_checks=1\"\n\
+         export UBSAN_OPTIONS=\"print_stacktrace=1:halt_on_error=1\"\n"
+    } else if plan.preset == "linux-ubsan-opt" {
+        "export UBSAN_OPTIONS=\"print_stacktrace=1:halt_on_error=1\"\n"
+    } else if plan.preset == "linux-tsan" {
+        "if [ -f \"$HOME/openxray/tools/tsan_suppressions.txt\" ]; then\n  \
+         export TSAN_OPTIONS=\"halt_on_error=1:second_deadlock_stack=1:suppressions=$HOME/openxray/tools/tsan_suppressions.txt\"\n\
+         fi\n"
+    } else {
+        ""
+    };
+    let tmpdir_setup = ram_tmpdir_setup_sh();
+    let stdin_setup = managed_stdin_fifo_setup_sh();
+    format!(
+        r#"{PATH_EXPORT}
+{tmpdir_setup}
+{stdin_setup}
+export SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy SDL_MAC_BACKGROUND_APP=1 CRASHREPORTER_DISABLE=1 XR_SDL_GPU_VALIDATION=1
+prereq() {{ echo "xr-dev: $*" >&2; exit {EXIT_PREREQ}; }}
+ARCH=$(uname -m)
+XR_BIN="{REMOTE_SRC}/bin/$ARCH/{cfg_subdir}/xr_3da"
+GOLDEN_DIR={golden}
+GAME_DIR={game}
+GAMEDATA="{REMOTE_SRC}/res/gamedata"
+[ -f "$XR_BIN" ] && [ -x "$XR_BIN" ] || prereq "$XR_BIN missing or not executable (run: xr-dev hal build --preset {preset} --target xr_3da)"
+[ -d "$GAME_DIR" ] || prereq "game dir $GAME_DIR missing"
+[ -d "$GAMEDATA" ] || prereq "$GAMEDATA missing (run: xr-dev hal sync)"
+PY_BIN=$(command -v python3 || true)
+[ -n "$PY_BIN" ] || prereq "python3 not found on the runner"
+{sym_export}{asan_env}mkdir -p "$GOLDEN_DIR/_appdata_/savedgames" "$GOLDEN_DIR/_appdata_/screenshots" "$GOLDEN_DIR/_appdata_/logs" || prereq "cannot create $GOLDEN_DIR"
+link() {{
+  if [ -e "$2" ] && [ ! -L "$2" ]; then prereq "$2 exists and is not a symlink"; fi
+  if [ -e "$1" ]; then ln -sfn "$1" "$2" || prereq "cannot link $2"; else echo "xr-dev: warning: $1 missing, $2 not linked" >&2; fi
+}}
+for d in {links}; do link "$GAME_DIR/$d" "$GOLDEN_DIR/$d"; done
+link "$GAMEDATA" "$GOLDEN_DIR/gamedata"
+cat > "$GOLDEN_DIR/fsgame.ltx" <<'XR_FSGAME_EOF'
+{FSGAME_LTX}XR_FSGAME_EOF
+cat > "$GOLDEN_DIR/user_golden.ltx" <<'XR_LTX_EOF'
+{user_ltx}XR_LTX_EOF
+GIT_SHA=$(git -C "$HOME/openxray" rev-parse --short=9 HEAD 2>/dev/null || echo unknown)
+echo "xr-dev: hal verify ({preset}, {renderer}, suite={suite}) in $GOLDEN_DIR (git $GIT_SHA)" >&2
+"$PY_BIN" - "$GOLDEN_DIR" "$XR_BIN" "$GIT_SHA" {cfg_json} <<'XR_HAL_VERIFY_PY_EOF'
+{HAL_VERIFY_PY}XR_HAL_VERIFY_PY_EOF
+"#,
+        golden = plan.golden_word,
+        game = plan.game_word,
+        preset = plan.preset,
+        renderer = plan.renderer,
+        suite = plan.suite.as_str(),
+    )
+}
+
+pub const HAL_VERIFY_PY: &str = r#"import glob, json, math, os, re, shutil, signal, stat, struct, subprocess, sys, tempfile, time
+
+GOLDEN, XR_BIN, GIT_SHA, CFG = sys.argv[1], sys.argv[2], sys.argv[3], json.loads(sys.argv[4])
+MODE, TH = CFG["mode"], CFG["thresholds"]
+RENDERER = CFG.get("renderer", "renderer_sdl_gpu")
+RESOLUTION = CFG.get("resolution", "1280x720")
+APP = os.path.join(GOLDEN, "_appdata_")
+LOGS, SHOTS = os.path.join(APP, "logs"), os.path.join(APP, "screenshots")
+HOME_DIR = os.environ.get("HOME", "")
+NODE_CTL_BIN = os.path.join(HOME_DIR, ".local", "bin", "node-ctl")
+NODE_CTL_FIFO = os.path.join(HOME_DIR, ".local", "state", "node-ctl", "jobserver.fifo")
+QUIT_GRACE_S = 5.0
+POLL_S = 0.1
+LOG_POLL_TICKS = 5
+
+RE_FATAL = re.compile(r"FATAL ERROR|Assertion failed")
+RE_LUA = re.compile(r"LUA error|SCRIPT RUNTIME ERROR|SCRIPT ERROR|PANIC!")
+RE_GL = re.compile(
+    r"GL_INVALID_|glGetError|OpenGL.*error|OnDebugCallback"
+    r"|\[sdl\]\[gpu\]\[(?:error|critical)\]|\[sdl\]\[gpu\](?!\[(?:trace|verbose|debug|info|warn)\]).*(?:error|critical|fail|validation)|\bSDL_GPU[ _:\[]+(?:error|critical|fail|validation)"
+    r"|VK_ERROR_|VUID-[A-Za-z0-9_-]+|validation(?: layer)?.*error|fallback.*stub_default|Replacing.*stub_default|stub_default.*fallback|CreateShader.*missing",
+    re.I,
+)
+RE_GOLDEN = re.compile(r"\[GOLDEN\] (FRAME_STATS|SCREENSHOT|SCENE_DONE|ERROR|RSS_BEFORE|RSS_AFTER) (\S+)\s*(.*)")
+
+
+def log(msg):
+    sys.stderr.write("xr-dev: %s\n" % msg)
+    sys.stderr.flush()
+
+
+def node_ctl_available():
+    if not (os.path.isfile(NODE_CTL_BIN) and os.access(NODE_CTL_BIN, os.X_OK)):
+        return False
+    try:
+        return stat.S_ISFIFO(os.stat(NODE_CTL_FIFO).st_mode)
+    except OSError:
+        return False
+
+
+def wrap_node_ctl(cmd):
+    if node_ctl_available():
+        return [
+            NODE_CTL_BIN, "run", "hal9000",
+            "--min-slots", "1",
+            "--max-slots", "4",
+            "--mem-per-slot-mib", "1024",
+            "--", *cmd,
+        ], True
+    return cmd, False
+
+
+def child_stdin_for(using_node_ctl):
+    if using_node_ctl:
+        try:
+            if stat.S_ISFIFO(os.fstat(9).st_mode):
+                return 9
+        except OSError:
+            pass
+    return subprocess.DEVNULL
+
+
+def log_files():
+    files = sorted(glob.glob(os.path.join(LOGS, "*.log")))
+    stdout_path = os.path.join(LOGS, "xr_3da.stdout")
+    if os.path.isfile(stdout_path):
+        files.append(stdout_path)
+    return files
+
+
+def read_logs():
+    lines = []
+    for f in log_files():
+        with open(f, "rb") as fh:
+            lines.extend(fh.read().decode("utf-8", "replace").splitlines())
+    return lines
+
+
+class LogTail(object):
+    def __init__(self, needle):
+        self.needle = needle.encode("utf-8")
+        self.pos, self.carry, self.found = {}, {}, False
+
+    def seen(self):
+        if self.found:
+            return True
+        keep = len(self.needle) - 1
+        for f in log_files():
+            try:
+                size = os.path.getsize(f)
+            except OSError:
+                continue
+            pos = self.pos.get(f, 0)
+            if size < pos:
+                pos, self.carry[f] = 0, b""
+            if size == pos:
+                continue
+            with open(f, "rb") as fh:
+                fh.seek(pos)
+                chunk = fh.read(size - pos)
+            self.pos[f] = pos + len(chunk)
+            buf = self.carry.get(f, b"") + chunk
+            if self.needle in buf:
+                self.found = True
+                return True
+            self.carry[f] = buf[-keep:] if keep else b""
+        return False
+
+
+def kill_group(proc):
+    for sig, wait in ((signal.SIGTERM, 5), (signal.SIGKILL, 5)):
+        try:
+            os.killpg(proc.pid, sig)
+        except OSError:
+            pass
+        try:
+            proc.wait(timeout=wait)
+            return
+        except subprocess.TimeoutExpired:
+            pass
+
+
+def count_live_in_pgid(pgid):
+    if not os.path.isdir("/proc"):
+        try:
+            os.killpg(pgid, 0)
+            return 1
+        except OSError:
+            return 0
+    count = 0
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        try:
+            with open(os.path.join("/proc", entry, "stat"), "rb") as fh:
+                raw = fh.read().decode("utf-8", "replace")
+            rp = raw.rfind(")")
+            if rp == -1:
+                continue
+            fields = raw[rp + 2:].split()
+            if len(fields) >= 3 and fields[0] != "Z" and int(fields[2]) == pgid:
+                count += 1
+        except (OSError, ValueError):
+            continue
+    return count
+
+
+def cleanup_pgid(pgid):
+    if pgid is None:
+        return 0
+    if count_live_in_pgid(pgid) == 0:
+        return 0
+    for sig, max_wait in ((signal.SIGTERM, 1.0), (signal.SIGKILL, 1.0)):
+        if count_live_in_pgid(pgid) == 0:
+            return 0
+        try:
+            os.killpg(pgid, sig)
+        except ProcessLookupError:
+            return 0
+        except OSError:
+            pass
+        deadline = time.monotonic() + max_wait
+        while time.monotonic() < deadline:
+            if count_live_in_pgid(pgid) == 0:
+                return 0
+            time.sleep(0.05)
+    return count_live_in_pgid(pgid)
+
+
+def decode_bmp(data):
+    off = struct.unpack_from("<I", data, 10)[0]
+    w, h = struct.unpack_from("<ii", data, 18)
+    bpp = struct.unpack_from("<H", data, 28)[0]
+    if bpp not in (24, 32) or w <= 0 or h == 0:
+        raise ValueError("unsupported BMP %dx%d %dbpp" % (w, h, bpp))
+    top_down, h = h < 0, abs(h)
+    px = bpp // 8
+    stride = (bpp * w + 31) // 32 * 4
+    out = bytearray(w * h * 3)
+    for y in range(h):
+        sy = y if top_down else h - 1 - y
+        row = data[off + sy * stride:off + sy * stride + w * px]
+        dst = y * w * 3
+        out[dst:dst + w * 3:3] = row[2::px]
+        out[dst + 1:dst + w * 3:3] = row[1::px]
+        out[dst + 2:dst + w * 3:3] = row[0::px]
+    return w, h, out
+
+
+def decode_ppm(data):
+    n, idx = len(data), 0
+    def next_tok():
+        nonlocal idx
+        while idx < n:
+            b = data[idx]
+            if b in (9, 10, 13, 32):
+                idx += 1
+            elif b == 35:
+                while idx < n and data[idx] not in (10, 13):
+                    idx += 1
+            else:
+                break
+        s = idx
+        while idx < n and data[idx] not in (9, 10, 13, 32, 35):
+            idx += 1
+        return data[s:idx]
+    magic = next_tok()
+    if magic != b"P6":
+        raise ValueError("unsupported PPM %r" % magic)
+    w, h, mv = int(next_tok()), int(next_tok()), int(next_tok())
+    if idx < n and data[idx] in (9, 10, 13, 32):
+        idx += 1
+    return w, h, bytearray(data[idx:idx + w * h * 3])
+
+
+def decode_rgb_image(path, tmp):
+    with open(path, "rb") as fh:
+        head = fh.read(16)
+        fh.seek(0)
+        if head[:2] == b"BM":
+            return decode_bmp(fh.read())
+        if head[:2] == b"P6":
+            return decode_ppm(fh.read())
+    try:
+        from PIL import Image
+        with Image.open(path) as img:
+            rgb = img.convert("RGB")
+            return rgb.width, rgb.height, bytearray(rgb.tobytes())
+    except ImportError:
+        pass
+    out_ppm = os.path.join(tmp, os.path.basename(path) + ".ppm")
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg:
+        subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", path, "-f", "image2", "-vcodec", "ppm", out_ppm],
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=60)
+        with open(out_ppm, "rb") as fh:
+            return decode_ppm(fh.read())
+    for tool_name in ("magick", "convert"):
+        tool = shutil.which(tool_name)
+        if tool:
+            subprocess.run([tool, path, out_ppm],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=60)
+            with open(out_ppm, "rb") as fh:
+                return decode_ppm(fh.read())
+    raise RuntimeError("no image decoder available (PIL, ffmpeg, or magick)")
+
+
+def check_luma(r, shot, tmp):
+    try:
+        w, h, rgb = decode_rgb_image(shot, tmp)
+    except Exception as exc:
+        r["image_error"] = str(exc)[:200]
+        return
+    n_px = w * h
+    if n_px == 0:
+        r["black_frame"] = True
+        return
+    s = 0.0
+    s2 = 0.0
+    for i in range(0, n_px * 3, 3):
+        y = 0.299 * rgb[i] + 0.587 * rgb[i + 1] + 0.114 * rgb[i + 2]
+        s += y
+        s2 += y * y
+    m = s / n_px
+    sd = math.sqrt(max(0.0, s2 / n_px - m * m))
+    r["mean_luma"], r["luma_stddev"] = round(m, 2), round(sd, 2)
+    r["black_frame"] = (m < 2.0 or sd < 1.0)
+
+
+def parse_log(scene, lines):
+    r = {"fatal_errors": 0, "lua_errors": 0, "lua_panics": 0, "gl_errors_count": 0,
+         "gl_error_lines": [], "scene_done": False, "golden_errors": [], "stats": None,
+         "screenshot_marker": None, "rss_before_kb": None, "rss_after_kb": None}
+    for l in lines:
+        if RE_FATAL.search(l):
+            r["fatal_errors"] += 1
+        if RE_LUA.search(l):
+            r["lua_errors"] += 1
+        if "PANIC!" in l:
+            r["lua_panics"] += 1
+        if RE_GL.search(l):
+            r["gl_errors_count"] += 1
+            if len(r["gl_error_lines"]) < 20:
+                r["gl_error_lines"].append(l.strip()[:300])
+        m = RE_GOLDEN.search(l)
+        if not m or m.group(2) != scene:
+            continue
+        kind, rest = m.group(1), m.group(3)
+        if kind == "SCENE_DONE":
+            r["scene_done"] = True
+        elif kind == "ERROR":
+            r["golden_errors"].append(rest.strip()[:300])
+        elif kind == "SCREENSHOT":
+            r["screenshot_marker"] = rest.strip() or None
+        elif kind in ("RSS_BEFORE", "RSS_AFTER"):
+            kv = dict(p.split("=", 1) for p in rest.split() if "=" in p)
+            if "rss_kb" in kv:
+                try:
+                    r["rss_before_kb" if kind == "RSS_BEFORE" else "rss_after_kb"] = int(kv["rss_kb"])
+                except ValueError:
+                    pass
+        elif kind == "FRAME_STATS":
+            kv = dict(p.split("=", 1) for p in rest.split() if "=" in p)
+            try:
+                r["stats"] = {k: float(kv[k]) for k in ("frames", "avg_fps", "min_fps", "max_fps", "avg_ms", "p95_ms")}
+            except (KeyError, ValueError):
+                r["stats"] = None
+    return r
+
+
+def failed_checks(r, is_final_in_batch=True):
+    f = []
+    if r["timed_out"]:
+        f.append("timed_out")
+    elif r["exit_code"] != 0:
+        f.append("crash")
+    if r.get("quit_hung"):
+        f.append("quit_hang")
+    if r.get("orphans", 0) > 0:
+        f.append("orphan_processes")
+    if not r["scene_done"]:
+        f.append("scene_done")
+    if r["golden_errors"]:
+        f.append("golden_error")
+    for k in ("fatal_errors", "lua_errors", "lua_panics"):
+        if r[k] > 0:
+            f.append(k)
+    if r["gl_errors_count"] > TH["max_new_gl_errors"]:
+        f.append("gl_errors")
+    if not CFG.get("single_process") or is_final_in_batch:
+        q = r["quit_duration_ms"]
+        if (q is None and r["scene_done"]) or (q is not None and q > TH["max_quit_ms"]):
+            f.append("quit_duration")
+    if r["avg_fps"] is None or r["avg_fps"] < TH["min_fps"]:
+        f.append("min_fps")
+    if r["screenshot"] is None:
+        f.append("screenshot_missing")
+    elif r["black_frame"] is not False:
+        f.append("black_frame")
+    return f
+
+
+def new_result(scene):
+    return {"id": scene, "pass": False, "exit_code": None, "timed_out": False, "orphans": 0,
+            "scene_done": False, "quit_duration_ms": None, "frames_measured": 0, "avg_fps": None,
+            "min_fps": None, "max_fps": None, "avg_frametime_ms": None, "p95_frametime_ms": None,
+            "fatal_errors": 0, "lua_errors": 0, "lua_panics": 0, "gl_errors_count": 0,
+            "gl_error_lines": [], "black_frame": None, "mean_luma": None, "ssim": None,
+            "mean_abs_diff": None, "screenshot": None, "golden_errors": [], "failed_checks": []}
+
+
+def skipped(scene, why):
+    r = new_result(scene)
+    r["failed_checks"] = [why]
+    return r
+
+
+def launch_scene(scene, start):
+    shutil.copyfile(os.path.join(GOLDEN, "user_golden.ltx"), os.path.join(APP, "user_golden.ltx"))
+    for f in glob.glob(os.path.join(LOGS, "*")):
+        if os.path.isfile(f) or os.path.islink(f):
+            os.remove(f)
+    shot = os.path.join(SHOTS, scene + ".jpg")
+    if os.path.exists(shot):
+        os.remove(shot)
+    raw_argv = [
+        XR_BIN, "-platform", "linux", "-renderer", RENDERER,
+        "-nosplash", "-nointro", "-nosound", "-silent_error_mode", "-force_flushlog", "-i",
+        "-fsltx", os.path.join(GOLDEN, "fsgame.ltx"), "-ltx", "user_golden.ltx",
+        "-golden", "verify:%s" % scene, "-start", start, "client(localhost)",
+    ]
+    argv, using_nctl = wrap_node_ctl(raw_argv)
+    log("%s (%s): %s" % (scene, RENDERER, " ".join(argv)))
+    out = open(os.path.join(LOGS, "xr_3da.stdout"), "wb")
+    env = os.environ.copy()
+    env["SDL_VIDEODRIVER"] = "offscreen"
+    env["SDL_AUDIODRIVER"] = "dummy"
+    env["SDL_MAC_BACKGROUND_APP"] = "1"
+    env["CRASHREPORTER_DISABLE"] = "1"
+    env["XR_SDL_GPU_VALIDATION"] = "1"
+    proc = None
+    orphans = 0
+    timed_out = False
+    quit_hung = False
+    done_at = None
+    try:
+        proc = subprocess.Popen(
+            argv, cwd=GOLDEN, stdin=child_stdin_for(using_nctl), stdout=out,
+            stderr=subprocess.STDOUT, start_new_session=True, env=env
+        )
+        t0 = time.monotonic()
+        tail = LogTail("[GOLDEN] SCENE_DONE " + scene)
+        tick = 0
+        while True:
+            rc = proc.poll()
+            now = time.monotonic()
+            if done_at is None and tick % LOG_POLL_TICKS == 0 and tail.seen():
+                done_at = now
+            tick += 1
+            if rc is not None:
+                break
+            if now - t0 >= CFG["timeout"]:
+                timed_out = True
+                kill_group(proc)
+                break
+            if done_at is not None and now - done_at > TH["max_quit_ms"] / 1000.0 + QUIT_GRACE_S:
+                quit_hung = True
+                kill_group(proc)
+                break
+            time.sleep(POLL_S)
+        end = time.monotonic()
+    except OSError as exc:
+        out.close()
+        return {"launch_error": str(exc), "exit_code": -1, "timed_out": False, "quit_hung": False,
+                "orphans": 0, "quit_duration_ms": None, "shot": shot, "parsed": None}
+    finally:
+        if proc is not None:
+            orphans = cleanup_pgid(proc.pid)
+    out.close()
+    if done_at is None and tail.seen():
+        done_at = end
+    quit_ms = None
+    if done_at is not None and not timed_out and not quit_hung:
+        quit_ms = int(round((end - done_at) * 1000))
+    return {"launch_error": None, "exit_code": proc.returncode, "timed_out": timed_out,
+            "quit_hung": quit_hung, "orphans": orphans, "quit_duration_ms": quit_ms,
+            "shot": shot, "parsed": parse_log(scene, read_logs())}
+
+
+def slice_batch_logs(scenes_list, lines):
+    n, total = len(scenes_list), len(lines)
+    slices, start = [], 0
+    for k in range(n):
+        if k == n - 1:
+            end = total
+        else:
+            s_cur, s_next = scenes_list[k], scenes_list[k + 1]
+            done_pat = re.compile(r"\[GOLDEN\]\s+SCENE_DONE\s+" + re.escape(s_cur) + r"(?:\s|$)")
+            next_start_pat = re.compile(r"\[GOLDEN\]\s+SCENE_START\s+" + re.escape(s_next) + r"(?:\s|$)")
+            end = None
+            for i in range(start, total):
+                if done_pat.search(lines[i]):
+                    end = i + 1
+                    break
+            if end is None:
+                for i in range(start, total):
+                    if next_start_pat.search(lines[i]):
+                        end = i
+                        break
+            if end is None:
+                end = total
+        slices.append(lines[start:end])
+        start = end
+    return slices
+
+
+def run_single_process(tmp):
+    scenes_list = CFG["scenes"]
+    n = len(scenes_list)
+    if n == 0:
+        return []
+    shutil.copyfile(os.path.join(GOLDEN, "user_golden.ltx"), os.path.join(APP, "user_golden.ltx"))
+    for f in glob.glob(os.path.join(LOGS, "*")):
+        if os.path.isfile(f) or os.path.islink(f):
+            os.remove(f)
+    for s in scenes_list:
+        shot = os.path.join(SHOTS, s + ".jpg")
+        if os.path.exists(shot):
+            os.remove(shot)
+    canon = CFG.get("canonical_scenes", [])
+    scene_spec = "all" if scenes_list == canon else ",".join(scenes_list)
+    start0 = CFG["start"][scenes_list[0]]
+    raw_argv = [
+        XR_BIN, "-platform", "linux", "-renderer", RENDERER,
+        "-nosplash", "-nointro", "-nosound", "-silent_error_mode", "-force_flushlog", "-i",
+        "-fsltx", os.path.join(GOLDEN, "fsgame.ltx"), "-ltx", "user_golden.ltx",
+        "-golden", "verify:%s" % scene_spec, "-start", start0, "client(localhost)",
+    ]
+    argv, using_nctl = wrap_node_ctl(raw_argv)
+    log("single-process (%s): %s" % (RENDERER, " ".join(argv)))
+    out = open(os.path.join(LOGS, "xr_3da.stdout"), "wb")
+    env = os.environ.copy()
+    env["SDL_VIDEODRIVER"] = "offscreen"
+    env["SDL_AUDIODRIVER"] = "dummy"
+    env["SDL_MAC_BACKGROUND_APP"] = "1"
+    env["CRASHREPORTER_DISABLE"] = "1"
+    env["XR_SDL_GPU_VALIDATION"] = "1"
+    proc = None
+    orphans = 0
+    timed_out = False
+    quit_hung = False
+    done_at = None
+    last_scene = scenes_list[-1]
+    total_timeout = CFG["timeout"] * n
+    try:
+        proc = subprocess.Popen(
+            argv, cwd=GOLDEN, stdin=child_stdin_for(using_nctl), stdout=out,
+            stderr=subprocess.STDOUT, start_new_session=True, env=env
+        )
+        t0 = time.monotonic()
+        tail = LogTail("[GOLDEN] SCENE_DONE " + last_scene)
+        tick = 0
+        while True:
+            rc = proc.poll()
+            now = time.monotonic()
+            if done_at is None and tick % LOG_POLL_TICKS == 0 and tail.seen():
+                done_at = now
+            tick += 1
+            if rc is not None:
+                break
+            if now - t0 >= total_timeout:
+                timed_out = True
+                kill_group(proc)
+                break
+            if done_at is not None and now - done_at > TH["max_quit_ms"] / 1000.0 + QUIT_GRACE_S:
+                quit_hung = True
+                kill_group(proc)
+                break
+            time.sleep(POLL_S)
+        end = time.monotonic()
+    except OSError as exc:
+        out.close()
+        out_res = []
+        for idx, s in enumerate(scenes_list):
+            if idx == 0:
+                r = new_result(s)
+                r["golden_errors"].append("launch failed: %s" % exc)
+                r["exit_code"] = -1
+                r["failed_checks"] = failed_checks(r, is_final_in_batch=(n == 1))
+                out_res.append(r)
+            else:
+                out_res.append(skipped(s, "prereq_batch_aborted"))
+        return out_res
+    finally:
+        if proc is not None:
+            orphans = cleanup_pgid(proc.pid)
+    out.close()
+    if done_at is None and tail.seen():
+        done_at = end
+    quit_ms = None
+    if done_at is not None and not timed_out and not quit_hung:
+        quit_ms = int(round((end - done_at) * 1000))
+
+    lines = read_logs()
+    slices = slice_batch_logs(scenes_list, lines)
+    parsed = [parse_log(s, slices[k]) for k, s in enumerate(scenes_list)]
+    non_empty = [i for i, sl in enumerate(slices) if sl]
+    last_reached = non_empty[-1] if non_empty else 0
+    if non_empty and last_reached < n - 1 and parsed[last_reached]["scene_done"]:
+        last_reached += 1
+
+    results = []
+    for k, s in enumerate(scenes_list):
+        if k > last_reached:
+            results.append(skipped(s, "prereq_batch_aborted"))
+            continue
+        r = new_result(s)
+        p = parsed[k]
+        for fld in ("fatal_errors", "lua_errors", "lua_panics", "gl_errors_count", "gl_error_lines", "scene_done", "golden_errors"):
+            r[fld] = p[fld]
+        if p["rss_before_kb"] is not None:
+            r["rss_before_kb"] = p["rss_before_kb"]
+        if p["rss_after_kb"] is not None:
+            r["rss_after_kb"] = p["rss_after_kb"]
+        st = p["stats"]
+        if st:
+            r["frames_measured"] = int(st["frames"])
+            r["avg_fps"], r["min_fps"], r["max_fps"] = st["avg_fps"], st["min_fps"], st["max_fps"]
+            r["avg_frametime_ms"], r["p95_frametime_ms"] = st["avg_ms"], st["p95_ms"]
+        if k < last_reached:
+            r["exit_code"] = 0
+            r["timed_out"] = False
+            r["quit_hung"] = False
+            r["quit_duration_ms"] = None
+            r["orphans"] = 0
+        else:
+            r["exit_code"] = proc.returncode
+            r["timed_out"] = timed_out
+            r["quit_hung"] = quit_hung
+            r["quit_duration_ms"] = quit_ms if k == n - 1 else None
+            r["orphans"] = orphans
+        shot = os.path.join(SHOTS, s + ".jpg")
+        if os.path.isfile(shot):
+            r["screenshot"] = s + ".jpg"
+            check_luma(r, shot, tmp)
+        r["failed_checks"] = failed_checks(r, is_final_in_batch=(k == n - 1))
+        r["pass"] = not r["failed_checks"]
+        r.pop("quit_hung", None)
+        results.append(r)
+    return results
+
+
+def run_scene(scene, tmp):
+    r = new_result(scene)
+    run = launch_scene(scene, CFG["start"][scene])
+    if run["launch_error"] is not None:
+        r["golden_errors"].append("launch failed: %s" % run["launch_error"])
+        r["exit_code"] = -1
+        r["failed_checks"] = failed_checks(r)
+        return r
+    r["timed_out"] = run["timed_out"]
+    r["quit_hung"] = run["quit_hung"]
+    r["orphans"] = run["orphans"]
+    r["exit_code"] = run["exit_code"]
+    r["quit_duration_ms"] = run["quit_duration_ms"]
+    p = run["parsed"]
+    for k in ("fatal_errors", "lua_errors", "lua_panics", "gl_errors_count", "gl_error_lines", "scene_done", "golden_errors"):
+        r[k] = p[k]
+    if p["rss_before_kb"] is not None:
+        r["rss_before_kb"] = p["rss_before_kb"]
+    if p["rss_after_kb"] is not None:
+        r["rss_after_kb"] = p["rss_after_kb"]
+    st = p["stats"]
+    if st:
+        r["frames_measured"] = int(st["frames"])
+        r["avg_fps"], r["min_fps"], r["max_fps"] = st["avg_fps"], st["min_fps"], st["max_fps"]
+        r["avg_frametime_ms"], r["p95_frametime_ms"] = st["avg_ms"], st["p95_ms"]
+    shot = run["shot"]
+    if os.path.isfile(shot):
+        r["screenshot"] = scene + ".jpg"
+        check_luma(r, shot, tmp)
+    r["failed_checks"] = failed_checks(r)
+    r["pass"] = not r["failed_checks"]
+    r.pop("quit_hung", None)
+    return r
+
+
+def main():
+    scenes = []
+    tmp = tempfile.mkdtemp(prefix="xr-dev-hal-verify-")
+    try:
+        if CFG.get("single_process"):
+            scenes = run_single_process(tmp)
+        else:
+            for s in CFG["scenes"]:
+                r = run_scene(s, tmp)
+                scenes.append(r)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    for r in scenes:
+        log("%s: %s %s" % (r["id"], "PASS" if r["pass"] else "FAIL", ",".join(r["failed_checks"])))
+    total_orphans = sum(r.get("orphans", 0) for r in scenes)
+    log("ORPHANS=%d" % total_orphans)
+    overall = bool(scenes) and total_orphans == 0 and all(r["pass"] for r in scenes)
+    report = {
+        "version": 1, "mode": MODE, "suite": CFG.get("suite", "canonical"),
+        "host": CFG["host"], "git_sha": GIT_SHA, "preset": CFG["preset"],
+        "renderer": RENDERER, "resolution": RESOLUTION,
+        "single_process": bool(CFG.get("single_process", False)),
+        "orphans": total_orphans,
+        "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "overall_pass": overall, "thresholds": TH, "scenes": scenes,
+    }
+    path = os.path.join(GOLDEN, "autotest.json")
+    with open(path + ".tmp", "w") as fh:
+        json.dump(report, fh, indent=2)
+        fh.write("\n")
+    os.replace(path + ".tmp", path)
+    print("@@autotest")
+    print(os.path.realpath(path))
+    print("@@out_dir")
+    print(os.path.realpath(SHOTS))
+    print("@@screenshots")
+    for r in scenes:
+        if r["screenshot"]:
+            print(os.path.realpath(os.path.join(SHOTS, r["screenshot"])))
+    print("@@overall_pass")
+    print("true" if overall else "false")
+    print("@@end")
+    sys.stdout.flush()
+    return 0 if overall else 1
+
+
+sys.exit(main())
+"#;
+
+fn run_hal_verify(cwd: &Path, root: &Path, host: &str, label: &str, args: &HalVerifyArgs) -> Report {
+    let plan = match validate_verify(host, args) {
+        Ok(p) => p,
+        Err(msg) => {
+            let mut r = Report::usage(label, msg);
+            r.set("host", host);
+            return r;
+        }
+    };
+    let out_dir: PathBuf = match &args.out_dir {
+        Some(p) => {
+            if p.is_absolute() {
+                p.clone()
+            } else {
+                cwd.join(p)
+            }
+        }
+        None => root
+            .join(LOG_DIR)
+            .join(format!("hal-verify-{}", utc_timestamp(SystemTime::now()))),
+    };
+    let mut r = Report::new(label);
+    r.set("host", host);
+    r.set("preset", plan.preset.as_str());
+    r.set("renderer", plan.renderer.as_str());
+    r.set("suite", plan.suite.as_str());
+    r.set("resolution", plan.resolution.as_str());
+    r.set("single_process", plan.single_process);
+    r.set("golden_dir", plan.golden_dir.as_str());
+    r.set("game_dir", plan.game_dir.as_str());
+    r.set("out_dir", out_dir.display().to_string());
+    r.set("requested_scenes", plan.scenes.clone());
+    r.set("timeout_s", plan.timeout);
+    r.set("thresholds", plan.thresholds.to_json());
+
+    let log = match LogSession::create(root, &label.replace(' ', "-")) {
+        Ok(l) => l,
+        Err(e) => {
+            r.fail(
+                EXIT_USAGE,
+                format!("cannot create log under {}: {e}", root.display()),
+            );
+            return r;
+        }
+    };
+    r.log_path = Some(log.path.clone());
+    let script = hal_verify_script(&plan);
+    let argv = air15::ssh_argv(host, &script);
+    let remote = match log.run(root, &argv, &[]) {
+        Ok(status) => air15::ssh_exit(host, status.code()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            Some((EXIT_USAGE, format!("{} not found in PATH", argv[0])))
+        }
+        Err(e) => Some((EXIT_FAILURE, format!("failed to start {}: {e}", argv[0]))),
+    };
+    let fail_with_tail = |mut r: Report, code: i32, msg: String| {
+        r.fail(code, msg);
+        let text = log.read();
+        let lines: Vec<&str> = child_lines(&text).collect();
+        r.output = lines[lines.len().saturating_sub(FAILURE_TAIL)..]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        r
+    };
+    if let Some((EXIT_USAGE, msg)) = &remote {
+        return fail_with_tail(r, EXIT_USAGE, msg.clone());
+    }
+    let log_text = log.read();
+    let (autotest, shots) = parse_verify(&log_text);
+    let Some(autotest) = autotest else {
+        let why = remote.map_or_else(|| "remote exit 0".to_string(), |(_, m)| m);
+        return fail_with_tail(r, EXIT_FAILURE, format!("no autotest.json reported ({why})"));
+    };
+    let sources: Vec<String> = std::iter::once(autotest).chain(shots).collect();
+    if let Some(bad) = sources.iter().find(|p| !verify::is_safe_remote_file(p)) {
+        return fail_with_tail(r, EXIT_FAILURE, format!("unsafe remote path '{bad}'"));
+    }
+    if let Err(e) = std::fs::create_dir_all(&out_dir) {
+        r.fail(
+            EXIT_FAILURE,
+            format!("cannot create {}: {e}", out_dir.display()),
+        );
+        return r;
+    }
+    let scp = scp_argv(host, &sources, &out_dir);
+    match log.run(root, &scp, &[]) {
+        Ok(st) if st.success() => {}
+        Ok(st) => {
+            let code = st.code().map_or("signal".into(), |c| c.to_string());
+            return fail_with_tail(r, EXIT_FAILURE, format!("scp from {host} failed (exit {code})"));
+        }
+        Err(e) => return fail_with_tail(r, EXIT_FAILURE, format!("failed to start scp: {e}")),
+    }
+    let local = |remote: &str| out_dir.join(remote.rsplit('/').next().unwrap_or(remote));
+    let json_path = local(&sources[0]);
+    r.set("autotest_json", json_path.display().to_string());
+    let screenshots: Vec<String> = sources[1..]
+        .iter()
+        .map(|s| local(s))
+        .filter(|p| p.is_file())
+        .map(|p| p.display().to_string())
+        .collect();
+    r.set("screenshots", screenshots);
+    let doc = std::fs::read_to_string(&json_path)
+        .map_err(|e| e.to_string())
+        .and_then(|t| serde_json::from_str::<Value>(&t).map_err(|e| e.to_string()));
+    let (orphans, eval) = match doc {
+        Ok(d) => {
+            let orphans = d.get("orphans").and_then(Value::as_u64).unwrap_or(0);
+            r.set("git_sha", d.get("git_sha").cloned().unwrap_or(Value::Null));
+            r.set("orphans", orphans);
+            let ev = verify::evaluate(&d, "verify", &plan.scenes, &plan.thresholds);
+            (orphans, ev)
+        }
+        Err(e) => (0, Err(e)),
+    };
+    let eval = match eval {
+        Ok(e) => e,
+        Err(e) => {
+            r.set("overall_pass", false);
+            return fail_with_tail(r, EXIT_FAILURE, format!("bad autotest.json: {e}"));
+        }
+    };
+    let overall_pass = eval.overall_pass && orphans == 0;
+    r.set("overall_pass", overall_pass);
+    r.set("scenes", eval.scenes);
+    if !overall_pass {
+        let mut msg = if eval.failed.is_empty() {
+            String::new()
+        } else {
+            format!("golden scenes failed: {}", eval.failed.join(", "))
+        };
+        if orphans > 0 {
+            if !msg.is_empty() {
+                msg.push_str("; ");
+            }
+            msg.push_str(&format!("orphan_processes: {orphans}"));
+        }
+        r.fail(EXIT_FAILURE, msg);
+    } else if let Some((code, msg)) = remote {
+        return fail_with_tail(r, code, msg);
+    }
+    r
 }
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -1262,6 +2284,7 @@ pub fn run(
         HalCommand::Qa(args) => run_hal_qa(&root, host, &label, args),
         HalCommand::Fuzz(args) => fuzz::run_hal_fuzz(cwd, &root, host, &label, args, env),
         HalCommand::XrGolden(args) => run_hal_xr_golden(cwd, &root, host, &label, args),
+        HalCommand::Verify(args) => run_hal_verify(cwd, &root, host, &label, args),
     }
 }
 
@@ -2539,5 +3562,212 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
         let stdout = String::from_utf8_lossy(&out.stdout);
         assert!(stdout.contains("ENV=dummy|1|1"), "{stdout}");
         std::fs::remove_dir_all(&home).unwrap();
+    }
+
+    #[test]
+    fn hal_verify_validation_and_script_hygiene() {
+        let args = HalVerifyArgs {
+            preset: DEFAULT_HAL_VERIFY_PRESET.into(),
+            renderer: verify::DEFAULT_RENDERER.into(),
+            suite: VerifySuite::CrossBackend,
+            resolution: verify::DEFAULT_RESOLUTION.into(),
+            scene: vec![],
+            game_dir: qa::DEFAULT_QA_GAME_DIR.into(),
+            golden_dir: DEFAULT_HAL_VERIFY_DIR.into(),
+            out_dir: None,
+            timeout: 300,
+            min_fps: 15.0,
+            single_process: false,
+            isolated_processes: false,
+        };
+        let plan = validate_verify("hal", &args).unwrap();
+        assert_eq!(plan.scenes, verify::CROSS_BACKEND_SCENES);
+        assert!(!plan.thresholds.require_remote_ssim);
+
+        let script = hal_verify_script(&plan);
+        assert!(script.starts_with(PATH_EXPORT));
+        assert!(!script.contains("rm -rf"));
+        assert!(script.contains("export SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy SDL_MAC_BACKGROUND_APP=1 CRASHREPORTER_DISABLE=1 XR_SDL_GPU_VALIDATION=1"));
+        assert!(script.contains("exec 9<>\"$_xr_stdin_fifo\""));
+        assert!(script.contains("/dev/shm"));
+        assert!(script.contains("ORPHANS=%d"));
+        assert!(script.contains("Release/xr_3da"));
+        let ok = Command::new("sh")
+            .args(["-n", "-c", &script])
+            .status()
+            .unwrap();
+        assert!(ok.success(), "sh -n rejected hal_verify_script:\n{script}");
+
+        // Reject bad suite/scene mismatch or conflicting flags before ssh.
+        let mut bad_scene = args.clone();
+        bad_scene.suite = VerifySuite::Canonical;
+        bad_scene.scene = vec!["golden_06_main_menu".into()];
+        assert!(validate_verify("hal", &bad_scene).is_err());
+
+        let mut bad_conflict = args.clone();
+        bad_conflict.single_process = true;
+        bad_conflict.isolated_processes = true;
+        assert!(validate_verify("hal", &bad_conflict).is_err());
+
+        let mut bad_preset = args;
+        bad_preset.preset = "macos-arm64-release".into();
+        assert!(validate_verify("hal", &bad_preset).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn hal_verify_script_simulates_cross_backend_offscreen_node_ctl_and_orphans() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let base = tmp("hal-verify-sim");
+        let home = base.join("home");
+        let bin_dir = home.join("openxray/bin/fake_arch/Release");
+        let game_dir = home.join("Games/STALKER-CoP");
+        let gamedata = home.join("openxray/res/gamedata");
+        let fakebin = base.join("fakebin");
+        let fix = base.join("fixtures");
+        std::fs::create_dir_all(&bin_dir).unwrap();
+        std::fs::create_dir_all(&gamedata).unwrap();
+        std::fs::create_dir_all(&fakebin).unwrap();
+        std::fs::create_dir_all(&fix).unwrap();
+        std::fs::create_dir_all(home.join(".local/bin")).unwrap();
+        std::fs::create_dir_all(home.join(".local/state/node-ctl")).unwrap();
+        for link in GAME_LINKS {
+            std::fs::create_dir_all(game_dir.join(link)).unwrap();
+        }
+        assert!(
+            Command::new("mkfifo")
+                .arg(home.join(".local/state/node-ctl/jobserver.fifo"))
+                .status()
+                .unwrap()
+                .success()
+        );
+
+        // Write valid P6 PPM fixture (32x32 gradient) + black PPM fixture.
+        let mut grad = b"P6\n32 32\n255\n".to_vec();
+        let mut black = b"P6\n32 32\n255\n".to_vec();
+        for y in 0..32u8 {
+            for x in 0..32u8 {
+                grad.extend_from_slice(&[x.wrapping_mul(7), y.wrapping_mul(6), x.wrapping_add(y).wrapping_mul(4)]);
+                black.extend_from_slice(&[0, 0, 0]);
+            }
+        }
+        std::fs::write(fix.join("grad.ppm"), grad).unwrap();
+        std::fs::write(fix.join("black.ppm"), black).unwrap();
+
+        let write_exe = |path: &PathBuf, content: &str| {
+            std::fs::write(path, content).unwrap();
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        };
+        write_exe(&fakebin.join("uname"), "#!/bin/sh\necho fake_arch\n");
+        write_exe(
+            &home.join(".local/bin/node-ctl"),
+            "#!/bin/sh\n\
+             python3 -c 'import os, select, stat; \
+             st = os.fstat(0); \
+             assert stat.S_ISFIFO(st.st_mode), \"stdin must be FIFO\"; \
+             p = select.poll(); p.register(0, select.POLLHUP); \
+             ev = p.poll(20); \
+             assert not any(r & select.POLLHUP for _, r in ev)' || exit 42\n\
+             while [ \"$#\" -gt 0 ]; do\n\
+               if [ \"$1\" = \"--\" ]; then shift; break; fi\n\
+               shift\n\
+             done\n\
+             exec \"$@\"\n",
+        );
+        write_exe(
+            &bin_dir.join("xr_3da"),
+            r#"#!/bin/sh
+[ "$SDL_VIDEODRIVER" = offscreen ] || exit 11
+[ "$SDL_AUDIODRIVER" = dummy ] || exit 12
+[ "$SDL_MAC_BACKGROUND_APP" = 1 ] || exit 13
+[ "$CRASHREPORTER_DISABLE" = 1 ] || exit 14
+[ "$XR_SDL_GPU_VALIDATION" = 1 ] || exit 15
+G=; S=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -fsltx) G=$(dirname "$2"); shift ;;
+    -golden) S=${2#*:}; shift ;;
+  esac
+  shift
+done
+L="$G/_appdata_/logs/openxray_hal.log"
+echo "[GOLDEN] SCENE_START $S mode=verify" > "$L"
+echo "[GOLDEN] FRAME_STATS $S frames=60 avg_fps=61.0 min_fps=52.0 max_fps=68.0 avg_ms=16.39 p95_ms=18.2" >> "$L"
+if [ "$XR_BLACK_SCENE" = "$S" ]; then
+  cp "$XR_FIX/black.ppm" "$G/_appdata_/screenshots/$S.jpg"
+else
+  cp "$XR_FIX/grad.ppm" "$G/_appdata_/screenshots/$S.jpg"
+fi
+echo "[GOLDEN] SCREENSHOT $S $S.jpg" >> "$L"
+echo "[GOLDEN] SCENE_DONE $S" >> "$L"
+exit 0
+"#,
+        );
+
+        let args = HalVerifyArgs {
+            preset: DEFAULT_HAL_VERIFY_PRESET.into(),
+            renderer: verify::DEFAULT_RENDERER.into(),
+            suite: VerifySuite::CrossBackend,
+            resolution: verify::DEFAULT_RESOLUTION.into(),
+            scene: vec![],
+            game_dir: qa::DEFAULT_QA_GAME_DIR.into(),
+            golden_dir: DEFAULT_HAL_VERIFY_DIR.into(),
+            out_dir: None,
+            timeout: 30,
+            min_fps: 15.0,
+            single_process: false,
+            isolated_processes: false,
+        };
+        let plan = validate_verify("hal", &args).unwrap();
+        let script = hal_verify_script(&plan);
+
+        // 1. All 6 cross-backend scenes pass with ORPHANS=0 and valid autotest.json.
+        let out_ok = Command::new("/bin/sh")
+            .args(["-c", without_local_path(&script)])
+            .env("HOME", &home)
+            .env("PATH", format!("{}:/usr/bin:/bin", fakebin.display()))
+            .env("XR_FIX", &fix)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert!(
+            out_ok.status.success(),
+            "status={:?}\nstdout:\n{}\nstderr:\n{}",
+            out_ok.status,
+            String::from_utf8_lossy(&out_ok.stdout),
+            String::from_utf8_lossy(&out_ok.stderr),
+        );
+        let stderr_ok = String::from_utf8_lossy(&out_ok.stderr);
+        assert!(stderr_ok.contains("ORPHANS=0"), "{stderr_ok}");
+        let at_path = home.join(".cache/xr-dev-verify/autotest.json");
+        let at: Value = serde_json::from_str(&std::fs::read_to_string(&at_path).unwrap()).unwrap();
+        assert_eq!(at["overall_pass"], true);
+        assert_eq!(at["suite"], "cross-backend");
+        assert_eq!(at["orphans"], 0);
+        let ev = verify::evaluate(&at, "verify", &plan.scenes, &plan.thresholds).unwrap();
+        assert!(ev.overall_pass, "{ev:?}");
+        assert_eq!(ev.scenes.len(), 6);
+
+        // 2. Black screenshot in golden_07_hud_ammo fails closed.
+        let out_black = Command::new("/bin/sh")
+            .args(["-c", without_local_path(&script)])
+            .env("HOME", &home)
+            .env("PATH", format!("{}:/usr/bin:/bin", fakebin.display()))
+            .env("XR_FIX", &fix)
+            .env("XR_BLACK_SCENE", "golden_07_hud_ammo")
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert_eq!(out_black.status.code(), Some(1));
+        let at_black: Value =
+            serde_json::from_str(&std::fs::read_to_string(&at_path).unwrap()).unwrap();
+        assert_eq!(at_black["overall_pass"], false);
+        let ev_black =
+            verify::evaluate(&at_black, "verify", &plan.scenes, &plan.thresholds).unwrap();
+        assert!(!ev_black.overall_pass);
+        assert_eq!(ev_black.failed, ["golden_07_hud_ammo"]);
+
+        std::fs::remove_dir_all(&base).unwrap();
     }
 }

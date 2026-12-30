@@ -133,13 +133,28 @@ constexpr pcstr kGoldenCanonicalScenes[] = {
     "golden_01_zaton_day", "golden_02_storm_rain", "golden_03_night_light", "golden_04_combat_efx", "golden_05_ui_pda",
 };
 
+constexpr pcstr kGoldenCrossBackendScenes[] = {
+    "golden_06_main_menu", "golden_07_hud_ammo",    "golden_05_ui_pda",
+    "golden_01_zaton_day", "golden_08_jupiter_day", "golden_09_pripyat_day",
+};
+
+bool IsCrossBackendOnlyScene(pcstr scene_id)
+{
+    if (!scene_id)
+        return false;
+    return xr_strcmp(scene_id, "golden_06_main_menu") == 0 || xr_strcmp(scene_id, "golden_07_hud_ammo") == 0 ||
+           xr_strcmp(scene_id, "golden_08_jupiter_day") == 0 || xr_strcmp(scene_id, "golden_09_pripyat_day") == 0;
+}
+
 struct LevelGoldenBatchState
 {
     bool initialized{};
     bool batch_mode{};
+    bool allow_fresh_start{};
     string16 mode{};
     xr_vector<xr_string> queue;
     size_t index{};
+    string64 phase{};
 };
 
 LevelGoldenBatchState s_level_golden_batch;
@@ -192,7 +207,10 @@ bool CLevel::GoldenAdvance()
         return false;
 
     pcstr next_scene = s_level_golden_batch.queue[s_level_golden_batch.index + 1].c_str();
-    if (!CSavedGameWrapper::saved_game_exist(next_scene) || !CSavedGameWrapper::valid_saved_game(next_scene))
+    const bool has_save =
+        CSavedGameWrapper::saved_game_exist(next_scene) && CSavedGameWrapper::valid_saved_game(next_scene);
+    const bool allow_fresh = s_level_golden_batch.allow_fresh_start || IsCrossBackendOnlyScene(next_scene);
+    if (!has_save && !allow_fresh)
     {
         Msg("[GOLDEN] ERROR %s missing_or_invalid_save", next_scene);
         xray::engine::GetConsole()->Execute("flush");
@@ -201,12 +219,24 @@ bool CLevel::GoldenAdvance()
     }
 
     ++s_level_golden_batch.index;
+    s_level_golden_batch.phase[0] = '\0';
+    s_level_qa_session.erase("golden_phase");
     if (xray::engine::GetGameLevel())
+    {
         xr_strcpy(Level().m_golden.scene_id, next_scene);
+        Level().m_golden.phase[0] = '\0';
+    }
 
-    string512 cmd;
-    xr_sprintf(cmd, "load %s", next_scene);
-    xray::engine::GetConsole()->Execute(cmd);
+    if (has_save && !s_level_golden_batch.allow_fresh_start)
+    {
+        string512 cmd;
+        xr_sprintf(cmd, "load %s", next_scene);
+        xray::engine::GetConsole()->Execute(cmd);
+    }
+    else
+    {
+        xray::engine::GetConsole()->Execute("start server(all/single/alife/new) client(localhost)");
+    }
     return true;
 }
 
@@ -240,7 +270,10 @@ void CLevel::GoldenAutotestParse()
         {
             xr_strcpy(m_golden.mode, s_level_golden_batch.mode);
             xr_strcpy(m_golden.scene_id, s_level_golden_batch.queue[s_level_golden_batch.index].c_str());
+            xr_strcpy(m_golden.phase, s_level_golden_batch.phase);
             m_golden.requested = true;
+            m_golden.started = false;
+            m_golden.last_tick_frame = u32(-1);
         }
         return;
     }
@@ -249,7 +282,7 @@ void CLevel::GoldenAutotestParse()
     if (!arg)
         return;
 
-    // `-golden <mode>:<scene_spec>`, where <scene_spec> is a scene id, `all`, or `s1,s2,...`.
+    // `-golden <mode>:<scene_spec>`, where <scene_spec> is a scene id, `all`, `cross_backend`, or `s1,s2,...`.
     string16 mode{};
     string512 scene_spec{};
     if (sscanf(arg + xr_strlen("-golden "), " %15[a-z]:%511[^ \t\r\n]", mode, scene_spec) != 2)
@@ -293,7 +326,8 @@ void CLevel::GoldenAutotestParse()
     }
 
     const bool is_all = tokens.size() == 1 && tokens[0] == "all";
-    const bool is_batch = is_all || tokens.size() > 1;
+    const bool is_cross_backend = tokens.size() == 1 && tokens[0] == "cross_backend";
+    const bool is_batch = is_all || is_cross_backend || tokens.size() > 1;
     if (is_batch && xr_strcmp(mode, "verify") != 0)
     {
         Msg("! [GOLDEN] ERROR - batch mode is only supported for verify (got %s:%s)", mode, scene_spec);
@@ -306,6 +340,11 @@ void CLevel::GoldenAutotestParse()
         for (pcstr scene : kGoldenCanonicalScenes)
             s_level_golden_batch.queue.emplace_back(scene);
     }
+    else if (is_cross_backend)
+    {
+        for (pcstr scene : kGoldenCrossBackendScenes)
+            s_level_golden_batch.queue.emplace_back(scene);
+    }
     else
     {
         s_level_golden_batch.queue = std::move(tokens);
@@ -314,16 +353,26 @@ void CLevel::GoldenAutotestParse()
     xr_strcpy(s_level_golden_batch.mode, mode);
     s_level_golden_batch.index = 0;
     s_level_golden_batch.batch_mode = is_batch;
+    s_level_golden_batch.allow_fresh_start = strstr(Core.Params, "/new)") != nullptr;
+    s_level_golden_batch.phase[0] = '\0';
+    s_level_qa_session.erase("golden_phase");
     s_level_golden_batch.initialized = true;
 
     xr_strcpy(m_golden.mode, s_level_golden_batch.mode);
     xr_strcpy(m_golden.scene_id, s_level_golden_batch.queue[0].c_str());
+    m_golden.phase[0] = '\0';
     m_golden.requested = true;
     Msg("* [GOLDEN] requested mode=%s scene=%s batch=%s count=%zu", m_golden.mode, m_golden.scene_id,
         is_batch ? "true" : "false", s_level_golden_batch.queue.size());
 }
 
 extern bool bShowPauseString;
+
+void CLevel::GoldenAutotestTickFromMainMenu()
+{
+    if (m_golden.requested)
+        GoldenAutotestUpdate();
+}
 
 void CLevel::GoldenAutotestUpdate()
 {
@@ -334,6 +383,11 @@ void CLevel::GoldenAutotestUpdate()
     {
         return;
     }
+
+    const u32 cur_frame = xray::engine::GetDevice().dwFrame;
+    if (m_golden.last_tick_frame == cur_frame)
+        return;
+    m_golden.last_tick_frame = cur_frame;
 
     if (m_golden.started && xray::engine::GetDevice().Paused())
         bShowPauseString = false;
@@ -1517,9 +1571,12 @@ void CLevel::OnAlifeSimulatorLoaded()
     m_qa.started = false;
     if (s_level_golden_batch.initialized && s_level_golden_batch.index < s_level_golden_batch.queue.size())
     {
+        m_golden.requested = true;
         m_golden.started = false;
+        m_golden.last_tick_frame = u32(-1);
         xr_strcpy(m_golden.mode, s_level_golden_batch.mode);
         xr_strcpy(m_golden.scene_id, s_level_golden_batch.queue[s_level_golden_batch.index].c_str());
+        xr_strcpy(m_golden.phase, s_level_golden_batch.phase);
     }
 }
 

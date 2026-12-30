@@ -100,8 +100,10 @@ protected:
     {
         bool requested{};
         bool started{};
+        u32 last_tick_frame{u32(-1)};
         string16 mode{};
         string128 scene_id{};
+        string64 phase{};
     } m_golden;
     void GoldenAutotestParse();
     void GoldenAutotestUpdate();
@@ -443,6 +445,8 @@ public:
     static bool GoldenHasNext();
     static bool GoldenIsBatch();
     static bool GoldenAdvance();
+    bool IsGoldenRequested() const { return m_golden.requested; }
+    void GoldenAutotestTickFromMainMenu();
     static pcstr QaSessionGet(pcstr key);
     static void QaSessionSet(pcstr key, pcstr val);
     static void QaSessionClear();

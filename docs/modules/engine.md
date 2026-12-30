@@ -45,6 +45,8 @@ includes.
   `FormatLoadStatsLine()`, `LoadDrawThrottle` (`33 ms` / ~30 Hz with guaranteed
   initial + final `100%` frame), and `ScopedLoadPhaseTimer` (for `Spawn`,
   subtracts nested `load_draw_ms` and `lua_ms` deltas).
+- `xrEngine/SdlEventStorm.hpp`: `SdlEventStorm` (500 Hz synthetic SDL3 storm
+  + `-qa_event_storm` / `Quiesce()` / `Shared()`), `InputProcessStats` (`i_Process`).
 - `xrEngine/*.h`, `xrNetServer/*.h`: transitional L3/L4 headers under
   `src/engine/include/` until M4.1.
 
@@ -126,11 +128,12 @@ includes.
   and exposes `GetFrameSlackNs()` from previous frame work vs effective period
   for `CLevel::script_gc()`. `PreCache` defaults to `2` frames (`g_precache_frames`)
   and preserves the loaded camera basis in `CRenderDevice::OnCameraUpdated()`.
-- SDL3 event hygiene & gamepad parity (`v1.2.2`): `DrainUnhandledSdlEvents()`
-  drains unhandled SDL3 events per frame without touching `QUIT`/`TERMINATING`/
-  `DISPLAY_*`/`WINDOW_*`/`GAMEPAD_ADDED..REMAPPED`; `CInput::SetCurrentInputType()`
-  guards transitions, `KeyUpdate()`/`MouseUpdate()`/`ControllerUpdate()` drain
-  up to 16 batches, and `psControllerStickSensY` defaults to `0.16f`.
+- SDL3 event hygiene & gamepad parity (`v1.2.2` / Wave C): `DrainWindowAndDisplayEvents()`
+  drains `DISPLAY_*`/`WINDOW_*` in bounded batches (preserving last activation);
+  `DrainUnhandledSdlEvents()` drains unhandled SDL3 events without touching
+  `QUIT`/`TERMINATING`/`DISPLAY_*`/`WINDOW_*`/`GAMEPAD_ADDED..REMAPPED`;
+  `CInput` drains up to 64 batches, safely ignores unknown `GAMEPAD_REMOVED`,
+  tracks `InputProcessStats`, and defaults `psControllerStickSensY` to `0.16f`.
 
 ## Verification
 - Build: `xr-dev build linux-headless-debug --target xrEngine --jobs 2 --errors-only`

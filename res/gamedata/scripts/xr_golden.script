@@ -39,8 +39,10 @@ local STARTUP_QUIET_SECONDS = 5.0 -- gen golden_01: let CoP startup popups/autos
 local SETTLE_FRAMES = 2 -- rendered frames required after any visual change before capture
 local SAVE_SETTLE_FRAMES = 2 -- frames to wait after `save` (M_SAVE_GAME loopback) before quit
 
+local PISTOL_SLOT = 2 -- src/xrServerEntities/inventory_space.h
 local TORCH_SLOT = 10 -- src/xrServerEntities/inventory_space.h
 local ACTOR_ID = 0
+local JUMP_SETTLE_SECONDS = 2.0 -- let level-change autosave banner fade on Jupiter/Pripyat
 
 -- Weather cycles are tried in order; the first one the engine accepts wins and is
 -- logged, so gen and verify always resolve to the same cycle on the same install.
@@ -104,12 +106,19 @@ local function settled()
     return state.frame - state.last_change_frame >= SETTLE_FRAMES
 end
 
+local function is_fresh_new_game()
+    if type(command_line) ~= "function" then
+        return false
+    end
+    local cmd = command_line() or ""
+    return string.find(cmd, "/new)", 1, true) ~= nil
+end
+
 -- Set absolute in-game time of day (hours:minutes) by advancing the clock forward.
--- gen mode only: the clock only moves forward, so a save that landed even one minute
--- past the target would be pushed ~24h ahead (full-day A-Life catch-up, possible surge).
--- verify mode relies on the game time restored from the .scop save instead.
-local function set_time_of_day(hours, minutes)
-    if state.mode ~= "gen" then
+-- Runs in gen mode or when booted from a fresh new game (/new), because a saved .scop
+-- already holds the frozen game time whereas fresh starts (and jump_to_level) need pinning.
+local function set_time_of_day(hours, minutes, force)
+    if not force and not state.fresh_game then
         return
     end
     local now = level.get_time_hours() * 60 + level.get_time_minutes()
@@ -191,11 +200,11 @@ end
 -- cleanup(ctx)          -- optional, verify mode: undo transient UI before quit
 ------------------------------------------------------------------------------
 
--- gen: set the clock, then the weather. verify: the save already holds the exact game
--- time, so only the weather cycle is re-applied (and later pinned by keep_weather()).
+-- gen or fresh /new): set the clock, then the weather. saved .scop verify: the save already
+-- holds the exact game time, so only the weather cycle is re-applied (and later pinned by keep_weather()).
 local function day_scene(hours, minutes, weather)
     return function()
-        if state.mode == "gen" then
+        if state.fresh_game then
             set_time_of_day(hours, minutes)
         end
         if not apply_weather(weather) then
@@ -213,11 +222,10 @@ local scenes = {}
 
 scenes.golden_01_zaton_day = {
     setup = day_scene(12, 0, WEATHER_CLEAR),
-    -- gen: CoP's startup quest popups and the first scenario_autosave fire during the first
-    -- seconds of a new game; wait them out so neither the screenshot nor the .scop (and
-    -- therefore every later scene loaded from it) carries them.
+    -- gen or fresh /new): CoP's startup quest popups and the first scenario_autosave fire during
+    -- the first seconds of a new game; wait them out so neither the screenshot nor the .scop carries them.
     tick = function()
-        return state.mode ~= "gen" or state.elapsed >= STARTUP_QUIET_SECONDS
+        return not state.fresh_game or state.elapsed >= STARTUP_QUIET_SECONDS
     end,
 }
 
@@ -380,6 +388,9 @@ scenes.golden_05_ui_pda = {
         return true
     end,
     tick = function(ctx)
+        if state.fresh_start_new and state.elapsed < STARTUP_QUIET_SECONDS then
+            return false
+        end
         -- Open the PDA a few frames into warmup so the HUD/actor state is settled.
         if not ctx.pda_opened then
             if state.frame < 3 then
@@ -410,6 +421,167 @@ scenes.golden_05_ui_pda = {
     end,
 }
 scenes.golden_05_ui_pda.cleanup = scenes.golden_05_ui_pda.before_save
+
+scenes.golden_06_main_menu = {
+    keep_paused = true,
+    setup = function()
+        console_exec("main_menu on")
+        mark_visual_change()
+        return true
+    end,
+    tick = function()
+        local mm_mod = rawget(_G, "main_menu")
+        local mm = mm_mod and mm_mod.get_main_menu and mm_mod.get_main_menu()
+        if mm and mm:IsActive() then
+            return true
+        end
+        if state.frame > 60 then
+            return false, "main_menu_not_active"
+        end
+        return false
+    end,
+    before_save = function()
+        console_exec("main_menu off")
+        mark_visual_change()
+    end,
+}
+scenes.golden_06_main_menu.cleanup = scenes.golden_06_main_menu.before_save
+
+local function parse_hud_ammo_info(info)
+    if type(info) ~= "string" or info == "" then
+        return nil
+    end
+    local cur = string.match(info, "cur=([^;]*)")
+    local fmj = string.match(info, "fmj=([^;]*)")
+    local ap = string.match(info, "ap=([^;]*)")
+    local total = string.match(info, "total=([^;]*)")
+    local icon = string.match(info, "icon=([^;]*)")
+    if cur == nil or fmj == nil or ap == nil or total == nil or icon == nil then
+        return nil
+    end
+    return { cur = cur, fmj = fmj, ap = ap, total = total, icon = icon, raw = info }
+end
+
+scenes.golden_07_hud_ammo = {
+    setup = day_scene(12, 0, WEATHER_CLEAR),
+    tick = function(ctx)
+        if state.fresh_start_new and state.elapsed < STARTUP_QUIET_SECONDS then
+            return false
+        end
+        if not ctx.indicators_shown then
+            level.show_indicators()
+            ctx.indicators_shown = true
+            mark_visual_change()
+            return false
+        end
+        local actor = get_actor_object()
+        local wpn = actor:item_in_slot(PISTOL_SLOT)
+        if not wpn then
+            if not ctx.spawned_wpn then
+                alife():create("wpn_pm", actor:position(), actor:level_vertex_id(), actor:game_vertex_id(), actor:id())
+                alife():create("ammo_9x18_fmj", actor:position(), actor:level_vertex_id(), actor:game_vertex_id(),
+                    actor:id())
+                ctx.spawned_wpn = state.frame
+            elseif state.frame - ctx.spawned_wpn > 150 then
+                return false, "hud_weapon_spawn_missing"
+            end
+            return false
+        end
+        if wpn:get_ammo_total() <= wpn:get_ammo_in_magazine() then
+            if not ctx.spawned_ammo then
+                alife():create("ammo_9x18_fmj", actor:position(), actor:level_vertex_id(), actor:game_vertex_id(),
+                    actor:id())
+                ctx.spawned_ammo = state.frame
+            elseif state.frame - ctx.spawned_ammo > 150 then
+                return false, "hud_ammo_spawn_missing"
+            end
+            return false
+        end
+        local active = actor:active_item()
+        if not active or active:id() ~= wpn:id() then
+            actor:activate_slot(PISTOL_SLOT)
+            mark_visual_change()
+            return false
+        end
+        local wpn_state = active:get_state()
+        if wpn_state ~= 1 and wpn_state ~= 4 then
+            return false
+        end
+        if type(level.qa_hud_ammo_info) ~= "function" then
+            return false, "qa_hud_ammo_info_missing"
+        end
+        local parsed = parse_hud_ammo_info(level.qa_hud_ammo_info())
+        if not parsed or not string.match(parsed.cur, "^%d+$")
+            or (not string.match(parsed.fmj, "^%d+$") and not string.match(parsed.ap, "^%d+$"))
+            or not string.match(parsed.total, "^%d+$")
+            or parsed.icon ~= "1" then
+            if state.frame > 300 then
+                return false, "hud_ammo_not_populated:" .. tostring(parsed and parsed.raw or "")
+            end
+            return false
+        end
+        if not ctx.hud_logged then
+            ctx.hud_logged = true
+            golden_log("HUD_CHECK %s %s", state.scene_id, parsed.raw)
+            mark_visual_change()
+            return false
+        end
+        return true
+    end,
+}
+
+local function jump_day_scene(target_level, hours, minutes, weather)
+    return {
+        setup = function(ctx)
+            local cur_level = level.name()
+            local phase = type(level.qa_session_get) == "function" and level.qa_session_get("golden_phase") or ""
+            if cur_level == target_level then
+                if type(level.qa_session_set) == "function" then
+                    level.qa_session_set("golden_phase", "")
+                end
+                set_time_of_day(hours, minutes, state.fresh_game or phase == ("jumping:" .. target_level))
+                if not apply_weather(weather) then
+                    return false, "no_weather_cycle"
+                end
+                ctx.on_target_level = true
+                ctx.arrived_via_jump = (phase == ("jumping:" .. target_level))
+                return true
+            end
+            if phase == ("jumping:" .. target_level) then
+                if type(level.qa_session_set) == "function" then
+                    level.qa_session_set("golden_phase", "")
+                end
+                return false, "unexpected_level:" .. tostring(cur_level)
+            end
+            ctx.need_jump = target_level
+            return true
+        end,
+        tick = function(ctx)
+            if ctx.need_jump then
+                if ctx.jump_sent then
+                    return false
+                end
+                if state.frame < 3 then
+                    return false
+                end
+                if type(level.qa_session_set) == "function" then
+                    level.qa_session_set("golden_phase", "jumping:" .. ctx.need_jump)
+                end
+                golden_log("JUMP %s %s->%s", state.scene_id, tostring(level.name()), ctx.need_jump)
+                ctx.jump_sent = true
+                game.jump_to_level(ctx.need_jump)
+                return false
+            end
+            if ctx.arrived_via_jump or state.fresh_game then
+                return state.elapsed >= JUMP_SETTLE_SECONDS
+            end
+            return true
+        end,
+    }
+end
+
+scenes.golden_08_jupiter_day = jump_day_scene("jupiter", 12, 0, WEATHER_CLEAR)
+scenes.golden_09_pripyat_day = jump_day_scene("pripyat", 12, 0, WEATHER_CLEAR)
 
 ------------------------------------------------------------------------------
 -- frame statistics
@@ -538,8 +710,10 @@ end
 local function step_capture()
     if state.mode == "verify" and not state.capture_frozen then
         state.capture_frozen = true
-        level.set_time_factor(0)
-        device():pause(true)
+        if not state.scene.keep_paused then
+            level.set_time_factor(0)
+            device():pause(true)
+        end
         mark_visual_change()
         return
     end
@@ -555,13 +729,13 @@ local function step_capture()
         state.save_wait_frame = state.frame
         state.phase = "save"
     else
-        if device():is_paused() then
-            device():pause(false)
-        end
-        level.set_time_factor(1)
         if state.scene.cleanup then
             state.scene.cleanup(state.ctx)
         end
+        if not state.scene.keep_paused and device():is_paused() then
+            device():pause(false)
+        end
+        level.set_time_factor(1)
         golden_log("RSS_AFTER %s rss_kb=%d", state.scene_id, get_rss_kb())
         golden_log("SCENE_DONE %s", state.scene_id)
         state.phase = "done"
@@ -613,6 +787,7 @@ local steps = {
 ------------------------------------------------------------------------------
 
 function init(mode, scene_id)
+    local fresh_new = is_fresh_new_game()
     state = {
         mode = mode,
         scene_id = scene_id,
@@ -622,6 +797,8 @@ function init(mode, scene_id)
         frame = 0,
         elapsed = 0, -- real seconds since init (sum of on_frame dt)
         last_change_frame = 0,
+        fresh_start_new = fresh_new,
+        fresh_game = (mode == "gen") or fresh_new,
     }
     golden_log("SCENE_START %s mode=%s", scene_id, tostring(mode))
     golden_log("RSS_BEFORE %s rss_kb=%d", scene_id, get_rss_kb())
