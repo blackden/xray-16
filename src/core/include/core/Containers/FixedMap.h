@@ -74,9 +74,6 @@ public:
                   "xr_fixed_map<K, T, allocator> allocator mismatch");
 
 private:
-    static constexpr bool is_pod_kv = std::is_trivially_copyable_v<K> && std::is_trivially_copyable_v<T> &&
-                                      std::is_standard_layout_v<K> && std::is_standard_layout_v<T>;
-
     value_type* nodes;
     size_t pool;
     size_t limit;
@@ -119,19 +116,10 @@ private:
         value_type* newNodes = allocator::allocate(newLimit);
         R_ASSERT(newNodes);
 
-        if constexpr (is_pod_kv)
-        {
-            ZeroMemory(newNodes, sizeof(value_type) * newLimit);
-            if (pool)
-                CopyMemory(newNodes, nodes, allocated_memory());
-        }
-        else
-        {
-            for (value_type* cur = newNodes; cur != newNodes + newLimit; ++cur)
-                allocator::construct(cur);
-            if (pool)
-                std::copy(first(), last(), newNodes);
-        }
+        for (value_type* cur = newNodes; cur != newNodes + newLimit; ++cur)
+            allocator::construct(cur);
+        if (pool)
+            std::copy(first(), last(), newNodes);
 
         for (size_t i = 0; i < pool; ++i)
         {
@@ -153,11 +141,8 @@ private:
 
         if (nodes)
         {
-            if constexpr (!is_pod_kv)
-            {
-                for (value_type* cur = nodes; cur != nodes + limit; ++cur)
-                    cur->~value_type();
-            }
+            for (value_type* cur = nodes; cur != nodes + limit; ++cur)
+                cur->~value_type();
             allocator::deallocate(nodes, limit);
         }
 
@@ -256,11 +241,8 @@ public:
     {
         if (nodes)
         {
-            if constexpr (!is_pod_kv)
-            {
-                for (value_type* cur = begin(); cur != last(); ++cur)
-                    cur->~value_type();
-            }
+            for (value_type* cur = begin(); cur != last(); ++cur)
+                cur->~value_type();
             allocator::deallocate(nodes, limit);
         }
         nodes = nullptr;
