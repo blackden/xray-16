@@ -65,14 +65,11 @@ function options_dialog:InitControls()
 	self.dialog:AttachChild		(self.dlg_video_adv)
 	xml:InitWindow				("tab_size", 0, self.dlg_video_adv)
 
-	self.m_preconditions_pool	= CUIWindow()
-	self.m_preconditions_pool:SetAutoDelete(true)
+	self.m_preconditions_pool	= xml:InitScrollView("video_adv:scroll_v", self)
 	self.m_preconditions_pool:Show(false)
 	self.m_preconditions_pool:Enable(false)
-	self:AttachChild			(self.m_preconditions_pool)
 	for _, j in ipairs(self.m_preconditions) do
-		j.control:SetAutoDelete(true)
-		self.m_preconditions_pool:AttachChild(j.control)
+		self.m_preconditions_pool:AddWindow(j.control, true)
 		j.in_scroll = false
 	end
 	
@@ -145,8 +142,7 @@ function options_dialog:UpdateDependControls()
 		if j.in_scroll then
 			j.control:SetAutoDelete(false)
 			self.scroll_v:RemoveWindow(j.control)
-			j.control:SetAutoDelete(true)
-			self.m_preconditions_pool:AttachChild(j.control)
+			self.m_preconditions_pool:AddWindow(j.control, true)
 			j.in_scroll = false
 		end
 	end
@@ -156,7 +152,7 @@ function options_dialog:UpdateDependControls()
 	for _, j in ipairs(self.m_preconditions) do
 		if(j.func(_current_id)) then
 			j.control:SetAutoDelete(false)
-			self.m_preconditions_pool:DetachChild(j.control)
+			self.m_preconditions_pool:RemoveWindow(j.control)
 			self.scroll_v:AddWindow(j.control, true)
 			j.in_scroll = true
 		end

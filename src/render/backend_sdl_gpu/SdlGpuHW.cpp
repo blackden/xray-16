@@ -142,8 +142,10 @@ bool SdlGpuHW::CreateDevice(SDL_Window* sdl_window, bool debug_mode)
         m_device = SDL_CreateGPUDeviceWithProperties(vk_props);
         SDL_DestroyProperties(vk_props);
     }
-    if (!m_device)
-        m_device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, debug_mode, nullptr);
+    else
+    {
+        Msg("! [sdl][gpu][error]: SDL_CreateProperties failed: %s", SDL_GetError());
+    }
 #endif
     if (!m_device)
     {

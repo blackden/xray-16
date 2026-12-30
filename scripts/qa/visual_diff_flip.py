@@ -332,9 +332,63 @@ def _convert_via_external_tool(path: str, tmpdir: str) -> Tuple[int, int, bytear
         with open(out_ppm, "rb") as fh:
             return _decode_ppm_bytes(fh.read())
 
+    gdk_res = _decode_gdk_pixbuf(path)
+    if gdk_res is not None:
+        return gdk_res
+
     raise RuntimeError(
-        "cannot decode %s without Pillow, sips, ffmpeg, ImageMagick, or djpeg" % path
+        "cannot decode %s without Pillow, sips, ffmpeg, ImageMagick, djpeg, or gdk-pixbuf" % path
     )
+
+
+def _decode_gdk_pixbuf(path: str) -> Optional[Tuple[int, int, bytearray]]:
+    try:
+        import ctypes
+
+        pb = ctypes.CDLL("libgdk_pixbuf-2.0.so.0")
+        go = ctypes.CDLL("libgobject-2.0.so.0")
+    except OSError:
+        return None
+    pb.gdk_pixbuf_new_from_file.argtypes = [ctypes.c_char_p, ctypes.c_void_p]
+    pb.gdk_pixbuf_new_from_file.restype = ctypes.c_void_p
+    pb.gdk_pixbuf_get_width.argtypes = [ctypes.c_void_p]
+    pb.gdk_pixbuf_get_width.restype = ctypes.c_int
+    pb.gdk_pixbuf_get_height.argtypes = [ctypes.c_void_p]
+    pb.gdk_pixbuf_get_height.restype = ctypes.c_int
+    pb.gdk_pixbuf_get_rowstride.argtypes = [ctypes.c_void_p]
+    pb.gdk_pixbuf_get_rowstride.restype = ctypes.c_int
+    pb.gdk_pixbuf_get_n_channels.argtypes = [ctypes.c_void_p]
+    pb.gdk_pixbuf_get_n_channels.restype = ctypes.c_int
+    pb.gdk_pixbuf_get_pixels.argtypes = [ctypes.c_void_p]
+    pb.gdk_pixbuf_get_pixels.restype = ctypes.c_void_p
+    go.g_object_unref.argtypes = [ctypes.c_void_p]
+    pix = pb.gdk_pixbuf_new_from_file(os.fsencode(path), None)
+    if not pix:
+        return None
+    try:
+        w = pb.gdk_pixbuf_get_width(pix)
+        h = pb.gdk_pixbuf_get_height(pix)
+        rs = pb.gdk_pixbuf_get_rowstride(pix)
+        ch = pb.gdk_pixbuf_get_n_channels(pix)
+        ptr = pb.gdk_pixbuf_get_pixels(pix)
+        if w <= 0 or h <= 0 or ch not in (3, 4) or rs < w * ch or not ptr:
+            return None
+        raw = ctypes.string_at(ptr, rs * (h - 1) + w * ch)
+    finally:
+        go.g_object_unref(pix)
+    if ch == 3 and rs == w * 3:
+        return w, h, bytearray(raw)
+    out = bytearray(w * h * 3)
+    for y in range(h):
+        row = raw[y * rs : y * rs + w * ch]
+        dst = y * w * 3
+        if ch == 3:
+            out[dst : dst + w * 3] = row
+        else:
+            out[dst : dst + w * 3 : 3] = row[0::4]
+            out[dst + 1 : dst + w * 3 : 3] = row[1::4]
+            out[dst + 2 : dst + w * 3 : 3] = row[2::4]
+    return w, h, out
 
 
 def decode_image(path: str) -> Tuple[int, int, bytearray]:

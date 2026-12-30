@@ -540,13 +540,13 @@ else:
     nvidia_dev = run_env.get("XR_DEV_NVIDIA_DEV_PATH", "/dev/nvidia0")
     icd = (run_env.get("VK_ICD_FILENAMES", "") + ":" + run_env.get("VK_DRIVER_FILES", "")).lower()
     xvfb = shutil.which("xvfb-run")
-    if (
+    needs_xvfb = (
         not run_env.get("DISPLAY")
         and not run_env.get("WAYLAND_DISPLAY")
         and os.path.exists(nvidia_dev)
         and "lvp_icd" not in icd
-        and xvfb
-    ):
+    )
+    if needs_xvfb and xvfb:
         run_env["SDL_VIDEODRIVER"] = "x11"
         argv = [
             xvfb, "-a", "-s",
@@ -554,6 +554,11 @@ else:
             *argv,
         ]
     else:
+        if needs_xvfb and not xvfb:
+            sys.stderr.write(
+                "warning: headless NVIDIA detected (%s) without xvfb-run; "
+                "falling back to SDL_VIDEODRIVER=offscreen\n" % nvidia_dev
+            )
         run_env["SDL_VIDEODRIVER"] = "offscreen"
     hrtf_dir = os.path.join(PKG_DIR, "openal", "hrtf")
     if os.path.isdir(hrtf_dir):

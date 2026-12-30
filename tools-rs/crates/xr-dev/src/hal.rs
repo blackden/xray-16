@@ -738,19 +738,24 @@ def wrap_headless_x11(cmd, env):
     nvidia_dev = env.get("XR_DEV_NVIDIA_DEV_PATH", "/dev/nvidia0")
     icd = (env.get("VK_ICD_FILENAMES", "") + ":" + env.get("VK_DRIVER_FILES", "")).lower()
     xvfb = shutil.which("xvfb-run")
-    if (
+    needs_xvfb = (
         not env.get("DISPLAY")
         and not env.get("WAYLAND_DISPLAY")
         and os.path.exists(nvidia_dev)
         and "lvp_icd" not in icd
-        and xvfb
-    ):
+    )
+    if needs_xvfb and xvfb:
         env["SDL_VIDEODRIVER"] = "x11"
         return [
             xvfb, "-a", "-s",
             "-screen 0 1920x1080x24 +extension GLX +render -noreset",
             *cmd,
         ]
+    if needs_xvfb and not xvfb:
+        sys.stderr.write(
+            "warning: headless NVIDIA detected (%s) without xvfb-run; "
+            "falling back to SDL_VIDEODRIVER=offscreen\n" % nvidia_dev
+        )
     env["SDL_VIDEODRIVER"] = "offscreen"
     return cmd
 
@@ -918,6 +923,55 @@ def decode_ppm(data):
     return w, h, bytearray(data[idx:idx + w * h * 3])
 
 
+def decode_gdk_pixbuf(path):
+    try:
+        import ctypes
+        pb = ctypes.CDLL("libgdk_pixbuf-2.0.so.0")
+        go = ctypes.CDLL("libgobject-2.0.so.0")
+    except OSError:
+        return None
+    pb.gdk_pixbuf_new_from_file.argtypes = [ctypes.c_char_p, ctypes.c_void_p]
+    pb.gdk_pixbuf_new_from_file.restype = ctypes.c_void_p
+    pb.gdk_pixbuf_get_width.argtypes = [ctypes.c_void_p]
+    pb.gdk_pixbuf_get_width.restype = ctypes.c_int
+    pb.gdk_pixbuf_get_height.argtypes = [ctypes.c_void_p]
+    pb.gdk_pixbuf_get_height.restype = ctypes.c_int
+    pb.gdk_pixbuf_get_rowstride.argtypes = [ctypes.c_void_p]
+    pb.gdk_pixbuf_get_rowstride.restype = ctypes.c_int
+    pb.gdk_pixbuf_get_n_channels.argtypes = [ctypes.c_void_p]
+    pb.gdk_pixbuf_get_n_channels.restype = ctypes.c_int
+    pb.gdk_pixbuf_get_pixels.argtypes = [ctypes.c_void_p]
+    pb.gdk_pixbuf_get_pixels.restype = ctypes.c_void_p
+    go.g_object_unref.argtypes = [ctypes.c_void_p]
+    pix = pb.gdk_pixbuf_new_from_file(os.fsencode(path), None)
+    if not pix:
+        return None
+    try:
+        w = pb.gdk_pixbuf_get_width(pix)
+        h = pb.gdk_pixbuf_get_height(pix)
+        rs = pb.gdk_pixbuf_get_rowstride(pix)
+        ch = pb.gdk_pixbuf_get_n_channels(pix)
+        ptr = pb.gdk_pixbuf_get_pixels(pix)
+        if w <= 0 or h <= 0 or ch not in (3, 4) or rs < w * ch or not ptr:
+            return None
+        raw = ctypes.string_at(ptr, rs * (h - 1) + w * ch)
+    finally:
+        go.g_object_unref(pix)
+    if ch == 3 and rs == w * 3:
+        return w, h, bytearray(raw)
+    out = bytearray(w * h * 3)
+    for y in range(h):
+        row = raw[y * rs : y * rs + w * ch]
+        dst = y * w * 3
+        if ch == 3:
+            out[dst : dst + w * 3] = row
+        else:
+            out[dst : dst + w * 3 : 3] = row[0::4]
+            out[dst + 1 : dst + w * 3 : 3] = row[1::4]
+            out[dst + 2 : dst + w * 3 : 3] = row[2::4]
+    return w, h, out
+
+
 def decode_rgb_image(path, tmp):
     with open(path, "rb") as fh:
         head = fh.read(16)
@@ -933,6 +987,9 @@ def decode_rgb_image(path, tmp):
             return rgb.width, rgb.height, bytearray(rgb.tobytes())
     except ImportError:
         pass
+    gdk_res = decode_gdk_pixbuf(path)
+    if gdk_res is not None:
+        return gdk_res
     out_ppm = os.path.join(tmp, os.path.basename(path) + ".ppm")
     ffmpeg = shutil.which("ffmpeg")
     if ffmpeg:
@@ -953,7 +1010,7 @@ def decode_rgb_image(path, tmp):
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=60)
         with open(out_ppm, "rb") as fh:
             return decode_ppm(fh.read())
-    raise RuntimeError("no image decoder available (PIL, ffmpeg, magick, or djpeg)")
+    raise RuntimeError("no image decoder available (PIL, gdk-pixbuf, ffmpeg, magick, or djpeg)")
 
 
 def check_luma(r, shot, tmp):

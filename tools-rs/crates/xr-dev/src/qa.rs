@@ -368,19 +368,24 @@ def wrap_headless_x11(cmd, env):
     nvidia_dev = env.get("XR_DEV_NVIDIA_DEV_PATH", "/dev/nvidia0")
     icd = (env.get("VK_ICD_FILENAMES", "") + ":" + env.get("VK_DRIVER_FILES", "")).lower()
     xvfb = shutil.which("xvfb-run")
-    if (
+    needs_xvfb = (
         not env.get("DISPLAY")
         and not env.get("WAYLAND_DISPLAY")
         and os.path.exists(nvidia_dev)
         and "lvp_icd" not in icd
-        and xvfb
-    ):
+    )
+    if needs_xvfb and xvfb:
         env["SDL_VIDEODRIVER"] = "x11"
         return [
             xvfb, "-a", "-s",
             "-screen 0 1920x1080x24 +extension GLX +render -noreset",
             *cmd,
         ]
+    if needs_xvfb and not xvfb:
+        sys.stderr.write(
+            "warning: headless NVIDIA detected (%s) without xvfb-run; "
+            "falling back to SDL_VIDEODRIVER=offscreen\n" % nvidia_dev
+        )
     env["SDL_VIDEODRIVER"] = "offscreen"
     return cmd
 
