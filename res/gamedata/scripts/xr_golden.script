@@ -432,8 +432,13 @@ scenes.golden_06_main_menu = {
     tick = function()
         local mm_mod = rawget(_G, "main_menu")
         local mm = mm_mod and mm_mod.get_main_menu and mm_mod.get_main_menu()
-        if mm and mm:IsActive() then
-            return true
+        if mm then
+            if not mm.IsActive then
+                return false, "main_menu_is_active_missing"
+            end
+            if mm:IsActive() then
+                return true
+            end
         end
         if state.frame > 60 then
             return false, "main_menu_not_active"
