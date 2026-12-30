@@ -6,6 +6,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import visual_diff_flip as vdf
@@ -205,6 +206,28 @@ class TestVisualDiffFlip(unittest.TestCase):
         code, report = vdf.compare_dirs(empty_ref, empty_cand, self.out_dir)
         self.assertEqual(code, 2)
         self.assertEqual(report, {})
+
+    def test_djpeg_fallback_used_when_other_decoders_missing(self) -> None:
+        src_jpg = os.path.join(self.tmp.name, "sample.jpg")
+        with open(src_jpg, "wb") as fh:
+            fh.write(b"\xff\xd8\xff\xe0fake-jpeg")
+
+        def fake_which(name: str):
+            return "/usr/bin/djpeg" if name == "djpeg" else None
+
+        def fake_run(cmd, **_kwargs):
+            self.assertEqual(cmd[0], "/usr/bin/djpeg")
+            self.assertEqual(cmd[1:3], ["-ppm", "-outfile"])
+            _write_ppm(cmd[3], 4, 4, lambda x, y: (x * 40, y * 40, 100))
+
+        with (
+            mock.patch.object(vdf.shutil, "which", side_effect=fake_which),
+            mock.patch.object(vdf.subprocess, "run", side_effect=fake_run) as run_mock,
+        ):
+            w, h, rgb = vdf._convert_via_external_tool(src_jpg, self.tmp.name)
+
+        self.assertEqual((w, h, len(rgb)), (4, 4, 48))
+        self.assertEqual(run_mock.call_count, 1)
 
 
 if __name__ == "__main__":

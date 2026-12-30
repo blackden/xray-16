@@ -364,6 +364,32 @@ def wrap_node_ctl(cmd):
     return cmd, False
 
 
+def wrap_headless_x11(cmd, env):
+    nvidia_dev = env.get("XR_DEV_NVIDIA_DEV_PATH", "/dev/nvidia0")
+    icd = (env.get("VK_ICD_FILENAMES", "") + ":" + env.get("VK_DRIVER_FILES", "")).lower()
+    xvfb = shutil.which("xvfb-run")
+    needs_xvfb = (
+        not env.get("DISPLAY")
+        and not env.get("WAYLAND_DISPLAY")
+        and os.path.exists(nvidia_dev)
+        and "lvp_icd" not in icd
+    )
+    if needs_xvfb and xvfb:
+        env["SDL_VIDEODRIVER"] = "x11"
+        return [
+            xvfb, "-a", "-s",
+            "-screen 0 1920x1080x24 +extension GLX +render -noreset",
+            *cmd,
+        ]
+    if needs_xvfb and not xvfb:
+        sys.stderr.write(
+            "warning: headless NVIDIA detected (%s) without xvfb-run; "
+            "falling back to SDL_VIDEODRIVER=offscreen\n" % nvidia_dev
+        )
+    env["SDL_VIDEODRIVER"] = "offscreen"
+    return cmd
+
+
 def child_stdin_for(using_node_ctl):
     if using_node_ctl:
         try:
@@ -468,7 +494,6 @@ def run_one(scenario):
     env["CRASHREPORTER_DISABLE"] = "1"
     if RENDERER != "renderer_null":
         platform_args = ["-platform", "linux", "-renderer", RENDERER]
-        env["SDL_VIDEODRIVER"] = "offscreen"
         env["XR_SDL_GPU_VALIDATION"] = "1"
     else:
         platform_args = ["-platform", "null", "-qa_headless"]
@@ -487,6 +512,8 @@ def run_one(scenario):
         "-qa", scenario,
         "-start", "server(all/single/alife/new)", "client(localhost)",
     ]
+    if RENDERER != "renderer_null":
+        raw_argv = wrap_headless_x11(raw_argv, env)
     argv, using_nctl = wrap_node_ctl(raw_argv)
     sys.stderr.write("xr-dev: qa [%s] %s\n" % (scenario, " ".join(argv)))
     sys.stderr.flush()
@@ -1432,7 +1459,11 @@ mod tests {
         let plan = validate(&default_args()).unwrap();
         let script = qa_script(
             &plan,
-            &format!("export PATH=\"{}:/usr/bin:/bin\"", fakebin.display()),
+            &format!(
+                "export PATH=\"{}:/usr/bin:/bin\" XR_DEV_NVIDIA_DEV_PATH=\"{}\"",
+                fakebin.display(),
+                base.join("no-nvidia").display()
+            ),
         );
 
         // 1. Without __asan_init, Debug/xr_3da MUST exit EXIT_PREREQ (3).
@@ -1717,7 +1748,11 @@ mod tests {
         .unwrap();
         let script = qa_script(
             &plan,
-            &format!("export PATH=\"{}:/usr/bin:/bin\"", fakebin.display()),
+            &format!(
+                "export PATH=\"{}:/usr/bin:/bin\" XR_DEV_NVIDIA_DEV_PATH=\"{}\"",
+                fakebin.display(),
+                base.join("no-nvidia").display()
+            ),
         );
         assert!(!script.contains("ubsan_supp.txt"));
 
@@ -2008,7 +2043,11 @@ mod tests {
         .unwrap();
         let script = qa_script(
             &plan,
-            &format!("export PATH=\"{}:/usr/bin:/bin\"", fakebin.display()),
+            &format!(
+                "export PATH=\"{}:/usr/bin:/bin\" XR_DEV_NVIDIA_DEV_PATH=\"{}\"",
+                fakebin.display(),
+                base.join("no-nvidia").display()
+            ),
         );
         let out = Command::new("sh")
             .args(["-c", &script])
@@ -2086,7 +2125,11 @@ mod tests {
         .unwrap();
         let script = qa_script(
             &plan,
-            &format!("export PATH=\"{}:/usr/bin:/bin\"", fakebin.display()),
+            &format!(
+                "export PATH=\"{}:/usr/bin:/bin\" XR_DEV_NVIDIA_DEV_PATH=\"{}\"",
+                fakebin.display(),
+                base.join("no-nvidia").display()
+            ),
         );
         let out = Command::new("sh")
             .args(["-c", &script])
@@ -2160,7 +2203,11 @@ mod tests {
         .unwrap();
         let script = qa_script(
             &plan,
-            &format!("export PATH=\"{}:/usr/bin:/bin\"", fakebin.display()),
+            &format!(
+                "export PATH=\"{}:/usr/bin:/bin\" XR_DEV_NVIDIA_DEV_PATH=\"{}\"",
+                fakebin.display(),
+                base.join("no-nvidia").display()
+            ),
         );
         let out = Command::new("sh")
             .args(["-c", &script])
@@ -2290,7 +2337,11 @@ mod tests {
 
         let script = qa_script(
             &plan,
-            &format!("export PATH=\"{}:/usr/bin:/bin\"", fakebin.display()),
+            &format!(
+                "export PATH=\"{}:/usr/bin:/bin\" XR_DEV_NVIDIA_DEV_PATH=\"{}\"",
+                fakebin.display(),
+                base.join("no-nvidia").display()
+            ),
         );
         let out = Command::new("sh")
             .args(["-c", &script])
@@ -2419,7 +2470,11 @@ mod tests {
         .unwrap();
         let script = qa_script(
             &plan,
-            &format!("export PATH=\"{}:/usr/bin:/bin\"", fakebin.display()),
+            &format!(
+                "export PATH=\"{}:/usr/bin:/bin\" XR_DEV_NVIDIA_DEV_PATH=\"{}\"",
+                fakebin.display(),
+                base.join("no-nvidia").display()
+            ),
         );
 
         // 1. Clean 500 Hz storm run passes and records parsed metrics.

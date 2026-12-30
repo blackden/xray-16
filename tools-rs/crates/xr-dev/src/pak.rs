@@ -1228,6 +1228,122 @@ fn validate_script_file(
         LuaChecker::None => {}
     }
 
+    errors.extend(check_script_autodelete_leaks(&bytes, rel));
+    errors
+}
+
+/// Strip Lua comments (`--[[ ... ]]` and `-- ...`) while keeping line breaks so
+/// returned line numbers remain 1-based against the original file.
+fn strip_lua_comments(text: &str) -> Vec<(usize, String)> {
+    let bytes = text.as_bytes();
+    let n = bytes.len();
+    let mut i = 0usize;
+    let mut line = 1usize;
+    let mut cur_line = String::new();
+    let mut out = Vec::new();
+
+    while i < n {
+        if bytes[i] == b'\n' {
+            let trimmed = cur_line.trim();
+            if !trimmed.is_empty() {
+                out.push((line, trimmed.to_string()));
+            }
+            cur_line.clear();
+            line += 1;
+            i += 1;
+            continue;
+        }
+        if bytes[i] == b'-' && i + 1 < n && bytes[i + 1] == b'-' {
+            // Check for Lua long-bracket comment `--[=[ ... ]=]`.
+            let mut eqs = None;
+            if i + 2 < n && bytes[i + 2] == b'[' {
+                let mut k = i + 3;
+                while k < n && bytes[k] == b'=' {
+                    k += 1;
+                }
+                if k < n && bytes[k] == b'[' {
+                    eqs = Some(k - (i + 3));
+                    i = k + 1;
+                }
+            }
+            if let Some(eq_count) = eqs {
+                let mut close = String::with_capacity(eq_count + 2);
+                close.push(']');
+                for _ in 0..eq_count {
+                    close.push('=');
+                }
+                close.push(']');
+                let close_bytes = close.as_bytes();
+                while i < n {
+                    if i + close_bytes.len() <= n && &bytes[i..i + close_bytes.len()] == close_bytes
+                    {
+                        i += close_bytes.len();
+                        break;
+                    }
+                    if bytes[i] == b'\n' {
+                        let trimmed = cur_line.trim();
+                        if !trimmed.is_empty() {
+                            out.push((line, trimmed.to_string()));
+                        }
+                        cur_line.clear();
+                        line += 1;
+                    }
+                    i += 1;
+                }
+                continue;
+            }
+            // Single-line comment: skip to end of line.
+            while i < n && bytes[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+        if let Some(ch) = text[i..].chars().next() {
+            cur_line.push(ch);
+            i += ch.len_utf8();
+        } else {
+            break;
+        }
+    }
+    let trimmed = cur_line.trim();
+    if !trimmed.is_empty() {
+        out.push((line, trimmed.to_string()));
+    }
+    out
+}
+
+fn check_script_autodelete_leaks(bytes: &[u8], rel: &str) -> Vec<PakError> {
+    let text = String::from_utf8_lossy(bytes);
+    let code_lines = strip_lua_comments(&text);
+    let mut errors = Vec::new();
+    for (idx, (line_no, code)) in code_lines.iter().enumerate() {
+        let compact: String = code.chars().filter(|c| !c.is_whitespace()).collect();
+        if !compact.contains(":SetAutoDelete(false)") {
+            continue;
+        }
+        let window_end = (idx + 1 + 5).min(code_lines.len());
+        let restored = code_lines[idx + 1..window_end].iter().any(|(_, next_code)| {
+            let next_compact: String = next_code.chars().filter(|c| !c.is_whitespace()).collect();
+            if next_compact.contains(":SetAutoDelete(true)") {
+                return true;
+            }
+            if let Some(pos) = next_compact.find(":AddWindow(")
+                && let Some(end) = next_compact[pos..].find(')')
+            {
+                let args = &next_compact[pos + ":AddWindow(".len()..pos + end];
+                return args.split(',').any(|a| a == "true");
+            }
+            false
+        });
+        if !restored {
+            errors.push(PakError {
+                file: rel.to_string(),
+                kind: "ui_autodelete_leak",
+                line: Some(*line_no),
+                message: "widget SetAutoDelete(false) without restoring C++ parent ownership (SetAutoDelete(true) or AddWindow(..., true))".to_string(),
+            });
+        }
+    }
     errors
 }
 
@@ -1435,6 +1551,43 @@ mod tests {
 
         fs::write(&path, r#"{"version": 3}"#).unwrap();
         assert!(allowlist_entry_count(&path).unwrap_err().contains("expected 1 or 2"));
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn set_autodelete_false_without_restore_fails() {
+        let d = temp_pak_dir("autodel");
+        fs::create_dir_all(d.join("scripts")).unwrap();
+
+        fs::write(
+            d.join("scripts/legacy_leak.script"),
+            b"function f(self, j)\n\
+              \tself.scroll_v:AddWindow(j.control, true)\n\
+              \tj.control:SetAutoDelete(false)\n\
+              end\n",
+        )
+        .unwrap();
+        let r_bad = verify(&d, false, false, None);
+        assert_eq!(r_bad.exit_code, EXIT_FAILURE);
+        assert_eq!(r_bad.details["errors"][0]["kind"], "ui_autodelete_leak");
+        assert_eq!(r_bad.details["errors"][0]["line"], 3);
+
+        fs::remove_file(d.join("scripts/legacy_leak.script")).unwrap();
+        fs::write(
+            d.join("scripts/reparent_ok.script"),
+            b"function f(self, j)\n\
+              \t-- j.control:SetAutoDelete(false)\n\
+              \tj.control:SetAutoDelete(false)\n\
+              \tself.m_preconditions_pool:DetachChild(j.control)\n\
+              \tself.scroll_v:AddWindow(j.control, true)\n\
+              \tj.control:SetAutoDelete(false)\n\
+              \tself.scroll_v:RemoveWindow(j.control)\n\
+              \tj.control:SetAutoDelete(true)\n\
+              end\n",
+        )
+        .unwrap();
+        let r_ok = verify(&d, false, false, None);
+        assert_eq!(r_ok.exit_code, 0, "{r_ok:?}");
         fs::remove_dir_all(&d).unwrap();
     }
 }

@@ -365,6 +365,7 @@ python3 - "${PKG_DIR}" "${GAME_DIR}" "${STAGE_DIR}" "${TIMEOUT_SECS}" "${DOCKER_
 import glob
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -533,10 +534,32 @@ else:
         "-start", "server(all/single/alife/new)", "client(localhost)",
     ]
     run_env = os.environ.copy()
-    run_env["SDL_VIDEODRIVER"] = "offscreen"
     run_env["SDL_AUDIODRIVER"] = "dummy"
     run_env["SDL_MAC_BACKGROUND_APP"] = "1"
     run_env["CRASHREPORTER_DISABLE"] = "1"
+    nvidia_dev = run_env.get("XR_DEV_NVIDIA_DEV_PATH", "/dev/nvidia0")
+    icd = (run_env.get("VK_ICD_FILENAMES", "") + ":" + run_env.get("VK_DRIVER_FILES", "")).lower()
+    xvfb = shutil.which("xvfb-run")
+    needs_xvfb = (
+        not run_env.get("DISPLAY")
+        and not run_env.get("WAYLAND_DISPLAY")
+        and os.path.exists(nvidia_dev)
+        and "lvp_icd" not in icd
+    )
+    if needs_xvfb and xvfb:
+        run_env["SDL_VIDEODRIVER"] = "x11"
+        argv = [
+            xvfb, "-a", "-s",
+            "-screen 0 1920x1080x24 +extension GLX +render -noreset",
+            *argv,
+        ]
+    else:
+        if needs_xvfb and not xvfb:
+            sys.stderr.write(
+                "warning: headless NVIDIA detected (%s) without xvfb-run; "
+                "falling back to SDL_VIDEODRIVER=offscreen\n" % nvidia_dev
+            )
+        run_env["SDL_VIDEODRIVER"] = "offscreen"
     hrtf_dir = os.path.join(PKG_DIR, "openal", "hrtf")
     if os.path.isdir(hrtf_dir):
         run_env["ALSOFT_LOCAL_PATH"] = hrtf_dir

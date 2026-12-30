@@ -27,24 +27,28 @@ function options_dialog:InitControls()
 	self.dlg_video				= ui_mm_opt_video.opt_video()
 	self.dlg_video:InitControls	(0,0, xml, self)
 	self.dlg_video:Show			(false)
+	self.dlg_video:SetAutoDelete(true)
 	self.dialog:AttachChild		(self.dlg_video)
 	xml:InitWindow				("tab_size", 0, self.dlg_video)
 
 	self.dlg_sound				= ui_mm_opt_sound.opt_sound()
 	self.dlg_sound:InitControls	(0,0, xml, self)
 	self.dlg_sound:Show			(false)
+	self.dlg_sound:SetAutoDelete(true)
 	self.dialog:AttachChild		(self.dlg_sound)
 	xml:InitWindow				("tab_size", 0, self.dlg_sound)
 
 	self.dlg_gameplay			= ui_mm_opt_gameplay.opt_gameplay()
 	self.dlg_gameplay:InitControls(0,0, xml, self)
 	self.dlg_gameplay:Show		(false)
+	self.dlg_gameplay:SetAutoDelete(true)
 	self.dialog:AttachChild		(self.dlg_gameplay)
 	xml:InitWindow				("tab_size", 0, self.dlg_gameplay)
 
 	self.dlg_controls			= ui_mm_opt_controls.opt_controls()
 	self.dlg_controls:InitControls(0,0, xml, self)
 	self.dlg_controls:Show		(false)
+	self.dlg_controls:SetAutoDelete(true)
 	self.dialog:AttachChild		(self.dlg_controls)
 	xml:InitWindow				("tab_size", 0, self.dlg_controls)
 --[[
@@ -57,12 +61,22 @@ function options_dialog:InitControls()
 	self.dlg_video_adv			= ui_mm_opt_video_adv.opt_video_adv()
 	self.dlg_video_adv:InitControls(0,0, xml, self)
 	self.dlg_video_adv:Show		(false)
+	self.dlg_video_adv:SetAutoDelete(true)
 	self.dialog:AttachChild		(self.dlg_video_adv)
 	xml:InitWindow				("tab_size", 0, self.dlg_video_adv)
+
+	self.m_preconditions_pool	= xml:InitScrollView("video_adv:scroll_v", self)
+	self.m_preconditions_pool:Show(false)
+	self.m_preconditions_pool:Enable(false)
+	for _, j in ipairs(self.m_preconditions) do
+		self.m_preconditions_pool:AddWindow(j.control, true)
+		j.in_scroll = false
+	end
 	
 	self.dlg_controls_gpad		= ui_mm_opt_controls_gpad.opt_controls_gpad()
 	self.dlg_controls_gpad:InitControls(0,0, xml, self)
 	self.dlg_controls_gpad:Show	(false)
+	self.dlg_controls_gpad:SetAutoDelete(true)
 	self.dialog:AttachChild		(self.dlg_controls_gpad)
 	xml:InitWindow				("tab_size", 0, self.dlg_controls_gpad)
 
@@ -124,13 +138,23 @@ function options_dialog:SetCurrentValues()
 end
 
 function options_dialog:UpdateDependControls()
+	for _, j in ipairs(self.m_preconditions) do
+		if j.in_scroll then
+			j.control:SetAutoDelete(false)
+			self.scroll_v:RemoveWindow(j.control)
+			self.m_preconditions_pool:AddWindow(j.control, true)
+			j.in_scroll = false
+		end
+	end
 	self.scroll_v:Clear()
 	local _current_id = self.combo_renderer:CurrentID()
 
-	for i,j in pairs(self.m_preconditions) do
+	for _, j in ipairs(self.m_preconditions) do
 		if(j.func(_current_id)) then
-			self.scroll_v:AddWindow(j.control, true)
 			j.control:SetAutoDelete(false)
+			self.m_preconditions_pool:RemoveWindow(j.control)
+			self.scroll_v:AddWindow(j.control, true)
+			j.in_scroll = true
 		end
 	end
 

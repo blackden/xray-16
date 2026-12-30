@@ -38,6 +38,10 @@
 #include <string>
 #include <thread>
 #include <vector>
+#if !defined(_WIN32)
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 using namespace xray::render;
 using namespace xray::render::shader_compiler;
@@ -762,10 +766,50 @@ void main()
 }
 )";
     std::string err;
-    const SdlGpuCompiledStage* vs =
-        shader_cache.GetOrCompileSource("vp_clamp_test.vs", vs_src, ShaderStage::Vertex, nullptr, &err);
-    const SdlGpuCompiledStage* ps =
-        shader_cache.GetOrCompileSource("vp_clamp_test.ps", ps_src, ShaderStage::Pixel, nullptr, &err);
+    const SdlGpuCompiledStage* vs = nullptr;
+    const SdlGpuCompiledStage* ps = nullptr;
+#if !defined(_WIN32)
+    xr_test::TempDir vk_capture_dir("vk_val_cap");
+    const std::filesystem::path vk_cap_path = vk_capture_dir.path() / "vk_validation.log";
+    const int saved_stdout = ::dup(STDOUT_FILENO);
+    const int saved_stderr = ::dup(STDERR_FILENO);
+    const int cap_fd = ::open(vk_cap_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    if (saved_stdout >= 0 && saved_stderr >= 0 && cap_fd >= 0)
+    {
+        std::fflush(stdout);
+        std::fflush(stderr);
+        ::dup2(cap_fd, STDOUT_FILENO);
+        ::dup2(cap_fd, STDERR_FILENO);
+    }
+    vs = shader_cache.GetOrCompileSource("vp_clamp_test.vs", vs_src, ShaderStage::Vertex, nullptr, &err);
+    ps = shader_cache.GetOrCompileSource("vp_clamp_test.ps", ps_src, ShaderStage::Pixel, nullptr, &err);
+    std::fflush(stdout);
+    std::fflush(stderr);
+    if (saved_stdout >= 0)
+    {
+        ::dup2(saved_stdout, STDOUT_FILENO);
+        ::close(saved_stdout);
+    }
+    if (saved_stderr >= 0)
+    {
+        ::dup2(saved_stderr, STDERR_FILENO);
+        ::close(saved_stderr);
+    }
+    if (cap_fd >= 0)
+        ::close(cap_fd);
+    std::string vk_val_out;
+    {
+        std::ifstream ifs(vk_cap_path);
+        vk_val_out.assign(std::istreambuf_iterator<char>(ifs), std::istreambuf_iterator<char>());
+    }
+    if (!vk_val_out.empty())
+        std::fwrite(vk_val_out.data(), 1, vk_val_out.size(), stderr);
+    CHECK(vk_val_out.find("VUID-") == std::string::npos);
+    CHECK(vk_val_out.find("Validation Error:") == std::string::npos);
+#else
+    vs = shader_cache.GetOrCompileSource("vp_clamp_test.vs", vs_src, ShaderStage::Vertex, nullptr, &err);
+    ps = shader_cache.GetOrCompileSource("vp_clamp_test.ps", ps_src, ShaderStage::Pixel, nullptr, &err);
+#endif
     CHECK(vs != nullptr && ps != nullptr);
 
     auto make_rt = [&](uint32_t w, uint32_t h) -> SDL_GPUTexture*
