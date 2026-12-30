@@ -38,7 +38,7 @@ local SAMPLE_MAX_FRAMES = 120 -- scene sample_ready() must turn true within this
 local STARTUP_QUIET_SECONDS = 5.0 -- gen golden_01: let CoP startup popups/autosave fire and fade
 local FRESH_ZATON_SETTLE_MS = 16000 -- 16s simulation time so startup HUD/quest toasts fade at any FPS
 local JUMP_SETTLE_JUPITER_MS = 40000 -- 40s simulation time after Jupiter jump (clears Yanov intro cutscene into 1st-person HUD)
-local JUMP_SETTLE_PRIPYAT_MS = 14000 -- 14s simulation time after Pripyat jump (clears pri_a15 black fade-in)
+local JUMP_SETTLE_PRIPYAT_MS = 26000 -- 26s simulation time after Pripyat jump (clears pri_a15 pan + Kovalsky walk)
 local PDA_CENTER_SETTLE_SECONDS = 2.5 -- let CUIMapWnd smooth centering animation finish
 local SETTLE_FRAMES = 2 -- rendered frames required after any visual change before capture
 local SAVE_SETTLE_FRAMES = 2 -- frames to wait after `save` (M_SAVE_GAME loopback) before quit
@@ -833,10 +833,15 @@ local function step_save()
 end
 
 local function step_post_save()
-    if state.frame - state.save_frame >= SAVE_SETTLE_FRAMES then
+    local elapsed = state.frame - state.save_frame
+    local fs = getFS and getFS() or nil
+    local exists = (not fs) or (fs:exist("$game_saves$", state.scene_id .. ".scop") ~= nil)
+    if elapsed >= SAVE_SETTLE_FRAMES and exists then
         golden_log("RSS_AFTER %s rss_kb=%d", state.scene_id, get_rss_kb())
         golden_log("SCENE_DONE %s", state.scene_id)
         finish()
+    elseif elapsed > 120 then
+        fail("save_file_missing")
     end
 end
 
