@@ -53,6 +53,8 @@
 #include "saved_game_wrapper.h"
 
 #include <algorithm>
+#include <chrono>
+#include <cmath>
 #include <cstring>
 #include <utility>
 
@@ -273,7 +275,9 @@ void CLevel::GoldenAutotestParse()
             xr_strcpy(m_golden.phase, s_level_golden_batch.phase);
             m_golden.requested = true;
             m_golden.started = false;
+            m_golden.has_wall_tick = false;
             m_golden.last_tick_frame = u32(-1);
+            m_golden.last_wall_tick = {};
         }
         return;
     }
@@ -389,6 +393,19 @@ void CLevel::GoldenAutotestUpdate()
         return;
     m_golden.last_tick_frame = cur_frame;
 
+    const auto now = std::chrono::steady_clock::now();
+    float dt_real = xray::engine::GetDevice().fTimeDeltaReal;
+    if (m_golden.has_wall_tick)
+    {
+        const float wall_dt = std::chrono::duration<float>(now - m_golden.last_wall_tick).count();
+        if (std::isfinite(wall_dt) && wall_dt > 0.0f)
+            dt_real = wall_dt;
+    }
+    if (!std::isfinite(dt_real) || dt_real <= 0.0f)
+        dt_real = 1e-6f;
+    m_golden.last_wall_tick = now;
+    m_golden.has_wall_tick = true;
+
     if (m_golden.started && xray::engine::GetDevice().Paused())
         bShowPauseString = false;
 
@@ -408,7 +425,7 @@ void CLevel::GoldenAutotestUpdate()
             luabind::functor<void> on_frame;
             if (!xray::engine::Runtime().script_engine->functor(function, on_frame))
                 throw std::runtime_error("functor not found");
-            on_frame(xray::engine::GetDevice().fTimeDeltaReal);
+            on_frame(dt_real);
         }
         if (m_golden.started && xray::engine::GetDevice().Paused())
             bShowPauseString = false;
@@ -1573,7 +1590,9 @@ void CLevel::OnAlifeSimulatorLoaded()
     {
         m_golden.requested = true;
         m_golden.started = false;
+        m_golden.has_wall_tick = false;
         m_golden.last_tick_frame = u32(-1);
+        m_golden.last_wall_tick = {};
         xr_strcpy(m_golden.mode, s_level_golden_batch.mode);
         xr_strcpy(m_golden.scene_id, s_level_golden_batch.queue[s_level_golden_batch.index].c_str());
         xr_strcpy(m_golden.phase, s_level_golden_batch.phase);

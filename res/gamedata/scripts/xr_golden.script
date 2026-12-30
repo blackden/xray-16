@@ -30,19 +30,20 @@
 
 local WARMUP_FRAMES = 15 -- minimum warmup frames (shader/texture uploads, scene setup)
 local WARMUP_TIMEOUT_FRAMES = 1200 -- warmup fails only past both this many frames...
-local WARMUP_TIMEOUT_SECONDS = 20.0 -- ...and this much (clamped) real time
+local WARMUP_TIMEOUT_SECONDS = 45.0 -- ...and this much (clamped) real time
 local WARMUP_HARD_TIMEOUT_FRAMES = 6000 -- unconditional cap (e.g. dt stuck at 0)
 local MAX_ELAPSED_STEP = 0.1 -- seconds: one loading hitch cannot eat the startup wait
 local SAMPLE_FRAMES = 60 -- frames measured for FRAME_STATS (minimum; see sample_ready)
 local SAMPLE_MAX_FRAMES = 120 -- scene sample_ready() must turn true within this many sample frames
 local STARTUP_QUIET_SECONDS = 5.0 -- gen golden_01: let CoP startup popups/autosave fire and fade
+local FRESH_ZATON_SETTLE_MS = 12000 -- 12s simulation time so startup HUD/quest toasts fade at any FPS
+local JUMP_SETTLE_MS = 14000 -- 14s simulation time after level jump (clears pri_a15 black fade-in)
 local SETTLE_FRAMES = 2 -- rendered frames required after any visual change before capture
 local SAVE_SETTLE_FRAMES = 2 -- frames to wait after `save` (M_SAVE_GAME loopback) before quit
 
 local PISTOL_SLOT = 2 -- src/xrServerEntities/inventory_space.h
 local TORCH_SLOT = 10 -- src/xrServerEntities/inventory_space.h
 local ACTOR_ID = 0
-local JUMP_SETTLE_SECONDS = 2.0 -- let level-change autosave banner fade on Jupiter/Pripyat
 
 -- Weather cycles are tried in order; the first one the engine accepts wins and is
 -- logged, so gen and verify always resolve to the same cycle on the same install.
@@ -221,11 +222,17 @@ end
 local scenes = {}
 
 scenes.golden_01_zaton_day = {
-    setup = day_scene(12, 0, WEATHER_CLEAR),
+    setup = function(ctx)
+        ctx.setup_tg_ms = time_global()
+        return day_scene(12, 0, WEATHER_CLEAR)()
+    end,
     -- gen or fresh /new): CoP's startup quest popups and the first scenario_autosave fire during
-    -- the first seconds of a new game; wait them out so neither the screenshot nor the .scop carries them.
-    tick = function()
-        return not state.fresh_game or state.elapsed >= STARTUP_QUIET_SECONDS
+    -- the first seconds of a new game; wait them out using simulation time so Metal and Lavapipe align.
+    tick = function(ctx)
+        if state.fresh_start_new then
+            return (time_global() - (ctx.setup_tg_ms or 0)) >= FRESH_ZATON_SETTLE_MS
+        end
+        return state.mode ~= "gen" or state.elapsed >= STARTUP_QUIET_SECONDS
     end,
 }
 
@@ -373,6 +380,7 @@ local golden_05_day = day_scene(12, 0, WEATHER_CLEAR)
 
 scenes.golden_05_ui_pda = {
     setup = function(ctx)
+        ctx.setup_tg_ms = time_global()
         local ok, reason = golden_05_day()
         if not ok then
             return false, reason
@@ -388,7 +396,7 @@ scenes.golden_05_ui_pda = {
         return true
     end,
     tick = function(ctx)
-        if state.fresh_start_new and state.elapsed < STARTUP_QUIET_SECONDS then
+        if state.fresh_start_new and (time_global() - (ctx.setup_tg_ms or 0)) < FRESH_ZATON_SETTLE_MS then
             return false
         end
         -- Open the PDA a few frames into warmup so the HUD/actor state is settled.
@@ -468,9 +476,12 @@ local function parse_hud_ammo_info(info)
 end
 
 scenes.golden_07_hud_ammo = {
-    setup = day_scene(12, 0, WEATHER_CLEAR),
+    setup = function(ctx)
+        ctx.setup_tg_ms = time_global()
+        return day_scene(12, 0, WEATHER_CLEAR)()
+    end,
     tick = function(ctx)
-        if state.fresh_start_new and state.elapsed < STARTUP_QUIET_SECONDS then
+        if state.fresh_start_new and (time_global() - (ctx.setup_tg_ms or 0)) < FRESH_ZATON_SETTLE_MS then
             return false
         end
         if not ctx.indicators_shown then
@@ -548,6 +559,7 @@ local function jump_day_scene(target_level, hours, minutes, weather)
                 if not apply_weather(weather) then
                     return false, "no_weather_cycle"
                 end
+                ctx.arrive_tg_ms = time_global()
                 ctx.on_target_level = true
                 ctx.arrived_via_jump = (phase == ("jumping:" .. target_level))
                 return true
@@ -578,7 +590,7 @@ local function jump_day_scene(target_level, hours, minutes, weather)
                 return false
             end
             if ctx.arrived_via_jump or state.fresh_game then
-                return state.elapsed >= JUMP_SETTLE_SECONDS
+                return (time_global() - (ctx.arrive_tg_ms or 0)) >= JUMP_SETTLE_MS
             end
             return true
         end,
