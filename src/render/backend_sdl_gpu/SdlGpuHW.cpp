@@ -128,7 +128,22 @@ bool SdlGpuHW::CreateDevice(SDL_Window* sdl_window, bool debug_mode)
 #if defined(XR_PLATFORM_APPLE)
     m_device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_MSL, debug_mode, "metal");
 #else
-    m_device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, debug_mode, nullptr);
+    // Match xrShaderCompiler's Vulkan 1.1 / SPIR-V 1.3 target (VUID-VkShaderModuleCreateInfo-pCode-08737).
+    constexpr Uint32 kVulkanApiVersion11 = (1u << 22) | (1u << 12);
+    SDL_GPUVulkanOptions vk_options{};
+    vk_options.vulkan_api_version = kVulkanApiVersion11;
+
+    const SDL_PropertiesID props = SDL_CreateProperties();
+    if (props != 0)
+    {
+        SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true);
+        SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, debug_mode);
+        SDL_SetPointerProperty(props, SDL_PROP_GPU_DEVICE_CREATE_VULKAN_OPTIONS_POINTER, &vk_options);
+        m_device = SDL_CreateGPUDeviceWithProperties(props);
+        SDL_DestroyProperties(props);
+    }
+    if (!m_device)
+        m_device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, debug_mode, nullptr);
 #endif
     if (!m_device)
     {

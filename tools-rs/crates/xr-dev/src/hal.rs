@@ -734,6 +734,27 @@ def wrap_node_ctl(cmd):
     return cmd, False
 
 
+def wrap_headless_x11(cmd, env):
+    nvidia_dev = env.get("XR_DEV_NVIDIA_DEV_PATH", "/dev/nvidia0")
+    icd = (env.get("VK_ICD_FILENAMES", "") + ":" + env.get("VK_DRIVER_FILES", "")).lower()
+    xvfb = shutil.which("xvfb-run")
+    if (
+        not env.get("DISPLAY")
+        and not env.get("WAYLAND_DISPLAY")
+        and os.path.exists(nvidia_dev)
+        and "lvp_icd" not in icd
+        and xvfb
+    ):
+        env["SDL_VIDEODRIVER"] = "x11"
+        return [
+            xvfb, "-a", "-s",
+            "-screen 0 1920x1080x24 +extension GLX +render -noreset",
+            *cmd,
+        ]
+    env["SDL_VIDEODRIVER"] = "offscreen"
+    return cmd
+
+
 def child_stdin_for(using_node_ctl):
     if using_node_ctl:
         try:
@@ -1061,15 +1082,15 @@ def launch_scene(scene, start, mode="verify", extra_flags=()):
         *extra_flags,
         "-golden", "%s:%s" % (mode, scene), "-start", start, "client(localhost)",
     ]
-    argv, using_nctl = wrap_node_ctl(raw_argv)
-    log("%s (%s/%s): %s" % (scene, RENDERER, mode, " ".join(argv)))
-    out = open(os.path.join(LOGS, "xr_3da.stdout"), "wb")
     env = os.environ.copy()
-    env["SDL_VIDEODRIVER"] = "offscreen"
     env["SDL_AUDIODRIVER"] = "dummy"
     env["SDL_MAC_BACKGROUND_APP"] = "1"
     env["CRASHREPORTER_DISABLE"] = "1"
     env["XR_SDL_GPU_VALIDATION"] = "1"
+    headless_argv = wrap_headless_x11(raw_argv, env)
+    argv, using_nctl = wrap_node_ctl(headless_argv)
+    log("%s (%s/%s): %s" % (scene, RENDERER, mode, " ".join(argv)))
+    out = open(os.path.join(LOGS, "xr_3da.stdout"), "wb")
     proc = None
     orphans = 0
     timed_out = False
@@ -1198,15 +1219,15 @@ def run_single_process(tmp):
         *extra_flags,
         "-golden", "verify:%s" % scene_spec, "-start", start0, "client(localhost)",
     ]
-    argv, using_nctl = wrap_node_ctl(raw_argv)
-    log("single-process (%s): %s" % (RENDERER, " ".join(argv)))
-    out = open(os.path.join(LOGS, "xr_3da.stdout"), "wb")
     env = os.environ.copy()
-    env["SDL_VIDEODRIVER"] = "offscreen"
     env["SDL_AUDIODRIVER"] = "dummy"
     env["SDL_MAC_BACKGROUND_APP"] = "1"
     env["CRASHREPORTER_DISABLE"] = "1"
     env["XR_SDL_GPU_VALIDATION"] = "1"
+    headless_argv = wrap_headless_x11(raw_argv, env)
+    argv, using_nctl = wrap_node_ctl(headless_argv)
+    log("single-process (%s): %s" % (RENDERER, " ".join(argv)))
+    out = open(os.path.join(LOGS, "xr_3da.stdout"), "wb")
     proc = None
     orphans = 0
     timed_out = False
@@ -3819,9 +3840,22 @@ Filesystem     1024-blocks      Used Available Capacity  Mounted on\n\
              exec \"$@\"\n",
         );
         write_exe(
+            &fakebin.join("xvfb-run"),
+            "#!/bin/sh\n\
+             echo \"$*\" >> \"$HOME/xvfb.calls\"\n\
+             while [ \"$#\" -gt 0 ]; do\n\
+               case \"$1\" in\n\
+                 -a) shift ;;\n\
+                 -s) shift 2 ;;\n\
+                 *) break ;;\n\
+               esac\n\
+             done\n\
+             exec \"$@\"\n",
+        );
+        write_exe(
             &bin_dir.join("xr_3da"),
             r#"#!/bin/sh
-[ "$SDL_VIDEODRIVER" = offscreen ] || exit 11
+[ "$SDL_VIDEODRIVER" = "${XR_EXPECT_VIDEODRIVER:-offscreen}" ] || exit 11
 [ "$SDL_AUDIODRIVER" = dummy ] || exit 12
 [ "$SDL_MAC_BACKGROUND_APP" = 1 ] || exit 13
 [ "$CRASHREPORTER_DISABLE" = 1 ] || exit 14
@@ -3887,6 +3921,7 @@ exit 0
             .env("HOME", &home)
             .env("PATH", format!("{}:/usr/bin:/bin", fakebin.display()))
             .env("XR_FIX", &fix)
+            .env("XR_DEV_NVIDIA_DEV_PATH", base.join("no-nvidia"))
             .stdin(Stdio::null())
             .output()
             .unwrap();
@@ -3926,6 +3961,7 @@ exit 0
             .env("PATH", format!("{}:/usr/bin:/bin", fakebin.display()))
             .env("XR_FIX", &fix)
             .env("XR_BLACK_SCENE", "golden_07_hud_ammo")
+            .env("XR_DEV_NVIDIA_DEV_PATH", base.join("no-nvidia"))
             .stdin(Stdio::null())
             .output()
             .unwrap();
@@ -3945,6 +3981,7 @@ exit 0
             .env("PATH", format!("{}:/usr/bin:/bin", fakebin.display()))
             .env("XR_FIX", &fix)
             .env("XR_SKIP_GEN_SAVE", "golden_08_jupiter_day")
+            .env("XR_DEV_NVIDIA_DEV_PATH", base.join("no-nvidia"))
             .stdin(Stdio::null())
             .output()
             .unwrap();
@@ -3956,6 +3993,32 @@ exit 0
             verify::evaluate(&at_nosave, "verify", &plan.scenes, &plan.thresholds).unwrap();
         assert!(!ev_nosave.overall_pass);
         assert_eq!(ev_nosave.failed, ["golden_08_jupiter_day"]);
+
+        // 4. Headless NVIDIA host without DISPLAY/WAYLAND_DISPLAY wraps xr_3da with xvfb-run + SDL_VIDEODRIVER=x11.
+        let fake_nvidia = base.join("fake-nvidia0");
+        std::fs::write(&fake_nvidia, "").unwrap();
+        let out_nv = Command::new("/bin/sh")
+            .args(["-c", without_local_path(&script)])
+            .env("HOME", &home)
+            .env("PATH", format!("{}:/usr/bin:/bin", fakebin.display()))
+            .env("XR_FIX", &fix)
+            .env("XR_DEV_NVIDIA_DEV_PATH", &fake_nvidia)
+            .env("XR_EXPECT_VIDEODRIVER", "x11")
+            .env_remove("DISPLAY")
+            .env_remove("WAYLAND_DISPLAY")
+            .env_remove("VK_ICD_FILENAMES")
+            .env_remove("VK_DRIVER_FILES")
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert!(
+            out_nv.status.success(),
+            "nvidia xvfb status={:?}\nstdout:\n{}\nstderr:\n{}",
+            out_nv.status,
+            String::from_utf8_lossy(&out_nv.stdout),
+            String::from_utf8_lossy(&out_nv.stderr),
+        );
+        assert!(home.join("xvfb.calls").exists(), "expected xvfb-run to be invoked");
 
         std::fs::remove_dir_all(&base).unwrap();
     }
